@@ -20,6 +20,10 @@ import {
 } from "@kiji-kinetics/ledger-contracts";
 
 import { BOOKS_SMALL_AMOUNT_LIMIT } from "../ui/books-view";
+import {
+  parseBooksOfficeRuleRequest,
+  type BooksOfficeRuleRequest,
+} from "../ui/office-rule";
 import type { LedgerEnv } from "./ledger-access";
 
 /**
@@ -138,6 +142,26 @@ export function parseBooksReceiptLimitDraft(
     : { receiptPostLimit, previousLimit };
 }
 
+/**
+ * The office rule that the agent staged for an admin or the owner: the names
+ * in the rule, and whether the books have a rule already, so that the card
+ * says "a new version".
+ */
+export type BooksOfficeRuleDraft = BooksOfficeRuleRequest &
+  Readonly<{ revision: boolean }>;
+
+/** The draft of a stored or a sent body, or null. */
+export function parseBooksOfficeRuleDraft(
+  value: unknown,
+): BooksOfficeRuleDraft | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { revision, ...names } = value as Record<string, unknown>;
+  const parsed = parseBooksOfficeRuleRequest(names);
+  return typeof revision === "boolean" && parsed.ok
+    ? { ...parsed.value, revision }
+    : null;
+}
+
 /** The books of an Organisation as a confirmed card changes them. */
 export type BooksPortScope = Readonly<{
   env: LedgerEnv & BooksRoomEnv;
@@ -166,6 +190,14 @@ export type BooksEntriesPort = Readonly<{
   /** Sets the limit of D4. The error is the code of the refusal. */
   setReceiptPostLimit: (
     input: BooksPortScope & Readonly<{ receiptPostLimit: number }>,
+  ) => Promise<Result<true, string>>;
+  /**
+   * Keeps the office rule with these names for the person who asked. The
+   * same text again changes nothing. The error is the code of the refusal.
+   */
+  adoptOfficeRule: (
+    input: BooksPortScope &
+      Readonly<{ userId: string; request: BooksOfficeRuleRequest }>,
   ) => Promise<Result<true, string>>;
 }>;
 

@@ -86,17 +86,25 @@ function useObjectUrl(blob: Blob | null): string | null {
   return url;
 }
 
-/** The file of a document as the band shows it: a picture or the PDF. */
+/**
+ * The file of a document as the band shows it: a picture, the PDF, or the
+ * text of the office rule.
+ */
 function DocumentPicture(
   props: Readonly<{ url: string; contentType: string; name: string }>,
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).band;
   if (props.contentType.startsWith("image/"))
     return <img src={props.url} alt={props.name} />;
+  const pdf = props.contentType === "application/pdf";
   return (
-    <object data={props.url} type={props.contentType} aria-label={text.pdf}>
+    <object
+      data={props.url}
+      type={props.contentType}
+      aria-label={pdf ? text.pdf : props.name}
+    >
       <a href={props.url} target="_blank" rel="noreferrer">
-        {text.openPdf}
+        {pdf ? text.openPdf : text.openFile}
       </a>
     </object>
   );

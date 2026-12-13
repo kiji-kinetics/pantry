@@ -8,6 +8,7 @@ import {
   type LedgerDraftProposeRequest,
   type LedgerEntryReverseRequest,
   type LedgerReadRequest,
+  type LedgerOfficeRuleRequest,
   type LedgerReceiptLimitRequest,
 } from "./services";
 
@@ -365,6 +366,38 @@ export const ledgerReceiptLimitSet = defineBooksTool({
     proposeReceiptLimit === undefined
       ? undefined
       : (request) => proposeReceiptLimit(request),
+});
+
+export const ledgerOfficeRuleAdopt = defineBooksTool({
+  name: "ledger_office_rule_adopt",
+  description:
+    "Propose the office rule of the receipt photos (スキャナ保存の事務処理規程), as on the Documents sheet of the Books page. Without the rule, a receipt photo stays the original only when a member adds it within about 7 business days after its date; with the rule, each receipt from the rule's first day has the business cycle (about 2 months) and then about 7 business days. A photo out of its period is a copy, and the shop keeps the paper. " +
+    "The rule names the business, the manager who checks each photo (管理責任者) and the person who takes the photos (作業担当者); in a shop of one person, both are the owner. Ask the person for names that you do not know. ledger_read view overview gives officeRule: null, or the first day of the rule. A second rule is a new version with other names; its first day stays. It changes nothing: an admin or the owner who asked confirms on a card.",
+  input: Type.Object(
+    {
+      business: textLimit(Type.String({ minLength: 1, maxLength: 80 })),
+      manager: textLimit(Type.String({ minLength: 1, maxLength: 80 })),
+      operator: textLimit(Type.String({ minLength: 1, maxLength: 80 })),
+    },
+    { additionalProperties: false },
+  ),
+  decode: (input): LedgerOfficeRuleRequest => ({
+    business: input.business,
+    manager: input.manager,
+    operator: input.operator,
+  }),
+  effect: "proposal",
+  rerun: { kind: "none" },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.booksSettingsChange,
+  },
+  directOnly: true,
+  unavailable: "the office rule is unavailable",
+  handler: ({ proposeOfficeRule }) =>
+    proposeOfficeRule === undefined
+      ? undefined
+      : (request) => proposeOfficeRule(request),
 });
 
 export const booksMonthExport = defineBooksTool({

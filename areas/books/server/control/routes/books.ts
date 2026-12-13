@@ -24,6 +24,7 @@ import {
   parseBooksArchiveReleaseRequest,
   parseBooksSetupRequest,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import { parseBooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   LEDGER_DOCUMENT_BYTE_LIMIT,
@@ -49,6 +50,7 @@ import {
   type BooksFailure,
 } from "../../books";
 import { readBooksArchive, releaseBooksArchive } from "../../archive";
+import { adoptOfficeRule } from "../../office-rule";
 import { readBooksMonthPack, type BooksMonthPackFile } from "../../month-pack";
 import {
   addReceipt,
@@ -79,6 +81,7 @@ import {
  *   POST …/books/receipts                         Add a receipt: a file, who paid, and its row that waits
  *   POST …/books/no-receipt                       "No receipt": an expense with no document
  *   POST …/books/receipt-post-limit               the limit under which a receipt posts by itself (D4)
+ *   POST …/books/office-rule                      the office rule of the receipt photos, a new version
  *   POST …/books/drafts/<draftId>/confirm         a waiting row, posted as the person confirms it
  *   POST …/books/drafts/<draftId>/dismiss         a waiting row set aside
  *   GET  …/books/documents                        the documents by date, amount and counterparty
@@ -241,6 +244,17 @@ export async function handleBooksControlRoute(
     if (!limit.ok) return controlError("books_request_invalid", 422);
     return answer(
       await setReceiptPostLimit(scope, limit.value.receiptPostLimit),
+    );
+  }
+  if (first === "office-rule" && length === 1) {
+    const rule = parseBooksOfficeRuleRequest(body.value);
+    if (!rule.ok) return controlError("books_request_invalid", 422);
+    return answer(
+      await adoptOfficeRule(scope, {
+        userId,
+        request: rule.value,
+        now: Date.now(),
+      }),
     );
   }
   // Each change carries the key of its request, so a repeat is safe.

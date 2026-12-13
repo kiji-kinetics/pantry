@@ -606,3 +606,33 @@
   display: grid;
   gap: 8px;
 }
+
+/* The office rule of the receipt photos, above the search of the Documents sheet. */
+.books-office-rule p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
+.books-office-rule-form {
+  display: grid;
+  gap: 12px;
+}
+
+.books-office-rule-form p {
+  margin: 0;
+}
+
+.books-office-rule-text {
+  max-block-size: 50vh;
+  margin: 0;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--pantry-radius-control);
+  background: var(--pantry-control-fill, var(--paper));
+  color: var(--pantry-ink-strong);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}

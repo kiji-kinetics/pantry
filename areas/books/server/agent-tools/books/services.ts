@@ -2,6 +2,7 @@ import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import type { BooksMessageDraft } from "../../receipts";
+import type { BooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
 import type {
   LedgerDocumentQuery,
   LedgerLineInput,
@@ -42,6 +43,9 @@ export type LedgerDraftProposeRequest = BooksMessageDraft &
 /** A new limit of D4 that the agent proposes. */
 export type LedgerReceiptLimitRequest = Readonly<{ receiptPostLimit: number }>;
 
+/** The names of the office rule that the agent proposes. */
+export type LedgerOfficeRuleRequest = BooksOfficeRuleRequest;
+
 /** A request of the books that was refused, in words that the agent can act on. */
 export class BooksRequestError extends ToolRequestError {}
 
@@ -53,6 +57,9 @@ export type BooksToolServices = {
   ) => Promise<unknown>;
   readonly proposeReceiptLimit: (
     request: LedgerReceiptLimitRequest,
+  ) => Promise<unknown>;
+  readonly proposeOfficeRule: (
+    request: LedgerOfficeRuleRequest,
   ) => Promise<unknown>;
   readonly proposeDraft: (
     request: LedgerDraftProposeRequest,

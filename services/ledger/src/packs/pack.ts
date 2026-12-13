@@ -12,14 +12,22 @@ import type {
 type LedgerScannerRule = Readonly<{
   /** The fewest pixels of a photo that keeps the original. */
   minPixels: number;
-  /** The input period after the date of the entry: months, then business days. */
+  /**
+   * The input period after the date of the entry: the business days, and
+   * before them the months of the business cycle when the books have an
+   * office rule (a document of the kind `office_rule`).
+   */
   inputMonths: number;
   inputBusinessDays: number;
 }>;
 
-/** A scanner rule with the time zone of the dates that it compares. */
+/**
+ * A scanner rule with the time zone of the dates that it compares, and the
+ * first day of the books' office rule: the months of the business cycle
+ * count only for an entry from that day. Null when the books have none.
+ */
 export type LocalScannerRule = LedgerScannerRule &
-  Readonly<{ timeZone: string }>;
+  Readonly<{ timeZone: string; cycleFrom: string | null }>;
 
 /**
  * A temporary account that a month close empties: a debit balance goes to

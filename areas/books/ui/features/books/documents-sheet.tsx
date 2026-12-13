@@ -20,6 +20,7 @@ import {
 } from "@kiji-kinetics/ui/page-components";
 
 import { BOOKS_MESSAGES } from "./books-messages";
+import { OfficeRuleLine } from "./office-rule";
 import { dayWords, failureText, money, type SetUpBooks } from "./books-format";
 import { searchDocuments } from "./requests";
 
@@ -81,6 +82,8 @@ export function DocumentsSheet(
     band: React.ReactNode;
     shownDocumentId: string | null;
     showDocument: (documentId: string) => void;
+    /** Reads the books again, after a new office rule. */
+    reload: () => Promise<void>;
   }>,
 ): React.ReactNode {
   const messages = useMessages(BOOKS_MESSAGES);
@@ -218,6 +221,12 @@ export function DocumentsSheet(
   return (
     <div className="books-sheet">
       {props.band}
+      <OfficeRuleLine
+        organisationId={organisationId}
+        view={view}
+        showDocument={props.showDocument}
+        reload={props.reload}
+      />
       <div
         className="books-sheet-tools books-doc-search"
         role="search"

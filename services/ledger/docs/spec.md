@@ -123,7 +123,8 @@ across systems is derived by one read each time, and no row stores it.
   own in the setup.
 - `read_books` gives the pack's tax categories, invoice states and time zone with the
   chart, so an app reads today on the clock of the books (`ledgerLocalDate` of the
-  contract, which the engine uses too).
+  contract, which the engine uses too). It also gives `officeRule`: null, or the first
+  day of the books' office rule and its version now (section 6).
 - A pack holds the data of one country (`src/packs`). The chart templates of `jp` are
   in the contract (`jpChartTemplate` of `ledger-contracts`), because an app posts to their
   account codes. `jp` has the chart templates of a
@@ -257,12 +258,19 @@ sha256("ledger.export.v3\n" +` the canonical JSON of the head`)` and `hᵢ = sha
 - `add_document` reads the pixel count of a JPEG, PNG or WebP photo from its header
   (`pixelCount`; null for another file). Step 3 of the migrations adds the column.
 - **The mark `copy`.** A pack can have a scanner rule: the `jp` pack keeps a receipt photo
-  in place of its paper (電子帳簿保存法, スキャナ保存) when it has at least 3,870,000 pixels
-  (200 dpi on A4) and arrived within the input period: 2 months after the date of the
-  first entry that it proves, then 7 business days. A `receipt_photo` that misses a rule
-  has `mark: "copy"` and its `copyReasons` (`pixels`, `late`); else `original`. The mark is
-  not stored: it follows from the pixel count, the arrival and that date, so it never
-  stops a post. The paper of a `copy` stays the original.
+  in place of its paper (電子帳簿保存法, スキャナ保存, 施行規則 2(6)(i)) when it has at least
+  3,870,000 pixels (200 dpi on A4) and arrived within the input period: 7 business days
+  after the date of the first entry that it proves (イ). With an office rule (ロ), an entry
+  from the rule's first day has 2 months, then the 7 business days. A `receipt_photo` that
+  misses a rule has `mark: "copy"` and its `copyReasons` (`pixels`, `late`); else
+  `original`. The mark is not stored: it follows from the pixel count, the arrival, that
+  date and the rule's first day, so it never stops a post. The paper of a `copy` stays
+  the original. A business day is a weekday.
+- **The office rule.** The books adopt an office rule (事務処理規程) with a document of the
+  kind `office_rule`: the app writes the text, and the engine keeps it as it keeps each
+  document. The first `office_rule` document gives the rule's first day, its arrival on
+  the clock of the books; each later one is a new version, and the first day stays. A
+  document never changes, so the rule never reaches back and never ends.
 - `list_documents` searches the documents (電子帳簿保存法) by the facts of the live entry
   that each one proves, the last one linked: `from` and `to` for its date, `minAmount` and
   `maxAmount` for its debit total, and part of its `counterparty`. Each filter narrows the

@@ -834,11 +834,14 @@ the one day of a Slack attachment in the session store does not matter.
   on 13 December 2026) has two input periods: (イ) promptly after the receipt, about 7
   business days (NTA Q&A, scanner volume of July 2026, Q23), and (ロ) promptly after the
   normal business cycle, at most about 2 months. (ロ) applies only when the shop has a rule
-  for each step from the receipt to the input (Q53: who does each step, who checks it). The
-  engine applies (ロ) to every shop (`scannerRule` of the Japan pack), but no shop has the
-  rule yet: Pantry has no template. Until a shop adopts the rule, a photo after about 7
-  business days is not a valid scanner record, and the paper stays the original (Q24). The
-  NTA sample is `スキャナによる電子保存規程` (`0021006-031_a.docx`, page of sample rules).
+  for each step from the receipt to the input (Q53: who does each step, who checks it). A
+  photo after its period is not a valid scanner record, and the paper stays the original
+  (Q24). Built (13 December 2026, not released): the engine gives (イ) to every shop and
+  (ロ) to each entry from the first day of the shop's office rule, a document of the kind
+  `office_rule`. Pantry writes the rule from the NTA sample
+  (`スキャナによる電子化保存規程`, `0021006-031_a.docx`, page of sample rules), cut to the
+  steps of a shop with Pantry, with the business name and the two people that the owner
+  types on the Documents sheet or on the agent's card (`ledger_office_rule_adopt`).
 - Other facts of the same Q&A: a smartphone photo counts as a scan (Q5); 200 dpi is 2,338 ×
   1,654 pixels for A4, about 3.87 million (Q26); colour is 256 levels for each of red, green
   and blue (Q5). A record of each version replaces the time stamp only when it shows that
@@ -1133,8 +1136,10 @@ Each phase ships alone and is useful alone.
    books, and a file that is not a photo or a PDF stays out. Slice 6: the setting of the
    limit (D4) in the band of **Add a receipt** and on the agent's card
    (`ledger_receipt_limit_set`, capability `books.settings.change`), with the D1 patch
-   `plan-110-receipt-post-limit-d1-patch.sql`. Still in this phase: the office rule template
-   (the NTA site is down) and the read of a PDF (it waits for Pi). The model read needs a
+   `plan-110-receipt-post-limit-d1-patch.sql`. The office rule (13 December 2026, not
+   released): the template, its adoption on the Documents sheet and on the agent's card,
+   and the input period of 7 business days for a shop with no rule. Still in this phase:
+   the read of a PDF (it waits for Pi). The model read needs a
    Session: each model call of Pantry runs in the Session of a Case, under its model route,
    its budget and its admission, and Pantry has no read of one file outside a Case. The
    owner chose the one-time read on 11 December 2026 (section 3 gives its parts). Slice 5

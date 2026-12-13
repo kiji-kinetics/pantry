@@ -2,6 +2,7 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { ShopHoursChange } from "@kiji-kinetics/control-api";
 import type {
+  BooksOfficeRuleDraft,
   BooksReceiptLimitDraft,
   LedgerEntryReverseDraft,
 } from "@kiji-kinetics/area-books-contract/server/books-entries";
@@ -96,7 +97,9 @@ export type OperatorDraftCommand =
       reversal: LedgerEntryReverseDraft;
     }>
   /** A new limit under which a receipt posts by itself (Plan 110, D4). */
-  | Readonly<{ family: "books_receipt_limit"; change: BooksReceiptLimitDraft }>;
+  | Readonly<{ family: "books_receipt_limit"; change: BooksReceiptLimitDraft }>
+  /** The office rule of the receipt photos (Plan 110). */
+  | Readonly<{ family: "books_office_rule"; change: BooksOfficeRuleDraft }>;
 
 /**
  * The draft is work of the day, so an operator confirms it. Each other draft
