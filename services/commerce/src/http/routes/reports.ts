@@ -97,7 +97,11 @@ export async function readSalesTimelineRoute(
     return jsonResponse(422, {
       message: "A valid half-open UTC start/end window is required",
     });
-  const timeline = ctx.authority.readSalesTimeline(route.merchantId, window);
+  const timeline = ctx.authority.readSalesTimeline(
+    route.merchantId,
+    window,
+    url.searchParams.get("channels") === "1",
+  );
   return timeline === undefined
     ? jsonResponse(404, { message: "Merchant not found" })
     : jsonResponse(200, timeline);

@@ -1,18 +1,17 @@
 import { readCafeVariantPhotos } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
-import type {
-  OrderTimesWindow,
-  SalesTimeline,
-} from "@kiji-kinetics/control-api";
+import type { OrderTimesWindow } from "@kiji-kinetics/control-api";
 
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { resolveMerchantControlContext } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import { readShopSalesTimeline } from "../../shop-sales-timeline";
 
 /**
  * The orders of a window, in two reads. `order-times` is how long each order
  * took, with its lines. `sales-timeline` is what the orders took for each half
- * hour, with no order in it, so it reads a window of weeks. Commerce holds the
+ * hour, with no order in it, so it reads a window of weeks, and the time zone
+ * of the shop hours, whose midnight starts the shop's day. Commerce holds the
  * orders and their promised times; this route adds only who may read. Staff
  * who work the order queue may read both, and a viewer may not.
  */
@@ -71,17 +70,15 @@ export async function handleOrderTimesControlRoute(
     end: new Date(to).toISOString(),
   };
   if (route.kind === "salesTimeline") {
-    const read = await context.client.readSalesTimeline(
-      context.merchantId,
+    const timeline = await readShopSalesTimeline({
+      client: context.client,
+      merchantId: context.merchantId,
+      db: authorized.executionScope.database,
+      organisationId: authorized.organisationId,
       window,
-    );
-    if (!read.ok) return controlError("commerce_unavailable", 503);
-    const timeline: SalesTimeline = {
-      truncated: read.value.truncated,
-      bucketMinutes: read.value.bucketMinutes,
-      buckets: read.value.buckets,
-    };
-    return controlJson({ ok: true, ...timeline });
+    });
+    if (!timeline.ok) return controlError(timeline.error, 503);
+    return controlJson({ ok: true, ...timeline.value });
   }
   const [times, photos] = await Promise.all([
     context.client.readOrderTimes(context.merchantId, window),

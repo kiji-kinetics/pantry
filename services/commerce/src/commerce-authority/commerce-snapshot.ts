@@ -272,6 +272,7 @@ export class CommerceSnapshotReader {
   readSalesTimeline(
     merchantId: string,
     window: OrderTimesWindow,
+    channels: boolean,
   ): CommerceSalesTimelineV1 | undefined {
     const merchant = this.#options.readMerchant(
       requireIdentity(merchantId, "merchantId"),
@@ -282,6 +283,7 @@ export class CommerceSnapshotReader {
       merchant.merchantId,
       merchant.revision,
       window,
+      channels,
     );
   }
 

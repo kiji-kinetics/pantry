@@ -4,7 +4,7 @@ import { readAppliedWorkflowHead } from "../bakery/workflow-revisions";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { localDate } from "@kiji-kinetics/area-cafe-contract/server/shop-clock";
+import { localDate } from "@kiji-kinetics/contract-schema/time-zone";
 import { acceptLevelStep, weekdayOf, type BakePlanStep } from "./plan-records";
 import {
   readBakeStockLevel,

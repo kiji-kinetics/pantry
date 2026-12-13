@@ -2343,13 +2343,20 @@ export class CommerceAdminClient {
     );
   }
 
-  /** The sales of a window as totals for each half hour; it names no buyer. */
+  /**
+   * The sales of a window as totals for each half hour, with the marketplace
+   * and the agent orders apart (`channels=1`, Plan 110 phase 2). An engine
+   * before it ignores the parameter and answers without the two counts. The
+   * read names no buyer.
+   */
   async readSalesTimeline(
     merchantId: string,
     window: ReportWindowInput,
   ): Promise<CommerceClientResult<CommerceSalesTimelineV1>> {
     return this.#read(
-      windowedReportPath(merchantId, "sales-timeline", window),
+      windowedReportPath(merchantId, "sales-timeline", window, {
+        channels: "1",
+      }),
       parseSalesTimeline,
     );
   }

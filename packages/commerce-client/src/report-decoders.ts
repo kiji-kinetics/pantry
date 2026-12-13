@@ -85,8 +85,13 @@ export function windowedReportPath(
     | "sales-timeline"
     | "bank-payouts",
   window: ReportWindowInput,
+  options: Readonly<Record<string, string>> = {},
 ): string {
-  const params = new URLSearchParams({ start: window.start, end: window.end });
+  const params = new URLSearchParams({
+    start: window.start,
+    end: window.end,
+    ...options,
+  });
   return `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/reports/${report}?${params.toString()}`;
 }
 

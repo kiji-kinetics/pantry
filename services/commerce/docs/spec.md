@@ -1107,13 +1107,21 @@ rates; food import rules.
   the hand-over time, so a finished pickup does not say when it was ready. It
   names no buyer.
 
-- Sales timeline: `GET …/reports/sales-timeline?start=&end=` adds the orders
-  placed in a window for each half hour, in the order of time: how many orders,
-  how many of them online, and the sum of their totals, with one row for each
-  currency. A cancelled order is no sale. An order counts at its `placedAt`, by
-  the rule of the order times. The read takes five values of each order and no
-  fulfillment, and it looks at the 20,000 newest orders at most; `truncated`
-  says when the window held more. It holds no order, no line and no buyer.
+- Sales timeline: `GET …/reports/sales-timeline?start=&end=&channels=` adds
+  the orders placed in a window for each half hour, in the order of time: how
+  many orders, how many of them online, and the sum of their totals, with one
+  row for each currency. With `channels=1` (Plan 110 phase 2) each row also
+  gives `marketplaceOrders` and `agentOrders`, counted by the one channel rule
+  of the shop day (`shopDayChannelOf`); the counter orders are the rest. Without
+  the parameter a row has no such key, because the objects of the answer are
+  strict and a reader before Plan 110 phase 2 refuses a key that it does not
+  know. An engine before it ignores the parameter and answers without the
+  keys, which the optional fields accept. So the engine and its readers release
+  in either order, by the `productCurves=1` rule of the sell-outs. A cancelled
+  order is no sale. An order counts at its `placedAt`, by the rule of the order
+  times. The read takes five values of each order and no fulfillment, and it
+  looks at the 20,000 newest orders at most; `truncated` says when the window
+  held more. It holds no order, no line and no buyer.
 
 - SKU demand timeline (Plan 107 phase 1A):
   `GET …/reports/sku-demand-timeline?locationId=&timeZone=&start=&end=&mode=&bucketMinutes=`

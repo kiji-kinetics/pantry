@@ -1,7 +1,11 @@
 import React from "react";
 import type { SalesTimeline } from "@kiji-kinetics/control-api";
 
-import { startOfDay, useLatestRead } from "@kiji-kinetics/ui/index";
+import {
+  dayAfter,
+  useLatestRead,
+  weekdayAndHour,
+} from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import {
@@ -15,13 +19,16 @@ import {
   formatMoneyMinorCompact,
 } from "@kiji-kinetics/ui/formatting";
 import { readSalesTimeline } from "../orders/requests";
-import { dayAfter, salesOfDay } from "./sales-day";
+import { sameDayLastWeek, salesOfDay, type ShopClock } from "./sales-day";
+import { useShopTodaySales } from "./shop-today-read";
 import { TODAY_MESSAGES } from "./today-messages";
 
 /**
  * The sales of the Today page, from the sales timeline: what the shop sold
  * for each half hour. A sale is an order that is not cancelled, at the time
- * the buyer placed it.
+ * the buyer placed it. The day is the shop's: it starts at midnight in the
+ * zone of the shop hours, as the day close counts it, and each time and
+ * weekday is on that clock.
  *
  * `TodaySales` is the "Sales today" card: the sales of the day as they add
  * up, against the same weekday last week, and where the day ends at the pace
@@ -31,8 +38,8 @@ import { TODAY_MESSAGES } from "./today-messages";
  * each weekday has, on average over the four weeks before today.
  *
  * `TodaySalesRead` reads the timeline for both: today again each five minutes
- * while the page is on screen, and the four weeks before one time. A closed
- * page reads nothing.
+ * while the page is on screen, and the four weeks before one time, when the
+ * read of today has settled the shop's day. A closed page reads nothing.
  */
 
 const REFRESH_MS = 5 * 60_000;
@@ -42,11 +49,20 @@ const WEEKS = 4;
 type Read = ReturnType<typeof useLatestRead<SalesTimeline>>["read"];
 
 type SalesRead = Readonly<{
-  /** The local day of the page, as its start. */
-  dayStart: number;
+  /** The shop's day of the page. */
+  clock: ShopClock;
   today: Read;
   before: Read;
 }>;
+
+/** A read that waits until its signal ends: the read of a day not yet known. */
+function waitForDay(signal: AbortSignal): Promise<SalesTimeline> {
+  return new Promise((_, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), {
+      once: true,
+    });
+  });
+}
 
 const SalesReadContext = React.createContext<SalesRead | null>(null);
 
@@ -62,35 +78,26 @@ export function TodaySalesRead(
   props: Readonly<{ organisationId: string; children: React.ReactNode }>,
 ): React.ReactNode {
   const { organisationId } = props;
-  // The day of the page. A page that stays open past midnight keeps its day
-  // until the person opens Today again.
-  const dayStart = React.useMemo(() => startOfDay(Date.now()), []);
-  const readToday = React.useCallback(
-    (signal: AbortSignal) =>
-      readSalesTimeline(
-        organisationId,
-        { from: dayStart, to: dayAfter(dayStart, 1) },
-        signal,
-      ),
-    [organisationId, dayStart],
-  );
+  const { clock, today, settled } = useShopTodaySales(organisationId, {
+    everyMs: REFRESH_MS,
+    pauseWhenHidden: true,
+  });
   const readBefore = React.useCallback(
     (signal: AbortSignal) =>
       readSalesTimeline(
         organisationId,
-        { from: dayAfter(dayStart, -7 * WEEKS), to: dayStart },
+        {
+          from: dayAfter(clock.dayStart, -7 * WEEKS, clock.timeZone),
+          to: clock.dayStart,
+        },
         signal,
       ),
-    [organisationId, dayStart],
+    [organisationId, clock],
   );
-  const { read: today } = useLatestRead(readToday, {
-    everyMs: REFRESH_MS,
-    pauseWhenHidden: true,
-  });
-  const { read: before } = useLatestRead(readBefore);
+  const { read: before } = useLatestRead(settled ? readBefore : waitForDay);
   const value = React.useMemo(
-    () => ({ dayStart, today, before }),
-    [dayStart, today, before],
+    () => ({ clock, today, before }),
+    [clock, today, before],
   );
   return (
     <SalesReadContext.Provider value={value}>
@@ -99,10 +106,16 @@ export function TodaySalesRead(
   );
 }
 
-function formatHour(at: number): string {
+/** The zone option of `Intl` for a clock: none for the browser's. */
+function zoneOf(clock: ShopClock): { timeZone?: string } {
+  return clock.timeZone === null ? {} : { timeZone: clock.timeZone };
+}
+
+function formatHour(at: number, clock: ShopClock): string {
   return new Intl.DateTimeFormat(portalLocale(), {
     hour: "numeric",
     minute: "2-digit",
+    ...zoneOf(clock),
   }).format(new Date(at));
 }
 
@@ -112,7 +125,7 @@ function signedPercent(share: number): string {
 }
 
 export function TodaySales(): React.ReactNode {
-  const { dayStart, today, before } = useSalesRead();
+  const { clock, today, before } = useSalesRead();
   const messages = useMessages(TODAY_MESSAGES);
   const text = messages.sales;
   if (today.kind === "loading" || before.kind === "loading")
@@ -121,19 +134,14 @@ export function TodaySales(): React.ReactNode {
     return <ChartCard title={text.title} line={text.failed} wide />;
   const weekday = new Intl.DateTimeFormat(portalLocale(), {
     weekday: "long",
-  }).format(new Date(dayStart));
-  const weekBefore = dayAfter(dayStart, -7);
+    ...zoneOf(clock),
+  }).format(new Date(clock.dayStart));
   const lastWeek =
-    before.kind === "ready"
-      ? before.value.buckets.filter((bucket) => {
-          const at = Date.parse(bucket.start);
-          return at >= weekBefore && at < dayAfter(weekBefore, 1);
-        })
-      : [];
-  const day = salesOfDay(today.value, today.readAt, dayStart, lastWeek);
+    before.kind === "ready" ? sameDayLastWeek(before.value.buckets, clock) : [];
+  const day = salesOfDay(today.value, today.readAt, clock, lastWeek);
   if (day === null)
     return <ChartCard title={text.title} line={text.noSale(weekday)} wide />;
-  const { currency, pace, orders } = day;
+  const { currency, pace, orders, channels } = day;
   const money = (value: number): string => formatMoneyMinor(value, currency);
   return (
     <ChartCard
@@ -153,6 +161,7 @@ export function TodaySales(): React.ReactNode {
           {pace.projected === null
             ? null
             : text.projected(formatMoneyMinorCompact(pace.projected, currency))}
+          {channels.counter === orders ? null : text.channels(channels)}
           {today.value.truncated ? text.truncated : null}
         </>
       }
@@ -180,7 +189,7 @@ export function TodaySales(): React.ReactNode {
         before={pace.before}
         projection={pace.projection}
         formatValue={(value) => formatMoneyMinorCompact(value, currency)}
-        formatTime={formatHour}
+        formatTime={(at) => formatHour(at, clock)}
         mark={text.now(money(pace.total))}
         label={text.chartLabel(weekday)}
       />
@@ -205,21 +214,23 @@ function hourName(hour: number): string {
 }
 
 export function TodayBusyHours(): React.ReactNode {
-  const { dayStart, before } = useSalesRead();
+  const { clock, before } = useSalesRead();
   const messages = useMessages(TODAY_MESSAGES);
   const text = messages.busyHours;
   if (before.kind === "loading")
     return <ChartCard title={text.title} line={messages.loading} />;
   if (before.kind === "failed")
     return <ChartCard title={text.title} line={messages.sales.failed} />;
-  // The orders of each weekday and local hour, added over the weeks.
+  // The orders of each weekday and hour of the shop, added over the weeks.
   const orders = new Map<number, number>();
   let firstHour = 24;
   let lastHour = -1;
   for (const bucket of before.value.buckets) {
-    const at = new Date(bucket.start);
-    const hour = at.getHours();
-    const key = at.getDay() * 24 + hour;
+    const { weekday, hour } = weekdayAndHour(
+      Date.parse(bucket.start),
+      clock.timeZone,
+    );
+    const key = weekday * 24 + hour;
     orders.set(key, (orders.get(key) ?? 0) + bucket.orders);
     firstHour = Math.min(firstHour, hour);
     lastHour = Math.max(lastHour, hour);
@@ -234,8 +245,8 @@ export function TodayBusyHours(): React.ReactNode {
     if (count === most)
       busiest = { weekday: Math.floor(key / 24), hour: key % 24 };
   }
-  const today = new Date(dayStart).getDay();
-  const nowHour = new Date().getHours();
+  const today = weekdayAndHour(clock.dayStart, clock.timeZone).weekday;
+  const nowHour = weekdayAndHour(Date.now(), clock.timeZone).hour;
   const perWeek = Math.round((most / WEEKS) * 10) / 10;
   return (
     <ChartCard

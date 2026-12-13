@@ -1,21 +1,27 @@
-import type { SalesBucket, SalesTimeline } from "@kiji-kinetics/control-api";
+import {
+  ordersByChannel,
+  type OrdersByChannel,
+  type SalesBucket,
+  type SalesTimeline,
+} from "@kiji-kinetics/control-api";
 import type { PacePoint } from "@kiji-kinetics/ui/charts";
+import { dayAfter, weekdayAndHour } from "@kiji-kinetics/ui/index";
 
 /*
  * The sales of one day, from the sales timeline: the total so far, the
  * orders, and the pace against the same weekday last week. The "Sales
  * today" card of Today and the line of each shop on the Organisations page
- * read the same figures from here.
+ * read the same figures from here. The day is the shop's: `ShopClock` names
+ * the zone of its midnight (`useShopTodaySales`).
  */
 
 const HOUR_MS = 60 * 60_000;
 
-/** The start of the local day that is `days` calendar days after `dayStart`. */
-export function dayAfter(dayStart: number, days: number): number {
-  const date = new Date(dayStart);
-  date.setDate(date.getDate() + days);
-  return date.getTime();
-}
+/**
+ * The clock of the shop's day: its start, and the IANA zone of the shop
+ * hours, or null for the clock of the browser.
+ */
+export type ShopClock = Readonly<{ dayStart: number; timeZone: string | null }>;
 
 /** The currency that took the most in these buckets; null for no bucket. */
 function mainCurrency(buckets: readonly SalesBucket[]): string | null {
@@ -69,7 +75,7 @@ type Pace = Readonly<{
 function paceOf(
   today: readonly Stretch[],
   before: readonly Stretch[],
-  dayStart: number,
+  { dayStart, timeZone }: ShopClock,
   now: number,
 ): Pace | null {
   const all = [...today, ...before];
@@ -79,7 +85,10 @@ function paceOf(
   const start = Math.max(dayStart, Math.floor(first / HOUR_MS) * HOUR_MS);
   const end = Math.max(
     start + 4 * HOUR_MS,
-    Math.min(dayAfter(dayStart, 1), Math.ceil(last / HOUR_MS) * HOUR_MS),
+    Math.min(
+      dayAfter(dayStart, 1, timeZone),
+      Math.ceil(last / HOUR_MS) * HOUR_MS,
+    ),
   );
   const steps: number[] = [];
   for (let at = start; at <= end; at += HOUR_MS / 2) steps.push(at);
@@ -95,7 +104,7 @@ function paceOf(
         }));
   const ticks: number[] = [];
   for (let at = start; at <= end; at += HOUR_MS) {
-    if (new Date(at).getHours() % 2 === 0) ticks.push(at);
+    if (weekdayAndHour(at, timeZone).hour % 2 === 0) ticks.push(at);
   }
   return {
     start,
@@ -124,25 +133,44 @@ export type SalesDay = Readonly<{
   pace: Pace;
   /** The orders of today in that currency. */
   orders: number;
+  /** The same orders for each channel. */
+  channels: OrdersByChannel;
 }>;
 
 /**
- * The sales of the day that starts at `dayStart`, as `today` holds them at
- * `readAt`, against `lastWeek`: the buckets of the same weekday a week
- * before. Null for a day with no sale today or last week.
+ * The buckets of the same weekday a week before the day of `clock`, from a
+ * read that holds them.
+ */
+export function sameDayLastWeek(
+  buckets: readonly SalesBucket[],
+  { dayStart, timeZone }: ShopClock,
+): readonly SalesBucket[] {
+  const weekBefore = dayAfter(dayStart, -7, timeZone);
+  const end = dayAfter(dayStart, -6, timeZone);
+  return buckets.filter((bucket) => {
+    const at = Date.parse(bucket.start);
+    return at >= weekBefore && at < end;
+  });
+}
+
+/**
+ * The sales of the day of `clock`, as `today` holds them at `readAt`,
+ * against `lastWeek`: the buckets of the same weekday a week before. Null
+ * for a day with no sale today or last week.
  */
 export function salesOfDay(
   today: SalesTimeline,
   readAt: number,
-  dayStart: number,
+  clock: ShopClock,
   lastWeek: readonly SalesBucket[],
 ): SalesDay | null {
+  const { dayStart, timeZone } = clock;
   const currency =
     mainCurrency(today.buckets) ?? mainCurrency(lastWeek) ?? null;
   if (currency === null) return null;
-  const now = Math.min(readAt, dayAfter(dayStart, 1));
+  const now = Math.min(readAt, dayAfter(dayStart, 1, timeZone));
   const bucketMs = today.bucketMinutes * 60_000;
-  const weekBefore = dayAfter(dayStart, -7);
+  const weekBefore = dayAfter(dayStart, -7, timeZone);
   const todayBuckets = today.buckets.filter(
     (bucket) => bucket.currency === currency,
   );
@@ -166,7 +194,7 @@ export function salesOfDay(
           amountMinor: bucket.amountMinor,
         };
       }),
-    dayStart,
+    clock,
     now,
   );
   if (pace === null) return null;
@@ -174,5 +202,10 @@ export function salesOfDay(
     (count, bucket) => count + bucket.orders,
     0,
   );
-  return { currency, pace, orders };
+  return {
+    currency,
+    pace,
+    orders,
+    channels: ordersByChannel(todayBuckets),
+  };
 }

@@ -641,28 +641,28 @@ does not add, rename or archive a person. The capabilities are `cafe.roster.read
 
 Control routes under `/v1/control/organisations/:id/`:
 
-| Route                                                                             | Role                           | Purpose                                                   |
-| --------------------------------------------------------------------------------- | ------------------------------ | --------------------------------------------------------- |
-| `GET`, `POST` `menu-boards`                                                       | Viewer, operator               | List boards; make a board (`title`, `layout`, `start`)    |
-| `GET menu-boards/facts`                                                           | Viewer                         | The live facts, as a screen reads them                    |
-| `GET menu-boards/:boardId/socket`                                                 | Viewer (read), operator (edit) | The board's room                                          |
-| `POST menu-boards/:boardId/releases`                                              | Operator                       | Publish `documentRevision` over `expectedReleaseRevision` |
-| `POST menu-boards/:boardId/archive`                                               | Admin                          | `archived: true` or `false`                               |
-| `GET menu-boards/:boardId/picture`                                                | Viewer                         | The draft of a board, also archived, for the gallery      |
-| `GET`, `POST` `menu-boards/:boardId/comments`; `PATCH`, `DELETE` `…/comments/:id` | Viewer, operator               | Threads; add; resolve; delete an own comment              |
-| `GET`, `POST` `menu-boards/:boardId/versions`; `POST …/versions/:id/restore`      | Viewer, operator               | List, name and restore versions                           |
-| `GET`, `POST` `menu-screens`; `PUT`, `DELETE` `menu-screens/:screenId`            | Viewer, operator               | List; pair by code; show another board; end the pairing   |
-| `GET collaboration/menu-draft`, `…/socket`; `POST …/review`                       | Viewer, operator               | The draft snapshot, its room, a review snapshot           |
-| `GET`, `POST` `commerce/menu-publication`                                         | Viewer, admin                  | Products, address and hours; publish the draft            |
-| `PUT commerce/shop-name`                                                          | Admin                          | The shop name of the order page                           |
-| `GET commerce/order-queue`; `POST …/order-queue/:fulfillmentId/advance`           | Operator                       | The open pickups; one move                                |
-| `GET commerce/order-queue/socket`                                                 | Operator                       | The signal socket of the page                             |
-| `GET commerce/sold-out`; `POST …/sold-out/:variantId`                             | Operator                       | The menu items and marks; mark or clear                   |
-| `GET`, `PUT` `commerce/order-ahead`                                               | Operator; admin for a setting  | The order-ahead settings; change them, pause or resume    |
-| `GET commerce/order-times`                                                        | Operator                       | Order times of a window of at most 32 days                |
-| `GET commerce/sales-timeline`                                                     | Operator                       | Sales for each half hour of a window of at most 32 days   |
-| `GET`, `PUT` `shop-hours`                                                         | Viewer, operator               | The shop hours; save them and send them to the order page |
-| `GET`, `PUT` `roster`                                                             | Operator                       | The roster of a week; save the changes of the page        |
+| Route                                                                             | Role                           | Purpose                                                                                               |
+| --------------------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `GET`, `POST` `menu-boards`                                                       | Viewer, operator               | List boards; make a board (`title`, `layout`, `start`)                                                |
+| `GET menu-boards/facts`                                                           | Viewer                         | The live facts, as a screen reads them                                                                |
+| `GET menu-boards/:boardId/socket`                                                 | Viewer (read), operator (edit) | The board's room                                                                                      |
+| `POST menu-boards/:boardId/releases`                                              | Operator                       | Publish `documentRevision` over `expectedReleaseRevision`                                             |
+| `POST menu-boards/:boardId/archive`                                               | Admin                          | `archived: true` or `false`                                                                           |
+| `GET menu-boards/:boardId/picture`                                                | Viewer                         | The draft of a board, also archived, for the gallery                                                  |
+| `GET`, `POST` `menu-boards/:boardId/comments`; `PATCH`, `DELETE` `…/comments/:id` | Viewer, operator               | Threads; add; resolve; delete an own comment                                                          |
+| `GET`, `POST` `menu-boards/:boardId/versions`; `POST …/versions/:id/restore`      | Viewer, operator               | List, name and restore versions                                                                       |
+| `GET`, `POST` `menu-screens`; `PUT`, `DELETE` `menu-screens/:screenId`            | Viewer, operator               | List; pair by code; show another board; end the pairing                                               |
+| `GET collaboration/menu-draft`, `…/socket`; `POST …/review`                       | Viewer, operator               | The draft snapshot, its room, a review snapshot                                                       |
+| `GET`, `POST` `commerce/menu-publication`                                         | Viewer, admin                  | Products, address and hours; publish the draft                                                        |
+| `PUT commerce/shop-name`                                                          | Admin                          | The shop name of the order page                                                                       |
+| `GET commerce/order-queue`; `POST …/order-queue/:fulfillmentId/advance`           | Operator                       | The open pickups; one move                                                                            |
+| `GET commerce/order-queue/socket`                                                 | Operator                       | The signal socket of the page                                                                         |
+| `GET commerce/sold-out`; `POST …/sold-out/:variantId`                             | Operator                       | The menu items and marks; mark or clear                                                               |
+| `GET`, `PUT` `commerce/order-ahead`                                               | Operator; admin for a setting  | The order-ahead settings; change them, pause or resume                                                |
+| `GET commerce/order-times`                                                        | Operator                       | Order times of a window of at most 32 days                                                            |
+| `GET commerce/sales-timeline`                                                     | Operator                       | Sales for each half hour of a window of at most 32 days, with the zone of the shop hours (`timeZone`) |
+| `GET`, `PUT` `shop-hours`                                                         | Viewer, operator               | The shop hours; save them and send them to the order page                                             |
+| `GET`, `PUT` `roster`                                                             | Operator                       | The roster of a week; save the changes of the page                                                    |
 
 Screen routes (`control/routes/menu-screens.ts`), with no Portal session:
 

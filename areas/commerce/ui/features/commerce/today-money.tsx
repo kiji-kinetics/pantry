@@ -5,7 +5,12 @@ import {
   parseCostsOverview,
 } from "@kiji-kinetics/kitchen-control-api";
 
-import { ButtonLink, startOfDay, useLatestRead } from "@kiji-kinetics/ui/index";
+import {
+  ButtonLink,
+  dayAfter,
+  startOfDay,
+  useLatestRead,
+} from "@kiji-kinetics/ui/index";
 import {
   ChartCard,
   ChartLine,
@@ -99,12 +104,6 @@ function shareParts(
     text: `${Math.round((plan.parts[part] / plan.sales) * 100)}%`,
     accent: part === "margin",
   }));
-}
-
-function dayAfter(dayStart: number, days: number): number {
-  const date = new Date(dayStart);
-  date.setDate(date.getDate() + days);
-  return date.getTime();
 }
 
 type Arrivals = Readonly<{

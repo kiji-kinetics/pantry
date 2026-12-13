@@ -6,7 +6,11 @@
 import type { CommerceSellOutReportV1 } from "@kiji-kinetics/commerce-client";
 
 import { CAFE_MENU_ID } from "./menu-publication";
-import { localDate, localMidnight, shiftDate } from "./shop-clock";
+import {
+  localDate,
+  localMidnight,
+  shiftDate,
+} from "@kiji-kinetics/contract-schema/time-zone";
 import {
   runAtMerchantRevision,
   type OrderQueueContext,

@@ -653,6 +653,9 @@ importers:
       '@kiji-kinetics/connections':
         specifier: workspace:*
         version: link:../../../foundation/connections
+      '@kiji-kinetics/contract-schema':
+        specifier: workspace:*
+        version: link:../../../packages/contract-schema
       '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../../foundation/control
@@ -2032,6 +2035,9 @@ importers:
       '@base-ui/react':
         specifier: ^1.8.0
         version: 1.8.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@kiji-kinetics/contract-schema':
+        specifier: workspace:*
+        version: link:../../packages/contract-schema
       '@kiji-kinetics/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

@@ -2,16 +2,11 @@ import React from "react";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { Sparkline } from "@kiji-kinetics/ui/charts";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
-import { startOfDay, useLatestRead } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 
-import {
-  dayAfter,
-  salesOfDay,
-  type SalesDay,
-} from "./features/commerce/sales-day";
+import { salesOfDay, type SalesDay } from "./features/commerce/sales-day";
+import { useShopTodaySales } from "./features/commerce/shop-today-read";
 import { TODAY_MESSAGES } from "./features/commerce/today-messages";
-import { readSalesTimeline } from "./features/orders/requests";
 import "./sales-glance.css";
 
 /*
@@ -27,27 +22,16 @@ const MESSAGES = defineMessages({
 });
 
 /**
- * Reads the sales of today one time and shows them. A person who may not
- * read the sales sees nothing.
+ * Reads the sales of the shop's today one time (two when the shop's zone is
+ * not the browser's) and shows them. A person who may not read the sales
+ * sees nothing.
  */
 export function SalesGlance(
   props: Readonly<{ organisationId: string }>,
 ): React.ReactNode {
-  const { organisationId } = props;
-  const dayStart = React.useMemo(() => startOfDay(Date.now()), []);
-  const { read } = useLatestRead(
-    React.useCallback(
-      (signal: AbortSignal) =>
-        readSalesTimeline(
-          organisationId,
-          { from: dayStart, to: dayAfter(dayStart, 1) },
-          signal,
-        ),
-      [organisationId, dayStart],
-    ),
-  );
-  return read.kind === "ready" ? (
-    <SalesFact sales={salesOfDay(read.value, read.readAt, dayStart, [])} />
+  const { clock, today } = useShopTodaySales(props.organisationId);
+  return today.kind === "ready" ? (
+    <SalesFact sales={salesOfDay(today.value, today.readAt, clock, [])} />
   ) : null;
 }
 

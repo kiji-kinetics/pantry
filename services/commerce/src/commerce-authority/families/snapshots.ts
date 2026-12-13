@@ -277,8 +277,13 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
   readSalesTimeline(
     merchantId: string,
     window: FailedPaymentsWindow,
+    channels: boolean,
   ): CommerceSalesTimelineV1 | undefined {
-    return this.commerceSnapshots.readSalesTimeline(merchantId, window);
+    return this.commerceSnapshots.readSalesTimeline(
+      merchantId,
+      window,
+      channels,
+    );
   }
 
   readSkuDemandTimeline(

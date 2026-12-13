@@ -1132,8 +1132,23 @@ Each phase ships alone and is useful alone.
      runs through the port `shopDayClose` of the Kitchen contract (KIT-05). The second
      journey of `books-day-close.test.ts` proves it. The release runs
      `node scripts/capability-policy-backfill-sql.mjs` for the two capabilities first.
-   - Not built yet: the rest of slice 1 (the sales timeline, `sales_read` and Sales
-     today on the shop's day), the list of given-up days, and the rest of slice 5.
+   - Slice 1, the rest (13 December 2026, same branch, not released): slice 1 is whole.
+     The engine's sales timeline takes `channels=1` and then counts the marketplace and
+     the agent orders apart with `shopDayChannelOf`; the two fields are optional, so the
+     engine and the Platform release in either order (COM spec §14). The route
+     `commerce/sales-timeline` gives `timeZone`, the zone of the shop hours. Sales today,
+     Busy hours and the line of each shop on the Organisations page count the day from
+     midnight in that zone (PRT-01), and `sales_read` gives `ordersByChannel` with
+     `counter`, `online`, `marketplace` and `agent` (one function, `ordersByChannel` of
+     the control API). The zone clock of the Café contract moved to
+     `@kiji-kinetics/contract-schema/time-zone`, and the Portal's day helpers to
+     `foundation/ui/local-day.ts`. The journey is
+     `workers/platform/tests/e2e/commerce-sales-shop-day.test.ts` (a shop in
+     `Pacific/Auckland`, marketplace orders from the fixture; no test path makes an agent
+     order). Limit: the order times (`order-times`, the Orders page and the order queue)
+     still name a marketplace or agent order "counter"; its strict `channel` union needs
+     its own wire change.
+   - Not built yet: the list of given-up days, and the rest of slice 5.
    - Limits found in the build. A day that the shop never closed is in no entry; the
      month close of phase 7 must find such a day. A close after midnight takes the date
      of the new day. The first close starts from a float of 0, so the cash step of

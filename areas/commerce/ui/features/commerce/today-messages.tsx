@@ -1,5 +1,6 @@
 import type React from "react";
 import { defineMessages } from "@kiji-kinetics/std/language";
+import type { OrdersByChannel } from "@kiji-kinetics/control-api";
 
 /*
  * The text of the commerce cards and rows of the Today page (Plan 101): the
@@ -13,6 +14,22 @@ function ordersEnglish(count: number): string {
 
 function piecesEnglish(count: number): string {
   return count === 1 ? "1 piece" : `${count} pieces`;
+}
+
+/** The orders of each channel; a channel with no order is not named. */
+function channelParts(
+  orders: OrdersByChannel,
+  name: Readonly<Record<keyof OrdersByChannel, (count: number) => string>>,
+): string[] {
+  return (["counter", "online", "marketplace", "agent"] as const)
+    .filter((channel) => orders[channel] > 0)
+    .map((channel) => name[channel](orders[channel]));
+}
+
+function andList(parts: readonly string[]): string {
+  return parts.length < 2
+    ? parts.join("")
+    : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
 export const TODAY_MESSAGES = defineMessages({
@@ -35,6 +52,15 @@ export const TODAY_MESSAGES = defineMessages({
       end: ".",
       projected: (amount: string) =>
         ` At this pace the day ends near ${amount}.`,
+      channels: (orders: OrdersByChannel) =>
+        ` By channel: ${andList(
+          channelParts(orders, {
+            counter: (count) => `${count} at the counter`,
+            online: (count) => `${count} online`,
+            marketplace: (count) => `${count} from a marketplace`,
+            agent: (count) => `${count} from an agent`,
+          }),
+        )}.`,
       truncated: " The day has more orders than this chart counts.",
       today: "Today",
       lastWeekday: (weekday: string) => `Last ${weekday}`,
@@ -146,6 +172,13 @@ export const TODAY_MESSAGES = defineMessages({
       end: "。",
       projected: (amount) =>
         `このペースでは、今日の売上は約${amount}になる見込みです。`,
+      channels: (orders) =>
+        `内訳は${channelParts(orders, {
+          counter: (count) => `店頭${count}件`,
+          online: (count) => `オンライン${count}件`,
+          marketplace: (count) => `マーケットプレイス${count}件`,
+          agent: (count) => `エージェント${count}件`,
+        }).join("、")}です。`,
       truncated: "このグラフは今日の注文の一部だけを集計しています。",
       today: "今日",
       lastWeekday: (weekday) => `先週の${weekday}`,
