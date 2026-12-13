@@ -18,6 +18,18 @@ export function browserTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
+/** The calendar day (`YYYY-MM-DD`) of `at` on the clock. */
+export function calendarDay(
+  at: number,
+  timeZone: string | null = null,
+): string {
+  if (timeZone !== null) return localDate(at, timeZone);
+  const date = new Date(at);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${String(date.getFullYear())}-${month}-${day}`;
+}
+
 /** The start of the day of `at`. */
 export function startOfDay(at: number, timeZone: string | null = null): number {
   if (timeZone !== null)

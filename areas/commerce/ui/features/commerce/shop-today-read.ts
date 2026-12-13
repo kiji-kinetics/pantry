@@ -20,6 +20,15 @@ import type { ShopClock } from "./sales-day";
 
 type Read = ReturnType<typeof useLatestRead<SalesTimeline>>["read"];
 
+/** A read that waits until its signal ends: the read of a day not yet known. */
+export function waitForDay<T>(signal: AbortSignal): Promise<T> {
+  return new Promise((_, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), {
+      once: true,
+    });
+  });
+}
+
 export type ShopToday = Readonly<{
   clock: ShopClock;
   /** `loading` until an answer is of the shop's day. */

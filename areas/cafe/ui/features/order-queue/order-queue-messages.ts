@@ -26,8 +26,13 @@ export const ORDER_QUEUE_MESSAGES = defineMessages({
     markSoldOut: "Mark sold out",
     backOnSale: "Put back on sale",
     didNotChange: (title: string) => `${title} did not change. Try again.`,
-    qrOrder: "QR order",
-    counter: "Counter",
+    /** Where each order was sold. */
+    channels: {
+      online: "QR order",
+      counter: "Counter",
+      marketplace: "Marketplace",
+      agent: "Agent order",
+    },
     start: "Start",
     started: "Started",
     time: {
@@ -88,8 +93,12 @@ export const ORDER_QUEUE_MESSAGES = defineMessages({
     backOnSale: "販売を再開",
     didNotChange: (title) =>
       `${title}を変更できませんでした。もう一度お試しください。`,
-    qrOrder: "QR注文",
-    counter: "店頭",
+    channels: {
+      online: "QR注文",
+      counter: "店頭",
+      marketplace: "モール",
+      agent: "エージェント注文",
+    },
     start: "開始",
     started: "開始済み",
     time: {

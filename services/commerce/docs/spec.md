@@ -1105,14 +1105,20 @@ rates; food import rules.
   that a fulfillment promised, and its stage: preparing, ready, finished or
   cancelled, with when that stage began. A pickup that is handed over keeps only
   the hand-over time, so a finished pickup does not say when it was ready. It
-  names no buyer.
+  names no buyer. Each order has its `channel`. With `channels=1` (Plan 110
+  phase 2) it is one of `counter`, `online`, `marketplace` and `agent`, by the
+  one channel rule of the shop day (`orderChannelOf` of
+  `@kiji-kinetics/commerce-contracts/records/order-channel`). Without the
+  parameter a marketplace or agent order is `counter`, as a reader before the
+  four parses; an engine before it ignores the parameter. So the engine and its
+  readers release in either order.
 
 - Sales timeline: `GET …/reports/sales-timeline?start=&end=&channels=` adds
   the orders placed in a window for each half hour, in the order of time: how
   many orders, how many of them online, and the sum of their totals, with one
   row for each currency. With `channels=1` (Plan 110 phase 2) each row also
   gives `marketplaceOrders` and `agentOrders`, counted by the one channel rule
-  of the shop day (`shopDayChannelOf`); the counter orders are the rest. Without
+  of the shop day (`orderChannelOf`); the counter orders are the rest. Without
   the parameter a row has no such key, because the objects of the answer are
   strict and a reader before Plan 110 phase 2 refuses a key that it does not
   know. An engine before it ignores the parameter and answers without the
@@ -1491,7 +1497,9 @@ who paused the plugin ships nothing either.
   modifiers, the revisions and the payment that staff commands need, and the
   state of its preparation ticket. It also has `placedAt`, when the buyer
   placed the order, `expectedBy`, the promise of the fulfillment, and
-  `pickupChosen`, which is true when the buyer chose that time. An order with a
+  `pickupChosen`, which is true when the buyer chose that time. Its `channel`
+  follows the rule of the order times: the four channels with `channels=1`,
+  else `online` and `counter`. An order with a
   chosen time waits: it takes its place 15 minutes before the time, and not
   before it entered the queue. The answer is `commerce.pickup-queue.v2`. Its
   objects are open, and the client still reads version 1. A line can name its

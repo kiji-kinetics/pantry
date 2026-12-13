@@ -7,6 +7,7 @@ import {
   PositiveInteger,
 } from "@kiji-kinetics/contract-schema";
 import { normalizedTextSchema, utcTimestampSchema } from "./fields.ts";
+import { orderChannelSchema } from "./order-channel.ts";
 import {
   ImmutableArray,
   ReadonlyOpenObject,
@@ -67,7 +68,8 @@ const entryFields = {
   fulfillmentRevision: revision,
   locationId: text,
   code: text,
-  channel: Type.Union([Type.Literal("online"), Type.Literal("counter")]),
+  /** `marketplace` and `agent` only in an answer to `channels=1`. */
+  channel: orderChannelSchema,
   stage: Type.Union([Type.Literal("preparing"), Type.Literal("ready")]),
   /** When the pickup entered its stage. */
   since: text,
@@ -111,9 +113,7 @@ const commercePickupQueueV2Schema = ReadonlyOpenObject({
   merchantRevision: NonNegativeInteger,
   entries: ImmutableArray(commercePickupQueueEntryV2Schema),
 });
-export type CommercePickupQueueV2 = Static<
-  typeof commercePickupQueueV2Schema
->;
+export type CommercePickupQueueV2 = Static<typeof commercePickupQueueV2Schema>;
 
 const parseCommercePickupQueueV2 = wireRecordParser(
   commercePickupQueueV2Schema,

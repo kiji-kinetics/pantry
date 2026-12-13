@@ -12,6 +12,7 @@ import {
 } from "@kiji-kinetics/contract-schema";
 import { shopDateSchema } from "@kiji-kinetics/contract-schema/shop-hours";
 import { wireMoneySchema } from "./api-common.ts";
+import { orderChannelSchema } from "./order-channel.ts";
 import {
   currencyCodeTextSchema,
   normalizedTextSchema,
@@ -30,22 +31,6 @@ const signedMoneySchema = ReadonlyStrictObject({
   amountMinor: SafeInteger,
   currency: currencyCodeTextSchema,
 });
-
-/** Where an order was sold, from the kind of its origin. */
-const shopDayChannelSchema = Type.Union([
-  Type.Literal("counter"),
-  Type.Literal("online"),
-  Type.Literal("marketplace"),
-  Type.Literal("agent"),
-]);
-export type CommerceShopDayChannel = Static<typeof shopDayChannelSchema>;
-
-/** The one channel grouping of an order origin (Plan 110 phase 2). */
-export function shopDayChannelOf(
-  originKind: "point_of_sale" | "online" | "marketplace" | "agent",
-): CommerceShopDayChannel {
-  return originKind === "point_of_sale" ? "counter" : originKind;
-}
 
 /** The consumption tax rates that the day posts; any other rate is an exception. */
 const shopDayRatePercentSchema = Type.Union([
@@ -102,7 +87,7 @@ const tenderFields = {
 const exportField = Type.Boolean();
 
 const shopDaySalesV1Schema = ReadonlyStrictObject({
-  channel: shopDayChannelSchema,
+  channel: orderChannelSchema,
   ratePercent: shopDayRatePercentSchema,
   export: exportField,
   /**
@@ -125,7 +110,7 @@ const shopDayChargeV1Schema = ReadonlyStrictObject({
     Type.Literal("tip"),
     Type.Literal("rounding"),
   ]),
-  channel: shopDayChannelSchema,
+  channel: orderChannelSchema,
   export: exportField,
   /**
    * Tax included; only the shipping of a domestic order carries tax. The
@@ -146,7 +131,7 @@ export type CommerceShopDayTenderTotalV1 = Static<
 
 const shopDayRefundV1Schema = ReadonlyStrictObject({
   ...tenderFields,
-  channel: shopDayChannelSchema,
+  channel: orderChannelSchema,
   /** The rate of the order; null when the order has lines at several rates. */
   ratePercent: Type.Union([shopDayRatePercentSchema, Type.Null()]),
   amount: wireMoneySchema,

@@ -5,7 +5,7 @@ import type {
   CommerceSalesBucketV1,
   CommerceSalesTimelineV1,
 } from "@kiji-kinetics/commerce-client";
-import { shopDayChannelOf } from "@kiji-kinetics/commerce-contracts/records/api-shop-day";
+import { orderChannelOf } from "@kiji-kinetics/commerce-contracts/records/order-channel";
 import type { CommerceDatabase } from "../database.ts";
 import { scanNewestFirst } from "./newest-first-scan.ts";
 import { ORDER_PLACED_AT_SQL, type OrderTimesWindow } from "./order-times.ts";
@@ -36,7 +36,7 @@ type Bucket = {
  * and each currency. An order counts at the time the buyer placed it, by the
  * rule of the order times (`ORDER_PLACED_AT_SQL`). With `channels` each
  * bucket also counts the marketplace and the agent orders, by the one channel
- * rule of the shop day (`shopDayChannelOf`); without it the bucket has only
+ * rule of the shop day (`orderChannelOf`); without it the bucket has only
  * the fields of a reader before Plan 110 phase 2, whose objects are strict.
  */
 export function readSalesTimeline(
@@ -76,7 +76,7 @@ export function readSalesTimeline(
       amountMinor: 0,
     };
     bucket.orders += 1;
-    const channel = shopDayChannelOf(row.origin);
+    const channel = orderChannelOf(row.origin);
     if (channel !== "counter") bucket[`${channel}Orders`] += 1;
     bucket.amountMinor += row.amountMinor;
     buckets.set(key, bucket);

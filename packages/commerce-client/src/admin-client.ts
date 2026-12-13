@@ -2333,12 +2333,19 @@ export class CommerceAdminClient {
     );
   }
 
+  /**
+   * The orders of a window with the channel of each: counter, online,
+   * marketplace or agent (`channels=1`, Plan 110 phase 2). An engine before it
+   * ignores the parameter and names a marketplace or agent order `counter`.
+   */
   async readOrderTimes(
     merchantId: string,
     window: ReportWindowInput,
   ): Promise<CommerceClientResult<CommerceOrderTimesV1>> {
     return this.#read(
-      windowedReportPath(merchantId, "order-times", window),
+      windowedReportPath(merchantId, "order-times", window, {
+        channels: "1",
+      }),
       parseOrderTimes,
     );
   }
@@ -2383,11 +2390,12 @@ export class CommerceAdminClient {
     );
   }
 
+  /** The pickup queue, with the four channels as `readOrderTimes` gives them. */
   async readPickupQueue(
     merchantId: string,
   ): Promise<CommerceClientResult<CommercePickupQueueV2>> {
     return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/food-service/pickup-queue`,
+      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/food-service/pickup-queue?channels=1`,
       parsePickupQueue,
     );
   }

@@ -25,7 +25,7 @@ const commerceSalesBucketV1Schema = ReadonlyStrictObject({
   onlineOrders: NonNegativeInteger,
   /**
    * How many came from a marketplace and from an agent, by the channel rule of
-   * the shop day (`shopDayChannelOf`). Only an answer to `channels=1` has
+   * the shop day (`orderChannelOf`). Only an answer to `channels=1` has
    * them, so a reader before Plan 110 phase 2 still reads the answer; the
    * counter orders are the rest.
    */

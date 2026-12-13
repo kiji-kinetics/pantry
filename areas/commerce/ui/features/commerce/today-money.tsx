@@ -7,8 +7,8 @@ import {
 
 import {
   ButtonLink,
+  calendarDay,
   dayAfter,
-  startOfDay,
   useLatestRead,
 } from "@kiji-kinetics/ui/index";
 import {
@@ -28,11 +28,13 @@ import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import {
   PAYOUT_PROVIDER_NAMES,
-  localDay,
   readBankPayouts,
 } from "../bank-payouts/requests";
 import { readCommerceCosts } from "./requests";
+import type { ShopClock } from "./sales-day";
+import { waitForDay } from "./shop-today-read";
 import { TODAY_MESSAGES, type TodayText } from "./today-messages";
+import { useTodayShopClock } from "./today-sales";
 
 /**
  * The "Money" card of the Today page: where the sales go, and what arrives
@@ -112,8 +114,8 @@ type Arrivals = Readonly<{
   currency: string | null;
 }>;
 
-/** The money that arrives on each of the next days, from the payouts. */
-function arrivals(window: BankPayoutsWindow, dayStart: number): Arrivals {
+/** The money that arrives on each of the next days of the shop, from the payouts. */
+function arrivals(window: BankPayoutsWindow, clock: ShopClock): Arrivals {
   const byDay = new Map<string, number>();
   let currency: string | null = null;
   for (const payout of window.payouts) {
@@ -125,12 +127,15 @@ function arrivals(window: BankPayoutsWindow, dayStart: number): Arrivals {
       (byDay.get(payout.arrivalDate) ?? 0) + payout.amount.amountMinor,
     );
   }
-  const weekday = new Intl.DateTimeFormat(portalLocale(), { weekday: "short" });
+  const weekday = new Intl.DateTimeFormat(portalLocale(), {
+    weekday: "short",
+    ...(clock.timeZone === null ? {} : { timeZone: clock.timeZone }),
+  });
   let totalMinor = 0;
   const days: DayBar[] = [];
   for (let index = 0; index < DAYS; index += 1) {
-    const at = dayAfter(dayStart, index);
-    const amount = Math.max(0, byDay.get(localDay(at)) ?? 0);
+    const at = dayAfter(clock.dayStart, index, clock.timeZone);
+    const amount = Math.max(0, byDay.get(calendarDay(at, clock.timeZone)) ?? 0);
     totalMinor += amount;
     days.push({
       day: weekday.format(new Date(at)),
@@ -167,19 +172,27 @@ export function TodayMoney(
   props: Readonly<{ organisationId: string; costsHref: string }>,
 ): React.ReactNode {
   const { organisationId } = props;
-  const dayStart = React.useMemo(() => startOfDay(Date.now()), []);
+  const clock = useTodayShopClock();
   const readMargin = React.useCallback(
     () => readMarginPlan(organisationId),
     [organisationId],
   );
   const readPayouts = React.useCallback(
     (signal: AbortSignal) =>
-      readBankPayouts(
-        organisationId,
-        { from: localDay(dayStart), to: localDay(dayAfter(dayStart, DAYS)) },
-        signal,
-      ),
-    [organisationId, dayStart],
+      clock === null
+        ? waitForDay<BankPayoutsWindow>(signal)
+        : readBankPayouts(
+            organisationId,
+            {
+              from: calendarDay(clock.dayStart, clock.timeZone),
+              to: calendarDay(
+                dayAfter(clock.dayStart, DAYS, clock.timeZone),
+                clock.timeZone,
+              ),
+            },
+            signal,
+          ),
+    [organisationId, clock],
   );
   const { read: margin } = useLatestRead(readMargin);
   const { read: payouts } = useLatestRead(readPayouts);
@@ -187,7 +200,9 @@ export function TodayMoney(
   const text = messages.money;
   const costsName = workspacePageText("costs", useLanguage()).title;
   const found =
-    payouts.kind === "ready" ? arrivals(payouts.value, dayStart) : null;
+    payouts.kind === "ready" && clock !== null
+      ? arrivals(payouts.value, clock)
+      : null;
   return (
     <ChartCard
       title={text.title}

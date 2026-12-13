@@ -270,8 +270,9 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
   readOrderTimes(
     merchantId: string,
     window: FailedPaymentsWindow,
+    channels: boolean,
   ): CommerceOrderTimesV1 | undefined {
-    return this.commerceSnapshots.readOrderTimes(merchantId, window);
+    return this.commerceSnapshots.readOrderTimes(merchantId, window, channels);
   }
 
   readSalesTimeline(
@@ -331,8 +332,11 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     return this.commerceSnapshots.readSellOutReport(merchantId, query);
   }
 
-  readPickupQueue(merchantId: string): CommercePickupQueueV2 | undefined {
-    return this.commerceSnapshots.readPickupQueue(merchantId);
+  readPickupQueue(
+    merchantId: string,
+    channels: boolean,
+  ): CommercePickupQueueV2 | undefined {
+    return this.commerceSnapshots.readPickupQueue(merchantId, channels);
   }
 
   pendingDeliveries(merchantId: string): readonly CommerceDeliveryV1[] {

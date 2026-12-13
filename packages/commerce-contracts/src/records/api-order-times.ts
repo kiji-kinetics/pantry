@@ -7,6 +7,7 @@ import {
   PositiveInteger,
 } from "@kiji-kinetics/contract-schema";
 import { normalizedTextSchema, utcTimestampSchema } from "./fields.ts";
+import { orderChannelSchema } from "./order-channel.ts";
 import {
   ImmutableArray,
   ReadonlyStrictObject,
@@ -19,7 +20,8 @@ const commerceOrderTimeV1Schema = ReadonlyStrictObject({
   orderId: text,
   /** The pickup code that staff and the buyer use for this order. */
   code: text,
-  channel: Type.Union([Type.Literal("online"), Type.Literal("counter")]),
+  /** `marketplace` and `agent` only in an answer to `channels=1`. */
+  channel: orderChannelSchema,
   amount: ReadonlyStrictObject({
     amountMinor: NonNegativeInteger,
     currency: text,
@@ -55,9 +57,7 @@ const commerceOrderTimesV1Schema = ReadonlyStrictObject({
   truncated: Type.Boolean(),
   orders: ImmutableArray(commerceOrderTimeV1Schema),
 });
-export type CommerceOrderTimesV1 = Static<
-  typeof commerceOrderTimesV1Schema
->;
+export type CommerceOrderTimesV1 = Static<typeof commerceOrderTimesV1Schema>;
 
 export const parseCommerceOrderTimesV1 = wireRecordParser(
   commerceOrderTimesV1Schema,

@@ -1157,9 +1157,13 @@ Each phase ships alone and is useful alone.
      `foundation/ui/local-day.ts`. The journey is
      `workers/platform/tests/e2e/commerce-sales-shop-day.test.ts` (a shop in
      `Pacific/Auckland`, marketplace orders from the fixture; no test path makes an agent
-     order). Limit: the order times (`order-times`, the Orders page and the order queue)
-     still name a marketplace or agent order "counter"; its strict `channel` union needs
-     its own wire change.
+     order). The rest (13 December 2026, branch `plan-110-phase-2-rest`): the order
+     times (the Orders page) and the pickup queue (the order queue) take `channels=1` and
+     then name a marketplace or agent order by the same rule (`orderChannelOf` of the
+     commerce contract, one module for the four reads); the Portal names the four
+     channels, and the product mix and the Money card of Today read on the shop's day
+     (PRT-01). The journey `commerce-sales-shop-day.test.ts` reads the order times of the
+     same day.
    - A source with a draft posts only through that draft (13 December 2026): the ledger
      answers `draft_exists` to a post of it, so a late delivery of a closed day does not
      post a row that waits for a person or that a person dismissed.

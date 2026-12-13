@@ -7,13 +7,15 @@
 // zone, so the Sales today card counts the day from midnight in Auckland: the
 // sale after midnight is in today and the sale before it is in yesterday. The
 // counter counts only the Register sales, and the marketplace orders count
-// apart. The chat agent's `sales_read` of the same day gives the same counts.
+// apart. The chat agent's `sales_read` of the same day gives the same counts,
+// and the Orders page names each order of the day by the same channel rule.
 // The model answers from a script and only chooses the tool call. The
 // artifact is `output/plan-110/commerce-sales-shop-day.json`.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
   ordersByChannel,
+  parseOrderTimes,
   parseSalesTimeline,
   parseShopHoursView,
   type SalesTimeline,
@@ -162,7 +164,21 @@ it(
       new Date(dayStart - 30 * 60_000).toISOString(),
     );
 
-    // 5. The chat agent reads the same day with sales_read.
+    // 5. The Orders page names the channel of each order of the day: the
+    //    Register sales at the counter, the QR order online, and the
+    //    marketplace orders (also the cancelled one) as marketplace orders.
+    const orderTimes = await send(
+      `${base}/commerce/order-times?from=${String(dayStart)}&to=${String(dayAfter(dayStart, 1, TIME_ZONE))}`,
+      owner.session,
+      "GET",
+    );
+    expect(orderTimes.status, JSON.stringify(orderTimes.body)).toBe(200);
+    const orderChannels = channelCounts(
+      parseOrderTimes(orderTimes.body).orders,
+    );
+    expect(orderChannels).toEqual({ counter: 2, online: 1, marketplace: 3 });
+
+    // 6. The chat agent reads the same day with sales_read.
     const journey = installScriptedModel({
       SALESDAY: {
         tool: "sales_read",
@@ -190,12 +206,23 @@ it(
         afterMidnight: new Date(afterMidnight).toISOString(),
       },
       today: { channels: todayChannels, buckets: today.buckets },
+      orderTimes: { channels: orderChannels },
       yesterday: { channels: ordersByChannel(yesterday.buckets) },
       browserDay: { channels: ordersByChannel(browserDay.buckets) },
       salesRead: agentRead,
     });
   },
 );
+
+/** The count of the orders of each channel. */
+function channelCounts(
+  orders: readonly Readonly<{ channel: string }>[],
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const { channel } of orders)
+    counts[channel] = (counts[channel] ?? 0) + 1;
+  return counts;
+}
 
 /** The Today page's read of the sales timeline. */
 async function timeline(

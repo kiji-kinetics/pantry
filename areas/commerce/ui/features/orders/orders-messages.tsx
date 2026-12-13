@@ -41,10 +41,19 @@ export const ORDERS_MESSAGES = defineMessages({
       readyForBuyer: "Ready for the buyer",
       handedOver: "Handed over",
       late: (duration: string) => `${duration} late`,
-      online: "Online",
-      atCounter: "At the counter",
-      onlineLetter: "O",
-      counterLetter: "C",
+      /** Where each order was sold, and its letter in a lane. */
+      channels: {
+        counter: "At the counter",
+        online: "Online",
+        marketplace: "Marketplace",
+        agent: "Agent",
+      },
+      channelLetters: {
+        counter: "C",
+        online: "O",
+        marketplace: "M",
+        agent: "A",
+      },
       lateNote:
         "A hand-over time can include the time that the buyer took to come.",
       openOrder: "Open order",
@@ -193,10 +202,18 @@ export const ORDERS_MESSAGES = defineMessages({
       readyForBuyer: "お渡し準備完了",
       handedOver: "お渡し",
       late: (duration) => `${duration}の遅れ`,
-      online: "オンライン",
-      atCounter: "店頭",
-      onlineLetter: "オ",
-      counterLetter: "店",
+      channels: {
+        counter: "店頭",
+        online: "オンライン",
+        marketplace: "モール",
+        agent: "エージェント",
+      },
+      channelLetters: {
+        counter: "店",
+        online: "オ",
+        marketplace: "モ",
+        agent: "エ",
+      },
       lateNote:
         "お渡しの時間には、お客様が来店するまでの時間が含まれることがあります。",
       openOrder: "注文を開く",

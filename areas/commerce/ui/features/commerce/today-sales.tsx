@@ -3,6 +3,7 @@ import type { SalesTimeline } from "@kiji-kinetics/control-api";
 
 import {
   dayAfter,
+  startOfDay,
   useLatestRead,
   weekdayAndHour,
 } from "@kiji-kinetics/ui/index";
@@ -20,7 +21,7 @@ import {
 } from "@kiji-kinetics/ui/formatting";
 import { readSalesTimeline } from "../orders/requests";
 import { sameDayLastWeek, salesOfDay, type ShopClock } from "./sales-day";
-import { useShopTodaySales } from "./shop-today-read";
+import { useShopTodaySales, waitForDay } from "./shop-today-read";
 import { TODAY_MESSAGES } from "./today-messages";
 
 /**
@@ -51,18 +52,11 @@ type Read = ReturnType<typeof useLatestRead<SalesTimeline>>["read"];
 type SalesRead = Readonly<{
   /** The shop's day of the page. */
   clock: ShopClock;
+  /** True when `clock` is the shop's, or no answer can name it. */
+  settled: boolean;
   today: Read;
   before: Read;
 }>;
-
-/** A read that waits until its signal ends: the read of a day not yet known. */
-function waitForDay(signal: AbortSignal): Promise<SalesTimeline> {
-  return new Promise((_, reject) => {
-    signal.addEventListener("abort", () => reject(signal.reason), {
-      once: true,
-    });
-  });
-}
 
 const SalesReadContext = React.createContext<SalesRead | null>(null);
 
@@ -94,16 +88,33 @@ export function TodaySalesRead(
       ),
     [organisationId, clock],
   );
-  const { read: before } = useLatestRead(settled ? readBefore : waitForDay);
+  const { read: before } = useLatestRead(
+    settled ? readBefore : waitForDay<SalesTimeline>,
+  );
   const value = React.useMemo(
-    () => ({ clock, today, before }),
-    [clock, today, before],
+    () => ({ clock, settled, today, before }),
+    [clock, settled, today, before],
   );
   return (
     <SalesReadContext.Provider value={value}>
       {props.children}
     </SalesReadContext.Provider>
   );
+}
+
+/**
+ * The shop's day for a block of Today that reads its own records (the product
+ * mix, the payouts): the clock of `TodaySalesRead` once it knows the shop's
+ * zone, null before. Outside `TodaySalesRead`, the browser's day.
+ */
+export function useTodayShopClock(): ShopClock | null {
+  const read = React.useContext(SalesReadContext);
+  const browser = React.useMemo(
+    () => ({ dayStart: startOfDay(Date.now()), timeZone: null }),
+    [],
+  );
+  if (read === null) return browser;
+  return read.settled ? read.clock : null;
 }
 
 /** The zone option of `Intl` for a clock: none for the browser's. */

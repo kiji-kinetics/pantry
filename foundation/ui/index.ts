@@ -76,6 +76,7 @@ export {
 } from "./work-list";
 export {
   browserTimeZone,
+  calendarDay,
   dayAfter,
   startOfDay,
   weekdayAndHour,

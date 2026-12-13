@@ -332,7 +332,8 @@ costs only the next timed read.
   and the ready orders as tickets with their items and **Hand over** ("Ready to collect").
   A ticket shows its pickup code (`F-062` form, from
   `commercePickupCode`), its wait since the buyer placed it or the time that the buyer
-  chose ("For 15:00"), "QR order" or "Counter", "Started", and its lines with modifiers. A
+  chose ("For 15:00"), where it was sold ("QR order", "Counter", "Marketplace" or "Agent
+  order"), "Started", and its lines with modifiers. A
   late ticket has a pastel edge and a pastel label with the word "late"
   (`--pantry-state-warn`), as on the full screen, and it keeps the paper of the others. An order
   for a chosen time takes its place 15 minutes before that time. A read ends after 10 s

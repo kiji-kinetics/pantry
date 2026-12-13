@@ -286,7 +286,12 @@ another zone, the day moves to that zone and the read runs again, and the read o
 weeks before waits until the day is known. So a shop in another zone than the browser
 costs one more read of today. Sales today names the orders of each channel when an order
 is not at the counter, and the marketplace and agent orders only when there are some. The
-Organisations page reads the same day for the line of each shop.
+Organisations page reads the same day for the line of each shop. The product mix and the
+Money card read when that day is known: the mix counts the orders from the shop's midnight,
+and the Money card names the payout days on the shop's calendar. Outside the Today page
+they keep the browser's day. The Orders page names the channel of each order, a marketplace
+or an agent order apart from the counter, and its key shows the marketplace and the agent
+only when an order of the period came from one.
 
 The chat agent reads the same records: `bake_read`, `commerce_merchant_report`
 (`open_orders`, `low_stock_exposure`, `payment_failures`), `costs_read`, `sales_read` and

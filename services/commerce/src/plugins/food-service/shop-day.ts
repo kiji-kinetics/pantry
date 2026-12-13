@@ -7,9 +7,11 @@
 // ships out of Japan is an export sale (輸出免税). Every sum is an integer in
 // minor units. The read writes nothing.
 import {
-  shopDayChannelOf,
+  orderChannelOf,
+  type CommerceOrderChannel,
+} from "@kiji-kinetics/commerce-contracts/records/order-channel";
+import {
   shopDayRatePercent,
-  type CommerceShopDayChannel,
   type CommerceShopDayChargeV1,
   type CommerceShopDayDisputeV1,
   type CommerceShopDayExceptionCode,
@@ -75,20 +77,20 @@ type TenderKey = Readonly<{
 }>;
 
 type SalesKey = Readonly<{
-  channel: CommerceShopDayChannel;
+  channel: CommerceOrderChannel;
   ratePercent: CommerceShopDayRatePercent;
   export: boolean;
 }>;
 
 type ChargeKey = Readonly<{
   kind: CommerceShopDayChargeV1["kind"];
-  channel: CommerceShopDayChannel;
+  channel: CommerceOrderChannel;
   export: boolean;
 }>;
 
 type RefundKey = TenderKey &
   Readonly<{
-    channel: CommerceShopDayChannel;
+    channel: CommerceOrderChannel;
     ratePercent: CommerceShopDayRatePercent | null;
   }>;
 
@@ -202,7 +204,7 @@ export function shopDaySummary(
     refunds.add(
       {
         ...tender,
-        channel: shopDayChannelOf(order.origin.kind),
+        channel: orderChannelOf(order.origin.kind),
         ratePercent,
       },
       refund.amountMinor,
@@ -322,7 +324,7 @@ function orderDay(
       return { kind: "exception", code: "payment_kind_unknown" };
     tenders.push({ key, amount: payment.amount.amountMinor });
   }
-  const channel = shopDayChannelOf(order.origin.kind);
+  const channel = orderChannelOf(order.origin.kind);
   const taxIncluded = order.totals.taxIncluded === true;
   // An export line has no consumption tax: its tax is the foreign tax, which
   // the order gives back apart as `foreign_tax`.

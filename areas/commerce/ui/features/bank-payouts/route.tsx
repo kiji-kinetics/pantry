@@ -7,6 +7,7 @@ import type {
 
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import {
+  calendarDay,
   nowIn,
   periodWords,
   TimeLanes,
@@ -26,7 +27,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
-import { PAYOUT_PROVIDER_NAMES, localDay, readBankPayouts } from "./requests";
+import { PAYOUT_PROVIDER_NAMES, readBankPayouts } from "./requests";
 import { PAYOUT_MESSAGES, type PayoutText } from "../payouts/payout-messages";
 
 // The money from card sales that reaches the shop's bank: a bar from the first
@@ -330,7 +331,8 @@ export function BankPayoutsRoute(props: {
     (window: PeriodWindow, signal: AbortSignal) =>
       readBankPayouts(
         organisationId,
-        { from: localDay(window.from), to: localDay(window.to) },
+        // The provider gives the day at the bank, not a time.
+        { from: calendarDay(window.from), to: calendarDay(window.to) },
         signal,
       ),
     [organisationId],

@@ -129,8 +129,7 @@ function orderItem(
     tone,
     avatar: {
       tone,
-      letter:
-        order.channel === "online" ? words.onlineLetter : words.counterLetter,
+      letter: words.channelLetters[order.channel],
       // The photo of the first line's product, when it has one.
       image: order.lines[0]?.image?.url,
     },
@@ -138,7 +137,7 @@ function orderItem(
     parent: null,
     muted: order.stage === "finished" && late === 0,
     card: {
-      meta: `${order.channel === "online" ? words.online : words.atCounter} · ${formatMoneyMinor(order.amount.amountMinor, order.amount.currency)}`,
+      meta: `${words.channels[order.channel]} · ${formatMoneyMinor(order.amount.amountMinor, order.amount.currency)}`,
       steps,
       note: late > 0 && order.stage === "finished" ? words.lateNote : null,
       action: { label: words.openOrder, run: () => onOpen(order.orderId) },
@@ -219,22 +218,31 @@ function OrderTimeLanes(props: {
           <TimeLanesKey
             owners={[
               { tone: "red", letter: "!", name: words.sections.late },
-              {
-                tone: "violet",
-                letter: words.onlineLetter,
-                name: words.online,
-              },
-              {
-                tone: "violet",
-                letter: words.counterLetter,
-                name: words.atCounter,
-              },
+              ...legendChannels(orders).map((channel) => ({
+                tone: "violet" as const,
+                letter: words.channelLetters[channel],
+                name: words.channels[channel],
+              })),
             ]}
             link={null}
           />
         }
       />
     </TimeLanesFrame>
+  );
+}
+
+/**
+ * The channels of the key: online and the counter always, a marketplace or an
+ * agent only when an order of the period came from one.
+ */
+function legendChannels(
+  orders: readonly OrderTime[],
+): readonly OrderTime["channel"][] {
+  const sold = new Set(orders.map((order) => order.channel));
+  return (["online", "counter", "marketplace", "agent"] as const).filter(
+    (channel) =>
+      channel === "online" || channel === "counter" || sold.has(channel),
   );
 }
 
