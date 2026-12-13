@@ -57,7 +57,8 @@ import {
  * Each line that waits says whom Sous Chef asked and when, or why nobody
  * was asked.
  * Under the checks, **Upload a payroll file** posts the pay runs. The demo
- * shows the checks with no control that writes.
+ * shows the checks, the holder of each card and the lines that wait, with
+ * no control that writes.
  */
 
 type Text = (typeof BOOKS_MESSAGES)["en"]["statements"];
@@ -100,19 +101,15 @@ export function useStatements(
     month: string;
     /** The books changed: the close reads again. */
     onChanged: () => void;
-    /** The page writes: it reads the holders of the cards. */
-    live: boolean;
     changes: number;
   }>,
 ) {
-  const { organisationId, month, live } = props;
+  const { organisationId, month } = props;
   const [written, setWritten] = React.useState(0);
   const accountsReader = React.useCallback(
-    (signal: AbortSignal): Promise<BooksStatementAccounts | null> =>
-      live
-        ? readStatementAccounts(organisationId, signal)
-        : Promise.resolve(null),
-    [organisationId, live],
+    (signal: AbortSignal): Promise<BooksStatementAccounts> =>
+      readStatementAccounts(organisationId, signal),
+    [organisationId],
   );
   const accountsRead = useLatestRead(accountsReader, {
     reloadOn: props.changes + written,
@@ -320,7 +317,11 @@ export function StatementSide(
   );
   return (
     <span className="books-statement-side">
-      {props.live && card !== undefined ? (
+      {card === undefined ? null : !props.live ? (
+        <span className="books-muted">
+          {text.holderIs(card.holder?.name ?? null)}
+        </span>
+      ) : (
         <SelectField
           className="books-labelled"
           label={text.holder}
@@ -338,7 +339,7 @@ export function StatementSide(
               statements.run({ kind: "holder", subAccountCode: sub, userId });
           }}
         />
-      ) : null}
+      )}
       {props.live ? (
         <FileButton
           label={
@@ -666,19 +667,17 @@ function StatementLines(
       {statement.lines.length === 0 ? null : (
         <LinesGrid statement={statement} text={text} yen={yen} />
       )}
-      {props.live
-        ? waiting.map((line) => (
-            <WaitingLine
-              key={line.lineId}
-              line={line}
-              view={view}
-              statement={statement}
-              statements={statements}
-              text={text}
-              yen={yen}
-            />
-          ))
-        : null}
+      {waiting.map((line) => (
+        <WaitingLine
+          key={line.lineId}
+          line={line}
+          view={view}
+          statements={statements}
+          text={text}
+          yen={yen}
+          live={props.live}
+        />
+      ))}
     </section>
   );
 }
@@ -705,14 +704,14 @@ function LinesGrid(
     {
       id: "date",
       label: text.columns.date,
-      width: 110,
+      width: 90,
       kind: "display",
       render: cell("date", text.columns.date, (row) => dayWords(row.date)),
     },
     {
       id: "text",
       label: text.columns.text,
-      minWidth: 200,
+      minWidth: 180,
       kind: "display",
       render: cell("text", text.columns.text, (row) => row.text),
     },
@@ -721,7 +720,7 @@ function LinesGrid(
           {
             id: "out",
             label: text.columns.out,
-            width: 120,
+            width: 110,
             kind: "display" as const,
             align: "end" as const,
             render: cell(
@@ -734,7 +733,7 @@ function LinesGrid(
           {
             id: "in",
             label: text.columns.in,
-            width: 120,
+            width: 110,
             kind: "display" as const,
             align: "end" as const,
             render: cell(
@@ -763,7 +762,7 @@ function LinesGrid(
     {
       id: "balance",
       label: text.columns.balance,
-      width: 130,
+      width: 120,
       kind: "display",
       align: "end",
       render: cell(
@@ -803,10 +802,11 @@ function WaitingLine(
   props: Readonly<{
     line: BooksStatementLine;
     view: SetUpBooks;
-    statement: BooksStatementView;
     statements: Statements;
     text: Text;
     yen: (amount: number) => string;
+    /** The demo shows the line and its ask with no control. */
+    live: boolean;
   }>,
 ): React.ReactNode {
   const { line, statements, text } = props;
@@ -819,13 +819,13 @@ function WaitingLine(
       <span>
         <b>{dayWords(line.date)}</b> {line.text} ·{" "}
         {props.yen(Math.abs(line.amount))}
-        {line.ask === null ? null : (
+        {line.ask === null && line.state !== "fee" ? null : (
           <span className="books-muted books-statement-ask">
-            {askWords(line.ask, text)}
+            {line.ask === null ? text.feeNote : askWords(line.ask, text)}
           </span>
         )}
       </span>
-      {line.state === "fee" ? (
+      {!props.live ? null : line.state === "fee" ? (
         <span className="books-statement-fee">
           <input
             className="books-field books-amount-input"

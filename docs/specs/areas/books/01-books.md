@@ -635,7 +635,11 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
   <month>…** with its question in place ("A closed month never opens again."). A refused
   close says how many checks fail and that nothing changed. A closed month shows the day
   of its close, the proof as a grid and **Download the month**. The demo answers the
-  sheet with example data and shows no control that writes.
+  sheet with example data and shows no control that writes. Its shop has a bank
+  account and a card with the statements of the month that has ended: the holder of
+  the card shows as words, and each line that waits shows whom Sous Chef asked, or
+  that a KOMOJU payout waits for its fee. The page shows no tax warning there; the
+  question in Slack says what a line with no receipt means for the tax.
 - **The routes.** `GET …/books/months/<month>/close` (the checks and the entries that
   the close would post) and `POST …/books/months/<month>/close` with `safeCount` and
   `postSafeDifference`, for an admin and the owner. The answer is `closed` with the

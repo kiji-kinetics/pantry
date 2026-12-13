@@ -305,10 +305,11 @@ export const BOOKS_MESSAGES = defineMessages({
         matched: "In the books",
         at_close: "Posts at the month close",
         waiting: "No entry: waits in the journal",
-        fee: "Enter the fee of the provider's statement",
+        fee: "No entry: waits for the fee",
         open: "No entry",
       },
       fee: "Fee",
+      feeNote: "Enter the fee from the statement of the payment provider.",
       postFee: "Post",
       addReceipt: "Add a receipt",
       noReceipt: "No receipt",
@@ -316,8 +317,12 @@ export const BOOKS_MESSAGES = defineMessages({
         `Balance on ${date}: ${amount}`,
       holder: "Card holder",
       holderNone: "Nobody: ask the admins",
+      holderIs: (name: string | null) =>
+        name === null
+          ? "No card holder: Sous Chef asks the admins"
+          : `Card holder: ${name}`,
       asked: (name: string | null, date: string) =>
-        `Sous Chef asked ${name ?? "the admins"} on ${date}. With no receipt the input tax is not deducted (控除不可).`,
+        `Sous Chef asked ${name ?? "the admins"} for the receipt on ${date}.`,
       notAsked: (reason: "no_channel" | "not_sent", name: string | null) =>
         reason === "no_channel"
           ? name === null
@@ -1098,10 +1103,11 @@ export const BOOKS_MESSAGES = defineMessages({
         matched: "帳簿にあります",
         at_close: "月次締めで計上",
         waiting: "仕訳なし：仕訳帳で待っています",
-        fee: "決済会社の明細の手数料を入力",
+        fee: "仕訳なし：手数料を待っています",
         open: "仕訳なし",
       },
       fee: "手数料",
+      feeNote: "決済会社の明細にある手数料を入力してください。",
       postFee: "計上",
       addReceipt: "領収書を追加",
       noReceipt: "領収書なし",
@@ -1109,8 +1115,12 @@ export const BOOKS_MESSAGES = defineMessages({
         `${date}の残高：${amount}`,
       holder: "カードの名義人",
       holderNone: "なし：管理者に聞く",
+      holderIs: (name: string | null) =>
+        name === null
+          ? "カードの名義人なし：Sous Chef は管理者に聞きます"
+          : `カードの名義人：${name}`,
       asked: (name: string | null, date: string) =>
-        `Sous Chef が${date}に${name ?? "管理者"}に領収書をお願いしました。領収書がないと、仕入税額は控除されません（控除不可）。`,
+        `Sous Chef が${date}に${name ?? "管理者"}に領収書をお願いしました。`,
       notAsked: (reason: "no_channel" | "not_sent", name: string | null) =>
         reason === "no_channel"
           ? name === null

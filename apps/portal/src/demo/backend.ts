@@ -22,7 +22,7 @@ import { accessArea } from "./access";
 import { activityArea } from "./activity";
 import { agentsArea } from "./agents";
 import { chatArea, chatStream } from "./chat";
-import { booksArea } from "./books";
+import { booksArea, booksRoom } from "./books";
 import { cafeArea } from "./cafe";
 import { commerceArea } from "./commerce";
 import { devicesArea } from "./devices";
@@ -226,5 +226,10 @@ export function installDemoBackend(): void {
         })
       : Response.json(body, { status });
   };
-  installRooms((path) => workflowRoom(path, participant) ?? demoRoom(path));
+  installRooms(
+    (path) =>
+      workflowRoom(path, participant) ??
+      booksRoom(path, participant) ??
+      demoRoom(path),
+  );
 }
