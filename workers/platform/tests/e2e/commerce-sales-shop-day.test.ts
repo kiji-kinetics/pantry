@@ -39,7 +39,8 @@ import {
 } from "./scripted-agent-support";
 
 const TIME_ZONE = "Pacific/Auckland";
-const OPEN = { closed: false, opensAtMinute: 7 * 60, closesAtMinute: 17 * 60 };
+// Open all day, so the QR order is taken at any hour of the run.
+const OPEN = { closed: false, opensAtMinute: 0, closesAtMinute: 24 * 60 };
 
 it(
   "counts the sales of the shop's day from midnight in the shop's zone, with the marketplace orders apart, on the Today page and in sales_read",
