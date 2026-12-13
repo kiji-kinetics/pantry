@@ -15,7 +15,10 @@ import {
   roleMayConfigure,
   roleMayOperate,
 } from "@kiji-kinetics/tenancy/data/control-plane";
-import { requireLiveMember } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
+import {
+  readMemberRecord,
+  requireLiveMember,
+} from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
 import type { ToolEffect } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import {
   LEDGER_DOCUMENT_BYTE_LIMIT,
@@ -23,7 +26,11 @@ import {
   type LedgerEntry,
   type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
-import { BOOKS_RECEIPT_CONTENT_TYPES } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import {
+  BOOKS_BILL_PAY_LIMIT,
+  BOOKS_RECEIPT_CONTENT_TYPES,
+  BOOKS_SMALL_AMOUNT_LIMIT,
+} from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type {
   BooksMonthCloseCheck,
   BooksMonthCloseResult,
@@ -43,6 +50,11 @@ import { readBooksMonthPackSummary } from "../../month-pack";
 import { readMonthStock } from "../../month-stock";
 import { closeMonth } from "../../month-close";
 import {
+  readOpenStatementLines,
+  readStatement,
+  stageLineExpense,
+} from "../../statements";
+import {
   listWaitingDrafts,
   searchBooksDocuments,
   stageMessageDraft,
@@ -53,6 +65,7 @@ import {
   type BooksToolServices,
   type LedgerDraftProposeRequest,
   type LedgerEntryReverseRequest,
+  type LedgerBillPayRequest,
   type LedgerFixedEntryRequest,
   type LedgerMonthCloseRequest,
   type LedgerReadRequest,
@@ -61,8 +74,11 @@ import {
   type LedgerReceiptLimitRequest,
 } from "./services";
 import { parseBooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
+import { readLinesAskedOf, readReceiptAsks } from "../../data/receipt-asks";
+import { cardHolderCandidates } from "../../receipt-ask";
 import type { BooksScope } from "../../ledger-scope";
 import {
+  adminOnly,
   readBooksAsAdmin,
   scopeOf,
   settingsView,
@@ -110,6 +126,14 @@ export function booksToolServices(
           request,
         ),
     ),
+    proposeBillPay: withToolContext(turn)(
+      (context: SessionToolContext, request: LedgerBillPayRequest) =>
+        proposeBillPayForEmbeddedHarness(
+          context,
+          stageConfigurationDraft,
+          request,
+        ),
+    ),
     proposeFixedEntry: withToolContext(turn)(
       (context: SessionToolContext, request: LedgerFixedEntryRequest) =>
         proposeFixedEntryForEmbeddedHarness(
@@ -129,6 +153,8 @@ function readLedgerForEmbeddedHarness(
   context: SessionToolContext,
   request: LedgerReadRequest,
 ): Promise<unknown> {
+  if (request.view === "open_lines")
+    return readOpenLines(context, scopeOf(context));
   return readBooksAsAdmin(
     context,
     "read the books",
@@ -224,6 +250,13 @@ async function readLedgerView(
           }),
         ),
       };
+    case "statement":
+      return valueOf(
+        await readStatement(scope, {
+          subAccountCode: request.subAccountCode,
+          month: request.month,
+        }),
+      );
     case "drafts":
       return {
         drafts: valueOf(await listWaitingDrafts(scope)).map((draft) => ({
@@ -239,6 +272,71 @@ async function readLedgerView(
         })),
       };
   }
+}
+
+/**
+ * The bank and card lines with no entry. An admin and the owner read each
+ * one, under the label of the books, with whom Sous Chef asked for its
+ * receipt. An operator reads only the lines that Sous Chef asked them
+ * about, under the label of their own conversation: Sous Chef told them
+ * these lines already.
+ */
+async function readOpenLines(
+  context: SessionToolContext,
+  scope: BooksScope,
+): Promise<unknown> {
+  const refused = () =>
+    new BooksRequestError(adminOnly("read the books", "Nothing was read"));
+  const asker = await requireLiveMember(
+    context,
+    (each) => roleMayOperate(each.role),
+    refused,
+  );
+  const admin = roleMayConfigure(asker.role);
+  return readMemberRecord(context, {
+    source: admin ? "books_ledger" : "ingress",
+    recordId: "books",
+    mayRead: (member) =>
+      admin ? roleMayConfigure(member.role) : roleMayOperate(member.role),
+    refusal: refused,
+    read: async (member) => {
+      const open = valueOf(await readOpenStatementLines(scope));
+      const [asks, members] = await Promise.all([
+        readReceiptAsks(
+          scope.db,
+          scope.organisationId,
+          open.map((line) => line.lineId),
+        ),
+        cardHolderCandidates(scope),
+      ]);
+      const lines = admin
+        ? open
+        : open.filter(
+            (line) => asks.get(line.lineId)?.askedUserId === member.userId,
+          );
+      return {
+        lines: lines.map((line) => {
+          const ask = asks.get(line.lineId);
+          return {
+            lineId: line.lineId,
+            account: `${line.accountCode}/${line.subAccountCode}`,
+            date: line.date,
+            text: line.text,
+            amount: line.amount,
+            matchedAmount: line.matchedAmount,
+            draftId: line.draftId,
+            askedOf:
+              ask === undefined
+                ? null
+                : ask.askedUserId === null
+                  ? "the admins and the owner"
+                  : (members.find((each) => each.userId === ask.askedUserId)
+                      ?.displayName ?? "a member"),
+          };
+        }),
+      };
+    },
+  });
 }
 
 /** An entry with the fields the agent needs. */
@@ -394,6 +492,66 @@ async function proposePayoutsPostForEmbeddedHarness(
   );
 }
 
+/**
+ * The payment of open bills of one supplier on a card, for an admin or the
+ * owner who asked: the bills must be open now, and the card shows the
+ * supplier and the total.
+ */
+async function proposeBillPayForEmbeddedHarness(
+  context: SessionToolContext,
+  stageConfigurationDraft: StageConfigurationDraft,
+  request: LedgerBillPayRequest,
+): Promise<unknown> {
+  await settingsView(context, "pay bills of a supplier");
+  const open = valueOf(
+    await readOpenItems(scopeOf(context), {
+      subAccountCode: request.subAccountCode,
+      date: request.bookDate,
+    }),
+  );
+  const bills = open.items.filter(
+    (item) =>
+      item.side === "credit" &&
+      item.subAccountCode === request.subAccountCode &&
+      (request.bills === null ||
+        request.bills.some(
+          (bill) =>
+            bill.entryId === item.entryId && bill.lineNo === item.lineNo,
+        )),
+  );
+  if (
+    bills.length === 0 ||
+    (request.bills !== null && bills.length !== request.bills.length)
+  )
+    throw new BooksRequestError(
+      "The supplier has no such open bill on that date: a bill is paid already, or the books do not have it. Nothing changed. Read ledger_read view open_items for the open bills.",
+    );
+  if (bills.length > BOOKS_BILL_PAY_LIMIT)
+    throw new BooksRequestError(
+      `One payment pays at most ${BOOKS_BILL_PAY_LIMIT} bills. Nothing changed. Name the bills of this payment.`,
+    );
+  const staging = await beginProposalStaging(context, "Books bill payment", {
+    portalChat: true,
+  });
+  return stageConfigurationDraft(
+    staging,
+    {
+      family: "books_bill_pay",
+      payment: {
+        ...request,
+        bills: bills.map((bill) => ({
+          entryId: bill.entryId,
+          lineNo: bill.lineNo,
+        })),
+        supplierName:
+          bills[0]!.counterparty.slice(0, 120) || request.subAccountCode,
+        total: bills.reduce((sum, bill) => sum + bill.openAmount, 0),
+      },
+    },
+    {},
+  );
+}
+
 /** A new fixed entry on a card, for an admin or the owner who asked. */
 async function proposeFixedEntryForEmbeddedHarness(
   context: SessionToolContext,
@@ -509,6 +667,43 @@ async function proposeDraftForEmbeddedHarness(
     refusal: (decision) =>
       `The expense may not go into the books: ${decision}. Nothing changed. Tell the person.`,
     run: async () => {
+      if (request.statementLineId !== null) {
+        const scope = scopeOf(context);
+        // An operator stages only a line that Sous Chef asked them about.
+        if (
+          !roleMayConfigure(member.role) &&
+          !(
+            await readLinesAskedOf(
+              scope.db,
+              scope.organisationId,
+              member.userId,
+            )
+          ).has(request.statementLineId)
+        )
+          throw new BooksRequestError(
+            "Sous Chef did not ask the person who asked about this bank or card line, so the expense cannot go on it. Nothing changed. Read ledger_read view open_lines for the lines that the person was asked about.",
+          );
+        const onLine = await stageLineExpense(scope, {
+          agentFor: member.userId,
+          lineId: request.statementLineId,
+          memo: request.memo,
+          counterparty: request.counterparty,
+          lines: request.lines,
+          file,
+        });
+        if (!onLine.ok)
+          throw new BooksRequestError(
+            onLine.error.code === "statement_amount_differs"
+              ? "The lines of the expense do not add up to the amount of the bank or card line. Nothing changed. Give lines whose amounts add up to the line's amount."
+              : onLine.error.code === "statement_line_not_waiting"
+                ? "The bank or card line has no row that waits: an entry proves it already, or a person decided its row. Nothing changed. Tell the person."
+                : `The books refused the expense: ${onLine.error.code}. Nothing changed. Tell the person.`,
+          );
+        return {
+          receiptId: `books_${request.statementLineId}`,
+          result: `The expense of ${yen(total)} waits on the Books page on the row of the bank or card line (row ${onLine.value.draftId})${file === null ? ` with no receipt: when an admin confirms it, its input tax is not deducted (控除不可), except 少額特例 under ${yen(BOOKS_SMALL_AMOUNT_LIMIT)}` : ", with its receipt"}. An admin or the owner checks it and confirms it; then the line matches its entry. Tell the person.`,
+        };
+      }
       const staged = await stageMessageDraft(scopeOf(context), {
         member: {
           userId: member.userId,
@@ -632,7 +827,9 @@ function checkWords(check: BooksMonthCloseCheck): string {
       return "現金 (金庫) in the books is not the count of the safe. The person counts again, or posts the difference to 現金過不足 (postSafeDifference true).";
     case "bank":
     case "cards":
-      return "";
+      return check.expected === null
+        ? `${check.account?.nameEn ?? "A bank account or a card"} has no statement for the month: an admin uploads it on the Close sheet.`
+        : `${check.account?.nameEn ?? "An account"} in the books is not the balance of its statement on ${dates}.`;
   }
 }
 

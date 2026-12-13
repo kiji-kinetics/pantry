@@ -94,6 +94,31 @@ export const LEDGER_ROUTES = {
     path: "/periods/:month/fixed-entries",
     access: "books:write",
   },
+  set_statement_account: {
+    method: "POST",
+    path: "/statement-accounts",
+    access: "books:write",
+  },
+  list_statement_accounts: {
+    method: "GET",
+    path: "/statement-accounts",
+    access: "books:read",
+  },
+  add_statement_lines: {
+    method: "POST",
+    path: "/statement-lines",
+    access: "books:write",
+  },
+  list_statement_lines: {
+    method: "GET",
+    path: "/statement-lines",
+    access: "books:read",
+  },
+  link_statement_match: {
+    method: "POST",
+    path: "/statement-matches",
+    access: "books:write",
+  },
   create_draft: { method: "POST", path: "/drafts", access: "books:write" },
   list_drafts: { method: "GET", path: "/drafts", access: "books:read" },
   read_draft: {

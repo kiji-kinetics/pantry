@@ -73,7 +73,11 @@ export async function prepareTransientReceiptRead(
     : { ok: true, value: { read, modelUsage: result.value.modelUsage } };
 }
 
-/** The member's Organisation and its model route are as they were. */
+/**
+ * The member (or the mailbox agent of a bill from the Inbox), the
+ * Organisation and its model route are as they were. The mailbox agent's
+ * own record was checked when its read took the assignment.
+ */
 async function reauthorizeReceiptRead(
   env: Env,
   input: Readonly<{
@@ -86,7 +90,8 @@ async function reauthorizeReceiptRead(
     error: { code: "books_receipt_read_authority_changed" },
   };
   const authority = input.requestAuthority;
-  if (authority.kind !== "control") return changed;
+  if (authority.kind !== "control" && authority.kind !== "agent_mailbox")
+    return changed;
   const organisationId = parseOrganisationId(authority.organisationId);
   if (!organisationId.ok) return changed;
   const scope = await OrganisationExecutionScope.resolve(
@@ -98,7 +103,8 @@ async function reauthorizeReceiptRead(
     db: scope.value.database,
     organisationId: scope.value.organisationId,
   });
-  if (revision !== authority.membershipRevision) return changed;
+  if (authority.kind === "control" && revision !== authority.membershipRevision)
+    return changed;
   const route = await resolveOrganisationModelRouteAtScope({
     env,
     scope: scope.value,

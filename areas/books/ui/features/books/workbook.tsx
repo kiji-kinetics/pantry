@@ -36,6 +36,7 @@ import { AssetsSheet } from "./assets-sheet";
 import { CloseSheet } from "./close-sheet";
 import { BOOKS_MESSAGES } from "./books-messages";
 import {
+  accountLabel,
   currentMonth,
   failureText,
   isStaleRefusal,
@@ -238,17 +239,19 @@ export function Workbook(
   const room = useBooksRoom({
     organisationId,
     surface,
-    place: { month, sheet },
+    place: { month, sheet, account: sheet === "accounts" ? account : null },
     editing:
       draft === null
         ? null
         : draft.entryId === null
           ? "new"
           : `entry:${draft.entryId}`,
-    go: (nextMonth, nextSheet) => {
-      if (months.includes(nextMonth)) setMonth(nextMonth);
-      const next = sheetOf(nextSheet);
+    go: (place) => {
+      if (months.includes(place.month)) setMonth(place.month);
+      const next = sheetOf(place.sheet);
       if (next !== undefined) setSheet(next);
+      // The ledger of an account opens on the Accounts sheet only.
+      if (place.sheet === "accounts") setAccount(place.account);
     },
     read: (shown) => {
       if (shown) setChanges((count) => count + 1);
@@ -501,7 +504,11 @@ export function Workbook(
         keep,
       );
   };
-  const decide = (row: WaitingRow, kind: "confirm" | "dismiss") => {
+  const decide = (
+    row: WaitingRow,
+    kind: "confirm" | "dismiss",
+    supplierChecked = false,
+  ) => {
     const { draftId, version } = row.draft;
     const keep = (current: Typed): Typed => ({
       ...current,
@@ -536,7 +543,12 @@ export function Workbook(
       {
         kind: "confirm",
         draftId,
-        request: { version, ...ready, ...(lots === undefined ? {} : { lots }) },
+        request: {
+          version,
+          ...ready,
+          ...(lots === undefined ? {} : { lots }),
+          ...(supplierChecked ? { supplierChecked } : {}),
+        },
       },
       changeTarget(row.current),
       messages.journal.confirmed,
@@ -667,6 +679,7 @@ export function Workbook(
         <BooksPeople
           room={room}
           sheetLabel={(each) => text[sheetOf(each) ?? "journal"]}
+          accountLabel={(code) => accountLabel(view, code)}
         />
         <SheetHistoryButtons
           canUndo={!busy && history.canUndo}
@@ -880,7 +893,7 @@ export function Workbook(
               (current) => current,
             );
           }}
-          confirmWaiting={(row) => decide(row, "confirm")}
+          confirmWaiting={(row, checked) => decide(row, "confirm", checked)}
           dismissWaiting={(row) => decide(row, "dismiss")}
           showDocument={(documentId, draftId) =>
             setBand({ kind: "document", documentId, draftId })

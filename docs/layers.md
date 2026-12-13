@@ -151,7 +151,8 @@ import each of its files. A module with no line for one of these has none.
 
 ## foundation/conversation
 
-- Folders: 13
+- Folders: 14
+  - `foundation/conversation/`
   - `foundation/conversation/actors/`
   - `foundation/conversation/actors/case/`
   - `foundation/conversation/actors/connector/`
@@ -196,7 +197,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/books/server/data/`
   - `areas/books/ui/features/books/`
 - Packages: `areas/books`, `packages/ledger-client`, `packages/ledger-contracts`, `services/ledger`
-- Tables (2): `books_binding`, `books_year_facts`
+- Tables (4): `books_binding`, `books_card_holder`, `books_receipt_ask`, `books_year_facts`
 
 ## areas/books/contract
 

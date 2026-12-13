@@ -30,7 +30,12 @@ import {
   subAccountLabel,
   type SetUpBooks,
 } from "./books-format";
-import { wholeYen } from "./entry-draft";
+import { accountName, wholeYen } from "./entry-draft";
+import {
+  StatementDetail,
+  StatementSide,
+  useStatements,
+} from "./statements-panel";
 import { closeMonth, monthPackPath, readMonthClose } from "./requests";
 
 /*
@@ -65,7 +70,15 @@ export function CloseSheet(
     (signal: AbortSignal) => readMonthClose(organisationId, month, signal),
     [organisationId, month],
   );
-  const read = useLatestRead(reader, { reloadOn: props.changes });
+  // The statements change the books from this sheet too: read again.
+  const [written, setWritten] = React.useState(0);
+  const read = useLatestRead(reader, { reloadOn: props.changes + written });
+  const statements = useStatements({
+    organisationId,
+    month,
+    onChanged: () => setWritten((count) => count + 1),
+    changes: props.changes,
+  });
   const [count, setCount] = React.useState("");
   const [postDifference, setPostDifference] = React.useState(false);
   const [answer, setAnswer] = React.useState<Readonly<{
@@ -134,13 +147,17 @@ export function CloseSheet(
       <ul className="books-checks">
         {close.checks.map((check) => (
           <CheckRow
-            key={check.code}
+            key={`${check.code}:${check.account?.subAccountCode ?? ""}`}
             state={
               check.code === "safe"
                 ? safeState(counted, close.safeBalance, postDifference)
                 : check.state
             }
-            title={text.titles[check.code]}
+            title={
+              check.account === null
+                ? text.titles[check.code]
+                : text.statementTitle(accountName(check.account))
+            }
             detail={checkDetail(check, {
               text,
               yen,
@@ -166,11 +183,35 @@ export function CloseSheet(
                 <Button variant="link" onClick={props.showJournal}>
                   {text.showJournal}
                 </Button>
+              ) : check.code === "bank" || check.code === "cards" ? (
+                <StatementSide
+                  check={check}
+                  statements={statements}
+                  live={props.live}
+                />
               ) : null
             }
           />
         ))}
       </ul>
+      <StatementDetail
+        organisationId={organisationId}
+        view={view}
+        month={month}
+        statements={statements}
+        banks={close.checks.flatMap((check) =>
+          check.code === "bank" && check.account !== null
+            ? [
+                {
+                  subAccountCode: check.account.subAccountCode,
+                  name: accountName(check.account),
+                },
+              ]
+            : [],
+        )}
+        live={props.live}
+        changes={props.changes + written}
+      />
       {differs ? (
         <label className="books-close-difference">
           <Switch
@@ -330,9 +371,34 @@ function checkDetail(
       );
     }
     case "bank":
-    case "cards":
-      return text.statementTodo;
+    case "cards": {
+      const day = first === undefined ? "" : dayWords(first);
+      if (check.account === null) return text.statementNone(check.code);
+      if (check.expected === null)
+        return text.statementTodo(
+          monthWords(check.dates[0]?.slice(0, 7) ?? ""),
+        );
+      return check.state === "ok"
+        ? text.statementOk(yen(check.expected), day)
+        : text.statementFail(yen(check.books ?? 0), yen(check.expected), day);
+    }
   }
+}
+
+type KeyedPost = BooksMonthClosePost & Readonly<{ key: string }>;
+
+/**
+ * The posts of the close, each with the key of its cells for the other
+ * people (Plan 111): its kind and its place among the posts of that kind.
+ * A key carries no memo and no amount.
+ */
+function keyedPosts(posts: readonly BooksMonthClosePost[]): KeyedPost[] {
+  const seen = new Map<string, number>();
+  return posts.map((post) => {
+    const place = (seen.get(post.kind) ?? 0) + 1;
+    seen.set(post.kind, place);
+    return { ...post, key: `close-post:${post.kind}:${place}` };
+  });
 }
 
 function PostsGrid(
@@ -343,7 +409,8 @@ function PostsGrid(
   }>,
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).close;
-  const columns: CrmColumn<BooksMonthClosePost>[] = [
+  const rows = keyedPosts(props.posts);
+  const columns: CrmColumn<KeyedPost>[] = [
     {
       id: "date",
       label: text.columns.date,
@@ -355,6 +422,8 @@ function PostsGrid(
           "date",
           text.columns.date,
           dayWords(row.bookDate),
+          "start",
+          `${row.key}:date`,
         ),
     },
     {
@@ -363,7 +432,14 @@ function PostsGrid(
       minWidth: 240,
       kind: "display",
       render: (row, index) =>
-        readonlySheetCell(index, "entry", text.columns.entry, row.memo),
+        readonlySheetCell(
+          index,
+          "entry",
+          text.columns.entry,
+          row.memo,
+          "start",
+          `${row.key}:entry`,
+        ),
     },
     {
       id: "amount",
@@ -378,6 +454,7 @@ function PostsGrid(
           text.columns.amount,
           row.amount === null ? text.atClose : props.yen(row.amount),
           "end",
+          `${row.key}:amount`,
         ),
     },
   ];
@@ -388,8 +465,8 @@ function PostsGrid(
         <SheetGrid
           label={props.title}
           className="books-grid"
-          rows={[...props.posts]}
-          rowId={(row) => `${row.kind}:${row.bookDate}:${row.memo}`}
+          rows={rows}
+          rowId={(row) => row.key}
           rowLabel={(row) => row.memo}
           columns={columns}
           hideCalculations
@@ -417,6 +494,8 @@ function ClosedMonth(
     row.subAccountCode === null
       ? accountLabel(view, row.accountCode)
       : `${accountLabel(view, row.accountCode)} · ${subAccountLabel(view.accounts, row.accountCode, row.subAccountCode)}`;
+  const keyOf = (row: Proof) =>
+    `close-proof:${row.accountCode}:${row.subAccountCode ?? ""}`;
   const columns: CrmColumn<Proof>[] = [
     {
       id: "account",
@@ -429,6 +508,8 @@ function ClosedMonth(
           "account",
           text.proofColumns.account,
           accountOf(row),
+          "start",
+          `${keyOf(row)}:account`,
         ),
     },
     {
@@ -444,6 +525,7 @@ function ClosedMonth(
           text.proofColumns.amount,
           money(view, row.balance),
           "end",
+          `${keyOf(row)}:amount`,
         ),
     },
     {
@@ -457,6 +539,8 @@ function ClosedMonth(
           "basis",
           text.proofColumns.basis,
           text.basis[row.basis] ?? row.basis,
+          "start",
+          `${keyOf(row)}:basis`,
         ),
     },
   ];
@@ -479,7 +563,7 @@ function ClosedMonth(
             label={text.proofTitle}
             className="books-grid"
             rows={[...rows]}
-            rowId={(row) => `${row.accountCode}/${row.subAccountCode ?? ""}`}
+            rowId={keyOf}
             rowLabel={accountOf}
             columns={columns}
             hideCalculations

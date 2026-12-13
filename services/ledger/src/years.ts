@@ -1,4 +1,4 @@
-// The business years of the books (Plan 113 phase 2; migration step 9). A
+// The business years of the books (Plan 113 phase 2; migration step 10). A
 // year with no row is open. This module is the owner of the state of a year
 // (year.machine.ts): the close writes one row with the proof, one time, and
 // the row never changes. What keeps a year open is read each time: the

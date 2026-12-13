@@ -268,16 +268,14 @@ export function AssetsSheet(
       "cost",
       text.columns.cost,
       (row) => row.cost,
-      true,
-      AMOUNT_WIDTH,
+      { balance: true, width: AMOUNT_WIDTH },
     ),
     amountColumn<BooksAssetRow>(
       view,
       "opening",
       text.columns.opening,
       (row) => row.writeOff?.openingBookValue ?? null,
-      true,
-      AMOUNT_WIDTH,
+      { balance: true, width: AMOUNT_WIDTH },
     ),
     sheetColumn<BooksAssetRow>(
       "writeOff",
@@ -297,8 +295,7 @@ export function AssetsSheet(
       "closing",
       text.columns.closing,
       (row) => row.writeOff?.closingBookValue ?? null,
-      true,
-      AMOUNT_WIDTH,
+      { balance: true, width: AMOUNT_WIDTH },
     ),
     sheetColumn<BooksAssetRow>(
       "state",

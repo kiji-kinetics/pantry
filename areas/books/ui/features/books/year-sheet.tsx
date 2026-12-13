@@ -448,13 +448,9 @@ function EquityGrid(
       (row) => accountLabel(view, row.accountCode),
       { minWidth: 220 },
     ),
-    amountColumn<Equity>(
-      view,
-      "opening",
-      names.opening,
-      (row) => row.opening,
-      true,
-    ),
+    amountColumn<Equity>(view, "opening", names.opening, (row) => row.opening, {
+      balance: true,
+    }),
     amountColumn<Equity>(view, "change", names.change, (row) => row.change),
     amountColumn<Equity>(
       view,
@@ -462,13 +458,9 @@ function EquityGrid(
       names.netIncome,
       (row) => row.netIncome,
     ),
-    amountColumn<Equity>(
-      view,
-      "closing",
-      names.closing,
-      (row) => row.closing,
-      true,
-    ),
+    amountColumn<Equity>(view, "closing", names.closing, (row) => row.closing, {
+      balance: true,
+    }),
   ];
   return (
     <section className="books-close-posts" aria-label={text.equity}>

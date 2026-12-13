@@ -19,20 +19,27 @@ import type {
   LedgerDraft,
   LedgerEntry,
   LedgerLineInput,
+  LedgerOpenItem,
   LedgerOpenItemList,
 } from "@kiji-kinetics/ledger-contracts";
 import {
   BOOKS_PAYABLES_ACCOUNT,
   BOOKS_SUPPLIER_PREFIX,
+  BOOKS_TRANSFER_FEE_LIMIT,
   booksBillSubAccount,
   type BooksBillLot,
   type BooksBillLots,
+  type BooksBillPayRequest,
   type BooksBillRequest,
   type BooksSupplier,
   type BooksSupplierList,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
-import { purchaseInvoiceState } from "./invoice-state";
+import { postManualEntry } from "./books";
+import {
+  withPurchaseInvoiceStates,
+  withTransitionLimit,
+} from "./invoice-state";
 import {
   boundLedger,
   ensureSubAccount,
@@ -189,36 +196,32 @@ export async function supplierPayable(
 }
 
 /**
+/**
  * The lines of a bill with the invoice state of each purchase line on the
- * bill's date: 適格 with the supplier's T-number, else 少額特例 under
- * ¥10,000 with tax for the whole bill, else 経過措置 by the date. A line
- * that already names a state keeps it.
+ * bill's date (`withPurchaseInvoiceStates`, with its paper), up to the yearly
+ * limit of 経過措置 for the supplier (`withTransitionLimit`). A line that
+ * already names a state keeps it.
  */
-export function withBillInvoiceStates(
+export async function billLinesWithInvoiceStates(
+  ledger: LedgerClient,
+  booksId: string,
   state: SetUpState,
   bill: Readonly<{
     bookDate: string;
+    counterparty: string | null;
     registrationNumber: string | null;
     lines: readonly LedgerLineInput[];
   }>,
-): LedgerLineInput[] {
-  const total = bill.lines
-    .filter((line) => line.side === "debit")
-    .reduce((sum, line) => sum + line.amount, 0);
-  const invoiceState = purchaseInvoiceState(state.invoiceStates, {
+): Promise<BooksResult<LedgerLineInput[]>> {
+  return withTransitionLimit(ledger, booksId, state, {
     bookDate: bill.bookDate,
-    total,
-    registrationNumber: bill.registrationNumber,
-    hasPaper: true,
-  });
-  return bill.lines.map((line) => {
-    if (line.invoiceState !== undefined || invoiceState === null) return line;
-    const account = state.accounts.find(
-      (each) => each.code === line.accountCode,
-    );
-    const code = line.taxCategory ?? account?.defaultTaxCategory;
-    const category = state.taxCategories.find((each) => each.code === code);
-    return category?.group === "purchase" ? { ...line, invoiceState } : line;
+    counterparty: bill.counterparty,
+    lines: withPurchaseInvoiceStates(state, {
+      bookDate: bill.bookDate,
+      registrationNumber: bill.registrationNumber,
+      hasPaper: true,
+      lines: bill.lines,
+    }),
   });
 }
 
@@ -249,14 +252,16 @@ export async function postBill(
   const payable = await supplierPayable(ledger, booksId, state, supplier.value);
   if (!payable.ok) return payable;
   const total = request.lines.reduce((sum, line) => sum + line.amount, 0);
-  const lines = withBillInvoiceStates(state, {
+  const lines = await billLinesWithInvoiceStates(ledger, booksId, state, {
     bookDate: request.bookDate,
+    counterparty: payable.value.counterparty,
     registrationNumber: payable.value.registrationNumber,
     lines: [
       ...request.lines.map((line) => ({ ...line, side: "debit" as const })),
       { ...payable.value.line, side: "credit", amount: total },
     ],
   });
+  if (!lines.ok) return lines;
   const posted = fromLedger(
     await ledger.post(booksId, {
       bookDate: request.bookDate,
@@ -267,7 +272,7 @@ export async function postBill(
         ? {}
         : { registrationNumber: payable.value.registrationNumber }),
       actor: personActor(input.userId),
-      lines,
+      lines: lines.value,
     }),
   );
   if (!posted.ok || request.lots === undefined) return posted;
@@ -357,4 +362,170 @@ export async function readOpenItems(
       ...(query.date === undefined ? {} : { date: query.date }),
     }),
   );
+}
+
+/**
+ * The debit lines of a payment of a supplier's bills: 買掛金 of the supplier
+ * for the bills that it pays, and the transfer fee (振込手数料) when it has
+ * one. The 買掛金 line is the first line, which clears each bill.
+ */
+export function billPaymentLines(
+  subAccountCode: string,
+  payment: Readonly<{ paid: number; bills: number; fee: number }>,
+): LedgerLineInput[] {
+  return [
+    {
+      accountCode: BOOKS_PAYABLES_ACCOUNT,
+      subAccountCode,
+      side: "debit",
+      amount: payment.paid,
+      memo: `買掛金の支払 ${payment.bills}件`,
+    },
+    ...(payment.fee === 0
+      ? []
+      : [
+          {
+            accountCode: "fees",
+            side: "debit" as const,
+            amount: payment.fee,
+            memo: "振込手数料",
+          },
+        ]),
+  ];
+}
+
+/** The 現金 and 普通預金 lines that a payment can come from. */
+const PAID_FROM = {
+  drawer: { accountCode: "cash", subAccountCode: "drawer" },
+  safe: { accountCode: "cash", subAccountCode: "safe" },
+} as const;
+
+/**
+ * **Pay** (Plan 110 phase 3): pays open bills of one supplier in full, from
+ * the drawer, the safe or a bank account, with a transfer fee from a bank.
+ * One entry posts, keyed by the request, and its 買掛金 line clears each
+ * bill, so the open amount of each goes to 0. A bank line of the payment on
+ * a statement later matches this entry (rule 1 of `statement-match.ts`)
+ * and posts nothing.
+ */
+export async function payBills(
+  scope: BooksScope,
+  input: Readonly<{
+    userId: string;
+    requestKey: string;
+    request: BooksBillPayRequest;
+  }>,
+): Promise<BooksResult<LedgerEntry>> {
+  const { request } = input;
+  const invalid = {
+    ok: false as const,
+    error: { code: "books_request_invalid", status: 422 },
+  };
+  if (
+    request.fee > BOOKS_TRANSFER_FEE_LIMIT ||
+    (request.fee > 0 && request.paidFrom.kind !== "bank")
+  )
+    return invalid;
+  const bound = await boundLedger(scope);
+  if (!bound.ok) return bound;
+  const { ledger, booksId } = bound.value;
+  // A repeat of the request answers its entry: the bills are paid by now.
+  const earlier = await ledger.listEntries(booksId, {
+    sourceKind: "manual",
+    sourceId: input.requestKey,
+  });
+  if (!earlier.ok) return fromLedger(earlier);
+  const first = earlier.value.entries[0];
+  if (first !== undefined) return { ok: true, value: first };
+  const [read, open] = await Promise.all([
+    ledger.readBooks(booksId),
+    ledger.listOpenItems(booksId, {
+      accountCode: BOOKS_PAYABLES_ACCOUNT,
+      subAccountCode: request.subAccountCode,
+      date: request.bookDate,
+    }),
+  ]);
+  if (!read.ok) return fromLedger(read);
+  if (!open.ok) return fromLedger(open);
+  if (read.value.state !== "set_up")
+    return { ok: false, error: { code: "books_not_set_up", status: 409 } };
+  const paying: LedgerOpenItem[] = [];
+  for (const bill of request.bills) {
+    const item = open.value.items.find(
+      (each) =>
+        each.entryId === bill.entryId &&
+        each.lineNo === bill.lineNo &&
+        each.side === "credit" &&
+        each.subAccountCode === request.subAccountCode,
+    );
+    if (item === undefined)
+      return { ok: false, error: { code: "books_bill_not_open", status: 409 } };
+    paying.push(item);
+  }
+  const paidFrom = paidFromLine(read.value, request.paidFrom);
+  if (paidFrom === null) return invalid;
+  const paid = paying.reduce((sum, bill) => sum + bill.openAmount, 0);
+  const payables = read.value.accounts.find(
+    (each) => each.code === BOOKS_PAYABLES_ACCOUNT,
+  );
+  const name =
+    payables?.subAccounts.find((sub) => sub.code === request.subAccountCode)
+      ?.nameJa ?? request.subAccountCode;
+  return postManualEntry(scope, {
+    userId: input.userId,
+    requestKey: input.requestKey,
+    request: {
+      bookDate: request.bookDate,
+      memo: `${request.paidFrom.kind === "bank" ? "振込" : "支払"} ${name}`,
+      lines: [
+        ...billPaymentLines(request.subAccountCode, {
+          paid,
+          bills: paying.length,
+          fee: request.fee,
+        }),
+        { ...paidFrom, side: "credit", amount: paid + request.fee },
+      ],
+      clears: paying.map((bill) => ({
+        entryId: bill.entryId,
+        lineNo: bill.lineNo,
+        amount: bill.openAmount,
+      })),
+    },
+  });
+}
+
+/**
+ * The line that the money of a payment leaves: 現金 (レジ), 現金 (金庫), or
+ * 普通預金 of the named bank account, else of the shop's one bank account.
+ * Null when the books have no such account.
+ */
+function paidFromLine(
+  state: SetUpState,
+  paidFrom: BooksBillPayRequest["paidFrom"],
+): Readonly<{ accountCode: string; subAccountCode?: string }> | null {
+  if (paidFrom.kind !== "bank") {
+    const line = PAID_FROM[paidFrom.kind];
+    const cash = state.accounts.find((each) => each.code === line.accountCode);
+    return cash?.subAccounts.some((sub) => sub.code === line.subAccountCode)
+      ? line
+      : null;
+  }
+  const deposits = state.accounts.find(
+    (each) => each.code === "ordinary_deposits",
+  );
+  if (deposits === undefined) return null;
+  const banks = deposits.subAccounts.filter(
+    (sub) => sub.role === "bank_account",
+  );
+  const bank =
+    paidFrom.subAccountCode === undefined
+      ? banks.length <= 1
+        ? banks[0]
+        : undefined
+      : banks.find((sub) => sub.code === paidFrom.subAccountCode);
+  if (paidFrom.subAccountCode !== undefined && bank === undefined) return null;
+  if (bank === undefined && banks.length > 1) return null;
+  return bank === undefined
+    ? { accountCode: deposits.code }
+    : { accountCode: deposits.code, subAccountCode: bank.code };
 }

@@ -15,6 +15,7 @@ import { LEDGER_CLEARING_TABLE } from "./clearing.ts";
 import { LEDGER_DRAFT_TABLE } from "./drafts.ts";
 import { LEDGER_FIXED_ASSET_TABLE } from "./fixed-assets.ts";
 import { LEDGER_FIXED_ENTRY_TABLES } from "./fixed-entries.ts";
+import { LEDGER_STATEMENT_TABLES } from "./statements.ts";
 import {
   dropImmutableTriggers,
   immutableTriggers,
@@ -124,12 +125,23 @@ ALTER TABLE ledger_period ADD COLUMN proof TEXT;`);
     },
   },
   {
+    // The statements (Plan 110 phase 7, part 2): the accounts with
+    // statements, each statement line one time (a unique index), the files
+    // that the books read, and the matches of a line to its entries. New
+    // tables need no backfill.
+    version: 9,
+    name: "statements",
+    run(sql) {
+      sql.exec(LEDGER_STATEMENT_TABLES);
+    },
+  },
+  {
     // The year end (Plan 113 phase 2): the fixed assets with the terms of
     // their write-off, and the closed business years with their proof. The
     // terms of an asset never change; only its retirement writes its
     // state, one time. A year row comes with the close and never changes.
     // New tables need no backfill.
-    version: 9,
+    version: 10,
     name: "year_end",
     run(sql) {
       sql.exec(LEDGER_FIXED_ASSET_TABLE);

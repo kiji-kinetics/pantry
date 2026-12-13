@@ -110,6 +110,18 @@ const CHANGES: Readonly<
     isRecord(value) && typeof value.posted === "number" && value.posted > 0
       ? null
       : undefined,
+  // A statement changes no balance; its lines show on the Close sheet of
+  // the month of the file, and an account on each month.
+  setStatementAccount: () => null,
+  addStatementLines: (value) =>
+    isRecord(value) &&
+    isRecord(value.import) &&
+    typeof value.import.month === "string" &&
+    typeof value.added === "number" &&
+    value.added > 0
+      ? value.import.month
+      : undefined,
+  linkStatementMatch: () => null,
   // A fixed entry changes no month until it posts; the page lists them.
   addFixedEntry: () => null,
   endFixedEntry: () => null,

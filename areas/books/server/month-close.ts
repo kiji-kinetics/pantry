@@ -9,14 +9,18 @@
 //   2. the checks, read inside the lock: the opening entry, the shop days of
 //      the month (Commerce, through the port `booksShopDays`), the closed
 //      days with no entry, the rows that wait, 現金 (レジ) against the next
-//      float of the last close, 現金 (金庫) against the admin's count. The
-//      bank and the cards are "not checked yet" until part 2;
+//      float of the last close, 現金 (金庫) against the admin's count, each
+//      bank account against the closing balance of its statement and each
+//      card against its statement on its closing day (part 2). A missing
+//      statement is not checked yet; a difference fails with both figures;
 //   3. a check that fails: stop_close. Nothing is posted, because the
 //      checks run on the plan of the entries before any post;
 //   4. else the entries of the close: each closed day with no entry, the
 //      payouts, the fixed entries, the month-end stock and the difference of
-//      the safe; then finish_close with the proof, where the engine checks
-//      each figure against its books and empties 現金過不足.
+//      the safe; the lines of the statements that the fixed entries prove
+//      match them; then finish_close with the proof, where the engine checks
+//      each figure (the statements' too) against its books and empties
+//      現金過不足.
 // A post that fails leaves the month closing, and the next close goes on:
 // each entry has its source, so a repeat posts nothing twice. A finish that
 // the engine refuses stops the close; the entries of the close that posted
@@ -29,7 +33,6 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import {
   LEDGER_FIXED_ASSET_SOURCE,
   LEDGER_FIXED_ENTRY_SOURCE,
@@ -40,7 +43,9 @@ import {
   ledgerLocalDate,
   ledgerMonthStart,
   ledgerNextMonth,
+  ledgerPreviousMonth,
   type LedgerCloseProof,
+  type LedgerStatementAccount,
   type LedgerLineInput,
   type LedgerPeriodRead,
 } from "@kiji-kinetics/ledger-contracts";
@@ -59,9 +64,9 @@ import { DAY_CLOSE_SOURCE, closedDayLines, postMissingDay } from "./day-close";
 import { postMonthFixedEntries } from "./fixed-entries";
 import {
   UNAVAILABLE,
-  boundLedger,
   failure,
   personActor,
+  postableLines,
   sourceIdsOfMonth,
   type BooksFailure,
   type BooksResult,
@@ -75,7 +80,8 @@ import {
   postMonthPayouts,
   readMonthPayouts,
 } from "./payouts";
-import { setUpState, type SetUpState } from "./receipts";
+import { bindSetUpBooks, type SetUpBooks } from "./receipts";
+import { matchMonthStatements, readStatementAccounts } from "./statements";
 
 /** The shop days of a month, as Commerce keeps them. */
 type BooksShopDays = Readonly<{
@@ -130,11 +136,7 @@ const COMMERCE_UNAVAILABLE: BooksFailure = {
 
 type CloseScope = BooksScope & Readonly<{ env: Env }>;
 
-type Bound = Readonly<{
-  ledger: LedgerClient;
-  booksId: string;
-  state: SetUpState;
-}>;
+type Bound = SetUpBooks;
 
 /** What the close posts, beside its view. */
 type ClosePlan = Readonly<{
@@ -150,7 +152,7 @@ export async function readMonthClose(
   scope: CloseScope,
   input: Readonly<{ month: string; now: number }>,
 ): Promise<BooksResult<BooksMonthCloseView>> {
-  const bound = await bind(scope);
+  const bound = await bindSetUpBooks(scope);
   if (!bound.ok) return bound;
   const plan = await planClose(scope, bound.value, input, null);
   return plan.ok ? { ok: true, value: plan.value.view } : plan;
@@ -170,7 +172,7 @@ export async function closeMonth(
     request: BooksMonthCloseRequest;
   }>,
 ): Promise<BooksResult<BooksMonthCloseResult>> {
-  const bound = await bind(scope);
+  const bound = await bindSetUpBooks(scope);
   if (!bound.ok) return bound;
   const { ledger, booksId } = bound.value;
   const { month } = input;
@@ -229,15 +231,6 @@ export async function closeMonth(
     : closed;
 }
 
-async function bind(scope: BooksScope): Promise<BooksResult<Bound>> {
-  const bound = await boundLedger(scope);
-  if (!bound.ok) return bound;
-  const { ledger, booksId } = bound.value;
-  const state = await setUpState(ledger, booksId);
-  if (!state.ok) return state;
-  return { ok: true, value: { ledger, booksId, state: state.value } };
-}
-
 /** Posts the entries of the close, each under its own source. */
 async function postCloseEntries(
   scope: CloseScope,
@@ -274,6 +267,9 @@ async function postCloseEntries(
     now: input.now,
   });
   if (!stock.ok) return stock;
+  // The bank lines of the fixed entries match the entries that posted now.
+  const matched = await matchMonthStatements(scope, { userId, month });
+  if (!matched.ok) return matched;
   if (plan.safeDifference !== 0) {
     const amount = Math.abs(plan.safeDifference);
     const short = plan.safeDifference < 0;
@@ -373,6 +369,7 @@ async function planClose(
       count: null,
       books: null,
       expected: null,
+      account: null,
       ...facts,
     });
 
@@ -445,6 +442,9 @@ async function planClose(
   const payoutsWaiting = payouts.value.pending.filter(
     (each) => !payoutPostsItself(each.entry),
   ).length;
+  for (const { entry } of payouts.value.pending)
+    if (payoutPostsItself(entry))
+      planned.push(...(postableLines(entry.lines) ?? []));
   for (const { payout } of payouts.value.pending)
     posts.push({
       kind: "payout",
@@ -463,6 +463,7 @@ async function planClose(
     const due = ledgerFixedEntryPlan(each, month);
     const source = ledgerFixedEntrySource(each.fixedEntryId, month);
     if (due === undefined || fixedIds.has(source.id)) continue;
+    planned.push(...due.lines);
     posts.push({
       kind: "fixed_entry",
       bookDate: due.bookDate,
@@ -560,9 +561,21 @@ async function planClose(
       amount: Math.abs(overShort),
     });
 
-  // The statements come with part 2.
-  check("bank", "todo");
-  check("cards", "todo");
+  // Each bank account and card against its statement.
+  const statements = await statementChecks(bound, {
+    month,
+    after,
+    single: (kind) =>
+      facts.value.statementAccounts.filter((each) => each.kind === kind)
+        .length === 1,
+    accounts: facts.value.statementAccounts,
+  });
+  if (!statements.ok) return statements;
+  for (const kind of ["bank", "cards"] as const) {
+    const rows = statements.value.checks.filter((each) => each.code === kind);
+    if (rows.length === 0) check(kind, "todo");
+    else checks.push(...rows);
+  }
 
   const proof: LedgerCloseProof = {
     balances: [
@@ -572,6 +585,7 @@ async function planClose(
       ...(count === null
         ? []
         : [{ ...SAFE, balance: count, basis: "counted" }]),
+      ...statements.value.figures,
     ],
     checks: checks.map((each) => ({
       code: each.code,
@@ -621,9 +635,12 @@ async function readFacts(scope: CloseScope, bound: Bound, month: string) {
   if (!drafts.ok) return { ok: false as const, error: failure(drafts) };
   const periods = await ledger.listPeriods(booksId);
   if (!periods.ok) return { ok: false as const, error: failure(periods) };
+  const statementAccounts = await readStatementAccounts(ledger, booksId);
+  if (!statementAccounts.ok) return statementAccounts;
   return {
     ok: true as const,
     value: {
+      statementAccounts: statementAccounts.value,
       closes: days.value?.closes ?? [],
       openSalesDates: days.value?.openSalesDates ?? [],
       dayIds,
@@ -671,9 +688,140 @@ function debitTotal(
     .reduce((sum, line) => sum + line.amount, 0);
 }
 
+/**
+ * The check of each bank account and card against its statement of the
+ * month, and the figures of the proof: a bank account at the month end (the
+ * whole of 普通預金 when the shop has one bank account, so that a line with
+ * no sub-account counts), a card on its closing day. A month with no file
+ * of an account is not checked yet.
+ */
+async function statementChecks(
+  bound: Bound,
+  input: Readonly<{
+    month: string;
+    after: (account: string, sub: string | null) => number;
+    single: (kind: "bank" | "card") => boolean;
+    accounts: readonly LedgerStatementAccount[];
+  }>,
+): Promise<
+  BooksResult<
+    Readonly<{
+      checks: BooksMonthCloseCheck[];
+      figures: LedgerCloseProof["balances"][number][];
+    }>
+  >
+> {
+  const { ledger, booksId, state } = bound;
+  const checks: BooksMonthCloseCheck[] = [];
+  const figures: LedgerCloseProof["balances"][number][] = [];
+  for (const account of input.accounts) {
+    const statement = await ledger.listStatementLines(booksId, {
+      accountCode: account.accountCode,
+      subAccountCode: account.subAccountCode,
+      month: input.month,
+    });
+    if (!statement.ok) return { ok: false, error: failure(statement) };
+    const to = statement.value.to!;
+    const sub =
+      account.kind === "bank" && input.single("bank")
+        ? null
+        : account.subAccountCode;
+    // A card owes on the credit side; its books figure is what it owes.
+    const books =
+      account.kind === "bank"
+        ? input.after(account.accountCode, sub)
+        : -(await balanceOn(bound, { ...account, date: to }));
+    if (Number.isNaN(books))
+      return { ok: false, error: { code: "books_unavailable", status: 503 } };
+    const expected =
+      statement.value.imports.length === 0
+        ? null
+        : statement.value.closingBalance;
+    const named = state.accounts
+      .find((each) => each.code === account.accountCode)
+      ?.subAccounts.find((each) => each.code === account.subAccountCode);
+    checks.push({
+      code: account.kind === "bank" ? "bank" : "cards",
+      state: expected === null ? "todo" : expected === books ? "ok" : "fail",
+      dates: [to],
+      month: null,
+      count: statement.value.lines.length,
+      books,
+      expected,
+      account: {
+        subAccountCode: account.subAccountCode,
+        nameJa: named?.nameJa ?? account.subAccountCode,
+        nameEn: named?.nameEn ?? account.subAccountCode,
+      },
+    });
+    if (expected !== null && expected === books)
+      figures.push(
+        account.kind === "bank"
+          ? {
+              accountCode: account.accountCode,
+              subAccountCode: sub,
+              balance: expected,
+              basis: "statement",
+            }
+          : {
+              accountCode: account.accountCode,
+              subAccountCode: account.subAccountCode,
+              balance: -expected,
+              basis: "statement",
+              date: to,
+            },
+      );
+  }
+  return { ok: true, value: { checks, figures } };
+}
+
+/**
+ * The balance of a sub-account on the debit side at the end of a day of a
+ * month: its balance at the end of the month before, and its lines of the
+ * month to that day. NaN when the engine does not answer.
+ */
+async function balanceOn(
+  bound: Bound,
+  input: Readonly<{
+    accountCode: string;
+    subAccountCode: string;
+    date: string;
+  }>,
+): Promise<number> {
+  const { ledger, booksId, state } = bound;
+  const month = input.date.slice(0, 7);
+  const before = ledgerPreviousMonth(month);
+  let balance = 0;
+  if (before >= state.books.firstMonth) {
+    const period = await ledger.readPeriod(booksId, before);
+    if (!period.ok) return Number.NaN;
+    balance = balances(period.value)(input.accountCode, input.subAccountCode);
+  }
+  let cursor: string | undefined;
+  do {
+    const page = await ledger.listEntries(booksId, {
+      month,
+      accountCode: input.accountCode,
+      ...(cursor === undefined ? {} : { cursor }),
+    });
+    if (!page.ok) return Number.NaN;
+    for (const entry of page.value.entries)
+      if (entry.bookDate <= input.date)
+        for (const line of entry.lines)
+          if (
+            line.accountCode === input.accountCode &&
+            line.subAccountCode === input.subAccountCode
+          )
+            balance += line.side === "debit" ? line.amount : -line.amount;
+    cursor = page.value.nextCursor ?? undefined;
+  } while (cursor !== undefined);
+  return balance;
+}
+
 /** The facts of a check in a few words, for the proof that the month keeps. */
 function checkDetail(check: BooksMonthCloseCheck): string {
   return [
+    check.account === null ? null : `account ${check.account.subAccountCode}`,
     check.dates.length === 0 ? null : `dates ${check.dates.join(", ")}`,
     check.month === null ? null : `month ${check.month}`,
     check.count === null ? null : `count ${check.count}`,

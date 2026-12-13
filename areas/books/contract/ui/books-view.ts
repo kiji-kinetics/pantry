@@ -3,6 +3,7 @@
 import { Type, type Static } from "typebox";
 
 import {
+  NonNegativeInteger,
   PositiveInteger,
   StrictObject,
   recordParser,
@@ -42,7 +43,13 @@ export const BOOKS_SMALL_AMOUNT_LIMIT = 10_000;
  *   printed tax was not read; `amounts`, a printed tax that does not fit the
  *   amount of its rate, or lines that do not sum to the total; `date`, a date
  *   after today or more than 60 days before it; `duplicate`, another live
- *   entry or row that waits with the same shop, date and total.
+ *   entry or row that waits with the same shop, date and total;
+ *   `registration_digit`, a T-number that no earlier entry has and that
+ *   fails the check digit of a corporate number; `registration_new`, a
+ *   T-number that no earlier entry of the shop has; `registration_changed`,
+ *   a T-number of a shop whose earlier entries have another one;
+ *   `registration_missing`, no T-number for a shop whose earlier entries
+ *   have one.
  * - `day_close`, a closed day of the shop that Books does not post by itself
  *   (phase 2): `rate`, a sale that is not at 8% or 10%; `refund_rate`, a
  *   refund of an order with several rates; `charge`, a service fee, a tip or
@@ -53,17 +60,31 @@ export const BOOKS_SMALL_AMOUNT_LIMIT = 10_000;
  *   the books; `dispute_lost`, a chargeback that the shop lost, whose loss
  *   account a person chooses; `capture_placed`, a payment with no order that
  *   staff made into an order by hand, whose money a person places;
- *   `balance`, debits that do not equal the credits; `month_closed`, a month
+ *   `opening_float`, the first day in the books, whose drawer started with
+ *   a float that is not the 現金 (レジ) of the books; `balance`, debits that do not equal the credits; `month_closed`, a month
  *   that is closed; `posting`, another refusal of the ledger engine.
  * - `payout`, a payout of a payment provider (phase 3): `payout_type`, an
  *   entry type that Books does not know, whose account a person chooses;
  *   `balance`, sums of the entries that do not add up to the payout;
  *   `currency`, `month_closed` and `posting` as for a day.
+ * - `statement`, a line of a bank or card statement that no entry proves
+ *   (phase 7): a person adds its receipt or answers "No receipt";
+ *   `provider_fee`, a payout of KOMOJU or GMO, whose fee the admin enters
+ *   from the provider's statement.
  */
 const BOOKS_REASONS = {
   receipt: {
     lead: "Sous Chef read the receipt.",
-    checks: ["tax", "amounts", "date", "duplicate"],
+    checks: [
+      "tax",
+      "amounts",
+      "date",
+      "duplicate",
+      "registration_digit",
+      "registration_new",
+      "registration_changed",
+      "registration_missing",
+    ],
   },
   day_close: {
     lead: "Pantry did not post the closed day.",
@@ -78,6 +99,7 @@ const BOOKS_REASONS = {
       "currency",
       "dispute_lost",
       "capture_placed",
+      "opening_float",
       "balance",
       "month_closed",
       "posting",
@@ -87,6 +109,10 @@ const BOOKS_REASONS = {
     lead: "Pantry did not post the payout.",
     checks: ["payout_type", "balance", "currency", "month_closed", "posting"],
   },
+  statement: {
+    lead: "The statement line has no entry.",
+    checks: ["provider_fee"],
+  },
 } as const;
 
 type BooksReasonKind = keyof typeof BOOKS_REASONS;
@@ -95,6 +121,7 @@ type BooksReasonCheck<Kind extends BooksReasonKind> =
 export type BooksReceiptCheck = BooksReasonCheck<"receipt">;
 export type BooksDayCloseCheck = BooksReasonCheck<"day_close">;
 export type BooksPayoutCheck = BooksReasonCheck<"payout">;
+export type BooksStatementCheck = BooksReasonCheck<"statement">;
 
 /** A reason as the page reads it: its kind and its failed checks. */
 type BooksReason = {
@@ -117,7 +144,7 @@ export function booksReason<Kind extends BooksReasonKind>(
 
 /** The kind and the failed checks of a reason, or null for a person's words. */
 export function readBooksReason(reason: string): BooksReason | null {
-  for (const kind of ["receipt", "day_close", "payout"] as const) {
+  for (const kind of ["receipt", "day_close", "payout", "statement"] as const) {
     const { lead, checks } = BOOKS_REASONS[kind];
     if (!reason.startsWith(lead)) continue;
     const match = CHECK_LIST.exec(reason.slice(lead.length));
@@ -129,6 +156,44 @@ export function readBooksReason(reason: string): BooksReason | null {
     return { kind, checks: failed } as BooksReason;
   }
   return null;
+}
+
+/**
+ * A bill from the Inbox whose mail sender no person linked to the supplier
+ * that the bill names (Plan 110 phase 3): the reason of its row starts with
+ * this clause and the sender's address, and a later reason of the row, such
+ * as the one of the read, comes after it. The confirm of such a row needs
+ * the person's check of the supplier (`supplierChecked`).
+ */
+const UNLINKED_SENDER =
+  /^The sender (\S{1,80}) is not linked to the supplier\.(?: (.*))?$/su;
+/** The longest address that the clause keeps; a longer one ends in "…". */
+const UNLINKED_SENDER_ADDRESS_LIMIT = 80;
+
+/** The reason of a row whose mail sender is not linked to its supplier. */
+export function unlinkedSenderReason(address: string, reason = ""): string {
+  const shown =
+    address.length > UNLINKED_SENDER_ADDRESS_LIMIT
+      ? `${address.slice(0, UNLINKED_SENDER_ADDRESS_LIMIT - 1)}…`
+      : address;
+  const clause = `The sender ${shown} is not linked to the supplier.`;
+  return reason === "" ? clause : `${clause} ${reason}`;
+}
+
+/** The unlinked sender of a reason and the rest of the reason, or null. */
+export function readUnlinkedSender(
+  reason: string,
+): Readonly<{ sender: string; rest: string }> | null {
+  const match = UNLINKED_SENDER.exec(reason);
+  return match === null ? null : { sender: match[1]!, rest: match[2] ?? "" };
+}
+
+/** A new reason of a row that keeps the unlinked sender of its old reason. */
+export function keepUnlinkedSender(previous: string, reason: string): string {
+  const unlinked = readUnlinkedSender(previous);
+  return unlinked === null
+    ? reason
+    : unlinkedSenderReason(unlinked.sender, reason);
 }
 
 const receiptPostLimitSchema = Type.Integer({
@@ -332,6 +397,52 @@ export const parseBooksManualEntryRequest = recordParser(
   "books.manual_entry",
 );
 
+/** The most bills that one payment clears: the clears of a manual entry. */
+export const BOOKS_BILL_PAY_LIMIT = 20;
+/** A transfer fee (振込手数料) is at most this much. */
+export const BOOKS_TRANSFER_FEE_LIMIT = 1_000;
+
+/**
+ * Where the money of a payment came from: the drawer (現金 (レジ)), the safe
+ * (現金 (金庫)) or a bank account (普通預金 and its sub-account; none for the
+ * shop's one account).
+ */
+const booksPaidFromSchema = Type.Union([
+  StrictObject({ kind: Type.Literal("drawer") }),
+  StrictObject({ kind: Type.Literal("safe") }),
+  StrictObject({
+    kind: Type.Literal("bank"),
+    subAccountCode: Type.Optional(ledgerCodeSchema),
+  }),
+]);
+export type BooksPaidFrom = Static<typeof booksPaidFromSchema>;
+
+/**
+ * **Pay** on the Accounts sheet (Plan 110 phase 3): the payment of open bills
+ * of one supplier, each in full, with the date and a transfer fee of a bank
+ * payment. It posts one entry whose 買掛金 line clears each bill.
+ */
+const booksBillPayRequestSchema = StrictObject({
+  bookDate: ledgerDateSchema,
+  /** The supplier's sub-account of 買掛金 (`supplier-<id>`). */
+  subAccountCode: ledgerCodeSchema,
+  bills: Type.Array(
+    StrictObject({
+      entryId: textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+      lineNo: PositiveInteger,
+    }),
+    { minItems: 1, maxItems: BOOKS_BILL_PAY_LIMIT },
+  ),
+  paidFrom: booksPaidFromSchema,
+  /** The transfer fee (振込手数料) in yen; only from a bank account. */
+  fee: NonNegativeInteger,
+});
+export type BooksBillPayRequest = Static<typeof booksBillPayRequestSchema>;
+export const parseBooksBillPayRequest = recordParser(
+  booksBillPayRequestSchema,
+  "books.bill_pay",
+);
+
 const booksReverseRequestSchema = StrictObject({
   memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
 });
@@ -409,6 +520,12 @@ const booksDraftConfirmRequestSchema = StrictObject({
   counterparty: Type.Optional(ledgerCounterpartySchema),
   lines: linesSchema,
   lots: Type.Optional(booksBillLotsSchema),
+  /**
+   * The person checked the supplier of a bill whose mail sender is not
+   * linked to it (`readUnlinkedSender` of the row's reason). Such a row
+   * posts only with it.
+   */
+  supplierChecked: Type.Optional(Type.Literal(true)),
 });
 export type BooksDraftConfirmRequest = Static<
   typeof booksDraftConfirmRequestSchema
@@ -445,9 +562,13 @@ const booksPaidBySchema = Type.Union([
   Type.Literal("me"),
 ]);
 
-/** Who paid, with the supplier of a bill on account. */
+/**
+ * Who paid, with the supplier of a bill on account, and the card when the
+ * shop has more than one (its sub-account of 未払金).
+ */
 export type BooksPayer =
-  | Readonly<{ paidBy: Exclude<BooksPaidBy, "on_account"> }>
+  | Readonly<{ paidBy: "drawer" | "me" }>
+  | Readonly<{ paidBy: "card"; cardCode?: string }>
   | Readonly<{ paidBy: "on_account"; supplierId: string }>;
 
 /**
@@ -553,6 +674,15 @@ const booksNoReceiptRequestSchema = StrictObject({
   accountCode: ledgerCodeSchema,
   taxCategory: Type.Optional(ledgerCodeSchema),
   paidBy: booksPaidBySchema,
+  /** The card of the shop when it has more than one (its sub-account of 未払金). */
+  cardCode: Type.Optional(ledgerCodeSchema),
+  /**
+   * The bank or card line that the expense pays (phase 7): the expense
+   * posts as the line's row, with the line's amount, and matches it.
+   */
+  statementLineId: Type.Optional(
+    textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+  ),
 });
 export type BooksNoReceiptRequest = Static<typeof booksNoReceiptRequestSchema>;
 export const parseBooksNoReceiptRequest = recordParser(

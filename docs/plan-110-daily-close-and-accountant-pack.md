@@ -149,9 +149,12 @@ The owner's decisions of 10 December 2026:
 
 **Suppliers, documents and stock**
 
-- Pantry keeps no email and no attachment of the Inbox. The mailbox agent reads an
-  attachment live from Gmail and refuses a PDF as "not textual"
-  (`areas/inbox/server/actors/email-harness-tools.ts`).
+- Pantry keeps no email and no attachment of the Inbox, with one exception since phase
+  3: the books keep a bill that a supplier sent, as the law needs (電子帳簿保存法,
+  電子取引). The mailbox agent reads an attachment live from Gmail and refuses a PDF as
+  "not textual" (`areas/inbox/server/actors/email-harness-tools.ts`); its tool
+  `stage_supplier_bill` gives a bill of a linked supplier, or of a known supplier that
+  the bill names, to the books, which keep the file in the engine's bucket.
 - Attachments in R2 `ARCHIVE` have the sources Slack and Portal only, with the retention
   class `session`. The daily collection deletes each object that nothing reaches and that
   is older than one day (FND-05).
@@ -1191,7 +1194,13 @@ Each phase ships alone and is useful alone.
      of the new day. The first close starts from a float of 0, so the cash step of
      slice 3 asks for the float of the first day (built: `openingFloat`). That float
      must be in the opening entry of the books as 現金 (レジ): the day's entry moves the
-     drawer from the opening float to the next float.
+     drawer from the opening float to the next float. Built: the first day that the books
+     post compares the balance of 現金 (レジ) before it (the engine's 補助元帳,
+     `read_account_ledger` with `subAccountCode`) with its opening float; a difference
+     waits (`opening_float`) with a line for the person to place. A day is the first only
+     when the shop has no close before it since the first month of the books (a Commerce
+     read, for a day before which the books hold no day): a day closed before the books
+     existed starts them, and the month close posts it.
 
 3. **Purchases, payouts and stock.** The supplier T-number and the invoice state by date,
    invoices from the Inbox as documents (電子取引) that a person confirms, the lot cost
@@ -1224,7 +1233,8 @@ Each phase ships alone and is useful alone.
      leaflet of the 令和8年度 reform (`invoice-review/pdf/0026004-099-01-1.pdf`): 80% to
      R8.9, 70% to R10.9, 50% to R12.9, 30% to R13.9, then 0%. The same reform limits the
      measure to ¥100M a year of purchases from one supplier with no T-number, from the
-     tax periods that start on or after 1 October 2026; Books does not count it.
+     tax periods that start on or after 1 October 2026; Books counts it since the
+     rest of phase 3 (below).
 
    Built, slice 2 "Payouts and fees" (13 December 2026, branch
    `plan-110-phase-3-payouts`, not released): the commerce engine reads every entry of a
@@ -1273,12 +1283,64 @@ Each phase ships alone and is useful alone.
    Kitchen knows at the post, since Kitchen keeps no cost history; an entry by hand to a
    stock account in a month stays until the take-out of the next month.
 
-   Left of phase 3: the bills of the Inbox as documents that a person confirms; the read
-   of a bill photo by Sous Chef (a bill on account starts no read); a payment that clears
-   a bill from the page (the route takes `clears`, the page sends none yet) and the open
-   amount on the Accounts sheet; KOMOJU and GMO payouts; the ¥100M limit of 経過措置; the
-   settle of an open Costs page after a lot cost from a bill (the page shows it at its
-   next read).
+   Built, the rest of phase 3 (13 December 2026, branch `plan-110-phase-3-rest`, not
+   released): bills from the Inbox, the read of a bill photo, Pay, and the ¥100M limit.
+   - **Bills from the Inbox** (電子取引). The mailbox agent has the tool
+     `stage_supplier_bill` (message and attachment ids). For a sender that the Inbox
+     binds to a supplier, the Inbox reads the file live from Gmail and gives it to Books
+     through the port `booksInboxBills` (`areas/books/contract/server/inbox-bills.ts`),
+     which the Worker wires. Books keeps the file as a document of the kind `bill` and
+     stages one row that waits, on account with the supplier; the source of the row is
+     `inbox_bill` with the SHA-256 of the mailbox, the message and the attachment, so a
+     second delivery or turn adds no row, and the same file in another mail is the same
+     document and adds no row either. A file over 10 MB, or one that is not a PDF or an
+     image, stays out with the reason. The
+     mailbox's content reaches the books only when the label of the mailbox lets the
+     owner and the admins read it. A bill never posts by itself. The stage runs inside
+     the turn that the mailbox already runs: no cron, alarm, poll or queue.
+   - **The read of a bill photo.** Add a receipt with `on_account` and an image bill
+     from the Inbox start the one-time read (the one-time read now also runs for the
+     mailbox agent, with the accepted execution of its own assignment). The read fills
+     the date and the lines; the supplier and its T-number stay those of the Supplier
+     Directory, and the row waits for a person. An image bill of the Inbox gets the
+     read only when the Organisation's model route has a review in
+     `GMAIL_MODEL_REVIEWS`. A PDF waits for a person.
+   - **Pay.** The Accounts sheet lists the bills to pay: the open amount of 買掛金 of
+     each supplier and each open bill. **Pay** (one bill) and **Pay all** (a supplier)
+     post one entry (`POST …/books/bills/pay`) from the drawer, the safe or a bank
+     account, with the date and a transfer fee from a bank; its 買掛金 line clears each
+     bill. A bank line of the payment matches the entry later (rule 1 of the statement
+     match) and posts nothing; the journey proves it. The agent proposes the same
+     payment on a card (`books_bill_pay`, new capability `books.bills.pay`, with its
+     backfill).
+   - **The ¥100M limit of 経過措置** (`withTransitionLimit` of `invoice-state.ts`): the
+     purchases with 経過措置 from one seller (the counterparty) in the business year of
+     the books count up to the row of the rule table for the tax period (¥1B from
+     October 2024, ¥100M from October 2026); the part of a bill over it is 控除不可, and a
+     line that crosses it splits.
+   - **A known supplier from an unknown sender** (14 December 2026, the second commit
+     of the branch). For a sender with no link, the agent gives the supplier that the
+     bill names (its T-number or its name; the agent sees no supplier id), and Books
+     finds the one supplier of the Supplier Directory with that T-number, else that
+     name (full-width forms, case and spaces do not count). The bill waits as a row of
+     that supplier whose reason starts "The sender <address> is not linked to the
+     supplier." (the page shows it in English or Japanese, and the read of a photo keeps
+     it). The confirm of such a row needs the person's check of the supplier (a box on
+     the row, `supplierChecked`); without it, Books answers `books_supplier_unchecked`
+     and posts nothing. A bill that names no known supplier, or a name that two
+     suppliers share, stages nothing, and the agent hears why. A sender whose
+     verification cannot be read stages nothing.
+   - The journey is `workers/platform/tests/e2e/books-purchases.test.ts`
+     (`output/plan-110/purchases.json`). It holds proof item 3 except the payouts and
+     the stock, which have their own journeys.
+   - An open Costs page does not settle after a lot cost from a bill: the Costs room of
+     Kitchen (Plan 111) has presence and its shared draft, but no `changed` frame for a
+     saved cost, so the page shows the cost at its next read. This plan builds no such
+     frame.
+
+   Left of phase 3: KOMOJU and GMO payouts; the read of a PDF bill (it waits for a file
+   part in Pi or a renderer of PDF pages); the settle of an open Costs page after a lot
+   cost from a bill (it needs a `changed` frame of Kitchen's Costs room).
 
 4. **The accountant pack.** The CSV module with the plain journal, the pack with its waste
    list, the archive download by month, the delete rule of ORG-01, `books_month_export`.
@@ -1337,7 +1399,15 @@ Each phase ships alone and is useful alone.
    and `timeZone` in the books state); the export digest is now `ledger.export.v3`, because
    each entry has the new field. The Books page says when a month has more than 5,000
    entries (`entriesTruncated`). The proof is the extended
-   `workers/platform/tests/e2e/books-receipt-read.test.ts`.
+   `workers/platform/tests/e2e/books-receipt-read.test.ts`. The T-number check (owner,
+   13 December 2026, after the real-model run posted five blurry receipts with a wrong or
+   missing T-number): a read T-number that no earlier live entry has waits for a person,
+   as `registration_digit` (the check digit of a corporate number fails),
+   `registration_changed` (the shop's earlier entries have another one) or
+   `registration_new`; a confirmed one is known from then on. A receipt with no T-number
+   waits as `registration_missing` when the shop's earlier entries have one (owner, the same
+   day: four of the five blurry posts had no T-number read). No call to the registry of
+   the National Tax Agency (a later decision).
    **Review fixes (2026-12-11).** A review of phases 1 to 5 found nine faults, now fixed. An
    edit of an entry is one engine call (`correct_entry`): a refused replacement leaves the
    entry live, and its documents carry over. A `jp` sole proprietor's 事業主借 and 事業主貸
@@ -1413,9 +1483,64 @@ Each phase ships alone and is useful alone.
      later month. A row of a closed day that a person set aside is planned as a day to
      post; the post then writes nothing, and the proof stops the close if a figure
      differs. The agent's answer names the checks and no amount.
-   - Part 2 adds the bank and card statements: their upload, the match of the lines, the
-     receipt asks, the payroll CSV, and the checks `bank` and `cards`, which part 1 shows
-     as "not checked yet".
+
+   Built, part 2 (13 December 2026, branch `plan-110-phase-7-statements`, not released):
+   bank and card statements, the match of their lines, KOMOJU and GMO payouts, wages, and
+   the checks `bank` and `cards`.
+   - The engine, migration step 9 `statements`: the tables `ledger_statement_account`
+     (the kind, a card's closing day and the column map of its file),
+     `ledger_statement_line` (one row for each line, unique on its date, amount, text,
+     balance and place among equal lines), `ledger_statement_import` and
+     `ledger_statement_match` (a line to many entries), each immutable. A file that does
+     not continue from the last balance is refused whole. The proof takes a `date` for a
+     card's closing day. A revised draft may take documents. The export is
+     `ledger.export.v7` with the lines and their matches; the seventh test of
+     `services/ledger/tests/ledger-engine.test.ts` proves the lines kept once over
+     overlapping files, a refused file, one line to many entries, and the same digest
+     after a replay.
+   - Books: `server/statement-files.ts` (the read of a CSV file in UTF-8 or Shift_JIS, the
+     header among the first 15 rows, the known names, the payroll file),
+     `server/statement-match.ts` (the rules of the match, in order),
+     `server/statements.ts` (the accounts, the upload, the line state, the fee of a
+     KOMOJU or GMO line, a receipt of a line, the agent's stage of a line's expense) and
+     `server/payroll.ts` (one entry for each pay run). The Close sheet shows each account
+     beside its check, the upload, the column map step, the lines with their state,
+     the fee input, **Add a receipt** and **No receipt** on a line, and the payroll
+     upload. The card choice is in the receipt band when the shop has more than one card.
+     `ledger_read` has the views `statement` and `open_lines`, and `ledger_draft_propose`
+     takes `statementLineId`; no new capability.
+   - The Workers runtime: `TextDecoder` takes `shift_jis`, `sjis` and `windows-31j` with
+     `fatal: true` (its encoding is `shift_jis`), and also `euc-jp` and `iso-2022-jp`.
+     Books reads UTF-8 first, then Shift_JIS.
+   - The receipt ask (built later on 13 December 2026, branch
+     `plan-110-phase-7-ask`, not released): an admin chooses the holder of each card on
+     the Close sheet. After an upload, Books (not a model) sends one question from Sous
+     Chef for the lines of the file with no entry, one message for each person: the
+     holder of a card in the app's direct message in Slack (else in the operations
+     channel with a mention), the admins and the owner for a bank line or a card with
+     no holder. The message names the account, each line, the answer (a photo, or "No
+     receipt" with the payee and the purpose, with a mention of the app) and 控除不可
+     with no receipt, except 少額特例 under ¥10,000, in the person's language. A mark
+     for each line (`books_receipt_ask`, written once after the send) stops a second
+     question. The send is the port `memberMessages`
+     (`foundation/conversation/member-message.ts`) that the Slack surface implements
+     with `chat:write`. The answer is an ordinary Sous Chef turn: `ledger_read` view
+     `open_lines` (an operator gets only the lines asked of them) and
+     `ledger_draft_propose` with `statementLineId`, now with the photo as the row's
+     document; a confirmed row with no document takes 少額特例 or 控除不可. Each line
+     that waits on the Close sheet says whom Sous Chef asked and when, or why nobody
+     was asked. The Portal chat is not a channel of the ask: a chat turn starts only
+     from the person. The journey is
+     `workers/platform/tests/e2e/books-receipt-ask.test.ts`
+     (`output/plan-110/receipt-ask.json`).
+   - The journey is `workers/platform/tests/e2e/books-statements.test.ts`
+     (`output/plan-110/statements.json`).
+   - Limits: with two or more bank accounts, a payout and a fixed entry post with no
+     sub-account, so their lines wait for a person and the bank check reads the
+     sub-account only. The payouts post during a bank upload; a Commerce that does not
+     answer leaves their lines to wait. A KOMOJU or GMO fee post adds no clearing links to
+     the sales of the provider. A card file covers whole cycles: a cycle that starts in a
+     file must have all its lines in it or in a kept file.
 
 8. **freee.** Stopped by D6 of Plan 113, until a paying shop asks. The provider and the D1
    patches for its name, the shared lease, the master map, the push of manual journals, the
@@ -1453,9 +1578,16 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
    supplier with no T-number and a scanned bill with no text. Assert that each one waits
    for a person, also one that names a known supplier from an unknown sender. After the
    confirmation, assert the stored bytes (SHA-256), the purchase entries, their tax
-   categories and invoice states, the lot cost, the file after a run of the attachment
-   collection, a payout with a refund and a fee, and the stock entries of two months of one
-   business year.
+   categories and invoice states, the lot cost, and the file after a run of the attachment
+   collection. The payout with a refund and a fee is proven in `books-payouts.test.ts`, and
+   the stock entries of two months of one business year in `books-month-stock.test.ts`.
+   Built (14 December 2026): the dairy (no T-number, linked sender) sends a PDF at 10% and
+   a photo at 8%; a sender with no link sends a scanned JPEG with no text that names the
+   mill, a known supplier with no T-number; a third sender names no supplier of the shop.
+   The read fills the two images, the scan's row names its unlinked sender, its confirm
+   needs the check of the supplier, and it posts with 経過措置 at 70% (the step of its
+   date). After the attachment collection runs past its grace period and deletes an
+   unreachable object, each bill file reads with the same SHA-256.
 4. `books-month-pack.test.ts`: a closed month with a refund on a later day. Assert that the
    journal CSV has one row for each line, that an entry of five lines keeps its five rows
    under one entry, and that its totals equal the trial balance; a memo that starts with
@@ -1476,10 +1608,12 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
    together. An owner cannot delete the archived Organisation before the archive download.
 6. `books-month-close.test.ts`: a bank CSV with a payout, a rent line (fixed entry), one
    transfer for two invoices with its fee, a cash deposit, a card line with no receipt and
-   a payroll file. A second upload of the same file adds no line. The agent matches the
-   lines and asks one time for the receipt of the card line; the person answers "No
-   receipt", and the line posts as an expense with 控除不可. The close is refused until the bank balance and the safe
-   count agree, then succeeds; a later entry goes to the next month.
+   a payroll file. A second upload of the same file adds no line. The close is refused
+   until the bank balance and the safe count agree, then succeeds; a later entry goes to
+   the next month. The receipt ask is `books-receipt-ask.test.ts`: Sous Chef asks the
+   holder of the card in a Slack direct message and the admins in the operations channel
+   one time, nothing more after a second or an overlapping file, and the holder's "No
+   receipt" stages the line's expense, which posts with 少額特例 after the confirm.
 7. `freee-books-push.test.ts` (stopped with phase 8 by D6 of Plan 113): OAuth with a company choice, the master map with one account
    that has no match, one manual journal for each entry, no second journal after a lost
    answer, one refresh for two parallel pushes, the double-count notice when the fake

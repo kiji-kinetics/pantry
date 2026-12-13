@@ -1,9 +1,14 @@
 # Plan 112 — Chat expiry, and chat history as a part of a plan
 
-Status: phases 4 and 5 built on branch `plan-112-phase-4-5`, 13 December 2026; not
-pushed, not released. Phase 3 is in production since 13 December 2026 (pantry `e839d161`), phase 2
+Status: done on 13 December 2026. The removal of phase 5 is in production since 15:05
+UTC (pantry `258285f8`): no plan hides a chat (D3), and both hidden columns are dropped.
+Phase 4 is in production since 12:45 UTC (pantry `4be54e60`). D2, the price of Plus,
+waits until Pantry billing opens. The rule of `beta` is 30 + 30 days since 13 December 2026, 14:05 UTC: no chat
+goes before 12 January 2027; the oldest chat of that day goes on 30 January 2027 at the
+earliest.
+Phase 3 is in production since 13 December 2026 (pantry `e839d161`), phase 2
 since 12 December 2026 (pantry `adc19347`), and its proofs and two fixes since 13
-December 2026 (pantry `14cf5ff3`). No plan has a rule yet.
+December 2026 (pantry `14cf5ff3`).
 Phase 1 done on 12 December 2026: the sizes and the prices below are measured
 (see "Measured in production"). The facts are from `origin/dev` `074c91a59`. The owner decided the periods of the base rule on 11
 December: 30 days with no activity, then 30 more days, then the delete. The owner also
@@ -260,26 +265,22 @@ Prices, read on 12 December 2026 from the Cloudflare pages for Workers Paid:
 - Release: `plan-112-phase-4-global-d1-patch.sql` and
   `plan-112-phase-4-regional-d1-patch.sql` first.
 
-## Built in phase 5 (13 December 2026)
+## Removed: phase 5 (13 December 2026)
 
-- **Hide, then delete (D3).** A rule may have `hiddenDays`. At the end of its old period
-  an old chat is hidden, and it is deleted `hiddenDays` later. The daily pass writes
-  `hidden_at`, and the one visibility view of the chats leaves a hidden chat out, so no
-  list, search, read, turn, keep, fork or Activity view finds it. The archived view
-  says "N older chats are hidden. A plan that keeps each chat shows them again.", and
-  an old chat shows "Hidden on …". Billing and `billing_account_read` state the hidden
-  period.
-- **Shown again.** A move to Plus shows each hidden chat at the next daily pass. A move
-  back gives the whole old period as notice before the chat is hidden again.
-- **Cold while hidden.** A hidden chat goes cold after 60 days with no message, as any
-  idle chat does, so a long hidden period costs one archive object for each chat.
-- **Merged on the way.** The chat journeys share the daily pass, the rule, the plan
-  move and the Billing read in `tests/e2e/chat-page-support.ts`.
-- Proof: `tests/e2e/chat-hidden-history.test.ts` (hide, search, open, keep, cold while
-  hidden, shown after the move to Plus, the notice after the move back, the delete).
-  The result is in `output/chat/hidden-history.json`.
-- Release: `plan-112-phase-5-global-d1-patch.sql` and
-  `plan-112-phase-5-regional-d1-patch.sql`, after the phase 4 patches.
+Phase 5 let a rule hide an old chat for `hiddenDays` before its delete. It was built on
+the default of D3, although step 5 waited for a yes to D3, and it went out with phase 4
+(pantry `4be54e60`). No plan had a hidden period. The owner removed it the same day: a
+rule that hides chats is a trap that people forget, until a chat is gone.
+
+- The code is gone: the hidden period of a rule, the hide step of the daily pass, the
+  hidden filter of the chat views, the count and the lines of the archived view, the
+  Billing words and the journey `chat-hidden-history`. The merged helpers of the chat
+  journeys stay in `tests/e2e/chat-page-support.ts`.
+- The columns go after the release of the Worker, because the Worker of `4be54e60`
+  reads them: `plan-112-no-hidden-global-d1-patch.sql` drops
+  `plan_chat_retention.hidden_days`, and `plan-112-no-hidden-regional-d1-patch.sql` drops
+  `portal_conversation.hidden_at`. The schema gate lists an extra column and does not
+  fail, so the Worker can go first.
 
 ## Design
 
@@ -366,7 +367,7 @@ delete at 60 days gives no such moment: an upgrade keeps only the chats of the f
 - With cold chats, the base plan can hide a chat at 60 days and delete it at one year. The
   archived view then shows "12 older chats. Upgrade to read them."
 - The cost is the R2 size of one year of cold chats: about $0.003 a month for a busy shop.
-- This is decision D3. It needs phase 4.
+- This is decision D3. The owner decided against it on 13 December 2026.
 
 ### 7. The agent
 
@@ -405,8 +406,8 @@ The prices are in "Measured in production".
    continuation, and the plan `plus` with no rule. No Organisation gets that plan
    before billing opens. The notice for a move of an Organisation to a plan with a
    shorter history.
-5. **Hide, then delete** (2 days). DONE on 13 December 2026, by the default of D3. No
-   plan has a hidden period yet: Kiji staff set `hiddenDays` with the rule.
+5. **Hide, then delete** (2 days). Removed on 13 December 2026: the owner decided
+   against a hidden period (D3). See "Removed: phase 5".
 
 Each phase is one release. Phase 2 needs the D1 patch on each bound database first.
 
@@ -428,9 +429,6 @@ One E2E journey for each phase from 2, with the clock as an input and a file of 
 - **Phase 4.** A chat goes cold, a person reads it, a new message continues it, and the
   agent's answer uses a fact from the old part. Built as `chat-cold-history` and steps
   5 and 6 of `chat-history-of-a-plan` (see "Built in phase 4").
-- **Phase 5.** An old chat is hidden, nothing finds it, a move to Plus shows it again, and
-  the pass deletes it at the end of its hidden period. Built as `chat-hidden-history`
-  (see "Built in phase 5").
 
 ## Decisions for the owner
 
@@ -447,15 +445,14 @@ it is $5.40, so phase 4 must come before the plan is sold. Default: this recomme
 
 ### D3 — Delete or hide on the base plan
 
-Recommendation: delete at 60 days in phase 2, because the Actor storage costs about $5 a
-month for each year of a busy shop. Then hide for one year in phase 5, after cold chats
-exist. The cost is $0.003 a month for a busy shop. The benefit is that an upgrade gives the
-old chats back. Default: phase 5 is built after phase 4.
+Decided on 13 December 2026: delete, with no hidden period. A chat leaves the list after
+30 days with no message and is deleted 30 days later. A pin keeps it, and the plan `plus`
+keeps each chat. The owner wants no rule that hides chats and that people forget.
 
 ### D4 — The Organisations of today
 
-Each Organisation has the plan `beta`. Recommendation: `beta` gets the base rule, with the
-30 days of notice. Default: this recommendation.
+Decided on 13 December 2026: `beta`, the plan of each Organisation, gets 30 + 30 days,
+with the 30 days of notice. Set in production at 14:05 UTC.
 
 ### D5 — What counts as activity
 

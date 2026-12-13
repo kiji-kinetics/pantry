@@ -192,8 +192,7 @@ then reports its usage (`actors/session-goal-usage.ts`).
 ### Chat expiry (Plan 112)
 
 - The rule is a row of `plan_chat_retention` in the global D1, for each plan: `list_days`
-  (1 to 3650), `old_days` (7 to 3650) and, if the plan hides chats before it deletes
-  them, `hidden_days` (1 to 3650; phase 5). A plan with no row keeps each chat. Kiji staff
+  (1 to 3650) and `old_days` (7 to 3650). A plan with no row keeps each chat. Kiji staff
   with the support role `support_admin` set or remove the row through
   `PUT /v1/control/operator/chat-retention`; each support role reads it with `GET`. The
   same values again write nothing.
@@ -211,28 +210,16 @@ then reports its usage (`actors/session-goal-usage.ts`).
   old `list_days` after its last activity. It is deleted `old_days` later, but never
   before `old_days` after the last change of the rule, so each change gives the whole
   old period as notice. No job writes the age: each read calculates it.
-- With `hidden_days`, the chat is hidden at that date instead, and deleted
-  `hidden_days` later. The daily step writes `portal_conversation.hidden_at`, and the
-  visibility view of the chats (`visibleConversationsSql`) leaves out each hidden
-  chat: no list, search, chat read, turn, keep, pin, fork, Activity view or unread
-  count finds it, and the page opens with no chat for its link. The page gives the
-  number of the person's hidden chats as `hiddenConversations`. A daily step reads a
-  hidden chat through `readKeptConversation`, so a hidden chat goes cold as any idle
-  chat does. The Memory facts of a hidden chat stay, as they do after a delete.
-- The same step shows each hidden chat again that the rule of the plan no longer hides:
-  after a move to a plan that keeps each chat, or a longer rule. A move back gives the
-  whole old period as notice before the chat is hidden again.
 - The chat list leaves out an old chat. The page gives `oldConversations` (soonest
   delete first, cursor `oldAfter`), the `deleteAt` of each old chat and `chatHistory`
-  (the periods). The archived view shows the rule in one line and, if chats are hidden,
-  their number in a second line, then the old chats with "Deleted on …" (or "Hidden on
-  …" with a hidden period) and **Keep**, then the archived chats. An open old chat shows
-  the same date and **Keep** above its timeline.
+  (the two periods). The archived view shows the rule in one line, then the old chats
+  with "Deleted on …" and **Keep**, then the archived chats. An open old chat shows the
+  same line and **Keep** above its timeline.
 - **Keep** (the action `keep`) restores the chat for the person and sets their pin in one
   change. The agent tool `keep_chat` does the same in a chat turn that a person's
   message started.
-- The daily step `deleteOldChats` (`chat/expiry.ts`) first hides and shows chats, then
-  deletes at most 100 chats that are past their date, oldest first. It shares the erase of a person's delete
+- The daily step `deleteOldChats` (`chat/expiry.ts`) deletes at most 100 chats that are
+  past their date, oldest first. It shares the erase of a person's delete
   (`chat/deletion.ts`): the receipt uses the operation id `expire_<digest>` and the user
   id of the chat's owner. A receipt is removed 90 days after its `deleted_at`.
 - Each erase, by a person or by the expiry, retires the Sessions of the chat and its
@@ -247,8 +234,8 @@ then reports its usage (`actors/session-goal-usage.ts`).
 
 ### Cold chats (Plan 112)
 
-- A chat that stays, pinned, hidden or on a plan with no rule, goes cold after 60 days
-  with no message. The daily step `moveOldChatsCold` (`chat/cold-chats.ts`) moves at most 100
+- A chat that stays, pinned or on a plan with no rule, goes cold after 60 days with no
+  message. The daily step `moveOldChatsCold` (`chat/cold-chats.ts`) moves at most 100
   chats in one pass, oldest first, after the expiry step. A chat moves when its work is
   `ready` or `failed` with no queued message and no active member, it is not a
   workspace canvas chat, a side Case or the source of one, no fork of it is in

@@ -35,6 +35,7 @@ import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import {
   booksEntries,
   parseBooksAssetDraft,
+  parseBooksBillPayDraft,
   parseBooksOfficeRuleDraft,
   parseBooksPayoutsDraft,
   parseBooksFixedEntryDraft,
@@ -1266,6 +1267,7 @@ const BOOKS_CARD_FAMILIES = [
   "books_office_rule",
   "books_payouts_post",
   "books_fixed_entry",
+  "books_bill_pay",
   "books_asset",
   "books_year_close",
 ] as const;
@@ -1330,6 +1332,17 @@ async function applyBooksCard(
           request: command.entry,
         }),
       };
+    case "books_bill_pay": {
+      const {
+        supplierName: _name,
+        total: _total,
+        ...request
+      } = command.payment;
+      return {
+        field: "payment",
+        applied: await books.payBills({ ...person, requestKey, request }),
+      };
+    }
     case "books_asset":
       return {
         field: "asset",
@@ -1543,13 +1556,16 @@ function draftMutationScope(
                       ? "books.settings.change"
                       : stored.command.family === "books_payouts_post"
                         ? "books.payouts.post"
-                        : stored.command.family === "books_year_close"
-                          ? "books.year.close"
-                          : stored.command.family === "shop_day_close"
-                            ? "kitchen.shop_day.close"
-                            : stored.command.family === "offer_price_allowance"
-                              ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
-                              : `agent.operations.${stored.command.operation.kind}`,
+                        : stored.command.family === "books_bill_pay"
+                          ? "books.bills.pay"
+                          : stored.command.family === "books_year_close"
+                            ? "books.year.close"
+                            : stored.command.family === "shop_day_close"
+                              ? "kitchen.shop_day.close"
+                              : stored.command.family ===
+                                  "offer_price_allowance"
+                                ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
+                                : `agent.operations.${stored.command.operation.kind}`,
   };
 }
 
@@ -1831,6 +1847,15 @@ function parseDraftCommand(
             error: { code: "operator_draft_invalid", field: "close" },
           }
         : { ok: true, value: { family: "books_year_close", close } };
+    }
+    if (body.family === "books_bill_pay") {
+      const payment = parseBooksBillPayDraft(body.payment);
+      return payment === null
+        ? {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "payment" },
+          }
+        : { ok: true, value: { family: "books_bill_pay", payment } };
     }
     if (body.family === "books_office_rule") {
       const change = parseBooksOfficeRuleDraft(body.change);

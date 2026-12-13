@@ -35,12 +35,21 @@ export function valueOf<T>(result: Result<T, BooksFailure>): T {
   );
 }
 
+/** The refusal of a person who is not an admin or the owner. */
+export function adminOnly(
+  act: string,
+  outcome: "Nothing changed" | "Nothing was read",
+): string {
+  return `Only an admin or the owner can ${act}, and the person who asked cannot. ${outcome}. Tell the person; do not ask for a permission or retry.`;
+}
+
 /**
  * One read of the books for the agent, under the admin-only label of the
  * books: only an admin or the owner who asked reads them. `act` names what
  * the person asked for in the refusal, such as "read the books", and
  * `outcome` says that nothing happened.
  */
+
 export function readBooksAsAdmin<Value>(
   context: SessionToolContext,
   act: string,
@@ -51,10 +60,7 @@ export function readBooksAsAdmin<Value>(
     source: "books_ledger",
     recordId: "books",
     mayRead: (member) => roleMayConfigure(member.role),
-    refusal: () =>
-      new BooksRequestError(
-        `Only an admin or the owner can ${act}, and the person who asked cannot. ${outcome}. Tell the person; do not ask for a permission or retry.`,
-      ),
+    refusal: () => new BooksRequestError(adminOnly(act, outcome)),
     read: () => read(scopeOf(context)),
   });
 }

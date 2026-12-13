@@ -1396,6 +1396,31 @@ CREATE TABLE books_binding (
   archive_released_at INTEGER,
   archive_released_by_user_id TEXT
 ) STRICT;
+-- Plan 110 phase 7: the member who holds a card of the shop, which an admin
+-- sets on the Close sheet. Sous Chef asks the holder for the receipt of a
+-- card line with no entry. No row: the card has no holder, and Sous Chef
+-- asks the admins and the owner. Books (areas/books) owns it.
+CREATE TABLE books_card_holder (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  sub_account_code TEXT NOT NULL CHECK (length(sub_account_code) > 0),
+  user_id TEXT NOT NULL CHECK (length(user_id) > 0),
+  set_at INTEGER NOT NULL,
+  set_by_user_id TEXT NOT NULL CHECK (length(set_by_user_id) > 0),
+  PRIMARY KEY (organisation_id, sub_account_code)
+) STRICT;
+-- Plan 110 phase 7: Sous Chef asked for the receipt of a bank or card line
+-- with no entry, one time. The row is written once, after the message went
+-- out, so a second upload, a retry or a second worker asks nothing more.
+-- `asked_user_id` is the holder of the card; null asked the admins and the
+-- owner. Books (areas/books) owns it.
+CREATE TABLE books_receipt_ask (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  line_id TEXT NOT NULL CHECK (length(line_id) > 0),
+  asked_user_id TEXT CHECK (asked_user_id IS NULL OR length(asked_user_id) > 0),
+  channel TEXT NOT NULL CHECK (channel IN ('direct_message', 'operations')),
+  asked_at INTEGER NOT NULL,
+  PRIMARY KEY (organisation_id, line_id)
+) STRICT;
 -- Plan 113: the facts of a business year that the books do not hold and a
 -- person types for the tax returns of the shop, as JSON of the schema
 -- `booksYearFactsSchema`. Books (areas/books) owns it.
@@ -3587,10 +3612,6 @@ CREATE TABLE portal_conversation (
   updated_at INTEGER NOT NULL,
   last_activity_at INTEGER NOT NULL DEFAULT 0 CHECK (last_activity_at >= 0),
   latest_sequence INTEGER NOT NULL DEFAULT 0 CHECK (latest_sequence >= 0),
-  -- Plan 112 phase 5: when the daily pass hid the chat. A hidden chat is in
-  -- no view; the pass shows it again when the rule of the plan no longer
-  -- hides it, and deletes it at the end of the hidden period.
-  hidden_at INTEGER,
   CHECK ((access_kind = 'workspace_canvas' AND canvas_document_id IS NOT NULL AND canvas_generation >= 1 AND canvas_generation IS NOT NULL) OR (access_kind <> 'workspace_canvas' AND canvas_document_id IS NULL AND canvas_generation IS NULL)),
   UNIQUE (organisation_id, canvas_document_id, canvas_generation),
   UNIQUE (organisation_id, case_id),

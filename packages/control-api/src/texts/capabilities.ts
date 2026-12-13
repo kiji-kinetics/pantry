@@ -134,8 +134,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Propose new hours for one date, such as a holiday, or for one weekday. The person who asked confirms the exact hours on a card. The QR order page and the device alerts then use them.":
     "祝日などの1日、または1つの曜日の新しい営業時間を提案します。依頼した人が、カードで正確な時間を確定します。その後、QR の注文ページとデバイスの通知がその時間を使います。",
   "Read the books": "帳簿を読む",
-  "Read the books of the shop, as on the Books page: the trial balance of a month, the ledger of an account and the entries of a month or of a source. Only for an admin or the owner.":
-    "「帳簿」のページと同じように、ショップの帳簿を読みます。月の残高試算表、勘定科目の元帳、月または取引元の仕訳が対象です。管理者とオーナーだけが使えます。",
+  "Read the books of the shop, as on the Books page: the trial balance of a month, the ledger of an account and the entries of a month or of a source. Only for an admin or the owner; an operator reads only the bank or card lines that Sous Chef asked them about.":
+    "「帳簿」のページと同じように、ショップの帳簿を読みます。月の残高試算表、勘定科目の元帳、月または取引元の仕訳が対象です。管理者とオーナーだけが使えます。オペレーターは、Sous Chef が領収書をお願いした銀行またはカードの明細だけを読めます。",
   "Propose the reversal of an entry of the books": "帳簿の仕訳の取消を提案する",
   "Put an expense in the books for a check": "経費を確認待ちで帳簿に入れる",
   "Put an expense of the shop in the books from the words of the person who asked, as a row that waits on the Books page. It posts nothing: an admin or the owner checks the row and confirms it. For an operator, an admin or the owner.":
@@ -148,6 +148,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Propose the post of the payouts of a month": "1か月分の入金の記帳を提案する",
   "Propose the post of the payouts that a payment provider sent to the bank in a month, as on the Books page. An admin or the owner confirms it on a card. Each payout becomes one entry: the bank, the fees and the sales that it pays out.":
     "「帳簿」のページと同じように、決済サービスがその月に銀行へ送った入金の記帳を提案します。管理者またはオーナーがカードで確定します。1回の入金が1つの仕訳になります。銀行、手数料、そして入金の対象の売上です。",
+  "Propose the payment of supplier bills": "仕入先の請求書の支払を提案する",
+  "Propose the payment of open bills of one supplier, as Pay on the Accounts sheet of the Books page: from the drawer, the safe or a bank account, with the date and a transfer fee. An admin or the owner confirms it on a card. One entry posts, and the bills are paid.":
+    "「帳簿」のページの「勘定科目」のシートの「支払う」と同じように、1つの仕入先の未払の請求書の支払を提案します。支払元はレジ、金庫または銀行口座で、日付と振込手数料を付けます。管理者またはオーナーがカードで確定します。1つの仕訳を記帳し、請求書は支払済みになります。",
   "Close a month of the books": "帳簿の月を締める",
   "Close a month of the books that has ended, as on the Close sheet of the Books page, when each check of the close passes: the opening entry, a close of each day, no row that waits, the drawer and the count of the safe. The close posts the entries of the month close, and a closed month never opens again. When a check fails, nothing changes. Only for an admin or the owner.":
     "「帳簿」のページの「月締め」のシートと同じように、終わった月の帳簿を締めます。締めのすべての確認が通ったときだけです。開始仕訳、各日の閉店処理、確認待ちの行がないこと、レジと金庫の現金の数です。締めで月締めの仕訳を記帳し、締めた月は二度と開きません。確認が1つでも通らないときは、何も変わりません。管理者またはオーナーだけが使えます。",

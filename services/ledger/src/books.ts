@@ -42,6 +42,15 @@ import {
   type CorrectLedgerEntry,
   type ReviseLedgerDraft,
   type SetUpLedgerBooks,
+  type AddLedgerStatementLines,
+  type LedgerStatementAccount,
+  type LedgerStatementAccountList,
+  type LedgerStatementAddResult,
+  type LedgerStatementLineQuery,
+  type LedgerStatementList,
+  type LedgerStatementMatchResult,
+  type LinkLedgerStatementMatch,
+  type SetLedgerStatementAccount,
   ledgerEntryStatus,
   ledgerFixedEntryLines,
   ledgerFixedEntryPlan,
@@ -91,6 +100,13 @@ import {
   readFixedEntry,
 } from "./fixed-entries.ts";
 import { ledgerPack, type LedgerPackData } from "./packs/index.ts";
+import {
+  addStatementLines,
+  linkStatementMatches,
+  listStatementAccounts,
+  setStatementAccount,
+  statementLines,
+} from "./statements.ts";
 import type { LocalScannerRule } from "./packs/pack.ts";
 import { LEDGER_FIXED_ASSET_MACHINE } from "./fixed-asset.machine.ts";
 import {
@@ -103,7 +119,7 @@ import {
   readFixedAsset,
 } from "./fixed-assets.ts";
 import { LEDGER_PERIOD_MACHINE } from "./period.machine.ts";
-import { yearStatements } from "./statements.ts";
+import { yearStatements } from "./year-statements.ts";
 import { LEDGER_YEAR_MACHINE } from "./year.machine.ts";
 import { insertYearClose, readYear, yearOf } from "./years.ts";
 import {
@@ -794,6 +810,9 @@ export class LedgerBooksStore {
       if (!move.ok) return move;
       const valuesRefusal = this.#draftValuesRefusal(books, input);
       if (valuesRefusal !== undefined) return valuesRefusal;
+      for (const documentId of input.documentIds ?? [])
+        if (!this.#documentExists(documentId))
+          return refused("document_not_found", `No document ${documentId}`);
       return done(writeDraftRevision(this.#sql, draft, input));
     });
   }
@@ -1520,6 +1539,82 @@ export class LedgerBooksStore {
     );
   }
 
+  /**
+   * Names an account with statements (statements.ts), or changes its
+   * column map; the same request again writes nothing.
+   */
+  setStatementAccount(
+    input: SetLedgerStatementAccount,
+  ): LedgerOutcome<LedgerStatementAccount> {
+    let changed = false;
+    return this.#change(
+      () => {
+        if (this.#books() === undefined) return notSetUp();
+        const set = setStatementAccount(this.#sql, input, this.#clock.now());
+        if (!set.ok) return set;
+        changed = set.value.changed;
+        return done(set.value.account);
+      },
+      () => changed,
+    );
+  }
+
+  listStatementAccounts(): LedgerOutcome<LedgerStatementAccountList> {
+    if (this.#books() === undefined) return notSetUp();
+    return done({ statementAccounts: listStatementAccounts(this.#sql) });
+  }
+
+  /**
+   * Keeps the lines of one statement file, each line one time, in one
+   * transaction: a refused line adds none. A file that adds nothing writes
+   * nothing.
+   */
+  addStatementLines(
+    input: AddLedgerStatementLines,
+  ): LedgerOutcome<LedgerStatementAddResult> {
+    let wrote = false;
+    return this.#change(
+      () => {
+        if (this.#books() === undefined) return notSetUp();
+        const added = addStatementLines(this.#sql, input, this.#clock);
+        if (!added.ok) return added;
+        wrote = added.value.wrote;
+        return done(added.value.result);
+      },
+      () => wrote,
+    );
+  }
+
+  statementLines(
+    query: LedgerStatementLineQuery,
+  ): LedgerOutcome<LedgerStatementList> {
+    if (this.#books() === undefined) return notSetUp();
+    return statementLines(this.#sql, query);
+  }
+
+  /** Links statement lines to entries (statements.ts), in one transaction. */
+  linkStatementMatch(
+    input: LinkLedgerStatementMatch,
+    digest: string,
+  ): LedgerOutcome<LedgerStatementMatchResult> {
+    let wrote = false;
+    return this.#change(
+      () => {
+        if (this.#books() === undefined) return notSetUp();
+        const linked = linkStatementMatches(
+          this.#sql,
+          input,
+          digest,
+          this.#clock,
+        );
+        if (!linked.ok) return linked;
+        wrote = linked.value.wrote;
+        return done({ matches: [...linked.value.matches] });
+      },
+      () => wrote,
+    );
+  }
+
   readEntry(entryId: string): LedgerEntry | undefined {
     const row = sqlRows(
       this.#sql,
@@ -1836,21 +1931,32 @@ export class LedgerBooksStore {
    * `month`, or a books that do not balance, in words; else undefined.
    */
   #proofMismatch(month: string, proof: LedgerCloseProof): string | undefined {
-    const balance = (accountCode: string | null, sub: string | null) =>
+    // The balance at the end of the month, or at the end of a day of it.
+    const balance = (
+      accountCode: string | null,
+      sub: string | null,
+      date?: string,
+    ) =>
       sqlNumber(
         sqlRows(
           this.#sql,
-          `SELECT COALESCE(SUM(CASE WHEN side = 'debit' THEN amount ELSE -amount END), 0) AS balance FROM ledger_line WHERE period <= ?${accountCode === null ? "" : " AND account_code = ?"}${sub === null ? "" : " AND sub_account_code = ?"}`,
-          month,
+          `SELECT COALESCE(SUM(CASE WHEN l.side = 'debit' THEN l.amount ELSE -l.amount END), 0) AS balance FROM ledger_line l${date === undefined ? " WHERE l.period <= ?" : " JOIN ledger_entry e ON e.entry_id = l.entry_id WHERE e.book_date <= ?"}${accountCode === null ? "" : " AND l.account_code = ?"}${sub === null ? "" : " AND l.sub_account_code = ?"}`,
+          date ?? month,
           ...(accountCode === null ? [] : [accountCode]),
           ...(sub === null ? [] : [sub]),
         )[0]!,
         "balance",
       );
     for (const figure of proof.balances) {
-      const books = balance(figure.accountCode, figure.subAccountCode);
+      if (figure.date !== undefined && figure.date.slice(0, 7) !== month)
+        return `The figure of ${figure.accountCode} is dated ${figure.date}, outside ${month}`;
+      const books = balance(
+        figure.accountCode,
+        figure.subAccountCode,
+        figure.date,
+      );
       if (books !== figure.balance)
-        return `${figure.accountCode}${figure.subAccountCode === null ? "" : `/${figure.subAccountCode}`} is ${books} in the books and ${figure.balance} in the proof (${figure.basis})`;
+        return `${figure.accountCode}${figure.subAccountCode === null ? "" : `/${figure.subAccountCode}`} is ${books} in the books and ${figure.balance} in the proof (${figure.basis}${figure.date === undefined ? "" : ` on ${figure.date}`})`;
     }
     const total = balance(null, null);
     return total === 0

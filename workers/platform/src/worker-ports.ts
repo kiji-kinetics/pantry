@@ -173,6 +173,7 @@ import { readKitchenWasteList } from "@kiji-kinetics/area-kitchen/server/waste-l
 import {
   booksBillLots,
   booksSuppliers,
+  payBills,
 } from "@kiji-kinetics/area-books/server/bills";
 import {
   readSupplierInvoiceIdentities,
@@ -189,12 +190,14 @@ import { closeShopDayFromSheet } from "@kiji-kinetics/area-kitchen/server/bakes/
 import { booksDayCloseIntake } from "@kiji-kinetics/area-books-contract/server/day-close-queue";
 import {
   booksShopDayClose,
+  booksShopDayCloses,
   receiveClosedDay,
 } from "@kiji-kinetics/area-books/server/day-close";
 import {
   readBankPayoutEntries,
   readMonthShopDays,
   readShopDayClose,
+  readShopDayCloses,
 } from "@kiji-kinetics/area-commerce/server/books-reads";
 import { booksShopDays } from "@kiji-kinetics/area-books/server/month-close";
 import {
@@ -206,6 +209,8 @@ import { adoptOfficeRule } from "@kiji-kinetics/area-books/server/office-rule";
 import { addFixedEntry } from "@kiji-kinetics/area-books/server/fixed-entries";
 import { addBooksAsset } from "@kiji-kinetics/area-books/server/assets";
 import { closeBooksYear } from "@kiji-kinetics/area-books/server/year-end";
+import { booksInboxBills } from "@kiji-kinetics/area-books-contract/server/inbox-bills";
+import { stageInboxBill } from "@kiji-kinetics/area-books/server/inbox-bills";
 import {
   booksBankPayouts,
   postMonthPayouts,
@@ -302,6 +307,8 @@ import { agentInstallationPinReads } from "@kiji-kinetics/control/worker/install
 import { AGENT_INSTALLATION_PIN_READS } from "@kiji-kinetics/agent/data/installation-pin-reads";
 import { slackIdentityLinks } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
 import { SLACK_IDENTITY_LINKS } from "@kiji-kinetics/surface-slack/server/data/identity-link-reads";
+import { sendSlackMemberMessage } from "@kiji-kinetics/surface-slack/server/member-message";
+import { memberMessages } from "@kiji-kinetics/conversation/member-message";
 import { chatForkHistoryReads } from "@kiji-kinetics/agent/chat/fork-history";
 import { CHAT_FORK_HISTORY_READS } from "@kiji-kinetics/conversation/chat/fork-history-reads";
 import { organisationSlackChannels } from "@kiji-kinetics/collaboration/worker/collaboration-slack-thread";
@@ -604,9 +611,11 @@ booksSuppliers.register({
 });
 
 // A closed day of the shop (Plan 110 phase 2): the event queue gives the
-// close id to Books, and Books reads the close that the engine keeps.
+// close id to Books, and Books reads the close that the engine keeps, and
+// the closes before it for a day that can be the first in the books.
 booksDayCloseIntake.register({ postClosedDay: receiveClosedDay });
 booksShopDayClose.register(readShopDayClose);
+booksShopDayCloses.register(readShopDayCloses);
 
 // The shop days of a month for its close (Plan 110 phase 7): the closes of
 // the month and the dates with sales that no close has.
@@ -712,6 +721,38 @@ booksEntries.register({
       ? { ok: true, value: true }
       : { ok: false, error: closed.error.code };
   },
+  payBills: async ({
+    env,
+    db,
+    organisationId,
+    userId,
+    requestKey,
+    request,
+  }) => {
+    const paid = await payBills(booksPortScope({ env, db, organisationId }), {
+      userId,
+      requestKey,
+      request,
+    });
+    return paid.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: paid.error.code };
+  },
+});
+
+// A supplier's bill from the Inbox (Plan 110 phase 3): the mailbox agent
+// stages it in the books as a row that waits for a person.
+booksInboxBills.register({
+  stage: async ({ db, organisationId, ...input }) => {
+    const staged = await stageInboxBill(
+      {
+        ...booksPortScope({ env: input.env, db, organisationId }),
+        env: input.env,
+      },
+      input,
+    );
+    return staged.ok ? staged : { ok: false, error: staged.error.code };
+  },
 });
 
 // A confirmed card of the chat agent closes the shop's day as the Close the
@@ -791,6 +832,9 @@ integrationCredentialReads.register(INTEGRATION_CREDENTIAL_READS);
 organisationConnectionReads.register(ORGANISATION_CONNECTION_READS);
 agentInstallationPinReads.register(AGENT_INSTALLATION_PIN_READS);
 slackIdentityLinks.register(SLACK_IDENTITY_LINKS);
+// A message from Sous Chef to members outside a Case, such as the question
+// of Books for a missing receipt (Plan 110 phase 7).
+memberMessages.register(sendSlackMemberMessage);
 chatForkHistoryReads.register(CHAT_FORK_HISTORY_READS);
 organisationSlackChannels.register(ORGANISATION_SLACK_CHANNELS);
 providerWorkReads.register(PROVIDER_WORK_READS);

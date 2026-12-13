@@ -29,6 +29,7 @@ import {
   type SetUpBooks,
 } from "./books-format";
 import { addFixedEntry, endFixedEntry, readFixedEntries } from "./requests";
+import { SectionBody } from "./section-body";
 
 /*
  * The fixed entries of the books (Plan 110 phase 6), under the trial balance
@@ -159,6 +160,24 @@ export function FixedEntries(
 
   const entries =
     list.read.kind === "ready" ? list.read.value.fixedEntries : [];
+  // Each cell has the key of its fixed entry and column, the same on each
+  // screen, for the other people (Plan 111).
+  const fixedCell = (
+    row: LedgerFixedEntry,
+    index: number,
+    column: string,
+    label: string,
+    content: React.ReactNode,
+    align: "start" | "end" = "start",
+  ) =>
+    readonlySheetCell(
+      index,
+      column,
+      label,
+      content,
+      align,
+      `fixed:${row.fixedEntryId}:${column}`,
+    );
   const columns: CrmColumn<LedgerFixedEntry>[] = [
     {
       id: "name",
@@ -166,7 +185,7 @@ export function FixedEntries(
       minWidth: 200,
       kind: "display",
       render: (row, index) =>
-        readonlySheetCell(index, "name", text.columns.name, row.memo),
+        fixedCell(row, index, "name", text.columns.name, row.memo),
     },
     {
       id: "account",
@@ -174,7 +193,8 @@ export function FixedEntries(
       minWidth: 160,
       kind: "display",
       render: (row, index) =>
-        readonlySheetCell(
+        fixedCell(
+          row,
           index,
           "account",
           text.columns.account,
@@ -188,7 +208,8 @@ export function FixedEntries(
       kind: "display",
       align: "end",
       render: (row, index) =>
-        readonlySheetCell(
+        fixedCell(
+          row,
           index,
           "amount",
           text.columns.amount,
@@ -205,7 +226,8 @@ export function FixedEntries(
       kind: "display",
       align: "end",
       render: (row, index) =>
-        readonlySheetCell(
+        fixedCell(
+          row,
           index,
           "day",
           text.columns.day,
@@ -219,7 +241,8 @@ export function FixedEntries(
       minWidth: 200,
       kind: "display",
       render: (row, index) =>
-        readonlySheetCell(
+        fixedCell(
+          row,
           index,
           "months",
           text.columns.months,
@@ -235,7 +258,8 @@ export function FixedEntries(
       width: 150,
       kind: "display",
       render: (row, index) =>
-        readonlySheetCell(
+        fixedCell(
+          row,
           index,
           "state",
           text.columns.state,
@@ -272,7 +296,7 @@ export function FixedEntries(
   );
 
   return (
-    <section className="books-sheet books-fixed" aria-label={text.title}>
+    <section className="books-sheet books-subsection" aria-label={text.title}>
       <div className="books-sheet-tools">
         <span className="books-sheet-name">{text.title}</span>
         <p className="books-muted">{text.detail}</p>
@@ -290,16 +314,14 @@ export function FixedEntries(
           </Button>
         ) : null}
       </div>
-      {notice === null ? null : (
-        <p className="books-muted" role="status">
-          {notice}
-        </p>
-      )}
-      {list.read.kind === "failed" ? (
-        <p className="error-text" role="alert">
-          {failureText(list.read.error, messages)}
-        </p>
-      ) : (
+      <SectionBody
+        notice={notice}
+        failure={
+          list.read.kind === "failed"
+            ? failureText(list.read.error, messages)
+            : null
+        }
+      >
         <div className="books-grid-frame">
           <SheetGrid
             label={text.title}
@@ -312,7 +334,7 @@ export function FixedEntries(
             emptyTitle={text.empty}
           />
         </div>
-      )}
+      </SectionBody>
       {ending === null || endRow === undefined ? null : (
         <div className="books-sheet-tools books-fixed-end">
           <b>{endRow.memo}</b>

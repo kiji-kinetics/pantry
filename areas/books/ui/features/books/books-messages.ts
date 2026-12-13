@@ -2,6 +2,7 @@ import type { BooksFixedEntriesPostResult } from "@kiji-kinetics/area-books-cont
 import type {
   BooksDayCloseCheck,
   BooksPayoutCheck,
+  BooksStatementCheck,
   BooksPayoutsResult,
   BooksReceiptCheck,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
@@ -101,6 +102,10 @@ export const BOOKS_MESSAGES = defineMessages({
         "The books have no business year for that month. Nothing changed.",
       books_request_invalid:
         "A value of the request does not fit. Check each field. Nothing changed.",
+      books_bill_not_open:
+        "This bill is paid already, or the books do not have it. Nothing was posted.",
+      books_supplier_unchecked:
+        "The sender of this bill is not linked to the supplier. Check the supplier in the document, tick the box, then confirm. Nothing was posted.",
     },
     setUp: {
       title: "Set up the books",
@@ -253,7 +258,17 @@ export const BOOKS_MESSAGES = defineMessages({
         short: boolean,
       ) =>
         `Counted ${counted}. The books show ${books}: ${difference} is ${short ? "missing" : "over"}. Count again, or post the difference to 現金過不足.`,
-      statementTodo: "Not checked yet: the statements come in a later version.",
+      statementNone: (kind: "bank" | "cards"): string =>
+        kind === "bank"
+          ? "No bank account yet. Add the shop's bank account to check it against its statement."
+          : "No card yet. Add the shop's card to check it against its statement.",
+      statementTodo: (month: string) =>
+        `No statement for ${month} yet. Upload the CSV file of the bank or the card.`,
+      statementOk: (amount: string, date: string) =>
+        `${amount} on ${date}. The books and the statement agree.`,
+      statementFail: (books: string, statement: string, date: string) =>
+        `The books show ${books}. The statement shows ${statement} on ${date}.`,
+      statementTitle: (name: string) => `${name} equals its statement`,
       countLabel: "Counted cash in the safe",
       countPlaceholder: "Counted",
       postDifference: "Post the difference to 現金過不足",
@@ -281,9 +296,121 @@ export const BOOKS_MESSAGES = defineMessages({
       basis: {
         next_float: "The next float of the last close",
         counted: "Counted in the safe",
+        statement: "The closing balance of the statement",
       } as Readonly<Record<string, string>>,
       packTitle: "The accountant pack",
       demo: "The demo shows the checks. It closes nothing.",
+    },
+    statements: {
+      title: "Bank and card statements",
+      addBank: "Add a bank account",
+      addCard: "Add a card",
+      name: "Name",
+      bankHint: "みずほ銀行 普通",
+      cardHint: "三井住友カード",
+      closingDay: "Closing day",
+      closingDayHint: "15",
+      add: "Add",
+      adding: "Adding…",
+      upload: "Upload the statement",
+      uploadAgain: "Upload a file",
+      uploading: "Reading…",
+      show: "Show the lines",
+      hide: "Hide the lines",
+      columnsTitle: (file: string) => `Which column is which? ${file}`,
+      columnsBody:
+        "Pantry could not find the columns of this file by their names. Check them one time. Pantry keeps the map for the next files.",
+      columnsNeeds: {
+        date: "Date",
+        text: "Text of the line",
+        moneyOut: "Money out",
+        moneyIn: "Money in",
+        amount: "Amount (one column)",
+        balance: "Balance after the line",
+      },
+      columnsNone: "None",
+      columnsNote:
+        "The balance column tells two equal lines apart, so no line gets in two times.",
+      columnsKeep: "Keep the map and read the file",
+      back: "Back",
+      read: (added: number, known: number, matched: number, waiting: number) =>
+        added === 0
+          ? `No new line. The books had each of the ${known} lines.`
+          : `${added} new ${added === 1 ? "line" : "lines"}: ${matched} match an entry, ${waiting} ${waiting === 1 ? "waits" : "wait"} in the journal.${known === 0 ? "" : ` The books had ${known} already.`}`,
+      period: (from: string, to: string, count: number) =>
+        `${from} to ${to} · ${count === 1 ? "1 line" : `${count} lines`}`,
+      noFile: "No file of this month yet.",
+      columns: {
+        date: "Date",
+        text: "Text",
+        out: "Out",
+        in: "In",
+        amount: "Amount",
+        balance: "Balance",
+        entry: "Entry",
+      },
+      states: {
+        matched: "In the books",
+        at_close: "Posts at the month close",
+        waiting: "No entry: waits in the journal",
+        fee: "No entry: waits for the fee",
+        open: "No entry",
+      },
+      fee: "Fee",
+      feeNote: "Enter the fee from the statement of the payment provider.",
+      postFee: "Post",
+      addReceipt: "Add a receipt",
+      noReceipt: "No receipt",
+      closingBalance: (date: string, amount: string) =>
+        `Balance on ${date}: ${amount}`,
+      holder: "Card holder",
+      holderNone: "Nobody: ask the admins",
+      holderIs: (name: string | null) =>
+        name === null
+          ? "No card holder: Sous Chef asks the admins"
+          : `Card holder: ${name}`,
+      asked: (name: string | null, date: string) =>
+        `Sous Chef asked ${name ?? "the admins"} for the receipt on ${date}.`,
+      notAsked: (reason: "no_channel" | "not_sent", name: string | null) =>
+        reason === "no_channel"
+          ? name === null
+            ? "Nobody was asked: the shop has no Slack channel for Sous Chef."
+            : `Nobody was asked: ${name} has no Slack link, and the shop has no Slack channel for Sous Chef.`
+          : "Nobody was asked yet: the message did not go out. The next upload of the file asks again.",
+      payrollTitle: "Wages",
+      payrollBody:
+        "Upload the totals of each pay run from the payroll program. Each run posts one entry: 給料手当, 預り金 and the net pay. Pantry calculates no pay.",
+      payrollFrom: "Net pay from",
+      payrollUnpaid: "Not paid yet (未払金)",
+      payrollUpload: "Upload a payroll file",
+      payrollPosted: (posted: number, inBooks: number) =>
+        [
+          posted === 1 ? "1 pay run posted." : `${posted} pay runs posted.`,
+          inBooks === 0
+            ? null
+            : inBooks === 1
+              ? "1 was in the books already."
+              : `${inBooks} were in the books already.`,
+        ]
+          .filter((each) => each !== null)
+          .join(" "),
+      failed: {
+        statement_encoding_unknown:
+          "Pantry cannot read this file. Save it as CSV in UTF-8 or Shift_JIS.",
+        statement_no_balance:
+          "This file has no balance column. A bank file needs the balance after each line.",
+        statement_lines_invalid:
+          "This file does not fit the account: a balance does not follow from the line before it, or the first new line does not continue from the last balance in the books.",
+        statement_file_empty: "This file has no line with a date.",
+        statement_amount_invalid:
+          "A line of this file has an amount that is not a number.",
+        payroll_unbalanced:
+          "A pay run does not add up: the gross must equal the tax, the social insurance, the resident tax and the net pay.",
+        payroll_columns_unknown:
+          "Pantry did not find the columns of this payroll file: the pay date, the gross wages and the net pay.",
+        books_holder_unknown:
+          "This person cannot hold a card. Choose an operator, an admin or the owner.",
+      } as Readonly<Record<string, string>>,
     },
     archive: {
       title: "The books of this shop",
@@ -385,13 +512,25 @@ export const BOOKS_MESSAGES = defineMessages({
       readReceipt: "Sous Chef read the receipt. Look at it, then confirm.",
       /** Between two sentences of the reason of a row. */
       sentenceGap: " ",
+      /** Each check of a read receipt, with the T-number that it read. */
       readChecks: {
-        tax: "The tax of a rate was not read.",
-        amounts:
+        tax: () => "The tax of a rate was not read.",
+        amounts: () =>
           "The tax on the receipt does not fit the amount, or the lines do not add up to the total.",
-        date: "The date is after today or more than 60 days ago.",
-        duplicate: "Another entry or row has the same shop, date and total.",
-      } satisfies Readonly<Record<BooksReceiptCheck, string>>,
+        date: () => "The date is after today or more than 60 days ago.",
+        duplicate: () =>
+          "Another entry or row has the same shop, date and total.",
+        registration_digit: (number: string) =>
+          `The T-number ${number} fails the check digit of a corporate number. Compare it with the receipt.`,
+        registration_new: (number: string) =>
+          `The T-number ${number} is new for this shop. Compare it with the receipt.`,
+        registration_changed: (number: string) =>
+          `The earlier entries of this shop have another T-number than ${number}. Compare it with the receipt.`,
+        registration_missing: () =>
+          "No T-number was read, but the earlier entries of this shop have one. Look for it on the receipt.",
+      } satisfies Readonly<
+        Record<BooksReceiptCheck, (registrationNumber: string) => string>
+      >,
       closedDay:
         "Pantry did not post this closed day. Check the lines, then confirm.",
       dayChecks: {
@@ -412,6 +551,8 @@ export const BOOKS_MESSAGES = defineMessages({
         dispute_lost: "A chargeback was lost. Choose the account of the loss.",
         capture_placed:
           "A payment with no order became an order by hand. Choose where its money goes.",
+        opening_float:
+          "The float at the start of the day is not the 現金 (レジ) of the books. Choose the account of the difference.",
         balance: "The debits do not equal the credits.",
         month_closed: "The month of the day is closed.",
         posting: "The books refused the entry.",
@@ -426,6 +567,16 @@ export const BOOKS_MESSAGES = defineMessages({
         month_closed: "The month of the payout is closed.",
         posting: "The books refused the entry.",
       } satisfies Readonly<Record<BooksPayoutCheck, string>>,
+      statementLine:
+        "A line of a bank or card statement has no entry. Add its receipt, or answer No receipt on the Close sheet; or choose the account and confirm.",
+      statementChecks: {
+        provider_fee:
+          "A payout of KOMOJU or GMO: enter the fee of the provider's statement on the Close sheet.",
+      } satisfies Readonly<Record<BooksStatementCheck, string>>,
+      unlinkedSender: (sender: string) =>
+        `The bill came by mail from ${sender}, and nobody linked this sender to the supplier. Check in the document that the bill is from this supplier.`,
+      supplierCheck: (supplier: string) =>
+        `I checked that the bill is from ${supplier}`,
       truncated:
         "This month has more than 5,000 entries. The journal shows the first 5,000.",
       showDocument: "Show the document",
@@ -436,6 +587,37 @@ export const BOOKS_MESSAGES = defineMessages({
       notForShopReason: "Not for the shop",
       confirmed: "The row is in the books.",
       setAside: "The row is set aside. Its file stays in the books.",
+    },
+    openBills: {
+      title: "Bills to pay (買掛金)",
+      detail:
+        "The bills of each supplier that the books have and that are not paid yet. Pay records the payment and clears the bills.",
+      empty: "No bill waits for a payment.",
+      supplier: "Supplier",
+      bills: "Bills",
+      billCount: (count: number) => (count === 1 ? "1 bill" : `${count} bills`),
+      open: "To pay",
+      date: "Date",
+      memo: "Memo",
+      amount: "Amount",
+      pay: "Pay",
+      payAll: "Pay all",
+      payOf: (supplier: string) => `Pay the bills of ${supplier}`,
+      drawerTitle: "Pay bills",
+      paying: (count: number, amount: string) =>
+        count === 1 ? `1 bill, ${amount}` : `${count} bills, ${amount}`,
+      paidOn: "Paid on",
+      paidFrom: "Paid from",
+      from: { drawer: "The drawer", safe: "The safe", bank: "A bank account" },
+      bank: "Bank account",
+      fee: "Transfer fee (振込手数料)",
+      feeHint: "0 when the shop paid no fee. At most ¥1,000.",
+      total: (amount: string) => `The books take ${amount} from the account.`,
+      confirm: "Record the payment",
+      saving: "Recording…",
+      cancel: "Cancel",
+      paid: "The payment is in the books, and the bills are paid.",
+      truncated: "The books have more open bills than this list shows.",
     },
     accounts: {
       label: (month: string) => `Trial balance (残高試算表), ${month}`,
@@ -514,6 +696,7 @@ export const BOOKS_MESSAGES = defineMessages({
     },
     receipt: {
       whoPaid: "Who paid",
+      card: "Card",
       paidBy: {
         drawer: "From the drawer",
         card: "Shop card",
@@ -1114,6 +1297,10 @@ export const BOOKS_MESSAGES = defineMessages({
         "その月の事業年度は帳簿にありません。何も変わっていません。",
       books_request_invalid:
         "入力できない値があります。各項目を確かめてください。何も変わっていません。",
+      books_bill_not_open:
+        "この請求書は支払済みか、帳簿にありません。記帳されていません。",
+      books_supplier_unchecked:
+        "この請求書の送信者は仕入先に紐付いていません。書類で仕入先を確認し、チェックを入れてから確認してください。記帳されていません。",
     },
     setUp: {
       title: "帳簿を始める",
@@ -1250,7 +1437,17 @@ export const BOOKS_MESSAGES = defineMessages({
         short: boolean,
       ) =>
         `数えた額は${counted}、帳簿は${books}です。${difference}${short ? "足りません" : "多いです"}。もう一度数えるか、差額を現金過不足に記帳してください。`,
-      statementTodo: "まだ確認しません。明細の確認は後の版で入ります。",
+      statementNone: (kind: "bank" | "cards") =>
+        kind === "bank"
+          ? "銀行口座がまだありません。お店の銀行口座を追加すると、明細と照合します。"
+          : "カードがまだありません。お店のカードを追加すると、明細と照合します。",
+      statementTodo: (month: string) =>
+        `${month}の明細がまだありません。銀行またはカードのCSVファイルをアップロードしてください。`,
+      statementOk: (amount: string, date: string) =>
+        `${date}に${amount}。帳簿と明細が同じです。`,
+      statementFail: (books: string, statement: string, date: string) =>
+        `帳簿は${books}です。明細は${date}に${statement}です。`,
+      statementTitle: (name: string) => `${name}が明細と同じ`,
       countLabel: "金庫で数えた現金",
       countPlaceholder: "数えた額",
       postDifference: "差額を現金過不足に記帳する",
@@ -1276,9 +1473,111 @@ export const BOOKS_MESSAGES = defineMessages({
       basis: {
         next_float: "最後の閉店処理の翌日のつり銭",
         counted: "金庫で数えた額",
+        statement: "明細の締めの残高",
       } as Readonly<Record<string, string>>,
       packTitle: "会計パック",
       demo: "デモでは確認の内容を表示します。締めは行いません。",
+    },
+    statements: {
+      title: "銀行とカードの明細",
+      addBank: "銀行口座を追加",
+      addCard: "カードを追加",
+      name: "名前",
+      bankHint: "みずほ銀行 普通",
+      cardHint: "三井住友カード",
+      closingDay: "締め日",
+      closingDayHint: "15",
+      add: "追加",
+      adding: "追加中…",
+      upload: "明細をアップロード",
+      uploadAgain: "ファイルをアップロード",
+      uploading: "読み込み中…",
+      show: "明細の行を表示",
+      hide: "明細の行を閉じる",
+      columnsTitle: (file: string) => `どの列が何ですか？ ${file}`,
+      columnsBody:
+        "列の名前からこのファイルの列が分かりませんでした。一度だけ確認してください。次のファイルからはこの対応を使います。",
+      columnsNeeds: {
+        date: "日付",
+        text: "摘要",
+        moneyOut: "出金",
+        moneyIn: "入金",
+        amount: "金額（1列）",
+        balance: "取引後の残高",
+      },
+      columnsNone: "なし",
+      columnsNote:
+        "残高の列で同じ内容の行を見分けるので、同じ行が2回入ることはありません。",
+      columnsKeep: "この対応を保存して読み込む",
+      back: "戻る",
+      read: (added: number, known: number, matched: number, waiting: number) =>
+        added === 0
+          ? `新しい行はありません。${known}行はすべて帳簿にあります。`
+          : `新しい行${added}件：${matched}件は仕訳と照合し、${waiting}件は仕訳帳で待っています。${known === 0 ? "" : `${known}件はすでに帳簿にありました。`}`,
+      period: (from: string, to: string, count: number) =>
+        `${from}〜${to}・${count}行`,
+      noFile: "この月のファイルはまだありません。",
+      columns: {
+        date: "日付",
+        text: "摘要",
+        out: "出金",
+        in: "入金",
+        amount: "金額",
+        balance: "残高",
+        entry: "仕訳",
+      },
+      states: {
+        matched: "帳簿にあります",
+        at_close: "月次締めで計上",
+        waiting: "仕訳なし：仕訳帳で待っています",
+        fee: "仕訳なし：手数料を待っています",
+        open: "仕訳なし",
+      },
+      fee: "手数料",
+      feeNote: "決済会社の明細にある手数料を入力してください。",
+      postFee: "計上",
+      addReceipt: "領収書を追加",
+      noReceipt: "領収書なし",
+      closingBalance: (date: string, amount: string) =>
+        `${date}の残高：${amount}`,
+      holder: "カードの名義人",
+      holderNone: "なし：管理者に聞く",
+      holderIs: (name: string | null) =>
+        name === null
+          ? "カードの名義人なし：Sous Chef は管理者に聞きます"
+          : `カードの名義人：${name}`,
+      asked: (name: string | null, date: string) =>
+        `Sous Chef が${date}に${name ?? "管理者"}に領収書をお願いしました。`,
+      notAsked: (reason: "no_channel" | "not_sent", name: string | null) =>
+        reason === "no_channel"
+          ? name === null
+            ? "誰にも聞いていません：Sous Chef の Slack チャンネルがありません。"
+            : `誰にも聞いていません：${name}は Slack と連携しておらず、Sous Chef の Slack チャンネルもありません。`
+          : "まだ誰にも聞いていません：メッセージが送れませんでした。次にファイルをアップロードすると、もう一度聞きます。",
+      payrollTitle: "給与",
+      payrollBody:
+        "給与ソフトから各支給回の合計をアップロードしてください。支給回ごとに、給料手当・預り金・差引支給額の仕訳を1件計上します。給与の計算はしません。",
+      payrollFrom: "差引支給額の支払元",
+      payrollUnpaid: "未払い（未払金）",
+      payrollUpload: "給与ファイルをアップロード",
+      payrollPosted: (posted: number, inBooks: number) =>
+        `${posted}件の支給回を計上しました。${inBooks === 0 ? "" : `${inBooks}件はすでに帳簿にありました。`}`,
+      failed: {
+        statement_encoding_unknown:
+          "このファイルを読めません。UTF-8またはShift_JISのCSVで保存してください。",
+        statement_no_balance:
+          "このファイルには残高の列がありません。銀行のファイルには各行の後の残高が必要です。",
+        statement_lines_invalid:
+          "このファイルは口座と合いません。残高が前の行から続いていないか、最初の新しい行が帳簿の最後の残高から続いていません。",
+        statement_file_empty: "このファイルには日付のある行がありません。",
+        statement_amount_invalid: "金額が数字でない行があります。",
+        payroll_unbalanced:
+          "合計が合わない支給回があります。総支給額は、源泉所得税・社会保険料・住民税・差引支給額の合計と同じです。",
+        payroll_columns_unknown:
+          "給与ファイルの列（支給日・総支給額・差引支給額）が見つかりません。",
+        books_holder_unknown:
+          "この人はカードの名義人になれません。オペレーター、管理者、オーナーから選んでください。",
+      } as Readonly<Record<string, string>>,
     },
     archive: {
       title: "この店の帳簿",
@@ -1376,13 +1675,23 @@ export const BOOKS_MESSAGES = defineMessages({
         "Sous Chef がレシートを読み取りました。内容を見てから確認してください。",
       sentenceGap: "",
       readChecks: {
-        tax: "税率ごとの消費税額を読み取れませんでした。",
-        amounts:
+        tax: () => "税率ごとの消費税額を読み取れませんでした。",
+        amounts: () =>
           "レシートの消費税額が金額と合わないか、明細の合計が総額と合いません。",
-        date: "日付が今日より後か、60日より前です。",
-        duplicate:
+        date: () => "日付が今日より後か、60日より前です。",
+        duplicate: () =>
           "取引先・日付・総額が同じ仕訳または確認待ちの行がほかにあります。",
-      } satisfies Readonly<Record<BooksReceiptCheck, string>>,
+        registration_digit: (number: string) =>
+          `登録番号 ${number} は法人番号の検査用数字と合いません。レシートと照らし合わせてください。`,
+        registration_new: (number: string) =>
+          `登録番号 ${number} はこの取引先で初めてです。レシートと照らし合わせてください。`,
+        registration_changed: (number: string) =>
+          `この取引先の以前の仕訳には ${number} と違う登録番号があります。レシートと照らし合わせてください。`,
+        registration_missing: () =>
+          "登録番号を読み取れませんでしたが、この取引先の以前の仕訳には登録番号があります。レシートで確認してください。",
+      } satisfies Readonly<
+        Record<BooksReceiptCheck, (registrationNumber: string) => string>
+      >,
       closedDay:
         "Pantry はこの締めた日を記帳しませんでした。明細を見てから確認してください。",
       dayChecks: {
@@ -1404,6 +1713,8 @@ export const BOOKS_MESSAGES = defineMessages({
           "チャージバックで負けました。損失の勘定科目を選んでください。",
         capture_placed:
           "注文のない支払いが手で注文になりました。そのお金の行き先を選んでください。",
+        opening_float:
+          "その日の開始時の釣銭が、帳簿の現金 (レジ) と合いません。差額の勘定科目を選んでください。",
         balance: "借方と貸方の合計が合いません。",
         month_closed: "この日の月は締められています。",
         posting: "帳簿がこの仕訳を受け付けませんでした。",
@@ -1418,6 +1729,16 @@ export const BOOKS_MESSAGES = defineMessages({
         month_closed: "この入金の月は締められています。",
         posting: "帳簿がこの仕訳を受け付けませんでした。",
       } satisfies Readonly<Record<BooksPayoutCheck, string>>,
+      statementLine:
+        "銀行またはカードの明細の行に仕訳がありません。締めのシートで領収書を追加するか「領収書なし」と答えてください。または勘定科目を選んで確認してください。",
+      statementChecks: {
+        provider_fee:
+          "KOMOJUまたはGMOの入金です。締めのシートで決済会社の明細の手数料を入力してください。",
+      } satisfies Readonly<Record<BooksStatementCheck, string>>,
+      unlinkedSender: (sender: string) =>
+        `この請求書は ${sender} からメールで届きました。この送信者は仕入先に紐付いていません。書類を見て、この仕入先の請求書か確認してください。`,
+      supplierCheck: (supplier: string) =>
+        `${supplier}の請求書であることを確認しました`,
       truncated:
         "この月の仕訳は5,000件を超えています。仕訳帳には最初の5,000件を表示しています。",
       showDocument: "書類を表示",
@@ -1428,6 +1749,36 @@ export const BOOKS_MESSAGES = defineMessages({
       notForShopReason: "店の取引ではない",
       confirmed: "この行を帳簿に記帳しました。",
       setAside: "この行を除外しました。ファイルは帳簿に残ります。",
+    },
+    openBills: {
+      title: "支払う請求書（買掛金）",
+      detail:
+        "帳簿にある仕入先の請求書のうち、まだ支払っていないものです。「支払う」で支払を記帳し、請求書を消し込みます。",
+      empty: "支払を待つ請求書はありません。",
+      supplier: "仕入先",
+      bills: "請求書",
+      billCount: (count: number) => `${count}件`,
+      open: "未払額",
+      date: "日付",
+      memo: "摘要",
+      amount: "金額",
+      pay: "支払う",
+      payAll: "すべて支払う",
+      payOf: (supplier: string) => `${supplier}の請求書を支払う`,
+      drawerTitle: "請求書の支払",
+      paying: (count: number, amount: string) => `${count}件・${amount}`,
+      paidOn: "支払日",
+      paidFrom: "支払元",
+      from: { drawer: "レジ", safe: "金庫", bank: "銀行口座" },
+      bank: "銀行口座",
+      fee: "振込手数料",
+      feeHint: "手数料がない場合は0。上限は1,000円です。",
+      total: (amount: string) => `口座から${amount}を記帳します。`,
+      confirm: "支払を記帳",
+      saving: "記帳しています…",
+      cancel: "キャンセル",
+      paid: "支払を記帳し、請求書を支払済みにしました。",
+      truncated: "この一覧より多くの未払の請求書が帳簿にあります。",
     },
     accounts: {
       label: (month: string) => `残高試算表・${month}`,
@@ -1499,6 +1850,7 @@ export const BOOKS_MESSAGES = defineMessages({
     },
     receipt: {
       whoPaid: "支払った人",
+      card: "カード",
       paidBy: {
         drawer: "レジから",
         card: "店のカード",

@@ -1,15 +1,10 @@
-import { SLACK_NO_LINK_PREVIEW } from "../messages";
-import { isRecord } from "@kiji-kinetics/std";
+import { postSlackText, resolveOperationsChannel } from "../operations-post";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { isActorExecutionActive } from "@kiji-kinetics/actor-runtime/actors/actor-execution-quiescence";
 import type { SqlStorage } from "@cloudflare/workers-types";
 
-import { resolveActiveSlackOrganisationCredential } from "@kiji-kinetics/authority/credential-vault/index";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { readOperationsDestination } from "@kiji-kinetics/tenancy/data/operations-destination";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
-import { resolveActiveSlackDestinationConnection } from "@kiji-kinetics/authority/slack/installation-store";
 import {
   whatsAppOperatorNoticeRecords,
   type WhatsAppPauseReason,
@@ -58,82 +53,32 @@ export async function deliverWhatsAppOperatorNotice(
       value: { kind: "suppressed", reason: "already_notified" },
     };
   }
-  const destination = await readOperationsDestination(
+  const channel = await resolveOperationsChannel(
+    input.env,
     input.scope.database,
     input.scope.organisationId,
   );
-  if (
-    !destination.ok &&
-    destination.error === "operations_destination_missing"
-  ) {
-    return {
-      ok: true,
-      value: { kind: "undeliverable", reason: "destination_unselected" },
-    };
-  }
-  if (
-    !destination.ok &&
-    destination.error === "operations_destination_unavailable"
-  )
+  if (!channel.ok && channel.error === "destination_unavailable")
     return {
       ok: false,
       error: { code: "whatsapp_notice_destination_unavailable" },
     };
-  const installationIdentity = resolveConfiguredSlackInstallationIdentity({
-    deploymentProfile: input.env.PANTRY_DEPLOYMENT_PROFILE,
-    appId: input.env.SLACK_APP_ID,
-  });
-  if (!destination.ok || !installationIdentity.ok) {
+  if (!channel.ok)
     return {
       ok: true,
-      value: { kind: "undeliverable", reason: "destination_invalid" },
+      value: { kind: "undeliverable", reason: channel.error },
     };
-  }
-  const workspaceId = destination.value.workspaceId;
-  const channelId = destination.value.channelId;
-  const connection = await resolveActiveSlackDestinationConnection(input.env, {
-    environment: installationIdentity.value.environment,
-    appId: installationIdentity.value.appId,
-    organisationId: input.scope.organisationId,
-    workspaceId,
-    channelId,
-  });
-  if (!connection.ok) {
-    return {
-      ok: true,
-      value: {
-        kind: "undeliverable",
-        reason: "destination_credential_unavailable",
-      },
-    };
-  }
-  const token = await resolveActiveSlackOrganisationCredential({
-    env: input.env,
-    keys: input.env,
-    installationIdentity: installationIdentity.value,
-    organisationId: input.scope.organisationId,
-    integrationAccountId: connection.value.integrationAccountId,
-    workspaceId,
-  });
-  if (!token.ok || token.value.kind !== "bearer") {
-    return {
-      ok: true,
-      value: {
-        kind: "undeliverable",
-        reason: "destination_credential_unavailable",
-      },
-    };
-  }
+  const { token, channelId } = channel.value;
   if (!(await isActorExecutionActive(input.sql, input.scope))) {
     return { ok: false, error: { code: "connector_placement_conflict" } };
   }
-  const posted = await postSlackNotice({
-    token: token.value.value,
+  const posted = await postSlackText({
+    token,
     channelId,
     text: renderOperatorNotice(input.displayPhoneNumber, notice.reason),
     fetcher: input.fetcher,
   });
-  if (!posted) {
+  if (!posted.ok) {
     return {
       ok: true,
       value: { kind: "undeliverable", reason: "destination_unreachable" },
@@ -174,37 +119,5 @@ function renderOperatorNotice(
       return `WhatsApp support on ${displayPhoneNumber}: the agent could not answer a customer after ${reason.attempts} attempts, and it stopped trying. Kiji Pantry sent nothing. Reply in WhatsApp yourself, or wait for the customer's next message, which the agent tries again.`;
     case "send_indeterminate":
       return `${head} WhatsApp did not confirm whether an approved reply was delivered. Kiji Pantry will not retry it: check WhatsApp and record what you find. ${tail}`;
-  }
-}
-
-async function postSlackNotice(
-  input: Readonly<{
-    token: string;
-    channelId: string;
-    text: string;
-    fetcher: typeof fetch;
-  }>,
-): Promise<boolean> {
-  try {
-    const response = await input.fetcher(
-      "https://slack.com/api/chat.postMessage",
-      {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${input.token}`,
-          "content-type": "application/json; charset=utf-8",
-        },
-        body: JSON.stringify({
-          channel: input.channelId,
-          text: input.text,
-          ...SLACK_NO_LINK_PREVIEW,
-        }),
-      },
-    );
-    if (!response.ok) return false;
-    const body: unknown = await response.json();
-    return isRecord(body) && body.ok === true;
-  } catch {
-    return false;
   }
 }

@@ -9,6 +9,7 @@ import {
   parseBooksView,
   type BooksMonthView,
   type BooksView,
+  type BooksSetupRequest,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 import {
@@ -74,10 +75,16 @@ export function draftOf(body: unknown) {
   return parsed.value;
 }
 
+/** ¥1,000,000 of capital in the bank: the default opening entry. */
+const CAPITAL_IN_THE_BANK: BooksSetupRequest["openingLines"] = [
+  { accountCode: "ordinary_deposits", side: "debit", amount: 1_000_000 },
+  { accountCode: "capital_stock", side: "credit", amount: 1_000_000 },
+];
+
 /**
- * The setup of a company's books in Tokyo, with ¥1,000,000 of capital in
- * the bank as the opening entry. The first month is this month, unless the
- * journey gives one.
+ * The setup of a company's books in Tokyo. The first month is this month,
+ * and the opening entry is ¥1,000,000 of capital in the bank, unless the
+ * journey gives others.
  */
 export async function setUpBooks(
   shop: BooksOrganisation & Readonly<{ owner: BooksPerson }>,
@@ -85,6 +92,7 @@ export async function setUpBooks(
     0,
     7,
   ),
+  openingLines = CAPITAL_IN_THE_BANK,
 ): Promise<void> {
   const setUp = await books(shop, shop.owner, "POST", "/setup", {
     form: "company",
@@ -92,10 +100,7 @@ export async function setUpBooks(
     firstMonth,
     taxMethod: "standard",
     openingMemo: "Opening balances",
-    openingLines: [
-      { accountCode: "ordinary_deposits", side: "debit", amount: 1_000_000 },
-      { accountCode: "capital_stock", side: "credit", amount: 1_000_000 },
-    ],
+    openingLines,
   });
   expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
   expect((await view(shop, shop.owner)).state).toBe("set_up");

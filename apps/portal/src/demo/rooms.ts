@@ -1,6 +1,8 @@
 import {
   COLLABORATION_PING,
   COLLABORATION_PONG,
+  type CollaborationParticipant,
+  type PresenceProtocol,
   type SyncClientMessage,
 } from "@kiji-kinetics/collaboration";
 
@@ -97,6 +99,41 @@ export function documentRoom<Update, Vector>(
           room.encode({ kind: "update_accepted", updateId: message.updateId }),
         );
       }
+    },
+  };
+}
+
+/**
+ * A room of presence only (Plan 111), such as the Books: it answers the
+ * join of a page and names who is in the room. It keeps no document, so a
+ * pointer or a selection of the page changes nothing.
+ */
+export function presenceRoom<Selection, Event>(
+  room: Readonly<{
+    protocol: PresenceProtocol<Selection, Event>;
+    participants: () => readonly CollaborationParticipant<Selection>[];
+  }>,
+): Room {
+  const { protocol } = room;
+  return {
+    receive(socket, frame) {
+      if (frame === COLLABORATION_PING)
+        return socket.deliver(COLLABORATION_PONG);
+      const parsed = protocol.parseClientMessage(frame);
+      if (!parsed.ok || parsed.value.kind !== "join") return;
+      socket.deliver(
+        protocol.encodeServerMessage({
+          kind: "joined",
+          sessionId: ROOM_SESSION,
+          access: "edit",
+        }),
+      );
+      socket.deliver(
+        protocol.encodeServerMessage({
+          kind: "presence_changed",
+          participants: room.participants(),
+        }),
+      );
     },
   };
 }

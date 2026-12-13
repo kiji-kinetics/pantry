@@ -35,6 +35,9 @@ import {
   parseCorrectLedgerEntry,
   parseReviseLedgerDraft,
   parseSetUpLedgerBooks,
+  parseSetLedgerStatementAccount,
+  parseAddLedgerStatementLines,
+  parseLinkLedgerStatementMatch,
   type LedgerActor,
   type LedgerDocumentKind,
   type LedgerDocumentQuery,
@@ -422,6 +425,61 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
           ),
         );
       }
+      case "set_statement_account":
+        return answer(
+          await withBody(request, parseSetLedgerStatementAccount, (body) =>
+            store.setStatementAccount(body),
+          ),
+        );
+      case "list_statement_accounts":
+        return answer(store.listStatementAccounts());
+      case "add_statement_lines":
+        return answer(
+          await withBody(request, parseAddLedgerStatementLines, (body) =>
+            store.addStatementLines(body),
+          ),
+        );
+      case "list_statement_lines": {
+        const accountCode = url.searchParams.get("accountCode");
+        const subAccountCode = url.searchParams.get("subAccountCode");
+        const month = url.searchParams.get("month");
+        const unmatched = url.searchParams.get("unmatched") === "1";
+        if (
+          (accountCode !== null && !CODE.test(accountCode)) ||
+          (subAccountCode !== null && !CODE.test(subAccountCode)) ||
+          (month !== null && !MONTH.test(month)) ||
+          unmatched === (month !== null) ||
+          (month !== null && (accountCode === null || subAccountCode === null))
+        )
+          return refusal({
+            code: "request_invalid",
+            message:
+              "The statement lines take an account, a sub-account and a month, or unmatched=1",
+          });
+        return answer(
+          store.statementLines(
+            month === null
+              ? {
+                  unmatched: true,
+                  ...(accountCode === null ? {} : { accountCode }),
+                  ...(subAccountCode === null ? {} : { subAccountCode }),
+                }
+              : {
+                  accountCode: accountCode!,
+                  subAccountCode: subAccountCode!,
+                  month,
+                },
+          ),
+        );
+      }
+      case "link_statement_match":
+        return answer(
+          await withBody(
+            request,
+            parseLinkLedgerStatementMatch,
+            (body, digest) => store.linkStatementMatch(body, digest),
+          ),
+        );
       case "create_draft":
         return answer(
           await withBody(request, parseCreateLedgerDraft, (body, digest) =>
@@ -536,9 +594,15 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
       }
       case "read_account_ledger": {
         const month = route.params.month!;
+        const subAccountCode = url.searchParams.get("subAccountCode");
         const books = store.books();
         if (!MONTH.test(month))
           return refusal({ code: "request_invalid", message: "Not a month" });
+        if (subAccountCode !== null && !CODE.test(subAccountCode))
+          return refusal({
+            code: "request_invalid",
+            message: "Not a sub-account code",
+          });
         if (books === undefined)
           return refusal({
             code: "books_not_set_up",
@@ -553,7 +617,10 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
             code: "account_unknown",
             message: "No such account",
           });
-        return json(200, accountLedger(sql, books, accounts, account, month));
+        return json(
+          200,
+          accountLedger(sql, books, accounts, account, month, subAccountCode),
+        );
       }
       case "provision_books":
       case "erase_books":

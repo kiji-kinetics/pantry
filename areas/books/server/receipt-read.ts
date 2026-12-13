@@ -4,9 +4,14 @@
 // holds: each field read, a known shop whose earlier entries give the
 // account, the printed tax of each rate fits its amount and the lines sum to
 // the total, the date is in the last 60 days, no other entry or row has the
-// same shop, date and total, the total is under the limit (D4), and the
+// same shop, date and total, a T-number that was read is one that an earlier
+// entry of the shop has, a receipt with no T-number is of a shop whose
+// earlier entries have none, the total is under the limit (D4), and the
 // member said who paid. Otherwise the filled row waits for a person, and its
-// reason names each check that failed.
+// reason names each check that failed. A person who confirms a row with a
+// new T-number makes it known for the shop's later receipts. A supplier's
+// bill on account (from Add a receipt or from the Inbox) only gets its
+// lines: a person confirms it.
 import { Type, type Static } from "typebox";
 
 import {
@@ -17,16 +22,20 @@ import {
   textLimit,
 } from "@kiji-kinetics/contract-schema";
 import {
+  booksBillSubAccount,
   booksReason,
+  keepUnlinkedSender,
   type BooksReceiptCheck,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import {
+  holdsCorporateCheckDigit,
   ledgerDateBefore,
   ledgerEntryStatus,
   ledgerLocalDate,
   type LedgerActor,
   type LedgerDraft,
+  type LedgerEntry,
   type LedgerEntryQuery,
   type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
@@ -168,11 +177,26 @@ export async function fillReceiptRow(
       (category) =>
         category.group === "purchase" && category.ratePercent === ratePercent,
     )?.code;
-  const shop: ReceiptShop = {
-    name: read.counterparty,
-    registrationNumber: read.registrationNumber,
-  };
-  const known = await knownShopAccount(ledger, booksId, shop, isExpense);
+  // A supplier's bill on account names its supplier already, with the
+  // supplier's T-number: the read fills its lines, and a person confirms it
+  // (a bill never posts by itself).
+  const bill = booksBillSubAccount(draft.value.lines) !== null;
+  const shop: ReceiptShop = bill
+    ? {
+        name: draft.value.counterparty,
+        registrationNumber:
+          draft.value.registrationNumber ?? read.registrationNumber,
+      }
+    : {
+        name: read.counterparty,
+        registrationNumber: read.registrationNumber,
+      };
+  const { account: known, registration } = await shopHistory(
+    ledger,
+    booksId,
+    shop,
+    isExpense,
+  );
   const accountCode =
     known ?? (isExpense(read.accountCode) ? read.accountCode : null);
   const sum = read.lines.reduce((total, line) => total + line.amount, 0);
@@ -196,6 +220,7 @@ export async function fillReceiptRow(
     }))
       ? (["duplicate"] as const)
       : []),
+    ...(registration === null ? [] : [registration]),
   ];
   const credit = draft.value.lines.find((line) => line.side === "credit");
   const debits =
@@ -205,17 +230,21 @@ export async function fillReceiptRow(
           taxCategory: purchaseCategory(line.ratePercent),
         }))
       : [{ amount: total ?? undefined, taxCategory: undefined }];
-  const memo = draft.value.memo || (read.counterparty ?? "");
-  const counterparty = read.counterparty ?? draft.value.counterparty;
+  const memo = draft.value.memo || (shop.name ?? "");
+  const counterparty = shop.name ?? draft.value.counterparty;
   const registrationNumber =
-    read.registrationNumber ?? draft.value.registrationNumber;
+    shop.registrationNumber ?? draft.value.registrationNumber;
   const revised = await ledger.reviseDraft(booksId, input.draftId, {
     version: draft.value.version,
     bookDate,
     memo,
     counterparty,
     ...(registrationNumber === null ? {} : { registrationNumber }),
-    reason: booksReason("receipt", failed),
+    // A bill from a mail sender with no link keeps that fact for the confirm.
+    reason: keepUnlinkedSender(
+      draft.value.reason,
+      booksReason("receipt", failed),
+    ),
     lines: [
       ...debits.map((line) => ({
         side: "debit" as const,
@@ -242,6 +271,7 @@ export async function fillReceiptRow(
   const filled: ReceiptFill = { outcome: "filled", draft: revised.value };
   const creditAccount = credit?.accountCode ?? null;
   if (
+    bill ||
     read.bookDate === null ||
     read.counterparty === null ||
     read.total === null ||
@@ -257,7 +287,7 @@ export async function fillReceiptRow(
   const invoiceState = purchaseInvoiceState(state.value.invoiceStates, {
     bookDate,
     total: read.total,
-    registrationNumber: read.registrationNumber,
+    registrationNumber,
     hasPaper: true,
   });
   const lines: LedgerLineInput[] = [
@@ -292,7 +322,7 @@ export async function fillReceiptRow(
   };
 }
 
-/** The shop of a receipt as the model read it: its name and its T-number. */
+/** The shop of a receipt: the name that the model read, and the T-number. */
 type ReceiptShop = Readonly<{
   name: string | null;
   registrationNumber: string | null;
@@ -337,26 +367,81 @@ function shopQueries(
   ];
 }
 
-/** The account of the shop's newest live entry with an expense debit, or null. */
-async function knownShopAccount(
+/** What the earlier entries of a shop say about a receipt of it. */
+type ShopHistory = Readonly<{
+  /** The account of the shop's newest live entry with an expense debit. */
+  account: string | null;
+  /** The check that the read T-number, or its absence, fails; or null. */
+  registration: Extract<BooksReceiptCheck, `registration_${string}`> | null;
+}>;
+
+/**
+ * The earlier live entries of the shop, by its T-number first, then by its
+ * exact name: the account of the newest with an expense debit, and the
+ * check of the read T-number.
+ */
+async function shopHistory(
   ledger: LedgerClient,
   booksId: string,
   shop: ReceiptShop,
   isExpense: (code: string) => boolean,
-): Promise<string | null> {
+): Promise<ShopHistory> {
+  let account: string | null = null;
+  let byNumber = 0;
+  let numberedByName = false;
   for (const query of shopQueries(shop, {})) {
+    const byName = query.counterparty !== undefined;
+    // The name tells nothing more when the T-number gave both answers.
+    if (byName && account !== null && byNumber > 0) break;
     const earlier = await ledger.listEntries(booksId, query);
     const live = earlier.ok
       ? earlier.value.entries
           .filter((entry) => ledgerEntryStatus(entry) === "live")
           .sort((a, b) => b.bookDate.localeCompare(a.bookDate))
       : [];
-    for (const entry of live) {
-      const debit = entry.lines.find(
-        (line) => line.side === "debit" && isExpense(line.accountCode),
-      );
-      if (debit !== undefined) return debit.accountCode;
-    }
+    if (byName)
+      numberedByName = live.some((entry) => entry.registrationNumber !== null);
+    else byNumber = live.length;
+    account ??= expenseAccount(live, isExpense);
+  }
+  return {
+    account,
+    registration: registrationCheck(
+      shop.registrationNumber,
+      byNumber,
+      numberedByName,
+    ),
+  };
+}
+
+/**
+ * The check of the read T-number. A T-number that an earlier entry has
+ * passes, as a person confirmed it. A new one waits: for its check digit,
+ * for a shop whose earlier entries by name have another T-number, or as new.
+ * No T-number waits when the earlier entries of the shop by name have one,
+ * as a blurry photo is the usual cause; it passes for a shop with none.
+ */
+function registrationCheck(
+  number: string | null,
+  byNumber: number,
+  numberedByName: boolean,
+): ShopHistory["registration"] {
+  if (number === null) return numberedByName ? "registration_missing" : null;
+  if (byNumber > 0) return null;
+  if (!holdsCorporateCheckDigit(number)) return "registration_digit";
+  return numberedByName ? "registration_changed" : "registration_new";
+}
+
+/** The account of the first entry with an expense debit, or null. */
+function expenseAccount(
+  entries: readonly LedgerEntry[],
+  isExpense: (code: string) => boolean,
+): string | null {
+  for (const entry of entries) {
+    const debit = entry.lines.find(
+      (line) => line.side === "debit" && isExpense(line.accountCode),
+    );
+    if (debit !== undefined) return debit.accountCode;
   }
   return null;
 }

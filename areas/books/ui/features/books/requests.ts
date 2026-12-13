@@ -14,6 +14,7 @@ import {
   type BooksAccountLedgerView,
   type BooksArchiveRelease,
   type BooksArchiveView,
+  type BooksBillPayRequest,
   type BooksCorrectionRequest,
   type BooksDocumentListView,
   type BooksDocumentView,
@@ -46,6 +47,21 @@ import {
   type BooksMonthCloseResult,
   type BooksMonthCloseView,
 } from "@kiji-kinetics/area-books-contract/ui/month-close";
+import {
+  parseBooksPayrollResult,
+  parseBooksStatementAccounts,
+  parseBooksStatementUploadResult,
+  parseBooksStatementView,
+  type BooksPayrollRequest,
+  type BooksPayrollResult,
+  type BooksProviderFeeRequest,
+  type BooksStatementAccountRequest,
+  type BooksCardHolderRequest,
+  type BooksStatementAccounts,
+  type BooksStatementColumns,
+  type BooksStatementUploadResult,
+  type BooksStatementView,
+} from "@kiji-kinetics/area-books-contract/ui/statements";
 import {
   parseBooksAssetsView,
   parseBooksWriteOffResult,
@@ -82,12 +98,14 @@ import {
   parseLedgerFixedAsset,
   parseLedgerFixedEntry,
   parseLedgerFixedEntryList,
+  parseLedgerOpenItemList,
   type LedgerDocumentQuery,
   type LedgerDraft,
   type LedgerEntry,
   type LedgerFixedAsset,
   type LedgerFixedEntry,
   type LedgerFixedEntryList,
+  type LedgerOpenItemList,
 } from "@kiji-kinetics/ledger-contracts";
 import {
   controlFile,
@@ -331,6 +349,33 @@ export function postManualEntry(
   return postEntryChange(organisationId, ["entries"], request, idempotencyKey);
 }
 
+/** The bills of the suppliers that are not paid yet: the open 買掛金 lines. */
+export async function readOpenBills(
+  organisationId: string,
+  signal: AbortSignal,
+): Promise<LedgerOpenItemList> {
+  return valid(
+    parseLedgerOpenItemList(
+      await controlRead(booksPath(organisationId, "open-items"), signal),
+    ),
+    "open bills",
+  );
+}
+
+/** **Pay**: open bills of one supplier, paid in full in one entry. */
+export function payBills(
+  organisationId: string,
+  request: BooksBillPayRequest,
+  idempotencyKey: string,
+): Promise<LedgerEntry> {
+  return postEntryChange(
+    organisationId,
+    ["bills", "pay"],
+    request,
+    idempotencyKey,
+  );
+}
+
 export function reverseEntry(
   organisationId: string,
   entryId: string,
@@ -440,6 +485,8 @@ export async function addReceipt(
   form.set("bookDate", bookDate);
   if (payer !== null) form.set("paidBy", payer.paidBy);
   if (payer?.paidBy === "on_account") form.set("supplierId", payer.supplierId);
+  if (payer?.paidBy === "card" && payer.cardCode !== undefined)
+    form.set("cardCode", payer.cardCode);
   form.set("file", file);
   return valid(
     parseBooksDraftView(
@@ -906,6 +953,86 @@ export async function readBooksYearFiles(
   );
 }
 
+/** Names a bank account or a card; the same name again changes nothing. */
+export async function addStatementAccount(
+  organisationId: string,
+  request: BooksStatementAccountRequest,
+  idempotencyKey: string,
+): Promise<BooksStatementAccounts> {
+  return valid(
+    parseBooksStatementAccounts(
+      await controlMutation(
+        booksPath(organisationId, "statement-accounts"),
+        "POST",
+        request,
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "statement accounts",
+  );
+}
+
+/** The bank accounts and cards with their holders, and who may hold a card. */
+export async function readStatementAccounts(
+  organisationId: string,
+  signal: AbortSignal,
+): Promise<BooksStatementAccounts> {
+  return valid(
+    parseBooksStatementAccounts(
+      await controlRead(
+        booksPath(organisationId, "statement-accounts"),
+        signal,
+      ),
+    ),
+    "statement accounts",
+  );
+}
+
+/** Sets the holder of a card, whom Sous Chef asks for a missing receipt. */
+export async function setCardHolder(
+  organisationId: string,
+  subAccountCode: string,
+  request: BooksCardHolderRequest,
+  idempotencyKey: string,
+): Promise<BooksStatementAccounts> {
+  return valid(
+    parseBooksStatementAccounts(
+      await controlMutation(
+        booksPath(
+          organisationId,
+          "statement-accounts",
+          subAccountCode,
+          "holder",
+        ),
+        "POST",
+        request,
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "statement accounts",
+  );
+}
+
+/** The statement of a bank account or a card for a month, line by line. */
+export async function readStatement(
+  organisationId: string,
+  subAccountCode: string,
+  month: string,
+  signal: AbortSignal,
+): Promise<BooksStatementView> {
+  return valid(
+    parseBooksStatementView(
+      await controlRead(
+        booksPath(organisationId, "statements", subAccountCode, month),
+        signal,
+      ),
+    ),
+    "statement",
+  );
+}
+
 /**
  * The address of one e-Tax file of a year (`statements.csv`) or of all of
  * them (`etax.zip`). The browser downloads it with the session cookie.
@@ -927,5 +1054,104 @@ export function readPaperBlank(
   return controlFile(
     booksPath(organisationId, "paper", booksPaperKey(layout)),
     signal,
+  );
+}
+
+/**
+ * Uploads the statement file of an account for a month, with the column
+ * map when Pantry asked for it.
+ */
+export async function uploadStatement(
+  organisationId: string,
+  input: Readonly<{
+    subAccountCode: string;
+    month: string;
+    file: File;
+    columns: BooksStatementColumns | null;
+  }>,
+  idempotencyKey: string,
+): Promise<BooksStatementUploadResult> {
+  const form = new FormData();
+  form.set("file", input.file);
+  if (input.columns !== null)
+    form.set("columns", JSON.stringify(input.columns));
+  return valid(
+    parseBooksStatementUploadResult(
+      await controlUpload(
+        booksPath(
+          organisationId,
+          "statements",
+          input.subAccountCode,
+          input.month,
+        ),
+        form,
+        idempotencyKey,
+      ),
+    ),
+    "statement",
+  );
+}
+
+/** The fee of a KOMOJU or GMO payout line: its row posts. */
+export async function postProviderFee(
+  organisationId: string,
+  lineId: string,
+  request: BooksProviderFeeRequest,
+  idempotencyKey: string,
+): Promise<LedgerDraft> {
+  return valid(
+    parseBooksDraftView(
+      await controlMutation(
+        booksPath(organisationId, "statement-lines", lineId, "fee"),
+        "POST",
+        request,
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "payout fee",
+  );
+}
+
+/** The receipt of a bank or card line: its row keeps the file. */
+export async function addLineReceipt(
+  organisationId: string,
+  lineId: string,
+  file: File,
+  idempotencyKey: string,
+): Promise<LedgerDraft> {
+  const form = new FormData();
+  form.set("file", file);
+  return valid(
+    parseBooksDraftView(
+      await controlUpload(
+        booksPath(organisationId, "statement-lines", lineId, "receipt"),
+        form,
+        idempotencyKey,
+      ),
+    ),
+    "receipt",
+  );
+}
+
+/** A payroll file: one entry for each pay run. */
+export async function postPayroll(
+  organisationId: string,
+  file: File,
+  request: BooksPayrollRequest,
+  idempotencyKey: string,
+): Promise<BooksPayrollResult> {
+  const form = new FormData();
+  form.set("file", file);
+  form.set("request", JSON.stringify(request));
+  return valid(
+    parseBooksPayrollResult(
+      await controlUpload(
+        booksPath(organisationId, "payroll"),
+        form,
+        idempotencyKey,
+      ),
+    ),
+    "payroll",
   );
 }

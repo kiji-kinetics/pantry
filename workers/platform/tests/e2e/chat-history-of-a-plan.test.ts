@@ -92,8 +92,6 @@ async function chatHistoryOfAPlanJourney({ task }: TestContext): Promise<void> {
   expect(noticed.old).toEqual([{ id: old, deleteAt: changedAt + 7 * DAY }]);
   const noticePass = await deleteExpiredChats(env, scope, changedAt + 6 * DAY);
   expect(noticePass).toEqual({
-    hidden: 0,
-    shown: 0,
     deleted: 0,
     kept: 0,
     failed: 0,
@@ -144,8 +142,6 @@ async function chatHistoryOfAPlanJourney({ task }: TestContext): Promise<void> {
     movedBack + 6 * DAY,
   );
   expect(movedNoticePass).toEqual({
-    hidden: 0,
-    shown: 0,
     deleted: 0,
     kept: 0,
     failed: 0,

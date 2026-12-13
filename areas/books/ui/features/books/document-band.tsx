@@ -13,6 +13,7 @@ import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import { BOOKS_MESSAGES } from "./books-messages";
 import { failureText, type SetUpBooks } from "./books-format";
 import {
+  CardChoice,
   NoReceiptForm,
   PaidByChoice,
   ReceiptLimitChoice,
@@ -227,16 +228,21 @@ export function AddReceiptBand(
   const [noReceipt, setNoReceipt] = React.useState(false);
   const [paidBy, setPaidBy] = React.useState<BooksPaidBy | null>(null);
   const [supplierId, setSupplierId] = React.useState<string | null>(null);
+  const [cardCode, setCardCode] = React.useState<string | null>(null);
   const bill = paidBy === "on_account";
   const suppliers = useBillSuppliers(props.organisationId, bill);
   const payer: BooksPayer | null =
     paidBy === null
       ? null
-      : paidBy !== "on_account"
-        ? { paidBy }
-        : supplierId === null
-          ? null
-          : { paidBy, supplierId };
+      : paidBy === "card"
+        ? cardCode === null
+          ? { paidBy }
+          : { paidBy, cardCode }
+        : paidBy !== "on_account"
+          ? { paidBy }
+          : supplierId === null
+            ? null
+            : { paidBy, supplierId };
   return (
     <Band
       title={noReceipt ? messages.receipt.noReceiptTitle : text.addTitle}
@@ -260,6 +266,13 @@ export function AddReceiptBand(
             disabled={props.busy}
             onChange={setPaidBy}
           />
+          {paidBy === "card" ? (
+            <CardChoice
+              view={props.view}
+              value={cardCode}
+              onChange={setCardCode}
+            />
+          ) : null}
           {bill ? (
             <SupplierChoice
               suppliers={suppliers}

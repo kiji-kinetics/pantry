@@ -1,4 +1,6 @@
 import { parseUserId } from "@kiji-kinetics/control-api/ids";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type {
   SlackIdentityLinks,
   SlackLinkedMember,
@@ -71,3 +73,41 @@ export const SLACK_IDENTITY_LINKS: SlackIdentityLinks = {
     return links.results.map((link) => link.external_user_id);
   },
 };
+
+/** The Slack user of a member, in a workspace of an active Slack account. */
+export type MemberSlackLink = Readonly<{
+  userId: string;
+  slackUserId: string;
+  workspaceId: string;
+  integrationAccountId: string;
+}>;
+
+/**
+ * The verified Slack links of members in the active Slack accounts of the
+ * Organisation, the newest first. One D1 read; it writes nothing.
+ */
+export async function readMemberSlackLinks(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  userIds: readonly string[],
+): Promise<readonly MemberSlackLink[]> {
+  if (userIds.length === 0) return [];
+  const links = await db
+    .prepare(
+      `SELECT identity_link.user_id AS userId,
+              identity_link.external_user_id AS slackUserId,
+              identity_link.workspace_id AS workspaceId,
+              account.integration_account_id AS integrationAccountId
+       FROM external_identity_link AS identity_link
+       JOIN integration_account AS account
+         ON account.organisation_id = identity_link.organisation_id
+        AND account.provider_connection_id = identity_link.workspace_connection_id
+        AND account.provider = 'slack' AND account.lifecycle = 'active'
+       WHERE identity_link.organisation_id = ?
+         AND identity_link.user_id IN (SELECT value FROM json_each(?))
+       ORDER BY identity_link.verified_at DESC`,
+    )
+    .bind(organisationId, JSON.stringify(userIds))
+    .all<MemberSlackLink>();
+  return links.results;
+}

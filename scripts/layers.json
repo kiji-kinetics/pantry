@@ -221,6 +221,8 @@
     "bakery_workflow": "areas/kitchen",
     "bakery_workflow_revision": "areas/kitchen",
     "books_binding": "areas/books",
+    "books_card_holder": "areas/books",
+    "books_receipt_ask": "areas/books",
     "books_year_facts": "areas/books",
     "cafe_counter_receipt_setting": "areas/cafe",
     "cafe_terminal_assignment": "areas/cafe",

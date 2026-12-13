@@ -6,6 +6,7 @@
 // member credits 未払金 of that person, or 役員借入金 or 事業主借 for the owner,
 // and a supplier's bill on account credits 買掛金 of the supplier (bills.ts).
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
+import { LEDGER_STATEMENT_LINE_SOURCE } from "@kiji-kinetics/ledger-contracts";
 import type {
   LedgerActor,
   LedgerBooksState,
@@ -14,6 +15,7 @@ import type {
   LedgerDocumentQuery,
   LedgerDraft,
   LedgerEntry,
+  LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
 import type {
   BooksDraftConfirmRequest,
@@ -23,15 +25,19 @@ import type {
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type { Env } from "@kiji-kinetics/kernel/env";
 
-import { booksBillSubAccount } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import {
+  booksBillSubAccount,
+  readUnlinkedSender,
+} from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   readBillSupplier,
   supplierOfBill,
   supplierPayable,
-  withBillInvoiceStates,
+  billLinesWithInvoiceStates,
   writeBillLots,
 } from "./bills";
-import { purchaseInvoiceState } from "./invoice-state";
+import { withPurchaseInvoiceStates } from "./invoice-state";
+import { matchPostedLineRow, waitingLineRow } from "./statements";
 
 import {
   NOT_SET_UP,
@@ -153,15 +159,41 @@ export async function postNoReceipt(
   const { request } = input;
   const state = await setUpState(ledger, booksId);
   if (!state.ok) return state;
+  // With no receipt, a purchase takes 少額特例 under ¥10,000, else 控除不可.
+  const [expense] = withPurchaseInvoiceStates(state.value, {
+    bookDate: request.bookDate,
+    registrationNumber: null,
+    hasPaper: false,
+    lines: [
+      {
+        accountCode: request.accountCode,
+        side: "debit",
+        amount: request.amount,
+        ...(request.taxCategory === undefined
+          ? {}
+          : { taxCategory: request.taxCategory }),
+        memo: request.purpose,
+      },
+    ],
+  });
+  if (expense === undefined)
+    return { ok: false, error: { code: "books_request_invalid", status: 422 } };
+  if (request.statementLineId !== undefined)
+    return noReceiptOfLine(scope, {
+      userId: input.member.userId,
+      lineId: request.statementLineId,
+      request,
+      expense,
+    });
   const credit = await payerLine(
     ledger,
     booksId,
     state.value,
     request.paidBy,
     input.member,
+    request.cardCode,
   );
   if (!credit.ok) return credit;
-  const invoiceState = noReceiptInvoiceState(state.value, request);
   return fromLedger(
     await ledger.post(booksId, {
       bookDate: request.bookDate,
@@ -170,20 +202,68 @@ export async function postNoReceipt(
       counterparty: request.payee,
       actor: personActor(input.member.userId),
       lines: [
-        {
-          accountCode: request.accountCode,
-          side: "debit",
-          amount: request.amount,
-          ...(request.taxCategory === undefined
-            ? {}
-            : { taxCategory: request.taxCategory }),
-          ...(invoiceState === null ? {} : { invoiceState }),
-          memo: request.purpose,
-        },
+        expense,
         { ...credit.value, side: "credit", amount: request.amount },
       ],
     }),
   );
+}
+
+/**
+ * "No receipt" on a bank or card line: the line's row posts the expense
+ * with the line's amount and date, the payee and the purpose, and the
+ * entry matches the line. The expense pays the line, so who paid is the
+ * line's account.
+ */
+async function noReceiptOfLine(
+  scope: BooksScope,
+  input: Readonly<{
+    userId: string;
+    lineId: string;
+    request: BooksNoReceiptRequest;
+    expense: LedgerLineInput;
+  }>,
+): Promise<BooksResult<LedgerEntry>> {
+  const waiting = await waitingLineRow(scope, input.lineId);
+  if (!waiting.ok) return waiting;
+  const { line, draft } = waiting.value;
+  const own = draft.lines[0];
+  if (
+    own === undefined ||
+    own.accountCode === null ||
+    input.request.amount !== Math.abs(line.amount)
+  )
+    return { ok: false, error: { code: "books_request_invalid", status: 422 } };
+  const bound = await boundLedger(scope);
+  if (!bound.ok) return bound;
+  const { ledger, booksId } = bound.value;
+  const posted = await ledger.confirmDraft(booksId, draft.draftId, {
+    version: draft.version,
+    bookDate: line.date,
+    memo: input.request.purpose,
+    counterparty: input.request.payee,
+    actor: personActor(input.userId),
+    lines: [
+      {
+        accountCode: own.accountCode,
+        ...(own.subAccountCode === null
+          ? {}
+          : { subAccountCode: own.subAccountCode }),
+        side: own.side,
+        amount: Math.abs(line.amount),
+        memo: own.memo,
+      },
+      // A refund of a card is an expense the other way.
+      { ...input.expense, side: own.side === "debit" ? "credit" : "debit" },
+    ],
+  });
+  if (!posted.ok) return { ok: false, error: failure(posted) };
+  const matched = await matchPostedLineRow(scope, {
+    userId: input.userId,
+    draft: posted.value,
+  });
+  if (!matched.ok) return matched;
+  return fromLedger(await ledger.readEntry(booksId, posted.value.entryId!));
 }
 
 /** An expense in a person's words, as Sous Chef stages it. */
@@ -293,7 +373,9 @@ export async function stageMessageDraft(
  * that changed since the page showed it (`decision_stale`). A supplier's
  * bill gets the invoice state of each purchase line on its date, and then
  * writes the invoice cost of the lots that the person named; a repeat of
- * the same confirm finishes the lots of a confirm that stopped there.
+ * the same confirm finishes the lots of a confirm that stopped there. A bill
+ * from a mail sender that is not linked to its supplier needs the person's
+ * check of the supplier (`books_supplier_unchecked`).
  */
 export async function confirmBooksDraft(
   scope: BooksScope,
@@ -307,31 +389,60 @@ export async function confirmBooksDraft(
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
   const { ledger, booksId } = bound.value;
-  const { lots, ...request } = input.request;
+  const { lots, supplierChecked, ...request } = input.request;
   const actor = personActor(input.userId);
-  if (booksBillSubAccount(request.lines) === null)
-    return lots === undefined
-      ? fromLedger(
-          await ledger.confirmDraft(booksId, input.draftId, {
-            ...request,
-            actor,
-          }),
-        )
-      : { ok: false, error: { code: "books_request_invalid", status: 422 } };
-  const [draft, state] = await Promise.all([
-    ledger.readDraft(booksId, input.draftId),
-    setUpState(ledger, booksId),
-  ]);
+  const draft = await ledger.readDraft(booksId, input.draftId);
   if (!draft.ok) return fromLedger(draft);
+  // A bill from a mail sender with no link to its supplier posts only after
+  // the person checked the supplier.
+  if (
+    readUnlinkedSender(draft.value.reason) !== null &&
+    supplierChecked !== true
+  )
+    return {
+      ok: false,
+      error: { code: "books_supplier_unchecked", status: 409 },
+    };
+  if (booksBillSubAccount(request.lines) === null) {
+    if (lots !== undefined)
+      return {
+        ok: false,
+        error: { code: "books_request_invalid", status: 422 },
+      };
+    const lines = await lineRowInvoiceStates(ledger, booksId, {
+      draftId: input.draftId,
+      bookDate: request.bookDate,
+      lines: request.lines,
+    });
+    if (!lines.ok) return lines;
+    const confirmed = fromLedger(
+      await ledger.confirmDraft(booksId, input.draftId, {
+        ...request,
+        lines: [...lines.value],
+        actor,
+      }),
+    );
+    // The row of a bank or card line matches the line with its entry.
+    return confirmed.ok
+      ? matchPostedLineRow(scope, {
+          userId: input.userId,
+          draft: confirmed.value,
+        })
+      : confirmed;
+  }
+  const state = await setUpState(ledger, booksId);
   if (!state.ok) return state;
+  const lines = await billLinesWithInvoiceStates(ledger, booksId, state.value, {
+    bookDate: request.bookDate,
+    counterparty: request.counterparty ?? draft.value.counterparty,
+    registrationNumber: draft.value.registrationNumber,
+    lines: request.lines,
+  });
+  if (!lines.ok) return lines;
   const confirmed = fromLedger(
     await ledger.confirmDraft(booksId, input.draftId, {
       ...request,
-      lines: withBillInvoiceStates(state.value, {
-        bookDate: request.bookDate,
-        registrationNumber: draft.value.registrationNumber,
-        lines: request.lines,
-      }),
+      lines: lines.value,
       actor,
     }),
   );
@@ -351,6 +462,41 @@ export async function confirmBooksDraft(
     lots,
   });
   return written.ok ? confirmed : written;
+}
+
+/**
+ * The row of a bank or card line with no document is an expense with no
+ * receipt, such as one that Sous Chef staged from "No receipt": its
+ * purchase lines take 少額特例 under ¥10,000, else 控除不可. Another row
+ * keeps the lines as the person sent them.
+ */
+async function lineRowInvoiceStates(
+  ledger: LedgerClient,
+  booksId: string,
+  input: Readonly<{
+    draftId: string;
+    bookDate: string;
+    lines: readonly LedgerLineInput[];
+  }>,
+): Promise<BooksResult<readonly LedgerLineInput[]>> {
+  const draft = await ledger.readDraft(booksId, input.draftId);
+  if (!draft.ok) return fromLedger(draft);
+  if (
+    draft.value.source.kind !== LEDGER_STATEMENT_LINE_SOURCE ||
+    draft.value.documentIds.length > 0
+  )
+    return { ok: true, value: input.lines };
+  const state = await setUpState(ledger, booksId);
+  if (!state.ok) return state;
+  return {
+    ok: true,
+    value: withPurchaseInvoiceStates(state.value, {
+      bookDate: input.bookDate,
+      registrationNumber: null,
+      hasPaper: false,
+      lines: input.lines,
+    }),
+  };
 }
 
 /** Sets a waiting row aside for a member. Its file stays in the books. */
@@ -409,7 +555,7 @@ export async function readBooksDocumentFile(
 }
 
 /** Keeps the file of a receipt as a document of the books: its id. */
-async function keepReceiptFile(
+export async function keepReceiptFile(
   ledger: LedgerClient,
   booksId: string,
   file: BooksReceiptFile,
@@ -446,6 +592,7 @@ async function creditOf(
       state.value,
       payer.paidBy,
       input.member,
+      payer.paidBy === "card" ? payer.cardCode : undefined,
     );
     return line.ok ? { ok: true, value: { line: line.value } } : line;
   }
@@ -499,6 +646,25 @@ export async function setUpState(
     : { ok: false, error: NOT_SET_UP };
 }
 
+/** The client, the id and the state of books that are set up. */
+export type SetUpBooks = Readonly<{
+  ledger: LedgerClient;
+  booksId: string;
+  state: SetUpState;
+}>;
+
+/** The books of a scope that are set up, or the refusal. */
+export async function bindSetUpBooks(
+  scope: BooksScope,
+): Promise<BooksResult<SetUpBooks>> {
+  const bound = await boundLedger(scope);
+  if (!bound.ok) return bound;
+  const { ledger, booksId } = bound.value;
+  const state = await setUpState(ledger, booksId);
+  if (!state.ok) return state;
+  return { ok: true, value: { ledger, booksId, state: state.value } };
+}
+
 /**
  * The credit line of an expense by who paid it. A member who is not the
  * owner gets a sub-account of 未払金 (role person) on the first payment.
@@ -509,6 +675,7 @@ async function payerLine(
   state: SetUpState,
   paidBy: Exclude<BooksPayer["paidBy"], "on_account">,
   member: BooksMember,
+  cardCode?: string,
 ): Promise<BooksResult<PayerLine>> {
   const account = (code: string) =>
     state.accounts.find((each) => each.code === code);
@@ -524,14 +691,23 @@ async function payerLine(
   const payables = account("other_payables");
   if (payables === undefined) return line("other_payables");
   if (paidBy === "card") {
-    // The one card of the shop; with none or several, the person names it.
+    // The card that the person named, else the one card of the shop; with
+    // none, or several and no name, 未払金 alone.
     const cards = payables.subAccounts.filter((sub) => sub.role === "card");
+    const card =
+      cardCode === undefined
+        ? cards.length === 1
+          ? cards[0]
+          : undefined
+        : cards.find((sub) => sub.code === cardCode);
+    if (cardCode !== undefined && card === undefined)
+      return { ok: false, error: { code: "books_card_unknown", status: 422 } };
     return {
       ok: true,
       value:
-        cards.length === 1
-          ? { accountCode: payables.code, subAccountCode: cards[0]!.code }
-          : { accountCode: payables.code },
+        card === undefined
+          ? { accountCode: payables.code }
+          : { accountCode: payables.code, subAccountCode: card.code },
     };
   }
   const code = subAccountCodeOf("member", member.userId);
@@ -547,26 +723,4 @@ async function payerLine(
     ok: true,
     value: { accountCode: payables.code, subAccountCode: code },
   };
-}
-
-/**
- * The invoice state of an expense with no receipt: 少額特例 under ¥10,000
- * with tax, else 控除不可. Null for a line that is not a purchase.
- */
-function noReceiptInvoiceState(
-  state: SetUpState,
-  request: BooksNoReceiptRequest,
-): string | null {
-  const account = state.accounts.find(
-    (each) => each.code === request.accountCode,
-  );
-  const code = request.taxCategory ?? account?.defaultTaxCategory;
-  const category = state.taxCategories.find((each) => each.code === code);
-  if (category?.group !== "purchase") return null;
-  return purchaseInvoiceState(state.invoiceStates, {
-    bookDate: request.bookDate,
-    total: request.amount,
-    registrationNumber: null,
-    hasPaper: false,
-  });
 }

@@ -1,4 +1,4 @@
-// The fixed assets of the books (Plan 113 phase 2; migration step 9). A
+// The fixed assets of the books (Plan 113 phase 2; migration step 10). A
 // fixed asset is a thing that the shop uses for more than a year: an oven, a
 // mixer, the fit-out. The books keep its cost and the terms of its
 // write-off, and the post of a business year posts one entry for each

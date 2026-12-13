@@ -1,4 +1,4 @@
-// The fixed assets of the books (Plan 113 phase 2; migration step 9). An
+// The fixed assets of the books (Plan 113 phase 2; migration step 10). An
 // asset keeps its cost and the terms of its write-off; the engine knows no
 // tax rule, so the method and each rate are data of the asset. The
 // write-off of a business year is an entry with the source `fixed_asset` and

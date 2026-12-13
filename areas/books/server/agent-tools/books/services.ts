@@ -5,6 +5,7 @@ import type { BooksMessageDraft } from "../../receipts";
 import type { BooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
 import type { BooksFixedEntryRequest } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 import type { BooksAssetRequest } from "@kiji-kinetics/area-books-contract/ui/assets";
+import type { BooksBillPayRequest } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type {
   LedgerDocumentQuery,
   LedgerLineInput,
@@ -26,7 +27,9 @@ export type LedgerReadRequest =
     }>
   | Readonly<{ view: "pack"; month: string }>
   | Readonly<{ view: "stock"; month: string }>
-  | Readonly<{ view: "fixed_entries" }>;
+  | Readonly<{ view: "fixed_entries" }>
+  | Readonly<{ view: "statement"; subAccountCode: string; month: string }>
+  | Readonly<{ view: "open_lines" }>;
 
 export type LedgerEntryReverseRequest = Readonly<{
   entryId: string;
@@ -47,6 +50,11 @@ export type LedgerDraftProposeRequest = BooksMessageDraft &
      * for the first; null when no file of the message is the receipt.
      */
     receiptFile: number | null;
+    /**
+     * The bank or card line that the expense pays (ledger_read view
+     * open_lines): its row gets the expense; null for a new row.
+     */
+    statementLineId: string | null;
   }>;
 
 /** A new limit of D4 that the agent proposes. */
@@ -61,6 +69,13 @@ export type LedgerMonthCloseRequest = Readonly<{
 
 /** The month whose payouts the agent proposes to post (phase 3). */
 export type LedgerPayoutsPostRequest = Readonly<{ month: string }>;
+
+/**
+ * The payment of open bills of one supplier that the agent proposes (phase
+ * 3): its bills, or each open bill of the supplier when null.
+ */
+export type LedgerBillPayRequest = Omit<BooksBillPayRequest, "bills"> &
+  Readonly<{ bills: BooksBillPayRequest["bills"] | null }>;
 
 /** A new fixed entry that the agent proposes (phase 6). */
 export type LedgerFixedEntryRequest = BooksFixedEntryRequest;
@@ -122,6 +137,7 @@ export type BooksToolServices = {
   readonly proposeFixedEntry: (
     request: LedgerFixedEntryRequest,
   ) => Promise<unknown>;
+  readonly proposeBillPay: (request: LedgerBillPayRequest) => Promise<unknown>;
   readonly proposeDraft: (
     request: LedgerDraftProposeRequest,
     operationId: string,

@@ -8,10 +8,12 @@ import { money, type SetUpBooks } from "./books-format";
  * arrow keys reach and that nobody types in.
  */
 
-type ColumnLayout = Readonly<{
+type ColumnLayout<Row> = Readonly<{
   width?: number;
   minWidth?: number;
   align?: "end";
+  /** The key of a row: a cell keeps its key when the rows move. */
+  keyOf?: (row: Row) => string;
 }>;
 
 /** A column whose cells show `content` of their row. */
@@ -19,7 +21,7 @@ export function sheetColumn<Row>(
   id: string,
   label: string,
   content: (row: Row) => React.ReactNode,
-  layout: ColumnLayout = {},
+  layout: ColumnLayout<Row> = {},
 ): CrmColumn<Row> {
   return {
     id,
@@ -35,6 +37,7 @@ export function sheetColumn<Row>(
         label,
         content(row),
         layout.align ?? "start",
+        layout.keyOf === undefined ? undefined : `${layout.keyOf(row)}:${id}`,
       ),
   };
 }
@@ -48,9 +51,9 @@ export function amountColumn<Row>(
   id: string,
   label: string,
   amount: (row: Row) => number | null,
-  balance = false,
-  width = 140,
+  layout: ColumnLayout<Row> & Readonly<{ balance?: boolean }> = {},
 ): CrmColumn<Row> {
+  const { balance = false, ...rest } = layout;
   return sheetColumn<Row>(
     id,
     label,
@@ -60,6 +63,6 @@ export function amountColumn<Row>(
         ? ""
         : money(view, value);
     },
-    { width, align: "end" },
+    { width: 140, ...rest, align: "end" },
   );
 }

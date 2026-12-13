@@ -1,16 +1,17 @@
 // The export of a set of books (Plan 110): the whole books in pages, for a
 // backup, the archive download and a move to another engine. It writes
-// nothing. The first page has the head: the books, the chart, the months and
-// the fixed entries.
-// Then come the entries in the order of `seq`, then the document rows in the
-// order of their id, at most 500 on a page. Each page is one synchronous
-// read. Each entry carries its document links and the clearing links of its
-// lines. The digest is a chain from the canonical form of the head over each
-// entry and then each document, so it does not depend on the page size and
-// the cursor carries it from page to page. The cursor also carries the
-// revision of the books at the first page: a change between two pages
-// refuses the next page (`export_stale`), so the pages are one state of the
-// books.
+// nothing. The first page has the head: the books, the chart, the months,
+// the fixed entries, the accounts with statements and their files. Then
+// come the entries in the order of `seq`, then the document rows in the
+// order of their id, then the statement lines in the order of `seq`, at
+// most 500 on a page. Each page is one synchronous read. Each entry carries
+// its document links and the clearing links of its lines; each statement
+// line carries its matches. The digest is a chain from the canonical form
+// of the head over each entry, then each document, then each statement
+// line, so it does not depend on the page size and the cursor carries it
+// from page to page. The cursor also carries the revision of the books at
+// the first page: a change between two pages refuses the next page
+// (`export_stale`), so the pages are one state of the books.
 import type {
   LedgerDocument,
   LedgerExportEntry,
@@ -32,6 +33,11 @@ import { listFixedAssets } from "./fixed-assets.ts";
 import { listFixedEntries } from "./fixed-entries.ts";
 import { closedYears } from "./years.ts";
 import {
+  exportStatementLines,
+  listStatementAccounts,
+  listStatementImports,
+} from "./statements.ts";
+import {
   sqlActor,
   sqlNumber,
   sqlOptionalText,
@@ -46,14 +52,22 @@ const EXPORT_PAGE_SIZE = 500;
  * document that it replaces. `v5` came with step 7: the head carries the
  * fixed entries with their schedules. `v6` came with step 8: each month
  * carries the source kinds of its close and its proof. `v7` came with step
- * 9: the head carries the fixed assets and the closed business years.
+ * 9: the head carries the accounts with statements and their files, and
+ * the statement lines follow the documents with their matches. `v8` came
+ * with step 10: the head carries the fixed assets and the closed business
+ * years.
  */
-const LEDGER_EXPORT_SCHEMA = "ledger.export.v7";
-/** `e` or `d` (entries or documents), the last seq or document id, the revision, the chain. */
-const CURSOR = /^([ed])\.([0-9a-z_]{0,64})\.([0-9]{1,15})\.([0-9a-f]{64})$/u;
+const LEDGER_EXPORT_SCHEMA = "ledger.export.v8";
+/**
+ * `e`, `d` or `s` (entries, documents or statement lines), the last seq or
+ * document id, the revision, the chain.
+ */
+const CURSOR = /^([eds])\.([0-9a-z_]{0,64})\.([0-9]{1,15})\.([0-9a-f]{64})$/u;
+
+type ExportPhase = "e" | "d" | "s";
 
 type ExportCursor = Readonly<{
-  phase: "e" | "d";
+  phase: ExportPhase;
   after: string;
   revision: number;
   chain: string;
@@ -87,6 +101,8 @@ export async function exportBooksPage(
             "SELECT * FROM ledger_period ORDER BY month",
           ).map(periodDetail),
           fixedEntries: listFixedEntries(sql),
+          statementAccounts: listStatementAccounts(sql),
+          statementImports: listStatementImports(sql),
           fixedAssets: listFixedAssets(sql),
           years: closedYears(sql, books),
         }
@@ -103,50 +119,64 @@ export async function exportBooksPage(
           EXPORT_PAGE_SIZE + 1,
         )
       : [];
+  const statementLines =
+    phase === "s"
+      ? exportStatementLines(sql, Number(after || "0"), EXPORT_PAGE_SIZE + 1)
+      : [];
   const more =
-    phase === "e"
-      ? entries.length > EXPORT_PAGE_SIZE
-      : documents.length > EXPORT_PAGE_SIZE;
+    Math.max(entries.length, documents.length, statementLines.length) >
+    EXPORT_PAGE_SIZE;
   const pageEntries = entries.slice(0, EXPORT_PAGE_SIZE);
   const pageDocuments = documents.slice(0, EXPORT_PAGE_SIZE);
-  // The documents follow the entries; a books with no document ends there.
-  const documentsFollow =
-    phase === "e" &&
-    !more &&
-    sqlRows(sql, "SELECT 1 AS one FROM ledger_document LIMIT 1").length > 0;
+  const pageLines = statementLines.slice(0, EXPORT_PAGE_SIZE);
+  // After its last page, a phase goes on to the next phase that has rows.
+  const hasRows = (table: string) =>
+    sqlRows(sql, `SELECT 1 AS one FROM ${table} LIMIT 1`).length > 0;
+  const following = (): ExportPhase | null => {
+    if (phase === "e" && hasRows("ledger_document")) return "d";
+    if (phase !== "s" && hasRows("ledger_statement_line")) return "s";
+    return null;
+  };
+  const nextPhase = more ? null : following();
   const count = (table: string) =>
     sqlNumber(
       sqlRows(sql, `SELECT COUNT(*) AS count FROM ${table}`)[0]!,
       "count",
     );
-  const ends = !more && !documentsFollow;
-  const end = ends
-    ? {
-        entryCount: count("ledger_entry"),
-        documentCount: count("ledger_document"),
-      }
-    : null;
+  const end =
+    !more && nextPhase === null
+      ? {
+          entryCount: count("ledger_entry"),
+          documentCount: count("ledger_document"),
+          statementLineCount: count("ledger_statement_line"),
+        }
+      : null;
 
   let chain =
     parsed?.chain ??
     (await sha256Hex(`${LEDGER_EXPORT_SCHEMA}\n${canonicalJson(head)}`));
-  for (const each of [...pageEntries, ...pageDocuments])
+  for (const each of [...pageEntries, ...pageDocuments, ...pageLines])
     chain = await sha256Hex(`${chain}\n${canonicalJson(each)}`);
-  const next = (nextPhase: "e" | "d", nextAfter: string) =>
-    `${nextPhase}.${nextAfter}.${revision}.${chain}`;
+  const next = (to: ExportPhase, toAfter: string) =>
+    `${to}.${toAfter}.${revision}.${chain}`;
+  const lastOfPage = () =>
+    phase === "e"
+      ? String(pageEntries.at(-1)!.seq)
+      : phase === "d"
+        ? lastDocumentId(pageDocuments)
+        : String(pageLines.at(-1)!.seq);
   return {
     ok: true,
     value: {
       head,
       entries: pageEntries,
       documents: pageDocuments,
+      statementLines: pageLines,
       nextCursor: more
-        ? phase === "e"
-          ? next("e", String(pageEntries.at(-1)!.seq))
-          : next("d", lastDocumentId(pageDocuments))
-        : documentsFollow
-          ? next("d", "")
-          : null,
+        ? next(phase, lastOfPage())
+        : nextPhase === null
+          ? null
+          : next(nextPhase, ""),
       end: end === null ? null : { ...end, digest: chain },
     },
   };
@@ -155,9 +185,10 @@ export async function exportBooksPage(
 function parseCursor(cursor: string): ExportCursor | null {
   const match = CURSOR.exec(cursor);
   if (match === null) return null;
-  const phase = match[1] as "e" | "d";
+  const phase = match[1] as ExportPhase;
   const after = match[2]!;
-  if (phase === "e" && !/^[0-9]{1,15}$/u.test(after)) return null;
+  if (phase !== "d" && after !== "" && !/^[0-9]{1,15}$/u.test(after))
+    return null;
   return {
     phase,
     after,

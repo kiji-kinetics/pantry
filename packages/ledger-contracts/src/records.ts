@@ -330,6 +330,11 @@ export const ledgerCloseProofSchema = StrictObject({
       balance: Type.Integer(),
       /** Where the figure comes from, such as `next_float` or `counted`. */
       basis: ledgerCodeSchema,
+      /**
+       * The day of the balance when it is not the end of the month, such as
+       * the closing day of a card's statement (v7).
+       */
+      date: Type.Optional(ledgerDateSchema),
     }),
     { maxItems: 50 },
   ),
@@ -709,7 +714,106 @@ export const ledgerFixedEntrySchema = StrictObject({
   requestKey: Type.String(),
   requestDigest: Type.String({ pattern: "^[0-9a-f]{64}$" }),
 });
-// The year end of the books (Plan 113 phase 2; migration step 9):
+// The statements of the books (Plan 110 phase 7; migration step 9):
+// statements.ts gives their requests and their reads.
+
+const LEDGER_STATEMENT_KINDS = ["bank", "card"] as const;
+export type LedgerStatementKind = (typeof LEDGER_STATEMENT_KINDS)[number];
+export const ledgerStatementKindSchema = literalUnion(LEDGER_STATEMENT_KINDS);
+
+const columnNameSchema = textLimit(
+  Type.String({ minLength: 1, maxLength: 80 }),
+);
+
+/**
+ * The columns of an account's statement file, by the names of its header:
+ * the date, the text, the money out and in (or one signed amount), and the
+ * balance after each line. A card statement may have no balance: its
+ * balance is the sum of the lines of its cycle.
+ */
+export const ledgerStatementColumnsSchema = StrictObject({
+  date: columnNameSchema,
+  text: columnNameSchema,
+  moneyOut: Type.Union([columnNameSchema, Type.Null()]),
+  moneyIn: Type.Union([columnNameSchema, Type.Null()]),
+  amount: Type.Union([columnNameSchema, Type.Null()]),
+  balance: Type.Union([columnNameSchema, Type.Null()]),
+});
+
+/**
+ * An account with statements: a bank account (a sub-account of a deposit
+ * account) or a card (a sub-account of a payable), with the closing day of
+ * a card's statement and the column map of its file.
+ */
+export const ledgerStatementAccountSchema = StrictObject({
+  accountCode: ledgerCodeSchema,
+  subAccountCode: ledgerCodeSchema,
+  kind: ledgerStatementKindSchema,
+  /** The day that a card's statement closes (31: the last day); null for a bank. */
+  closingDay: Type.Union([
+    Type.Integer({ minimum: 1, maximum: 31 }),
+    Type.Null(),
+  ]),
+  columns: Type.Union([ledgerStatementColumnsSchema, Type.Null()]),
+  actor: ledgerActorSchema,
+  addedAt: Type.String(),
+  changedAt: Type.String(),
+});
+
+/** One file of a statement that the books read for an account and a month. */
+export const ledgerStatementImportSchema = StrictObject({
+  documentId: Type.String(),
+  accountCode: ledgerCodeSchema,
+  subAccountCode: ledgerCodeSchema,
+  month: ledgerMonthSchema,
+  lineCount: NonNegativeInteger,
+  addedCount: NonNegativeInteger,
+  actor: ledgerActorSchema,
+  importedAt: Type.String(),
+});
+
+/**
+ * One link of a statement line to an entry that it proves, with the part of
+ * the line's amount. A link counts while its entry is live.
+ */
+export const ledgerStatementMatchSchema = StrictObject({
+  matchId: Type.String(),
+  lineId: Type.String(),
+  entryId: Type.String(),
+  amount: PositiveInteger,
+  requestKey: Type.String(),
+  actor: ledgerActorSchema,
+  matchedAt: Type.String(),
+});
+
+/**
+ * One line of a statement as the books keep it, one time: the account, the
+ * date, the amount (above 0 when the balance grows: money in for a bank, a
+ * charge for a card), the text, the balance after it and its place among
+ * equal lines.
+ */
+export const ledgerStatementLineSchema = StrictObject({
+  lineId: Type.String(),
+  seq: PositiveInteger,
+  accountCode: ledgerCodeSchema,
+  subAccountCode: ledgerCodeSchema,
+  date: ledgerDateSchema,
+  amount: Type.Integer(),
+  text: textLimit(Type.String({ maxLength: 200 })),
+  balance: Type.Integer(),
+  place: PositiveInteger,
+  documentId: Type.String(),
+  actor: ledgerActorSchema,
+  addedAt: Type.String(),
+});
+
+/** One statement line with each of its matches, live or not, for the export. */
+const ledgerExportStatementLineSchema = StrictObject({
+  ...ledgerStatementLineSchema.properties,
+  matches: Type.Array(ledgerStatementMatchSchema),
+});
+
+// The year end of the books (Plan 113 phase 2; migration step 10):
 // fixed-assets.ts and years.ts give the requests and the calculations.
 
 export const LEDGER_DEPRECIATION_METHODS = [
@@ -881,15 +985,20 @@ const ledgerExportPageSchema = StrictObject({
       periods: Type.Array(ledgerPeriodDetailSchema),
       /** The fixed entries in the order of `seq`, with their schedules (v5). */
       fixedEntries: Type.Array(ledgerFixedEntrySchema),
-      /** The fixed assets in the order of `seq` (v7). */
+      /** The accounts with statements and the files that they read (v7). */
+      statementAccounts: Type.Array(ledgerStatementAccountSchema),
+      statementImports: Type.Array(ledgerStatementImportSchema),
+      /** The fixed assets in the order of `seq` (v8). */
       fixedAssets: Type.Array(ledgerFixedAssetSchema),
-      /** Each closed business year with its proof (v7). */
+      /** Each closed business year with its proof (v8). */
       years: Type.Array(ledgerYearSchema),
     }),
     Type.Null(),
   ]),
   entries: Type.Array(ledgerExportEntrySchema),
   documents: Type.Array(ledgerDocumentSchema),
+  /** The statement lines in the order of `seq`, each with its matches (v7). */
+  statementLines: Type.Array(ledgerExportStatementLineSchema),
   nextCursor: Type.Union([
     textLimit(Type.String({ maxLength: 100 })),
     Type.Null(),
@@ -898,9 +1007,11 @@ const ledgerExportPageSchema = StrictObject({
     StrictObject({
       entryCount: NonNegativeInteger,
       documentCount: NonNegativeInteger,
+      statementLineCount: NonNegativeInteger,
       /**
        * SHA-256, chained from the head over the canonical form of each entry
-       * in `seq` order, then of each document in the order of its id.
+       * in `seq` order, then of each document in the order of its id, then
+       * of each statement line in `seq` order.
        */
       digest: Type.String({ pattern: "^[0-9a-f]{64}$" }),
     }),

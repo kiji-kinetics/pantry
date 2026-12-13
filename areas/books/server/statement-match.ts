@@ -1,0 +1,760 @@
+// The match of statement lines to the books (Plan 110 phase 7, part 2). Each
+// new line of a bank or card statement looks for the entries that it proves,
+// by fixed rules and in this order:
+//   1. entries in the books: a line of the account on the line's side, with
+//      the line's amount (or two or three entries that add up to it), within
+//      7 days, that no other line matches: a payout (its 普通預金 net), a fixed
+//      entry, a receipt paid by card, the net pay of a pay run;
+//   2. a fixed entry of the month that is not posted yet: the line waits for
+//      the month close, which posts the fixed entry and matches the line;
+//   3. a bank line out that pays open bills of one supplier (買掛金, the open
+//      items), with a transfer fee (振込手数料) of at most ¥1,000 in it: Books
+//      posts the payment, which clears the bills;
+//   4. a bank line out that pays a card's statement (未払金 of the card at its
+//      last closing day): Books posts the payment;
+//   5. a bank line out whose text names a fee (手数料), of at most ¥1,000:
+//      Books posts the fee;
+//   6. cash between the safe and the bank (ATM, 現金, 預入, 引出): Books posts
+//      the move against 現金 (金庫);
+//   7. a payout of KOMOJU or GMO: a row waits for the fee of the provider's
+//      statement;
+//   8. else a row waits for a person: Add a receipt or No receipt.
+// An entry that Books posts here has the line as its source, so a second
+// match of the line posts nothing; a match is a link of the engine
+// (`ledger_statement_match`), keyed by the line.
+import type { LedgerClient } from "@kiji-kinetics/ledger-client";
+import {
+  LEDGER_STATEMENT_LINE_SOURCE,
+  ledgerCardClosingDate,
+  ledgerDateBefore,
+  ledgerEntryStatus,
+  ledgerFixedEntryPlan,
+  ledgerFixedEntrySource,
+  ledgerNextMonth,
+  ledgerPreviousMonth,
+  type LedgerAccount,
+  type LedgerActor,
+  type LedgerDraftLine,
+  type LedgerEntry,
+  type LedgerLineInput,
+  type LedgerOpenItem,
+  type LedgerStatementAccount,
+  type LedgerStatementLineView,
+} from "@kiji-kinetics/ledger-contracts";
+import {
+  BOOKS_TRANSFER_FEE_LIMIT,
+  booksReason,
+} from "@kiji-kinetics/area-books-contract/ui/books-view";
+
+import { billPaymentLines } from "./bills";
+
+import {
+  ensureSubAccount,
+  failure,
+  sourceIdsOfMonth,
+  type BooksResult,
+} from "./ledger-scope";
+import { providerFeeSubAccount, providerSubAccount } from "./providers";
+import type { SetUpState } from "./receipts";
+
+/** A transfer fee or a bank fee is at most this much. */
+const FEE_LIMIT = BOOKS_TRANSFER_FEE_LIMIT;
+/** A book line matches a statement line within this many days. */
+const MATCH_DAYS = 7;
+/** A sum of entries matches with at most this many entries. */
+const SUM_SIZE = 3;
+/** The subset search of bills looks at most at this many bills. */
+const SUBSET_LIMIT = 12;
+
+const PAYABLES = "accounts_payable";
+const SAFE = { accountCode: "cash", subAccountCode: "safe" } as const;
+
+const CASH_IN = /ATM|ＡＴＭ|現金|預入|ご入金/u;
+const CASH_OUT = /ATM|ＡＴＭ|現金|引出|引き出/u;
+const FEE_TEXT = /手数料/u;
+const TRANSFER = /振込|振替/u;
+/** The payment kinds whose payouts the engine does not read, by the bank text. */
+const PROVIDER_TEXTS: readonly (readonly [RegExp, string])[] = [
+  [/KOMOJU|コモジュ|ｺﾓｼﾞｭ|DEGICA|デジカ|ﾃﾞｼﾞｶ/iu, "komoju_online"],
+  [/STERA|ステラ|ｽﾃﾗ/iu, "gmo_stera"],
+  [/GMO|ジーエムオー|ｼﾞｰｴﾑｵｰ|ｼﾞ-ｴﾑｵ-/iu, "gmo_pg_online"],
+];
+
+export type MatchContext = Readonly<{
+  ledger: LedgerClient;
+  booksId: string;
+  state: SetUpState;
+  actor: LedgerActor;
+  /** Every account of the shop with statements. */
+  statementAccounts: readonly LedgerStatementAccount[];
+}>;
+
+/** What became of one line. */
+type LineOutcome = "matched" | "at_close" | "waiting" | "fee";
+
+/** A line of the books that a statement line can match. */
+type BookLine = Readonly<{
+  entryId: string;
+  bookDate: string;
+  amount: number;
+  seq: number;
+}>;
+
+/**
+ * How a match runs: `post` (an upload) links the lines that entries prove,
+ * leaves a line of a fixed entry for the close and lets the rules post or
+ * leave a row; `link` (the month close after its posts) only links lines to
+ * entries in the books; `plan` (a read) writes nothing and names what each
+ * line would be.
+ */
+type MatchMode = "post" | "link" | "plan";
+
+/**
+ * Matches each line that no entry proves yet and that has no row, in the
+ * order of the statement, and answers what became of each.
+ */
+export async function matchStatementLines(
+  context: MatchContext,
+  account: LedgerStatementAccount,
+  lines: readonly LedgerStatementLineView[],
+  mode: MatchMode,
+): Promise<BooksResult<ReadonlyMap<string, LineOutcome>>> {
+  const outcomes = new Map<string, LineOutcome>();
+  const open = lines.filter(
+    (line) => line.matchedAmount === 0 && line.draftId === null,
+  );
+  if (open.length === 0) return { ok: true, value: outcomes };
+  const dates = open.map((line) => line.date).sort();
+  const books = await bookLines(context, account, {
+    from: ledgerDateBefore(dates[0]!, MATCH_DAYS),
+    to: dateAfter(dates.at(-1)!, MATCH_DAYS),
+  });
+  if (!books.ok) return books;
+  const planned =
+    mode === "link"
+      ? { ok: true as const, value: [] as BookLine[] }
+      : await plannedFixedEntries(context, account, dates);
+  if (!planned.ok) return planned;
+  const used = new Set<string>(books.value.used);
+  for (const line of open) {
+    const near = (each: BookLine) =>
+      !used.has(each.entryId) &&
+      Math.abs(daysBetween(each.bookDate, line.date)) <= MATCH_DAYS;
+    const found = sumOf(books.value.lines.filter(near), line.amount, line.date);
+    if (found !== null) {
+      if (mode !== "plan") {
+        const linked = await linkLine(context, line, found);
+        if (!linked.ok) return linked;
+      }
+      for (const each of found) used.add(each.entryId);
+      outcomes.set(line.lineId, "matched");
+      continue;
+    }
+    if (mode === "link") continue;
+    const due = sumOf(planned.value.filter(near), line.amount, line.date);
+    if (due !== null && due.length === 1) {
+      used.add(due[0]!.entryId);
+      outcomes.set(line.lineId, "at_close");
+      continue;
+    }
+    if (mode === "plan") continue;
+    const ruled = await postByRule(context, account, line);
+    if (!ruled.ok) return ruled;
+    outcomes.set(line.lineId, ruled.value);
+  }
+  return { ok: true, value: outcomes };
+}
+
+/**
+ * The live lines of the account in the books between two dates, on the
+ * side that a statement line moves, and the entries that a line of the
+ * account matches already. A line with no sub-account counts for the
+ * shop's one bank account or card.
+ */
+async function bookLines(
+  context: MatchContext,
+  account: LedgerStatementAccount,
+  window: Readonly<{ from: string; to: string }>,
+): Promise<
+  BooksResult<Readonly<{ lines: BookLine[]; used: ReadonlySet<string> }>>
+> {
+  const { ledger, booksId } = context;
+  const single =
+    context.statementAccounts.filter(
+      (each) => each.accountCode === account.accountCode,
+    ).length === 1;
+  const lines: BookLine[] = [];
+  const used = new Set<string>();
+  for (const month of monthsOf(window.from, window.to)) {
+    let cursor: string | undefined;
+    do {
+      const page = await ledger.listEntries(booksId, {
+        month,
+        accountCode: account.accountCode,
+        ...(cursor === undefined ? {} : { cursor }),
+      });
+      if (!page.ok) return { ok: false, error: failure(page) };
+      for (const entry of page.value.entries) {
+        if (ledgerEntryStatus(entry) !== "live") continue;
+        if (entry.bookDate < window.from || entry.bookDate > window.to)
+          continue;
+        const amount = accountAmount(entry, account, single);
+        if (amount !== 0)
+          lines.push({
+            entryId: entry.entryId,
+            bookDate: entry.bookDate,
+            amount,
+            seq: lines.length,
+          });
+      }
+      cursor = page.value.nextCursor ?? undefined;
+    } while (cursor !== undefined);
+    const statement = await ledger.listStatementLines(booksId, {
+      accountCode: account.accountCode,
+      subAccountCode: account.subAccountCode,
+      month,
+    });
+    if (!statement.ok) return { ok: false, error: failure(statement) };
+    for (const line of statement.value.lines)
+      for (const match of line.matches) used.add(match.entryId);
+  }
+  return { ok: true, value: { lines, used } };
+}
+
+/**
+ * The signed amount that an entry moves the statement's balance: debit of a
+ * bank account and credit of a card grow it. Zero for an entry with no line
+ * of the account.
+ */
+function accountAmount(
+  entry: LedgerEntry,
+  account: LedgerStatementAccount,
+  single: boolean,
+): number {
+  const grows = account.kind === "bank" ? "debit" : "credit";
+  return entry.lines
+    .filter(
+      (line) =>
+        line.accountCode === account.accountCode &&
+        (line.subAccountCode === account.subAccountCode ||
+          (single && line.subAccountCode === null)),
+    )
+    .reduce(
+      (sum, line) => sum + (line.side === grows ? line.amount : -line.amount),
+      0,
+    );
+}
+
+/**
+ * The fixed entries of the months of the lines that are not posted yet, as
+ * the lines that they will post to a bank account.
+ */
+async function plannedFixedEntries(
+  context: MatchContext,
+  account: LedgerStatementAccount,
+  dates: readonly string[],
+): Promise<BooksResult<BookLine[]>> {
+  if (account.kind !== "bank") return { ok: true, value: [] };
+  const { ledger, booksId } = context;
+  const fixed = await ledger.listFixedEntries(booksId);
+  if (!fixed.ok) return { ok: false, error: failure(fixed) };
+  const single =
+    context.statementAccounts.filter((each) => each.kind === "bank").length ===
+    1;
+  const planned: BookLine[] = [];
+  for (const month of new Set(dates.map((date) => date.slice(0, 7)))) {
+    const posted = await sourceIdsOfMonth(ledger, booksId, {
+      month,
+      sourceKind: "fixed_entry",
+    });
+    if (!(posted instanceof Set)) return posted;
+    for (const each of fixed.value.fixedEntries) {
+      const due = ledgerFixedEntryPlan(each, month);
+      const source = ledgerFixedEntrySource(each.fixedEntryId, month);
+      if (due === undefined || posted.has(source.id)) continue;
+      const paid = due.lines
+        .filter(
+          (line) =>
+            line.accountCode === account.accountCode &&
+            ((line.subAccountCode ?? null) === account.subAccountCode ||
+              (single && line.subAccountCode === undefined)),
+        )
+        .reduce(
+          (sum, line) =>
+            sum + (line.side === "debit" ? line.amount : -line.amount),
+          0,
+        );
+      if (paid !== 0)
+        planned.push({
+          entryId: source.id,
+          bookDate: due.bookDate,
+          amount: paid,
+          seq: planned.length,
+        });
+    }
+  }
+  return { ok: true, value: planned };
+}
+
+/**
+ * The book lines that a statement line of `amount` (signed, as the line
+ * moves the balance) proves: one with the same amount, the nearest date
+ * first; else two or three within 3 days that add up to it, when one set
+ * only does.
+ */
+function sumOf(
+  lines: readonly BookLine[],
+  amount: number,
+  date: string,
+): readonly BookLine[] | null {
+  const distance = (line: BookLine) =>
+    Math.abs(daysBetween(line.bookDate, date));
+  const same = lines
+    .filter((line) => line.amount === amount)
+    .toSorted(
+      (first, second) =>
+        distance(first) - distance(second) || first.seq - second.seq,
+    );
+  if (same.length > 0) return [same[0]!];
+  const near = lines
+    .filter(
+      (line) =>
+        Math.sign(line.amount) === Math.sign(amount) && distance(line) <= 3,
+    )
+    .slice(0, SUBSET_LIMIT);
+  let found: BookLine[] | null = null;
+  for (const set of subsets(near, SUM_SIZE)) {
+    if (set.length < 2) continue;
+    if (set.reduce((sum, line) => sum + line.amount, 0) !== amount) continue;
+    if (found !== null) return null;
+    found = set;
+  }
+  return found;
+}
+
+/** Each set of at most `size` items, in order. */
+function* subsets<T>(items: readonly T[], size: number): Generator<T[]> {
+  function* from(start: number, chosen: T[]): Generator<T[]> {
+    if (chosen.length > 0) yield chosen;
+    if (chosen.length === size) return;
+    for (let index = start; index < items.length; index += 1)
+      yield* from(index + 1, [...chosen, items[index]!]);
+  }
+  yield* from(0, []);
+}
+
+/** Links a line to the entries that it proves; the line is the key. */
+async function linkLine(
+  context: MatchContext,
+  line: LedgerStatementLineView,
+  entries: readonly Readonly<{ entryId: string; amount: number }>[],
+): Promise<BooksResult<true>> {
+  const linked = await context.ledger.linkStatementMatch(context.booksId, {
+    requestKey: `statement:${line.lineId}`,
+    actor: context.actor,
+    links: entries.map((each) => ({
+      lineId: line.lineId,
+      entryId: each.entryId,
+      amount: Math.abs(each.amount),
+    })),
+  });
+  return linked.ok
+    ? { ok: true, value: true }
+    : { ok: false, error: failure(linked) };
+}
+
+/**
+ * Links a line to the one entry that its row or a rule posted, for the
+ * whole of the line. A repeat links nothing again.
+ */
+export async function linkLineToEntry(
+  context: Pick<MatchContext, "ledger" | "booksId" | "actor">,
+  line: Pick<LedgerStatementLineView, "lineId" | "amount">,
+  entryId: string,
+): Promise<BooksResult<true>> {
+  return linkLine(context as MatchContext, line as LedgerStatementLineView, [
+    { entryId, amount: line.amount },
+  ]);
+}
+
+/** The rules 3 to 8 for one line that no entry proves. */
+async function postByRule(
+  context: MatchContext,
+  account: LedgerStatementAccount,
+  line: LedgerStatementLineView,
+): Promise<BooksResult<LineOutcome>> {
+  const amount = Math.abs(line.amount);
+  if (account.kind === "bank" && line.amount < 0) {
+    for (const rule of [supplierPayment, cardPayment]) {
+      const paid = await rule(context, account, line);
+      if (!paid.ok || paid.value !== null) return matched(paid);
+    }
+    if (FEE_TEXT.test(line.text) && amount <= FEE_LIMIT)
+      return matched(
+        await postLine(context, account, line, {
+          memo: line.text,
+          other: [
+            { accountCode: "fees", side: "debit", amount, memo: "振込手数料" },
+          ],
+        }),
+      );
+    if (CASH_OUT.test(line.text) && !TRANSFER.test(line.text))
+      return matched(
+        await postLine(context, account, line, {
+          memo: "預金から金庫へ",
+          other: [{ ...SAFE, side: "debit", amount, memo: line.text }],
+        }),
+      );
+  }
+  if (account.kind === "bank" && line.amount > 0) {
+    if (CASH_IN.test(line.text) && !TRANSFER.test(line.text))
+      return matched(
+        await postLine(context, account, line, {
+          memo: "金庫から預入",
+          other: [{ ...SAFE, side: "credit", amount, memo: line.text }],
+        }),
+      );
+    const provider = PROVIDER_TEXTS.find(([text]) => text.test(line.text))?.[1];
+    if (provider !== undefined)
+      return providerRow(context, account, line, provider);
+  }
+  return waitingRow(context, account, line, []);
+}
+
+/** The line of the statement's own account in an entry or a row. */
+function ownLine(
+  account: LedgerStatementAccount,
+  line: Pick<LedgerStatementLineView, "amount" | "text">,
+): LedgerLineInput {
+  const grows = account.kind === "bank" ? "debit" : "credit";
+  const shrinks = grows === "debit" ? "credit" : "debit";
+  return {
+    accountCode: account.accountCode,
+    subAccountCode: account.subAccountCode,
+    side: line.amount > 0 ? grows : shrinks,
+    amount: Math.abs(line.amount),
+    memo: line.text,
+  };
+}
+
+/** Posts the entry of a rule with the line as its source, and matches the line. */
+async function postLine(
+  context: MatchContext,
+  account: LedgerStatementAccount,
+  line: LedgerStatementLineView,
+  entry: Readonly<{
+    memo: string;
+    counterparty?: string;
+    other: readonly LedgerLineInput[];
+  }>,
+): Promise<BooksResult<LedgerEntry>> {
+  const posted = await context.ledger.post(context.booksId, {
+    bookDate: line.date,
+    source: { kind: LEDGER_STATEMENT_LINE_SOURCE, id: line.lineId },
+    memo: entry.memo.slice(0, 200),
+    ...(entry.counterparty === undefined
+      ? {}
+      : { counterparty: entry.counterparty.slice(0, 120) }),
+    actor: context.actor,
+    lines: [...entry.other, ownLine(account, line)],
+  });
+  if (!posted.ok) return { ok: false, error: failure(posted) };
+  const linked = await linkLineToEntry(context, line, posted.value.entryId);
+  return linked.ok ? { ok: true, value: posted.value } : linked;
+}
+
+/** The outcome `matched` of a post, or its refusal. */
+function matched(result: BooksResult<unknown>): BooksResult<"matched"> {
+  return result.ok ? { ok: true, value: "matched" } : result;
+}
+
+/**
+ * Rule 3: a bank line out that pays open bills of one supplier, the oldest
+ * first or any set of at most 12, with a transfer fee of at most ¥1,000 in
+ * it. One supplier and one set only; else no match.
+ */
+async function supplierPayment(
+  context: MatchContext,
+  account: LedgerStatementAccount,
+  line: LedgerStatementLineView,
+): Promise<BooksResult<true | null>> {
+  const { ledger, booksId } = context;
+  const open = await ledger.listOpenItems(booksId, {
+    accountCode: PAYABLES,
+    date: line.date,
+  });
+  if (!open.ok) return { ok: false, error: failure(open) };
+  const amount = Math.abs(line.amount);
+  const bySupplier = new Map<string, LedgerOpenItem[]>();
+  for (const item of open.value.items)
+    if (item.side === "credit" && item.subAccountCode !== null)
+      bySupplier.set(item.subAccountCode, [
+        ...(bySupplier.get(item.subAccountCode) ?? []),
+        item,
+      ]);
+  type Found = Readonly<{
+    sub: string;
+    bills: readonly LedgerOpenItem[];
+    fee: number;
+  }>;
+  const found: Found[] = [];
+  for (const [sub, bills] of bySupplier) {
+    const fits = (set: readonly LedgerOpenItem[]) => {
+      const paid = set.reduce((sum, bill) => sum + bill.openAmount, 0);
+      const fee = amount - paid;
+      return set.length > 0 && fee >= 0 && fee <= FEE_LIMIT ? fee : null;
+    };
+    const sets: LedgerOpenItem[][] = [];
+    for (let size = 1; size <= bills.length; size += 1)
+      if (fits(bills.slice(0, size)) !== null) sets.push(bills.slice(0, size));
+    if (sets.length === 0)
+      for (const set of subsets(bills.slice(0, SUBSET_LIMIT), SUBSET_LIMIT))
+        if (fits(set) !== null) sets.push(set);
+    // The set with no fee wins over a set with a fee; two sets are no match.
+    const exact = sets.filter((set) => fits(set) === 0);
+    const chosen = exact.length > 0 ? exact : sets;
+    if (chosen.length === 1)
+      found.push({ sub, bills: chosen[0]!, fee: fits(chosen[0]!)! });
+    else if (chosen.length > 1) return { ok: true, value: null };
+  }
+  if (found.length !== 1) return { ok: true, value: null };
+  const { sub, bills, fee } = found[0]!;
+  const paid = amount - fee;
+  const name = subName(context.state.accounts, PAYABLES, sub);
+  const entry = await postLine(context, account, line, {
+    memo: `振込 ${name}`,
+    counterparty: name,
+    other: billPaymentLines(sub, { paid, bills: bills.length, fee }),
+  });
+  if (!entry.ok) return entry;
+  // The payment line clears each bill that it pays.
+  const cleared = await ledger.linkClearing(booksId, {
+    requestKey: `statement:${line.lineId}`,
+    actor: context.actor,
+    links: bills.slice(0, 50).map((bill) => ({
+      clearing: { entryId: entry.value.entryId, lineNo: 1 },
+      cleared: { entryId: bill.entryId, lineNo: bill.lineNo },
+      amount: bill.openAmount,
+    })),
+  });
+  return cleared.ok
+    ? { ok: true, value: true }
+    : { ok: false, error: failure(cleared) };
+}
+
+/**
+ * Rule 4: a bank line out that pays a card: the card's statement balance
+ * of its last closing day before the line, else its open lines up to that
+ * day, equals the line. Books posts the payment, which clears them.
+ */
+async function cardPayment(
+  context: MatchContext,
+  account: LedgerStatementAccount,
+  line: LedgerStatementLineView,
+): Promise<BooksResult<true | null>> {
+  const { ledger, booksId } = context;
+  const amount = Math.abs(line.amount);
+  const cards = context.statementAccounts.filter(
+    (each) => each.kind === "card" && each.closingDay !== null,
+  );
+  for (const card of cards) {
+    const month = line.date.slice(0, 7);
+    const here = ledgerCardClosingDate(month, card.closingDay!);
+    const closing =
+      here <= line.date
+        ? here
+        : ledgerCardClosingDate(ledgerPreviousMonth(month), card.closingDay!);
+    const statement = await ledger.listStatementLines(booksId, {
+      accountCode: card.accountCode,
+      subAccountCode: card.subAccountCode,
+      month: closing.slice(0, 7),
+    });
+    if (!statement.ok) return { ok: false, error: failure(statement) };
+    const open = await ledger.listOpenItems(booksId, {
+      accountCode: card.accountCode,
+      subAccountCode: card.subAccountCode,
+      date: closing,
+    });
+    if (!open.ok) return { ok: false, error: failure(open) };
+    const owed = open.value.items.filter((item) => item.side === "credit");
+    const owedSum = owed.reduce((sum, item) => sum + item.openAmount, 0);
+    const billed =
+      statement.value.imports.length > 0
+        ? statement.value.closingBalance
+        : null;
+    if (billed !== amount && owedSum !== amount) continue;
+    const name = subName(
+      context.state.accounts,
+      card.accountCode,
+      card.subAccountCode,
+    );
+    const entry = await postLine(context, account, line, {
+      memo: `${name} 引落 ${closing}`,
+      counterparty: name,
+      other: [
+        {
+          accountCode: card.accountCode,
+          subAccountCode: card.subAccountCode,
+          side: "debit",
+          amount,
+          memo: `${name} ${closing}締め`,
+        },
+      ],
+    });
+    if (!entry.ok) return entry;
+    let left = amount;
+    const links = [];
+    for (const item of owed) {
+      if (left === 0 || links.length === 50) break;
+      const part = Math.min(left, item.openAmount);
+      links.push({
+        clearing: { entryId: entry.value.entryId, lineNo: 1 },
+        cleared: { entryId: item.entryId, lineNo: item.lineNo },
+        amount: part,
+      });
+      left -= part;
+    }
+    if (links.length > 0) {
+      const cleared = await ledger.linkClearing(booksId, {
+        requestKey: `statement:${line.lineId}`,
+        actor: context.actor,
+        links,
+      });
+      if (!cleared.ok) return { ok: false, error: failure(cleared) };
+    }
+    return { ok: true, value: true };
+  }
+  return { ok: true, value: null };
+}
+
+/**
+ * Rule 7: a payout of KOMOJU or GMO waits as a row with the net on the bank
+ * line, and the fee and the gross for the admin to fill from the
+ * provider's statement (statements.ts posts it).
+ */
+async function providerRow(
+  context: MatchContext,
+  account: LedgerStatementAccount,
+  line: LedgerStatementLineView,
+  provider: string,
+): Promise<BooksResult<"fee">> {
+  const { ledger, booksId, state } = context;
+  const receivable = providerSubAccount(provider);
+  const fees = providerFeeSubAccount(provider);
+  for (const [code, sub] of [
+    ["accounts_receivable", receivable],
+    ["fees", fees],
+  ] as const) {
+    const parent = state.accounts.find((each) => each.code === code);
+    if (parent === undefined) continue;
+    const added = await ensureSubAccount(ledger, booksId, parent, sub);
+    if (!added.ok) return added;
+  }
+  const waiting = await waitingRow(
+    context,
+    account,
+    line,
+    ["provider_fee"],
+    [
+      {
+        accountCode: "fees",
+        subAccountCode: fees.code,
+        side: "debit",
+        amount: null,
+        memo: `${receivable.nameJa} 手数料`,
+      },
+      {
+        accountCode: "accounts_receivable",
+        subAccountCode: receivable.code,
+        side: "credit",
+        amount: null,
+        memo: `${receivable.nameJa} 売上の入金`,
+      },
+    ],
+    `${receivable.nameJa} 入金 ${line.date}`,
+  );
+  return waiting.ok ? { ok: true, value: "fee" } : waiting;
+}
+
+type RowLine = Pick<LedgerDraftLine, "side" | "memo"> &
+  Readonly<{
+    accountCode: string | null;
+    subAccountCode?: string;
+    amount: number | null;
+  }>;
+
+/** Rule 8: the line waits as a row for a person. */
+async function waitingRow(
+  context: MatchContext,
+  account: LedgerStatementAccount,
+  line: LedgerStatementLineView,
+  checks: readonly "provider_fee"[],
+  other?: readonly RowLine[],
+  memo?: string,
+): Promise<BooksResult<"waiting">> {
+  const own = ownLine(account, line);
+  const lines: readonly RowLine[] = other ?? [
+    {
+      accountCode: null,
+      side: own.side === "debit" ? "credit" : "debit",
+      amount: own.amount,
+      memo: line.text,
+    },
+  ];
+  const created = await context.ledger.createDraft(context.booksId, {
+    bookDate: line.date,
+    source: { kind: LEDGER_STATEMENT_LINE_SOURCE, id: line.lineId },
+    memo: (memo ?? line.text).slice(0, 200),
+    counterparty: line.text.slice(0, 120),
+    reason: booksReason("statement", checks),
+    actor: context.actor,
+    lines: [
+      own,
+      ...lines.map(({ accountCode, subAccountCode, amount, ...rest }) => ({
+        ...rest,
+        ...(accountCode === null ? {} : { accountCode }),
+        ...(subAccountCode === undefined ? {} : { subAccountCode }),
+        ...(amount === null ? {} : { amount }),
+      })),
+    ],
+  });
+  if (created.ok || created.code === "draft_exists")
+    return { ok: true, value: "waiting" };
+  return { ok: false, error: failure(created) };
+}
+
+/** The name of a sub-account in the language of the books. */
+function subName(
+  accounts: readonly LedgerAccount[],
+  accountCode: string,
+  subAccountCode: string,
+): string {
+  return (
+    accounts
+      .find((each) => each.code === accountCode)
+      ?.subAccounts.find((sub) => sub.code === subAccountCode)?.nameJa ??
+    subAccountCode
+  );
+}
+
+function daysBetween(first: string, second: string): number {
+  return Math.round(
+    (Date.parse(`${first}T00:00:00Z`) - Date.parse(`${second}T00:00:00Z`)) /
+      86_400_000,
+  );
+}
+
+function dateAfter(date: string, days: number): string {
+  return ledgerDateBefore(date, -days);
+}
+
+function monthsOf(from: string, to: string): string[] {
+  const months: string[] = [];
+  for (
+    let month = from.slice(0, 7);
+    month <= to.slice(0, 7);
+    month = ledgerNextMonth(month)
+  )
+    months.push(month);
+  return months;
+}

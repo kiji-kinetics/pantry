@@ -454,7 +454,7 @@ CREATE TABLE plan_chat_retention (
   old_days INTEGER NOT NULL CHECK (old_days BETWEEN 7 AND 3650),
   changed_at INTEGER NOT NULL CHECK (changed_at > 0),
   changed_by_user_id TEXT NOT NULL REFERENCES app_user (user_id)
-, hidden_days INTEGER CHECK (hidden_days IS NULL OR hidden_days BETWEEN 1 AND 3650)) STRICT;
+) STRICT;
 CREATE TABLE vault_root_rotation_job (
   rotation_id TEXT PRIMARY KEY,
   source_key_version TEXT NOT NULL CHECK (source_key_version IN ('v1', 'v2')),

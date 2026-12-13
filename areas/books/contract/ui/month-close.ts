@@ -14,6 +14,7 @@ import {
 import {
   ledgerActorSchema,
   ledgerCloseProofSchema,
+  ledgerCodeSchema,
   ledgerDateSchema,
   ledgerMonthSchema,
 } from "@kiji-kinetics/ledger-contracts";
@@ -27,8 +28,10 @@ import {
  *   nothing_waits  no row waits in the month, and no entry of the close would wait
  *   drawer         現金 (レジ) equals the next float of the last close of the month
  *   safe           現金 (金庫) equals the cash that the admin counts
- *   bank           each bank account equals its statement (part 2: not checked yet)
- *   cards          each card equals its statement (part 2: not checked yet)
+ *   bank           each bank account equals the closing balance of its statement
+ *   cards          each card equals its statement on its closing day in the month
+ * The bank and the cards have one check for each account (`account`); with
+ * no account named, one check that is not checked yet.
  */
 const BOOKS_MONTH_CLOSE_CHECKS = [
   "earlier",
@@ -63,6 +66,15 @@ const booksMonthCloseCheckSchema = StrictObject({
   count: Type.Union([NonNegativeInteger, Type.Null()]),
   books: amountSchema,
   expected: amountSchema,
+  /** The bank account or the card of a statement check; else null. */
+  account: Type.Union([
+    StrictObject({
+      subAccountCode: ledgerCodeSchema,
+      nameJa: Type.String(),
+      nameEn: Type.String(),
+    }),
+    Type.Null(),
+  ]),
 });
 export type BooksMonthCloseCheck = Static<typeof booksMonthCloseCheckSchema>;
 
