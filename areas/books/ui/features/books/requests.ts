@@ -55,6 +55,7 @@ import {
   type BooksPayrollResult,
   type BooksProviderFeeRequest,
   type BooksStatementAccountRequest,
+  type BooksCardHolderRequest,
   type BooksStatementAccounts,
   type BooksStatementColumns,
   type BooksStatementUploadResult,
@@ -641,6 +642,48 @@ export async function addStatementAccount(
     parseBooksStatementAccounts(
       await controlMutation(
         booksPath(organisationId, "statement-accounts"),
+        "POST",
+        request,
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "statement accounts",
+  );
+}
+
+/** The bank accounts and cards with their holders, and who may hold a card. */
+export async function readStatementAccounts(
+  organisationId: string,
+  signal: AbortSignal,
+): Promise<BooksStatementAccounts> {
+  return valid(
+    parseBooksStatementAccounts(
+      await controlRead(
+        booksPath(organisationId, "statement-accounts"),
+        signal,
+      ),
+    ),
+    "statement accounts",
+  );
+}
+
+/** Sets the holder of a card, whom Sous Chef asks for a missing receipt. */
+export async function setCardHolder(
+  organisationId: string,
+  subAccountCode: string,
+  request: BooksCardHolderRequest,
+  idempotencyKey: string,
+): Promise<BooksStatementAccounts> {
+  return valid(
+    parseBooksStatementAccounts(
+      await controlMutation(
+        booksPath(
+          organisationId,
+          "statement-accounts",
+          subAccountCode,
+          "holder",
+        ),
         "POST",
         request,
         undefined,

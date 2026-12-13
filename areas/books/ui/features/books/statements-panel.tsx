@@ -3,6 +3,8 @@ import type { BooksMonthCloseCheck } from "@kiji-kinetics/area-books-contract/ui
 import type { BooksNoReceiptRequest } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type {
   BooksPayrollResult,
+  BooksReceiptAsk,
+  BooksStatementAccounts,
   BooksStatementColumns,
   BooksStatementLine,
   BooksStatementUploadResult,
@@ -37,6 +39,8 @@ import {
   postPayroll,
   postProviderFee,
   readStatement,
+  readStatementAccounts,
+  setCardHolder,
   uploadStatement,
 } from "./requests";
 
@@ -48,6 +52,10 @@ import {
  * time in a flat step. **Show the lines** lists the statement with the
  * entry of each line; a line with no entry has **Add a receipt** and **No
  * receipt**, and a KOMOJU or GMO payout takes the fee of its statement.
+ * Beside a card, an admin chooses its holder: Sous Chef asks the holder for
+ * the receipt of a card line with no entry, and the admins for a bank line.
+ * Each line that waits says whom Sous Chef asked and when, or why nobody
+ * was asked.
  * Under the checks, **Upload a payroll file** posts the pay runs. The demo
  * shows the checks with no control that writes.
  */
@@ -70,7 +78,8 @@ type Change =
   | Readonly<{ kind: "fee"; lineId: string; fee: number; version: number }>
   | Readonly<{ kind: "receipt"; lineId: string; file: File }>
   | Readonly<{ kind: "noReceipt"; request: BooksNoReceiptRequest }>
-  | Readonly<{ kind: "payroll"; file: File; paidFrom: string }>;
+  | Readonly<{ kind: "payroll"; file: File; paidFrom: string }>
+  | Readonly<{ kind: "holder"; subAccountCode: string; userId: string | null }>;
 
 type Answer =
   | Readonly<{
@@ -91,9 +100,25 @@ export function useStatements(
     month: string;
     /** The books changed: the close reads again. */
     onChanged: () => void;
+    /** The page writes: it reads the holders of the cards. */
+    live: boolean;
+    changes: number;
   }>,
 ) {
-  const { organisationId, month } = props;
+  const { organisationId, month, live } = props;
+  const [written, setWritten] = React.useState(0);
+  const accountsReader = React.useCallback(
+    (signal: AbortSignal): Promise<BooksStatementAccounts | null> =>
+      live
+        ? readStatementAccounts(organisationId, signal)
+        : Promise.resolve(null),
+    [organisationId, live],
+  );
+  const accountsRead = useLatestRead(accountsReader, {
+    reloadOn: props.changes + written,
+  });
+  const accounts =
+    accountsRead.read.kind === "ready" ? accountsRead.read.value : null;
   const [shown, setShown] = React.useState<string | null>(null);
   const [adding, setAdding] = React.useState<"bank" | "card" | null>(null);
   const [mapping, setMapping] = React.useState<Readonly<{
@@ -151,6 +176,14 @@ export function useStatements(
         case "noReceipt":
           await postNoReceipt(organisationId, change.request, key);
           return { kind: "done" };
+        case "holder":
+          await setCardHolder(
+            organisationId,
+            change.subAccountCode,
+            { userId: change.userId },
+            key,
+          );
+          return { kind: "done" };
         case "payroll":
           return {
             kind: "payroll",
@@ -199,10 +232,12 @@ export function useStatements(
         setNotice(
           text.payrollPosted(answer.result.posted, answer.result.inBooks),
         );
+      setWritten((count) => count + 1);
       props.onChanged();
     });
   };
   return {
+    accounts,
     shown,
     setShown,
     adding,
@@ -280,8 +315,30 @@ export function StatementSide(
     ) : null;
   const sub = check.account.subAccountCode;
   const shown = statements.shown === sub;
+  const card = statements.accounts?.accounts.find(
+    (each) => each.subAccountCode === sub && each.kind === "card",
+  );
   return (
     <span className="books-statement-side">
+      {props.live && card !== undefined ? (
+        <SelectField
+          className="books-labelled"
+          label={text.holder}
+          items={[
+            { value: "", label: text.holderNone },
+            ...(statements.accounts?.members ?? []).map((member) => ({
+              value: member.userId,
+              label: member.name,
+            })),
+          ]}
+          value={card.holder?.userId ?? ""}
+          onChange={(value) => {
+            const userId = value === null || value === "" ? null : value;
+            if (userId !== (card.holder?.userId ?? null) && !statements.busy)
+              statements.run({ kind: "holder", subAccountCode: sub, userId });
+          }}
+        />
+      ) : null}
       {props.live ? (
         <FileButton
           label={
@@ -762,6 +819,11 @@ function WaitingLine(
       <span>
         <b>{dayWords(line.date)}</b> {line.text} ·{" "}
         {props.yen(Math.abs(line.amount))}
+        {line.ask === null ? null : (
+          <span className="books-muted books-statement-ask">
+            {askWords(line.ask, text)}
+          </span>
+        )}
       </span>
       {line.state === "fee" ? (
         <span className="books-statement-fee">
@@ -825,6 +887,18 @@ function WaitingLine(
       )}
     </div>
   );
+}
+
+/** Whom Sous Chef asked for the receipt of a line, or why nobody. */
+function askWords(ask: BooksReceiptAsk, text: Text): string {
+  if (ask.kind === "not_asked") return text.notAsked(ask.reason, ask.name);
+  const at = new Date(ask.askedAt);
+  const day = [
+    at.getFullYear(),
+    String(at.getMonth() + 1).padStart(2, "0"),
+    String(at.getDate()).padStart(2, "0"),
+  ].join("-");
+  return text.asked(ask.name, dayWords(day));
 }
 
 /** The payroll upload: the account of the net pay and the file. */

@@ -6,6 +6,7 @@
 // member credits 未払金 of that person, or 役員借入金 or 事業主借 for the owner,
 // and a supplier's bill on account credits 買掛金 of the supplier (bills.ts).
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
+import { LEDGER_STATEMENT_LINE_SOURCE } from "@kiji-kinetics/ledger-contracts";
 import type {
   LedgerActor,
   LedgerBooksState,
@@ -29,10 +30,9 @@ import {
   readBillSupplier,
   supplierOfBill,
   supplierPayable,
-  withBillInvoiceStates,
   writeBillLots,
 } from "./bills";
-import { purchaseInvoiceState } from "./invoice-state";
+import { withPurchaseInvoiceStates } from "./invoice-state";
 import { matchPostedLineRow, waitingLineRow } from "./statements";
 
 import {
@@ -155,17 +155,25 @@ export async function postNoReceipt(
   const { request } = input;
   const state = await setUpState(ledger, booksId);
   if (!state.ok) return state;
-  const invoiceState = noReceiptInvoiceState(state.value, request);
-  const expense = {
-    accountCode: request.accountCode,
-    side: "debit" as const,
-    amount: request.amount,
-    ...(request.taxCategory === undefined
-      ? {}
-      : { taxCategory: request.taxCategory }),
-    ...(invoiceState === null ? {} : { invoiceState }),
-    memo: request.purpose,
-  };
+  // With no receipt, a purchase takes 少額特例 under ¥10,000, else 控除不可.
+  const [expense] = withPurchaseInvoiceStates(state.value, {
+    bookDate: request.bookDate,
+    registrationNumber: null,
+    hasPaper: false,
+    lines: [
+      {
+        accountCode: request.accountCode,
+        side: "debit",
+        amount: request.amount,
+        ...(request.taxCategory === undefined
+          ? {}
+          : { taxCategory: request.taxCategory }),
+        memo: request.purpose,
+      },
+    ],
+  });
+  if (expense === undefined)
+    return { ok: false, error: { code: "books_request_invalid", status: 422 } };
   if (request.statementLineId !== undefined)
     return noReceiptOfLine(scope, {
       userId: input.member.userId,
@@ -383,9 +391,16 @@ export async function confirmBooksDraft(
         ok: false,
         error: { code: "books_request_invalid", status: 422 },
       };
+    const lines = await lineRowInvoiceStates(ledger, booksId, {
+      draftId: input.draftId,
+      bookDate: request.bookDate,
+      lines: request.lines,
+    });
+    if (!lines.ok) return lines;
     const confirmed = fromLedger(
       await ledger.confirmDraft(booksId, input.draftId, {
         ...request,
+        lines: [...lines.value],
         actor,
       }),
     );
@@ -406,9 +421,10 @@ export async function confirmBooksDraft(
   const confirmed = fromLedger(
     await ledger.confirmDraft(booksId, input.draftId, {
       ...request,
-      lines: withBillInvoiceStates(state.value, {
+      lines: withPurchaseInvoiceStates(state.value, {
         bookDate: request.bookDate,
         registrationNumber: draft.value.registrationNumber,
+        hasPaper: true,
         lines: request.lines,
       }),
       actor,
@@ -430,6 +446,41 @@ export async function confirmBooksDraft(
     lots,
   });
   return written.ok ? confirmed : written;
+}
+
+/**
+ * The row of a bank or card line with no document is an expense with no
+ * receipt, such as one that Sous Chef staged from "No receipt": its
+ * purchase lines take 少額特例 under ¥10,000, else 控除不可. Another row
+ * keeps the lines as the person sent them.
+ */
+async function lineRowInvoiceStates(
+  ledger: LedgerClient,
+  booksId: string,
+  input: Readonly<{
+    draftId: string;
+    bookDate: string;
+    lines: readonly LedgerLineInput[];
+  }>,
+): Promise<BooksResult<readonly LedgerLineInput[]>> {
+  const draft = await ledger.readDraft(booksId, input.draftId);
+  if (!draft.ok) return fromLedger(draft);
+  if (
+    draft.value.source.kind !== LEDGER_STATEMENT_LINE_SOURCE ||
+    draft.value.documentIds.length > 0
+  )
+    return { ok: true, value: input.lines };
+  const state = await setUpState(ledger, booksId);
+  if (!state.ok) return state;
+  return {
+    ok: true,
+    value: withPurchaseInvoiceStates(state.value, {
+      bookDate: input.bookDate,
+      registrationNumber: null,
+      hasPaper: false,
+      lines: input.lines,
+    }),
+  };
 }
 
 /** Sets a waiting row aside for a member. Its file stays in the books. */
@@ -488,7 +539,7 @@ export async function readBooksDocumentFile(
 }
 
 /** Keeps the file of a receipt as a document of the books: its id. */
-async function keepReceiptFile(
+export async function keepReceiptFile(
   ledger: LedgerClient,
   booksId: string,
   file: BooksReceiptFile,
@@ -656,26 +707,4 @@ async function payerLine(
     ok: true,
     value: { accountCode: payables.code, subAccountCode: code },
   };
-}
-
-/**
- * The invoice state of an expense with no receipt: 少額特例 under ¥10,000
- * with tax, else 控除不可. Null for a line that is not a purchase.
- */
-function noReceiptInvoiceState(
-  state: SetUpState,
-  request: BooksNoReceiptRequest,
-): string | null {
-  const account = state.accounts.find(
-    (each) => each.code === request.accountCode,
-  );
-  const code = request.taxCategory ?? account?.defaultTaxCategory;
-  const category = state.taxCategories.find((each) => each.code === code);
-  if (category?.group !== "purchase") return null;
-  return purchaseInvoiceState(state.invoiceStates, {
-    bookDate: request.bookDate,
-    total: request.amount,
-    registrationNumber: null,
-    hasPaper: false,
-  });
 }

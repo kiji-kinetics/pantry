@@ -1456,10 +1456,27 @@ Each phase ships alone and is useful alone.
    - The Workers runtime: `TextDecoder` takes `shift_jis`, `sjis` and `windows-31j` with
      `fatal: true` (its encoding is `shift_jis`), and also `euc-jp` and `iso-2022-jp`.
      Books reads UTF-8 first, then Shift_JIS.
-   - The receipt ask: the platform has no way for an agent to start a message to a
-     member (only the onboarding cue starts a turn), so Sous Chef does not ask the payer.
-     A person sees each line with no entry on the Close sheet, and the agent lists them
-     when a person asks. This waits for a general agent-start path.
+   - The receipt ask (built later on 13 December 2026, branch
+     `plan-110-phase-7-ask`, not released): an admin chooses the holder of each card on
+     the Close sheet. After an upload, Books (not a model) sends one question from Sous
+     Chef for the lines of the file with no entry, one message for each person: the
+     holder of a card in the app's direct message in Slack (else in the operations
+     channel with a mention), the admins and the owner for a bank line or a card with
+     no holder. The message names the account, each line, the answer (a photo, or "No
+     receipt" with the payee and the purpose, with a mention of the app) and 控除不可
+     with no receipt, except 少額特例 under ¥10,000, in the person's language. A mark
+     for each line (`books_receipt_ask`, written once after the send) stops a second
+     question. The send is the port `memberMessages`
+     (`foundation/conversation/member-message.ts`) that the Slack surface implements
+     with `chat:write`. The answer is an ordinary Sous Chef turn: `ledger_read` view
+     `open_lines` (an operator gets only the lines asked of them) and
+     `ledger_draft_propose` with `statementLineId`, now with the photo as the row's
+     document; a confirmed row with no document takes 少額特例 or 控除不可. Each line
+     that waits on the Close sheet says whom Sous Chef asked and when, or why nobody
+     was asked. The Portal chat is not a channel of the ask: a chat turn starts only
+     from the person. The journey is
+     `workers/platform/tests/e2e/books-receipt-ask.test.ts`
+     (`output/plan-110/receipt-ask.json`).
    - The journey is `workers/platform/tests/e2e/books-statements.test.ts`
      (`output/plan-110/statements.json`).
    - Limits: with two or more bank accounts, a payout and a fixed entry post with no
@@ -1528,10 +1545,12 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
    together. An owner cannot delete the archived Organisation before the archive download.
 6. `books-month-close.test.ts`: a bank CSV with a payout, a rent line (fixed entry), one
    transfer for two invoices with its fee, a cash deposit, a card line with no receipt and
-   a payroll file. A second upload of the same file adds no line. The agent matches the
-   lines and asks one time for the receipt of the card line; the person answers "No
-   receipt", and the line posts as an expense with 控除不可. The close is refused until the bank balance and the safe
-   count agree, then succeeds; a later entry goes to the next month.
+   a payroll file. A second upload of the same file adds no line. The close is refused
+   until the bank balance and the safe count agree, then succeeds; a later entry goes to
+   the next month. The receipt ask is `books-receipt-ask.test.ts`: Sous Chef asks the
+   holder of the card in a Slack direct message and the admins in the operations channel
+   one time, nothing more after a second or an overlapping file, and the holder's "No
+   receipt" stages the line's expense, which posts with 少額特例 after the confirm.
 7. `freee-books-push.test.ts` (stopped with phase 8 by D6 of Plan 113): OAuth with a company choice, the master map with one account
    that has no match, one manual journal for each entry, no second journal after a lost
    answer, one refresh for two parallel pushes, the double-count notice when the fake

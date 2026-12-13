@@ -18,7 +18,6 @@ import type {
   LedgerBooksState,
   LedgerDraft,
   LedgerEntry,
-  LedgerLineInput,
   LedgerOpenItemList,
 } from "@kiji-kinetics/ledger-contracts";
 import {
@@ -32,7 +31,7 @@ import {
   type BooksSupplierList,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
-import { purchaseInvoiceState } from "./invoice-state";
+import { withPurchaseInvoiceStates } from "./invoice-state";
 import {
   boundLedger,
   ensureSubAccount,
@@ -189,40 +188,6 @@ export async function supplierPayable(
 }
 
 /**
- * The lines of a bill with the invoice state of each purchase line on the
- * bill's date: 適格 with the supplier's T-number, else 少額特例 under
- * ¥10,000 with tax for the whole bill, else 経過措置 by the date. A line
- * that already names a state keeps it.
- */
-export function withBillInvoiceStates(
-  state: SetUpState,
-  bill: Readonly<{
-    bookDate: string;
-    registrationNumber: string | null;
-    lines: readonly LedgerLineInput[];
-  }>,
-): LedgerLineInput[] {
-  const total = bill.lines
-    .filter((line) => line.side === "debit")
-    .reduce((sum, line) => sum + line.amount, 0);
-  const invoiceState = purchaseInvoiceState(state.invoiceStates, {
-    bookDate: bill.bookDate,
-    total,
-    registrationNumber: bill.registrationNumber,
-    hasPaper: true,
-  });
-  return bill.lines.map((line) => {
-    if (line.invoiceState !== undefined || invoiceState === null) return line;
-    const account = state.accounts.find(
-      (each) => each.code === line.accountCode,
-    );
-    const code = line.taxCategory ?? account?.defaultTaxCategory;
-    const category = state.taxCategories.find((each) => each.code === code);
-    return category?.group === "purchase" ? { ...line, invoiceState } : line;
-  });
-}
-
-/**
  * A bill with no file: it posts at once, keyed by the request, so a second
  * send posts nothing. Then it writes the cost of the lots that it names.
  */
@@ -249,9 +214,10 @@ export async function postBill(
   const payable = await supplierPayable(ledger, booksId, state, supplier.value);
   if (!payable.ok) return payable;
   const total = request.lines.reduce((sum, line) => sum + line.amount, 0);
-  const lines = withBillInvoiceStates(state, {
+  const lines = withPurchaseInvoiceStates(state, {
     bookDate: request.bookDate,
     registrationNumber: payable.value.registrationNumber,
+    hasPaper: true,
     lines: [
       ...request.lines.map((line) => ({ ...line, side: "debit" as const })),
       { ...payable.value.line, side: "credit", amount: total },

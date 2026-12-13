@@ -43,8 +43,9 @@ This spec links to it and does not repeat it.
 
 ### The binding
 
-Books owns one regional D1 table, `books_binding`: one row for each Organisation with
-books (`server/data/books-binding.ts`).
+Books owns three regional D1 tables: `books_binding`, one row for each Organisation with
+books (`server/data/books-binding.ts`), and `books_card_holder` and `books_receipt_ask`
+of the receipt ask (`server/data/receipt-asks.ts`, section "Bank and card statements").
 
 | Column                                               | Meaning                                                                                                                       |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -60,7 +61,12 @@ books (`server/data/books-binding.ts`).
 - A second setup keeps the first `books_id` (`ON CONFLICT DO NOTHING`), so two setups
   at once share one set of books.
 - The purge erases the row last (`server/data/purge-entries.ts`, order 1795), after the
-  erase of the books in the engine.
+  erase of the books in the engine, and the rows of the receipt ask before it (1793,
+  1794).
+- `books_card_holder`: the Organisation, the card's sub-account, the holder's user id,
+  and when and by whom it was set. `books_receipt_ask`: the Organisation, the line, the
+  member asked (null for the admins and the owner), the channel (`direct_message` or
+  `operations`) and the time.
 
 ### Access
 
@@ -584,7 +590,11 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
   `bank_account`) or a card (a sub-account `card-<n>` of 未払金, role `card`, with its
   closing day, 1 to 31) on the Close sheet (`POST …/books/statement-accounts`). The
   engine keeps each as an account with statements, with its closing day and the column
-  map of its file. The same name again answers the account.
+  map of its file. The same name again answers the account. Beside a card, an admin
+  chooses its **holder**: an operator, an admin or the owner
+  (`POST …/books/statement-accounts/<card>/holder` with `userId`, or null for none;
+  `books_holder_unknown` for another person). Books keeps it in `books_card_holder`;
+  the same holder again writes nothing, and a change gives the room's `changed`.
 - **The upload.** An admin uploads one CSV file for an account and a month beside its
   check on the Close sheet (`POST …/books/statements/<sub-account>/<month>`, a form
   with `file` and, after the map step, `columns`). The file is at most 2 MB. Books reads
@@ -637,19 +647,49 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
   and confirms the row) and **No receipt** (`POST …/books/no-receipt` with
   `statementLineId`: the row posts the expense with the line's date and amount, the
   payee and the purpose, at 少額特例 or 控除不可 as in section "Receipts"). A confirm of
-  such a row matches the line.
+  such a row matches the line. A confirm of the row of a line with no document (such
+  as an expense that Sous Chef staged from "No receipt") gives its purchase lines the
+  invoice state of "No receipt": 少額特例 under ¥10,000, else 控除不可.
 - **KOMOJU and GMO.** The admin enters the fee of the provider's statement
   (`POST …/books/statement-lines/<line id>/fee` with `fee` and the row's `version`);
   the row posts the net (普通預金), the fee (支払手数料 of the provider) and the gross
   (売掛金 of the provider), so 売掛金 of the provider returns to zero.
 - **The statement view** (`GET …/books/statements/<sub-account>/<month>`): the period,
   the files, the balance before and after, and each line with its state (`matched`,
-  `at_close`, `waiting`, `fee`, `open`) and its entries.
-- **The receipt ask.** The plan's Sous Chef asks the person who paid for a missing
-  receipt one time. The platform has no way for an agent to start a message to a
-  member today, so this is not built: the agent lists the lines with no entry
-  (`ledger_read` view `open_lines`) when a person asks, and stages the expense from the
-  person's words.
+  `at_close`, `waiting`, `fee`, `open`), its entries and, for a line that waits, `ask`:
+  `asked` with the name (null for the admins), the time and the channel, or
+  `not_asked` with `no_channel` (the person has no Slack link and the shop has no
+  operations channel) or `not_sent` (the message did not go out yet). The holder of
+  each card is on `GET …/books/statement-accounts`, with the members who may hold one.
+- **The receipt ask** (`server/receipt-ask.ts`). After an upload, each line of the
+  file that waits (state `waiting`, not `fee`) and has no ask yet gets one question
+  from Sous Chef. Books writes it, not a model. A line of a card with a holder asks the
+  holder: in the app's direct message in Slack when the holder has a Slack link, else
+  in the operations channel with a mention (or the name). A bank line, or a line of a
+  card with no holder, asks the admins and the owner in the operations channel. The
+  lines of one upload for one person go in one message: the account, each line's
+  date, text and amount, what to answer (a photo of the receipt, or "No receipt" with
+  the payee and the purpose, with a mention of the app, because a Slack turn starts
+  on a mention), and that with no receipt the input tax is not deducted (控除不可),
+  with the 少額特例 sentence when a line is under ¥10,000. The text is in English or
+  Japanese by the language of the holder, or of the owner for the admins (the
+  Organisation has no language of its own). The send is the port `memberMessages` of
+  `foundation/conversation/member-message.ts`; the Slack surface sends it
+  (`surfaces/slack/server/member-message.ts`, `chat:write` with the user id as the
+  channel, no new scope). After the message went out, Books writes one row for each
+  line in `books_receipt_ask` (the line, whom, the channel, the time), and gives the
+  room's `changed`. A second upload, a retry or a second worker asks nothing more for
+  such a line; the key of the message is also the client id of the Slack post. A
+  message that did not go out writes nothing, so the next upload of a file with the
+  line asks again. With no Slack link and no operations channel nothing is sent, and
+  the line says why on the Close sheet.
+- **The answer** is an ordinary Sous Chef turn. `ledger_read` view `open_lines` names
+  the lines with no entry and whom Sous Chef asked; an operator reads only the lines
+  that Sous Chef asked them about, under the label of their own conversation.
+  `ledger_draft_propose` with `statementLineId` stages the expense on the line's row:
+  with `receiptFile` the photo becomes the row's document; with none, the row is an
+  expense with no receipt. An operator stages only on a line that Sous Chef asked them
+  about. An admin confirms the row on the page.
 
 ### Wages
 
@@ -814,17 +854,17 @@ any month, open or closed (`server/month-pack.ts`).
 The tools are the family `books` (`server/agent-tools/books/ledger.ts`), at the end of
 their group in `workers/platform/src/agent-tools/registry.ts`.
 
-| Tool                        | Effect   | Capability              | Role            | What it does                                                                                                                                                                                                                                                                                                                                                            |
-| --------------------------- | -------- | ----------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ledger_read`               | read     | `books.ledger.read`     | Admin and owner | Views `overview` (with `receiptPostLimit`), `trial_balance`, `account_ledger`, `entries`, `source`, `drafts`, `documents`, `open_items`, `fixed_entries`, `stock` (the kept stock list as CSV text and the stock entries of a month), `statement` (the lines of a bank account or card in a month with their state and entries), `open_lines` (each line with no entry) |
-| `ledger_entry_reverse`      | proposal | `books.entry.reverse`   | Admin and owner | Stages the reversal of a live entry, or with `correction` its correction, on a card                                                                                                                                                                                                                                                                                     |
-| `ledger_draft_propose`      | receipt  | `books.entry.propose`   | Operator and up | Stages an expense from a person's words as a row that waits, with `receiptFile` for a file of the message; `on_account` with `supplierId` stages a supplier's bill; `statementLineId` puts the expense on the row of a bank or card line                                                                                                                                |
-| `ledger_receipt_limit_set`  | proposal | `books.settings.change` | Admin and owner | Stages a new limit of D4, 0 to 10,000, on a card                                                                                                                                                                                                                                                                                                                        |
-| `ledger_office_rule_adopt`  | proposal | `books.settings.change` | Admin and owner | Stages the office rule with the business and the two people on a card, or a new version of it                                                                                                                                                                                                                                                                           |
-| `books_month_export`        | read     | `books.ledger.read`     | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                                                                                                                                                                                                                                                                  |
-| `books_payouts_post`        | proposal | `books.payouts.post`    | Admin and owner | Stages the post of the payouts of a month on a card                                                                                                                                                                                                                                                                                                                     |
-| `books_fixed_entry_propose` | proposal | `books.settings.change` | Admin and owner | Stages a new fixed entry (rent, insurance, a subscription, or a loan with its schedule CSV) on a card                                                                                                                                                                                                                                                                   |
-| `books_month_close`         | receipt  | `books.month.close`     | Admin and owner | Closes a month with the person's count of the safe when its checks pass; else answers the checks that fail and changes nothing. The answer has no amount                                                                                                                                                                                                                |
+| Tool                        | Effect   | Capability              | Role            | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------------------------- | -------- | ----------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ledger_read`               | read     | `books.ledger.read`     | Admin and owner | Views `overview` (with `receiptPostLimit`), `trial_balance`, `account_ledger`, `entries`, `source`, `drafts`, `documents`, `open_items`, `fixed_entries`, `stock` (the kept stock list as CSV text and the stock entries of a month), `statement` (the lines of a bank account or card in a month with their state and entries), `open_lines` (each line with no entry and whom Sous Chef asked; an operator gets only the lines asked of them) |
+| `ledger_entry_reverse`      | proposal | `books.entry.reverse`   | Admin and owner | Stages the reversal of a live entry, or with `correction` its correction, on a card                                                                                                                                                                                                                                                                                                                                                             |
+| `ledger_draft_propose`      | receipt  | `books.entry.propose`   | Operator and up | Stages an expense from a person's words as a row that waits, with `receiptFile` for a file of the message; `on_account` with `supplierId` stages a supplier's bill; `statementLineId` puts the expense on the row of a bank or card line                                                                                                                                                                                                        |
+| `ledger_receipt_limit_set`  | proposal | `books.settings.change` | Admin and owner | Stages a new limit of D4, 0 to 10,000, on a card                                                                                                                                                                                                                                                                                                                                                                                                |
+| `ledger_office_rule_adopt`  | proposal | `books.settings.change` | Admin and owner | Stages the office rule with the business and the two people on a card, or a new version of it                                                                                                                                                                                                                                                                                                                                                   |
+| `books_month_export`        | read     | `books.ledger.read`     | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                                                                                                                                                                                                                                                                                                                                          |
+| `books_payouts_post`        | proposal | `books.payouts.post`    | Admin and owner | Stages the post of the payouts of a month on a card                                                                                                                                                                                                                                                                                                                                                                                             |
+| `books_fixed_entry_propose` | proposal | `books.settings.change` | Admin and owner | Stages a new fixed entry (rent, insurance, a subscription, or a loan with its schedule CSV) on a card                                                                                                                                                                                                                                                                                                                                           |
+| `books_month_close`         | receipt  | `books.month.close`     | Admin and owner | Closes a month with the person's count of the safe when its checks pass; else answers the checks that fail and changes nothing. The answer has no amount                                                                                                                                                                                                                                                                                        |
 
 - `ledger_entry_reverse`, `ledger_receipt_limit_set`, `ledger_office_rule_adopt`,
   `books_payouts_post` and `books_fixed_entry_propose` are direct only: a Code Mode script cannot call them. An admin or the owner confirms the card. The confirmed card
@@ -890,6 +930,7 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
 | `POST /drafts/:id/confirm`, `/drafts/:id/dismiss`               | Admin    | A row that waits, posted or set aside                   |
 | `GET /documents`, `/documents/:id`, `/documents/:id/file`       | Admin    | The search, the facts and the file of a document        |
 | `GET /statement-accounts`, `POST /statement-accounts`           | Admin    | The bank accounts and cards; a new one                  |
+| `POST /statement-accounts/:card/holder`                         | Admin    | The holder of a card, whom Sous Chef asks               |
 | `GET /statements/:sub/:month`, `POST /statements/:sub/:month`   | Admin    | A statement line by line; the upload of its file        |
 | `POST /statement-lines/:id/fee`, `/statement-lines/:id/receipt` | Admin    | The fee of a KOMOJU or GMO line; the receipt of a line  |
 | `POST /payroll`                                                 | Admin    | A payroll file: one entry for each pay run              |
@@ -920,6 +961,8 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
   admin uploads each file. A file writes its document, one row for each new line and
   one import, the entries and matches of its new lines (about 300 lines a month for a
   café), and nothing for a file whose lines the books have. A pay run is one entry.
+  The receipt ask is one Slack call for each person and upload with lines that have
+  no entry, and one D1 row for each such line, one time.
 - Each write starts from a person or the agent: the setup (one D1 row; the chart and the
   opening entry in the engine), an entry, a row, a document (one R2 object and its
   rows), a new limit (one D1 row; none for the same limit) and the owner's answer (one
@@ -932,7 +975,7 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
   A pointer and a selection write nothing, and the sweep after the close deletes the row
   and arms no alarm (`idle-tenant-cost.test.ts`, step 8).
 - A release: `pantry-ledger` deploys before the Platform. A new capability needs
-  `node scripts/capability-policy-backfill-sql.mjs`. A change of `books_binding` ships
+  `node scripts/capability-policy-backfill-sql.mjs`. A change of a table of Books ships
   with a D1 patch (`workers/platform/scripts/plan-110-*-d1-patch.sql`).
 
 ## The rule table of the year end
@@ -967,8 +1010,8 @@ not built:
   sheet and the agent card are built (KIT-05).
 - The bills of the Inbox (phase 3). The read of a bill by Sous Chef, the open amount on
   the Accounts sheet, and a payment that clears a bill from the page.
-- The receipt ask of a bank or card line with no entry: it needs a way for an agent to
-  start a message to a member. The clearing of 売掛金 of KOMOJU or GMO day by day.
+- A reply to the receipt ask with no mention of the app: Slack starts a turn only on a
+  mention. The clearing of 売掛金 of KOMOJU or GMO day by day.
 - The read of a PDF (it waits for Pi) and a smaller model for the read.
 - The writers for freee, Money Forward and Yayoi and the connectors, stopped by D6 of
   [Plan 113](../../../plan-113-year-end-and-self-filing.md).

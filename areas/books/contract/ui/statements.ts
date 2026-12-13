@@ -44,11 +44,24 @@ const booksStatementAccountSchema = StrictObject({
   ]),
   /** True when Books keeps the column map of the account's file. */
   hasColumns: Type.Boolean(),
+  /**
+   * The member who holds a card: Sous Chef asks them for the receipt of a
+   * line with no entry. Null for a bank account and a card with no holder,
+   * whose lines ask the admins and the owner.
+   */
+  holder: Type.Union([
+    StrictObject({ userId: Type.String(), name: Type.String() }),
+    Type.Null(),
+  ]),
 });
 export type BooksStatementAccount = Static<typeof booksStatementAccountSchema>;
 
 const booksStatementAccountsSchema = StrictObject({
   accounts: Type.Array(booksStatementAccountSchema),
+  /** The members who may hold a card: an operator, an admin or the owner. */
+  members: Type.Array(
+    StrictObject({ userId: Type.String(), name: Type.String() }),
+  ),
 });
 export type BooksStatementAccounts = Static<
   typeof booksStatementAccountsSchema
@@ -71,6 +84,45 @@ export const parseBooksStatementAccountRequest = recordParser(
   booksStatementAccountRequestSchema,
   "books.statement_account_request",
 );
+
+/** The holder of a card, or null for none (an admin sets it). */
+const booksCardHolderRequestSchema = StrictObject({
+  userId: Type.Union([
+    textLimit(Type.String({ minLength: 1, maxLength: 128 })),
+    Type.Null(),
+  ]),
+});
+export type BooksCardHolderRequest = Static<
+  typeof booksCardHolderRequestSchema
+>;
+export const parseBooksCardHolderRequest = recordParser(
+  booksCardHolderRequestSchema,
+  "books.card_holder_request",
+);
+
+/**
+ * Sous Chef's question for the receipt of a line that waits (phase 7):
+ *   asked      the message went out; `name` is the holder of the card, or
+ *              null for the admins and the owner
+ *   not_asked  `no_channel`: the person has no Slack link and the shop has
+ *              no operations channel; `not_sent`: the message did not go out
+ *              yet, and the next upload of the file asks again. `name` is
+ *              the holder, or null for the admins and the owner.
+ */
+const booksReceiptAskSchema = Type.Union([
+  StrictObject({
+    kind: Type.Literal("asked"),
+    name: Type.Union([Type.String(), Type.Null()]),
+    askedAt: Type.String(),
+    channel: literalUnion(["direct_message", "operations"] as const),
+  }),
+  StrictObject({
+    kind: Type.Literal("not_asked"),
+    reason: literalUnion(["no_channel", "not_sent"] as const),
+    name: Type.Union([Type.String(), Type.Null()]),
+  }),
+]);
+export type BooksReceiptAsk = Static<typeof booksReceiptAskSchema>;
 
 /**
  * The state of one statement line:
@@ -103,6 +155,8 @@ const booksStatementLineSchema = StrictObject({
   draftId: Type.Union([Type.String(), Type.Null()]),
   /** The version of the line's row that waits, for its post. */
   draftVersion: Type.Union([PositiveInteger, Type.Null()]),
+  /** Sous Chef's question for the receipt of a line that waits; else null. */
+  ask: Type.Union([booksReceiptAskSchema, Type.Null()]),
 });
 export type BooksStatementLine = Static<typeof booksStatementLineSchema>;
 

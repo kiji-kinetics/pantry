@@ -35,6 +35,7 @@ import {
   type BooksFixedEntryRequest,
 } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 import {
+  parseBooksCardHolderRequest,
   parseBooksPayrollRequest,
   parseBooksStatementColumns,
   parseBooksProviderFeeRequest,
@@ -87,6 +88,7 @@ import {
   listStatementAccounts,
   postProviderFee,
   readStatement,
+  setCardHolder,
   uploadStatement,
 } from "../../statements";
 import {
@@ -138,6 +140,7 @@ import {
  *   GET  …/books/documents/<documentId>/file      the file of a document
  *   GET  …/books/statement-accounts               the bank accounts and cards of the shop
  *   POST …/books/statement-accounts               a new bank account or card
+ *   POST …/books/statement-accounts/<sub>/holder  the holder of a card, whom Sous Chef asks for a missing receipt
  *   GET  …/books/statements/<sub>/<month>         the statement of an account for a month, line by line
  *   POST …/books/statements/<sub>/<month>         a statement file (a form, with the column map when Pantry asks)
  *   POST …/books/statement-lines/<lineId>/fee     the fee of a KOMOJU or GMO payout line, posted
@@ -340,13 +343,14 @@ export async function handleBooksControlRoute(
     if (form === null) return controlError("books_request_invalid", 422);
     return answer(
       await uploadStatement(
-        { ...scope, env },
+        { ...scope, env, execution: authorized.executionScope },
         {
           userId,
           subAccountCode: second!,
           month: third!,
           file: form.file,
           columns: form.fields,
+          now: Date.now(),
         },
       ),
     );
@@ -505,6 +509,23 @@ export async function handleBooksControlRoute(
     if (!account.ok) return controlError("books_request_invalid", 422);
     return answer(
       await addStatementAccount(scope, { userId, request: account.value }),
+    );
+  }
+  if (
+    first === "statement-accounts" &&
+    CODE.test(second ?? "") &&
+    third === "holder" &&
+    length === 3
+  ) {
+    const holder = parseBooksCardHolderRequest(body.value);
+    if (!holder.ok) return controlError("books_request_invalid", 422);
+    return answer(
+      await setCardHolder(scope, {
+        userId,
+        subAccountCode: second!,
+        request: holder.value,
+        now: Date.now(),
+      }),
     );
   }
   if (

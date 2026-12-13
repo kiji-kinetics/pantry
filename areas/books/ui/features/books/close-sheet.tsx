@@ -77,6 +77,8 @@ export function CloseSheet(
     organisationId,
     month,
     onChanged: () => setWritten((count) => count + 1),
+    live: props.live,
+    changes: props.changes,
   });
   const [count, setCount] = React.useState("");
   const [postDifference, setPostDifference] = React.useState(false);

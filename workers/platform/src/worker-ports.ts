@@ -302,6 +302,8 @@ import { agentInstallationPinReads } from "@kiji-kinetics/control/worker/install
 import { AGENT_INSTALLATION_PIN_READS } from "@kiji-kinetics/agent/data/installation-pin-reads";
 import { slackIdentityLinks } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
 import { SLACK_IDENTITY_LINKS } from "@kiji-kinetics/surface-slack/server/data/identity-link-reads";
+import { sendSlackMemberMessage } from "@kiji-kinetics/surface-slack/server/member-message";
+import { memberMessages } from "@kiji-kinetics/conversation/member-message";
 import { chatForkHistoryReads } from "@kiji-kinetics/agent/chat/fork-history";
 import { CHAT_FORK_HISTORY_READS } from "@kiji-kinetics/conversation/chat/fork-history-reads";
 import { organisationSlackChannels } from "@kiji-kinetics/collaboration/worker/collaboration-slack-thread";
@@ -775,6 +777,9 @@ integrationCredentialReads.register(INTEGRATION_CREDENTIAL_READS);
 organisationConnectionReads.register(ORGANISATION_CONNECTION_READS);
 agentInstallationPinReads.register(AGENT_INSTALLATION_PIN_READS);
 slackIdentityLinks.register(SLACK_IDENTITY_LINKS);
+// A message from Sous Chef to members outside a Case, such as the question
+// of Books for a missing receipt (Plan 110 phase 7).
+memberMessages.register(sendSlackMemberMessage);
 chatForkHistoryReads.register(CHAT_FORK_HISTORY_READS);
 organisationSlackChannels.register(ORGANISATION_SLACK_CHANNELS);
 providerWorkReads.register(PROVIDER_WORK_READS);

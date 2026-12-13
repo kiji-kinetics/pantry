@@ -2,6 +2,7 @@ import { textLimit } from "@kiji-kinetics/contract-schema";
 import { Type } from "typebox";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
+import { BOOKS_SMALL_AMOUNT_LIMIT } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   BOOKS_FIXED_ENTRY_KINDS,
   parseBooksFixedEntryRequest,
@@ -30,7 +31,7 @@ const LINE_ID = /^stl_[0-9a-f]{32}$/u;
 export const ledgerRead = defineBooksTool({
   name: "ledger_read",
   description:
-    "Read the books of the shop, as the Books page shows them. Only an admin or the owner may read them. view overview: the setup, the chart of accounts, the months with their state and entry count, and receiptPostLimit: a receipt that a member adds posts by itself under it (0: never). " +
+    "Read the books of the shop, as the Books page shows them. Only an admin or the owner may read them; an operator reads view open_lines only. view overview: the setup, the chart of accounts, the months with their state and entry count, and receiptPostLimit: a receipt that a member adds posts by itself under it (0: never). " +
     "view trial_balance: the 残高試算表 of month (YYYY-MM): for each account the balance before the month, the debits, the credits and the balance after it. " +
     "view account_ledger: the 総勘定元帳 of accountCode in month, with a running balance. view entries: each entry of month with its lines. " +
     "view source: the entries of one source (sourceKind and sourceId), such as a reversal and its replacement. " +
@@ -40,7 +41,7 @@ export const ledgerRead = defineBooksTool({
     "view open_items: the lines that are not paid or cleared yet, with the amount that stays open; by default the suppliers' bills (買掛金, accounts_payable) with the sub-account of each supplier. Give accountCode for another account, such as other_payables, and subAccountCode for one supplier or card, such as supplier-<supplier id>; else null. " +
     "view stock: the month-end stock of month as the books keep it: the stock list (each item, its kind, quantity, unit cost at the last purchase cost, value and cost basis; CSV text) and the stock entries; stockList null when an admin has not posted the stock of that month on the Books page. " +
     "view statement: the bank or card statement of subAccountCode (a bank account or a card, such as bank-1 or card-1; view overview lists the sub-accounts of ordinary_deposits and other_payables) for month: its period, its files, its closing balance and each line with its state (matched, at_close: a fixed entry posts at the month close, waiting: a row waits for a receipt or No receipt, fee: a KOMOJU or GMO payout waits for its fee, open) and the entries that it matches. " +
-    "view open_lines: each bank or card line that no entry proves yet, the oldest first, with its row (draftId) when one waits. Ask the person who paid what the line was; with the answer, stage the expense on the line's row with ledger_draft_propose and statementLineId. " +
+    "view open_lines: each bank or card line that no entry proves yet, the oldest first, with its row (draftId) when one waits, and askedOf: whom Sous Chef asked for its receipt, or null. An operator reads this view only, and only the lines that Sous Chef asked them about. With the person's answer, stage the expense on the line's row with ledger_draft_propose and statementLineId. " +
     "Amounts are yen, with tax. Answer where the person asks: Pantry itself holds an answer that would reach a person who may not read the books, until a person who may read them allows it.",
   input: Type.Object(
     {
@@ -318,7 +319,9 @@ export const ledgerDraftPropose = defineBooksTool({
     "Give lines: one line for each kind of expense, with amount in yen with tax, accountCode from ledger_read view overview or null when you do not know it, and taxCategory or null for the account's own. The books add the line of who paid. " +
     "Ask the person for the amount when they did not give it; do not guess it. " +
     "When the person's current message carries the receipt as a photo or a PDF, read the date, the counterparty and the amounts from it, and give receiptFile: the place of the receipt among the files of the message, 1 for the first. The books keep the file with the row. Give receiptFile null when no file of the message is the receipt. One call is one receipt. " +
-    "When the expense is a bank or card line with no entry (ledger_read view open_lines), give statementLineId: the line's row gets the expense, with the line's date and amount; the lines must add up to the line's amount, and paidBy is null. Else give statementLineId null.",
+    "When the expense is a bank or card line with no entry (ledger_read view open_lines), give statementLineId: the line's row gets the expense, with the line's date and amount; the lines must add up to the line's amount, and paidBy is null. Else give statementLineId null. " +
+    `When the person answers Sous Chef's question for the receipt of such a line, read view open_lines and find the line by its date, amount and text. With a photo of the receipt, give receiptFile. With "No receipt", give receiptFile null, counterparty the payee and memo the purpose: when an admin confirms the row, its input tax is not deducted (控除不可), except 少額特例 under ¥${BOOKS_SMALL_AMOUNT_LIMIT.toLocaleString("en-US")}.`,
+
   input: Type.Object(
     {
       bookDate: textLimit(Type.String({ maxLength: 10 })),

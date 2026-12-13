@@ -310,6 +310,16 @@ export const BOOKS_MESSAGES = defineMessages({
       noReceipt: "No receipt",
       closingBalance: (date: string, amount: string) =>
         `Balance on ${date}: ${amount}`,
+      holder: "Card holder",
+      holderNone: "Nobody: ask the admins",
+      asked: (name: string | null, date: string) =>
+        `Sous Chef asked ${name ?? "the admins"} on ${date}. With no receipt the input tax is not deducted (控除不可).`,
+      notAsked: (reason: "no_channel" | "not_sent", name: string | null) =>
+        reason === "no_channel"
+          ? name === null
+            ? "Nobody was asked: the shop has no Slack channel for Sous Chef."
+            : `Nobody was asked: ${name} has no Slack link, and the shop has no Slack channel for Sous Chef.`
+          : "Nobody was asked yet: the message did not go out. The next upload of the file asks again.",
       payrollTitle: "Wages",
       payrollBody:
         "Upload the totals of each pay run from the payroll program. Each run posts one entry: 給料手当, 預り金 and the net pay. Pantry calculates no pay.",
@@ -341,6 +351,8 @@ export const BOOKS_MESSAGES = defineMessages({
           "A pay run does not add up: the gross must equal the tax, the social insurance, the resident tax and the net pay.",
         payroll_columns_unknown:
           "Pantry did not find the columns of this payroll file: the pay date, the gross wages and the net pay.",
+        books_holder_unknown:
+          "This person cannot hold a card. Choose an operator, an admin or the owner.",
       } as Readonly<Record<string, string>>,
     },
     archive: {
@@ -1052,6 +1064,16 @@ export const BOOKS_MESSAGES = defineMessages({
       noReceipt: "領収書なし",
       closingBalance: (date: string, amount: string) =>
         `${date}の残高：${amount}`,
+      holder: "カードの名義人",
+      holderNone: "なし：管理者に聞く",
+      asked: (name: string | null, date: string) =>
+        `Sous Chef が${date}に${name ?? "管理者"}に領収書をお願いしました。領収書がないと、仕入税額は控除されません（控除不可）。`,
+      notAsked: (reason: "no_channel" | "not_sent", name: string | null) =>
+        reason === "no_channel"
+          ? name === null
+            ? "誰にも聞いていません：Sous Chef の Slack チャンネルがありません。"
+            : `誰にも聞いていません：${name}は Slack と連携しておらず、Sous Chef の Slack チャンネルもありません。`
+          : "まだ誰にも聞いていません：メッセージが送れませんでした。次にファイルをアップロードすると、もう一度聞きます。",
       payrollTitle: "給与",
       payrollBody:
         "給与ソフトから各支給回の合計をアップロードしてください。支給回ごとに、給料手当・預り金・差引支給額の仕訳を1件計上します。給与の計算はしません。",
@@ -1073,6 +1095,8 @@ export const BOOKS_MESSAGES = defineMessages({
           "合計が合わない支給回があります。総支給額は、源泉所得税・社会保険料・住民税・差引支給額の合計と同じです。",
         payroll_columns_unknown:
           "給与ファイルの列（支給日・総支給額・差引支給額）が見つかりません。",
+        books_holder_unknown:
+          "この人はカードの名義人になれません。オペレーター、管理者、オーナーから選んでください。",
       } as Readonly<Record<string, string>>,
     },
     archive: {

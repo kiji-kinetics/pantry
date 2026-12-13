@@ -787,6 +787,13 @@
   gap: 8px;
 }
 
+/* Whom Sous Chef asked for the receipt of a line, under the line. */
+.books-statement-ask {
+  display: block;
+  margin-block-start: 2px;
+  font-size: 0.875rem;
+}
+
 .books-close-title {
   margin: 0;
   color: var(--pantry-ink-strong);

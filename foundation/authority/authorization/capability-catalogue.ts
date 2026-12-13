@@ -560,7 +560,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.booksLedgerRead]: {
     label: capabilityText("Read the books"),
     description: capabilityText(
-      "Read the books of the shop, as on the Books page: the trial balance of a month, the ledger of an account and the entries of a month or of a source. Only for an admin or the owner.",
+      "Read the books of the shop, as on the Books page: the trial balance of a month, the ledger of an account and the entries of a month or of a source. Only for an admin or the owner; an operator reads only the bank or card lines that Sous Chef asked them about.",
     ),
     category: "agent_operations",
     risk: "read",

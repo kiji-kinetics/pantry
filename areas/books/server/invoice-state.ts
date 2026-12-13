@@ -3,7 +3,11 @@
 // are data of the pack (`creditSteps` of each invoice state in the books
 // state), not branches here: a state counts on a date when one of its steps
 // lasts to that date.
-import type { LedgerInvoiceState } from "@kiji-kinetics/ledger-contracts";
+import type {
+  LedgerBooksState,
+  LedgerInvoiceState,
+  LedgerLineInput,
+} from "@kiji-kinetics/ledger-contracts";
 import { BOOKS_SMALL_AMOUNT_LIMIT } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 /**
@@ -43,4 +47,43 @@ export function purchaseInvoiceState(
   return invoiceStates.some((state) => state.code === "no_credit")
     ? "no_credit"
     : null;
+}
+
+/**
+ * The lines of a purchase with the invoice state of each purchase line on
+ * its date, by `purchaseInvoiceState` for the total of the debit lines: a
+ * supplier's bill (with its paper), "No receipt" and the row of a bank or
+ * card line with no document (with none). A line that already names a
+ * state keeps it.
+ */
+export function withPurchaseInvoiceStates(
+  state: Pick<
+    Extract<LedgerBooksState, { state: "set_up" }>,
+    "accounts" | "taxCategories" | "invoiceStates"
+  >,
+  purchase: Readonly<{
+    bookDate: string;
+    registrationNumber: string | null;
+    hasPaper: boolean;
+    lines: readonly LedgerLineInput[];
+  }>,
+): LedgerLineInput[] {
+  const total = purchase.lines
+    .filter((line) => line.side === "debit")
+    .reduce((sum, line) => sum + line.amount, 0);
+  const invoiceState = purchaseInvoiceState(state.invoiceStates, {
+    bookDate: purchase.bookDate,
+    total,
+    registrationNumber: purchase.registrationNumber,
+    hasPaper: purchase.hasPaper,
+  });
+  return purchase.lines.map((line) => {
+    if (line.invoiceState !== undefined || invoiceState === null) return line;
+    const account = state.accounts.find(
+      (each) => each.code === line.accountCode,
+    );
+    const code = line.taxCategory ?? account?.defaultTaxCategory;
+    const category = state.taxCategories.find((each) => each.code === code);
+    return category?.group === "purchase" ? { ...line, invoiceState } : line;
+  });
 }

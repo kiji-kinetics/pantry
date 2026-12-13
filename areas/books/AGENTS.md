@@ -20,7 +20,10 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   Books through the port `booksEntries` of the contract, which the Worker wires. A new capability needs
   `node scripts/capability-policy-backfill-sql.mjs` on each regional database before the release.
   With `correction`, the reversal card also posts the corrected entry, as an edit on the page does.
-  `ledger_read` view `drafts` lists the rows that wait; a person confirms them on the page. View
+  `ledger_read` view `drafts` lists the rows that wait; a person confirms them on the page.
+  View `open_lines` lists the bank and card lines with no entry; an operator (granted
+  `books.ledger.read`) reads only the lines that Sous Chef asked them about, and stages
+  only on those. View
   `documents` searches the receipts and bills by date, amount and counterparty.
   `books_month_export` (phase 4) answers what the pack of a month holds, with the capability of
   `ledger_read`; it sends no file, and the pack downloads on the Books page only.
@@ -71,6 +74,11 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   its rules (an entry in the books, a fixed entry at the close, a supplier payment with
   its fee, a card bill, cash between the safe and the bank, a KOMOJU or GMO payout),
   and a line with no entry is a row whose source is the line (`statement_line`).
+  `server/receipt-ask.ts` asks for the receipt of each such line one time after an
+  upload: the holder of a card (`books_card_holder`) in the app's Slack direct message,
+  else the operations channel; the admins for a bank line. The send is the port
+  `memberMessages` (`foundation/conversation/member-message.ts`), and a mark in
+  `books_receipt_ask` after the send stops a second question.
   `server/payroll.ts` posts one entry for each pay run of a payroll file. The month
   close checks each account against its statement and matches the lines again after
   its posts.
@@ -130,8 +138,9 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   crossing.
 - Another area or a surface reaches this area through `contract/`. The confirmation of an agent's
   reversal reaches Books through the port `booksEntries`, which the Worker wires.
-- Books owns one D1 table, `books_binding`: the books id of an Organisation. The books
-  themselves are in the engine; Books keeps no copy of an entry.
+- Books owns three D1 tables: `books_binding` (the books id of an Organisation),
+  `books_card_holder` and `books_receipt_ask` (the receipt ask). The books themselves
+  are in the engine; Books keeps no copy of an entry.
 
 ## Particular to this area
 

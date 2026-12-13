@@ -29,6 +29,7 @@ import {
 } from "@kiji-kinetics/ledger-contracts";
 import {
   BOOKS_RECEIPT_CONTENT_TYPES,
+  BOOKS_SMALL_AMOUNT_LIMIT,
   type BooksView,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type {
@@ -75,6 +76,8 @@ import {
 } from "./services";
 import { parseBooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
 import { booksChanged } from "../../actors/books-collaboration-rooms";
+import { readLinesAskedOf, readReceiptAsks } from "../../data/receipt-asks";
+import { cardHolderCandidates } from "../../receipt-ask";
 import type { BooksScope } from "../../ledger-scope";
 
 /** What a turn gets for the Books tools (Plan 110). */
@@ -159,6 +162,7 @@ function readLedgerForEmbeddedHarness(
   request: LedgerReadRequest,
 ): Promise<unknown> {
   const scope = scopeOf(context);
+  if (request.view === "open_lines") return readOpenLines(context, scope);
   return readMemberRecord(context, {
     source: "books_ledger",
     recordId: "books",
@@ -254,18 +258,6 @@ function readLedgerForEmbeddedHarness(
               month: request.month,
             }),
           );
-        case "open_lines":
-          return {
-            lines: valueOf(await readOpenStatementLines(scope)).map((line) => ({
-              lineId: line.lineId,
-              account: `${line.accountCode}/${line.subAccountCode}`,
-              date: line.date,
-              text: line.text,
-              amount: line.amount,
-              matchedAmount: line.matchedAmount,
-              draftId: line.draftId,
-            })),
-          };
         case "drafts":
           return {
             drafts: valueOf(await listWaitingDrafts(scope)).map((draft) => ({
@@ -281,6 +273,69 @@ function readLedgerForEmbeddedHarness(
             })),
           };
       }
+    },
+  });
+}
+
+/**
+ * The bank and card lines with no entry. An admin and the owner read each
+ * one, under the label of the books, with whom Sous Chef asked for its
+ * receipt. An operator reads only the lines that Sous Chef asked them
+ * about, under the label of their own conversation: Sous Chef told them
+ * these lines already.
+ */
+async function readOpenLines(
+  context: SessionToolContext,
+  scope: BooksScope,
+): Promise<unknown> {
+  const asker = await requireLiveMember(
+    context,
+    (each) => roleMayOperate(each.role),
+    () => new BooksRequestError(ADMIN_ONLY),
+  );
+  const admin = roleMayConfigure(asker.role);
+  return readMemberRecord(context, {
+    source: admin ? "books_ledger" : "ingress",
+    recordId: "books",
+    mayRead: (member) =>
+      admin ? roleMayConfigure(member.role) : roleMayOperate(member.role),
+    refusal: () => new BooksRequestError(ADMIN_ONLY),
+    read: async (member) => {
+      const open = valueOf(await readOpenStatementLines(scope));
+      const [asks, members] = await Promise.all([
+        readReceiptAsks(
+          scope.db,
+          scope.organisationId,
+          open.map((line) => line.lineId),
+        ),
+        cardHolderCandidates(scope),
+      ]);
+      const lines = admin
+        ? open
+        : open.filter(
+            (line) => asks.get(line.lineId)?.askedUserId === member.userId,
+          );
+      return {
+        lines: lines.map((line) => {
+          const ask = asks.get(line.lineId);
+          return {
+            lineId: line.lineId,
+            account: `${line.accountCode}/${line.subAccountCode}`,
+            date: line.date,
+            text: line.text,
+            amount: line.amount,
+            matchedAmount: line.matchedAmount,
+            draftId: line.draftId,
+            askedOf:
+              ask === undefined
+                ? null
+                : ask.askedUserId === null
+                  ? "the admins and the owner"
+                  : (members.find((each) => each.userId === ask.askedUserId)
+                      ?.displayName ?? "a member"),
+          };
+        }),
+      };
     },
   });
 }
@@ -590,12 +645,28 @@ async function proposeDraftForEmbeddedHarness(
       `The expense may not go into the books: ${decision}. Nothing changed. Tell the person.`,
     run: async () => {
       if (request.statementLineId !== null) {
-        const onLine = await stageLineExpense(scopeOf(context), {
+        const scope = scopeOf(context);
+        // An operator stages only a line that Sous Chef asked them about.
+        if (
+          !roleMayConfigure(member.role) &&
+          !(
+            await readLinesAskedOf(
+              scope.db,
+              scope.organisationId,
+              member.userId,
+            )
+          ).has(request.statementLineId)
+        )
+          throw new BooksRequestError(
+            "Sous Chef did not ask the person who asked about this bank or card line, so the expense cannot go on it. Nothing changed. Read ledger_read view open_lines for the lines that the person was asked about.",
+          );
+        const onLine = await stageLineExpense(scope, {
           agentFor: member.userId,
           lineId: request.statementLineId,
           memo: request.memo,
           counterparty: request.counterparty,
           lines: request.lines,
+          file,
         });
         if (!onLine.ok)
           throw new BooksRequestError(
@@ -607,7 +678,7 @@ async function proposeDraftForEmbeddedHarness(
           );
         return {
           receiptId: `books_${request.statementLineId}`,
-          result: `The expense of ${yen(total)} waits on the Books page on the row of the bank or card line (row ${onLine.value.draftId}). An admin or the owner checks it and confirms it; then the line matches its entry. Tell the person.`,
+          result: `The expense of ${yen(total)} waits on the Books page on the row of the bank or card line (row ${onLine.value.draftId})${file === null ? ` with no receipt: when an admin confirms it, its input tax is not deducted (控除不可), except 少額特例 under ${yen(BOOKS_SMALL_AMOUNT_LIMIT)}` : ", with its receipt"}. An admin or the owner checks it and confirms it; then the line matches its entry. Tell the person.`,
         };
       }
       const staged = await stageMessageDraft(scopeOf(context), {

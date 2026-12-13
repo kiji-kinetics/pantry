@@ -12,11 +12,14 @@
 // Nothing here runs by itself: an admin uploads each file, and the month
 // close matches the lines of its fixed entries after it posts them.
 import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import {
   LEDGER_STATEMENT_LINE_SOURCE,
   ledgerStatementMonthOf,
+  type LedgerActor,
   type LedgerDraft,
+  type ReviseLedgerDraft,
   type LedgerStatementAccount,
   type LedgerStatementLineView,
   type LedgerStatementList,
@@ -24,6 +27,7 @@ import {
 import { readBooksReason } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   BOOKS_STATEMENT_ACCOUNT,
+  type BooksCardHolderRequest,
   type BooksProviderFeeRequest,
   type BooksStatementAccount,
   type BooksStatementAccountRequest,
@@ -47,10 +51,17 @@ import {
 import { postMonthPayouts } from "./payouts";
 import {
   bindSetUpBooks,
+  keepReceiptFile,
   type BooksReceiptFile,
   type SetUpBooks,
   type SetUpState,
 } from "./receipts";
+import { readCardHolders, writeCardHolder } from "./data/receipt-asks";
+import {
+  askForMissingReceipts,
+  cardHolderCandidates,
+  receiptAsksOf,
+} from "./receipt-ask";
 import { decodeCsvFile, readStatementFile } from "./statement-files";
 import {
   linkLineToEntry,
@@ -76,7 +87,7 @@ export async function readStatementAccounts(
     : { ok: false, error: failure(listed) };
 }
 
-/** The shop's bank accounts and cards, with their names. */
+/** The shop's bank accounts and cards, with their names and holders. */
 export async function listStatementAccounts(
   scope: BooksScope,
 ): Promise<BooksResult<BooksStatementAccounts>> {
@@ -87,23 +98,48 @@ export async function listStatementAccounts(
     bound.value.booksId,
   );
   if (!accounts.ok) return accounts;
+  const holders = await holdersOf(scope);
   return {
     ok: true,
     value: {
       accounts: accounts.value.map((each) =>
-        accountView(bound.value.state, each),
+        accountView(bound.value.state, holders, each),
       ),
+      members: holders.members.map((member) => ({
+        userId: member.userId,
+        name: member.displayName,
+      })),
     },
   };
 }
 
+/** The holder of each card, and the members who may hold one. */
+type Holders = Readonly<{
+  holders: ReadonlyMap<string, string>;
+  members: Awaited<ReturnType<typeof cardHolderCandidates>>;
+}>;
+
+async function holdersOf(scope: BooksScope): Promise<Holders> {
+  const [holders, members] = await Promise.all([
+    readCardHolders(scope.db, scope.organisationId),
+    cardHolderCandidates(scope),
+  ]);
+  return { holders, members };
+}
+
 function accountView(
   state: SetUpState,
+  holders: Holders,
   account: LedgerStatementAccount,
 ): BooksStatementAccount {
   const sub = state.accounts
     .find((each) => each.code === account.accountCode)
     ?.subAccounts.find((each) => each.code === account.subAccountCode);
+  const holderId = holders.holders.get(account.subAccountCode);
+  const holder =
+    account.kind === "card"
+      ? holders.members.find((member) => member.userId === holderId)
+      : undefined;
   return {
     accountCode: account.accountCode,
     subAccountCode: account.subAccountCode,
@@ -112,7 +148,50 @@ function accountView(
     nameEn: sub?.nameEn ?? account.subAccountCode,
     closingDay: account.closingDay,
     hasColumns: account.columns !== null,
+    holder:
+      holder === undefined
+        ? null
+        : { userId: holder.userId, name: holder.displayName },
   };
+}
+
+/**
+ * Sets the holder of a card, or clears it with null. The holder must be an
+ * operator, an admin or the owner now. The same holder again writes nothing.
+ */
+export async function setCardHolder(
+  scope: BooksScope,
+  input: Readonly<{
+    userId: string;
+    subAccountCode: string;
+    request: BooksCardHolderRequest;
+    now: number;
+  }>,
+): Promise<BooksResult<BooksStatementAccounts>> {
+  const bound = await bindSetUpBooks(scope);
+  if (!bound.ok) return bound;
+  const account = await statementAccountOf(bound.value, input.subAccountCode);
+  if (!account.ok) return account;
+  if (account.value.kind !== "card")
+    return { ok: false, error: { code: "books_request_invalid", status: 422 } };
+  const holder = input.request.userId;
+  if (holder !== null) {
+    const members = await cardHolderCandidates(scope);
+    if (!members.some((member) => member.userId === holder))
+      return {
+        ok: false,
+        error: { code: "books_holder_unknown", status: 422 },
+      };
+  }
+  const changed = await writeCardHolder(scope.db, {
+    organisationId: scope.organisationId,
+    subAccountCode: input.subAccountCode,
+    userId: holder,
+    setBy: input.userId,
+    now: input.now,
+  });
+  if (changed) await scope.changed?.(null);
+  return listStatementAccounts(scope);
 }
 
 /**
@@ -169,7 +248,31 @@ export async function readStatement(
   if (!bound.ok) return bound;
   const account = await statementAccountOf(bound.value, input.subAccountCode);
   if (!account.ok) return account;
-  return statementView(bound.value, account.value, input.month);
+  const view = await statementView(
+    bound.value,
+    await holdersOf(scope),
+    account.value,
+    input.month,
+  );
+  return view.ok ? withAsks(scope, view.value) : view;
+}
+
+/** The statement with Sous Chef's question of each line that waits. */
+async function withAsks(
+  scope: BooksScope,
+  view: BooksStatementView,
+): Promise<BooksResult<BooksStatementView>> {
+  const asks = await receiptAsksOf(scope, view.account, view.lines);
+  return {
+    ok: true,
+    value: {
+      ...view,
+      lines: view.lines.map((line) => ({
+        ...line,
+        ask: asks.get(line.lineId) ?? null,
+      })),
+    },
+  };
 }
 
 async function statementAccountOf(
@@ -186,8 +289,10 @@ async function statementAccountOf(
     : { ok: true, value: account };
 }
 
+/** The statement of a month, with no question of a line yet. */
 async function statementView(
   bound: Bound,
+  holders: Holders,
   account: LedgerStatementAccount,
   month: string,
 ): Promise<BooksResult<BooksStatementView>> {
@@ -208,7 +313,7 @@ async function statementView(
   return {
     ok: true,
     value: {
-      account: accountView(state, account),
+      account: accountView(state, holders, account),
       month,
       from: value.from!,
       to: value.to!,
@@ -239,6 +344,7 @@ async function statementView(
         draftVersion:
           drafts.value.drafts.find((each) => each.draftId === line.draftId)
             ?.version ?? null,
+        ask: null,
       })),
     },
   };
@@ -329,13 +435,15 @@ function matchContext(
  * the payouts of the month post, and each new line is matched.
  */
 export async function uploadStatement(
-  scope: BooksScope & Readonly<{ env: Env }>,
+  scope: BooksScope &
+    Readonly<{ env: Env; execution: OrganisationExecutionScope }>,
   input: Readonly<{
     userId: string;
     subAccountCode: string;
     month: string;
     file: BooksReceiptFile;
     columns: BooksStatementColumns | null;
+    now: number;
   }>,
 ): Promise<BooksResult<BooksStatementUploadResult>> {
   const bound = await bindSetUpBooks(scope);
@@ -425,7 +533,19 @@ export async function uploadStatement(
   );
   if (!outcomes.ok) return outcomes;
   const states = [...outcomes.value.values()];
-  const statement = await statementView(bound.value, account, input.month);
+  const holders = await holdersOf(scope);
+  const view = await statementView(bound.value, holders, account, input.month);
+  if (!view.ok) return view;
+  // Sous Chef asks for the receipt of each line of this file that waits.
+  const inFile = new Set(added.value.lines.map((line) => line.lineId));
+  await askForMissingReceipts(scope, {
+    account: view.value.account,
+    month: input.month,
+    lines: view.value.lines.filter((line) => inFile.has(line.lineId)),
+    invoiceStates: bound.value.state.invoiceStates,
+    now: input.now,
+  });
+  const statement = await withAsks(scope, view.value);
   if (!statement.ok) return statement;
   return {
     ok: true,
@@ -628,41 +748,66 @@ export async function addLineReceipt(
   if (!bound.ok) return bound;
   const open = await openLine(bound.value, input.lineId);
   if (!open.ok) return open;
-  const { draft } = open.value;
   const actor = personActor(input.userId);
-  const document = await bound.value.ledger.addDocument(bound.value.booksId, {
-    ...input.file,
-    kind:
-      input.file.contentType === "application/pdf" ? "bill" : "receipt_photo",
+  const document = await keepReceiptFile(
+    bound.value.ledger,
+    bound.value.booksId,
+    input.file,
+    actor,
+  );
+  if (!document.ok) return document;
+  return reviseLineRow(bound.value, open.value.draft, {
+    documentIds: [document.value],
     actor,
   });
-  if (!document.ok) return { ok: false, error: failure(document) };
+}
+
+/**
+ * A new version of the row of a line: the fields that `change` names, the
+ * rest as the row has them. `documentIds` adds documents to the row's own.
+ */
+async function reviseLineRow(
+  bound: Bound,
+  draft: LedgerDraft,
+  change: Readonly<{
+    bookDate?: string;
+    memo?: string;
+    counterparty?: string;
+    lines?: ReviseLedgerDraft["lines"];
+    documentIds?: readonly string[];
+    actor: LedgerActor;
+  }>,
+): Promise<BooksResult<LedgerDraft>> {
   return fromLedger(
-    await bound.value.ledger.reviseDraft(bound.value.booksId, draft.draftId, {
+    await bound.ledger.reviseDraft(bound.booksId, draft.draftId, {
       version: draft.version,
-      bookDate: draft.bookDate,
-      memo: draft.memo,
-      counterparty: draft.counterparty,
+      bookDate: change.bookDate ?? draft.bookDate,
+      memo: change.memo ?? draft.memo,
+      counterparty: change.counterparty ?? draft.counterparty,
       reason: draft.reason,
-      lines: draft.lines.map(
-        ({
-          accountCode,
-          subAccountCode,
-          amount,
-          taxCategory,
-          taxAmount,
-          ...rest
-        }) => ({
-          ...rest,
-          ...(accountCode === null ? {} : { accountCode }),
-          ...(subAccountCode === null ? {} : { subAccountCode }),
-          ...(amount === null ? {} : { amount }),
-          ...(taxCategory === null ? {} : { taxCategory }),
-          ...(taxAmount === null ? {} : { taxAmount }),
-        }),
-      ),
-      documentIds: [document.value.documentId],
-      actor,
+      lines:
+        change.lines ??
+        draft.lines.map(
+          ({
+            accountCode,
+            subAccountCode,
+            amount,
+            taxCategory,
+            taxAmount,
+            ...rest
+          }) => ({
+            ...rest,
+            ...(accountCode === null ? {} : { accountCode }),
+            ...(subAccountCode === null ? {} : { subAccountCode }),
+            ...(amount === null ? {} : { amount }),
+            ...(taxCategory === null ? {} : { taxCategory }),
+            ...(taxAmount === null ? {} : { taxAmount }),
+          }),
+        ),
+      ...(change.documentIds === undefined
+        ? {}
+        : { documentIds: [...change.documentIds] }),
+      actor: change.actor,
     }),
   );
 }
@@ -703,8 +848,10 @@ export async function readOpenStatementLines(
 /**
  * Stages the expense of a bank or card line from a person's words, as Sous
  * Chef heard them: the line's row gets the expense lines, the memo and the
- * counterparty, and keeps the line's date and amount. It posts nothing; an
- * admin confirms the row, which matches the line.
+ * counterparty, and keeps the line's date and amount. The photo or the PDF
+ * of the receipt, when the person sent one, becomes the row's document; a
+ * row with no document confirms as an expense with no receipt. It posts
+ * nothing; an admin confirms the row, which matches the line.
  */
 export async function stageLineExpense(
   scope: BooksScope,
@@ -718,6 +865,7 @@ export async function stageLineExpense(
       taxCategory: string | null;
       amount: number;
     }>[];
+    file: BooksReceiptFile | null;
   }>,
 ): Promise<BooksResult<Readonly<{ draftId: string }>>> {
   const bound = await bindSetUpBooks(scope);
@@ -732,41 +880,45 @@ export async function stageLineExpense(
       ok: false,
       error: { code: "statement_amount_differs", status: 422 },
     };
-  const revised = await bound.value.ledger.reviseDraft(
-    bound.value.booksId,
-    draft.draftId,
-    {
-      version: draft.version,
-      bookDate: line.date,
-      memo: input.memo,
-      counterparty: input.counterparty ?? draft.counterparty,
-      reason: draft.reason,
-      lines: [
-        {
-          side: own.side,
-          amount: Math.abs(line.amount),
-          memo: own.memo,
-          ...(own.accountCode === null ? {} : { accountCode: own.accountCode }),
-          ...(own.subAccountCode === null
-            ? {}
-            : { subAccountCode: own.subAccountCode }),
-        },
-        ...input.lines.map((each) => ({
-          side: own.side === "debit" ? ("credit" as const) : ("debit" as const),
-          amount: each.amount,
-          memo: input.memo,
-          ...(each.accountCode === null
-            ? {}
-            : { accountCode: each.accountCode }),
-          ...(each.taxCategory === null
-            ? {}
-            : { taxCategory: each.taxCategory }),
-        })),
-      ],
-      actor: { kind: "agent", id: input.agentFor },
-    },
-  );
+  const actor = { kind: "agent" as const, id: input.agentFor };
+  const document =
+    input.file === null
+      ? null
+      : await keepReceiptFile(
+          bound.value.ledger,
+          bound.value.booksId,
+          input.file,
+          actor,
+        );
+  if (document !== null && !document.ok) return document;
+  const revised = await reviseLineRow(bound.value, draft, {
+    bookDate: line.date,
+    memo: input.memo,
+    ...(input.counterparty === null
+      ? {}
+      : { counterparty: input.counterparty }),
+    lines: [
+      {
+        side: own.side,
+        amount: Math.abs(line.amount),
+        memo: own.memo,
+        ...(own.accountCode === null ? {} : { accountCode: own.accountCode }),
+        ...(own.subAccountCode === null
+          ? {}
+          : { subAccountCode: own.subAccountCode }),
+      },
+      ...input.lines.map((each) => ({
+        side: own.side === "debit" ? ("credit" as const) : ("debit" as const),
+        amount: each.amount,
+        memo: input.memo,
+        ...(each.accountCode === null ? {} : { accountCode: each.accountCode }),
+        ...(each.taxCategory === null ? {} : { taxCategory: each.taxCategory }),
+      })),
+    ],
+    ...(document === null ? {} : { documentIds: [document.value] }),
+    actor,
+  });
   return revised.ok
     ? { ok: true, value: { draftId: revised.value.draftId } }
-    : { ok: false, error: failure(revised) };
+    : revised;
 }
