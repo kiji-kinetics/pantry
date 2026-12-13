@@ -329,6 +329,18 @@ The columns that take a formula are `COST_FORMULA_COLUMNS`: `units`, `spoil`, `p
 - A save removes the cells that it committed. It keeps the other draft cells, such as a
   scenario cell, and stamps `meta:savedAt`. Each open tab then reads the saved baseline
   again. A save whose price writes all saved also removes every draft price cell.
+- **A cost saved outside the sheet.** A confirmed bill of Books writes the invoice cost
+  of its lots (`writeBillLotCosts`, the port `booksBillLots`) with no draft cell to
+  settle. After the writes of one request, also after a refusal between two lots,
+  Kitchen calls `costsSheetChanged` once: the Organisation actor's
+  `costsSheetChanged` sends the signal `changed` of `costs_sheet_sync.v1` (a frame
+  with no content) to each socket of the room whose access holds. With no open
+  socket, the actor builds no room, reads nothing and writes nothing. The page waits
+  300 ms for more frames (`ChangedFrames` of the multiplayer module, as the Books page
+  does), then reads its costs once; it also reads once after each sync of a socket
+  that opened again, as a frame can be lost while it was closed. A page that saves
+  skips the read: its save reads after it. A new path that saves a cost outside the
+  sheet calls `costsSheetChanged` too.
 - A refused **Save changes** can name the prices and supplier packs that saved before
   the refusal (`saved` in the answer). The page then reads the saved baseline again and
   says what saved. The other changes stay in the draft, so the next save sends only
@@ -408,7 +420,7 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
   (`singleton_id = 'costs-sheet'`), schema `costs_sheet_crdt.v1`, and a state of at
   most 262,144 bytes. `CostsSheetRooms` holds the `CollaborationRoom` of route kind
   `costs_sheet` (FND-10). The RPC methods are `readCostsSheetDraft`,
-  `editCostsSheetDraft` and `settleCostsSheetDraft`.
+  `editCostsSheetDraft`, `settleCostsSheetDraft` and `costsSheetChanged`.
 - `@kiji-kinetics/costs-sheet-crdt` (`packages/costs-sheet-crdt`) defines the cell keys,
   the value checks and the sync protocol `costs_sheet_sync.v1`.
 - `@kiji-kinetics/kitchen-control-api` holds the TypeBox contracts and the engines:
@@ -591,4 +603,5 @@ saved rows.
   sync and its two agent tools, `workers/platform/tests/e2e/pi-menu-option-stock.test.ts`
   for the cost of an option, and
   `services/commerce/tests/purchasing-replenishment.test.ts` for the
-  `supply_cost_terms` list.
+  `supply_cost_terms` list. `workers/platform/tests/e2e/books-supplier-bills.test.ts`
+  proves the `changed` frame of an open Costs page after a confirmed bill.

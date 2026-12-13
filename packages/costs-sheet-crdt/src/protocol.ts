@@ -1,5 +1,6 @@
 import {
   snapshotFrameLimit,
+  type CollaborationAgentActivity,
   type CollaborationParticipant,
   type SyncFailureCode,
   type SyncServerMessage,
@@ -33,21 +34,35 @@ export type CostsSheetRoomMetadata = Readonly<{
   documentRevision: number;
   generation: number;
 }>;
+type CostsSheetExtension = {
+  syncResponse: unknown;
+  updateAccepted: unknown;
+  updateBroadcast: unknown;
+  presence: Readonly<{ agents: readonly CollaborationAgentActivity[] }>;
+  // Kitchen saved a cost that the page shows outside the sheet, such as the
+  // lot cost of a confirmed bill. The frame carries no content: the page
+  // reads the costs through its checked route.
+  signal: "changed";
+};
 export type CostsSheetServerMessage = SyncServerMessage<
   CostsSheetSelection,
   CostsSheetStateVector,
   CostsSheetUpdate,
   CostsSheetCrdtError["code"],
-  CostsSheetRoomMetadata
+  CostsSheetRoomMetadata,
+  CostsSheetExtension
 >;
 
 const protocol = costsSheetDocument.syncProtocol<
   CostsSheetSelection,
-  CostsSheetRoomMetadata
+  CostsSheetRoomMetadata,
+  never,
+  CostsSheetExtension
 >({
   protocol: COSTS_SHEET_PROTOCOL,
   frameLimit: FRAME_LIMIT,
   label: "costs sheet",
+  signals: ["changed"],
   isSelection: isCostsSheetSelection,
   roomMetadata: {
     fields: ["documentRevision", "generation"],

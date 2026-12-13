@@ -217,7 +217,12 @@ has no document, no sync and no storage.
 - An event of the page goes to each socket of the room whose access still holds,
   checked as for presence: at most 10 s late. An event carries no content: a page reads
   the content through its checked routes. The Books send `changed` with a month; the
-  recipes send `changed` with a recipe and the person who saved it.
+  recipes send `changed` with a recipe and the person who saved it. The send is
+  `RoomSockets.signal`, which a document room uses too: `CollaborationRoom.signal` sends
+  a signal of its sync protocol (a server kind with no fields), such as `changed` of
+  the Costs sheet. The Portal's `DocumentClient` gives such a frame to its `signal`
+  callback, and a page waits for more frames with `ChangedFrames`
+  (`portal/changed-frames.ts`) before it reads once.
 - A feature names the room's protocol with `createPresenceProtocol`
   (`src/presence-protocol.ts`): its version, its frame limit, its selection check and
   the fields of each event. The presence frames are the same as in the sync protocol
@@ -225,7 +230,8 @@ has no document, no sync and no storage.
 - `OrganisationRooms` (`worker/organisation-rooms.ts`) holds the rooms of one kind with
   one room for each Organisation, such as the Costs sheet and the Books. It builds a
   room at its first use, drops it when its last socket closed, and opens a socket with
-  the person's name from D1.
+  the person's name from D1. `openRoom` gives the room only when a page of the
+  Organisation has a socket open, so a signal to an idle Organisation builds nothing.
 - `PresenceRooms` (in `worker/presence-room.ts`) is the presence rooms of one page in
   the Organisation actor. A feature gives its kind, its protocol, the path of its
   socket and the least role that joins, and an optional check of its own (the Books

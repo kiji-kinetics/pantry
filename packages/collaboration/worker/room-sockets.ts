@@ -417,6 +417,33 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     this.#cleanup((await this.peers()).length);
   }
 
+  /**
+   * Sends a frame that carries no content, such as `changed`, to each socket
+   * of the room whose access holds, checked as for presence: at most
+   * `PRESENCE_ACCESS_REUSE_MS` late. It runs after the work that the queue
+   * already holds, and the room stays until the frame is sent.
+   */
+  signal(frame: string): Promise<void> {
+    this.holdWork();
+    return this.enqueue(this.#signal.bind(this, frame)).finally(
+      this.releaseWork.bind(this),
+    );
+  }
+
+  async #signal(frame: string): Promise<void> {
+    if (this.#dropped) return;
+    const admission = await this.presenceScope();
+    if (!admission.ok) {
+      await this.closeAll();
+      return;
+    }
+    for (const peer of await this.peers()) {
+      const access = await this.presenceAccess(peer, admission.value);
+      if (!access.ok) this.refuse(peer.socket, access.error.code);
+      else this.send(peer.socket, frame);
+    }
+  }
+
   async #open(
     authorized: AuthorizedOrganisationRequest,
     displayName: string,

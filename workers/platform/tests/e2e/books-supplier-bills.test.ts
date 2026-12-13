@@ -2,11 +2,12 @@
 // a supplier its T-number on the Suppliers route; a bad form is refused. A
 // bill of that supplier with a file posts 仕入高 at 8% and 10% as 適格, with
 // 買掛金 of the supplier, its name and its T-number, and it writes the invoice
-// cost of the ingredient lot that it names, which Costs & margins then reads. A
-// bill of a supplier with no T-number at ¥12,000 posts with 経過措置, and one
-// under ¥10,000 with 少額特例. The agent lists the unpaid bills; a payment that
-// clears one bill leaves the other open, and its reversal opens the bill
-// again. The agent stages a bill on account as a row that waits.
+// cost of the ingredient lot that it names: an open Costs & margins page hears
+// one `changed` frame, and its read shows the cost. A bill of a supplier with
+// no T-number at ¥12,000 posts with 経過措置, and one under ¥10,000 with
+// 少額特例. The agent lists the unpaid bills; a payment that clears one bill
+// leaves the other open, and its reversal opens the bill again. The agent
+// stages a bill on account as a row that waits.
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
@@ -24,6 +25,8 @@ import {
 } from "./books-support";
 import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
 import { fetchCosts, readPortalCosts } from "./costs-support";
+import { CostsSheetRoomClient } from "./costs-sheet-room-support";
+import { openSocket } from "./hibernatable-socket-support";
 import { installMemoryFixture, type MemoryFixture } from "./memory-support";
 import { providerClient } from "./pi-sdk-effect-support";
 import {
@@ -194,7 +197,15 @@ it(
 
     // 3. A bill of the mill with its file: it waits with 買掛金 of the mill,
     //    the mill's name and T-number. Confirmed with 8% flour and 10%
-    //    packing, each line is 適格; the bill pays for the new lot.
+    //    packing, each line is 適格; the bill pays for the new lot. A second
+    //    admin has Costs & margins open while the owner confirms.
+    const costsPage = new CostsSheetRoomClient(
+      await openSocket(
+        `https://localhost${fixture.paths.organisation}/commerce/costs/sheet/socket`,
+        fixture.reviewer.session,
+      ),
+    );
+    await costsPage.sync();
     const added = await addBill(fixture, photo(2_400, 1_800, 31), today, MILL);
     expect(added.status, JSON.stringify(added.body)).toBe(200);
     const millRow = draftOf(added.body);
@@ -261,15 +272,20 @@ it(
         null,
       ],
     ]);
-    // Costs & margins reads the lot's invoice cost from the bill.
+    // The open Costs page hears one `changed` frame, and its read shows the
+    // lot's invoice cost from the bill.
+    await expect.poll(() => costsPage.changes).toBe(1);
     const pricedLot = (
-      await readPortalCosts(owner, fixture.paths.organisation)
+      await readPortalCosts(fixture.reviewer, fixture.paths.organisation)
     ).lots?.find((each) => each.id === lot.lotId);
     expect(pricedLot?.invoiceCost).toMatchObject({
       invoiceTotalMinor: 32_400,
       supplierId: MILL,
       invoiceReference: millEntry.entryId,
     });
+    expect(costsPage.failures).toEqual([]);
+    const costsPageFrames = costsPage.changes;
+    await costsPage.close();
 
     // 4. Bills of the dairy, which has no T-number, with no file (the paper
     //    is the original): ¥12,000 takes 経過措置, ¥8,640 takes 少額特例.
@@ -445,6 +461,7 @@ it(
         documents: millEntry.documentIds.length,
       },
       lotCost: pricedLot?.invoiceCost ?? null,
+      costsPageChangedFrames: costsPageFrames,
       dairyBills: {
         transitional: lineFacts(large),
         smallAmount: lineFacts(small),

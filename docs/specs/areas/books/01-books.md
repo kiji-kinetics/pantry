@@ -333,7 +333,8 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   the entry posts, Books writes each lot's invoice cost through the port `booksBillLots`
   (Kitchen's `writeBillLotCosts`): the lot's received quantity in its base unit, the
   part of the bill, the supplier, and the entry as the reference. Costs & margins then
-  uses the cost. A refusal (`books_lot_not_open`, `books_lot_cost_changed`) leaves the
+  uses the cost: after the writes of one confirm, Kitchen's Costs room sends one
+  `changed` frame, and each open Costs page reads its costs again (KIT-04). A refusal (`books_lot_not_open`, `books_lot_cost_changed`) leaves the
   entry posted; the same confirm again writes the lots. `GET …/books/suppliers` lists
   each supplier with its sub-account and its open lots. A lot is the supplier's when
   the supply cost terms of its item name the supplier.
@@ -1356,9 +1357,6 @@ not built:
 - Gift card sales and expiries: they come with the work of gift card sales (the engine
   defers the sale of a gift card). A day with no close is in no entry. The Close the day
   sheet and the agent card are built (KIT-05).
-- An open Costs page does not show the lot cost of a confirmed bill until its next
-  read: the Costs room of Kitchen (Plan 111) has presence and its shared draft, but no
-  `changed` frame for a saved cost.
 - A reply to the receipt ask with no mention of the app: Slack starts a turn only on a
   mention. The clearing of 売掛金 of KOMOJU or GMO day by day.
 - The read of a PDF (it waits for Pi) and a smaller model for the read.
@@ -1412,8 +1410,8 @@ each return and the files.
     limit of 経過措置, Pay with a transfer fee and the bank line that matches it
     (`output/plan-110/purchases.json`).
   - `books-supplier-bills.test.ts`: the T-number of a supplier, bills with each invoice
-    state, the lot cost, the open items, a payment and its reversal
-    (`output/plan-110/supplier-bills.json`).
+    state, the lot cost and the `changed` frame of an open Costs page, the open items,
+    a payment and its reversal (`output/plan-110/supplier-bills.json`).
   - `books-month-stock.test.ts`: the stock of an ended month from the movements on both
     sides of its end, the last purchase cost of each kind, the opening entry one time, a
     second post, the refusals, `stock-value.csv` and the agent's view

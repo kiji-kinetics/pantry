@@ -21,6 +21,8 @@ export class CostsSheetRoomClient {
   readonly doc = CostsSheetDoc.create();
   readonly failures: string[] = [];
   participants: readonly CostsSheetParticipant[] = [];
+  /** The `changed` frames: Kitchen saved a cost outside the sheet. */
+  changes = 0;
   sessionId: string | null = null;
   private readonly receive = this.onMessage.bind(this);
 
@@ -152,6 +154,9 @@ export class CostsSheetRoomClient {
         this.participants = message.participants;
         return;
       case "update_accepted":
+        return;
+      case "changed":
+        this.changes += 1;
         return;
     }
   }

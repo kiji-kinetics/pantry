@@ -6,6 +6,7 @@ import {
   type BooksSelection,
 } from "@kiji-kinetics/area-books-contract/ui/books-room";
 import { createPresenceProtocol } from "@kiji-kinetics/collaboration";
+import { ChangedFrames } from "@kiji-kinetics/collaboration/portal/changed-frames";
 import { participantColor } from "@kiji-kinetics/collaboration/portal/participant-colors";
 import {
   selfUserId,
@@ -60,9 +61,6 @@ const BOOKS_ROOM_PROTOCOL = createPresenceProtocol<
   BooksSelection,
   BooksRoomEvent
 >(BOOKS_ROOM_SPEC);
-
-/** How long the page waits after a `changed` frame, for the frames after it. */
-const CHANGED_WAIT_MS = 300;
 
 /** The longest `sheet` that the room takes (`BOOKS_ROOM_SPEC`). */
 const SHEET_LIMIT = 64;
@@ -134,28 +132,14 @@ export function useBooksRoom(
   const latest = React.useRef(input);
   latest.current = input;
   const editors = React.useRef(new Map<string, string>());
-  const waiting = React.useRef<{ timer: number; month: boolean } | null>(null);
-
-  const settle = React.useCallback(() => {
-    if (waiting.current !== null) window.clearTimeout(waiting.current.timer);
-    waiting.current = null;
-  }, []);
+  // A frame marks the read when it names the month on the page.
+  const [frames] = React.useState(
+    () => new ChangedFrames((month) => latest.current.read(month)),
+  );
+  const settle = React.useCallback(() => frames.settle(), [frames]);
   React.useEffect(() => settle, [settle]);
-  const changed = (month: string | null) => {
-    const shown = month === null || month === latest.current.place.month;
-    if (waiting.current !== null) {
-      waiting.current.month ||= shown;
-      return;
-    }
-    waiting.current = {
-      month: shown,
-      timer: window.setTimeout(() => {
-        const read = waiting.current;
-        waiting.current = null;
-        if (read !== null) latest.current.read(read.month);
-      }, CHANGED_WAIT_MS),
-    };
-  };
+  const changed = (month: string | null) =>
+    frames.note(month === null || month === latest.current.place.month);
 
   const room = useSheetRoom<BooksSelection, BooksRoomEvent>({
     path: `/v1/control/organisations/${encodeURIComponent(input.organisationId)}/books/socket`,

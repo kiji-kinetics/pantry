@@ -15,6 +15,7 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { CostsOverview } from "@kiji-kinetics/kitchen-control-api";
 
+import { costsSheetChanged } from "./actors/costs-sheet-draft";
 import { readCostsOverviewAndSnapshot } from "./cost-commands";
 import {
   knownLotsOfSnapshot,
@@ -109,23 +110,43 @@ export async function readBillLots(
   };
 }
 
+type BillLotCostsWrite = Reach &
+  Readonly<{
+    userId: string;
+    supplierId: string;
+    currency: string;
+    invoiceReference: string;
+    lots: readonly Readonly<{ lotId: string; invoiceTotalMinor: number }>[];
+  }>;
+
+type BillLotCostsResult = Result<
+  true,
+  "commerce_unavailable" | "lot_not_open" | "lot_cost_changed"
+>;
+
 /**
  * Writes the invoice cost of each lot that a bill names: a lot of the
  * supplier's items with no invoice cost, or a lot that this bill already
- * priced the same way (a repeat). The lot keeps its received quantity.
+ * priced the same way (a repeat). The lot keeps its received quantity. After
+ * the writes, also after a refusal between two lots, the open Costs pages
+ * hear one `changed` frame.
  */
 export async function writeBillLotCosts(
-  input: Reach &
-    Readonly<{
-      userId: string;
-      supplierId: string;
-      currency: string;
-      invoiceReference: string;
-      lots: readonly Readonly<{ lotId: string; invoiceTotalMinor: number }>[];
-    }>,
-): Promise<
-  Result<true, "commerce_unavailable" | "lot_not_open" | "lot_cost_changed">
-> {
+  input: BillLotCostsWrite,
+): Promise<BillLotCostsResult> {
+  const written = { count: 0 };
+  try {
+    return await writeLots(input, written);
+  } finally {
+    if (written.count > 0)
+      await costsSheetChanged(input.env, input.organisationId);
+  }
+}
+
+async function writeLots(
+  input: BillLotCostsWrite,
+  written: { count: number },
+): Promise<BillLotCostsResult> {
   const costs = await readCosts(input);
   if (!costs.ok || costs.value === null)
     return { ok: false, error: "commerce_unavailable" };
@@ -170,6 +191,7 @@ export async function writeBillLotCosts(
             ? "lot_cost_changed"
             : "lot_not_open",
       };
+    written.count += 1;
   }
   return { ok: true, value: true };
 }

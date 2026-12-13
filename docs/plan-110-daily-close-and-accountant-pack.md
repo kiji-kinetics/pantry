@@ -1333,14 +1333,15 @@ Each phase ships alone and is useful alone.
    - The journey is `workers/platform/tests/e2e/books-purchases.test.ts`
      (`output/plan-110/purchases.json`). It holds proof item 3 except the payouts and
      the stock, which have their own journeys.
-   - An open Costs page does not settle after a lot cost from a bill: the Costs room of
-     Kitchen (Plan 111) has presence and its shared draft, but no `changed` frame for a
-     saved cost, so the page shows the cost at its next read. This plan builds no such
-     frame.
+   - An open Costs page reads the lot cost of a confirmed bill at once (14 December
+     2026): after the writes of the lots, Kitchen's Costs room sends one `changed`
+     frame, and the page reads its costs again (KIT-04). The Books room and the Costs
+     room send the frame through the same check of each socket's access
+     (`RoomSockets.signal`), and both pages wait for more frames with `ChangedFrames`.
+     `books-supplier-bills.test.ts` proves it.
 
    Left of phase 3: KOMOJU and GMO payouts; the read of a PDF bill (it waits for a file
-   part in Pi or a renderer of PDF pages); the settle of an open Costs page after a lot
-   cost from a bill (it needs a `changed` frame of Kitchen's Costs room).
+   part in Pi or a renderer of PDF pages).
 
 4. **The accountant pack.** The CSV module with the plain journal, the pack with its waste
    list, the archive download by month, the delete rule of ORG-01, `books_month_export`.

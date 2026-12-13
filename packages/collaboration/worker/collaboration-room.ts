@@ -324,6 +324,15 @@ export class CollaborationRoom<
   }
 
   /**
+   * Sends a signal of the protocol, a frame with no content such as
+   * `changed`, to each socket whose access holds. The page reads the data
+   * through its checked routes.
+   */
+  signal(frame: string): Promise<void> {
+    return this.#sockets.signal(frame);
+  }
+
+  /**
    * Runs one change of the document for a person or an agent, after the same
    * admission as an edit. `stored_access_ended`: the change is stored and the
    * other sockets have it, but the editor's access ended while it committed,

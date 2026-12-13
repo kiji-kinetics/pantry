@@ -1444,6 +1444,16 @@ export class OrganisationDO
     );
   }
 
+  /**
+   * Plan 110: Kitchen saved a cost outside the sheet, such as the lot cost of
+   * a confirmed bill; each open Costs page reads its costs again.
+   */
+  costsSheetChanged(input: Readonly<{ organisationId: OrganisationId }>) {
+    return this.#pageChange(() =>
+      this.#costsSheets.changed(input.organisationId),
+    );
+  }
+
   /** Plan 111: new revisions of recipes; each open Recipes page offers them. */
   recipeSheetChanged(input: RecipeSheetChange) {
     return this.#pageChange(() => this.#pageRooms.recipesChanged(input));

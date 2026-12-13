@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowUpRight, ChevronRight, PanelRight, Zap } from "lucide-react";
 import { Link } from "react-router";
+import { ChangedFrames } from "@kiji-kinetics/collaboration/portal/changed-frames";
 import {
   calculateBakery12WeekForecast,
   calculateBakeryCostsAndMargins,
@@ -254,6 +255,12 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
   private activeFocusMergeKey: string | null = null;
   private activeFocusCommittedLive = false;
   private readonly pageView = new CostsPageViewSource(this);
+  /** The `changed` frames of the room: one read after a short wait. */
+  private readonly changedFrames = new ChangedFrames(() => {
+    if (this.state.kind !== "ready" || this.state.saving) return;
+    forgetControlReads();
+    void this.load(this.state.notice, this.state.noticeIsError);
+  });
 
   private get text(): CostsText {
     return COSTS_MESSAGES[this.props.language];
@@ -296,10 +303,12 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       this.state.tab,
       surface,
       this.handleSheetView,
+      () => this.changedFrames.note(),
     );
   }
 
   private disposeSheetClient(): void {
+    this.changedFrames.settle();
     this.sheetClient?.dispose();
     this.sheetClient = null;
     this.initialSyncSeen = false;

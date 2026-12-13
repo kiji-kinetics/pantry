@@ -333,6 +333,24 @@ type ServerMessage<Selection, StateVector, Update, Code extends string, Room> =
     }>
   | Readonly<{ kind: "failure"; code: Code }>;
 
+/** A server kind with no fields that the protocol of a room adds. */
+type SignalMessage<Signal extends string> = Readonly<{ kind: Signal }>;
+
+/** The kinds of the sync itself; a parsed frame of another kind is a signal. */
+const SYNC_KINDS: ReadonlySet<string> = new Set([
+  "sync_response",
+  "update_accepted",
+  "update_broadcast",
+  "presence_changed",
+  "failure",
+]);
+
+function isSignal<Signal extends string>(
+  message: Readonly<{ kind: string }>,
+): message is SignalMessage<Signal> {
+  return !SYNC_KINDS.has(message.kind);
+}
+
 type Pending<StateVector> =
   | Readonly<{ kind: "idle" }>
   | Readonly<{
@@ -364,6 +382,7 @@ type DocumentClientConfig<
   Selection,
   Code extends string,
   Room,
+  Signal extends string,
 > = Readonly<{
   url: string;
   /** Pointer positions go to the room as fractions of this element. */
@@ -382,7 +401,8 @@ type DocumentClientConfig<
   parse(
     frame: unknown,
   ): Result<
-    ServerMessage<Selection, StateVector, Update, Code, NoInfer<Room>>,
+    | ServerMessage<Selection, StateVector, Update, Code, NoInfer<Room>>
+    | SignalMessage<NoInfer<Signal>>,
     Code
   >;
   encode(message: SyncClientMessage<Selection, StateVector, Update>): string;
@@ -415,6 +435,11 @@ type DocumentClientConfig<
   updated?(): void;
   /** The socket closed, or the connection failed. */
   lost?(): void;
+  /**
+   * A signal of the protocol: a frame with no content, such as `changed`.
+   * The page reads its data through its checked routes.
+   */
+  signal?(kind: Signal): void;
   emit(state: DocumentState<Replica, Selection, Code>): void;
 }>;
 
@@ -425,6 +450,7 @@ export class DocumentClient<
   Selection,
   Code extends string,
   Room = unknown,
+  Signal extends string = never,
 > {
   readonly #config: DocumentClientConfig<
     Replica,
@@ -432,7 +458,8 @@ export class DocumentClient<
     StateVector,
     Selection,
     Code,
-    Room
+    Room,
+    Signal
   >;
   readonly #presence: RoomPresence<
     Code,
@@ -457,7 +484,8 @@ export class DocumentClient<
       StateVector,
       Selection,
       Code,
-      Room
+      Room,
+      Signal
     >,
   ) {
     this.#config = config;
@@ -641,7 +669,12 @@ export class DocumentClient<
     if (!parsed.ok) {
       return this.fail(parsed.error.code);
     }
-    this.#handle(parsed.value);
+    const message = parsed.value;
+    if (isSignal<Signal>(message)) {
+      this.#config.signal?.(message.kind);
+      return;
+    }
+    this.#handle(message);
   }
 
   #handle(
