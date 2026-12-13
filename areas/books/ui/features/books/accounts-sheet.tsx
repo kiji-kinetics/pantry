@@ -26,12 +26,14 @@ import {
   monthWords,
   type SetUpBooks,
 } from "./books-format";
+import { FixedEntries } from "./fixed-entries";
 import { readAccountLedger } from "./requests";
 
 /*
  * The Accounts sheet of the Books workbook: the trial balance of the month
- * (残高試算表), and the ledger of one account (総勘定元帳) when the person
- * opens an account. Nobody types in it: an entry changes in the journal.
+ * (残高試算表) with the fixed entries under it, and the ledger of one account
+ * (総勘定元帳) when the person opens an account. Nobody types in the grids:
+ * an entry changes in the journal.
  */
 
 type TrialRow = LedgerTrialBalance["rows"][number];
@@ -92,10 +94,22 @@ export function AccountsSheet(
     trialBalance: LedgerTrialBalance;
     account: string | null;
     openAccount: (code: string | null) => void;
+    /** Whether the controls that write show (not in the demo). */
+    live: boolean;
+    /** A count that grows with each change of the books. */
+    changes: number;
   }>,
 ): React.ReactNode {
   return props.account === null ? (
-    <TrialBalanceSheet {...props} />
+    <>
+      <TrialBalanceSheet {...props} />
+      <FixedEntries
+        organisationId={props.organisationId}
+        view={props.view}
+        live={props.live}
+        changes={props.changes}
+      />
+    </>
   ) : (
     <AccountLedgerSheet
       organisationId={props.organisationId}

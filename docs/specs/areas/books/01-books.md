@@ -427,6 +427,50 @@ posts for them.
   links. What the payout does not cover stays open (`GET …/books/open-items`).
 - **Not built.** A payout that Square fails after it posted is not reversed.
 
+### Fixed entries
+
+A fixed entry is a contract that the books post each month (phase 6,
+`server/fixed-entries.ts`). The engine keeps it (migration step 7, the ledger spec §6C);
+Books chooses its accounts from its kind, and each is paid from 普通預金:
+
+| Kind           | Debit                          | Tax category               | Invoice state                          |
+| -------------- | ------------------------------ | -------------------------- | -------------------------------------- |
+| `rent`         | 地代家賃 (`rent`)              | `purchase_10`              | By `invoice-state.ts` on its first day |
+| `insurance`    | 保険料 (`insurance`)           | the account's (非課税仕入) | none                                   |
+| `subscription` | 通信費 (`communication`)       | `purchase_10`              | By `invoice-state.ts` on its first day |
+| `loan`         | 借入金 and 支払利息 by the row | the accounts'              | none                                   |
+
+- **Add a fixed entry.** On the Accounts sheet, under the trial balance, an admin
+  chooses **Add a fixed entry** (「定期仕訳を追加」): a `SideDrawer` with the kind (a flat
+  segmented choice), the name, who is paid, the T-number, the amount with tax and the
+  day of the month (the last day of a shorter month), the first and the last month, and
+  the contract file (PDF or photo). The file is a document of the kind `contract`,
+  linked to each entry that the fixed entry posts. A loan takes the CSV of its bank's
+  repayment schedule (返済予定表) in place of the amount: one row for each payment with
+  the date, the principal, the interest and the balance after it, by its header (English
+  or Japanese) or in that order, with commas and `¥` allowed (`parseScheduleCsv` of the
+  contract, which reads it with `@kiji-kinetics/std/csv`). A CSV whose principal does not
+  sum to the drop of the balance is refused with `books_schedule_invalid`, and the drawer
+  says so before the save. The route is `POST …/books/fixed-entries`: a form with the
+  request and the file, or JSON with no file, keyed by `form:<key>`.
+- **The list.** The Accounts sheet lists each fixed entry (`GET …/books/fixed-entries`):
+  its name, account, amount or count of payments, day, months and state. **End** ends an
+  active one from a month on (`POST …/books/fixed-entries/:id/end`); the engine refuses
+  an end that leaves a posted month after it (`fixed_entry_posted`). The demo shows two
+  example contracts and no control that writes.
+- **Post the fixed entries** (「定期仕訳を記帳」) is next to **Post the payouts** for a month
+  that has ended and is not closed (`POST …/books/months/:month/fixed-entries`; not in
+  the demo). Each fixed entry of the month posts one entry with the source
+  `fixed_entry`/`<id>.<month>`; a fixed entry in the books already writes nothing. The
+  answer counts `posted` and `inBooks`. The month close of phase 7 will call the same
+  function, `postMonthFixedEntries`.
+- **The agent.** `ledger_read` view `fixed_entries` lists them, and
+  `books_fixed_entry_propose` stages a new one on a card (capability
+  `books.settings.change`, so the release needs no backfill); the confirmed card adds it
+  through `booksEntries.addFixedEntry`, keyed by the card, with no contract file.
+- **Live data.** An add, an end and a post that posted send the room's `changed` frame; a
+  post that posted nothing sends none.
+
 ### The one-time read of a receipt photo
 
 After **Add a receipt** of a photo, the route asks the Organisation actor to start the
@@ -561,18 +605,19 @@ any month, open or closed (`server/month-pack.ts`).
 The tools are the family `books` (`server/agent-tools/books/ledger.ts`), at the end of
 their group in `workers/platform/src/agent-tools/registry.ts`.
 
-| Tool                       | Effect   | Capability              | Role            | What it does                                                                                                                                                                                                        |
-| -------------------------- | -------- | ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ledger_read`              | read     | `books.ledger.read`     | Admin and owner | Views `overview` (with `receiptPostLimit`), `trial_balance`, `account_ledger`, `entries`, `source`, `drafts`, `documents`, `open_items`, `stock` (the kept stock list as CSV text and the stock entries of a month) |
-| `ledger_entry_reverse`     | proposal | `books.entry.reverse`   | Admin and owner | Stages the reversal of a live entry, or with `correction` its correction, on a card                                                                                                                                 |
-| `ledger_draft_propose`     | receipt  | `books.entry.propose`   | Operator and up | Stages an expense from a person's words as a row that waits, with `receiptFile` for a file of the message; `on_account` with `supplierId` stages a supplier's bill                                                  |
-| `ledger_receipt_limit_set` | proposal | `books.settings.change` | Admin and owner | Stages a new limit of D4, 0 to 10,000, on a card                                                                                                                                                                    |
-| `ledger_office_rule_adopt` | proposal | `books.settings.change` | Admin and owner | Stages the office rule with the business and the two people on a card, or a new version of it                                                                                                                       |
-| `books_month_export`       | read     | `books.ledger.read`     | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                                                                                                              |
-| `books_payouts_post`       | proposal | `books.payouts.post`    | Admin and owner | Stages the post of the payouts of a month on a card                                                                                                                                                                 |
+| Tool                        | Effect   | Capability              | Role            | What it does                                                                                                                                                                                                                         |
+| --------------------------- | -------- | ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ledger_read`               | read     | `books.ledger.read`     | Admin and owner | Views `overview` (with `receiptPostLimit`), `trial_balance`, `account_ledger`, `entries`, `source`, `drafts`, `documents`, `open_items`, `fixed_entries`, `stock` (the kept stock list as CSV text and the stock entries of a month) |
+| `ledger_entry_reverse`      | proposal | `books.entry.reverse`   | Admin and owner | Stages the reversal of a live entry, or with `correction` its correction, on a card                                                                                                                                                  |
+| `ledger_draft_propose`      | receipt  | `books.entry.propose`   | Operator and up | Stages an expense from a person's words as a row that waits, with `receiptFile` for a file of the message; `on_account` with `supplierId` stages a supplier's bill                                                                   |
+| `ledger_receipt_limit_set`  | proposal | `books.settings.change` | Admin and owner | Stages a new limit of D4, 0 to 10,000, on a card                                                                                                                                                                                     |
+| `ledger_office_rule_adopt`  | proposal | `books.settings.change` | Admin and owner | Stages the office rule with the business and the two people on a card, or a new version of it                                                                                                                                        |
+| `books_month_export`        | read     | `books.ledger.read`     | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                                                                                                                               |
+| `books_payouts_post`        | proposal | `books.payouts.post`    | Admin and owner | Stages the post of the payouts of a month on a card                                                                                                                                                                                  |
+| `books_fixed_entry_propose` | proposal | `books.settings.change` | Admin and owner | Stages a new fixed entry (rent, insurance, a subscription, or a loan with its schedule CSV) on a card                                                                                                                                |
 
-- `ledger_entry_reverse`, `ledger_receipt_limit_set`, `ledger_office_rule_adopt` and
-  `books_payouts_post` are direct only: a Code Mode script cannot call them. An admin or the owner confirms the card. The confirmed card
+- `ledger_entry_reverse`, `ledger_receipt_limit_set`, `ledger_office_rule_adopt`,
+  `books_payouts_post` and `books_fixed_entry_propose` are direct only: a Code Mode script cannot call them. An admin or the owner confirms the card. The confirmed card
   calls the port `booksEntries`; the card is the key (`card:<draft id>`), and the
   entries name the person who asked as their actor. The same limit is refused before
   the card.
@@ -603,8 +648,8 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
 
 The control routes (`server/control/routes/books.ts`) are under
 `/v1/control/organisations/:id/books`. A route parses the request, checks the role and
-calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`, `month-pack.ts`,
-`month-stock.ts` or `archive.ts`.
+calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`,
+`fixed-entries.ts`, `month-pack.ts`, `month-stock.ts` or `archive.ts`.
 
 | Route                                                           | Role     | Purpose                                                |
 | --------------------------------------------------------------- | -------- | ------------------------------------------------------ |
@@ -622,6 +667,9 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
 | `GET /open-items`                                               | Admin    | The open lines of an account (買掛金 by default)       |
 | `POST /receipt-post-limit`                                      | Admin    | The limit of D4                                        |
 | `POST /payouts`                                                 | Admin    | The payouts of a month, posted (the payout is the key) |
+| `GET /fixed-entries`, `POST /fixed-entries`                     | Admin    | The fixed entries; a new one (keyed), with its file    |
+| `POST /fixed-entries/:id/end`                                   | Admin    | The end of a fixed entry from a month on               |
+| `POST /months/:month/fixed-entries`                             | Admin    | The fixed entries of a month, posted (each its key)    |
 | `POST /drafts/:id/confirm`, `/drafts/:id/dismiss`               | Admin    | A row that waits, posted or set aside                  |
 | `GET /documents`, `/documents/:id`, `/documents/:id/file`       | Admin    | The search, the facts and the file of a document       |
 | `GET /archive`, `POST /archive/release`                         | Owner    | The archive and the owner's answer                     |
@@ -641,7 +689,10 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
   payouts runs only when an admin posts them or confirms the card: it reads the
   payouts of the month once and the entries of each new payout once, and writes one
   entry of 3 or 4 lines for each payout (about 30 a month) and nothing for a payout in
-  the books already.
+  the books already. A fixed entry adds no cron, alarm, poll or queue: it writes when an
+  admin adds or ends one, and a post of a month (by a person, a card or the month close)
+  writes one entry of 2 or 3 lines for each contract, and nothing when the month is
+  posted already.
 - Each write starts from a person or the agent: the setup (one D1 row; the chart and the
   opening entry in the engine), an entry, a row, a document (one R2 object and its
   rows), a new limit (one D1 row; none for the same limit) and the owner's answer (one
@@ -668,7 +719,6 @@ not built:
 - The bills of the Inbox (phase 3). The read of a bill by Sous Chef, the open amount on
   the Accounts sheet, and a payment that clears a bill from the page. KOMOJU and GMO
   payouts. The month close of phase 7 posts the stock of the month by itself.
-- Fixed entries (phase 6).
 - Bank, card and wages statements, and the month close on the page and through the agent
   with the state `closing` (phase 7). The month close posts each closed day with no
   entry, also a day whose message went to the dead-letter queue.

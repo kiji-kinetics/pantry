@@ -13,6 +13,7 @@
 // the step. No other code drops a trigger.
 import { LEDGER_CLEARING_TABLE } from "./clearing.ts";
 import { LEDGER_DRAFT_TABLE } from "./drafts.ts";
+import { LEDGER_FIXED_ENTRY_TABLES } from "./fixed-entries.ts";
 import {
   dropImmutableTriggers,
   immutableTriggers,
@@ -94,6 +95,17 @@ CREATE INDEX ledger_entry_registration ON ledger_entry (registration_number, boo
       sql.exec(`
 ALTER TABLE ledger_document ADD COLUMN replaces_document_id TEXT;
 CREATE UNIQUE INDEX ledger_document_one_replacement ON ledger_document (replaces_document_id) WHERE replaces_document_id IS NOT NULL;`);
+    },
+  },
+  {
+    // The fixed entries (Plan 110 phase 6): a contract that posts the same
+    // entry each month, and the rows of a loan's repayment schedule. The
+    // terms and the rows never change; only the end of a fixed entry
+    // writes its state, one time. New tables need no backfill.
+    version: 7,
+    name: "fixed_entries",
+    run(sql) {
+      sql.exec(LEDGER_FIXED_ENTRY_TABLES);
     },
   },
 ];

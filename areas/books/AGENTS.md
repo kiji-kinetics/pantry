@@ -26,6 +26,9 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `ledger_read`; it sends no file, and the pack downloads on the Books page only.
   `books_payouts_post` (phase 3) stages the post of a month's payouts on a card
   (capability `books.payouts.post`, admin and owner), through `booksEntries.postPayouts`.
+  `books_fixed_entry_propose` (phase 6) stages a new fixed entry on a card (capability
+  `books.settings.change`), through `booksEntries.addFixedEntry`; `ledger_read` view
+  `fixed_entries` lists them.
 - **Server modules:** `server/books.ts` (setup, months, manual entries, reversals, corrections),
   `server/receipts.ts` (Add a receipt with who paid, the rows that wait, "No receipt", the
   document search), `server/receipt-read.ts` (the one-time read of a receipt photo: its
@@ -50,7 +53,11 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `server/payouts.ts` posts the Square payouts of a month (phase 3): the port
   `booksBankPayouts` (Commerce's `readBankPayoutEntries`) gives each payout with the sums
   of its entries, and each payout is one entry with the source `payout`, or a row that
-  waits with the codes of `booksReason("payout", …)`. `server/providers.ts` names a
+  waits with the codes of `booksReason("payout", …)`. `server/fixed-entries.ts` keeps the fixed entries (phase 6): rent,
+  insurance, a subscription or a loan with its schedule CSV (`contract/ui/fixed-entries.ts`
+  reads the CSV and names the account of each kind); the engine posts one entry for each
+  contract of a month, and the month close of phase 7 will call `postMonthFixedEntries`.
+  `server/providers.ts` names a
   provider's sub-accounts of 売掛金 and 支払手数料 for the day close and the payouts.
   `server/month-pack.ts` streams the ZIP file of a month (phase 4): the engine's CSV files
   (`read_month_pack`), `waste.csv` through the port `booksWasteList` (Kitchen's

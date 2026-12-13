@@ -28,6 +28,11 @@ import {
   type BooksPayer,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import { parseBooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
+import {
+  parseBooksFixedEntryEndRequest,
+  parseBooksFixedEntryRequest,
+  type BooksFixedEntryRequest,
+} from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   LEDGER_DOCUMENT_BYTE_LIMIT,
@@ -54,6 +59,12 @@ import {
 } from "../../books";
 import { readBooksArchive, releaseBooksArchive } from "../../archive";
 import { listBillSuppliers, postBill, readOpenItems } from "../../bills";
+import {
+  addFixedEntry,
+  endFixedEntry,
+  listFixedEntries,
+  postMonthFixedEntries,
+} from "../../fixed-entries";
 import { adoptOfficeRule } from "../../office-rule";
 import { postMonthPayouts } from "../../payouts";
 import { readBooksMonthPack, type BooksMonthPackFile } from "../../month-pack";
@@ -61,6 +72,7 @@ import { postMonthStock } from "../../month-stock";
 import {
   addReceipt,
   confirmBooksDraft,
+  type BooksReceiptFile,
   dismissBooksDraft,
   postNoReceipt,
   readBooksDocument,
@@ -90,6 +102,10 @@ import {
  *   POST …/books/receipt-post-limit               the limit under which a receipt posts by itself (D4)
  *   POST …/books/office-rule                      the office rule of the receipt photos, a new version
  *   POST …/books/payouts                          the payouts that arrived in a month, posted
+ *   GET  …/books/fixed-entries                    the fixed entries: rent, insurance, subscriptions, loans
+ *   POST …/books/fixed-entries                    a new fixed entry, with its contract file (a form) or none (JSON)
+ *   POST …/books/fixed-entries/<id>/end           the end of a fixed entry from a month on
+ *   POST …/books/months/<month>/fixed-entries     the fixed entries of a month that has ended, posted
  *   POST …/books/bills                            a supplier's bill with no file, on account
  *   GET  …/books/suppliers                        the suppliers, each with its lots that a bill can pay for
  *   GET  …/books/open-items                       the open lines of an account (買掛金 by default)
@@ -119,6 +135,7 @@ const DOCUMENT_ID = /^doc_[0-9a-f]{32}$/u;
 const AMOUNT = /^(0|[1-9][0-9]{0,14})$/u;
 const CODE = /^[a-z0-9][a-z0-9_.-]{0,63}$/u;
 const SUPPLIER_ID = /^[A-Za-z0-9_.:-]{1,256}$/u;
+const FIXED_ENTRY_ID = /^fix_[0-9a-f]{32}$/u;
 
 export function matchBooksControlRoute(
   pathname: string,
@@ -192,6 +209,8 @@ export async function handleBooksControlRoute(
     if (length === 0) return answer(await readBooksView(scope));
     if (first === "suppliers" && length === 1)
       return answer(await listBillSuppliers(reach));
+    if (first === "fixed-entries" && length === 1)
+      return answer(await listFixedEntries(scope));
     if (first === "open-items" && length === 1) {
       const query = openItemQuery(new URL(request.url).searchParams);
       return query === null
@@ -246,6 +265,26 @@ export async function handleBooksControlRoute(
     if (added.ok && form.payer?.paidBy !== "on_account")
       await startReceiptRead(env, authorized, added.value);
     return answer(added);
+  }
+  // Each change carries the key of its request, so a repeat is safe.
+  const requestKey = request.headers.get("idempotency-key");
+  const keyed = requestKey !== null && REQUEST_KEY.test(requestKey);
+  // A fixed entry with its contract file is a form; with none, JSON.
+  if (
+    first === "fixed-entries" &&
+    length === 1 &&
+    request.headers.get("content-type")?.startsWith("multipart/form-data")
+  ) {
+    const form = await readFixedEntryForm(request);
+    if (form === null || !keyed)
+      return controlError("books_request_invalid", 422);
+    return answer(
+      await addFixedEntry(scope, {
+        userId,
+        requestKey: `form:${requestKey!}`,
+        ...form,
+      }),
+    );
   }
   const body = await readJsonRecord(request);
   if (!body.ok) return controlError("books_request_invalid", 422);
@@ -316,9 +355,44 @@ export async function handleBooksControlRoute(
       ),
     );
   }
-  // Each change carries the key of its request, so a repeat is safe.
-  const requestKey = request.headers.get("idempotency-key");
-  const keyed = requestKey !== null && REQUEST_KEY.test(requestKey);
+  if (first === "fixed-entries" && length === 1) {
+    const fixed = parseBooksFixedEntryRequest(body.value);
+    if (!fixed.ok || !keyed) return controlError("books_request_invalid", 422);
+    return answer(
+      await addFixedEntry(scope, {
+        userId,
+        requestKey: `form:${requestKey!}`,
+        request: fixed.value,
+        contract: null,
+      }),
+    );
+  }
+  if (
+    first === "fixed-entries" &&
+    FIXED_ENTRY_ID.test(second ?? "") &&
+    third === "end" &&
+    length === 3
+  ) {
+    const end = parseBooksFixedEntryEndRequest(body.value);
+    if (!end.ok) return controlError("books_request_invalid", 422);
+    return answer(
+      await endFixedEntry(scope, {
+        userId,
+        fixedEntryId: second!,
+        fromMonth: end.value.fromMonth,
+      }),
+    );
+  }
+  // Each fixed entry of a month is its own key: a second post writes nothing.
+  if (
+    first === "months" &&
+    MONTH.test(second ?? "") &&
+    third === "fixed-entries" &&
+    length === 3
+  )
+    return answer(
+      await postMonthFixedEntries(scope, { userId, month: second! }),
+    );
   if (first === "entries" && length === 1) {
     const entry = parseBooksManualEntryRequest(body.value);
     if (!entry.ok || !keyed) return controlError("books_request_invalid", 422);
@@ -489,6 +563,42 @@ async function readReceiptForm(request: Request) {
       fileName: file.name.slice(0, 200),
     },
   };
+}
+
+/**
+ * The form of a new fixed entry with its contract file: the request as JSON
+ * in `request`, and a PDF or a photo of at most 10 MB in `contract`.
+ */
+async function readFixedEntryForm(request: Request): Promise<Readonly<{
+  request: BooksFixedEntryRequest;
+  contract: BooksReceiptFile;
+}> | null> {
+  const read = await readImageForm(request, {
+    field: "contract",
+    maxBytes: LEDGER_DOCUMENT_BYTE_LIMIT,
+    contentTypes: BOOKS_RECEIPT_CONTENT_TYPES,
+  });
+  const fields = read?.form.get("request");
+  const file = read?.form.get("contract");
+  if (read === null || typeof fields !== "string" || typeof file !== "object")
+    return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(fields);
+  } catch {
+    return null;
+  }
+  const parsed = parseBooksFixedEntryRequest(json);
+  return parsed.ok && file !== null
+    ? {
+        request: parsed.value,
+        contract: {
+          bytes: read.image.bytes,
+          contentType: read.image.contentType,
+          fileName: file.name.slice(0, 200),
+        },
+      }
+    : null;
 }
 
 /**

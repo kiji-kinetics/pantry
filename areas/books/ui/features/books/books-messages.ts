@@ -1,3 +1,4 @@
+import type { BooksFixedEntriesPostResult } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 import type {
   BooksDayCloseCheck,
   BooksPayoutCheck,
@@ -47,7 +48,14 @@ export const BOOKS_MESSAGES = defineMessages({
       stock_later_month_posted:
         "A later month has its stock in the books already. Nothing was posted.",
       books_account_missing:
-        "The chart has no account for the stock (原材料, 製品 or 貯蔵品). Nothing was posted.",
+        "The chart of the books has no account that this needs. Nothing changed.",
+      books_schedule_invalid:
+        "The schedule does not add up: each row needs a date, the principal, the interest and the balance after it, and the principal must sum to the drop of the balance. Nothing was added.",
+      fixed_entry_posted:
+        "A month from that month on has the entry of this contract. Reverse that entry first, or end it from a later month.",
+      fixed_entry_ended: "This contract has ended already. Nothing changed.",
+      period_not_ended:
+        "This month has not ended. Post its fixed entries after its last day.",
     },
     setUp: {
       title: "Set up the books",
@@ -118,6 +126,24 @@ export const BOOKS_MESSAGES = defineMessages({
         "Values the stock at the end of the month at the last purchase cost, keeps the stock list and posts its entries",
       stockPosted: (month: string) =>
         `The stock at the end of ${month} is in the books.`,
+      postFixed: "Post the fixed entries",
+      postFixedTitle:
+        "Put the rent, the insurance, the subscriptions and the loan payments of this month in the books, one entry for each contract",
+      fixedPosted: (result: BooksFixedEntriesPostResult) =>
+        [
+          result.posted === 0
+            ? null
+            : result.posted === 1
+              ? "1 fixed entry is in the books now."
+              : `${result.posted} fixed entries are in the books now.`,
+          result.inBooks === 0
+            ? null
+            : result.inBooks === 1
+              ? "1 was in the books already."
+              : `${result.inBooks} were in the books already.`,
+        ]
+          .filter((each) => each !== null)
+          .join(" ") || "No contract posts in this month.",
     },
     archive: {
       title: "The books of this shop",
@@ -308,6 +334,7 @@ export const BOOKS_MESSAGES = defineMessages({
         payroll_file: "Payroll file",
         office_rule: "Office rule",
         stock_list: "Stock list",
+        contract: "Contract",
         other: "File",
       },
       file: "File",
@@ -411,6 +438,68 @@ export const BOOKS_MESSAGES = defineMessages({
         count === 1 ? "1 document" : `${count} documents`,
       truncated: "The first 500 show. Narrow the search.",
     },
+    fixed: {
+      title: "Fixed entries",
+      detail:
+        "Contracts that the books post each month: rent, insurance, subscriptions and loans. Post the fixed entries puts a month that has ended in the books.",
+      empty: "No fixed entry yet.",
+      add: "Add a fixed entry",
+      drawerTitle: "Add a fixed entry",
+      kind: "Kind",
+      kinds: {
+        rent: "Rent",
+        insurance: "Insurance",
+        subscription: "Subscription",
+        loan: "Loan",
+      },
+      kindDetail: {
+        rent: "地代家賃, paid from the bank, with 10% consumption tax.",
+        insurance: "保険料, paid from the bank, with no consumption tax.",
+        subscription:
+          "通信費, such as a phone line or a software plan, paid from the bank, with 10% consumption tax.",
+        loan: "Each payment of the bank's repayment schedule (返済予定表) splits into 借入金 and 支払利息.",
+      },
+      memo: "Name",
+      memoHint: "Rent of the shop",
+      counterparty: "Paid to",
+      counterpartyHint: "The landlord, the insurer or the bank",
+      registrationNumber: "T-number",
+      amount: "Amount each month, with tax",
+      day: "Day of the month",
+      firstMonth: "First month",
+      endMonth: "Last month",
+      noEnd: "No end",
+      contract: "Contract file (PDF or photo)",
+      schedule: "Repayment schedule (CSV)",
+      scheduleHint:
+        "One row for each payment: the date, the principal, the interest and the balance after it.",
+      scheduleRows: (count: number) =>
+        count === 1 ? "1 payment" : `${count} payments`,
+      cancel: "Cancel",
+      save: "Add the fixed entry",
+      saving: "Adding…",
+      added:
+        "The fixed entry is in the books. It posts with each month that has ended.",
+      columns: {
+        name: "Name",
+        account: "Account",
+        amount: "Amount",
+        day: "Day",
+        months: "Months",
+        state: "State",
+      },
+      fromTo: (from: string, to: string | null) =>
+        to === null ? `From ${from}` : `${from} to ${to}`,
+      schedulePayments: (count: number) =>
+        count === 1 ? "1 payment" : `${count} payments`,
+      active: "Active",
+      ended: "Ended",
+      end: "End",
+      endFrom: "Ends from",
+      confirmEnd: "End the contract",
+      ending: "Ending…",
+      endedNotice: "The contract posts nothing from that month on.",
+    },
     officeRule: {
       without:
         "A receipt photo stays the original when you add it within about 7 business days of its date. Later, it is a copy, and you keep the paper. An office rule gives about 2 months more.",
@@ -500,7 +589,15 @@ export const BOOKS_MESSAGES = defineMessages({
       stock_later_month_posted:
         "後の月の棚卸がすでに記帳されています。何も記帳していません。",
       books_account_missing:
-        "勘定科目表に棚卸の科目（原材料、製品、貯蔵品）がありません。何も記帳していません。",
+        "帳簿の勘定科目表に、必要な科目がありません。何も変わっていません。",
+      books_schedule_invalid:
+        "返済予定表が合いません。各行に日付、元金、利息、返済後の残高が必要で、元金の合計が残高の減少と一致する必要があります。何も追加していません。",
+      fixed_entry_posted:
+        "その月以降に、この契約の仕訳があります。先にその仕訳を取り消すか、より後の月から終了してください。",
+      fixed_entry_ended:
+        "この契約はすでに終了しています。何も変わっていません。",
+      period_not_ended:
+        "この月はまだ終わっていません。月末の後に定期仕訳を記帳してください。",
     },
     setUp: {
       title: "帳簿を始める",
@@ -564,6 +661,20 @@ export const BOOKS_MESSAGES = defineMessages({
       postStockTitle:
         "月末の在庫を最終仕入原価で評価し、棚卸表を保存して仕訳を記帳します",
       stockPosted: (month: string) => `${month}末の棚卸高を記帳しました。`,
+      postFixed: "定期仕訳を記帳",
+      postFixedTitle:
+        "この月の家賃、保険料、サブスクリプション、借入金の返済を、契約ごとに1件の仕訳で帳簿に入れます",
+      fixedPosted: (result: BooksFixedEntriesPostResult) =>
+        [
+          result.posted === 0
+            ? null
+            : `${result.posted}件の定期仕訳を記帳しました。`,
+          result.inBooks === 0
+            ? null
+            : `${result.inBooks}件はすでに帳簿にあります。`,
+        ]
+          .filter((each) => each !== null)
+          .join("") || "この月に記帳する契約はありません。",
     },
     archive: {
       title: "この店の帳簿",
@@ -750,6 +861,7 @@ export const BOOKS_MESSAGES = defineMessages({
         payroll_file: "給与のファイル",
         office_rule: "事務処理規程",
         stock_list: "棚卸表",
+        contract: "契約書",
         other: "ファイル",
       },
       file: "ファイル",
@@ -845,6 +957,64 @@ export const BOOKS_MESSAGES = defineMessages({
       noMatchDetail: "日付、金額、または取引先を変えてください。",
       count: (count: number) => `書類 ${count}件`,
       truncated: "最初の500件を表示しています。検索を絞り込んでください。",
+    },
+    fixed: {
+      title: "定期仕訳",
+      detail:
+        "毎月帳簿に入る契約です。家賃、保険料、サブスクリプション、借入金。「定期仕訳を記帳」で、終わった月を帳簿に入れます。",
+      empty: "定期仕訳はまだありません。",
+      add: "定期仕訳を追加",
+      drawerTitle: "定期仕訳を追加",
+      kind: "種類",
+      kinds: {
+        rent: "家賃",
+        insurance: "保険料",
+        subscription: "サブスクリプション",
+        loan: "借入金",
+      },
+      kindDetail: {
+        rent: "地代家賃。銀行から支払い、消費税10%。",
+        insurance: "保険料。銀行から支払い、消費税なし。",
+        subscription:
+          "通信費。電話回線やソフトのプランなど。銀行から支払い、消費税10%。",
+        loan: "銀行の返済予定表の各回の返済を、借入金と支払利息に分けます。",
+      },
+      memo: "名前",
+      memoHint: "店舗の家賃",
+      counterparty: "支払先",
+      counterpartyHint: "大家、保険会社、銀行",
+      registrationNumber: "登録番号（T番号）",
+      amount: "毎月の金額（税込）",
+      day: "毎月の日",
+      firstMonth: "最初の月",
+      endMonth: "最後の月",
+      noEnd: "終了なし",
+      contract: "契約書のファイル（PDF または写真）",
+      schedule: "返済予定表（CSV）",
+      scheduleHint: "返済ごとに1行：日付、元金、利息、返済後の残高。",
+      scheduleRows: (count: number) => `${count}回の返済`,
+      cancel: "キャンセル",
+      save: "定期仕訳を追加",
+      saving: "追加しています…",
+      added: "定期仕訳を帳簿に入れました。月が終わるごとに記帳します。",
+      columns: {
+        name: "名前",
+        account: "勘定科目",
+        amount: "金額",
+        day: "日",
+        months: "期間",
+        state: "状態",
+      },
+      fromTo: (from: string, to: string | null) =>
+        to === null ? `${from}から` : `${from}〜${to}`,
+      schedulePayments: (count: number) => `${count}回の返済`,
+      active: "有効",
+      ended: "終了",
+      end: "終了する",
+      endFrom: "終了する月",
+      confirmEnd: "契約を終了",
+      ending: "終了しています…",
+      endedNotice: "その月から、この契約は何も記帳しません。",
     },
     officeRule: {
       without:

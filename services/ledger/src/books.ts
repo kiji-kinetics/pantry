@@ -4,6 +4,10 @@
 // and a new entry that names the entry that it replaces.
 import {
   type AddLedgerAccount,
+  type AddLedgerFixedEntry,
+  type EndLedgerFixedEntry,
+  type LedgerFixedEntry,
+  type LedgerFixedEntryPost,
   type ConfirmLedgerDraft,
   type CreateLedgerDraft,
   type DismissLedgerDraft,
@@ -35,6 +39,7 @@ import {
   type SetUpLedgerBooks,
   ledgerEntryStatus,
   ledgerLocalDate,
+  ledgerScheduleFault,
   ledgerNextMonth,
 } from "@kiji-kinetics/ledger-contracts";
 import { machineTransition } from "@kiji-kinetics/std/state-machine";
@@ -50,6 +55,16 @@ import {
   writeDraftDecision,
   writeDraftRevision,
 } from "./drafts.ts";
+import {
+  endFixedEntry,
+  fixedEntryOfKey,
+  fixedEntryPlan,
+  fixedEntrySource,
+  fixedLines,
+  insertFixedEntry,
+  listFixedEntries,
+  readFixedEntry,
+} from "./fixed-entries.ts";
 import { ledgerPack, type LedgerPackData } from "./packs/index.ts";
 import type { LocalScannerRule } from "./packs/pack.ts";
 import { LEDGER_PERIOD_MACHINE } from "./period.machine.ts";
@@ -150,14 +165,19 @@ export class LedgerBooksStore {
 
   /**
    * A change of live books: the life check is the first step of its
-   * transaction, and a change that passes counts in the revision.
+   * transaction, and a change that passes counts in the revision. With
+   * `changed`, an answer that wrote nothing (a repeat) does not count, so
+   * the call writes no row.
    */
-  #change<T>(run: () => LedgerOutcome<T>): LedgerOutcome<T> {
+  #change<T>(
+    run: () => LedgerOutcome<T>,
+    changed: (value: T) => boolean = () => true,
+  ): LedgerOutcome<T> {
     return this.#transaction(() => {
       const closed = this.lifeRefusal();
       if (closed !== undefined) return { ok: false, refusal: closed };
       const outcome = run();
-      if (outcome.ok) countChange(this.#sql);
+      if (outcome.ok && changed(outcome.value)) countChange(this.#sql);
       return outcome;
     });
   }
@@ -846,6 +866,187 @@ export class LedgerBooksStore {
         ...query,
         date: query.date ?? this.#today(books),
       }),
+    );
+  }
+
+  /**
+   * Adds a fixed entry (fixed-entries.ts) after the checks of its terms: an
+   * amount or a schedule with its interest account, a schedule that adds
+   * up, a first month of the books, its documents, and the lines of one
+   * payment as the post function checks them. A repeat of the key answers
+   * the first fixed entry and writes nothing.
+   */
+  addFixedEntry(
+    input: AddLedgerFixedEntry,
+    digest: string,
+  ): LedgerOutcome<LedgerFixedEntry> {
+    let added = false;
+    return this.#change(
+      () => {
+        const books = this.#books();
+        if (books === undefined) return notSetUp();
+        const earlier = fixedEntryOfKey(this.#sql, input.requestKey);
+        if (earlier !== undefined)
+          return earlier.requestDigest === digest
+            ? done(earlier)
+            : refused(
+                "fixed_entry_key_conflict",
+                `The key ${input.requestKey} has the fixed entry ${earlier.fixedEntryId}`,
+              );
+        const schedule = input.schedule;
+        if (
+          (input.amount === undefined) === (schedule === undefined) ||
+          (schedule === undefined) !== (input.interest === undefined)
+        )
+          return refused(
+            "request_invalid",
+            "A fixed entry has an amount, or a schedule with an interest account",
+          );
+        if (schedule !== undefined) {
+          const fault = ledgerScheduleFault(schedule);
+          if (fault !== undefined)
+            return refused("fixed_entry_schedule_invalid", fault);
+          if (schedule[0]!.date.slice(0, 7) < input.firstMonth)
+            return refused(
+              "fixed_entry_schedule_invalid",
+              `The schedule starts before ${input.firstMonth}`,
+            );
+        }
+        if (input.firstMonth < books.firstMonth)
+          return refused(
+            "period_before_books",
+            `${input.firstMonth} is before the books`,
+          );
+        if (input.endMonth !== undefined && input.endMonth < input.firstMonth)
+          return refused(
+            "request_invalid",
+            "The end month comes before the first month",
+          );
+        for (const documentId of input.documentIds ?? [])
+          if (!this.#documentExists(documentId))
+            return refused("document_not_found", `No document ${documentId}`);
+        const terms = {
+          debit: {
+            accountCode: input.debit.accountCode,
+            subAccountCode: input.debit.subAccountCode ?? null,
+            taxCategory: input.debit.taxCategory ?? null,
+            invoiceState: input.debit.invoiceState ?? null,
+          },
+          credit: {
+            accountCode: input.credit.accountCode,
+            subAccountCode: input.credit.subAccountCode ?? null,
+          },
+          interest:
+            input.interest === undefined
+              ? null
+              : {
+                  accountCode: input.interest.accountCode,
+                  subAccountCode: input.interest.subAccountCode ?? null,
+                },
+        };
+        const lines = this.#lines(
+          ledgerPack(books.pack),
+          fixedLines(terms, {
+            principal: input.amount ?? 1,
+            interest: schedule === undefined ? 0 : 1,
+          }),
+        );
+        if (!lines.ok) return lines;
+        added = true;
+        return done(
+          insertFixedEntry(this.#sql, {
+            fixedEntryId: this.#clock.newId("fix"),
+            input,
+            digest,
+            addedAt: this.#clock.now(),
+          }),
+        );
+      },
+      () => added,
+    );
+  }
+
+  listFixedEntries(): LedgerOutcome<readonly LedgerFixedEntry[]> {
+    if (this.#books() === undefined) return notSetUp();
+    return done(listFixedEntries(this.#sql));
+  }
+
+  /** Ends a fixed entry from a month on; a repeat writes nothing. */
+  endFixedEntry(
+    fixedEntryId: string,
+    input: EndLedgerFixedEntry,
+  ): LedgerOutcome<LedgerFixedEntry> {
+    let changed = false;
+    return this.#change(
+      () => {
+        if (this.#books() === undefined) return notSetUp();
+        const fixed = readFixedEntry(this.#sql, fixedEntryId);
+        if (fixed === undefined)
+          return refused(
+            "fixed_entry_not_found",
+            `No fixed entry ${fixedEntryId}`,
+          );
+        const ended = endFixedEntry(this.#sql, fixed, input, this.#clock.now());
+        if (!ended.ok) return ended;
+        changed = ended.value.changed;
+        return done(ended.value.fixedEntry);
+      },
+      () => changed,
+    );
+  }
+
+  /**
+   * Posts the entry of each fixed entry of a month that has ended, in one
+   * transaction, with the source of the fixed entry and the month. A fixed
+   * entry posted before answers its first entry, also when it was reversed
+   * since, so a second post of the month writes nothing. A closed month
+   * refuses. The month close of the app calls this before it closes.
+   */
+  postFixedEntries(
+    month: string,
+    actor: LedgerActor,
+    digest: string,
+  ): LedgerOutcome<LedgerFixedEntryPost> {
+    return this.#change(
+      () => {
+        const books = this.#books();
+        if (books === undefined) return notSetUp();
+        if (month < books.firstMonth)
+          return refused("period_before_books", `${month} is before the books`);
+        if (this.#periodState(month) === "closed")
+          return refused("period_closed", `${month} is closed`);
+        if (month >= this.#today(books).slice(0, 7))
+          return refused("period_not_ended", `${month} has not ended`);
+        const entries: LedgerFixedEntryPost["entries"][number][] = [];
+        let posted = 0;
+        for (const fixed of listFixedEntries(this.#sql)) {
+          const plan = fixedEntryPlan(fixed, month, lastDayOf);
+          if (plan === undefined) continue;
+          const entryId = this.#clock.newId("ent");
+          const entry = this.#post(
+            {
+              bookDate: plan.bookDate,
+              source: fixedEntrySource(fixed.fixedEntryId, month),
+              memo: fixed.memo,
+              counterparty: fixed.counterparty,
+              ...registration(fixed.registrationNumber),
+              actor,
+              lines: [...plan.lines],
+              documentIds: fixed.documentIds,
+            },
+            entryId,
+            { digest },
+          );
+          if (!entry.ok) return entry;
+          if (entry.value.entryId === entryId) posted += 1;
+          entries.push({
+            fixedEntryId: fixed.fixedEntryId,
+            entry: entry.value,
+          });
+        }
+        return done({ month, entries, posted });
+      },
+      (value) => value.posted > 0,
     );
   }
 

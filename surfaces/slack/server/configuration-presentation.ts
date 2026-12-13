@@ -18,6 +18,7 @@ import {
 
 export { previewCode };
 import type {
+  BooksFixedEntryDraft,
   BooksOfficeRuleDraft,
   BooksPayoutsDraft,
   BooksReceiptLimitDraft,
@@ -79,6 +80,8 @@ export function presentConfigurationCommand(
     return presentOfficeRule(draft.change);
   if (draft.family === "books_payouts_post")
     return presentPayoutsPost(draft.payouts);
+  if (draft.family === "books_fixed_entry")
+    return presentFixedEntry(draft.entry);
   return draft.family === "offer_price_allowance"
     ? presentOfferPriceAllowance(draft.allowance)
     : presentAgentOperation(draft.operation);
@@ -179,6 +182,35 @@ function presentPayoutsPost(
     actionLabel: "Post the payouts",
     consequence:
       "Each payout becomes one entry: the money at the bank, Square's fees and the card sales that it pays out. A payout that is in the books already does not post again. A payout with an entry that the books do not know waits on the Books page for a person.",
+    portalSection: "overview",
+  };
+}
+
+/** A new fixed entry of the books (Plan 110 phase 6). */
+function presentFixedEntry(
+  entry: BooksFixedEntryDraft,
+): ConfigurationCommandPresentation {
+  const what = {
+    rent: "rent (地代家賃)",
+    insurance: "insurance (保険料)",
+    subscription: "a subscription (通信費)",
+    loan: "a loan (借入金 and 支払利息, by its repayment schedule)",
+  }[entry.kind];
+  const amount =
+    entry.amount === undefined
+      ? ""
+      : ` of ${moneyText(entry.amount, "JPY")} each month on day ${entry.dayOfMonth ?? 1}`;
+  const to =
+    entry.endMonth === undefined ? "with no end" : `to ${entry.endMonth}`;
+  const party =
+    entry.counterparty === undefined || entry.counterparty === ""
+      ? ""
+      : ` with ${entry.counterparty}`;
+  return {
+    summary: `Add "${entry.memo}" to the books: ${what}${party}${amount}, paid from the bank, from ${entry.firstMonth} ${to}.`,
+    actionLabel: "Add the fixed entry",
+    consequence:
+      "The books keep the contract. Each month that has ended, Post the fixed entries on the Books page posts its entry one time. Nothing posts now.",
     portalSection: "overview",
   };
 }

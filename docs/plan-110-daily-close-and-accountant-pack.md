@@ -1351,6 +1351,35 @@ Each phase ships alone and is useful alone.
    Japanese input method in a cell, the caret keys inside a cell's text and full-width
    digits work.
 6. **Fixed entries.** Contracts, loans and their schedules.
+
+   Built (13 December 2026, branch `plan-110-phase-6-fixed`, not released):
+   - The engine, migration step 7 `fixed_entries`: the tables `ledger_fixed_entry` and
+     `ledger_fixed_entry_schedule`, the machine `ledger_fixed_entry` (`active`, then
+     `ended` by `end`, owned by `src/fixed-entries.ts`), and triggers that refuse a change
+     of the terms, of an ended fixed entry and of a schedule row, and each delete. The
+     routes `add_fixed_entry` (keyed; an amount, or a schedule whose principal sums to
+     the drop of its balance row by row, `fixed_entry_schedule_invalid`),
+     `list_fixed_entries`, `end_fixed_entry` (from a month on; `fixed_entry_posted` when a
+     live entry stays after the end) and `post_fixed_entries` (one entry for each fixed
+     entry of a month that has ended, with the source `fixed_entry`/`<id>.<month>`; a loan
+     splits into 借入金 and 支払利息 by the row of the month; a repeat writes nothing; a
+     closed month refuses). The document kind `contract`. The export is
+     `ledger.export.v5`: the head carries the fixed entries. The proof is the fifth test
+     of `services/ledger/tests/ledger-engine.test.ts`.
+   - Books: the routes of the fixed entries, the CSV of a bank's schedule
+     (`@kiji-kinetics/std/csv` reads it), the list under the trial balance of the
+     Accounts sheet with **Add a fixed entry** in a `SideDrawer` and **End**, **Post the
+     fixed entries** in the month view, `ledger_read` view `fixed_entries` and the card
+     of `books_fixed_entry_propose` (capability `books.settings.change`, no backfill).
+     The approved design places the posts of the close on the Close sheet, which comes
+     with phase 7; until then the list is on the Accounts sheet. The month close of
+     phase 7 will call `postMonthFixedEntries`. The journey is
+     `workers/platform/tests/e2e/books-fixed-entries.test.ts`.
+   - Limits: each fixed entry is paid from 普通預金 (no card or 未払金 yet); the invoice
+     state is the one of its first month, so a 少額特例 contract keeps it after
+     30 September 2029; the agent's card takes no contract file; the end of a fixed entry
+     is on the page and in the engine, not on a card.
+
 7. **Bank, card and wages.** The statement upload with no line two times, the matching of
    one line to many entries, cards, cash to the bank, the receipt asks, the payroll CSV, the
    month close with its balance proof and the `closing` state, `books_month_close`. The

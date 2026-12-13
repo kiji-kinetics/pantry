@@ -432,6 +432,7 @@ export const LEDGER_DOCUMENT_KINDS = [
   "payroll_file",
   "office_rule",
   "stock_list",
+  "contract",
   "other",
 ] as const;
 export type LedgerDocumentKind = (typeof LEDGER_DOCUMENT_KINDS)[number];
@@ -575,6 +576,72 @@ export const ledgerClearingSchema = StrictObject({
   linkedAt: Type.String(),
 });
 
+// The fixed entries of the books (Plan 110 phase 6; migration step 7):
+// fixed-entries.ts gives their requests.
+
+/** One side of the entry of a fixed entry: an account and its sub-account. */
+const ledgerFixedAccountSchema = StrictObject({
+  accountCode: ledgerCodeSchema,
+  subAccountCode: Type.Union([ledgerCodeSchema, Type.Null()]),
+});
+
+/**
+ * The debit of a fixed entry: the expense (地代家賃, 保険料), or the loan
+ * (借入金) for a schedule. A null tax category takes the default of the
+ * sub-account, then of the account; an invoice state goes only on a
+ * purchase line.
+ */
+const ledgerFixedDebitSchema = StrictObject({
+  accountCode: ledgerCodeSchema,
+  subAccountCode: Type.Union([ledgerCodeSchema, Type.Null()]),
+  taxCategory: Type.Union([ledgerCodeSchema, Type.Null()]),
+  invoiceState: Type.Union([ledgerCodeSchema, Type.Null()]),
+});
+
+/** One row of a loan's repayment schedule (返済予定表), in its currency. */
+export const ledgerScheduleRowSchema = StrictObject({
+  date: ledgerDateSchema,
+  principal: NonNegativeInteger,
+  interest: NonNegativeInteger,
+  /** The balance of the loan after this payment. */
+  balance: NonNegativeInteger,
+});
+export type LedgerScheduleRow = Static<typeof ledgerScheduleRowSchema>;
+
+const LEDGER_FIXED_ENTRY_STATES = ["active", "ended"] as const;
+
+/**
+ * A fixed entry as the books store it. It posts in each month from
+ * `firstMonth` to `endMonth` (none: for ever), on `dayOfMonth` (the last day
+ * of a shorter month), or for a schedule on the date of the row of the
+ * month. `ended` means that a person ended it; its end month stays.
+ */
+export const ledgerFixedEntrySchema = StrictObject({
+  fixedEntryId: Type.String(),
+  seq: PositiveInteger,
+  memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
+  counterparty: ledgerCounterpartySchema,
+  registrationNumber: Type.Union([ledgerRegistrationNumberSchema, Type.Null()]),
+  debit: ledgerFixedDebitSchema,
+  credit: ledgerFixedAccountSchema,
+  /** The amount with tax of each month; null for a schedule. */
+  amount: Type.Union([PositiveInteger, Type.Null()]),
+  /** The account of the interest of a schedule (支払利息); null without one. */
+  interest: Type.Union([ledgerFixedAccountSchema, Type.Null()]),
+  schedule: Type.Array(ledgerScheduleRowSchema),
+  dayOfMonth: Type.Integer({ minimum: 1, maximum: 31 }),
+  firstMonth: ledgerMonthSchema,
+  endMonth: Type.Union([ledgerMonthSchema, Type.Null()]),
+  /** The contract file, a document of the books. */
+  documentIds: Type.Array(Type.String()),
+  state: literalUnion(LEDGER_FIXED_ENTRY_STATES),
+  actor: ledgerActorSchema,
+  addedAt: Type.String(),
+  endedAt: Type.Union([Type.String(), Type.Null()]),
+  endedBy: Type.Union([ledgerActorSchema, Type.Null()]),
+  requestKey: Type.String(),
+  requestDigest: Type.String({ pattern: "^[0-9a-f]{64}$" }),
+});
 /** One link of an entry to a document, as the export gives it. */
 const ledgerExportLinkSchema = StrictObject({
   documentId: Type.String(),
@@ -617,6 +684,8 @@ const ledgerExportPageSchema = StrictObject({
       books: ledgerBooksSchema,
       accounts: Type.Array(ledgerAccountSchema),
       periods: Type.Array(ledgerExportPeriodSchema),
+      /** The fixed entries in the order of `seq`, with their schedules (v5). */
+      fixedEntries: Type.Array(ledgerFixedEntrySchema),
     }),
     Type.Null(),
   ]),

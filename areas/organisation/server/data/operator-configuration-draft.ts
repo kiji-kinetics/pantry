@@ -36,6 +36,7 @@ import {
   booksEntries,
   parseBooksOfficeRuleDraft,
   parseBooksPayoutsDraft,
+  parseBooksFixedEntryDraft,
   parseBooksReceiptLimitDraft,
   parseLedgerEntryReverseDraft,
   type LedgerEntryReverseDraft,
@@ -644,6 +645,30 @@ async function applyClaimedDraft(
         : {
             ok: false,
             error: { code: "operator_draft_invalid", field: "payouts" },
+          },
+      now,
+      scope,
+      boundary,
+    );
+  }
+  if (stored.command.family === "books_fixed_entry") {
+    const added = await booksEntries.use().addFixedEntry({
+      env,
+      db: execution.value.database,
+      organisationId,
+      userId: stored.actorUserId,
+      requestKey: `card:${stored.draftId}`,
+      request: stored.command.entry,
+    });
+    return settleClaimedChange(
+      execution.value,
+      organisationId,
+      stored,
+      added.ok
+        ? { ok: true, value: true }
+        : {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "entry" },
           },
       now,
       scope,
@@ -1485,7 +1510,8 @@ function draftMutationScope(
                   : stored.command.family === "ledger_entry_reverse"
                     ? "books.entry.reverse"
                     : stored.command.family === "books_receipt_limit" ||
-                        stored.command.family === "books_office_rule"
+                        stored.command.family === "books_office_rule" ||
+                        stored.command.family === "books_fixed_entry"
                       ? "books.settings.change"
                       : stored.command.family === "books_payouts_post"
                         ? "books.payouts.post"
@@ -1748,6 +1774,15 @@ function parseDraftCommand(
             error: { code: "operator_draft_invalid", field: "payouts" },
           }
         : { ok: true, value: { family: "books_payouts_post", payouts } };
+    }
+    if (body.family === "books_fixed_entry") {
+      const entry = parseBooksFixedEntryDraft(body.entry);
+      return entry === null
+        ? {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "entry" },
+          }
+        : { ok: true, value: { family: "books_fixed_entry", entry } };
     }
     if (body.family === "books_office_rule") {
       const change = parseBooksOfficeRuleDraft(body.change);

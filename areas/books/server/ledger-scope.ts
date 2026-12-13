@@ -81,9 +81,12 @@ export async function boundLedger(scope: BooksScope): Promise<
 
 /**
  * The changes of the books, and the month that each accepted change names:
- * the month of its entry or of its row that waits; null for the setup.
+ * the month of its entry or of its row that waits; null for the setup;
+ * undefined for a call that changed nothing, such as a repeat of a post.
  */
-const CHANGES: Readonly<Record<string, (value: unknown) => string | null>> = {
+const CHANGES: Readonly<
+  Record<string, (value: unknown) => string | null | undefined>
+> = {
   post: entryMonth,
   correct: entryMonth,
   reverse: entryMonth,
@@ -94,6 +97,16 @@ const CHANGES: Readonly<Record<string, (value: unknown) => string | null>> = {
   setUp: () => null,
   // A clearing link changes no balance of a month; each open page reads.
   linkClearing: () => null,
+  // A fixed entry changes no month until it posts; the page lists them.
+  addFixedEntry: () => null,
+  endFixedEntry: () => null,
+  postFixedEntries: (value) =>
+    isRecord(value) &&
+    typeof value.month === "string" &&
+    typeof value.posted === "number" &&
+    value.posted > 0
+      ? value.month
+      : undefined,
 };
 
 function entryMonth(value: unknown): string | null {
@@ -126,7 +139,8 @@ function signalling(
           ok: boolean;
           value?: unknown;
         };
-        if (result.ok) await changed(month(result.value));
+        const changedMonth = result.ok ? month(result.value) : undefined;
+        if (changedMonth !== undefined) await changed(changedMonth);
         return result;
       };
     },

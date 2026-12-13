@@ -19,8 +19,9 @@ is one app that uses it, through `@kiji-kinetics/ledger-contracts`,
   runs in the app's Worker.
 - The tables: `ledger_life`, `ledger_schema`, `ledger_installation`, `ledger_books`, `ledger_account`,
   `ledger_sub_account`, `ledger_entry`, `ledger_line`, `ledger_period`, `ledger_document` and
-  `ledger_entry_document` (`src/schema.ts`). The SQLite of a Durable Object enforces no
-  foreign key, so the post function checks each reference.
+  `ledger_entry_document` (`src/schema.ts`), with `ledger_draft`, `ledger_clearing`,
+  `ledger_fixed_entry` and `ledger_fixed_entry_schedule` of the migration steps. The SQLite
+  of a Durable Object enforces no foreign key, so the post function checks each reference.
 - A trigger refuses each `UPDATE` and each `DELETE` of `ledger_entry`, `ledger_line`,
   `ledger_document` and `ledger_entry_document` with `ledger_row_immutable`. Only
   `erase_books` removes a posted row: it deletes the whole storage of the object.
@@ -35,7 +36,7 @@ is one app that uses it, through `@kiji-kinetics/ledger-contracts`,
 (an entry, section 4). Work in progress is a machine in the shape of
 `@kiji-kinetics/std/state-machine`, with one owner module that writes its state column (the
 life of the books, `src/books-life.machine.ts`; the month, `src/period.machine.ts`; a draft,
-`src/draft.machine.ts`). A state
+`src/draft.machine.ts`; a fixed entry, `src/fixed-entry.machine.ts`). A state
 across systems is derived by one read each time, and no row stores it.
 
 **Safety under asynchrony.**
@@ -50,25 +51,28 @@ across systems is derived by one read each time, and no row stores it.
   request under the key is refused. The request digest is a SHA-256 over the canonical JSON of
   the parsed body.
 
-| Command           | Key                                                   | A repeat                       | A different request         |
-| ----------------- | ----------------------------------------------------- | ------------------------------ | --------------------------- |
-| `provision_books` | the books id and the app                              | the same books                 | `books_already_provisioned` |
-| `set_up_books`    | the books, with the digest of the request             | the books state                | `books_already_set_up`      |
-| `post_entry`      | the source, with the digest (`request_digest`)        | the first entry                | `source_conflict`           |
-| a replacement     | the replaced entry, with the digest                   | the replacement                | `entry_already_replaced`    |
-| `reverse_entry`   | the `requestKey` of the caller, with the digest       | the reversal                   | `entry_already_reversed`    |
-| `correct_entry`   | the `requestKey` of the caller, with the digest       | the replacement                | `entry_already_reversed`    |
-| `close_period`    | the month                                             | the months                     | none                        |
-| `add_account`     | the code, with its names and its kind                 | the books state                | `account_exists`            |
-| `add_sub_account` | the account and the code, with its names and its role | the books state                | `sub_account_exists`        |
-| `link_document`   | the entry and the document                            | the entry                      | none                        |
-| `create_draft`    | the source, with the digest                           | the first draft                | `draft_exists`              |
-| `confirm_draft`   | the draft, with the digest of the posted entry        | the posted draft               | `draft_not_waiting`         |
-| `link_clearing`   | the `requestKey` of the caller, with the digest       | the links of the first call    | `clearing_key_conflict`     |
-| `revise_draft`    | the draft and the version that its maker saw          | none: the version moves on     | `decision_stale`            |
-| `dismiss_draft`   | the draft, with the reason                            | the dismissed draft            | `draft_not_waiting`         |
-| `add_document`    | the SHA-256 of the file                               | the first document             | none                        |
-| `erase_books`     | the books id                                          | goes on, then the first result | none                        |
+| Command              | Key                                                   | A repeat                       | A different request         |
+| -------------------- | ----------------------------------------------------- | ------------------------------ | --------------------------- |
+| `provision_books`    | the books id and the app                              | the same books                 | `books_already_provisioned` |
+| `set_up_books`       | the books, with the digest of the request             | the books state                | `books_already_set_up`      |
+| `post_entry`         | the source, with the digest (`request_digest`)        | the first entry                | `source_conflict`           |
+| a replacement        | the replaced entry, with the digest                   | the replacement                | `entry_already_replaced`    |
+| `reverse_entry`      | the `requestKey` of the caller, with the digest       | the reversal                   | `entry_already_reversed`    |
+| `correct_entry`      | the `requestKey` of the caller, with the digest       | the replacement                | `entry_already_reversed`    |
+| `close_period`       | the month                                             | the months                     | none                        |
+| `add_account`        | the code, with its names and its kind                 | the books state                | `account_exists`            |
+| `add_sub_account`    | the account and the code, with its names and its role | the books state                | `sub_account_exists`        |
+| `link_document`      | the entry and the document                            | the entry                      | none                        |
+| `create_draft`       | the source, with the digest                           | the first draft                | `draft_exists`              |
+| `confirm_draft`      | the draft, with the digest of the posted entry        | the posted draft               | `draft_not_waiting`         |
+| `link_clearing`      | the `requestKey` of the caller, with the digest       | the links of the first call    | `clearing_key_conflict`     |
+| `add_fixed_entry`    | the `requestKey` of the caller, with the digest       | the first fixed entry          | `fixed_entry_key_conflict`  |
+| `end_fixed_entry`    | the fixed entry, with its end month                   | the ended fixed entry          | `fixed_entry_ended`         |
+| `post_fixed_entries` | each fixed entry of the month (its source)            | the first entries              | none                        |
+| `revise_draft`       | the draft and the version that its maker saw          | none: the version moves on     | `decision_stale`            |
+| `dismiss_draft`      | the draft, with the reason                            | the dismissed draft            | `draft_not_waiting`         |
+| `add_document`       | the SHA-256 of the file                               | the first document             | none                        |
+| `erase_books`        | the books id                                          | goes on, then the first result | none                        |
 
 - No state ends only by time. Each state names who moves it on: a person, a repeat of the
   command (`repeat` in the machine shape), a queue retry or the next request.
@@ -91,7 +95,9 @@ across systems is derived by one read each time, and no row stores it.
 - The steps: 2 `drafts`, 3 `receipts` (the counterparty, the pixel count), 4 `revision`,
   5 `registration` (the registration number), 6 `open_items`: the append-only table
   `ledger_clearing` with the immutable triggers (section 6B), and
-  `ledger_document.replaces_document_id` with a partial unique index (section 6).
+  `ledger_document.replaces_document_id` with a partial unique index (section 6), 7
+  `fixed_entries`: the tables `ledger_fixed_entry` and `ledger_fixed_entry_schedule` with
+  their triggers (section 6C).
 
 ## 2. Access
 
@@ -216,7 +222,7 @@ across systems is derived by one read each time, and no row stores it.
   entries in the order of `seq`, with their lines and their document links as stored (no
   derived field), then the document rows in the order of their id, at most 500 on a page.
   The last page has the counts and the export digest: a SHA-256 chain, `h₀ =
-sha256("ledger.export.v3\n" +` the canonical JSON of the head`)` and `hᵢ = sha256(hᵢ₋₁ +
+sha256("<schema>\n" +` the canonical JSON of the head`)` and `hᵢ = sha256(hᵢ₋₁ +
 "\n" +` the canonical JSON of entry or document `i`). The cursor
   `<phase>.<after>.<revision>.<hash>` carries the chain, so the digest does not depend on the
   page size. Each change of the books counts in `ledger_life.revision`; a page whose
@@ -225,8 +231,10 @@ sha256("ledger.export.v3\n" +` the canonical JSON of the head`)` and `hᵢ = sha
   prefix is `ledger.export.v4` since step 6: each entry carries `clearings`, the clearing
   links whose clearing line is one of its lines (section 6B), and each document carries
   `replacesDocumentId`, so the digest of the same books differs from a `v3` digest. `v3`
-  came with `registrationNumber` (step 5). A reader replays the digest from the pages with
-  this rule alone; the import (Plan 110, later) ends when its digest equals the export
+  came with `registrationNumber` (step 5). The schema is `ledger.export.v5` since step 7:
+  the head also carries `fixedEntries`, each fixed entry in the order of its `seq` with its
+  schedule, its state and its key (section 6C). A reader replays the digest from the pages
+  with this rule alone; the import (Plan 110, later) ends when its digest equals the export
   digest.
 - `read_month_pack` gives the ledger part of the pack of one month (Plan 110 phase 4). It
   writes nothing; a read token can call it, for each month, open or closed. It answers the
@@ -262,7 +270,8 @@ sha256("ledger.export.v3\n" +` the canonical JSON of the head`)` and `hᵢ = sha
   its actor in the query. The file goes to R2 at `books/<booksId>/<sha256>`. The same bytes
   give the same document. The kinds are in `LEDGER_DOCUMENT_KINDS` of the contract:
   `bill`, `receipt_photo`, `bank_file`, `payroll_file`, `office_rule`, `stock_list` (an
-  app's list of the stock at a month end) and `other`. The column is text with no check,
+  app's list of the stock at a month end), `contract` (the contract of a fixed entry,
+  section 6C) and `other`. The column is text with no check,
   so a new kind needs no migration step; an older engine refuses it with
   `request_invalid`, so the engine deploys before the app that sends it.
 - **Versions** (step 6). A correction of a document (a new scan, a copy with a part
@@ -362,6 +371,52 @@ give it.
   stores an open amount. It gives at most 500 lines, the oldest first, and `truncated`.
 - The export carries the links with the entry of each clearing line (section 5).
 
+## 6C. Fixed entries
+
+A fixed entry is a contract that posts the same entry each month: rent, insurance, a
+subscription, or a loan whose repayment schedule (返済予定表) splits each payment into its
+principal and its interest (step 7). The engine knows no contract: a fixed entry names its
+accounts, its amount and its days.
+
+- `add_fixed_entry` keeps a fixed entry: the debit account (and sub-account, tax category
+  and invoice state), the credit account, the memo, the counterparty and its registration
+  number, the day of the month (1 to 31: the last day of a shorter month), the first month,
+  the end month (the last month that posts, or none), and its contract documents. It has an
+  `amount` with tax, or a `schedule` with an `interest` account, not both
+  (`request_invalid`). A schedule row is the date, the principal, the interest and the
+  balance after the payment; the rows come one in each month, each pays something, and the
+  principal sums to the drop of the balance row by row (`ledgerScheduleFault` of the
+  contract, `fixed_entry_schedule_invalid`). A schedule ends in the month of its last row
+  unless the request ends it earlier. The add checks the accounts, the sub-accounts, the tax
+  category and the invoice state with the lines of one payment, as the post function does.
+  The key is `requestKey`: a repeat answers the first fixed entry and writes nothing, and a
+  different request under the key answers `fixed_entry_key_conflict`.
+- A fixed entry is the machine `ledger_fixed_entry` (`src/fixed-entry.machine.ts`), owned
+  by `src/fixed-entries.ts`: `active`, then `ended` (`end`). `end_fixed_entry` takes
+  `fromMonth`: the fixed entry posts nothing from that month on, and its end month is the
+  month before. The guard `no_post_from_end` refuses an end that leaves a live entry of the
+  fixed entry in a month from `fromMonth` on (`fixed_entry_posted`): reverse it first. An end
+  never moves a later end month (`request_invalid`). A repeat of the same end answers the
+  fixed entry and writes nothing; another end of an ended fixed entry answers
+  `fixed_entry_ended`.
+- No row of a fixed entry goes away. Triggers refuse a change of its terms (each column but
+  the state, the end month and who ended it), each change of an ended fixed entry, its
+  delete, and each change of a schedule row, with `ledger_row_immutable`.
+- `post_fixed_entries` posts a month (`/periods/:month/fixed-entries`): in one transaction,
+  each fixed entry whose first month is not after the month and whose end month is not
+  before it posts one entry, with the source `fixed_entry`/`<fixed entry id>.<month>`, the
+  memo, the counterparty, the registration number and the documents of the fixed entry. An
+  amount posts on its day: the debit with the tax category and the invoice state, against
+  the credit. A schedule posts the row of the month on its date: the principal on the debit
+  account, the interest on the interest account, and the total on the credit account; a
+  month with no row posts nothing. A fixed entry posted before answers its first entry,
+  also when it was reversed since (section 4), so a second post of the month writes nothing:
+  the answer counts `posted: 0`, and the revision does not move. The month must have ended
+  (`period_not_ended`), and a closed month refuses (`period_closed`). The month close of the
+  app calls it before the close.
+- `list_fixed_entries` gives each fixed entry, ended ones too, in the order of its add. The
+  export carries them in its head (section 5).
+
 ## 7. The end of the books
 
 `erase_books` (operator only; an app token gets `forbidden`) ends the books in two steps
@@ -409,6 +464,10 @@ downloads, and the export moves the books. The engine keeps no other backup.
 | `GET`    | `/v1/books/:booksId/documents/:documentId/file`          | `read_document_file`  | books:read  |
 | `POST`   | `/v1/books/:booksId/clearings`                           | `link_clearing`       | books:write |
 | `GET`    | `/v1/books/:booksId/open-items`                          | `list_open_items`     | books:read  |
+| `POST`   | `/v1/books/:booksId/fixed-entries`                       | `add_fixed_entry`     | books:write |
+| `GET`    | `/v1/books/:booksId/fixed-entries`                       | `list_fixed_entries`  | books:read  |
+| `POST`   | `/v1/books/:booksId/fixed-entries/:fixedEntryId/end`     | `end_fixed_entry`     | books:write |
+| `POST`   | `/v1/books/:booksId/periods/:month/fixed-entries`        | `post_fixed_entries`  | books:write |
 | `POST`   | `/v1/books/:booksId/drafts`                              | `create_draft`        | books:write |
 | `GET`    | `/v1/books/:booksId/drafts`                              | `list_drafts`         | books:read  |
 | `GET`    | `/v1/books/:booksId/drafts/:draftId`                     | `read_draft`          | books:read  |

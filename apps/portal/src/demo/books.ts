@@ -5,6 +5,7 @@ import {
   type LedgerDocumentFound,
   type LedgerDraft,
   type LedgerEntry,
+  type LedgerFixedEntry,
   type LedgerLine,
   type LedgerSide,
   type LedgerTaxCategory,
@@ -37,6 +38,9 @@ const TEXT = demoText(
     en: {
       counterSales: (date: string) => `Counter sales to ${date}`,
       rent: "Rent",
+      rentContract: "Rent of the shop",
+      phoneLine: "Phone and internet line",
+      telco: "Hikari Telecom",
       wrongAmount: "Wrong amount: one zero short",
       flour: "Flour and butter",
       cardPaid: "Card sales paid in",
@@ -57,6 +61,9 @@ const TEXT = demoText(
     ja: {
       counterSales: (date: string) => `${date} までの店頭売上`,
       rent: "家賃",
+      rentContract: "店舗の家賃",
+      phoneLine: "電話とインターネット回線",
+      telco: "ひかり通信",
       wrongAmount: "金額の誤り:ゼロが一つ不足",
       flour: "小麦粉とバター",
       cardPaid: "カード売上の入金",
@@ -644,6 +651,53 @@ function demoWaiting(now: number): Readonly<{
   };
 }
 
+/**
+ * The contracts that the demo's books post each month (Plan 110 phase 6):
+ * the rent and a phone line, both from the first month of the books.
+ */
+function demoFixedEntries(now: number): LedgerFixedEntry[] {
+  const firstMonth = monthOf(now, 3);
+  const fixed = (
+    seq: number,
+    memo: string,
+    counterparty: string,
+    accountCode: string,
+    amount: number,
+    dayOfMonth: number,
+  ): LedgerFixedEntry => ({
+    fixedEntryId: `fix_${String(seq).padStart(32, "0")}`,
+    seq,
+    memo,
+    counterparty,
+    registrationNumber: null,
+    debit: {
+      accountCode,
+      subAccountCode: null,
+      taxCategory: null,
+      invoiceState: null,
+    },
+    credit: { accountCode: "ordinary_deposits", subAccountCode: null },
+    amount,
+    interest: null,
+    schedule: [],
+    dayOfMonth,
+    firstMonth,
+    endMonth: null,
+    documentIds: [],
+    state: "active",
+    actor: { kind: "person", id: DEMO_PERSON.userId },
+    addedAt: `${firstMonth}-01T09:00:00.000Z`,
+    endedAt: null,
+    endedBy: null,
+    requestKey: `demo:fixed-${seq}`,
+    requestDigest: "0".repeat(64),
+  });
+  return [
+    fixed(1, TEXT.rentContract, TEXT.landlord, "rent", 180_000, 25),
+    fixed(2, TEXT.phoneLine, TEXT.telco, "communication", 6_600, 27),
+  ];
+}
+
 function answer(body: object): DemoAnswer {
   return { status: 200, body };
 }
@@ -693,6 +747,8 @@ export const booksArea: DemoArea = (request) => {
     };
     return answer(view);
   }
+  if (request.path === "/books/fixed-entries")
+    return answer({ fixedEntries: demoFixedEntries(now) });
   const waiting = demoWaiting(now);
   const month = MONTH.exec(request.path);
   if (month !== null)

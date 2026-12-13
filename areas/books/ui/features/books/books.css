@@ -612,6 +612,48 @@
   gap: 8px;
 }
 
+/* The fixed entries under the trial balance (Plan 110 phase 6). */
+.books-fixed {
+  margin-block-start: 18px;
+}
+
+.books-fixed .books-sheet-name {
+  margin-inline-start: 0;
+  color: var(--pantry-ink-strong);
+  font-weight: 500;
+}
+
+.books-fixed .books-muted {
+  flex: 1 1 320px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.books-fixed-state {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.books-fixed-form {
+  display: grid;
+  gap: 12px;
+}
+
+.books-fixed-form p {
+  margin: 0;
+}
+
+.books-fixed-form .books-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+}
+
+.books-fixed-form .books-field {
+  min-inline-size: 0;
+}
+
 /* The office rule of the receipt photos, above the search of the Documents sheet. */
 .books-office-rule p {
   flex: 1 1 320px;

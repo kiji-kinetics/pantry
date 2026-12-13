@@ -57,6 +57,16 @@ export const LEDGER_ERROR_STATUS = {
   clearing_exceeds_line: 409,
   /** A different clearing call under the key of an earlier one. */
   clearing_key_conflict: 409,
+  /** No such fixed entry. */
+  fixed_entry_not_found: 404,
+  /** A different fixed entry under the key of an earlier one. */
+  fixed_entry_key_conflict: 409,
+  /** The fixed entry was ended from another month. */
+  fixed_entry_ended: 409,
+  /** The end would leave an entry of the fixed entry in a month after it. */
+  fixed_entry_posted: 409,
+  /** A repayment schedule whose rows do not add up. */
+  fixed_entry_schedule_invalid: 422,
 } as const;
 
 export type LedgerErrorCode = keyof typeof LEDGER_ERROR_STATUS;

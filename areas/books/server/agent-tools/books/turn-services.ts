@@ -41,6 +41,8 @@ import {
   type BooksFailure,
 } from "../../books";
 import { readOpenItems } from "../../bills";
+import { listFixedEntries } from "../../fixed-entries";
+import { parseScheduleCsv } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 import { readBooksMonthPackSummary } from "../../month-pack";
 import { readMonthStock } from "../../month-stock";
 import {
@@ -54,6 +56,7 @@ import {
   type BooksToolServices,
   type LedgerDraftProposeRequest,
   type LedgerEntryReverseRequest,
+  type LedgerFixedEntryRequest,
   type LedgerReadRequest,
   type LedgerOfficeRuleRequest,
   type LedgerPayoutsPostRequest,
@@ -97,6 +100,14 @@ export function booksToolServices(
     proposePayoutsPost: withToolContext(turn)(
       (context: SessionToolContext, request: LedgerPayoutsPostRequest) =>
         proposePayoutsPostForEmbeddedHarness(
+          context,
+          stageConfigurationDraft,
+          request,
+        ),
+    ),
+    proposeFixedEntry: withToolContext(turn)(
+      (context: SessionToolContext, request: LedgerFixedEntryRequest) =>
+        proposeFixedEntryForEmbeddedHarness(
           context,
           stageConfigurationDraft,
           request,
@@ -204,6 +215,26 @@ function readLedgerForEmbeddedHarness(
           const stock = valueOf(await readMonthStock(scope, request.month));
           return { ...stock, entries: stock.entries.map(entryText) };
         }
+        case "fixed_entries":
+          return {
+            fixedEntries: valueOf(
+              await listFixedEntries(scope),
+            ).fixedEntries.map((fixed) => ({
+              fixedEntryId: fixed.fixedEntryId,
+              memo: fixed.memo,
+              counterparty: fixed.counterparty,
+              registrationNumber: fixed.registrationNumber,
+              account: fixed.debit.accountCode,
+              paidFrom: fixed.credit.accountCode,
+              amount: fixed.amount,
+              schedule: fixed.schedule,
+              dayOfMonth: fixed.dayOfMonth,
+              firstMonth: fixed.firstMonth,
+              endMonth: fixed.endMonth,
+              state: fixed.state,
+              hasContract: fixed.documentIds.length > 0,
+            })),
+          };
         case "drafts":
           return {
             drafts: valueOf(await listWaitingDrafts(scope)).map((draft) => ({
@@ -404,6 +435,30 @@ async function proposePayoutsPostForEmbeddedHarness(
   return stageConfigurationDraft(
     staging,
     { family: "books_payouts_post", payouts: { month: request.month } },
+    {},
+  );
+}
+
+/** A new fixed entry on a card, for an admin or the owner who asked. */
+async function proposeFixedEntryForEmbeddedHarness(
+  context: SessionToolContext,
+  stageConfigurationDraft: StageConfigurationDraft,
+  request: LedgerFixedEntryRequest,
+): Promise<unknown> {
+  if (request.scheduleCsv !== undefined) {
+    const schedule = parseScheduleCsv(request.scheduleCsv);
+    if (!schedule.ok)
+      throw new BooksRequestError(
+        `The repayment schedule does not add up: ${schedule.fault}. Nothing changed. Ask the person for the schedule of the bank.`,
+      );
+  }
+  await settingsView(context, "add a fixed entry to the books");
+  const staging = await beginProposalStaging(context, "Books fixed entry", {
+    portalChat: true,
+  });
+  return stageConfigurationDraft(
+    staging,
+    { family: "books_fixed_entry", entry: request },
     {},
   );
 }

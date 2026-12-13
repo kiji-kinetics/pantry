@@ -201,6 +201,7 @@ import {
   setReceiptPostLimit,
 } from "@kiji-kinetics/area-books/server/books";
 import { adoptOfficeRule } from "@kiji-kinetics/area-books/server/office-rule";
+import { addFixedEntry } from "@kiji-kinetics/area-books/server/fixed-entries";
 import {
   booksBankPayouts,
   postMonthPayouts,
@@ -668,6 +669,22 @@ booksEntries.register({
     return posted.ok
       ? { ok: true, value: true }
       : { ok: false, error: posted.error.code };
+  },
+  addFixedEntry: async ({
+    env,
+    db,
+    organisationId,
+    userId,
+    requestKey,
+    request,
+  }) => {
+    const added = await addFixedEntry(
+      booksPortScope({ env, db, organisationId }),
+      { userId, requestKey, request, contract: null },
+    );
+    return added.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: added.error.code };
   },
 });
 

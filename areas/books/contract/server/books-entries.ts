@@ -24,6 +24,10 @@ import {
   parseBooksOfficeRuleRequest,
   type BooksOfficeRuleRequest,
 } from "../ui/office-rule";
+import {
+  parseBooksFixedEntryRequest,
+  type BooksFixedEntryRequest,
+} from "../ui/fixed-entries";
 import type { LedgerEnv } from "./ledger-access";
 
 /**
@@ -183,6 +187,20 @@ export function parseBooksPayoutsDraft(
     : null;
 }
 
+/**
+ * A new fixed entry that the agent staged for an admin or the owner (phase
+ * 6): the request of the Books page, with the CSV of a loan's schedule.
+ */
+export type BooksFixedEntryDraft = BooksFixedEntryRequest;
+
+/** The draft of a stored or a sent body, or null. */
+export function parseBooksFixedEntryDraft(
+  value: unknown,
+): BooksFixedEntryDraft | null {
+  const parsed = parseBooksFixedEntryRequest(value);
+  return parsed.ok ? parsed.value : null;
+}
+
 /** The books of an Organisation as a confirmed card changes them. */
 export type BooksPortScope = Readonly<{
   env: LedgerEnv & BooksRoomEnv;
@@ -228,6 +246,20 @@ export type BooksEntriesPort = Readonly<{
   postPayouts: (
     input: Omit<BooksPortScope, "env"> &
       Readonly<{ env: Env; userId: string; month: string }>,
+  ) => Promise<Result<true, string>>;
+  /**
+   * Adds the fixed entry for the person who asked, as **Add a fixed entry**
+   * on the Books page does, with no contract file. The key is the card: a
+   * repeat of the confirmation answers the same fixed entry. The error is
+   * the code of the refusal.
+   */
+  addFixedEntry: (
+    input: BooksPortScope &
+      Readonly<{
+        userId: string;
+        requestKey: string;
+        request: BooksFixedEntryRequest;
+      }>,
   ) => Promise<Result<true, string>>;
 }>;
 

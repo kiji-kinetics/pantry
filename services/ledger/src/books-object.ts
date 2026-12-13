@@ -10,6 +10,9 @@ import {
   LEDGER_ERROR_STATUS,
   LEDGER_ROUTES,
   parseAddLedgerAccount,
+  parseAddLedgerFixedEntry,
+  parseEndLedgerFixedEntry,
+  parsePostLedgerFixedEntries,
   parseAddLedgerSubAccount,
   parseCloseLedgerPeriod,
   parseConfirmLedgerDraft,
@@ -327,6 +330,36 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
             ...(subAccountCode === null ? {} : { subAccountCode }),
             ...(date === null ? {} : { date }),
           }),
+        );
+      }
+      case "add_fixed_entry":
+        return answer(
+          await withBody(request, parseAddLedgerFixedEntry, (body, digest) =>
+            store.addFixedEntry(body, digest),
+          ),
+        );
+      case "list_fixed_entries": {
+        const listed = store.listFixedEntries();
+        return listed.ok
+          ? json(200, { fixedEntries: listed.value })
+          : refusal(listed.refusal);
+      }
+      case "end_fixed_entry":
+        return answer(
+          await withBody(request, parseEndLedgerFixedEntry, (body) =>
+            store.endFixedEntry(route.params.fixedEntryId!, body),
+          ),
+        );
+      case "post_fixed_entries": {
+        const month = route.params.month!;
+        if (!MONTH.test(month))
+          return refusal({ code: "request_invalid", message: "Not a month" });
+        // One digest for the entries of the month: each has its own source.
+        const postDigest = await sha256Hex(`ledger.fixed_entries\n${month}`);
+        return answer(
+          await withBody(request, parsePostLedgerFixedEntries, (body) =>
+            store.postFixedEntries(month, body.actor, postDigest),
+          ),
         );
       }
       case "create_draft":

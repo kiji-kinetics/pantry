@@ -34,10 +34,19 @@ import {
   type BooksOfficeRuleRequest,
   type BooksOfficeRuleView,
 } from "@kiji-kinetics/area-books-contract/ui/office-rule";
-import type {
-  LedgerDocumentQuery,
-  LedgerDraft,
-  LedgerEntry,
+import {
+  parseBooksFixedEntriesPostResult,
+  type BooksFixedEntriesPostResult,
+  type BooksFixedEntryRequest,
+} from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
+import {
+  parseLedgerFixedEntry,
+  parseLedgerFixedEntryList,
+  type LedgerDocumentQuery,
+  type LedgerDraft,
+  type LedgerEntry,
+  type LedgerFixedEntry,
+  type LedgerFixedEntryList,
 } from "@kiji-kinetics/ledger-contracts";
 import {
   controlFile,
@@ -471,5 +480,92 @@ export function dismissDraft(
     "dismiss",
     request,
     idempotencyKey,
+  );
+}
+
+/** The fixed entries of the books (Plan 110 phase 6), ended ones too. */
+export async function readFixedEntries(
+  organisationId: string,
+  signal: AbortSignal,
+): Promise<LedgerFixedEntryList> {
+  return valid(
+    parseLedgerFixedEntryList(
+      await controlRead(booksPath(organisationId, "fixed-entries"), signal),
+    ),
+    "fixed entries",
+  );
+}
+
+/**
+ * Adds a fixed entry. With a contract file, the request goes as a form with
+ * the file; the key makes a repeat answer the first fixed entry.
+ */
+export async function addFixedEntry(
+  organisationId: string,
+  request: BooksFixedEntryRequest,
+  contract: File | null,
+  idempotencyKey: string,
+): Promise<LedgerFixedEntry> {
+  const path = booksPath(organisationId, "fixed-entries");
+  if (contract === null)
+    return valid(
+      parseLedgerFixedEntry(
+        await controlMutation(path, "POST", request, undefined, {
+          kind: "prepared",
+          idempotencyKey,
+        }),
+      ),
+      "fixed entry",
+    );
+  const form = new FormData();
+  form.set("request", JSON.stringify(request));
+  form.set("contract", contract);
+  return valid(
+    parseLedgerFixedEntry(await controlUpload(path, form, idempotencyKey)),
+    "fixed entry",
+  );
+}
+
+/** Ends a fixed entry: it posts nothing from `fromMonth` on. */
+export async function endFixedEntry(
+  organisationId: string,
+  fixedEntryId: string,
+  fromMonth: string,
+  idempotencyKey: string,
+): Promise<LedgerFixedEntry> {
+  return valid(
+    parseLedgerFixedEntry(
+      await controlMutation(
+        booksPath(organisationId, "fixed-entries", fixedEntryId, "end"),
+        "POST",
+        { fromMonth },
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "fixed entry",
+  );
+}
+
+/**
+ * Posts the fixed entries of a month that has ended. Each fixed entry of the
+ * month is its own key, so a second post writes nothing.
+ */
+export async function postFixedEntries(
+  organisationId: string,
+  month: string,
+  idempotencyKey: string,
+): Promise<BooksFixedEntriesPostResult> {
+  return valid(
+    parseBooksFixedEntriesPostResult(
+      await controlMutation(
+        booksPath(organisationId, "months", month, "fixed-entries"),
+        "POST",
+        {},
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "fixed entries",
   );
 }

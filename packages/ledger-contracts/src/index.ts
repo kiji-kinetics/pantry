@@ -105,6 +105,23 @@ export {
   parseLedgerOpenItemList,
 } from "./clearing.ts";
 export {
+  LEDGER_FIXED_ENTRY_SOURCE,
+  type LedgerScheduleRow,
+  type LedgerFixedEntry,
+  parseLedgerFixedEntry,
+  type LedgerFixedEntryList,
+  parseLedgerFixedEntryList,
+  type AddLedgerFixedEntry,
+  parseAddLedgerFixedEntry,
+  type EndLedgerFixedEntry,
+  parseEndLedgerFixedEntry,
+  type PostLedgerFixedEntries,
+  parsePostLedgerFixedEntries,
+  type LedgerFixedEntryPost,
+  parseLedgerFixedEntryPost,
+  ledgerScheduleFault,
+} from "./fixed-entries.ts";
+export {
   LEDGER_ERROR_STATUS,
   type LedgerErrorCode,
   isLedgerErrorCode,
@@ -127,4 +144,5 @@ export {
   ledgerLocalDateTime,
   ledgerMonthStart,
   ledgerNextMonth,
+  ledgerPreviousMonth,
 } from "./local-date.ts";

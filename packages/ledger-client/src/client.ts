@@ -8,6 +8,9 @@ import {
   ledgerRoutePath,
   parseLedgerAccountLedger,
   parseLedgerClearingResult,
+  parseLedgerFixedEntry,
+  parseLedgerFixedEntryList,
+  parseLedgerFixedEntryPost,
   parseLedgerOpenItemList,
   parseLedgerBooksState,
   parseLedgerDocument,
@@ -51,6 +54,9 @@ import {
   type LedgerOpenItemList,
   type LedgerOpenItemQuery,
   type LinkLedgerClearing,
+  type AddLedgerFixedEntry,
+  type EndLedgerFixedEntry,
+  type PostLedgerFixedEntries,
   type LinkLedgerDocument,
   type PostLedgerEntry,
   type ProvisionLedgerBooks,
@@ -341,6 +347,57 @@ export class LedgerClient {
   }
 
   /** Makes a draft that waits for a person. */
+  /** Adds a fixed entry; a repeat of its key answers the first one. */
+  addFixedEntry(booksId: string, body: AddLedgerFixedEntry) {
+    return this.#call(
+      "add_fixed_entry",
+      booksId,
+      {},
+      body,
+      parseLedgerFixedEntry,
+    );
+  }
+
+  listFixedEntries(booksId: string) {
+    return this.#call(
+      "list_fixed_entries",
+      booksId,
+      {},
+      undefined,
+      parseLedgerFixedEntryList,
+    );
+  }
+
+  /** Ends a fixed entry: it posts nothing from `fromMonth` on. */
+  endFixedEntry(
+    booksId: string,
+    fixedEntryId: string,
+    body: EndLedgerFixedEntry,
+  ) {
+    return this.#call(
+      "end_fixed_entry",
+      booksId,
+      { fixedEntryId },
+      body,
+      parseLedgerFixedEntry,
+    );
+  }
+
+  /** Posts the entry of each fixed entry of a month; a repeat posts nothing. */
+  postFixedEntries(
+    booksId: string,
+    month: string,
+    body: PostLedgerFixedEntries,
+  ) {
+    return this.#call(
+      "post_fixed_entries",
+      booksId,
+      { month },
+      body,
+      parseLedgerFixedEntryPost,
+    );
+  }
+
   createDraft(
     booksId: string,
     body: CreateLedgerDraft,

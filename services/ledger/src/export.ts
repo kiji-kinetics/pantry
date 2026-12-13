@@ -1,6 +1,7 @@
 // The export of a set of books (Plan 110): the whole books in pages, for a
 // backup, the archive download and a move to another engine. It writes
-// nothing. The first page has the head: the books, the chart and the months.
+// nothing. The first page has the head: the books, the chart, the months and
+// the fixed entries.
 // Then come the entries in the order of `seq`, then the document rows in the
 // order of their id, at most 500 on a page. Each page is one synchronous
 // read. Each entry carries its document links and the clearing links of its
@@ -27,6 +28,7 @@ import {
 import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import { entryClearings } from "./clearing.ts";
 import { listDocumentsAfter } from "./documents.ts";
+import { listFixedEntries } from "./fixed-entries.ts";
 import {
   sqlActor,
   sqlNumber,
@@ -39,9 +41,10 @@ const EXPORT_PAGE_SIZE = 500;
 /**
  * The schema of the export, the first line of the digest chain. `v4` came
  * with step 6: each entry carries its clearing links and each document the
- * document that it replaces.
+ * document that it replaces. `v5` came with step 7: the head carries the
+ * fixed entries with their schedules.
  */
-const LEDGER_EXPORT_SCHEMA = "ledger.export.v4";
+const LEDGER_EXPORT_SCHEMA = "ledger.export.v5";
 /** `e` or `d` (entries or documents), the last seq or document id, the revision, the chain. */
 const CURSOR = /^([ed])\.([0-9a-z_]{0,64})\.([0-9]{1,15})\.([0-9a-f]{64})$/u;
 
@@ -84,6 +87,7 @@ export async function exportBooksPage(
             closedAt: sqlOptionalText(row, "closed_at"),
             closedBy: sqlActor(row, "closed_by"),
           })),
+          fixedEntries: listFixedEntries(sql),
         }
       : null;
   const phase = parsed?.phase ?? "e";

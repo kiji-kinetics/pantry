@@ -2,6 +2,7 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { ShopHoursChange } from "@kiji-kinetics/control-api";
 import type {
+  BooksFixedEntryDraft,
   BooksOfficeRuleDraft,
   BooksPayoutsDraft,
   BooksReceiptLimitDraft,
@@ -108,7 +109,9 @@ export type OperatorDraftCommand =
   /** The office rule of the receipt photos (Plan 110). */
   | Readonly<{ family: "books_office_rule"; change: BooksOfficeRuleDraft }>
   /** The post of the payouts of a month (Plan 110 phase 3). */
-  | Readonly<{ family: "books_payouts_post"; payouts: BooksPayoutsDraft }>;
+  | Readonly<{ family: "books_payouts_post"; payouts: BooksPayoutsDraft }>
+  /** A new fixed entry of the books: rent, a loan (Plan 110 phase 6). */
+  | Readonly<{ family: "books_fixed_entry"; entry: BooksFixedEntryDraft }>;
 
 /**
  * The draft is work of the day, so an operator confirms it. Each other draft

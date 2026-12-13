@@ -74,6 +74,26 @@ export const LEDGER_ROUTES = {
     path: "/open-items",
     access: "books:read",
   },
+  add_fixed_entry: {
+    method: "POST",
+    path: "/fixed-entries",
+    access: "books:write",
+  },
+  list_fixed_entries: {
+    method: "GET",
+    path: "/fixed-entries",
+    access: "books:read",
+  },
+  end_fixed_entry: {
+    method: "POST",
+    path: "/fixed-entries/:fixedEntryId/end",
+    access: "books:write",
+  },
+  post_fixed_entries: {
+    method: "POST",
+    path: "/periods/:month/fixed-entries",
+    access: "books:write",
+  },
   create_draft: { method: "POST", path: "/drafts", access: "books:write" },
   list_drafts: { method: "GET", path: "/drafts", access: "books:read" },
   read_draft: {

@@ -32,6 +32,7 @@ const ERASE_BOOKS = "books_engine_erase";
 const JP_BOOKS = "books_engine_jp";
 const RULE_BOOKS = "books_engine_office_rule";
 const OPEN_BOOKS = "books_engine_open_items";
+const FIXED_BOOKS = "books_engine_fixed_entries";
 
 let worker: LedgerTestWorker;
 
@@ -1564,11 +1565,7 @@ test("the open items of 買掛金 follow the payments and their reversals, a doc
       (each) => second.ok && each.documentId === second.value.documentId,
     )?.replacesDocumentId,
   ).toBe(first.value.documentId);
-  let chain = await sha256Hex(
-    `ledger.export.v4\n${canonicalJson(pages[0]!.head)}`,
-  );
-  for (const each of [...entries, ...documents])
-    chain = await sha256Hex(`${chain}\n${canonicalJson(each)}`);
+  const chain = await replayDigest(pages);
   expect(chain).toBe(end?.digest);
   expect((await exportAll(app, OPEN_BOOKS)).at(-1)?.end).toEqual(end);
 
@@ -1590,6 +1587,347 @@ test("the open items of 買掛金 follow the payments and their reversals, a doc
     replayedDigest: chain,
   });
 }, 60_000);
+
+test("fixed entries post rent with tax, a subscription to its end and a loan split by its schedule, once for each month, and the export replays them", async () => {
+  const operator = client(worker.operatorToken);
+  await operator.provision(FIXED_BOOKS, {
+    appId: "pantry",
+    externalReference: "shop-fixed-entries",
+  });
+  const app = client(
+    await ledgerAppInstallationToken(worker.operatorToken, {
+      appId: "pantry",
+      booksId: FIXED_BOOKS,
+      externalReference: "shop-fixed-entries",
+    }),
+  );
+  // 10:00 on 10 April 2027 in Tokyo: January to March have ended.
+  await testClock(FIXED_BOOKS, "2027-04-10T01:00:00.000Z");
+  const setUp = await app.setUp(FIXED_BOOKS, {
+    form: "company",
+    businessYearStartMonth: 4,
+    firstMonth: "2027-01",
+    currency: "JPY",
+    taxMethod: "standard",
+    pack: "jp",
+    opening: {
+      memo: "開始残高",
+      lines: [
+        line("ordinary_deposits", "debit", 3_000_000),
+        line("capital_stock", "credit", 1_000_000),
+        line("loans_payable", "credit", 2_000_000),
+      ],
+    },
+    actor: OWNER,
+  });
+  expect(setUp.ok ? "set_up" : setUp.code).toBe("set_up");
+  const contract = await app.addDocument(FIXED_BOOKS, {
+    bytes: new TextEncoder().encode("賃貸借契約書 2027"),
+    contentType: "application/pdf",
+    fileName: "lease.pdf",
+    kind: "other",
+    actor: OWNER,
+  });
+  if (!contract.ok) throw new Error(contract.code);
+  const bank = { accountCode: "ordinary_deposits" };
+
+  const rentInput = {
+    requestKey: "fixed:rent-2027",
+    memo: "Rent of the shop",
+    counterparty: "大家不動産",
+    registrationNumber: "T1234567890123",
+    debit: {
+      accountCode: "rent",
+      taxCategory: "purchase_10",
+      invoiceState: "qualified",
+    },
+    credit: bank,
+    amount: 220_000,
+    dayOfMonth: 25,
+    firstMonth: "2027-01",
+    documentIds: [contract.value.documentId],
+    actor: OWNER,
+  };
+  const rent = await app.addFixedEntry(FIXED_BOOKS, rentInput);
+  if (!rent.ok) throw new Error(rent.code);
+  const rentAgain = await app.addFixedEntry(FIXED_BOOKS, rentInput);
+  expect(rentAgain.ok ? rentAgain.value.fixedEntryId : rentAgain.code).toBe(
+    rent.value.fixedEntryId,
+  );
+  const otherUnderKey = await app.addFixedEntry(FIXED_BOOKS, {
+    ...rentInput,
+    amount: 230_000,
+  });
+  expect(otherUnderKey.ok ? "added" : otherUnderKey.code).toBe(
+    "fixed_entry_key_conflict",
+  );
+  const subscription = await app.addFixedEntry(FIXED_BOOKS, {
+    requestKey: "fixed:phone-2027",
+    memo: "Phone line",
+    counterparty: "Telco",
+    debit: { accountCode: "communication" },
+    credit: bank,
+    amount: 1_100,
+    dayOfMonth: 31,
+    firstMonth: "2027-01",
+    endMonth: "2027-02",
+    actor: OWNER,
+  });
+  if (!subscription.ok) throw new Error(subscription.code);
+  const schedule = [
+    {
+      date: "2027-01-27",
+      principal: 100_000,
+      interest: 5_000,
+      balance: 1_900_000,
+    },
+    {
+      date: "2027-02-27",
+      principal: 100_000,
+      interest: 4_750,
+      balance: 1_800_000,
+    },
+    {
+      date: "2027-03-27",
+      principal: 100_000,
+      interest: 4_500,
+      balance: 1_700_000,
+    },
+  ];
+  const loanInput = {
+    requestKey: "fixed:loan-2027",
+    memo: "Loan of the bank",
+    counterparty: "地方銀行",
+    debit: { accountCode: "loans_payable" },
+    credit: bank,
+    interest: { accountCode: "interest_expense" },
+    schedule,
+    dayOfMonth: 27,
+    firstMonth: "2027-01",
+    actor: OWNER,
+  };
+  const badSchedule = await app.addFixedEntry(FIXED_BOOKS, {
+    ...loanInput,
+    requestKey: "fixed:loan-bad",
+    schedule: schedule.map((row, index) =>
+      index === 2 ? { ...row, balance: 1_750_000 } : row,
+    ),
+  });
+  expect(badSchedule.ok ? "added" : badSchedule.code).toBe(
+    "fixed_entry_schedule_invalid",
+  );
+  const noAccount = await app.addFixedEntry(FIXED_BOOKS, {
+    ...loanInput,
+    requestKey: "fixed:loan-no-account",
+    interest: { accountCode: "no_such_account" },
+  });
+  expect(noAccount.ok ? "added" : noAccount.code).toBe("account_unknown");
+  const loan = await app.addFixedEntry(FIXED_BOOKS, loanInput);
+  if (!loan.ok) throw new Error(loan.code);
+  expect(loan.value.endMonth).toBe("2027-03");
+
+  // January closes with no post, so its fixed entries are refused.
+  const january = await app.closePeriod(FIXED_BOOKS, "2027-01", {
+    actor: OWNER,
+  });
+  expect(january.ok).toBe(true);
+  const closedPost = await app.postFixedEntries(FIXED_BOOKS, "2027-01", {
+    actor: OWNER,
+  });
+  expect(closedPost.ok ? "posted" : closedPost.code).toBe("period_closed");
+
+  const revision = async () =>
+    (
+      (await testSql(FIXED_BOOKS, "SELECT revision FROM ledger_life")).rows as {
+        revision: number;
+      }[]
+    )[0]!.revision;
+  const february = await app.postFixedEntries(FIXED_BOOKS, "2027-02", {
+    actor: OWNER,
+  });
+  if (!february.ok) throw new Error(february.code);
+  expect(february.value.posted).toBe(3);
+  const entryOf = (fixedEntryId: string) =>
+    february.value.entries.find((each) => each.fixedEntryId === fixedEntryId)
+      ?.entry;
+  const rentEntry = entryOf(rent.value.fixedEntryId)!;
+  expect(rentEntry.bookDate).toBe("2027-02-25");
+  expect(rentEntry.source).toEqual({
+    kind: "fixed_entry",
+    id: `${rent.value.fixedEntryId}.2027-02`,
+  });
+  expect(rentEntry.registrationNumber).toBe("T1234567890123");
+  expect(rentEntry.documentIds).toEqual([contract.value.documentId]);
+  expect(
+    rentEntry.lines.map((each) => [
+      each.accountCode,
+      each.side,
+      each.amount,
+      each.taxCategory,
+      each.taxAmount,
+      each.invoiceState,
+    ]),
+  ).toEqual([
+    ["rent", "debit", 220_000, "purchase_10", 20_000, "qualified"],
+    ["ordinary_deposits", "credit", 220_000, "outside_scope", 0, null],
+  ]);
+  // The last day of February takes the 31st.
+  expect(entryOf(subscription.value.fixedEntryId)?.bookDate).toBe("2027-02-28");
+  const loanEntry = entryOf(loan.value.fixedEntryId)!;
+  expect(loanEntry.bookDate).toBe("2027-02-27");
+  expect(
+    loanEntry.lines.map((each) => [each.accountCode, each.side, each.amount]),
+  ).toEqual([
+    ["loans_payable", "debit", 100_000],
+    ["interest_expense", "debit", 4_750],
+    ["ordinary_deposits", "credit", 104_750],
+  ]);
+
+  // A second post of the month answers the same entries and writes nothing.
+  const before = await revision();
+  const repeat = await app.postFixedEntries(FIXED_BOOKS, "2027-02", {
+    actor: OWNER,
+  });
+  if (!repeat.ok) throw new Error(repeat.code);
+  expect(repeat.value.posted).toBe(0);
+  expect(repeat.value.entries.map((each) => each.entry.entryId)).toEqual(
+    february.value.entries.map((each) => each.entry.entryId),
+  );
+  expect(await revision()).toBe(before);
+
+  // March: the subscription ended in February; the loan pays its last row.
+  const march = await app.postFixedEntries(FIXED_BOOKS, "2027-03", {
+    actor: OWNER,
+  });
+  if (!march.ok) throw new Error(march.code);
+  expect(march.value.posted).toBe(2);
+  expect(march.value.entries.map((each) => each.fixedEntryId).sort()).toEqual(
+    [rent.value.fixedEntryId, loan.value.fixedEntryId].sort(),
+  );
+  const april = await app.postFixedEntries(FIXED_BOOKS, "2027-04", {
+    actor: OWNER,
+  });
+  expect(april.ok ? "posted" : april.code).toBe("period_not_ended");
+  const balance = await app.trialBalance(FIXED_BOOKS, "2027-03");
+  if (!balance.ok) throw new Error(balance.code);
+  const closing = (code: string) =>
+    balance.value.rows.find((row) => row.accountCode === code)?.closing;
+  expect(closing("loans_payable")).toBe(1_800_000);
+  expect(closing("interest_expense")).toBe(9_250);
+  expect(closing("rent")).toBe(440_000);
+
+  // The end never removes a posted month: March has the rent, so the end
+  // from March is refused, and the end from April stands.
+  const endMarch = await app.endFixedEntry(
+    FIXED_BOOKS,
+    rent.value.fixedEntryId,
+    { fromMonth: "2027-03", actor: OWNER },
+  );
+  expect(endMarch.ok ? "ended" : endMarch.code).toBe("fixed_entry_posted");
+  const endApril = await app.endFixedEntry(
+    FIXED_BOOKS,
+    rent.value.fixedEntryId,
+    { fromMonth: "2027-04", actor: OWNER },
+  );
+  if (!endApril.ok) throw new Error(endApril.code);
+  expect([endApril.value.state, endApril.value.endMonth]).toEqual([
+    "ended",
+    "2027-03",
+  ]);
+  const beforeRepeatEnd = await revision();
+  const endAgain = await app.endFixedEntry(
+    FIXED_BOOKS,
+    rent.value.fixedEntryId,
+    { fromMonth: "2027-04", actor: OWNER },
+  );
+  expect(endAgain.ok ? endAgain.value.endedAt : endAgain.code).toBe(
+    endApril.value.endedAt,
+  );
+  expect(await revision()).toBe(beforeRepeatEnd);
+  const endLater = await app.endFixedEntry(
+    FIXED_BOOKS,
+    rent.value.fixedEntryId,
+    { fromMonth: "2027-05", actor: OWNER },
+  );
+  expect(endLater.ok ? "ended" : endLater.code).toBe("fixed_entry_ended");
+
+  // The terms and the schedule never change, and nothing deletes them.
+  const triggers = await Promise.all(
+    [
+      `UPDATE ledger_fixed_entry SET amount = 1 WHERE fixed_entry_id = '${subscription.value.fixedEntryId}'`,
+      `UPDATE ledger_fixed_entry SET state = 'active' WHERE fixed_entry_id = '${rent.value.fixedEntryId}'`,
+      `DELETE FROM ledger_fixed_entry WHERE fixed_entry_id = '${loan.value.fixedEntryId}'`,
+      `UPDATE ledger_fixed_entry_schedule SET interest = 0`,
+    ].map((statement) => testSql(FIXED_BOOKS, statement)),
+  );
+  for (const result of triggers)
+    expect(result.error ?? "").toContain("ledger_row_immutable");
+  const listed = await app.listFixedEntries(FIXED_BOOKS);
+  if (!listed.ok) throw new Error(listed.code);
+  expect(
+    listed.value.fixedEntries.map((each) => [each.memo, each.state]),
+  ).toEqual([
+    ["Rent of the shop", "ended"],
+    ["Phone line", "active"],
+    ["Loan of the bank", "active"],
+  ]);
+
+  // The export carries the fixed entries in its head, and a replay of its
+  // pages gives the same digest twice.
+  const pages = await exportAll(app, FIXED_BOOKS);
+  const end = pages.at(-1)?.end;
+  expect(pages[0]!.head?.fixedEntries).toEqual(listed.value.fixedEntries);
+  const replayed = await replayDigest(pages);
+  expect(replayed).toBe(end?.digest);
+  expect((await exportAll(app, FIXED_BOOKS)).at(-1)?.end).toEqual(end);
+
+  writeArtifact("plan-110/ledger-fixed-entries.json", {
+    status: "passed",
+    february: february.value.entries.map((each) => ({
+      fixedEntryId: each.fixedEntryId,
+      bookDate: each.entry.bookDate,
+      lines: each.entry.lines.map((each) => [
+        each.accountCode,
+        each.side,
+        each.amount,
+        each.taxCategory,
+        each.taxAmount,
+      ]),
+    })),
+    repeat: { posted: repeat.value.posted, revisionUnchanged: true },
+    march: march.value.posted,
+    refusals: {
+      closedMonth: closedPost.ok ? null : closedPost.code,
+      notEnded: april.ok ? null : april.code,
+      keyConflict: otherUnderKey.ok ? null : otherUnderKey.code,
+      badSchedule: badSchedule.ok ? null : badSchedule.code,
+      endOverPost: endMarch.ok ? null : endMarch.code,
+      secondEnd: endLater.ok ? null : endLater.code,
+    },
+    trialBalance: {
+      loansPayable: closing("loans_payable"),
+      interestExpense: closing("interest_expense"),
+      rent: closing("rent"),
+    },
+    export: { entries: end?.entryCount, digest: end?.digest, replayed },
+  });
+}, 60_000);
+
+/**
+ * The digest of an export from its pages alone, by the rule of the spec: a
+ * chain from the schema and the head over each entry, then each document.
+ */
+async function replayDigest(pages: readonly LedgerExportPage[]) {
+  let chain = await sha256Hex(
+    `ledger.export.v5\n${canonicalJson(pages[0]!.head)}`,
+  );
+  for (const each of [
+    ...pages.flatMap((page) => page.entries),
+    ...pages.flatMap((page) => page.documents),
+  ])
+    chain = await sha256Hex(`${chain}\n${canonicalJson(each)}`);
+  return chain;
+}
 
 /** Each page of the export of a set of books. */
 async function exportAll(app: LedgerClient, booksId: string) {

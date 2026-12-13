@@ -34,3 +34,41 @@ export function csvText(
   });
   return `﻿${lines.join("")}`;
 }
+
+/**
+ * The rows of a CSV file that a person gives, such as a bank's export: each
+ * row is a list of its cells as text. It takes CRLF or LF, a byte order mark,
+ * fields in quotes with `""` for a quote, and it drops empty lines. Null
+ * when a quote never closes.
+ */
+export function csvRows(text: string): string[][] | null {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let quoted = false;
+  const source = text.startsWith("﻿") ? text.slice(1) : text;
+  const endRow = () => {
+    row.push(field);
+    if (row.some((cell) => cell.trim() !== "")) rows.push(row);
+    row = [];
+    field = "";
+  };
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index]!;
+    if (quoted) {
+      if (char !== '"') field += char;
+      else if (source[index + 1] === '"') {
+        field += '"';
+        index += 1;
+      } else quoted = false;
+    } else if (char === '"' && field === "") quoted = true;
+    else if (char === ",") {
+      row.push(field);
+      field = "";
+    } else if (char === "\n") endRow();
+    else if (char !== "\r") field += char;
+  }
+  if (quoted) return null;
+  if (field !== "" || row.length > 0) endRow();
+  return rows;
+}

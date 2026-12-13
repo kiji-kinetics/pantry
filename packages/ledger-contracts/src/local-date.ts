@@ -56,3 +56,11 @@ export function ledgerNextMonth(month: string): string {
     ? `${year + 1}-01`
     : `${year}-${String(monthNumber + 1).padStart(2, "0")}`;
 }
+
+/** The month before a YYYY-MM month, as YYYY-MM. */
+export function ledgerPreviousMonth(month: string): string {
+  const [year, monthNumber] = month.split("-").map(Number) as [number, number];
+  return monthNumber === 1
+    ? `${year - 1}-12`
+    : `${year}-${String(monthNumber - 1).padStart(2, "0")}`;
+}

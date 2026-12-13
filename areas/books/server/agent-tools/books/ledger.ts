@@ -2,10 +2,15 @@ import { textLimit } from "@kiji-kinetics/contract-schema";
 import { Type } from "typebox";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
+import {
+  BOOKS_FIXED_ENTRY_KINDS,
+  parseBooksFixedEntryRequest,
+} from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 
 import {
   defineBooksTool,
   type LedgerDraftProposeRequest,
+  type LedgerFixedEntryRequest,
   type LedgerEntryReverseRequest,
   type LedgerReadRequest,
   type LedgerOfficeRuleRequest,
@@ -29,6 +34,7 @@ export const ledgerRead = defineBooksTool({
     "view source: the entries of one source (sourceKind and sourceId), such as a reversal and its replacement. " +
     "view drafts: the rows that wait for a person on the Books page, of every month, such as a receipt that a person added; a line may lack its account or its amount. A person fills them in and confirms them on the Books page: say what waits, and what to fill in. " +
     "view documents: the receipts and bills of the books, with the date, the amount and the counterparty of the entry that each one proves; search with from and to (YYYY-MM-DD), minAmount and maxAmount (yen), and part of counterparty, alone or together. mark copy means that the paper stays the original. " +
+    "view fixed_entries: the contracts that the books post each month (rent, insurance, subscriptions, loans), with the account, the amount or the repayment schedule, the day, the first and the end month, and the state (active or ended). " +
     "view open_items: the lines that are not paid or cleared yet, with the amount that stays open; by default the suppliers' bills (買掛金, accounts_payable) with the sub-account of each supplier. Give accountCode for another account, such as other_payables, and subAccountCode for one supplier or card, such as supplier-<supplier id>; else null. " +
     "view stock: the month-end stock of month as the books keep it: the stock list (each item, its kind, quantity, unit cost at the last purchase cost, value and cost basis; CSV text) and the stock entries; stockList null when an admin has not posted the stock of that month on the Books page. " +
     "Amounts are yen, with tax. Answer where the person asks: Pantry itself holds an answer that would reach a person who may not read the books, until a person who may read them allows it.",
@@ -44,6 +50,7 @@ export const ledgerRead = defineBooksTool({
         Type.Literal("documents"),
         Type.Literal("open_items"),
         Type.Literal("stock"),
+        Type.Literal("fixed_entries"),
       ]),
       month: Type.Union([
         textLimit(Type.String({ maxLength: 7 })),
@@ -91,6 +98,8 @@ export const ledgerRead = defineBooksTool({
         return { view: "overview" };
       case "drafts":
         return { view: "drafts" };
+      case "fixed_entries":
+        return { view: "fixed_entries" };
       case "open_items": {
         const sub = input.subAccountCode ?? null;
         for (const code of [input.accountCode, sub])
@@ -453,6 +462,89 @@ export const booksPayoutsPost = defineBooksTool({
     proposePayoutsPost === undefined
       ? undefined
       : (request) => proposePayoutsPost(request),
+});
+
+export const booksFixedEntryPropose = defineBooksTool({
+  name: "books_fixed_entry_propose",
+  description:
+    "Propose a new fixed entry of the books: a contract that the books post each month, paid from the bank (普通預金). kind rent posts 地代家賃, insurance 保険料, subscription 通信費 (a phone line, a software plan), each with amount (yen with tax) on dayOfMonth (the last day of a shorter month). kind loan posts each payment of the bank's repayment schedule (返済予定表) split into 借入金 (the principal) and 支払利息 (the interest): give scheduleCsv, one row for each payment with date (YYYY-MM-DD), principal, interest and the balance after it, and amount and dayOfMonth null. " +
+    "Give memo (the name of the contract), counterparty (the landlord, the insurer, the bank) and registrationNumber (T and 13 digits) when the contract prints it, firstMonth and endMonth (the last month that posts; null for no end) as YYYY-MM. ledger_read view fixed_entries lists the fixed entries. It changes nothing: an admin or the owner who asked confirms on a card. Nothing posts until Post the fixed entries on the Books page posts a month that has ended. A contract file is added on the Books page only.",
+  input: Type.Object(
+    {
+      kind: Type.Union(
+        BOOKS_FIXED_ENTRY_KINDS.map((kind) => Type.Literal(kind)),
+      ),
+      memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
+      counterparty: Type.Union([
+        textLimit(Type.String({ maxLength: 120 })),
+        Type.Null(),
+      ]),
+      registrationNumber: Type.Union([
+        textLimit(Type.String({ maxLength: 14 })),
+        Type.Null(),
+      ]),
+      amount: Type.Union([Type.Integer({ minimum: 1 }), Type.Null()]),
+      dayOfMonth: Type.Union([
+        Type.Integer({ minimum: 1, maximum: 31 }),
+        Type.Null(),
+      ]),
+      firstMonth: textLimit(Type.String({ minLength: 7, maxLength: 7 })),
+      endMonth: Type.Union([
+        textLimit(Type.String({ minLength: 7, maxLength: 7 })),
+        Type.Null(),
+      ]),
+      scheduleCsv: Type.Union([
+        textLimit(Type.String({ minLength: 1, maxLength: 60_000 })),
+        Type.Null(),
+      ]),
+    },
+    { additionalProperties: false },
+  ),
+  decode: (input): LedgerFixedEntryRequest => {
+    const optional = <Name extends string, Value>(
+      name: Name,
+      value: Value | null,
+    ) => (value === null ? {} : ({ [name]: value } as Record<Name, Value>));
+    const parsed = parseBooksFixedEntryRequest({
+      kind: input.kind,
+      memo: input.memo,
+      firstMonth: input.firstMonth,
+      ...optional("counterparty", input.counterparty),
+      ...optional("registrationNumber", input.registrationNumber),
+      ...optional("amount", input.amount),
+      ...optional("dayOfMonth", input.dayOfMonth),
+      ...optional("endMonth", input.endMonth),
+      ...optional("scheduleCsv", input.scheduleCsv),
+    });
+    if (!parsed.ok)
+      throw new ProposalArgumentError(
+        "books_fixed_entry_propose needs firstMonth and endMonth as YYYY-MM, registrationNumber as T and 13 digits or null, and a whole amount. Nothing changed.",
+      );
+    const loan = input.kind === "loan";
+    if (
+      loan
+        ? input.scheduleCsv === null || input.amount !== null
+        : input.amount === null || input.dayOfMonth === null
+    )
+      throw new ProposalArgumentError(
+        loan
+          ? "A loan needs scheduleCsv, the rows of the bank's repayment schedule, and amount null. Ask the person for the schedule."
+          : "A fixed entry needs amount (yen with tax) and dayOfMonth. Ask the person.",
+      );
+    return parsed.value;
+  },
+  effect: "proposal",
+  rerun: { kind: "none" },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.booksSettingsChange,
+  },
+  directOnly: true,
+  unavailable: "a new fixed entry is unavailable",
+  handler: ({ proposeFixedEntry }) =>
+    proposeFixedEntry === undefined
+      ? undefined
+      : (request) => proposeFixedEntry(request),
 });
 
 export const booksMonthExport = defineBooksTool({

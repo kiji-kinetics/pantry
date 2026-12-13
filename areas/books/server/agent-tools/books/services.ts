@@ -3,6 +3,7 @@ import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import type { BooksMessageDraft } from "../../receipts";
 import type { BooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
+import type { BooksFixedEntryRequest } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 import type {
   LedgerDocumentQuery,
   LedgerLineInput,
@@ -23,7 +24,8 @@ export type LedgerReadRequest =
       subAccountCode: string | null;
     }>
   | Readonly<{ view: "pack"; month: string }>
-  | Readonly<{ view: "stock"; month: string }>;
+  | Readonly<{ view: "stock"; month: string }>
+  | Readonly<{ view: "fixed_entries" }>;
 
 export type LedgerEntryReverseRequest = Readonly<{
   entryId: string;
@@ -52,6 +54,9 @@ export type LedgerReceiptLimitRequest = Readonly<{ receiptPostLimit: number }>;
 /** The month whose payouts the agent proposes to post (phase 3). */
 export type LedgerPayoutsPostRequest = Readonly<{ month: string }>;
 
+/** A new fixed entry that the agent proposes (phase 6). */
+export type LedgerFixedEntryRequest = BooksFixedEntryRequest;
+
 /** The names of the office rule that the agent proposes. */
 export type LedgerOfficeRuleRequest = BooksOfficeRuleRequest;
 
@@ -72,6 +77,9 @@ export type BooksToolServices = {
   ) => Promise<unknown>;
   readonly proposePayoutsPost: (
     request: LedgerPayoutsPostRequest,
+  ) => Promise<unknown>;
+  readonly proposeFixedEntry: (
+    request: LedgerFixedEntryRequest,
   ) => Promise<unknown>;
   readonly proposeDraft: (
     request: LedgerDraftProposeRequest,

@@ -72,6 +72,7 @@ import {
   postManualEntry,
   postMonthStock,
   postNoReceipt,
+  postFixedEntries,
   postPayouts,
   readBooksMonth,
   reverseEntry,
@@ -129,7 +130,8 @@ type BooksChange =
   | Readonly<{ kind: "noReceipt"; request: BooksNoReceiptRequest }>
   | Readonly<{ kind: "limit"; limit: number }>
   | Readonly<{ kind: "payouts"; month: string }>
-  | Readonly<{ kind: "stock"; month: string }>;
+  | Readonly<{ kind: "stock"; month: string }>
+  | Readonly<{ kind: "fixed"; month: string }>;
 
 /**
  * What a change answers: the month to show, a new row that waits, and the
@@ -328,6 +330,18 @@ export function Workbook(
               await postMonthStock(organisationId, change.month, idempotencyKey)
             ).month,
             draft: null,
+          };
+        case "fixed":
+          return {
+            month: change.month,
+            draft: null,
+            notice: text.fixedPosted(
+              await postFixedEntries(
+                organisationId,
+                change.month,
+                idempotencyKey,
+              ),
+            ),
           };
       }
     },
@@ -734,6 +748,19 @@ export function Workbook(
             {month < currentMonth() && !closed ? (
               <Button
                 variant="secondary"
+                className="books-month-fixed"
+                disabled={busy}
+                title={text.postFixedTitle}
+                onClick={() => send({ kind: "fixed", month }, "fixed", null)}
+              >
+                {busy && changeAt === "fixed"
+                  ? text.postingPayouts
+                  : text.postFixed}
+              </Button>
+            ) : null}
+            {month < currentMonth() && !closed ? (
+              <Button
+                variant="secondary"
                 className="books-month-stock"
                 disabled={busy}
                 title={text.postStockTitle}
@@ -764,7 +791,9 @@ export function Workbook(
             </ButtonLink>
           </>
         ) : null}
-        {error?.at === "payouts" || error?.at === "stock" ? (
+        {error?.at === "payouts" ||
+        error?.at === "fixed" ||
+        error?.at === "stock" ? (
           <p className="error-text books-month-error" role="alert">
             {error.text}
           </p>
@@ -883,6 +912,8 @@ export function Workbook(
           trialBalance={monthRead.read.value.trialBalance}
           account={account}
           openAccount={setAccount}
+          live={props.live}
+          changes={changes}
         />
       )}
     </section>
