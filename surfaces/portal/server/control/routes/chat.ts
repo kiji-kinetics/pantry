@@ -48,6 +48,7 @@ import {
 import {
   conversationSummary,
   readChatDeleteAt,
+  countHiddenConversations,
   type ChatListExpiry,
   listPinnedConversations,
   searchConversationDirectory,
@@ -276,6 +277,7 @@ async function handlePortalChatRequest(
       chatGptAllowance,
       expiry,
       selectedDeleteAt,
+      hiddenConversations,
     ] = await Promise.all([
       stored === null
         ? { ok: true as const, value: [] }
@@ -348,6 +350,7 @@ async function handlePortalChatRequest(
               expiry,
             ),
           ),
+      operatorOnly ? 0 : countHiddenConversations(placement.database, scope),
     ]);
     if (!emailReviews.ok) {
       return controlError("chat_email_reviews_unavailable", 500);
@@ -413,6 +416,7 @@ async function handlePortalChatRequest(
       archivedConversations: archived,
       oldConversations: old,
       chatHistory: chatHistoryRule(expiry?.retention ?? null),
+      hiddenConversations,
       pendingDeletions,
       pinnedConversations,
       conversation:

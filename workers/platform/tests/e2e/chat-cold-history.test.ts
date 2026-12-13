@@ -6,10 +6,7 @@ import {
   type ConversationId,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
-import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
-import { runOrganisationDailyPass } from "@kiji-kinetics/conversation/messages/attachment-collection";
 import { moveIdleChatsCold } from "@kiji-kinetics/conversation/chat/cold-chats";
-import { ORGANISATION_DAILY_STEPS } from "../../src/organisation-daily-steps";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { fixtureDatabase } from "./organisation-database";
 import {
@@ -25,15 +22,17 @@ import {
   chatLists,
   chatPageAnswers,
   chatWithTurn,
+  coldRows,
   collectionOutcome,
+  dailyPass,
   databaseBytes,
   grantSupportAdmin,
   harnessObjectKeys,
   lifecycles,
   missingKeys,
   patchChat,
-  putRetention,
   sendFiles,
+  setRule,
   sha256,
 } from "./chat-page-support";
 import { openRouterText } from "./slack-journey-support";
@@ -96,9 +95,7 @@ async function coldChatJourney({ task }: TestContext): Promise<void> {
   //    plain chat and a recent chat are not pinned.
   await grantSupportAdmin(author);
   const periods = { listDays: 30, oldDays: 30 };
-  const set = await putRetention(author, { planId: "beta", periods });
-  expect(set.status).toBe(200);
-  const changedAt = await ruleChangedAt(set);
+  const changedAt = await setRule(author, periods);
   const kept = await chatWithTurn(fixture, "cold_fact");
   await sendFiles(fixture, kept, "cold_file", [BUTTER_FILE]);
   const plain = await chatWithTurn(fixture, "cold_plain");
@@ -271,30 +268,6 @@ async function coldChatJourney({ task }: TestContext): Promise<void> {
   expect(written.status).toBe(200);
 }
 
-async function ruleChangedAt(response: Response): Promise<number> {
-  const body: unknown = await response.json();
-  if (
-    !isRecord(body) ||
-    !isRecord(body.plan) ||
-    typeof body.plan.changedAt !== "number"
-  )
-    throw new Error(`Invalid retention answer: ${JSON.stringify(body)}`);
-  return body.plan.changedAt;
-}
-
-async function dailyPass(
-  organisationId: OrganisationId,
-  now: number,
-): Promise<void> {
-  await runOrganisationDailyPass({
-    env,
-    scope: await requireOrganisationExecutionScope(env, organisationId),
-    now,
-    dailySteps: ORGANISATION_DAILY_STEPS,
-    requestId: newRequestId(),
-  });
-}
-
 async function chatRow(
   organisationId: string,
   conversationId: ConversationId,
@@ -311,19 +284,6 @@ async function chatRow(
     revision: row.revision,
     lastActivityAt: row.last_activity_at,
   };
-}
-
-async function coldRows(
-  organisationId: string,
-  conversationId: ConversationId,
-): Promise<Record<string, unknown>[]> {
-  const rows = await fixtureDatabase()
-    .prepare(
-      "SELECT * FROM portal_chat_cold_history WHERE organisation_id = ? AND conversation_id = ?",
-    )
-    .bind(organisationId, conversationId)
-    .all<Record<string, unknown>>();
-  return rows.results;
 }
 
 async function registryStatus(

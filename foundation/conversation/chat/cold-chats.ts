@@ -25,7 +25,7 @@ import {
 } from "./chat-actor-erasure";
 import { conversationCaseId } from "./conversation-actor-identity";
 import { materializeForkHistory, readInheritedChatHistory } from "./forks";
-import { prepareColdChatCaseSwitch, readConversation } from "./store";
+import { prepareColdChatCaseSwitch, readKeptConversation } from "./store";
 
 /**
  * Cold chats (Plan 112). A Portal chat that stays, and that has no message
@@ -271,7 +271,7 @@ async function prepareColdMove(
   const db = execution.database;
   const organisationId = execution.organisationId;
   const scope = { organisationId, userId: ownerId };
-  const stored = await readConversation(db, scope, move.conversationId);
+  const stored = await readKeptConversation(db, scope, move.conversationId);
   if (stored === null || stored.revision !== move.expectedRevision) {
     await abandonColdMove(env, execution, move);
     return { ok: true, value: null };

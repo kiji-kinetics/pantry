@@ -1,34 +1,23 @@
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
 import { http } from "msw";
-import {
-  parseBillingView,
-  type BillingView,
-} from "@kiji-kinetics/control-api/portal/billing";
-import type { ChatHistoryRule } from "@kiji-kinetics/control-api/portal/chat";
-import { isRecord } from "@kiji-kinetics/std";
-import { newRequestId } from "@kiji-kinetics/kernel/ids";
-import { runOrganisationDailyPass } from "@kiji-kinetics/conversation/messages/attachment-collection";
 import { deleteExpiredChats } from "@kiji-kinetics/conversation/chat/expiry";
-import { ORGANISATION_DAILY_STEPS } from "../../src/organisation-daily-steps";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
-import { controlFetch } from "./chat-journey-support";
-import { commerceHeaders } from "./commerce-support";
 import {
   DAY,
   backdate,
+  billingPlan,
   chatIds,
   chatLists,
   chatPageAnswers,
   chatWithTurn,
+  dailyPass,
   grantSupportAdmin,
-  putRetention,
+  movePlan,
+  movedAt,
+  setRule,
 } from "./chat-page-support";
-import {
-  installMemoryFixture,
-  type Member,
-  type MemoryFixture,
-} from "./memory-support";
+import { installMemoryFixture } from "./memory-support";
 import { openRouterText } from "./slack-journey-support";
 import { network } from "./network";
 
@@ -88,13 +77,7 @@ async function chatHistoryOfAPlanJourney({ task }: TestContext): Promise<void> {
   );
   const scope = await requireOrganisationExecutionScope(env, organisationId);
   const keptPassAt = Date.now() + DAY;
-  await runOrganisationDailyPass({
-    env,
-    scope,
-    now: keptPassAt,
-    dailySteps: ORGANISATION_DAILY_STEPS,
-    requestId: newRequestId(),
-  });
+  await dailyPass(organisationId, keptPassAt);
   expect((await chatIds(organisationId)).sort()).toEqual([old, recent].sort());
   expect(await chatPageAnswers(fixture, author, old)).toEqual([ANSWER]);
 
@@ -109,6 +92,8 @@ async function chatHistoryOfAPlanJourney({ task }: TestContext): Promise<void> {
   expect(noticed.old).toEqual([{ id: old, deleteAt: changedAt + 7 * DAY }]);
   const noticePass = await deleteExpiredChats(env, scope, changedAt + 6 * DAY);
   expect(noticePass).toEqual({
+    hidden: 0,
+    shown: 0,
     deleted: 0,
     kept: 0,
     failed: 0,
@@ -118,13 +103,7 @@ async function chatHistoryOfAPlanJourney({ task }: TestContext): Promise<void> {
   // 4. After the notice, the daily pass deletes the old chat. The chat with
   //    a message 8 days ago stays.
   const deletePassAt = changedAt + 8 * DAY;
-  await runOrganisationDailyPass({
-    env,
-    scope,
-    now: deletePassAt,
-    dailySteps: ORGANISATION_DAILY_STEPS,
-    requestId: newRequestId(),
-  });
+  await dailyPass(organisationId, deletePassAt);
   expect(await chatIds(organisationId)).toEqual([recent]);
 
   // 5. Kiji staff move the shop to Plus, the plan with no rule. An admin of
@@ -141,13 +120,7 @@ async function chatHistoryOfAPlanJourney({ task }: TestContext): Promise<void> {
   });
   await backdate(organisationId, [recent], 200 * DAY);
   const plusPassAt = movedToPlus + DAY;
-  await runOrganisationDailyPass({
-    env,
-    scope,
-    now: plusPassAt,
-    dailySteps: ORGANISATION_DAILY_STEPS,
-    requestId: newRequestId(),
-  });
+  await dailyPass(organisationId, plusPassAt);
   expect(await chatIds(organisationId)).toEqual([recent]);
   expect(await chatPageAnswers(fixture, author, recent)).toEqual([ANSWER]);
 
@@ -171,18 +144,14 @@ async function chatHistoryOfAPlanJourney({ task }: TestContext): Promise<void> {
     movedBack + 6 * DAY,
   );
   expect(movedNoticePass).toEqual({
+    hidden: 0,
+    shown: 0,
     deleted: 0,
     kept: 0,
     failed: 0,
     receiptsRemoved: 0,
   });
-  await runOrganisationDailyPass({
-    env,
-    scope,
-    now: movedBack + 8 * DAY,
-    dailySteps: ORGANISATION_DAILY_STEPS,
-    requestId: newRequestId(),
-  });
+  await dailyPass(organisationId, movedBack + 8 * DAY);
   expect(await chatIds(organisationId)).toEqual([]);
   const histories = await env.ARCHIVE.list({
     prefix: `chat-history/${organisationId}/`,
@@ -216,63 +185,4 @@ async function chatHistoryOfAPlanJourney({ task }: TestContext): Promise<void> {
     { method: "PUT", body: JSON.stringify(result, null, 2) },
   );
   expect(written.status).toBe(200);
-}
-
-/** Sets the rule of the plan `beta`; answers the time of the change. */
-async function setRule(
-  staff: Member,
-  periods: ChatHistoryRule | null,
-): Promise<number> {
-  const response = await putRetention(staff, { planId: "beta", periods });
-  const body: unknown = await response.json();
-  expect(response.status, JSON.stringify(body)).toBe(200);
-  if (!isRecord(body) || !isRecord(body.plan))
-    throw new Error(`Invalid retention answer: ${JSON.stringify(body)}`);
-  return typeof body.plan.changedAt === "number" ? body.plan.changedAt : 0;
-}
-
-/** The plan, as Settings › Billing shows it to a member. */
-async function billingPlan(
-  fixture: MemoryFixture,
-  member: Member,
-): Promise<BillingView["plan"]> {
-  const response = await controlFetch(
-    fixture.organisationId,
-    member.session,
-    "billing",
-    null,
-  );
-  const raw: unknown = await response.json();
-  expect(response.status, JSON.stringify(raw)).toBe(200);
-  if (!isRecord(raw)) throw new Error("Invalid billing answer");
-  return parseBillingView(raw.value).plan;
-}
-
-/** Kiji staff move the Organisation of the fixture to another plan. */
-function movePlan(
-  fixture: MemoryFixture,
-  staff: Member,
-  planId: string,
-): Promise<Response> {
-  return exports.default.fetch(
-    `https://localhost/v1/control/operator/organisations/${fixture.organisationId}/plan`,
-    {
-      method: "PUT",
-      headers: commerceHeaders(staff.session),
-      body: JSON.stringify({ planId }),
-    },
-  );
-}
-
-/** The time of the move that an answer of the operator route names. */
-async function movedAt(response: Response): Promise<number> {
-  const body: unknown = await response.json();
-  expect(response.status, JSON.stringify(body)).toBe(200);
-  if (
-    !isRecord(body) ||
-    !isRecord(body.plan) ||
-    typeof body.plan.changedAt !== "number"
-  )
-    throw new Error(`Invalid plan answer: ${JSON.stringify(body)}`);
-  return body.plan.changedAt;
 }

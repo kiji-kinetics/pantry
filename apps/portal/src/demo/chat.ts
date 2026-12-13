@@ -494,6 +494,7 @@ function page(open: DemoChat | null, search: string): object {
     // The example shop keeps each chat: no expiry rule, no old chat (Plan 112).
     nextOldCursor: null,
     chatHistory: null,
+    hiddenConversations: 0,
     configurationVersion: 1,
     unreadCount: 0,
     emailReviews: [],

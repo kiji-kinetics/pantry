@@ -159,6 +159,7 @@ function pageData(conversation: Chat): Awaited<ReturnType<typeof readChat>> {
     archivedConversations: [],
     oldConversations: [],
     chatHistory: null,
+    hiddenConversations: 0,
     conversation,
     emailReview: { replies: [], operational: [] },
     slackDrafts: [],

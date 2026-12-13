@@ -8,14 +8,11 @@ import {
 } from "@kiji-kinetics/control-api";
 import type { MemoryContent } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
-import { newRequestId } from "@kiji-kinetics/kernel/ids";
-import { runOrganisationDailyPass } from "@kiji-kinetics/conversation/messages/attachment-collection";
 import { deleteExpiredChats } from "@kiji-kinetics/conversation/chat/expiry";
 import {
   parseEntityRef,
   SUPPLIER_ENTITY_TYPE_ID,
 } from "@kiji-kinetics/commerce-client";
-import { ORGANISATION_DAILY_STEPS } from "../../src/organisation-daily-steps";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { fixtureDatabase } from "./organisation-database";
 import {
@@ -53,6 +50,7 @@ import {
   chatLists,
   chatWithTurn,
   collectionOutcome,
+  dailyPass,
   databaseBytes,
   grantSupportAdmin,
   harnessObjectKeys,
@@ -208,6 +206,8 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
   const scope = await requireOrganisationExecutionScope(env, organisationId);
   const notice = await deleteExpiredChats(env, scope, changedAt + 29 * DAY);
   expect(notice).toEqual({
+    hidden: 0,
+    shown: 0,
     deleted: 0,
     kept: 0,
     failed: 0,
@@ -219,13 +219,7 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
   //    recent chats stay. The pass collects files before it deletes chats,
   //    so each file is still there.
   const deleteAt = changedAt + 31 * DAY;
-  await runOrganisationDailyPass({
-    env,
-    scope,
-    now: deleteAt,
-    dailySteps: ORGANISATION_DAILY_STEPS,
-    requestId: newRequestId(),
-  });
+  await dailyPass(organisationId, deleteAt);
   const remaining = await chatIds(organisationId);
   expect(remaining).not.toContain(plain);
   expect(remaining).not.toContain(cited);
@@ -301,13 +295,7 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
     filedActors.registryIds.map(() => "retired"),
   );
   const collectedAt = deleteAt + DAY;
-  await runOrganisationDailyPass({
-    env,
-    scope,
-    now: collectedAt,
-    dailySteps: ORGANISATION_DAILY_STEPS,
-    requestId: newRequestId(),
-  });
+  await dailyPass(organisationId, collectedAt);
   const collection = await collectionOutcome(organisationId, collectedAt);
   expect(collection.kind, JSON.stringify(collection)).toBe("collected");
   const prepared = collection.deleted.filter((key) =>
@@ -327,6 +315,8 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
     second = await deleteExpiredChats(env, scope, deleteAt + DAY);
   });
   expect(second).toEqual({
+    hidden: 0,
+    shown: 0,
     deleted: 0,
     kept: 0,
     failed: 0,
@@ -338,7 +328,14 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
   //    chat and the finished working chat are now past their date too; the
   //    pinned chat and the kept chats stay.
   const late = await deleteExpiredChats(env, scope, deleteAt + 91 * DAY);
-  expect(late).toEqual({ deleted: 2, kept: 0, failed: 0, receiptsRemoved: 3 });
+  expect(late).toEqual({
+    hidden: 0,
+    shown: 0,
+    deleted: 2,
+    kept: 0,
+    failed: 0,
+    receiptsRemoved: 3,
+  });
   expect((await chatIds(organisationId)).sort()).toEqual(
     [pinned, keptLater, keptByAgent, shared].sort(),
   );

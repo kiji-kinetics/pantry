@@ -55,6 +55,8 @@ const MESSAGES = defineMessages({
     chatHistoryDays: (days: number) =>
       `A chat with no message for ${days} days is deleted. A pinned chat stays.`,
     chatHistoryKept: "Each chat stays.",
+    chatHistoryHidden: (days: number, hiddenDays: number) =>
+      `A chat with no message for ${days} days is hidden, and deleted ${hiddenDays} days later. A pinned chat stays.`,
     ownKeyBills: "Your own TypeSafe key. TypeSafe bills you.",
     payment: "Payment",
     freeJevUse: "Free Jev use",
@@ -99,6 +101,8 @@ const MESSAGES = defineMessages({
     chatHistoryDays: (days) =>
       `${days}日間メッセージがないチャットは削除されます。ピン留めしたチャットは残ります。`,
     chatHistoryKept: "すべてのチャットが残ります。",
+    chatHistoryHidden: (days, hiddenDays) =>
+      `${days}日間メッセージがないチャットは非表示になり、その${hiddenDays}日後に削除されます。ピン留めしたチャットは残ります。`,
     ownKeyBills: "自社の TypeSafe キーです。TypeSafe から請求されます。",
     payment: "支払い",
     freeJevUse: "Jev の無料利用",
@@ -294,7 +298,12 @@ function billingRows(
     messages.chatHistory,
     history === null
       ? messages.chatHistoryKept
-      : messages.chatHistoryDays(history.listDays + history.oldDays),
+      : history.hiddenDays === undefined
+        ? messages.chatHistoryDays(history.listDays + history.oldDays)
+        : messages.chatHistoryHidden(
+            history.listDays + history.oldDays,
+            history.hiddenDays,
+          ),
   ];
   if (freeUse === null)
     return [plan, chatHistory, [jev.whoPays, messages.ownKeyBills]];

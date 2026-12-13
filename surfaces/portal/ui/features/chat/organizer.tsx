@@ -44,7 +44,7 @@ import { chatText } from "./chat-messages";
 import {
   ChatHistoryRuleLine,
   KeepChatButton,
-  chatDeleteDate,
+  chatEndDate,
 } from "./chat-expiry";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -1203,7 +1203,10 @@ export class ChatOrganizer extends React.Component<Props, State> {
               <ChatOriginLine origin={conversation.origin} />
               {conversation.deleteAt === null ? null : (
                 <span className="chat-expiry-date">
-                  {chatDeleteDate(conversation.deleteAt)}
+                  {chatEndDate(
+                    conversation.deleteAt,
+                    this.props.data.chatHistory,
+                  )}
                 </span>
               )}
             </span>
@@ -1696,7 +1699,12 @@ export class ChatOrganizer extends React.Component<Props, State> {
       this.props.data.archivedConversations,
     );
     const deletions = this.props.data.pendingDeletions;
-    const rule = <ChatHistoryRuleLine rule={this.props.data.chatHistory} />;
+    const rule = (
+      <ChatHistoryRuleLine
+        rule={this.props.data.chatHistory}
+        hidden={this.props.data.hiddenConversations}
+      />
+    );
     if (old.length === 0 && conversations.length === 0 && deletions.length === 0)
       return (
         <>

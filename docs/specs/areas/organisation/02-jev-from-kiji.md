@@ -149,7 +149,8 @@ The byte and token limits of Related Cases alone stop it at 50 calls.
 
 - `jev_paid_use` keeps the paid-use switch and a monthly spending limit in cents. The
   plan catalog (`foundation/tenancy/plans.ts`; `plus`, the plan that keeps each chat, has the
-  same limits, Plan 112) gives the default limit of the `beta` plan,
+  same limits, Plan 112; Billing shows a rule that hides chats as "is hidden, and
+  deleted N days later") gives the default limit of the `beta` plan,
   500 ($5.00), and its highest limit, 1,000 ($10.00). A higher limit fails with
   `jev_paid_use_invalid`.
 - Paid use is open when the Worker has the two Stripe billing secrets and the price id
