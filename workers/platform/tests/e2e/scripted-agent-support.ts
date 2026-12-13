@@ -7,6 +7,7 @@ import { expect } from "vitest";
 import {
   newConversationId,
   type ConversationId,
+  type SurfaceObservationV2,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
@@ -71,12 +72,15 @@ export function lastScriptedOutput(
 
 /**
  * One chat message. A turn that pauses on a permission request is allowed by
- * the person in place, and the same step runs again.
+ * the person in place, and the same step runs again. An operator's message
+ * carries the Register page (`observation`), the one page of an operator's
+ * chat.
  */
 export async function scriptedChat(
   fixture: MemoryFixture,
   person: Member,
   word: string,
+  observation?: SurfaceObservationV2,
 ): Promise<ConversationId> {
   const conversationId = newConversationId();
   await createConversation(person, conversationId, fixture.route);
@@ -87,6 +91,7 @@ export async function scriptedChat(
     fixture.route.model,
     `${word} now.`,
     word,
+    observation,
   );
   await expect
     .poll(workKind.bind(null, person, conversationId), { timeout: 60_000 })

@@ -4,7 +4,12 @@ import {
   CommerceAdminClient,
   type CommerceClientResult,
 } from "@kiji-kinetics/commerce-client";
-import type { CounterRegisterSnapshot } from "@kiji-kinetics/control-api";
+import {
+  REGISTER_SURFACE,
+  REGISTER_VIEW_COMMANDS,
+  type CounterRegisterSnapshot,
+  type SurfaceObservationV2,
+} from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
@@ -45,6 +50,38 @@ export const COOKIE_ENTRY = "menu_entry_taro_cookie";
 export const DRINK_ENTRY = "menu_entry_taro_milk_tea";
 export const OAT_MILK_MOD = "modifier_option_oat_milk";
 
+export const REGISTER_BROWSER = "browser-register-operator";
+export const REGISTER_SESSION = "register-session-1";
+
+/** Café › Register as the operator's browser sends it with a message. */
+export function registerObservation(basket: string): SurfaceObservationV2 {
+  return {
+    kind: "surface-observation",
+    schemaVersion: 2,
+    surface: REGISTER_SURFACE,
+    area: "cafe",
+    instance: {
+      browserInstanceId: REGISTER_BROWSER,
+      surfaceSessionId: REGISTER_SESSION,
+      epoch: 0,
+    },
+    title: "Register",
+    path: "/portal/shop/cafe/register",
+    record: null,
+    capturedAt: Date.now(),
+    view: [
+      {
+        title: "Current basket",
+        facts: [{ label: "Lines", value: basket }],
+        table: null,
+      },
+    ],
+    state: null,
+    commands: [...REGISTER_VIEW_COMMANDS],
+    sources: [],
+  };
+}
+
 export async function setupRegisterShop(tag: string) {
   const owner = await commerceClient(`${tag}-owner-${crypto.randomUUID()}`);
   const staff = await commerceClient(`${tag}-staff-${crypto.randomUUID()}`);
@@ -55,13 +92,6 @@ export async function setupRegisterShop(tag: string) {
     organisationId,
     now: Date.now(),
   });
-  const merchantId = `merchant_${tag}_${crypto.randomUUID().replaceAll("-", "")}`;
-  await connectCommerceFixture(
-    organisationId,
-    owner.identity.userId,
-    merchantId,
-  );
-
   const db = organisationDatabase(organisationId);
   const now = Date.now();
   await db.batch([
@@ -97,6 +127,34 @@ export async function setupRegisterShop(tag: string) {
       ),
   ]);
 
+  const { merchantId, locationId } = await openRegisterCounter(
+    tag,
+    organisationId,
+    owner.identity.userId,
+  );
+  return {
+    organisationId,
+    merchantId,
+    locationId,
+    base: controlBase(organisationId),
+    owner,
+    staff,
+    viewer,
+  };
+}
+
+/**
+ * The commerce engine of a café in an Organisation: the fixture's
+ * pâtisserie, the published café menu and a cash counter.
+ */
+export async function openRegisterCounter(
+  tag: string,
+  organisationId: string,
+  ownerUserId: string,
+): Promise<Readonly<{ merchantId: string; locationId: string }>> {
+  const merchantId = `merchant_${tag}_${crypto.randomUUID().replaceAll("-", "")}`;
+  await connectCommerceFixture(organisationId, ownerUserId, merchantId);
+
   const admin = new CommerceAdminClient({
     baseUrl: "http://commerce.test",
     serviceToken: "commerce-e2e-token",
@@ -108,7 +166,7 @@ export async function setupRegisterShop(tag: string) {
       externalReference: organisationId,
       merchantId,
       profile: "cafe_patisserie",
-      createdAt: new Date(now).toISOString(),
+      createdAt: new Date().toISOString(),
     }),
   );
   const stock = await required(admin.readStockSnapshot(merchantId));
@@ -193,18 +251,9 @@ export async function setupRegisterShop(tag: string) {
     locationId,
     channelId,
     configurationId: `pos_cfg_${tag}`,
-    publishedBy: owner.identity.userId,
+    publishedBy: ownerUserId,
   });
-
-  return {
-    organisationId,
-    merchantId,
-    locationId,
-    base: controlBase(organisationId),
-    owner,
-    staff,
-    viewer,
-  };
+  return { merchantId, locationId };
 }
 
 /**

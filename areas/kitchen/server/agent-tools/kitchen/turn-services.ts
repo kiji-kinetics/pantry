@@ -24,6 +24,7 @@ import {
   proposeBakeForEmbeddedHarness,
   readBakeRunForEmbeddedHarness,
   readBakesForEmbeddedHarness,
+  readShopDayForEmbeddedHarness,
   readSellOutsForEmbeddedHarness,
   readBakePlanForEmbeddedHarness,
 } from "./bake-handlers";
@@ -45,8 +46,12 @@ import {
 import type {
   HandBakeProposeRequest,
   KitchenToolServices,
+  ShopDayCloseProposeRequest,
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import type { ShopDayCloseDraft } from "@kiji-kinetics/area-kitchen-contract/server/shop-day-close";
+import type { OrganisationMember } from "@kiji-kinetics/tenancy/data/control-plane";
 import { readBakeStockLevel } from "../../bakes/records";
+import { readShopDayView } from "../../bakes/shop-day";
 import { mayDecideBakes, type BakeMemberRole } from "../../bakes/rules";
 import {
   moveWorkflowCanvasForEmbeddedHarness,
@@ -167,6 +172,12 @@ export function kitchenToolServices(
       turn,
       stageConfigurationDraft,
     ),
+    readShopDay: tool(readShopDayForEmbeddedHarness),
+    proposeShopDayClose: proposeShopDayCloseForEmbeddedHarness.bind(
+      null,
+      turn,
+      stageConfigurationDraft,
+    ),
     readBakeRun: tool(readBakeRunForEmbeddedHarness),
     pauseBakeRun: tool(pauseBakeRunForEmbeddedHarness),
     runKitchenSchedule: tool(runKitchenScheduleForEmbeddedHarness),
@@ -190,8 +201,9 @@ export function kitchenToolServices(
 
 /**
  * Plan 24: stages a bake card for the person who asked to confirm: a stock
- * level or a hand bake. Only a person whose role may make the change on the
- * Bakes page may ask for it. The confirmation checks the role again.
+ * level, a hand bake or the close of the day. Only a person whose role may
+ * make the change on the Bakes page may ask for it. The confirmation checks
+ * the role again.
  */
 async function stageBakeCard(
   turn: ToolTurnContext,
@@ -200,7 +212,9 @@ async function stageBakeCard(
     label: string;
     may: (role: BakeMemberRole) => boolean;
     refusal: string;
-    command: () => Promise<Readonly<Record<string, unknown>>>;
+    command: (
+      member: OrganisationMember,
+    ) => Promise<Readonly<Record<string, unknown>>>;
   }>,
 ): Promise<unknown> {
   const { scope } = turn.execution;
@@ -214,7 +228,7 @@ async function stageBakeCard(
   const staging = await beginProposalStaging(turn, card.label, {
     portalChat: true,
   });
-  return stageConfigurationDraft(staging, await card.command(), {});
+  return stageConfigurationDraft(staging, await card.command(member), {});
 }
 
 /** Plan 24 S1: a stock level that an admin or the owner confirms. */
@@ -263,6 +277,68 @@ function proposeHandBakeForEmbeddedHarness(
         family: "hand_bake",
         bake: { ...request, productName: level.productName },
       };
+    },
+  });
+}
+
+/**
+ * Plan 110 phase 2: the close of the shop's day that the person who asked
+ * confirms. The card keeps the open day that this read finds: its date, its
+ * currency and the cash that the drawer should hold. A sale or a refund
+ * before the confirmation refuses the card, and nothing closes.
+ */
+function proposeShopDayCloseForEmbeddedHarness(
+  turn: ToolTurnContext,
+  stageConfigurationDraft: StageConfigurationDraft,
+  request: ShopDayCloseProposeRequest,
+): Promise<unknown> {
+  const refuse = (message: string): ToolRequestError =>
+    new ToolRequestError(`${message} Nothing was staged.`);
+  return stageBakeCard(turn, stageConfigurationDraft, {
+    label: "shop day close proposal",
+    may: mayDecideBakes,
+    refusal:
+      "Only an operator, an admin or the owner closes the day, and the person who asked cannot. Nothing changed. Tell the person.",
+    command: async (member) => {
+      const view = await readShopDayView({
+        env: turn.env,
+        scope: turn.execution.scope,
+        actor: member.userId,
+      });
+      if (!view.ok) throw refuse(view.error.message);
+      const day = view.value;
+      if (day.state === "closed")
+        throw refuse(
+          "The shop closed this day already. Read it with shop_day_read and tell the person.",
+        );
+      if (day.state === "shop_hours_not_set")
+        throw refuse(
+          "The shop has no opening hours, so its day has no date. Tell the person to set the hours on the Hours & roster page first.",
+        );
+      if (day.state === "not_connected")
+        throw refuse(
+          "The shop has no commerce connection, so it has no sales to close. Tell the person to connect the shop first.",
+        );
+      if (day.firstClose && request.openingFloatMinor === null)
+        throw refuse(
+          "This is the shop's first close: ask the person for the float that the drawer started with, and give it as openingFloatMinor.",
+        );
+      if (!day.firstClose && request.openingFloatMinor !== null)
+        throw refuse(
+          "The day opens with the float that the last close left: give openingFloatMinor null.",
+        );
+      const close: ShopDayCloseDraft = {
+        countedCashMinor: request.countedCashMinor,
+        cashPaidOutMinor: request.cashPaidOutMinor,
+        nextFloatMinor: request.nextFloatMinor,
+        ...(request.openingFloatMinor === null
+          ? {}
+          : { openingFloatMinor: request.openingFloatMinor }),
+        expectedBeforePaidOutMinor: day.expectedBeforePaidOutMinor,
+        businessDate: day.summary.businessDate,
+        currency: day.summary.currency,
+      };
+      return { family: "shop_day_close", close };
     },
   });
 }

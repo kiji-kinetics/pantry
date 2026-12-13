@@ -28,6 +28,7 @@ export {
   handBakeProposal,
   sellOutReportRead,
 } from "./bakes";
+export { shopDayClosePropose, shopDayRead } from "./shop-day";
 export { kitchenScheduleRun } from "./schedule-run";
 export { kitchenPhysicsVerify } from "./physics-verify";
 export {

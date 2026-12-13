@@ -19,6 +19,8 @@ import {
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import { readSellOutBoard } from "../../bakes/sell-outs";
 import { readBakePlan } from "../../bakes/plan-commands";
+import { mayDecideBakes } from "../../bakes/rules";
+import { readShopDayView } from "../../bakes/shop-day";
 
 /**
  * Plan 24 S1: the Bakes page for the Portal chat agent. The read admits the
@@ -89,6 +91,36 @@ export function readSellOutsForEmbeddedHarness(
         );
       const { ok: _ok, ...value } = board.value;
       return value;
+    },
+  });
+}
+
+/**
+ * Plan 110 phase 2: the shop's day, as the Close the day sheet shows it,
+ * through the same member boundary as the board. An operator, an admin or the
+ * owner reads it, as on the sheet; the engine records the person who asked.
+ */
+export function readShopDayForEmbeddedHarness(
+  context: SessionToolContext,
+): Promise<unknown> {
+  const { scope } = context.execution;
+  return readMemberRecord(context, {
+    source: "bake_board",
+    recordId: "shop-day",
+    mayRead: (member) => mayDecideBakes(member.role),
+    refusal: () =>
+      new BakeRequestError(
+        "Only an operator, an admin or the owner reads the shop's day, and the person who asked cannot. Nothing was read. Tell the person.",
+      ),
+    read: async (member) => {
+      const view = await readShopDayView({
+        env: context.env,
+        scope,
+        actor: member.userId,
+      });
+      if (!view.ok)
+        throw new BakeRequestError(`${view.error.message} Nothing was read.`);
+      return view.value;
     },
   });
 }

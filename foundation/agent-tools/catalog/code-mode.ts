@@ -299,6 +299,8 @@ function capabilityFromResourceScope(
     case CAPABILITY_KEYS.booksSettingsChange:
     case CAPABILITY_KEYS.rosterRead:
     case CAPABILITY_KEYS.rosterSave:
+    case CAPABILITY_KEYS.shopDayRead:
+    case CAPABILITY_KEYS.shopDayClose:
     case CAPABILITY_KEYS.kitchenScenarioRead:
     case CAPABILITY_KEYS.kitchenProductWorkflowEdit:
     case CAPABILITY_KEYS.kitchenScenarioRun:

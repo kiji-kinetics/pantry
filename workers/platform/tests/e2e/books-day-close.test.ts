@@ -14,6 +14,16 @@
 // its counter: Books does not post a sale at 0%, so the day waits as a row
 // with its reason; the owner confirms it with the account they choose. The
 // artifact is `output/plan-110/books-day-close.json`.
+//
+// The second journey closes a day through the chat agent (slice 3b). The
+// owner asks: the agent reads the day and stages a card with the owner's
+// count, and nothing closes. A viewer cannot confirm the card. The barista's
+// own card waits while a customer pays in cash, so its confirmation is
+// refused and the day stays open; the barista's fresh card closes the day,
+// and the books post it. A card for a closed day is refused and staged
+// nothing. The model answers from a script and only chooses the tool call;
+// product code reads the day, stages the card and closes the day. The
+// artifact is `output/plan-110/books-day-close-agent.json`.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
@@ -28,6 +38,7 @@ import {
   type BooksDayCloseQueueMessage,
 } from "@kiji-kinetics/area-books-contract/server/day-close-queue";
 import { receiveClosedDay } from "@kiji-kinetics/area-books/server/day-close";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { parseOrganisationId, parseRequestId } from "@kiji-kinetics/kernel/ids";
 import { ledgerLocalDate } from "@kiji-kinetics/ledger-contracts";
 import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
@@ -35,18 +46,28 @@ import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import { parseShopDayView } from "@kiji-kinetics/kitchen-control-api";
 
 import { writeArtifact } from "./bake-support";
-import { books, month, view } from "./books-support";
+import { books, month, toolValue, view } from "./books-support";
 import { required } from "./cafe-order-support";
+import { draftAction, onlyDraft } from "./chat-journey-support";
 import { drainCommerceFeed } from "./commerce-support";
-import { send } from "./device-fleet-support";
+import { controlBase, send } from "./device-fleet-support";
 import {
   COOKIE_ENTRY,
   DRINK_ENTRY,
+  openRegisterCounter,
   portalCounterTransports,
   publishCashCounter,
+  registerObservation,
   sellForCash,
   setupRegisterShop,
 } from "./counter-register-support";
+import { installMemoryFixture, joinMember } from "./memory-support";
+import { fixtureDatabase } from "./organisation-database";
+import {
+  installScriptedModel,
+  lastScriptedOutput,
+  scriptedChat,
+} from "./scripted-agent-support";
 
 const OPEN = { closed: false, opensAtMinute: 0, closesAtMinute: 1440 };
 const HOURS = {
@@ -385,6 +406,271 @@ it(
   },
 );
 
+it(
+  "the chat agent reads the day and proposes its close on a card: a viewer cannot confirm it, a sale since the card refuses it, and a fresh card closes the day that the books post",
+  { timeout: 300_000 },
+  async (): Promise<void> => {
+    // 1. A café with its books and its hours sells a cookie for cash.
+    const fixture = await installMemoryFixture();
+    const { organisationId, author: owner, viewer } = fixture;
+    const barista = await joinMember(
+      organisationId,
+      "dayagent-barista",
+      "operator",
+    );
+    const { merchantId, locationId } = await openRegisterCounter(
+      "dayagent",
+      organisationId,
+      owner.userId,
+    );
+    await required(adminClient().setShopHours(merchantId, { hours: HOURS }));
+    const shop = {
+      organisationId,
+      base: controlBase(organisationId),
+      owner,
+      staff: barista,
+    };
+    await setUpBooks(shop);
+    await sellForCash(barista.session, organisationId, locationId, [
+      COOKIE_ENTRY,
+    ]);
+
+    // 2. The owner asks. The agent reads the day as the sheet shows it.
+    const read = installScriptedModel({
+      READDAY: {
+        tool: "shop_day_read",
+        args: {},
+        ask: ["cafe.shop_day.read"],
+      },
+    });
+    await scriptedChat(fixture, owner, "READDAY");
+    const agentDay = parseShopDayView(
+      toolValue(lastScriptedOutput(read, "READDAY")),
+    );
+    const seen = await openDay(shop);
+    // The same day as the sheet; the window ends at each read.
+    expect(agentDay).toMatchObject({
+      state: "open",
+      expectedBeforePaidOutMinor: seen.expectedBeforePaidOutMinor,
+      firstClose: seen.firstClose,
+      summary: {
+        businessDate: seen.summary.businessDate,
+        sales: seen.summary.sales,
+        tenders: seen.summary.tenders,
+        cash: seen.summary.cash,
+      },
+    });
+    if (agentDay.state !== "open") throw new Error("The day is not open");
+    expect(agentDay.firstClose).toBe(true);
+
+    // The agent proposes the close with the owner's count: a float of
+    // ¥1,000, ¥500 paid out for milk, ¥300 for tomorrow, and ¥630 over.
+    const openingFloat = 1_000;
+    const paidOut = 500;
+    const expectedSeen =
+      openingFloat + agentDay.expectedBeforePaidOutMinor - paidOut;
+    const count = (counted: number) => ({
+      countedCashMinor: counted,
+      cashPaidOutMinor: paidOut,
+      nextFloatMinor: 300,
+      openingFloatMinor: openingFloat,
+    });
+    const proposals = installScriptedModel({
+      CLOSEOWNER: {
+        tool: "shop_day_close_propose",
+        args: count(expectedSeen + 630),
+        ask: ["cafe.shop_day.close"],
+      },
+      CLOSESTALE: {
+        tool: "shop_day_close_propose",
+        args: count(expectedSeen - 570),
+        ask: ["cafe.shop_day.close"],
+      },
+    });
+    const ownerChat = await scriptedChat(fixture, owner, "CLOSEOWNER");
+    expect(lastScriptedOutput(proposals, "CLOSEOWNER")).toContain(
+      "configuration_drafted",
+    );
+    const yen = (amount: number) => `¥${amount.toLocaleString("en")}`;
+    const ownerCard = await onlyDraft(fixture, owner, ownerChat);
+    expect(ownerCard).toMatchObject({
+      state: "pending",
+      actionLabel: "Close the day",
+      staffMayConfirm: true,
+    });
+    expect(ownerCard.summary).toContain(
+      `Counted cash ${yen(expectedSeen + 630)}`,
+    );
+    expect(ownerCard.summary).toContain(`cash paid out ${yen(paidOut)}`);
+    expect(ownerCard.summary).toContain(`float for tomorrow ${yen(300)}`);
+    expect(ownerCard.summary).toContain(
+      `The drawer should hold ${yen(expectedSeen)}: ¥630 over.`,
+    );
+    expect((await openDay(shop)).state).toBe("open");
+
+    // 3. A viewer cannot confirm the card; the day stays open.
+    const byViewer = await draftAction(
+      fixture,
+      viewer,
+      ownerChat,
+      ownerCard,
+      "confirm",
+    );
+    expect(byViewer.status).not.toBe(200);
+    expect((await openDay(shop)).state).toBe("open");
+
+    // 4. The barista asks for a card with their count, then a customer
+    //    pays a milk tea in cash. The card's expected cash no longer holds:
+    //    the confirmation is refused, the card settles as refused and the
+    //    day stays open.
+    //    A barista chats from the Register page, and the owner gives the
+    //    operators the capability of the close.
+    await grantOperatorsTheClose(organisationId);
+    const register = registerObservation("Empty");
+    const staleChat = await scriptedChat(
+      fixture,
+      barista,
+      "CLOSESTALE",
+      register,
+    );
+    const staleCard = await onlyDraft(fixture, barista, staleChat);
+    expect(staleCard.summary).toContain(": ¥570 short.");
+    await sellForCash(barista.session, organisationId, locationId, [
+      DRINK_ENTRY,
+    ]);
+    const stale = await draftAction(
+      fixture,
+      barista,
+      staleChat,
+      staleCard,
+      "confirm",
+    );
+    expect(stale.status).toBe(409);
+    const staleBody: unknown = await stale.json();
+    expect(staleBody).toMatchObject({ error: "shop_day_changed" });
+    expect(await onlyDraft(fixture, barista, staleChat)).toMatchObject({
+      state: "settled",
+      receiptCode: "shop_day_changed",
+    });
+    const after = await openDay(shop);
+    expect(after.expectedBeforePaidOutMinor).toBeGreaterThan(
+      agentDay.expectedBeforePaidOutMinor,
+    );
+
+    // 5. The barista counts again. The fresh card has the new figure, and
+    //    its confirmation closes the day with the count that matches.
+    const expectedNow =
+      openingFloat + after.expectedBeforePaidOutMinor - paidOut;
+    const fresh = installScriptedModel({
+      CLOSEFRESH: {
+        tool: "shop_day_close_propose",
+        args: count(expectedNow),
+        ask: ["cafe.shop_day.close"],
+      },
+    });
+    const freshChat = await scriptedChat(
+      fixture,
+      barista,
+      "CLOSEFRESH",
+      register,
+    );
+    expect(lastScriptedOutput(fresh, "CLOSEFRESH")).toContain(
+      "configuration_drafted",
+    );
+    const freshCard = await onlyDraft(fixture, barista, freshChat);
+    expect(freshCard.summary).toContain(
+      `The drawer should hold ${yen(expectedNow)}: matches.`,
+    );
+    const confirmed = await draftAction(
+      fixture,
+      barista,
+      freshChat,
+      freshCard,
+      "confirm",
+    );
+    expect(confirmed.status, await confirmed.clone().text()).toBe(200);
+    expect(await confirmed.json()).toMatchObject({
+      draft: { state: "settled", receiptCode: "accepted" },
+    });
+    const closedRead = await sheet(shop, barista, "GET");
+    const close = closedDay(closedRead.body);
+    expect(close.openingFloat).toEqual(jpy(openingFloat));
+    expect(close.cashPaidOut).toEqual(jpy(paidOut));
+    expect(close.expectedCash).toEqual(jpy(expectedNow));
+    expect(close.countedCash).toEqual(jpy(expectedNow));
+    expect(close.difference.amountMinor).toBe(0);
+    expect(close.nextFloat).toEqual(jpy(300));
+
+    // 6. A card for the closed day is refused and stages nothing.
+    const again = installScriptedModel({
+      CLOSEAGAIN: {
+        tool: "shop_day_close_propose",
+        args: count(expectedNow),
+        ask: ["cafe.shop_day.close"],
+      },
+    });
+    await scriptedChat(fixture, owner, "CLOSEAGAIN");
+    const refusedAgain = lastScriptedOutput(again, "CLOSEAGAIN");
+    expect(refusedAgain).toContain("The shop closed this day already.");
+    expect(refusedAgain).not.toContain("configuration_drafted");
+
+    // 7. The feed drain puts the close on the queue; the books post it.
+    expect((await drainCommerceFeed(organisationId)).kind).toBe("drained");
+    const entry = await postedDay(shop, close);
+    expect(entry.bookDate).toBe(close.businessDate);
+
+    await writeArtifact("plan-110/books-day-close-agent.json", {
+      journey: "books-day-close",
+      agentRead: {
+        businessDate: agentDay.summary.businessDate,
+        expectedBeforePaidOutMinor: agentDay.expectedBeforePaidOutMinor,
+        firstClose: agentDay.firstClose,
+      },
+      ownerCard: {
+        summary: ownerCard.summary,
+        actionLabel: ownerCard.actionLabel,
+      },
+      viewerConfirm: byViewer.status,
+      staleCard: { summary: staleCard.summary, confirm: staleBody },
+      freshCard: { summary: freshCard.summary, confirm: confirmed.status },
+      close: {
+        businessDate: close.businessDate,
+        expected: close.expectedCash.amountMinor,
+        counted: close.countedCash.amountMinor,
+        difference: close.difference.amountMinor,
+        nextFloat: close.nextFloat.amountMinor,
+      },
+      closedDayCard: refusedAgain.slice(0, 300),
+      entry: { source: entry.source, bookDate: entry.bookDate },
+    });
+  },
+);
+
+/** The capability of the close for each operator, as the owner grants it. */
+async function grantOperatorsTheClose(
+  organisationId: Shop["organisationId"],
+): Promise<void> {
+  const granted = await createAccessGrant({
+    db: fixtureDatabase(),
+    organisationId,
+    grantId: `grant_dayclose_${crypto.randomUUID().replaceAll("-", "")}`,
+    subject: { kind: "organisation_role", role: "operator" },
+    target: {
+      kind: "platform_capability",
+      capabilityId: "cafe.shop_day.close",
+      capabilityVersion: 1,
+    },
+    provenance: {
+      kind: "baseline",
+      profile: "read_and_propose",
+      profileVersion: 1,
+      materializationReceiptId: `receipt_dayclose_${organisationId}`,
+    },
+    now: Date.now(),
+  });
+  if (!granted.ok) throw new Error(`The grant failed: ${granted.error.code}`);
+}
+
 function adminClient(): CommerceAdminClient {
   return new CommerceAdminClient({
     baseUrl: "http://commerce.test",
@@ -393,7 +679,9 @@ function adminClient(): CommerceAdminClient {
   });
 }
 
-async function setUpBooks(shop: Shop): Promise<void> {
+async function setUpBooks(
+  shop: Pick<Shop, "organisationId" | "owner">,
+): Promise<void> {
   const today = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo");
   const setUp = await books(shop, shop.owner, "POST", "/setup", {
     form: "company",
@@ -433,7 +721,7 @@ async function noTaxCounter(
 
 /** The Close the day sheet's read (no body) or close, as the Portal sends it. */
 function sheet(
-  shop: Shop,
+  shop: Pick<Shop, "base">,
   person: Shop["staff"],
   method: "GET" | "POST",
   body?: unknown,
@@ -451,7 +739,7 @@ function sheet(
 }
 
 /** The open day as the operator's sheet reads it. */
-async function openDay(shop: Shop) {
+async function openDay(shop: Pick<Shop, "base" | "staff">) {
   const read = await sheet(shop, shop.staff, "GET");
   expect(read.status, JSON.stringify(read.body)).toBe(200);
   const day = parseShopDayView(read.body);
@@ -539,7 +827,7 @@ function dayEntries(
 
 /** The entry of the day, once the queue consumer has posted it. */
 async function postedDay(
-  shop: Shop,
+  shop: Pick<Shop, "organisationId" | "owner">,
   close: CommerceShopDayCloseV1,
 ): Promise<LedgerEntry> {
   let found: LedgerEntry | undefined;

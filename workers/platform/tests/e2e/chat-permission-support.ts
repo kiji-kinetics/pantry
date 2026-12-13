@@ -1,5 +1,8 @@
 import { expect } from "vitest";
-import type { ConversationId } from "@kiji-kinetics/control-api";
+import type {
+  ConversationId,
+  SurfaceObservationV2,
+} from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
 import {
@@ -9,7 +12,10 @@ import {
   type Member,
 } from "./memory-support";
 
-/** Sends a message in the Portal chat, and expects the chat to take it. */
+/**
+ * Sends a message in the Portal chat, and expects the chat to take it. With
+ * an observation, the message carries that page of the person's browser.
+ */
 export async function ask(
   person: Member,
   chatPath: string,
@@ -17,6 +23,7 @@ export async function ask(
   model: string,
   text: string,
   label: string,
+  observation?: SurfaceObservationV2,
 ): Promise<void> {
   const started = await post(person, chatPath, {
     kind: "message",
@@ -24,7 +31,18 @@ export async function ask(
     requestId: `request_${conversationId}_${label}`,
     model,
     text,
-    browserContext: { kind: "unavailable" },
+    ...(observation === undefined
+      ? { browserContext: { kind: "unavailable" } }
+      : {
+          browserContext: {
+            kind: "available",
+            binding: {
+              browserInstanceId: observation.instance?.browserInstanceId,
+              conversationId,
+            },
+          },
+          surfaceObservation: observation,
+        }),
   });
   expect(started.status, await started.clone().text()).toBe(200);
 }

@@ -170,6 +170,8 @@ import {
 import { booksChanged } from "@kiji-kinetics/area-books/server/actors/books-collaboration-rooms";
 import { booksWasteList } from "@kiji-kinetics/area-books/server/waste-list";
 import { readKitchenWasteList } from "@kiji-kinetics/area-kitchen/server/waste-list";
+import { shopDayClose } from "@kiji-kinetics/area-kitchen-contract/server/shop-day-close";
+import { closeShopDayFromSheet } from "@kiji-kinetics/area-kitchen/server/bakes/shop-day";
 import { booksDayCloseIntake } from "@kiji-kinetics/area-books-contract/server/day-close-queue";
 import {
   booksShopDayClose,
@@ -587,6 +589,29 @@ booksEntries.register({
     return set.ok
       ? { ok: true, value: true }
       : { ok: false, error: set.error.code };
+  },
+});
+
+// A confirmed card of the chat agent closes the shop's day as the Close the
+// day sheet does (Plan 110 phase 2).
+shopDayClose.register({
+  closeFromCard: async ({
+    env,
+    database,
+    organisationId,
+    actor,
+    draft: { businessDate, currency: _currency, ...input },
+    idempotencyKey,
+  }) => {
+    const closed = await closeShopDayFromSheet(
+      { env, scope: { database, organisationId }, actor },
+      input,
+      idempotencyKey,
+      businessDate,
+    );
+    return closed.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: closed.error.code };
   },
 });
 

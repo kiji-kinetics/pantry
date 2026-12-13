@@ -86,3 +86,21 @@ export function parseShopDayCloseInput(
   const result = decodeCloseInput(value);
   return result.ok ? result.value : null;
 }
+
+/**
+ * The cash that the drawer should hold at the count, as the engine computes
+ * it: the expected cash before the cash paid out, plus the opening float of
+ * a first close, less the cash paid from the drawer.
+ */
+export function expectedCountMinor(
+  input: Pick<
+    ShopDayCloseInput,
+    "expectedBeforePaidOutMinor" | "openingFloatMinor" | "cashPaidOutMinor"
+  >,
+): number {
+  return (
+    input.expectedBeforePaidOutMinor +
+    (input.openingFloatMinor ?? 0) -
+    input.cashPaidOutMinor
+  );
+}

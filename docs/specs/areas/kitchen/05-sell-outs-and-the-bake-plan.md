@@ -256,6 +256,30 @@ sell-out.
   card names the weekday. Capability `kitchen.bake.propose`.
 - `sell_out_ask_record` (Café family), above.
 - A dismissal has no tool.
+- `shop_day_read` (Kitchen family, `agent-tools/kitchen/shop-day.ts`): the
+  `ShopDayView` of the Close the day sheet, for an operator or above, through the
+  member boundary of the board. Capability `cafe.shop_day.read` (risk read).
+- `shop_day_close_propose` (Kitchen family): stages the card family `shop_day_close`
+  with the counted cash, the cash paid out, the next float and, on the first close
+  only, the opening float. The tool reads the open day itself, and the card keeps its
+  `expectedBeforePaidOutMinor`, `businessDate` and `currency`. A closed day, a shop
+  with no hours or no connection, a missing float on the first close and a float on a
+  later close are refused with a sentence and stage nothing. The description says "Do
+  not guess a count: ask the person." Capability `cafe.shop_day.close` (risk
+  propose).
+- The card `shop_day_close` is work of the day (`isStaffDraft`): the operator, the
+  admin or the owner who asked confirms it; a viewer cannot. Its text (Slack and
+  Portal) is "Close the day" and a summary with the date, the counted cash, the cash
+  paid out, the float for tomorrow, the expected cash and the difference ("¥630
+  over", "¥570 short" or "matches"). The confirmation calls `closeShopDayFromSheet`
+  through the port `shopDayClose` of the Kitchen contract
+  (`contract/server/shop-day-close.ts`), with the date of the card and the key
+  `shop_day_card_` and the SHA-256 of the draft's mutation; the engine records the
+  person who confirms. A sale or a refund since the card, or another open date,
+  settles the card as refused (`shop_day_changed`), and nothing closes. While
+  Commerce does not answer, the card stays claimed, and the next confirmation
+  finishes it under the same key. Proof: the second journey of
+  `books-day-close.test.ts` (artifact `output/plan-110/books-day-close-agent.json`).
 
 ## Rules and limits
 
@@ -266,8 +290,11 @@ sell-out.
 - A busy shop writes about 5 period rows and 20 ask rows a day.
 - Every member reads the yen columns, as every member reads Costs & margins.
 - Product names come from people; the tools say so to the agent.
-- No capability is new: the plan reads with `kitchen.bake.read`, and Accept takes the
-  role that sets a level.
+- No capability of the plan is new: the plan reads with `kitchen.bake.read`, and
+  Accept takes the role that sets a level. The day close adds `cafe.shop_day.read`
+  and `cafe.shop_day.close` (Plan 110 phase 2).
+- A card of the day close writes the rows of a card; its read and its tools add no
+  cron, alarm, poll or queue.
 
 ## Open work
 

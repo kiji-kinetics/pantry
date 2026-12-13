@@ -145,6 +145,12 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Propose a change of a setting of the books": "帳簿の設定の変更を提案する",
   "Propose a change of a setting of the books, as on the Books page, such as the amount under which a receipt posts by itself. An admin or the owner confirms it on a card.":
     "「帳簿」のページと同じように、帳簿の設定の変更を提案します。たとえば、領収書が自動で記帳される金額の上限です。管理者またはオーナーがカードで確定します。",
+  "Read the shop's day": "ショップの1日を読む",
+  "Read the day of the shop that is open now, as on the Close the day sheet: the sales by channel and tax rate, the refunds, the payments, the cash that the drawer should hold, and the close when the shop closed the day. Only for an operator, an admin or the owner.":
+    "「閉店処理」のシートと同じように、いま開いているショップの1日を読みます。チャネルと税率ごとの売上、返金、支払い方法、レジにあるはずの現金、そしてショップがその日を閉めたときはその閉店処理です。オペレーター、管理者、オーナーだけが使えます。",
+  "Propose the close of the day": "閉店処理を提案する",
+  "Propose the close of the shop's day with the cash that the person counted, on a card that a person confirms. An operator, an admin or the owner who asked confirms it; then the day closes, as on the Close the day sheet.":
+    "依頼した人が数えた現金で、ショップの1日の閉店処理をカードで提案します。依頼したオペレーター、管理者、オーナーが確定すると、「閉店処理」のシートと同じようにその日が閉じます。",
   "Read the staff roster": "スタッフのシフトを読む",
   "Read the people of the shop, their shifts in a week and the times when the shop is open and nobody works, as on the Hours & roster page. Only for an operator, an admin or the owner.":
     "「営業時間とシフト」のページと同じように、ショップの人、1週間のシフト、ショップが開いているのに誰も働いていない時間を読みます。オペレーター、管理者、オーナーだけが使えます。",

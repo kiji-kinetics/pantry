@@ -25,6 +25,12 @@ import {
   type WorkflowChangeCommand,
 } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 import { deviceCommands } from "@kiji-kinetics/area-devices-contract/server/device-commands";
+import {
+  isShopDayCloseRefusal,
+  parseShopDayCloseDraft,
+  shopDayClose,
+  type ShopDayCloseDraft,
+} from "@kiji-kinetics/area-kitchen-contract/server/shop-day-close";
 import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import {
   booksEntries,
@@ -606,6 +612,19 @@ async function applyClaimedDraft(
       boundary,
     );
   }
+  if (stored.command.family === "shop_day_close") {
+    return applyClaimedShopDayClose(
+      env,
+      execution.value,
+      organisationId,
+      stored,
+      stored.command.close,
+      actorRole,
+      now,
+      scope,
+      boundary,
+    );
+  }
   if (stored.command.family === "shop_hours") {
     return applyClaimedShopHours(
       env,
@@ -1135,6 +1154,61 @@ async function applyClaimedHandBake(
 }
 
 /**
+ * Closes the shop's day that the chat agent proposed (Plan 110 phase 2)
+ * through the close of the Close the day sheet. The person who asked
+ * confirms; an operator may, as on the sheet, and the engine records them.
+ * The draft's mutation gives the engine's key, so a confirmation again
+ * answers the same close. A sale or a refund since the card refuses it
+ * (`shop_day_changed`), and nothing closes. While nobody knows if the day
+ * closed, the draft stays claimed, and the next confirmation finishes it.
+ */
+async function applyClaimedShopDayClose(
+  env: Env,
+  execution: OrganisationExecutionScope,
+  organisationId: OrganisationId,
+  stored: OperatorConfigurationDraft,
+  close: ShopDayCloseDraft,
+  actorRole: ControlRole,
+  now: number,
+  scope: ControlMutationReceiptScope,
+  boundary: DraftReceiptBoundary,
+): Promise<
+  Result<OperatorDraftReceipt, OperatorDraftError | AgentOperationsError>
+> {
+  if (actorRole === "viewer")
+    return settleClaimedChange(
+      execution,
+      organisationId,
+      stored,
+      { ok: false, error: { code: "bake_role_insufficient" } },
+      now,
+      scope,
+      boundary,
+    );
+  const closed = await shopDayClose.use().closeFromCard({
+    env,
+    database: execution.database,
+    organisationId,
+    actor: stored.actorUserId,
+    draft: close,
+    idempotencyKey: `shop_day_card_${(await sha256Hex(stored.mutationId)).slice(0, 24)}`,
+  });
+  if (!closed.ok && !isShopDayCloseRefusal(closed.error))
+    return { ok: false, error: { code: "commerce_unavailable" } };
+  return settleClaimedChange(
+    execution,
+    organisationId,
+    stored,
+    closed.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: { code: closed.error } },
+    now,
+    scope,
+    boundary,
+  );
+}
+
+/**
  * Applies one confirmed change of the shop hours (Plan 102) through the save
  * of the Hours & roster page, so the order page gets the hours too. The person
  * who asked confirms; an operator may, as on the page.
@@ -1363,9 +1437,11 @@ function draftMutationScope(
                     ? "books.entry.reverse"
                     : stored.command.family === "books_receipt_limit"
                       ? "books.settings.change"
-                      : stored.command.family === "offer_price_allowance"
-                        ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
-                        : `agent.operations.${stored.command.operation.kind}`,
+                      : stored.command.family === "shop_day_close"
+                        ? "kitchen.shop_day.close"
+                        : stored.command.family === "offer_price_allowance"
+                          ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
+                          : `agent.operations.${stored.command.operation.kind}`,
   };
 }
 
@@ -1400,6 +1476,8 @@ function recordedFailure(
   receiptCode: string | null,
 ): AgentOperationsError | OperatorDraftError {
   if (receiptCode !== null && isHandBakeRefusal(receiptCode))
+    return { code: receiptCode };
+  if (receiptCode !== null && isShopDayCloseRefusal(receiptCode))
     return { code: receiptCode };
   switch (receiptCode) {
     case "workflow_revision_conflict":
@@ -1600,6 +1678,15 @@ function parseDraftCommand(
             error: { code: "operator_draft_invalid", field: "change" },
           }
         : { ok: true, value: { family: "books_receipt_limit", change } };
+    }
+    if (body.family === "shop_day_close") {
+      const close = parseShopDayCloseDraft(body.close);
+      return close === null
+        ? {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "close" },
+          }
+        : { ok: true, value: { family: "shop_day_close", close } };
     }
     if (body.family === "shop_hours") {
       const change = parseShopHoursChange(body.change);

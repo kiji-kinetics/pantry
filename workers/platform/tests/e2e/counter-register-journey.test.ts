@@ -28,6 +28,9 @@ import {
   COOKIE_ENTRY,
   DRINK_ENTRY,
   MENU_ID,
+  REGISTER_BROWSER,
+  REGISTER_SESSION,
+  registerObservation,
   OAT_MILK_MOD,
   SQUARE_SANDBOX_APPROVING_DEVICE,
   connectSquareSandbox,
@@ -79,38 +82,6 @@ it(
   { timeout: 180_000 },
   gmoSteraLanGatewayEndToEndJourney,
 );
-
-const REGISTER_BROWSER = "browser-register-operator";
-const REGISTER_SESSION = "register-session-1";
-
-/** Café › Register as the operator's browser sends it with a message. */
-function registerObservation(basket: string): SurfaceObservationV2 {
-  return {
-    kind: "surface-observation",
-    schemaVersion: 2,
-    surface: REGISTER_SURFACE,
-    area: "cafe",
-    instance: {
-      browserInstanceId: REGISTER_BROWSER,
-      surfaceSessionId: REGISTER_SESSION,
-      epoch: 0,
-    },
-    title: "Register",
-    path: "/portal/shop/cafe/register",
-    record: null,
-    capturedAt: Date.now(),
-    view: [
-      {
-        title: "Current basket",
-        facts: [{ label: "Lines", value: basket }],
-        table: null,
-      },
-    ],
-    state: null,
-    commands: [...REGISTER_VIEW_COMMANDS],
-    sources: [],
-  };
-}
 
 /**
  * Plan 90 D9: a barista at the counter asks the Portal chat to stage an

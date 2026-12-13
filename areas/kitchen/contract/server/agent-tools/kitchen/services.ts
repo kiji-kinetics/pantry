@@ -356,6 +356,22 @@ type HandBakeProposeTool = (
   request: HandBakeProposeRequest,
 ) => Promise<unknown>;
 
+/**
+ * Plan 110 phase 2: the close of the shop's day as the agent proposes it, in
+ * the minor unit of the day's currency. `openingFloatMinor` is the float that
+ * the drawer started with, only on the shop's first close; else null.
+ */
+export type ShopDayCloseProposeRequest = Readonly<{
+  countedCashMinor: number;
+  cashPaidOutMinor: number;
+  nextFloatMinor: number;
+  openingFloatMinor: number | null;
+}>;
+type ShopDayReadTool = () => Promise<unknown>;
+type ShopDayCloseProposeTool = (
+  request: ShopDayCloseProposeRequest,
+) => Promise<unknown>;
+
 /** Plan 24 S4: one proposal's bake run, for its read or a pause request. */
 export type BakeRunRequest = Readonly<{ proposalId: string }>;
 type BakeRunReadTool = (request: BakeRunRequest) => Promise<unknown>;
@@ -516,6 +532,8 @@ export type KitchenToolServices = {
   readonly proposeBake: BakeProposeTool;
   readonly proposeBakeStockLevel: BakeStockLevelProposeTool;
   readonly proposeHandBake: HandBakeProposeTool;
+  readonly readShopDay: ShopDayReadTool;
+  readonly proposeShopDayClose: ShopDayCloseProposeTool;
   readonly readBakeRun: BakeRunReadTool;
   readonly pauseBakeRun: BakeRunPauseTool;
   readonly runKitchenSchedule?: KitchenScheduleRunTool;

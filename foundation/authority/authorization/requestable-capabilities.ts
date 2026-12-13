@@ -53,6 +53,8 @@ export const PERMISSION_REQUESTABLE = [
   CAPABILITY_KEYS.booksSettingsChange,
   CAPABILITY_KEYS.rosterRead,
   CAPABILITY_KEYS.rosterSave,
+  CAPABILITY_KEYS.shopDayRead,
+  CAPABILITY_KEYS.shopDayClose,
   CAPABILITY_KEYS.kitchenScenarioRead,
   CAPABILITY_KEYS.kitchenProductWorkflowEdit,
   CAPABILITY_KEYS.kitchenScenarioRun,

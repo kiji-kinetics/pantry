@@ -286,6 +286,8 @@ export type HarnessCapabilityName =
   | typeof CAPABILITY_KEYS.booksSettingsChange
   | typeof CAPABILITY_KEYS.rosterRead
   | typeof CAPABILITY_KEYS.rosterSave
+  | typeof CAPABILITY_KEYS.shopDayRead
+  | typeof CAPABILITY_KEYS.shopDayClose
   | typeof CAPABILITY_KEYS.kitchenScenarioRead
   | typeof CAPABILITY_KEYS.kitchenProductWorkflowEdit
   | typeof CAPABILITY_KEYS.kitchenScenarioRun

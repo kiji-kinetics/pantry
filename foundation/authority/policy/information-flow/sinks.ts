@@ -367,6 +367,9 @@ export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.organisationLogoChange,
   // A shift is a record of the roster, which only members read.
   CAPABILITY_KEYS.rosterSave,
+  // The close of the day goes to the shop's own commerce engine and books;
+  // the person who asked confirms the card.
+  CAPABILITY_KEYS.shopDayClose,
   // The books stay in the Organisation's own ledger (Plan 110); an admin or
   // the owner confirms the reversal on its card, and a staged expense on the
   // Books page. Private content of the turn stays out of the books.

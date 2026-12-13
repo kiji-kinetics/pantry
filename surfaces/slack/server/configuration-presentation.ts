@@ -1,8 +1,10 @@
-import type {
-  BakeStockLevelInput,
-  HandBakeDraft,
+import {
+  expectedCountMinor,
+  type BakeStockLevelInput,
+  type HandBakeDraft,
 } from "@kiji-kinetics/kitchen-control-api";
 import type { WorkflowChangeCommand } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
+import type { ShopDayCloseDraft } from "@kiji-kinetics/area-kitchen-contract/server/shop-day-close";
 import type {
   AgentOperationInput,
   AgentOperationsSnapshot,
@@ -69,6 +71,8 @@ export function presentConfigurationCommand(
     return presentLedgerReversal(draft.reversal);
   if (draft.family === "books_receipt_limit")
     return presentReceiptLimit(draft.change);
+  if (draft.family === "shop_day_close")
+    return presentShopDayClose(draft.close);
   return draft.family === "offer_price_allowance"
     ? presentOfferPriceAllowance(draft.allowance)
     : presentAgentOperation(draft.operation);
@@ -112,6 +116,47 @@ function presentReceiptLimit(
         : "A receipt from a shop of earlier entries posts by itself under the limit, when the member said who paid. Each other receipt waits on the Books page.",
     portalSection: "overview",
   };
+}
+
+/**
+ * The close of the shop's day: the cash that the person counted against the
+ * cash that the drawer should hold, as the Close the day sheet shows it.
+ */
+function presentShopDayClose(
+  close: ShopDayCloseDraft,
+): ConfigurationCommandPresentation {
+  const money = (minor: number) => moneyText(minor, close.currency);
+  const expected = expectedCountMinor(close);
+  const difference = close.countedCashMinor - expected;
+  const opening =
+    close.openingFloatMinor === undefined
+      ? ""
+      : `The drawer started with a float of ${money(close.openingFloatMinor)}. `;
+  return {
+    summary:
+      `Close the day of ${shopDateText(close.businessDate)}. ${opening}` +
+      `Counted cash ${money(close.countedCashMinor)}, cash paid out ${money(close.cashPaidOutMinor)}, float for tomorrow ${money(close.nextFloatMinor)}. ` +
+      `The drawer should hold ${money(expected)}: ${
+        difference === 0
+          ? "matches"
+          : `${money(Math.abs(difference))} ${difference > 0 ? "over" : "short"}`
+      }.`,
+    actionLabel: "Close the day",
+    consequence:
+      "The day closes one time, and the books post it. A sale or a refund since this card refuses it, and nothing closes: count again.",
+    portalSection: "overview",
+  };
+}
+
+/** A minor-unit amount in English with the currency's symbol: "¥630". */
+function moneyText(minor: number, currency: string): string {
+  try {
+    const format = new Intl.NumberFormat("en", { style: "currency", currency });
+    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
+    return format.format(minor / 10 ** digits);
+  } catch {
+    return `${minor.toLocaleString("en")} ${currency}`;
+  }
 }
 
 /** A stock level names the product that Commerce counts and the admin's values. */

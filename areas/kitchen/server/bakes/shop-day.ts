@@ -11,33 +11,24 @@ import type {
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import { BAKE_TEXTS } from "@kiji-kinetics/control-api/texts/bakes";
-import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
   ShopDayCloseInput,
   ShopDayView,
 } from "@kiji-kinetics/kitchen-control-api";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type {
+  ShopDayEnv,
+  ShopDayErrorCode,
+} from "@kiji-kinetics/area-kitchen-contract/server/shop-day-close";
 
-export type ShopDayErrorCode =
-  | "shop_day_changed"
-  | "shop_day_float_fixed"
-  | "shop_currency_unknown"
-  | "shop_hours_not_set"
-  | "day_already_closed"
-  | "commerce_not_connected"
-  | "commerce_unavailable";
+export type { ShopDayErrorCode };
 
 /** A refusal with the English sentence; the page shows it in its language. */
 export type ShopDayError = Readonly<{
   code: ShopDayErrorCode;
   message: string;
 }>;
-
-type ShopDayEnv = Pick<
-  Env,
-  "COMMERCE" | "COMMERCE_BASE_URL" | "COMMERCE_SERVICE_TOKEN"
->;
 
 type ShopDayCaller = Readonly<{
   env: ShopDayEnv;
@@ -102,12 +93,14 @@ export async function readShopDayView(
  * The engine's idempotency key comes from the request's key, so a repeat
  * answers the same close. A sale in the moment between the read and the
  * engine's close goes into the closed day; the close keeps the figures that
- * the engine computed.
+ * the engine computed. A card of the chat agent also gives the date of the
+ * day that the person saw: another open day refuses the close in the same way.
  */
 export async function closeShopDayFromSheet(
   caller: ShopDayCaller,
   input: ShopDayCloseInput,
   idempotencyKey: string,
+  businessDate?: string,
 ): Promise<Result<Extract<ShopDayView, { state: "closed" }>, ShopDayError>> {
   const shop = await shopClient(caller);
   if (!shop.ok) return refused(shop.error);
@@ -119,7 +112,8 @@ export async function closeShopDayFromSheet(
     const { day: open } = day.value;
     if (
       open.expectedCashBeforePaidOut.amountMinor !==
-      input.expectedBeforePaidOutMinor
+        input.expectedBeforePaidOutMinor ||
+      (businessDate !== undefined && open.summary.businessDate !== businessDate)
     )
       return refused("shop_day_changed");
     if (input.openingFloatMinor !== undefined && open.newestCloseId !== null)

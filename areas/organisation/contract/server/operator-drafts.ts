@@ -20,6 +20,10 @@ import type {
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import type { WorkflowChangeCommand } from "@kiji-kinetics/area-kitchen-contract/server/workflow-changes";
 import type {
+  ShopDayCloseDraft,
+  ShopDayCloseRefusalCode,
+} from "@kiji-kinetics/area-kitchen-contract/server/shop-day-close";
+import type {
   JevDraftCommand,
   JevDraftRefusal,
 } from "@kiji-kinetics/area-integrations-contract/server/jev-draft";
@@ -96,7 +100,9 @@ export type OperatorDraftCommand =
       reversal: LedgerEntryReverseDraft;
     }>
   /** A new limit under which a receipt posts by itself (Plan 110, D4). */
-  | Readonly<{ family: "books_receipt_limit"; change: BooksReceiptLimitDraft }>;
+  | Readonly<{ family: "books_receipt_limit"; change: BooksReceiptLimitDraft }>
+  /** The close of the shop's day that the chat agent proposed (Plan 110). */
+  | Readonly<{ family: "shop_day_close"; close: ShopDayCloseDraft }>;
 
 /**
  * The draft is work of the day, so an operator confirms it. Each other draft
@@ -106,7 +112,8 @@ export function isStaffDraft(command: OperatorDraftCommand): boolean {
   return (
     command.family === "device_command" ||
     command.family === "hand_bake" ||
-    command.family === "shop_hours"
+    command.family === "shop_hours" ||
+    command.family === "shop_day_close"
   );
 }
 
@@ -161,7 +168,14 @@ export type OperatorDraftError =
    * A reversal under another key came first, after the card was written:
    * the entry that the person saw is reversed already.
    */
-  | Readonly<{ code: "ledger_entry_already_reversed" }>;
+  | Readonly<{ code: "ledger_entry_already_reversed" }>
+  /** A close of the day that the Close the day sheet would refuse too. */
+  | Readonly<{ code: ShopDayCloseRefusalCode }>
+  /**
+   * Nobody knows if the day closed. The draft stays claimed, and the next
+   * confirmation finishes it under the same key: the day closes one time.
+   */
+  | Readonly<{ code: "commerce_unavailable" }>;
 
 const HAND_BAKE_REFUSALS = [
   "bake_level_missing",

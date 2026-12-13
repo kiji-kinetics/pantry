@@ -1116,10 +1116,15 @@ Each phase ships alone and is useful alone.
    - Slice 3, the sheet (13 December 2026, same branch, not released): Close the day has
      three flat steps, Leftovers, Cash and Summary (KIT-05). The Bakes page and the
      heading of the Register open it. The demo shop answers the day from its sales.
+   - Slice 3, the agent (13 December 2026, same branch, not released): `shop_day_read`
+     (capability `cafe.shop_day.read`) reads the day, and `shop_day_close_propose`
+     (capability `cafe.shop_day.close`) stages the card `shop_day_close` with the
+     person's count; the operator, admin or owner who asked confirms it, and the close
+     runs through the port `shopDayClose` of the Kitchen contract (KIT-05). The second
+     journey of `books-day-close.test.ts` proves it. The release runs
+     `node scripts/capability-policy-backfill-sql.mjs` for the two capabilities first.
    - Not built yet: the rest of slice 1 (the sales timeline, `sales_read` and Sales
-     today on the shop's day), the agent tools of slice 3 (`shop_day_read` and
-     `shop_day_close_propose`), the list of given-up days, and the rest
-     of slice 5.
+     today on the shop's day), the list of given-up days, and the rest of slice 5.
    - Limits found in the build. A day that the shop never closed is in no entry; the
      month close of phase 7 must find such a day. A close after midnight takes the date
      of the new day. The first close starts from a float of 0, so the cash step of

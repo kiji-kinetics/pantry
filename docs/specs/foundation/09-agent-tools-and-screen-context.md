@@ -20,12 +20,12 @@ answers with a receipt. An observation grants no authority and proves no saved r
   SHA-256 of the definitions of its turn. So a new tool goes at the end of its group.
 - The mailbox agent and the WhatsApp agent have their own registries (INB-01).
 
-| Selection    | A turn offers the tool when                                                    | Tools in the list                                                                     |
-| ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `capability` | The turn holds the capability. The call claims it                              | 105                                                                                   |
-| `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1 |
+| Selection    | A turn offers the tool when                                                    | Tools in the list                                                                                  |
+| ------------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `capability` | The turn holds the capability. The call claims it                              | 105                                                                                                |
+| `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1              |
 | `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `keep_chat`, `pending_decisions_read` |
-| `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                              |
+| `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                                           |
 
 | Effect      | A successful call proves                                            | Result to the harness                     |
 | ----------- | ------------------------------------------------------------------- | ----------------------------------------- |
@@ -174,6 +174,12 @@ approval and the receipt of the person's own action on that page.
   `cafe.roster.save`) adds, changes or removes the shift of one person on one date, as a
   step of a staff page: it checks the role of the person at the call, and it writes a
   receipt. It saves through the save of the page, so a change after the read is refused.
+- `shop_day_read` (capability `cafe.shop_day.read`, the family `kitchen`) answers what
+  the Close the day sheet shows (Plan 110 phase 2), for an operator or higher, under the
+  source label `bake_board`. `shop_day_close_propose` (capability `cafe.shop_day.close`)
+  stages a card with the person's cash count. The person who asked confirms it; an
+  operator may (`isStaffDraft`). The confirmation closes the day through the close of the
+  sheet (KIT-05).
 
 ### The screen observation
 
