@@ -303,13 +303,6 @@
 /* A row that waits for a person (a receipt that somebody added): a warm tint,
    its tag, and its bar of decisions. */
 .books-grid td.books-cell.is-waiting,
-.books-supplier-check {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 13px;
-}
-
 .books-draft.is-waiting {
   background: color-mix(
     in oklch,
@@ -321,6 +314,14 @@
 .books-tag.is-waiting {
   background: var(--pantry-warning-surface);
   color: var(--pantry-warning-text);
+}
+
+/* The check of the supplier of a bill from a mail sender with no link. */
+.books-supplier-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
 }
 
 /* The memo cell with the button of its document. */
@@ -795,11 +796,85 @@
   gap: 8px;
 }
 
+/* The bank and card statements under the checks (Plan 110 phase 7, part 2):
+   the form of an account, the map of a file, the lines of an account and the
+   wages. An account's side holds its holder, its upload and its lines. */
+.books-statements {
+  display: grid;
+  gap: 18px;
+}
+
+.books-statements:empty {
+  display: none;
+}
+
+.books-statement-side {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.books-statement-side > .books-muted {
+  font-size: 13px;
+}
+
+/* A line with no entry under the lines of a statement. */
+.books-statement-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--hairline);
+  font-size: 14px;
+}
+
+.books-statement-line b {
+  font-weight: 500;
+}
+
+.books-statement-fee {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
 /* Whom Sous Chef asked for the receipt of a line, under the line. */
 .books-statement-ask {
   display: block;
   margin-block-start: 2px;
-  font-size: 0.875rem;
+  font-size: 13px;
+}
+
+/* The one-time map of a file's columns, with the first lines of the file. */
+.books-columns {
+  display: grid;
+  gap: 10px;
+}
+
+.books-columns-sample {
+  display: block;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.books-columns-sample th,
+.books-columns-sample td {
+  padding: 4px 10px;
+  border: 1px solid var(--hairline);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.books-columns-sample th {
+  color: var(--pantry-ink-strong);
+  font-weight: 500;
 }
 
 .books-close-title {
@@ -807,6 +882,13 @@
   color: var(--pantry-ink-strong);
   font-size: 15px;
   font-weight: 500;
+}
+
+/* The period line of a statement and the words of the bar are small, under
+   their titles. */
+.books-close-posts > .books-muted,
+.books-closebar .books-muted {
+  font-size: 13px;
 }
 
 .books-closebar {
