@@ -646,15 +646,23 @@ it(
       ],
     ]);
     expect(scanEntry.documentIds).toEqual(scanRow.documentIds);
-    // The credit of 経過措置 on the bill's date: 70% from 1 October 2026 to
-    // 30 September 2028.
+    // The credit of 経過措置 on the bill's date, by the steps of the law (the
+    // 令和8年度 reform): 80% to 30 September 2026, 70% to 30 September 2028,
+    // 50% to 30 September 2030, 30% to 30 September 2031, then none.
+    const lawSteps: readonly (readonly [string, number])[] = [
+      ["2026-09-30", 80],
+      ["2028-09-30", 70],
+      ["2030-09-30", 50],
+      ["2031-09-30", 30],
+    ];
+    const lawRate = lawSteps.find(([until]) => until >= today)?.[1] ?? 0;
     const booksView = await view(fixture, owner);
     if (booksView.state !== "set_up")
       throw new Error("The books are not set up");
     const transitionalRate = booksView.invoiceStates
       .find((state) => state.code === "transitional")
       ?.creditSteps.find((step) => step.until >= today)?.creditPercent;
-    expect(transitionalRate).toBe(70);
+    expect(transitionalRate ?? 0).toBe(lawRate);
     // A delivery after the confirm answers that the bill is in the books.
     gmail.arrive("dairy_again", "dairy_thread_again", {
       attachments: [files.pdf],
