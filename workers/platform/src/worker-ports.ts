@@ -177,13 +177,20 @@ import {
   booksShopDayClose,
   receiveClosedDay,
 } from "@kiji-kinetics/area-books/server/day-close";
-import { readShopDayClose } from "@kiji-kinetics/area-commerce/server/shop-day-closes";
+import {
+  readBankPayoutEntries,
+  readShopDayClose,
+} from "@kiji-kinetics/area-commerce/server/books-reads";
 import {
   correctLedgerEntry,
   reverseLedgerEntry,
   setReceiptPostLimit,
 } from "@kiji-kinetics/area-books/server/books";
 import { adoptOfficeRule } from "@kiji-kinetics/area-books/server/office-rule";
+import {
+  booksBankPayouts,
+  postMonthPayouts,
+} from "@kiji-kinetics/area-books/server/payouts";
 import { readShopHoursAt } from "@kiji-kinetics/area-cafe/server/data/shop-hours";
 import { saveShopHoursChange } from "@kiji-kinetics/area-cafe/server/shop-hours-save";
 import { bakeParts } from "@kiji-kinetics/area-kitchen/server/bakes/parts";
@@ -547,6 +554,10 @@ booksWasteList.register(readKitchenWasteList);
 booksDayCloseIntake.register({ postClosedDay: receiveClosedDay });
 booksShopDayClose.register(readShopDayClose);
 
+// The payouts of a month with the sums of their entries (Plan 110 phase 3):
+// the engine reads each entry once, and Books posts each payout.
+booksBankPayouts.register(readBankPayoutEntries);
+
 booksEntries.register({
   reverseEntry: async ({
     env,
@@ -599,6 +610,15 @@ booksEntries.register({
     return adopted.ok
       ? { ok: true, value: true }
       : { ok: false, error: adopted.error.code };
+  },
+  postPayouts: async ({ env, db, organisationId, userId, month }) => {
+    const posted = await postMonthPayouts(
+      { ...booksPortScope({ env, db, organisationId }), env },
+      { userId, month },
+    );
+    return posted.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: posted.error.code };
   },
 });
 

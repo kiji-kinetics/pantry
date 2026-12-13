@@ -58,27 +58,23 @@ export function BooksRoute(props: {
   readonly organisationId: string;
   readonly canRead: boolean;
   /**
-   * Whether the month pack downloads. The download is a link of the browser
-   * to the server, so the demo, whose data live in the tab, has none.
+   * Whether the controls that need the server show: the download of the
+   * month pack (a link of the browser to the server) and the post of the
+   * payouts. The demo, whose data live in the tab, has neither.
    */
-  readonly packDownload: boolean;
+  readonly live: boolean;
 }): React.ReactNode {
   const messages = useMessages(BOOKS_MESSAGES);
   if (!props.canRead)
     return (
       <EmptyState title={messages.page} description={messages.adminOnly} />
     );
-  return (
-    <BooksPage
-      organisationId={props.organisationId}
-      packDownload={props.packDownload}
-    />
-  );
+  return <BooksPage organisationId={props.organisationId} live={props.live} />;
 }
 
 function BooksPage(props: {
   readonly organisationId: string;
-  readonly packDownload: boolean;
+  readonly live: boolean;
 }) {
   const { organisationId } = props;
   const messages = useMessages(BOOKS_MESSAGES);
@@ -103,7 +99,7 @@ function BooksPage(props: {
   ) : (
     <Workbook
       organisationId={organisationId}
-      packDownload={props.packDownload}
+      live={props.live}
       view={read.value}
       reload={books.reload}
     />

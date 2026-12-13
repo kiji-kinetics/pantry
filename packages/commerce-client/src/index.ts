@@ -670,6 +670,8 @@ export {
   type CommerceSellOutReportV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-sell-outs";
 export {
+  type CommerceBankPayoutEntryKind,
+  type CommerceBankPayoutEntrySumV1,
   type CommerceBankPayoutSourceV1,
   type CommerceBankPayoutV1,
   type CommerceBankPayoutsV1,

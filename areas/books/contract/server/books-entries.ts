@@ -162,6 +162,27 @@ export function parseBooksOfficeRuleDraft(
     : null;
 }
 
+/**
+ * The post of the payouts of a month that the agent staged for an admin or
+ * the owner (phase 3).
+ */
+export type BooksPayoutsDraft = Readonly<{ month: string }>;
+
+const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/u;
+
+/** The draft of a stored or a sent body, or null. */
+export function parseBooksPayoutsDraft(
+  value: unknown,
+): BooksPayoutsDraft | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { month, ...rest } = value as Record<string, unknown>;
+  return typeof month === "string" &&
+    MONTH.test(month) &&
+    Object.keys(rest).length === 0
+    ? { month }
+    : null;
+}
+
 /** The books of an Organisation as a confirmed card changes them. */
 export type BooksPortScope = Readonly<{
   env: LedgerEnv & BooksRoomEnv;
@@ -198,6 +219,15 @@ export type BooksEntriesPort = Readonly<{
   adoptOfficeRule: (
     input: BooksPortScope &
       Readonly<{ userId: string; request: BooksOfficeRuleRequest }>,
+  ) => Promise<Result<true, string>>;
+  /**
+   * Posts the payouts that arrived in the month for the person who asked,
+   * as "Post the payouts" on the Books page does. A payout in the books
+   * already writes nothing. The error is the code of the refusal.
+   */
+  postPayouts: (
+    input: Omit<BooksPortScope, "env"> &
+      Readonly<{ env: Env; userId: string; month: string }>,
   ) => Promise<Result<true, string>>;
 }>;
 

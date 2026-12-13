@@ -145,6 +145,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Propose a change of a setting of the books": "帳簿の設定の変更を提案する",
   "Propose a change of a setting of the books, as on the Books page, such as the amount under which a receipt posts by itself. An admin or the owner confirms it on a card.":
     "「帳簿」のページと同じように、帳簿の設定の変更を提案します。たとえば、領収書が自動で記帳される金額の上限です。管理者またはオーナーがカードで確定します。",
+  "Propose the post of the payouts of a month": "1か月分の入金の記帳を提案する",
+  "Propose the post of the payouts that a payment provider sent to the bank in a month, as on the Books page. An admin or the owner confirms it on a card. Each payout becomes one entry: the bank, the fees and the sales that it pays out.":
+    "「帳簿」のページと同じように、決済サービスがその月に銀行へ送った入金の記帳を提案します。管理者またはオーナーがカードで確定します。1回の入金が1つの仕訳になります。銀行、手数料、そして入金の対象の売上です。",
   "Read the shop's day": "ショップの1日を読む",
   "Read the day of the shop that is open now, as on the Close the day sheet: the sales by channel and tax rate, the refunds, the payments, the cash that the drawer should hold, and the close when the shop closed the day. Only for an operator, an admin or the owner.":
     "「閉店処理」のシートと同じように、いま開いているショップの1日を読みます。チャネルと税率ごとの売上、返金、支払い方法、レジにあるはずの現金、そしてショップがその日を閉めたときはその閉店処理です。オペレーター、管理者、オーナーだけが使えます。",

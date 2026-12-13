@@ -19,6 +19,7 @@ import {
   parseBooksDraftDismissRequest,
   parseBooksManualEntryRequest,
   parseBooksNoReceiptRequest,
+  parseBooksPayoutsRequest,
   parseBooksReceiptPostLimitRequest,
   parseBooksReverseRequest,
   parseBooksArchiveReleaseRequest,
@@ -51,6 +52,7 @@ import {
 } from "../../books";
 import { readBooksArchive, releaseBooksArchive } from "../../archive";
 import { adoptOfficeRule } from "../../office-rule";
+import { postMonthPayouts } from "../../payouts";
 import { readBooksMonthPack, type BooksMonthPackFile } from "../../month-pack";
 import {
   addReceipt,
@@ -82,6 +84,7 @@ import {
  *   POST …/books/no-receipt                       "No receipt": an expense with no document
  *   POST …/books/receipt-post-limit               the limit under which a receipt posts by itself (D4)
  *   POST …/books/office-rule                      the office rule of the receipt photos, a new version
+ *   POST …/books/payouts                          the payouts that arrived in a month, posted
  *   POST …/books/drafts/<draftId>/confirm         a waiting row, posted as the person confirms it
  *   POST …/books/drafts/<draftId>/dismiss         a waiting row set aside
  *   GET  …/books/documents                        the documents by date, amount and counterparty
@@ -255,6 +258,17 @@ export async function handleBooksControlRoute(
         request: rule.value,
         now: Date.now(),
       }),
+    );
+  }
+  // A payout is its own key: a second post writes nothing.
+  if (first === "payouts" && length === 1) {
+    const payouts = parseBooksPayoutsRequest(body.value);
+    if (!payouts.ok) return controlError("books_request_invalid", 422);
+    return answer(
+      await postMonthPayouts(
+        { ...scope, env },
+        { userId, month: payouts.value.month },
+      ),
     );
   }
   // Each change carries the key of its request, so a repeat is safe.

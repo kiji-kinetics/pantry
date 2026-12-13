@@ -1,5 +1,7 @@
 import type {
   BooksDayCloseCheck,
+  BooksPayoutCheck,
+  BooksPayoutsResult,
   BooksReceiptCheck,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import { defineMessages } from "@kiji-kinetics/std/language";
@@ -77,6 +79,33 @@ export const BOOKS_MESSAGES = defineMessages({
       download: "Download the month",
       downloadTitle:
         "A ZIP file of the month: the journal, the trial balance, the documents and the waste list",
+      postPayouts: "Post the payouts",
+      postingPayouts: "Posting…",
+      postPayoutsTitle:
+        "Put each Square payout that reached the bank in this month in the books: the money at the bank, Square's fees and the card sales that it pays out",
+      payoutsPosted: (result: BooksPayoutsResult) =>
+        [
+          result.posted === 0
+            ? null
+            : result.posted === 1
+              ? "1 payout is in the books now."
+              : `${result.posted} payouts are in the books now.`,
+          result.waiting === 0
+            ? null
+            : result.waiting === 1
+              ? "1 payout waits for you in the journal."
+              : `${result.waiting} payouts wait for you in the journal.`,
+          result.inBooks === 0
+            ? null
+            : result.inBooks === 1
+              ? "1 payout was in the books already."
+              : `${result.inBooks} payouts were in the books already.`,
+          result.unread === 0
+            ? null
+            : `Pantry has not read ${result.unread === 1 ? "1 payout" : `${result.unread} payouts`} yet. Post again to read the rest.`,
+        ]
+          .filter((each) => each !== null)
+          .join(" ") || "No Square payout reached the bank in this month.",
     },
     archive: {
       title: "The books of this shop",
@@ -209,6 +238,16 @@ export const BOOKS_MESSAGES = defineMessages({
         month_closed: "The month of the day is closed.",
         posting: "The books refused the entry.",
       } satisfies Readonly<Record<BooksDayCloseCheck, string>>,
+      payout: "Pantry did not post this payout. Check the lines, then confirm.",
+      payoutChecks: {
+        payout_type:
+          "The payout has an entry of a kind that the books do not know. Choose its account.",
+        balance: "The entries of the payout do not add up to its amount.",
+        currency:
+          "The payout is in a currency that is not the one of the books.",
+        month_closed: "The month of the payout is closed.",
+        posting: "The books refused the entry.",
+      } satisfies Readonly<Record<BooksPayoutCheck, string>>,
       truncated:
         "This month has more than 5,000 entries. The journal shows the first 5,000.",
       showDocument: "Show the document",
@@ -468,6 +507,27 @@ export const BOOKS_MESSAGES = defineMessages({
       download: "この月をダウンロード",
       downloadTitle:
         "この月のZIPファイル：仕訳帳、残高試算表、書類、廃棄の一覧",
+      postPayouts: "入金を記帳",
+      postingPayouts: "記帳中…",
+      postPayoutsTitle:
+        "この月に銀行に届いた Square の入金を帳簿に入れます：銀行の入金、Square の手数料、入金の対象のカード売上",
+      payoutsPosted: (result: BooksPayoutsResult) =>
+        [
+          result.posted === 0
+            ? null
+            : `${result.posted}件の入金を記帳しました。`,
+          result.waiting === 0
+            ? null
+            : `${result.waiting}件の入金が仕訳帳で確認を待っています。`,
+          result.inBooks === 0
+            ? null
+            : `${result.inBooks}件の入金はすでに帳簿にあります。`,
+          result.unread === 0
+            ? null
+            : `まだ読んでいない入金が${result.unread}件あります。もう一度記帳すると残りを読みます。`,
+        ]
+          .filter((each) => each !== null)
+          .join("") || "この月に銀行に届いた Square の入金はありません。",
     },
     archive: {
       title: "この店の帳簿",
@@ -597,6 +657,16 @@ export const BOOKS_MESSAGES = defineMessages({
         month_closed: "この日の月は締められています。",
         posting: "帳簿がこの仕訳を受け付けませんでした。",
       } satisfies Readonly<Record<BooksDayCloseCheck, string>>,
+      payout:
+        "Pantry はこの入金を記帳しませんでした。明細を見てから確認してください。",
+      payoutChecks: {
+        payout_type:
+          "帳簿の知らない種類の明細が入金にあります。その勘定科目を選んでください。",
+        balance: "入金の明細の合計が入金額と合いません。",
+        currency: "帳簿と違う通貨の入金です。",
+        month_closed: "この入金の月は締められています。",
+        posting: "帳簿がこの仕訳を受け付けませんでした。",
+      } satisfies Readonly<Record<BooksPayoutCheck, string>>,
       truncated:
         "この月の仕訳は5,000件を超えています。仕訳帳には最初の5,000件を表示しています。",
       showDocument: "書類を表示",

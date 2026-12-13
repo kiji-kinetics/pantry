@@ -940,10 +940,26 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   `merchantRevision` of the read. A payout
   has its amount, which is negative when the provider takes money back, its
   status (`on_its_way`, `arrived`, `failed`, `cancelled`), its arrival day, when
-  the provider sent it, and the first and last sale that it pays out. Square's
-  payout entries name those sales, and a refund or a fee does not move them.
-  They are read once, for at most 32 payouts in one read; the next read goes
-  on. `sources`
+  the provider sent it, and the first and last sale that it pays out. Square
+  fixes the entries of a payout when it makes the payout, so the engine reads
+  every entry of a kept payout once (`GET /v2/payouts/{id}/payout-entries`,
+  each page in order, at most 50 pages of 100), for at most 32 payouts in one
+  read; the next read goes on. A payout whose read fails, or that has more
+  pages, stays unread for the next read. The `CHARGE` entries give the first
+  and last sale, so a refund or a fee does not move them. Schema 106 keeps a
+  sum for each entry type in `bank_payout_entry_type` (one writer): the count,
+  the gross, the fee and the net (the gross less the fee) in the minor unit
+  of the payout; `bank_payout.sales_read` says that the entries are read, and
+  the step marks each earlier payout unread, so that its entries are read
+  once. With `entries=1`, each read payout carries `entries`, one sum for
+  each type with its `kind`: `charge` (`CHARGE`), `refund` (`REFUND`), `fee`
+  (`FEE`, `PROCESSING_FEE`, `PROCESSING_FEE_REFUND`,
+  `UNDO_PROCESSING_FEE_REFUND`), `dispute` (`OPEN_DISPUTE`, `DISPUTE`), `hold`
+  (`HOLD_ADJUSTMENT`, `RELEASE_ADJUSTMENT`), or `other` for each other type,
+  which keeps Square's own name in `type` (the ActivityType enum of the
+  Payouts API, version 2026-11-18). The field is optional: a reader that does
+  not ask, and a payout that is not read yet, has none. The read runs only
+  when a reader asks; no cron, alarm or queue reads payouts. `sources`
   says for each provider how the read went: `read`, `needs_permission` when the
   provider refuses the key or the token, or `unavailable`. For Square, a refused
   read names the connection's state instead: `scope_missing`, `refresh_failed`
@@ -1012,7 +1028,10 @@ change of method, KOMOJU disputes; fake KOMOJU),
 `checkout-payment-state-journey.test.ts` and the browser journeys of
 `tests/browser` (Slice 4: the payment frame in Chromium and WebKit, with fake
 KOMOJU Fields),
-`bank-payouts-journey.test.ts` (fake Square), `failed-payments-journey.test.ts`,
+`bank-payouts-journey.test.ts` (fake Square; the second journey reads the
+entries of a payout with charges, refunds, fees, a chargeback held and
+given back, of a payout below zero and of one with an unknown type, page by
+page, once), `failed-payments-journey.test.ts`,
 `online-payment-due-journey.test.ts` (a declined card with no buyer action
 releases its holds after the due time; a capture after the checkout expired
 is a staff item; fake KOMOJU),

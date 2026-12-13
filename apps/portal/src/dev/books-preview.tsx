@@ -32,11 +32,7 @@ function BooksPreview(): React.ReactNode {
             chatOpen={false}
           />
           <React.Suspense fallback={null}>
-            <BooksRoute
-              organisationId={ORGANISATION}
-              canRead
-              packDownload={false}
-            />
+            <BooksRoute organisationId={ORGANISATION} canRead live={false} />
           </React.Suspense>
         </div>
       </main>

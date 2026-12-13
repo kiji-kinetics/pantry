@@ -730,7 +730,8 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
 
 /**
  * Why a row waits, in the person's language: each check of a receipt that
- * Sous Chef read, else the reason that its maker wrote.
+ * Sous Chef read, of a closed day or of a payout, else the reason that its
+ * maker wrote.
  */
 function waitingReason(text: BooksText["journal"], reason: string): string {
   const read = readBooksReason(reason);
@@ -738,7 +739,9 @@ function waitingReason(text: BooksText["journal"], reason: string): string {
   const sentences =
     read.kind === "receipt"
       ? [text.readReceipt, ...read.checks.map((each) => text.readChecks[each])]
-      : [text.closedDay, ...read.checks.map((each) => text.dayChecks[each])];
+      : read.kind === "payout"
+        ? [text.payout, ...read.checks.map((each) => text.payoutChecks[each])]
+        : [text.closedDay, ...read.checks.map((each) => text.dayChecks[each])];
   return sentences.join(text.sentenceGap);
 }
 

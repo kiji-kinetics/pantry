@@ -11,7 +11,10 @@ import {
   type BooksView,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
-import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
+import {
+  ledgerLocalDate,
+  type LedgerEntry,
+} from "@kiji-kinetics/ledger-contracts";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 
@@ -65,6 +68,33 @@ export function draftOf(body: unknown) {
   const parsed = parseBooksDraftView(body);
   if (!parsed.ok) throw new Error(`No draft: ${JSON.stringify(body)}`);
   return parsed.value;
+}
+
+/**
+ * The setup of a company's books in Tokyo, with ¥1,000,000 of capital in
+ * the bank as the opening entry. The first month is this month, unless the
+ * journey gives one.
+ */
+export async function setUpBooks(
+  shop: BooksOrganisation & Readonly<{ owner: BooksPerson }>,
+  firstMonth = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo").slice(
+    0,
+    7,
+  ),
+): Promise<void> {
+  const setUp = await books(shop, shop.owner, "POST", "/setup", {
+    form: "company",
+    businessYearStartMonth: 4,
+    firstMonth,
+    taxMethod: "standard",
+    openingMemo: "Opening balances",
+    openingLines: [
+      { accountCode: "ordinary_deposits", side: "debit", amount: 1_000_000 },
+      { accountCode: "capital_stock", side: "credit", amount: 1_000_000 },
+    ],
+  });
+  expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
+  expect((await view(shop, shop.owner)).state).toBe("set_up");
 }
 
 export function books(

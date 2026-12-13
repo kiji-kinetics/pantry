@@ -69,6 +69,7 @@ import {
   dismissDraft,
   postManualEntry,
   postNoReceipt,
+  postPayouts,
   readBooksMonth,
   reverseEntry,
   setReceiptPostLimit,
@@ -123,10 +124,18 @@ type BooksChange =
       paidBy: BooksPaidBy | null;
     }>
   | Readonly<{ kind: "noReceipt"; request: BooksNoReceiptRequest }>
-  | Readonly<{ kind: "limit"; limit: number }>;
+  | Readonly<{ kind: "limit"; limit: number }>
+  | Readonly<{ kind: "payouts"; month: string }>;
 
-/** What a change answers: the month to show, and a new row that waits. */
-type Changed = Readonly<{ month: string; draft: LedgerDraft | null }>;
+/**
+ * What a change answers: the month to show, a new row that waits, and the
+ * words of the notice when the answer decides them.
+ */
+type Changed = Readonly<{
+  month: string;
+  draft: LedgerDraft | null;
+  notice?: string;
+}>;
 
 const CHANGE = "change";
 
@@ -162,8 +171,11 @@ function monthsOf(periods: readonly LedgerPeriod[]): string[] {
 export function Workbook(
   props: Readonly<{
     organisationId: string;
-    /** Whether the month pack downloads (not in the demo). */
-    packDownload: boolean;
+    /**
+     * Whether the controls that need the server show: the download of the
+     * month pack and the post of the payouts (not in the demo).
+     */
+    live: boolean;
     view: SetUpBooks;
     reload: () => Promise<void>;
   }>,
@@ -293,6 +305,14 @@ export function Workbook(
             idempotencyKey,
           );
           return { month, draft: null };
+        case "payouts":
+          return {
+            month: change.month,
+            draft: null,
+            notice: text.payoutsPosted(
+              await postPayouts(organisationId, change.month, idempotencyKey),
+            ),
+          };
       }
     },
   );
@@ -339,7 +359,7 @@ export function Workbook(
       after?.();
       history.start(keep(history.value));
       setReversing(null);
-      setNotice(done);
+      setNotice(outcome.value.notice ?? done);
       setChanges((count) => count + 1);
       void props.reload();
       if (outcome.value.month !== month) setMonth(outcome.value.month);
@@ -654,17 +674,33 @@ export function Workbook(
           </button>
         </div>
         <span className="books-month-state">{stateWords}</span>
-        {props.packDownload ? (
-          <ButtonLink
-            variant="secondary"
-            className="books-month-download"
-            to={monthPackPath(organisationId, month)}
-            reloadDocument
-            download={`books-${month}.zip`}
-            title={text.downloadTitle}
-          >
-            {text.download}
-          </ButtonLink>
+        {props.live ? (
+          <>
+            <Button
+              variant="secondary"
+              className="books-month-payouts"
+              disabled={busy}
+              title={text.postPayoutsTitle}
+              onClick={() => send({ kind: "payouts", month }, "payouts", null)}
+            >
+              {busy ? text.postingPayouts : text.postPayouts}
+            </Button>
+            <ButtonLink
+              variant="secondary"
+              className="books-month-download"
+              to={monthPackPath(organisationId, month)}
+              reloadDocument
+              download={`books-${month}.zip`}
+              title={text.downloadTitle}
+            >
+              {text.download}
+            </ButtonLink>
+            {error?.at === "payouts" ? (
+              <span className="error-text" role="alert">
+                {error.text}
+              </span>
+            ) : null}
+          </>
         ) : null}
       </div>
       <ViewTabs

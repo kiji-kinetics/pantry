@@ -77,6 +77,7 @@ export const CAPABILITY_KEYS = {
   booksEntryReverse: "books.entry.reverse",
   booksEntryPropose: "books.entry.propose",
   booksSettingsChange: "books.settings.change",
+  booksPayoutsPost: "books.payouts.post",
   rosterRead: "cafe.roster.read",
   rosterSave: "cafe.roster.save",
   shopDayRead: "cafe.shop_day.read",
@@ -592,6 +593,17 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Propose a change of a setting of the books"),
     description: capabilityText(
       "Propose a change of a setting of the books, as on the Books page, such as the amount under which a receipt posts by itself. An admin or the owner confirms it on a card.",
+    ),
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.booksPayoutsPost]: {
+    label: capabilityText("Propose the post of the payouts of a month"),
+    description: capabilityText(
+      "Propose the post of the payouts that a payment provider sent to the bank in a month, as on the Books page. An admin or the owner confirms it on a card. Each payout becomes one entry: the bank, the fees and the sales that it pays out.",
     ),
     category: "agent_operations",
     risk: "propose",

@@ -154,7 +154,9 @@ export async function readBankPayoutsRoute(
           truncated: false,
           payouts: [],
         }
-      : await ctx.bankPayouts.read(route.merchantId, window),
+      : await ctx.bankPayouts.read(route.merchantId, window, {
+          entries: url.searchParams.get("entries") === "1",
+        }),
   );
 }
 

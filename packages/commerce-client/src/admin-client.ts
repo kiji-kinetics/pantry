@@ -2380,12 +2380,22 @@ export class CommerceAdminClient {
   }
 
   /** `start` and `end` are calendar days; `end` is not part of the window. */
+  /**
+   * The payouts of a window. With `entries`, each payout whose entries the
+   * engine read carries the sums of each entry type (Plan 110 phase 3).
+   */
   async readBankPayouts(
     merchantId: string,
     window: ReportWindowInput,
+    options: Readonly<{ entries?: boolean }> = {},
   ): Promise<CommerceClientResult<CommerceBankPayoutsV1>> {
     return this.#read(
-      windowedReportPath(merchantId, "bank-payouts", window),
+      windowedReportPath(
+        merchantId,
+        "bank-payouts",
+        window,
+        options.entries === true ? { entries: "1" } : {},
+      ),
       parseBankPayouts,
     );
   }

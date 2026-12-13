@@ -63,7 +63,7 @@ import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import { parseShopDayView } from "@kiji-kinetics/kitchen-control-api";
 
 import { writeArtifact } from "./bake-support";
-import { books, month, toolValue, view } from "./books-support";
+import { books, month, setUpBooks, toolValue } from "./books-support";
 import { required } from "./cafe-order-support";
 import { draftAction, onlyDraft } from "./chat-journey-support";
 import { drainCommerceFeed } from "./commerce-support";
@@ -1012,28 +1012,6 @@ function adminClient(): CommerceAdminClient {
     serviceToken: "commerce-e2e-token",
     fetch: env.COMMERCE.fetch.bind(env.COMMERCE),
   });
-}
-
-async function setUpBooks(
-  shop: BooksShop,
-  firstMonth = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo").slice(
-    0,
-    7,
-  ),
-): Promise<void> {
-  const setUp = await books(shop, shop.owner, "POST", "/setup", {
-    form: "company",
-    businessYearStartMonth: 4,
-    firstMonth,
-    taxMethod: "standard",
-    openingMemo: "Opening balances",
-    openingLines: [
-      { accountCode: "ordinary_deposits", side: "debit", amount: 1_000_000 },
-      { accountCode: "capital_stock", side: "credit", amount: 1_000_000 },
-    ],
-  });
-  expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
-  expect((await view(shop, shop.owner)).state).toBe("set_up");
 }
 
 /** The counter of a shop that charges no consumption tax. */

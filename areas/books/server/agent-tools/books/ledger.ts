@@ -9,6 +9,7 @@ import {
   type LedgerEntryReverseRequest,
   type LedgerReadRequest,
   type LedgerOfficeRuleRequest,
+  type LedgerPayoutsPostRequest,
   type LedgerReceiptLimitRequest,
 } from "./services";
 
@@ -398,6 +399,36 @@ export const ledgerOfficeRuleAdopt = defineBooksTool({
     proposeOfficeRule === undefined
       ? undefined
       : (request) => proposeOfficeRule(request),
+});
+
+export const booksPayoutsPost = defineBooksTool({
+  name: "books_payouts_post",
+  description:
+    "Propose the post of the payouts of one month to the books, as Post the payouts on the Books page. A payout is the money that Square sent to the shop's bank; Pantry reads each of its entries. Each payout that arrived in month becomes one entry: the money at the bank (普通預金), Square's fees (支払手数料, with no consumption tax) and the card sales that it pays out (売掛金 of Square), with a chargeback or a hold in 未収入金. " +
+    "Give month as YYYY-MM. It changes nothing: an admin or the owner who asked confirms on a card. A payout in the books already does not post again, and a payout with an entry type that the books do not know waits on the Books page for a person to choose its account. KOMOJU and GMO payouts are not read.",
+  input: Type.Object(
+    { month: textLimit(Type.String({ minLength: 7, maxLength: 7 })) },
+    { additionalProperties: false },
+  ),
+  decode: (input): LedgerPayoutsPostRequest => {
+    if (!MONTH.test(input.month))
+      throw new ProposalArgumentError(
+        "books_payouts_post needs month as YYYY-MM, such as 2026-11.",
+      );
+    return { month: input.month };
+  },
+  effect: "proposal",
+  rerun: { kind: "none" },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.booksPayoutsPost,
+  },
+  directOnly: true,
+  unavailable: "the post of the payouts is unavailable",
+  handler: ({ proposePayoutsPost }) =>
+    proposePayoutsPost === undefined
+      ? undefined
+      : (request) => proposePayoutsPost(request),
 });
 
 export const booksMonthExport = defineBooksTool({

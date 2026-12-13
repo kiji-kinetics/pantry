@@ -6,6 +6,7 @@ import {
   parseBooksDraftView,
   parseBooksEntryView,
   parseBooksMonthView,
+  parseBooksPayoutsResult,
   parseBooksReceiptPostLimitRequest,
   parseBooksView,
   type BooksAccountLedgerView,
@@ -20,6 +21,7 @@ import {
   type BooksMonthView,
   type BooksNoReceiptRequest,
   type BooksPaidBy,
+  type BooksPayoutsResult,
   type BooksSetupRequest,
   type BooksView,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
@@ -114,6 +116,30 @@ export async function setUpBooks(
       ),
     ),
     "books",
+  );
+}
+
+/**
+ * Posts each payout that arrived in the month (Plan 110 phase 3). A payout
+ * is its own key, so a second post writes nothing; the answer counts what
+ * happened to each payout.
+ */
+export async function postPayouts(
+  organisationId: string,
+  month: string,
+  idempotencyKey: string,
+): Promise<BooksPayoutsResult> {
+  return valid(
+    parseBooksPayoutsResult(
+      await controlMutation(
+        booksPath(organisationId, "payouts"),
+        "POST",
+        { month },
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "payouts",
   );
 }
 

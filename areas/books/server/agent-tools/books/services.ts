@@ -43,6 +43,9 @@ export type LedgerDraftProposeRequest = BooksMessageDraft &
 /** A new limit of D4 that the agent proposes. */
 export type LedgerReceiptLimitRequest = Readonly<{ receiptPostLimit: number }>;
 
+/** The month whose payouts the agent proposes to post (phase 3). */
+export type LedgerPayoutsPostRequest = Readonly<{ month: string }>;
+
 /** The names of the office rule that the agent proposes. */
 export type LedgerOfficeRuleRequest = BooksOfficeRuleRequest;
 
@@ -60,6 +63,9 @@ export type BooksToolServices = {
   ) => Promise<unknown>;
   readonly proposeOfficeRule: (
     request: LedgerOfficeRuleRequest,
+  ) => Promise<unknown>;
+  readonly proposePayoutsPost: (
+    request: LedgerPayoutsPostRequest,
   ) => Promise<unknown>;
   readonly proposeDraft: (
     request: LedgerDraftProposeRequest,

@@ -27,8 +27,10 @@ This spec links to it and does not repeat it.
   `pnpm lint:runtime-boundary` keeps the engine free of Pantry packages.
   `pnpm lint:ledger-spec` keeps the route table of the engine spec equal to the contract.
 - Books imports no file of another area. Kitchen's waste list reaches Books through the
-  port `booksWasteList`, a confirmed card through the port `booksEntries`, and the
-  close of a shop day through the port `booksShopDayClose` (Commerce reads the engine).
+  port `booksWasteList`, a confirmed card through the port `booksEntries`, the
+  close of a shop day through the port `booksShopDayClose` and the payouts of a month
+  through the port `booksBankPayouts` (Commerce reads the engine in
+  `areas/commerce/server/books-reads.ts`).
   The queue consumer gives a closed day to Books through `booksDayCloseIntake` of the
   contract (`server/day-close-queue.ts`). The Worker wires each
   (`workers/platform/src/worker-ports.ts`).
@@ -99,8 +101,11 @@ books (`server/data/books-binding.ts`).
   posts to its codes. The engine spec gives the chart, the 13 tax categories and the 4
   invoice states.
 - The template has the sub-accounts レジ (`drawer`) and 金庫 (`safe`) of 現金, and 店頭,
-  通販 and 送料 of 売上高. Books adds one kind of sub-account itself: the sub-account of a
-  member who paid (see "Who paid").
+  通販 and 送料 of 売上高. Books adds three kinds of sub-account itself: the sub-account of a
+  member who paid (see "Who paid"), the sub-account of a payment provider under 売掛金
+  (see "The closed day of the shop"), and the sub-account of a payment provider under
+  支払手数料 (see "Payouts"). One module (`server/providers.ts`) names a provider's
+  sub-accounts for both.
 - No Books route or page adds, renames or removes an account.
 
 ### Entries and months
@@ -280,7 +285,7 @@ and the queue consumer gives it to Books (`server/day-close.ts`).
   `payment_provider`) on its first day: `square` for the Square reader, Point of Sale and
   online payments, `stripe`, `komoju`, `gmo_pg`, `gmo_stera`; a bank transfer
   `bank_transfer`. A sale of the channel `marketplace` or `agent` adds that channel to
-  売上高. Phase 3 clears each provider's 売掛金 with its payout.
+  売上高. The payout of a provider clears its 売掛金 (see "Payouts").
 - **Export sales (輸出免税).** The engine marks a sale and a charge of an order that ships
   out of Japan with `export`. Its lines and its shipping have no consumption tax, and
   the order's foreign tax (Singapore or Australian GST, …) is the charge `foreign_tax`,
@@ -318,6 +323,58 @@ closed day. Check: <codes>.` The codes: `rate` (a sale that is not at 8% or 10%)
   does not have, post nothing. A day with a row posts only through the row: the ledger
   answers `draft_exists` to a post of its source, so a late delivery does not post a day
   that waits for a person or that a person dismissed.
+
+### Payouts
+
+The commerce engine reads every entry of a Square payout once and keeps a sum for each
+entry type (COM spec §12, schema 106); Books posts each payout that arrived in a month
+(`server/payouts.ts`). KOMOJU and GMO payouts are not read by the engine, so nothing
+posts for them.
+
+- **Where it runs.** An admin chooses **Post the payouts** (「入金を記帳」) next to
+  **Download the month** on the Books page (`POST …/books/payouts` with the month; not in
+  the demo), or confirms the card of `books_payouts_post`. The month close of phase 7
+  will call the same function, `postMonthPayouts`. Books reads the payouts of the month
+  through the port `booksBankPayouts` (`entries=1`). The answer counts each payout that
+  arrived: `posted` now, `waiting` as a row, `inBooks` already (posted, or a row that a
+  person decided), and `unread`: the engine reads the entries of 32 payouts in one read,
+  so a post again reads the rest. A payout that is on its way, failed or of no money
+  posts nothing.
+- **One entry for each payout.** The book date is the arrival day, the source
+  `payout`/`<provider>:<payout id>` (so a second post writes nothing), the actor the
+  person who posted or confirmed the card, and the memo `Square 入金 <date>`.
+
+| Line                       | Debit                                                             | Credit                                |
+| -------------------------- | ----------------------------------------------------------------- | ------------------------------------- |
+| 普通預金                   | The net that reached the bank                                     | The net of a payout below zero        |
+| 支払手数料 of the provider | The fee of each entry, and the whole of a `fee` entry             | A fee that the provider gave back     |
+| 売掛金 of the provider     | A payout whose refunds are above its charges                      | The charges less the refunds (gross)  |
+| 未収入金                   | A chargeback (`dispute`) or a `hold` that the provider took       | Its release                           |
+| A line with no account     | Each entry type that Books does not know (its net, the other way) | The same, for a type that added money |
+
+- **The bank.** 普通預金 takes the one sub-account of the role `bank_account` that the
+  books have, else none.
+- **The fee sub-account.** A provider gets a sub-account of 支払手数料 (role
+  `payment_provider`) on its first payout, with the tax category of its fees as its
+  default: Square `purchase_non_taxable`, because a Square payment fee carries no
+  consumption tax for each payment type. A provider with no category takes the one of
+  支払手数料 (`purchase_10`). The fee line gives no category, so the sub-account's
+  default decides it.
+- **A row that waits.** A payout with an entry type that Books does not know waits with
+  `payout_type` ("The payout has an entry of a kind that the books do not know. Choose
+  its account."); its line has no account, and its memo names Square's type. Sums whose
+  nets are not the gross less the fee, or do not add up to the payout, wait with
+  `balance`. The codes `currency`, `month_closed` and `posting` are as for a day. The
+  reason is `Pantry did not post the payout. Check: <codes>.`, and the page shows each
+  code in the person's language.
+- **Disputes.** The day close moves a dispute that the engine knows from 売掛金 to
+  未収入金, and a payout's chargeback hold goes to 未収入金 too. Today the engine records
+  no Square dispute (Square's payment notifications are not built), so only the payout
+  moves a Square chargeback. When the engine records Square disputes, one of the two
+  must stop, or 未収入金 counts the chargeback twice.
+- **Not built.** The link of a payout's 売掛金 line to the day lines that it clears
+  (`ledger_clearing`, the open items of phase 3): the payout names the day only by the
+  sub-account. A payout that Square fails after it posted is not reversed.
 
 ### The one-time read of a receipt photo
 
@@ -418,9 +475,10 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
 | `ledger_receipt_limit_set` | proposal | `books.settings.change` | Admin and owner | Stages a new limit of D4, 0 to 10,000, on a card                                                                          |
 | `ledger_office_rule_adopt` | proposal | `books.settings.change` | Admin and owner | Stages the office rule with the business and the two people on a card, or a new version of it                             |
 | `books_month_export`       | read     | `books.ledger.read`     | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                    |
+| `books_payouts_post`       | proposal | `books.payouts.post`    | Admin and owner | Stages the post of the payouts of a month on a card                                                                       |
 
-- `ledger_entry_reverse`, `ledger_receipt_limit_set` and `ledger_office_rule_adopt` are
-  direct only: a Code Mode script cannot call them. An admin or the owner confirms the card. The confirmed card
+- `ledger_entry_reverse`, `ledger_receipt_limit_set`, `ledger_office_rule_adopt` and
+  `books_payouts_post` are direct only: a Code Mode script cannot call them. An admin or the owner confirms the card. The confirmed card
   calls the port `booksEntries`; the card is the key (`card:<draft id>`), and the
   entries name the person who asked as their actor. The same limit is refused before
   the card.
@@ -429,7 +487,7 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
   the file (`receipt`), else `message` with a digest of the Session, the turn and the
   call, so a call again adds no row. A file that is not a photo or a PDF of at most
   10 MB is refused, and the tool tells the agent to call again with `receiptFile` null.
-- The four capabilities are in `capability-catalogue.ts`. The policy of an Organisation
+- The five capabilities are in `capability-catalogue.ts`. The policy of an Organisation
   turns each one on or off, and the agent can ask for one in the permission prompt.
 
 ### Information flow
@@ -441,7 +499,7 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
   allows it.
 - `ledger_draft_propose` is an effect under the label of the turn. Its sink is a
   `tool_effect` with `books.entry.propose` and the resource scope `books:ledger`. The
-  three capabilities that change the books are in `INSIDE_CAPABILITIES` of `sinks.ts`.
+  four capabilities that change the books are in `INSIDE_CAPABILITIES` of `sinks.ts`.
   The exit check reads the label of the turn, so content that is private to one person
   stays out of the books.
 - A document goes to the page as an attachment with `nosniff`. The page shows it from a
@@ -451,23 +509,25 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
 
 The control routes (`server/control/routes/books.ts`) are under
 `/v1/control/organisations/:id/books`. A route parses the request, checks the role and
-calls one function of `server/books.ts`, `receipts.ts`, `month-pack.ts` or `archive.ts`.
+calls one function of `server/books.ts`, `receipts.ts`, `payouts.ts`, `month-pack.ts`
+or `archive.ts`.
 
-| Route                                                           | Role     | Purpose                                               |
-| --------------------------------------------------------------- | -------- | ----------------------------------------------------- |
-| `GET`                                                           | Admin    | The state, the chart, the months and the limit        |
-| `POST /setup`                                                   | Admin    | The setup and the opening entry                       |
-| `GET /months/:month`                                            | Admin    | The trial balance, the entries and the rows that wait |
-| `GET /months/:month/pack`                                       | Admin    | The month pack                                        |
-| `GET /accounts/:code/ledger/:month`                             | Admin    | The account ledger                                    |
-| `POST /entries`, `/entries/:id/reverse`, `/entries/:id/correct` | Admin    | A manual entry, a reversal, a correction (each keyed) |
-| `POST /receipts`                                                | Operator | Add a receipt                                         |
-| `POST /no-receipt`                                              | Admin    | "No receipt" (keyed)                                  |
-| `POST /receipt-post-limit`                                      | Admin    | The limit of D4                                       |
-| `POST /drafts/:id/confirm`, `/drafts/:id/dismiss`               | Admin    | A row that waits, posted or set aside                 |
-| `GET /documents`, `/documents/:id`, `/documents/:id/file`       | Admin    | The search, the facts and the file of a document      |
-| `GET /archive`, `POST /archive/release`                         | Owner    | The archive and the owner's answer                    |
-| `GET /socket`                                                   | Admin    | The socket of the room                                |
+| Route                                                           | Role     | Purpose                                                |
+| --------------------------------------------------------------- | -------- | ------------------------------------------------------ |
+| `GET`                                                           | Admin    | The state, the chart, the months and the limit         |
+| `POST /setup`                                                   | Admin    | The setup and the opening entry                        |
+| `GET /months/:month`                                            | Admin    | The trial balance, the entries and the rows that wait  |
+| `GET /months/:month/pack`                                       | Admin    | The month pack                                         |
+| `GET /accounts/:code/ledger/:month`                             | Admin    | The account ledger                                     |
+| `POST /entries`, `/entries/:id/reverse`, `/entries/:id/correct` | Admin    | A manual entry, a reversal, a correction (each keyed)  |
+| `POST /receipts`                                                | Operator | Add a receipt                                          |
+| `POST /no-receipt`                                              | Admin    | "No receipt" (keyed)                                   |
+| `POST /receipt-post-limit`                                      | Admin    | The limit of D4                                        |
+| `POST /payouts`                                                 | Admin    | The payouts of a month, posted (the payout is the key) |
+| `POST /drafts/:id/confirm`, `/drafts/:id/dismiss`               | Admin    | A row that waits, posted or set aside                  |
+| `GET /documents`, `/documents/:id`, `/documents/:id/file`       | Admin    | The search, the facts and the file of a document       |
+| `GET /archive`, `POST /archive/release`                         | Owner    | The archive and the owner's answer                     |
+| `GET /socket`                                                   | Admin    | The socket of the room                                 |
 
 "Admin" means an admin or the owner, and "Operator" an operator or higher.
 
@@ -479,7 +539,11 @@ calls one function of `server/books.ts`, `receipts.ts`, `month-pack.ts` or `arch
   below $0.01. The books object writes nothing on its first call when the books are
   current. An idle Organisation closes no day and writes nothing for Books. A close
   reads the disputes and the captures with no order of its window one time, through
-  the indexes of the engine; it adds no cron, alarm, poll or queue.
+  the indexes of the engine; it adds no cron, alarm, poll or queue. A post of the
+  payouts runs only when an admin posts them or confirms the card: it reads the
+  payouts of the month once and the entries of each new payout once, and writes one
+  entry of 3 or 4 lines for each payout (about 30 a month) and nothing for a payout in
+  the books already.
 - Each write starts from a person or the agent: the setup (one D1 row; the chart and the
   opening entry in the engine), an entry, a row, a document (one R2 object and its
   rows), a new limit (one D1 row; none for the same limit) and the owner's answer (one
@@ -501,8 +565,9 @@ not built:
 - Gift card sales and expiries: they come with the work of gift card sales (the engine
   defers the sale of a gift card). A day with no close is in no entry. The Close the day
   sheet and the agent card are built (KIT-05).
-- Purchases, payouts, the bills of the Inbox and the month-end stock (phase 3), and with
-  it `stock-value.csv` of the pack.
+- Purchases, the bills of the Inbox and the month-end stock (phase 3), and with it
+  `stock-value.csv` of the pack. The links of a payout to the days that it clears
+  (`ledger_clearing`). KOMOJU and GMO payouts.
 - Fixed entries (phase 6).
 - Bank, card and wages statements, and the month close on the page and through the agent
   with the state `closing` (phase 7). The month close posts each closed day with no
@@ -539,5 +604,10 @@ not built:
     the agent; chargebacks and money with no order of the KOMOJU café (one day posts,
     the next waits for a lost chargeback and an order made by hand). The engine journey
     `services/commerce/tests/shop-day-payments-journey.test.ts` proves the export rows.
+  - `books-payouts.test.ts`: a Square café's closed day and its payout, which clears
+    売掛金 of Square with the fee at `purchase_non_taxable`; a Square Capital payment
+    that waits with `payout_type`; a second post that writes nothing; the card of the
+    agent. The engine journey `services/commerce/tests/bank-payouts-journey.test.ts`
+    proves the sums of each entry type.
   - `books-month-pack.test.ts`: the pack of a closed month, the waste list, the
     refusals, the agent, the archive, the delete and the purge (with the ZIP file).

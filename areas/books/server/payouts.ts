@@ -1,0 +1,359 @@
+// The payouts of a payment provider in the books (Plan 110 phase 3). The
+// commerce engine reads each entry of a Square payout once and keeps a sum
+// for each entry type; Books posts each payout that arrived in a month as
+// one entry, with the payout as its source: a second post writes nothing.
+//
+// The entry of one payout (section 2 of the plan):
+//   普通預金              the net that reached the bank (debit)
+//   支払手数料 (provider)  the provider's fees, at the category of its
+//                         sub-account: Square `purchase_non_taxable` (debit)
+//   売掛金 (provider)      the charges less the refunds, which the day close
+//                         debited (credit)
+//   未収入金              a chargeback or a hold that the provider took from
+//                         the payout (debit), and its release (credit)
+// A payout below zero has the sides the other way. An entry type that Books
+// does not know waits for a person with `payout_type`: its line has no
+// account. A payout whose sums do not add up to its amount waits with
+// `balance`. The admin posts a month from the Books page or through a card
+// of the agent; the month close of phase 7 will call the same function.
+//
+// The links of a payout's lines to the day lines that they clear
+// (`ledger_clearing`, phase 3, the open items) are not built: each line
+// below names the day by its sub-account only. When they are, the 売掛金
+// line of a payout links to the 売掛金 lines of the days in its sales window.
+import type {
+  CommerceBankPayoutsV1,
+  CommerceBankPayoutV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-bank-payouts";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { definePort } from "@kiji-kinetics/kernel/port";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { LedgerClient } from "@kiji-kinetics/ledger-client";
+import type { LedgerLineInput } from "@kiji-kinetics/ledger-contracts";
+import {
+  booksReason,
+  type BooksPayoutCheck,
+  type BooksPayoutsResult,
+} from "@kiji-kinetics/area-books-contract/ui/books-view";
+
+import {
+  UNAVAILABLE,
+  boundLedger,
+  ensureSubAccount,
+  failure,
+  personActor,
+  type BooksResult,
+  type BooksScope,
+} from "./ledger-scope";
+import {
+  providerFeeSubAccount,
+  providerSubAccount,
+  type SubAccount,
+} from "./providers";
+import { setUpState } from "./receipts";
+
+/** The source of a payout's entry; its id is `<provider>:<payout id>`. */
+const PAYOUT_SOURCE = "payout";
+
+/**
+ * The payouts that arrive in a window of calendar days, with the sums of
+ * the entries that the engine read; null when the shop has no merchant.
+ * Commerce owns the engine's client; the Worker wires its read to this port,
+ * so Books imports no Commerce file.
+ */
+export type BooksBankPayoutsPort = (
+  input: Readonly<{
+    env: Env;
+    db: OrganisationDatabase;
+    organisationId: OrganisationId;
+    start: string;
+    end: string;
+  }>,
+) => Promise<Result<CommerceBankPayoutsV1 | null, "commerce_unavailable">>;
+
+export const booksBankPayouts =
+  definePort<BooksBankPayoutsPort>("books_bank_payouts");
+
+const COMMERCE_UNAVAILABLE = { code: "commerce_unavailable", status: 503 };
+
+/**
+ * Posts each payout that arrived in the month, for the person who asked. A
+ * payout that is in the books already, or whose row a person decided,
+ * writes nothing.
+ */
+export async function postMonthPayouts(
+  scope: BooksScope & Readonly<{ env: Env }>,
+  input: Readonly<{ userId: string; month: string }>,
+): Promise<BooksResult<BooksPayoutsResult>> {
+  const bound = await boundLedger(scope);
+  if (!bound.ok) return bound;
+  const { ledger, booksId } = bound.value;
+  const state = await setUpState(ledger, booksId);
+  if (!state.ok) return state;
+  const read = await booksBankPayouts.use()({
+    env: scope.env,
+    db: scope.db,
+    organisationId: scope.organisationId,
+    ...monthWindow(input.month),
+  });
+  if (!read.ok) return { ok: false, error: COMMERCE_UNAVAILABLE };
+  const result: Record<"posted" | "waiting" | "inBooks" | "unread", number> = {
+    posted: 0,
+    waiting: 0,
+    inBooks: 0,
+    unread: 0,
+  };
+  const { accounts } = state.value;
+  /** The sub-accounts that this post has made sure of. */
+  const ensured = new Set<string>();
+  const payouts = (read.value?.payouts ?? []).filter(
+    (payout) => payout.status === "arrived",
+  );
+  const inBooks =
+    payouts.length === 0
+      ? new Set<string>()
+      : await sourcesInBooks(ledger, booksId, input.month);
+  if (!(inBooks instanceof Set)) return inBooks;
+  for (const payout of payouts) {
+    if (inBooks.has(sourceId(payout))) {
+      result.inBooks += 1;
+      continue;
+    }
+    if (payout.entries === undefined) {
+      result.unread += 1;
+      continue;
+    }
+    const entry = payoutEntry(payout, state.value.books.currency);
+    // A payout of nothing has no entry.
+    if (entry.lines.length === 0) continue;
+    for (const { accountCode, sub } of entry.subAccounts) {
+      const account = accounts.find((each) => each.code === accountCode);
+      const key = `${accountCode}/${sub.code}`;
+      if (account === undefined || ensured.has(key)) continue;
+      const added = await ensureSubAccount(ledger, booksId, account, sub);
+      if (!added.ok) return added;
+      ensured.add(key);
+    }
+    const outcome = await postPayout(
+      { ledger, booksId, actorId: input.userId },
+      payout,
+      entry,
+    );
+    if (!outcome.ok) return outcome;
+    result[outcome.value] += 1;
+  }
+  return { ok: true, value: { month: input.month, ...result } };
+}
+
+function sourceId(payout: CommerceBankPayoutV1): string {
+  return `${payout.provider}:${payout.payoutId}`;
+}
+
+/**
+ * The payouts of the month that have an entry already: posted, reversed or
+ * replaced. A person decided each of them, so none posts again.
+ */
+async function sourcesInBooks(
+  ledger: LedgerClient,
+  booksId: string,
+  month: string,
+): Promise<Set<string> | Extract<BooksResult<never>, { ok: false }>> {
+  const ids = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    const page = await ledger.listEntries(booksId, {
+      month,
+      sourceKind: PAYOUT_SOURCE,
+      ...(cursor === undefined ? {} : { cursor }),
+    });
+    if (!page.ok) return { ok: false, error: failure(page) };
+    for (const entry of page.value.entries) ids.add(entry.source.id);
+    cursor = page.value.nextCursor ?? undefined;
+  } while (cursor !== undefined);
+  return ids;
+}
+
+/** The first day of the month and the first day of the next month. */
+function monthWindow(month: string): Readonly<{ start: string; end: string }> {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  const next =
+    number === 12
+      ? `${String(year + 1)}-01`
+      : `${String(year)}-${String(number + 1).padStart(2, "0")}`;
+  return { start: `${month}-01`, end: `${next}-01` };
+}
+
+type Bound = Readonly<{
+  ledger: LedgerClient;
+  booksId: string;
+  actorId: string;
+}>;
+
+/** Posts one payout, or keeps it as a row that waits with its checks. */
+async function postPayout(
+  bound: Bound,
+  payout: CommerceBankPayoutV1,
+  entry: PayoutEntry,
+): Promise<BooksResult<"posted" | "waiting" | "inBooks">> {
+  const { ledger, booksId } = bound;
+  const source = { kind: PAYOUT_SOURCE, id: sourceId(payout) };
+  const memo = `${providerSubAccount(payout.provider).nameJa} 入金 ${payout.arrivalDate}`;
+  const actor = personActor(bound.actorId);
+  const checks = [...entry.checks];
+  const postable = postableLines(entry.lines);
+  if (checks.length === 0 && postable !== null) {
+    const posted = await ledger.post(booksId, {
+      bookDate: payout.arrivalDate,
+      source,
+      memo,
+      actor,
+      lines: postable,
+    });
+    if (posted.ok) return { ok: true, value: "posted" };
+    if (posted.code === "source_conflict")
+      return { ok: true, value: "inBooks" };
+    const refused = failure(posted);
+    if (refused === UNAVAILABLE) return { ok: false, error: refused };
+    // The payout has a row: the row decides, and the draft below answers it.
+    if (posted.code !== "draft_exists")
+      checks.push(posted.code === "period_closed" ? "month_closed" : "posting");
+  }
+  const created = await ledger.createDraft(booksId, {
+    bookDate: payout.arrivalDate,
+    source,
+    memo,
+    actor,
+    reason: booksReason("payout", checks),
+    lines: entry.lines.map(({ accountCode, subAccountCode, ...line }) =>
+      accountCode === null
+        ? line
+        : {
+            ...line,
+            accountCode,
+            ...(subAccountCode === undefined ? {} : { subAccountCode }),
+          },
+    ),
+  });
+  if (created.ok)
+    return {
+      ok: true,
+      value: created.value.state === "waiting" ? "waiting" : "inBooks",
+    };
+  if (created.code === "draft_exists") return { ok: true, value: "waiting" };
+  return { ok: false, error: failure(created) };
+}
+
+/** A line of a payout; an account of null is for the person to choose. */
+type PayoutLine = Readonly<{
+  accountCode: string | null;
+  subAccountCode?: string;
+  side: "debit" | "credit";
+  amount: number;
+  memo: string;
+}>;
+
+type PayoutEntry = Readonly<{
+  lines: readonly PayoutLine[];
+  checks: ReadonlySet<BooksPayoutCheck>;
+  subAccounts: readonly Readonly<{ accountCode: string; sub: SubAccount }>[];
+}>;
+
+/** The lines as the engine posts them, or null when one has no account. */
+function postableLines(lines: readonly PayoutLine[]): LedgerLineInput[] | null {
+  const posted: LedgerLineInput[] = [];
+  for (const { accountCode, subAccountCode, ...line } of lines) {
+    if (accountCode === null) return null;
+    posted.push({
+      ...line,
+      accountCode,
+      ...(subAccountCode === undefined ? {} : { subAccountCode }),
+    });
+  }
+  return posted;
+}
+
+/**
+ * The lines of one payout, the checks that keep it from posting by itself,
+ * and the sub-accounts that its lines need. Each amount is signed: a debit
+ * below zero is a credit, and the other way.
+ */
+function payoutEntry(
+  payout: CommerceBankPayoutV1,
+  currency: string,
+): PayoutEntry {
+  const sums = payout.entries ?? [];
+  const checks = new Set<BooksPayoutCheck>();
+  const lines: PayoutLine[] = [];
+  const provider = payout.provider;
+  const receivable = providerSubAccount(provider);
+  const fees = providerFeeSubAccount(provider);
+  const name = receivable.nameJa;
+  if (payout.amount.currency !== currency) checks.add("currency");
+  // The provider's own numbers: each net is the gross less its fee, and the
+  // nets add up to the payout.
+  const nets = sums.reduce((total, sum) => total + sum.netMinor, 0);
+  if (
+    nets !== payout.amount.amountMinor ||
+    sums.some((sum) => sum.netMinor !== sum.grossMinor - sum.feeMinor)
+  )
+    checks.add("balance");
+  const line = (
+    place: Pick<PayoutLine, "accountCode" | "subAccountCode">,
+    debit: number,
+    memo: string,
+  ) => {
+    if (debit !== 0)
+      lines.push({
+        ...place,
+        side: debit > 0 ? "debit" : "credit",
+        amount: Math.abs(debit),
+        memo,
+      });
+  };
+  const total = (
+    kinds: readonly string[],
+    amount: (sum: (typeof sums)[number]) => number,
+  ) =>
+    sums
+      .filter((sum) => kinds.includes(sum.kind))
+      .reduce((sum, each) => sum + amount(each), 0);
+  line(
+    { accountCode: "ordinary_deposits" },
+    payout.amount.amountMinor,
+    `${name} 入金`,
+  );
+  // The fee of each entry, and the whole of an entry that is a fee.
+  line(
+    { accountCode: "fees", subAccountCode: fees.code },
+    total(KNOWN_KINDS, (sum) => sum.feeMinor) -
+      total(["fee"], (sum) => sum.grossMinor),
+    `${name} 手数料`,
+  );
+  line(
+    { accountCode: "accounts_receivable", subAccountCode: receivable.code },
+    -total(["charge", "refund"], (sum) => sum.grossMinor),
+    `${name} 売上の入金`,
+  );
+  line(
+    { accountCode: "other_receivables" },
+    -total(["dispute", "hold"], (sum) => sum.grossMinor),
+    `${name} チャージバック・保留`,
+  );
+  for (const sum of sums.filter((each) => each.kind === "other")) {
+    checks.add("payout_type");
+    line({ accountCode: null }, -sum.netMinor, `${name} ${sum.type}`);
+  }
+  return {
+    lines,
+    checks,
+    subAccounts: [
+      { accountCode: "accounts_receivable", sub: receivable },
+      { accountCode: "fees", sub: fees },
+    ],
+  };
+}
+
+/** The kinds of entry that Books posts by itself. */
+const KNOWN_KINDS = ["charge", "refund", "fee", "dispute", "hold"] as const;

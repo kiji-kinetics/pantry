@@ -1,7 +1,12 @@
 // The money that Square sends to the merchant's bank: how much, the
-// day that it arrives, and the sales that it pays out. It names no bank account.
+// day that it arrives, the sales that it pays out and, when the reader asks,
+// the sums of its entries. It names no bank account.
 import { Type, type Static } from "typebox";
-import { NonNegativeInteger, SafeInteger } from "@kiji-kinetics/contract-schema";
+import {
+  NonNegativeInteger,
+  PositiveInteger,
+  SafeInteger,
+} from "@kiji-kinetics/contract-schema";
 import {
   currencyCodeTextSchema,
   normalizedTextSchema,
@@ -14,6 +19,39 @@ import {
 } from "./wire-objects.ts";
 
 const provider = Type.Literal("square");
+
+/**
+ * The entries of one type in one payout, in the minor unit of the payout.
+ * For each entry the provider gives the gross, its fee and the net (the
+ * gross less the fee); the payout's amount is the sum of the nets. A refund
+ * or a hold has a gross below zero.
+ */
+const commerceBankPayoutEntrySumV1Schema = ReadonlyStrictObject({
+  /**
+   * The kind that a reader of the books knows: a sale, a refund, a fee of the
+   * provider, a chargeback that the provider holds or gives back (`dispute`),
+   * and money that the provider holds on a payment for another reason and
+   * releases (`hold`). Each other entry type is `other`.
+   */
+  kind: Type.Union([
+    Type.Literal("charge"),
+    Type.Literal("refund"),
+    Type.Literal("fee"),
+    Type.Literal("dispute"),
+    Type.Literal("hold"),
+    Type.Literal("other"),
+  ]),
+  /** The provider's own name of the entry type, such as `CHARGE`. */
+  type: normalizedTextSchema,
+  count: PositiveInteger,
+  grossMinor: SafeInteger,
+  feeMinor: SafeInteger,
+  netMinor: SafeInteger,
+});
+export type CommerceBankPayoutEntrySumV1 = Static<
+  typeof commerceBankPayoutEntrySumV1Schema
+>;
+export type CommerceBankPayoutEntryKind = CommerceBankPayoutEntrySumV1["kind"];
 
 const commerceBankPayoutV1Schema = ReadonlyStrictObject({
   provider,
@@ -41,10 +79,14 @@ const commerceBankPayoutV1Schema = ReadonlyStrictObject({
     }),
     Type.Null(),
   ]),
+  /**
+   * The sums of its entries, one for each entry type, when the reader asked
+   * for them (`entries=1`) and the engine read every entry of the payout.
+   * Absent when the reader did not ask or the entries are not read yet.
+   */
+  entries: Type.Optional(ImmutableArray(commerceBankPayoutEntrySumV1Schema)),
 });
-export type CommerceBankPayoutV1 = Static<
-  typeof commerceBankPayoutV1Schema
->;
+export type CommerceBankPayoutV1 = Static<typeof commerceBankPayoutV1Schema>;
 
 const commerceBankPayoutSourceV1Schema = ReadonlyStrictObject({
   provider,
@@ -82,9 +124,7 @@ const commerceBankPayoutsV1Schema = ReadonlyStrictObject({
   truncated: Type.Boolean(),
   payouts: ImmutableArray(commerceBankPayoutV1Schema),
 });
-export type CommerceBankPayoutsV1 = Static<
-  typeof commerceBankPayoutsV1Schema
->;
+export type CommerceBankPayoutsV1 = Static<typeof commerceBankPayoutsV1Schema>;
 
 export const parseCommerceBankPayoutsV1 = wireRecordParser(
   commerceBankPayoutsV1Schema,

@@ -376,6 +376,7 @@ export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.booksEntryReverse,
   CAPABILITY_KEYS.booksEntryPropose,
   CAPABILITY_KEYS.booksSettingsChange,
+  CAPABILITY_KEYS.booksPayoutsPost,
   CAPABILITY_KEYS.marketingEmailDraftEdit,
   CAPABILITY_KEYS.messageLinkRead,
   // A person reads the proposed Slack message before it posts in the

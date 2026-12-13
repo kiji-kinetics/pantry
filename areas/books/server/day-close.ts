@@ -34,7 +34,6 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
-  AddLedgerSubAccount,
   LedgerActor,
   LedgerBooksState,
   LedgerDraft,
@@ -55,6 +54,7 @@ import {
   failure,
   type BooksScope,
 } from "./ledger-scope";
+import { providerSubAccount, type SubAccount } from "./providers";
 import { setUpState } from "./receipts";
 
 /** The source of the entry of a closed day; its id is the close id. */
@@ -228,8 +228,6 @@ type DayLine = Readonly<{
   taxAmount?: number;
   memo: string;
 }>;
-
-type SubAccount = Omit<AddLedgerSubAccount, "accountCode">;
 
 /** Where the money of a line is: an account and its sub-account. */
 type Place = Pick<DayLine, "accountCode" | "subAccountCode">;
@@ -603,37 +601,4 @@ const BANK_TRANSFER: SubAccount = {
   nameJa: "銀行振込",
   nameEn: "Bank transfer",
   role: "other",
-};
-
-/**
- * The sub-account of 売掛金 for a payment provider: one for each account that
- * pays the shop out, so that its payout clears it (phase 3). Square takes the
- * card reader, Point of Sale and online payments in one account.
- */
-function providerSubAccount(provider: string): SubAccount {
-  const known = PROVIDERS[provider];
-  if (known !== undefined) return { ...known, role: "payment_provider" };
-  const code = provider
-    .toLowerCase()
-    .replace(/[^a-z0-9_.-]/gu, "_")
-    .slice(0, 64);
-  return { code, nameJa: provider, nameEn: provider, role: "payment_provider" };
-}
-
-const SQUARE = { code: "square", nameJa: "Square", nameEn: "Square" } as const;
-
-const PROVIDERS: Readonly<
-  Record<string, Pick<SubAccount, "code" | "nameJa" | "nameEn">>
-> = {
-  square_terminal: SQUARE,
-  square_online: SQUARE,
-  square_pos: SQUARE,
-  stripe_online: { code: "stripe", nameJa: "Stripe", nameEn: "Stripe" },
-  komoju_online: { code: "komoju", nameJa: "KOMOJU", nameEn: "KOMOJU" },
-  gmo_pg_online: {
-    code: "gmo_pg",
-    nameJa: "GMOペイメントゲートウェイ",
-    nameEn: "GMO Payment Gateway",
-  },
-  gmo_stera: { code: "gmo_stera", nameJa: "stera", nameEn: "stera" },
 };

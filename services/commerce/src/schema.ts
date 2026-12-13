@@ -13,7 +13,7 @@ import { STORED_VALUE_SCHEMA } from "./plugins/stored-value/index.ts";
 import { FOOD_SERVICE_SCHEMA } from "./plugins/food-service/index.ts";
 import { indexAllEventResources } from "./event-resources.ts";
 
-const SCHEMA_VERSION = 105;
+const SCHEMA_VERSION = 106;
 
 // Schema 93: every refund waits for a merchant approval. A checkout profile
 // revision or a counter policy that let refunds up to a threshold run without
@@ -1828,7 +1828,8 @@ export function initializeCommerceSchema(
       if (from < 102) applySchemaV102(database, appliedAt);
       if (from < 103) applySchemaV103(database, appliedAt);
       if (from < 104) applySchemaV104(database, appliedAt);
-      applySchemaV105(database, appliedAt);
+      if (from < 105) applySchemaV105(database, appliedAt);
+      applySchemaV106(database, appliedAt);
     });
   } else if (row.version !== SCHEMA_VERSION) {
     throw new Error(`Unsupported Commerce schema version: ${row.version}`);
@@ -1859,7 +1860,7 @@ function applySchemaBaseline(
   appliedAt: string,
 ): void {
   database.exec(
-    `${SCHEMA_V1}${FOOD_SERVICE_SCHEMA}\n${SHIPPING_OPERATIONS_SCHEMA}\n${ADDRESS_VALIDATION_SCHEMA}\n${SHIPPING_QUOTE_ATTEMPT_SCHEMA}\n${CHECKOUT_CHARGE_QUOTE_ATTEMPT_SCHEMA}\n${OFFER_PRICE_POLICY_SCHEMA}\n${ORDER_RETURN_SCHEMA}\n${ORDER_CHANGE_SCHEMA}\n${CUSTOMER_SCHEMA}${NOTIFICATION_OUTBOX_SCHEMA}\n${WEBHOOK_SCHEMA}\n${ARCHIVE_SCHEMA}\n${COLLECTION_SCHEMA}\n${DISCOUNT_SCHEMA}\n${MARKET_SCHEMA}\n${MEDIA_SCHEMA}\n${API_CREDENTIAL_SCHEMA}\n${PAYMENT_PROVIDER_SCHEMA}\n${FEED_CONSUMER_SCHEMA}\n${REFUND_COMMAND_SCHEMA}\n${STORED_VALUE_SCHEMA}\n${MANUAL_TENDER_SCHEMA}\n${PLUGIN_STATE_SCHEMA}\n${CHECKOUT_PICKUP_CHOICE_SCHEMA}\n${SQUARE_PAYMENT_SCHEMA}\n${STOCK_LOT_USABLE_INDEX_V82}\n${FAILED_PAYMENT_INDEXES_V84}\n${BANK_PAYOUT_SCHEMA_V85}\n${CAPTURE_UNPLACED_SCHEMA}\n${STOCK_LOT_EXPIRY_INDEX}\n${SQUARE_POS_HANDOFF_SCHEMA_V92}\n${KOMOJU_SCHEMA_V94}\n${PICKUP_AHEAD_SCHEMA_V96}\n${EVENT_RESOURCE_SCHEMA_V103}\n${PAYMENT_CAPTURE_INDEX_V104}`,
+    `${SCHEMA_V1}${FOOD_SERVICE_SCHEMA}\n${SHIPPING_OPERATIONS_SCHEMA}\n${ADDRESS_VALIDATION_SCHEMA}\n${SHIPPING_QUOTE_ATTEMPT_SCHEMA}\n${CHECKOUT_CHARGE_QUOTE_ATTEMPT_SCHEMA}\n${OFFER_PRICE_POLICY_SCHEMA}\n${ORDER_RETURN_SCHEMA}\n${ORDER_CHANGE_SCHEMA}\n${CUSTOMER_SCHEMA}${NOTIFICATION_OUTBOX_SCHEMA}\n${WEBHOOK_SCHEMA}\n${ARCHIVE_SCHEMA}\n${COLLECTION_SCHEMA}\n${DISCOUNT_SCHEMA}\n${MARKET_SCHEMA}\n${MEDIA_SCHEMA}\n${API_CREDENTIAL_SCHEMA}\n${PAYMENT_PROVIDER_SCHEMA}\n${FEED_CONSUMER_SCHEMA}\n${REFUND_COMMAND_SCHEMA}\n${STORED_VALUE_SCHEMA}\n${MANUAL_TENDER_SCHEMA}\n${PLUGIN_STATE_SCHEMA}\n${CHECKOUT_PICKUP_CHOICE_SCHEMA}\n${SQUARE_PAYMENT_SCHEMA}\n${STOCK_LOT_USABLE_INDEX_V82}\n${FAILED_PAYMENT_INDEXES_V84}\n${BANK_PAYOUT_SCHEMA_V85}\n${CAPTURE_UNPLACED_SCHEMA}\n${STOCK_LOT_EXPIRY_INDEX}\n${SQUARE_POS_HANDOFF_SCHEMA_V92}\n${KOMOJU_SCHEMA_V94}\n${PICKUP_AHEAD_SCHEMA_V96}\n${EVENT_RESOURCE_SCHEMA_V103}\n${PAYMENT_CAPTURE_INDEX_V104}\n${BANK_PAYOUT_ENTRY_SCHEMA_V106}`,
   );
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
@@ -2502,6 +2503,40 @@ function applySchemaV105(database: CommerceDatabase, appliedAt: string): void {
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
     .run(105, appliedAt);
+}
+
+// Schema 106 (Plan 110 phase 3) keeps the sums of the entries of each kept
+// payout: for each entry type of the provider, the count, the gross, the fee
+// and the net, in the minor unit of the payout. `bank_payout.sales_read` now
+// says that every entry of the payout is read. A payout that an earlier
+// schema read has only its sales window, so the data step marks each payout
+// as not read, and the next reads read its entries once (at most 32 payouts
+// in one read). Frozen DDL.
+const BANK_PAYOUT_ENTRY_SCHEMA_V106 = `
+CREATE TABLE bank_payout_entry_type (
+  merchant_id TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  provider_payout_id TEXT NOT NULL,
+  entry_type TEXT NOT NULL,
+  entry_count INTEGER NOT NULL CHECK (entry_count > 0),
+  gross_minor INTEGER NOT NULL,
+  fee_minor INTEGER NOT NULL,
+  net_minor INTEGER NOT NULL,
+  PRIMARY KEY (merchant_id, provider, provider_payout_id, entry_type),
+  FOREIGN KEY (merchant_id, provider, provider_payout_id)
+    REFERENCES bank_payout (merchant_id, provider, provider_payout_id)
+    ON DELETE CASCADE
+) STRICT;`;
+
+const BANK_PAYOUT_ENTRIES_UNREAD_V106 = `
+UPDATE bank_payout SET sales_read = 0 WHERE sales_read = 1;`;
+
+function applySchemaV106(database: CommerceDatabase, appliedAt: string): void {
+  database.exec(BANK_PAYOUT_ENTRY_SCHEMA_V106);
+  database.exec(BANK_PAYOUT_ENTRIES_UNREAD_V106);
+  database
+    .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
+    .run(106, appliedAt);
 }
 
 // Schema 92 (Plan 90 Phase 3B) only adds a table and its indexes, so no

@@ -24,6 +24,8 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `documents` searches the receipts and bills by date, amount and counterparty.
   `books_month_export` (phase 4) answers what the pack of a month holds, with the capability of
   `ledger_read`; it sends no file, and the pack downloads on the Books page only.
+  `books_payouts_post` (phase 3) stages the post of a month's payouts on a card
+  (capability `books.payouts.post`, admin and owner), through `booksEntries.postPayouts`.
 - **Server modules:** `server/books.ts` (setup, months, manual entries, reversals, corrections),
   `server/receipts.ts` (Add a receipt with who paid, the rows that wait, "No receipt", the
   document search), `server/receipt-read.ts` (the one-time read of a receipt photo: its
@@ -40,6 +42,11 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `pantry.day_close`, or a row that waits with the codes of `booksReason("day_close", …)`. `server/actors/` holds
   the two actor parts of the read: the Organisation actor starts it after **Add a receipt**
   (`receipt-read.ts`), and the Session runs the turn (`receipt-read-turn.ts`).
+  `server/payouts.ts` posts the Square payouts of a month (phase 3): the port
+  `booksBankPayouts` (Commerce's `readBankPayoutEntries`) gives each payout with the sums
+  of its entries, and each payout is one entry with the source `payout`, or a row that
+  waits with the codes of `booksReason("payout", …)`. `server/providers.ts` names a
+  provider's sub-accounts of 売掛金 and 支払手数料 for the day close and the payouts.
   `server/month-pack.ts` streams the ZIP file of a month (phase 4): the engine's CSV files
   (`read_month_pack`), `waste.csv` through the port `booksWasteList` (Kitchen's
   `readKitchenWasteList`, which the Worker wires) and each document, checked against its size

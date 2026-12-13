@@ -55,6 +55,10 @@ export const BOOKS_SMALL_AMOUNT_LIMIT = 10_000;
  *   staff made into an order by hand, whose money a person places;
  *   `balance`, debits that do not equal the credits; `month_closed`, a month
  *   that is closed; `posting`, another refusal of the ledger engine.
+ * - `payout`, a payout of a payment provider (phase 3): `payout_type`, an
+ *   entry type that Books does not know, whose account a person chooses;
+ *   `balance`, sums of the entries that do not add up to the payout;
+ *   `currency`, `month_closed` and `posting` as for a day.
  */
 const BOOKS_REASONS = {
   receipt: {
@@ -79,6 +83,10 @@ const BOOKS_REASONS = {
       "posting",
     ],
   },
+  payout: {
+    lead: "Pantry did not post the payout.",
+    checks: ["payout_type", "balance", "currency", "month_closed", "posting"],
+  },
 } as const;
 
 type BooksReasonKind = keyof typeof BOOKS_REASONS;
@@ -86,6 +94,7 @@ type BooksReasonCheck<Kind extends BooksReasonKind> =
   (typeof BOOKS_REASONS)[Kind]["checks"][number];
 export type BooksReceiptCheck = BooksReasonCheck<"receipt">;
 export type BooksDayCloseCheck = BooksReasonCheck<"day_close">;
+export type BooksPayoutCheck = BooksReasonCheck<"payout">;
 
 /** A reason as the page reads it: its kind and its failed checks. */
 type BooksReason = {
@@ -108,7 +117,7 @@ export function booksReason<Kind extends BooksReasonKind>(
 
 /** The kind and the failed checks of a reason, or null for a person's words. */
 export function readBooksReason(reason: string): BooksReason | null {
-  for (const kind of ["receipt", "day_close"] as const) {
+  for (const kind of ["receipt", "day_close", "payout"] as const) {
     const { lead, checks } = BOOKS_REASONS[kind];
     if (!reason.startsWith(lead)) continue;
     const match = CHECK_LIST.exec(reason.slice(lead.length));
@@ -247,6 +256,35 @@ const booksArchiveReleaseRequestSchema = StrictObject({
 export const parseBooksArchiveReleaseRequest = recordParser(
   booksArchiveReleaseRequestSchema,
   "books.archive_release",
+);
+
+/** The payouts of a month to post (phase 3): an admin on the Books page. */
+const booksPayoutsRequestSchema = StrictObject({ month: ledgerMonthSchema });
+export const parseBooksPayoutsRequest = recordParser(
+  booksPayoutsRequestSchema,
+  "books.payouts",
+);
+
+const payoutCountSchema = Type.Integer({ minimum: 0 });
+
+/**
+ * What the post of a month's payouts did: each payout that arrived in the
+ * month is posted now, waits as a row for a person, was in the books
+ * already (posted, or a row that a person decided), or is not read yet: the
+ * engine reads the entries of 32 payouts in one read, so a post again reads
+ * the rest.
+ */
+const booksPayoutsResultSchema = StrictObject({
+  month: ledgerMonthSchema,
+  posted: payoutCountSchema,
+  waiting: payoutCountSchema,
+  inBooks: payoutCountSchema,
+  unread: payoutCountSchema,
+});
+export type BooksPayoutsResult = Static<typeof booksPayoutsResultSchema>;
+export const parseBooksPayoutsResult = recordParser(
+  booksPayoutsResultSchema,
+  "books.payouts_result",
 );
 
 /** A manual entry (振替伝票) of an admin. */

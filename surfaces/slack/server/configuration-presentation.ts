@@ -19,6 +19,7 @@ import {
 export { previewCode };
 import type {
   BooksOfficeRuleDraft,
+  BooksPayoutsDraft,
   BooksReceiptLimitDraft,
   LedgerEntryReverseDraft,
 } from "@kiji-kinetics/area-books-contract/server/books-entries";
@@ -76,6 +77,8 @@ export function presentConfigurationCommand(
     return presentShopDayClose(draft.close);
   if (draft.family === "books_office_rule")
     return presentOfficeRule(draft.change);
+  if (draft.family === "books_payouts_post")
+    return presentPayoutsPost(draft.payouts);
   return draft.family === "offer_price_allowance"
     ? presentOfferPriceAllowance(draft.allowance)
     : presentAgentOperation(draft.operation);
@@ -163,6 +166,19 @@ function presentOfficeRule(
     consequence: change.revision
       ? "The rule with these names is kept in the books. Its first day does not change."
       : "From today, a receipt photo stays the original when it is added within the business cycle (about 2 months) and then about 7 business days. Without the rule, it has about 7 business days. The rule is kept in the books, and the Documents sheet downloads it.",
+    portalSection: "overview",
+  };
+}
+
+/** The post of the payouts of a month (Plan 110 phase 3). */
+function presentPayoutsPost(
+  payouts: BooksPayoutsDraft,
+): ConfigurationCommandPresentation {
+  return {
+    summary: `Post the payouts that Square sent to the bank in ${payouts.month} to the books.`,
+    actionLabel: "Post the payouts",
+    consequence:
+      "Each payout becomes one entry: the money at the bank, Square's fees and the card sales that it pays out. A payout that is in the books already does not post again. A payout with an entry that the books do not know waits on the Books page for a person.",
     portalSection: "overview",
   };
 }

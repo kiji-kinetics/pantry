@@ -1195,6 +1195,33 @@ Each phase ships alone and is useful alone.
    invoices from the Inbox as documents (電子取引) that a person confirms, the lot cost
    through Kitchen, each payout entry type and the fees, disputes, the month-end stock. The
    open items (`ledger_clearing`) and the document versions, as migration steps.
+
+   Built, slice 2 "Payouts and fees" (13 December 2026, branch
+   `plan-110-phase-3-payouts`, not released): the commerce engine reads every entry of a
+   Square payout once, page by page, and keeps a sum for each entry type (schema 106,
+   `bank_payout_entry_type`); the contract `commerce.bank-payouts.v1` gives `entries` on
+   each payout when the reader asks (`entries=1`), so the engine and the Platform release
+   in either order (COM spec §12). Books posts each payout that arrived in a month as one
+   entry (`server/payouts.ts`, source `payout`/`square:<payout id>`): 普通預金 the net,
+   支払手数料 of Square the fees, 売掛金 of Square the charges less the refunds, and
+   未収入金 a chargeback or a hold and its release. Square's fee sub-account carries
+   `purchase_non_taxable` (no pack change: a sub-account has its own default). An entry
+   type that Books does not know waits with `payout_type`; sums that do not add up wait
+   with `balance`. An admin posts a month with **Post the payouts** on the Books page
+   (`POST …/books/payouts`), or confirms the card of `books_payouts_post` (new
+   capability `books.payouts.post`, with its backfill). The month close of phase 7 will
+   call `postMonthPayouts`. The engine journey is the second journey of
+   `services/commerce/tests/bank-payouts-journey.test.ts`; the Books journey is
+   `workers/platform/tests/e2e/books-payouts.test.ts`. Limits: the 売掛金 line of a payout
+   does not link to the day lines that it clears (`ledger_clearing` comes with slice 1);
+   a payout that Square fails after it posted is not reversed; the day close moves a
+   dispute that the engine knows to 未収入金, and the payout moves Square's chargeback
+   hold there too, so when the engine records Square disputes (Square's payment
+   notifications, not built) one of the two must stop. KOMOJU and GMO payouts are not read.
+   Left of phase 3: slice 1 (open items, document versions, supplier T-numbers and bills,
+   another branch at the same time), the invoices from the Inbox, the lot cost through
+   Kitchen, the month-end stock and `stock-value.csv`, and the clearing links of a payout.
+
 4. **The accountant pack.** The CSV module with the plain journal, the pack with its waste
    list, the archive download by month, the delete rule of ORG-01, `books_month_export`.
    The writers for freee, Money Forward and Yayoi are stopped by D6 of Plan 113, until a

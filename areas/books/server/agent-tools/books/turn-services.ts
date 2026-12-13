@@ -54,6 +54,7 @@ import {
   type LedgerEntryReverseRequest,
   type LedgerReadRequest,
   type LedgerOfficeRuleRequest,
+  type LedgerPayoutsPostRequest,
   type LedgerReceiptLimitRequest,
 } from "./services";
 import { parseBooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
@@ -86,6 +87,14 @@ export function booksToolServices(
     proposeOfficeRule: withToolContext(turn)(
       (context: SessionToolContext, request: LedgerOfficeRuleRequest) =>
         proposeOfficeRuleForEmbeddedHarness(
+          context,
+          stageConfigurationDraft,
+          request,
+        ),
+    ),
+    proposePayoutsPost: withToolContext(turn)(
+      (context: SessionToolContext, request: LedgerPayoutsPostRequest) =>
+        proposePayoutsPostForEmbeddedHarness(
           context,
           stageConfigurationDraft,
           request,
@@ -285,11 +294,13 @@ async function proposeEntryReverseForEmbeddedHarness(
 }
 
 /**
- * The books before a card changes one of their settings: only an admin or
- * the owner who asked reads them, and the books must be set up.
+ * The books before a card changes them: only an admin or the owner who
+ * asked reads them, and the books must be set up. `change` names the change
+ * in the refusal, such as "change a setting of the books".
  */
 async function settingsView(
   context: SessionToolContext,
+  change = "change a setting of the books",
 ): Promise<Extract<BooksView, { state: "set_up" }>> {
   const scope = scopeOf(context);
   const view = await readMemberRecord(context, {
@@ -298,7 +309,7 @@ async function settingsView(
     mayRead: (member) => roleMayConfigure(member.role),
     refusal: () =>
       new BooksRequestError(
-        "Only an admin or the owner can change a setting of the books, and the person who asked cannot. Nothing changed. Tell the person; do not ask for a permission or retry.",
+        `Only an admin or the owner can ${change}, and the person who asked cannot. Nothing changed. Tell the person; do not ask for a permission or retry.`,
       ),
     read: async () => valueOf(await readBooksView(scope)),
   });
@@ -359,6 +370,23 @@ async function proposeOfficeRuleForEmbeddedHarness(
       family: "books_office_rule",
       change: { ...names.value, revision: view.officeRule !== null },
     },
+    {},
+  );
+}
+
+/** The post of a month's payouts on a card, for an admin or the owner who asked. */
+async function proposePayoutsPostForEmbeddedHarness(
+  context: SessionToolContext,
+  stageConfigurationDraft: StageConfigurationDraft,
+  request: LedgerPayoutsPostRequest,
+): Promise<unknown> {
+  await settingsView(context, "post the payouts to the books");
+  const staging = await beginProposalStaging(context, "Books payouts post", {
+    portalChat: true,
+  });
+  return stageConfigurationDraft(
+    staging,
+    { family: "books_payouts_post", payouts: { month: request.month } },
     {},
   );
 }

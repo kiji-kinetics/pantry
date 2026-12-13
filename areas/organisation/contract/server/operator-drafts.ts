@@ -3,6 +3,7 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { ShopHoursChange } from "@kiji-kinetics/control-api";
 import type {
   BooksOfficeRuleDraft,
+  BooksPayoutsDraft,
   BooksReceiptLimitDraft,
   LedgerEntryReverseDraft,
 } from "@kiji-kinetics/area-books-contract/server/books-entries";
@@ -105,7 +106,9 @@ export type OperatorDraftCommand =
   /** The close of the shop's day that the chat agent proposed (Plan 110). */
   | Readonly<{ family: "shop_day_close"; close: ShopDayCloseDraft }>
   /** The office rule of the receipt photos (Plan 110). */
-  | Readonly<{ family: "books_office_rule"; change: BooksOfficeRuleDraft }>;
+  | Readonly<{ family: "books_office_rule"; change: BooksOfficeRuleDraft }>
+  /** The post of the payouts of a month (Plan 110 phase 3). */
+  | Readonly<{ family: "books_payouts_post"; payouts: BooksPayoutsDraft }>;
 
 /**
  * The draft is work of the day, so an operator confirms it. Each other draft
