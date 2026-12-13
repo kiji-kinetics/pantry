@@ -415,9 +415,12 @@ posts for them.
   no Square dispute (Square's payment notifications are not built), so only the payout
   moves a Square chargeback. When the engine records Square disputes, one of the two
   must stop, or 未収入金 counts the chargeback twice.
-- **Not built.** The link of a payout's 売掛金 line to the day lines that it clears
-  (`ledger_clearing`, the open items of phase 3): the payout names the day only by the
-  sub-account. A payout that Square fails after it posted is not reversed.
+- **The days that a payout pays.** The 売掛金 line of a posted payout clears the open
+  売掛金 lines of the closed days up to its arrival, the oldest first, because the
+  provider pays the days in order: a refund line of a day clears a sale line first, then
+  the payout clears the sale lines that are still open. The payout is the key of the
+  links. What the payout does not cover stays open (`GET …/books/open-items`).
+- **Not built.** A payout that Square fails after it posted is not reversed.
 
 ### The one-time read of a receipt photo
 
@@ -613,8 +616,8 @@ not built:
   sheet and the agent card are built (KIT-05).
 - The bills of the Inbox and the month-end stock (phase 3), and with it
   `stock-value.csv` of the pack. The read of a bill by Sous Chef, the open amount on the
-  Accounts sheet, a payment that clears a bill from the page, and the links of a payout
-  to the days that it clears (`ledger_clearing`). KOMOJU and GMO payouts.
+  Accounts sheet, and a payment that clears a bill from the page. KOMOJU and GMO
+  payouts.
 - Fixed entries (phase 6).
 - Bank, card and wages statements, and the month close on the page and through the agent
   with the state `closing` (phase 7). The month close posts each closed day with no

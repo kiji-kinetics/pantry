@@ -7,7 +7,8 @@
 // not know. An operator cannot post the payouts. An admin posts the month:
 // the first payout is one entry of 普通預金 (the net), 支払手数料 of Square
 // at `purchase_non_taxable` (the fee) and 売掛金 of Square (the charge), so
-// 売掛金 of Square is back to 0; the second waits with `payout_type`. A
+// 売掛金 of Square is back to 0 and the day's line is cleared (no open item);
+// the second waits with `payout_type`. A
 // second post writes nothing and reads no entry of Square again. The owner
 // confirms the row with 借入金, and the next post finds both in the books.
 // Then Square takes a fee in a payout of its own: the owner asks the chat
@@ -237,6 +238,15 @@ it(
       // The day's charge is cleared: 売掛金 of Square is back to 0.
       const afterFirst = await month(shop, owner, businessMonth);
       expect(subBalance(afterFirst, "accounts_receivable", "square")).toBe(0);
+      // The payout's 売掛金 line clears the day's sale line (the open items):
+      // no line of 売掛金 of Square is open after it.
+      const openItems = await send(
+        `${controlBase(organisationId)}/books/open-items?accountCode=accounts_receivable&subAccountCode=square`,
+        owner.session,
+        "GET",
+      );
+      expect(openItems.status, JSON.stringify(openItems.body)).toBe(200);
+      expect(openItems.body).toMatchObject({ items: [] });
       // The fee sub-account carries the category of Square's fees.
       const chart = await view(shop, owner);
       if (chart.state !== "set_up") throw new Error("The books are not set up");
@@ -405,6 +415,7 @@ it(
         byOperator: byOperator.status,
         posts: { first, second, third },
         entry: entryText(payout),
+        openReceivableSquareAfterPayout: openItems.body,
         receivableSquareAfterPayout: subBalance(
           afterFirst,
           "accounts_receivable",

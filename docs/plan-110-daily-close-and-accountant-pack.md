@@ -1242,8 +1242,9 @@ Each phase ships alone and is useful alone.
    capability `books.payouts.post`, with its backfill). The month close of phase 7 will
    call `postMonthPayouts`. The engine journey is the second journey of
    `services/commerce/tests/bank-payouts-journey.test.ts`; the Books journey is
-   `workers/platform/tests/e2e/books-payouts.test.ts`. Limits: the 売掛金 line of a payout
-   does not link yet to the day lines that it clears (`ledger_clearing` of slice 1);
+   `workers/platform/tests/e2e/books-payouts.test.ts`. The 売掛金 line of a payout clears
+   the open 売掛金 lines of the closed days up to its arrival, the oldest first, after
+   each refund line of a day clears a sale line (`ledger_clearing` of slice 1). Limits:
    a payout that Square fails after it posted is not reversed; the day close moves a
    dispute that the engine knows to 未収入金, and the payout moves Square's chargeback
    hold there too, so when the engine records Square disputes (Square's payment
@@ -1252,8 +1253,8 @@ Each phase ships alone and is useful alone.
    Left of phase 3: the bills of the Inbox as documents that a person confirms; the
    month-end stock and `stock-value.csv`; the read of a bill photo by Sous Chef (a bill on
    account starts no read); a payment that clears a bill from the page (the route takes
-   `clears`, the page sends none yet) and the open amount on the Accounts sheet; the links
-   of a payout's lines to the day lines that it clears; KOMOJU and GMO payouts; the ¥100M
+   `clears`, the page sends none yet) and the open amount on the Accounts sheet; KOMOJU
+   and GMO payouts; the ¥100M
    limit of 経過措置; the settle of an open Costs page after a lot cost from a bill (the
    page shows it at its next read).
 
