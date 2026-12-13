@@ -14,8 +14,10 @@ capability backfill applied. Phase 4 is live since 12 December 2026, 17:02 UTC (
 `plan-110-books-archive-release-d1-patch.sql` applied. The office rule of the receipt
 photos is live since 13 December 2026, 03:58 UTC (`pantry` `1604e214`, `pantry-ledger`
 `cf232d1f`): a narrow release of `e2c6018be` and the office rule (source `6f57877f5`, branch
-`release-office-rule-2026-12-13`), so production is not a tip of `dev`. Phase 2 is not
-released.
+`release-office-rule-2026-12-13`). Phase 2, slices 1 to 5, is live since 13 December 2026,
+09:14 UTC (`pantry-commerce` `78f3633c` with engine schema 105, `pantry-ledger` `29f0922d`,
+`pantry` `25c589d1`, whole `dev` `ec075f9c7`), with the capability backfill of
+`cafe.shop_day.read` and `cafe.shop_day.close` applied.
 
 Phase 1 is built on the branch `plan-110-ledger` (11 December 2026): the engine
 `services/ledger` with the Japan pack, and the Books adapter `areas/books` with the binding,
@@ -1113,7 +1115,7 @@ Each phase ships alone and is useful alone.
       capture with no order.
       The proof `day-close.test.ts` grows with each slice.
 
-   Built (13 December 2026, branch `plan-110-phase-2`, not released): slice 2, the part
+   Built (13 December 2026, branch `plan-110-phase-2`, released the same day): slice 2, the part
    of slice 1 that moves `lineRate` into the commerce contract (`lineTaxRateBasisPoints`),
    and slice 4. The engine journey is
    `services/commerce/tests/shop-day-close-journey.test.ts`; the Books journey is
@@ -1126,23 +1128,23 @@ Each phase ships alone and is useful alone.
      amount and category; an edit of a posted line keeps its tax too.
    - Shipping and duty post (slice 5 in part). Store credit spent posts to 前受金; a gift
      card sale and an expiry do not post yet.
-   - Slice 3, server part (13 December 2026, same branch, not released): the routes
+   - Slice 3, server part (13 December 2026, same branch): the routes
      `GET …/bakes/shop-day` and `POST …/bakes/shop-day/close` (KIT-05) with the contract
      `ShopDayView` and `ShopDayCloseInput`; the first close takes the float that the
      drawer started with (`openingFloat` of `commerce.close-shop-day.v1`); a close
      refuses `shop_day_changed` when the expected cash moved since the read. The first
      shop of `books-day-close.test.ts` closes through these routes.
-   - Slice 3, the sheet (13 December 2026, same branch, not released): Close the day has
+   - Slice 3, the sheet (13 December 2026, same branch): Close the day has
      three flat steps, Leftovers, Cash and Summary (KIT-05). The Bakes page and the
      heading of the Register open it. The demo shop answers the day from its sales.
-   - Slice 3, the agent (13 December 2026, same branch, not released): `shop_day_read`
+   - Slice 3, the agent (13 December 2026, same branch): `shop_day_read`
      (capability `cafe.shop_day.read`) reads the day, and `shop_day_close_propose`
      (capability `cafe.shop_day.close`) stages the card `shop_day_close` with the
      person's count; the operator, admin or owner who asked confirms it, and the close
      runs through the port `shopDayClose` of the Kitchen contract (KIT-05). The second
      journey of `books-day-close.test.ts` proves it. The release runs
      `node scripts/capability-policy-backfill-sql.mjs` for the two capabilities first.
-   - Slice 1, the rest (13 December 2026, same branch, not released): slice 1 is whole.
+   - Slice 1, the rest (13 December 2026, same branch): slice 1 is whole.
      The engine's sales timeline takes `channels=1` and then counts the marketplace and
      the agent orders apart with `shopDayChannelOf`; the two fields are optional, so the
      engine and the Platform release in either order (COM spec §14). The route
@@ -1161,7 +1163,7 @@ Each phase ships alone and is useful alone.
    - A source with a draft posts only through that draft (13 December 2026): the ledger
      answers `draft_exists` to a post of it, so a late delivery of a closed day does not
      post a row that waits for a person or that a person dismissed.
-   - Slice 5 (13 December 2026, branch `plan-110-phase-2-slice5`, not released): export
+   - Slice 5 (13 December 2026, branch `plan-110-phase-2-slice5`, released the same day): export
      sales, disputes and captures with no order. The day summary gives `export` on each
      sales and charge row, the charge `foreign_tax`, `disputes` and `unplacedCaptures`
      (COM spec §21); engine schema 105 dates each dispute (`opened_at`, `resolved_at`).
@@ -1192,7 +1194,7 @@ Each phase ships alone and is useful alone.
 4. **The accountant pack.** The CSV module with the plain journal, the pack with its waste
    list, the archive download by month, the delete rule of ORG-01, `books_month_export`.
    The writers for freee, Money Forward and Yayoi are stopped by D6 of Plan 113, until a
-   paying shop asks. Built (12 December 2026, not released); `stock-value.csv` waits for
+   paying shop asks. Built (12 December 2026, released the same day); `stock-value.csv` waits for
    the stock of phase 3.
 5. **Receipt photos and bills.** **Add a receipt**, the model read of images and PDF pages,
    the agent drafts, the auto-post limit for Portal receipts, who paid, "No receipt", the
