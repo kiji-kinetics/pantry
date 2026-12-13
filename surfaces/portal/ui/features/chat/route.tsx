@@ -1248,7 +1248,6 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     return (
       <ChatExpiryNotice
         deleteAt={deleteAt}
-        rule={data.chatHistory}
         busy={this.state.keeping}
         onKeep={this.keepOpenChat.bind(this, conversation)}
       />

@@ -206,8 +206,6 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
   const scope = await requireOrganisationExecutionScope(env, organisationId);
   const notice = await deleteExpiredChats(env, scope, changedAt + 29 * DAY);
   expect(notice).toEqual({
-    hidden: 0,
-    shown: 0,
     deleted: 0,
     kept: 0,
     failed: 0,
@@ -315,8 +313,6 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
     second = await deleteExpiredChats(env, scope, deleteAt + DAY);
   });
   expect(second).toEqual({
-    hidden: 0,
-    shown: 0,
     deleted: 0,
     kept: 0,
     failed: 0,
@@ -329,8 +325,6 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
   //    pinned chat and the kept chats stay.
   const late = await deleteExpiredChats(env, scope, deleteAt + 91 * DAY);
   expect(late).toEqual({
-    hidden: 0,
-    shown: 0,
     deleted: 2,
     kept: 0,
     failed: 0,

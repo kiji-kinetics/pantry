@@ -2,11 +2,9 @@ import type { ChatRetention } from "@kiji-kinetics/tenancy/chat-retention";
 
 /**
  * The expiry rule of a Portal chat (Plan 112). A chat with no message for
- * `listDays` is old: it leaves the chat list and shows its date. It is
- * deleted `oldDays` later. With `hiddenDays` (phase 5), it is hidden then
- * instead, and deleted `hiddenDays` later. The old state is calculated from
- * `last_activity_at` and the clock. The daily pass writes the hidden state,
- * so that each read of a chat leaves out a hidden chat with one condition.
+ * `listDays` is old: it leaves the chat list and shows its delete date. It
+ * is deleted `oldDays` later. The state is calculated from
+ * `last_activity_at` and the clock; no job writes it.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
@@ -33,10 +31,7 @@ export const CHAT_MAY_EXPIRE_SQL = `c.access_kind <> 'workspace_canvas'
     WHERE fork.organisation_id = c.organisation_id
       AND fork.source_conversation_id = c.conversation_id)`;
 
-/**
- * When a chat that may expire becomes old, and when it is deleted. With a
- * hidden period, the chat is hidden `hiddenDays` before its delete.
- */
+/** When a chat that may expire becomes old, and when it is deleted. */
 export type ChatExpiryDates = Readonly<{ oldAt: number; deleteAt: number }>;
 
 export function chatExpiryDates(
@@ -44,33 +39,19 @@ export function chatExpiryDates(
   retention: ChatRetention,
 ): ChatExpiryDates {
   const oldAt = lastActivityAt + retention.listDays * DAY_MS;
-  // A change of the rule gives each chat the whole old period as notice.
-  const hiddenOrDeletedAt = Math.max(
-    oldAt + retention.oldDays * DAY_MS,
-    retention.changedAt + retention.oldDays * DAY_MS,
-  );
   return {
     oldAt,
-    deleteAt: hiddenOrDeletedAt + (retention.hiddenDays ?? 0) * DAY_MS,
+    // A change of the rule gives each chat the whole old period as notice.
+    deleteAt: Math.max(
+      oldAt + retention.oldDays * DAY_MS,
+      retention.changedAt + retention.oldDays * DAY_MS,
+    ),
   };
 }
 
 /** The latest `last_activity_at` of a chat that is old at `now`. */
 export function oldChatCutoff(retention: ChatRetention, now: number): number {
   return now - retention.listDays * DAY_MS;
-}
-
-/**
- * The latest `last_activity_at` of a chat that is hidden at `now`, or null
- * when the rule hides no chat: it has no hidden period, or the notice after
- * a change runs.
- */
-export function hiddenChatCutoff(
-  retention: ChatRetention,
-  now: number,
-): number | null {
-  if (retention.hiddenDays === null) return null;
-  return endCutoff(retention, now, 0);
 }
 
 /**
@@ -81,15 +62,6 @@ export function expiredChatCutoff(
   retention: ChatRetention,
   now: number,
 ): number | null {
-  return endCutoff(retention, now, retention.hiddenDays ?? 0);
-}
-
-function endCutoff(
-  retention: ChatRetention,
-  now: number,
-  extraDays: number,
-): number | null {
-  const days = retention.oldDays + extraDays;
-  if (now < retention.changedAt + days * DAY_MS) return null;
-  return now - (retention.listDays + days) * DAY_MS;
+  if (now < retention.changedAt + retention.oldDays * DAY_MS) return null;
+  return now - (retention.listDays + retention.oldDays) * DAY_MS;
 }

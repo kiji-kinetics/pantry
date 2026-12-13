@@ -31,28 +31,11 @@ export type AuthorizedConversation = Readonly<{
 const PROJECT_READABLE_SQL = `(c.access_kind <> 'workspace_canvas'
       AND ((p.access_kind = 'personal' AND p.user_id = r.user_id) OR pm.user_id IS NOT NULL))`;
 
-const ONE_REQUESTER = "SELECT ? AS organisation_id, ? AS user_id";
-
 // Bind organisation and requesting user once. Directory rows personalize an authorized transcript.
 // A chat's Project and its revision are read from its Case's association.
-// A chat that the rule of the plan hides is visible to no one (Plan 112).
-export const VISIBLE_CONVERSATIONS_SQL = visibleConversationsSql(ONE_REQUESTER);
-
-/**
- * The chats that the requester would see but that the rule of the plan
- * hides (Plan 112 phase 5): the chat page counts them.
- */
-export const HIDDEN_CONVERSATIONS_SQL = visibleConversationsSql(ONE_REQUESTER, {
-  hidden: "only",
-});
-
-/**
- * The chats of the requester, also the hidden ones: a daily step of the
- * Organisation reads a chat through it, and no person.
- */
-export const KEPT_CONVERSATIONS_SQL = visibleConversationsSql(ONE_REQUESTER, {
-  hidden: "include",
-});
+export const VISIBLE_CONVERSATIONS_SQL = visibleConversationsSql(
+  "SELECT ? AS organisation_id, ? AS user_id",
+);
 
 /**
  * The conversations that each row of `requesterSql` may see. The rows have
@@ -62,11 +45,7 @@ export const KEPT_CONVERSATIONS_SQL = visibleConversationsSql(ONE_REQUESTER, {
  */
 export function visibleConversationsSql(
   requesterSql: string,
-  options: Readonly<{
-    requesterColumn?: boolean;
-    /** The hidden chats: left out (the default), the only rows, or included. */
-    hidden?: "only" | "include";
-  }> = {},
+  options: Readonly<{ requesterColumn?: boolean }> = {},
 ): string {
   return `WITH requester AS (
   ${requesterSql}
@@ -91,7 +70,6 @@ export function visibleConversationsSql(
   WHERE ((c.access_kind = 'workspace_canvas') OR (c.access_kind = 'private' AND c.user_id = r.user_id)
     OR (c.access_kind = 'shared' AND p.access_kind = 'shared' AND pm.user_id IS NOT NULL))
     AND NOT EXISTS (SELECT 1 FROM portal_chat_deletion d WHERE d.organisation_id = c.organisation_id AND d.conversation_id = c.conversation_id)
-    ${options.hidden === "include" ? "" : `AND c.hidden_at IS ${options.hidden === "only" ? "NOT NULL" : "NULL"}`}
 )`;
 }
 
