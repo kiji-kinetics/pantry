@@ -68,7 +68,9 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `server/payouts.ts` posts the Square payouts of a month (phase 3): the port
   `booksBankPayouts` (Commerce's `readBankPayoutEntries`) gives each payout with the sums
   of its entries, and each payout is one entry with the source `payout`, or a row that
-  waits with the codes of `booksReason("payout", …)`. `server/fixed-entries.ts` keeps the fixed entries (phase 6): rent,
+  waits with the codes of `booksReason("payout", …)`. `server/paid-days.ts` clears the
+  売掛金 of the closed days that a payout pays (`clearPaidDays`): a Square payout and the
+  fee post of a KOMOJU or GMO bank line call it. `server/fixed-entries.ts` keeps the fixed entries (phase 6): rent,
   insurance, a subscription or a loan with its schedule CSV (`contract/ui/fixed-entries.ts`
   reads the CSV and names the account of each kind); the engine posts one entry for each
   contract of a month, and the month close calls `postMonthFixedEntries`.

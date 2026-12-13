@@ -48,6 +48,7 @@ import {
   type BooksResult,
   type BooksScope,
 } from "./ledger-scope";
+import { clearPaidDays } from "./paid-days";
 import { postMonthPayouts } from "./payouts";
 import {
   bindSetUpBooks,
@@ -638,6 +639,8 @@ async function openLine(
  * The fee of a KOMOJU or GMO payout from the provider's statement: the row
  * of the bank line posts the net, the fee and the gross (the net and the
  * fee), so 売掛金 of the provider returns to zero, and the line matches.
+ * The gross then clears the 売掛金 of the provider's closed days up to the
+ * line's date, as a Square payout does (`clearPaidDays`).
  */
 export async function postProviderFee(
   scope: BooksScope,
@@ -692,7 +695,28 @@ export async function postProviderFee(
     },
   );
   if (!confirmed.ok) return { ok: false, error: failure(confirmed) };
-  return afterLinePost(bound.value, input.userId, confirmed.value, line);
+  const matched = await afterLinePost(
+    bound.value,
+    input.userId,
+    confirmed.value,
+    line,
+  );
+  if (!matched.ok || confirmed.value.entryId === null) return matched;
+  const subAccount = receivable.subAccountCode;
+  if (subAccount === null) return matched;
+  const { ledger, booksId } = bound.value;
+  const entry = await ledger.readEntry(booksId, confirmed.value.entryId);
+  if (!entry.ok) return { ok: false, error: failure(entry) };
+  const cleared = await clearPaidDays(
+    { ledger, booksId, actorId: input.userId },
+    {
+      entry: entry.value,
+      receivable: subAccount,
+      date: confirmed.value.bookDate,
+      key: `${LEDGER_STATEMENT_LINE_SOURCE}:${line.lineId}`,
+    },
+  );
+  return cleared.ok ? matched : cleared;
 }
 
 /**

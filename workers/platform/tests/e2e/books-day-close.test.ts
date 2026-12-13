@@ -38,9 +38,11 @@
 // in 預り金, and 売掛金 of KOMOJU moves with each. The next day the café
 // loses the third chargeback and staff make the second payment's order by
 // hand: the day waits with both checks, and the owner confirms it with the
-// accounts they choose. A shop closes one day for each local date, so the
-// shop moves its zone from Pago Pago (UTC−11) to Kiritimati (UTC+14) between
-// the two closes. The KOMOJU webhook of a chargeback ends in the engine's
+// accounts they choose. KOMOJU then pays the first day into the bank: the
+// line of the bank file waits for KOMOJU's fee, and with the fee it posts and
+// clears 売掛金 of KOMOJU of that day (no open line stays). A shop closes one
+// day for each local date, so the shop moves its zone from Pago Pago (UTC−11)
+// to Kiritimati (UTC+14) between the two closes. The KOMOJU webhook of a chargeback ends in the engine's
 // dispute command, which the journey sends with the operator token. An
 // export order is proven in the engine journey only: no Platform kit has a
 // shipping storefront. The artifact is
@@ -61,13 +63,23 @@ import {
 } from "@kiji-kinetics/area-books-contract/server/day-close-queue";
 import { receiveClosedDay } from "@kiji-kinetics/area-books/server/day-close";
 import { parseOrganisationId, parseRequestId } from "@kiji-kinetics/kernel/ids";
-import { ledgerLocalDate } from "@kiji-kinetics/ledger-contracts";
+import {
+  ledgerLocalDate,
+  parseLedgerOpenItemList,
+} from "@kiji-kinetics/ledger-contracts";
 import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 
 import { parseShopDayView } from "@kiji-kinetics/kitchen-control-api";
 
 import { writeArtifact } from "./bake-support";
-import { books, month, setUpBooks, toolValue } from "./books-support";
+import {
+  books,
+  month,
+  setUpBooks,
+  toolValue,
+  uploadStatement,
+  utf8Csv,
+} from "./books-support";
 import { required } from "./cafe-order-support";
 import { draftAction, onlyDraft } from "./chat-journey-support";
 import { drainCommerceFeed } from "./commerce-support";
@@ -935,6 +947,79 @@ it(
     ).toHaveLength(0);
     expect(dayEntries(secondMonth, secondClose)).toHaveLength(1);
 
+    // 5. KOMOJU pays the first day into the bank, less its fee. The admin
+    //    names the bank account and uploads its file: the line waits for
+    //    the fee of KOMOJU's statement. With the fee, the payout posts and
+    //    clears 売掛金 of KOMOJU of the day that it pays.
+    const paidDay = firstClose.businessDate;
+    const owed =
+      sum("accounts_receivable", "debit", "komoju") -
+      sum("accounts_receivable", "credit", "komoju");
+    const komojuFee = 100;
+    expect(owed).toBeGreaterThan(komojuFee);
+    const openOfKomoju = async () => {
+      const read = await books(
+        shop,
+        shop.owner,
+        "GET",
+        "/open-items?accountCode=accounts_receivable&subAccountCode=komoju",
+      );
+      expect(read.status, JSON.stringify(read.body)).toBe(200);
+      const parsed = parseLedgerOpenItemList(read.body);
+      if (!parsed.ok) throw new Error(JSON.stringify(read.body));
+      return parsed.value.items.map((item) => ({
+        bookDate: item.bookDate,
+        side: item.side,
+        openAmount: item.openAmount,
+      }));
+    };
+    const openBefore = await openOfKomoju();
+    expect(
+      openBefore
+        .filter((item) => item.bookDate === paidDay)
+        .reduce(
+          (total, item) =>
+            total + (item.side === "debit" ? 1 : -1) * item.openAmount,
+          0,
+        ),
+    ).toBe(owed);
+    const bank = await books(shop, shop.owner, "POST", "/statement-accounts", {
+      kind: "bank",
+      name: "みずほ銀行 普通",
+    });
+    expect(bank.status, JSON.stringify(bank.body)).toBe(200);
+    const statementPath = `/statements/bank-1/${paidDay.slice(0, 7)}`;
+    const net = owed - komojuFee;
+    const read = await uploadStatement(
+      shop,
+      shop.owner,
+      statementPath,
+      utf8Csv([
+        ["日付", "摘要", "お引出し", "お預入れ", "残高"],
+        [
+          paidDay.replaceAll("-", "/"),
+          "振込 KOMOJU",
+          "",
+          String(net),
+          String(1_000_000 + net),
+        ],
+      ]),
+    );
+    if (read.outcome !== "read") throw new Error("The bank file waits");
+    const payoutLine = read.statement.lines[0]!;
+    expect(payoutLine.state).toBe("fee");
+    const fee = await books(
+      shop,
+      shop.owner,
+      "POST",
+      `/statement-lines/${payoutLine.lineId}/fee`,
+      { fee: komojuFee, version: payoutLine.draftVersion },
+      "day-close-komoju-fee",
+    );
+    expect(fee.status, JSON.stringify(fee.body)).toBe(200);
+    const openAfter = await openOfKomoju();
+    expect(openAfter.filter((item) => item.bookDate <= paidDay)).toEqual([]);
+
     await writeArtifact("plan-110/books-day-close-payments.json", {
       journey: "books-day-close-payments",
       firstDay: {
@@ -970,6 +1055,13 @@ it(
         ),
         waitingReason: waiting.reason,
         confirmed: confirmed.status,
+      },
+      komojuPayout: {
+        paidDay,
+        gross: owed,
+        fee: komojuFee,
+        openBefore,
+        openAfter,
       },
     });
   },

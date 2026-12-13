@@ -1539,9 +1539,14 @@ Each phase ships alone and is useful alone.
    - Limits: with two or more bank accounts, a payout and a fixed entry post with no
      sub-account, so their lines wait for a person and the bank check reads the
      sub-account only. The payouts post during a bank upload; a Commerce that does not
-     answer leaves their lines to wait. A KOMOJU or GMO fee post adds no clearing links to
-     the sales of the provider. A card file covers whole cycles: a cycle that starts in a
+     answer leaves their lines to wait. A card file covers whole cycles: a cycle that starts in a
      file must have all its lines in it or in a kept file.
+   - A KOMOJU or GMO fee post clears the 売掛金 of the provider's closed days on or before
+     the line's date, the oldest first, with the same function as a Square payout
+     (`clearPaidDays` of `areas/books/server/paid-days.ts`): a refund line of a day clears
+     a sale line first, the line keys the links, and the links go in batches (14 December
+     2026). The proof is the KOMOJU café of `books-day-close.test.ts`, which has closed
+     days of KOMOJU; the café of `books-statements.test.ts` closes no KOMOJU day.
 
 8. **freee.** Stopped by D6 of Plan 113, until a paying shop asks. The provider and the D1
    patches for its name, the shared lease, the master map, the push of manual journals, the

@@ -11,6 +11,11 @@ import {
   type BooksView,
   type BooksSetupRequest,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import {
+  parseBooksStatementUploadResult,
+  type BooksStatementColumns,
+  type BooksStatementUploadResult,
+} from "@kiji-kinetics/area-books-contract/ui/statements";
 
 import {
   parseBooksReturnView,
@@ -48,14 +53,69 @@ export async function addReceipt(
   if (paidBy !== undefined) form.set("paidBy", paidBy);
   const name = type === "image/png" ? "receipt.png" : "receipt.jpg";
   form.set("file", new File([bytes], name, { type }));
+  return postForm(fixture, person, "/receipts", form);
+}
+
+/** A form to a Books route, as the page sends it, with a new key. */
+async function postForm(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  path: string,
+  form: FormData,
+): Promise<Readonly<{ status: number; body: unknown }>> {
   const headers = commerceHeaders(person.session);
   headers.delete("content-type");
   headers.set("idempotency-key", crypto.randomUUID());
   const response = await exports.default.fetch(
-    `${controlBase(fixture.organisationId)}/books/receipts`,
+    `${controlBase(fixture.organisationId)}/books${path}`,
     { method: "POST", headers, body: form },
   );
   return { status: response.status, body: await response.json() };
+}
+
+/** A CSV file in UTF-8 with a byte order mark, as a card company writes it. */
+export function utf8Csv(rows: readonly (readonly string[])[]): Uint8Array {
+  const line = (row: readonly string[]) =>
+    row.map((cell) => `"${cell}"`).join(",");
+  return new TextEncoder().encode(`\ufeff${rows.map(line).join("\r\n")}\r\n`);
+}
+
+/** A form with a CSV file, as the Close sheet sends it. */
+export function uploadForm(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  path: string,
+  file: Uint8Array,
+  name: string,
+  fields: Readonly<Record<string, unknown>> = {},
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  const form = new FormData();
+  form.set("file", new File([file], name, { type: "text/csv" }));
+  for (const [field, value] of Object.entries(fields))
+    form.set(field, JSON.stringify(value));
+  return postForm(fixture, person, path, form);
+}
+
+/** The upload of a statement file that the books read. */
+export async function uploadStatement(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  path: string,
+  file: Uint8Array,
+  columns?: BooksStatementColumns,
+): Promise<BooksStatementUploadResult> {
+  const sent = await uploadForm(
+    fixture,
+    person,
+    path,
+    file,
+    "statement.csv",
+    columns === undefined ? {} : { columns },
+  );
+  expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+  const parsed = parseBooksStatementUploadResult(sent.body);
+  if (!parsed.ok) throw new Error(JSON.stringify(sent.body));
+  return parsed.value;
 }
 
 export function documentFile(

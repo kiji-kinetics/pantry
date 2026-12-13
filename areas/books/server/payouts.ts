@@ -18,10 +18,8 @@
 // of the agent; the month close of phase 7 calls the same function.
 //
 // The 売掛金 line of a payout clears the 売掛金 lines of the closed days that
-// it pays (`ledger_clearing`, the open items): the provider pays the days in
-// order, so the oldest open day lines come first. A refund line of a day
-// clears a sale line first, so the days that the payout paid in full have no
-// open amount; what the payout does not cover stays open for the month close.
+// it pays (`clearPaidDays` of paid-days.ts, which the KOMOJU and GMO lines of
+// a bank statement share).
 import type {
   CommerceBankPayoutsV1,
   CommerceBankPayoutV1,
@@ -32,12 +30,7 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
-import {
-  ledgerNextMonth,
-  type LedgerEntry,
-  type LedgerOpenItem,
-  type LinkLedgerClearing,
-} from "@kiji-kinetics/ledger-contracts";
+import { ledgerNextMonth } from "@kiji-kinetics/ledger-contracts";
 import {
   booksReason,
   type BooksPayoutCheck,
@@ -60,8 +53,8 @@ import {
   providerSubAccount,
   type SubAccount,
 } from "./providers";
+import { clearPaidDays } from "./paid-days";
 import { setUpState } from "./receipts";
-import { DAY_CLOSE_SOURCE } from "./day-close";
 
 /** The source of a payout's entry; its id is `<provider>:<payout id>`. */
 export const PAYOUT_SOURCE = "payout";
@@ -247,7 +240,12 @@ async function postPayout(
       lines: postable,
     });
     if (posted.ok) {
-      const linked = await linkPayoutToDays(bound, payout, posted.value);
+      const linked = await clearPaidDays(bound, {
+        entry: posted.value,
+        receivable: providerSubAccount(payout.provider).code,
+        date: payout.arrivalDate,
+        key: sourceId(payout),
+      });
       return linked.ok ? { ok: true, value: "posted" } : linked;
     }
     if (posted.code === "source_conflict")
@@ -281,99 +279,6 @@ async function postPayout(
     };
   if (created.code === "draft_exists") return { ok: true, value: "waiting" };
   return { ok: false, error: failure(created) };
-}
-
-/**
- * Links the 売掛金 line of a posted payout to the open 売掛金 lines of the
- * closed days up to its arrival, the oldest first. The payout is the key of
- * the links, so a repeat adds none.
- */
-async function linkPayoutToDays(
-  bound: Bound,
-  payout: CommerceBankPayoutV1,
-  entry: LedgerEntry,
-): Promise<BooksResult<null>> {
-  const receivable = providerSubAccount(payout.provider).code;
-  const payoutLine = entry.lines.find(
-    (line) =>
-      line.accountCode === "accounts_receivable" &&
-      line.subAccountCode === receivable &&
-      line.side === "credit",
-  );
-  if (payoutLine === undefined) return { ok: true, value: null };
-  const open = await bound.ledger.listOpenItems(bound.booksId, {
-    accountCode: "accounts_receivable",
-    subAccountCode: receivable,
-    date: payout.arrivalDate,
-  });
-  if (!open.ok) return { ok: false, error: failure(open) };
-  const days = open.value.items.filter(
-    (item) =>
-      item.source.kind === DAY_CLOSE_SOURCE &&
-      item.bookDate <= payout.arrivalDate,
-  );
-  const links = dayLinks(
-    days.filter((item) => item.side === "debit"),
-    [
-      ...days.filter((item) => item.side === "credit"),
-      {
-        entryId: entry.entryId,
-        lineNo: payoutLine.lineNo,
-        openAmount: payoutLine.amount,
-      },
-    ],
-  );
-  for (let start = 0; start < links.length; start += CLEARING_BATCH) {
-    const linked = await bound.ledger.linkClearing(bound.booksId, {
-      requestKey: `payout:${sourceId(payout)}:${String(start)}`,
-      actor: personActor(bound.actorId),
-      links: links.slice(start, start + CLEARING_BATCH),
-    });
-    if (!linked.ok) return { ok: false, error: failure(linked) };
-  }
-  return { ok: true, value: null };
-}
-
-/** The links of one engine call. */
-const CLEARING_BATCH = 50;
-
-type ClearingLink = LinkLedgerClearing["links"][number];
-
-type Clearer = Pick<LedgerOpenItem, "entryId" | "lineNo" | "openAmount">;
-
-/**
- * Each clearing line, in order, takes the oldest sale lines that are still
- * open, up to its own open amount.
- */
-function dayLinks(
-  sales: readonly LedgerOpenItem[],
-  clearers: readonly Clearer[],
-): ClearingLink[] {
-  const left = sales
-    .toSorted(
-      (first, second) =>
-        first.bookDate.localeCompare(second.bookDate) ||
-        first.entryId.localeCompare(second.entryId) ||
-        first.lineNo - second.lineNo,
-    )
-    .map((sale) => ({ sale, open: sale.openAmount }));
-  const links: ClearingLink[] = [];
-  for (const clearer of clearers) {
-    let amount = clearer.openAmount;
-    for (const each of left) {
-      if (amount === 0) break;
-      if (each.open === 0) continue;
-      const part = Math.min(amount, each.open);
-      links.push({
-        clearing: { entryId: clearer.entryId, lineNo: clearer.lineNo },
-        cleared: { entryId: each.sale.entryId, lineNo: each.sale.lineNo },
-        amount: part,
-      });
-      each.open -= part;
-      amount -= part;
-    }
-  }
-  return links;
 }
 
 /** A line of a payout; an account of null is for the person to choose. */

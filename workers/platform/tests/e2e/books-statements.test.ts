@@ -22,7 +22,7 @@
 // rent line to the rent that it posts, and keeps the statement figures in
 // its proof. Square is a fake that only answers. The artifact is
 // `output/plan-110/statements.json`.
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
@@ -35,10 +35,8 @@ import {
 import {
   parseBooksPayrollResult,
   parseBooksStatementAccounts,
-  parseBooksStatementUploadResult,
   parseBooksStatementView,
   type BooksStatementColumns,
-  type BooksStatementUploadResult,
   type BooksStatementView,
 } from "@kiji-kinetics/area-books-contract/ui/statements";
 import {
@@ -49,11 +47,19 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 import { writeArtifact } from "./bake-support";
 import { previousMonth } from "./books-pack-support";
-import { addReceipt, books, draftOf, month, photo } from "./books-support";
+import {
+  addReceipt,
+  books,
+  draftOf,
+  month,
+  photo,
+  uploadForm,
+  uploadStatement,
+  utf8Csv,
+} from "./books-support";
 import { required } from "./cafe-order-support";
 import {
   commerceClient,
-  commerceHeaders,
   commerceWorkspace,
   connectCommerceFixture,
 } from "./commerce-support";
@@ -120,36 +126,6 @@ function shiftJisCsv(rows: readonly (readonly string[])[]): Uint8Array {
     ascii("\r\n");
   }
   return new Uint8Array(bytes);
-}
-
-/** A CSV file in UTF-8 with a byte order mark, as a card company writes it. */
-function utf8Csv(rows: readonly (readonly string[])[]): Uint8Array {
-  const line = (row: readonly string[]) =>
-    row.map((cell) => `"${cell}"`).join(",");
-  return new TextEncoder().encode(`﻿${rows.map(line).join("\r\n")}\r\n`);
-}
-
-/** A form with a CSV file, as the Close sheet sends it. */
-async function uploadForm(
-  shop: Readonly<{ organisationId: OrganisationId }>,
-  person: Member,
-  path: string,
-  file: Uint8Array,
-  name: string,
-  fields: Readonly<Record<string, unknown>> = {},
-): Promise<Readonly<{ status: number; body: unknown }>> {
-  const form = new FormData();
-  form.set("file", new File([file], name, { type: "text/csv" }));
-  for (const [field, value] of Object.entries(fields))
-    form.set(field, JSON.stringify(value));
-  const headers = commerceHeaders(person.session);
-  headers.delete("content-type");
-  headers.set("idempotency-key", crypto.randomUUID());
-  const response = await exports.default.fetch(
-    `${controlBase(shop.organisationId)}/books${path}`,
-    { method: "POST", headers, body: form },
-  );
-  return { status: response.status, body: await response.json() };
 }
 
 it(
@@ -433,7 +409,7 @@ it(
       ];
       const bankFile = shiftJisCsv(bankRows);
       const statementPath = `/statements/bank-1/${closing}`;
-      const first = await upload(shop, admin, statementPath, bankFile);
+      const first = await uploadStatement(shop, admin, statementPath, bankFile);
       if (first.outcome !== "read") throw new Error("The bank file waits");
       expect(first).toMatchObject({
         added: 7,
@@ -492,7 +468,7 @@ it(
 
       // 6. A second upload adds no line; a file with no balance column and
       //    a file that does not continue from the last balance are refused.
-      const again = await upload(shop, admin, statementPath, bankFile);
+      const again = await uploadStatement(shop, admin, statementPath, bankFile);
       expect(again).toMatchObject({ outcome: "read", added: 0, known: 7 });
       const noBalance = await uploadForm(
         shop,
@@ -526,7 +502,7 @@ it(
         [slash(8), "AMAZON.CO.JP", "4,378"],
       ]);
       const cardPath = `/statements/card-1/${closing}`;
-      const unknown = await upload(shop, admin, cardPath, cardFile);
+      const unknown = await uploadStatement(shop, admin, cardPath, cardFile);
       expect(unknown).toMatchObject({
         outcome: "columns_needed",
         headers: ["取扱日", "ご利用内容", "請求額"],
@@ -539,7 +515,13 @@ it(
         amount: "請求額",
         balance: null,
       };
-      const card = await upload(shop, admin, cardPath, cardFile, columns);
+      const card = await uploadStatement(
+        shop,
+        admin,
+        cardPath,
+        cardFile,
+        columns,
+      );
       if (card.outcome !== "read") throw new Error("The card file waits");
       expect(card).toMatchObject({ added: 1, matched: 1, waiting: 0 });
       expect(card.statement.lines[0]!.entries[0]!.entryId).toBe(cardReceipt);
@@ -547,7 +529,7 @@ it(
         `${previousMonth(closing)}-16`,
         on(15),
       ]);
-      const cardAgain = await upload(shop, admin, cardPath, cardFile);
+      const cardAgain = await uploadStatement(shop, admin, cardPath, cardFile);
       expect(cardAgain).toMatchObject({ outcome: "read", added: 0, known: 1 });
 
       // 8. The line with no entry: the admin answers No receipt. KOMOJU's
@@ -760,27 +742,6 @@ it(
     }
   },
 );
-
-async function upload(
-  shop: Readonly<{ organisationId: OrganisationId }>,
-  person: Member,
-  path: string,
-  file: Uint8Array,
-  columns?: BooksStatementColumns,
-): Promise<BooksStatementUploadResult> {
-  const sent = await uploadForm(
-    shop,
-    person,
-    path,
-    file,
-    "statement.csv",
-    columns === undefined ? {} : { columns },
-  );
-  expect(sent.status, JSON.stringify(sent.body)).toBe(200);
-  const parsed = parseBooksStatementUploadResult(sent.body);
-  if (!parsed.ok) throw new Error(JSON.stringify(sent.body));
-  return parsed.value;
-}
 
 async function statement(
   shop: Readonly<{ organisationId: OrganisationId; owner: Member }>,
