@@ -20,7 +20,7 @@ import type {
 import {
   booksRevision,
   entryFacts,
-  periodState,
+  periodDetail,
   refused,
   type LedgerBooksStore,
   type LedgerOutcome,
@@ -42,9 +42,10 @@ const EXPORT_PAGE_SIZE = 500;
  * The schema of the export, the first line of the digest chain. `v4` came
  * with step 6: each entry carries its clearing links and each document the
  * document that it replaces. `v5` came with step 7: the head carries the
- * fixed entries with their schedules.
+ * fixed entries with their schedules. `v6` came with step 8: each month
+ * carries the source kinds of its close and its proof.
  */
-const LEDGER_EXPORT_SCHEMA = "ledger.export.v5";
+const LEDGER_EXPORT_SCHEMA = "ledger.export.v6";
 /** `e` or `d` (entries or documents), the last seq or document id, the revision, the chain. */
 const CURSOR = /^([ed])\.([0-9a-z_]{0,64})\.([0-9]{1,15})\.([0-9a-f]{64})$/u;
 
@@ -81,12 +82,7 @@ export async function exportBooksPage(
           periods: sqlRows(
             sql,
             "SELECT * FROM ledger_period ORDER BY month",
-          ).map((row) => ({
-            month: sqlText(row, "month"),
-            state: periodState(sqlText(row, "state")),
-            closedAt: sqlOptionalText(row, "closed_at"),
-            closedBy: sqlActor(row, "closed_by"),
-          })),
+          ).map(periodDetail),
           fixedEntries: listFixedEntries(sql),
         }
       : null;

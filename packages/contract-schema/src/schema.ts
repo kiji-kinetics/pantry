@@ -40,6 +40,15 @@ export function ReadonlyRecord<Key extends TSchema, Value extends TSchema>(
 }
 
 /** Rust types with deny_unknown_fields refuse additional properties. */
+/** A union of string literals from a constant list, typed as its values. */
+export function literalUnion<const Values extends readonly string[]>(
+  values: Values,
+) {
+  return Type.Unsafe<Values[number]>(
+    Type.Union(values.map((value) => Type.Literal(value))),
+  );
+}
+
 export function StrictObject<Properties extends TProperties>(
   properties: Properties,
   options: Omit<TObjectOptions, "additionalProperties"> & {

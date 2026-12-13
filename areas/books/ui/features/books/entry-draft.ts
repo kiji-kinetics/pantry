@@ -104,10 +104,17 @@ function draftLineOf(
  * digits and commas of a Japanese input method count (１，２００).
  */
 function amountOf(text: string): number | null {
+  const value = wholeYen(text);
+  return value !== null && value > 0 ? value : null;
+}
+
+/**
+ * The whole yen of a typed figure, 0 too, or null when it is not one, such
+ * as the count of the safe. Full-width digits, commas and a yen sign count.
+ */
+export function wholeYen(text: string): number | null {
   const digits = typedCellText(text).replace(/[,\s¥円]/gu, "");
-  if (!/^[0-9]{1,13}$/u.test(digits)) return null;
-  const value = Number(digits);
-  return value > 0 ? value : null;
+  return /^[0-9]{1,13}$/u.test(digits) ? Number(digits) : null;
 }
 
 export function accountName(

@@ -57,6 +57,13 @@ export function ledgerNextMonth(month: string): string {
     : `${year}-${String(monthNumber + 1).padStart(2, "0")}`;
 }
 
+/** The last day of a YYYY-MM month, as YYYY-MM-DD. */
+export function ledgerLastDay(month: string): string {
+  const [year, monthNumber] = month.split("-").map(Number) as [number, number];
+  const day = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  return `${month}-${String(day).padStart(2, "0")}`;
+}
+
 /** The month before a YYYY-MM month, as YYYY-MM. */
 export function ledgerPreviousMonth(month: string): string {
   const [year, monthNumber] = month.split("-").map(Number) as [number, number];

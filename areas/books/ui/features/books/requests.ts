@@ -40,6 +40,13 @@ import {
   type BooksFixedEntryRequest,
 } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 import {
+  parseBooksMonthCloseResult,
+  parseBooksMonthCloseView,
+  type BooksMonthCloseRequest,
+  type BooksMonthCloseResult,
+  type BooksMonthCloseView,
+} from "@kiji-kinetics/area-books-contract/ui/month-close";
+import {
   parseLedgerFixedEntry,
   parseLedgerFixedEntryList,
   type LedgerDocumentQuery,
@@ -567,5 +574,43 @@ export async function postFixedEntries(
       ),
     ),
     "fixed entries",
+  );
+}
+
+/** The checks of the month close and the entries that it posts (Plan 110 phase 7). */
+export async function readMonthClose(
+  organisationId: string,
+  month: string,
+  signal: AbortSignal,
+): Promise<BooksMonthCloseView> {
+  return valid(
+    parseBooksMonthCloseView(
+      await controlRead(
+        booksPath(organisationId, "months", month, "close"),
+        signal,
+      ),
+    ),
+    "month close",
+  );
+}
+
+/** The month close with the count of the safe; a refused close changed nothing. */
+export async function closeMonth(
+  organisationId: string,
+  month: string,
+  request: BooksMonthCloseRequest,
+  idempotencyKey: string,
+): Promise<BooksMonthCloseResult> {
+  return valid(
+    parseBooksMonthCloseResult(
+      await controlMutation(
+        booksPath(organisationId, "months", month, "close"),
+        "POST",
+        request,
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "month close",
   );
 }

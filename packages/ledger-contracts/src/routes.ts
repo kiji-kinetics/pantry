@@ -128,6 +128,26 @@ export const LEDGER_ROUTES = {
     path: "/periods/:month/close",
     access: "books:write",
   },
+  read_period: {
+    method: "GET",
+    path: "/periods/:month",
+    access: "books:read",
+  },
+  begin_close: {
+    method: "POST",
+    path: "/periods/:month/close/begin",
+    access: "books:write",
+  },
+  finish_close: {
+    method: "POST",
+    path: "/periods/:month/close/finish",
+    access: "books:write",
+  },
+  stop_close: {
+    method: "POST",
+    path: "/periods/:month/close/stop",
+    access: "books:write",
+  },
   read_trial_balance: {
     method: "GET",
     path: "/trial-balance/:month",

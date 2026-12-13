@@ -108,6 +108,19 @@ CREATE UNIQUE INDEX ledger_document_one_replacement ON ledger_document (replaces
       sql.exec(LEDGER_FIXED_ENTRY_TABLES);
     },
   },
+  {
+    // The month close (Plan 110 phase 7): the source kinds that a closing
+    // month takes, and the proof that a closed month keeps (the figures
+    // that the app checked). A month row is not immutable, and a nullable
+    // column needs no backfill.
+    version: 8,
+    name: "month_close",
+    run(sql) {
+      sql.exec(`
+ALTER TABLE ledger_period ADD COLUMN close_source_kinds TEXT;
+ALTER TABLE ledger_period ADD COLUMN proof TEXT;`);
+    },
+  },
 ];
 
 type LedgerMigrationResult = Readonly<{

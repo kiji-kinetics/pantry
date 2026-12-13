@@ -33,7 +33,11 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { LedgerActor, LedgerDraft } from "@kiji-kinetics/ledger-contracts";
+import type {
+  LedgerActor,
+  LedgerDraft,
+  LedgerLineInput,
+} from "@kiji-kinetics/ledger-contracts";
 import {
   booksReason,
   type BooksDayCloseCheck,
@@ -48,13 +52,14 @@ import {
   boundLedger,
   ensureSubAccount,
   failure,
+  postableLines,
   type BooksScope,
 } from "./ledger-scope";
 import { providerSubAccount, type SubAccount } from "./providers";
 import { setUpState, type SetUpState } from "./receipts";
 
 /** The source of the entry of a closed day; its id is the close id. */
-const DAY_CLOSE_SOURCE = "pantry.day_close";
+export const DAY_CLOSE_SOURCE = "pantry.day_close";
 
 /** The rule of Books that posts a closed day with no person. */
 const DAY_CLOSE_ACTOR: LedgerActor = { kind: "app", id: "books.day_close" };
@@ -115,6 +120,32 @@ export const receiveClosedDay: BooksDayCloseIntake["postClosedDay"] = async ({
     ? { kind: "done", outcome: posted.value }
     : { kind: "retry", code: posted.error };
 };
+
+/**
+ * The lines that a closed day posts by itself, or null when it would wait
+ * for a person. The month close reads them before it posts a day that has
+ * no entry.
+ */
+export function closedDayLines(
+  close: CommerceShopDayCloseV1,
+  books: SetUpState,
+): readonly LedgerLineInput[] | null {
+  const day = closedDayEntry(close, books);
+  return day.checks.size === 0 ? postableLines(day.lines) : null;
+}
+
+/**
+ * Posts a closed day that has no entry, such as a day that the queue gave
+ * up on, as its delivery does: the month close calls it.
+ */
+export function postMissingDay(
+  scope: BooksScope,
+  close: CommerceShopDayCloseV1,
+): Promise<Result<DayCloseOutcome, string>> {
+  return postClosedDay(scope, () =>
+    Promise.resolve({ ok: true, value: close }),
+  );
+}
 
 /** Posts one closed day. A failure is a call to retry. */
 async function postClosedDay(
@@ -225,20 +256,6 @@ type DayLine = Readonly<{
 
 /** Where the money of a line is: an account and its sub-account. */
 type Place = Pick<DayLine, "accountCode" | "subAccountCode">;
-
-/** The lines as the engine posts them, or null when one has no account. */
-function postableLines(lines: readonly DayLine[]) {
-  const posted = [];
-  for (const { accountCode, subAccountCode, ...line } of lines) {
-    if (accountCode === null) return null;
-    posted.push({
-      ...line,
-      accountCode,
-      ...(subAccountCode === undefined ? {} : { subAccountCode }),
-    });
-  }
-  return posted;
-}
 
 /**
  * The lines of a closed day, the checks that keep it from posting by

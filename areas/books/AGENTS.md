@@ -28,7 +28,9 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   (capability `books.payouts.post`, admin and owner), through `booksEntries.postPayouts`.
   `books_fixed_entry_propose` (phase 6) stages a new fixed entry on a card (capability
   `books.settings.change`), through `booksEntries.addFixedEntry`; `ledger_read` view
-  `fixed_entries` lists them.
+  `fixed_entries` lists them. `books_month_close` (phase 7, effect `receipt`, capability
+  `books.month.close`, admin and owner) runs the month close with the person's count of
+  the safe; its answer names the checks and no amount.
 - **Server modules:** `server/books.ts` (setup, months, manual entries, reversals, corrections),
   `server/receipts.ts` (Add a receipt with who paid, the rows that wait, "No receipt", the
   document search), `server/receipt-read.ts` (the one-time read of a receipt photo: its
@@ -56,7 +58,12 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   waits with the codes of `booksReason("payout", …)`. `server/fixed-entries.ts` keeps the fixed entries (phase 6): rent,
   insurance, a subscription or a loan with its schedule CSV (`contract/ui/fixed-entries.ts`
   reads the CSV and names the account of each kind); the engine posts one entry for each
-  contract of a month, and the month close of phase 7 will call `postMonthFixedEntries`.
+  contract of a month, and the month close calls `postMonthFixedEntries`.
+  `server/month-close.ts` closes a month (phase 7): `begin_close`, the checks on the plan
+  of the entries (the shop days through the port `booksShopDays`, Commerce's
+  `readMonthShopDays`), `stop_close` when one fails, else the entries of the close (the
+  days with no entry, the payouts, the fixed entries, the stock, the safe) and
+  `finish_close` with the proof. The Close sheet is `ui/features/books/close-sheet.tsx`.
   `server/providers.ts` names a
   provider's sub-accounts of 売掛金 and 支払手数料 for the day close and the payouts.
   `server/month-pack.ts` streams the ZIP file of a month (phase 4): the engine's CSV files

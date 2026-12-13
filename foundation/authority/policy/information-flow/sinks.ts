@@ -377,6 +377,9 @@ export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.booksEntryPropose,
   CAPABILITY_KEYS.booksSettingsChange,
   CAPABILITY_KEYS.booksPayoutsPost,
+  // The month close changes only the Organisation's own books; it closes
+  // nothing when a check fails.
+  CAPABILITY_KEYS.booksMonthClose,
   CAPABILITY_KEYS.marketingEmailDraftEdit,
   CAPABILITY_KEYS.messageLinkRead,
   // A person reads the proposed Slack message before it posts in the

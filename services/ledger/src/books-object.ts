@@ -15,6 +15,9 @@ import {
   parsePostLedgerFixedEntries,
   parseAddLedgerSubAccount,
   parseCloseLedgerPeriod,
+  parseBeginLedgerClose,
+  parseFinishLedgerClose,
+  parseStopLedgerClose,
   parseConfirmLedgerDraft,
   parseCreateLedgerDraft,
   parseDismissLedgerDraft,
@@ -421,6 +424,44 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         return answer(
           await withBody(request, parseCloseLedgerPeriod, (body) =>
             store.closePeriod(month, body.actor, closeDigest),
+          ),
+        );
+      }
+      case "read_period": {
+        const month = route.params.month!;
+        if (!MONTH.test(month))
+          return refusal({ code: "request_invalid", message: "Not a month" });
+        return answer(store.readPeriod(month));
+      }
+      case "begin_close": {
+        const month = route.params.month!;
+        if (!MONTH.test(month))
+          return refusal({ code: "request_invalid", message: "Not a month" });
+        return answer(
+          await withBody(request, parseBeginLedgerClose, (body) =>
+            store.beginClose(month, body),
+          ),
+        );
+      }
+      case "finish_close": {
+        const month = route.params.month!;
+        if (!MONTH.test(month))
+          return refusal({ code: "request_invalid", message: "Not a month" });
+        // The entries that the finish posts (現金過不足) are those of `close`.
+        const closeDigest = await sha256Hex(`ledger.period_close\n${month}`);
+        return answer(
+          await withBody(request, parseFinishLedgerClose, (body) =>
+            store.finishClose(month, body, closeDigest),
+          ),
+        );
+      }
+      case "stop_close": {
+        const month = route.params.month!;
+        if (!MONTH.test(month))
+          return refusal({ code: "request_invalid", message: "Not a month" });
+        return answer(
+          await withBody(request, parseStopLedgerClose, () =>
+            store.stopClose(month),
           ),
         );
       }

@@ -27,6 +27,12 @@ export const LEDGER_ERROR_STATUS = {
   period_before_books: 422,
   period_not_open: 409,
   period_not_ended: 409,
+  /** The month is closing: it takes only the entries of its close. */
+  period_closing: 409,
+  /** A finish or a stop of a close, and the month is not closing. */
+  period_not_closing: 409,
+  /** A balance of the proof of a close differs from the books. */
+  close_proof_mismatch: 409,
   /** A different request under the source key of a posted entry. */
   source_conflict: 409,
   entry_already_reversed: 409,

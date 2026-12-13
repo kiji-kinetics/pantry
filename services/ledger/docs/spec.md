@@ -60,6 +60,9 @@ across systems is derived by one read each time, and no row stores it.
 | `reverse_entry`      | the `requestKey` of the caller, with the digest       | the reversal                   | `entry_already_reversed`    |
 | `correct_entry`      | the `requestKey` of the caller, with the digest       | the replacement                | `entry_already_reversed`    |
 | `close_period`       | the month                                             | the months                     | none                        |
+| `begin_close`        | the month                                             | the closing or closed month    | none                        |
+| `finish_close`       | the month                                             | the closed month               | none                        |
+| `stop_close`         | the month                                             | the open month                 | `period_closed`             |
 | `add_account`        | the code, with its names and its kind                 | the books state                | `account_exists`            |
 | `add_sub_account`    | the account and the code, with its names and its role | the books state                | `sub_account_exists`        |
 | `link_document`      | the entry and the document                            | the entry                      | none                        |
@@ -97,7 +100,8 @@ across systems is derived by one read each time, and no row stores it.
   `ledger_clearing` with the immutable triggers (section 6B), and
   `ledger_document.replaces_document_id` with a partial unique index (section 6), 7
   `fixed_entries`: the tables `ledger_fixed_entry` and `ledger_fixed_entry_schedule` with
-  their triggers (section 6C).
+  their triggers (section 6C), 8 `month_close`: the nullable columns
+  `ledger_period.close_source_kinds` and `ledger_period.proof` (section 5).
 
 ## 2. Access
 
@@ -158,7 +162,7 @@ across systems is derived by one read each time, and no row stores it.
   none. An invoice state goes only on a purchase line.
 - Refusals: `entry_unbalanced` (debits and credits differ, or one side is empty),
   `account_unknown`, `sub_account_unknown`, `tax_category_unknown`,
-  `invoice_state_invalid`, `entry_line_invalid`, `period_before_books`, `period_closed`,
+  `invoice_state_invalid`, `entry_line_invalid`, `period_before_books`, `period_closed`, `period_closing`,
   `source_already_posted` (a second first entry of a source), `document_not_found`.
 - The refusals of a draft (section 6A): `draft_not_found`, `draft_exists`,
   `draft_not_waiting`, `decision_stale`.
@@ -198,12 +202,30 @@ across systems is derived by one read each time, and no row stores it.
   `open`. `close_period` sends `close`: the month must have ended (`period_not_ended`), and
   each month before it must be closed (`period_not_open`). `closed` is terminal; a later
   change goes to an open month.
-- The state `closing` and its events `begin_close` and `finish_close` are for the month
-  close of Plan 110 phase 7, which posts its own entries into the month. No route sends them
-  yet.
+- The month close of Plan 110 phase 7 is a lock. `begin_close` (open → closing) has the
+  guards of `close` and keeps the source kinds that the app names (`sourceKinds`): a
+  closing month takes only an entry of those kinds or of the engine's own `period_close`,
+  and refuses each other entry with `period_closing`. A draft can still wait in it.
+  `finish_close` (closing → closed) has the guard `balance_proved`: each balance of the
+  proof (`accountCode`, `subAccountCode` or null for the whole account, `balance` signed
+  on the debit side at the end of the month, `basis`) equals the books, and the debits and
+  the credits to the month end are equal; else `close_proof_mismatch` names the first
+  figure that differs and nothing changes. In the same transaction the temporary accounts
+  empty, as with `close`, and the month keeps the proof with its `checks` (each `ok` or
+  `todo`). `stop_close` (closing → open) has no guard: the entries of the close that
+  posted stay, and the next close finds them by their sources. `finish_close` or
+  `stop_close` on a month that is not closing answers `period_not_closing`; a stop of a
+  closed month answers `period_closed`. A repeat of `begin_close` on a closing or closed
+  month, of `finish_close` on a closed month and of `stop_close` on an open month answers
+  the month and writes nothing.
+- `close` (phase 1) stays for an app that runs no checks: it closes an open month at once.
+  Pantry closes its months with `begin_close` and `finish_close`.
+- `read_period` answers one month: its state, `closedAt`, `closedBy`, the source kinds of
+  a closing month, the proof of a closed month, and `balances`, each account and
+  sub-account with a balance at the end of the month, signed on the debit side.
 - Today and the end of a month are dates on the clock of the pack's time zone (`Asia/Tokyo`
   for `jp`, UTC for `plain`), not of UTC. A month ends at midnight of the shop.
-- `close_period` empties each temporary account of the pack in its transaction: an entry
+- `close_period` and `finish_close` empty each temporary account of the pack in their transaction: an entry
   on the last day of the month (source `period_close`) moves a debit balance to the loss
   account and a credit balance to the gain account. For `jp`: 現金過不足 to 雑損失 or 雑収入.
 - `list_periods` ends at the month of today, or at a later month with an entry.
@@ -233,7 +255,9 @@ sha256("<schema>\n" +` the canonical JSON of the head`)` and `hᵢ = sha256(hᵢ
   `replacesDocumentId`, so the digest of the same books differs from a `v3` digest. `v3`
   came with `registrationNumber` (step 5). The schema is `ledger.export.v5` since step 7:
   the head also carries `fixedEntries`, each fixed entry in the order of its `seq` with its
-  schedule, its state and its key (section 6C). A reader replays the digest from the pages
+  schedule, its state and its key (section 6C). The schema is `ledger.export.v6` since step
+  8: each month of the head carries `closeSourceKinds` and `proof`, as `read_period` gives
+  them without the balances. A reader replays the digest from the pages
   with this rule alone; the import (Plan 110, later) ends when its digest equals the export
   digest.
 - `read_month_pack` gives the ledger part of the pack of one month (Plan 110 phase 4). It
@@ -478,6 +502,10 @@ downloads, and the export moves the books. The engine keeps no other backup.
 | `GET`    | `/v1/books/:booksId/export`                              | `export_books`        | books:read  |
 | `GET`    | `/v1/books/:booksId/periods/:month/pack`                 | `read_month_pack`     | books:read  |
 | `POST`   | `/v1/books/:booksId/periods/:month/close`                | `close_period`        | books:write |
+| `GET`    | `/v1/books/:booksId/periods/:month`                      | `read_period`         | books:read  |
+| `POST`   | `/v1/books/:booksId/periods/:month/close/begin`          | `begin_close`         | books:write |
+| `POST`   | `/v1/books/:booksId/periods/:month/close/finish`         | `finish_close`        | books:write |
+| `POST`   | `/v1/books/:booksId/periods/:month/close/stop`           | `stop_close`          | books:write |
 | `GET`    | `/v1/books/:booksId/trial-balance/:month`                | `read_trial_balance`  | books:read  |
 | `GET`    | `/v1/books/:booksId/accounts/:accountCode/ledger/:month` | `read_account_ledger` | books:read  |
 

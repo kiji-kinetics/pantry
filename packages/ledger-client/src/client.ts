@@ -23,10 +23,17 @@ import {
   parseLedgerExportPage,
   parseLedgerMonthPack,
   parseLedgerPeriodList,
+  parseLedgerPeriodDetail,
+  parseLedgerPeriodRead,
   parseLedgerTrialBalance,
   type AddLedgerAccount,
   type AddLedgerSubAccount,
+  type BeginLedgerClose,
   type CloseLedgerPeriod,
+  type FinishLedgerClose,
+  type StopLedgerClose,
+  type LedgerPeriodDetail,
+  type LedgerPeriodRead,
   type ConfirmLedgerDraft,
   type CreateLedgerDraft,
   type DismissLedgerDraft,
@@ -510,6 +517,65 @@ export class LedgerClient {
       { month },
       body,
       parseLedgerPeriodList,
+    );
+  }
+
+  /** One month with its close and the balances at its end. */
+  readPeriod(
+    booksId: string,
+    month: string,
+  ): Promise<LedgerResult<LedgerPeriodRead>> {
+    return this.#call(
+      "read_period",
+      booksId,
+      { month },
+      undefined,
+      parseLedgerPeriodRead,
+    );
+  }
+
+  /** The start of a month close: the month takes only the entries of the close. */
+  beginClose(
+    booksId: string,
+    month: string,
+    body: BeginLedgerClose,
+  ): Promise<LedgerResult<LedgerPeriodDetail>> {
+    return this.#call(
+      "begin_close",
+      booksId,
+      { month },
+      body,
+      parseLedgerPeriodDetail,
+    );
+  }
+
+  /** The end of a month close with its proof; a repeat answers the closed month. */
+  finishClose(
+    booksId: string,
+    month: string,
+    body: FinishLedgerClose,
+  ): Promise<LedgerResult<LedgerPeriodDetail>> {
+    return this.#call(
+      "finish_close",
+      booksId,
+      { month },
+      body,
+      parseLedgerPeriodDetail,
+    );
+  }
+
+  /** A stopped close: the month opens again. */
+  stopClose(
+    booksId: string,
+    month: string,
+    body: StopLedgerClose,
+  ): Promise<LedgerResult<LedgerPeriodDetail>> {
+    return this.#call(
+      "stop_close",
+      booksId,
+      { month },
+      body,
+      parseLedgerPeriodDetail,
     );
   }
 

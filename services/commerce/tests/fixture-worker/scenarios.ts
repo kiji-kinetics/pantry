@@ -60,11 +60,25 @@ export type FixtureScenarioContext = Readonly<{
   stopAfterAnswer: () => void;
   /** Runs the object's alarm handler, as the runtime does when it is due. */
   alarm: () => Promise<void>;
+  /** Pins the clock of this merchant's object to an instant, or frees it (null). */
+  pinClock: (at: string | null) => void;
 }>;
 
 type Scenario = (context: FixtureScenarioContext, input: Record<string, unknown>) => unknown | Promise<unknown>;
 
 const SCENARIOS: Readonly<Record<string, Scenario>> = {
+  /**
+   * { at: ISO instant | null }: the clock of this merchant's object stops at
+   * `at` until a call with null, so a journey can close a shop day of an
+   * ended month through the production routes (Plan 110 phase 7).
+   */
+  pin_clock: ({ pinClock }, input) => {
+    const at = input.at;
+    if (at !== null && (typeof at !== "string" || Number.isNaN(Date.parse(at))))
+      throw new Error("pin_clock needs at: an ISO instant or null");
+    pinClock(at);
+    return { ok: true, at };
+  },
   /** Moves the merchant watermark, as an outside write would. */
   advance_merchant_revision: ({ database, merchantId, now }) => {
     database

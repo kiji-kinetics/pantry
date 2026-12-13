@@ -12,6 +12,7 @@ import {
   type LedgerDraftProposeRequest,
   type LedgerFixedEntryRequest,
   type LedgerEntryReverseRequest,
+  type LedgerMonthCloseRequest,
   type LedgerReadRequest,
   type LedgerOfficeRuleRequest,
   type LedgerPayoutsPostRequest,
@@ -572,6 +573,41 @@ export const booksMonthExport = defineBooksTool({
   unavailable: "the pack of the books is unavailable",
   handler: ({ readLedger }) =>
     readLedger === undefined ? undefined : (request) => readLedger(request),
+});
+
+export const booksMonthClose = defineBooksTool({
+  name: "books_month_close",
+  description:
+    "Close a month of the books that has ended, as the Close sheet of the Books page does. Give month as YYYY-MM, and safeCount: the cash in the safe in yen that the person counted. Ask the person for the count; do not guess it. Give postSafeDifference true only when the person said to post a difference of the safe to 現金過不足. " +
+    "The close runs its checks: the months before are closed, the opening entry, a close of each day with sales, no row that waits, the drawer holds the next float of the last close, and the safe holds the count. When each passes, it posts the entries of the close (the days with no entry, the payouts, the fixed entries, the month-end stock, a difference of the safe) and closes the month; a closed month never opens again. When a check fails, nothing changes, and it answers the checks that fail. The bank and the cards are not checked yet. Only an admin or the owner may ask.",
+  input: Type.Object(
+    {
+      month: textLimit(Type.String({ minLength: 7, maxLength: 7 })),
+      safeCount: Type.Integer({ minimum: 0, maximum: 100_000_000_000 }),
+      postSafeDifference: Type.Boolean(),
+    },
+    { additionalProperties: false },
+  ),
+  decode: (input): LedgerMonthCloseRequest => {
+    if (!MONTH.test(input.month))
+      throw new ProposalArgumentError(
+        "books_month_close needs month as YYYY-MM, such as 2026-11.",
+      );
+    return input;
+  },
+  effect: "receipt",
+  rerun: {
+    kind: "any_caller",
+    reason:
+      "A closed month answers its close, and a refused close changed nothing.",
+  },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.booksMonthClose,
+  },
+  unavailable: "the month close of the books is unavailable",
+  prepare: ({ closeMonth }) =>
+    closeMonth === undefined ? undefined : (request) => closeMonth(request),
 });
 
 /** Who paid, with the supplier of a bill on account. */

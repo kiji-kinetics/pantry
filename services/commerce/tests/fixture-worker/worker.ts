@@ -26,6 +26,13 @@ type FixtureEnv = Env &
     COMMERCE_FIXTURE_NOW?: string;
   }>;
 
+/**
+ * The clock that a journey pins for one merchant object (`pin_clock`), by
+ * the id of the object. The module keeps it: the base constructor reads the
+ * clock before the fields of this class exist.
+ */
+const PINNED_CLOCKS = new Map<string, string>();
+
 const FIXTURE_ROUTE =
   /^\/v1\/admin\/merchants\/([^/]+)\/(test-fixture|test-signing-key|test-request-counts)$/u;
 const MERCHANT_ROUTE =
@@ -47,6 +54,8 @@ export class CommerceFixtureMerchantDO extends CommerceMerchantDO {
 
   protected override now(): string {
     // The base constructor reads the clock before this class sets its fields.
+    const pinned = PINNED_CLOCKS.get(this.ctx.id.toString());
+    if (pinned !== undefined) return pinned;
     const fixed = (this.env as FixtureEnv).COMMERCE_FIXTURE_NOW;
     return fixed === undefined || fixed === "" ? super.now() : fixed;
   }
@@ -101,6 +110,11 @@ export class CommerceFixtureMerchantDO extends CommerceMerchantDO {
       // The answer leaves first; the next request then starts a new object.
       stopAfterAnswer: () => void setTimeout(() => this.ctx.abort("fixture restart"), 0),
       alarm: () => this.alarm(),
+      pinClock: (at) => {
+        const id = this.ctx.id.toString();
+        if (at === null) PINNED_CLOCKS.delete(id);
+        else PINNED_CLOCKS.set(id, at);
+      },
     };
     return runFixtureScenario(context, body);
   }

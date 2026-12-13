@@ -15,7 +15,7 @@
 // does not know waits for a person with `payout_type`: its line has no
 // account. A payout whose sums do not add up to its amount waits with
 // `balance`. The admin posts a month from the Books page or through a card
-// of the agent; the month close of phase 7 will call the same function.
+// of the agent; the month close of phase 7 calls the same function.
 //
 // The 売掛金 line of a payout clears the 売掛金 lines of the closed days that
 // it pays (`ledger_clearing`, the open items): the provider pays the days in
@@ -32,11 +32,11 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
-import type {
-  LedgerEntry,
-  LedgerLineInput,
-  LedgerOpenItem,
-  LinkLedgerClearing,
+import {
+  ledgerNextMonth,
+  type LedgerEntry,
+  type LedgerOpenItem,
+  type LinkLedgerClearing,
 } from "@kiji-kinetics/ledger-contracts";
 import {
   booksReason,
@@ -50,6 +50,8 @@ import {
   ensureSubAccount,
   failure,
   personActor,
+  postableLines,
+  sourceIdsOfMonth,
   type BooksResult,
   type BooksScope,
 } from "./ledger-scope";
@@ -59,9 +61,10 @@ import {
   type SubAccount,
 } from "./providers";
 import { setUpState } from "./receipts";
+import { DAY_CLOSE_SOURCE } from "./day-close";
 
 /** The source of a payout's entry; its id is `<provider>:<payout id>`. */
-const PAYOUT_SOURCE = "payout";
+export const PAYOUT_SOURCE = "payout";
 
 /**
  * The payouts that arrive in a window of calendar days, with the sums of
@@ -98,42 +101,21 @@ export async function postMonthPayouts(
   const { ledger, booksId } = bound.value;
   const state = await setUpState(ledger, booksId);
   if (!state.ok) return state;
-  const read = await booksBankPayouts.use()({
-    env: scope.env,
-    db: scope.db,
-    organisationId: scope.organisationId,
-    ...monthWindow(input.month),
-  });
-  if (!read.ok) return { ok: false, error: COMMERCE_UNAVAILABLE };
+  const read = await readMonthPayouts(
+    { ...scope, ledger, booksId, currency: state.value.books.currency },
+    input.month,
+  );
+  if (!read.ok) return read;
   const result: Record<"posted" | "waiting" | "inBooks" | "unread", number> = {
     posted: 0,
     waiting: 0,
-    inBooks: 0,
-    unread: 0,
+    inBooks: read.value.inBooks,
+    unread: read.value.unread,
   };
   const { accounts } = state.value;
   /** The sub-accounts that this post has made sure of. */
   const ensured = new Set<string>();
-  const payouts = (read.value?.payouts ?? []).filter(
-    (payout) => payout.status === "arrived",
-  );
-  const inBooks =
-    payouts.length === 0
-      ? new Set<string>()
-      : await sourcesInBooks(ledger, booksId, input.month);
-  if (!(inBooks instanceof Set)) return inBooks;
-  for (const payout of payouts) {
-    if (inBooks.has(sourceId(payout))) {
-      result.inBooks += 1;
-      continue;
-    }
-    if (payout.entries === undefined) {
-      result.unread += 1;
-      continue;
-    }
-    const entry = payoutEntry(payout, state.value.books.currency);
-    // A payout of nothing has no entry.
-    if (entry.lines.length === 0) continue;
+  for (const { payout, entry } of read.value.pending) {
     for (const { accountCode, sub } of entry.subAccounts) {
       const account = accounts.find((each) => each.code === accountCode);
       const key = `${accountCode}/${sub.code}`;
@@ -153,42 +135,89 @@ export async function postMonthPayouts(
   return { ok: true, value: { month: input.month, ...result } };
 }
 
+/** A payout of a month that is not in the books, with its entry. */
+type PendingPayout = Readonly<{
+  payout: CommerceBankPayoutV1;
+  entry: PayoutEntry;
+}>;
+
+/**
+ * The payouts that arrived in a month and are not in the books yet, each
+ * with its entry; the count of those in the books and of those not read.
+ * It writes nothing: the post and the month close both read it.
+ */
+export async function readMonthPayouts(
+  scope: BooksScope &
+    Readonly<{
+      env: Env;
+      ledger: LedgerClient;
+      booksId: string;
+      currency: string;
+    }>,
+  month: string,
+): Promise<
+  BooksResult<
+    Readonly<{
+      pending: readonly PendingPayout[];
+      inBooks: number;
+      unread: number;
+    }>
+  >
+> {
+  const read = await booksBankPayouts.use()({
+    env: scope.env,
+    db: scope.db,
+    organisationId: scope.organisationId,
+    ...monthWindow(month),
+  });
+  if (!read.ok) return { ok: false, error: COMMERCE_UNAVAILABLE };
+  const payouts = (read.value?.payouts ?? []).filter(
+    (payout) => payout.status === "arrived",
+  );
+  const inBooks =
+    payouts.length === 0
+      ? new Set<string>()
+      : await sourceIdsOfMonth(scope.ledger, scope.booksId, {
+          month,
+          sourceKind: PAYOUT_SOURCE,
+        });
+  if (!(inBooks instanceof Set)) return inBooks;
+  const pending: PendingPayout[] = [];
+  let found = 0;
+  let unread = 0;
+  for (const payout of payouts) {
+    if (inBooks.has(sourceId(payout))) {
+      found += 1;
+      continue;
+    }
+    if (payout.entries === undefined) {
+      unread += 1;
+      continue;
+    }
+    const entry = payoutEntry(payout, scope.currency);
+    // A payout of nothing has no entry.
+    if (entry.lines.length > 0) pending.push({ payout, entry });
+  }
+  return { ok: true, value: { pending, inBooks: found, unread } };
+}
+
+/** The entry of a payout posts by itself: no check stops it, each line has an account. */
+export function payoutPostsItself(entry: PayoutEntry): boolean {
+  return entry.checks.size === 0 && postableLines(entry.lines) !== null;
+}
+
+/** The memo of the entry of a payout. */
+export function payoutMemo(payout: CommerceBankPayoutV1): string {
+  return `${providerSubAccount(payout.provider).nameJa} 入金 ${payout.arrivalDate}`;
+}
+
 function sourceId(payout: CommerceBankPayoutV1): string {
   return `${payout.provider}:${payout.payoutId}`;
 }
 
-/**
- * The payouts of the month that have an entry already: posted, reversed or
- * replaced. A person decided each of them, so none posts again.
- */
-async function sourcesInBooks(
-  ledger: LedgerClient,
-  booksId: string,
-  month: string,
-): Promise<Set<string> | Extract<BooksResult<never>, { ok: false }>> {
-  const ids = new Set<string>();
-  let cursor: string | undefined;
-  do {
-    const page = await ledger.listEntries(booksId, {
-      month,
-      sourceKind: PAYOUT_SOURCE,
-      ...(cursor === undefined ? {} : { cursor }),
-    });
-    if (!page.ok) return { ok: false, error: failure(page) };
-    for (const entry of page.value.entries) ids.add(entry.source.id);
-    cursor = page.value.nextCursor ?? undefined;
-  } while (cursor !== undefined);
-  return ids;
-}
-
 /** The first day of the month and the first day of the next month. */
 function monthWindow(month: string): Readonly<{ start: string; end: string }> {
-  const [year, number] = month.split("-").map(Number) as [number, number];
-  const next =
-    number === 12
-      ? `${String(year + 1)}-01`
-      : `${String(year)}-${String(number + 1).padStart(2, "0")}`;
-  return { start: `${month}-01`, end: `${next}-01` };
+  return { start: `${month}-01`, end: `${ledgerNextMonth(month)}-01` };
 }
 
 type Bound = Readonly<{
@@ -205,7 +234,7 @@ async function postPayout(
 ): Promise<BooksResult<"posted" | "waiting" | "inBooks">> {
   const { ledger, booksId } = bound;
   const source = { kind: PAYOUT_SOURCE, id: sourceId(payout) };
-  const memo = `${providerSubAccount(payout.provider).nameJa} 入金 ${payout.arrivalDate}`;
+  const memo = payoutMemo(payout);
   const actor = personActor(bound.actorId);
   const checks = [...entry.checks];
   const postable = postableLines(entry.lines);
@@ -253,9 +282,6 @@ async function postPayout(
   if (created.code === "draft_exists") return { ok: true, value: "waiting" };
   return { ok: false, error: failure(created) };
 }
-
-/** The source kind of the entry of a closed day (`day-close.ts`). */
-const DAY_CLOSE_SOURCE = "pantry.day_close";
 
 /**
  * Links the 売掛金 line of a posted payout to the open 売掛金 lines of the
@@ -364,20 +390,6 @@ type PayoutEntry = Readonly<{
   checks: ReadonlySet<BooksPayoutCheck>;
   subAccounts: readonly Readonly<{ accountCode: string; sub: SubAccount }>[];
 }>;
-
-/** The lines as the engine posts them, or null when one has no account. */
-function postableLines(lines: readonly PayoutLine[]): LedgerLineInput[] | null {
-  const posted: LedgerLineInput[] = [];
-  for (const { accountCode, subAccountCode, ...line } of lines) {
-    if (accountCode === null) return null;
-    posted.push({
-      ...line,
-      accountCode,
-      ...(subAccountCode === undefined ? {} : { subAccountCode }),
-    });
-  }
-  return posted;
-}
 
 /**
  * The lines of one payout, the checks that keep it from posting by itself,

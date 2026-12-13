@@ -24,6 +24,7 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import {
   ledgerEntryStatus,
+  ledgerLastDay,
   ledgerLocalDate,
   ledgerMonthStart,
   ledgerNextMonth,
@@ -79,7 +80,7 @@ export const booksStockValue =
   definePort<BooksStockValuePort>("books_stock_value");
 
 /** The source kind of the stock entries; the id is `<month>/<step>`. */
-const STOCK_SOURCE = "pantry.stock";
+export const STOCK_SOURCE = "pantry.stock";
 
 type StockStep = "opening" | "take_out" | "closing";
 
@@ -200,7 +201,7 @@ export async function postMonthStock(
   };
   const closed = await post(
     "closing",
-    lastDay(month),
+    ledgerLastDay(month),
     stockLines(closing, "closing", "in"),
   );
   if (!closed.ok) return closed;
@@ -551,10 +552,4 @@ function stockCsv(state: SetUpState, rows: readonly BooksStockRow[]): string {
       "",
     ],
   ]);
-}
-
-/** The last day of a month, as YYYY-MM-DD. */
-function lastDay(month: string): string {
-  const [year, number] = month.split("-").map(Number) as [number, number];
-  return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
 }

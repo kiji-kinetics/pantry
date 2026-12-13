@@ -28,6 +28,7 @@ import {
   type BooksPayer,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import { parseBooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
+import { parseBooksMonthCloseRequest } from "@kiji-kinetics/area-books-contract/ui/month-close";
 import {
   parseBooksFixedEntryEndRequest,
   parseBooksFixedEntryRequest,
@@ -69,6 +70,7 @@ import { adoptOfficeRule } from "../../office-rule";
 import { postMonthPayouts } from "../../payouts";
 import { readBooksMonthPack, type BooksMonthPackFile } from "../../month-pack";
 import { postMonthStock } from "../../month-stock";
+import { closeMonth, readMonthClose } from "../../month-close";
 import {
   addReceipt,
   confirmBooksDraft,
@@ -91,6 +93,8 @@ import {
  *   GET  …/books/months/<month>                   the trial balance and the entries
  *   GET  …/books/months/<month>/pack              the pack of the month, a ZIP file
  *   POST …/books/months/<month>/stock             the month-end stock: its list and its entries
+ *   GET  …/books/months/<month>/close             the checks of the month close and the entries that it posts
+ *   POST …/books/months/<month>/close             the month close, with the count of the safe
  *   GET  …/books/archive                          the archive: each month and the owner's answer
  *   POST …/books/archive/release                  the owner's answer after the archive download
  *   GET  …/books/accounts/<code>/ledger/<month>   the account ledger
@@ -234,6 +238,18 @@ export async function handleBooksControlRoute(
         }),
       );
     if (
+      first === "months" &&
+      length === 3 &&
+      third === "close" &&
+      MONTH.test(second ?? "")
+    )
+      return answer(
+        await readMonthClose(
+          { ...scope, env },
+          { month: second!, now: Date.now() },
+        ),
+      );
+    if (
       first === "accounts" &&
       third === "ledger" &&
       length === 4 &&
@@ -299,8 +315,30 @@ export async function handleBooksControlRoute(
       }),
     );
   }
-  // The stock of a month that has ended (phase 3); the month close of
-  // phase 7 will post it too. A second post writes nothing.
+  // The month close (phase 7): the checks, then the entries of the close
+  // and the close; a refused close changes nothing.
+  if (
+    first === "months" &&
+    length === 3 &&
+    third === "close" &&
+    MONTH.test(second ?? "")
+  ) {
+    const close = parseBooksMonthCloseRequest(body.value);
+    if (!close.ok) return controlError("books_request_invalid", 422);
+    return answer(
+      await closeMonth(
+        { ...scope, env },
+        {
+          month: second!,
+          userId,
+          now: Date.now(),
+          request: close.value,
+        },
+      ),
+    );
+  }
+  // The stock of a month that has ended (phase 3); the month close posts
+  // it too. A second post writes nothing.
   if (
     first === "months" &&
     length === 3 &&

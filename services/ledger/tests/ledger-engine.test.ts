@@ -33,6 +33,7 @@ const JP_BOOKS = "books_engine_jp";
 const RULE_BOOKS = "books_engine_office_rule";
 const OPEN_BOOKS = "books_engine_open_items";
 const FIXED_BOOKS = "books_engine_fixed_entries";
+const CLOSE_BOOKS = "books_engine_month_close";
 
 let worker: LedgerTestWorker;
 
@@ -1913,13 +1914,310 @@ test("fixed entries post rent with tax, a subscription to its end and a loan spl
   });
 }, 60_000);
 
+test("the month close is a lock: a failed proof posts nothing and leaves the month closing, a stop opens it, and a finish keeps the proof that the export replays", async () => {
+  const operator = client(worker.operatorToken);
+  await operator.provision(CLOSE_BOOKS, {
+    appId: "pantry",
+    externalReference: "shop-month-close",
+  });
+  const app = client(
+    await ledgerAppInstallationToken(worker.operatorToken, {
+      appId: "pantry",
+      booksId: CLOSE_BOOKS,
+      externalReference: "shop-month-close",
+    }),
+  );
+  // 10:00 on 5 March 2027 in Tokyo: January and February have ended.
+  await testClock(CLOSE_BOOKS, "2027-03-05T01:00:00.000Z");
+  const cash = (
+    sub: "drawer" | "safe",
+    side: "debit" | "credit",
+    amount: number,
+  ) => ({
+    accountCode: "cash",
+    subAccountCode: sub,
+    side,
+    amount,
+  });
+  const setUp = await app.setUp(CLOSE_BOOKS, {
+    form: "company",
+    businessYearStartMonth: 1,
+    firstMonth: "2027-01",
+    currency: "JPY",
+    taxMethod: "standard",
+    pack: "jp",
+    opening: {
+      memo: "開始残高",
+      lines: [
+        cash("drawer", "debit", 10_000),
+        cash("safe", "debit", 50_000),
+        line("capital_stock", "credit", 60_000),
+      ],
+    },
+    actor: OWNER,
+  });
+  expect(setUp.ok ? "set_up" : setUp.code).toBe("set_up");
+  // January: the drawer is ¥200 short at a day close.
+  const short = await app.post(CLOSE_BOOKS, {
+    bookDate: "2027-01-20",
+    source: { kind: "pantry.day_close", id: "close-0120" },
+    memo: "日計 2027-01-20",
+    actor: OWNER,
+    lines: [
+      line("cash_over_short", "debit", 200),
+      cash("drawer", "credit", 200),
+    ],
+  });
+  expect(short.ok).toBe(true);
+  const closeKinds = ["pantry.day_close", "month_close", "fixed_entry"];
+
+  // February cannot begin its close before January closes; the month of
+  // today cannot begin at all.
+  const february = await app.beginClose(CLOSE_BOOKS, "2027-02", {
+    sourceKinds: closeKinds,
+    actor: OWNER,
+  });
+  expect(february.ok ? february.value.state : february.code).toBe(
+    "period_not_open",
+  );
+  const march = await app.beginClose(CLOSE_BOOKS, "2027-03", {
+    sourceKinds: closeKinds,
+    actor: OWNER,
+  });
+  expect(march.ok ? march.value.state : march.code).toBe("period_not_ended");
+
+  // January begins its close: a repeat answers the closing month.
+  const revision = async () =>
+    (await testSql(CLOSE_BOOKS, "SELECT revision FROM ledger_life")).rows;
+  const began = await app.beginClose(CLOSE_BOOKS, "2027-01", {
+    sourceKinds: closeKinds,
+    actor: OWNER,
+  });
+  if (!began.ok) throw new Error(began.code);
+  expect(began.value).toMatchObject({
+    state: "closing",
+    closeSourceKinds: ["fixed_entry", "month_close", "pantry.day_close"],
+    proof: null,
+  });
+  const beforeRepeat = await revision();
+  const beganAgain = await app.beginClose(CLOSE_BOOKS, "2027-01", {
+    sourceKinds: closeKinds,
+    actor: OWNER,
+  });
+  expect(beganAgain.ok ? beganAgain.value : beganAgain.code).toEqual(
+    began.value,
+  );
+  expect(await revision()).toEqual(beforeRepeat);
+
+  // A closing month takes only the entries of its close: a manual entry is
+  // refused, an entry of a day close posts.
+  const manual = await app.post(CLOSE_BOOKS, {
+    bookDate: "2027-01-28",
+    source: { kind: "manual", id: "late-0128" },
+    memo: "Flour",
+    actor: OWNER,
+    lines: [line("supplies", "debit", 1_000), cash("drawer", "credit", 1_000)],
+  });
+  expect(manual.ok ? "posted" : manual.code).toBe("period_closing");
+  const day = await app.post(CLOSE_BOOKS, {
+    bookDate: "2027-01-31",
+    source: { kind: "pantry.day_close", id: "close-0131" },
+    memo: "日計 2027-01-31",
+    actor: OWNER,
+    lines: [cash("safe", "debit", 2_000), cash("drawer", "credit", 2_000)],
+  });
+  expect(day.ok ? "posted" : day.code).toBe("posted");
+
+  // A proof whose safe count differs from the books is refused: nothing is
+  // posted (現金過不足 keeps its ¥200), and the month stays closing.
+  const entriesOfJanuary = async () => {
+    const listed = await app.listEntries(CLOSE_BOOKS, { month: "2027-01" });
+    if (!listed.ok) throw new Error(listed.code);
+    return listed.value.entries.map((entry) => entry.source.id);
+  };
+  const before = await entriesOfJanuary();
+  const proof = (safe: number) => ({
+    balances: [
+      {
+        accountCode: "cash",
+        subAccountCode: "drawer",
+        balance: 7_800,
+        basis: "next_float",
+      },
+      {
+        accountCode: "cash",
+        subAccountCode: "safe",
+        balance: safe,
+        basis: "counted",
+      },
+    ],
+    checks: [
+      { code: "opening", state: "ok" as const, detail: "1 January 2027" },
+      { code: "bank", state: "todo" as const, detail: "Not checked yet" },
+    ],
+  });
+  const wrong = await app.finishClose(CLOSE_BOOKS, "2027-01", {
+    proof: proof(51_000),
+    actor: OWNER,
+  });
+  expect(wrong.ok ? "closed" : wrong.code).toBe("close_proof_mismatch");
+  expect(wrong.ok ? "" : wrong.message).toContain("cash/safe is 52000");
+  expect(await entriesOfJanuary()).toEqual(before);
+  const stillClosing = await app.readPeriod(CLOSE_BOOKS, "2027-01");
+  expect(stillClosing.ok ? stillClosing.value.state : stillClosing.code).toBe(
+    "closing",
+  );
+
+  // The app stops the close: the month opens again and takes each entry.
+  // A second stop answers the open month.
+  const stopped = await app.stopClose(CLOSE_BOOKS, "2027-01", { actor: OWNER });
+  expect(stopped.ok ? stopped.value : stopped.code).toMatchObject({
+    state: "open",
+    closeSourceKinds: [],
+    proof: null,
+  });
+  const stoppedAgain = await app.stopClose(CLOSE_BOOKS, "2027-01", {
+    actor: OWNER,
+  });
+  expect(stoppedAgain.ok ? stoppedAgain.value.state : stoppedAgain.code).toBe(
+    "open",
+  );
+  const finishOpen = await app.finishClose(CLOSE_BOOKS, "2027-01", {
+    proof: proof(52_000),
+    actor: OWNER,
+  });
+  expect(finishOpen.ok ? "closed" : finishOpen.code).toBe("period_not_closing");
+  const opened = await app.post(CLOSE_BOOKS, {
+    bookDate: "2027-01-28",
+    source: { kind: "manual", id: "late-0128" },
+    memo: "Flour",
+    actor: OWNER,
+    lines: [line("supplies", "debit", 1_000), cash("drawer", "credit", 1_000)],
+  });
+  expect(opened.ok ? "posted" : opened.code).toBe("posted");
+
+  // The second close: the proof holds, so the month closes, 現金過不足
+  // moves to 雑損失 on 31 January, and the month keeps the proof.
+  await app.beginClose(CLOSE_BOOKS, "2027-01", {
+    sourceKinds: closeKinds,
+    actor: OWNER,
+  });
+  const closedProof = {
+    ...proof(52_000),
+    balances: [
+      {
+        accountCode: "cash",
+        subAccountCode: "drawer",
+        balance: 6_800,
+        basis: "next_float",
+      },
+      {
+        accountCode: "cash",
+        subAccountCode: "safe",
+        balance: 52_000,
+        basis: "counted",
+      },
+    ],
+  };
+  const finished = await app.finishClose(CLOSE_BOOKS, "2027-01", {
+    proof: closedProof,
+    actor: OWNER,
+  });
+  if (!finished.ok) throw new Error(`${finished.code}: ${finished.message}`);
+  expect(finished.value).toMatchObject({
+    state: "closed",
+    closedAt: "2027-03-05T01:00:00.000Z",
+    closedBy: OWNER,
+    closeSourceKinds: [],
+    proof: closedProof,
+  });
+  // The read of the month gives the balance of each sub-account at its end.
+  const read = await app.readPeriod(CLOSE_BOOKS, "2027-01");
+  expect(
+    read.ok
+      ? read.value.balances.filter((each) => each.accountCode === "cash")
+      : read.code,
+  ).toEqual([
+    { accountCode: "cash", subAccountCode: "drawer", balance: 6_800 },
+    { accountCode: "cash", subAccountCode: "safe", balance: 52_000 },
+  ]);
+  const january = await app.trialBalance(CLOSE_BOOKS, "2027-01");
+  if (!january.ok) throw new Error(january.code);
+  const closing = (code: string) =>
+    january.value.rows.find((row) => row.accountCode === code)?.closing;
+  expect(closing("cash_over_short")).toBe(0);
+  expect(closing("miscellaneous_loss")).toBe(200);
+
+  // Repeats: a finish, a begin and a stop of the closed month answer it or
+  // refuse, and write nothing; a later entry of January is refused.
+  const afterClose = await revision();
+  const finishedAgain = await app.finishClose(CLOSE_BOOKS, "2027-01", {
+    proof: closedProof,
+    actor: OWNER,
+  });
+  expect(finishedAgain.ok ? finishedAgain.value : finishedAgain.code).toEqual(
+    finished.value,
+  );
+  const beginClosed = await app.beginClose(CLOSE_BOOKS, "2027-01", {
+    sourceKinds: closeKinds,
+    actor: OWNER,
+  });
+  expect(beginClosed.ok ? beginClosed.value.state : beginClosed.code).toBe(
+    "closed",
+  );
+  const stopClosed = await app.stopClose(CLOSE_BOOKS, "2027-01", {
+    actor: OWNER,
+  });
+  expect(stopClosed.ok ? stopClosed.value.state : stopClosed.code).toBe(
+    "period_closed",
+  );
+  expect(await revision()).toEqual(afterClose);
+  const late = await app.post(CLOSE_BOOKS, {
+    bookDate: "2027-01-29",
+    source: { kind: "pantry.day_close", id: "close-0129" },
+    memo: "日計 2027-01-29",
+    actor: OWNER,
+    lines: [cash("safe", "debit", 100), cash("drawer", "credit", 100)],
+  });
+  expect(late.ok ? "posted" : late.code).toBe("period_closed");
+
+  // The export carries the proof of January, and a replay of its pages
+  // gives the same digest.
+  const pages = await exportAll(app, CLOSE_BOOKS);
+  const end = pages.at(-1)?.end;
+  expect(pages[0]!.head?.periods).toEqual([finished.value]);
+  const replayed = await replayDigest(pages);
+  expect(replayed).toBe(end?.digest);
+  expect((await exportAll(app, CLOSE_BOOKS)).at(-1)?.end).toEqual(end);
+
+  writeArtifact("plan-110/ledger-month-close.json", {
+    status: "passed",
+    refusals: {
+      earlierMonthOpen: february.ok ? null : february.code,
+      notEnded: march.ok ? null : march.code,
+      entryWhileClosing: manual.ok ? null : manual.code,
+      proofMismatch: wrong.ok ? null : wrong.message,
+      finishOpenMonth: finishOpen.ok ? null : finishOpen.code,
+      stopClosedMonth: stopClosed.ok ? null : stopClosed.code,
+      entryAfterClose: late.ok ? null : late.code,
+    },
+    stoppedClosePostedNothing: true,
+    closed: finished.value,
+    trialBalance: {
+      cashOverShort: closing("cash_over_short"),
+      miscellaneousLoss: closing("miscellaneous_loss"),
+    },
+    export: { entries: end?.entryCount, digest: end?.digest, replayed },
+  });
+}, 60_000);
+
 /**
  * The digest of an export from its pages alone, by the rule of the spec: a
  * chain from the schema and the head over each entry, then each document.
  */
 async function replayDigest(pages: readonly LedgerExportPage[]) {
   let chain = await sha256Hex(
-    `ledger.export.v5\n${canonicalJson(pages[0]!.head)}`,
+    `ledger.export.v6\n${canonicalJson(pages[0]!.head)}`,
   );
   for (const each of [
     ...pages.flatMap((page) => page.entries),

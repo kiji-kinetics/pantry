@@ -28,7 +28,12 @@ import {
   type LedgerLine,
   type LedgerLineInput,
   type LedgerPack,
+  type BeginLedgerClose,
+  type FinishLedgerClose,
+  type LedgerCloseProof,
+  type LedgerPeriodDetail,
   type LedgerPeriodList,
+  type LedgerPeriodRead,
   type LedgerRefusal,
   type PostLedgerEntry,
   type ProvisionLedgerBooks,
@@ -38,6 +43,10 @@ import {
   type ReviseLedgerDraft,
   type SetUpLedgerBooks,
   ledgerEntryStatus,
+  ledgerFixedEntryLines,
+  ledgerFixedEntryPlan,
+  ledgerFixedEntrySource,
+  ledgerLastDay,
   ledgerLocalDate,
   ledgerScheduleFault,
   ledgerNextMonth,
@@ -58,9 +67,6 @@ import {
 import {
   endFixedEntry,
   fixedEntryOfKey,
-  fixedEntryPlan,
-  fixedEntrySource,
-  fixedLines,
   insertFixedEntry,
   listFixedEntries,
   readFixedEntry,
@@ -946,7 +952,7 @@ export class LedgerBooksStore {
         };
         const lines = this.#lines(
           ledgerPack(books.pack),
-          fixedLines(terms, {
+          ledgerFixedEntryLines(terms, {
             principal: input.amount ?? 1,
             interest: schedule === undefined ? 0 : 1,
           }),
@@ -1020,13 +1026,13 @@ export class LedgerBooksStore {
         const entries: LedgerFixedEntryPost["entries"][number][] = [];
         let posted = 0;
         for (const fixed of listFixedEntries(this.#sql)) {
-          const plan = fixedEntryPlan(fixed, month, lastDayOf);
+          const plan = ledgerFixedEntryPlan(fixed, month);
           if (plan === undefined) continue;
           const entryId = this.#clock.newId("ent");
           const entry = this.#post(
             {
               bookDate: plan.bookDate,
-              source: fixedEntrySource(fixed.fixedEntryId, month),
+              source: ledgerFixedEntrySource(fixed.fixedEntryId, month),
               memo: fixed.memo,
               counterparty: fixed.counterparty,
               ...registration(fixed.registrationNumber),
@@ -1168,35 +1174,250 @@ export class LedgerBooksStore {
         return refused("period_before_books", `${month} is before the books`);
       // A repeat of the close answers the months.
       if (this.#periodState(month) === "closed") return this.listPeriods();
-      const earlier = monthsBetween(books.firstMonth, month).slice(0, -1);
-      const open = earlier.find((each) => this.#periodState(each) !== "closed");
-      const move = machineTransition(
-        LEDGER_PERIOD_MACHINE,
-        this.#periodState(month),
-        "close",
-        {
-          month_ended: () => month < this.#today(books).slice(0, 7),
-          earlier_months_closed: () => open === undefined,
-        },
-      );
-      if (!move.allowed)
-        return move.refusal.code === "invalid_transition"
-          ? refused("period_not_open", `${month} is not open`)
-          : move.refusal.guard === "month_ended"
-            ? refused("period_not_ended", `${month} has not ended`)
-            : refused("period_not_open", `Close ${open} first`);
+      const move = this.#closeMove(books, month, "close");
+      if (!move.ok) return move;
       const emptied = this.#emptyTemporaryAccounts(books, month, actor, digest);
       if (!emptied.ok) return emptied;
       this.#sql.exec(
         "INSERT INTO ledger_period (month, state, closed_at, closed_by_kind, closed_by_id) VALUES (?, ?, ?, ?, ?) ON CONFLICT (month) DO UPDATE SET state = excluded.state, closed_at = excluded.closed_at, closed_by_kind = excluded.closed_by_kind, closed_by_id = excluded.closed_by_id",
         month,
-        move.to,
+        move.value,
         this.#clock.now(),
         actor.kind,
         actor.id,
       );
       return this.listPeriods();
     });
+  }
+
+  /**
+   * One month with its close, and the balance of each account and
+   * sub-account at its end that is not zero.
+   */
+  readPeriod(month: string): LedgerOutcome<LedgerPeriodRead> {
+    const books = this.#books();
+    if (books === undefined) return notSetUp();
+    if (month < books.firstMonth)
+      return refused("period_before_books", `${month} is before the books`);
+    const balances = sqlRows(
+      this.#sql,
+      "SELECT account_code, sub_account_code, SUM(CASE WHEN side = 'debit' THEN amount ELSE -amount END) AS balance FROM ledger_line WHERE period <= ? GROUP BY account_code, sub_account_code HAVING balance != 0 ORDER BY account_code, sub_account_code",
+      month,
+    ).map((row) => ({
+      accountCode: sqlText(row, "account_code"),
+      subAccountCode: sqlOptionalText(row, "sub_account_code"),
+      balance: sqlNumber(row, "balance"),
+    }));
+    return done({ ...this.#periodDetail(month), balances });
+  }
+
+  /**
+   * Starts the close of a month that has ended, after the months before it
+   * (`begin_close`): the month is `closing`, and it takes only the entries
+   * of `sourceKinds` and of the engine's own close. A repeat on a closing or
+   * a closed month answers the month and writes nothing, so a close that
+   * stopped half way goes on.
+   */
+  beginClose(
+    month: string,
+    input: BeginLedgerClose,
+  ): LedgerOutcome<LedgerPeriodDetail> {
+    let began = false;
+    return this.#change(
+      () => {
+        const books = this.#books();
+        if (books === undefined) return notSetUp();
+        if (month < books.firstMonth)
+          return refused("period_before_books", `${month} is before the books`);
+        const state = this.#periodState(month);
+        if (state !== "open") return done(this.#periodDetail(month));
+        const move = this.#closeMove(books, month, "begin_close");
+        if (!move.ok) return move;
+        this.#sql.exec(
+          "INSERT INTO ledger_period (month, state, closed_at, closed_by_kind, closed_by_id, close_source_kinds, proof) VALUES (?, ?, NULL, ?, ?, ?, NULL) ON CONFLICT (month) DO UPDATE SET state = excluded.state, closed_at = NULL, closed_by_kind = excluded.closed_by_kind, closed_by_id = excluded.closed_by_id, close_source_kinds = excluded.close_source_kinds, proof = NULL",
+          month,
+          move.value,
+          input.actor.kind,
+          input.actor.id,
+          JSON.stringify([...new Set(input.sourceKinds)].sort()),
+        );
+        began = true;
+        return done(this.#periodDetail(month));
+      },
+      () => began,
+    );
+  }
+
+  /**
+   * Finishes the close of a closing month (`finish_close`) when its proof
+   * holds (`balance_proved`): each balance of the proof equals the books at
+   * the end of the month, and the books balance. In the same transaction the
+   * temporary accounts empty, and the month keeps the proof. A repeat on a
+   * closed month answers it and writes nothing.
+   */
+  finishClose(
+    month: string,
+    input: FinishLedgerClose,
+    digest: string,
+  ): LedgerOutcome<LedgerPeriodDetail> {
+    let finished = false;
+    return this.#change(
+      () => {
+        const books = this.#books();
+        if (books === undefined) return notSetUp();
+        if (month < books.firstMonth)
+          return refused("period_before_books", `${month} is before the books`);
+        const state = this.#periodState(month);
+        if (state === "closed") return done(this.#periodDetail(month));
+        const mismatch = this.#proofMismatch(month, input.proof);
+        const move = machineTransition(
+          LEDGER_PERIOD_MACHINE,
+          state,
+          "finish_close",
+          { balance_proved: () => mismatch === undefined },
+        );
+        if (!move.allowed)
+          return move.refusal.code === "invalid_transition"
+            ? refused("period_not_closing", `${month} is not closing`)
+            : refused("close_proof_mismatch", mismatch ?? "");
+        const emptied = this.#emptyTemporaryAccounts(
+          books,
+          month,
+          input.actor,
+          digest,
+        );
+        if (!emptied.ok) return emptied;
+        this.#sql.exec(
+          "UPDATE ledger_period SET state = ?, closed_at = ?, closed_by_kind = ?, closed_by_id = ?, close_source_kinds = NULL, proof = ? WHERE month = ?",
+          move.to,
+          this.#clock.now(),
+          input.actor.kind,
+          input.actor.id,
+          JSON.stringify(input.proof),
+          month,
+        );
+        finished = true;
+        return done(this.#periodDetail(month));
+      },
+      () => finished,
+    );
+  }
+
+  /**
+   * Stops the close of a closing month (`stop_close`): it opens again and
+   * takes each entry. The entries of the close that posted stay, and the
+   * next close finds them by their sources. A repeat on an open month
+   * answers it and writes nothing; a closed month never opens again.
+   */
+  stopClose(month: string): LedgerOutcome<LedgerPeriodDetail> {
+    let stopped = false;
+    return this.#change(
+      () => {
+        const books = this.#books();
+        if (books === undefined) return notSetUp();
+        if (month < books.firstMonth)
+          return refused("period_before_books", `${month} is before the books`);
+        const state = this.#periodState(month);
+        if (state === "open") return done(this.#periodDetail(month));
+        const move = machineTransition(
+          LEDGER_PERIOD_MACHINE,
+          state,
+          "stop_close",
+        );
+        if (!move.allowed)
+          return refused("period_closed", `${month} is closed`);
+        this.#sql.exec(
+          "UPDATE ledger_period SET state = ?, closed_at = NULL, closed_by_kind = NULL, closed_by_id = NULL, close_source_kinds = NULL, proof = NULL WHERE month = ?",
+          move.to,
+          month,
+        );
+        stopped = true;
+        return done(this.#periodDetail(month));
+      },
+      () => stopped,
+    );
+  }
+
+  /**
+   * The state that `close` or `begin_close` moves an open month to: the
+   * month has ended, and each month before it is closed. Else the refusal.
+   */
+  #closeMove(
+    books: LedgerBooks,
+    month: string,
+    event: "close" | "begin_close",
+  ): LedgerOutcome<"closed" | "closing"> {
+    const open = monthsBetween(books.firstMonth, month)
+      .slice(0, -1)
+      .find((each) => this.#periodState(each) !== "closed");
+    const move = machineTransition(
+      LEDGER_PERIOD_MACHINE,
+      this.#periodState(month),
+      event,
+      {
+        month_ended: () => month < this.#today(books).slice(0, 7),
+        earlier_months_closed: () => open === undefined,
+      },
+    );
+    if (move.allowed) return done(move.to);
+    return move.refusal.code === "invalid_transition"
+      ? refused("period_not_open", `${month} is not open`)
+      : move.refusal.guard === "month_ended"
+        ? refused("period_not_ended", `${month} has not ended`)
+        : refused("period_not_open", `Close ${open} first`);
+  }
+
+  /**
+   * The first balance of a proof that differs from the books at the end of
+   * `month`, or a books that do not balance, in words; else undefined.
+   */
+  #proofMismatch(month: string, proof: LedgerCloseProof): string | undefined {
+    const balance = (accountCode: string | null, sub: string | null) =>
+      sqlNumber(
+        sqlRows(
+          this.#sql,
+          `SELECT COALESCE(SUM(CASE WHEN side = 'debit' THEN amount ELSE -amount END), 0) AS balance FROM ledger_line WHERE period <= ?${accountCode === null ? "" : " AND account_code = ?"}${sub === null ? "" : " AND sub_account_code = ?"}`,
+          month,
+          ...(accountCode === null ? [] : [accountCode]),
+          ...(sub === null ? [] : [sub]),
+        )[0]!,
+        "balance",
+      );
+    for (const figure of proof.balances) {
+      const books = balance(figure.accountCode, figure.subAccountCode);
+      if (books !== figure.balance)
+        return `${figure.accountCode}${figure.subAccountCode === null ? "" : `/${figure.subAccountCode}`} is ${books} in the books and ${figure.balance} in the proof (${figure.basis})`;
+    }
+    const total = balance(null, null);
+    return total === 0
+      ? undefined
+      : `The debits and the credits to ${month} differ by ${total}`;
+  }
+
+  /** Whether a closing month takes an entry of this source kind. */
+  #closeTakes(month: string, sourceKind: string): boolean {
+    return (
+      sourceKind === PERIOD_CLOSE_SOURCE ||
+      this.#periodDetail(month).closeSourceKinds.includes(sourceKind)
+    );
+  }
+
+  #periodDetail(month: string): LedgerPeriodDetail {
+    const row = sqlRows(
+      this.#sql,
+      "SELECT * FROM ledger_period WHERE month = ?",
+      month,
+    )[0];
+    return row === undefined
+      ? {
+          month,
+          state: "open",
+          closedAt: null,
+          closedBy: null,
+          closeSourceKinds: [],
+          proof: null,
+        }
+      : periodDetail(row);
   }
 
   /**
@@ -1243,8 +1464,8 @@ export class LedgerBooksStore {
       const sourceId = `${month}.${temporary.code}`;
       const posted = this.#post(
         {
-          bookDate: lastDayOf(month),
-          source: { kind: "period_close", id: sourceId },
+          bookDate: ledgerLastDay(month),
+          source: { kind: PERIOD_CLOSE_SOURCE, id: sourceId },
           memo: temporary.memo,
           actor,
           lines,
@@ -1393,8 +1614,14 @@ export class LedgerBooksStore {
       return refused("request_invalid", `${input.bookDate} is not a date`);
     if (period < books.firstMonth)
       return refused("period_before_books", `${period} is before the books`);
-    if (this.#periodState(period) !== "open")
+    const state = this.#periodState(period);
+    if (state === "closed")
       return refused("period_closed", `${period} is closed`);
+    if (state === "closing" && !this.#closeTakes(period, input.source.kind))
+      return refused(
+        "period_closing",
+        `${period} is closing: it takes only the entries of its close`,
+      );
     const lines = this.#lines(ledgerPack(books.pack), input.lines);
     if (!lines.ok) return lines;
     const replaces = input.replacesEntryId;
@@ -1858,6 +2085,23 @@ function normalSideOf(kind: AddLedgerAccount["kind"]): "debit" | "credit" {
   return kind === "asset" || kind === "expense" ? "debit" : "credit";
 }
 
+/** The source kind of the entries that the engine's own close posts. */
+const PERIOD_CLOSE_SOURCE = "period_close";
+
+/** A row of `ledger_period` with its close and its proof. */
+export function periodDetail(row: SqlRow): LedgerPeriodDetail {
+  const kinds = sqlOptionalText(row, "close_source_kinds");
+  const proof = sqlOptionalText(row, "proof");
+  return {
+    month: sqlText(row, "month"),
+    state: periodState(sqlText(row, "state")),
+    closedAt: sqlOptionalText(row, "closed_at"),
+    closedBy: sqlActor(row, "closed_by"),
+    closeSourceKinds: kinds === null ? [] : (JSON.parse(kinds) as string[]),
+    proof: proof === null ? null : (JSON.parse(proof) as LedgerCloseProof),
+  };
+}
+
 export function periodState(value: string): "open" | "closing" | "closed" {
   return value === "closed"
     ? "closed"
@@ -1884,13 +2128,6 @@ function monthsBetween(first: string, last: string): string[] {
   )
     months.push(month);
   return months;
-}
-
-/** The last day of a month (YYYY-MM), as YYYY-MM-DD. */
-function lastDayOf(month: string): string {
-  const [year, number] = month.split("-").map(Number) as [number, number];
-  const day = new Date(Date.UTC(year, number, 0)).getUTCDate();
-  return `${month}-${String(day).padStart(2, "0")}`;
 }
 
 /**

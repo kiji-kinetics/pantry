@@ -9,6 +9,7 @@ export {
   ledgerBooksFormSchema,
   type LedgerPack,
   type LedgerActor,
+  ledgerActorSchema,
   type LedgerAccount,
   type LedgerTaxCategory,
   type LedgerInvoiceState,
@@ -26,6 +27,12 @@ export {
   type LedgerPeriod,
   type LedgerPeriodList,
   parseLedgerPeriodList,
+  ledgerCloseProofSchema,
+  type LedgerCloseProof,
+  type LedgerPeriodDetail,
+  parseLedgerPeriodDetail,
+  type LedgerPeriodRead,
+  parseLedgerPeriodRead,
   ledgerTrialBalanceSchema,
   type LedgerTrialBalance,
   parseLedgerTrialBalance,
@@ -90,6 +97,12 @@ export {
   type LedgerDraftQuery,
   type CloseLedgerPeriod,
   parseCloseLedgerPeriod,
+  type BeginLedgerClose,
+  parseBeginLedgerClose,
+  type FinishLedgerClose,
+  parseFinishLedgerClose,
+  type StopLedgerClose,
+  parseStopLedgerClose,
   type LedgerEntryQuery,
   type LedgerDocumentQuery,
 } from "./requests.ts";
@@ -120,6 +133,9 @@ export {
   type LedgerFixedEntryPost,
   parseLedgerFixedEntryPost,
   ledgerScheduleFault,
+  ledgerFixedEntrySource,
+  ledgerFixedEntryPlan,
+  ledgerFixedEntryLines,
 } from "./fixed-entries.ts";
 export {
   LEDGER_ERROR_STATUS,
@@ -140,6 +156,7 @@ export {
 export { jpChartTemplate } from "./packs/jp-chart.ts";
 export {
   ledgerDateBefore,
+  ledgerLastDay,
   ledgerLocalDate,
   ledgerLocalDateTime,
   ledgerMonthStart,

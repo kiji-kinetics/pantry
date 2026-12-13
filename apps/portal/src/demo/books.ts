@@ -1,5 +1,8 @@
 import {
   jpChartTemplate,
+  ledgerFixedEntryPlan,
+  ledgerLastDay,
+  ledgerNextMonth,
   type LedgerAccount,
   type LedgerDocument,
   type LedgerDocumentFound,
@@ -15,6 +18,10 @@ import type {
   BooksSupplierList,
   BooksView,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import type {
+  BooksMonthCloseCheck,
+  BooksMonthCloseView,
+} from "@kiji-kinetics/area-books-contract/ui/month-close";
 
 import { NOT_SAVED, isRead, type DemoAnswer, type DemoArea } from "./answers";
 import { SUPPLIERS, supplierName } from "./catalogue";
@@ -703,6 +710,7 @@ function answer(body: object): DemoAnswer {
 }
 
 const MONTH = /^\/books\/months\/([0-9]{4}-[0-9]{2})$/u;
+const CLOSE = /^\/books\/months\/([0-9]{4}-[0-9]{2})\/close$/u;
 const DOCUMENT = /^\/books\/documents\/(doc_[0-9a-f]{32})(\/file)?$/u;
 const LEDGER =
   /^\/books\/accounts\/([a-z0-9_.-]+)\/ledger\/([0-9]{4}-[0-9]{2})$/u;
@@ -761,6 +769,8 @@ export const booksArea: DemoArea = (request) => {
         (draft) => draft.bookDate.slice(0, 7) === month[1],
       ),
     });
+  const close = CLOSE.exec(request.path);
+  if (close !== null) return answer(demoMonthClose(entries, close[1]!, now));
   const documents = [...waiting.documents, ...bills];
   if (request.path === "/books/documents")
     return answer({
@@ -783,6 +793,129 @@ export const booksArea: DemoArea = (request) => {
   if (request.path === "/books/suppliers") return answer(billSuppliers());
   return null;
 };
+
+/** The float that the demo shop leaves in the drawer at each close. */
+const DEMO_FLOAT = 30_000;
+
+/**
+ * The Close sheet of the demo (Plan 110 phase 7): the months before last
+ * month are closed with their proof; last month has ended, and each of its
+ * checks passes but the count of the safe, which the person types. The
+ * close posts the fixed entries that the month lacks and the stock.
+ */
+function demoMonthClose(
+  entries: readonly LedgerEntry[],
+  month: string,
+  now: number,
+): BooksMonthCloseView {
+  const lastMonth = monthOf(now, 1);
+  const cash =
+    trialBalance(entries, month).rows.find((row) => row.accountCode === "cash")
+      ?.closing ?? 0;
+  const safe = cash - DEMO_FLOAT;
+  const lastDay = ledgerLastDay(month);
+  const base = {
+    month,
+    closesFrom: `${ledgerNextMonth(month)}-01`,
+    checks: [],
+    posts: [],
+    safeBalance: safe,
+    closedAt: null,
+    closedBy: null,
+    proof: null,
+  };
+  if (month > lastMonth) return { ...base, state: "not_ended" };
+  if (month < lastMonth)
+    return {
+      ...base,
+      state: "closed",
+      closedAt: `${ledgerNextMonth(month)}-03T09:00:00.000Z`,
+      closedBy: { kind: "person", id: DEMO_PERSON.userId },
+      proof: {
+        balances: [
+          {
+            accountCode: "cash",
+            subAccountCode: "drawer",
+            balance: DEMO_FLOAT,
+            basis: "next_float",
+          },
+          {
+            accountCode: "cash",
+            subAccountCode: "safe",
+            balance: safe,
+            basis: "counted",
+          },
+        ],
+        checks: [],
+      },
+    };
+  const check = (
+    code: BooksMonthCloseCheck["code"],
+    state: BooksMonthCloseCheck["state"],
+    facts: Partial<BooksMonthCloseCheck> = {},
+  ): BooksMonthCloseCheck => ({
+    code,
+    state,
+    dates: [],
+    month: null,
+    count: null,
+    books: null,
+    expected: null,
+    ...facts,
+  });
+  const opening = entries[0]!;
+  const inMonth = entries.filter((entry) => entry.period === month);
+  const days = Number(lastDay.slice(8));
+  const fixed = demoFixedEntries(now).flatMap((each) => {
+    const plan = ledgerFixedEntryPlan(each, month);
+    const posted = inMonth.some((entry) =>
+      entry.lines.some((line) => line.accountCode === each.debit.accountCode),
+    );
+    return plan === undefined || posted
+      ? []
+      : [
+          {
+            kind: "fixed_entry" as const,
+            bookDate: plan.bookDate,
+            memo: each.memo,
+            amount: each.amount ?? 0,
+          },
+        ];
+  });
+  return {
+    ...base,
+    state: "open",
+    checks: [
+      check("earlier", "ok"),
+      check("opening", "ok", {
+        dates: [opening.bookDate],
+        books: opening.lines
+          .filter((line) => line.side === "debit")
+          .reduce((sum, line) => sum + line.amount, 0),
+      }),
+      check("days", "ok", { count: days }),
+      check("day_entries", "ok", { count: 0 }),
+      check("nothing_waits", "ok", { count: 0 }),
+      check("drawer", "ok", {
+        dates: [lastDay],
+        books: DEMO_FLOAT,
+        expected: DEMO_FLOAT,
+      }),
+      check("safe", "todo", { books: safe }),
+      check("bank", "todo"),
+      check("cards", "todo"),
+    ],
+    posts: [
+      ...fixed,
+      {
+        kind: "stock",
+        bookDate: lastDay,
+        memo: `期末棚卸高 ${month}`,
+        amount: null,
+      },
+    ],
+  };
+}
 
 /**
  * The suppliers of the bill band. Every other supplier of the example shop

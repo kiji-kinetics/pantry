@@ -193,8 +193,10 @@ import {
 } from "@kiji-kinetics/area-books/server/day-close";
 import {
   readBankPayoutEntries,
+  readMonthShopDays,
   readShopDayClose,
 } from "@kiji-kinetics/area-commerce/server/books-reads";
+import { booksShopDays } from "@kiji-kinetics/area-books/server/month-close";
 import {
   correctLedgerEntry,
   reverseLedgerEntry,
@@ -603,6 +605,10 @@ booksSuppliers.register({
 // close id to Books, and Books reads the close that the engine keeps.
 booksDayCloseIntake.register({ postClosedDay: receiveClosedDay });
 booksShopDayClose.register(readShopDayClose);
+
+// The shop days of a month for its close (Plan 110 phase 7): the closes of
+// the month and the dates with sales that no close has.
+booksShopDays.register(readMonthShopDays);
 
 // The payouts of a month with the sums of their entries (Plan 110 phase 3):
 // the engine reads each entry once, and Books posts each payout.

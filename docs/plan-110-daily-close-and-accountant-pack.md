@@ -1384,6 +1384,39 @@ Each phase ships alone and is useful alone.
    one line to many entries, cards, cash to the bank, the receipt asks, the payroll CSV, the
    month close with its balance proof and the `closing` state, `books_month_close`. The
    month close posts each closed day with no entry, also a day that the queue gave up on.
+
+   Built, part 1 (13 December 2026, branch `plan-110-phase-7-close`, not released): the
+   month close with its checks, the Close sheet and `books_month_close`.
+   - The engine, migration step 8 `month_close`: the columns
+     `ledger_period.close_source_kinds` and `ledger_period.proof`. The routes
+     `begin_close` (the month takes only the source kinds of its close, else
+     `period_closing`), `finish_close` (the guard `balance_proved`: each figure of the
+     proof equals the books, else `close_proof_mismatch`; the temporary accounts empty in
+     the same transaction) and `stop_close`, and `read_period` with the balance of each
+     account and sub-account at the month end. `close` stays for an app that runs no
+     checks; the month pack journey uses it. The export is `ledger.export.v6`: each month
+     carries its close kinds and its proof. The proof is the sixth test of
+     `services/ledger/tests/ledger-engine.test.ts`.
+   - Books: `server/month-close.ts` (`closeMonth`, `readMonthClose`), the routes
+     `GET`/`POST …/books/months/<month>/close`, the Close sheet (the fourth sheet of the
+     workbook), `books_month_close` (effect `receipt`, capability `books.month.close`,
+     with its backfill) and the port `booksShopDays` (Commerce's `readMonthShopDays`).
+     The checks run inside the lock on the plan of the entries, before any post, so a
+     refused close posts nothing; a post that fails leaves the month closing for the next
+     close, and a finish that the engine refuses stops the close with the posted entries
+     kept. The journey is `workers/platform/tests/e2e/books-month-close.test.ts`; the
+     Commerce fixture pins a shop's clock (`pin_clock`) so that a journey can close a day
+     of an ended month on the Close the day sheet.
+   - Limits: the engine closes a shop day only at the time of its command, so the month
+     close cannot close an ended day with no cash count: the check `days` fails and names
+     the dates of the open day with sales, and the day's close then dates its sales in a
+     later month. A row of a closed day that a person set aside is planned as a day to
+     post; the post then writes nothing, and the proof stops the close if a figure
+     differs. The agent's answer names the checks and no amount.
+   - Part 2 adds the bank and card statements: their upload, the match of the lines, the
+     receipt asks, the payroll CSV, and the checks `bank` and `cards`, which part 1 shows
+     as "not checked yet".
+
 8. **freee.** Stopped by D6 of Plan 113, until a paying shop asks. The provider and the D1
    patches for its name, the shared lease, the master map, the push of manual journals, the
    double-count check.

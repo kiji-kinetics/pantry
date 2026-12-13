@@ -51,6 +51,13 @@ export type LedgerDraftProposeRequest = BooksMessageDraft &
 /** A new limit of D4 that the agent proposes. */
 export type LedgerReceiptLimitRequest = Readonly<{ receiptPostLimit: number }>;
 
+/** The close of a month that the agent runs, with the person's count of the safe (phase 7). */
+export type LedgerMonthCloseRequest = Readonly<{
+  month: string;
+  safeCount: number;
+  postSafeDifference: boolean;
+}>;
+
 /** The month whose payouts the agent proposes to post (phase 3). */
 export type LedgerPayoutsPostRequest = Readonly<{ month: string }>;
 
@@ -84,6 +91,9 @@ export type BooksToolServices = {
   readonly proposeDraft: (
     request: LedgerDraftProposeRequest,
     operationId: string,
+  ) => Promise<PreparedEffect>;
+  readonly closeMonth: (
+    request: LedgerMonthCloseRequest,
   ) => Promise<PreparedEffect>;
 };
 

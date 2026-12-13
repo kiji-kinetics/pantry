@@ -12,8 +12,6 @@ import {
   type AddLedgerFixedEntry,
   type EndLedgerFixedEntry,
   type LedgerFixedEntry,
-  type LedgerLineInput,
-  type LedgerScheduleRow,
 } from "@kiji-kinetics/ledger-contracts";
 import { machineTransition } from "@kiji-kinetics/std/state-machine";
 
@@ -212,82 +210,6 @@ export function insertFixedEntry(
       row.balance,
     );
   return readFixedEntry(sql, record.fixedEntryId)!;
-}
-
-/** The source of the entry of a fixed entry in a month. */
-export function fixedEntrySource(fixedEntryId: string, month: string) {
-  return { kind: LEDGER_FIXED_ENTRY_SOURCE, id: `${fixedEntryId}.${month}` };
-}
-
-/**
- * The date and the lines of the entry of a fixed entry in a month, or
- * undefined when it posts nothing in that month: before its first month,
- * after its end month, or in a month with no row of its schedule. A loan's
- * payment is the principal on the loan account and the interest on the
- * interest account, against the account that pays both.
- */
-export function fixedEntryPlan(
-  fixed: LedgerFixedEntry,
-  month: string,
-  lastDayOf: (month: string) => string,
-):
-  | Readonly<{ bookDate: string; lines: readonly LedgerLineInput[] }>
-  | undefined {
-  if (month < fixed.firstMonth) return undefined;
-  if (fixed.endMonth !== null && month > fixed.endMonth) return undefined;
-  if (fixed.amount !== null) {
-    const lastDay = lastDayOf(month);
-    const day = Math.min(fixed.dayOfMonth, Number(lastDay.slice(8)));
-    return {
-      bookDate: `${month}-${String(day).padStart(2, "0")}`,
-      lines: fixedLines(fixed, { principal: fixed.amount, interest: 0 }),
-    };
-  }
-  const row = fixed.schedule.find((each) => each.date.slice(0, 7) === month);
-  return row === undefined
-    ? undefined
-    : { bookDate: row.date, lines: fixedLines(fixed, row) };
-}
-
-/**
- * The lines of one payment: the debit (the expense, or the principal of a
- * loan), the interest when there is some, and the credit of the total. The
- * add checks the accounts with the lines of a payment of 1 and 1.
- */
-export function fixedLines(
-  fixed: Pick<LedgerFixedEntry, "debit" | "credit" | "interest">,
-  payment: Pick<LedgerScheduleRow, "principal" | "interest">,
-): LedgerLineInput[] {
-  const sub = (code: string | null) =>
-    code === null ? {} : { subAccountCode: code };
-  const lines: LedgerLineInput[] = [];
-  if (payment.principal > 0)
-    lines.push({
-      accountCode: fixed.debit.accountCode,
-      ...sub(fixed.debit.subAccountCode),
-      side: "debit",
-      amount: payment.principal,
-      ...(fixed.debit.taxCategory === null
-        ? {}
-        : { taxCategory: fixed.debit.taxCategory }),
-      ...(fixed.debit.invoiceState === null
-        ? {}
-        : { invoiceState: fixed.debit.invoiceState }),
-    });
-  if (payment.interest > 0 && fixed.interest !== null)
-    lines.push({
-      accountCode: fixed.interest.accountCode,
-      ...sub(fixed.interest.subAccountCode),
-      side: "debit",
-      amount: payment.interest,
-    });
-  lines.push({
-    accountCode: fixed.credit.accountCode,
-    ...sub(fixed.credit.subAccountCode),
-    side: "credit",
-    amount: payment.principal + payment.interest,
-  });
-  return lines;
 }
 
 /**

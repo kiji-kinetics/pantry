@@ -1,6 +1,6 @@
 // The reads of the commerce engine that Books makes (Plan 110): a closed
-// shop day (phase 2) and the payouts of a month with the sums of their
-// entries (phase 3). The engine keeps both; the Worker wires each read to
+// shop day (phase 2), the payouts of a month with the sums of their
+// entries (phase 3), and the shop days of a month for its close (phase 7). The engine keeps both; the Worker wires each read to
 // its Books port, so Books imports no Commerce file. They write nothing in
 // Pantry.
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
@@ -14,6 +14,7 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
+import { localDate } from "@kiji-kinetics/contract-schema/time-zone";
 
 type BooksReadScope = Readonly<{
   env: Env;
@@ -90,4 +91,73 @@ export async function readBankPayoutEntries(
   return read.ok
     ? { ok: true, value: read.value }
     : { ok: false, error: "commerce_unavailable" };
+}
+
+/**
+ * The shop days of a month for the month close (Plan 110 phase 7): the
+ * closes whose local date is in the month, and the local dates of the month
+ * with sales in the day that is open now, which has no close. The engine
+ * closes a day only at the time of its command, so a day of an ended month
+ * that the shop never closed stays in the open day. Null when the shop has
+ * no merchant.
+ */
+export async function readMonthShopDays(
+  input: BooksReadScope &
+    Readonly<{
+      /** The first and the last local date of the month. */
+      from: string;
+      to: string;
+      /** The month as UTC instants: from its first moment, up to its end. */
+      start: string;
+      end: string;
+      timeZone: string;
+    }>,
+): Promise<
+  Result<
+    Readonly<{
+      closes: readonly CommerceShopDayCloseV1[];
+      openSalesDates: readonly string[];
+    }> | null,
+    Unavailable
+  >
+> {
+  const shop = await shopMerchant(input);
+  if (!shop.ok) return shop;
+  if (shop.value === null) return { ok: true, value: null };
+  const { client, merchantId } = shop.value;
+  const closes = await client.listShopDayCloses(merchantId, {
+    from: input.from,
+    to: input.to,
+  });
+  if (!closes.ok) return { ok: false, error: "commerce_unavailable" };
+  // A shop with no hours or no sale has no open day.
+  const open = await client.readShopDay(merchantId);
+  if (!open.ok && !(open.error.kind === "http" && open.error.status === 409))
+    return { ok: false, error: "commerce_unavailable" };
+  const windowStart = open.ok ? open.value.summary.window.start : input.end;
+  const start = windowStart > input.start ? windowStart : input.start;
+  let openSalesDates: string[] = [];
+  if (start < input.end) {
+    const sales = await client.readSalesTimeline(merchantId, {
+      start,
+      end: input.end,
+    });
+    if (!sales.ok) return { ok: false, error: "commerce_unavailable" };
+    openSalesDates = [
+      ...new Set(
+        sales.value.buckets.map((bucket) =>
+          localDate(Date.parse(bucket.start), input.timeZone),
+        ),
+      ),
+    ].sort();
+  }
+  return {
+    ok: true,
+    value: {
+      closes: [...closes.value.closes].sort((left, right) =>
+        left.closedAt.localeCompare(right.closedAt),
+      ),
+      openSalesDates,
+    },
+  };
 }

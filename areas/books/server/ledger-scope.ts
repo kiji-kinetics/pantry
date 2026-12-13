@@ -9,6 +9,7 @@ import type {
   AddLedgerSubAccount,
   LedgerAccount,
   LedgerActor,
+  LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
 import { isRecord } from "@kiji-kinetics/std";
 import {
@@ -100,6 +101,10 @@ const CHANGES: Readonly<
   // A fixed entry changes no month until it posts; the page lists them.
   addFixedEntry: () => null,
   endFixedEntry: () => null,
+  // The state of a month changes with its close; each open page reads it.
+  beginClose: periodOf,
+  finishClose: periodOf,
+  stopClose: periodOf,
   postFixedEntries: (value) =>
     isRecord(value) &&
     typeof value.month === "string" &&
@@ -108,6 +113,12 @@ const CHANGES: Readonly<
       ? value.month
       : undefined,
 };
+
+function periodOf(value: unknown): string | null {
+  return isRecord(value) && typeof value.month === "string"
+    ? value.month
+    : null;
+}
 
 function entryMonth(value: unknown): string | null {
   return isRecord(value) && typeof value.period === "string"
@@ -198,4 +209,50 @@ export function subAccountCodeOf(prefix: string, id: string): string {
     0,
     64,
   );
+}
+
+/**
+ * A line that Books builds from a source, such as a closed day or a
+ * payout; an account of null is for the person to choose.
+ */
+type SourceLine = Omit<LedgerLineInput, "accountCode" | "subAccountCode"> &
+  Readonly<{ accountCode: string | null; subAccountCode?: string }>;
+
+/** The lines as the engine posts them, or null when one has no account. */
+export function postableLines(
+  lines: readonly SourceLine[],
+): LedgerLineInput[] | null {
+  const posted: LedgerLineInput[] = [];
+  for (const { accountCode, subAccountCode, ...line } of lines) {
+    if (accountCode === null) return null;
+    posted.push({
+      ...line,
+      accountCode,
+      ...(subAccountCode === undefined ? {} : { subAccountCode }),
+    });
+  }
+  return posted;
+}
+
+/**
+ * The source ids of the entries of one source kind in a month: posted,
+ * reversed or replaced. A person decided each of them, so none posts again.
+ */
+export async function sourceIdsOfMonth(
+  ledger: LedgerClient,
+  booksId: string,
+  query: Readonly<{ month: string; sourceKind: string }>,
+): Promise<Set<string> | Extract<BooksResult<never>, { ok: false }>> {
+  const ids = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    const page = await ledger.listEntries(booksId, {
+      ...query,
+      ...(cursor === undefined ? {} : { cursor }),
+    });
+    if (!page.ok) return { ok: false, error: failure(page) };
+    for (const entry of page.value.entries) ids.add(entry.source.id);
+    cursor = page.value.nextCursor ?? undefined;
+  } while (cursor !== undefined);
+  return ids;
 }

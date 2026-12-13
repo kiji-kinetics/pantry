@@ -31,6 +31,10 @@ import {
   BOOKS_RECEIPT_CONTENT_TYPES,
   type BooksView,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import type {
+  BooksMonthCloseCheck,
+  BooksMonthCloseResult,
+} from "@kiji-kinetics/area-books-contract/ui/month-close";
 
 import {
   listLedgerEntries,
@@ -45,6 +49,7 @@ import { listFixedEntries } from "../../fixed-entries";
 import { parseScheduleCsv } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 import { readBooksMonthPackSummary } from "../../month-pack";
 import { readMonthStock } from "../../month-stock";
+import { closeMonth } from "../../month-close";
 import {
   listWaitingDrafts,
   searchBooksDocuments,
@@ -57,6 +62,7 @@ import {
   type LedgerDraftProposeRequest,
   type LedgerEntryReverseRequest,
   type LedgerFixedEntryRequest,
+  type LedgerMonthCloseRequest,
   type LedgerReadRequest,
   type LedgerOfficeRuleRequest,
   type LedgerPayoutsPostRequest,
@@ -114,6 +120,7 @@ export function booksToolServices(
         ),
     ),
     proposeDraft: withToolContext(turn)(proposeDraftForEmbeddedHarness),
+    closeMonth: withToolContext(turn)(closeMonthForEmbeddedHarness),
   };
 }
 
@@ -587,6 +594,102 @@ async function proposeDraftForEmbeddedHarness(
       };
     },
   };
+}
+
+/**
+ * Closes a month of the books for the person who asked, as the Close sheet
+ * does, when the person is an admin or the owner now. The answer names the
+ * checks and the dates, and no amount: the Close sheet shows the amounts.
+ */
+async function closeMonthForEmbeddedHarness(
+  context: ToolTurnContext,
+  request: LedgerMonthCloseRequest,
+): Promise<ToolEffect<StaffPageToolReceipt>> {
+  const { lease } = context;
+  const member = await requireLiveMember(
+    context,
+    (each) => roleMayConfigure(each.role),
+    () =>
+      new BooksRequestError(
+        "Only an admin or the owner closes a month of the books, and the person who asked does not have that role now. Nothing changed. Tell the person; do not ask for a permission or retry.",
+      ),
+  );
+  return {
+    kind: "effect",
+    label: {
+      source: "turn",
+      unavailable: "books month close information-flow authority unavailable",
+    },
+    sink: {
+      kind: "tool_effect" as const,
+      destinationAuthority: lease.requestAuthority,
+      capabilityId: CAPABILITY_KEYS.booksMonthClose,
+      integrationAccountId: "platform",
+      resourceScope: "books:ledger",
+      approvalSatisfied: false,
+    },
+    action: {
+      operation: "books.month_close",
+      arguments: { ...request },
+    },
+    refusal: (decision) =>
+      `The month may not close: ${decision}. Nothing changed. Tell the person.`,
+    run: async () => {
+      const closed = valueOf(
+        await closeMonth(
+          { ...scopeOf(context), env: context.env },
+          {
+            month: request.month,
+            userId: member.userId,
+            now: Date.now(),
+            request: {
+              safeCount: request.safeCount,
+              postSafeDifference: request.postSafeDifference,
+            },
+          },
+        ),
+      );
+      return {
+        receiptId: `books_month_close_${request.month}`,
+        result: monthCloseAnswer(closed),
+      };
+    },
+  };
+}
+
+/** The answer of a month close in words, with no amount. */
+function monthCloseAnswer(closed: BooksMonthCloseResult): string {
+  const { close } = closed;
+  if (close.state === "not_ended")
+    return `${close.month} has not ended: it can close from ${close.closesFrom}. Nothing changed. Tell the person.`;
+  if (closed.outcome === "closed")
+    return `${close.month} is closed. The month takes no new entry, and a later change goes into the first open month. The proof of the close and the month pack are on the Close sheet of the Books page. Tell the person.`;
+  const failed = close.checks.filter((check) => check.state === "fail");
+  return `${close.month} is not closed: ${failed.length} check(s) fail, and nothing changed in the books. ${failed.map(checkWords).join(" ")} Tell the person what to fix; the Close sheet of the Books page shows the amounts.`;
+}
+
+/** One failed check of the month close in words. */
+function checkWords(check: BooksMonthCloseCheck): string {
+  const dates = check.dates.join(", ");
+  switch (check.code) {
+    case "earlier":
+      return `Close ${check.month ?? "the month before"} first.`;
+    case "opening":
+      return "The books have no opening entry.";
+    case "days":
+      return `Days with sales have no close: ${dates}. The shop closes them on the Close the day sheet.`;
+    case "day_entries":
+      return `Closed days cannot post by themselves and wait for a person: ${dates}.`;
+    case "nothing_waits":
+      return `${check.count ?? 0} row(s) wait on the Books page; a person confirms each one or sets it aside.`;
+    case "drawer":
+      return "現金 (レジ) in the books is not the next float of the last close of the month.";
+    case "safe":
+      return "現金 (金庫) in the books is not the count of the safe. The person counts again, or posts the difference to 現金過不足 (postSafeDifference true).";
+    case "bank":
+    case "cards":
+      return "";
+  }
 }
 
 /**

@@ -80,6 +80,7 @@ export const BOOKS_MESSAGES = defineMessages({
       journal: "Journal",
       accounts: "Accounts",
       documents: "Documents",
+      close: "Close",
       month: "Month",
       before: "The month before",
       after: "The month after",
@@ -144,6 +145,97 @@ export const BOOKS_MESSAGES = defineMessages({
         ]
           .filter((each) => each !== null)
           .join(" ") || "No contract posts in this month.",
+    },
+    close: {
+      notEnded: (month: string) => `${month} has not ended`,
+      notEndedBody: (month: string, from: string) =>
+        `A month closes after its last day. ${month} can close from ${from}, when each month before it is closed. The pack is ready when the month is closed.`,
+      titles: {
+        earlier: "The months before are closed",
+        opening: "The books have their opening entry",
+        days: "Each day with sales has a close",
+        day_entries: "Each closed day is in the books",
+        nothing_waits: "Nothing waits in the journal",
+        drawer: "現金 (レジ) equals the float",
+        safe: "現金 (金庫) equals the cash in the safe",
+        bank: "Each bank account equals its statement",
+        cards: "Each card equals its statement",
+      },
+      earlierOk: "Each month before it is closed.",
+      earlierFail: (month: string) => `Close ${month} first.`,
+      openingOk: (date: string, total: string) =>
+        `${date}, ${total} on each side.`,
+      openingFail: "The books have no opening entry.",
+      daysOk: (count: number) =>
+        count === 0
+          ? "No day of the month has a close."
+          : count === 1
+            ? "1 closed day."
+            : `${count} closed days.`,
+      daysFail: (dates: string) =>
+        `Sales with no close on ${dates}. A day closes only on its own day, so its sales go into the day that the shop closes next.`,
+      entriesOk: (count: number, dates: string) =>
+        count === 0
+          ? "Each closed day has its entry."
+          : `No entry for ${dates}. The close posts ${count === 1 ? "it" : "them"}.`,
+      entriesFail: (dates: string) =>
+        `${dates} cannot post by itself. Each one waits for a person in the journal.`,
+      waitingOk: "0 rows wait.",
+      waitingFail: (count: number) =>
+        count === 1
+          ? "1 row waits. Confirm it or set it aside in the journal."
+          : `${count} rows wait. Confirm each one or set it aside in the journal.`,
+      showJournal: "Show",
+      drawerOk: (amount: string, date: string) =>
+        `${amount}, the next float of the close of ${date}.`,
+      drawerFail: (books: string, float: string, date: string) =>
+        `The books show ${books}. The next float of the close of ${date} is ${float}.`,
+      drawerTodo: (books: string) =>
+        `No close in this month. The books show ${books}.`,
+      safeTodo: (books: string) =>
+        `The books show ${books}. Count the cash in the safe and enter it.`,
+      safeOk: (counted: string) =>
+        `Counted ${counted}. The books show the same.`,
+      safePosted: (counted: string, difference: string) =>
+        `Counted ${counted}. The close posts the difference of ${difference} to 現金過不足.`,
+      safeFail: (
+        counted: string,
+        books: string,
+        difference: string,
+        short: boolean,
+      ) =>
+        `Counted ${counted}. The books show ${books}: ${difference} is ${short ? "missing" : "over"}. Count again, or post the difference to 現金過不足.`,
+      statementTodo: "Not checked yet: the statements come in a later version.",
+      countLabel: "Counted cash in the safe",
+      countPlaceholder: "Counted",
+      postDifference: "Post the difference to 現金過不足",
+      posts: (count: number) =>
+        count === 1
+          ? "The close posts 1 entry"
+          : `The close posts ${count} entries`,
+      postsNone: "The close posts no entry.",
+      columns: { date: "Date", entry: "Entry", amount: "Amount" },
+      atClose: "At the close",
+      never: "A closed month never opens again.",
+      closeLabel: (month: string) => `Close ${month}…`,
+      question: (month: string) => `Close ${month}?`,
+      consequence:
+        "A closed month never opens again. A later change goes into the first open month as a new entry.",
+      confirm: "Close the month",
+      closing: "Closing…",
+      refused: (month: string, count: number) =>
+        `${month} is not closed. ${count === 1 ? "1 check fails" : `${count} checks fail`}. Nothing changed in the books.`,
+      closedNotice: (month: string) => `${month} is closed. The pack is ready.`,
+      closedOn: (date: string) =>
+        `Closed on ${date}. This month takes no new entry. A later change goes into the first open month.`,
+      proofTitle: "The proof of the close",
+      proofColumns: { account: "Account", amount: "Books", basis: "Proof" },
+      basis: {
+        next_float: "The next float of the last close",
+        counted: "Counted in the safe",
+      } as Readonly<Record<string, string>>,
+      packTitle: "The accountant pack",
+      demo: "The demo shows the checks. It closes nothing.",
     },
     archive: {
       title: "The books of this shop",
@@ -622,6 +714,7 @@ export const BOOKS_MESSAGES = defineMessages({
       journal: "仕訳帳",
       accounts: "勘定科目",
       documents: "書類",
+      close: "月締め",
       month: "月",
       before: "前の月",
       after: "次の月",
@@ -675,6 +768,90 @@ export const BOOKS_MESSAGES = defineMessages({
         ]
           .filter((each) => each !== null)
           .join("") || "この月に記帳する契約はありません。",
+    },
+    close: {
+      notEnded: (month: string) => `${month}はまだ終わっていません`,
+      notEndedBody: (month: string, from: string) =>
+        `月は最終日の後に締めます。${month}は${from}から締められます。それより前の月がすべて締め済みであることが必要です。会計パックは月を締めると用意されます。`,
+      titles: {
+        earlier: "前の月が締め済み",
+        opening: "帳簿に開始仕訳がある",
+        days: "売上のある日に閉店処理がある",
+        day_entries: "閉店処理をした日が帳簿にある",
+        nothing_waits: "仕訳帳に確認待ちがない",
+        drawer: "現金（レジ）がつり銭と同じ",
+        safe: "現金（金庫）が金庫の現金と同じ",
+        bank: "各銀行口座が明細と同じ",
+        cards: "各カードが明細と同じ",
+      },
+      earlierOk: "前の月はすべて締め済みです。",
+      earlierFail: (month: string) => `先に${month}を締めてください。`,
+      openingOk: (date: string, total: string) =>
+        `${date}、貸借それぞれ${total}。`,
+      openingFail: "帳簿に開始仕訳がありません。",
+      daysOk: (count: number) =>
+        count === 0
+          ? "この月に閉店処理をした日はありません。"
+          : `閉店処理をした日は${count}日です。`,
+      daysFail: (dates: string) =>
+        `${dates}に閉店処理のない売上があります。閉店処理はその日にしかできないため、その売上は次に閉店処理をする日に入ります。`,
+      entriesOk: (count: number, dates: string) =>
+        count === 0
+          ? "閉店処理をした日はすべて仕訳があります。"
+          : `${dates}の仕訳がありません。締めで記帳します。`,
+      entriesFail: (dates: string) =>
+        `${dates}は自動で記帳できません。仕訳帳で人の確認を待っています。`,
+      waitingOk: "確認待ちは0行です。",
+      waitingFail: (count: number) =>
+        `確認待ちが${count}行あります。仕訳帳で確定するか、対象外にしてください。`,
+      showJournal: "表示",
+      drawerOk: (amount: string, date: string) =>
+        `${amount}。${date}の閉店処理の翌日のつり銭です。`,
+      drawerFail: (books: string, float: string, date: string) =>
+        `帳簿は${books}です。${date}の閉店処理の翌日のつり銭は${float}です。`,
+      drawerTodo: (books: string) =>
+        `この月に閉店処理がありません。帳簿は${books}です。`,
+      safeTodo: (books: string) =>
+        `帳簿は${books}です。金庫の現金を数えて入力してください。`,
+      safeOk: (counted: string) => `数えた額は${counted}。帳簿と同じです。`,
+      safePosted: (counted: string, difference: string) =>
+        `数えた額は${counted}。差額の${difference}を締めで現金過不足に記帳します。`,
+      safeFail: (
+        counted: string,
+        books: string,
+        difference: string,
+        short: boolean,
+      ) =>
+        `数えた額は${counted}、帳簿は${books}です。${difference}${short ? "足りません" : "多いです"}。もう一度数えるか、差額を現金過不足に記帳してください。`,
+      statementTodo: "まだ確認しません。明細の確認は後の版で入ります。",
+      countLabel: "金庫で数えた現金",
+      countPlaceholder: "数えた額",
+      postDifference: "差額を現金過不足に記帳する",
+      posts: (count: number) => `締めで${count}件の仕訳を記帳します`,
+      postsNone: "締めで記帳する仕訳はありません。",
+      columns: { date: "日付", entry: "仕訳", amount: "金額" },
+      atClose: "締めのときに確定",
+      never: "締めた月は二度と開きません。",
+      closeLabel: (month: string) => `${month}を締める…`,
+      question: (month: string) => `${month}を締めますか？`,
+      consequence:
+        "締めた月は二度と開きません。後の変更は、最初の開いている月に新しい仕訳として入ります。",
+      confirm: "月を締める",
+      closing: "締めています…",
+      refused: (month: string, count: number) =>
+        `${month}は締められていません。${count}件の確認が通りません。帳簿は何も変わっていません。`,
+      closedNotice: (month: string) =>
+        `${month}を締めました。会計パックが用意できています。`,
+      closedOn: (date: string) =>
+        `${date}に締めました。この月には新しい仕訳は入りません。後の変更は最初の開いている月に入ります。`,
+      proofTitle: "締めの証拠",
+      proofColumns: { account: "勘定科目", amount: "帳簿", basis: "証拠" },
+      basis: {
+        next_float: "最後の閉店処理の翌日のつり銭",
+        counted: "金庫で数えた額",
+      } as Readonly<Record<string, string>>,
+      packTitle: "会計パック",
+      demo: "デモでは確認の内容を表示します。締めは行いません。",
     },
     archive: {
       title: "この店の帳簿",

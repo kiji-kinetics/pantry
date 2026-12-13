@@ -32,6 +32,7 @@ import {
 } from "@kiji-kinetics/ui/page-components";
 
 import { AccountsSheet } from "./accounts-sheet";
+import { CloseSheet } from "./close-sheet";
 import { BOOKS_MESSAGES } from "./books-messages";
 import {
   currentMonth,
@@ -81,13 +82,13 @@ import {
 
 /*
  * The Books workbook (Plan 110): one full page for a month of the books, with
- * a month switch and three sheets, the Journal, the Accounts and the
- * Documents. A new entry, a correction and the rows that wait for a person
+ * a month switch and four sheets, the Journal, the Accounts, the Documents
+ * and the Close (the month close of phase 7). A new entry, a correction and the rows that wait for a person
  * are rows of the journal; a document shows in a band above the sheet. Undo, redo and "Back to default" cover
  * the changes that are not saved; a save clears the changes of its row.
  */
 
-type Sheet = "journal" | "accounts" | "documents";
+type Sheet = "journal" | "accounts" | "documents" | "close";
 
 /**
  * The typed changes that are not saved: the new entry or the entry in edit,
@@ -230,7 +231,8 @@ export function Workbook(
       if (
         nextSheet === "journal" ||
         nextSheet === "accounts" ||
-        nextSheet === "documents"
+        nextSheet === "documents" ||
+        nextSheet === "close"
       )
         setSheet(nextSheet);
     },
@@ -650,7 +652,9 @@ export function Workbook(
               ? text.accounts
               : each === "documents"
                 ? text.documents
-                : text.journal
+                : each === "close"
+                  ? text.close
+                  : text.journal
           }
         />
         <SheetHistoryButtons
@@ -828,6 +832,12 @@ export function Workbook(
             selected: sheet === "documents",
             select: () => setSheet("documents"),
           },
+          {
+            id: "close",
+            label: text.close,
+            selected: sheet === "close",
+            select: () => setSheet("close"),
+          },
         ]}
       />
       {monthRead.read.kind === "loading" ? (
@@ -884,6 +894,19 @@ export function Workbook(
           showDocument={(documentId, draftId) =>
             setBand({ kind: "document", documentId, draftId })
           }
+        />
+      ) : sheet === "close" ? (
+        <CloseSheet
+          organisationId={organisationId}
+          view={view}
+          month={month}
+          live={props.live}
+          changes={changes}
+          onClosed={() => {
+            setChanges((count) => count + 1);
+            void props.reload();
+          }}
+          showJournal={() => setSheet("journal")}
         />
       ) : sheet === "documents" ? (
         <DocumentsSheet

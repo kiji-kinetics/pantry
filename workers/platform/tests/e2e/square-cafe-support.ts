@@ -98,11 +98,12 @@ export class FakeSquare {
     this.#paired = true;
   }
 
-  /** Square sends a payout to the café's bank now. */
-  pay(payout: FakePayout): void {
+  /** Square sends a payout to the café's bank now, or at `createdAt`. */
+  pay(payout: FakePayout & Readonly<{ createdAt?: string }>): void {
     this.payouts.push({
       ...payout,
-      createdAt: new Date(Date.now() - 60_000).toISOString(),
+      createdAt:
+        payout.createdAt ?? new Date(Date.now() - 60_000).toISOString(),
     });
   }
 

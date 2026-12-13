@@ -131,12 +131,11 @@ books (`server/data/books-binding.ts`).
   the month of today, once the books have begun. The page reads at most 5,000 entries
   of a month (10 pages of 500); `entriesTruncated` says that more exist, and the
   journal says so.
-- **The month close.** The engine has `close_period` with the event `close` only.
-  Pantry has no route, control or agent tool that closes a month: a month closes only
-  through a direct call of the engine. The engine refuses `period_not_ended` for a month whose
-  last day has not ended on the clock of the books, and `period_not_open` while an
-  earlier month is open. A closed month refuses each new entry (`period_closed`). The
-  page shows the state of the month: open, open after its end, closing or closed.
+- **The month close.** An admin closes a month on the Close sheet or through
+  `books_month_close` (see "The month close" below). A closed month refuses each new
+  entry (`period_closed`), and a closing month each entry that is not of its close
+  (`period_closing`). The page shows the state of the month: open, open after its end,
+  closing or closed.
 
 ### The Books page
 
@@ -381,8 +380,8 @@ posts for them.
 
 - **Where it runs.** An admin chooses **Post the payouts** (「入金を記帳」) next to
   **Download the month** on the Books page (`POST …/books/payouts` with the month; not in
-  the demo), or confirms the card of `books_payouts_post`. The month close of phase 7
-  will call the same function, `postMonthPayouts`. Books reads the payouts of the month
+  the demo), or confirms the card of `books_payouts_post`. The month close calls the
+  same function, `postMonthPayouts`. Books reads the payouts of the month
   through the port `booksBankPayouts` (`entries=1`). The answer counts each payout that
   arrived: `posted` now, `waiting` as a row, `inBooks` already (posted, or a row that a
   person decided), and `unread`: the engine reads the entries of 32 payouts in one read,
@@ -462,14 +461,72 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
   that has ended and is not closed (`POST …/books/months/:month/fixed-entries`; not in
   the demo). Each fixed entry of the month posts one entry with the source
   `fixed_entry`/`<id>.<month>`; a fixed entry in the books already writes nothing. The
-  answer counts `posted` and `inBooks`. The month close of phase 7 will call the same
-  function, `postMonthFixedEntries`.
+  answer counts `posted` and `inBooks`. The month close calls the same function,
+  `postMonthFixedEntries`.
 - **The agent.** `ledger_read` view `fixed_entries` lists them, and
   `books_fixed_entry_propose` stages a new one on a card (capability
   `books.settings.change`, so the release needs no backfill); the confirmed card adds it
   through `booksEntries.addFixedEntry`, keyed by the card, with no contract file.
 - **Live data.** An add, an end and a post that posted send the room's `changed` frame; a
   post that posted nothing sends none.
+
+### The month close
+
+`server/month-close.ts` closes a month (Plan 110 phase 7, part 1): `closeMonth` and
+`readMonthClose`. The engine keeps the close as a lock (the ledger spec, section 5).
+
+- **The order.** `begin_close` with the source kinds of the close (`pantry.day_close`,
+  `payout`, `fixed_entry`, `pantry.stock`, `month_close`): from here the month takes no
+  other entry. Then the checks, read inside the lock. A check that fails stops the close
+  (`stop_close`), and nothing is posted: the checks run on the plan of the entries
+  before any post. Else the entries of the close post, each under its own source: each
+  closed day with no entry (`postMissingDay`, the same post as the queue), the payouts
+  (`postMonthPayouts`), the fixed entries (`postMonthFixedEntries`), the month-end stock
+  (`postMonthStock`) and the difference of the safe. Then `finish_close` with the proof,
+  where the engine checks each figure against its books and empties 現金過不足.
+- **When a step fails.** A post that the engine or Commerce does not answer leaves the
+  month closing, and the next close goes on: each entry has its source, so nothing posts
+  twice. A finish that the engine refuses (`close_proof_mismatch`: the books moved
+  between the checks and the posts) stops the close; the entries of the close that
+  posted stay, because an entry never changes, and the next close finds them.
+- **The checks**, each `ok`, `fail` (stops the close) or `todo` (not checked yet, does
+  not stop it), with its facts (dates, a month, a count, the books, the figure):
+  1. `earlier`: each month before it is closed.
+  2. `opening`: the books have their opening entry.
+  3. `days`: each day with sales has a close. The port `booksShopDays` (Commerce's
+     `readMonthShopDays`) gives the closes of the month and the dates of the month with
+     sales in the open day, from the sales timeline of its window up to the month end.
+     The engine closes a day only at the time of its command, so the month close cannot
+     close an ended day with no cash count: the check fails and names the dates, and the
+     shop closes the day on the Close the day sheet. Its sales then go into the day of
+     that close (KIT-05).
+  4. `day_entries`: each closed day has its entry or a row. A day with neither (the
+     books did not exist, or the queue gave up) posts at the close; a day that cannot
+     post by itself fails the check.
+  5. `nothing_waits`: no row waits in the month, no payout of the close would wait, and
+     no payout is unread.
+  6. `drawer`: 現金 (レジ) after the entries of the close equals the next float of the last
+     close of the month; `todo` for a month with no close.
+  7. `safe`: 現金 (金庫) after the entries of the close equals the admin's count. With
+     a difference, `postSafeDifference` posts it to 現金過不足 (source
+     `month_close`/`<month>.safe.<count>`) in the same close.
+  8. `bank` and `cards`: `todo` until the statements of part 2.
+- **The proof** that the month keeps: the drawer at the next float (`next_float`), the
+  safe at the count (`counted`), and each check that passed or is not checked yet.
+- **The Close sheet** is the fourth sheet of the workbook (「月締め」). A month that has not
+  ended says from which day it can close. An open month shows the list of checks with a
+  mark and a sentence each, the count of the safe in the row of the safe, a switch "Post
+  the difference to 現金過不足" when the count differs, "The close posts N entries" as a
+  small grid (date, entry, amount; the stock says "At the close"), and **Close
+  <month>…** with its question in place ("A closed month never opens again."). A refused
+  close says how many checks fail and that nothing changed. A closed month shows the day
+  of its close, the proof as a grid and **Download the month**. The demo answers the
+  sheet with example data and shows no control that writes.
+- **The routes.** `GET …/books/months/<month>/close` (the checks and the entries that
+  the close would post) and `POST …/books/months/<month>/close` with `safeCount` and
+  `postSafeDifference`, for an admin and the owner. The answer is `closed` with the
+  closed month, or `refused` with the checks; a repeat of a finished close answers the
+  closed month. Each change of the engine sends the `changed` frame of the room.
 
 ### The one-time read of a receipt photo
 
@@ -543,7 +600,7 @@ any month, open or closed (`server/month-pack.ts`).
 ### The month-end stock
 
 `POST …/books/months/<month>/stock` (admin) posts the stock of a month that has ended
-(`server/month-stock.ts`). The month close of phase 7 will call the same function.
+(`server/month-stock.ts`). The month close calls the same function.
 
 - **The stock list.** The port `booksStockValue` takes Kitchen's
   `readKitchenStockValue` (KIT-04) with the month end: midnight of the first day of the
@@ -615,6 +672,7 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
 | `books_month_export`        | read     | `books.ledger.read`     | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                                                                                                                               |
 | `books_payouts_post`        | proposal | `books.payouts.post`    | Admin and owner | Stages the post of the payouts of a month on a card                                                                                                                                                                                  |
 | `books_fixed_entry_propose` | proposal | `books.settings.change` | Admin and owner | Stages a new fixed entry (rent, insurance, a subscription, or a loan with its schedule CSV) on a card                                                                                                                                |
+| `books_month_close`         | receipt  | `books.month.close`     | Admin and owner | Closes a month with the person's count of the safe when its checks pass; else answers the checks that fail and changes nothing. The answer has no amount                                                                             |
 
 - `ledger_entry_reverse`, `ledger_receipt_limit_set`, `ledger_office_rule_adopt`,
   `books_payouts_post` and `books_fixed_entry_propose` are direct only: a Code Mode script cannot call them. An admin or the owner confirms the card. The confirmed card
@@ -626,7 +684,10 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
   the file (`receipt`), else `message` with a digest of the Session, the turn and the
   call, so a call again adds no row. A file that is not a photo or a PDF of at most
   10 MB is refused, and the tool tells the agent to call again with `receiptFile` null.
-- The five capabilities are in `capability-catalogue.ts`. The policy of an Organisation
+- `books_month_close` runs the close of the Close sheet (`closeMonth`) when the person
+  who asked is an admin or the owner now. Its answer names the checks and their dates
+  and no amount; the Close sheet shows the amounts.
+- The six capabilities are in `capability-catalogue.ts`. The policy of an Organisation
   turns each one on or off, and the agent can ask for one in the permission prompt.
 
 ### Information flow
@@ -638,7 +699,9 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
   allows it.
 - `ledger_draft_propose` is an effect under the label of the turn. Its sink is a
   `tool_effect` with `books.entry.propose` and the resource scope `books:ledger`. The
-  four capabilities that change the books are in `INSIDE_CAPABILITIES` of `sinks.ts`.
+  five capabilities that change the books, with `books.month.close`, are in
+  `INSIDE_CAPABILITIES` of `sinks.ts`. `books_month_close` is an effect with the same
+  sink and the label of the turn.
   The exit check reads the label of the turn, so content that is private to one person
   stays out of the books.
 - A document goes to the page as an attachment with `nosniff`. The page shows it from a
@@ -649,31 +712,32 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
 The control routes (`server/control/routes/books.ts`) are under
 `/v1/control/organisations/:id/books`. A route parses the request, checks the role and
 calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`,
-`fixed-entries.ts`, `month-pack.ts`, `month-stock.ts` or `archive.ts`.
+`fixed-entries.ts`, `month-pack.ts`, `month-stock.ts`, `month-close.ts` or `archive.ts`.
 
-| Route                                                           | Role     | Purpose                                                |
-| --------------------------------------------------------------- | -------- | ------------------------------------------------------ |
-| `GET`                                                           | Admin    | The state, the chart, the months and the limit         |
-| `POST /setup`                                                   | Admin    | The setup and the opening entry                        |
-| `GET /months/:month`                                            | Admin    | The trial balance, the entries and the rows that wait  |
-| `GET /months/:month/pack`                                       | Admin    | The month pack                                         |
-| `POST /months/:month/stock`                                     | Admin    | The month-end stock: its list and its entries          |
-| `GET /accounts/:code/ledger/:month`                             | Admin    | The account ledger                                     |
-| `POST /entries`, `/entries/:id/reverse`, `/entries/:id/correct` | Admin    | A manual entry, a reversal, a correction (each keyed)  |
-| `POST /receipts`                                                | Operator | Add a receipt                                          |
-| `POST /no-receipt`                                              | Admin    | "No receipt" (keyed)                                   |
-| `POST /bills`                                                   | Admin    | A supplier's bill with no file (keyed)                 |
-| `GET /suppliers`                                                | Admin    | The suppliers with their open lots                     |
-| `GET /open-items`                                               | Admin    | The open lines of an account (買掛金 by default)       |
-| `POST /receipt-post-limit`                                      | Admin    | The limit of D4                                        |
-| `POST /payouts`                                                 | Admin    | The payouts of a month, posted (the payout is the key) |
-| `GET /fixed-entries`, `POST /fixed-entries`                     | Admin    | The fixed entries; a new one (keyed), with its file    |
-| `POST /fixed-entries/:id/end`                                   | Admin    | The end of a fixed entry from a month on               |
-| `POST /months/:month/fixed-entries`                             | Admin    | The fixed entries of a month, posted (each its key)    |
-| `POST /drafts/:id/confirm`, `/drafts/:id/dismiss`               | Admin    | A row that waits, posted or set aside                  |
-| `GET /documents`, `/documents/:id`, `/documents/:id/file`       | Admin    | The search, the facts and the file of a document       |
-| `GET /archive`, `POST /archive/release`                         | Owner    | The archive and the owner's answer                     |
-| `GET /socket`                                                   | Admin    | The socket of the room                                 |
+| Route                                                           | Role     | Purpose                                                 |
+| --------------------------------------------------------------- | -------- | ------------------------------------------------------- |
+| `GET`                                                           | Admin    | The state, the chart, the months and the limit          |
+| `POST /setup`                                                   | Admin    | The setup and the opening entry                         |
+| `GET /months/:month`                                            | Admin    | The trial balance, the entries and the rows that wait   |
+| `GET /months/:month/pack`                                       | Admin    | The month pack                                          |
+| `POST /months/:month/stock`                                     | Admin    | The month-end stock: its list and its entries           |
+| `GET /months/:month/close`, `POST /months/:month/close`         | Admin    | The checks of the month close; the close (with a count) |
+| `GET /accounts/:code/ledger/:month`                             | Admin    | The account ledger                                      |
+| `POST /entries`, `/entries/:id/reverse`, `/entries/:id/correct` | Admin    | A manual entry, a reversal, a correction (each keyed)   |
+| `POST /receipts`                                                | Operator | Add a receipt                                           |
+| `POST /no-receipt`                                              | Admin    | "No receipt" (keyed)                                    |
+| `POST /bills`                                                   | Admin    | A supplier's bill with no file (keyed)                  |
+| `GET /suppliers`                                                | Admin    | The suppliers with their open lots                      |
+| `GET /open-items`                                               | Admin    | The open lines of an account (買掛金 by default)        |
+| `POST /receipt-post-limit`                                      | Admin    | The limit of D4                                         |
+| `POST /payouts`                                                 | Admin    | The payouts of a month, posted (the payout is the key)  |
+| `GET /fixed-entries`, `POST /fixed-entries`                     | Admin    | The fixed entries; a new one (keyed), with its file     |
+| `POST /fixed-entries/:id/end`                                   | Admin    | The end of a fixed entry from a month on                |
+| `POST /months/:month/fixed-entries`                             | Admin    | The fixed entries of a month, posted (each its key)     |
+| `POST /drafts/:id/confirm`, `/drafts/:id/dismiss`               | Admin    | A row that waits, posted or set aside                   |
+| `GET /documents`, `/documents/:id`, `/documents/:id/file`       | Admin    | The search, the facts and the file of a document        |
+| `GET /archive`, `POST /archive/release`                         | Owner    | The archive and the owner's answer                      |
+| `GET /socket`                                                   | Admin    | The socket of the room                                  |
 
 "Admin" means an admin or the owner, and "Operator" an operator or higher.
 
@@ -692,7 +756,10 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
   the books already. A fixed entry adds no cron, alarm, poll or queue: it writes when an
   admin adds or ends one, and a post of a month (by a person, a card or the month close)
   writes one entry of 2 or 3 lines for each contract, and nothing when the month is
-  posted already.
+  posted already. The month close adds no cron, alarm, poll or queue: a person or the
+  agent starts it. A refused close writes two rows of `ledger_period` (its begin and its
+  stop) and no entry; a close writes the entries of the month that are not in the books
+  yet and one row of `ledger_period`.
 - Each write starts from a person or the agent: the setup (one D1 row; the chart and the
   opening entry in the engine), an entry, a row, a document (one R2 object and its
   rows), a new limit (one D1 row; none for the same limit) and the owner's answer (one
@@ -718,10 +785,10 @@ not built:
   sheet and the agent card are built (KIT-05).
 - The bills of the Inbox (phase 3). The read of a bill by Sous Chef, the open amount on
   the Accounts sheet, and a payment that clears a bill from the page. KOMOJU and GMO
-  payouts. The month close of phase 7 posts the stock of the month by itself.
-- Bank, card and wages statements, and the month close on the page and through the agent
-  with the state `closing` (phase 7). The month close posts each closed day with no
-  entry, also a day whose message went to the dead-letter queue.
+  payouts.
+- Bank, card and wages statements (phase 7, part 2): the upload of a statement with no
+  line two times, the match of the lines, the receipt asks, the payroll CSV, and the
+  `bank` and `cards` checks of the month close, which are "not checked yet" today.
 - The read of a PDF (it waits for Pi) and a smaller model for the read.
 - The writers for freee, Money Forward and Yayoi and the connectors, stopped by D6 of
   [Plan 113](../../../plan-113-year-end-and-self-filing.md).

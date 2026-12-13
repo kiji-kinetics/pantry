@@ -30,7 +30,6 @@ import { parseBooksMonthStockView } from "@kiji-kinetics/area-books-contract/ui/
 import {
   parseInventoryReceiptContext,
   scaledQuantityAmount,
-  type CostsOverview,
   type InventoryReceiptContext,
 } from "@kiji-kinetics/kitchen-control-api";
 import { isRecord } from "@kiji-kinetics/std";
@@ -45,7 +44,7 @@ import {
   text,
 } from "./books-pack-support";
 import { placePickupOrder, required } from "./cafe-order-support";
-import { fetchCosts, readPortalCosts } from "./costs-support";
+import { fetchCosts, readPortalCosts, standingPrice } from "./costs-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
   installMemoryFixture,
@@ -450,33 +449,6 @@ async function documentText(
   return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
     await file.arrayBuffer(),
   );
-}
-
-async function standingPrice(
-  fixture: Readonly<{ paths: { organisation: string } }>,
-  owner: Member,
-  inventoryItemId: string,
-  packQuantity: number,
-  packPriceMinor: number,
-): Promise<void> {
-  const costs: CostsOverview = await readPortalCosts(
-    owner,
-    fixture.paths.organisation,
-  );
-  const priced = await fetchCosts(owner, fixture.paths.organisation, "POST", {
-    merchantRevision: costs.merchantRevision,
-    requestedAt: new Date().toISOString(),
-    inventoryItemId,
-    expectedEntryRevision: null,
-    currency: "JPY",
-    packQuantity,
-    packUnit: "gram",
-    packPriceMinor,
-    supplierId: null,
-    bulkTier: null,
-    notes: "Standing price",
-  });
-  expect(priced.status, await priced.clone().text()).toBe(200);
 }
 
 async function lotInvoice(

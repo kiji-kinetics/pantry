@@ -683,3 +683,123 @@
   line-height: 1.7;
   white-space: pre-wrap;
 }
+
+/* The Close sheet (Plan 110 phase 7): the checks of the month close, the
+   entries that it posts and its bar. Flat: one list, plain numbers. */
+.books-close {
+  max-inline-size: 900px;
+  gap: 18px;
+  margin-block-start: 8px;
+}
+
+.books-checks {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.books-check {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding-block: 12px;
+  border-block-end: 1px solid var(--hairline);
+}
+
+.books-check:last-child {
+  border-block-end: 0;
+}
+
+.books-check-words b {
+  display: block;
+  color: var(--pantry-ink-strong);
+  font-weight: 500;
+}
+
+.books-check-words small {
+  display: block;
+  color: var(--pantry-ink-muted);
+  font-size: 13px;
+}
+
+.books-check[data-state="fail"] .books-check-words small {
+  color: var(--pantry-danger-text);
+}
+
+.books-check-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  margin-block-start: 1px;
+  border-radius: 50%;
+}
+
+.books-check[data-state="ok"] .books-check-mark {
+  background: var(--pantry-success-surface);
+  color: var(--pantry-success-text);
+}
+
+.books-check[data-state="fail"] .books-check-mark {
+  background: var(--pantry-danger-surface);
+  color: var(--pantry-danger-text);
+}
+
+.books-check[data-state="todo"] .books-check-mark {
+  box-shadow: 0 0 0 1.5px var(--hairline) inset;
+}
+
+.books-check-side {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.books-close-count {
+  inline-size: 132px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.books-close-difference {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--pantry-ink-strong);
+}
+
+.books-close-refused {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--pantry-radius-control);
+  background: var(--pantry-danger-surface);
+  color: var(--pantry-danger-text);
+}
+
+.books-close-refused b {
+  font-weight: 500;
+}
+
+.books-close-posts {
+  display: grid;
+  gap: 8px;
+}
+
+.books-close-title {
+  margin: 0;
+  color: var(--pantry-ink-strong);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.books-closebar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--hairline);
+}
