@@ -123,6 +123,7 @@ export {
 export * from "./bakes.ts";
 export * from "./bake-runs.ts";
 export * from "./sell-outs.ts";
+export * from "./shop-day.ts";
 export {
   parseAnalyticsScenarioRunRequest,
   parseAnalyticsScenarioRunResponse,

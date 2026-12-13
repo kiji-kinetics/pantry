@@ -182,7 +182,7 @@ const shopDayWindowSchema = ReadonlyStrictObject({
   end: utcTimestampSchema,
 });
 
-const commerceShopDaySummaryV1Schema = ReadonlyStrictObject({
+export const commerceShopDaySummaryV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.shop-day-summary.v1"),
   /** The shop's local date at the end of the window. */
   businessDate: shopDateSchema,
@@ -219,7 +219,7 @@ const commerceShopDayV1Schema = ReadonlyStrictObject({
 });
 export type CommerceShopDayV1 = Static<typeof commerceShopDayV1Schema>;
 
-const commerceShopDayCloseV1Schema = ReadonlyStrictObject({
+export const commerceShopDayCloseV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.shop-day-close.v1"),
   merchantId: text,
   closeId: text,
