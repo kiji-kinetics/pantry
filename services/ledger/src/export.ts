@@ -28,7 +28,9 @@ import {
 import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import { entryClearings } from "./clearing.ts";
 import { listDocumentsAfter } from "./documents.ts";
+import { listFixedAssets } from "./fixed-assets.ts";
 import { listFixedEntries } from "./fixed-entries.ts";
+import { closedYears } from "./years.ts";
 import {
   sqlActor,
   sqlNumber,
@@ -43,9 +45,10 @@ const EXPORT_PAGE_SIZE = 500;
  * with step 6: each entry carries its clearing links and each document the
  * document that it replaces. `v5` came with step 7: the head carries the
  * fixed entries with their schedules. `v6` came with step 8: each month
- * carries the source kinds of its close and its proof.
+ * carries the source kinds of its close and its proof. `v7` came with step
+ * 9: the head carries the fixed assets and the closed business years.
  */
-const LEDGER_EXPORT_SCHEMA = "ledger.export.v6";
+const LEDGER_EXPORT_SCHEMA = "ledger.export.v7";
 /** `e` or `d` (entries or documents), the last seq or document id, the revision, the chain. */
 const CURSOR = /^([ed])\.([0-9a-z_]{0,64})\.([0-9]{1,15})\.([0-9a-f]{64})$/u;
 
@@ -84,6 +87,8 @@ export async function exportBooksPage(
             "SELECT * FROM ledger_period ORDER BY month",
           ).map(periodDetail),
           fixedEntries: listFixedEntries(sql),
+          fixedAssets: listFixedAssets(sql),
+          years: closedYears(sql, books),
         }
       : null;
   const phase = parsed?.phase ?? "e";

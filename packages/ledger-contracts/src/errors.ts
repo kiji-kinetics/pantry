@@ -73,6 +73,28 @@ export const LEDGER_ERROR_STATUS = {
   fixed_entry_posted: 409,
   /** A repayment schedule whose rows do not add up. */
   fixed_entry_schedule_invalid: 422,
+  /** No such fixed asset. */
+  fixed_asset_not_found: 404,
+  /** A different fixed asset under the key of an earlier one. */
+  fixed_asset_key_conflict: 409,
+  /** The terms of the write-off of a fixed asset do not fit its method. */
+  fixed_asset_invalid: 422,
+  /** The asset was taken out of use before. */
+  fixed_asset_retired: 409,
+  /** A live write-off entry of the asset is in the year of the date or later. */
+  fixed_asset_written_off: 409,
+  /** A write-off above the limit of the year. */
+  depreciation_over_limit: 422,
+  /** Not a business year of the books. */
+  year_not_found: 404,
+  /** A month of the year, or an earlier year, is not closed. */
+  year_months_open: 409,
+  /** A draft of the year still waits for a person. */
+  year_drafts_waiting: 409,
+  /** A check of the year close is not done. */
+  year_checks_open: 409,
+  /** The business year is closed. */
+  year_closed: 409,
 } as const;
 
 export type LedgerErrorCode = keyof typeof LEDGER_ERROR_STATUS;

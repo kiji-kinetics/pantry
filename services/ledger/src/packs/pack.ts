@@ -6,6 +6,7 @@ import type {
   LedgerBooksForm,
   LedgerInvoiceState,
   LedgerPackLanguage,
+  LedgerStatementLayout,
   LedgerTaxCategory,
 } from "@kiji-kinetics/ledger-contracts";
 
@@ -83,4 +84,11 @@ export type LedgerPackData = Readonly<{
         retainedEarningsAccountCode: string;
       }>
     | undefined;
+  /**
+   * The statements of a form: the lines of the balance sheet and of the
+   * profit and loss statement, each a sum of accounts. Undefined when the
+   * pack has none: the statements then have one line for each kind of
+   * account.
+   */
+  statements(form: LedgerBooksForm): LedgerStatementLayout | undefined;
 }>;

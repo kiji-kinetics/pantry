@@ -13,6 +13,7 @@
 // the step. No other code drops a trigger.
 import { LEDGER_CLEARING_TABLE } from "./clearing.ts";
 import { LEDGER_DRAFT_TABLE } from "./drafts.ts";
+import { LEDGER_FIXED_ASSET_TABLE } from "./fixed-assets.ts";
 import { LEDGER_FIXED_ENTRY_TABLES } from "./fixed-entries.ts";
 import {
   dropImmutableTriggers,
@@ -20,6 +21,7 @@ import {
   type LedgerImmutableTable,
 } from "./schema.ts";
 import { sqlNumber, sqlRows } from "./sql.ts";
+import { LEDGER_YEAR_TABLE } from "./years.ts";
 
 type LedgerMigrationTools = Readonly<{
   /** Runs `statement` on posted rows of `table`, in this step only. */
@@ -119,6 +121,20 @@ CREATE UNIQUE INDEX ledger_document_one_replacement ON ledger_document (replaces
       sql.exec(`
 ALTER TABLE ledger_period ADD COLUMN close_source_kinds TEXT;
 ALTER TABLE ledger_period ADD COLUMN proof TEXT;`);
+    },
+  },
+  {
+    // The year end (Plan 113 phase 2): the fixed assets with the terms of
+    // their write-off, and the closed business years with their proof. The
+    // terms of an asset never change; only its retirement writes its
+    // state, one time. A year row comes with the close and never changes.
+    // New tables need no backfill.
+    version: 9,
+    name: "year_end",
+    run(sql) {
+      sql.exec(LEDGER_FIXED_ASSET_TABLE);
+      sql.exec(LEDGER_YEAR_TABLE);
+      sql.exec(immutableTriggers("ledger_year"));
     },
   },
 ];

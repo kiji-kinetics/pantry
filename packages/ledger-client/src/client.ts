@@ -8,7 +8,14 @@ import {
   ledgerRoutePath,
   parseLedgerAccountLedger,
   parseLedgerClearingResult,
+  parseLedgerDepreciationPost,
+  parseLedgerDepreciationRead,
+  parseLedgerFixedAsset,
+  parseLedgerFixedAssetList,
   parseLedgerFixedEntry,
+  parseLedgerStatements,
+  parseLedgerYearList,
+  parseLedgerYearRead,
   parseLedgerFixedEntryList,
   parseLedgerFixedEntryPost,
   parseLedgerOpenItemList,
@@ -61,7 +68,11 @@ import {
   type LedgerOpenItemList,
   type LedgerOpenItemQuery,
   type LinkLedgerClearing,
+  type AddLedgerFixedAsset,
   type AddLedgerFixedEntry,
+  type CloseLedgerYear,
+  type PostLedgerDepreciation,
+  type RetireLedgerFixedAsset,
   type EndLedgerFixedEntry,
   type PostLedgerFixedEntries,
   type LinkLedgerDocument,
@@ -402,6 +413,111 @@ export class LedgerClient {
       { month },
       body,
       parseLedgerFixedEntryPost,
+    );
+  }
+
+  /** Adds a fixed asset with the terms of its write-off. */
+  addFixedAsset(booksId: string, body: AddLedgerFixedAsset) {
+    return this.#call(
+      "add_fixed_asset",
+      booksId,
+      {},
+      body,
+      parseLedgerFixedAsset,
+    );
+  }
+
+  listFixedAssets(booksId: string) {
+    return this.#call(
+      "list_fixed_assets",
+      booksId,
+      {},
+      undefined,
+      parseLedgerFixedAssetList,
+    );
+  }
+
+  /** Takes an asset out of use: the rest of its value goes to a loss account. */
+  retireFixedAsset(
+    booksId: string,
+    assetId: string,
+    body: RetireLedgerFixedAsset,
+  ) {
+    return this.#call(
+      "retire_fixed_asset",
+      booksId,
+      { assetId },
+      body,
+      parseLedgerFixedAsset,
+    );
+  }
+
+  /** Each business year of the books, the newest first. */
+  listYears(booksId: string) {
+    return this.#call(
+      "list_years",
+      booksId,
+      {},
+      undefined,
+      parseLedgerYearList,
+    );
+  }
+
+  readYear(booksId: string, year: string) {
+    return this.#call(
+      "read_year",
+      booksId,
+      { year },
+      undefined,
+      parseLedgerYearRead,
+    );
+  }
+
+  /** The write-off of each asset in a business year, with its calculation. */
+  readDepreciation(booksId: string, year: string) {
+    return this.#call(
+      "read_depreciation",
+      booksId,
+      { year },
+      undefined,
+      parseLedgerDepreciationRead,
+    );
+  }
+
+  /** Posts the write-off of a business year; a repeat posts nothing. */
+  postDepreciation(
+    booksId: string,
+    year: string,
+    body: PostLedgerDepreciation,
+  ) {
+    return this.#call(
+      "post_depreciation",
+      booksId,
+      { year },
+      body,
+      parseLedgerDepreciationPost,
+    );
+  }
+
+  /** The balance sheet, the profit and loss and the equity of a business year. */
+  readStatements(booksId: string, year: string) {
+    return this.#call(
+      "read_statements",
+      booksId,
+      { year },
+      undefined,
+      parseLedgerStatements,
+    );
+  }
+
+  /** Closes a business year with the proof that the person saw. */
+  closeYear(booksId: string, year: string, body: CloseLedgerYear) {
+    return this.#call(
+      "close_year",
+      booksId,
+      { year },
+      body,
+      parseLedgerYearRead,
     );
   }
 

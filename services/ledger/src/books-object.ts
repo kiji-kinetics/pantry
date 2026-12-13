@@ -10,7 +10,11 @@ import {
   LEDGER_ERROR_STATUS,
   LEDGER_ROUTES,
   parseAddLedgerAccount,
+  parseAddLedgerFixedAsset,
   parseAddLedgerFixedEntry,
+  parseCloseLedgerYear,
+  parsePostLedgerDepreciation,
+  parseRetireLedgerFixedAsset,
   parseEndLedgerFixedEntry,
   parsePostLedgerFixedEntries,
   parseAddLedgerSubAccount,
@@ -362,6 +366,59 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         return answer(
           await withBody(request, parsePostLedgerFixedEntries, (body) =>
             store.postFixedEntries(month, body.actor, postDigest),
+          ),
+        );
+      }
+      case "add_fixed_asset":
+        return answer(
+          await withBody(request, parseAddLedgerFixedAsset, (body, digest) =>
+            store.addFixedAsset(body, digest),
+          ),
+        );
+      case "list_fixed_assets": {
+        const listed = store.listFixedAssets();
+        return listed.ok
+          ? json(200, { fixedAssets: listed.value })
+          : refusal(listed.refusal);
+      }
+      case "retire_fixed_asset":
+        return answer(
+          await withBody(request, parseRetireLedgerFixedAsset, (body, digest) =>
+            store.retireFixedAsset(route.params.assetId!, body, digest),
+          ),
+        );
+      case "list_years":
+        return answer(store.listYears());
+      case "read_year":
+      case "read_depreciation":
+      case "read_statements": {
+        const year = route.params.year!;
+        if (!MONTH.test(year))
+          return refusal({ code: "request_invalid", message: "Not a year" });
+        if (route.kind === "read_year") return answer(store.readYear(year));
+        return route.kind === "read_depreciation"
+          ? answer(store.readDepreciation(year))
+          : answer(store.readStatements(year));
+      }
+      case "post_depreciation": {
+        const year = route.params.year!;
+        if (!MONTH.test(year))
+          return refusal({ code: "request_invalid", message: "Not a year" });
+        // One digest for the entries of the year: each has its own source.
+        const postDigest = await sha256Hex(`ledger.depreciation\n${year}`);
+        return answer(
+          await withBody(request, parsePostLedgerDepreciation, (body) =>
+            store.postDepreciation(year, body, postDigest),
+          ),
+        );
+      }
+      case "close_year": {
+        const year = route.params.year!;
+        if (!MONTH.test(year))
+          return refusal({ code: "request_invalid", message: "Not a year" });
+        return answer(
+          await withBody(request, parseCloseLedgerYear, (body) =>
+            store.closeYear(year, body),
           ),
         );
       }

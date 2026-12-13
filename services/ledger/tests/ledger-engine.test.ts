@@ -2217,7 +2217,7 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
  */
 async function replayDigest(pages: readonly LedgerExportPage[]) {
   let chain = await sha256Hex(
-    `ledger.export.v6\n${canonicalJson(pages[0]!.head)}`,
+    `ledger.export.v7\n${canonicalJson(pages[0]!.head)}`,
   );
   for (const each of [
     ...pages.flatMap((page) => page.entries),

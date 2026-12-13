@@ -137,6 +137,47 @@ export {
   ledgerFixedEntryPlan,
   ledgerFixedEntryLines,
 } from "./fixed-entries.ts";
+export { type LedgerYearProof } from "./records.ts";
+export {
+  LEDGER_FIXED_ASSET_SOURCE,
+  LEDGER_FIXED_ASSET_RETIRE_SOURCE,
+  type LedgerFixedAsset,
+  parseLedgerFixedAsset,
+  parseLedgerFixedAssetList,
+  type AddLedgerFixedAsset,
+  parseAddLedgerFixedAsset,
+  type RetireLedgerFixedAsset,
+  parseRetireLedgerFixedAsset,
+  type PostLedgerDepreciation,
+  parsePostLedgerDepreciation,
+  type LedgerDepreciationPost,
+  parseLedgerDepreciationPost,
+  type LedgerDepreciationRow,
+  type LedgerDepreciationRead,
+  parseLedgerDepreciationRead,
+  ledgerDepreciationTermsOf,
+  ledgerDepreciationTermsFault,
+  ledgerDepreciationSource,
+  ledgerDepreciationLines,
+  ledgerDepreciationRows,
+} from "./fixed-assets.ts";
+export {
+  type LedgerYear,
+  type LedgerBusinessYear,
+  ledgerBusinessYear,
+  ledgerBusinessYears,
+  type LedgerYearRead,
+  parseLedgerYearRead,
+  type LedgerYearList,
+  parseLedgerYearList,
+  type CloseLedgerYear,
+  parseCloseLedgerYear,
+  type LedgerStatementLine,
+  type LedgerStatements,
+  parseLedgerStatements,
+  type LedgerStatementLayoutLine,
+  type LedgerStatementLayout,
+} from "./years.ts";
 export {
   LEDGER_ERROR_STATUS,
   type LedgerErrorCode,
@@ -154,6 +195,7 @@ export {
   ledgerRoutePath,
 } from "./routes.ts";
 export { jpChartTemplate } from "./packs/jp-chart.ts";
+export { jpStatementLayout } from "./packs/jp-statements.ts";
 export { JP_INVOICE_STATES } from "./packs/jp-invoice-states.ts";
 export {
   ledgerDateBefore,

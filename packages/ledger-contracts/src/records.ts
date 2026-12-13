@@ -709,6 +709,140 @@ export const ledgerFixedEntrySchema = StrictObject({
   requestKey: Type.String(),
   requestDigest: Type.String({ pattern: "^[0-9a-f]{64}$" }),
 });
+// The year end of the books (Plan 113 phase 2; migration step 9):
+// fixed-assets.ts and years.ts give the requests and the calculations.
+
+export const LEDGER_DEPRECIATION_METHODS = [
+  "straight_line",
+  "declining_balance",
+  "equal_months",
+  "immediate",
+] as const;
+
+const LEDGER_FIXED_ASSET_STATES = ["in_use", "retired"] as const;
+
+/**
+ * The terms of the write-off of a fixed asset. The engine knows no tax rule:
+ * the app gives the method and each rate as data.
+ *
+ * - `straight_line`: the cost times `ratePerMille` in each year.
+ * - `declining_balance`: the book value at the start of the year times
+ *   `ratePerMille`. When that amount falls under the cost times
+ *   `guaranteePer100k`, each later year takes the book value of that year
+ *   times `revisedRatePerMille`.
+ * - `equal_months`: the cost in `months` equal months, from the first month
+ *   of the year of use, whatever the day of use.
+ * - `immediate`: the whole book value, in any year.
+ *
+ * `residual` is the book value that stays for ever (a memo value). A
+ * business year under 12 months takes the rate times its months over 12,
+ * rounded up at `shortYearRateDecimals` decimals (null: not rounded).
+ */
+const ledgerDepreciationTermsSchema = StrictObject({
+  method: literalUnion(LEDGER_DEPRECIATION_METHODS),
+  cost: PositiveInteger,
+  /** The first day of use: the write-off starts in its month. */
+  inUseOn: ledgerDateSchema,
+  ratePerMille: Type.Union([
+    Type.Integer({ minimum: 1, maximum: 1000 }),
+    Type.Null(),
+  ]),
+  revisedRatePerMille: Type.Union([
+    Type.Integer({ minimum: 1, maximum: 1000 }),
+    Type.Null(),
+  ]),
+  guaranteePer100k: Type.Union([
+    Type.Integer({ minimum: 0, maximum: 100_000 }),
+    Type.Null(),
+  ]),
+  months: Type.Union([Type.Integer({ minimum: 1, maximum: 600 }), Type.Null()]),
+  residual: NonNegativeInteger,
+  shortYearRateDecimals: Type.Union([
+    Type.Integer({ minimum: 3, maximum: 6 }),
+    Type.Null(),
+  ]),
+  /** The write-off before the books: an asset that the shop brought in. */
+  openingAccumulated: NonNegativeInteger,
+});
+export type LedgerDepreciationTerms = Static<
+  typeof ledgerDepreciationTermsSchema
+>;
+
+/**
+ * A fixed asset as the books store it. Its terms never change. The
+ * write-off of a year debits `expense` and credits `credit`: the asset
+ * account itself, or an account of accumulated depreciation. `classCode`
+ * and `ruleCode` are codes of the app: the class of the asset and the rule
+ * that the app applied. `retired` means that a person took the asset out of
+ * use; its entry moved the rest of the book value to a loss account.
+ */
+export const ledgerFixedAssetSchema = StrictObject({
+  assetId: Type.String(),
+  seq: PositiveInteger,
+  name: textLimit(Type.String({ minLength: 1, maxLength: 120 })),
+  classCode: Type.Union([ledgerCodeSchema, Type.Null()]),
+  ruleCode: Type.Union([ledgerCodeSchema, Type.Null()]),
+  acquiredOn: ledgerDateSchema,
+  lifeYears: Type.Union([
+    Type.Integer({ minimum: 1, maximum: 100 }),
+    Type.Null(),
+  ]),
+  terms: ledgerDepreciationTermsSchema,
+  asset: ledgerFixedAccountSchema,
+  expense: ledgerFixedAccountSchema,
+  credit: ledgerFixedAccountSchema,
+  /** The entry that bought the asset, or null for an asset from before. */
+  sourceEntryId: Type.Union([Type.String(), Type.Null()]),
+  documentIds: Type.Array(Type.String()),
+  state: literalUnion(LEDGER_FIXED_ASSET_STATES),
+  retiredOn: Type.Union([ledgerDateSchema, Type.Null()]),
+  retireEntryId: Type.Union([Type.String(), Type.Null()]),
+  actor: ledgerActorSchema,
+  addedAt: Type.String(),
+  retiredAt: Type.Union([Type.String(), Type.Null()]),
+  retiredBy: Type.Union([ledgerActorSchema, Type.Null()]),
+  requestKey: Type.String(),
+  requestDigest: Type.String({ pattern: "^[0-9a-f]{64}$" }),
+});
+
+/**
+ * The proof of a year close: the app's checks, and the two figures of the
+ * statements that the person saw. `close_year` closes nothing when a check
+ * is open or a figure differs from the books.
+ */
+export const ledgerYearProofSchema = StrictObject({
+  /** The profit of the year after tax, negative for a loss. */
+  netIncome: Type.Integer(),
+  totalAssets: Type.Integer(),
+  checks: Type.Array(
+    StrictObject({
+      code: ledgerCodeSchema,
+      state: literalUnion(["ok", "todo"] as const),
+      detail: textLimit(Type.String({ maxLength: 500 })),
+    }),
+    { maxItems: 50 },
+  ),
+});
+export type LedgerYearProof = Static<typeof ledgerYearProofSchema>;
+
+const LEDGER_YEAR_STATES = ["open", "closed"] as const;
+
+/**
+ * A business year of the books. `year` is its first month on the calendar
+ * of the business year (`2026-04`); `firstMonth` is later in the first year
+ * of books that start inside it. A year with no row is open.
+ */
+export const ledgerYearSchema = StrictObject({
+  year: ledgerMonthSchema,
+  firstMonth: ledgerMonthSchema,
+  lastMonth: ledgerMonthSchema,
+  months: Type.Integer({ minimum: 1, maximum: 12 }),
+  state: literalUnion(LEDGER_YEAR_STATES),
+  closedAt: Type.Union([Type.String(), Type.Null()]),
+  closedBy: Type.Union([ledgerActorSchema, Type.Null()]),
+  proof: Type.Union([ledgerYearProofSchema, Type.Null()]),
+});
+
 /** One link of an entry to a document, as the export gives it. */
 const ledgerExportLinkSchema = StrictObject({
   documentId: Type.String(),
@@ -747,6 +881,10 @@ const ledgerExportPageSchema = StrictObject({
       periods: Type.Array(ledgerPeriodDetailSchema),
       /** The fixed entries in the order of `seq`, with their schedules (v5). */
       fixedEntries: Type.Array(ledgerFixedEntrySchema),
+      /** The fixed assets in the order of `seq` (v7). */
+      fixedAssets: Type.Array(ledgerFixedAssetSchema),
+      /** Each closed business year with its proof (v7). */
+      years: Type.Array(ledgerYearSchema),
     }),
     Type.Null(),
   ]),

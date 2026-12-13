@@ -20,7 +20,8 @@ is one app that uses it, through `@kiji-kinetics/ledger-contracts`,
 - The tables: `ledger_life`, `ledger_schema`, `ledger_installation`, `ledger_books`, `ledger_account`,
   `ledger_sub_account`, `ledger_entry`, `ledger_line`, `ledger_period`, `ledger_document` and
   `ledger_entry_document` (`src/schema.ts`), with `ledger_draft`, `ledger_clearing`,
-  `ledger_fixed_entry` and `ledger_fixed_entry_schedule` of the migration steps. The SQLite
+  `ledger_fixed_entry`, `ledger_fixed_entry_schedule`, `ledger_fixed_asset` and
+  `ledger_year` of the migration steps. The SQLite
   of a Durable Object enforces no foreign key, so the post function checks each reference.
 - A trigger refuses each `UPDATE` and each `DELETE` of `ledger_entry`, `ledger_line`,
   `ledger_document` and `ledger_entry_document` with `ledger_row_immutable`. Only
@@ -36,7 +37,8 @@ is one app that uses it, through `@kiji-kinetics/ledger-contracts`,
 (an entry, section 4). Work in progress is a machine in the shape of
 `@kiji-kinetics/std/state-machine`, with one owner module that writes its state column (the
 life of the books, `src/books-life.machine.ts`; the month, `src/period.machine.ts`; a draft,
-`src/draft.machine.ts`; a fixed entry, `src/fixed-entry.machine.ts`). A state
+`src/draft.machine.ts`; a fixed entry, `src/fixed-entry.machine.ts`; a fixed asset,
+`src/fixed-asset.machine.ts`; a business year, `src/year.machine.ts`). A state
 across systems is derived by one read each time, and no row stores it.
 
 **Safety under asynchrony.**
@@ -72,6 +74,10 @@ across systems is derived by one read each time, and no row stores it.
 | `add_fixed_entry`    | the `requestKey` of the caller, with the digest       | the first fixed entry          | `fixed_entry_key_conflict`  |
 | `end_fixed_entry`    | the fixed entry, with its end month                   | the ended fixed entry          | `fixed_entry_ended`         |
 | `post_fixed_entries` | each fixed entry of the month (its source)            | the first entries              | none                        |
+| `add_fixed_asset`    | the `requestKey` of the caller, with the digest       | the first fixed asset          | `fixed_asset_key_conflict`  |
+| `retire_fixed_asset` | the fixed asset, with its date                        | the retired fixed asset        | `fixed_asset_retired`       |
+| `post_depreciation`  | each fixed asset of the year (its source)             | the first entries              | none                        |
+| `close_year`         | the business year                                     | the closed year                | none                        |
 | `revise_draft`       | the draft and the version that its maker saw          | none: the version moves on     | `decision_stale`            |
 | `dismiss_draft`      | the draft, with the reason                            | the dismissed draft            | `draft_not_waiting`         |
 | `add_document`       | the SHA-256 of the file                               | the first document             | none                        |
@@ -101,7 +107,9 @@ across systems is derived by one read each time, and no row stores it.
   `ledger_document.replaces_document_id` with a partial unique index (section 6), 7
   `fixed_entries`: the tables `ledger_fixed_entry` and `ledger_fixed_entry_schedule` with
   their triggers (section 6C), 8 `month_close`: the nullable columns
-  `ledger_period.close_source_kinds` and `ledger_period.proof` (section 5).
+  `ledger_period.close_source_kinds` and `ledger_period.proof` (section 5), 9 `year_end`:
+  the table `ledger_fixed_asset` with its triggers (section 6D) and the append-only table
+  `ledger_year` (section 5A).
 
 ## 2. Access
 
@@ -259,7 +267,9 @@ sha256("<schema>\n" +` the canonical JSON of the head`)` and `hᵢ = sha256(hᵢ
   the head also carries `fixedEntries`, each fixed entry in the order of its `seq` with its
   schedule, its state and its key (section 6C). The schema is `ledger.export.v6` since step
   8: each month of the head carries `closeSourceKinds` and `proof`, as `read_period` gives
-  them without the balances. A reader replays the digest from the pages
+  them without the balances. The schema is `ledger.export.v7` since step 9: the head also
+  carries `fixedAssets`, each fixed asset in the order of its `seq`, and `years`, each
+  closed business year with its proof. A reader replays the digest from the pages
   with this rule alone; the import (Plan 110, later) ends when its digest equals the export
   digest.
 - `read_month_pack` gives the ledger part of the pack of one month (Plan 110 phase 4). It
@@ -289,6 +299,47 @@ sha256("<schema>\n" +` the canonical JSON of the head`)` and `hᵢ = sha256(hᵢ
     leading apostrophe, so that a spreadsheet runs no formula.
   - A document's path is `documents/<date of arrival>-<first 16 of the SHA-256>.<ext>`.
     The app reads its bytes from `read_document_file` and builds the ZIP file.
+
+## 5A. Business years and statements
+
+Step 9 (Plan 113 phase 2). A business year is twelve months from the start month of the
+books (`businessYearStartMonth`). Its id is its first month on that calendar (`2026-04`).
+The first year of the books is shorter when the books start inside it: `firstMonth` is then
+the first month of the books, and `months` counts from there (`ledgerBusinessYear` of the
+contract).
+
+- `list_years` gives each business year from the first year of the books to the year of
+  today, the newest first; `read_year` gives one. A year carries its state, its close,
+  `ended` (its last month has ended on the clock of the books), `openMonths` (its months
+  that are not closed) and `waitingDrafts` (the drafts that wait in its months). A year
+  that is not a business year of the books answers `year_not_found`.
+- `read_statements` gives the statements of a year from the books as they are now, for an
+  open year too; it writes nothing. `balanceSheet` is at the end of the year and
+  `incomeStatement` is the months of the year. A line is a `heading`, a `line` (the sum of
+  its accounts, signed on the side of the line, with each account that is not zero) or a
+  `total` (a sum of lines). `equity` gives each equity account: the balance at the start of
+  the year, the change by the entries of the year, the profit of the year and the balance
+  at the end. `netIncome` and `totalAssets` are the two figures of the proof.
+- The layout is data of the pack (`statements(form)`): for `jp`, the 貸借対照表 and the
+  損益計算書 of a small company in the order of 会社計算規則, and the same sums for a sole
+  proprietor (`jpStatementLayout` of the contract). An account that a person added counts
+  in the `rest` line of its kind: その他 for an asset or a liability, 販売費及び一般管理費
+  for an expense, 営業外収益 for revenue. A pack with no layout has one line for each kind
+  of account.
+- No entry closes a year (section 5): revenue and expense start each year at zero. So the
+  statements add the profit of the year to the retained earnings line (繰越利益剰余金), and
+  the balance sheet balances in each year.
+- A business year is the machine `ledger_year` (`src/year.machine.ts`), owned by
+  `src/years.ts`: `open`, then `closed`. A year with no row is open. `close_year` carries
+  the proof: `netIncome`, `totalAssets` and the app's `checks` (each `ok` or `todo`). Its
+  guards, in this order: each month of the year and each earlier year is closed
+  (`year_months_open`), no draft waits in the year (`year_drafts_waiting`), each check is
+  `ok` (`year_checks_open`), and the two figures equal the statements
+  (`close_proof_mismatch`, with the figures of the books). The close writes one row with
+  the proof; the row never changes. A repeat on a closed year answers the year and writes
+  nothing.
+- A closed month takes no entry, so a closed year takes none. A closed year also refuses
+  the write-off of that year (`year_closed`). A later change goes into the open year.
 
 ## 6. Documents
 
@@ -443,6 +494,74 @@ accounts, its amount and its days.
 - `list_fixed_entries` gives each fixed entry, ended ones too, in the order of its add. The
   export carries them in its head (section 5).
 
+## 6D. Fixed assets
+
+A fixed asset is a thing that the shop uses for more than a year: an oven, the fit-out, a
+founding cost (step 9, Plan 113 phase 2). The engine knows no tax rule: the method and each
+rate of the write-off are data of the asset, which the app gives.
+
+- `add_fixed_asset` keeps an asset: its name, the day of the purchase, the terms of its
+  write-off, three accounts (`asset`, `expense`, and `credit`: the asset account itself or
+  an account of accumulated depreciation), the entry that bought it (`sourceEntryId`,
+  optional) and its documents. `classCode`, `ruleCode` and `lifeYears` are data of the app;
+  the engine stores them and reads none. The add checks the terms (`fixed_asset_invalid`),
+  the entry (`entry_not_found`), the documents and the accounts, as the post function
+  checks them. The key is `requestKey`: a repeat answers the first asset and writes
+  nothing, and a different request under the key answers `fixed_asset_key_conflict`.
+- The terms: `method`, `cost`, `inUseOn` (the first day of use), `ratePerMille`,
+  `revisedRatePerMille`, `guaranteePer100k`, `months`, `residual` (the value that stays for
+  ever), `shortYearRateDecimals` and `openingAccumulated` (the write-off before the books).
+  The methods:
+  - `straight_line`: the cost times the rate, in each year.
+  - `declining_balance`: the book value at the start of the year times the rate. When that
+    amount is under the cost times the guarantee rate, that year and each later year take
+    the book value of that year times the revised rate.
+  - `equal_months`: the cost in `months` equal months, from the first month of the year of
+    use, whatever the day of use. The year that reaches the last month takes the rest.
+  - `immediate`: the whole book value, in any year.
+- The limit of a year is one function of the contract (`ledgerDepreciationRows`), so an app
+  calculates the same number. The book value of a year is the cost less the write-off
+  before the books and less what the earlier years posted. In the year of the first use, a
+  straight line and a declining balance take the months from the month of use to the end
+  of the year over the months of the year. A business year under 12 months takes the rate
+  times its months over 12, rounded up at `shortYearRateDecimals` decimals; the test of
+  the guarantee uses the rate of a whole year. A yen fraction is dropped. The limit never
+  takes the book value under `residual`.
+- Books that start inside a business year count their first year as a short year. An
+  asset from before the books starts at its cost less `openingAccumulated`.
+- `read_depreciation` gives the write-off of each asset in a business year with each
+  figure of its calculation, the amount that the year posted and its entry; it writes
+  nothing, also for a year that has not ended.
+- `post_depreciation` posts a business year that has ended (`period_not_ended`) and is not
+  closed (`year_closed`): in one transaction, each asset with a limit above 0 posts one
+  entry on the last day of the year, the expense against the credit account, with the
+  source `fixed_asset`/`<asset id>.<year>`, the name of the asset as the memo and its
+  documents. An asset takes its limit, or the amount of the request (`amounts`): an amount
+  under the limit posts less and leaves more for the later years, 0 posts nothing, and an
+  amount above the limit answers `depreciation_over_limit` and nothing posts. An asset
+  with an entry of the year answers that entry, also when it was reversed since (section
+  4), so a second post of the year writes nothing. A person changes a posted write-off
+  with `correct_entry`.
+- No row stores a book value. What a year posted is the sum of the debit lines of its live
+  write-off entry; a correction keeps the source, so its replacement counts.
+- A fixed asset is the machine `ledger_fixed_asset` (`src/fixed-asset.machine.ts`), owned
+  by `src/fixed-assets.ts`: `in_use`, then `retired` (`retire`). `retire_fixed_asset` takes
+  the date and the loss account. One entry of that date (source
+  `fixed_asset_retire`/`<asset id>`) takes the asset out of the books: the write-off so
+  far on the debit of the credit account, the rest of the book value on the loss account,
+  and the cost on the credit of the asset account; when the write-off credits the asset
+  account itself, only the book value moves. The guard `no_write_off_from_retirement`
+  refuses a retirement that leaves a live write-off entry in the business year of the date
+  or a later one (`fixed_asset_written_off`): reverse it first. A retired asset takes no
+  write-off from that year on. A repeat with the same date answers the asset; another
+  date answers `fixed_asset_retired`. A sale of an asset is not in the engine: the person
+  posts the sale as an entry.
+- No row of a fixed asset goes away. Triggers refuse a change of its terms (each column
+  but the state and the columns of the retirement), each change of a retired asset and its
+  delete, with `ledger_row_immutable`.
+- `list_fixed_assets` gives each asset, retired ones too, in the order of its add. The
+  export carries them in its head (section 5).
+
 ## 7. The end of the books
 
 `erase_books` (operator only; an app token gets `forbidden`) ends the books in two steps
@@ -508,6 +627,15 @@ downloads, and the export moves the books. The engine keeps no other backup.
 | `POST`   | `/v1/books/:booksId/periods/:month/close/begin`          | `begin_close`         | books:write |
 | `POST`   | `/v1/books/:booksId/periods/:month/close/finish`         | `finish_close`        | books:write |
 | `POST`   | `/v1/books/:booksId/periods/:month/close/stop`           | `stop_close`          | books:write |
+| `POST`   | `/v1/books/:booksId/fixed-assets`                        | `add_fixed_asset`     | books:write |
+| `GET`    | `/v1/books/:booksId/fixed-assets`                        | `list_fixed_assets`   | books:read  |
+| `POST`   | `/v1/books/:booksId/fixed-assets/:assetId/retire`        | `retire_fixed_asset`  | books:write |
+| `GET`    | `/v1/books/:booksId/years`                               | `list_years`          | books:read  |
+| `GET`    | `/v1/books/:booksId/years/:year`                         | `read_year`           | books:read  |
+| `GET`    | `/v1/books/:booksId/years/:year/depreciation`            | `read_depreciation`   | books:read  |
+| `POST`   | `/v1/books/:booksId/years/:year/depreciation`            | `post_depreciation`   | books:write |
+| `GET`    | `/v1/books/:booksId/years/:year/statements`              | `read_statements`     | books:read  |
+| `POST`   | `/v1/books/:booksId/years/:year/close`                   | `close_year`          | books:write |
 | `GET`    | `/v1/books/:booksId/trial-balance/:month`                | `read_trial_balance`  | books:read  |
 | `GET`    | `/v1/books/:booksId/accounts/:accountCode/ledger/:month` | `read_account_ledger` | books:read  |
 

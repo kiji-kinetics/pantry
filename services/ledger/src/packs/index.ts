@@ -3,6 +3,7 @@
 // the core.
 import {
   jpChartTemplate,
+  jpStatementLayout,
   type LedgerPack,
 } from "@kiji-kinetics/ledger-contracts";
 
@@ -39,6 +40,7 @@ const JP: LedgerPackData = {
     },
   ],
   chart: jpChartTemplate,
+  statements: jpStatementLayout,
 };
 
 /** A pack with no tax: the app gives its own chart at the setup. */
@@ -52,6 +54,7 @@ const PLAIN: LedgerPackData = {
   yearEndAccounts: () => [],
   temporaryAccounts: [],
   chart: () => undefined,
+  statements: () => undefined,
 };
 
 const PACKS: Readonly<Record<LedgerPack, LedgerPackData>> = {

@@ -148,6 +148,43 @@ export const LEDGER_ROUTES = {
     path: "/periods/:month/close/stop",
     access: "books:write",
   },
+  add_fixed_asset: {
+    method: "POST",
+    path: "/fixed-assets",
+    access: "books:write",
+  },
+  list_fixed_assets: {
+    method: "GET",
+    path: "/fixed-assets",
+    access: "books:read",
+  },
+  retire_fixed_asset: {
+    method: "POST",
+    path: "/fixed-assets/:assetId/retire",
+    access: "books:write",
+  },
+  list_years: { method: "GET", path: "/years", access: "books:read" },
+  read_year: { method: "GET", path: "/years/:year", access: "books:read" },
+  read_depreciation: {
+    method: "GET",
+    path: "/years/:year/depreciation",
+    access: "books:read",
+  },
+  post_depreciation: {
+    method: "POST",
+    path: "/years/:year/depreciation",
+    access: "books:write",
+  },
+  read_statements: {
+    method: "GET",
+    path: "/years/:year/statements",
+    access: "books:read",
+  },
+  close_year: {
+    method: "POST",
+    path: "/years/:year/close",
+    access: "books:write",
+  },
   read_trial_balance: {
     method: "GET",
     path: "/trial-balance/:month",
