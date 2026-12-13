@@ -47,11 +47,29 @@ import {
   type BooksMonthCloseView,
 } from "@kiji-kinetics/area-books-contract/ui/month-close";
 import {
+  parseBooksAssetsView,
+  parseBooksWriteOffResult,
+  type BooksAssetRequest,
+  type BooksAssetsView,
+  type BooksWriteOffResult,
+} from "@kiji-kinetics/area-books-contract/ui/assets";
+import {
+  parseBooksYearView,
+  type BooksYearCloseRequest,
+  type BooksYearView,
+} from "@kiji-kinetics/area-books-contract/ui/year-end";
+import {
+  parseBooksTaxDatesView,
+  type BooksTaxDatesView,
+} from "@kiji-kinetics/area-books-contract/ui/tax-dates";
+import {
+  parseLedgerFixedAsset,
   parseLedgerFixedEntry,
   parseLedgerFixedEntryList,
   type LedgerDocumentQuery,
   type LedgerDraft,
   type LedgerEntry,
+  type LedgerFixedAsset,
   type LedgerFixedEntry,
   type LedgerFixedEntryList,
 } from "@kiji-kinetics/ledger-contracts";
@@ -78,6 +96,25 @@ function valid<T>(
 ): T {
   if (!parsed.ok) throw new Error(`The ${what} answer is not valid.`);
   return parsed.value;
+}
+
+/**
+ * A change under the Books path. The key makes a repeat answer the first
+ * result. The caller parses the answer.
+ */
+function postBooks(
+  organisationId: string,
+  path: readonly string[],
+  body: object,
+  idempotencyKey: string,
+): Promise<unknown> {
+  return controlMutation(
+    booksPath(organisationId, ...path),
+    "POST",
+    body,
+    undefined,
+    { kind: "prepared", idempotencyKey },
+  );
 }
 
 export async function readBooks(
@@ -127,13 +164,7 @@ export async function setUpBooks(
 ): Promise<BooksView> {
   return valid(
     parseBooksView(
-      await controlMutation(
-        booksPath(organisationId, "setup"),
-        "POST",
-        request,
-        undefined,
-        { kind: "prepared", idempotencyKey },
-      ),
+      await postBooks(organisationId, ["setup"], request, idempotencyKey),
     ),
     "books",
   );
@@ -151,13 +182,7 @@ export async function postPayouts(
 ): Promise<BooksPayoutsResult> {
   return valid(
     parseBooksPayoutsResult(
-      await controlMutation(
-        booksPath(organisationId, "payouts"),
-        "POST",
-        { month },
-        undefined,
-        { kind: "prepared", idempotencyKey },
-      ),
+      await postBooks(organisationId, ["payouts"], { month }, idempotencyKey),
     ),
     "payouts",
   );
@@ -174,12 +199,11 @@ export async function setReceiptPostLimit(
 ): Promise<number> {
   return valid(
     parseBooksReceiptPostLimitRequest(
-      await controlMutation(
-        booksPath(organisationId, "receipt-post-limit"),
-        "POST",
+      await postBooks(
+        organisationId,
+        ["receipt-post-limit"],
         { receiptPostLimit },
-        undefined,
-        { kind: "prepared", idempotencyKey },
+        idempotencyKey,
       ),
     ),
     "limit",
@@ -197,12 +221,11 @@ export async function postMonthStock(
 ): Promise<BooksMonthStockView> {
   return valid(
     parseBooksMonthStockView(
-      await controlMutation(
-        booksPath(organisationId, "months", month, "stock"),
-        "POST",
+      await postBooks(
+        organisationId,
+        ["months", month, "stock"],
         {},
-        undefined,
-        { kind: "prepared", idempotencyKey },
+        idempotencyKey,
       ),
     ),
     "month stock",
@@ -220,13 +243,7 @@ export async function adoptOfficeRule(
 ): Promise<BooksOfficeRuleView> {
   return valid(
     parseBooksOfficeRuleView(
-      await controlMutation(
-        booksPath(organisationId, "office-rule"),
-        "POST",
-        request,
-        undefined,
-        { kind: "prepared", idempotencyKey },
-      ),
+      await postBooks(organisationId, ["office-rule"], request, idempotencyKey),
     ),
     "office rule",
   );
@@ -262,12 +279,11 @@ export async function releaseBooksArchive(
 ): Promise<BooksArchiveView> {
   return valid(
     parseBooksArchiveView(
-      await controlMutation(
-        booksPath(organisationId, "archive", "release"),
-        "POST",
+      await postBooks(
+        organisationId,
+        ["archive", "release"],
         { release },
-        undefined,
-        { kind: "prepared", idempotencyKey },
+        idempotencyKey,
       ),
     ),
     "archive",
@@ -283,13 +299,7 @@ async function postEntryChange(
 ): Promise<LedgerEntry> {
   return valid(
     parseBooksEntryView(
-      await controlMutation(
-        booksPath(organisationId, ...path),
-        "POST",
-        body,
-        undefined,
-        { kind: "prepared", idempotencyKey },
-      ),
+      await postBooks(organisationId, path, body, idempotencyKey),
     ),
     "entry",
   );
@@ -448,12 +458,11 @@ async function decideDraft(
 ): Promise<LedgerDraft> {
   return valid(
     parseBooksDraftView(
-      await controlMutation(
-        booksPath(organisationId, "drafts", draftId, decision),
-        "POST",
+      await postBooks(
+        organisationId,
+        ["drafts", draftId, decision],
         body,
-        undefined,
-        { kind: "prepared", idempotencyKey },
+        idempotencyKey,
       ),
     ),
     "draft",
@@ -513,14 +522,15 @@ export async function addFixedEntry(
   contract: File | null,
   idempotencyKey: string,
 ): Promise<LedgerFixedEntry> {
-  const path = booksPath(organisationId, "fixed-entries");
   if (contract === null)
     return valid(
       parseLedgerFixedEntry(
-        await controlMutation(path, "POST", request, undefined, {
-          kind: "prepared",
+        await postBooks(
+          organisationId,
+          ["fixed-entries"],
+          request,
           idempotencyKey,
-        }),
+        ),
       ),
       "fixed entry",
     );
@@ -528,7 +538,13 @@ export async function addFixedEntry(
   form.set("request", JSON.stringify(request));
   form.set("contract", contract);
   return valid(
-    parseLedgerFixedEntry(await controlUpload(path, form, idempotencyKey)),
+    parseLedgerFixedEntry(
+      await controlUpload(
+        booksPath(organisationId, "fixed-entries"),
+        form,
+        idempotencyKey,
+      ),
+    ),
     "fixed entry",
   );
 }
@@ -542,12 +558,11 @@ export async function endFixedEntry(
 ): Promise<LedgerFixedEntry> {
   return valid(
     parseLedgerFixedEntry(
-      await controlMutation(
-        booksPath(organisationId, "fixed-entries", fixedEntryId, "end"),
-        "POST",
+      await postBooks(
+        organisationId,
+        ["fixed-entries", fixedEntryId, "end"],
         { fromMonth },
-        undefined,
-        { kind: "prepared", idempotencyKey },
+        idempotencyKey,
       ),
     ),
     "fixed entry",
@@ -565,12 +580,11 @@ export async function postFixedEntries(
 ): Promise<BooksFixedEntriesPostResult> {
   return valid(
     parseBooksFixedEntriesPostResult(
-      await controlMutation(
-        booksPath(organisationId, "months", month, "fixed-entries"),
-        "POST",
+      await postBooks(
+        organisationId,
+        ["months", month, "fixed-entries"],
         {},
-        undefined,
-        { kind: "prepared", idempotencyKey },
+        idempotencyKey,
       ),
     ),
     "fixed entries",
@@ -603,14 +617,145 @@ export async function closeMonth(
 ): Promise<BooksMonthCloseResult> {
   return valid(
     parseBooksMonthCloseResult(
-      await controlMutation(
-        booksPath(organisationId, "months", month, "close"),
-        "POST",
+      await postBooks(
+        organisationId,
+        ["months", month, "close"],
         request,
-        undefined,
-        { kind: "prepared", idempotencyKey },
+        idempotencyKey,
       ),
     ),
     "month close",
+  );
+}
+
+/**
+ * The Assets sheet of a business year (Plan 113 phase 2): each fixed asset
+ * with its write-off in the year, and the purchases that no asset names.
+ * A year is its first month on the calendar of the business year (`2026-04`).
+ */
+export async function readBooksAssets(
+  organisationId: string,
+  year: string,
+  signal: AbortSignal,
+): Promise<BooksAssetsView> {
+  return valid(
+    parseBooksAssetsView(
+      await controlRead(
+        booksPath(organisationId, "years", year, "assets"),
+        signal,
+      ),
+    ),
+    "assets",
+  );
+}
+
+/** The answer of a change of one fixed asset: the asset as the books keep it. */
+async function postAssetChange(
+  organisationId: string,
+  path: readonly string[],
+  body: object,
+  idempotencyKey: string,
+): Promise<LedgerFixedAsset> {
+  return valid(
+    parseLedgerFixedAsset(
+      await postBooks(organisationId, path, body, idempotencyKey),
+    ),
+    "asset",
+  );
+}
+
+/** Adds a fixed asset with the write-off rule that the person chose. */
+export function addBooksAsset(
+  organisationId: string,
+  request: BooksAssetRequest,
+  idempotencyKey: string,
+): Promise<LedgerFixedAsset> {
+  return postAssetChange(organisationId, ["assets"], request, idempotencyKey);
+}
+
+/** Takes an asset out of use on a date: the rest of its value is a loss. */
+export function retireBooksAsset(
+  organisationId: string,
+  assetId: string,
+  date: string,
+  idempotencyKey: string,
+): Promise<LedgerFixedAsset> {
+  return postAssetChange(
+    organisationId,
+    ["assets", assetId, "retire"],
+    { date },
+    idempotencyKey,
+  );
+}
+
+/**
+ * Posts the write-off of a business year that has ended, each asset at its
+ * limit. An asset of the year is its own key, so a second post writes nothing.
+ */
+export async function postYearWriteOff(
+  organisationId: string,
+  year: string,
+  idempotencyKey: string,
+): Promise<BooksWriteOffResult> {
+  return valid(
+    parseBooksWriteOffResult(
+      await postBooks(
+        organisationId,
+        ["years", year, "write-off"],
+        {},
+        idempotencyKey,
+      ),
+    ),
+    "write-off",
+  );
+}
+
+/** The Year sheet: the business year, its statements and its checks. */
+export async function readBooksYear(
+  organisationId: string,
+  year: string,
+  signal: AbortSignal,
+): Promise<BooksYearView> {
+  return valid(
+    parseBooksYearView(
+      await controlRead(booksPath(organisationId, "years", year), signal),
+    ),
+    "year",
+  );
+}
+
+/**
+ * The year close, with the two figures of the statements that the person
+ * saw and the items that the person accepts. The answer is the closed year.
+ */
+export async function closeBooksYear(
+  organisationId: string,
+  year: string,
+  request: BooksYearCloseRequest,
+  idempotencyKey: string,
+): Promise<BooksYearView> {
+  return valid(
+    parseBooksYearView(
+      await postBooks(
+        organisationId,
+        ["years", year, "close"],
+        request,
+        idempotencyKey,
+      ),
+    ),
+    "year",
+  );
+}
+
+/** The next dates of the tax choices and the returns, the next one first. */
+export async function readTaxDates(
+  organisationId: string,
+  signal: AbortSignal,
+): Promise<BooksTaxDatesView> {
+  return valid(
+    parseBooksTaxDatesView(
+      await controlRead(booksPath(organisationId, "dates"), signal),
+    ),
+    "dates",
   );
 }

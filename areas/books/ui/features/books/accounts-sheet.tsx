@@ -28,6 +28,7 @@ import {
 } from "./books-format";
 import { FixedEntries } from "./fixed-entries";
 import { readAccountLedger } from "./requests";
+import { amountColumn } from "./sheet-columns";
 
 /*
  * The Accounts sheet of the Books workbook: the trial balance of the month
@@ -53,36 +54,6 @@ function trackSelection(
         row: Number(cell.dataset.sheetRow),
         column: cell.dataset.sheetCol ?? "",
       });
-  };
-}
-
-/**
- * A column of amounts. An empty cell has no amount; a zero shows only in a
- * balance column.
- */
-function amountColumn<Row>(
-  view: SetUpBooks,
-  id: string,
-  label: string,
-  amount: (row: Row) => number | null,
-  balance = false,
-): CrmColumn<Row> {
-  return {
-    id,
-    label,
-    width: 140,
-    kind: "display",
-    align: "end",
-    render: (row, index) => {
-      const value = amount(row);
-      return readonlySheetCell(
-        index,
-        id,
-        label,
-        value === null || (value === 0 && !balance) ? "" : money(view, value),
-        "end",
-      );
-    },
   };
 }
 

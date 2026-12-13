@@ -35,6 +35,7 @@ export const BOOKS_YEAR_CHECKS = [
   "tax_categories",
   "loss_carry_forward",
 ] as const;
+export type BooksYearCheck = (typeof BOOKS_YEAR_CHECKS)[number];
 
 /**
  * One item of a check. `key` names it inside its check: an account, an

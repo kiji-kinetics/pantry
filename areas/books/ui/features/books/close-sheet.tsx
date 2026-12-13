@@ -231,11 +231,12 @@ export function CloseSheet(
 
 type CloseText = (typeof BOOKS_MESSAGES)["en"]["close"];
 
-function CheckRow(
+/** One check of a close, of a month or of a year: its mark, words and control. */
+export function CheckRow(
   props: Readonly<{
     state: BooksMonthCloseCheck["state"];
     title: string;
-    detail: string;
+    detail: React.ReactNode;
     side: React.ReactNode;
   }>,
 ): React.ReactNode {

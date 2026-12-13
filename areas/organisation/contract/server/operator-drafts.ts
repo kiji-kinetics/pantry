@@ -2,10 +2,12 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { ShopHoursChange } from "@kiji-kinetics/control-api";
 import type {
+  BooksAssetDraft,
   BooksFixedEntryDraft,
   BooksOfficeRuleDraft,
   BooksPayoutsDraft,
   BooksReceiptLimitDraft,
+  BooksYearCloseDraft,
   LedgerEntryReverseDraft,
 } from "@kiji-kinetics/area-books-contract/server/books-entries";
 import type {
@@ -111,7 +113,11 @@ export type OperatorDraftCommand =
   /** The post of the payouts of a month (Plan 110 phase 3). */
   | Readonly<{ family: "books_payouts_post"; payouts: BooksPayoutsDraft }>
   /** A new fixed entry of the books: rent, a loan (Plan 110 phase 6). */
-  | Readonly<{ family: "books_fixed_entry"; entry: BooksFixedEntryDraft }>;
+  | Readonly<{ family: "books_fixed_entry"; entry: BooksFixedEntryDraft }>
+  /** A new fixed asset of the books with its write-off rule (Plan 113). */
+  | Readonly<{ family: "books_asset"; asset: BooksAssetDraft }>
+  /** The close of a business year of the books (Plan 113). */
+  | Readonly<{ family: "books_year_close"; close: BooksYearCloseDraft }>;
 
 /**
  * The draft is work of the day, so an operator confirms it. Each other draft

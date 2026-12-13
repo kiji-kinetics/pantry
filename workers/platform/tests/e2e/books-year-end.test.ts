@@ -31,6 +31,7 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/assets";
 import { parseBooksMonthCloseResult } from "@kiji-kinetics/area-books-contract/ui/month-close";
 import {
+  booksYearCheckKey,
   parseBooksYearList,
   parseBooksYearView,
 } from "@kiji-kinetics/area-books-contract/ui/year-end";
@@ -389,8 +390,13 @@ it(
       ).toBe("closed");
     }
 
+    // One item is left for the admin: the bank balance has no proof in
+    // the close of the last month, so the admin compares it with the bank.
     const ready = await yearView(fixture, admin, year);
-    expect(ready.checks).toEqual([]);
+    expect(ready.checks.map(booksYearCheckKey)).toEqual([
+      "unproved_balances:ordinary_deposits",
+    ]);
+    const accepted = ready.checks.map(booksYearCheckKey);
     const amount = (
       lines: typeof ready.statements.balanceSheet,
       code: string,
@@ -418,7 +424,7 @@ it(
     const stale = await books(fixture, admin, "POST", `/years/${year}/close`, {
       netIncome: ready.statements.netIncome + 1,
       totalAssets: ready.statements.totalAssets,
-      accepted: [],
+      accepted,
     });
     expect(stale.status).toBe(409);
     expect(stale.body).toMatchObject({
@@ -429,14 +435,14 @@ it(
         await books(fixture, operator, "POST", `/years/${year}/close`, {
           netIncome: ready.statements.netIncome,
           totalAssets: ready.statements.totalAssets,
-          accepted: [],
+          accepted,
         })
       ).status,
     ).toBe(404);
     const closed = await books(fixture, admin, "POST", `/years/${year}/close`, {
       netIncome: ready.statements.netIncome,
       totalAssets: ready.statements.totalAssets,
-      accepted: [],
+      accepted,
     });
     expect(closed.status, JSON.stringify(closed.body)).toBe(200);
     const closedView = parseBooksYearView(closed.body);

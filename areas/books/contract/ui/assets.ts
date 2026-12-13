@@ -20,7 +20,9 @@ import {
   ledgerDepreciationRows,
   ledgerDepreciationTermsOf,
   ledgerMonthSchema,
+  ledgerBusinessYear,
   type AddLedgerFixedAsset,
+  type LedgerBooks,
   type LedgerBooksForm,
   type LedgerBusinessYear,
 } from "@kiji-kinetics/ledger-contracts";
@@ -47,7 +49,7 @@ export const BOOKS_ASSET_RULES = [
 export type BooksAssetRule = (typeof BOOKS_ASSET_RULES)[number];
 
 /** Founding and opening costs: deferred assets, not a class of the life table. */
-const BOOKS_DEFERRED_CLASSES = [
+export const BOOKS_DEFERRED_CLASSES = [
   {
     code: "deferred_founding",
     nameJa: "創立費",
@@ -112,7 +114,7 @@ export const BOOKS_ASSET_ACCOUNTS = [
  * stays an expense of the year. `firstYear` is the write-off of the year of
  * first use, the yen effect of the choice.
  */
-type BooksAssetOption = Readonly<{
+export type BooksAssetOption = Readonly<{
   rule: BooksAssetRule;
   firstYear: number;
   lifeYears: number | null;
@@ -149,6 +151,21 @@ function ruleValue(key: string, facts: AssetFacts): number | undefined {
   return row !== undefined && row.forms.includes(facts.form)
     ? row.value
     : undefined;
+}
+
+/**
+ * The business year of the first use of an asset in the books: the year of
+ * that day, or the first year of the books for an asset from before them.
+ */
+export function booksAssetUseYear(
+  books: Pick<LedgerBooks, "businessYearStartMonth" | "firstMonth">,
+  inUseOn: string,
+): LedgerBusinessYear {
+  const month = inUseOn.slice(0, 7);
+  return ledgerBusinessYear(
+    books,
+    month < books.firstMonth ? books.firstMonth : month,
+  );
 }
 
 /**

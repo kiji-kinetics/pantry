@@ -55,6 +55,7 @@ const DEFENCE_FUNDING_ACT = "505AC0000000069";
 const CONSUMPTION_TAX_ACT = "363AC0000000108";
 const CONSUMPTION_TAX_ORDER = "363CO0000000360";
 const LOCAL_TAX_ACT = "325AC0000000226";
+const GENERAL_TAX_ACT = "337AC0000000066";
 const USEFUL_LIFE_ORDER = "340M50000040015";
 const SPECIAL_BUSINESS_TAX_ACT = "431AC0000000004";
 
@@ -383,9 +384,14 @@ const entertainmentAndPay: readonly TaxRule[] = [
     value: 3,
     unit: "months",
     dateOf: "business_year_start",
+    note: "A rise outside this window: the part above the pay before it, for each month after it, is not deductible (the answer of the tax agency below).",
     sources: [
       law("法人税法施行令 第69条第1項第1号イ", CORPORATE_TAX_ORDER),
       answer("5211", "hojin"),
+      page(
+        "国税庁 質疑応答事例 法人税 定期給与の額を改定した場合の損金不算入額（定期同額給与）",
+        "https://www.nta.go.jp/law/shitsugi/hojin/11/03.htm",
+      ),
     ],
   }),
   rule({
@@ -615,6 +621,51 @@ const consumptionTax: readonly TaxRule[] = [
       law("地方税法 第72条の83", LOCAL_TAX_ACT),
       answer("6303", "shohi"),
     ],
+  }),
+  rule({
+    key: "consumption.credit.full_credit_sales_limit",
+    nameEn:
+      "Taxable sales of a year at or under which the whole input tax counts",
+    nameJa: "仕入税額の全額控除ができる課税売上高（5億円以下）",
+    value: 500_000_000,
+    unit: "yen",
+    forms: BOTH,
+    dateOf: "tax_period_start",
+    note: "With a taxable sales ratio of 95% or more. A period under 12 months: the sales × 12 / its months.",
+    sources: [law("消費税法 第30条第2項, 第6項", CONSUMPTION_TAX_ACT)],
+  }),
+  rule({
+    key: "consumption.credit.full_credit_ratio_percent",
+    nameEn: "Taxable sales ratio at or above which the whole input tax counts",
+    nameJa: "仕入税額の全額控除ができる課税売上割合（95％以上）",
+    value: 95,
+    unit: "percent",
+    forms: BOTH,
+    dateOf: "tax_period_start",
+    note: "Under this ratio the input tax is split between taxable and other sales.",
+    sources: [law("消費税法 第30条第2項", CONSUMPTION_TAX_ACT)],
+  }),
+  rule({
+    key: "national_tax.base_rounding_unit",
+    nameEn: "Unit under which a tax base of a national tax is dropped",
+    nameJa: "国税の課税標準の端数計算（千円未満切捨て）",
+    value: 1000,
+    unit: "yen",
+    forms: BOTH,
+    dateOf: "event",
+    validFrom: "2019-10-01",
+    sources: [law("国税通則法 第118条第1項", GENERAL_TAX_ACT)],
+  }),
+  rule({
+    key: "national_tax.amount_rounding_unit",
+    nameEn: "Unit under which the amount of a national tax is dropped",
+    nameJa: "国税の確定金額の端数計算（百円未満切捨て）",
+    value: 100,
+    unit: "yen",
+    forms: BOTH,
+    dateOf: "event",
+    validFrom: "2019-10-01",
+    sources: [law("国税通則法 第119条第1項", GENERAL_TAX_ACT)],
   }),
   rule({
     key: "consumption.exempt.base_period_sales_limit",

@@ -18,10 +18,12 @@ import {
 
 export { previewCode };
 import type {
+  BooksAssetDraft,
   BooksFixedEntryDraft,
   BooksOfficeRuleDraft,
   BooksPayoutsDraft,
   BooksReceiptLimitDraft,
+  BooksYearCloseDraft,
   LedgerEntryReverseDraft,
 } from "@kiji-kinetics/area-books-contract/server/books-entries";
 import type { OfferPriceAllowanceCommand } from "@kiji-kinetics/area-commerce-contract/server/offer-price-allowance";
@@ -82,6 +84,8 @@ export function presentConfigurationCommand(
     return presentPayoutsPost(draft.payouts);
   if (draft.family === "books_fixed_entry")
     return presentFixedEntry(draft.entry);
+  if (draft.family === "books_asset") return presentAsset(draft.asset);
+  if (draft.family === "books_year_close") return presentYearClose(draft.close);
   return draft.family === "offer_price_allowance"
     ? presentOfferPriceAllowance(draft.allowance)
     : presentAgentOperation(draft.operation);
@@ -211,6 +215,63 @@ function presentFixedEntry(
     actionLabel: "Add the fixed entry",
     consequence:
       "The books keep the contract. Each month that has ended, Post the fixed entries on the Books page posts its entry one time. Nothing posts now.",
+    portalSection: "overview",
+  };
+}
+
+/** The write-off rules of an asset in words, with the term of the law. */
+const ASSET_RULE_WORDS: Readonly<
+  Record<BooksAssetDraft["choices"][number]["rule"], string>
+> = {
+  expense: "an expense of the year, with no asset (消耗品費)",
+  small_company: "the whole cost in the year of first use (少額減価償却資産)",
+  three_year: "three equal years (一括償却資産)",
+  declining_balance: "the declining balance (定率法)",
+  straight_line: "the straight line (定額法)",
+  deferred: "a deferred asset, any amount in any year (繰延資産)",
+};
+
+/** A new fixed asset with its write-off rule (Plan 113). */
+function presentAsset(
+  asset: BooksAssetDraft,
+): ConfigurationCommandPresentation {
+  const { request } = asset;
+  const yen = (amount: number) => moneyText(amount, "JPY");
+  const others = asset.choices.filter((each) => each.rule !== request.rule);
+  const allowed =
+    others.length === 0
+      ? ""
+      : ` The law also allows: ${others
+          .map(
+            (each) =>
+              `${ASSET_RULE_WORDS[each.rule]}, ${yen(each.firstYear)} in that year`,
+          )
+          .join("; ")}.`;
+  return {
+    summary:
+      `Add "${request.name}" to the fixed assets of the books: ${asset.className}, cost ${yen(request.cost)}, in use from ${request.inUseOn}. ` +
+      `Write-off: ${ASSET_RULE_WORDS[request.rule]}, ${yen(asset.firstYear)} in the business year ${asset.year}.${allowed}`,
+    actionLabel: "Add the asset",
+    consequence:
+      "The books keep the asset with this rule. The close of the last month of each business year posts its write-off one time. Nothing posts now, except one entry that moves the cost when the purchase is on another account.",
+    portalSection: "overview",
+  };
+}
+
+/** The close of a business year with the figures that the agent read (Plan 113). */
+function presentYearClose(
+  close: BooksYearCloseDraft,
+): ConfigurationCommandPresentation {
+  const yen = (amount: number) => moneyText(amount, "JPY");
+  const accepted =
+    close.accepted.length === 0
+      ? "No item of a check waits."
+      : `You accept ${close.accepted.length} item${close.accepted.length === 1 ? "" : "s"} of the checks: ${close.accepted.join(", ")}.`;
+  return {
+    summary: `Close the business year ${close.year}, which ended with ${close.lastMonth}: net income ${yen(close.netIncome)}, total assets ${yen(close.totalAssets)}. ${accepted}`,
+    actionLabel: "Close the year",
+    consequence:
+      "The year closes with these figures as its proof, and it takes no new entry and no write-off after that. If the books changed after this card, nothing closes: ask again. Pantry files no return; the shop files its own.",
     portalSection: "overview",
   };
 }

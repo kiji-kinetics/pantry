@@ -151,6 +151,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Close a month of the books": "帳簿の月を締める",
   "Close a month of the books that has ended, as on the Close sheet of the Books page, when each check of the close passes: the opening entry, a close of each day, no row that waits, the drawer and the count of the safe. The close posts the entries of the month close, and a closed month never opens again. When a check fails, nothing changes. Only for an admin or the owner.":
     "「帳簿」のページの「月締め」のシートと同じように、終わった月の帳簿を締めます。締めのすべての確認が通ったときだけです。開始仕訳、各日の閉店処理、確認待ちの行がないこと、レジと金庫の現金の数です。締めで月締めの仕訳を記帳し、締めた月は二度と開きません。確認が1つでも通らないときは、何も変わりません。管理者またはオーナーだけが使えます。",
+  "Propose the close of a business year": "事業年度の締めを提案する",
+  "Propose the close of a business year of the books that has ended, as on the Year sheet of the Books page, with the net income and the total assets of its statements. An admin or the owner confirms it on a card. The year closes only when each month is closed, no row waits, and the person accepted each item of its checks. Pantry files no return.":
+    "「帳簿」のページの「決算」のシートと同じように、終わった事業年度の帳簿の締めを、決算書の当期純利益と資産合計とともに提案します。管理者またはオーナーがカードで確定します。すべての月が締まっていて、確認待ちの行がなく、確認の各項目を本人が了承したときだけ、年度が締まります。Pantry は申告書を提出しません。",
   "Read the shop's day": "ショップの1日を読む",
   "Read the day of the shop that is open now, as on the Close the day sheet: the sales by channel and tax rate, the refunds, the payments, the cash that the drawer should hold, and the close when the shop closed the day. Only for an operator, an admin or the owner.":
     "「閉店処理」のシートと同じように、いま開いているショップの1日を読みます。チャネルと税率ごとの売上、返金、支払い方法、レジにあるはずの現金、そしてショップがその日を閉めたときはその閉店処理です。オペレーター、管理者、オーナーだけが使えます。",

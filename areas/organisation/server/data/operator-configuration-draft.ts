@@ -34,10 +34,12 @@ import {
 import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import {
   booksEntries,
+  parseBooksAssetDraft,
   parseBooksOfficeRuleDraft,
   parseBooksPayoutsDraft,
   parseBooksFixedEntryDraft,
   parseBooksReceiptLimitDraft,
+  parseBooksYearCloseDraft,
   parseLedgerEntryReverseDraft,
   type LedgerEntryReverseDraft,
 } from "@kiji-kinetics/area-books-contract/server/books-entries";
@@ -593,22 +595,23 @@ async function applyClaimedDraft(
       boundary,
     );
   }
-  if (stored.command.family === "books_receipt_limit") {
-    const set = await booksEntries.use().setReceiptPostLimit({
+  if (isBooksCard(stored.command)) {
+    const books = await applyBooksCard(
       env,
-      db: execution.value.database,
+      execution.value.database,
       organisationId,
-      receiptPostLimit: stored.command.change.receiptPostLimit,
-    });
+      stored,
+      stored.command,
+    );
     return settleClaimedChange(
       execution.value,
       organisationId,
       stored,
-      set.ok
+      books.applied.ok
         ? { ok: true, value: true }
         : {
             ok: false,
-            error: { code: "operator_draft_invalid", field: "change" },
+            error: { code: "operator_draft_invalid", field: books.field },
           },
       now,
       scope,
@@ -623,77 +626,6 @@ async function applyClaimedDraft(
       stored,
       stored.command.close,
       actorRole,
-      now,
-      scope,
-      boundary,
-    );
-  }
-  if (stored.command.family === "books_payouts_post") {
-    const posted = await booksEntries.use().postPayouts({
-      env,
-      db: execution.value.database,
-      organisationId,
-      userId: stored.actorUserId,
-      month: stored.command.payouts.month,
-    });
-    return settleClaimedChange(
-      execution.value,
-      organisationId,
-      stored,
-      posted.ok
-        ? { ok: true, value: true }
-        : {
-            ok: false,
-            error: { code: "operator_draft_invalid", field: "payouts" },
-          },
-      now,
-      scope,
-      boundary,
-    );
-  }
-  if (stored.command.family === "books_fixed_entry") {
-    const added = await booksEntries.use().addFixedEntry({
-      env,
-      db: execution.value.database,
-      organisationId,
-      userId: stored.actorUserId,
-      requestKey: `card:${stored.draftId}`,
-      request: stored.command.entry,
-    });
-    return settleClaimedChange(
-      execution.value,
-      organisationId,
-      stored,
-      added.ok
-        ? { ok: true, value: true }
-        : {
-            ok: false,
-            error: { code: "operator_draft_invalid", field: "entry" },
-          },
-      now,
-      scope,
-      boundary,
-    );
-  }
-  if (stored.command.family === "books_office_rule") {
-    const { revision: _revision, ...request } = stored.command.change;
-    const adopted = await booksEntries.use().adoptOfficeRule({
-      env,
-      db: execution.value.database,
-      organisationId,
-      userId: stored.actorUserId,
-      request,
-    });
-    return settleClaimedChange(
-      execution.value,
-      organisationId,
-      stored,
-      adopted.ok
-        ? { ok: true, value: true }
-        : {
-            ok: false,
-            error: { code: "operator_draft_invalid", field: "change" },
-          },
       now,
       scope,
       boundary,
@@ -1325,6 +1257,101 @@ async function applyClaimedShopHours(
 }
 
 /**
+ * The cards of the books that change them through one call of the port
+ * `booksEntries` (Plan 110, Plan 113). The reversal of an entry has its own
+ * refusal, so it is not one of them.
+ */
+const BOOKS_CARD_FAMILIES = [
+  "books_receipt_limit",
+  "books_office_rule",
+  "books_payouts_post",
+  "books_fixed_entry",
+  "books_asset",
+  "books_year_close",
+] as const;
+type BooksCardCommand = Extract<
+  OperatorDraftCommand,
+  { family: (typeof BOOKS_CARD_FAMILIES)[number] }
+>;
+
+function isBooksCard(
+  command: OperatorDraftCommand,
+): command is BooksCardCommand {
+  return BOOKS_CARD_FAMILIES.some((family) => family === command.family);
+}
+
+/**
+ * Applies the change of a card of the books as the Books page does it for
+ * the person who asked. `field` is the part of the draft that a refusal
+ * names. A card that adds a record is its key (`card:<draft id>`): a repeat
+ * of the confirmation answers the same record.
+ */
+async function applyBooksCard(
+  env: Env,
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  stored: OperatorConfigurationDraft,
+  command: BooksCardCommand,
+): Promise<Readonly<{ field: string; applied: Result<true, string> }>> {
+  const books = booksEntries.use();
+  const shop = { env, db, organisationId };
+  const person = { ...shop, userId: stored.actorUserId };
+  const requestKey = `card:${stored.draftId}`;
+  switch (command.family) {
+    case "books_receipt_limit":
+      return {
+        field: "change",
+        applied: await books.setReceiptPostLimit({
+          ...shop,
+          receiptPostLimit: command.change.receiptPostLimit,
+        }),
+      };
+    case "books_office_rule": {
+      const { revision: _revision, ...request } = command.change;
+      return {
+        field: "change",
+        applied: await books.adoptOfficeRule({ ...person, request }),
+      };
+    }
+    case "books_payouts_post":
+      return {
+        field: "payouts",
+        applied: await books.postPayouts({
+          ...person,
+          month: command.payouts.month,
+        }),
+      };
+    case "books_fixed_entry":
+      return {
+        field: "entry",
+        applied: await books.addFixedEntry({
+          ...person,
+          requestKey,
+          request: command.entry,
+        }),
+      };
+    case "books_asset":
+      return {
+        field: "asset",
+        applied: await books.addAsset({
+          ...person,
+          requestKey,
+          request: command.asset.request,
+        }),
+      };
+    case "books_year_close": {
+      // The figures of the card are the proof: books that changed since
+      // the card refuse the close, and the card settles with no change.
+      const { year, lastMonth: _lastMonth, ...request } = command.close;
+      return {
+        field: "close",
+        applied: await books.closeYear({ ...person, year, request }),
+      };
+    }
+  }
+}
+
+/**
  * Reverses one ledger entry that the chat agent proposed and, with a
  * correction, posts the corrected entry (Plan 110). An admin or the owner
  * confirms, as on the Books page; the entries name the person who asked as
@@ -1511,15 +1538,18 @@ function draftMutationScope(
                     ? "books.entry.reverse"
                     : stored.command.family === "books_receipt_limit" ||
                         stored.command.family === "books_office_rule" ||
-                        stored.command.family === "books_fixed_entry"
+                        stored.command.family === "books_fixed_entry" ||
+                        stored.command.family === "books_asset"
                       ? "books.settings.change"
                       : stored.command.family === "books_payouts_post"
                         ? "books.payouts.post"
-                        : stored.command.family === "shop_day_close"
-                          ? "kitchen.shop_day.close"
-                          : stored.command.family === "offer_price_allowance"
-                            ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
-                            : `agent.operations.${stored.command.operation.kind}`,
+                        : stored.command.family === "books_year_close"
+                          ? "books.year.close"
+                          : stored.command.family === "shop_day_close"
+                            ? "kitchen.shop_day.close"
+                            : stored.command.family === "offer_price_allowance"
+                              ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
+                              : `agent.operations.${stored.command.operation.kind}`,
   };
 }
 
@@ -1783,6 +1813,24 @@ function parseDraftCommand(
             error: { code: "operator_draft_invalid", field: "entry" },
           }
         : { ok: true, value: { family: "books_fixed_entry", entry } };
+    }
+    if (body.family === "books_asset") {
+      const asset = parseBooksAssetDraft(body.asset);
+      return asset === null
+        ? {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "asset" },
+          }
+        : { ok: true, value: { family: "books_asset", asset } };
+    }
+    if (body.family === "books_year_close") {
+      const close = parseBooksYearCloseDraft(body.close);
+      return close === null
+        ? {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "close" },
+          }
+        : { ok: true, value: { family: "books_year_close", close } };
     }
     if (body.family === "books_office_rule") {
       const change = parseBooksOfficeRuleDraft(body.change);

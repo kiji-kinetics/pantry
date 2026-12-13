@@ -24,6 +24,13 @@ import type {
 } from "@kiji-kinetics/area-books-contract/ui/month-close";
 
 import { NOT_SAVED, isRead, type DemoAnswer, type DemoArea } from "./answers";
+import {
+  demoAssetPurchases,
+  demoAssets,
+  demoTaxDates,
+  demoYear,
+  type DemoYearBooks,
+} from "./books-year";
 import { SUPPLIERS, supplierName } from "./catalogue";
 import { DEMO_LOCALE, demoText } from "./language";
 import { DEMO_PERSON } from "./shop";
@@ -35,8 +42,9 @@ import { DEMO_PERSON } from "./shop";
  * and by card, and each month the rent, the flour and the wages. One wrong
  * rent was reversed and posted again. Each rent and each flour purchase has
  * its bill in the Documents sheet. Two rows wait in the month of today: a
- * receipt photo and a bill, each with its picture. A change is refused, as
- * each change of the demo is.
+ * receipt photo and a bill, each with its picture. The shop bought its
+ * machines in these months: the Assets sheet and the Year sheet are in
+ * `books-year.ts`. A change is refused, as each change of the demo is.
  */
 
 /** The words that the demo person and the demo's papers wrote. */
@@ -175,6 +183,12 @@ type Line = readonly [
   sub?: string,
 ];
 
+/** The day of `now` on the clock of the tab, as `YYYY-MM-DD`. */
+function dayOf(now: number): string {
+  const date = new Date(now);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 function monthOf(now: number, back: number): string {
   const date = new Date(now);
   const shifted = new Date(date.getFullYear(), date.getMonth() - back, 1);
@@ -240,8 +254,7 @@ function demoEntries(now: number): LedgerEntry[] {
     });
     return entryId;
   };
-  const today = new Date(now);
-  const todayText = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const todayText = dayOf(now);
   const first = monthOf(now, 3);
   add(`${first}-01`, "開始残高", "opening:opening", [
     ["ordinary_deposits", "debit", 2_400_000],
@@ -307,6 +320,13 @@ function demoEntries(now: number): LedgerEntry[] {
         ["ordinary_deposits", "credit", 420_000],
       ]);
   }
+  // The machines of the shop, paid from the bank (`books-year.ts`). They come
+  // last, so the ids of the entries above stay as they were.
+  for (const purchase of demoAssetPurchases(first, todayText))
+    add(purchase.bookDate, purchase.memo, `manual:${purchase.sourceId}`, [
+      [purchase.accountCode, "debit", purchase.amount],
+      ["ordinary_deposits", "credit", purchase.amount],
+    ]);
   const namedBy = (field: "reversesEntryId" | "replacesEntryId") =>
     new Map(
       entries.flatMap((entry) => {
@@ -556,8 +576,7 @@ function demoWaiting(now: number): Readonly<{
   drafts: LedgerDraft[];
   documents: DemoDocument[];
 }> {
-  const today = new Date(now);
-  const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const date = dayOf(now);
   const person = { kind: "person", id: DEMO_PERSON.userId } as const;
   const documentOf = (
     number: number,
@@ -709,7 +728,27 @@ function answer(body: object): DemoAnswer {
   return { status: 200, body };
 }
 
+/** The books of the demo: a company whose business year starts in April. */
+function demoBooks(now: number, openingEntryId: string): SetUpBooks["books"] {
+  return {
+    booksId: BOOKS_ID,
+    form: "company",
+    businessYearStartMonth: 4,
+    firstMonth: monthOf(now, 3),
+    currency: "JPY",
+    taxMethod: "standard",
+    pack: "jp",
+    packVersion: 1,
+    retainedEarningsAccountCode: "retained_earnings",
+    openingEntryId,
+    setUpAt: `${monthOf(now, 3)}-01T09:00:00.000Z`,
+  };
+}
+
+type SetUpBooks = Extract<BooksView, { state: "set_up" }>;
+
 const MONTH = /^\/books\/months\/([0-9]{4}-[0-9]{2})$/u;
+const YEAR = /^\/books\/years\/([0-9]{4}-[0-9]{2})(\/assets)?$/u;
 const CLOSE = /^\/books\/months\/([0-9]{4}-[0-9]{2})\/close$/u;
 const DOCUMENT = /^\/books\/documents\/(doc_[0-9a-f]{32})(\/file)?$/u;
 const LEDGER =
@@ -721,25 +760,14 @@ export const booksArea: DemoArea = (request) => {
   if (!isRead(request)) return NOT_SAVED;
   const now = Date.now();
   const { entries, bills } = withBills(demoEntries(now));
+  const books = demoBooks(now, entries[0]!.entryId);
   if (request.path === "/books") {
     const months = [...new Set(entries.map((entry) => entry.period))]
       .sort()
       .reverse();
     const view: BooksView = {
       state: "set_up",
-      books: {
-        booksId: BOOKS_ID,
-        form: "company",
-        businessYearStartMonth: 4,
-        firstMonth: monthOf(now, 3),
-        currency: "JPY",
-        taxMethod: "standard",
-        pack: "jp",
-        packVersion: 1,
-        retainedEarningsAccountCode: "retained_earnings",
-        openingEntryId: entries[0]!.entryId,
-        setUpAt: `${monthOf(now, 3)}-01T09:00:00.000Z`,
-      },
+      books,
       accounts: [...ACCOUNTS],
       taxCategories: [...TAX_CATEGORIES],
       invoiceStates: [],
@@ -758,6 +786,23 @@ export const booksArea: DemoArea = (request) => {
   if (request.path === "/books/fixed-entries")
     return answer({ fixedEntries: demoFixedEntries(now) });
   const waiting = demoWaiting(now);
+  const yearEnd: DemoYearBooks = {
+    books,
+    accounts: ACCOUNTS,
+    entries,
+    balances: (each) => trialBalance(entries, each).rows,
+    firstOpenMonth: monthOf(now, 1),
+    waitingDrafts: waiting.drafts.length,
+    today: dayOf(now),
+  };
+  if (request.path === "/books/dates") return answer(demoTaxDates(yearEnd));
+  const year = YEAR.exec(request.path);
+  if (year !== null)
+    return answer(
+      year[2] === undefined
+        ? demoYear(yearEnd, year[1]!)
+        : demoAssets(yearEnd, year[1]!),
+    );
   const month = MONTH.exec(request.path);
   if (month !== null)
     return answer({

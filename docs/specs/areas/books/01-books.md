@@ -42,8 +42,10 @@ This spec links to it and does not repeat it.
 
 ### The binding
 
-Books owns one regional D1 table, `books_binding`: one row for each Organisation with
-books (`server/data/books-binding.ts`).
+Books owns two regional D1 tables. `books_year_facts` holds the facts of a business year
+that a person types for the tax returns, as JSON (`server/data/year-facts.ts`; see "The year
+end"). `books_binding` has one row for each Organisation with books
+(`server/data/books-binding.ts`).
 
 | Column                                               | Meaning                                                                                                                       |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -673,6 +675,9 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
 | `books_payouts_post`        | proposal | `books.payouts.post`    | Admin and owner | Stages the post of the payouts of a month on a card                                                                                                                                                                                  |
 | `books_fixed_entry_propose` | proposal | `books.settings.change` | Admin and owner | Stages a new fixed entry (rent, insurance, a subscription, or a loan with its schedule CSV) on a card                                                                                                                                |
 | `books_month_close`         | receipt  | `books.month.close`     | Admin and owner | Closes a month with the person's count of the safe when its checks pass; else answers the checks that fail and changes nothing. The answer has no amount                                                                             |
+| `books_year_read`           | read     | `books.ledger.read`     | Admin and owner | The business years; the statements, the checks and the rules of one year; the assets; the list of dates                                                                                                                              |
+| `books_asset_propose`       | proposal | `books.settings.change` | Admin and owner | Stages a fixed asset on a card; refuses a write-off rule that the law does not allow, with the allowed ones                                                                                                                          |
+| `books_year_close`          | proposal | `books.year.close`      | Admin and owner | Stages the year close on a card with the figures that it read; refuses a blocking or an open item                                                                                                                                    |
 
 - `ledger_entry_reverse`, `ledger_receipt_limit_set`, `ledger_office_rule_adopt`,
   `books_payouts_post` and `books_fixed_entry_propose` are direct only: a Code Mode script cannot call them. An admin or the owner confirms the card. The confirmed card
@@ -738,6 +743,9 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
 | `GET /years/:year/assets`                                       | Admin    | The Assets sheet of a business year                     |
 | `POST /assets` (keyed), `POST /assets/:id/retire`               | Admin    | A new fixed asset; the end of the use of one            |
 | `POST /years/:year/write-off`, `POST /years/:year/close`        | Admin    | The write-off of a year; the year close                 |
+| `GET /dates`                                                    | Admin    | The list of dates: the next choices and returns         |
+| `GET /years/:year/facts`, `POST /years/:year/facts`             | Admin    | The facts of a year that a person types for the returns |
+| `GET /years/:year/returns/consumption`                          | Admin    | The consumption tax return of a year, calculated        |
 | `POST /drafts/:id/confirm`, `/drafts/:id/dismiss`               | Admin    | A row that waits, posted or set aside                   |
 | `GET /documents`, `/documents/:id`, `/documents/:id/file`       | Admin    | The search, the facts and the file of a document        |
 | `GET /archive`, `POST /archive/release`                         | Owner    | The archive and the owner's answer                      |
@@ -838,6 +846,55 @@ gives it the tax rules as data and runs the checks.
   saw and the keys of the accepted items. The server runs the checks again and sends each
   check to the engine as `ok` or `todo`; the engine refuses a close with an open month, a
   draft that waits, an open check or a figure that differs. The year keeps the proof.
+- **The checks** (`server/year-checks.ts`), in this order. A check that finds nothing gives
+  no item. No check exists only to raise a shop's tax.
+  - `months_open`, `drafts_waiting`: steps of the close; blocking.
+  - `write_off_unposted`: an asset with a limit and no entry of the year. The shop may post
+    less than the limit, so the person can accept it.
+  - `zero_accounts`: a balance on 仮払金 or 現金過不足 at the year end; blocking.
+  - `asset_limits`: a purchase of ¥100,000 or more on 消耗品費 or 雑費 that no asset names.
+    Under the small-company limit the cost can stay an expense, but only an asset on the
+    list gets that rule in the return.
+  - `director_pay`: the pay of a month after the window of the year start differs from the
+    regular pay. A rise gives the part that is not deductible.
+  - `entertainment`: the costs of the year pass ¥8,000,000 × the months of the year / 12.
+  - `unproved_balances`: the bank balance is not in the proof of the last month's close; a
+    loan balance differs from its repayment schedule.
+  - `tax_categories`: a purchase category on a revenue account, a sales category on an
+    expense account, a taxable category on a liability or an equity account, or a taxable
+    purchase on an expense account that the chart keeps outside the tax, such as wages.
+  - `loss_carry_forward`: the losses of the closed years that the law still carries.
+    A check shows at most 50 items. A company gets each check; a sole proprietor gets none
+    of director pay, entertainment and the loss.
+- **The list of dates** (`contract/ui/tax-dates.ts`, `GET /dates`): the next dates of the
+  choices that change tax and of the returns, from today on the clock of the books, each
+  with its row of the rule table: the blue return application of the first year, the
+  window and the notice of director pay, the choice of the consumption tax method with its
+  yen effect in the books of this year, the returns of the year that ended, the two
+  payments of withheld tax and the return of depreciable assets. A date on a Saturday or a
+  Sunday moves to the Monday; the list does not know the public holidays. It is calculated
+  on read and sends no message.
+- **The facts of a year** (`server/data/year-facts.ts`, the table `books_year_facts`): what
+  the books do not hold and a return needs: the interim tax that the shop declared, a bad
+  debt, the business class of the simplified method. A year with no row has the defaults.
+  The same facts again write nothing.
+- **The consumption tax return** (`contract/ui/consumption-tax.ts`, `server/returns.ts`).
+  The server sums the lines of the year by tax category and by invoice state on the date
+  of each entry; the calculation in the contract gives each box of 付表1-3 and 付表2-3
+  (the general method) or 付表4-3 and 付表5-3 (the simplified method), 第二表 and 第一表,
+  with its number on the form, its formula and its row of the rule table
+  (`contract/ui/tax-return.ts`). It follows the two guides of the tax agency of November
+  2026 and drops a yen fraction at each step.
+  - A purchase with no qualified invoice counts by the step of the transition rule on its
+    date (80%, then 70%). A purchase line with no invoice state gets the state of the one
+    rule of `invoice-state.ts`.
+  - The simplified method takes the business class of each rate from the facts of the
+    year, or of a sales sub-account that the facts name. Of the rule of each class and the
+    75% rules, it takes the largest credit.
+  - An exempt shop has no return. A shop whose taxable sales are under 95% of its sales,
+    or over ¥500,000,000 a year, is outside the scope.
+  - Not built: the sum of the tax of each invoice (積上げ計算); the planned food rate of
+    1%, which is not law and has no tax category in the engine.
 - Only an admin and the owner reach these routes (`control/routes/books-year.ts`).
 
 ## Open work

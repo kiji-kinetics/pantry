@@ -22,10 +22,23 @@ export function monthWords(month: string): string {
   });
 }
 
+function localDay(date: string): Date {
+  const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
 /** A book date as a short day of its month, such as "Dec 3". */
 export function dayWords(bookDate: string): string {
-  const [year = 0, month = 1, day = 1] = bookDate.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString(portalLocale(), {
+  return localDay(bookDate).toLocaleDateString(portalLocale(), {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+/** A date with its year, such as "Dec 3, 2026": a year end, a first use. */
+export function dateWords(date: string): string {
+  return localDay(date).toLocaleDateString(portalLocale(), {
+    year: "numeric",
     month: "short",
     day: "numeric",
   });

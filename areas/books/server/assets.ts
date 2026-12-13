@@ -15,7 +15,6 @@
 import {
   LEDGER_FIXED_ASSET_RETIRE_SOURCE,
   LEDGER_FIXED_ASSET_SOURCE,
-  ledgerBusinessYear,
   ledgerEntryStatus,
   type LedgerFixedAsset,
 } from "@kiji-kinetics/ledger-contracts";
@@ -25,6 +24,7 @@ import {
   BOOKS_DEPRECIATION_ACCOUNT,
   BOOKS_RETIREMENT_LOSS_ACCOUNT,
   booksAssetOptions,
+  booksAssetUseYear,
   booksSmallAssetLimit,
   type BooksAssetRequest,
   type BooksAssetRow,
@@ -211,7 +211,7 @@ export async function addBooksAsset(
   );
   if (earlier !== undefined) return { ok: true, value: earlier };
   const { books, accounts } = state.value;
-  const year = ledgerBusinessYear(books, request.inUseOn.slice(0, 7));
+  const year = booksAssetUseYear(books, request.inUseOn);
   const chosen = booksAssetOptions({
     form: books.form,
     classCode: request.classCode,

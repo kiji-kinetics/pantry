@@ -5,7 +5,26 @@ import type {
   BooksPayoutsResult,
   BooksReceiptCheck,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import type { BooksWriteOffResult } from "@kiji-kinetics/area-books-contract/ui/assets";
+import type { BOOKS_TAX_DATES } from "@kiji-kinetics/area-books-contract/ui/tax-dates";
+import type { BooksYearCheck } from "@kiji-kinetics/area-books-contract/ui/year-end";
 import { defineMessages } from "@kiji-kinetics/std/language";
+
+/**
+ * The facts of one item of a year-end check, in words: the count of its
+ * rows, its amount and the limit that it compares with.
+ */
+type YearCheckFacts = Readonly<{
+  count: number;
+  amount: string | null;
+  limit: string | null;
+}>;
+
+/** The words of one check: its title names the item, its detail the facts. */
+type YearCheckText = Readonly<{
+  title: (name: string) => string;
+  detail: (facts: YearCheckFacts) => string;
+}>;
 
 /*
  * The text of the Books page (Plan 110). An account shows its name in the
@@ -55,7 +74,25 @@ export const BOOKS_MESSAGES = defineMessages({
         "A month from that month on has the entry of this contract. Reverse that entry first, or end it from a later month.",
       fixed_entry_ended: "This contract has ended already. Nothing changed.",
       period_not_ended:
-        "This month has not ended. Post its fixed entries after its last day.",
+        "That month or business year has not ended. Try again after its last day.",
+      books_asset_rule_invalid:
+        "The law does not allow this write-off rule for this asset now. Choose a rule from the list. Nothing was added.",
+      fixed_asset_written_off:
+        "This asset has a write-off in the business year of that date or a later one. Reverse that entry in the journal first. Nothing changed.",
+      fixed_asset_retired:
+        "This asset is out of use from another date already. Nothing changed.",
+      depreciation_over_limit:
+        "An amount is above the limit of the write-off of the year. Nothing was posted.",
+      year_months_open:
+        "A month of this business year or an earlier year is not closed. Close each month first. The year is not closed.",
+      year_drafts_waiting:
+        "Rows wait in the journal of this business year. Confirm each one or set it aside. The year is not closed.",
+      year_checks_open:
+        "A check of the year end is open. Look at the list again. The year is not closed.",
+      close_proof_mismatch:
+        "The books changed since the page showed them. Look at the figures again, then close. Nothing is closed.",
+      year_closed:
+        "This business year is closed. It takes no write-off and no change.",
     },
     setUp: {
       title: "Set up the books",
@@ -81,6 +118,8 @@ export const BOOKS_MESSAGES = defineMessages({
       accounts: "Accounts",
       documents: "Documents",
       close: "Close",
+      assets: "Assets",
+      year: "Year",
       month: "Month",
       before: "The month before",
       after: "The month after",
@@ -592,6 +631,212 @@ export const BOOKS_MESSAGES = defineMessages({
       ending: "Ending…",
       endedNotice: "The contract posts nothing from that month on.",
     },
+    assets: {
+      label: (from: string, to: string) =>
+        `Fixed assets (固定資産), ${from} to ${to}`,
+      smallRoom: (used: string, limit: string) =>
+        `Small-company rule (少額減価償却資産の特例): ${used} used of ${limit} in this business year.`,
+      columns: {
+        name: "Name",
+        assetClass: "Class",
+        rule: "Write-off rule",
+        inUse: "First use",
+        cost: "Cost",
+        opening: "Start value",
+        writeOff: "Write-off of the year",
+        closing: "End value",
+        state: "State",
+      },
+      total: "Total",
+      notPosted: (amount: string) => `${amount} · not posted`,
+      deferredRule: "Any amount in any year (任意償却)",
+      inUse: "In use",
+      retired: (date: string) => `Out of use from ${date}`,
+      retire: "Take out of use",
+      retireOn: "Last day of use",
+      retiring: "Saving…",
+      retiredNotice:
+        "The asset is out of use. The rest of its value is a loss (固定資産除却損).",
+      cancel: "Cancel",
+      empty: "No fixed asset yet.",
+      postWriteOff: "Post the write-off",
+      postingWriteOff: "Posting…",
+      postWriteOffTitle:
+        "Put the write-off of this business year (減価償却費) in the books: one entry for each asset on the last day of the year",
+      writeOffPosted: (result: BooksWriteOffResult) =>
+        [
+          result.posted === 0
+            ? null
+            : result.posted === 1
+              ? "1 write-off is in the books now."
+              : `${result.posted} write-offs are in the books now.`,
+          result.inBooks === 0
+            ? null
+            : result.inBooks === 1
+              ? "1 was in the books already."
+              : `${result.inBooks} were in the books already.`,
+        ]
+          .filter((each) => each !== null)
+          .join(" ") || "No asset has a write-off in this business year.",
+      purchases: "Purchases with no asset",
+      purchasesDetail:
+        "Each purchase on an asset account that no fixed asset names yet.",
+      purchaseColumns: {
+        date: "Date",
+        memo: "Memo",
+        account: "Account",
+        amount: "Amount",
+        action: "Fixed asset",
+      },
+      addFrom: "Add as an asset",
+      addFromOf: (memo: string) => `Add ${memo} as an asset`,
+      formTitle: "Add an asset",
+      formDetail:
+        "An oven, a mixer, the fit-out or a founding cost. Pantry lists each write-off rule that the law allows, the largest write-off of the first year first.",
+      name: "Name",
+      nameHint: "Deck oven",
+      assetClass: "Class",
+      chooseClass: "Choose a class",
+      searchClasses: "Search the classes",
+      noClass: "No class matches.",
+      acquiredOn: "The day the shop got it",
+      inUseOn: "First day of use",
+      cost: "Cost",
+      fromPurchase: (date: string, memo: string) =>
+        `From the purchase of ${date}: ${memo}`,
+      clear: "Clear",
+      rules: "Write-off rule",
+      option: (firstYear: string, lifeYears: number | null) =>
+        lifeYears === null
+          ? `${firstYear} in the first year`
+          : `${firstYear} in the first year · over ${lifeYears} years`,
+      noOption:
+        "No write-off rule fits this asset. Check the class and the dates.",
+      expenseOnly: "The cost stays an expense of the year. It needs no asset.",
+      add: "Add the asset",
+      adding: "Adding…",
+      added: "The asset is in the books.",
+      demo: "The demo shows the rules. It adds nothing.",
+    },
+    year: {
+      label: (from: string, to: string) => `Business year ${from} to ${to}`,
+      state: { open: "Open", closed: "Closed" },
+      notEnded: "the year has not ended",
+      closedOn: (date: string, by: string) => `Closed on ${date} ${by}.`,
+      checksTitle: "Before the close",
+      checks: {
+        months_open: {
+          title: (name) => `Not closed: ${name}`,
+          detail: ({ count }) =>
+            count === 1
+              ? "Close this month on the Close sheet first."
+              : `Close each of these ${count} months on the Close sheet first.`,
+        },
+        drafts_waiting: {
+          title: () => "Rows wait in the journal",
+          detail: ({ count }) =>
+            count === 1
+              ? "1 row waits. Confirm it or set it aside."
+              : `${count} rows wait. Confirm each one or set it aside.`,
+        },
+        write_off_unposted: {
+          title: (name) => `${name} has no write-off of the year`,
+          detail: ({ limit }) =>
+            `${limit === null ? "" : `The year can take up to ${limit}. `}Post the write-off on the Assets sheet, or accept to post none in this year.`,
+        },
+        zero_accounts: {
+          title: (name) => `${name} is not zero`,
+          detail: ({ amount }) =>
+            `${amount === null ? "" : `The books show ${amount}. `}This account holds no balance at a year end. Move the balance to its account in the journal.`,
+        },
+        asset_limits: {
+          title: (name) => `${name}: a purchase with no fixed asset`,
+          detail: ({ amount, limit }) =>
+            `${amount === null ? "" : `${amount} is on an expense account, and no fixed asset names the entry. `}A purchase of this size is a fixed asset.${limit === null ? "" : ` Under ${limit}, the small-company rule makes it an expense of the year only when it is on the Assets sheet.`}`,
+        },
+        director_pay: {
+          title: (name) =>
+            `The director pay of ${name} differs from the regular pay`,
+          detail: ({ amount, limit }) =>
+            `${amount === null ? "" : `The month paid ${amount}. `}${limit === null ? "" : `The regular pay is ${limit}. `}After the window of the law, the part above the regular pay is not deductible.`,
+        },
+        entertainment: {
+          title: () => "Entertainment costs against the yearly limit",
+          detail: ({ amount, limit }) =>
+            `${amount === null ? "" : `The year has ${amount} of entertainment costs. `}${limit === null ? "" : `The limit is ${limit}. `}The part above the limit is not deductible.`,
+        },
+        unproved_balances: {
+          title: (name) => `${name} has no proof of its balance`,
+          detail: ({ amount, limit }) =>
+            `${amount === null ? "" : `The books show ${amount}. `}${limit === null ? "" : `The repayment schedule shows ${limit}. `}Compare it with the statement of the bank or the lender.`,
+        },
+        tax_categories: {
+          title: (name) =>
+            `A line on ${name} has a tax category that does not fit`,
+          detail: ({ amount }) =>
+            `${amount === null ? "" : `The line is ${amount}. `}Check its tax category in the journal.`,
+        },
+        loss_carry_forward: {
+          title: () => "A loss of an earlier year",
+          detail: ({ amount }) =>
+            amount === null
+              ? "The return of this year can use it."
+              : `The return of this year can use ${amount} of it.`,
+        },
+      } satisfies Readonly<Record<BooksYearCheck, YearCheckText>>,
+      monthRange: (from: string, to: string) => `${from} to ${to}`,
+      anAsset: "An asset",
+      incomeEffect: (amount: string, more: boolean) =>
+        `The income of the year is ${amount} ${more ? "higher" : "lower"} when this stays.`,
+      accept: "Accept",
+      acceptOf: (title: string) => `Accept: ${title}`,
+      show: "Show",
+      balanceSheet: "Balance sheet (貸借対照表)",
+      incomeStatement: "Profit and loss statement (損益計算書)",
+      equity: "Changes in equity (株主資本等変動計算書)",
+      columns: {
+        line: "Line",
+        amount: "Amount",
+        account: "Account",
+        opening: "Start of the year",
+        change: "Change",
+        netIncome: "Profit of the year",
+        closing: "End of the year",
+      },
+      asOfNow: "The statements show the books as they are now.",
+      never: "A closed year never opens again.",
+      closeLabel: "Close the year…",
+      question: (year: string) => `Close the ${year}?`,
+      consequence:
+        "A closed year never opens again and takes no write-off. A later change goes into the open year.",
+      confirm: "Close the year",
+      closing: "Closing…",
+      closedNotice: "The business year is closed.",
+      demo: "The demo shows the year. It closes nothing.",
+      datesTitle: "Next dates",
+      dates: {
+        blue_return_application:
+          "Blue return (青色申告): the application for approval reaches the tax office",
+        director_pay_change:
+          "Last day to change the regular pay of a director (定期同額給与)",
+        director_pay_notice:
+          "Fixed pay of a director (事前確定届出給与): the notice reaches the tax office",
+        consumption_method_choice:
+          "Consumption tax method of the next year: the notice of the choice reaches the tax office",
+        corporate_return: "Corporate tax: the return and the payment",
+        consumption_return: "Consumption tax: the return and the payment",
+        local_return: "Prefecture and city taxes: the return and the payment",
+        income_return: "Income tax: the return",
+        withholding_first_half:
+          "Tax withheld from January to June: the payment (納期の特例)",
+        withholding_second_half:
+          "Tax withheld from July to December: the payment (納期の特例)",
+        depreciable_assets_return:
+          "Depreciable assets (償却資産): the yearly return to the city",
+      } satisfies Readonly<Record<(typeof BOOKS_TAX_DATES)[number], string>>,
+      taxEffect: (amount: string, less: boolean) =>
+        less ? `${amount} less tax` : `${amount} more tax`,
+    },
     officeRule: {
       without:
         "A receipt photo stays the original when you add it within about 7 business days of its date. Later, it is a copy, and you keep the paper. An office rule gives about 2 months more.",
@@ -689,7 +934,24 @@ export const BOOKS_MESSAGES = defineMessages({
       fixed_entry_ended:
         "この契約はすでに終了しています。何も変わっていません。",
       period_not_ended:
-        "この月はまだ終わっていません。月末の後に定期仕訳を記帳してください。",
+        "その月または事業年度はまだ終わっていません。最終日の後にもう一度お試しください。",
+      books_asset_rule_invalid:
+        "この資産には、その償却方法を今は使えません。一覧から方法を選んでください。何も追加していません。",
+      fixed_asset_written_off:
+        "その日付の事業年度以降に、この資産の減価償却の仕訳があります。先に仕訳帳でその仕訳を取り消してください。何も変わっていません。",
+      fixed_asset_retired:
+        "この資産はすでに別の日付で除却されています。何も変わっていません。",
+      depreciation_over_limit:
+        "当期の償却限度額を超える金額があります。何も記帳していません。",
+      year_months_open:
+        "この事業年度の月、または前の事業年度がまだ締められていません。先に各月を締めてください。年度は締められていません。",
+      year_drafts_waiting:
+        "この事業年度の仕訳帳に確認待ちの行があります。確定するか、対象外にしてください。年度は締められていません。",
+      year_checks_open:
+        "決算の確認に、まだ通っていない項目があります。一覧をもう一度見てください。年度は締められていません。",
+      close_proof_mismatch:
+        "表示した後に帳簿が変わりました。金額をもう一度見てから締めてください。何も締めていません。",
+      year_closed: "この事業年度は締め済みです。減価償却も変更も入りません。",
     },
     setUp: {
       title: "帳簿を始める",
@@ -715,6 +977,8 @@ export const BOOKS_MESSAGES = defineMessages({
       accounts: "勘定科目",
       documents: "書類",
       close: "月締め",
+      assets: "固定資産",
+      year: "決算",
       month: "月",
       before: "前の月",
       after: "次の月",
@@ -1192,6 +1456,200 @@ export const BOOKS_MESSAGES = defineMessages({
       confirmEnd: "契約を終了",
       ending: "終了しています…",
       endedNotice: "その月から、この契約は何も記帳しません。",
+    },
+    assets: {
+      label: (from: string, to: string) => `固定資産・${from}〜${to}`,
+      smallRoom: (used: string, limit: string) =>
+        `少額減価償却資産の特例：この事業年度は${limit}のうち${used}を使用済みです。`,
+      columns: {
+        name: "名前",
+        assetClass: "資産の種類",
+        rule: "償却方法",
+        inUse: "事業供用日",
+        cost: "取得価額",
+        opening: "期首帳簿価額",
+        writeOff: "当期償却額",
+        closing: "期末帳簿価額",
+        state: "状態",
+      },
+      total: "合計",
+      notPosted: (amount: string) => `${amount}・未記帳`,
+      deferredRule: "任意償却",
+      inUse: "使用中",
+      retired: (date: string) => `${date}に除却`,
+      retire: "除却する",
+      retireOn: "除却日",
+      retiring: "保存しています…",
+      retiredNotice:
+        "資産を除却しました。残りの帳簿価額は固定資産除却損になります。",
+      cancel: "キャンセル",
+      empty: "固定資産はまだありません。",
+      postWriteOff: "減価償却を記帳",
+      postingWriteOff: "記帳中…",
+      postWriteOffTitle:
+        "この事業年度の減価償却費を、資産ごとに1件の仕訳で期末日に記帳します",
+      writeOffPosted: (result: BooksWriteOffResult) =>
+        [
+          result.posted === 0
+            ? null
+            : `${result.posted}件の減価償却を記帳しました。`,
+          result.inBooks === 0
+            ? null
+            : `${result.inBooks}件はすでに帳簿にあります。`,
+        ]
+          .filter((each) => each !== null)
+          .join("") || "この事業年度に減価償却のある資産はありません。",
+      purchases: "固定資産に登録していない購入",
+      purchasesDetail:
+        "資産の勘定科目に記帳した購入のうち、まだ固定資産として登録していないものです。",
+      purchaseColumns: {
+        date: "日付",
+        memo: "摘要",
+        account: "勘定科目",
+        amount: "金額",
+        action: "固定資産",
+      },
+      addFrom: "資産として追加",
+      addFromOf: (memo: string) => `${memo}を資産として追加`,
+      formTitle: "固定資産を追加",
+      formDetail:
+        "オーブン、ミキサー、内装工事、創立費など。法律で使える償却方法を、初年度の償却額が大きい順に表示します。",
+      name: "名前",
+      nameHint: "デッキオーブン",
+      assetClass: "資産の種類",
+      chooseClass: "種類を選ぶ",
+      searchClasses: "種類を検索",
+      noClass: "一致する種類はありません。",
+      acquiredOn: "取得日",
+      inUseOn: "事業供用日",
+      cost: "取得価額",
+      fromPurchase: (date: string, memo: string) =>
+        `${date}の購入から：${memo}`,
+      clear: "クリア",
+      rules: "償却方法",
+      option: (firstYear: string, lifeYears: number | null) =>
+        lifeYears === null
+          ? `初年度 ${firstYear}`
+          : `初年度 ${firstYear}・${lifeYears}年で償却`,
+      noOption:
+        "この資産に使える償却方法がありません。種類と日付を確かめてください。",
+      expenseOnly:
+        "取得価額はその年の経費のままです。固定資産の登録は不要です。",
+      add: "固定資産を追加",
+      adding: "追加しています…",
+      added: "固定資産を帳簿に登録しました。",
+      demo: "デモでは償却方法を表示します。追加は行いません。",
+    },
+    year: {
+      label: (from: string, to: string) => `事業年度 ${from}〜${to}`,
+      state: { open: "記帳中", closed: "締め済み" },
+      notEnded: "年度はまだ終わっていません",
+      closedOn: (date: string, by: string) => `${date}に${by}締めました。`,
+      checksTitle: "締める前の確認",
+      checks: {
+        months_open: {
+          title: (name) => `未締め：${name}`,
+          detail: ({ count }) =>
+            count === 1
+              ? "先に月締めのシートで、この月を締めてください。"
+              : `先に月締めのシートで、この${count}か月を締めてください。`,
+        },
+        drafts_waiting: {
+          title: () => "仕訳帳に確認待ちの行があります",
+          detail: ({ count }) =>
+            `確認待ちが${count}行あります。確定するか、対象外にしてください。`,
+        },
+        write_off_unposted: {
+          title: (name) => `${name}の当期の減価償却が未記帳です`,
+          detail: ({ limit }) =>
+            `${limit === null ? "" : `この年度の償却限度額は${limit}です。`}固定資産のシートで記帳するか、この年度は償却しないことを了承してください。`,
+        },
+        zero_accounts: {
+          title: (name) => `${name}の残高がゼロではありません`,
+          detail: ({ amount }) =>
+            `${amount === null ? "" : `帳簿の残高は${amount}です。`}この科目は期末に残高を残しません。仕訳帳で正しい科目に振り替えてください。`,
+        },
+        asset_limits: {
+          title: (name) => `${name}：固定資産の登録がない購入`,
+          detail: ({ amount, limit }) =>
+            `${amount === null ? "" : `${amount}が経費の科目に記帳されていて、固定資産の登録がありません。`}この金額の購入は固定資産です。${limit === null ? "" : `${limit}未満なら少額減価償却資産の特例でその年の経費にできますが、固定資産のシートへの登録が必要です。`}`,
+        },
+        director_pay: {
+          title: (name) => `${name}の役員給与が定期同額の額と異なります`,
+          detail: ({ amount, limit }) =>
+            `${amount === null ? "" : `この月の支給額は${amount}です。`}${limit === null ? "" : `定期同額の額は${limit}です。`}改定期限の後は、定期同額の額を超える部分が損金になりません。`,
+        },
+        entertainment: {
+          title: () => "交際費等と年間の限度額",
+          detail: ({ amount, limit }) =>
+            `${amount === null ? "" : `この年度の交際費等は${amount}です。`}${limit === null ? "" : `限度額は${limit}です。`}限度額を超える部分は損金になりません。`,
+        },
+        unproved_balances: {
+          title: (name) => `${name}の残高の裏付けがありません`,
+          detail: ({ amount, limit }) =>
+            `${amount === null ? "" : `帳簿の残高は${amount}です。`}${limit === null ? "" : `返済予定表の残高は${limit}です。`}銀行または借入先の明細と照らし合わせてください。`,
+        },
+        tax_categories: {
+          title: (name) => `${name}の行の税区分が科目に合いません`,
+          detail: ({ amount }) =>
+            `${amount === null ? "" : `この行は${amount}です。`}仕訳帳で税区分を確かめてください。`,
+        },
+        loss_carry_forward: {
+          title: () => "前の年度の欠損金があります",
+          detail: ({ amount }) =>
+            amount === null
+              ? "この年度の申告で使えます。"
+              : `この年度の申告で${amount}を使えます。`,
+        },
+      } satisfies Readonly<Record<BooksYearCheck, YearCheckText>>,
+      monthRange: (from: string, to: string) => `${from}〜${to}`,
+      anAsset: "資産",
+      incomeEffect: (amount: string, more: boolean) =>
+        `このままでは、当期の所得が${amount}${more ? "増えます" : "減ります"}。`,
+      accept: "了承する",
+      acceptOf: (title: string) => `了承する：${title}`,
+      show: "表示",
+      balanceSheet: "貸借対照表",
+      incomeStatement: "損益計算書",
+      equity: "株主資本等変動計算書",
+      columns: {
+        line: "科目",
+        amount: "金額",
+        account: "勘定科目",
+        opening: "当期首残高",
+        change: "当期変動額",
+        netIncome: "当期純利益",
+        closing: "当期末残高",
+      },
+      asOfNow: "決算書は、現在の帳簿の内容です。",
+      never: "締めた年度は二度と開きません。",
+      closeLabel: "年度を締める…",
+      question: (year: string) => `${year}を締めますか？`,
+      consequence:
+        "締めた年度は二度と開かず、減価償却も入りません。後の変更は開いている年度に入ります。",
+      confirm: "年度を締める",
+      closing: "締めています…",
+      closedNotice: "事業年度を締めました。",
+      demo: "デモでは決算の内容を表示します。締めは行いません。",
+      datesTitle: "これからの期限",
+      dates: {
+        blue_return_application: "青色申告の承認申請書の提出期限",
+        director_pay_change: "定期同額給与の改定期限",
+        director_pay_notice: "事前確定届出給与の届出期限",
+        consumption_method_choice:
+          "翌期の消費税の計算方法の選択：届出書の提出期限",
+        corporate_return: "法人税の確定申告と納付の期限",
+        consumption_return: "消費税の確定申告と納付の期限",
+        local_return: "法人住民税・法人事業税の申告と納付の期限",
+        income_return: "所得税の確定申告の期限",
+        withholding_first_half:
+          "1月〜6月分の源泉所得税の納付期限（納期の特例）",
+        withholding_second_half:
+          "7月〜12月分の源泉所得税の納付期限（納期の特例）",
+        depreciable_assets_return: "償却資産の申告期限",
+      } satisfies Readonly<Record<(typeof BOOKS_TAX_DATES)[number], string>>,
+      taxEffect: (amount: string, less: boolean) =>
+        less ? `税額が${amount}減ります` : `税額が${amount}増えます`,
     },
     officeRule: {
       without:

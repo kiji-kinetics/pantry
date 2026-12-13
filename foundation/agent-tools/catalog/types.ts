@@ -286,6 +286,7 @@ export type HarnessCapabilityName =
   | typeof CAPABILITY_KEYS.booksSettingsChange
   | typeof CAPABILITY_KEYS.booksPayoutsPost
   | typeof CAPABILITY_KEYS.booksMonthClose
+  | typeof CAPABILITY_KEYS.booksYearClose
   | typeof CAPABILITY_KEYS.rosterRead
   | typeof CAPABILITY_KEYS.rosterSave
   | typeof CAPABILITY_KEYS.shopDayRead

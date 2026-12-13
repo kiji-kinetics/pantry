@@ -32,6 +32,7 @@ import {
 } from "@kiji-kinetics/ui/page-components";
 
 import { AccountsSheet } from "./accounts-sheet";
+import { AssetsSheet } from "./assets-sheet";
 import { CloseSheet } from "./close-sheet";
 import { BOOKS_MESSAGES } from "./books-messages";
 import {
@@ -64,6 +65,7 @@ import {
   type ReverseDraft,
   type WaitingRow,
 } from "./journal-sheet";
+import { YearSheet } from "./year-sheet";
 import {
   addReceipt,
   monthPackPath,
@@ -82,13 +84,28 @@ import {
 
 /*
  * The Books workbook (Plan 110): one full page for a month of the books, with
- * a month switch and four sheets, the Journal, the Accounts, the Documents
- * and the Close (the month close of phase 7). A new entry, a correction and the rows that wait for a person
- * are rows of the journal; a document shows in a band above the sheet. Undo, redo and "Back to default" cover
- * the changes that are not saved; a save clears the changes of its row.
+ * a month switch and six sheets: the Journal, the Accounts, the Documents,
+ * the Close (the month close of phase 7), and the Assets and the Year of the
+ * business year of the month (Plan 113). A new entry, a correction and the
+ * rows that wait for a person are rows of the journal; a document shows in a
+ * band above the sheet. Undo, redo and "Back to default" cover the changes
+ * that are not saved; a save clears the changes of its row.
  */
 
-type Sheet = "journal" | "accounts" | "documents" | "close";
+/** The sheets in the order of their tabs; each name is a key of the text. */
+const SHEETS = [
+  "journal",
+  "accounts",
+  "documents",
+  "close",
+  "assets",
+  "year",
+] as const;
+type Sheet = (typeof SHEETS)[number];
+
+function sheetOf(name: string): Sheet | undefined {
+  return SHEETS.find((each) => each === name);
+}
 
 /**
  * The typed changes that are not saved: the new entry or the entry in edit,
@@ -228,13 +245,8 @@ export function Workbook(
           : `entry:${draft.entryId}`,
     go: (nextMonth, nextSheet) => {
       if (months.includes(nextMonth)) setMonth(nextMonth);
-      if (
-        nextSheet === "journal" ||
-        nextSheet === "accounts" ||
-        nextSheet === "documents" ||
-        nextSheet === "close"
-      )
-        setSheet(nextSheet);
+      const next = sheetOf(nextSheet);
+      if (next !== undefined) setSheet(next);
     },
     read: (shown) => {
       if (shown) setChanges((count) => count + 1);
@@ -625,6 +637,11 @@ export function Workbook(
       />
     );
 
+  /** A sheet changed the books by itself: each read runs again. */
+  const booksChanged = () => {
+    setChanges((count) => count + 1);
+    void props.reload();
+  };
   const index = months.indexOf(month);
   const period = view.periods.find((each) => each.month === month);
   const closed = period?.state === "closed";
@@ -647,15 +664,7 @@ export function Workbook(
       <PageHeadingActions>
         <BooksPeople
           room={room}
-          sheetLabel={(each) =>
-            each === "accounts"
-              ? text.accounts
-              : each === "documents"
-                ? text.documents
-                : each === "close"
-                  ? text.close
-                  : text.journal
-          }
+          sheetLabel={(each) => text[sheetOf(each) ?? "journal"]}
         />
         <SheetHistoryButtons
           canUndo={!busy && history.canUndo}
@@ -805,40 +814,20 @@ export function Workbook(
       </div>
       <ViewTabs
         label={text.sheets}
-        tabs={[
-          {
-            id: "journal",
-            label: text.journal,
-            selected: sheet === "journal",
-            select: () => setSheet("journal"),
-            ...(waiting.length === 0
-              ? {}
-              : {
-                  attention: {
-                    count: waiting.length,
-                    label: messages.journal.waitingCount(waiting.length),
-                  },
-                }),
-          },
-          {
-            id: "accounts",
-            label: text.accounts,
-            selected: sheet === "accounts",
-            select: () => setSheet("accounts"),
-          },
-          {
-            id: "documents",
-            label: text.documents,
-            selected: sheet === "documents",
-            select: () => setSheet("documents"),
-          },
-          {
-            id: "close",
-            label: text.close,
-            selected: sheet === "close",
-            select: () => setSheet("close"),
-          },
-        ]}
+        tabs={SHEETS.map((each) => ({
+          id: each,
+          label: text[each],
+          selected: sheet === each,
+          select: () => setSheet(each),
+          ...(each === "journal" && waiting.length > 0
+            ? {
+                attention: {
+                  count: waiting.length,
+                  label: messages.journal.waitingCount(waiting.length),
+                },
+              }
+            : {}),
+        }))}
       />
       {monthRead.read.kind === "loading" ? (
         <PageSkeleton label={messages.loading} />
@@ -902,11 +891,31 @@ export function Workbook(
           month={month}
           live={props.live}
           changes={changes}
-          onClosed={() => {
-            setChanges((count) => count + 1);
-            void props.reload();
-          }}
+          onClosed={booksChanged}
           showJournal={() => setSheet("journal")}
+        />
+      ) : sheet === "assets" ? (
+        <AssetsSheet
+          organisationId={organisationId}
+          view={view}
+          month={month}
+          live={props.live}
+          changes={changes}
+          onChanged={booksChanged}
+        />
+      ) : sheet === "year" ? (
+        <YearSheet
+          organisationId={organisationId}
+          view={view}
+          month={month}
+          live={props.live}
+          changes={changes}
+          onClosed={booksChanged}
+          show={(next, nextMonth) => {
+            if (nextMonth !== undefined && months.includes(nextMonth))
+              setMonth(nextMonth);
+            setSheet(next);
+          }}
         />
       ) : sheet === "documents" ? (
         <DocumentsSheet

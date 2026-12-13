@@ -6,6 +6,15 @@
 // person accepted. The engine closes nothing when a month is open, a draft
 // waits, a check is open or a figure differs from the books.
 import {
+  ledgerBusinessYear,
+  ledgerLocalDate,
+  ledgerPreviousMonth,
+} from "@kiji-kinetics/ledger-contracts";
+import {
+  booksTaxDates,
+  type BooksTaxDatesView,
+} from "@kiji-kinetics/area-books-contract/ui/tax-dates";
+import {
   BOOKS_YEAR_CHECKS,
   booksYearCheckKey,
   type BooksYearCloseRequest,
@@ -22,6 +31,7 @@ import {
   type BooksScope,
 } from "./ledger-scope";
 import { setUpState } from "./receipts";
+import { readConsumptionMethodEffect } from "./returns";
 import { yearCheckItems } from "./year-checks";
 
 /** Each business year of the books, the newest first. */
@@ -31,6 +41,44 @@ export async function readBooksYears(
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
   return fromLedger(await bound.value.ledger.listYears(bound.value.booksId));
+}
+
+/**
+ * The list of dates: the next dates of the choices that change tax and of
+ * the returns, from today on the clock of the books. It writes nothing.
+ */
+export async function readBooksDates(
+  scope: BooksScope,
+  now: number,
+): Promise<BooksResult<BooksTaxDatesView>> {
+  const bound = await boundLedger(scope);
+  if (!bound.ok) return bound;
+  const state = await setUpState(bound.value.ledger, bound.value.booksId);
+  if (!state.ok) return state;
+  const { books, timeZone } = state.value;
+  const today = ledgerLocalDate(new Date(now).toISOString(), timeZone);
+  const current = ledgerBusinessYear(books, today.slice(0, 7));
+  // The choice of the method for the next period, in the yen of this year.
+  const effect = await readConsumptionMethodEffect(scope, current.year);
+  if (!effect.ok) return effect;
+  return {
+    ok: true,
+    value: {
+      today,
+      dates: booksTaxDates({
+        methodEffect: effect.value,
+        form: books.form,
+        exempt: books.taxMethod === "exempt",
+        firstMonth: books.firstMonth,
+        current,
+        previous:
+          current.firstMonth > books.firstMonth
+            ? ledgerBusinessYear(books, ledgerPreviousMonth(current.firstMonth))
+            : null,
+        today,
+      }),
+    },
+  };
 }
 
 /** The Year sheet of one business year; it writes nothing. */

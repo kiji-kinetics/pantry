@@ -9,6 +9,12 @@ import type { PurgeCatalogueEntry } from "@kiji-kinetics/tenancy/data/purge-cata
 
 export const BOOKS_PURGE_ENTRIES = [
   {
+    order: 1794,
+    table: "books_year_facts",
+    action: "erase",
+    statement: "DELETE FROM books_year_facts",
+  },
+  {
     order: 1795,
     table: "books_binding",
     action: "erase",

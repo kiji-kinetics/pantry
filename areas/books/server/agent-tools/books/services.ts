@@ -4,6 +4,7 @@ import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import type { BooksMessageDraft } from "../../receipts";
 import type { BooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
 import type { BooksFixedEntryRequest } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
+import type { BooksAssetRequest } from "@kiji-kinetics/area-books-contract/ui/assets";
 import type {
   LedgerDocumentQuery,
   LedgerLineInput,
@@ -67,6 +68,28 @@ export type LedgerFixedEntryRequest = BooksFixedEntryRequest;
 /** The names of the office rule that the agent proposes. */
 export type LedgerOfficeRuleRequest = BooksOfficeRuleRequest;
 
+/**
+ * What the agent asks of the year end of the books (Plan 113). A business
+ * year is its first month on the calendar of the business year (`2026-04`).
+ */
+export type BooksYearReadRequest =
+  | Readonly<{ view: "years" }>
+  | Readonly<{ view: "year"; year: string }>
+  | Readonly<{ view: "assets"; year: string }>
+  | Readonly<{ view: "dates" }>;
+
+/** A new fixed asset that the agent proposes, as the Assets sheet sends it. */
+export type BooksAssetProposeRequest = BooksAssetRequest;
+
+/**
+ * The close of a business year that the agent proposes: the items of the
+ * checks that the person accepts, each `<check>:<key>`.
+ */
+export type BooksYearCloseProposeRequest = Readonly<{
+  year: string;
+  accepted: readonly string[];
+}>;
+
 /** A request of the books that was refused, in words that the agent can act on. */
 export class BooksRequestError extends ToolRequestError {}
 
@@ -95,6 +118,13 @@ export type BooksToolServices = {
   readonly closeMonth: (
     request: LedgerMonthCloseRequest,
   ) => Promise<PreparedEffect>;
+  readonly readYear: (request: BooksYearReadRequest) => Promise<unknown>;
+  readonly proposeAsset: (
+    request: BooksAssetProposeRequest,
+  ) => Promise<unknown>;
+  readonly proposeYearClose: (
+    request: BooksYearCloseProposeRequest,
+  ) => Promise<unknown>;
 };
 
 export const defineBooksTool = defineToolFamily<BooksToolServices>()("books");

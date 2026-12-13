@@ -172,6 +172,9 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.booksMonthClose)
         ? ` When the work closes a month of the books, ask for ${CAPABILITY_KEYS.booksMonthClose}.`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.booksYearClose)
+        ? ` When the work closes a business year of the books, ask for ${CAPABILITY_KEYS.booksYearClose}.`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.rosterRead)
         ? ` When the work reads who works in a week, or when nobody works, ask for ${CAPABILITY_KEYS.rosterRead}.`
         : "") +

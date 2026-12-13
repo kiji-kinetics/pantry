@@ -7,6 +7,7 @@ import type { OrganisationPlacementBindings } from "@kiji-kinetics/tenancy/organ
 import { Type, type Static } from "typebox";
 import {
   StrictObject,
+  literalUnion,
   recordParser,
   textLimit,
 } from "@kiji-kinetics/contract-schema";
@@ -17,8 +18,14 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   ledgerDateSchema,
   ledgerLineInputSchema,
+  ledgerMonthSchema,
 } from "@kiji-kinetics/ledger-contracts";
 
+import {
+  BOOKS_ASSET_RULES,
+  parseBooksAssetRequest,
+  type BooksAssetRequest,
+} from "../ui/assets";
 import { BOOKS_SMALL_AMOUNT_LIMIT } from "../ui/books-view";
 import {
   parseBooksOfficeRuleRequest,
@@ -28,6 +35,10 @@ import {
   parseBooksFixedEntryRequest,
   type BooksFixedEntryRequest,
 } from "../ui/fixed-entries";
+import {
+  parseBooksYearCloseRequest,
+  type BooksYearCloseRequest,
+} from "../ui/year-end";
 import type { LedgerEnv } from "./ledger-access";
 
 /**
@@ -201,6 +212,70 @@ export function parseBooksFixedEntryDraft(
   return parsed.ok ? parsed.value : null;
 }
 
+/** One write-off rule of an asset with the write-off of its first year, in yen. */
+const booksAssetChoiceSchema = StrictObject({
+  rule: literalUnion(BOOKS_ASSET_RULES),
+  firstYear: Type.Integer({ minimum: 0 }),
+});
+
+/** What the card of a new asset shows beside the request (Plan 113). */
+const booksAssetCardSchema = StrictObject({
+  /** The class in words, such as "Personal computers". */
+  className: textLimit(Type.String({ minLength: 1, maxLength: 120 })),
+  /** The business year of the first use. */
+  year: ledgerMonthSchema,
+  /** The write-off of that year under the rule of the request. */
+  firstYear: Type.Integer({ minimum: 0 }),
+  /** Each rule that the law allows for the asset, the largest write-off first. */
+  choices: Type.Array(booksAssetChoiceSchema, { minItems: 1, maxItems: 6 }),
+});
+const parseBooksAssetCard = recordParser(
+  booksAssetCardSchema,
+  "books.asset_card",
+);
+
+/**
+ * A new fixed asset that the agent staged for an admin or the owner (Plan
+ * 113): the request of the Assets sheet, and what the card says of it.
+ */
+export type BooksAssetDraft = Static<typeof booksAssetCardSchema> &
+  Readonly<{ request: BooksAssetRequest }>;
+
+/** The draft of a stored or a sent body, or null. */
+export function parseBooksAssetDraft(value: unknown): BooksAssetDraft | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { request, ...card } = value as Record<string, unknown>;
+  const parsedRequest = parseBooksAssetRequest(request);
+  const parsedCard = parseBooksAssetCard(card);
+  return parsedRequest.ok && parsedCard.ok
+    ? { ...parsedCard.value, request: parsedRequest.value }
+    : null;
+}
+
+/**
+ * The close of a business year that the agent staged for an admin or the
+ * owner (Plan 113): the year, and the request of the Year sheet with the two
+ * figures that the agent read and the items that the person accepted.
+ */
+export type BooksYearCloseDraft = BooksYearCloseRequest &
+  Readonly<{ year: string; lastMonth: string }>;
+
+/** The draft of a stored or a sent body, or null. */
+export function parseBooksYearCloseDraft(
+  value: unknown,
+): BooksYearCloseDraft | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { year, lastMonth, ...request } = value as Record<string, unknown>;
+  const parsed = parseBooksYearCloseRequest(request);
+  return typeof year === "string" &&
+    MONTH.test(year) &&
+    typeof lastMonth === "string" &&
+    MONTH.test(lastMonth) &&
+    parsed.ok
+    ? { ...parsed.value, year, lastMonth }
+    : null;
+}
+
 /** The books of an Organisation as a confirmed card changes them. */
 export type BooksPortScope = Readonly<{
   env: LedgerEnv & BooksRoomEnv;
@@ -259,6 +334,36 @@ export type BooksEntriesPort = Readonly<{
         userId: string;
         requestKey: string;
         request: BooksFixedEntryRequest;
+      }>,
+  ) => Promise<Result<true, string>>;
+  /**
+   * Adds the fixed asset for the person who asked, as **Add an asset** on
+   * the Assets sheet does. The key is the card: a repeat of the confirmation
+   * answers the same asset. A rule that the law does not allow now is
+   * refused (`books_asset_rule_invalid`). The error is the code of the
+   * refusal.
+   */
+  addAsset: (
+    input: BooksPortScope &
+      Readonly<{
+        userId: string;
+        requestKey: string;
+        request: BooksAssetRequest;
+      }>,
+  ) => Promise<Result<true, string>>;
+  /**
+   * Closes the business year for the person who asked, as the Year sheet
+   * does, with the figures and the accepted items of the card. Books that
+   * changed since the card refuse the close (`close_proof_mismatch`), and a
+   * year that is closed already answers its close. The error is the code of
+   * the refusal.
+   */
+  closeYear: (
+    input: BooksPortScope &
+      Readonly<{
+        userId: string;
+        year: string;
+        request: BooksYearCloseRequest;
       }>,
   ) => Promise<Result<true, string>>;
 }>;

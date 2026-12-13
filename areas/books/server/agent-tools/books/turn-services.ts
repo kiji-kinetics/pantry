@@ -15,22 +15,15 @@ import {
   roleMayConfigure,
   roleMayOperate,
 } from "@kiji-kinetics/tenancy/data/control-plane";
-import {
-  readMemberRecord,
-  requireLiveMember,
-} from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
+import { requireLiveMember } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
 import type { ToolEffect } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
-import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   LEDGER_DOCUMENT_BYTE_LIMIT,
   ledgerEntryStatus,
   type LedgerEntry,
   type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
-import {
-  BOOKS_RECEIPT_CONTENT_TYPES,
-  type BooksView,
-} from "@kiji-kinetics/area-books-contract/ui/books-view";
+import { BOOKS_RECEIPT_CONTENT_TYPES } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type {
   BooksMonthCloseCheck,
   BooksMonthCloseResult,
@@ -42,7 +35,6 @@ import {
   readBooksView,
   readLedgerEntry,
   readTrialBalance,
-  type BooksFailure,
 } from "../../books";
 import { readOpenItems } from "../../bills";
 import { listFixedEntries } from "../../fixed-entries";
@@ -69,8 +61,15 @@ import {
   type LedgerReceiptLimitRequest,
 } from "./services";
 import { parseBooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
-import { booksChanged } from "../../actors/books-collaboration-rooms";
 import type { BooksScope } from "../../ledger-scope";
+import {
+  readBooksAsAdmin,
+  scopeOf,
+  settingsView,
+  valueOf,
+  yen,
+} from "./turn-support";
+import { booksYearToolServices } from "./year-end-turn-services";
 
 /** What a turn gets for the Books tools (Plan 110). */
 export function booksToolServices(
@@ -121,31 +120,8 @@ export function booksToolServices(
     ),
     proposeDraft: withToolContext(turn)(proposeDraftForEmbeddedHarness),
     closeMonth: withToolContext(turn)(closeMonthForEmbeddedHarness),
+    ...booksYearToolServices(turn, stageConfigurationDraft),
   };
-}
-
-const ADMIN_ONLY =
-  "Only an admin or the owner can read the books, and the person who asked cannot. Nothing was read. Tell the person; do not ask for a permission or retry.";
-
-function scopeOf(context: SessionToolContext): BooksScope {
-  const scope = context.execution.scope;
-  return {
-    env: context.env,
-    db: scope.database,
-    organisationId: scope.organisationId,
-    changed: (month) => booksChanged(context.env, scope, month),
-  };
-}
-
-function valueOf<T>(result: Result<T, BooksFailure>): T {
-  if (result.ok) return result.value;
-  throw new BooksRequestError(
-    result.error.code === "books_not_set_up"
-      ? "The books are not set up. An admin sets them up on the Books page. Tell the person."
-      : result.error.code === "books_unavailable"
-        ? "The books do not answer now. Nothing changed. Tell the person to try again later."
-        : `The books refused the read: ${result.error.code}. Tell the person.`,
-  );
 }
 
 /** The books for the agent, under the admin-only label of the books. */
@@ -153,112 +129,116 @@ function readLedgerForEmbeddedHarness(
   context: SessionToolContext,
   request: LedgerReadRequest,
 ): Promise<unknown> {
-  const scope = scopeOf(context);
-  return readMemberRecord(context, {
-    source: "books_ledger",
-    recordId: "books",
-    mayRead: (member) => roleMayConfigure(member.role),
-    refusal: () => new BooksRequestError(ADMIN_ONLY),
-    read: async () => {
-      switch (request.view) {
-        case "overview": {
-          const view = valueOf(await readBooksView(scope));
-          if (view.state === "not_set_up") return { setUp: false };
-          return {
-            setUp: true,
-            books: view.books,
-            accounts: view.accounts.map((account) => ({
-              code: account.code,
-              name: `${account.nameJa} (${account.nameEn})`,
-              kind: account.kind,
-              subAccounts: account.subAccounts.map((sub) => sub.code),
-            })),
-            months: view.periods,
-            receiptPostLimit: view.receiptPostLimit,
-            officeRule: view.officeRule,
-          };
-        }
-        case "trial_balance":
-          return valueOf(await readTrialBalance(scope, request.month));
-        case "account_ledger":
-          return valueOf(
-            await readAccountLedger(scope, request.accountCode, request.month),
-          );
-        case "entries":
-          return {
-            entries: valueOf(
-              await listLedgerEntries(scope, { month: request.month }),
-            ).map(entryText),
-          };
-        case "source":
-          return {
-            entries: valueOf(
-              await listLedgerEntries(scope, {
-                sourceKind: request.sourceKind,
-                sourceId: request.sourceId,
-              }),
-            ).map(entryText),
-          };
-        case "documents":
-          return valueOf(await searchBooksDocuments(scope, request.query));
-        case "open_items":
-          return valueOf(
-            await readOpenItems(scope, {
-              ...(request.accountCode === null
-                ? {}
-                : { accountCode: request.accountCode }),
-              ...(request.subAccountCode === null
-                ? {}
-                : { subAccountCode: request.subAccountCode }),
-            }),
-          );
-        case "pack":
-          return {
-            ...valueOf(await readBooksMonthPackSummary(scope, request.month)),
-            download:
-              "An admin or the owner downloads the pack on the Books page: open the month and choose Download the month. The file opens in the Portal only, not in a chat.",
-          };
-        case "stock": {
-          const stock = valueOf(await readMonthStock(scope, request.month));
-          return { ...stock, entries: stock.entries.map(entryText) };
-        }
-        case "fixed_entries":
-          return {
-            fixedEntries: valueOf(
-              await listFixedEntries(scope),
-            ).fixedEntries.map((fixed) => ({
-              fixedEntryId: fixed.fixedEntryId,
-              memo: fixed.memo,
-              counterparty: fixed.counterparty,
-              registrationNumber: fixed.registrationNumber,
-              account: fixed.debit.accountCode,
-              paidFrom: fixed.credit.accountCode,
-              amount: fixed.amount,
-              schedule: fixed.schedule,
-              dayOfMonth: fixed.dayOfMonth,
-              firstMonth: fixed.firstMonth,
-              endMonth: fixed.endMonth,
-              state: fixed.state,
-              hasContract: fixed.documentIds.length > 0,
-            })),
-          };
-        case "drafts":
-          return {
-            drafts: valueOf(await listWaitingDrafts(scope)).map((draft) => ({
-              draftId: draft.draftId,
-              bookDate: draft.bookDate,
-              source: draft.source,
-              memo: draft.memo,
-              counterparty: draft.counterparty,
-              reason: draft.reason,
-              lines: draft.lines,
-              documentCount: draft.documentIds.length,
-              addedBy: draft.actor.kind,
-            })),
-          };
-      }
-    },
-  });
+  return readBooksAsAdmin(
+    context,
+    "read the books",
+    (scope) => readLedgerView(scope, request),
+    "Nothing was read",
+  );
+}
+
+/** One view of the books with the fields that the agent needs. */
+async function readLedgerView(
+  scope: BooksScope,
+  request: LedgerReadRequest,
+): Promise<unknown> {
+  switch (request.view) {
+    case "overview": {
+      const view = valueOf(await readBooksView(scope));
+      if (view.state === "not_set_up") return { setUp: false };
+      return {
+        setUp: true,
+        books: view.books,
+        accounts: view.accounts.map((account) => ({
+          code: account.code,
+          name: `${account.nameJa} (${account.nameEn})`,
+          kind: account.kind,
+          subAccounts: account.subAccounts.map((sub) => sub.code),
+        })),
+        months: view.periods,
+        receiptPostLimit: view.receiptPostLimit,
+        officeRule: view.officeRule,
+      };
+    }
+    case "trial_balance":
+      return valueOf(await readTrialBalance(scope, request.month));
+    case "account_ledger":
+      return valueOf(
+        await readAccountLedger(scope, request.accountCode, request.month),
+      );
+    case "entries":
+      return {
+        entries: valueOf(
+          await listLedgerEntries(scope, { month: request.month }),
+        ).map(entryText),
+      };
+    case "source":
+      return {
+        entries: valueOf(
+          await listLedgerEntries(scope, {
+            sourceKind: request.sourceKind,
+            sourceId: request.sourceId,
+          }),
+        ).map(entryText),
+      };
+    case "documents":
+      return valueOf(await searchBooksDocuments(scope, request.query));
+    case "open_items":
+      return valueOf(
+        await readOpenItems(scope, {
+          ...(request.accountCode === null
+            ? {}
+            : { accountCode: request.accountCode }),
+          ...(request.subAccountCode === null
+            ? {}
+            : { subAccountCode: request.subAccountCode }),
+        }),
+      );
+    case "pack":
+      return {
+        ...valueOf(await readBooksMonthPackSummary(scope, request.month)),
+        download:
+          "An admin or the owner downloads the pack on the Books page: open the month and choose Download the month. The file opens in the Portal only, not in a chat.",
+      };
+    case "stock": {
+      const stock = valueOf(await readMonthStock(scope, request.month));
+      return { ...stock, entries: stock.entries.map(entryText) };
+    }
+    case "fixed_entries":
+      return {
+        fixedEntries: valueOf(await listFixedEntries(scope)).fixedEntries.map(
+          (fixed) => ({
+            fixedEntryId: fixed.fixedEntryId,
+            memo: fixed.memo,
+            counterparty: fixed.counterparty,
+            registrationNumber: fixed.registrationNumber,
+            account: fixed.debit.accountCode,
+            paidFrom: fixed.credit.accountCode,
+            amount: fixed.amount,
+            schedule: fixed.schedule,
+            dayOfMonth: fixed.dayOfMonth,
+            firstMonth: fixed.firstMonth,
+            endMonth: fixed.endMonth,
+            state: fixed.state,
+            hasContract: fixed.documentIds.length > 0,
+          }),
+        ),
+      };
+    case "drafts":
+      return {
+        drafts: valueOf(await listWaitingDrafts(scope)).map((draft) => ({
+          draftId: draft.draftId,
+          bookDate: draft.bookDate,
+          source: draft.source,
+          memo: draft.memo,
+          counterparty: draft.counterparty,
+          reason: draft.reason,
+          lines: draft.lines,
+          documentCount: draft.documentIds.length,
+          addedBy: draft.actor.kind,
+        })),
+      };
+  }
 }
 
 /** An entry with the fields the agent needs. */
@@ -294,16 +274,11 @@ async function proposeEntryReverseForEmbeddedHarness(
   request: LedgerEntryReverseRequest,
 ): Promise<unknown> {
   const scope = scopeOf(context);
-  const entry = await readMemberRecord(context, {
-    source: "books_ledger",
-    recordId: "books",
-    mayRead: (member) => roleMayConfigure(member.role),
-    refusal: () =>
-      new BooksRequestError(
-        "Only an admin or the owner can reverse an entry of the books, and the person who asked cannot. Nothing changed. Tell the person; do not ask for a permission or retry.",
-      ),
-    read: async () => valueOf(await readLedgerEntry(scope, request.entryId)),
-  });
+  const entry = await readBooksAsAdmin(
+    context,
+    "reverse an entry of the books",
+    async (books) => valueOf(await readLedgerEntry(books, request.entryId)),
+  );
   const status = ledgerEntryStatus(entry);
   if (status === "reversal")
     throw new BooksRequestError(
@@ -346,33 +321,6 @@ async function proposeEntryReverseForEmbeddedHarness(
     },
     {},
   );
-}
-
-/**
- * The books before a card changes them: only an admin or the owner who
- * asked reads them, and the books must be set up. `change` names the change
- * in the refusal, such as "change a setting of the books".
- */
-async function settingsView(
-  context: SessionToolContext,
-  change = "change a setting of the books",
-): Promise<Extract<BooksView, { state: "set_up" }>> {
-  const scope = scopeOf(context);
-  const view = await readMemberRecord(context, {
-    source: "books_ledger",
-    recordId: "books",
-    mayRead: (member) => roleMayConfigure(member.role),
-    refusal: () =>
-      new BooksRequestError(
-        `Only an admin or the owner can ${change}, and the person who asked cannot. Nothing changed. Tell the person; do not ask for a permission or retry.`,
-      ),
-    read: async () => valueOf(await readBooksView(scope)),
-  });
-  if (view.state !== "set_up")
-    throw new BooksRequestError(
-      "The books are not set up. An admin sets them up on the Books page. Tell the person.",
-    );
-  return view;
 }
 
 /** A new limit of D4 on a card, for an admin or the owner who asked. */
@@ -468,10 +416,6 @@ async function proposeFixedEntryForEmbeddedHarness(
     { family: "books_fixed_entry", entry: request },
     {},
   );
-}
-
-function yen(amount: number): string {
-  return `¥${amount.toLocaleString("en")}`;
 }
 
 /**

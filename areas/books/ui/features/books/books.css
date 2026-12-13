@@ -803,3 +803,150 @@
   padding-block-start: 14px;
   border-block-start: 1px solid var(--hairline);
 }
+
+/* The Assets sheet (Plan 113 phase 2): the assets of the business year, the
+   purchases with no asset and the form of a new asset. Flat: grids, then
+   one form. */
+.books-assets {
+  gap: 16px;
+}
+
+.books-assets .books-muted {
+  font-size: 13px;
+}
+
+.books-assets .books-sheet-tools > .books-muted {
+  flex: 1 1 320px;
+}
+
+.books-asset-form {
+  display: grid;
+  gap: 12px;
+  max-inline-size: 900px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--hairline);
+}
+
+.books-asset-form p {
+  margin: 0;
+}
+
+/* A typed field is as high as the class and the two dates beside it. */
+.books-asset-form .books-field {
+  min-inline-size: 0;
+  min-block-size: 40px;
+  block-size: 40px;
+}
+
+/* The Year sheet (Plan 113 phase 2): the business year, the items of its
+   checks, its statements and the next dates. It takes the measure and the
+   check rows of the Close sheet. */
+.books-year-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  margin: 0;
+  color: var(--pantry-ink-strong);
+}
+
+.books-year > .books-muted {
+  font-size: 13px;
+}
+
+/* A statement shows whole, with no scroll of its own, in rows that are
+   denser than the rows of the journal. */
+.books-year .crm-scroll {
+  max-block-size: none;
+}
+
+.books-year .sheet-grid tbody td {
+  block-size: 36px;
+}
+
+.books-year .sheet-grid .sheet-cell {
+  min-height: 35px;
+}
+
+.books-year-head b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* The row of the rule table under an item or a date: its name, then each
+   source as a link. */
+.books-rule {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--pantry-ink-muted);
+}
+
+.books-rule a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.books-rule a:hover {
+  color: var(--pantry-ink-strong);
+}
+
+.books-accept {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--pantry-ink-strong);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+/* A line of a statement: a total is bold, a heading is quiet, and a line
+   sits at its depth. */
+.books-statement-line[data-kind="total"] {
+  color: var(--pantry-ink-strong);
+  font-weight: 600;
+}
+
+.books-statement-line[data-kind="heading"] {
+  color: var(--pantry-ink-muted);
+}
+
+.books-statement-line[data-depth="1"] {
+  padding-inline-start: 16px;
+}
+
+.books-statement-line[data-depth="2"] {
+  padding-inline-start: 32px;
+}
+
+.books-statement-line[data-depth="3"] {
+  padding-inline-start: 48px;
+}
+
+.books-statement-line[data-depth="4"] {
+  padding-inline-start: 64px;
+}
+
+.books-dates {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.books-date-row {
+  display: grid;
+  grid-template-columns: 124px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--hairline);
+  color: var(--pantry-ink-strong);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.books-date-row:last-child {
+  border-block-end: 0;
+}

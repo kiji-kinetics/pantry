@@ -204,6 +204,8 @@ import {
 } from "@kiji-kinetics/area-books/server/books";
 import { adoptOfficeRule } from "@kiji-kinetics/area-books/server/office-rule";
 import { addFixedEntry } from "@kiji-kinetics/area-books/server/fixed-entries";
+import { addBooksAsset } from "@kiji-kinetics/area-books/server/assets";
+import { closeBooksYear } from "@kiji-kinetics/area-books/server/year-end";
 import {
   booksBankPayouts,
   postMonthPayouts,
@@ -691,6 +693,24 @@ booksEntries.register({
     return added.ok
       ? { ok: true, value: true }
       : { ok: false, error: added.error.code };
+  },
+  addAsset: async ({ env, db, organisationId, ...input }) => {
+    const added = await addBooksAsset(
+      booksPortScope({ env, db, organisationId }),
+      input,
+    );
+    return added.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: added.error.code };
+  },
+  closeYear: async ({ env, db, organisationId, ...input }) => {
+    const closed = await closeBooksYear(
+      booksPortScope({ env, db, organisationId }),
+      input,
+    );
+    return closed.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: closed.error.code };
   },
 });
 

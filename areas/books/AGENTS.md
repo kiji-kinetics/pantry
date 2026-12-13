@@ -117,6 +117,15 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `…/books/assets`). The engine keeps the assets, the years and the statements; Books
   holds each tax rule as a row of the rule table and gives the engine terms, never a rule.
   The close of the last month of a business year posts the write-off of the year.
+  The tax checks, the list of dates (`contract/ui/tax-dates.ts`) and the consumption tax
+  return (`contract/ui/consumption-tax.ts`, `server/returns.ts`, the facts in the table
+  `books_year_facts`) are phases 3 and 4. A return is a calculation on read: forms with
+  boxes (`contract/ui/tax-return.ts`), each with its number on the form of the tax office.
+  The expected numbers of a return journey come from a worked example of the tax agency.
+  The agent tools of the year end are in `server/agent-tools/books/year-end.ts`
+  (`books_year_read`, `books_asset_propose`, `books_year_close`), with their handlers in
+  `year-end-turn-services.ts`; the capability `books.year.close` needs the backfill.
+  The Portal sheets are `ui/features/books/assets-sheet.tsx` and `year-sheet.tsx`.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas books`, or
   [the layers page](../../docs/layers.md).
 
@@ -127,8 +136,9 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   crossing.
 - Another area or a surface reaches this area through `contract/`. The confirmation of an agent's
   reversal reaches Books through the port `booksEntries`, which the Worker wires.
-- Books owns one D1 table, `books_binding`: the books id of an Organisation. The books
-  themselves are in the engine; Books keeps no copy of an entry.
+- Books owns two D1 tables: `books_binding`, the books id of an Organisation, and
+  `books_year_facts`, the facts of a business year that a person types for the tax returns.
+  The books themselves are in the engine; Books keeps no copy of an entry.
 
 ## Particular to this area
 

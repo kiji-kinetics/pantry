@@ -3,6 +3,7 @@ import {
   parseBooksAssetRetireRequest,
   parseBooksWriteOffRequest,
 } from "@kiji-kinetics/area-books-contract/ui/assets";
+import { parseBooksYearFacts } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 import { parseBooksYearCloseRequest } from "@kiji-kinetics/area-books-contract/ui/year-end";
 
 import {
@@ -12,7 +13,17 @@ import {
   retireBooksAsset,
 } from "../../assets";
 import type { BooksResult, BooksScope } from "../../ledger-scope";
-import { closeBooksYear, readBooksYear, readBooksYears } from "../../year-end";
+import {
+  readBooksYearFacts,
+  readConsumptionReturn,
+  saveBooksYearFacts,
+} from "../../returns";
+import {
+  closeBooksYear,
+  readBooksDates,
+  readBooksYear,
+  readBooksYears,
+} from "../../year-end";
 
 const YEAR = /^[0-9]{4}-(0[1-9]|1[0-2])$/u;
 const ASSET_ID = /^ast_[0-9a-f]{32}$/u;
@@ -21,9 +32,13 @@ const ASSET_ID = /^ast_[0-9a-f]{32}$/u;
  * The year end of the books (Plan 113), a part of the Books routes; only an
  * admin and the owner reach it:
  *
+ *   GET  …/books/dates                    the list of dates: the next choices and returns
  *   GET  …/books/years                    each business year, the newest first
  *   GET  …/books/years/<year>             the Year sheet: the statements and the checks
  *   GET  …/books/years/<year>/assets      the Assets sheet: each asset with its write-off
+ *   GET  …/books/years/<year>/facts       the facts of the year that a person types for the returns
+ *   POST …/books/years/<year>/facts       new facts of the year
+ *   GET  …/books/years/<year>/returns/consumption   the consumption tax return, calculated
  *   POST …/books/years/<year>/write-off   the write-off of a year that has ended, posted
  *   POST …/books/years/<year>/close       the year close, with the figures that the person saw
  *   POST …/books/assets                   a new fixed asset
@@ -37,12 +52,18 @@ export async function readBooksYearRoute(
   rest: readonly string[],
 ): Promise<BooksResult<unknown> | null> {
   const [first, second, third] = rest;
+  if (first === "dates" && rest.length === 1)
+    return readBooksDates(scope, Date.now());
   if (first !== "years") return null;
   if (rest.length === 1) return readBooksYears(scope);
   if (!YEAR.test(second ?? "")) return null;
   if (rest.length === 2) return readBooksYear(scope, second!);
-  return rest.length === 3 && third === "assets"
-    ? readBooksAssets(scope, second!)
+  if (rest.length === 3 && third === "assets")
+    return readBooksAssets(scope, second!);
+  if (rest.length === 3 && third === "facts")
+    return readBooksYearFacts(scope, second!);
+  return rest.length === 4 && third === "returns" && rest[3] === "consumption"
+    ? readConsumptionReturn(scope, second!)
     : null;
 }
 
@@ -97,6 +118,16 @@ export async function changeBooksYearRoute(
       ...(writeOff.value.amounts === undefined
         ? {}
         : { amounts: writeOff.value.amounts }),
+    });
+  }
+  if (third === "facts") {
+    const facts = parseBooksYearFacts(body);
+    if (!facts.ok) return "invalid";
+    return saveBooksYearFacts(scope, {
+      userId,
+      year: second!,
+      facts: facts.value,
+      now: Date.now(),
     });
   }
   if (third === "close") {

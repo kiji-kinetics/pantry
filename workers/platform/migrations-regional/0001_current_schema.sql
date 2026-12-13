@@ -1396,6 +1396,18 @@ CREATE TABLE books_binding (
   archive_released_at INTEGER,
   archive_released_by_user_id TEXT
 ) STRICT;
+-- Plan 113: the facts of a business year that the books do not hold and a
+-- person types for the tax returns of the shop, as JSON of the schema
+-- `booksYearFactsSchema`. Books (areas/books) owns it.
+CREATE TABLE books_year_facts (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  -- The first month of the business year on its calendar, as YYYY-MM.
+  year TEXT NOT NULL CHECK (length(year) = 7),
+  facts TEXT NOT NULL CHECK (json_valid(facts)),
+  updated_at INTEGER NOT NULL,
+  updated_by_user_id TEXT NOT NULL CHECK (length(updated_by_user_id) > 0),
+  PRIMARY KEY (organisation_id, year)
+) STRICT;
 CREATE TABLE organisation_communication_destination (
   organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
   integration_account_id TEXT NOT NULL

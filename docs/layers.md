@@ -196,7 +196,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/books/server/data/`
   - `areas/books/ui/features/books/`
 - Packages: `areas/books`, `packages/ledger-client`, `packages/ledger-contracts`, `services/ledger`
-- Tables (1): `books_binding`
+- Tables (2): `books_binding`, `books_year_facts`
 
 ## areas/books/contract
 
