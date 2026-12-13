@@ -41,6 +41,7 @@ import {
   failureText,
   isStaleRefusal,
   monthWords,
+  statementAccountLabel,
   type SetUpBooks,
 } from "./books-format";
 import {
@@ -219,6 +220,8 @@ export function Workbook(
   );
   const [sheet, setSheet] = React.useState<Sheet>("journal");
   const [account, setAccount] = React.useState<string | null>(null);
+  /** The bank account or card whose statement lines show on the Close sheet. */
+  const [statement, setStatement] = React.useState<string | null>(null);
   const history = useSheetHistory<Typed>(NOTHING_TYPED);
   const typed = history.value;
   const draft = typed.entry;
@@ -239,7 +242,12 @@ export function Workbook(
   const room = useBooksRoom({
     organisationId,
     surface,
-    place: { month, sheet, account: sheet === "accounts" ? account : null },
+    place: {
+      month,
+      sheet,
+      account:
+        sheet === "accounts" ? account : sheet === "close" ? statement : null,
+    },
     editing:
       draft === null
         ? null
@@ -250,8 +258,10 @@ export function Workbook(
       if (months.includes(place.month)) setMonth(place.month);
       const next = sheetOf(place.sheet);
       if (next !== undefined) setSheet(next);
-      // The ledger of an account opens on the Accounts sheet only.
+      // The ledger of an account opens on the Accounts sheet, and the
+      // lines of a statement on the Close sheet.
       if (place.sheet === "accounts") setAccount(place.account);
+      if (place.sheet === "close") setStatement(place.account);
     },
     read: (shown) => {
       if (shown) setChanges((count) => count + 1);
@@ -680,6 +690,7 @@ export function Workbook(
           room={room}
           sheetLabel={(each) => text[sheetOf(each) ?? "journal"]}
           accountLabel={(code) => accountLabel(view, code)}
+          statementLabel={(code) => statementAccountLabel(view, code)}
         />
         <SheetHistoryButtons
           canUndo={!busy && history.canUndo}
@@ -908,6 +919,8 @@ export function Workbook(
           changes={changes}
           onClosed={booksChanged}
           showJournal={() => setSheet("journal")}
+          statement={statement}
+          showStatement={setStatement}
         />
       ) : sheet === "assets" ? (
         <AssetsSheet

@@ -4,6 +4,12 @@
 // ledger engine of the Books is its own local Worker (`sheet-provider.mjs`).
 import gateway from "../../workers/platform/src/integration-gateway";
 import { postManualEntry, setUpBooks } from "../../areas/books/server/books";
+import { supplierPayable } from "../../areas/books/server/bills";
+import { bindSetUpBooks } from "../../areas/books/server/receipts";
+import {
+  addStatementAccount,
+  uploadStatement,
+} from "../../areas/books/server/statements";
 import { booksChanged } from "../../areas/books/server/actors/books-collaboration-rooms";
 import { recipeSheetChanged } from "../../areas/kitchen/server/actors/recipe-sheet-rooms";
 import { OrganisationExecutionScope } from "../../foundation/tenancy/organisation-execution-scope";
@@ -130,6 +136,7 @@ async function seed(env: Env) {
   });
   if (!setUp.ok) throw new Error(setUp.error.code);
   await postEntries(env, organisationId, owner.userId, 12);
+  await seedBillAndStatement(books, owner.userId);
   return {
     organisationId,
     users: {
@@ -149,8 +156,71 @@ async function booksScope(env: Env, organisationId: string) {
     env,
     db: scope.value.database,
     organisationId: parsed.value,
+    execution: scope.value,
     changed: (month: string | null) => booksChanged(env, scope.value, month),
   };
+}
+
+/**
+ * An open bill of a supplier in April 2026 (the bills to pay of the Accounts
+ * sheet), and a bank account with an April statement (its lines on the
+ * Close sheet). Each goes through the code that the routes call.
+ */
+async function seedBillAndStatement(
+  books: Awaited<ReturnType<typeof booksScope>>,
+  userId: string,
+) {
+  const bound = await bindSetUpBooks(books);
+  if (!bound.ok) throw new Error(bound.error.code);
+  const { ledger, booksId, state } = bound.value;
+  const payable = await supplierPayable(ledger, booksId, state, {
+    supplierId: "kiyosumi-mill",
+    displayName: "Kiyosumi Mill",
+    invoiceRegistrationNumber: null,
+  });
+  if (!payable.ok) throw new Error(payable.error.code);
+  const bill = await postManualEntry(books, {
+    userId,
+    requestKey: crypto.randomUUID(),
+    request: {
+      bookDate: "2026-04-15",
+      memo: "Flour",
+      lines: [
+        { accountCode: "supplies", side: "debit", amount: 5_400 },
+        { ...payable.value.line, side: "credit", amount: 5_400 },
+      ],
+    },
+  });
+  if (!bill.ok) throw new Error(bill.error.code);
+  const bank = await addStatementAccount(books, {
+    userId,
+    request: { kind: "bank", name: "Fixture Bank" },
+  });
+  if (!bank.ok) throw new Error(bank.error.code);
+  const subAccountCode = bank.value.accounts.find(
+    (each) => each.kind === "bank",
+  )?.subAccountCode;
+  if (subAccountCode === undefined) throw new Error("The bank has no account");
+  const csv = [
+    '"date","description","withdrawal","deposit","balance"',
+    '"2026/04/10","Rent","120000","","2880000"',
+    '"2026/04/20","Square payout","","45000","2925000"',
+  ].join("\r\n");
+  const upload = await uploadStatement(books, {
+    userId,
+    subAccountCode,
+    month: "2026-04",
+    file: {
+      bytes: new TextEncoder().encode(`${csv}\r\n`),
+      contentType: "text/csv",
+      fileName: "april.csv",
+    },
+    columns: null,
+    now: Date.now(),
+  });
+  if (!upload.ok) throw new Error(upload.error.code);
+  if (upload.value.outcome !== "read")
+    throw new Error(`The statement was not read: ${upload.value.outcome}`);
 }
 
 /**

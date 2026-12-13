@@ -52,6 +52,39 @@ type Supplier = Readonly<{
   open: number;
 }>;
 
+/**
+ * The keys of the cells for the other people (Plan 111): a supplier by its
+ * sub-account of 買掛金, a bill by its entry and line. A key carries no
+ * name, memo or amount.
+ */
+const supplierKey = (row: Supplier) => `bill-supplier:${row.subAccountCode}`;
+const billKey = (row: Readonly<{ bill: LedgerOpenItem }>) =>
+  `bill:${row.bill.entryId}:${row.bill.lineNo}`;
+
+/** A cell whose key names its row and its column. */
+type KeyedCell<Row> = (
+  row: Row,
+  index: number,
+  column: string,
+  label: string,
+  content: React.ReactNode,
+  align?: "start" | "end",
+) => React.ReactNode;
+
+const keyedCell =
+  <Row,>(keyOf: (row: Row) => string): KeyedCell<Row> =>
+  (row, index, column, label, content, align) =>
+    readonlySheetCell(
+      index,
+      column,
+      label,
+      content,
+      align,
+      `${keyOf(row)}:${column}`,
+    );
+const supplierCell = keyedCell(supplierKey);
+const billCell = keyedCell(billKey);
+
 type Paying = Readonly<{
   supplier: Supplier;
   bills: readonly LedgerOpenItem[];
@@ -201,6 +234,7 @@ export function OpenBills(
   // The column of Pay shows only with the controls that write (not in the
   // demo), so a page with no control has no empty column.
   const payColumn = <Row,>(
+    cell: KeyedCell<Row>,
     width: number,
     label: string,
     button: (row: Row) => React.ReactNode,
@@ -212,8 +246,7 @@ export function OpenBills(
             label: "",
             width,
             kind: "display",
-            render: (row, index) =>
-              readonlySheetCell(index, "pay", label, button(row)),
+            render: (row, index) => cell(row, index, "pay", label, button(row)),
           },
         ]
       : [];
@@ -225,7 +258,7 @@ export function OpenBills(
       minWidth: 220,
       kind: "display",
       render: (row, index) =>
-        readonlySheetCell(index, "supplier", text.supplier, row.name),
+        supplierCell(row, index, "supplier", text.supplier, row.name),
     },
     {
       id: "bills",
@@ -234,7 +267,8 @@ export function OpenBills(
       kind: "display",
       align: "end",
       render: (row, index) =>
-        readonlySheetCell(
+        supplierCell(
+          row,
           index,
           "bills",
           text.bills,
@@ -249,7 +283,8 @@ export function OpenBills(
       kind: "display",
       align: "end",
       render: (row, index) =>
-        readonlySheetCell(
+        supplierCell(
+          row,
           index,
           "open",
           text.open,
@@ -257,7 +292,7 @@ export function OpenBills(
           "end",
         ),
     },
-    ...payColumn<Supplier>(130, text.payAll, (row) =>
+    ...payColumn<Supplier>(supplierCell, 130, text.payAll, (row) =>
       payButton(text.payAll, text.payOf(row.name), {
         supplier: row,
         bills: row.bills,
@@ -272,12 +307,7 @@ export function OpenBills(
       width: 110,
       kind: "display",
       render: (row, index) =>
-        readonlySheetCell(
-          index,
-          "date",
-          text.date,
-          dayWords(row.bill.bookDate),
-        ),
+        billCell(row, index, "date", text.date, dayWords(row.bill.bookDate)),
     },
     {
       id: "supplier",
@@ -285,7 +315,7 @@ export function OpenBills(
       minWidth: 180,
       kind: "display",
       render: (row, index) =>
-        readonlySheetCell(index, "supplier", text.supplier, row.supplier.name),
+        billCell(row, index, "supplier", text.supplier, row.supplier.name),
     },
     {
       id: "memo",
@@ -293,7 +323,7 @@ export function OpenBills(
       minWidth: 160,
       kind: "display",
       render: (row, index) =>
-        readonlySheetCell(index, "memo", text.memo, row.bill.memo),
+        billCell(row, index, "memo", text.memo, row.bill.memo),
     },
     {
       id: "amount",
@@ -302,7 +332,8 @@ export function OpenBills(
       kind: "display",
       align: "end",
       render: (row, index) =>
-        readonlySheetCell(
+        billCell(
+          row,
           index,
           "amount",
           text.amount,
@@ -317,7 +348,8 @@ export function OpenBills(
       kind: "display",
       align: "end",
       render: (row, index) =>
-        readonlySheetCell(
+        billCell(
+          row,
           index,
           "open",
           text.open,
@@ -325,7 +357,7 @@ export function OpenBills(
           "end",
         ),
     },
-    ...payColumn<BillRow>(100, text.pay, (row) =>
+    ...payColumn<BillRow>(billCell, 100, text.pay, (row) =>
       payButton(text.pay, text.payOf(row.supplier.name), {
         supplier: row.supplier,
         bills: [row.bill],
@@ -356,7 +388,7 @@ export function OpenBills(
             label={text.title}
             className="books-grid"
             rows={suppliers}
-            rowId={(row) => row.subAccountCode}
+            rowId={supplierKey}
             rowLabel={(row) => row.name}
             columns={supplierColumns}
             hideCalculations
@@ -369,7 +401,7 @@ export function OpenBills(
               label={text.bills}
               className="books-grid"
               rows={bills}
-              rowId={(row) => `${row.bill.entryId}:${row.bill.lineNo}`}
+              rowId={billKey}
               rowLabel={(row) =>
                 `${row.supplier.name} ${dayWords(row.bill.bookDate)}`
               }

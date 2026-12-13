@@ -230,7 +230,10 @@ most two times in 10 s, not 40 times a second. Costs gets this too.
   its keys from the start. The Accounts and Close sheets got them after the release: the
   trial balance, the ledger of an account, the fixed entries, the posts of a close and the
   proof of a closed month. The place of the Accounts sheet names the open ledger
-  (`2026-12/accounts/cash`), so a jump and a follow open that ledger. Until then a pointer
+  (`2026-12/accounts/cash`), so a jump and a follow open that ledger. Built (14 December
+  2026): the grids that Plan 110 added after that got their keys too, the bills to pay
+  of the Accounts sheet and the statement lines of the Close sheet. The place of the
+  Close sheet names the open statement (`2026-12/close/bank-1`). Until then a pointer
   on these sheets was a share of the window, and a selected cell showed no mark. A key
   carries no memo, amount or payee: a post of a close is its kind and its place among the
   posts of that kind.
@@ -356,8 +359,10 @@ screenshot of both pages as its artifact.
 8. **Follow.** B follows A. A changes the month. The page of B shows that month and the
    cell of A. A opens the Accounts sheet: B sees her border and her pointer on the same
    cells of the trial balance. A opens the ledger of an account: the page of B opens the
-   same ledger with her cell, and B's chip of A names the ledger. B scrolls, and the
-   follow stops (`scripts/plan-111/browser-follow.js`).
+   same ledger with her cell, and B's chip of A names the ledger. A selects a bill to pay
+   and a line of a bank statement on the Close sheet: B sees her border on each, the
+   page of B opens the same statement, and B's chip names it. B scrolls, and the follow
+   stops (`scripts/plan-111/browser-follow.js`).
 
 ## Decisions of the owner
 

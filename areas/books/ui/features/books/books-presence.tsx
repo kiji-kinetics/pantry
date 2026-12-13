@@ -38,6 +38,8 @@ const MESSAGES = defineMessages({
     place: (month: string, sheet: string) => `${month}, ${sheet}`,
     ledgerOf: (sheet: string, account: string) =>
       `${sheet}, ledger of ${account}`,
+    statementOf: (sheet: string, account: string) =>
+      `${sheet}, statement of ${account}`,
     changedBy: (name: string) =>
       `${name} changed this entry. The page shows it now; your changes stay in the row.`,
   },
@@ -47,6 +49,8 @@ const MESSAGES = defineMessages({
     newEntry: "新しい仕訳",
     place: (month: string, sheet: string) => `${month}・${sheet}`,
     ledgerOf: (sheet: string, account: string) => `${sheet}・${account}の元帳`,
+    statementOf: (sheet: string, account: string) =>
+      `${sheet}・${account}の明細`,
     changedBy: (name: string) =>
       `${name}さんがこの仕訳を変更しました。最新の内容を表示しています。入力した変更はこの行に残っています。`,
   },
@@ -65,8 +69,9 @@ const SHEET_LIMIT = 64;
 
 /**
  * The `sheet` of a place: the month, the sheet and the account whose ledger
- * is open (`2026-12/journal`, `2026-12/accounts/cash`). An account code that
- * makes the text too long stays out: the place is then the trial balance.
+ * or statement is open (`2026-12/journal`, `2026-12/accounts/cash`,
+ * `2026-12/close/bank-1`). An account code that makes the text too long
+ * stays out: the place is then the sheet with no ledger or statement.
  */
 function sheetOf(place: BooksPlace): string {
   const sheet = `${place.month}/${place.sheet}`;
@@ -90,7 +95,10 @@ function rowOfKey(cellKey: string): string | null {
     : null;
 }
 
-/** A month, a sheet and, on the Accounts sheet, the account of an open ledger. */
+/**
+ * A month, a sheet and the account of an open ledger (the Accounts sheet) or
+ * of open statement lines (the Close sheet).
+ */
 export type BooksPlace = Readonly<{
   month: string;
   sheet: string;
@@ -110,8 +118,8 @@ export type BooksRoom = SheetRoom<BooksSelection> &
  * The page's place in the Books room. `editing` is the row that the person
  * types in: `entry:<id>` for an entry, `"new"` for a new entry, or null; a
  * focused row that waits counts too. `read` reads the books again, and the
- * month when `month` is true. `go` shows a month, a sheet and a ledger, for
- * a jump to another person and a follow.
+ * month when `month` is true. `go` shows a month, a sheet and a ledger or
+ * a statement, for a jump to another person and a follow.
  */
 export function useBooksRoom(
   input: Readonly<{
@@ -200,6 +208,7 @@ export function BooksPeople(
     room: BooksRoom;
     sheetLabel: (sheet: string) => string;
     accountLabel: (code: string) => string;
+    statementLabel: (code: string) => string;
   }>,
 ): React.ReactNode {
   const text = useMessages(MESSAGES);
@@ -214,7 +223,9 @@ export function BooksPeople(
           monthWords(place.month),
           place.account === null
             ? sheet
-            : text.ledgerOf(sheet, props.accountLabel(place.account)),
+            : place.sheet === "close"
+              ? text.statementOf(sheet, props.statementLabel(place.account))
+              : text.ledgerOf(sheet, props.accountLabel(place.account)),
         );
         return selection.editing === BOOKS_NEW_ENTRY
           ? `${words} (${text.newEntry})`

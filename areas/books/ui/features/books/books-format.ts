@@ -1,5 +1,6 @@
 import type { LedgerAccount } from "@kiji-kinetics/ledger-contracts";
 import type { BooksView } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import { BOOKS_STATEMENT_ACCOUNT } from "@kiji-kinetics/area-books-contract/ui/statements";
 import {
   ControlApiError,
   controlRefusalCode,
@@ -67,6 +68,17 @@ export function subAccountLabel(
     .find((each) => each.code === accountCode)
     ?.subAccounts.find((each) => each.code === code);
   return sub === undefined ? code : accountName(sub);
+}
+
+/** The name of a bank account or a card with statements, by its sub-account. */
+export function statementAccountLabel(view: SetUpBooks, code: string): string {
+  for (const accountCode of Object.values(BOOKS_STATEMENT_ACCOUNT)) {
+    const sub = view.accounts
+      .find((each) => each.code === accountCode)
+      ?.subAccounts.find((each) => each.code === code);
+    if (sub !== undefined) return accountName(sub);
+  }
+  return code;
 }
 
 /**

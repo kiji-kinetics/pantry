@@ -61,6 +61,9 @@ export function CloseSheet(
     /** The books changed: the month list and the month read again. */
     onClosed: () => void;
     showJournal: () => void;
+    /** The bank account or card whose statement lines show, or null. */
+    statement: string | null;
+    showStatement: (subAccountCode: string | null) => void;
   }>,
 ): React.ReactNode {
   const { organisationId, view, month } = props;
@@ -78,6 +81,8 @@ export function CloseSheet(
     month,
     onChanged: () => setWritten((count) => count + 1),
     changes: props.changes,
+    shown: props.statement,
+    show: props.showStatement,
   });
   const [count, setCount] = React.useState("");
   const [postDifference, setPostDifference] = React.useState(false);

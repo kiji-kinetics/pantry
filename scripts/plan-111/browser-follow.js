@@ -8,10 +8,13 @@ async (page) => {
   //    Ben's page shows that month and her cell.
   // 3. Aiko opens the Accounts sheet, selects a cell of the trial balance and
   //    points at its row: Ben's page shows the sheet, her border and her
-  //    pointer on the same cells. She opens the ledger of that account and
-  //    selects a line: Ben's page opens the same ledger, and his chip of her
-  //    names it. She selects a post on the Close sheet: Ben sees her border
-  //    on it. She goes back to the journal.
+  //    pointer on the same cells. She selects a bill to pay: Ben sees her
+  //    border on it. She opens the ledger of that account and selects a
+  //    line: Ben's page opens the same ledger, and his chip of her names it.
+  //    She selects a post on the Close sheet, then shows the lines of the
+  //    bank statement and selects one: Ben sees her border on each, his page
+  //    opens the same statement, and his chip names it. She goes back to the
+  //    journal.
   // 4. Ben scrolls: the follow stops, and a later move of Aiko leaves his
   //    page where it is.
   const WORKER = "http://127.0.0.1:8811";
@@ -123,10 +126,11 @@ async (page) => {
     await capture(ben, "follow-ben");
 
     // 3. The Accounts sheet: the trial balance, then the ledger of one account.
+    // A tab's name can end in the count of the rows that wait.
     const sheetTab = (target, name) =>
       target
         .getByRole("group", { name: "Sheets of the books" })
-        .getByRole("button", { name, exact: true });
+        .getByRole("button", { name: new RegExp(`^${name}`, "u") });
     const markOn = (target, markKey) =>
       target
         .locator(`.sheet-cell-mark:not([hidden])[data-mark-key="${markKey}"]`)
@@ -201,6 +205,20 @@ async (page) => {
     });
     await capture(ben, "follow-trial-balance-ben");
 
+    // A bill to pay, under the trial balance.
+    const bill = aiko
+      .locator('[data-sheet-key^="bill:"][data-sheet-key$=":memo"]')
+      .first();
+    await bill.waitFor({ state: "visible" });
+    const billKey = await bill.getAttribute("data-sheet-key");
+    await bill.click();
+    await until(
+      "Ben sees the mark of Aiko's bill to pay",
+      () => markOn(ben, billKey),
+      (count) => count === 1,
+    );
+    await capture(ben, "follow-bill-ben");
+
     await aiko
       .locator(`[data-sheet-key="trial:${account}:account"] button`)
       .click();
@@ -263,6 +281,37 @@ async (page) => {
       (count) => count === 1,
     );
     await capture(ben, "follow-close-ben");
+
+    // The lines of the bank statement of the month.
+    await aiko.getByRole("button", { name: "Show the lines" }).click();
+    const statementLine = aiko
+      .locator('[data-sheet-key^="statement:"][data-sheet-key$=":text"]')
+      .first();
+    await statementLine.waitFor({ state: "visible" });
+    const statementKey = await statementLine.getAttribute("data-sheet-key");
+    await statementLine.click();
+    await until(
+      "Ben's page opens the statement and shows Aiko's line",
+      () =>
+        ben
+          .locator(`[data-sheet-key="${statementKey}"]`)
+          .isVisible()
+          .catch(() => false),
+      (visible) => visible,
+    );
+    await until(
+      "Ben sees the mark of Aiko's line of the statement",
+      () => markOn(ben, statementKey),
+      (count) => count === 1,
+    );
+    const statementChip = await until(
+      "Ben's chip of Aiko names the statement",
+      () => chip.getAttribute("aria-label"),
+      (label) =>
+        label === "Owner · April 2026, Close, statement of Fixture Bank",
+    );
+    check("the chip names the statement of the bank", true, statementChip);
+    await capture(ben, "follow-statement-ben");
     await sheetTab(aiko, "Journal").click();
     await aiko.locator(`[data-sheet-key="${key}"]`).click();
     await until(

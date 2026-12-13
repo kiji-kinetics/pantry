@@ -215,15 +215,19 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   amount, payee or memo.
 - The selection is `{ sheet, cellKey, editing }`. `sheet` is the month and the sheet
   (`2026-12/journal`); on the Accounts sheet it also names the account of an open ledger
-  (`2026-12/accounts/cash`), unless the text would pass 64 characters. A jump to a person
-  and a follow open that ledger. A journal cell key is `entry:<id>:<line>:<column>` or
-  `draft:<id>:<line>:<column>`; a new entry has none. A document cell key is
-  `<document id>:<column>`. On the Accounts sheet a key is `trial:<account>:<column>` in
-  the trial balance, `ledger:<account>:<entry id>:<n>:<column>` in a ledger (`n` counts
-  the lines of that entry in the ledger) and `fixed:<id>:<column>` for a fixed entry. On
-  the Close sheet a post is `close-post:<kind>:<n>:<column>` (`n` counts the posts of that
-  kind) and a balance of the proof is `close-proof:<account>:<sub-account>:<column>`. A
-  key carries no memo, amount or payee. `editing` is `entry:<id>`, `draft:<id>`, `"new"`
+  (`2026-12/accounts/cash`), and on the Close sheet the bank account or card whose
+  statement lines show (`2026-12/close/bank-1`), unless the text would pass 64
+  characters. A jump to a person and a follow open that ledger or those lines. A journal
+  cell key is `entry:<id>:<line>:<column>` or `draft:<id>:<line>:<column>`; a new entry
+  has none. A document cell key is `<document id>:<column>`. On the Accounts sheet a key
+  is `trial:<account>:<column>` in the trial balance,
+  `ledger:<account>:<entry id>:<n>:<column>` in a ledger (`n` counts the lines of that
+  entry in the ledger), `fixed:<id>:<column>` for a fixed entry, and in the bills to pay
+  `bill-supplier:<sub-account>:<column>` for a supplier and
+  `bill:<entry id>:<line>:<column>` for a bill. On the Close sheet a post is
+  `close-post:<kind>:<n>:<column>` (`n` counts the posts of that kind), a balance of the
+  proof is `close-proof:<account>:<sub-account>:<column>` and a statement line is
+  `statement:<line id>:<column>`. A key carries no memo, amount or payee. `editing` is `entry:<id>`, `draft:<id>`, `"new"`
   or null.
 - Each other person's cell shows a mark. An entry that another person edits shows
   "Aiko edits this entry": a warning, not a lock. A save that the engine refused because

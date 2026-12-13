@@ -102,6 +102,12 @@ export function useStatements(
     /** The books changed: the close reads again. */
     onChanged: () => void;
     changes: number;
+    /**
+     * The account whose lines show, or null. The workbook keeps it, so that
+     * a follow of another person opens the same lines (Plan 111).
+     */
+    shown: string | null;
+    show: (subAccountCode: string | null) => void;
   }>,
 ) {
   const { organisationId, month } = props;
@@ -116,7 +122,6 @@ export function useStatements(
   });
   const accounts =
     accountsRead.read.kind === "ready" ? accountsRead.read.value : null;
-  const [shown, setShown] = React.useState<string | null>(null);
   const [adding, setAdding] = React.useState<"bank" | "card" | null>(null);
   const [mapping, setMapping] = React.useState<Readonly<{
     subAccountCode: string;
@@ -223,7 +228,7 @@ export function useStatements(
       if (answer.kind === "upload" && answer.result.outcome === "read") {
         const { added, known, matched, waiting } = answer.result;
         setNotice(text.read(added, known, matched, waiting));
-        setShown(answer.subAccountCode);
+        props.show(answer.subAccountCode);
       }
       if (answer.kind === "payroll")
         setNotice(
@@ -235,8 +240,8 @@ export function useStatements(
   };
   return {
     accounts,
-    shown,
-    setShown,
+    shown: props.shown,
+    setShown: props.show,
     adding,
     setAdding,
     mapping,
@@ -682,6 +687,12 @@ function StatementLines(
   );
 }
 
+/**
+ * The key of a line's cells for the other people (Plan 111): its id. A key
+ * carries no text and no amount.
+ */
+const statementLineKey = (row: BooksStatementLine) => `statement:${row.lineId}`;
+
 function LinesGrid(
   props: Readonly<{
     statement: BooksStatementView;
@@ -699,7 +710,14 @@ function LinesGrid(
       end = false,
     ) =>
     (row: BooksStatementLine, index: number) =>
-      readonlySheetCell(index, id, label, value(row), end ? "end" : undefined);
+      readonlySheetCell(
+        index,
+        id,
+        label,
+        value(row),
+        end ? "end" : undefined,
+        `${statementLineKey(row)}:${id}`,
+      );
   const columns: CrmColumn<BooksStatementLine>[] = [
     {
       id: "date",
@@ -789,7 +807,7 @@ function LinesGrid(
       label={accountName(statement.account)}
       className="books-grid"
       rows={[...statement.lines]}
-      rowId={(row) => row.lineId}
+      rowId={statementLineKey}
       rowLabel={(row) => row.text}
       columns={columns}
       hideCalculations
