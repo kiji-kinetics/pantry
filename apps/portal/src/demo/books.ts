@@ -10,9 +10,13 @@ import {
   type LedgerTaxCategory,
 } from "@kiji-kinetics/ledger-contracts";
 import { defineMessages } from "@kiji-kinetics/std/language";
-import type { BooksView } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import type {
+  BooksSupplierList,
+  BooksView,
+} from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 import { NOT_SAVED, isRead, type DemoAnswer, type DemoArea } from "./answers";
+import { SUPPLIERS, supplierName } from "./catalogue";
 import { DEMO_LOCALE, demoText } from "./language";
 import { DEMO_PERSON } from "./shop";
 
@@ -720,5 +724,25 @@ export const booksArea: DemoArea = (request) => {
   const ledger = LEDGER.exec(request.path);
   if (ledger !== null)
     return answer(accountLedger(entries, ledger[1]!, ledger[2]!));
+  if (request.path === "/books/suppliers") return answer(billSuppliers());
   return null;
 };
+
+/**
+ * The suppliers of the bill band. Every other supplier of the example shop
+ * has a T-number; the demo keeps no lot without an invoice cost.
+ */
+function billSuppliers(): BooksSupplierList {
+  return {
+    suppliers: SUPPLIERS.map((supplier, index) => ({
+      supplierId: supplier.id,
+      displayName: supplierName(supplier.id),
+      invoiceRegistrationNumber:
+        index % 2 === 0
+          ? `T${String(7_010_001_000_000 + index * 1_111)}`
+          : null,
+      subAccountCode: `supplier-${supplier.id}`,
+      lots: [],
+    })),
+  };
+}

@@ -269,7 +269,8 @@ export function AddReceiptBand(
             />
           ) : null}
           <ReceiptPicker
-            busy={props.busy || (bill && payer === null)}
+            busy={props.busy}
+            waitsFor={bill && payer === null ? text.chooseSupplier : null}
             hint={text.addHint}
             choose={(file) => props.choose(file, payer)}
           />

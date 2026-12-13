@@ -515,7 +515,10 @@ export function Workbook(
       : booksBillSubAccount(waitingOfBand.draft.lines);
   const suppliers = useBillSuppliers(organisationId, billAccount !== null);
   const billLots =
-    suppliers?.find((each) => each.subAccountCode === billAccount)?.lots ?? [];
+    suppliers.kind === "ready"
+      ? (suppliers.list.find((each) => each.subAccountCode === billAccount)
+          ?.lots ?? [])
+      : [];
   const bandNode =
     band === null ? null : band.kind === "add" ? (
       <AddReceiptBand

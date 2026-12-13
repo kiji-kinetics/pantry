@@ -317,6 +317,7 @@ export const BOOKS_MESSAGES = defineMessages({
       addTitle: "Add a receipt",
       addDetail: "A photo or a PDF, at most 10 MB.",
       choose: "Take a photo or choose a file",
+      chooseSupplier: "Choose the supplier first.",
       addHint:
         "Lay the receipt flat and take all of it. Sous Chef reads a photo and fills in its row in this journal.",
       adding: "Adding the receipt…",
@@ -347,6 +348,9 @@ export const BOOKS_MESSAGES = defineMessages({
       },
       supplier: "Supplier",
       supplierNone: "Add the supplier on the Suppliers page first.",
+      suppliersReading: "Reading the suppliers…",
+      suppliersFailed:
+        "The suppliers could not be read. Close the band and try again.",
       lots: "Lots that this bill pays for",
       lotsNote:
         "Give each lot its part of the bill with tax. Costs & margins then uses it.",
@@ -739,6 +743,7 @@ export const BOOKS_MESSAGES = defineMessages({
       addTitle: "領収書を追加",
       addDetail: "写真または PDF、10 MB まで。",
       choose: "写真を撮るか、ファイルを選ぶ",
+      chooseSupplier: "先に仕入先を選んでください。",
       addHint:
         "領収書を平らに置き、全体を写してください。写真は Sous Chef が読み、この仕訳帳の行に入力します。",
       adding: "領収書を追加しています…",
@@ -767,6 +772,9 @@ export const BOOKS_MESSAGES = defineMessages({
       },
       supplier: "仕入先",
       supplierNone: "先に仕入先ページで仕入先を追加してください。",
+      suppliersReading: "仕入先を読み込んでいます…",
+      suppliersFailed:
+        "仕入先を読み込めませんでした。この欄を閉じて、もう一度お試しください。",
       lots: "この請求書で支払うロット",
       lotsNote:
         "各ロットに請求書の税込金額の内訳を入力します。原価と利益でその金額を使います。",

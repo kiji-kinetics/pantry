@@ -109,19 +109,23 @@ export function ReceiptLimitChoice(
 export function ReceiptPicker(
   props: Readonly<{
     busy: boolean;
+    /** What the person must do before they choose a file, or null. */
+    waitsFor?: string | null;
     hint: string;
     choose: (file: File) => void;
   }>,
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).band;
   const [over, setOver] = React.useState(false);
+  const waitsFor = props.waitsFor ?? null;
+  const closed = props.busy || waitsFor !== null;
   const pick = (files: FileList | null) => {
     const file = files?.[0];
     if (file !== undefined) props.choose(file);
   };
   return (
     <label
-      className={`books-drop${over ? " is-over" : ""}${props.busy ? " is-busy" : ""}`}
+      className={`books-drop${over ? " is-over" : ""}${closed ? " is-busy" : ""}`}
       onDragOver={(event) => {
         event.preventDefault();
         setOver(true);
@@ -130,21 +134,21 @@ export function ReceiptPicker(
       onDrop={(event) => {
         event.preventDefault();
         setOver(false);
-        if (!props.busy) pick(event.dataTransfer.files);
+        if (!closed) pick(event.dataTransfer.files);
       }}
     >
       <input
         type="file"
         className="books-drop-input"
         accept={BOOKS_RECEIPT_CONTENT_TYPES.join(",")}
-        disabled={props.busy}
+        disabled={closed}
         onChange={(event) => {
           pick(event.target.files);
           event.target.value = "";
         }}
       />
       <FileUp size={20} aria-hidden="true" />
-      <b>{props.busy ? text.adding : text.choose}</b>
+      <b>{props.busy ? text.adding : (waitsFor ?? text.choose)}</b>
       <span className="books-muted">{props.hint}</span>
     </label>
   );
@@ -289,20 +293,29 @@ export function NoReceiptForm(
 /** The supplier of a bill on account, from the Supplier Directory. */
 export function SupplierChoice(
   props: Readonly<{
-    suppliers: BooksSupplierList["suppliers"] | null;
+    suppliers: BillSuppliers;
     value: string | null;
     disabled: boolean;
     onChange: (supplierId: string) => void;
   }>,
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).receipt;
-  if (props.suppliers !== null && props.suppliers.length === 0)
+  const { suppliers } = props;
+  if (suppliers.kind === "loading")
+    return <p className="books-muted">{text.suppliersReading}</p>;
+  if (suppliers.kind === "failed")
+    return (
+      <p className="error-text" role="alert">
+        {text.suppliersFailed}
+      </p>
+    );
+  if (suppliers.list.length === 0)
     return <p className="books-muted">{text.supplierNone}</p>;
   return (
     <SelectField
       className="books-labelled"
       label={text.supplier}
-      items={(props.suppliers ?? []).map((supplier) => ({
+      items={suppliers.list.map((supplier) => ({
         value: supplier.supplierId,
         label:
           supplier.invoiceRegistrationNumber === null
@@ -374,10 +387,15 @@ export function billLotsOf(
  * The suppliers of the shop with their open lots, read only while the band
  * needs them: the read goes to the stock of the shop.
  */
+export type BillSuppliers =
+  | Readonly<{ kind: "loading" }>
+  | Readonly<{ kind: "failed" }>
+  | Readonly<{ kind: "ready"; list: BooksSupplierList["suppliers"] }>;
+
 export function useBillSuppliers(
   organisationId: string,
   enabled: boolean,
-): BooksSupplierList["suppliers"] | null {
+): BillSuppliers {
   const suppliers = useLatestRead(
     React.useCallback(
       async (signal: AbortSignal) =>
@@ -387,5 +405,9 @@ export function useBillSuppliers(
       [organisationId, enabled],
     ),
   );
-  return suppliers.read.kind === "ready" ? suppliers.read.value : null;
+  const read = suppliers.read;
+  if (read.kind === "failed") return { kind: "failed" };
+  return read.kind === "ready" && read.value !== null
+    ? { kind: "ready", list: read.value }
+    : { kind: "loading" };
 }
