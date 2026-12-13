@@ -59,8 +59,9 @@ export function BooksRoute(props: {
   readonly canRead: boolean;
   /**
    * Whether the controls that need the server show: the download of the
-   * month pack (a link of the browser to the server) and the post of the
-   * payouts. The demo, whose data live in the tab, has neither.
+   * month pack (a link of the browser to the server), the post of the
+   * payouts and the post of the month-end stock, which read the shop's
+   * providers and stock. The demo, whose data live in the tab, has none.
    */
   readonly live: boolean;
 }): React.ReactNode {

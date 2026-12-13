@@ -33,11 +33,7 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type {
-  LedgerActor,
-  LedgerBooksState,
-  LedgerDraft,
-} from "@kiji-kinetics/ledger-contracts";
+import type { LedgerActor, LedgerDraft } from "@kiji-kinetics/ledger-contracts";
 import {
   booksReason,
   type BooksDayCloseCheck,
@@ -55,7 +51,7 @@ import {
   type BooksScope,
 } from "./ledger-scope";
 import { providerSubAccount, type SubAccount } from "./providers";
-import { setUpState } from "./receipts";
+import { setUpState, type SetUpState } from "./receipts";
 
 /** The source of the entry of a closed day; its id is the close id. */
 const DAY_CLOSE_SOURCE = "pantry.day_close";
@@ -216,8 +212,6 @@ const DRAFT_OUTCOMES = {
   dismissed: "skipped",
 } as const satisfies Readonly<Record<LedgerDraft["state"], DayCloseOutcome>>;
 
-type SetUpBooks = Extract<LedgerBooksState, { state: "set_up" }>;
-
 /** A line of the day; an account of null is for the person to choose. */
 type DayLine = Readonly<{
   accountCode: string | null;
@@ -252,7 +246,7 @@ function postableLines(lines: readonly DayLine[]) {
  */
 function closedDayEntry(
   close: CommerceShopDayCloseV1,
-  books: SetUpBooks,
+  books: SetUpState,
 ): Readonly<{
   lines: readonly DayLine[];
   checks: ReadonlySet<BooksDayCloseCheck>;

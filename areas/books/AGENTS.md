@@ -54,8 +54,14 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   provider's sub-accounts of 売掛金 and 支払手数料 for the day close and the payouts.
   `server/month-pack.ts` streams the ZIP file of a month (phase 4): the engine's CSV files
   (`read_month_pack`), `waste.csv` through the port `booksWasteList` (Kitchen's
-  `readKitchenWasteList`, which the Worker wires) and each document, checked against its size
-  and SHA-256. `server/archive.ts` is the archive for the owner of an archived Organisation
+  `readKitchenWasteList`, which the Worker wires), `stock-value.csv` (the kept stock list)
+  and each document, checked against its size and SHA-256. `server/month-stock.ts` posts
+  the stock of a month that has ended (phase 3): the port `booksStockValue` (Kitchen's
+  `readKitchenStockValue`) gives the stock at the month end, Books keeps it as a document
+  of the kind `stock_list` and posts the steps `opening`, `take_out` and `closing` with the
+  source `pantry.stock` (`POST …/books/months/<month>/stock`, the button of the month on
+  the page, `ledger_read` view `stock`). `server/pack-labels.ts` holds the words that the
+  waste list and the stock list share. `server/archive.ts` is the archive for the owner of an archived Organisation
   and the owner's answer (`books_binding.archive_release`), which releases the purge and the
   delete (`organisationBooksHoldPurge` of the contract).
 - **Portal feature** (`ui/features/books/`): the Books page, a workbook of one month on the shared

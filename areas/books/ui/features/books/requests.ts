@@ -5,6 +5,7 @@ import {
   parseBooksDocumentView,
   parseBooksDraftView,
   parseBooksEntryView,
+  parseBooksMonthStockView,
   parseBooksMonthView,
   parseBooksPayoutsResult,
   parseBooksReceiptPostLimitRequest,
@@ -19,6 +20,7 @@ import {
   type BooksDraftConfirmRequest,
   type BooksDraftDismissRequest,
   type BooksManualEntryRequest,
+  type BooksMonthStockView,
   type BooksMonthView,
   type BooksNoReceiptRequest,
   type BooksPayer,
@@ -166,6 +168,29 @@ export async function setReceiptPostLimit(
     ),
     "limit",
   ).receiptPostLimit;
+}
+
+/**
+ * Posts the stock of a month that has ended: the stock list that the books
+ * keep and its entries. A second post writes nothing.
+ */
+export async function postMonthStock(
+  organisationId: string,
+  month: string,
+  idempotencyKey: string,
+): Promise<BooksMonthStockView> {
+  return valid(
+    parseBooksMonthStockView(
+      await controlMutation(
+        booksPath(organisationId, "months", month, "stock"),
+        "POST",
+        {},
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "month stock",
+  );
 }
 
 /**

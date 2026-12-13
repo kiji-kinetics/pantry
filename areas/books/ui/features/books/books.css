@@ -92,10 +92,14 @@
   color: var(--pantry-ink-muted);
 }
 
-/* The pack of the month: at the end of the line of the month. */
 /* The controls of the month that need the server sit at the end. */
 .books-month-payouts {
   margin-inline-start: auto;
+}
+
+.books-month-error {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 /* A sheet: its tools, the bar and the grid, and a status line. */

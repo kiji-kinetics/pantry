@@ -27,9 +27,10 @@ This spec links to it and does not repeat it.
   `pnpm lint:runtime-boundary` keeps the engine free of Pantry packages.
   `pnpm lint:ledger-spec` keeps the route table of the engine spec equal to the contract.
 - Books imports no file of another area. Kitchen's waste list reaches Books through the
-  port `booksWasteList`, a confirmed card through the port `booksEntries`, the
-  close of a shop day through the port `booksShopDayClose` and the payouts of a month
-  through the port `booksBankPayouts` (Commerce reads the engine in
+  port `booksWasteList`, Kitchen's stock of a month end through the port
+  `booksStockValue`, a confirmed card through the port `booksEntries`, the close of a
+  shop day through the port `booksShopDayClose` and the payouts of a month through the
+  port `booksBankPayouts` (Commerce reads the engine in
   `areas/commerce/server/books-reads.ts`).
   The queue consumer gives a closed day to Books through `booksDayCloseIntake` of the
   contract (`server/day-close-queue.ts`). The Worker wires each
@@ -182,6 +183,10 @@ is not an admin or the owner sees only "Only an admin or the owner can see the b
   choice.
 - **"Download the month"** downloads the month pack (`books-<month>.zip`). The demo
   (`/demo`) has no download.
+- **"Post the month-end stock"** (「月末の棚卸を記帳」) shows beside it for a month that
+  has ended and is not closed. It posts the stock of the month (below), and the journal
+  then shows the entries with a short note. A refusal shows under the line of the
+  month. The demo has no such button.
 
 ### The room of the page
 
@@ -472,6 +477,7 @@ any month, open or closed (`server/month-pack.ts`).
 | `trial-balance.csv` | The engine: the trial balance of the month                                                          |
 | `documents.csv`     | The engine: each document of the month with its entries, its path and its SHA-256                   |
 | `waste.csv`         | Books: each `waste` and `damage` stock movement of the month, from Kitchen                          |
+| `stock-value.csv`   | Books: the stock list that the stock of the month keeps; a month with no stock entry has no file    |
 | `documents/…`       | Books: the bytes of each document, at `documents/<date of arrival>-<first 16 of the SHA-256>.<ext>` |
 
 - The engine spec gives the columns of the three engine files, the language of the pack
@@ -482,11 +488,53 @@ any month, open or closed (`server/month-pack.ts`).
   the cost basis (the lot invoice, the standing price or the recipe cost) and the note.
   The cost is the one that Kitchen knows at the download. A shop with no merchant has no
   waste. A failed read gives `books_waste_unavailable` (503). No entry posts the waste.
-- The ledger part and the waste list are read first, so a refusal answers before the
-  first byte. Then the ZIP file streams one document at a time. Books checks the size
+- **The stock list** is the document that the stock entries of the month name. Books
+  reads it as it was kept and calculates nothing again; it is also in `documents/`.
+- The ledger part, the waste list and the stock list are found first, so a refusal
+  answers before the first byte. Then the ZIP file streams one document at a time. Books checks the size
   and the SHA-256 of each document. A document that the engine cannot give, or that
   differs, stops the stream, so the browser keeps no archive that looks whole.
 - The answer is `application/zip`, an attachment, `nosniff` and `no-store`.
+
+### The month-end stock
+
+`POST …/books/months/<month>/stock` (admin) posts the stock of a month that has ended
+(`server/month-stock.ts`). The month close of phase 7 will call the same function.
+
+- **The stock list.** The port `booksStockValue` takes Kitchen's
+  `readKitchenStockValue` (KIT-04) with the month end: midnight of the first day of the
+  next month on the clock of the books. Each row has the item, its kind (原材料 for an
+  ingredient, 製品 for a finished good, 貯蔵品 for packaging and operating supplies), the
+  quantity, the unit, the unit cost, the value, the cost basis and the last count before
+  the month end. An item with no cost has no unit cost and a value of 0. Books keeps the
+  list as a document of the books: a CSV file of the kind `stock_list`
+  (`stock-<month>.csv`), in the language of the pack, with a total row. The same bytes
+  give the same document.
+- **The entries.** The source kind is `pantry.stock` and the id is `<month>/<step>`.
+  Each entry names the list and is outside the consumption tax (`outside_scope`).
+
+| Step       | When                                 | Date          | Debit                           | Credit                          |
+| ---------- | ------------------------------------ | ------------- | ------------------------------- | ------------------------------- |
+| `opening`  | The first month of the business year | The first day | 期首棚卸高; 消耗品費 (supplies) | 原材料, 製品, 貯蔵品            |
+| `take_out` | Each other month                     | The first day | 期末棚卸高; 消耗品費 (supplies) | 原材料, 製品, 貯蔵品            |
+| `closing`  | Each month                           | The last day  | 原材料, 製品, 貯蔵品            | 期末棚卸高; 消耗品費 (supplies) |
+
+- **The amounts.** The closing entry has the value of the list for each kind. The
+  opening and the take-out move the balance of each stock account at the start of the
+  month: the trial balance before the month, plus the opening entry of the setup in the
+  first month of the books. When the month before posted its stock, that balance is its
+  closing stock. A zero gives no line, and a step with no line posts no entry. So the
+  business year shows the opening stock one time and the newest closing stock one time.
+- **A second post writes nothing.** A step whose entry exists posts nothing again, and
+  the list of the month is the one that its entries name. The closing entry posts
+  first, so a month with entries and no closing entry has no closing stock.
+- **Refusals:** `stock_month_not_ended` (409, the month of today or later),
+  `period_before_books` (409), `stock_later_month_posted` (409: a later month took out
+  the balance of this month already), `books_account_missing` (409),
+  `books_stock_unavailable` (503, Kitchen or the commerce engine did not answer), and
+  the refusals of the engine, such as `period_closed`.
+- A list with no entry changes no balance but is on the Documents sheet, so the page
+  gets `changed` for the month; each posted entry gives `changed` as each post does.
 
 ### The archive and the end of the books
 
@@ -513,15 +561,15 @@ any month, open or closed (`server/month-pack.ts`).
 The tools are the family `books` (`server/agent-tools/books/ledger.ts`), at the end of
 their group in `workers/platform/src/agent-tools/registry.ts`.
 
-| Tool                       | Effect   | Capability              | Role            | What it does                                                                                                                                                       |
-| -------------------------- | -------- | ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ledger_read`              | read     | `books.ledger.read`     | Admin and owner | Views `overview` (with `receiptPostLimit`), `trial_balance`, `account_ledger`, `entries`, `source`, `drafts`, `documents`, `open_items`                            |
-| `ledger_entry_reverse`     | proposal | `books.entry.reverse`   | Admin and owner | Stages the reversal of a live entry, or with `correction` its correction, on a card                                                                                |
-| `ledger_draft_propose`     | receipt  | `books.entry.propose`   | Operator and up | Stages an expense from a person's words as a row that waits, with `receiptFile` for a file of the message; `on_account` with `supplierId` stages a supplier's bill |
-| `ledger_receipt_limit_set` | proposal | `books.settings.change` | Admin and owner | Stages a new limit of D4, 0 to 10,000, on a card                                                                                                                   |
-| `ledger_office_rule_adopt` | proposal | `books.settings.change` | Admin and owner | Stages the office rule with the business and the two people on a card, or a new version of it                                                                      |
-| `books_month_export`       | read     | `books.ledger.read`     | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                                                             |
-| `books_payouts_post`       | proposal | `books.payouts.post`    | Admin and owner | Stages the post of the payouts of a month on a card                                                                                                                |
+| Tool                       | Effect   | Capability              | Role            | What it does                                                                                                                                                                                                        |
+| -------------------------- | -------- | ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ledger_read`              | read     | `books.ledger.read`     | Admin and owner | Views `overview` (with `receiptPostLimit`), `trial_balance`, `account_ledger`, `entries`, `source`, `drafts`, `documents`, `open_items`, `stock` (the kept stock list as CSV text and the stock entries of a month) |
+| `ledger_entry_reverse`     | proposal | `books.entry.reverse`   | Admin and owner | Stages the reversal of a live entry, or with `correction` its correction, on a card                                                                                                                                 |
+| `ledger_draft_propose`     | receipt  | `books.entry.propose`   | Operator and up | Stages an expense from a person's words as a row that waits, with `receiptFile` for a file of the message; `on_account` with `supplierId` stages a supplier's bill                                                  |
+| `ledger_receipt_limit_set` | proposal | `books.settings.change` | Admin and owner | Stages a new limit of D4, 0 to 10,000, on a card                                                                                                                                                                    |
+| `ledger_office_rule_adopt` | proposal | `books.settings.change` | Admin and owner | Stages the office rule with the business and the two people on a card, or a new version of it                                                                                                                       |
+| `books_month_export`       | read     | `books.ledger.read`     | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                                                                                                              |
+| `books_payouts_post`       | proposal | `books.payouts.post`    | Admin and owner | Stages the post of the payouts of a month on a card                                                                                                                                                                 |
 
 - `ledger_entry_reverse`, `ledger_receipt_limit_set`, `ledger_office_rule_adopt` and
   `books_payouts_post` are direct only: a Code Mode script cannot call them. An admin or the owner confirms the card. The confirmed card
@@ -555,8 +603,8 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
 
 The control routes (`server/control/routes/books.ts`) are under
 `/v1/control/organisations/:id/books`. A route parses the request, checks the role and
-calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`, `month-pack.ts` or
-`archive.ts`.
+calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`, `month-pack.ts`,
+`month-stock.ts` or `archive.ts`.
 
 | Route                                                           | Role     | Purpose                                                |
 | --------------------------------------------------------------- | -------- | ------------------------------------------------------ |
@@ -564,6 +612,7 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
 | `POST /setup`                                                   | Admin    | The setup and the opening entry                        |
 | `GET /months/:month`                                            | Admin    | The trial balance, the entries and the rows that wait  |
 | `GET /months/:month/pack`                                       | Admin    | The month pack                                         |
+| `POST /months/:month/stock`                                     | Admin    | The month-end stock: its list and its entries          |
 | `GET /accounts/:code/ledger/:month`                             | Admin    | The account ledger                                     |
 | `POST /entries`, `/entries/:id/reverse`, `/entries/:id/correct` | Admin    | A manual entry, a reversal, a correction (each keyed)  |
 | `POST /receipts`                                                | Operator | Add a receipt                                          |
@@ -596,7 +645,9 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
 - Each write starts from a person or the agent: the setup (one D1 row; the chart and the
   opening entry in the engine), an entry, a row, a document (one R2 object and its
   rows), a new limit (one D1 row; none for the same limit) and the owner's answer (one
-  D1 row). The month pack and the archive view write nothing.
+  D1 row). The month pack and the archive view write nothing. The month-end stock is one
+  document (one R2 object and its row) and at most two entries a month, from a person;
+  a second post writes nothing.
 - The read of a photo is one Case and one model turn of at most 12,000 tokens, which the
   AI budget of the Organisation pays.
 - The room writes 2 rows of the Organisation actor on an open and arms its sweep alarm.
@@ -614,10 +665,9 @@ not built:
 - Gift card sales and expiries: they come with the work of gift card sales (the engine
   defers the sale of a gift card). A day with no close is in no entry. The Close the day
   sheet and the agent card are built (KIT-05).
-- The bills of the Inbox and the month-end stock (phase 3), and with it
-  `stock-value.csv` of the pack. The read of a bill by Sous Chef, the open amount on the
-  Accounts sheet, and a payment that clears a bill from the page. KOMOJU and GMO
-  payouts.
+- The bills of the Inbox (phase 3). The read of a bill by Sous Chef, the open amount on
+  the Accounts sheet, and a payment that clears a bill from the page. KOMOJU and GMO
+  payouts. The month close of phase 7 posts the stock of the month by itself.
 - Fixed entries (phase 6).
 - Bank, card and wages statements, and the month close on the page and through the agent
   with the state `closing` (phase 7). The month close posts each closed day with no
@@ -628,7 +678,7 @@ not built:
 
 ## Sources
 
-- [Plan 110](../../../plan-110-daily-close-and-accountant-pack.md), phases 1, 4 and 5,
+- [Plan 110](../../../plan-110-daily-close-and-accountant-pack.md), phases 1 to 5,
   and [Plan 111](../../../plan-111-sheet-multiplayer.md) for the room. Where a plan
   differs from the code, this spec follows the code.
 - Engine journey: `services/ledger/tests/ledger-engine.test.ts`: the `plain` pack with
@@ -666,3 +716,7 @@ not built:
   - `books-supplier-bills.test.ts`: the T-number of a supplier, bills with each invoice
     state, the lot cost, the open items, a payment and its reversal
     (`output/plan-110/supplier-bills.json`).
+  - `books-month-stock.test.ts`: the stock of an ended month from the movements on both
+    sides of its end, the last purchase cost of each kind, the opening entry one time, a
+    second post, the refusals, `stock-value.csv` and the agent's view
+    (`output/plan-110/month-stock.json`).

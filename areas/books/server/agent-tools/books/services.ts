@@ -22,7 +22,8 @@ export type LedgerReadRequest =
       accountCode: string | null;
       subAccountCode: string | null;
     }>
-  | Readonly<{ view: "pack"; month: string }>;
+  | Readonly<{ view: "pack"; month: string }>
+  | Readonly<{ view: "stock"; month: string }>;
 
 export type LedgerEntryReverseRequest = Readonly<{
   entryId: string;

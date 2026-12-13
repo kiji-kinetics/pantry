@@ -170,6 +170,23 @@ export const parseBooksMonthView = recordParser(
   "books.month",
 );
 
+/**
+ * The stock of a month end in the books (phase 3): the kept stock list (a
+ * document of the kind `stock_list`), the value of the closing stock in yen,
+ * and the stock entries of the month.
+ */
+const booksMonthStockViewSchema = StrictObject({
+  month: ledgerMonthSchema,
+  documentId: Type.String(),
+  closingValue: Type.Integer({ minimum: 0 }),
+  entries: Type.Array(ledgerEntrySchema),
+});
+export type BooksMonthStockView = Static<typeof booksMonthStockViewSchema>;
+export const parseBooksMonthStockView = recordParser(
+  booksMonthStockViewSchema,
+  "books.month_stock",
+);
+
 export type BooksAccountLedgerView = Static<typeof ledgerAccountLedgerSchema>;
 export const parseBooksAccountLedgerView = recordParser(
   ledgerAccountLedgerSchema,

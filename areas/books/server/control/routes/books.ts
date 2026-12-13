@@ -39,7 +39,7 @@ import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import { forwardRoomSocket } from "@kiji-kinetics/collaboration/worker/room-signal";
 import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { booksChanged } from "../../actors/books-collaboration-rooms";
-import type { BooksScope } from "../../ledger-scope";
+import { personActor, type BooksScope } from "../../ledger-scope";
 
 import {
   correctLedgerEntry,
@@ -57,6 +57,7 @@ import { listBillSuppliers, postBill, readOpenItems } from "../../bills";
 import { adoptOfficeRule } from "../../office-rule";
 import { postMonthPayouts } from "../../payouts";
 import { readBooksMonthPack, type BooksMonthPackFile } from "../../month-pack";
+import { postMonthStock } from "../../month-stock";
 import {
   addReceipt,
   confirmBooksDraft,
@@ -77,6 +78,7 @@ import {
  *   POST …/books/setup                            the setup and the opening entry
  *   GET  …/books/months/<month>                   the trial balance and the entries
  *   GET  …/books/months/<month>/pack              the pack of the month, a ZIP file
+ *   POST …/books/months/<month>/stock             the month-end stock: its list and its entries
  *   GET  …/books/archive                          the archive: each month and the owner's answer
  *   POST …/books/archive/release                  the owner's answer after the archive download
  *   GET  …/books/accounts/<code>/ledger/<month>   the account ledger
@@ -258,6 +260,22 @@ export async function handleBooksControlRoute(
       }),
     );
   }
+  // The stock of a month that has ended (phase 3); the month close of
+  // phase 7 will post it too. A second post writes nothing.
+  if (
+    first === "months" &&
+    length === 3 &&
+    third === "stock" &&
+    MONTH.test(second ?? "")
+  )
+    return answer(
+      await postMonthStock(scope, {
+        month: second!,
+        env,
+        actor: personActor(userId),
+        now: Date.now(),
+      }),
+    );
   if (archive && second === "release" && length === 2) {
     const release = parseBooksArchiveReleaseRequest(body.value);
     if (!release.ok) return controlError("books_request_invalid", 422);

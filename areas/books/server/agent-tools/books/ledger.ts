@@ -30,6 +30,7 @@ export const ledgerRead = defineBooksTool({
     "view drafts: the rows that wait for a person on the Books page, of every month, such as a receipt that a person added; a line may lack its account or its amount. A person fills them in and confirms them on the Books page: say what waits, and what to fill in. " +
     "view documents: the receipts and bills of the books, with the date, the amount and the counterparty of the entry that each one proves; search with from and to (YYYY-MM-DD), minAmount and maxAmount (yen), and part of counterparty, alone or together. mark copy means that the paper stays the original. " +
     "view open_items: the lines that are not paid or cleared yet, with the amount that stays open; by default the suppliers' bills (買掛金, accounts_payable) with the sub-account of each supplier. Give accountCode for another account, such as other_payables, and subAccountCode for one supplier or card, such as supplier-<supplier id>; else null. " +
+    "view stock: the month-end stock of month as the books keep it: the stock list (each item, its kind, quantity, unit cost at the last purchase cost, value and cost basis; CSV text) and the stock entries; stockList null when an admin has not posted the stock of that month on the Books page. " +
     "Amounts are yen, with tax. Answer where the person asks: Pantry itself holds an answer that would reach a person who may not read the books, until a person who may read them allows it.",
   input: Type.Object(
     {
@@ -42,6 +43,7 @@ export const ledgerRead = defineBooksTool({
         Type.Literal("drafts"),
         Type.Literal("documents"),
         Type.Literal("open_items"),
+        Type.Literal("stock"),
       ]),
       month: Type.Union([
         textLimit(Type.String({ maxLength: 7 })),
@@ -125,6 +127,8 @@ export const ledgerRead = defineBooksTool({
         return { view: "trial_balance", month: month() };
       case "entries":
         return { view: "entries", month: month() };
+      case "stock":
+        return { view: "stock", month: month() };
       case "account_ledger":
         if (input.accountCode === null || !CODE.test(input.accountCode))
           throw new ProposalArgumentError(

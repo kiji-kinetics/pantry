@@ -54,7 +54,7 @@ export type BooksMember = Readonly<{
   name: string;
 }>;
 
-type SetUpState = Extract<LedgerBooksState, { state: "set_up" }>;
+export type SetUpState = Extract<LedgerBooksState, { state: "set_up" }>;
 type PayerLine = Readonly<{ accountCode: string; subAccountCode?: string }>;
 
 /** The credit line of who paid, and the supplier of a bill on account. */

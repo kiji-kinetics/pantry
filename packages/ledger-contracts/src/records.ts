@@ -431,6 +431,7 @@ export const LEDGER_DOCUMENT_KINDS = [
   "bank_file",
   "payroll_file",
   "office_rule",
+  "stock_list",
   "other",
 ] as const;
 export type LedgerDocumentKind = (typeof LEDGER_DOCUMENT_KINDS)[number];

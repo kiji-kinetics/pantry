@@ -182,6 +182,8 @@ import {
   readBillLots,
   writeBillLotCosts,
 } from "@kiji-kinetics/area-kitchen/server/bill-lots";
+import { booksStockValue } from "@kiji-kinetics/area-books/server/month-stock";
+import { readKitchenStockValue } from "@kiji-kinetics/area-kitchen/server/stock-value";
 import { shopDayClose } from "@kiji-kinetics/area-kitchen-contract/server/shop-day-close";
 import { closeShopDayFromSheet } from "@kiji-kinetics/area-kitchen/server/bakes/shop-day";
 import { booksDayCloseIntake } from "@kiji-kinetics/area-books-contract/server/day-close-queue";
@@ -560,6 +562,9 @@ const booksPortScope = (input: BooksPortScope) => ({
 // The waste list of the month pack (Plan 110 phase 4): Kitchen owns the
 // stock movements and their costs.
 booksWasteList.register(readKitchenWasteList);
+// The stock of a month end (Plan 110 phase 3): Kitchen replays the stock
+// movements and knows the last purchase cost of each item.
+booksStockValue.register(readKitchenStockValue);
 
 // The lots that a supplier's bill pays for (Plan 110 phase 3): Kitchen owns
 // the lots and their invoice costs.

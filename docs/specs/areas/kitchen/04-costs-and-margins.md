@@ -230,6 +230,26 @@ undone bake counts as nothing.
 - The cost source of each item is `standing_pack`, `bulk_tier`, `fifo_lot`,
   `weighted_lot` or `unpriced`.
 
+### The costs of the books
+
+Kitchen gives the books (BKS-01) two reads, which the Worker wires to the ports of
+Books. Both write nothing and use one rule of the cost of one base unit
+(`server/stock-costs.ts`): the invoice of a lot, else the standing pack price, else the
+recipe cost of an item that a recipe makes, at the standing prices with no bulk tier.
+Kitchen keeps no cost history, so a rate is the one that it knows at the read.
+
+- **The waste list** (`readKitchenWasteList`, `server/waste-list.ts`): each `waste` and
+  `damage` movement of a window, at the rate of its lots, else of its item.
+- **The stock of a month end** (`readKitchenStockValue`, `server/stock-value.ts`), for
+  an instant. One read of the stock snapshot gives each position and each movement. The
+  quantity of an item at the instant is its stock on hand now less each movement at or
+  after the instant. The unit cost is the last purchase cost (最終仕入原価法): the newest
+  invoiced lot of the item that arrived before the instant, else the standing or the
+  recipe rate, so a finished good takes its recipe cost. An item with no cost has a
+  unit cost of null and a value of 0. The kind is `ingredient`, `finished` or `supplies`
+  (packaging and operating supplies). Only an item with stock at the instant is a row;
+  each row also names the last stock count before the instant.
+
 ### Plan versus actuals
 
 - `readCostsOverview` gives `actuals` for 7 and 30 days, with no extra table. It counts

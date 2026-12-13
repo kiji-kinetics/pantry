@@ -42,6 +42,12 @@ export const BOOKS_MESSAGES = defineMessages({
       books_receipt_invalid:
         "Pantry takes a photo (JPEG, PNG or WebP) or a PDF of at most 10 MB. Nothing was added.",
       document_not_found: "The file is not in the books.",
+      stock_month_not_ended:
+        "The month has not ended. Post its stock after its last day.",
+      stock_later_month_posted:
+        "A later month has its stock in the books already. Nothing was posted.",
+      books_account_missing:
+        "The chart has no account for the stock (原材料, 製品 or 貯蔵品). Nothing was posted.",
     },
     setUp: {
       title: "Set up the books",
@@ -78,7 +84,7 @@ export const BOOKS_MESSAGES = defineMessages({
       bar: "The selected cell",
       download: "Download the month",
       downloadTitle:
-        "A ZIP file of the month: the journal, the trial balance, the documents and the waste list",
+        "A ZIP file of the month: the journal, the trial balance, the documents, the waste list and the stock list",
       postPayouts: "Post the payouts",
       postingPayouts: "Posting…",
       postPayoutsTitle:
@@ -106,6 +112,12 @@ export const BOOKS_MESSAGES = defineMessages({
         ]
           .filter((each) => each !== null)
           .join(" ") || "No Square payout reached the bank in this month.",
+      postStock: "Post the month-end stock",
+      postingStock: "Posting the stock…",
+      postStockTitle:
+        "Values the stock at the end of the month at the last purchase cost, keeps the stock list and posts its entries",
+      stockPosted: (month: string) =>
+        `The stock at the end of ${month} is in the books.`,
     },
     archive: {
       title: "The books of this shop",
@@ -295,6 +307,7 @@ export const BOOKS_MESSAGES = defineMessages({
         bank_file: "Bank file",
         payroll_file: "Payroll file",
         office_rule: "Office rule",
+        stock_list: "Stock list",
         other: "File",
       },
       file: "File",
@@ -482,6 +495,12 @@ export const BOOKS_MESSAGES = defineMessages({
       books_receipt_invalid:
         "写真（JPEG、PNG、WebP）または PDF で、10 MB までのファイルを使えます。何も追加していません。",
       document_not_found: "そのファイルは帳簿にありません。",
+      stock_month_not_ended:
+        "その月はまだ終わっていません。月末の後に棚卸を記帳してください。",
+      stock_later_month_posted:
+        "後の月の棚卸がすでに記帳されています。何も記帳していません。",
+      books_account_missing:
+        "勘定科目表に棚卸の科目（原材料、製品、貯蔵品）がありません。何も記帳していません。",
     },
     setUp: {
       title: "帳簿を始める",
@@ -518,7 +537,7 @@ export const BOOKS_MESSAGES = defineMessages({
       bar: "選んだセル",
       download: "この月をダウンロード",
       downloadTitle:
-        "この月のZIPファイル：仕訳帳、残高試算表、書類、廃棄の一覧",
+        "この月のZIPファイル：仕訳帳、残高試算表、書類、廃棄の一覧、棚卸表",
       postPayouts: "入金を記帳",
       postingPayouts: "記帳中…",
       postPayoutsTitle:
@@ -540,6 +559,11 @@ export const BOOKS_MESSAGES = defineMessages({
         ]
           .filter((each) => each !== null)
           .join("") || "この月に銀行に届いた Square の入金はありません。",
+      postStock: "月末の棚卸を記帳",
+      postingStock: "棚卸を記帳しています…",
+      postStockTitle:
+        "月末の在庫を最終仕入原価で評価し、棚卸表を保存して仕訳を記帳します",
+      stockPosted: (month: string) => `${month}末の棚卸高を記帳しました。`,
     },
     archive: {
       title: "この店の帳簿",
@@ -725,6 +749,7 @@ export const BOOKS_MESSAGES = defineMessages({
         bank_file: "銀行の明細ファイル",
         payroll_file: "給与のファイル",
         office_rule: "事務処理規程",
+        stock_list: "棚卸表",
         other: "ファイル",
       },
       file: "ファイル",

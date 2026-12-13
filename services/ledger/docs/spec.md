@@ -260,7 +260,11 @@ sha256("ledger.export.v3\n" +` the canonical JSON of the head`)` and `hᵢ = sha
 
 - `add_document` takes the bytes of one file (at most 10 MB) with its kind, its name and
   its actor in the query. The file goes to R2 at `books/<booksId>/<sha256>`. The same bytes
-  give the same document.
+  give the same document. The kinds are in `LEDGER_DOCUMENT_KINDS` of the contract:
+  `bill`, `receipt_photo`, `bank_file`, `payroll_file`, `office_rule`, `stock_list` (an
+  app's list of the stock at a month end) and `other`. The column is text with no check,
+  so a new kind needs no migration step; an older engine refuses it with
+  `request_invalid`, so the engine deploys before the app that sends it.
 - **Versions** (step 6). A correction of a document (a new scan, a copy with a part
   hidden) is a new file: `add_document` with `replacesDocumentId` in the query names the
   document that it replaces, and the document answers it as `replacesDocumentId` (null

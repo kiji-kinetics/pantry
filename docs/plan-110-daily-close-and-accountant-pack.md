@@ -935,7 +935,7 @@ proof (the balances and the statement figures) stays in `ledger_period`.
 | `documents/`        | Each document of the month, and `documents.csv`: date, counterparty, T-number, amounts, entry, SHA-256. The T-number is `registrationNumber` of the entry (engine step 5) |
 | `waste.csv`         | Each waste and damage movement of the month: date, item, quantity, reason, cost (section 2). No entry posts it                                                            |
 | `trial-balance.csv` | The trial balance at the end of the month                                                                                                                                 |
-| `stock-value.csv`   | Each item: quantity, unit cost, value, the date of its last count (the stored list of the close). It comes with the stock of phase 3                                      |
+| `stock-value.csv`   | Each item: quantity, unit cost, value, the date of its last count (the stored list of the close). Built with the stock of phase 3 (slice 3)                               |
 
 One CSV module writes the plain journal from the ledger.
 
@@ -1250,19 +1250,41 @@ Each phase ships alone and is useful alone.
    hold there too, so when the engine records Square disputes (Square's payment
    notifications, not built) one of the two must stop. KOMOJU and GMO payouts are not read.
 
-   Left of phase 3: the bills of the Inbox as documents that a person confirms; the
-   month-end stock and `stock-value.csv`; the read of a bill photo by Sous Chef (a bill on
-   account starts no read); a payment that clears a bill from the page (the route takes
-   `clears`, the page sends none yet) and the open amount on the Accounts sheet; KOMOJU
-   and GMO payouts; the ¥100M
-   limit of 経過措置; the settle of an open Costs page after a lot cost from a bill (the
-   page shows it at its next read).
+   Built, slice 3 (13 December 2026, branch `plan-110-phase-3-stock`, not released): the
+   month-end stock (BKS-01, KIT-04). Kitchen's `readKitchenStockValue` replays the stock
+   movements back from the stock now to the month end and gives each item at the last
+   purchase cost; the waste list and the stock share one cost read
+   (`areas/kitchen/server/stock-costs.ts`). Books' `postMonthStock` keeps the list as a
+   document of the new kind `stock_list` and posts the steps `opening` (the first month
+   of the business year), `take_out` and `closing` with the source `pantry.stock`; the
+   amounts that come out are the balances of the stock accounts at the start of the
+   month. Packaging and operating supplies are 貯蔵品 against 消耗品費, the account of the
+   chart for supplies. It runs from `POST …/books/months/<month>/stock` and from **Post
+   the month-end stock** on the Books page, for an ended month; the month close of
+   phase 7 will call it. The pack has `stock-value.csv` from the kept list, and
+   `ledger_read` has the view `stock`. The engine needs no migration step: the kind of a
+   document is text, and only the contract list and the CSV labels change, so
+   `pantry-ledger` deploys before the Platform. The journey is
+   `workers/platform/tests/e2e/books-month-stock.test.ts`. No product route makes a
+   discard or a sale in the past (the discard route stamps the time of its commit), so
+   the journey's discard before the month end comes from the fixture
+   `past_stock_movements`, and the delivery before it from the receipt route with the
+   time of its paper. Limits: the cost of a lot or a standing price is the one that
+   Kitchen knows at the post, since Kitchen keeps no cost history; an entry by hand to a
+   stock account in a month stays until the take-out of the next month.
+
+   Left of phase 3: the bills of the Inbox as documents that a person confirms; the read
+   of a bill photo by Sous Chef (a bill on account starts no read); a payment that clears
+   a bill from the page (the route takes `clears`, the page sends none yet) and the open
+   amount on the Accounts sheet; KOMOJU and GMO payouts; the ¥100M limit of 経過措置; the
+   settle of an open Costs page after a lot cost from a bill (the page shows it at its
+   next read).
 
 4. **The accountant pack.** The CSV module with the plain journal, the pack with its waste
    list, the archive download by month, the delete rule of ORG-01, `books_month_export`.
    The writers for freee, Money Forward and Yayoi are stopped by D6 of Plan 113, until a
-   paying shop asks. Built (12 December 2026, released the same day); `stock-value.csv` waits for
-   the stock of phase 3.
+   paying shop asks. Built (12 December 2026, released the same day); `stock-value.csv` came with
+   the stock of phase 3, slice 3.
 5. **Receipt photos and bills.** **Add a receipt**, the model read of images and PDF pages,
    the agent drafts, the auto-post limit for Portal receipts, who paid, "No receipt", the
    silent mark `copy` of the scanner rules, the Documents list with its search, the office

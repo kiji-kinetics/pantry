@@ -42,6 +42,7 @@ import {
 } from "../../books";
 import { readOpenItems } from "../../bills";
 import { readBooksMonthPackSummary } from "../../month-pack";
+import { readMonthStock } from "../../month-stock";
 import {
   listWaitingDrafts,
   searchBooksDocuments,
@@ -199,6 +200,10 @@ function readLedgerForEmbeddedHarness(
             download:
               "An admin or the owner downloads the pack on the Books page: open the month and choose Download the month. The file opens in the Portal only, not in a chat.",
           };
+        case "stock": {
+          const stock = valueOf(await readMonthStock(scope, request.month));
+          return { ...stock, entries: stock.entries.map(entryText) };
+        }
         case "drafts":
           return {
             drafts: valueOf(await listWaitingDrafts(scope)).map((draft) => ({

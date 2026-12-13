@@ -70,6 +70,7 @@ import {
   correctEntry,
   dismissDraft,
   postManualEntry,
+  postMonthStock,
   postNoReceipt,
   postPayouts,
   readBooksMonth,
@@ -127,7 +128,8 @@ type BooksChange =
     }>
   | Readonly<{ kind: "noReceipt"; request: BooksNoReceiptRequest }>
   | Readonly<{ kind: "limit"; limit: number }>
-  | Readonly<{ kind: "payouts"; month: string }>;
+  | Readonly<{ kind: "payouts"; month: string }>
+  | Readonly<{ kind: "stock"; month: string }>;
 
 /**
  * What a change answers: the month to show, a new row that waits, and the
@@ -175,7 +177,8 @@ export function Workbook(
     organisationId: string;
     /**
      * Whether the controls that need the server show: the download of the
-     * month pack and the post of the payouts (not in the demo).
+     * month pack, the post of the payouts and the post of the month-end
+     * stock (not in the demo).
      */
     live: boolean;
     view: SetUpBooks;
@@ -318,6 +321,13 @@ export function Workbook(
             notice: text.payoutsPosted(
               await postPayouts(organisationId, change.month, idempotencyKey),
             ),
+          };
+        case "stock":
+          return {
+            month: (
+              await postMonthStock(organisationId, change.month, idempotencyKey)
+            ).month,
+            draft: null,
           };
       }
     },
@@ -601,14 +611,14 @@ export function Workbook(
 
   const index = months.indexOf(month);
   const period = view.periods.find((each) => each.month === month);
-  const stateWords =
-    period?.state === "closed"
-      ? text.closed
-      : period?.state === "closing"
-        ? text.closing
-        : month < currentMonth()
-          ? text.ended
-          : text.open;
+  const closed = period?.state === "closed";
+  const stateWords = closed
+    ? text.closed
+    : period?.state === "closing"
+      ? text.closing
+      : month < currentMonth()
+        ? text.ended
+        : text.open;
 
   return (
     <section
@@ -717,8 +727,31 @@ export function Workbook(
               title={text.postPayoutsTitle}
               onClick={() => send({ kind: "payouts", month }, "payouts", null)}
             >
-              {busy ? text.postingPayouts : text.postPayouts}
+              {busy && changeAt === "payouts"
+                ? text.postingPayouts
+                : text.postPayouts}
             </Button>
+            {month < currentMonth() && !closed ? (
+              <Button
+                variant="secondary"
+                className="books-month-stock"
+                disabled={busy}
+                title={text.postStockTitle}
+                onClick={() =>
+                  send(
+                    { kind: "stock", month },
+                    "stock",
+                    text.stockPosted(monthWords(month)),
+                    (current) => current,
+                    () => setSheet("journal"),
+                  )
+                }
+              >
+                {busy && changeAt === "stock"
+                  ? text.postingStock
+                  : text.postStock}
+              </Button>
+            ) : null}
             <ButtonLink
               variant="secondary"
               className="books-month-download"
@@ -729,12 +762,12 @@ export function Workbook(
             >
               {text.download}
             </ButtonLink>
-            {error?.at === "payouts" ? (
-              <span className="error-text" role="alert">
-                {error.text}
-              </span>
-            ) : null}
           </>
+        ) : null}
+        {error?.at === "payouts" || error?.at === "stock" ? (
+          <p className="error-text books-month-error" role="alert">
+            {error.text}
+          </p>
         ) : null}
       </div>
       <ViewTabs
