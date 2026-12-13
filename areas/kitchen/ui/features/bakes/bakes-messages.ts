@@ -270,6 +270,8 @@ export const BAKES_MESSAGES = defineMessages({
       refunds: "Refunds",
       paidWith: "Paid with",
       saleRow: (channel: string, rate: number) => `${channel}, ${rate}%`,
+      /** A sale that ships out of Japan, free of consumption tax. */
+      exportRow: (channel: string) => `${channel}, export`,
       channels: {
         counter: "Counter",
         online: "Online",
@@ -723,6 +725,7 @@ export const BAKES_MESSAGES = defineMessages({
       refunds: "返金",
       paidWith: "支払方法",
       saleRow: (channel, rate) => `${channel} ${rate}%`,
+      exportRow: (channel) => `${channel}・輸出`,
       channels: {
         counter: "店頭",
         online: "通販",

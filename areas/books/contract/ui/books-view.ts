@@ -50,9 +50,11 @@ export const BOOKS_SMALL_AMOUNT_LIMIT = 10_000;
  *   `payment_kind`, a payment of an unknown kind; `paid_across_days`, an
  *   order that was paid on two days; `order_totals`, an order whose lines do
  *   not add up to its total; `currency`, a currency that is not the one of
- *   the books; `balance`, debits that do not equal the credits;
- *   `month_closed`, a month that is closed; `posting`, another refusal of
- *   the ledger engine.
+ *   the books; `dispute_lost`, a chargeback that the shop lost, whose loss
+ *   account a person chooses; `capture_placed`, a payment with no order that
+ *   staff made into an order by hand, whose money a person places;
+ *   `balance`, debits that do not equal the credits; `month_closed`, a month
+ *   that is closed; `posting`, another refusal of the ledger engine.
  */
 const BOOKS_REASONS = {
   receipt: {
@@ -70,6 +72,8 @@ const BOOKS_REASONS = {
       "paid_across_days",
       "order_totals",
       "currency",
+      "dispute_lost",
+      "capture_placed",
       "balance",
       "month_closed",
       "posting",

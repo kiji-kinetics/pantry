@@ -15,6 +15,7 @@ import {
 } from "@kiji-kinetics/commerce-contracts/records/api-unplaced-captures";
 
 import type { CommerceDatabase } from "../database.ts";
+import { textKeyRange, type InstantWindow } from "../instant-window.ts";
 
 const LIST_LIMIT = 200;
 
@@ -110,6 +111,41 @@ export function listUnplacedCaptures(
     merchantId,
     captures: rows.map((row) => storedCapture(row.captureJson)),
   };
+}
+
+/**
+ * The captures that opened in a window, by `opened_at`, and those that staff
+ * resolved in it, by the `resolvedAt` of `capture_json`; each one time, by
+ * payment attempt. The resolved captures of a merchant are few, so their
+ * read needs no index of its own.
+ */
+export function listUnplacedCapturesChangedIn(
+  database: CommerceDatabase,
+  merchantId: string,
+  window: InstantWindow,
+): readonly CommerceUnplacedCaptureV1[] {
+  const { low, high } = textKeyRange(window);
+  return database
+    .prepare(
+      `SELECT payment_attempt_id AS id, capture_json AS captureJson
+       FROM checkout_capture_unplaced
+       WHERE merchant_id = ? AND opened_at >= ? AND opened_at < ?
+       UNION
+       SELECT payment_attempt_id, capture_json FROM checkout_capture_unplaced
+       WHERE merchant_id = ? AND lifecycle_state = 'resolved'
+         AND json_extract(capture_json, '$.lifecycle.resolvedAt') >= ?
+         AND json_extract(capture_json, '$.lifecycle.resolvedAt') < ?
+       ORDER BY id`,
+    )
+    .all<Readonly<{ id: string; captureJson: string }>>(
+      merchantId,
+      low,
+      high,
+      merchantId,
+      low,
+      high,
+    )
+    .map((row) => storedCapture(row.captureJson));
 }
 
 export type UnplacedCaptureResolution =

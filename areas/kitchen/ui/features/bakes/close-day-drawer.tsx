@@ -471,9 +471,16 @@ function Summary(
           </thead>
           <tbody>
             {summary.sales.map((sale) => (
-              <tr key={`${sale.channel}:${sale.ratePercent}`}>
+              <tr
+                key={`${sale.channel}:${sale.ratePercent}:${sale.export ? "export" : "domestic"}`}
+              >
                 <th scope="row">
-                  {text.saleRow(text.channels[sale.channel], sale.ratePercent)}
+                  {sale.export
+                    ? text.exportRow(text.channels[sale.channel])
+                    : text.saleRow(
+                        text.channels[sale.channel],
+                        sale.ratePercent,
+                      )}
                 </th>
                 <td className="bakes-day-number">
                   {money(sale.amount.amountMinor)}

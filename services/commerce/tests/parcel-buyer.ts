@@ -1,5 +1,5 @@
 // A guest buyer of the Japan cookie shop who ships two boxes to Singapore,
-// for the shipping journeys of Plan 77.
+// or to another address, for the shipping journeys of Plan 77.
 import type {
   CommerceBuyerQuotedShippingCheckoutV1,
   CommerceStorefrontClient,
@@ -8,6 +8,19 @@ import type {
 import { merchantId, required } from "./journey-support.ts";
 
 export const PARCEL_SHOP = "storefront_cookie_store_sg";
+
+/** A shipping address as the buyer types it. */
+export type ParcelAddress = Parameters<
+  CommerceStorefrontClient["validateShippingAddress"]
+>[3]["address"];
+
+const SINGAPORE: ParcelAddress = {
+  countryCode: "SG",
+  recipientName: "Mei Lim",
+  addressLine1: "1 Raffles Quay",
+  locality: "Singapore",
+  postalCode: "018956",
+};
 
 export type ParcelQuote =
   | Readonly<{
@@ -30,49 +43,56 @@ export class ParcelBuyer {
   readonly #client: CommerceStorefrontClient;
   readonly #name: string;
   readonly #token: string;
+  readonly #shop: string;
 
   private constructor(
     client: CommerceStorefrontClient,
     name: string,
     token: string,
+    shop: string,
   ) {
     this.#client = client;
     this.#name = name;
     this.#token = token;
+    this.#shop = shop;
   }
 
   static async start(
     client: CommerceStorefrontClient,
     name: string,
+    shop = PARCEL_SHOP,
   ): Promise<ParcelBuyer> {
     const session = await required(
-      client.createSession(merchantId, PARCEL_SHOP, {
+      client.createSession(merchantId, shop, {
         schemaVersion: "commerce.create-buyer-session.v1",
         buyer: { kind: "guest" },
       }),
     );
-    return new ParcelBuyer(client, name, session.token);
+    return new ParcelBuyer(client, name, session.token, shop);
   }
 
   /** "open", or the kind of the catalog read's failure. */
   async catalogStatus(): Promise<string> {
     const result = await this.#client.readCatalog(
       merchantId,
-      PARCEL_SHOP,
+      this.#shop,
       this.#token,
     );
     return result.ok ? "open" : result.error.kind;
   }
 
   /** The quote, or the refusal of a market. */
-  async quote(marketId?: string): Promise<ParcelQuote> {
-    return this.checkout(await this.prepare(), marketId);
+  async quote(
+    marketId?: string,
+    address: ParcelAddress = SINGAPORE,
+  ): Promise<ParcelQuote> {
+    return this.checkout(await this.prepare(address), marketId);
   }
 
   /** Reads the catalog, fills the cart and has the address accepted. */
-  async prepare(): Promise<ParcelCart> {
+  async prepare(address: ParcelAddress = SINGAPORE): Promise<ParcelCart> {
     const catalog = await required(
-      this.#client.readCatalog(merchantId, PARCEL_SHOP, this.#token),
+      this.#client.readCatalog(merchantId, this.#shop, this.#token),
     );
     const listing = catalog.listings.find(
       (item) => item.availability === "available",
@@ -81,14 +101,16 @@ export class ParcelBuyer {
       catalog.storefront.fulfillment === "shipping"
         ? catalog.storefront.shippingServices.find(
             (item) =>
-              item.destinationCountry === "SG" &&
+              item.destinationCountry === address.countryCode &&
               item.availability.state === "available",
           )
         : undefined;
     if (listing === undefined || service === undefined)
-      throw new Error("The shipping storefront sells nothing to Singapore");
+      throw new Error(
+        `The shipping storefront sells nothing to ${address.countryCode}`,
+      );
     const cart = await required(
-      this.#client.createCart(merchantId, PARCEL_SHOP, this.#token, {
+      this.#client.createCart(merchantId, this.#shop, this.#token, {
         schemaVersion: "commerce.create-buyer-cart.v1",
         idempotencyKey: `${this.#name}_cart`,
         lines: [{ kind: "catalog", variantId: listing.variantId, quantity: 2 }],
@@ -97,23 +119,17 @@ export class ParcelBuyer {
     const validation = await required(
       this.#client.validateShippingAddress(
         merchantId,
-        PARCEL_SHOP,
+        this.#shop,
         this.#token,
         {
           schemaVersion: "commerce.validate-buyer-shipping-address.v1",
           idempotencyKey: `${this.#name}_address`,
-          address: {
-            countryCode: "SG",
-            recipientName: "Mei Lim",
-            addressLine1: "1 Raffles Quay",
-            locality: "Singapore",
-            postalCode: "018956",
-          },
+          address,
         },
       ),
     );
     if (validation.state !== "accepted")
-      throw new Error("The Singapore address was not accepted");
+      throw new Error(`The ${address.countryCode} address was not accepted`);
     return { cart, validation, serviceCode: service.service.code };
   }
 
@@ -124,7 +140,7 @@ export class ParcelBuyer {
   ): Promise<ParcelQuote> {
     const result = await this.#client.createShippingCheckout(
       merchantId,
-      PARCEL_SHOP,
+      this.#shop,
       this.#token,
       {
         schemaVersion: "commerce.create-buyer-shipping-checkout.v1",
@@ -158,7 +174,7 @@ export class ParcelBuyer {
     const session = await required(
       this.#client.createPaymentSession(
         merchantId,
-        PARCEL_SHOP,
+        this.#shop,
         checkout.checkoutId,
         this.#token,
         {
@@ -175,7 +191,7 @@ export class ParcelBuyer {
     return required(
       this.#client.reconcilePayment(
         merchantId,
-        PARCEL_SHOP,
+        this.#shop,
         checkout.checkoutId,
         this.#token,
         {

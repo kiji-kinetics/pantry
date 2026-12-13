@@ -24,10 +24,28 @@
 // nothing. The model answers from a script and only chooses the tool call;
 // product code reads the day, stages the card and closes the day. The
 // artifact is `output/plan-110/books-day-close-agent.json`.
+//
+// The third journey (slice 5) is the café of the KOMOJU journeys. Buyers pay
+// three konbini orders. The first buyer's chargeback opens, the second
+// buyer's opens and the café wins it, and the third buyer's opens. Two
+// buyers pay vouchers whose checkout had ended, so no order holds the money;
+// staff refund the first. The day posts one balanced entry by itself: the
+// money of each open chargeback waits in 未収入金, the money with no order
+// in 預り金, and 売掛金 of KOMOJU moves with each. The next day the café
+// loses the third chargeback and staff make the second payment's order by
+// hand: the day waits with both checks, and the owner confirms it with the
+// accounts they choose. A shop closes one day for each local date, so the
+// shop moves its zone from Pago Pago (UTC−11) to Kiritimati (UTC+14) between
+// the two closes. The KOMOJU webhook of a chargeback ends in the engine's
+// dispute command, which the journey sends with the operator token. An
+// export order is proven in the engine journey only: no Platform kit has a
+// shipping storefront. The artifact is
+// `output/plan-110/books-day-close-payments.json`.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import type { CommerceShopDayCloseV1 } from "@kiji-kinetics/commerce-client";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   booksReason,
   type BooksMonthView,
@@ -61,7 +79,16 @@ import {
   sellForCash,
   setupRegisterShop,
 } from "./counter-register-support";
+import {
+  latePaidVoucher,
+  openKomojuShop,
+  payKonbini as payKonbiniOrder,
+  paymentOf,
+  type Voucher,
+} from "./komoju-shop-support";
 import { installMemoryFixture, joinMember } from "./memory-support";
+import { MERCHANT } from "./pi-sdk-effect-support";
+import { ORGANISATION_ID } from "./slack-journey-support";
 import { fixtureDatabase } from "./organisation-database";
 import {
   installScriptedModel,
@@ -78,6 +105,11 @@ const HOURS = {
 const jpy = (amountMinor: number) => ({ amountMinor, currency: "JPY" });
 
 type Shop = Awaited<ReturnType<typeof setupRegisterShop>>;
+/** A shop with books, and its owner, as the Books routes need them. */
+type BooksShop = Readonly<{
+  organisationId: Shop["organisationId"];
+  owner: Readonly<{ session: IssuedControlSession }>;
+}>;
 
 it(
   "posts a closed day from the feed through the queue of Books, retries while the ledger engine is away, and makes a row that waits for a sale at 0%",
@@ -219,15 +251,7 @@ it(
       accountCode: string,
       side: "debit" | "credit",
       subAccountCode: string | null = null,
-    ) =>
-      entry.lines
-        .filter(
-          (each) =>
-            each.accountCode === accountCode &&
-            each.side === side &&
-            each.subAccountCode === subAccountCode,
-        )
-        .reduce((sum, each) => sum + each.amount, 0);
+    ) => lineSum(entry, accountCode, side, subAccountCode);
     // The sales at 10% keep the tax of each receipt that the engine gave.
     const sales = entry.lines.find(
       (each) => each.accountCode === "sales" && each.side === "credit",
@@ -297,6 +321,7 @@ it(
       {
         channel: "counter",
         ratePercent: 0,
+        export: false,
         amount: jpy(plainAmount),
         tax: jpy(0),
       },
@@ -646,6 +671,341 @@ it(
   },
 );
 
+it(
+  "posts a day with chargebacks and money with no order, and makes a row that waits for a lost chargeback and an order made by hand",
+  { timeout: 300_000 },
+  async (): Promise<void> => {
+    // 1. The café of the KOMOJU journeys opens its books. Its first day
+    //    closes in Pago Pago, so the books start in that day's month.
+    const { komoju, owner } = await openKomojuShop();
+    const shop: BooksShop = {
+      organisationId: ORGANISATION_ID,
+      owner: { session: owner },
+    };
+    const admin = adminClient();
+    const zone = async (timeZone: string) =>
+      required(admin.setShopHours(MERCHANT, { hours: { ...HOURS, timeZone } }));
+    await zone(FIRST_ZONE);
+    await setUpBooks(
+      shop,
+      ledgerLocalDate(new Date().toISOString(), FIRST_ZONE).slice(0, 7),
+    );
+
+    // 2. Three konbini orders. The first chargeback opens; the second opens
+    //    and the café wins it; the third opens. Two vouchers are paid after
+    //    their checkout ended, and staff refund the first in KOMOJU.
+    const open = await payKonbini(komoju, "dispute-open");
+    const won = await payKonbini(komoju, "dispute-won");
+    const lost = await payKonbini(komoju, "dispute-lost");
+    const refunded = await latePaidVoucher(komoju, "capture-refunded");
+    const byHand = await latePaidVoucher(komoju, "capture-by-hand");
+    const start = Date.now() - 60_000;
+    const at = (seconds: number) => new Date(start + seconds * 1_000);
+    await chargeback(admin, open, "cb_open", { state: "open", at: at(1) });
+    await chargeback(admin, won, "cb_won", { state: "open", at: at(2) });
+    await chargeback(admin, won, "cb_won", { state: "won", at: at(3) });
+    await chargeback(admin, lost, "cb_lost", { state: "open", at: at(4) });
+    await resolveCapture(refunded, "refunded");
+    const firstClose = await closeKomojuDay(admin, "close_komoju_first");
+    const { summary } = firstClose;
+    expect(summary.disputes.map((each) => each.change).sort()).toEqual([
+      "opened",
+      "opened",
+      "opened",
+      "won",
+    ]);
+    expect(summary.disputes.map((each) => each.provider)).toEqual(
+      summary.disputes.map(() => "komoju_online"),
+    );
+    expect(summary.unplacedCaptures.map((each) => each.change).sort()).toEqual([
+      "opened",
+      "opened",
+      "refunded",
+    ]);
+
+    // 3. The feed drain gives the day to Books, which posts one balanced
+    //    entry by itself.
+    await drainCommerceFeed(ORGANISATION_ID);
+    const entry = await postedDay(shop, firstClose);
+    const sum = (
+      accountCode: string,
+      side: "debit" | "credit",
+      subAccountCode: string | null = null,
+    ) => lineSum(entry, accountCode, side, subAccountCode);
+    const amountOf = (paid: Paid) => paid.amountMinor;
+    const capture = (voucher: Voucher) =>
+      summary.unplacedCaptures.find(
+        (each) => each.paymentAttemptId === voucher.paymentAttemptId,
+      )?.amount.amountMinor ?? 0;
+    const sales = summary.tenders.reduce(
+      (total, each) => total + each.amount.amountMinor,
+      0,
+    );
+    expect(sales).toBe(amountOf(open) + amountOf(won) + amountOf(lost));
+    // Each open chargeback waits in 未収入金; the won one comes back.
+    expect(sum("other_receivables", "debit")).toBe(
+      amountOf(open) + amountOf(won) + amountOf(lost),
+    );
+    expect(sum("other_receivables", "credit")).toBe(amountOf(won));
+    // The money with no order is owed to its buyers: 預り金 until staff
+    // refund it.
+    expect(sum("deposits_received", "credit")).toBe(
+      capture(refunded) + capture(byHand),
+    );
+    expect(sum("deposits_received", "debit")).toBe(capture(refunded));
+    // 売掛金 of KOMOJU takes the sales, the money with no order and the won
+    // chargeback, and gives the open chargebacks and the refund.
+    expect(sum("accounts_receivable", "debit", "komoju")).toBe(
+      sales + capture(refunded) + capture(byHand) + amountOf(won),
+    );
+    expect(sum("accounts_receivable", "credit", "komoju")).toBe(
+      amountOf(open) + amountOf(won) + amountOf(lost) + capture(refunded),
+    );
+    const side = (which: "debit" | "credit") =>
+      entry.lines
+        .filter((each) => each.side === which)
+        .reduce((total, each) => total + each.amount, 0);
+    expect(side("debit")).toBe(side("credit"));
+
+    // 4. The next day, in Kiritimati: the café loses the third chargeback,
+    //    and staff make the second payment's order by hand. The day waits
+    //    with both checks.
+    await zone(SECOND_ZONE);
+    await chargeback(admin, lost, "cb_lost", {
+      state: "lost",
+      at: new Date(),
+    });
+    await resolveCapture(byHand, "placed_by_hand");
+    const secondClose = await closeKomojuDay(admin, "close_komoju_second");
+    expect(secondClose.businessDate > firstClose.businessDate).toBe(true);
+    await drainCommerceFeed(ORGANISATION_ID);
+    const waiting = await waitingDay(shop, secondClose);
+    expect(waiting.reason).toBe(
+      booksReason("day_close", ["dispute_lost", "capture_placed"]),
+    );
+    const lostAmount = amountOf(lost);
+    const byHandAmount = capture(byHand);
+    expect(waiting.lines).toEqual([
+      expect.objectContaining({
+        accountCode: null,
+        side: "debit",
+        amount: lostAmount,
+      }),
+      expect.objectContaining({
+        accountCode: "other_receivables",
+        side: "credit",
+        amount: lostAmount,
+      }),
+      expect.objectContaining({
+        accountCode: "deposits_received",
+        side: "debit",
+        amount: byHandAmount,
+      }),
+      expect.objectContaining({
+        accountCode: null,
+        side: "credit",
+        amount: byHandAmount,
+      }),
+    ]);
+    // The owner books the loss as 雑損失 and the money of the order made by
+    // hand as its online sale, and confirms.
+    const confirmed = await books(
+      shop,
+      shop.owner,
+      "POST",
+      `/drafts/${waiting.draftId}/confirm`,
+      {
+        version: waiting.version,
+        bookDate: waiting.bookDate,
+        memo: waiting.memo,
+        lines: [
+          {
+            accountCode: "miscellaneous_loss",
+            side: "debit",
+            amount: lostAmount,
+          },
+          {
+            accountCode: "other_receivables",
+            side: "credit",
+            amount: lostAmount,
+          },
+          {
+            accountCode: "deposits_received",
+            side: "debit",
+            amount: byHandAmount,
+          },
+          {
+            accountCode: "sales",
+            subAccountCode: "online",
+            side: "credit",
+            amount: byHandAmount,
+            taxCategory: "sales_10",
+          },
+        ],
+      },
+    );
+    expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
+    const secondMonth = await month(
+      shop,
+      shop.owner,
+      secondClose.businessDate.slice(0, 7),
+    );
+    expect(
+      secondMonth.drafts.filter(
+        (each) => each.source.id === secondClose.closeId,
+      ),
+    ).toHaveLength(0);
+    expect(dayEntries(secondMonth, secondClose)).toHaveLength(1);
+
+    await writeArtifact("plan-110/books-day-close-payments.json", {
+      journey: "books-day-close-payments",
+      firstDay: {
+        businessDate: firstClose.businessDate,
+        disputes: summary.disputes.map(
+          ({ change, provider, method, amount }) => ({
+            change,
+            provider,
+            method,
+            amount: amount.amountMinor,
+          }),
+        ),
+        unplacedCaptures: summary.unplacedCaptures.map(
+          ({ change, provider, amount }) => ({
+            change,
+            provider,
+            amount: amount.amountMinor,
+          }),
+        ),
+        entry: entry.lines.map((each) => ({
+          account: each.accountCode,
+          sub: each.subAccountCode,
+          side: each.side,
+          amount: each.amount,
+          memo: each.memo,
+        })),
+      },
+      secondDay: {
+        businessDate: secondClose.businessDate,
+        disputes: secondClose.summary.disputes.map((each) => each.change),
+        unplacedCaptures: secondClose.summary.unplacedCaptures.map(
+          (each) => each.change,
+        ),
+        waitingReason: waiting.reason,
+        confirmed: confirmed.status,
+      },
+    });
+  },
+);
+
+/** The zones of the two days of the KOMOJU café: 25 hours apart. */
+const FIRST_ZONE = "Pacific/Pago_Pago";
+const SECOND_ZONE = "Pacific/Kiritimati";
+
+/** A paid konbini order and the money that it took. */
+type Paid = Readonly<{
+  orderId: string;
+  voucher: Voucher;
+  amountMinor: number;
+}>;
+
+async function payKonbini(
+  komoju: Awaited<ReturnType<typeof openKomojuShop>>["komoju"],
+  name: string,
+): Promise<Paid> {
+  const paid = await payKonbiniOrder(komoju, name);
+  const payment = await paymentOf(paid.orderId);
+  return { ...paid, amountMinor: payment.amount.amountMinor };
+}
+
+/**
+ * KOMOJU reports a chargeback of a paid order. Its webhook ends in this
+ * engine command, which the journey sends with the operator token.
+ */
+async function chargeback(
+  admin: CommerceAdminClient,
+  paid: Paid,
+  reference: string,
+  report: Readonly<{ state: "open" | "won" | "lost"; at: Date }>,
+): Promise<void> {
+  const at = report.at.toISOString();
+  const observed = await required(
+    admin.observePaymentDispute({
+      schemaVersion: "commerce.observe-payment-dispute.v1",
+      organisationId: ORGANISATION_ID,
+      merchantId: MERCHANT,
+      providerDeliveryId: `delivery_${reference}_${report.state}`,
+      receivedAt: at,
+      checkoutId: paid.voucher.checkoutId,
+      paymentAttemptId: paid.voucher.paymentAttemptId,
+      providerPaymentReference: paid.voucher.komojuPaymentId,
+      providerDisputeReference: reference,
+      amount: jpy(paid.amountMinor),
+      reason: "fraudulent",
+      evidenceReferences: [],
+      lifecycle:
+        report.state === "open"
+          ? {
+              state: "action_required",
+              observedAt: at,
+              responseDueAt: new Date(
+                report.at.getTime() + 7 * 86_400_000,
+              ).toISOString(),
+            }
+          : { state: report.state, resolvedAt: at },
+    }),
+  );
+  expect(observed.outcome, JSON.stringify(observed)).toBe("applied");
+}
+
+/** Staff record what they did for money with no order. */
+async function resolveCapture(
+  voucher: Voucher,
+  resolution: "refunded" | "placed_by_hand",
+): Promise<void> {
+  await required(
+    adminClient().resolveUnplacedCapture(MERCHANT, voucher.paymentAttemptId, {
+      schemaVersion: "commerce.resolve-unplaced-capture.v1",
+      expectedRevision: 1,
+      resolution,
+    }),
+  );
+}
+
+/** Staff close the KOMOJU café's day with an empty drawer. */
+async function closeKomojuDay(
+  admin: CommerceAdminClient,
+  key: string,
+): Promise<CommerceShopDayCloseV1> {
+  const closed = await required(
+    admin.closeShopDay({
+      merchantId: MERCHANT,
+      idempotencyKey: key,
+      countedCash: jpy(0),
+      cashPaidOut: jpy(0),
+      nextFloat: jpy(0),
+    }),
+  );
+  if (closed.outcome !== "applied") throw new Error(JSON.stringify(closed));
+  return required(admin.readShopDayClose(MERCHANT, closed.receipt.resource.id));
+}
+
+/** The sum of the lines of an entry on one account, side and sub-account. */
+function lineSum(
+  entry: LedgerEntry,
+  accountCode: string,
+  side: "debit" | "credit",
+  subAccountCode: string | null,
+): number {
+  return entry.lines
+    .filter(
+      (each) =>
+        each.accountCode === accountCode &&
+        each.side === side &&
+        each.subAccountCode === subAccountCode,
+    )
+    .reduce((sum, each) => sum + each.amount, 0);
+}
+
 /** The capability of the close for each operator, as the owner grants it. */
 async function grantOperatorsTheClose(
   organisationId: Shop["organisationId"],
@@ -680,13 +1040,16 @@ function adminClient(): CommerceAdminClient {
 }
 
 async function setUpBooks(
-  shop: Pick<Shop, "organisationId" | "owner">,
+  shop: BooksShop,
+  firstMonth = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo").slice(
+    0,
+    7,
+  ),
 ): Promise<void> {
-  const today = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo");
   const setUp = await books(shop, shop.owner, "POST", "/setup", {
     form: "company",
     businessYearStartMonth: 4,
-    firstMonth: today.slice(0, 7),
+    firstMonth,
     taxMethod: "standard",
     openingMemo: "Opening balances",
     openingLines: [
@@ -827,7 +1190,7 @@ function dayEntries(
 
 /** The entry of the day, once the queue consumer has posted it. */
 async function postedDay(
-  shop: Pick<Shop, "organisationId" | "owner">,
+  shop: BooksShop,
   close: CommerceShopDayCloseV1,
 ): Promise<LedgerEntry> {
   let found: LedgerEntry | undefined;
@@ -848,7 +1211,7 @@ async function postedDay(
 }
 
 /** The row of the day that waits, once the queue consumer has made it. */
-async function waitingDay(shop: Shop, close: CommerceShopDayCloseV1) {
+async function waitingDay(shop: BooksShop, close: CommerceShopDayCloseV1) {
   let found: BooksMonthView["drafts"][number] | undefined;
   await expect
     .poll(

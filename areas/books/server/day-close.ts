@@ -10,16 +10,23 @@
 //   sales       現金 (レジ), 売掛金 of each provider and of bank transfers,
 //               前受金 for a gift card or store credit / 売上高 of each
 //               channel and rate, with the tax of each receipt (積上げ);
-//               shipping at 10%; duty to 預り金
+//               shipping at 10%; an export sale and its shipping as 輸出免税;
+//               duty and the foreign tax of an export to 預り金
 //   refunds     売上高 at the return category of the rate, with the tax of
 //               the refunded lines / the tender
+//   disputes    未収入金 / 売掛金 of the provider when one opens, the other
+//               way when the shop wins it; a lost one credits 未収入金 and
+//               waits for the person to choose the account of the loss
+//   no order    売掛金 of the provider / 預り金 for a capture with no order,
+//               the other way when it is refunded; one placed by hand debits
+//               預り金 and waits for the person to place its money
 //   cash count  現金過不足 against 現金 (レジ)
 //   paid out    仮払金 / 現金 (レジ), until a receipt or "No receipt" posts it
 //   to the safe 現金 (金庫) / 現金 (レジ): the counted cash less the next float
 import type {
   CommerceShopDayCloseV1,
   CommerceShopDayRatePercent,
-  CommerceShopDayTenderTotalV1,
+  CommerceShopDayTender,
 } from "@kiji-kinetics/commerce-contracts/records/api-shop-day";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -224,6 +231,9 @@ type DayLine = Readonly<{
 
 type SubAccount = Omit<AddLedgerSubAccount, "accountCode">;
 
+/** Where the money of a line is: an account and its sub-account. */
+type Place = Pick<DayLine, "accountCode" | "subAccountCode">;
+
 /** The lines as the engine posts them, or null when one has no account. */
 function postableLines(lines: readonly DayLine[]) {
   const posted = [];
@@ -270,8 +280,11 @@ function closedDayEntry(
     return wanted.code;
   };
   const tenderLine = (
-    tender: Pick<CommerceShopDayTenderTotalV1, "tender" | "provider">,
-  ): Pick<DayLine, "accountCode" | "subAccountCode"> => {
+    tender: Readonly<{
+      tender: CommerceShopDayTender;
+      provider: string | null;
+    }>,
+  ): Place => {
     switch (tender.tender) {
       case "cash":
         return { accountCode: "cash", subAccountCode: "drawer" };
@@ -294,6 +307,28 @@ function closedDayEntry(
   };
   const channelSub = (channel: string): string =>
     sub("sales", CHANNELS[channel as keyof typeof CHANNELS]);
+  // The 売掛金 of a provider, or a line for the person when it is not known.
+  const receivable = (provider: string | null): Place => {
+    if (provider !== null) return tenderLine({ tender: "provider", provider });
+    checks.add("payment_kind");
+    return { accountCode: null };
+  };
+  // A move of money: a debit of one place and a credit of the other. A
+  // signed amount below zero moves the other way.
+  const move = (to: Place, from: Place, signed: number, memo: string) => {
+    line({
+      ...(signed < 0 ? from : to),
+      side: "debit",
+      amount: Math.abs(signed),
+      memo,
+    });
+    line({
+      ...(signed < 0 ? to : from),
+      side: "credit",
+      amount: Math.abs(signed),
+      memo,
+    });
+  };
 
   if (summary.currency !== books.books.currency) checks.add("currency");
   for (const exception of summary.exceptions)
@@ -307,7 +342,9 @@ function closedDayEntry(
       memo: TENDER_MEMOS[tender.tender],
     });
   for (const sale of summary.sales) {
-    const category = SALES_CATEGORIES[sale.ratePercent];
+    const category = sale.export
+      ? "sales_export"
+      : SALES_CATEGORIES[sale.ratePercent];
     if (category === null) checks.add("rate");
     line({
       ...(category === null
@@ -320,11 +357,17 @@ function closedDayEntry(
           }),
       side: "credit",
       amount: sale.amount.amountMinor,
-      memo: `${CHANNEL_MEMOS[sale.channel]}売上 ${sale.ratePercent}%`,
+      memo: sale.export
+        ? `${CHANNEL_MEMOS[sale.channel]}売上 輸出免税`
+        : `${CHANNEL_MEMOS[sale.channel]}売上 ${sale.ratePercent}%`,
     });
   }
   for (const charge of summary.charges) {
-    const known = CHARGES[charge.kind];
+    // The shipping of an export is part of the export sale (輸出免税).
+    const known =
+      charge.kind === "shipping" && charge.export
+        ? EXPORT_SHIPPING
+        : CHARGES[charge.kind];
     if (known === null) checks.add("charge");
     line({
       ...(known === null
@@ -335,8 +378,10 @@ function closedDayEntry(
             ...(known.accountCode === "sales"
               ? { subAccountCode: sub("sales", CHANNELS.shipping) }
               : {}),
-            // Shipping that gives no tax takes the tax of 10% in its amount.
-            ...(known.taxCategory === "sales_10" && charge.tax.amountMinor > 0
+            // Shipping keeps the tax that the engine gives it. A tax quote
+            // can give the shipping's tax to the lines; the shipping then
+            // has none of its own, so the day's tax is still the receipts'.
+            ...(known.taxCategory === "sales_10"
               ? { taxAmount: charge.tax.amountMinor }
               : {}),
           }),
@@ -344,6 +389,57 @@ function closedDayEntry(
       amount: charge.amount.amountMinor,
       memo: CHARGE_MEMOS[charge.kind],
     });
+  }
+  const held = { accountCode: "other_receivables" };
+  const deposits = { accountCode: "deposits_received" };
+  const otherCurrency = (amount: Readonly<{ currency: string }>) => {
+    if (amount.currency !== books.books.currency) checks.add("currency");
+  };
+  for (const dispute of summary.disputes) {
+    otherCurrency(dispute.amount);
+    const amount = dispute.amount.amountMinor;
+    switch (dispute.change) {
+      // The provider holds the money until the card network decides.
+      case "opened":
+        move(held, receivable(dispute.provider), amount, "チャージバック");
+        break;
+      case "won":
+        move(receivable(dispute.provider), held, amount, "チャージバック 勝ち");
+        break;
+      // The accountant chooses the account of the loss.
+      case "lost":
+        checks.add("dispute_lost");
+        move({ accountCode: null }, held, amount, "チャージバック 負け");
+        break;
+    }
+  }
+  for (const capture of summary.unplacedCaptures) {
+    otherCurrency(capture.amount);
+    const amount = capture.amount.amountMinor;
+    switch (capture.change) {
+      // The provider took money that no order holds: the shop owes it.
+      case "opened":
+        move(receivable(capture.provider), deposits, amount, "注文のない入金");
+        break;
+      case "refunded":
+        move(
+          deposits,
+          receivable(capture.provider),
+          amount,
+          "注文のない入金の返金",
+        );
+        break;
+      // Its order was made by hand: the person places the money.
+      case "placed_by_hand":
+        checks.add("capture_placed");
+        move(
+          deposits,
+          { accountCode: null },
+          amount,
+          "注文のない入金を手で注文に",
+        );
+        break;
+    }
   }
   for (const refund of summary.refunds) {
     const category =
@@ -374,27 +470,6 @@ function closedDayEntry(
     });
   }
 
-  // A move of cash: a debit of one place and a credit of the other. A
-  // signed amount below zero moves the other way.
-  const move = (
-    to: Pick<DayLine, "accountCode" | "subAccountCode">,
-    from: Pick<DayLine, "accountCode" | "subAccountCode">,
-    signed: number,
-    memo: string,
-  ) => {
-    line({
-      ...(signed < 0 ? from : to),
-      side: "debit",
-      amount: Math.abs(signed),
-      memo,
-    });
-    line({
-      ...(signed < 0 ? to : from),
-      side: "credit",
-      amount: Math.abs(signed),
-      memo,
-    });
-  };
   const drawer = { accountCode: "cash", subAccountCode: "drawer" };
   const safe = { accountCode: "cash", subAccountCode: "safe" };
   const overShort = { accountCode: "cash_over_short" };
@@ -446,8 +521,9 @@ const RETURN_CATEGORIES: Readonly<
 
 /**
  * The charges of an order that Books posts: shipping is a sale at 10%, and
- * duty that the shop collected is a deposit (預り金). A service fee, a tip
- * and a rounding wait for a person, who chooses the account.
+ * duty that the shop collected and the foreign tax of an export are
+ * deposits (預り金). A service fee, a tip and a rounding wait for a person,
+ * who chooses the account.
  */
 const CHARGES: Readonly<
   Record<
@@ -457,14 +533,22 @@ const CHARGES: Readonly<
 > = {
   shipping: { accountCode: "sales", taxCategory: "sales_10" },
   duty: { accountCode: "deposits_received", taxCategory: "outside_scope" },
+  foreign_tax: {
+    accountCode: "deposits_received",
+    taxCategory: "outside_scope",
+  },
   service_fee: null,
   tip: null,
   rounding: null,
 };
 
+/** The shipping of an export: 売上高 (送料) at 輸出免税. */
+const EXPORT_SHIPPING = { accountCode: "sales", taxCategory: "sales_export" };
+
 const CHARGE_MEMOS = {
   shipping: "送料",
   duty: "関税",
+  foreign_tax: "外国の税",
   service_fee: "サービス料",
   tip: "チップ",
   rounding: "端数調整",

@@ -4,10 +4,6 @@
 // value in one currency; its entries are signed amounts whose sum is the
 // balance. A checkout's hold is a negative entry that its placed order
 // redeems or its expiry deletes. A gift card keeps only a digest of its code.
-// Gift cards and store credit (Plan 76 phase 8, schema 68). An account holds
-// value in one currency; its entries are signed amounts whose sum is the
-// balance. A checkout's hold is a negative entry that its placed order
-// redeems or its expiry deletes. A gift card keeps only a digest of its code.
 export const STORED_VALUE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS stored_value_account (
   merchant_id TEXT NOT NULL,

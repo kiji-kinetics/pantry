@@ -13,7 +13,7 @@ import { STORED_VALUE_SCHEMA } from "./plugins/stored-value/index.ts";
 import { FOOD_SERVICE_SCHEMA } from "./plugins/food-service/index.ts";
 import { indexAllEventResources } from "./event-resources.ts";
 
-const SCHEMA_VERSION = 104;
+const SCHEMA_VERSION = 105;
 
 // Schema 93: every refund waits for a merchant approval. A checkout profile
 // revision or a counter policy that let refunds up to a threshold run without
@@ -1331,8 +1331,11 @@ CREATE TABLE IF NOT EXISTS payment_dispute (
     lifecycle_state IN ('action_required', 'under_review', 'won', 'lost')
   ),
   dispute_json TEXT NOT NULL CHECK (json_valid(dispute_json)),
+  opened_at TEXT NOT NULL,
+  resolved_at TEXT,
   PRIMARY KEY (merchant_id, dispute_id),
   UNIQUE (merchant_id, provider_dispute_reference),
+  CHECK ((lifecycle_state IN ('won', 'lost')) = (resolved_at IS NOT NULL)),
   FOREIGN KEY (merchant_id, order_id)
     REFERENCES commerce_order (merchant_id, resource_id) ON DELETE RESTRICT,
   FOREIGN KEY (merchant_id, payment_id)
@@ -1341,6 +1344,10 @@ CREATE TABLE IF NOT EXISTS payment_dispute (
 
 CREATE INDEX IF NOT EXISTS payment_dispute_order_lookup
   ON payment_dispute (merchant_id, order_id, dispute_id);
+CREATE INDEX IF NOT EXISTS payment_dispute_opened_at
+  ON payment_dispute (merchant_id, opened_at);
+CREATE INDEX IF NOT EXISTS payment_dispute_resolved_at
+  ON payment_dispute (merchant_id, resolved_at);
 `;
 
 const SCHEMA_V1 = `
@@ -1820,7 +1827,8 @@ export function initializeCommerceSchema(
       if (from < 101) applySchemaV101(database, appliedAt);
       if (from < 102) applySchemaV102(database, appliedAt);
       if (from < 103) applySchemaV103(database, appliedAt);
-      applySchemaV104(database, appliedAt);
+      if (from < 104) applySchemaV104(database, appliedAt);
+      applySchemaV105(database, appliedAt);
     });
   } else if (row.version !== SCHEMA_VERSION) {
     throw new Error(`Unsupported Commerce schema version: ${row.version}`);
@@ -2427,6 +2435,73 @@ function applySchemaV104(database: CommerceDatabase, appliedAt: string): void {
   database
     .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
     .run(104, appliedAt);
+}
+
+// Schema 105 (Plan 110 phase 2) gives each payment dispute the time that it
+// opened (its first observation) and the time that it was won or lost, so
+// that the day close reads the disputes of one day by an index. No table
+// refers to payment_dispute, so its rows move to a copy without constraints,
+// and the table is made again with the new columns. The backfill reads
+// `dispute_json`: `observedAt`, else `resolvedAt` for the opening (the JSON
+// keeps only the newest state), and `resolvedAt` of a won or lost dispute.
+// Each time is UTC with milliseconds, as the writer stores it. Frozen DDL.
+const PAYMENT_DISPUTE_TIMES_V105 = `
+CREATE TABLE payment_dispute_v104 AS
+  SELECT * FROM payment_dispute ORDER BY rowid;
+DROP TABLE payment_dispute;
+CREATE TABLE payment_dispute (
+  merchant_id TEXT NOT NULL,
+  dispute_id TEXT NOT NULL,
+  order_id TEXT NOT NULL,
+  payment_id TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  provider_dispute_reference TEXT NOT NULL,
+  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+  currency TEXT NOT NULL,
+  lifecycle_state TEXT NOT NULL CHECK (
+    lifecycle_state IN ('action_required', 'under_review', 'won', 'lost')
+  ),
+  dispute_json TEXT NOT NULL CHECK (json_valid(dispute_json)),
+  opened_at TEXT NOT NULL,
+  resolved_at TEXT,
+  PRIMARY KEY (merchant_id, dispute_id),
+  UNIQUE (merchant_id, provider_dispute_reference),
+  CHECK ((lifecycle_state IN ('won', 'lost')) = (resolved_at IS NOT NULL)),
+  FOREIGN KEY (merchant_id, order_id)
+    REFERENCES commerce_order (merchant_id, resource_id) ON DELETE RESTRICT,
+  FOREIGN KEY (merchant_id, payment_id)
+    REFERENCES payment (merchant_id, resource_id) ON DELETE RESTRICT
+) STRICT;
+INSERT INTO payment_dispute (
+  merchant_id, dispute_id, order_id, payment_id, revision,
+  provider_dispute_reference, amount_minor, currency, lifecycle_state,
+  dispute_json, opened_at, resolved_at
+)
+SELECT
+  merchant_id, dispute_id, order_id, payment_id, revision,
+  provider_dispute_reference, amount_minor, currency, lifecycle_state,
+  dispute_json,
+  strftime('%Y-%m-%dT%H:%M:%fZ', coalesce(
+    json_extract(dispute_json, '$.lifecycle.observedAt'),
+    json_extract(dispute_json, '$.lifecycle.resolvedAt')
+  )),
+  CASE WHEN lifecycle_state IN ('won', 'lost') THEN strftime(
+    '%Y-%m-%dT%H:%M:%fZ', json_extract(dispute_json, '$.lifecycle.resolvedAt')
+  ) END
+FROM payment_dispute_v104 ORDER BY rowid;
+DROP TABLE payment_dispute_v104;
+CREATE INDEX payment_dispute_order_lookup
+  ON payment_dispute (merchant_id, order_id, dispute_id);
+CREATE INDEX payment_dispute_opened_at
+  ON payment_dispute (merchant_id, opened_at);
+CREATE INDEX payment_dispute_resolved_at
+  ON payment_dispute (merchant_id, resolved_at);`;
+
+function applySchemaV105(database: CommerceDatabase, appliedAt: string): void {
+  database.exec(PAYMENT_DISPUTE_TIMES_V105);
+  database
+    .prepare("INSERT INTO schema_migration (version, applied_at) VALUES (?, ?)")
+    .run(105, appliedAt);
 }
 
 // Schema 92 (Plan 90 Phase 3B) only adds a table and its indexes, so no

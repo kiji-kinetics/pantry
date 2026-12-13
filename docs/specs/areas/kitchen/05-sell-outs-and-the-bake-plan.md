@@ -103,7 +103,8 @@ table and Close the day; Tomorrow holds the bake plan.
      that the drawer should hold, the difference (short, over or a match) and the cash
      that goes to the safe or comes from it. Full-width digits, commas and a yen sign
      count.
-  3. **Summary.** The sales by channel and rate with their tax, the refunds, how the
+  3. **Summary.** The sales by channel and rate with their tax (an export sale reads
+     "Online, export", 「通販・輸出」, with no rate), the refunds, how the
      customers paid, and the number of orders that are not in the sums (the Books show
      them for a check). **Close the day** closes the day; a closed day shows its time
      and its difference. A shop with no hours gets a link to Hours & roster.

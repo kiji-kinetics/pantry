@@ -202,6 +202,9 @@ export const BOOKS_MESSAGES = defineMessages({
         order_totals:
           "The lines of an order do not add up to its total. It is not in the lines.",
         currency: "The day is in a currency that is not the one of the books.",
+        dispute_lost: "A chargeback was lost. Choose the account of the loss.",
+        capture_placed:
+          "A payment with no order became an order by hand. Choose where its money goes.",
         balance: "The debits do not equal the credits.",
         month_closed: "The month of the day is closed.",
         posting: "The books refused the entry.",
@@ -586,6 +589,10 @@ export const BOOKS_MESSAGES = defineMessages({
         order_totals:
           "明細の合計が総額と合わない注文があります。その注文は明細に入っていません。",
         currency: "帳簿と違う通貨の日です。",
+        dispute_lost:
+          "チャージバックで負けました。損失の勘定科目を選んでください。",
+        capture_placed:
+          "注文のない支払いが手で注文になりました。そのお金の行き先を選んでください。",
         balance: "借方と貸方の合計が合いません。",
         month_closed: "この日の月は締められています。",
         posting: "帳簿がこの仕訳を受け付けませんでした。",

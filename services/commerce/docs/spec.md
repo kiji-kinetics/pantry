@@ -1570,9 +1570,17 @@ who paused the plugin ships nothing either.
   window. `GET …/food-service/shop-days/open` gives the open day: the sales
   for each channel (`counter`, `online`, `marketplace`, `agent`, from the
   order's origin) and rate (0, 8 or 10 %, from each line's tax and price with
-  the rule of the counter receipt, `lineTaxRateBasisPoints`), with tax
-  included and the sum of the line taxes; the order charges (shipping with
-  the order's tax beyond its lines, duty, service fee, tip, rounding); the
+  the rule of the counter receipt, `lineTaxRateBasisPoints`) and `export`,
+  with tax included and the sum of the line taxes; the order charges
+  (shipping with the order's tax beyond its lines, duty, `foreign_tax`,
+  service fee, tip, rounding), each with `export`. An order whose checkout's
+  shipping quote has a `destinationCountry` that is not `JP` (the
+  `japan_export` plugin) is an export: each line counts at 0 % with
+  `export: true`, its amount after its discounts without the foreign tax and
+  tax 0; its shipping is a charge with `export: true` and no tax; and the
+  order's whole tax (`totals.tax`, the foreign tax of the lines and the
+  shipping) is the charge `foreign_tax`, so the sales and the charges still
+  add up to the total. The
   tenders (`cash` or `bank_transfer` from the manual tender, `stored_value`,
   or `provider` with the `payment_provider` of the captured payment attempt
   of the order's checkout, `square_pos` for a Point of Sale handoff, and the
@@ -1584,7 +1592,17 @@ who paused the plugin ships nothing either.
   refund names apart; a cash refund with no attempt takes the tax in its
   amount at the order's rate, rounded down), so a refund takes back the tax
   of its receipt; the cash (the float that the close before left, the
-  cash sales, the cash refunds); and the exceptions. An order with an
+  cash sales, the cash refunds); the `disputes`, one row for each payment
+  dispute that opened in the window and one for each that was won or lost in
+  it (one dispute can give two rows in one day), with `disputeId`, `orderId`,
+  `change` (`opened`, `won`, `lost`), the `provider` and the `method` of the
+  disputed payment as its tender gives them (null when unknown) and the
+  `amount`; the `unplacedCaptures`, one row for each capture with no order
+  that opened in the window (`opened_at`) and one for each that staff
+  resolved in it (`resolvedAt` of `capture_json`), with `paymentAttemptId`,
+  `change` (`opened`, `refunded`, `placed_by_hand`), the `provider` of the
+  attempt's binding (`square_pos` for a handoff; null when the attempt is
+  not known) and the `amount`; and the exceptions. An order with an
   exception adds no sales and no tenders: `capture_time_unknown`,
   `order_paid_across_days`, `currency_mismatch`, `payment_kind_unknown`,
   `rate_unknown` and `order_totals_unmatched` (its sales and charges do not
@@ -1611,8 +1629,14 @@ who paused the plugin ships nothing either.
   `GET …/food-service/shop-days?from=&to=` lists the closes of those local
   dates, newest first, at most 100. Schema 104 also indexes each payment by
   its `capturedAt` (`payment_captured_at`), so the day reads only its own
-  payments. The reads write nothing; a close writes one row and one event.
-  Proof: `shop-day-close-journey.test.ts`.
+  payments. Schema 105 gives `payment_dispute` the columns `opened_at` (the
+  first observation) and `resolved_at` (set when the dispute is won or lost,
+  and only then), written by its one writer as UTC with milliseconds and
+  backfilled from `dispute_json` (`observedAt`, else `resolvedAt`; and
+  `resolvedAt`), with an index on each, so the day reads only the disputes
+  of its window. The reads write nothing; a close writes one row and one
+  event. Proof: `shop-day-close-journey.test.ts` and
+  `shop-day-payments-journey.test.ts`.
 - Menu hours: a menu's `validity` is `always`, one `window`, or a repeating
   `schedule`: an IANA time zone and 1 to 28 slots. Each slot names its days and
   a start and an end (`HH:MM`, `24:00` for the end of a day) on that day; a slot

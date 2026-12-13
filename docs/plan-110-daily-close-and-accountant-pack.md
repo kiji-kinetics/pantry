@@ -645,20 +645,28 @@ the totals at the close.
 
 The entries of one closed day:
 
-| Entry                       | Debit                                                          | Credit                                                                                                             |
-| --------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Sales                       | 現金 (レジ), 売掛金 of each provider, 前受金 (credit redeemed) | 売上高 for each tax rate and channel; shipping at 10%; export sales as 輸出免税; duty that was collected as 預り金 |
-| Refunds                     | 売上高 with 課税売上返還, at the rate of the order             | 現金 (レジ), 売掛金, or 前受金 for a refund to store credit                                                        |
-| Store credit and gift cards | 現金 (レジ) or 売掛金 for a sold card; 前受金 for an expiry    | 前受金 (対象外) for a sold card; 雑収入 for an expired balance                                                     |
-| Cash count                  | 現金過不足 (short) or 現金 (レジ) (over)                       | 現金 (レジ) (short) or 現金過不足 (over)                                                                           |
-| Cash paid from the drawer   | 仮払金, until a receipt or a "No receipt" answer posts it      | 現金 (レジ)                                                                                                        |
-| Cash to the safe            | 現金 (金庫): the counted cash less the next float              | 現金 (レジ)                                                                                                        |
+| Entry                       | Debit                                                                                           | Credit                                                                                                                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sales                       | 現金 (レジ), 売掛金 of each provider, 前受金 (credit redeemed)                                  | 売上高 for each tax rate and channel; shipping at 10%; export sales and their shipping as 輸出免税; duty that was collected and the foreign tax of an export (外国の税) as 預り金 |
+| Refunds                     | 売上高 with 課税売上返還, at the rate of the order                                              | 現金 (レジ), 売掛金, or 前受金 for a refund to store credit                                                                                                                       |
+| Store credit and gift cards | 現金 (レジ) or 売掛金 for a sold card; 前受金 for an expiry                                     | 前受金 (対象外) for a sold card; 雑収入 for an expired balance (with the gift card sales work: not built)                                                                         |
+| Disputes                    | 未収入金 when one opens; 売掛金 when it is won; a lost one: the account that the person chooses | 売掛金 of the provider when one opens; 未収入金 when it is won or lost                                                                                                            |
+| A capture with no order     | 売掛金 of the provider; 預り金 when it is refunded or made into an order by hand                | 預り金; 売掛金 when refunded; an order made by hand: the account that the person chooses                                                                                          |
+| Cash count                  | 現金過不足 (short) or 現金 (レジ) (over)                                                        | 現金 (レジ) (short) or 現金過不足 (over)                                                                                                                                          |
+| Cash paid from the drawer   | 仮払金, until a receipt or a "No receipt" answer posts it                                       | 現金 (レジ)                                                                                                                                                                       |
+| Cash to the safe            | 現金 (金庫): the counted cash less the next float                                               | 現金 (レジ)                                                                                                                                                                       |
 
 - A sales line is the amount after its discounts.
 - A dispute moves its amount from 売掛金 to 未収入金 when it opens. A won dispute moves it
-  back. A lost dispute becomes a draft, because the accountant chooses the loss account.
-- A capture with no order is a debit of 売掛金 and a credit of 預り金, until the engine
-  refunds it or places the order.
+  back. A lost dispute becomes a draft (`dispute_lost`), because the accountant chooses
+  the loss account.
+- A capture with no order is a debit of 売掛金 and a credit of 預り金, until staff refund
+  it or make its order by hand. An order made by hand becomes a draft (`capture_placed`):
+  the engine keeps no link from the new order to the capture, and the new order posts
+  its own sale with its own payment when staff take one, so the person places the money.
+- An export order (輸出免税) is one whose checkout ships out of Japan. Its lines and its
+  shipping post at `sales_export` with no consumption tax; the foreign tax that the
+  buyer paid (Singapore or Australian GST) goes to 預り金.
 
 **No waste entry** (owner decision, 12 December 2026). The day close posts no ledger entry
 for waste: no 廃棄損 and no 他勘定振替高. A waste entry changes no tax and no total cost,
@@ -1153,7 +1161,23 @@ Each phase ships alone and is useful alone.
    - A source with a draft posts only through that draft (13 December 2026): the ledger
      answers `draft_exists` to a post of it, so a late delivery of a closed day does not
      post a row that waits for a person or that a person dismissed.
-   - Not built yet: the rest of slice 5.
+   - Slice 5 (13 December 2026, branch `plan-110-phase-2-slice5`, not released): export
+     sales, disputes and captures with no order. The day summary gives `export` on each
+     sales and charge row, the charge `foreign_tax`, `disputes` and `unplacedCaptures`
+     (COM spec §21); engine schema 105 dates each dispute (`opened_at`, `resolved_at`).
+     Books posts the entries of section 2 and waits with `dispute_lost` or
+     `capture_placed`. The Close the day sheet names an export row "Online, export"
+     (「通販・輸出」). The engine journey is
+     `services/commerce/tests/shop-day-payments-journey.test.ts`; the third journey of
+     `books-day-close.test.ts` posts the disputes and the captures of the KOMOJU café and
+     waits for a lost one and one made by hand. No Platform kit has a shipping storefront,
+     so the export is proven in the engine journey only. Shipping keeps the tax that
+     the engine gives: a tax quote gives the shipping's tax to the lines, so the books no
+     longer add a second 10% to such shipping. Gift card sales and expiries are not built:
+     the engine defers the sale of a gift card (COM spec §17, owner 23 October 2026) and
+     Pantry has no path to issue one; they come with the gift card sales work. Redemption
+     and a refund to store credit already post. Limit: a refund of an export order has the
+     rate of its foreign tax, so the day waits (`refund_rate` or `rate`).
    - Limits found in the build. A day that the shop never closed is in no entry; the
      month close of phase 7 must find such a day. A close after midnight takes the date
      of the new day. The first close starts from a float of 0, so the cash step of
@@ -1263,7 +1287,8 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
    that is not Japan, and with no Pantry code.
 2. `day-close.test.ts`: one day with a cash sale, a card sale (fake Square), a FeliCa sale
    refunded in cash, a PayPay order, a gift card sold and redeemed, cash paid from the
-   drawer, waste and a sale after the close. The operator closes with ¥500 too little cash.
+   drawer, waste and a sale after the close (the gift card sale waits for the gift card
+   sales work; see phase 2). The operator closes with ¥500 too little cash.
    Assert the balanced entries for each rate and tender, the 課税売上返還 line of the refund,
    the 現金過不足 line, the cash to the safe, no waste entry, the late sale in the next
    day, one entry after two feed deliveries, and the same rate on the receipt. A day in a

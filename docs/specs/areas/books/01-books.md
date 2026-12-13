@@ -251,8 +251,8 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
 ### The closed day of the shop
 
 The commerce engine closes a day of the shop (`commerce.close-shop-day.v1`, COM-01): the
-window, the summary of the sales, the tenders, the refunds and the exceptions, and the
-cash count. The feed drain puts the close id on `EVENT_Q` (`books.day_close.v1`, COM-03),
+window, the summary of the sales, the tenders, the refunds, the disputes, the captures
+with no order and the exceptions, and the cash count. The feed drain puts the close id on `EVENT_Q` (`books.day_close.v1`, COM-03),
 and the queue consumer gives it to Books (`server/day-close.ts`).
 
 - **One entry for each day.** Books reads the close through the port and posts one entry
@@ -260,28 +260,55 @@ and the queue consumer gives it to Books (`server/day-close.ts`).
   `app`/`books.day_close`. A second delivery posts nothing. The memo is `日計 <date>`.
 - **The lines:**
 
-| Lines                     | Debit                                                                                                                        | Credit                                                                                                                                                      |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tenders                   | 現金 (レジ) for cash; 売掛金 with the sub-account of the provider or `bank_transfer`; 前受金 for a gift card or store credit |                                                                                                                                                             |
-| Sales                     |                                                                                                                              | 売上高 with the sub-account of the channel, `sales_10` or `sales_8_reduced`, with the tax that the engine gave (the sum of the tax of each receipt, 積上げ) |
-| Charges                   |                                                                                                                              | Shipping: 売上高 (送料) at `sales_10`; duty: 預り金                                                                                                         |
-| Refunds                   | 売上高 at `sales_return_10` or `sales_return_8_reduced` (the tax rounded down by line)                                       | The tender of the refund                                                                                                                                    |
-| Cash count                | 現金過不足 (short) or 現金 (レジ) (over)                                                                                     | The other one                                                                                                                                               |
-| Cash paid from the drawer | 仮払金                                                                                                                       | 現金 (レジ)                                                                                                                                                 |
-| Cash to the safe          | 現金 (金庫): the counted cash less the next float                                                                            | 現金 (レジ); the other way when the float is above the count                                                                                                |
+| Lines                     | Debit                                                                                                                        | Credit                                                                                                                                                                                        |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tenders                   | 現金 (レジ) for cash; 売掛金 with the sub-account of the provider or `bank_transfer`; 前受金 for a gift card or store credit |                                                                                                                                                                                               |
+| Sales                     |                                                                                                                              | 売上高 with the sub-account of the channel, `sales_10` or `sales_8_reduced`, with the tax that the engine gave (the sum of the tax of each receipt, 積上げ); an export sale at `sales_export` |
+| Charges                   |                                                                                                                              | Shipping: 売上高 (送料) at `sales_10` with the tax that the engine gave, or at `sales_export` for an export; duty and the foreign tax of an export (memo 外国の税): 預り金                    |
+| A dispute opens           | 未収入金                                                                                                                     | 売掛金 of the provider                                                                                                                                                                        |
+| A dispute is won          | 売掛金 of the provider                                                                                                       | 未収入金                                                                                                                                                                                      |
+| A dispute is lost         | A line with no account: the person chooses the account of the loss                                                           | 未収入金                                                                                                                                                                                      |
+| A capture with no order   | 売掛金 of the provider                                                                                                       | 預り金                                                                                                                                                                                        |
+| Its refund                | 預り金                                                                                                                       | 売掛金 of the provider                                                                                                                                                                        |
+| Its order made by hand    | 預り金                                                                                                                       | A line with no account: the person places the money                                                                                                                                           |
+| Refunds                   | 売上高 at `sales_return_10` or `sales_return_8_reduced` (the tax rounded down by line)                                       | The tender of the refund                                                                                                                                                                      |
+| Cash count                | 現金過不足 (short) or 現金 (レジ) (over)                                                                                     | The other one                                                                                                                                                                                 |
+| Cash paid from the drawer | 仮払金                                                                                                                       | 現金 (レジ)                                                                                                                                                                                   |
+| Cash to the safe          | 現金 (金庫): the counted cash less the next float                                                                            | 現金 (レジ); the other way when the float is above the count                                                                                                                                  |
 
 - **Sub-accounts.** A payment provider gets a sub-account of 売掛金 (role
   `payment_provider`) on its first day: `square` for the Square reader, Point of Sale and
   online payments, `stripe`, `komoju`, `gmo_pg`, `gmo_stera`; a bank transfer
   `bank_transfer`. A sale of the channel `marketplace` or `agent` adds that channel to
   売上高. Phase 3 clears each provider's 売掛金 with its payout.
+- **Export sales (輸出免税).** The engine marks a sale and a charge of an order that ships
+  out of Japan with `export`. Its lines and its shipping have no consumption tax, and
+  the order's foreign tax (Singapore or Australian GST, …) is the charge `foreign_tax`,
+  which the shop holds for the other country. A sale at 0% that is not an export still
+  waits (`rate`). A refund of an export order has the rate of its foreign tax, so it
+  waits (`refund_rate` or `rate`); the person chooses its account.
+- **Disputes and money with no order.** A dispute row and a row of a capture with no
+  order name the provider of the money. The money of an open dispute waits in 未収入金
+  until the card network decides; money that no order holds is owed to the buyer (預り金)
+  until staff refund it or make its order by hand. An order made by hand is a new order
+  of the shop with its own payment, and the engine keeps no link from it to the capture:
+  if staff take its payment again (cash or a bank transfer), that order posts its own
+  sale and tender. So Books cannot know where the money goes, and the person places it.
+- **Gift cards.** Store credit and a gift card that pays posts to 前受金, and a refund to
+  store credit too. The sale of a gift card and the expiry of its balance post nothing:
+  Pantry has no path to sell or issue a gift card (COM spec §17, owner 23 October 2026),
+  and they come with the work of gift card sales.
 - **A row that waits.** Books never refuses a delivery. When it cannot post the day
   itself, it makes a row with all the lines and the reason `Pantry did not post the
 closed day. Check: <codes>.` The codes: `rate` (a sale that is not at 8% or 10%),
   `refund_rate`, `charge` (a service fee, a tip or a rounding), `capture_time`,
   `payment_kind`, `paid_across_days`, `order_totals` (the exceptions of the engine,
-  whose orders are not in the lines), `currency`, `balance`, `month_closed` and
-  `posting`. A line that Books cannot place has no account. The page shows each code in
+  whose orders are not in the lines), `currency` (also a dispute or a capture in
+  another currency), `dispute_lost` (a lost chargeback: "A chargeback was lost. Choose the
+  account of the loss."), `capture_placed` (a capture with no order whose order staff
+  made by hand: "A payment with no order became an order by hand. Choose where its money
+  goes."), `balance`, `month_closed` and `posting`. A dispute or a capture with no known
+  provider gives `payment_kind`. A line that Books cannot place has no account. The page shows each code in
   the person's language. A sales line of the row keeps its tax (`taxAmount` of a draft
   line), and the page sends it back while the person keeps the line's amount and
   category; an edit of a posted line keeps its tax the same way.
@@ -450,7 +477,9 @@ calls one function of `server/books.ts`, `receipts.ts`, `month-pack.ts` or `arch
   closed day sends one message on the event queue (3 operations) and posts one entry
   of about 15 lines: for 30 closes a month about 90 queue operations and 500 rows, far
   below $0.01. The books object writes nothing on its first call when the books are
-  current. An idle Organisation closes no day and writes nothing for Books.
+  current. An idle Organisation closes no day and writes nothing for Books. A close
+  reads the disputes and the captures with no order of its window one time, through
+  the indexes of the engine; it adds no cron, alarm, poll or queue.
 - Each write starts from a person or the agent: the setup (one D1 row; the chart and the
   opening entry in the engine), an entry, a row, a document (one R2 object and its
   rows), a new limit (one D1 row; none for the same limit) and the owner's answer (one
@@ -469,9 +498,9 @@ calls one function of `server/books.ts`, `receipts.ts`, `month-pack.ts` or `arch
 [Plan 110](../../../plan-110-daily-close-and-accountant-pack.md) holds the work that is
 not built:
 
-- The rest of phase 2: gift card sales and expiries, disputes, captures with no order and
-  export sales. A day with no close is in no entry. The Close the day sheet and the agent
-  card are built (KIT-05).
+- Gift card sales and expiries: they come with the work of gift card sales (the engine
+  defers the sale of a gift card). A day with no close is in no entry. The Close the day
+  sheet and the agent card are built (KIT-05).
 - Purchases, payouts, the bills of the Inbox and the month-end stock (phase 3), and with
   it `stock-value.csv` of the pack.
 - Fixed entries (phase 6).
@@ -506,5 +535,9 @@ not built:
   - `books-slack-channel-exit.test.ts`: an answer that read the books waits in a public
     channel until an admin allows it.
   - `books-room.test.ts`: the room, its signals and its end at a role change.
+  - `books-day-close.test.ts`: a closed day posts by itself or waits; the close through
+    the agent; chargebacks and money with no order of the KOMOJU café (one day posts,
+    the next waits for a lost chargeback and an order made by hand). The engine journey
+    `services/commerce/tests/shop-day-payments-journey.test.ts` proves the export rows.
   - `books-month-pack.test.ts`: the pack of a closed month, the waste list, the
     refusals, the agent, the archive, the delete and the purge (with the ZIP file).
