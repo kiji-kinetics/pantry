@@ -483,10 +483,20 @@ export class LedgerBooksStore {
     });
   }
 
-  /** Posts an entry. A repeat of the same request answers the first entry. */
+  /**
+   * Posts an entry. A repeat of the same request answers the first entry. A
+   * source with a draft posts only through that draft, so a late delivery
+   * does not post a row that waits for a person or that a person dismissed.
+   */
   post(input: PostLedgerEntry, digest: string): LedgerOutcome<LedgerEntry> {
     return this.#change(() => {
       if (this.#books() === undefined) return notSetUp();
+      const draft = draftOfSource(this.#sql, input.source);
+      if (draft !== undefined)
+        return refused(
+          "draft_exists",
+          `The source has the draft ${draft.draft.draftId}, which posts it`,
+        );
       return this.#post(input, this.#clock.newId("ent"), { digest });
     });
   }

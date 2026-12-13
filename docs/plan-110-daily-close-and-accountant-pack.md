@@ -638,9 +638,10 @@ the totals at the close.
   is not 8% or 10%, a record of an unknown kind), it writes a draft with the reason.
 - **A failed call to the ledger engine retries.** The drafts are in the engine, so Books
   cannot write a draft while the engine does not answer. The queue retries the message.
-  After the last retry the message goes to a dead-letter queue, and the Books page lists
-  the day. The month close lists each closed day with no entry and posts it again. The same
-  queue carries each other input that arrives with no person: an emailed bill.
+  After the last retry the message goes to a dead-letter queue. The month close lists each
+  closed day with no entry and posts it again (13 December 2026: the Books page keeps no
+  list of its own, because that list repeated this check). The same queue carries each
+  other input that arrives with no person: an emailed bill.
 
 The entries of one closed day:
 
@@ -1098,14 +1099,15 @@ Each phase ships alone and is useful alone.
    4. Books posts the day: the queue of Books with its dead-letter queue, the feed drain,
       the entries of a day (sales, refunds, the cash count, cash paid from the drawer,
       cash to the safe), a draft on a refusal, a retry when the engine does not answer,
-      the days that the queue gave up on the Books page, and the idle tenant journey.
+      and the idle tenant journey. The days that the queue gave up on go to the month
+      close of phase 7, which finds each closed day with no entry.
    5. Store credit and gift cards, shipping, export sales and duty, disputes, and a
       capture with no order.
       The proof `day-close.test.ts` grows with each slice.
 
    Built (13 December 2026, branch `plan-110-phase-2`, not released): slice 2, the part
    of slice 1 that moves `lineRate` into the commerce contract (`lineTaxRateBasisPoints`),
-   and slice 4 except the list of days that the queue gave up on. The engine journey is
+   and slice 4. The engine journey is
    `services/commerce/tests/shop-day-close-journey.test.ts`; the Books journey is
    `workers/platform/tests/e2e/books-day-close.test.ts`, in the CI group `books-*`.
    - The queue of Books is `EVENT_Q` with the message `books.day_close.v1`, so the
@@ -1148,7 +1150,10 @@ Each phase ships alone and is useful alone.
      order). Limit: the order times (`order-times`, the Orders page and the order queue)
      still name a marketplace or agent order "counter"; its strict `channel` union needs
      its own wire change.
-   - Not built yet: the list of given-up days, and the rest of slice 5.
+   - A source with a draft posts only through that draft (13 December 2026): the ledger
+     answers `draft_exists` to a post of it, so a late delivery of a closed day does not
+     post a row that waits for a person or that a person dismissed.
+   - Not built yet: the rest of slice 5.
    - Limits found in the build. A day that the shop never closed is in no entry; the
      month close of phase 7 must find such a day. A close after midnight takes the date
      of the new day. The first close starts from a float of 0, so the cash step of
@@ -1233,7 +1238,8 @@ Each phase ships alone and is useful alone.
 6. **Fixed entries.** Contracts, loans and their schedules.
 7. **Bank, card and wages.** The statement upload with no line two times, the matching of
    one line to many entries, cards, cash to the bank, the receipt asks, the payroll CSV, the
-   month close with its balance proof and the `closing` state, `books_month_close`.
+   month close with its balance proof and the `closing` state, `books_month_close`. The
+   month close posts each closed day with no entry, also a day that the queue gave up on.
 8. **freee.** Stopped by D6 of Plan 113, until a paying shop asks. The provider and the D1
    patches for its name, the shared lease, the master map, the push of manual journals, the
    double-count check.

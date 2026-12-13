@@ -161,7 +161,10 @@ async function postClosedDay(
     if (posted.code === "source_conflict") return { ok: true, value: "posted" };
     const refused = failure(posted);
     if (refused === UNAVAILABLE) return { ok: false, error: refused.code };
-    checks.push(posted.code === "period_closed" ? "month_closed" : "posting");
+    // The day has a row (waiting, confirmed or dismissed): the row decides,
+    // and the draft below answers it.
+    if (posted.code !== "draft_exists")
+      checks.push(posted.code === "period_closed" ? "month_closed" : "posting");
   }
   const draft = {
     bookDate: close.businessDate,

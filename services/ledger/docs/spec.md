@@ -302,7 +302,10 @@ sha256("ledger.export.v3\n" +` the canonical JSON of the head`)` and `hᵢ = sha
   such as the fields that a model read from its receipt. A person who saw the version
   before gets `decision_stale` on a confirm and sees the new values.
 - `create_draft` is keyed by the source: a repeat answers the first draft, and a different
-  request for the source answers `draft_exists`.
+  request for the source answers `draft_exists`. A source with a draft posts only through
+  that draft: `post_entry` for it answers `draft_exists`, whether the draft waits, was
+  posted or was dismissed, so a late delivery does not post a day or a receipt that a
+  person decided.
 - `confirm_draft` carries the entry as the person confirms it: the date, the memo, the
   counterparty and the registration number (the draft's, when it gives none) and whole
   lines. In one transaction it

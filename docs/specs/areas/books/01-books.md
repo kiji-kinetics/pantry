@@ -288,7 +288,9 @@ closed day. Check: <codes>.` The codes: `rate` (a sale that is not at 8% or 10%)
 - **A retry.** A call that the ledger engine or the commerce engine does not answer
   retries the queue message (5 times, 30 seconds apart), then the message goes to the
   dead-letter queue `pantry-event-dlq`. A shop with no books, and a close that the engine
-  does not have, post nothing.
+  does not have, post nothing. A day with a row posts only through the row: the ledger
+  answers `draft_exists` to a post of its source, so a late delivery does not post a day
+  that waits for a person or that a person dismissed.
 
 ### The one-time read of a receipt photo
 
@@ -467,15 +469,15 @@ calls one function of `server/books.ts`, `receipts.ts`, `month-pack.ts` or `arch
 [Plan 110](../../../plan-110-daily-close-and-accountant-pack.md) holds the work that is
 not built:
 
-- The rest of phase 2: the cash step of Close the day and the Register entry, the agent
-  tools `day_close_read` and `day_close_propose`, the list of closed days with no entry
-  (after the dead-letter queue), gift card sales and expiries, disputes, captures with
-  no order and export sales. A day with no close is in no entry.
+- The rest of phase 2: gift card sales and expiries, disputes, captures with no order and
+  export sales. A day with no close is in no entry. The Close the day sheet and the agent
+  card are built (KIT-05).
 - Purchases, payouts, the bills of the Inbox and the month-end stock (phase 3), and with
   it `stock-value.csv` of the pack.
 - Fixed entries (phase 6).
 - Bank, card and wages statements, and the month close on the page and through the agent
-  with the state `closing` (phase 7).
+  with the state `closing` (phase 7). The month close posts each closed day with no
+  entry, also a day whose message went to the dead-letter queue.
 - The read of a PDF (it waits for Pi) and a smaller model for the read.
 - The writers for freee, Money Forward and Yayoi and the connectors, stopped by D6 of
   [Plan 113](../../../plan-113-year-end-and-self-filing.md).
