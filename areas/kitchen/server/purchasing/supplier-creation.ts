@@ -8,6 +8,7 @@ import {
   parseEntityPlaneCommand,
   parseCommerceSnapshotRevision,
   SUPPLIER_DIRECTORY_LIST_ID,
+  SUPPLIER_DIRECTORY_LIST_REVISION,
   SUPPLIER_ENTITY_TYPE_ID,
   SUPPLIER_INVENTORY_ITEM_DEFINITION_ID,
   CommerceEntityPlaneClient,
@@ -23,9 +24,23 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { SupplierCreation } from "@kiji-kinetics/commerce-control-api";
+import {
+  INVOICE_REGISTRATION_NUMBER_INVALID,
+  normalizeInvoiceRegistrationNumber,
+} from "@kiji-kinetics/control-api";
+import { ensurePurchasingList } from "./purchasing-lists";
+import {
+  INVOICE_REGISTRATION_NUMBER_DETAIL,
+  invoiceRegistrationValue,
+} from "./supplier-invoice-registration";
 
 export type SupplierCreationError = Readonly<{
-  code: "invalid" | "purchasing_inactive" | "command_rejected" | "unavailable";
+  code:
+    | "invalid"
+    | typeof INVOICE_REGISTRATION_NUMBER_INVALID
+    | "purchasing_inactive"
+    | "command_rejected"
+    | "unavailable";
   detail: string | null;
 }>;
 
@@ -38,12 +53,24 @@ type SupplierCreationResult = Readonly<{
 
 type SupplierCreationClient = Pick<
   CommerceEntityPlaneClient,
-  "command" | "publishedResourceMetadata"
+  "command" | "publishedResourceMetadata" | "publishPurchasingPreset"
 >;
 
 export function parseSupplierCreation(
-  value: Readonly<Record<string, unknown>>,
+  body: Readonly<Record<string, unknown>>,
 ): Result<SupplierCreation, SupplierCreationError> {
+  // The T-number is the one field that a request may leave out.
+  const { invoiceRegistrationNumber: rawNumber, ...value } = body;
+  const invoiceRegistrationNumber =
+    normalizeInvoiceRegistrationNumber(rawNumber);
+  if (!invoiceRegistrationNumber.ok)
+    return {
+      ok: false,
+      error: {
+        code: INVOICE_REGISTRATION_NUMBER_INVALID,
+        detail: INVOICE_REGISTRATION_NUMBER_DETAIL,
+      },
+    };
   const fields = [
     "supplierId",
     "displayName",
@@ -108,6 +135,7 @@ export function parseSupplierCreation(
       minimumOrderUnit,
       purchasingNotes,
       inventoryItemIds,
+      invoiceRegistrationNumber: invoiceRegistrationNumber.value,
     },
   };
 }
@@ -134,10 +162,8 @@ type SupplierRegistration = Readonly<{
  */
 export async function registerSupplier(
   input: Readonly<{
-    client: Pick<
-      CommerceEntityPlaneClient,
-      "command" | "publishedResourceMetadata" | "reconcilePurchasing"
-    >;
+    client: SupplierCreationClient &
+      Pick<CommerceEntityPlaneClient, "reconcilePurchasing">;
     db: OrganisationDatabase;
     queue: Pick<Queue, "send">;
     organisationId: OrganisationId;
@@ -228,26 +254,25 @@ export async function createSupplier(
     supplier: SupplierCreation;
   }>,
 ): Promise<Result<SupplierCreationResult, SupplierCreationError>> {
-  const metadata = await input.client.publishedResourceMetadata({
-    kind: "enumerate",
+  // A T-number needs the current directory; a shop with the first one gets it.
+  const directory = await ensurePurchasingList({
+    client: input.client,
     organisationId: input.organisationId,
     merchantId: input.merchantId,
+    listId: SUPPLIER_DIRECTORY_LIST_ID,
+    minimumRevision:
+      input.supplier.invoiceRegistrationNumber === null
+        ? 1
+        : SUPPLIER_DIRECTORY_LIST_REVISION,
+    missing: "refuse",
   });
-  if (!metadata.ok || metadata.value.kind !== "enumerated")
-    return unavailable();
-  if (
-    metadata.value.organisationId !== input.organisationId ||
-    metadata.value.merchantId !== input.merchantId
-  ) {
-    return unavailable();
-  }
-  const directory = metadata.value.lists.find(
-    (list) => String(list.listId) === SUPPLIER_DIRECTORY_LIST_ID,
-  );
-  if (directory === undefined) return purchasingInactive();
+  if (!directory.ok)
+    return directory.error === "purchasing_inactive"
+      ? purchasingInactive()
+      : unavailable();
 
   const receipts: CommerceMutationReceiptV1[] = [];
-  let merchantRevision = metadata.value.merchantRevision;
+  let merchantRevision = directory.value.merchantRevision;
   const entity = await executeSupplierCommand(
     input,
     merchantRevision,
@@ -262,7 +287,7 @@ export async function createSupplier(
   const entry = await executeSupplierCommand(
     input,
     merchantRevision,
-    supplierDirectoryEntryCommand(input, Number(directory.publishedRevision)),
+    supplierDirectoryEntryCommand(input, directory.value.listRevision),
   );
   if (!entry.ok) return entry;
   receipts.push(entry.value);
@@ -555,6 +580,7 @@ function supplierDirectoryAttributes(
     supplier.purchasingNotes,
     "long_text",
   );
+  values.push(...invoiceRegistrationValue(supplier.invoiceRegistrationNumber));
   return values;
 }
 

@@ -48,6 +48,7 @@ import type {
   CommerceBoardPresenceEntry,
   CommerceBoardPresenceSelection,
   SupplierCreation,
+  SupplierInvoiceRegistrationChange,
 } from "@kiji-kinetics/commerce-control-api";
 import {
   type CommerceActivityResult,
@@ -262,6 +263,39 @@ export async function createSupplier(
       throw new Error("Supplier receipt is invalid.");
   }
   parsePurchasingReconcileResponse(response.reconciliation);
+}
+
+/**
+ * Sets or clears a supplier's invoice registration number (T-number). The
+ * route takes any form that `normalizeInvoiceRegistrationNumber` takes, and
+ * answers the plain form that it stored.
+ */
+export async function setSupplierInvoiceRegistration(
+  organisationId: string,
+  supplierId: string,
+  invoiceRegistrationNumber: string | null,
+  idempotencyKey: string,
+  mutate: CommerceMutationTransport,
+): Promise<string | null> {
+  const change: SupplierInvoiceRegistrationChange = {
+    invoiceRegistrationNumber,
+  };
+  const response = await mutate(
+    `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/suppliers/${encodeURIComponent(supplierId)}/invoice-registration-number`,
+    change,
+    { kind: "prepared", idempotencyKey },
+  );
+  if (
+    !isRecord(response) ||
+    response.ok !== true ||
+    !isRecord(response.supplier) ||
+    response.supplier.supplierId !== supplierId ||
+    (response.supplier.invoiceRegistrationNumber !== null &&
+      typeof response.supplier.invoiceRegistrationNumber !== "string")
+  ) {
+    throw new Error("The invoice registration number was not saved.");
+  }
+  return response.supplier.invoiceRegistrationNumber;
 }
 
 export async function updatePurchaseRequest(

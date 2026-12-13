@@ -45,6 +45,18 @@ export const LEDGER_ERROR_STATUS = {
   decision_stale: 409,
   /** The books changed between two pages of an export; start it again. */
   export_stale: 409,
+  /** A document that a later version already replaces. */
+  document_already_replaced: 409,
+  /** No such line in the entry of a clearing link. */
+  clearing_line_not_found: 404,
+  /** The two lines differ in account or sub-account, or are on one side. */
+  clearing_lines_mismatch: 422,
+  /** An entry of a clearing link is not live. */
+  clearing_entry_not_live: 409,
+  /** The links of a line would exceed its amount. */
+  clearing_exceeds_line: 409,
+  /** A different clearing call under the key of an earlier one. */
+  clearing_key_conflict: 409,
 } as const;
 
 export type LedgerErrorCode = keyof typeof LEDGER_ERROR_STATUS;

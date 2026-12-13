@@ -10,8 +10,9 @@ import type {
   BooksDraftConfirmRequest,
   BooksManualEntryRequest,
   BooksNoReceiptRequest,
-  BooksPaidBy,
+  BooksPayer,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import { booksBillSubAccount } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   Button,
   ButtonLink,
@@ -48,6 +49,7 @@ import {
   type EntryDraft,
 } from "./entry-draft";
 import { AddReceiptBand, DocumentBand, type BandState } from "./document-band";
+import { BillLotsChoice, billLotsOf, useBillSuppliers } from "./receipt-forms";
 import { DocumentsSheet } from "./documents-sheet";
 import {
   BooksPeople,
@@ -121,7 +123,7 @@ type BooksChange =
       kind: "receipt";
       file: File;
       bookDate: string;
-      paidBy: BooksPaidBy | null;
+      payer: BooksPayer | null;
     }>
   | Readonly<{ kind: "noReceipt"; request: BooksNoReceiptRequest }>
   | Readonly<{ kind: "limit"; limit: number }>
@@ -196,6 +198,10 @@ export function Workbook(
   const draft = typed.entry;
   const [reversing, setReversing] = React.useState<ReverseDraft | null>(null);
   const [band, setBand] = React.useState<BandState | null>(null);
+  /** The part of the shown bill for each lot that it pays for. */
+  const [lotParts, setLotParts] = React.useState<Record<string, string>>({});
+  const bandDraft = band?.kind === "document" ? band.draftId : null;
+  React.useEffect(() => setLotParts({}), [bandDraft]);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [changes, setChanges] = React.useState(0);
   /** The row that the last change was about, for its error. */
@@ -289,7 +295,7 @@ export function Workbook(
             organisationId,
             change.file,
             change.bookDate,
-            change.paidBy,
+            change.payer,
             idempotencyKey,
           );
           return { month: added.bookDate.slice(0, 7), draft: added };
@@ -482,8 +488,16 @@ export function Workbook(
     }
     const ready = readyEntry(row.current);
     if (ready === null) return;
+    const lots =
+      band?.kind === "document" && band.draftId === draftId
+        ? billLotsOf(lotParts)
+        : undefined;
     send(
-      { kind: "confirm", draftId, request: { version, ...ready } },
+      {
+        kind: "confirm",
+        draftId,
+        request: { version, ...ready, ...(lots === undefined ? {} : { lots }) },
+      },
       changeTarget(row.current),
       messages.journal.confirmed,
       keep,
@@ -494,20 +508,29 @@ export function Workbook(
     band?.kind === "document" && band.draftId !== null
       ? waiting.find((each) => each.draft.draftId === band.draftId)
       : undefined;
+  // A supplier's bill can name the lots that it pays for.
+  const billAccount =
+    waitingOfBand === undefined
+      ? null
+      : booksBillSubAccount(waitingOfBand.draft.lines);
+  const suppliers = useBillSuppliers(organisationId, billAccount !== null);
+  const billLots =
+    suppliers?.find((each) => each.subAccountCode === billAccount)?.lots ?? [];
   const bandNode =
     band === null ? null : band.kind === "add" ? (
       <AddReceiptBand
+        organisationId={organisationId}
         view={view}
         bookDate={defaultBookDate(month, new Date())}
         busy={busy}
         error={error?.at === "receipt" ? error.text : null}
-        choose={(file, paidBy) =>
+        choose={(file, payer) =>
           send(
             {
               kind: "receipt",
               file,
               bookDate: defaultBookDate(month, new Date()),
-              paidBy,
+              payer,
             },
             "receipt",
             messages.band.added,
@@ -544,6 +567,14 @@ export function Workbook(
         actions={
           waitingOfBand === undefined ? null : (
             <div className="books-band-actions">
+              <BillLotsChoice
+                lots={billLots}
+                parts={lotParts}
+                disabled={busy}
+                onChange={(lotId, part) =>
+                  setLotParts((parts) => ({ ...parts, [lotId]: part }))
+                }
+              />
               <Button
                 variant="primary"
                 disabled={busy || readyEntry(waitingOfBand.current) === null}

@@ -17,7 +17,6 @@ import {
   textLimit,
 } from "@kiji-kinetics/contract-schema";
 import {
-  BOOKS_SMALL_AMOUNT_LIMIT,
   booksReason,
   type BooksReceiptCheck,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
@@ -38,6 +37,7 @@ import {
   type BooksResult,
   type BooksScope,
 } from "./ledger-scope";
+import { purchaseInvoiceState } from "./invoice-state";
 import { setUpState } from "./receipts";
 
 /** The confirmer of a row that the rule of D4 posts. */
@@ -254,22 +254,19 @@ export async function fillReceiptRow(
   )
     return { ok: true, value: filled };
   const postAccount = known;
-  const invoiceState =
-    read.registrationNumber !== null
-      ? "qualified"
-      : read.total < BOOKS_SMALL_AMOUNT_LIMIT
-        ? "small_amount"
-        : null;
-  const hasState = state.value.invoiceStates.some(
-    (each) => each.code === invoiceState,
-  );
+  const invoiceState = purchaseInvoiceState(state.value.invoiceStates, {
+    bookDate,
+    total: read.total,
+    registrationNumber: read.registrationNumber,
+    hasPaper: true,
+  });
   const lines: LedgerLineInput[] = [
     ...read.lines.map((line) => ({
       accountCode: postAccount,
       side: "debit" as const,
       amount: line.amount,
       taxCategory: purchaseCategory(line.ratePercent)!,
-      ...(invoiceState === null || !hasState ? {} : { invoiceState }),
+      ...(invoiceState === null ? {} : { invoiceState }),
     })),
     {
       accountCode: creditAccount,

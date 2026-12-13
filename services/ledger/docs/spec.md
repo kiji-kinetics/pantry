@@ -64,6 +64,7 @@ across systems is derived by one read each time, and no row stores it.
 | `link_document`   | the entry and the document                            | the entry                      | none                        |
 | `create_draft`    | the source, with the digest                           | the first draft                | `draft_exists`              |
 | `confirm_draft`   | the draft, with the digest of the posted entry        | the posted draft               | `draft_not_waiting`         |
+| `link_clearing`   | the `requestKey` of the caller, with the digest       | the links of the first call    | `clearing_key_conflict`     |
 | `revise_draft`    | the draft and the version that its maker saw          | none: the version moves on     | `decision_stale`            |
 | `dismiss_draft`   | the draft, with the reason                            | the dismissed draft            | `draft_not_waiting`         |
 | `add_document`    | the SHA-256 of the file                               | the first document             | none                        |
@@ -87,6 +88,10 @@ across systems is derived by one read each time, and no row stores it.
 - The one way to fill a new column of an immutable table is the `backfill` of a step. It
   drops the triggers of that table, runs one statement and makes them again, inside the
   transaction of the step. No other code drops a trigger.
+- The steps: 2 `drafts`, 3 `receipts` (the counterparty, the pixel count), 4 `revision`,
+  5 `registration` (the registration number), 6 `open_items`: the append-only table
+  `ledger_clearing` with the immutable triggers (section 6B), and
+  `ledger_document.replaces_document_id` with a partial unique index (section 6).
 
 ## 2. Access
 
@@ -216,10 +221,13 @@ sha256("ledger.export.v3\n" +` the canonical JSON of the head`)` and `hᵢ = sha
   `<phase>.<after>.<revision>.<hash>` carries the chain, so the digest does not depend on the
   page size. Each change of the books counts in `ledger_life.revision`; a page whose
   revision differs from the first page's answers `export_stale`, and the export starts
-  again. A new entry, link, document or month changes the digest. The prefix `v3` came
-  with `registrationNumber` (step 5): each entry carries it, so the digest of the same
-  books differs from a `v2` digest. The import (Plan 110,
-  later) ends when its digest equals the export digest.
+  again. A new entry, link, clearing link, document or month changes the digest. The
+  prefix is `ledger.export.v4` since step 6: each entry carries `clearings`, the clearing
+  links whose clearing line is one of its lines (section 6B), and each document carries
+  `replacesDocumentId`, so the digest of the same books differs from a `v3` digest. `v3`
+  came with `registrationNumber` (step 5). A reader replays the digest from the pages with
+  this rule alone; the import (Plan 110, later) ends when its digest equals the export
+  digest.
 - `read_month_pack` gives the ledger part of the pack of one month (Plan 110 phase 4). It
   writes nothing; a read token can call it, for each month, open or closed. It answers the
   state of the month, the language and the time zone of the pack, the counts and the debit
@@ -253,6 +261,12 @@ sha256("ledger.export.v3\n" +` the canonical JSON of the head`)` and `hᵢ = sha
 - `add_document` takes the bytes of one file (at most 10 MB) with its kind, its name and
   its actor in the query. The file goes to R2 at `books/<booksId>/<sha256>`. The same bytes
   give the same document.
+- **Versions** (step 6). A correction of a document (a new scan, a copy with a part
+  hidden) is a new file: `add_document` with `replacesDocumentId` in the query names the
+  document that it replaces, and the document answers it as `replacesDocumentId` (null
+  for a first version). A document has at most one replacement: a second one answers
+  `document_already_replaced`, and an unknown document `document_not_found`. A refused
+  version leaves no file in R2. The first version keeps its links and its row.
 - `link_document` links a document to a posted entry; a post can link documents too. One
   document can prove many entries.
 - `add_document` reads the pixel count of a JPEG, PNG or WebP photo from its header
@@ -320,6 +334,30 @@ sha256("ledger.export.v3\n" +` the canonical JSON of the head`)` and `hᵢ = sha
 - `list_drafts` gives the waiting drafts (at most 500), of one month with the query `month`,
   in the order of their dates.
 
+## 6B. Open items
+
+The ledger has the balance of a supplier (買掛金), a payment provider (売掛金), 仮払金 and a
+card (未払金), not which bill or day is still open. The links of `ledger_clearing` (step 6)
+give it.
+
+- `link_clearing` adds the links of one call in one transaction: each link names the
+  clearing line (entry id, line number), the line that it clears, and the amount. The
+  date of a link is the `date` of the call, else the book date of the clearing line's
+  entry; the actor and the time of the call are stored too. A link never changes.
+- Refusals: `clearing_line_not_found` (no such line), `clearing_lines_mismatch` (another
+  account or sub-account, or one side), `clearing_entry_not_live` (an entry of the link
+  is a reversal, reversed or replaced), `clearing_exceeds_line` (the live links of a line
+  would exceed its amount), `clearing_key_conflict` (a different call under the key). A
+  refusal of one link adds none. A repeat of the same call answers its links.
+- A part payment is one link with a part of the amount. A payment of three bills is
+  three links. A link counts at both ends: the payment line and the bill line.
+- `list_open_items` gives, for `accountCode` (and `subAccountCode`) at `date` (default:
+  today on the clock of the books), each line of a live entry on or before the date with
+  an open amount above 0: its amount less its links of that date or before whose two
+  entries are both live. So the reversal of a payment opens its bills again. No row
+  stores an open amount. It gives at most 500 lines, the oldest first, and `truncated`.
+- The export carries the links with the entry of each clearing line (section 5).
+
 ## 7. The end of the books
 
 `erase_books` (operator only; an app token gets `forbidden`) ends the books in two steps
@@ -365,6 +403,8 @@ downloads, and the export moves the books. The engine keeps no other backup.
 | `GET`    | `/v1/books/:booksId/documents`                           | `list_documents`      | books:read  |
 | `GET`    | `/v1/books/:booksId/documents/:documentId`               | `read_document`       | books:read  |
 | `GET`    | `/v1/books/:booksId/documents/:documentId/file`          | `read_document_file`  | books:read  |
+| `POST`   | `/v1/books/:booksId/clearings`                           | `link_clearing`       | books:write |
+| `GET`    | `/v1/books/:booksId/open-items`                          | `list_open_items`     | books:read  |
 | `POST`   | `/v1/books/:booksId/drafts`                              | `create_draft`        | books:write |
 | `GET`    | `/v1/books/:booksId/drafts`                              | `list_drafts`         | books:read  |
 | `GET`    | `/v1/books/:booksId/drafts/:draftId`                     | `read_draft`          | books:read  |

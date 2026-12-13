@@ -726,7 +726,9 @@ National Tax Agency). An invoice is a `ledger_document` and one entry: debit 仕
 貯蔵品, 消耗品費) for each tax rate, credit 買掛金 with the sub-account of the supplier. Each
 line keeps the invoice state of its supplier at that date. The same flow writes the lot
 cost through the Kitchen contract, so a person enters an invoice one time. Kitchen still
-owns `bakery_lot_invoice_cost`; a D1 patch turns each old row into a document with no file.
+owns `bakery_lot_invoice_cost`. Its old rows stay in Kitchen: the books are Durable
+Objects, not D1, so no D1 patch can write them, and phase 3 copies no old row into the
+books.
 Books reads no `supplier_payable` and writes none: no product path creates one today, and
 the cost read of KIT-04 stays as it is.
 
@@ -1196,6 +1198,34 @@ Each phase ships alone and is useful alone.
    through Kitchen, each payout entry type and the fees, disputes, the month-end stock. The
    open items (`ledger_clearing`) and the document versions, as migration steps.
 
+   Built (13 December 2026, branch `plan-110-phase-3-invoices`, not released), slice 1:
+   - The engine, migration step 6 `open_items`: the append-only `ledger_clearing` with
+     the immutable triggers, the routes `link_clearing` (keyed, several links in one call,
+     the refusals `clearing_line_not_found`, `clearing_lines_mismatch`,
+     `clearing_entry_not_live`, `clearing_exceeds_line`, `clearing_key_conflict`) and
+     `list_open_items` (the open amount is derived: the links whose two entries are both
+     live). `ledger_document.replaces_document_id` with one replacement for each
+     document (`document_already_replaced`). The export is `ledger.export.v4`: each entry
+     carries its clearing links, each document `replacesDocumentId`. The proof is the
+     fourth test of `services/ledger/tests/ledger-engine.test.ts`.
+   - The supplier T-number: an optional attribute of the Supplier Directory, checked by
+     its form only, shown and edited on the Suppliers page, read and written by the
+     agent's supplier tools.
+   - The supplier bill: who paid `on_account` with the supplier, in Add a receipt and in
+     `ledger_draft_propose`; `POST …/books/bills` for a bill with no file. One entry:
+     the purchase lines with the invoice state on the bill's date (one rule for bills,
+     "No receipt" and the receipt read, `areas/books/server/invoice-state.ts`), and
+     買掛金 with the sub-account `supplier-<id>`, the supplier's name and T-number. The
+     confirm writes the invoice cost of the named lots through the port `booksBillLots`
+     (Kitchen's `writeBillLotCosts`). A manual entry clears bill lines (`clears`);
+     `ledger_read` view `open_items` and `GET …/books/open-items` list the open lines.
+     The journey is `workers/platform/tests/e2e/books-supplier-bills.test.ts`.
+   - The dates of 経過措置 in the pack were checked on 13 December 2026 against the NTA
+     leaflet of the 令和8年度 reform (`invoice-review/pdf/0026004-099-01-1.pdf`): 80% to
+     R8.9, 70% to R10.9, 50% to R12.9, 30% to R13.9, then 0%. The same reform limits the
+     measure to ¥100M a year of purchases from one supplier with no T-number, from the
+     tax periods that start on or after 1 October 2026; Books does not count it.
+
    Built, slice 2 "Payouts and fees" (13 December 2026, branch
    `plan-110-phase-3-payouts`, not released): the commerce engine reads every entry of a
    Square payout once, page by page, and keeps a sum for each entry type (schema 106,
@@ -1213,14 +1243,19 @@ Each phase ships alone and is useful alone.
    call `postMonthPayouts`. The engine journey is the second journey of
    `services/commerce/tests/bank-payouts-journey.test.ts`; the Books journey is
    `workers/platform/tests/e2e/books-payouts.test.ts`. Limits: the 売掛金 line of a payout
-   does not link to the day lines that it clears (`ledger_clearing` comes with slice 1);
+   does not link yet to the day lines that it clears (`ledger_clearing` of slice 1);
    a payout that Square fails after it posted is not reversed; the day close moves a
    dispute that the engine knows to 未収入金, and the payout moves Square's chargeback
    hold there too, so when the engine records Square disputes (Square's payment
    notifications, not built) one of the two must stop. KOMOJU and GMO payouts are not read.
-   Left of phase 3: slice 1 (open items, document versions, supplier T-numbers and bills,
-   another branch at the same time), the invoices from the Inbox, the lot cost through
-   Kitchen, the month-end stock and `stock-value.csv`, and the clearing links of a payout.
+
+   Left of phase 3: the bills of the Inbox as documents that a person confirms; the
+   month-end stock and `stock-value.csv`; the read of a bill photo by Sous Chef (a bill on
+   account starts no read); a payment that clears a bill from the page (the route takes
+   `clears`, the page sends none yet) and the open amount on the Accounts sheet; the links
+   of a payout's lines to the day lines that it clears; KOMOJU and GMO payouts; the ¥100M
+   limit of 経過措置; the settle of an open Costs page after a lot cost from a bill (the
+   page shows it at its next read).
 
 4. **The accountant pack.** The CSV module with the plain journal, the pack with its waste
    list, the archive download by month, the delete rule of ORG-01, `books_month_export`.

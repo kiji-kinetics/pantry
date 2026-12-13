@@ -2,7 +2,11 @@ import type { CommerceDatabase } from "../../../src/database.ts";
 import type { EntityPlaneService } from "../../../src/entity-plane/service.ts";
 import { writeCommerceEntityRelationText } from "../../../src/entity-plane/relation-text.ts";
 import { refreshCommerceAttributeRelation } from "../../../src/entity-plane/commerce-attribute-relation.ts";
-import { parseOrder, parseSalesChannel } from "@kiji-kinetics/commerce-client";
+import {
+  parseOrder,
+  parseSalesChannel,
+  SUPPLIER_DIRECTORY_LIST_REVISION,
+} from "@kiji-kinetics/commerce-client";
 import {
   writeOrder,
   writeSalesChannel,
@@ -188,9 +192,17 @@ function seedSupplier(
   const entryId = `directory_${supplierId}`;
   database
     .prepare(
-      "INSERT INTO commerce_list_entry (merchant_id, entry_id, list_id, list_revision, entity_origin, entity_type_id, entity_id, revision, lifecycle_state, created_at, updated_at, updated_at_ms, membership_kind) VALUES (?, ?, 'supplier_directory', 1, 'custom', 'trade_partner', ?, 1, 'active', ?, ?, ?, 'unique_entity')",
+      "INSERT INTO commerce_list_entry (merchant_id, entry_id, list_id, list_revision, entity_origin, entity_type_id, entity_id, revision, lifecycle_state, created_at, updated_at, updated_at_ms, membership_kind) VALUES (?, ?, 'supplier_directory', ?, 'custom', 'trade_partner', ?, 1, 'active', ?, ?, ?, 'unique_entity')",
     )
-    .run(merchantId, entryId, supplierId, now, now, Date.parse(now));
+    .run(
+      merchantId,
+      entryId,
+      SUPPLIER_DIRECTORY_LIST_REVISION,
+      supplierId,
+      now,
+      now,
+      Date.parse(now),
+    );
   insertTextAttribute(database, merchantId, entryId, "email", address);
   database
     .prepare(
@@ -221,10 +233,7 @@ function insertTextAttribute(
     )
     .run(merchantId, entryId, attributeId, value);
 }
-function advanceMerchant(
-  database: CommerceDatabase,
-  merchantId: string,
-): void {
+function advanceMerchant(database: CommerceDatabase, merchantId: string): void {
   refreshCommerceAttributeRelation(database, merchantId);
   database
     .prepare(

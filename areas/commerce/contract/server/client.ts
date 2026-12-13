@@ -24,7 +24,6 @@ import {
   type CommerceCredential,
 } from "@kiji-kinetics/commerce-client";
 import { PANTRY_COMMERCE_APP_ID } from "@kiji-kinetics/commerce-contracts/records/pantry-app";
-import type { Env } from "@kiji-kinetics/kernel/env";
 
 /**
  * Whom a Platform client acts for: the operator (provisioning and payment
@@ -165,7 +164,7 @@ export function createCommerceClient(
 }
 
 export function createCommerceEntityPlaneClient(
-  env: Env,
+  env: Parameters<typeof commerceClientConfig>[0],
   fetcher: typeof fetch | undefined,
   caller: CommerceCaller,
 ): CommerceEntityPlaneClient | null {

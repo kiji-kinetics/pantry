@@ -1,8 +1,10 @@
 import React from "react";
 import { X } from "lucide-react";
-import type {
-  BooksNoReceiptRequest,
-  BooksPaidBy,
+import {
+  BOOKS_PAID_BY,
+  type BooksNoReceiptRequest,
+  type BooksPaidBy,
+  type BooksPayer,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import { Button, useLatestRead } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -15,6 +17,8 @@ import {
   PaidByChoice,
   ReceiptLimitChoice,
   ReceiptPicker,
+  SupplierChoice,
+  useBillSuppliers,
 } from "./receipt-forms";
 import { readBooksDocument, readDocumentFile } from "./requests";
 
@@ -201,15 +205,17 @@ export function DocumentBand(
 
 /**
  * Add a receipt: who paid and one file, which then waits as a row of the
- * journal; or "No receipt", which posts the expense with no file.
+ * journal; or "No receipt", which posts the expense with no file. A
+ * supplier's bill on account names its supplier.
  */
 export function AddReceiptBand(
   props: Readonly<{
+    organisationId: string;
     view: SetUpBooks;
     bookDate: string;
     busy: boolean;
     error: string | null;
-    choose: (file: File, paidBy: BooksPaidBy | null) => void;
+    choose: (file: File, payer: BooksPayer | null) => void;
     postNoReceipt: (request: BooksNoReceiptRequest) => void;
     /** A new limit under which a receipt posts by itself (D4). */
     changeLimit: (limit: number) => void;
@@ -220,6 +226,17 @@ export function AddReceiptBand(
   const text = messages.band;
   const [noReceipt, setNoReceipt] = React.useState(false);
   const [paidBy, setPaidBy] = React.useState<BooksPaidBy | null>(null);
+  const [supplierId, setSupplierId] = React.useState<string | null>(null);
+  const bill = paidBy === "on_account";
+  const suppliers = useBillSuppliers(props.organisationId, bill);
+  const payer: BooksPayer | null =
+    paidBy === null
+      ? null
+      : paidBy !== "on_account"
+        ? { paidBy }
+        : supplierId === null
+          ? null
+          : { paidBy, supplierId };
   return (
     <Band
       title={noReceipt ? messages.receipt.noReceiptTitle : text.addTitle}
@@ -238,14 +255,23 @@ export function AddReceiptBand(
       ) : (
         <>
           <PaidByChoice
+            options={BOOKS_PAID_BY}
             value={paidBy}
             disabled={props.busy}
             onChange={setPaidBy}
           />
+          {bill ? (
+            <SupplierChoice
+              suppliers={suppliers}
+              value={supplierId}
+              disabled={props.busy}
+              onChange={setSupplierId}
+            />
+          ) : null}
           <ReceiptPicker
-            busy={props.busy}
+            busy={props.busy || (bill && payer === null)}
             hint={text.addHint}
-            choose={(file) => props.choose(file, paidBy)}
+            choose={(file) => props.choose(file, payer)}
           />
           <div>
             <Button

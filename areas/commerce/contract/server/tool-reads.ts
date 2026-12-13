@@ -92,6 +92,8 @@ type PrepareStaffPageWork = (
   assignment: CaseAssignment,
   read: "order" | "product" | "recipe_revision" | "supplier_directory",
   label: string,
+  /** The role that the page asks for; "staff" when it is left out. */
+  role?: "viewer" | "staff" | "admin",
 ) => Promise<StaffPageWork>;
 
 /** Selects the grant of a merchant report for one entity type. */

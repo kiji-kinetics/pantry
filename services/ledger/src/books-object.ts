@@ -16,6 +16,7 @@ import {
   parseCreateLedgerDraft,
   parseDismissLedgerDraft,
   parseLedgerRoute,
+  parseLinkLedgerClearing,
   parseLinkLedgerDocument,
   parsePostLedgerEntry,
   parseProvisionLedgerBooks,
@@ -45,6 +46,7 @@ import { requestDigest } from "./digest.ts";
 import { listWaitingDrafts, readDraft } from "./drafts.ts";
 import {
   documentPrefix,
+  documentVersionRefusal,
   eraseDocumentFiles,
   insertDocument,
   readDocument,
@@ -71,6 +73,7 @@ export type LedgerEnv = Readonly<{
 const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/u;
 const DATE = /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/u;
 const AMOUNT = /^(0|[1-9][0-9]{0,14})$/u;
+const CODE = /^[a-z0-9][a-z0-9_.-]{0,63}$/u;
 
 export class LedgerBooksDO extends DurableObject<LedgerEnv> {
   async fetch(request: Request): Promise<Response> {
@@ -297,6 +300,35 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
               headers: { "content-type": key.contentType },
             });
       }
+      case "link_clearing":
+        return answer(
+          await withBody(request, parseLinkLedgerClearing, (body, digest) =>
+            store.linkClearing(body, digest),
+          ),
+        );
+      case "list_open_items": {
+        const accountCode = url.searchParams.get("accountCode");
+        const subAccountCode = url.searchParams.get("subAccountCode");
+        const date = url.searchParams.get("date");
+        if (
+          accountCode === null ||
+          !CODE.test(accountCode) ||
+          (subAccountCode !== null && !CODE.test(subAccountCode)) ||
+          (date !== null && !DATE.test(date))
+        )
+          return refusal({
+            code: "request_invalid",
+            message:
+              "The open items take an account code, a sub-account and a date",
+          });
+        return answer(
+          store.openItems({
+            accountCode,
+            ...(subAccountCode === null ? {} : { subAccountCode }),
+            ...(date === null ? {} : { date }),
+          }),
+        );
+      }
       case "create_draft":
         return answer(
           await withBody(request, parseCreateLedgerDraft, (body, digest) =>
@@ -413,6 +445,7 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     const actorKind = url.searchParams.get("actorKind");
     const actorId = url.searchParams.get("actorId") ?? "";
     const fileName = url.searchParams.get("fileName") ?? "";
+    const replacesDocumentId = url.searchParams.get("replacesDocumentId");
     const contentType =
       request.headers.get("content-type") ?? "application/octet-stream";
     if (
@@ -422,7 +455,8 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         actorKind !== "app") ||
       actorId.length === 0 ||
       actorId.length > 128 ||
-      fileName.length > 200
+      fileName.length > 200 ||
+      (replacesDocumentId !== null && !CODE.test(replacesDocumentId))
     )
       return refusal({
         code: "request_invalid",
@@ -439,6 +473,13 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     const rule = store.scannerRule();
     const existing = readDocument(sql, rule, { sha256 });
     if (existing !== undefined) return json(200, existing);
+    // A new version names the document that it replaces, one time.
+    const versionRefusal = () =>
+      replacesDocumentId === null
+        ? undefined
+        : documentVersionRefusal(sql, replacesDocumentId);
+    const before = versionRefusal();
+    if (before !== undefined) return refusal(before);
     const r2Key = `${documentPrefix(route.booksId)}${sha256}`;
     // The safe form of outside I/O with no intent state: put the file, then
     // insert the row with a second check. The books may have begun their
@@ -450,6 +491,8 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
       const closed = store.lifeRefusal();
       if (closed !== undefined) return closed;
       if (readDocument(sql, rule, { sha256 }) !== undefined) return undefined;
+      const version = versionRefusal();
+      if (version !== undefined) return version;
       countChange(sql);
       insertDocument(sql, {
         documentId,
@@ -462,6 +505,7 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         receivedAt: this.now(),
         actor,
         pixelCount: imagePixelCount(new Uint8Array(bytes)),
+        replacesDocumentId,
       });
       return undefined;
     });

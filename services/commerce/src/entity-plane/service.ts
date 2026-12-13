@@ -713,15 +713,23 @@ export class EntityPlaneService {
         );
         assertAcceptedPresetCommand(created, list.listId);
       } else {
-        if (
-          !sameJson(
-            parseCommerceList(JSON.parse(existing.definitionJson)),
-            list,
-          )
-        )
-          throw new Error(`Preset list mismatch: ${list.listId}`);
         if (existing.lifecycleState !== "published")
           throw new Error(`Preset list is unavailable: ${list.listId}`);
+        const stored = parseCommerceList(JSON.parse(existing.definitionJson));
+        if (sameJson(stored, list)) continue;
+        // A shop that published the previous revision of the preset gets the
+        // next one, if it only adds optional attributes.
+        if (!isOptionalAttributeAddition(stored, list))
+          throw new Error(`Preset list mismatch: ${list.listId}`);
+        const upgraded = this.#executeMutation(
+          presetCommandRequest(
+            this.#database,
+            merchantId,
+            `preset:${commandNamespace}:${list.listId}:revision:${list.publishedRevision}`,
+            { kind: "create_commerce_list", command: list },
+          ),
+        );
+        assertAcceptedPresetCommand(upgraded, list.listId);
       }
     }
     for (const view of preset.views) {
@@ -783,6 +791,42 @@ function presetCommandRequest(
     ),
     command: parseCommerceEntityPlaneCommand(command),
   };
+}
+
+/**
+ * The next revision of a list keeps the identity, the membership and each
+ * attribute of the stored one, and adds only optional attributes. An entry of
+ * the stored revision is then also valid under the next.
+ */
+function isOptionalAttributeAddition(
+  stored: ReturnType<typeof parseCommerceList>,
+  next: ReturnType<typeof parseCommerceList>,
+): boolean {
+  if (
+    Number(next.publishedRevision) !== Number(stored.publishedRevision) + 1 ||
+    !sameJson(
+      { ...stored, entryAttributeDefinitions: [], publishedRevision: 0 },
+      { ...next, entryAttributeDefinitions: [], publishedRevision: 0 },
+    )
+  )
+    return false;
+  const kept = stored.entryAttributeDefinitions.every((attribute) =>
+    next.entryAttributeDefinitions.some((candidate) =>
+      sameJson(candidate, attribute),
+    ),
+  );
+  const added = next.entryAttributeDefinitions.filter(
+    (attribute) =>
+      !stored.entryAttributeDefinitions.some(
+        (candidate) => candidate.attributeId === attribute.attributeId,
+      ),
+  );
+  return (
+    kept &&
+    stored.entryAttributeDefinitions.length + added.length ===
+      next.entryAttributeDefinitions.length &&
+    added.every((attribute) => !attribute.definition.required)
+  );
 }
 
 function assertAcceptedPresetCommand(

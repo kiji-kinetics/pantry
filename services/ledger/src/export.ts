@@ -3,7 +3,8 @@
 // nothing. The first page has the head: the books, the chart and the months.
 // Then come the entries in the order of `seq`, then the document rows in the
 // order of their id, at most 500 on a page. Each page is one synchronous
-// read. The digest is a chain from the canonical form of the head over each
+// read. Each entry carries its document links and the clearing links of its
+// lines. The digest is a chain from the canonical form of the head over each
 // entry and then each document, so it does not depend on the page size and
 // the cursor carries it from page to page. The cursor also carries the
 // revision of the books at the first page: a change between two pages
@@ -24,6 +25,7 @@ import {
   type LedgerOutcome,
 } from "./books.ts";
 import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
+import { entryClearings } from "./clearing.ts";
 import { listDocumentsAfter } from "./documents.ts";
 import {
   sqlActor,
@@ -34,6 +36,12 @@ import {
 } from "./sql.ts";
 
 const EXPORT_PAGE_SIZE = 500;
+/**
+ * The schema of the export, the first line of the digest chain. `v4` came
+ * with step 6: each entry carries its clearing links and each document the
+ * document that it replaces.
+ */
+const LEDGER_EXPORT_SCHEMA = "ledger.export.v4";
 /** `e` or `d` (entries or documents), the last seq or document id, the revision, the chain. */
 const CURSOR = /^([ed])\.([0-9a-z_]{0,64})\.([0-9]{1,15})\.([0-9a-f]{64})$/u;
 
@@ -116,7 +124,7 @@ export async function exportBooksPage(
 
   let chain =
     parsed?.chain ??
-    (await sha256Hex(`ledger.export.v3\n${canonicalJson(head)}`));
+    (await sha256Hex(`${LEDGER_EXPORT_SCHEMA}\n${canonicalJson(head)}`));
   for (const each of [...pageEntries, ...pageDocuments])
     chain = await sha256Hex(`${chain}\n${canonicalJson(each)}`);
   const next = (nextPhase: "e" | "d", nextAfter: string) =>
@@ -180,6 +188,7 @@ function readEntries(sql: SqlStorage, afterSeq: number): LedgerExportEntry[] {
         linkedAt: sqlText(link, "linked_at"),
         actor: sqlActor(link, "actor")!,
       })),
+      clearings: entryClearings(sql, facts.entryId),
     };
   });
 }

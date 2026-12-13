@@ -170,6 +170,18 @@ import {
 import { booksChanged } from "@kiji-kinetics/area-books/server/actors/books-collaboration-rooms";
 import { booksWasteList } from "@kiji-kinetics/area-books/server/waste-list";
 import { readKitchenWasteList } from "@kiji-kinetics/area-kitchen/server/waste-list";
+import {
+  booksBillLots,
+  booksSuppliers,
+} from "@kiji-kinetics/area-books/server/bills";
+import {
+  readSupplierInvoiceIdentities,
+  readSupplierInvoiceIdentity,
+} from "@kiji-kinetics/area-kitchen/server/purchasing/supplier-invoice-registration";
+import {
+  readBillLots,
+  writeBillLotCosts,
+} from "@kiji-kinetics/area-kitchen/server/bill-lots";
 import { shopDayClose } from "@kiji-kinetics/area-kitchen-contract/server/shop-day-close";
 import { closeShopDayFromSheet } from "@kiji-kinetics/area-kitchen/server/bakes/shop-day";
 import { booksDayCloseIntake } from "@kiji-kinetics/area-books-contract/server/day-close-queue";
@@ -548,6 +560,38 @@ const booksPortScope = (input: BooksPortScope) => ({
 // The waste list of the month pack (Plan 110 phase 4): Kitchen owns the
 // stock movements and their costs.
 booksWasteList.register(readKitchenWasteList);
+
+// The lots that a supplier's bill pays for (Plan 110 phase 3): Kitchen owns
+// the lots and their invoice costs.
+booksBillLots.register({
+  openLots: readBillLots,
+  writeCosts: writeBillLotCosts,
+});
+
+// The suppliers of a bill (Plan 110 phase 3): the Supplier Directory with each
+// T-number. A shop with no merchant or no purchasing has no supplier.
+booksSuppliers.register({
+  list: async (input) => {
+    const listed = await readSupplierInvoiceIdentities(input);
+    return listed.ok
+      ? listed
+      : listed.error === "commerce_unavailable"
+        ? { ok: false, error: "commerce_unavailable" }
+        : { ok: true, value: [] };
+  },
+  read: async (input) => {
+    const read = await readSupplierInvoiceIdentity(input);
+    return read.ok
+      ? read
+      : {
+          ok: false,
+          error:
+            read.error === "commerce_unavailable"
+              ? "commerce_unavailable"
+              : "supplier_not_found",
+        };
+  },
+});
 
 // A closed day of the shop (Plan 110 phase 2): the event queue gives the
 // close id to Books, and Books reads the close that the engine keeps.

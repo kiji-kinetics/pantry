@@ -23,7 +23,6 @@ import {
   type ProductPhotos,
 } from "@kiji-kinetics/commerce-contracts";
 import {
-  parseCommerceGraphQuery,
   parseCommerceSnapshotRevision,
   parseEntityPlaneCommand,
   SUPPLY_COST_TERMS_LIST_ID,
@@ -32,6 +31,11 @@ import {
   type CommerceStockSnapshot,
 } from "@kiji-kinetics/commerce-client";
 import { readHandBakeYields } from "./bakes/hand-records";
+import {
+  ensurePurchasingList,
+  loadPurchasingListEntries,
+  type PurchasingListEntry,
+} from "./purchasing/purchasing-lists";
 import { costProductOptions } from "./cost-options";
 import {
   emptyOrganisationCostPlan,
@@ -162,10 +166,12 @@ export async function readCostsOverviewAndSnapshot(
       : Promise.resolve([]),
   ]);
 
-  if (!snapshotResult.ok)
-    {return { ok: false, error: { code: "commerce_unavailable" } };}
-  if (snapshotResult.value.commerce.merchantId !== input.merchantId)
-    {return { ok: false, error: { code: "commerce_scope_mismatch" } };}
+  if (!snapshotResult.ok) {
+    return { ok: false, error: { code: "commerce_unavailable" } };
+  }
+  if (snapshotResult.value.commerce.merchantId !== input.merchantId) {
+    return { ok: false, error: { code: "commerce_scope_mismatch" } };
+  }
 
   const termsByItemId = new Map<string, SupplyCostTerms>();
   if (metadataResult.ok && metadataResult.value.kind === "enumerated") {
@@ -184,8 +190,9 @@ export async function readCostsOverviewAndSnapshot(
         input.merchantId,
         costList.listId,
       );
-      if (!loaded.ok)
-        {return { ok: false, error: { code: "commerce_unavailable" } };}
+      if (!loaded.ok) {
+        return { ok: false, error: { code: "commerce_unavailable" } };
+      }
       for (const [itemId, terms] of loaded.value) {
         termsByItemId.set(itemId, terms);
       }
@@ -194,8 +201,8 @@ export async function readCostsOverviewAndSnapshot(
 
   const snapshot = snapshotResult.value;
   const onHandByItemId = computeSupplyOnHandByItemId(snapshot);
-  const items: SupplyCostItem[] = snapshot.commerce.resources.inventoryItems.map(
-    (item) => ({
+  const items: SupplyCostItem[] =
+    snapshot.commerce.resources.inventoryItems.map((item) => ({
       id: item.id,
       merchantCode: item.merchantCode,
       name: item.name,
@@ -204,8 +211,7 @@ export async function readCostsOverviewAndSnapshot(
       lifecycle: item.lifecycle,
       costTerms: termsByItemId.get(item.id) ?? null,
       onHandQuantity: onHandByItemId.get(item.id) ?? null,
-    }),
-  );
+    }));
 
   const products = buildCostProductLinks(snapshot, photos);
   const currency = detectPrimaryCurrency(products, items);
@@ -306,12 +312,16 @@ export async function saveSupplyCostTerms(
   const snapshotResult = await input.adminClient.readStockSnapshot(
     input.merchantId,
   );
-  if (!snapshotResult.ok)
-    {return { ok: false, code: "commerce_unavailable" };}
-  if (snapshotResult.value.commerce.merchantId !== input.merchantId)
-    {return { ok: false, code: "commerce_scope_mismatch" };}
+  if (!snapshotResult.ok) {
+    return { ok: false, code: "commerce_unavailable" };
+  }
+  if (snapshotResult.value.commerce.merchantId !== input.merchantId) {
+    return { ok: false, code: "commerce_scope_mismatch" };
+  }
   const problem = supplyCostWriteProblem(snapshotResult.value, input.write);
-  if (problem !== null) {return problem;}
+  if (problem !== null) {
+    return problem;
+  }
 
   for (let attempt = 0; attempt < SAVE_ATTEMPT_LIMIT; attempt += 1) {
     const ensured = await ensureSupplyCostList(
@@ -319,18 +329,22 @@ export async function saveSupplyCostTerms(
       input.organisationId,
       input.merchantId,
     );
-    if (!ensured.ok) {return ensured.error;}
+    if (!ensured.ok) {
+      return ensured.error;
+    }
 
     const existingEntries = await loadSupplyCostRawEntries(
       input.entityPlaneClient,
       input.merchantId,
       ensured.listId,
     );
-    if (!existingEntries.ok)
-      {return { ok: false, code: "commerce_unavailable" };}
+    if (!existingEntries.ok) {
+      return { ok: false, code: "commerce_unavailable" };
+    }
 
     const existing = existingEntries.value.find(
-      (entry) => String(entry.entityRef.entityId) === input.write.inventoryItemId,
+      (entry) =>
+        String(entry.entityRef.entityId) === input.write.inventoryItemId,
     );
     const parsedExisting =
       existing === undefined ? null : decodeSupplyCostEntry(existing);
@@ -348,8 +362,9 @@ export async function saveSupplyCostTerms(
         return { ok: false, code: "supply_cost_changed" };
       }
     } else {
-      if (existing === undefined)
-        {return { ok: false, code: "supply_cost_changed" };}
+      if (existing === undefined) {
+        return { ok: false, code: "supply_cost_changed" };
+      }
       const currentRevision = Number(existing.revision);
       if (currentRevision !== input.write.expectedEntryRevision) {
         if (
@@ -482,13 +497,17 @@ export async function saveSupplyCostTerms(
           });
 
     const executed = await input.entityPlaneClient.command(request);
-    if (!executed.ok) {return { ok: false, code: "commerce_unavailable" };}
+    if (!executed.ok) {
+      return { ok: false, code: "commerce_unavailable" };
+    }
     if (executed.value.status === "accepted") {
       const receipt = executed.value.receipt;
       const nextEntryRevision =
         receipt.target.kind === "commerce_list_entry"
           ? Number(receipt.target.entry.revision)
-          : (existing === undefined ? 1 : Number(existing.revision) + 1);
+          : existing === undefined
+            ? 1
+            : Number(existing.revision) + 1;
       return {
         ok: true,
         entryId,
@@ -521,76 +540,35 @@ async function ensureSupplyCostList(
     }>
   | Readonly<{ ok: false; error: SupplyCostSaveResult }>
 > {
-  let metadata = await client.publishedResourceMetadata({
-    kind: "enumerate",
+  const list = await ensurePurchasingList({
+    client,
     organisationId,
     merchantId,
+    listId: SUPPLY_COST_TERMS_LIST_ID,
+    minimumRevision: 1,
+    missing: "publish",
   });
-  if (!metadata.ok || metadata.value.kind !== "enumerated") {
+  if (!list.ok) {
     return {
       ok: false,
-      error: { ok: false, code: "commerce_unavailable" },
+      error: {
+        ok: false,
+        code:
+          list.error === "commerce_scope_mismatch"
+            ? "commerce_scope_mismatch"
+            : "commerce_unavailable",
+      },
     };
-  }
-  if (
-    metadata.value.organisationId !== organisationId ||
-    metadata.value.merchantId !== merchantId
-  ) {
-    return {
-      ok: false,
-      error: { ok: false, code: "commerce_scope_mismatch" },
-    };
-  }
-  let list = metadata.value.lists.find(
-    (candidate) => String(candidate.listId) === SUPPLY_COST_TERMS_LIST_ID,
-  );
-  if (list === undefined) {
-    const published = await client.publishPurchasingPreset({
-      organisationId,
-      merchantId,
-    });
-    if (!published.ok) {
-      return {
-        ok: false,
-        error: { ok: false, code: "commerce_unavailable" },
-      };
-    }
-    metadata = await client.publishedResourceMetadata({
-      kind: "enumerate",
-      organisationId,
-      merchantId,
-    });
-    if (!metadata.ok || metadata.value.kind !== "enumerated") {
-      return {
-        ok: false,
-        error: { ok: false, code: "commerce_unavailable" },
-      };
-    }
-    list = metadata.value.lists.find(
-      (candidate) => String(candidate.listId) === SUPPLY_COST_TERMS_LIST_ID,
-    );
-    if (list === undefined) {
-      return {
-        ok: false,
-        error: { ok: false, code: "commerce_unavailable" },
-      };
-    }
   }
   return {
     ok: true,
-    listId: String(list.listId),
-    listRevision: Number(list.publishedRevision),
-    merchantRevision: Number(metadata.value.merchantRevision),
+    listId: list.value.listId,
+    listRevision: list.value.listRevision,
+    merchantRevision: Number(list.value.merchantRevision),
   };
 }
 
-type RawListEntry = Awaited<
-  ReturnType<CommerceEntityPlaneClient["query"]>
-> extends infer Response
-  ? Response extends { ok: true; value: { listEntries: readonly (infer E)[] } }
-    ? E
-    : never
-  : never;
+type RawListEntry = PurchasingListEntry;
 
 async function loadSupplyCostRawEntries(
   client: CommerceEntityPlaneClient,
@@ -600,23 +578,8 @@ async function loadSupplyCostRawEntries(
   | Readonly<{ ok: true; value: readonly RawListEntry[] }>
   | Readonly<{ ok: false }>
 > {
-  const entries: RawListEntry[] = [];
-  let cursor: import("@kiji-kinetics/commerce-contracts").CommerceCursor | null = null;
-  for (let page = 0; page < 20; page += 1) {
-    const query = parseCommerceGraphQuery({
-      kind: "commerce_list_page",
-      listId,
-      filter: { kind: "all" },
-      sorts: [],
-      pagination: { limit: 500, cursor },
-    });
-    const response = await client.query(merchantId, query);
-    if (!response.ok) {return { ok: false };}
-    entries.push(...response.value.listEntries);
-    if (response.value.nextCursor === null) {return { ok: true, value: entries };}
-    cursor = response.value.nextCursor;
-  }
-  return { ok: false };
+  const loaded = await loadPurchasingListEntries(client, merchantId, listId);
+  return loaded === null ? { ok: false } : { ok: true, value: loaded.entries };
 }
 
 async function loadSupplyCostTermsMap(
@@ -628,7 +591,9 @@ async function loadSupplyCostTermsMap(
   | Readonly<{ ok: false }>
 > {
   const loaded = await loadSupplyCostRawEntries(client, merchantId, listId);
-  if (!loaded.ok) {return loaded;}
+  if (!loaded.ok) {
+    return loaded;
+  }
   const map = new Map<string, SupplyCostTerms>();
   for (const entry of loaded.value) {
     const decoded = decodeSupplyCostEntry(entry);
@@ -693,8 +658,9 @@ function sameTerms(current: SupplyCostTerms, write: SupplyCostWrite): boolean {
       ? true
       : current.bulkTier !== null &&
         write.bulkTier !== null &&
-        Math.abs(current.bulkTier.min7dQuantity - write.bulkTier.min7dQuantity) <
-          1e-6 &&
+        Math.abs(
+          current.bulkTier.min7dQuantity - write.bulkTier.min7dQuantity,
+        ) < 1e-6 &&
         Math.abs(current.bulkTier.packQuantity - write.bulkTier.packQuantity) <
           1e-6 &&
         current.bulkTier.packPriceMinor === write.bulkTier.packPriceMinor;
@@ -784,7 +750,10 @@ function toScaledDecimal(
   };
 }
 
-function readShortText(entry: RawListEntry, attributeId: string): string | null {
+function readShortText(
+  entry: RawListEntry,
+  attributeId: string,
+): string | null {
   const found = entry.attributeValues.find(
     (attr) => attr.attributeId === attributeId,
   );
@@ -809,7 +778,9 @@ function readDecimal(entry: RawListEntry, attributeId: string): number | null {
   const found = entry.attributeValues.find(
     (attr) => attr.attributeId === attributeId,
   );
-  if (found?.value.kind !== "decimal") {return null;}
+  if (found?.value.kind !== "decimal") {
+    return null;
+  }
   return (
     Number(found.value.value.unscaled) / 10 ** Number(found.value.value.scale)
   );
@@ -844,7 +815,9 @@ function buildCostProductLinks(
   const recipeBatchYieldById = new Map<string, number>();
 
   for (const recipe of snapshot.foodService.resources.recipeRevisions) {
-    if (recipe.lifecycle.state !== "active") {continue;}
+    if (recipe.lifecycle.state !== "active") {
+      continue;
+    }
     if (recipe.output.kind === "stocked") {
       stockedRecipeByOutputItem.set(
         recipe.output.inventoryItemId,
@@ -852,7 +825,10 @@ function buildCostProductLinks(
       );
       recipeBatchYieldById.set(
         recipe.recipeId,
-        Math.max(1, Math.round(scaledQuantityAmount(recipe.output.yieldQuantity))),
+        Math.max(
+          1,
+          Math.round(scaledQuantityAmount(recipe.output.yieldQuantity)),
+        ),
       );
     } else {
       recipeBatchYieldById.set(recipe.recipeId, 1);
@@ -864,9 +840,13 @@ function buildCostProductLinks(
 
   for (const variant of resources.variants) {
     const offer = offers.get(variant.id);
-    if (offer === undefined) {continue;}
+    if (offer === undefined) {
+      continue;
+    }
     const product = productsById.get(variant.productId);
-    if (product === undefined || product.status !== "active") {continue;}
+    if (product === undefined || product.status !== "active") {
+      continue;
+    }
 
     const plan =
       selectInventoryConsumptionPlan(
@@ -876,7 +856,8 @@ function buildCostProductLinks(
       ) ??
       snapshot.consumptionPlans.find(
         (candidate) =>
-          candidate.variantId === variant.id && candidate.lifecycle === "active",
+          candidate.variantId === variant.id &&
+          candidate.lifecycle === "active",
       );
 
     let fulfillmentKind: "stocked" | "prepared" = "stocked";
@@ -952,13 +933,24 @@ function suggestDefaultDailyUnits(
   batchYield: number | null,
 ): number {
   const normalized = productType.toLowerCase();
-  if (normalized.includes("financier") && !normalized.includes("hotcake"))
-    {return 32;}
-  if (normalized.includes("hotcake")) {return 10;}
-  if (normalized.includes("pie")) {return 16;}
-  if (normalized.includes("pastr")) {return 18;}
-  if (fulfillmentKind === "prepared" || normalized.includes("drink")) {return 28;}
-  if (batchYield !== null && batchYield > 0) {return batchYield;}
+  if (normalized.includes("financier") && !normalized.includes("hotcake")) {
+    return 32;
+  }
+  if (normalized.includes("hotcake")) {
+    return 10;
+  }
+  if (normalized.includes("pie")) {
+    return 16;
+  }
+  if (normalized.includes("pastr")) {
+    return 18;
+  }
+  if (fulfillmentKind === "prepared" || normalized.includes("drink")) {
+    return 28;
+  }
+  if (batchYield !== null && batchYield > 0) {
+    return batchYield;
+  }
   return 20;
 }
 
@@ -967,11 +959,14 @@ function detectPrimaryCurrency(
   items: readonly SupplyCostItem[],
 ): string {
   for (const product of products) {
-    if (product.currency.length > 0) {return product.currency;}
+    if (product.currency.length > 0) {
+      return product.currency;
+    }
   }
   for (const item of items) {
-    if (item.costTerms !== null && item.costTerms.currency.length > 0)
-      {return item.costTerms.currency;}
+    if (item.costTerms !== null && item.costTerms.currency.length > 0) {
+      return item.costTerms.currency;
+    }
   }
   return "JPY";
 }
@@ -1106,7 +1101,9 @@ function summarizeMeasuredWaste(
 
   for (const movement of snapshot.movements) {
     const occurredMs = Date.parse(movement.occurredAt);
-    if (Number.isFinite(occurredMs) && occurredMs < cutoffMs) {continue;}
+    if (Number.isFinite(occurredMs) && occurredMs < cutoffMs) {
+      continue;
+    }
     const category = itemCategoryById.get(movement.inventoryItemId);
     const amount = scaledQuantityAmount(movement.change.quantity);
     if (category === "finished_good") {
@@ -1134,7 +1131,9 @@ function summarizeMeasuredWaste(
 
   for (const lot of snapshot.lots) {
     const category = itemCategoryById.get(lot.inventoryItemId);
-    if (category !== "finished_good") {continue;}
+    if (category !== "finished_good") {
+      continue;
+    }
     if (lot.lifecycle.state === "expired") {
       stockedUnitsWasted += scaledQuantityAmount(lot.remainingQuantity);
     }
@@ -1144,7 +1143,9 @@ function summarizeMeasuredWaste(
   let actualBatchUnits = 0;
   for (const batch of snapshot.foodService.resources.productionBatches) {
     const completedMs = Date.parse(batch.completedAt);
-    if (Number.isFinite(completedMs) && completedMs < cutoffMs) {continue;}
+    if (Number.isFinite(completedMs) && completedMs < cutoffMs) {
+      continue;
+    }
     plannedBatchUnits += scaledQuantityAmount(batch.plannedYield);
     actualBatchUnits += scaledQuantityAmount(batch.actualYield);
   }
@@ -1172,7 +1173,9 @@ function summarizeMeasuredWaste(
     stockedUnitsProduced: roundMetric(stockedUnitsProduced),
     stockedUnitsWasted: roundMetric(stockedUnitsWasted),
     measuredShelfWastePct:
-      measuredShelfWastePct === null ? null : roundMetric(measuredShelfWastePct),
+      measuredShelfWastePct === null
+        ? null
+        : roundMetric(measuredShelfWastePct),
     plannedBatchUnits: roundMetric(plannedBatchUnits),
     actualBatchUnits: roundMetric(actualBatchUnits),
     measuredBatchRejectPct:
@@ -1562,7 +1565,10 @@ function summarizeCostsActuals(
         if (item === undefined) {
           continue;
         }
-        const rawQty = Math.max(0, scaledQuantityAmount(movement.change.quantity));
+        const rawQty = Math.max(
+          0,
+          scaledQuantityAmount(movement.change.quantity),
+        );
         if (rawQty <= 0) {
           continue;
         }

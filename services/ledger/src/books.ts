@@ -17,6 +17,10 @@ import {
   type LedgerEntryList,
   type LedgerEntryQuery,
   type LedgerErrorCode,
+  type LedgerClearingResult,
+  type LedgerOpenItemList,
+  type LedgerOpenItemQuery,
+  type LinkLedgerClearing,
   type LedgerLine,
   type LedgerLineInput,
   type LedgerPack,
@@ -36,6 +40,7 @@ import {
 import { machineTransition } from "@kiji-kinetics/std/state-machine";
 
 import { LEDGER_BOOKS_LIFE_MACHINE } from "./books-life.machine.ts";
+import { linkClearings, openItems } from "./clearing.ts";
 import {
   draftLineRefusal,
   draftMove,
@@ -811,6 +816,37 @@ export class LedgerBooksStore {
       this.#insertLink(entryId, documentId, actor);
       return done(this.readEntry(entryId)!);
     });
+  }
+
+  /**
+   * Links clearing lines to the lines that they clear (clearing.ts), in one
+   * transaction: a refusal of one link adds none.
+   */
+  linkClearing(
+    input: LinkLedgerClearing,
+    digest: string,
+  ): LedgerOutcome<LedgerClearingResult> {
+    return this.#change(() => {
+      if (this.#books() === undefined) return notSetUp();
+      const linked = linkClearings(this.#sql, input, digest, this.#clock);
+      return linked.ok ? done({ links: [...linked.value] }) : linked;
+    });
+  }
+
+  /** The open lines of an account at a date; the default is today. */
+  openItems(query: LedgerOpenItemQuery): LedgerOutcome<LedgerOpenItemList> {
+    const books = this.#books();
+    if (books === undefined) return notSetUp();
+    if (query.date !== undefined && !validDate(query.date))
+      return refused("request_invalid", `${query.date} is not a date`);
+    if (!this.#accounts().some((each) => each.code === query.accountCode))
+      return refused("account_unknown", `No account ${query.accountCode}`);
+    return done(
+      openItems(this.#sql, {
+        ...query,
+        date: query.date ?? this.#today(books),
+      }),
+    );
   }
 
   readEntry(entryId: string): LedgerEntry | undefined {

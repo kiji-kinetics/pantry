@@ -10,7 +10,11 @@ import { Notice } from "@kiji-kinetics/ui/page-components";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage, portalLocale } from "@kiji-kinetics/ui/language-state";
-import { cancelDialog, DialogHeading, syncDialog } from "@kiji-kinetics/ui/dialog";
+import {
+  cancelDialog,
+  DialogHeading,
+  syncDialog,
+} from "@kiji-kinetics/ui/dialog";
 import {
   activatePurchasing,
   createSupplier,
@@ -33,6 +37,7 @@ import {
 } from "./board-list";
 import "./purchasing-controls.css";
 import {
+  normalizeInvoiceRegistrationNumber,
   supplierIdFromName,
   type PermissionRequired,
 } from "@kiji-kinetics/control-api";
@@ -225,6 +230,15 @@ export function PurchasingControls(
                 name="countryCode"
                 maxLength={2}
                 placeholder="JP"
+                autoComplete="off"
+              />
+            </label>
+            <label>
+              <span>{text.supplier.invoiceRegistrationNumber}</span>
+              <input
+                name="invoiceRegistrationNumber"
+                maxLength={64}
+                placeholder="T1234567890123"
                 autoComplete="off"
               />
             </label>
@@ -489,11 +503,7 @@ export function PurchaseRequestDrawer(
       close={props.close}
       title={props.row.entity.displayName}
       href={props.href}
-      facts={
-        canOrder
-          ? props.facts.filter(isNotOrderFormFact)
-          : props.facts
-      }
+      facts={canOrder ? props.facts.filter(isNotOrderFormFact) : props.facts}
       laneControl={props.laneControl}
       footer={
         canOrder ? (
@@ -735,6 +745,12 @@ function supplierCreationFromForm(form: FormData): SupplierCreation {
   if ((minimumOrderQuantity === null) !== (minimumOrderUnit === null)) {
     throw new Error(words.minimumBoth);
   }
+  const invoiceRegistrationNumber = normalizeInvoiceRegistrationNumber(
+    optionalFormText(form, "invoiceRegistrationNumber"),
+  );
+  if (!invoiceRegistrationNumber.ok) {
+    throw new Error(entityPlaneText().supplier.invoiceRegistrationInvalid);
+  }
   return {
     supplierId: requiredSupplierId(displayName),
     displayName,
@@ -748,6 +764,7 @@ function supplierCreationFromForm(form: FormData): SupplierCreation {
     minimumOrderUnit,
     purchasingNotes: optionalFormText(form, "purchasingNotes"),
     inventoryItemIds,
+    invoiceRegistrationNumber: invoiceRegistrationNumber.value,
   };
 }
 

@@ -337,12 +337,20 @@ export const BOOKS_MESSAGES = defineMessages({
         drawer: "From the drawer",
         card: "Shop card",
         me: "I paid",
+        on_account: "Bill, pay later",
       },
       paidByNote: {
         drawer: "It clears the cash paid from the drawer.",
         card: "The card bill of the shop pays it.",
         me: "The shop owes you this amount.",
+        on_account: "The shop owes the supplier this bill until it pays.",
       },
+      supplier: "Supplier",
+      supplierNone: "Add the supplier on the Suppliers page first.",
+      lots: "Lots that this bill pays for",
+      lotsNote:
+        "Give each lot its part of the bill with tax. Costs & margins then uses it.",
+      lotPart: (lot: string) => `Part of the bill for ${lot}`,
       noReceipt: "I have no receipt",
       noReceiptTitle: "No receipt",
       noReceiptDetail:
@@ -749,12 +757,20 @@ export const BOOKS_MESSAGES = defineMessages({
         drawer: "レジから",
         card: "店のカード",
         me: "自分で払った",
+        on_account: "請求書（後払い）",
       },
       paidByNote: {
         drawer: "レジから支払った現金を精算します。",
         card: "店のカードの請求で支払います。",
         me: "店があなたにこの金額を返します。",
+        on_account: "支払うまで、店は仕入先にこの金額を払う必要があります。",
       },
+      supplier: "仕入先",
+      supplierNone: "先に仕入先ページで仕入先を追加してください。",
+      lots: "この請求書で支払うロット",
+      lotsNote:
+        "各ロットに請求書の税込金額の内訳を入力します。原価と利益でその金額を使います。",
+      lotPart: (lot: string) => `${lot} の請求額`,
       noReceipt: "領収書がない",
       noReceiptTitle: "領収書なし",
       noReceiptDetail:

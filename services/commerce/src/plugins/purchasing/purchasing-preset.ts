@@ -11,7 +11,9 @@ import {
   REPLENISHMENT_QUEUE_LIST_ID,
   REPLENISHMENT_QUEUE_VIEW_ID,
   SUPPLIER_DIRECTORY_LIST_ID,
+  SUPPLIER_DIRECTORY_LIST_REVISION,
   SUPPLIER_ENTITY_TYPE_ID,
+  SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID,
   SUPPLIER_INVENTORY_ITEM_DEFINITION_ID,
   SUPPLIERS_VIEW_ID,
   SUPPLY_COST_TERMS_LIST_ID,
@@ -66,8 +68,16 @@ const SUPPLIER_DIRECTORY = parseCommerceList({
       longText(1_000),
       false,
     ),
+    // Revision 2: the plain form "T" and 13 digits. Pantry checks the form
+    // before it writes the value.
+    supplierAttribute(
+      SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID,
+      "Invoice registration number",
+      shortText(14),
+      false,
+    ),
   ],
-  publishedRevision: 1,
+  publishedRevision: SUPPLIER_DIRECTORY_LIST_REVISION,
 });
 
 export const REPLENISHMENT_QUEUE = parseCommerceList({

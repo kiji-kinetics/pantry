@@ -11,6 +11,7 @@ import {
   type LedgerDocumentKind,
   type LedgerDocumentList,
   type LedgerDocumentQuery,
+  type LedgerRefusal,
   ledgerLocalDate,
 } from "@kiji-kinetics/ledger-contracts";
 
@@ -75,10 +76,11 @@ export function insertDocument(
     receivedAt: string;
     actor: LedgerActor;
     pixelCount: number | null;
+    replacesDocumentId: string | null;
   }>,
 ): void {
   sql.exec(
-    "INSERT INTO ledger_document (document_id, kind, sha256, r2_key, content_type, byte_size, file_name, received_at, actor_kind, actor_id, pixel_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO ledger_document (document_id, kind, sha256, r2_key, content_type, byte_size, file_name, received_at, actor_kind, actor_id, pixel_count, replaces_document_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     row.documentId,
     row.kind,
     row.sha256,
@@ -90,7 +92,41 @@ export function insertDocument(
     row.actor.kind,
     row.actor.id,
     row.pixelCount,
+    row.replacesDocumentId,
   );
+}
+
+/**
+ * The refusal of a new version of a document, or undefined: the document
+ * must exist, and no other version may replace it yet (one replacement for
+ * each document; the partial unique index keeps it too).
+ */
+export function documentVersionRefusal(
+  sql: SqlStorage,
+  replacesDocumentId: string,
+): LedgerRefusal | undefined {
+  if (
+    sqlRows(
+      sql,
+      "SELECT 1 AS present FROM ledger_document WHERE document_id = ?",
+      replacesDocumentId,
+    ).length === 0
+  )
+    return {
+      code: "document_not_found",
+      message: `No document ${replacesDocumentId}`,
+    };
+  const later = sqlRows(
+    sql,
+    "SELECT document_id FROM ledger_document WHERE replaces_document_id = ?",
+    replacesDocumentId,
+  )[0];
+  return later === undefined
+    ? undefined
+    : {
+        code: "document_already_replaced",
+        message: `Document ${replacesDocumentId} is replaced by ${sqlText(later, "document_id")}`,
+      };
 }
 
 /** Deletes every file of the books. Returns how many it deleted. */
@@ -129,11 +165,6 @@ export function listDocumentsAfter(
 }
 
 /**
- * The documents with the facts of the live entry that each one proves (the
- * last one linked), newest date first. Each filter narrows the list; the
- * filters work together.
- */
-/**
  * The documents of one month, in the order of their arrival: each document
  * that an entry of the month names, and each document with no entry that
  * arrived in the month on the clock of the books. A document that entries
@@ -171,6 +202,11 @@ export function monthDocuments(
     );
 }
 
+/**
+ * The documents with the facts of the live entry that each one proves (the
+ * last one linked), newest date first. Each filter narrows the list; the
+ * filters work together.
+ */
 export function searchDocuments(
   sql: SqlStorage,
   rule: LocalScannerRule | null,
@@ -271,6 +307,7 @@ function documentOf(
     mark: copyReasons.length === 0 ? "original" : "copy",
     copyReasons,
     entryIds: links.map((link) => sqlText(link, "entry_id")),
+    replacesDocumentId: sqlOptionalText(row, "replaces_document_id"),
   };
 }
 

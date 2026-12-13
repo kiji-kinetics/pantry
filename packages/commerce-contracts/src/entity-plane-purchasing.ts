@@ -11,6 +11,16 @@ import { javascriptTrimmedTextSchema } from "./identity-text.ts";
 import { commerceSnapshotRevisionSchema } from "./query-metadata.ts";
 
 export const SUPPLIER_DIRECTORY_LIST_ID = "supplier_directory" as const;
+/**
+ * The published revision of the Supplier Directory that the purchasing preset
+ * installs. Revision 2 adds the supplier's invoice registration number. A
+ * shop that published revision 1 gets revision 2 when the preset is published
+ * again; its entries keep revision 1 until a patch moves them.
+ */
+export const SUPPLIER_DIRECTORY_LIST_REVISION = 2 as const;
+/** The Japanese qualified-invoice registration number: "T" and 13 digits. */
+export const SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID =
+  "invoice_registration_number" as const;
 export const SUPPLIER_ENTITY_TYPE_ID = "trade_partner" as const;
 export const REPLENISHMENT_QUEUE_LIST_ID = "replenishment_queue" as const;
 export const SUPPLY_COST_TERMS_LIST_ID = "supply_cost_terms" as const;

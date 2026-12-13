@@ -1682,6 +1682,15 @@ who paused the plugin ships nothing either.
   evidence does not allow is refused with `invalid_attribute_value`
   (`status`). A receipt that names a request that receipts already cover is
   refused (`purchase.entryId`), also before the reconciler runs.
+  The `supplier_directory` list is at revision 2
+  (`SUPPLIER_DIRECTORY_LIST_REVISION`): revision 2 adds the optional
+  `invoice_registration_number` (a short text of at most 14 characters, the
+  supplier's T-number). A publication of a preset gives a merchant the next
+  revision of a list when the next revision only adds optional attributes;
+  any other difference is still refused as drift (409). The entries keep
+  their revision. A `patch_commerce_list_entry` replaces each value of an
+  entry and checks it against the current revision of the list, so the
+  patch also moves the entry to that revision.
 - Production demand: the production demand preset of the entity plane.
 - Japan export shipping: section 14.
 

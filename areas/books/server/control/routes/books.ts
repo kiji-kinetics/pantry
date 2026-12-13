@@ -23,7 +23,9 @@ import {
   parseBooksReceiptPostLimitRequest,
   parseBooksReverseRequest,
   parseBooksArchiveReleaseRequest,
+  parseBooksBillRequest,
   parseBooksSetupRequest,
+  type BooksPayer,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import { parseBooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -51,6 +53,7 @@ import {
   type BooksFailure,
 } from "../../books";
 import { readBooksArchive, releaseBooksArchive } from "../../archive";
+import { listBillSuppliers, postBill, readOpenItems } from "../../bills";
 import { adoptOfficeRule } from "../../office-rule";
 import { postMonthPayouts } from "../../payouts";
 import { readBooksMonthPack, type BooksMonthPackFile } from "../../month-pack";
@@ -85,6 +88,9 @@ import {
  *   POST …/books/receipt-post-limit               the limit under which a receipt posts by itself (D4)
  *   POST …/books/office-rule                      the office rule of the receipt photos, a new version
  *   POST …/books/payouts                          the payouts that arrived in a month, posted
+ *   POST …/books/bills                            a supplier's bill with no file, on account
+ *   GET  …/books/suppliers                        the suppliers, each with its lots that a bill can pay for
+ *   GET  …/books/open-items                       the open lines of an account (買掛金 by default)
  *   POST …/books/drafts/<draftId>/confirm         a waiting row, posted as the person confirms it
  *   POST …/books/drafts/<draftId>/dismiss         a waiting row set aside
  *   GET  …/books/documents                        the documents by date, amount and counterparty
@@ -109,6 +115,8 @@ const DATE = /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/u;
 const DRAFT_ID = /^drf_[0-9a-f]{32}$/u;
 const DOCUMENT_ID = /^doc_[0-9a-f]{32}$/u;
 const AMOUNT = /^(0|[1-9][0-9]{0,14})$/u;
+const CODE = /^[a-z0-9][a-z0-9_.-]{0,63}$/u;
+const SUPPLIER_ID = /^[A-Za-z0-9_.:-]{1,256}$/u;
 
 export function matchBooksControlRoute(
   pathname: string,
@@ -173,8 +181,21 @@ export async function handleBooksControlRoute(
     name: (await resolveUser({ db: env.DB, userId }))?.displayName ?? "",
   });
   const length = route.rest.length;
+  const reach = {
+    env,
+    db: scope.db,
+    organisationId: authorized.organisationId,
+  };
   if (!mutation) {
     if (length === 0) return answer(await readBooksView(scope));
+    if (first === "suppliers" && length === 1)
+      return answer(await listBillSuppliers(reach));
+    if (first === "open-items" && length === 1) {
+      const query = openItemQuery(new URL(request.url).searchParams);
+      return query === null
+        ? controlError("books_request_invalid", 422)
+        : answer(await readOpenItems(scope, query));
+    }
     if (archive && length === 1) return answer(await readBooksArchive(scope));
     if (first === "months" && length === 2 && MONTH.test(second ?? ""))
       return answer(await readBooksMonth(scope, second!));
@@ -214,8 +235,14 @@ export async function handleBooksControlRoute(
   if (receipt) {
     const form = await readReceiptForm(request);
     if (form === null) return controlError("books_receipt_invalid", 422);
-    const added = await addReceipt(scope, { member: await member(), ...form });
-    if (added.ok) await startReceiptRead(env, authorized, added.value);
+    const added = await addReceipt(scope, {
+      member: await member(),
+      ...form,
+      env,
+    });
+    // A supplier's bill waits for a person, who can name its lots.
+    if (added.ok && form.payer?.paidBy !== "on_account")
+      await startReceiptRead(env, authorized, added.value);
     return answer(added);
   }
   const body = await readJsonRecord(request);
@@ -285,6 +312,18 @@ export async function handleBooksControlRoute(
       }),
     );
   }
+  if (first === "bills" && length === 1) {
+    const bill = parseBooksBillRequest(body.value);
+    if (!bill.ok || !keyed) return controlError("books_request_invalid", 422);
+    return answer(
+      await postBill(scope, {
+        reach,
+        userId,
+        requestKey: requestKey!,
+        request: bill.value,
+      }),
+    );
+  }
   if (first === "no-receipt" && length === 1) {
     const expense = parseBooksNoReceiptRequest(body.value);
     if (!expense.ok || !keyed)
@@ -319,6 +358,7 @@ export async function handleBooksControlRoute(
           userId,
           draftId: second!,
           request: confirm.value,
+          env,
         }),
       );
     }
@@ -373,9 +413,26 @@ function documentQuery(params: URLSearchParams): LedgerDocumentQuery | null {
   return query;
 }
 
+/** The query of the open items: an account, a sub-account and a date. */
+function openItemQuery(params: URLSearchParams) {
+  const query: Record<string, string> = {};
+  for (const name of ["accountCode", "subAccountCode"] as const) {
+    const value = params.get(name);
+    if (value === null) continue;
+    if (!CODE.test(value)) return null;
+    query[name] = value;
+  }
+  const date = params.get("date");
+  if (date !== null) {
+    if (!DATE.test(date)) return null;
+    query["date"] = date;
+  }
+  return query;
+}
+
 /**
  * The file of Add a receipt, its date and who paid (optional): a photo or a
- * PDF, at most 10 MB.
+ * PDF, at most 10 MB. A bill on account names its supplier.
  */
 async function readReceiptForm(request: Request) {
   const read = await readImageForm(request, {
@@ -386,7 +443,16 @@ async function readReceiptForm(request: Request) {
   const bookDate = read?.form.get("bookDate");
   const file = read?.form.get("file");
   const paidBy = read?.form.get("paidBy") ?? null;
-  const payer = BOOKS_PAID_BY.find((each) => each === paidBy) ?? null;
+  const supplierId = read?.form.get("supplierId") ?? null;
+  const known = BOOKS_PAID_BY.find((each) => each === paidBy) ?? null;
+  const payer: BooksPayer | null =
+    known === null
+      ? null
+      : known !== "on_account"
+        ? { paidBy: known }
+        : typeof supplierId === "string" && SUPPLIER_ID.test(supplierId)
+          ? { paidBy: known, supplierId }
+          : null;
   if (
     read === null ||
     typeof bookDate !== "string" ||
@@ -398,7 +464,7 @@ async function readReceiptForm(request: Request) {
     return null;
   return {
     bookDate,
-    paidBy: payer,
+    payer,
     file: {
       bytes: read.image.bytes,
       contentType: read.image.contentType,

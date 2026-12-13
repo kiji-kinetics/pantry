@@ -476,6 +476,7 @@ function withBills(entries: readonly LedgerEntry[]): Readonly<{
         mark: "original",
         copyReasons: [],
         entryIds: [entry.entryId],
+        replacesDocumentId: null,
       },
       file,
     });
@@ -559,6 +560,7 @@ function demoWaiting(now: number): Readonly<{
       mark: "original",
       copyReasons: [],
       entryIds: [],
+      replacesDocumentId: null,
     },
     file,
   });

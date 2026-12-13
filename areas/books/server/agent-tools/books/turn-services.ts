@@ -40,6 +40,7 @@ import {
   readTrialBalance,
   type BooksFailure,
 } from "../../books";
+import { readOpenItems } from "../../bills";
 import { readBooksMonthPackSummary } from "../../month-pack";
 import {
   listWaitingDrafts,
@@ -181,6 +182,17 @@ function readLedgerForEmbeddedHarness(
           };
         case "documents":
           return valueOf(await searchBooksDocuments(scope, request.query));
+        case "open_items":
+          return valueOf(
+            await readOpenItems(scope, {
+              ...(request.accountCode === null
+                ? {}
+                : { accountCode: request.accountCode }),
+              ...(request.subAccountCode === null
+                ? {}
+                : { subAccountCode: request.subAccountCode }),
+            }),
+          );
         case "pack":
           return {
             ...valueOf(await readBooksMonthPackSummary(scope, request.month)),
@@ -479,7 +491,7 @@ async function proposeDraftForEmbeddedHarness(
         bookDate: request.bookDate,
         memo: request.memo,
         amount: total,
-        paidBy: request.paidBy ?? "unknown",
+        paidBy: request.payer?.paidBy ?? "unknown",
         receiptSha256: file?.sha256 ?? null,
       },
     },
@@ -495,6 +507,7 @@ async function proposeDraftForEmbeddedHarness(
         sourceId,
         draft: request,
         file,
+        env: context.env,
       });
       if (!staged.ok)
         throw new BooksRequestError(

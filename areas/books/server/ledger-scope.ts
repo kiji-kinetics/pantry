@@ -92,6 +92,8 @@ const CHANGES: Readonly<Record<string, (value: unknown) => string | null>> = {
   reviseDraft: draftMonth,
   dismissDraft: draftMonth,
   setUp: () => null,
+  // A clearing link changes no balance of a month; each open page reads.
+  linkClearing: () => null,
 };
 
 function entryMonth(value: unknown): string | null {
@@ -171,4 +173,15 @@ export async function ensureSubAccount(
   return added.ok || added.code === "sub_account_exists"
     ? { ok: true, value: true }
     : { ok: false, error: failure(added) };
+}
+
+/**
+ * The code of a sub-account of one person or one supplier, such as
+ * `member-<user id>` or `supplier-<supplier id>`: one for each, for good.
+ */
+export function subAccountCodeOf(prefix: string, id: string): string {
+  return `${prefix}-${id.toLowerCase().replace(/[^a-z0-9_.-]/gu, "-")}`.slice(
+    0,
+    64,
+  );
 }

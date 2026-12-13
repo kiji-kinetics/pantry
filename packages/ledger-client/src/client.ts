@@ -7,6 +7,8 @@ import {
   isLedgerErrorCode,
   ledgerRoutePath,
   parseLedgerAccountLedger,
+  parseLedgerClearingResult,
+  parseLedgerOpenItemList,
   parseLedgerBooksState,
   parseLedgerDocument,
   parseLedgerDocumentList,
@@ -45,6 +47,10 @@ import {
   type LedgerRouteKind,
   type LedgerMonthPack,
   type LedgerTrialBalance,
+  type LedgerClearingResult,
+  type LedgerOpenItemList,
+  type LedgerOpenItemQuery,
+  type LinkLedgerClearing,
   type LinkLedgerDocument,
   type PostLedgerEntry,
   type ProvisionLedgerBooks,
@@ -236,6 +242,8 @@ export class LedgerClient {
       fileName: string;
       kind: LedgerDocumentKind;
       actor: LedgerActor;
+      /** The document that this file replaces, as its new version. */
+      replacesDocumentId?: string;
     }>,
   ): Promise<LedgerResult<LedgerDocument>> {
     const search = new URLSearchParams({
@@ -244,6 +252,8 @@ export class LedgerClient {
       actorKind: file.actor.kind,
       actorId: file.actor.id,
     });
+    if (file.replacesDocumentId !== undefined)
+      search.set("replacesDocumentId", file.replacesDocumentId);
     return this.#send(
       "add_document",
       booksId,
@@ -296,6 +306,38 @@ export class LedgerClient {
     if (!response.ok) return response;
     if (response.value.ok) return { ok: true, value: response.value };
     return failure(response.value);
+  }
+
+  /** Links clearing lines to the lines that they clear: one call, one key. */
+  linkClearing(
+    booksId: string,
+    body: LinkLedgerClearing,
+  ): Promise<LedgerResult<LedgerClearingResult>> {
+    return this.#call(
+      "link_clearing",
+      booksId,
+      {},
+      body,
+      parseLedgerClearingResult,
+    );
+  }
+
+  /** The lines of an account with an open amount at a date. */
+  listOpenItems(
+    booksId: string,
+    query: LedgerOpenItemQuery,
+  ): Promise<LedgerResult<LedgerOpenItemList>> {
+    const search = new URLSearchParams();
+    for (const [name, value] of Object.entries(query))
+      if (typeof value === "string") search.set(name, value);
+    return this.#call(
+      "list_open_items",
+      booksId,
+      {},
+      undefined,
+      parseLedgerOpenItemList,
+      search,
+    );
   }
 
   /** Makes a draft that waits for a person. */

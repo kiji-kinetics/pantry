@@ -170,9 +170,11 @@ is not an admin or the owner sees only "Only an admin or the owner can see the b
 - **The document band** above the sheet shows a document: the picture or the PDF from a
   blob, the file name with the start of its SHA-256, the arrival and the count of
   entries that it proves. A `copy` shows "The paper receipt" as the original. For a row
-  that waits, the band has **Confirm** and **Not for the shop**.
+  that waits, the band has **Confirm** and **Not for the shop**. For a supplier's bill,
+  the band also lists the supplier's lots with no invoice cost: the person gives each
+  lot that the bill pays for its part of the bill, and **Confirm** writes it.
 - **Add a receipt** opens the band: who paid (**From the drawer**, **Shop card**, **I
-  paid**, optional), one file (a JPEG, PNG or WebP photo or a PDF, at most 10 MB, chosen
+  paid**, **Bill, pay later** with the choice of the supplier, optional), one file (a JPEG, PNG or WebP photo or a PDF, at most 10 MB, chosen
   or dropped), **I have no receipt** and the limit of D4. The receipt takes a date in the
   month on the screen: today in the month of today, the last day of an earlier month,
   or the first day of a later month. The limit of D4 is the choice **Posts by itself**: **Never**, under ¥5,000 or
@@ -217,16 +219,57 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   by default) and the file, dated today. The receipt waits in the Books for an admin.
 - **Who paid** names the credit line of the row:
 
-| Who paid               | Credit line                                                                                                      |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| The drawer             | 仮払金 (`suspense_payments`)                                                                                     |
-| A card of the shop     | 未払金 (`other_payables`), with its card sub-account when exactly one sub-account has the role `card`, else none |
-| I paid: the owner      | 役員借入金 (`officer_loans`) for a company, 事業主借 (`owner_contributions`) for a sole proprietor               |
-| I paid: another member | 未払金 with the sub-account `member-<user id>` (role `person`), which the member's first payment adds            |
-| Not given              | No account on the credit line; the person fills it in                                                            |
+| Who paid               | Credit line                                                                                                            |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| The drawer             | 仮払金 (`suspense_payments`)                                                                                           |
+| A card of the shop     | 未払金 (`other_payables`), with its card sub-account when exactly one sub-account has the role `card`, else none       |
+| I paid: the owner      | 役員借入金 (`officer_loans`) for a company, 事業主借 (`owner_contributions`) for a sole proprietor                     |
+| I paid: another member | 未払金 with the sub-account `member-<user id>` (role `person`), which the member's first payment adds                  |
+| Bill, pay later        | 買掛金 (`accounts_payable`) with the sub-account `supplier-<supplier id>` (role `supplier`), which the first bill adds |
+| Not given              | No account on the credit line; the person fills it in                                                                  |
 
 - A missing account of the chart gets `books_account_missing` (409). Books adds no card
   sub-account itself.
+
+### Supplier bills (phase 3)
+
+- **A bill on account** (`paidBy` `on_account` with `supplierId`, `server/bills.ts`) is
+  a purchase that the shop pays later. The supplier is one of the Supplier Directory,
+  which Books reads through the port `booksSuppliers` (the Worker wires Kitchen's read):
+  its name, and its T-number (`invoiceRegistrationNumber`, `T` and 13 digits) when it has
+  one. An unknown supplier gets `books_supplier_not_found` (404).
+- A bill with a file is a row of **Add a receipt**: its credit line is 買掛金 of the
+  supplier, and the row keeps the supplier's name as its counterparty and the T-number as
+  its `registrationNumber`. Sous Chef does not read a bill: the person fills in a line
+  for each tax rate (仕入高, or 貯蔵品 or 消耗品費) and confirms it. A bill with no file
+  (the paper is the original) posts at once (`POST …/books/bills`, admin,
+  `idempotency-key`, source `bill`).
+- **The invoice state** of each purchase line comes from one rule
+  (`server/invoice-state.ts`), on the bill's date, with the dates of the pack
+  (`creditSteps`): `qualified` (適格) with a T-number; else `small_amount` (少額特例)
+  under ¥10,000 with tax for the whole bill, while the pack's date lasts (30 September
+  2029); else `transitional` (経過措置: 80% to 30 September 2026, 70% to 30 September
+  2028, 50% to 30 September 2030, 30% to 30 September 2031); else `no_credit`. "No
+  receipt" and the read of a receipt use the same rule; "No receipt" has no paper, so
+  it never takes 経過措置.
+- **The lots.** A confirm of a bill (and a bill with no file) can name the lots of the
+  supplier's items with no invoice cost, each with its part of the bill (`lots`). After
+  the entry posts, Books writes each lot's invoice cost through the port `booksBillLots`
+  (Kitchen's `writeBillLotCosts`): the lot's received quantity in its base unit, the
+  part of the bill, the supplier, and the entry as the reference. Costs & margins then
+  uses the cost. A refusal (`books_lot_not_open`, `books_lot_cost_changed`) leaves the
+  entry posted; the same confirm again writes the lots. `GET …/books/suppliers` lists
+  each supplier with its sub-account and its open lots. A lot is the supplier's when
+  the supply cost terms of its item name the supplier.
+- **Open items.** A manual entry can name the lines that it clears (`clears`: an entry,
+  a line and an amount), such as the 買掛金 of a bill that it pays. Books links each one
+  to the line of the payment on the same account and sub-account (`link_clearing` of
+  the engine, keyed `entry:<request key>`); a cleared line with no such line gets
+  `books_clearing_line_missing` (422). `GET …/books/open-items` and `ledger_read` view
+  `open_items` give the lines that are still open, 買掛金 by default: a part payment
+  leaves the rest open, and the reversal of a payment opens its bills again.
+- The old rows of `bakery_lot_invoice_cost` stay in Kitchen. Books copies none of them
+  into the books.
 - **"No receipt"** (`POST …/books/no-receipt`, admin, `idempotency-key`) posts an
   expense with no document: the date, the payee as the counterparty, the purpose as the
   memo, the amount with tax, the account (the page offers the expense accounts, first
@@ -467,15 +510,15 @@ any month, open or closed (`server/month-pack.ts`).
 The tools are the family `books` (`server/agent-tools/books/ledger.ts`), at the end of
 their group in `workers/platform/src/agent-tools/registry.ts`.
 
-| Tool                       | Effect   | Capability              | Role            | What it does                                                                                                              |
-| -------------------------- | -------- | ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `ledger_read`              | read     | `books.ledger.read`     | Admin and owner | Views `overview` (with `receiptPostLimit`), `trial_balance`, `account_ledger`, `entries`, `source`, `drafts`, `documents` |
-| `ledger_entry_reverse`     | proposal | `books.entry.reverse`   | Admin and owner | Stages the reversal of a live entry, or with `correction` its correction, on a card                                       |
-| `ledger_draft_propose`     | receipt  | `books.entry.propose`   | Operator and up | Stages an expense from a person's words as a row that waits, with `receiptFile` for a file of the message                 |
-| `ledger_receipt_limit_set` | proposal | `books.settings.change` | Admin and owner | Stages a new limit of D4, 0 to 10,000, on a card                                                                          |
-| `ledger_office_rule_adopt` | proposal | `books.settings.change` | Admin and owner | Stages the office rule with the business and the two people on a card, or a new version of it                             |
-| `books_month_export`       | read     | `books.ledger.read`     | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                    |
-| `books_payouts_post`       | proposal | `books.payouts.post`    | Admin and owner | Stages the post of the payouts of a month on a card                                                                       |
+| Tool                       | Effect   | Capability              | Role            | What it does                                                                                                                                                       |
+| -------------------------- | -------- | ----------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ledger_read`              | read     | `books.ledger.read`     | Admin and owner | Views `overview` (with `receiptPostLimit`), `trial_balance`, `account_ledger`, `entries`, `source`, `drafts`, `documents`, `open_items`                            |
+| `ledger_entry_reverse`     | proposal | `books.entry.reverse`   | Admin and owner | Stages the reversal of a live entry, or with `correction` its correction, on a card                                                                                |
+| `ledger_draft_propose`     | receipt  | `books.entry.propose`   | Operator and up | Stages an expense from a person's words as a row that waits, with `receiptFile` for a file of the message; `on_account` with `supplierId` stages a supplier's bill |
+| `ledger_receipt_limit_set` | proposal | `books.settings.change` | Admin and owner | Stages a new limit of D4, 0 to 10,000, on a card                                                                                                                   |
+| `ledger_office_rule_adopt` | proposal | `books.settings.change` | Admin and owner | Stages the office rule with the business and the two people on a card, or a new version of it                                                                      |
+| `books_month_export`       | read     | `books.ledger.read`     | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                                                             |
+| `books_payouts_post`       | proposal | `books.payouts.post`    | Admin and owner | Stages the post of the payouts of a month on a card                                                                                                                |
 
 - `ledger_entry_reverse`, `ledger_receipt_limit_set`, `ledger_office_rule_adopt` and
   `books_payouts_post` are direct only: a Code Mode script cannot call them. An admin or the owner confirms the card. The confirmed card
@@ -509,8 +552,8 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
 
 The control routes (`server/control/routes/books.ts`) are under
 `/v1/control/organisations/:id/books`. A route parses the request, checks the role and
-calls one function of `server/books.ts`, `receipts.ts`, `payouts.ts`, `month-pack.ts`
-or `archive.ts`.
+calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`, `month-pack.ts` or
+`archive.ts`.
 
 | Route                                                           | Role     | Purpose                                                |
 | --------------------------------------------------------------- | -------- | ------------------------------------------------------ |
@@ -522,6 +565,9 @@ or `archive.ts`.
 | `POST /entries`, `/entries/:id/reverse`, `/entries/:id/correct` | Admin    | A manual entry, a reversal, a correction (each keyed)  |
 | `POST /receipts`                                                | Operator | Add a receipt                                          |
 | `POST /no-receipt`                                              | Admin    | "No receipt" (keyed)                                   |
+| `POST /bills`                                                   | Admin    | A supplier's bill with no file (keyed)                 |
+| `GET /suppliers`                                                | Admin    | The suppliers with their open lots                     |
+| `GET /open-items`                                               | Admin    | The open lines of an account (買掛金 by default)       |
 | `POST /receipt-post-limit`                                      | Admin    | The limit of D4                                        |
 | `POST /payouts`                                                 | Admin    | The payouts of a month, posted (the payout is the key) |
 | `POST /drafts/:id/confirm`, `/drafts/:id/dismiss`               | Admin    | A row that waits, posted or set aside                  |
@@ -565,9 +611,10 @@ not built:
 - Gift card sales and expiries: they come with the work of gift card sales (the engine
   defers the sale of a gift card). A day with no close is in no entry. The Close the day
   sheet and the agent card are built (KIT-05).
-- Purchases, the bills of the Inbox and the month-end stock (phase 3), and with it
-  `stock-value.csv` of the pack. The links of a payout to the days that it clears
-  (`ledger_clearing`). KOMOJU and GMO payouts.
+- The bills of the Inbox and the month-end stock (phase 3), and with it
+  `stock-value.csv` of the pack. The read of a bill by Sous Chef, the open amount on the
+  Accounts sheet, a payment that clears a bill from the page, and the links of a payout
+  to the days that it clears (`ledger_clearing`). KOMOJU and GMO payouts.
 - Fixed entries (phase 6).
 - Bank, card and wages statements, and the month close on the page and through the agent
   with the state `closing` (phase 7). The month close posts each closed day with no
@@ -583,8 +630,10 @@ not built:
   differs from the code, this spec follows the code.
 - Engine journey: `services/ledger/tests/ledger-engine.test.ts`: the `plain` pack with
   no Pantry code, a Japanese sole proprietor on the shop's clock, the input period of a
-  receipt photo with and without the office rule on a fixed clock, and an erase that
-  refuses each request in its middle (`output/plan-110/ledger-engine.json`).
+  receipt photo with and without the office rule on a fixed clock, an erase that
+  refuses each request in its middle (`output/plan-110/ledger-engine.json`), and the
+  open items of 買掛金 with the document versions and the replay of the export digest
+  (`output/plan-110/ledger-open-items.json`).
 - E2E journeys in `workers/platform/tests/e2e/`, with their artifacts in `output/`:
   - `ledger-core.test.ts`: the setup, manual entries, the reversal and correction on the
     page and on cards, a receipt row confirmed or set aside, and the purge hold.
@@ -611,3 +660,6 @@ not built:
     proves the sums of each entry type.
   - `books-month-pack.test.ts`: the pack of a closed month, the waste list, the
     refusals, the agent, the archive, the delete and the purge (with the ZIP file).
+  - `books-supplier-bills.test.ts`: the T-number of a supplier, bills with each invoice
+    state, the lot cost, the open items, a payment and its reversal
+    (`output/plan-110/supplier-bills.json`).

@@ -287,11 +287,25 @@ export const parseBooksPayoutsResult = recordParser(
   "books.payouts_result",
 );
 
-/** A manual entry (振替伝票) of an admin. */
+/**
+ * A manual entry (振替伝票) of an admin. A payment can name the lines that it
+ * clears, such as the 買掛金 of a supplier's bill, each with the amount that
+ * it pays (the open items, Plan 110 phase 3).
+ */
 const booksManualEntryRequestSchema = StrictObject({
   bookDate: ledgerDateSchema,
   memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
   lines: linesSchema,
+  clears: Type.Optional(
+    Type.Array(
+      StrictObject({
+        entryId: textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+        lineNo: PositiveInteger,
+        amount: PositiveInteger,
+      }),
+      { minItems: 1, maxItems: 20 },
+    ),
+  ),
 });
 export type BooksManualEntryRequest = Static<
   typeof booksManualEntryRequestSchema
@@ -345,9 +359,30 @@ export const parseBooksDocumentListView = recordParser(
   "books.document_list",
 );
 
+/** The id of a supplier of the shop's Supplier Directory. */
+const supplierIdSchema = textLimit(
+  Type.String({ minLength: 1, maxLength: 256 }),
+);
+
+/**
+ * The lots of a supplier that a bill pays for (Plan 110 phase 3): each lot
+ * that has no invoice cost yet, with its part of the bill in yen. The confirm
+ * of the bill writes the invoice cost of each lot in Kitchen, so a person
+ * enters a bill one time.
+ */
+const booksBillLotsSchema = Type.Array(
+  StrictObject({
+    lotId: textLimit(Type.String({ minLength: 1, maxLength: 256 })),
+    invoiceTotalMinor: PositiveInteger,
+  }),
+  { minItems: 1, maxItems: 20 },
+);
+export type BooksBillLots = Static<typeof booksBillLotsSchema>;
+
 /**
  * A waiting row as the person confirms it: the version of the draft that
- * the page showed, and the entry with the person's changes.
+ * the page showed, and the entry with the person's changes. A supplier's
+ * bill can name the lots that it pays for.
  */
 const booksDraftConfirmRequestSchema = StrictObject({
   version: Type.Integer({ minimum: 1 }),
@@ -356,6 +391,7 @@ const booksDraftConfirmRequestSchema = StrictObject({
   /** The draft's counterparty when the page sends none. */
   counterparty: Type.Optional(ledgerCounterpartySchema),
   lines: linesSchema,
+  lots: Type.Optional(booksBillLotsSchema),
 });
 export type BooksDraftConfirmRequest = Static<
   typeof booksDraftConfirmRequestSchema
@@ -379,16 +415,112 @@ export const parseBooksDraftDismissRequest = recordParser(
 );
 
 /**
- * Who paid an expense: the cash drawer, a card of the shop, or the member
- * with their own money. It names the credit line of the entry.
+ * Who paid an expense: the cash drawer, a card of the shop, the member with
+ * their own money, or nobody yet: a supplier's bill, paid later on account
+ * (掛け). It names the credit line of the entry; a bill on account credits
+ * 買掛金 of the supplier that the person chooses.
  */
-export const BOOKS_PAID_BY = ["drawer", "card", "me"] as const;
+export const BOOKS_PAID_BY = ["drawer", "card", "me", "on_account"] as const;
 export type BooksPaidBy = (typeof BOOKS_PAID_BY)[number];
 const booksPaidBySchema = Type.Union([
   Type.Literal("drawer"),
   Type.Literal("card"),
   Type.Literal("me"),
 ]);
+
+/** Who paid, with the supplier of a bill on account. */
+export type BooksPayer =
+  | Readonly<{ paidBy: Exclude<BooksPaidBy, "on_account"> }>
+  | Readonly<{ paidBy: "on_account"; supplierId: string }>;
+
+/**
+ * A supplier's bill with no file (the paper is the original): the date, the
+ * supplier, a line for each account and tax rate with its amount with tax,
+ * and the lots that it pays for. It posts at once, keyed by the request.
+ */
+const booksBillRequestSchema = StrictObject({
+  bookDate: ledgerDateSchema,
+  supplierId: supplierIdSchema,
+  memo: textLimit(Type.String({ maxLength: 200 })),
+  lines: Type.Array(
+    StrictObject({
+      accountCode: ledgerCodeSchema,
+      taxCategory: ledgerCodeSchema,
+      amount: PositiveInteger,
+    }),
+    { minItems: 1, maxItems: 20 },
+  ),
+  lots: Type.Optional(booksBillLotsSchema),
+});
+export type BooksBillRequest = Static<typeof booksBillRequestSchema>;
+export const parseBooksBillRequest = recordParser(
+  booksBillRequestSchema,
+  "books.bill",
+);
+
+/** The account of the suppliers' bills: 買掛金. */
+export const BOOKS_PAYABLES_ACCOUNT = "accounts_payable";
+/** The prefix of a supplier's sub-account under 買掛金: `supplier-<id>`. */
+export const BOOKS_SUPPLIER_PREFIX = "supplier";
+
+/**
+ * The supplier's sub-account when the lines are a bill on account: a credit
+ * of 買掛金 with a supplier's sub-account. Null for any other row.
+ */
+export function booksBillSubAccount(
+  lines: readonly Readonly<{
+    side: string;
+    accountCode?: string | null;
+    subAccountCode?: string | null;
+  }>[],
+): string | null {
+  const credit = lines.find(
+    (line) =>
+      line.side === "credit" &&
+      line.accountCode === BOOKS_PAYABLES_ACCOUNT &&
+      (line.subAccountCode ?? "").startsWith(`${BOOKS_SUPPLIER_PREFIX}-`),
+  );
+  return credit?.subAccountCode ?? null;
+}
+
+/** A supplier as the band of a bill lists it, with its T-number or null. */
+const booksSupplierSchema = StrictObject({
+  supplierId: supplierIdSchema,
+  displayName: textLimit(Type.String({ maxLength: 200 })),
+  invoiceRegistrationNumber: Type.Union([
+    Type.String({ pattern: "^T[0-9]{13}$" }),
+    Type.Null(),
+  ]),
+});
+export type BooksSupplier = Static<typeof booksSupplierSchema>;
+
+/** A lot of a supplier with no invoice cost, which a bill can pay for. */
+const booksBillLotSchema = StrictObject({
+  lotId: Type.String(),
+  lotCode: Type.String(),
+  itemName: Type.String(),
+  receivedAt: Type.String(),
+  receivedQuantity: Type.Number({ minimum: 0 }),
+  baseUnit: Type.String(),
+});
+export type BooksBillLot = Static<typeof booksBillLotSchema>;
+
+/** The suppliers of the shop, and the open lots of each, for the bill band. */
+const booksSupplierListSchema = StrictObject({
+  suppliers: Type.Array(
+    StrictObject({
+      ...booksSupplierSchema.properties,
+      /** The sub-account of the supplier under 買掛金. */
+      subAccountCode: ledgerCodeSchema,
+      lots: Type.Array(booksBillLotSchema),
+    }),
+  ),
+});
+export type BooksSupplierList = Static<typeof booksSupplierListSchema>;
+export const parseBooksSupplierList = recordParser(
+  booksSupplierListSchema,
+  "books.suppliers",
+);
 
 /**
  * "No receipt": an expense whose receipt is lost. The member gives the payee

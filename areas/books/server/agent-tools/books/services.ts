@@ -17,6 +17,11 @@ export type LedgerReadRequest =
   | Readonly<{ view: "source"; sourceKind: string; sourceId: string }>
   | Readonly<{ view: "drafts" }>
   | Readonly<{ view: "documents"; query: LedgerDocumentQuery }>
+  | Readonly<{
+      view: "open_items";
+      accountCode: string | null;
+      subAccountCode: string | null;
+    }>
   | Readonly<{ view: "pack"; month: string }>;
 
 export type LedgerEntryReverseRequest = Readonly<{

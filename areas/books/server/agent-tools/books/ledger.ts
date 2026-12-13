@@ -29,6 +29,7 @@ export const ledgerRead = defineBooksTool({
     "view source: the entries of one source (sourceKind and sourceId), such as a reversal and its replacement. " +
     "view drafts: the rows that wait for a person on the Books page, of every month, such as a receipt that a person added; a line may lack its account or its amount. A person fills them in and confirms them on the Books page: say what waits, and what to fill in. " +
     "view documents: the receipts and bills of the books, with the date, the amount and the counterparty of the entry that each one proves; search with from and to (YYYY-MM-DD), minAmount and maxAmount (yen), and part of counterparty, alone or together. mark copy means that the paper stays the original. " +
+    "view open_items: the lines that are not paid or cleared yet, with the amount that stays open; by default the suppliers' bills (買掛金, accounts_payable) with the sub-account of each supplier. Give accountCode for another account, such as other_payables, and subAccountCode for one supplier or card, such as supplier-<supplier id>; else null. " +
     "Amounts are yen, with tax. Answer where the person asks: Pantry itself holds an answer that would reach a person who may not read the books, until a person who may read them allows it.",
   input: Type.Object(
     {
@@ -40,6 +41,7 @@ export const ledgerRead = defineBooksTool({
         Type.Literal("source"),
         Type.Literal("drafts"),
         Type.Literal("documents"),
+        Type.Literal("open_items"),
       ]),
       month: Type.Union([
         textLimit(Type.String({ maxLength: 7 })),
@@ -49,6 +51,9 @@ export const ledgerRead = defineBooksTool({
         textLimit(Type.String({ maxLength: 64 })),
         Type.Null(),
       ]),
+      subAccountCode: Type.Optional(
+        Type.Union([textLimit(Type.String({ maxLength: 64 })), Type.Null()]),
+      ),
       sourceKind: Type.Union([
         textLimit(Type.String({ maxLength: 64 })),
         Type.Null(),
@@ -84,6 +89,19 @@ export const ledgerRead = defineBooksTool({
         return { view: "overview" };
       case "drafts":
         return { view: "drafts" };
+      case "open_items": {
+        const sub = input.subAccountCode ?? null;
+        for (const code of [input.accountCode, sub])
+          if (code !== null && !CODE.test(code))
+            throw new ProposalArgumentError(
+              "ledger_read view open_items needs accountCode and subAccountCode as codes of the chart, such as accounts_payable and supplier-flour-mill, or null.",
+            );
+        return {
+          view: "open_items",
+          accountCode: input.accountCode,
+          subAccountCode: sub,
+        };
+      }
       case "documents": {
         for (const date of [input.from, input.to])
           if (date !== null && !DATE.test(date))
@@ -267,7 +285,7 @@ export const ledgerDraftPropose = defineBooksTool({
   name: "ledger_draft_propose",
   description:
     'Put an expense of the shop in the books from the words of the person who asked, such as "I paid 1,200 for milk from the drawer". It posts nothing: the expense waits as a row on the Books page, and an admin or the owner checks it and confirms it. An operator, an admin or the owner may ask. ' +
-    "Give bookDate (YYYY-MM-DD, the day of the payment), memo (what it was for, in the person's words), counterparty (the shop or the person who was paid, or null), and paidBy: drawer for cash from the register drawer, card for the shop's card, me when the person who asked paid, or null when the person did not say. " +
+    "Give bookDate (YYYY-MM-DD, the day of the payment), memo (what it was for, in the person's words), counterparty (the shop or the person who was paid, or null), and paidBy: drawer for cash from the register drawer, card for the shop's card, me when the person who asked paid, on_account for a supplier's bill that the shop pays later (give supplierId, the id of the supplier that supplier_read gives), or null when the person did not say. " +
     "Give lines: one line for each kind of expense, with amount in yen with tax, accountCode from ledger_read view overview or null when you do not know it, and taxCategory or null for the account's own. The books add the line of who paid. " +
     "Ask the person for the amount when they did not give it; do not guess it. " +
     "When the person's current message carries the receipt as a photo or a PDF, read the date, the counterparty and the amounts from it, and give receiptFile: the place of the receipt among the files of the message, 1 for the first. The books keep the file with the row. Give receiptFile null when no file of the message is the receipt. One call is one receipt.",
@@ -280,8 +298,10 @@ export const ledgerDraftPropose = defineBooksTool({
         Type.Literal("drawer"),
         Type.Literal("card"),
         Type.Literal("me"),
+        Type.Literal("on_account"),
         Type.Null(),
       ]),
+      supplierId: Type.Optional(nullableText(256)),
       lines: Type.Array(
         Type.Object(
           {
@@ -316,7 +336,7 @@ export const ledgerDraftPropose = defineBooksTool({
       bookDate: input.bookDate,
       memo: input.memo.trim(),
       counterparty: input.counterparty?.trim() || null,
-      paidBy: input.paidBy,
+      payer: payerOf(input.paidBy, input.supplierId ?? null),
       lines: input.lines.map((line) => ({
         accountCode: code(line.accountCode),
         taxCategory: code(line.taxCategory),
@@ -457,3 +477,16 @@ export const booksMonthExport = defineBooksTool({
   handler: ({ readLedger }) =>
     readLedger === undefined ? undefined : (request) => readLedger(request),
 });
+
+/** Who paid, with the supplier of a bill on account. */
+function payerOf(
+  paidBy: "drawer" | "card" | "me" | "on_account" | null,
+  supplierId: string | null,
+): LedgerDraftProposeRequest["payer"] {
+  if (paidBy !== "on_account") return paidBy === null ? null : { paidBy };
+  if (supplierId === null || supplierId.trim() === "")
+    throw new ProposalArgumentError(
+      "A bill on account needs supplierId: the id of the supplier, as supplier_read gives it. Ask the person which supplier sent the bill.",
+    );
+  return { paidBy, supplierId: supplierId.trim() };
+}

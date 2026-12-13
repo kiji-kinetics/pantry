@@ -8,6 +8,7 @@ import {
   parseBooksMonthView,
   parseBooksPayoutsResult,
   parseBooksReceiptPostLimitRequest,
+  parseBooksSupplierList,
   parseBooksView,
   type BooksAccountLedgerView,
   type BooksArchiveRelease,
@@ -20,9 +21,10 @@ import {
   type BooksManualEntryRequest,
   type BooksMonthView,
   type BooksNoReceiptRequest,
-  type BooksPaidBy,
+  type BooksPayer,
   type BooksPayoutsResult,
   type BooksSetupRequest,
+  type BooksSupplierList,
   type BooksView,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
@@ -362,12 +364,13 @@ export async function addReceipt(
   organisationId: string,
   file: File,
   bookDate: string,
-  paidBy: BooksPaidBy | null,
+  payer: BooksPayer | null,
   idempotencyKey: string,
 ): Promise<LedgerDraft> {
   const form = new FormData();
   form.set("bookDate", bookDate);
-  if (paidBy !== null) form.set("paidBy", paidBy);
+  if (payer !== null) form.set("paidBy", payer.paidBy);
+  if (payer?.paidBy === "on_account") form.set("supplierId", payer.supplierId);
   form.set("file", file);
   return valid(
     parseBooksDraftView(
@@ -378,6 +381,19 @@ export async function addReceipt(
       ),
     ),
     "receipt",
+  );
+}
+
+/** The suppliers of the shop, each with its lots that a bill can pay for. */
+export async function readBillSuppliers(
+  organisationId: string,
+  signal: AbortSignal,
+): Promise<BooksSupplierList> {
+  return valid(
+    parseBooksSupplierList(
+      await controlRead(booksPath(organisationId, "suppliers"), signal),
+    ),
+    "suppliers",
   );
 }
 

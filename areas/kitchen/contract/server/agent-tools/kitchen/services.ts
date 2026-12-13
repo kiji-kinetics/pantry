@@ -218,6 +218,8 @@ export type SupplierToolRead = Readonly<{
     minimumOrderQuantity: string | null;
     minimumOrderUnit: string | null;
     purchasingNotes: string | null;
+    /** The qualified-invoice registration number, "T" and 13 digits. */
+    invoiceRegistrationNumber: string | null;
   }>[];
   /** More suppliers than this read returns. */
   more: boolean;
@@ -239,13 +241,27 @@ export type SupplierCreateField =
   | "purchasingNotes"
   | "inventoryItemIds";
 
-/** The fields of the Add supplier form. The name gives the supplier's id. */
+/**
+ * The fields of the Add supplier form. The name gives the supplier's id. The
+ * T-number is the one field that a call may leave out.
+ */
 export type SupplierCreateRequest = Readonly<
-  Record<SupplierCreateField, unknown>
+  Record<SupplierCreateField, unknown> & { invoiceRegistrationNumber?: unknown }
 >;
 
 type SupplierCreateTool = (
   request: SupplierCreateRequest,
+  operationId: string,
+) => Promise<PreparedEffect>;
+
+/** A supplier of supplier_read, and its T-number in any form, or null. */
+export type SupplierInvoiceRegistrationRequest = Readonly<{
+  supplierId: string;
+  invoiceRegistrationNumber: string | null;
+}>;
+
+type SupplierInvoiceRegistrationTool = (
+  request: SupplierInvoiceRegistrationRequest,
   operationId: string,
 ) => Promise<PreparedEffect>;
 
@@ -520,6 +536,7 @@ export type KitchenToolServices = {
   readonly pullCostsGoogleSheet: CostsGoogleSheetPullTool;
   readonly readSuppliers: SupplierReadTool;
   readonly createSupplier: SupplierCreateTool;
+  readonly setSupplierInvoiceRegistration: SupplierInvoiceRegistrationTool;
   readonly readRecipeWorkflow: RecipeWorkflowReadTool;
   readonly proposeRecipeWorkflow: RecipeWorkflowProposeTool;
   readonly readProductionPlan?: ProductionPlanReadTool;

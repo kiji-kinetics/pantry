@@ -11,37 +11,21 @@ import {
   readCurrentWorkflow,
   readWorkflowFindings,
 } from "../../bakery/workflow-revisions";
-import { supplierIdFromName } from "@kiji-kinetics/control-api";
-import { StaffPageRequestError } from "@kiji-kinetics/agent-tools/errors";
 import {
   RecipeWorkflowRequestError,
   type RecipeWorkflowReadRequest,
   type RecipeSaveRequest,
   type RecipeToolRead,
-  type SupplierCreateRequest,
-  type SupplierToolRead,
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
-import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
-import {
-  requireSessionExecution,
-  admittedSessionOperation,
-} from "@kiji-kinetics/agent/actors/session-execution-admission";
-import { createCommerceEntityPlaneClient } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import {
   recipeCollectionOf,
   saveRecipeDraft,
   type RecipeSaveResult,
 } from "../../recipe-commands";
 import { recipeSheetChanged } from "../../actors/recipe-sheet-rooms";
-import {
-  parseSupplierCreation,
-  registerSupplier,
-  type SupplierRegistrationError,
-} from "../../purchasing/supplier-creation";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import { CommerceReadRequestError } from "@kiji-kinetics/area-commerce-contract/server/read-errors";
-import type { CommerceToolReads } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 import { assertNever } from "@kiji-kinetics/std";
 import {
   untrustedDeviceText,
@@ -149,11 +133,6 @@ export function readRecipeWorkflowForEmbeddedHarness(
 }
 
 const RECIPE_LIBRARY_SCOPE = "recipe-library:shop";
-
-const SUPPLIER_DIRECTORY_SCOPE = "supplier-directory:shop";
-
-/** The Suppliers page shows this many, and so does the agent's read. */
-const SUPPLIER_READ_LIMIT = 100;
 
 export async function readRecipesForEmbeddedHarness(
   context: KitchenToolContext,
@@ -270,211 +249,6 @@ export async function saveRecipeForEmbeddedHarness(
   };
 }
 
-export async function readSuppliersForEmbeddedHarness(
-  context: KitchenToolContext,
-): Promise<SupplierToolRead> {
-  const { env, storage, execution, lease, assignment } = context;
-  const work = await context.commerce.prepareStaffPageWork(
-    env,
-    execution,
-    lease,
-    assignment,
-    "supplier_directory",
-    "supplier",
-  );
-  const query = context.commerce.supplierDirectoryQuery(SUPPLIER_READ_LIMIT);
-  if (!query.ok) {
-    throw new Error("supplier query invalid");
-  }
-  const read = await context.commerce.readNamedCommerceQuery({
-    organisationId: String(execution.scope.organisationId),
-    merchantId: work.prepared.merchantId,
-    grants: work.prepared.grants,
-    requestAuthority: lease.requestAuthority,
-    causationId: String(lease.turn.turnId),
-    query: query.value,
-    allowedSensitivity: "internal",
-    reader: work.prepared.reader,
-    now: work.prepared.now,
-  });
-  if (!read.ok) {
-    context.commerce.requestableReportRead(
-      "supplier_directory",
-      new CommerceReadRequestError(read.error),
-    );
-  }
-  const names = new Map<string, string>();
-  for (const entity of read.value.entities) {
-    names.set(String(entity.reference.entityId), entity.displayName);
-  }
-  const value: SupplierToolRead = {
-    suppliers: read.value.listEntries.map((entry) => {
-      const supplierId = String(entry.entityRef.entityId);
-      const text = supplierEntryText.bind(null, entry.attributeValues);
-      const days = entry.attributeValues.find(
-        (attribute) => attribute.attributeId === "lead_time_days",
-      )?.value;
-      return {
-        supplierId,
-        name: names.get(supplierId) ?? supplierId,
-        leadTimeDays: days?.kind === "integer" ? Number(days.value) : null,
-        contactName: text("contact_name"),
-        email: text("email"),
-        phone: text("phone"),
-        minimumOrderQuantity: supplierEntryDecimal(entry.attributeValues),
-        minimumOrderUnit: text("minimum_order_unit"),
-        purchasingNotes: text("purchasing_notes"),
-      };
-    }),
-    more: read.value.nextCursor !== null,
-  };
-  await context.commerce.admitCommerceReadObservation(
-    storage,
-    lease,
-    work.prepared,
-    value,
-    Number(read.value.merchantRevision),
-    "supplier",
-  );
-  return value;
-}
-
-type SupplierAttributes =
-  Awaited<
-    ReturnType<CommerceToolReads["readNamedCommerceQuery"]>
-  > extends infer Read
-    ? Read extends {
-        ok: true;
-        value: { listEntries: readonly (infer Entry)[] };
-      }
-      ? Entry extends { attributeValues: infer Attributes }
-        ? Attributes
-        : never
-      : never
-    : never;
-
-function supplierEntryText(
-  attributes: SupplierAttributes,
-  attributeId: string,
-): string | null {
-  const value = attributes.find(
-    (attribute) => attribute.attributeId === attributeId,
-  )?.value;
-  return value?.kind === "short_text" || value?.kind === "long_text"
-    ? String(value.value)
-    : null;
-}
-
-function supplierEntryDecimal(attributes: SupplierAttributes): string | null {
-  const value = attributes.find(
-    (attribute) => attribute.attributeId === "minimum_order_quantity",
-  )?.value;
-  if (value?.kind !== "decimal") {
-    return null;
-  }
-  return String(Number(value.value.unscaled) / 10 ** Number(value.value.scale));
-}
-
-export async function createSupplierForEmbeddedHarness(
-  context: KitchenToolContext,
-  request: SupplierCreateRequest,
-  operationId: string,
-): Promise<ToolEffect<StaffPageToolReceipt>> {
-  const { env, execution, lease, assignment } = context;
-  const supplierId =
-    typeof request.displayName === "string"
-      ? supplierIdFromName(request.displayName)
-      : null;
-  if (supplierId === null) {
-    throw new StaffPageRequestError(
-      "A supplier's name needs at least one Latin letter or digit, as on the Suppliers page. Nothing changed. Ask the person for a name that has one.",
-    );
-  }
-  const parsed = parseSupplierCreation({ ...request, supplierId });
-  if (!parsed.ok) {
-    throw new StaffPageRequestError(
-      `${parsed.error.detail ?? "The supplier fields are invalid"}. Nothing changed. Correct the fields, or ask the person.`,
-    );
-  }
-  const work = await context.commerce.prepareStaffPageWork(
-    env,
-    execution,
-    lease,
-    assignment,
-    "supplier_directory",
-    "supplier",
-  );
-  const sink = {
-    kind: "tool_effect" as const,
-    destinationAuthority: lease.requestAuthority,
-    capabilityId: CAPABILITY_KEYS.commerceSupplierCreate,
-    integrationAccountId: "platform",
-    resourceScope: SUPPLIER_DIRECTORY_SCOPE,
-    approvalSatisfied: false,
-  };
-  const client = createCommerceEntityPlaneClient(
-    env,
-    admittedSessionOperation(
-      execution,
-      lease,
-      env.COMMERCE.fetch.bind(env.COMMERCE),
-    ),
-    {
-      kind: "organisation",
-      organisationId: String(execution.scope.organisationId),
-      actor: String(work.member.personId),
-    },
-  );
-  if (client === null) {
-    throw new Error("supplier Commerce unavailable");
-  }
-  const integrationAccountId = parseIntegrationAccountId(
-    work.prepared.integrationAccountId,
-  );
-  if (!integrationAccountId.ok) {
-    throw new Error("supplier integration account invalid");
-  }
-  return {
-    kind: "staff_page",
-    work,
-    unavailable: "supplier information-flow authority unavailable",
-    effect: {
-      sink,
-      route: `/v1/control/organisations/${execution.scope.organisationId}/commerce/suppliers`,
-      operation: "commerce.supplier.create",
-      body: parsed.value,
-      operationId,
-      result: `The supplier ${parsed.value.displayName} is in the directory, with id ${supplierId}. Purchasing work opens for the items that it provides.`,
-      run: async (key) => {
-        const registered = await registerSupplier({
-          client,
-          db: execution.scope.database,
-          queue: env.EVENT_Q,
-          organisationId: execution.scope.organisationId,
-          merchantId: work.context.merchantId,
-          integrationAccountId: integrationAccountId.value,
-          principalId: work.member.userId,
-          idempotencyKey: key,
-          supplier: parsed.value,
-          now: Date.now(),
-        });
-        return registered.ok ? null : supplierRefusal(registered.error);
-      },
-      // Registration already refreshed the projection.
-      settled: () => Promise.resolve(),
-    },
-    content: {
-      member: work.member,
-      edit: {
-        draft: "Supplier",
-        capabilityId: CAPABILITY_KEYS.commerceSupplierCreate,
-        integrationAccountId: "platform",
-        resourceScope: SUPPLIER_DIRECTORY_SCOPE,
-      },
-    },
-  };
-}
-
 function recipeSaveRefusal(saved: RecipeSaveResult): string | null {
   if (saved.ok) {
     return null;
@@ -492,24 +266,5 @@ function recipeSaveRefusal(saved: RecipeSaveResult): string | null {
       return "The shop is too busy to take this save now. Try again in a moment.";
     default:
       return assertNever(saved);
-  }
-}
-
-function supplierRefusal(error: SupplierRegistrationError): string {
-  switch (error.code) {
-    case "invalid":
-      return `${error.detail ?? "The supplier fields are invalid"}. Nothing changed. Correct the fields, or ask the person.`;
-    case "purchasing_inactive":
-      return "Purchasing is not on in this shop, so it has no supplier directory. An admin turns it on with Activate purchasing on the Suppliers page. Nothing changed. Tell the person.";
-    case "command_rejected":
-      return `The shop refused this supplier (${error.detail ?? "refused"}). A supplier with this name may exist, or an item may not. Call supplier_read and recipe_read, and tell the person what you see. Do not retry with the same details.`;
-    case "unavailable":
-    case "email_operational_contact_sync_failed":
-    case "commerce_scope_mismatch":
-    case "commerce_projection_refresh_unavailable":
-      // The directory may hold the supplier. A repeat of this call finishes it.
-      throw new Error(`supplier registration: ${error.code}`);
-    default:
-      return assertNever(error);
   }
 }

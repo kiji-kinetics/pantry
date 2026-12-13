@@ -189,6 +189,19 @@ export const ENTITY_PLANE_MESSAGES = defineMessages({
       openRequests: "Open requests",
       ordering: "Ordering",
       company: "Company",
+      invoiceRegistrationNumber: "Invoice registration number",
+      invoiceRegistrationHint:
+        "T and 13 digits, from the supplier's invoice. Leave it empty to remove the number.",
+      invoiceRegistrationInvalid:
+        "Enter T and 13 digits, such as T1234567890123.",
+      editInvoiceRegistration: "Edit",
+      editInvoiceRegistrationLabel: "Edit the invoice registration number",
+      saveInvoiceRegistration: "Save",
+      savingInvoiceRegistration: "Saving…",
+      invoiceRegistrationSaved: "The invoice registration number is saved.",
+      invoiceRegistrationRemoved: "The invoice registration number is removed.",
+      invoiceRegistrationFailed:
+        "The invoice registration number could not be saved. Try again.",
     },
     purchasing: {
       setUp: "Set up purchasing",
@@ -429,6 +442,19 @@ export const ENTITY_PLANE_MESSAGES = defineMessages({
       openRequests: "未完了の発注依頼",
       ordering: "発注条件",
       company: "会社情報",
+      invoiceRegistrationNumber: "インボイス登録番号",
+      invoiceRegistrationHint:
+        "仕入れ先の請求書にある、Tと13桁の数字です。空欄にすると番号を削除します。",
+      invoiceRegistrationInvalid:
+        "T1234567890123 のように、Tと13桁の数字を入力してください。",
+      editInvoiceRegistration: "編集",
+      editInvoiceRegistrationLabel: "インボイス登録番号を編集",
+      saveInvoiceRegistration: "保存",
+      savingInvoiceRegistration: "保存中…",
+      invoiceRegistrationSaved: "インボイス登録番号を保存しました。",
+      invoiceRegistrationRemoved: "インボイス登録番号を削除しました。",
+      invoiceRegistrationFailed:
+        "インボイス登録番号を保存できませんでした。もう一度お試しください。",
     },
     purchasing: {
       setUp: "仕入れを設定",

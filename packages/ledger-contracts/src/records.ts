@@ -460,6 +460,12 @@ export const ledgerDocumentSchema = StrictObject({
   mark: literalUnion(LEDGER_DOCUMENT_MARKS),
   copyReasons: Type.Array(literalUnion(LEDGER_COPY_REASONS)),
   entryIds: Type.Array(Type.String()),
+  /**
+   * The document that this version replaces (a new scan, a copy with a part
+   * hidden), or null (migration step 6). One document has at most one
+   * replacement.
+   */
+  replacesDocumentId: Type.Union([Type.String(), Type.Null()]),
 });
 export type LedgerDocument = Static<typeof ledgerDocumentSchema>;
 export const parseLedgerDocument = recordParser(
@@ -547,6 +553,27 @@ export const parseLedgerErasure = recordParser(
   "ledger.erasure",
 );
 
+/** One line of an entry. */
+export const ledgerLineRefSchema = StrictObject({
+  entryId: textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+  lineNo: PositiveInteger,
+});
+
+/**
+ * One clearing link as the books store it (migration step 6): the line that
+ * clears, the line that it clears, the amount, the date and the actor.
+ */
+export const ledgerClearingSchema = StrictObject({
+  clearingId: Type.String(),
+  clearing: ledgerLineRefSchema,
+  cleared: ledgerLineRefSchema,
+  amount: PositiveInteger,
+  date: ledgerDateSchema,
+  requestKey: Type.String(),
+  actor: ledgerActorSchema,
+  linkedAt: Type.String(),
+});
+
 /** One link of an entry to a document, as the export gives it. */
 const ledgerExportLinkSchema = StrictObject({
   documentId: Type.String(),
@@ -564,6 +591,8 @@ const ledgerExportEntrySchema = StrictObject({
   requestKey: Type.Union([Type.String(), Type.Null()]),
   requestDigest: Type.String({ pattern: "^[0-9a-f]{64}$" }),
   links: Type.Array(ledgerExportLinkSchema),
+  /** The clearing links whose clearing line is a line of this entry (v4). */
+  clearings: Type.Array(ledgerClearingSchema),
 });
 
 const ledgerExportPeriodSchema = StrictObject({

@@ -11,6 +11,7 @@
 // column of an immutable table is `backfill`: it drops the triggers of that
 // table, runs one statement and makes them again, inside the transaction of
 // the step. No other code drops a trigger.
+import { LEDGER_CLEARING_TABLE } from "./clearing.ts";
 import { LEDGER_DRAFT_TABLE } from "./drafts.ts";
 import {
   dropImmutableTriggers,
@@ -78,6 +79,21 @@ CREATE INDEX ledger_entry_counterparty ON ledger_entry (counterparty, book_date)
 ALTER TABLE ledger_entry ADD COLUMN registration_number TEXT;
 ALTER TABLE ledger_draft ADD COLUMN registration_number TEXT;
 CREATE INDEX ledger_entry_registration ON ledger_entry (registration_number, book_date) WHERE registration_number IS NOT NULL;`);
+    },
+  },
+  {
+    // The open items (Plan 110, 1A point 1): the append-only links of a
+    // clearing line to the line that it clears. And the document versions:
+    // the document that a new file replaces, one replacement for each
+    // document. A nullable column needs no backfill.
+    version: 6,
+    name: "open_items",
+    run(sql) {
+      sql.exec(LEDGER_CLEARING_TABLE);
+      sql.exec(immutableTriggers("ledger_clearing"));
+      sql.exec(`
+ALTER TABLE ledger_document ADD COLUMN replaces_document_id TEXT;
+CREATE UNIQUE INDEX ledger_document_one_replacement ON ledger_document (replaces_document_id) WHERE replaces_document_id IS NOT NULL;`);
     },
   },
 ];

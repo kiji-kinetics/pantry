@@ -372,7 +372,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceSupplierCreate]: {
     label: capabilityText("Add suppliers"),
     description: capabilityText(
-      "Add a supplier to the supplier directory, as staff do on the Suppliers page. It gives no bank details and pays nothing. Only for a person who may do this on the page.",
+      "Add a supplier to the supplier directory, or set a supplier's invoice registration number (T-number), as staff do on the Suppliers page. It gives no bank details and pays nothing. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",

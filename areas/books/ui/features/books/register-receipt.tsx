@@ -1,11 +1,15 @@
 import React from "react";
-import type { BooksPaidBy } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import { Button, SideDrawer, useMutation } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 
 import { BOOKS_MESSAGES } from "./books-messages";
 import { failureText } from "./books-format";
-import { PaidByChoice, ReceiptPicker } from "./receipt-forms";
+import {
+  PAID_NOW,
+  PaidByChoice,
+  ReceiptPicker,
+  type PaidNow,
+} from "./receipt-forms";
 import { addReceipt } from "./requests";
 import "./books.css";
 
@@ -29,16 +33,16 @@ export function RegisterReceipt(
   const messages = useMessages(BOOKS_MESSAGES);
   const text = messages.register;
   const [open, setOpen] = React.useState(false);
-  const [paidBy, setPaidBy] = React.useState<BooksPaidBy>("drawer");
+  const [paidBy, setPaidBy] = React.useState<PaidNow>("drawer");
   /** True after the receipt went to the Books. */
   const [sent, setSent] = React.useState(false);
   const add = useMutation(
-    (change: Readonly<{ file: File; paidBy: BooksPaidBy }>, key: string) =>
+    (change: Readonly<{ file: File; paidBy: PaidNow }>, key: string) =>
       addReceipt(
         props.organisationId,
         change.file,
         today(),
-        change.paidBy,
+        { paidBy: change.paidBy },
         key,
       ),
   );
@@ -85,6 +89,7 @@ export function RegisterReceipt(
           ) : (
             <>
               <PaidByChoice
+                options={PAID_NOW}
                 value={paidBy}
                 disabled={busy}
                 onChange={setPaidBy}

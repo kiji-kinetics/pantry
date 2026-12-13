@@ -68,6 +68,12 @@ export const LEDGER_ROUTES = {
     path: "/documents/:documentId/file",
     access: "books:read",
   },
+  link_clearing: { method: "POST", path: "/clearings", access: "books:write" },
+  list_open_items: {
+    method: "GET",
+    path: "/open-items",
+    access: "books:read",
+  },
   create_draft: { method: "POST", path: "/drafts", access: "books:write" },
   list_drafts: { method: "GET", path: "/drafts", access: "books:read" },
   read_draft: {

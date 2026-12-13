@@ -16,6 +16,7 @@ import {
   type LedgerExportPage,
   type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
+import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 import {
@@ -30,6 +31,7 @@ const OTHER_BOOKS = "books_engine_other";
 const ERASE_BOOKS = "books_engine_erase";
 const JP_BOOKS = "books_engine_jp";
 const RULE_BOOKS = "books_engine_office_rule";
+const OPEN_BOOKS = "books_engine_open_items";
 
 let worker: LedgerTestWorker;
 
@@ -1238,6 +1240,354 @@ test("an erase refuses each request in its middle and leaves no file", async () 
     erasure: erased.ok ? erased.value : null,
     filesLeft: 0,
     afterErase: afterwards.ok ? null : afterwards.code,
+  });
+}, 60_000);
+
+test("the open items of 買掛金 follow the payments and their reversals, a document has one new version, and the export replays to the same digest", async () => {
+  const operator = client(worker.operatorToken);
+  await operator.provision(OPEN_BOOKS, {
+    appId: "pantry",
+    externalReference: "shop-open-items",
+  });
+  const app = client(
+    await ledgerAppInstallationToken(worker.operatorToken, {
+      appId: "pantry",
+      booksId: OPEN_BOOKS,
+      externalReference: "shop-open-items",
+    }),
+  );
+  // 10:00 on 20 January 2027 in Tokyo.
+  await testClock(OPEN_BOOKS, "2027-01-20T01:00:00.000Z");
+  const setUp = await app.setUp(OPEN_BOOKS, {
+    form: "company",
+    businessYearStartMonth: 4,
+    firstMonth: "2027-01",
+    currency: "JPY",
+    taxMethod: "standard",
+    pack: "jp",
+    opening: {
+      memo: "開始残高",
+      lines: [
+        { ...line("ordinary_deposits", "debit", 500_000) },
+        { ...line("capital_stock", "credit", 500_000) },
+      ],
+    },
+    actor: OWNER,
+  });
+  expect(setUp.ok ? "set_up" : setUp.code).toBe("set_up");
+  for (const [code, name] of [
+    ["supplier-mill", "製粉所"],
+    ["supplier-dairy", "乳業"],
+  ] as const) {
+    const added = await app.addSubAccount(OPEN_BOOKS, {
+      accountCode: "accounts_payable",
+      code,
+      nameJa: name,
+      nameEn: name,
+      role: "supplier",
+    });
+    expect(added.ok).toBe(true);
+  }
+  const payable = (
+    subAccountCode: string,
+    side: "debit" | "credit",
+    amount: number,
+  ): LedgerLineInput => ({
+    accountCode: "accounts_payable",
+    subAccountCode,
+    side,
+    amount,
+  });
+  const bill = async (id: string, sub: string, amount: number) => {
+    const posted = await app.post(OPEN_BOOKS, {
+      bookDate: "2027-01-10",
+      source: { kind: "bill", id },
+      memo: `Bill ${id}`,
+      counterparty: sub,
+      actor: OWNER,
+      lines: [
+        {
+          accountCode: "purchases",
+          side: "debit",
+          amount,
+          taxCategory: "purchase_8_reduced",
+          invoiceState: "qualified",
+        },
+        payable(sub, "credit", amount),
+      ],
+    });
+    if (!posted.ok) throw new Error(posted.code);
+    return posted.value.entryId;
+  };
+  const payment = async (id: string, sub: string, amount: number) => {
+    const posted = await app.post(OPEN_BOOKS, {
+      bookDate: "2027-01-15",
+      source: { kind: "payment", id },
+      memo: `Payment ${id}`,
+      actor: OWNER,
+      lines: [
+        payable(sub, "debit", amount),
+        line("ordinary_deposits", "credit", amount),
+      ],
+    });
+    if (!posted.ok) throw new Error(posted.code);
+    return posted.value.entryId;
+  };
+  const open = async (subAccountCode?: string, date?: string) => {
+    const listed = await app.listOpenItems(OPEN_BOOKS, {
+      accountCode: "accounts_payable",
+      ...(subAccountCode === undefined ? {} : { subAccountCode }),
+      ...(date === undefined ? {} : { date }),
+    });
+    if (!listed.ok) throw new Error(listed.code);
+    return listed.value.items.map((item) => ({
+      entryId: item.entryId,
+      side: item.side,
+      openAmount: item.openAmount,
+    }));
+  };
+  const millA = await bill("mill-a", "supplier-mill", 54_000);
+  const millB = await bill("mill-b", "supplier-mill", 21_600);
+  const millC = await bill("mill-c", "supplier-mill", 10_800);
+  const dairy = await bill("dairy-a", "supplier-dairy", 32_400);
+
+  // A part payment of the dairy's bill leaves the rest open.
+  const partPay = await payment("pay-dairy", "supplier-dairy", 20_000);
+  const part = await app.linkClearing(OPEN_BOOKS, {
+    requestKey: "link-dairy-part",
+    actor: OWNER,
+    links: [
+      {
+        clearing: { entryId: partPay, lineNo: 1 },
+        cleared: { entryId: dairy, lineNo: 2 },
+        amount: 20_000,
+      },
+    ],
+  });
+  expect(
+    part.ok ? part.value.links.map((each) => each.date) : part.code,
+  ).toEqual(["2027-01-15"]);
+  expect(await open("supplier-dairy")).toEqual([
+    { entryId: dairy, side: "credit", openAmount: 12_400 },
+  ]);
+  // A repeat of the call adds nothing; a different call under its key is refused.
+  const repeat = await app.linkClearing(OPEN_BOOKS, {
+    requestKey: "link-dairy-part",
+    actor: OWNER,
+    links: [
+      {
+        clearing: { entryId: partPay, lineNo: 1 },
+        cleared: { entryId: dairy, lineNo: 2 },
+        amount: 20_000,
+      },
+    ],
+  });
+  expect(repeat).toEqual(part);
+  const otherUnderKey = await app.linkClearing(OPEN_BOOKS, {
+    requestKey: "link-dairy-part",
+    actor: OWNER,
+    links: [
+      {
+        clearing: { entryId: partPay, lineNo: 1 },
+        cleared: { entryId: dairy, lineNo: 2 },
+        amount: 1_000,
+      },
+    ],
+  });
+  expect(otherUnderKey.ok ? "linked" : otherUnderKey.code).toBe(
+    "clearing_key_conflict",
+  );
+
+  // One payment of the mill's three bills: three links in one call.
+  const millPay = await payment("pay-mill", "supplier-mill", 86_400);
+  const three = await app.linkClearing(OPEN_BOOKS, {
+    requestKey: "link-mill-three",
+    actor: OWNER,
+    links: [millA, millB, millC].map((entryId, index) => ({
+      clearing: { entryId: millPay, lineNo: 1 },
+      cleared: { entryId, lineNo: 2 },
+      amount: [54_000, 21_600, 10_800][index]!,
+    })),
+  });
+  expect(three.ok ? three.value.links.length : three.code).toBe(3);
+  expect(await open("supplier-mill")).toEqual([]);
+
+  // Refusals: an over-link, two lines of different suppliers, one side, a
+  // line that does not exist.
+  const extraPay = await payment("pay-mill-extra", "supplier-mill", 5_000);
+  const overLink = await app.linkClearing(OPEN_BOOKS, {
+    requestKey: "link-over",
+    actor: OWNER,
+    links: [
+      {
+        clearing: { entryId: extraPay, lineNo: 1 },
+        cleared: { entryId: millC, lineNo: 2 },
+        amount: 1,
+      },
+    ],
+  });
+  const otherSupplier = await app.linkClearing(OPEN_BOOKS, {
+    requestKey: "link-other-supplier",
+    actor: OWNER,
+    links: [
+      {
+        clearing: { entryId: extraPay, lineNo: 1 },
+        cleared: { entryId: dairy, lineNo: 2 },
+        amount: 1_000,
+      },
+    ],
+  });
+  const oneSide = await app.linkClearing(OPEN_BOOKS, {
+    requestKey: "link-one-side",
+    actor: OWNER,
+    links: [
+      {
+        clearing: { entryId: millA, lineNo: 2 },
+        cleared: { entryId: millB, lineNo: 2 },
+        amount: 1_000,
+      },
+    ],
+  });
+  const noLine = await app.linkClearing(OPEN_BOOKS, {
+    requestKey: "link-no-line",
+    actor: OWNER,
+    links: [
+      {
+        clearing: { entryId: extraPay, lineNo: 9 },
+        cleared: { entryId: millC, lineNo: 2 },
+        amount: 1_000,
+      },
+    ],
+  });
+  const refusals = [overLink, otherSupplier, oneSide, noLine].map((each) =>
+    each.ok ? "linked" : each.code,
+  );
+  expect(refusals).toEqual([
+    "clearing_exceeds_line",
+    "clearing_lines_mismatch",
+    "clearing_lines_mismatch",
+    "clearing_line_not_found",
+  ]);
+
+  // The reversal of the mill's payment opens its three bills again; the
+  // reversed payment can no longer be linked. Before its date the
+  // payment had no link yet.
+  const reversed = await app.reverse(OPEN_BOOKS, millPay, {
+    requestKey: "reverse-pay-mill",
+    actor: OWNER,
+  });
+  expect(reversed.ok).toBe(true);
+  expect(await open("supplier-mill")).toEqual([
+    { entryId: millA, side: "credit", openAmount: 54_000 },
+    { entryId: millB, side: "credit", openAmount: 21_600 },
+    { entryId: millC, side: "credit", openAmount: 10_800 },
+    { entryId: extraPay, side: "debit", openAmount: 5_000 },
+  ]);
+  const toReversed = await app.linkClearing(OPEN_BOOKS, {
+    requestKey: "link-to-reversed",
+    actor: OWNER,
+    links: [
+      {
+        clearing: { entryId: millPay, lineNo: 1 },
+        cleared: { entryId: millA, lineNo: 2 },
+        amount: 1_000,
+      },
+    ],
+  });
+  expect(toReversed.ok ? "linked" : toReversed.code).toBe(
+    "clearing_entry_not_live",
+  );
+  // The extra payment now clears part of a bill that the reversal opened.
+  const relink = await app.linkClearing(OPEN_BOOKS, {
+    requestKey: "link-extra",
+    actor: OWNER,
+    links: [
+      {
+        clearing: { entryId: extraPay, lineNo: 1 },
+        cleared: { entryId: millC, lineNo: 2 },
+        amount: 5_000,
+      },
+    ],
+  });
+  expect(relink.ok).toBe(true);
+  const allOpen = await open();
+  expect(allOpen).toEqual([
+    { entryId: millA, side: "credit", openAmount: 54_000 },
+    { entryId: millB, side: "credit", openAmount: 21_600 },
+    { entryId: millC, side: "credit", openAmount: 5_800 },
+    { entryId: dairy, side: "credit", openAmount: 12_400 },
+  ]);
+  expect(await open(undefined, "2027-01-12")).toEqual([
+    { entryId: millA, side: "credit", openAmount: 54_000 },
+    { entryId: millB, side: "credit", openAmount: 21_600 },
+    { entryId: millC, side: "credit", openAmount: 10_800 },
+    { entryId: dairy, side: "credit", openAmount: 32_400 },
+  ]);
+
+  // Document versions: a new scan replaces a bill's file one time.
+  const file = (text: string, replacesDocumentId?: string) =>
+    app.addDocument(OPEN_BOOKS, {
+      kind: "bill",
+      fileName: "mill-a.pdf",
+      contentType: "application/pdf",
+      actor: OWNER,
+      bytes: new TextEncoder().encode(text),
+      ...(replacesDocumentId === undefined ? {} : { replacesDocumentId }),
+    });
+  const first = await file("the mill's bill");
+  if (!first.ok) throw new Error(first.code);
+  const second = await file(
+    "the mill's bill, scanned again",
+    first.value.documentId,
+  );
+  expect(second.ok ? second.value.replacesDocumentId : second.code).toBe(
+    first.value.documentId,
+  );
+  const third = await file("a third scan", first.value.documentId);
+  expect(third.ok ? "added" : third.code).toBe("document_already_replaced");
+  const unknown = await file("a scan of nothing", "doc_missing");
+  expect(unknown.ok ? "added" : unknown.code).toBe("document_not_found");
+  // The refused versions left no file in R2.
+  expect(await worker.files(`books/${OPEN_BOOKS}/`)).toHaveLength(2);
+
+  // The export carries the links and the version, and a replay of its pages
+  // with the rule of the spec gives its digest.
+  const pages = await exportAll(app, OPEN_BOOKS);
+  const end = pages.at(-1)?.end;
+  const entries = pages.flatMap((page) => page.entries);
+  const documents = pages.flatMap((page) => page.documents);
+  expect(
+    entries.find((entry) => entry.entryId === millPay)?.clearings,
+  ).toHaveLength(3);
+  expect(
+    documents.find(
+      (each) => second.ok && each.documentId === second.value.documentId,
+    )?.replacesDocumentId,
+  ).toBe(first.value.documentId);
+  let chain = await sha256Hex(
+    `ledger.export.v4\n${canonicalJson(pages[0]!.head)}`,
+  );
+  for (const each of [...entries, ...documents])
+    chain = await sha256Hex(`${chain}\n${canonicalJson(each)}`);
+  expect(chain).toBe(end?.digest);
+  expect((await exportAll(app, OPEN_BOOKS)).at(-1)?.end).toEqual(end);
+
+  writeArtifact("plan-110/ledger-open-items.json", {
+    status: "passed",
+    partPayment: { paid: 20_000, open: 12_400 },
+    threeBills: three.ok ? three.value.links : null,
+    refusals: {
+      overLink: refusals[0],
+      otherSupplier: refusals[1],
+      oneSide: refusals[2],
+      noLine: refusals[3],
+      reversedEntry: toReversed.ok ? null : toReversed.code,
+      keyConflict: otherUnderKey.ok ? null : otherUnderKey.code,
+      secondReplacement: third.ok ? null : third.code,
+    },
+    openAfterReversal: allOpen,
+    export: { entries: entries.length, documents: documents.length, end },
+    replayedDigest: chain,
   });
 }, 60_000);
 

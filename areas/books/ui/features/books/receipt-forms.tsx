@@ -2,19 +2,23 @@ import React from "react";
 import { FileUp } from "lucide-react";
 import {
   BOOKS_RECEIPT_CONTENT_TYPES,
+  type BooksBillLots,
   type BooksNoReceiptRequest,
   type BooksPaidBy,
+  type BooksSupplierList,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   Button,
   DateField,
   SegmentedChoice,
   SelectField,
+  useLatestRead,
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 
 import { BOOKS_MESSAGES } from "./books-messages";
 import { accountLabel, money, type SetUpBooks } from "./books-format";
+import { readBillSuppliers } from "./requests";
 
 /*
  * The forms of a receipt (Plan 110, phase 5): who paid, the file of a receipt
@@ -23,12 +27,20 @@ import { accountLabel, money, type SetUpBooks } from "./books-format";
  * credit line of the entry; the server keeps the accounts.
  */
 
-/** Who paid: from the drawer, with a card of the shop, or the person. */
-export function PaidByChoice(
+/** Who paid for an expense with no bill: the drawer, a card or the person. */
+export const PAID_NOW = ["drawer", "card", "me"] as const;
+export type PaidNow = (typeof PAID_NOW)[number];
+
+/**
+ * Who paid: from the drawer, with a card of the shop, or the person; or, in
+ * the band of the Books page, a supplier's bill that the shop pays later.
+ */
+export function PaidByChoice<Value extends BooksPaidBy>(
   props: Readonly<{
-    value: BooksPaidBy | null;
+    options: readonly Value[];
+    value: Value | null;
     disabled: boolean;
-    onChange: (value: BooksPaidBy) => void;
+    onChange: (value: Value) => void;
   }>,
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).receipt;
@@ -37,11 +49,10 @@ export function PaidByChoice(
       <span className="books-field-label">{text.whoPaid}</span>
       <SegmentedChoice
         label={text.whoPaid}
-        options={[
-          { value: "drawer", label: text.paidBy.drawer },
-          { value: "card", label: text.paidBy.card },
-          { value: "me", label: text.paidBy.me },
-        ]}
+        options={props.options.map((value) => ({
+          value,
+          label: text.paidBy[value],
+        }))}
         value={props.value}
         disabled={props.disabled}
         onChange={props.onChange}
@@ -176,7 +187,7 @@ export function NoReceiptForm(
       expenses[0]?.value ??
       "",
   );
-  const [paidBy, setPaidBy] = React.useState<BooksPaidBy>("drawer");
+  const [paidBy, setPaidBy] = React.useState<PaidNow>("drawer");
   const yen = amountOf(amount);
   const ready =
     bookDate !== "" &&
@@ -252,7 +263,12 @@ export function NoReceiptForm(
           onChange={(value) => setAccountCode(value ?? accountCode)}
         />
       </div>
-      <PaidByChoice value={paidBy} disabled={props.busy} onChange={setPaidBy} />
+      <PaidByChoice
+        options={PAID_NOW}
+        value={paidBy}
+        disabled={props.busy}
+        onChange={setPaidBy}
+      />
       <div className="books-band-actions">
         <Button type="submit" variant="primary" disabled={!ready || props.busy}>
           {props.busy ? text.posting : text.post}
@@ -268,4 +284,108 @@ export function NoReceiptForm(
       </div>
     </form>
   );
+}
+
+/** The supplier of a bill on account, from the Supplier Directory. */
+export function SupplierChoice(
+  props: Readonly<{
+    suppliers: BooksSupplierList["suppliers"] | null;
+    value: string | null;
+    disabled: boolean;
+    onChange: (supplierId: string) => void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).receipt;
+  if (props.suppliers !== null && props.suppliers.length === 0)
+    return <p className="books-muted">{text.supplierNone}</p>;
+  return (
+    <SelectField
+      className="books-labelled"
+      label={text.supplier}
+      items={(props.suppliers ?? []).map((supplier) => ({
+        value: supplier.supplierId,
+        label:
+          supplier.invoiceRegistrationNumber === null
+            ? supplier.displayName
+            : `${supplier.displayName} (${supplier.invoiceRegistrationNumber})`,
+      }))}
+      value={props.value ?? ""}
+      onChange={(value) => {
+        if (value !== null && value !== "") props.onChange(value);
+      }}
+    />
+  );
+}
+
+/**
+ * The lots of a bill's supplier with no invoice cost: the person gives each
+ * lot that the bill pays for its part of the bill, and the confirm writes
+ * the lot's invoice cost in Kitchen.
+ */
+export function BillLotsChoice(
+  props: Readonly<{
+    lots: BooksSupplierList["suppliers"][number]["lots"];
+    parts: Readonly<Record<string, string>>;
+    disabled: boolean;
+    onChange: (lotId: string, part: string) => void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).receipt;
+  if (props.lots.length === 0) return null;
+  return (
+    <fieldset className="books-bill-lots">
+      <legend className="books-field-label">{text.lots}</legend>
+      <p className="books-muted">{text.lotsNote}</p>
+      {props.lots.map((lot) => {
+        const name = `${lot.itemName} · ${lot.lotCode}`;
+        return (
+          <label key={lot.lotId} className="books-labelled">
+            <span className="books-field-label">{name}</span>
+            <input
+              className="books-field books-amount-input"
+              value={props.parts[lot.lotId] ?? ""}
+              inputMode="numeric"
+              placeholder="¥"
+              aria-label={text.lotPart(name)}
+              disabled={props.disabled}
+              onChange={(event) =>
+                props.onChange(lot.lotId, event.target.value)
+              }
+            />
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+/** The lots with a part of the bill, as the confirm sends them; else null. */
+export function billLotsOf(
+  parts: Readonly<Record<string, string>>,
+): BooksBillLots | undefined {
+  const lots = Object.entries(parts).flatMap(([lotId, part]) => {
+    const yen = amountOf(part);
+    return yen === null ? [] : [{ lotId, invoiceTotalMinor: yen }];
+  });
+  return lots.length === 0 ? undefined : (lots as BooksBillLots);
+}
+
+/**
+ * The suppliers of the shop with their open lots, read only while the band
+ * needs them: the read goes to the stock of the shop.
+ */
+export function useBillSuppliers(
+  organisationId: string,
+  enabled: boolean,
+): BooksSupplierList["suppliers"] | null {
+  const suppliers = useLatestRead(
+    React.useCallback(
+      async (signal: AbortSignal) =>
+        enabled
+          ? (await readBillSuppliers(organisationId, signal)).suppliers
+          : null,
+      [organisationId, enabled],
+    ),
+  );
+  return suppliers.read.kind === "ready" ? suppliers.read.value : null;
 }

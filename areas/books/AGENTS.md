@@ -32,6 +32,11 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   instructions, its answer, the fill of the row and the rule of D4 that posts it, under the
   limit that `books_binding` keeps; see "The checks of a read" below) and
   `server/ledger-scope.ts` (the client of the books, the refusals and `ensureSubAccount`).
+  `server/bills.ts` keeps the suppliers' bills on account (phase 3): 買掛金 of
+  `supplier-<id>`, the bill with no file, the lots through the port `booksBillLots`
+  (Kitchen's `writeBillLotCosts`), the suppliers through the port `booksSuppliers`, and
+  the open items. `server/invoice-state.ts` is the one rule of the invoice state of a
+  purchase, with the dates of the pack.
   `server/office-rule.ts` keeps the office rule (事務処理規程) as a text document of the
   kind `office_rule`; `contract/ui/office-rule.ts` writes its text for the server and the
   drawer of the Documents sheet, so both show the same words.

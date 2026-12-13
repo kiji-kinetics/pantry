@@ -94,6 +94,17 @@ export {
   type LedgerDocumentQuery,
 } from "./requests.ts";
 export {
+  type LinkLedgerClearing,
+  parseLinkLedgerClearing,
+  type LedgerClearing,
+  type LedgerClearingResult,
+  parseLedgerClearingResult,
+  type LedgerOpenItemQuery,
+  type LedgerOpenItem,
+  type LedgerOpenItemList,
+  parseLedgerOpenItemList,
+} from "./clearing.ts";
+export {
   LEDGER_ERROR_STATUS,
   type LedgerErrorCode,
   isLedgerErrorCode,

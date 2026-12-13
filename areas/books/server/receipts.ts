@@ -2,8 +2,9 @@
 // the rows that wait, "No receipt" and the search of the documents. A
 // receipt's file is the source of its row, and a confirm carries the version
 // of the row that the page showed. Who paid names the credit line: the
-// drawer clears 仮払金 of the day close, a card of the shop credits 未払金, and
-// a member credits 未払金 of that person, or 役員借入金 or 事業主借 for the owner.
+// drawer clears 仮払金 of the day close, a card of the shop credits 未払金, a
+// member credits 未払金 of that person, or 役員借入金 or 事業主借 for the owner,
+// and a supplier's bill on account credits 買掛金 of the supplier (bills.ts).
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import type {
   LedgerActor,
@@ -14,13 +15,23 @@ import type {
   LedgerDraft,
   LedgerEntry,
 } from "@kiji-kinetics/ledger-contracts";
-import {
-  BOOKS_SMALL_AMOUNT_LIMIT,
-  type BooksDraftConfirmRequest,
-  type BooksDraftDismissRequest,
-  type BooksNoReceiptRequest,
-  type BooksPaidBy,
+import type {
+  BooksDraftConfirmRequest,
+  BooksDraftDismissRequest,
+  BooksNoReceiptRequest,
+  BooksPayer,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import type { Env } from "@kiji-kinetics/kernel/env";
+
+import { booksBillSubAccount } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import {
+  readBillSupplier,
+  supplierOfBill,
+  supplierPayable,
+  withBillInvoiceStates,
+  writeBillLots,
+} from "./bills";
+import { purchaseInvoiceState } from "./invoice-state";
 
 import {
   NOT_SET_UP,
@@ -29,6 +40,7 @@ import {
   failure,
   fromLedger,
   personActor,
+  subAccountCodeOf,
   type BooksResult,
   type BooksScope,
 } from "./ledger-scope";
@@ -44,6 +56,13 @@ export type BooksMember = Readonly<{
 
 type SetUpState = Extract<LedgerBooksState, { state: "set_up" }>;
 type PayerLine = Readonly<{ accountCode: string; subAccountCode?: string }>;
+
+/** The credit line of who paid, and the supplier of a bill on account. */
+type PayerCredit = Readonly<{
+  line: PayerLine;
+  counterparty?: string;
+  registrationNumber?: string;
+}>;
 
 /** The file of a receipt: a photo or a PDF, at most 10 MB. */
 export type BooksReceiptFile = Readonly<{
@@ -76,15 +95,17 @@ export async function addReceipt(
   input: Readonly<{
     member: BooksMember;
     bookDate: string;
-    paidBy: BooksPaidBy | null;
+    payer: BooksPayer | null;
     file: BooksReceiptFile;
+    /** The bindings that the read of a supplier needs (bills.ts). */
+    env: Env;
   }>,
 ): Promise<BooksResult<LedgerDraft>> {
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
   const { ledger, booksId } = bound.value;
   const actor = personActor(input.member.userId);
-  const credit = await creditOf(ledger, booksId, input.paidBy, input.member);
+  const credit = await creditOf(scope, ledger, booksId, input);
   if (!credit.ok) return credit;
   const document = await keepReceiptFile(ledger, booksId, input.file, actor);
   if (!document.ok) return document;
@@ -93,7 +114,11 @@ export async function addReceipt(
     bookDate: input.bookDate,
     source: { kind: "receipt", id: documentId },
     memo: "",
-    lines: [{ side: "debit" }, { side: "credit", ...credit.value }],
+    ...supplierFacts(credit.value),
+    lines: [
+      { side: "debit" },
+      { side: "credit", ...(credit.value?.line ?? {}) },
+    ],
     documentIds: [documentId],
     actor,
   });
@@ -168,7 +193,7 @@ export type BooksMessageDraft = Readonly<{
   memo: string;
   /** The shop or the person paid. */
   counterparty: string | null;
-  paidBy: BooksPaidBy | null;
+  payer: BooksPayer | null;
   /** One line for each expense account; the confirm fills a missing account. */
   lines: readonly Readonly<{
     accountCode: string | null;
@@ -194,6 +219,7 @@ export async function stageMessageDraft(
     sourceId: string;
     draft: BooksMessageDraft;
     file: BooksReceiptFile | null;
+    env: Env;
   }>,
 ): Promise<BooksResult<Readonly<{ draftId: string | null }>>> {
   const bound = await boundLedger(scope);
@@ -201,8 +227,14 @@ export async function stageMessageDraft(
   const { ledger, booksId } = bound.value;
   const { draft } = input;
   const actor = { kind: "agent" as const, id: input.member.userId };
-  const credit = await creditOf(ledger, booksId, draft.paidBy, input.member);
+  const credit = await creditOf(scope, ledger, booksId, {
+    payer: draft.payer,
+    member: input.member,
+    env: input.env,
+  });
   if (!credit.ok) return credit;
+  // A bill on account names its supplier, not the shop that Sous Chef heard.
+  const supplier = supplierFacts(credit.value);
   const document =
     input.file === null
       ? null
@@ -219,6 +251,7 @@ export async function stageMessageDraft(
     ...(draft.counterparty === null
       ? {}
       : { counterparty: draft.counterparty }),
+    ...supplier,
     lines: [
       ...draft.lines.map((line) => ({
         side: "debit" as const,
@@ -229,7 +262,7 @@ export async function stageMessageDraft(
       {
         side: "credit" as const,
         amount: draft.lines.reduce((sum, line) => sum + line.amount, 0),
-        ...credit.value,
+        ...(credit.value?.line ?? {}),
       },
     ],
     ...(document === null ? {} : { documentIds: [document.value] }),
@@ -257,7 +290,10 @@ export async function stageMessageDraft(
 
 /**
  * Posts a waiting row as the member confirms it. The engine refuses a row
- * that changed since the page showed it (`decision_stale`).
+ * that changed since the page showed it (`decision_stale`). A supplier's
+ * bill gets the invoice state of each purchase line on its date, and then
+ * writes the invoice cost of the lots that the person named; a repeat of
+ * the same confirm finishes the lots of a confirm that stopped there.
  */
 export async function confirmBooksDraft(
   scope: BooksScope,
@@ -265,16 +301,56 @@ export async function confirmBooksDraft(
     userId: string;
     draftId: string;
     request: BooksDraftConfirmRequest;
+    env: Env;
   }>,
 ): Promise<BooksResult<LedgerDraft>> {
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
-  return fromLedger(
-    await bound.value.ledger.confirmDraft(bound.value.booksId, input.draftId, {
-      ...input.request,
-      actor: personActor(input.userId),
+  const { ledger, booksId } = bound.value;
+  const { lots, ...request } = input.request;
+  const actor = personActor(input.userId);
+  if (booksBillSubAccount(request.lines) === null)
+    return lots === undefined
+      ? fromLedger(
+          await ledger.confirmDraft(booksId, input.draftId, {
+            ...request,
+            actor,
+          }),
+        )
+      : { ok: false, error: { code: "books_request_invalid", status: 422 } };
+  const [draft, state] = await Promise.all([
+    ledger.readDraft(booksId, input.draftId),
+    setUpState(ledger, booksId),
+  ]);
+  if (!draft.ok) return fromLedger(draft);
+  if (!state.ok) return state;
+  const confirmed = fromLedger(
+    await ledger.confirmDraft(booksId, input.draftId, {
+      ...request,
+      lines: withBillInvoiceStates(state.value, {
+        bookDate: request.bookDate,
+        registrationNumber: draft.value.registrationNumber,
+        lines: request.lines,
+      }),
+      actor,
     }),
   );
+  if (!confirmed.ok || lots === undefined) return confirmed;
+  const reach = {
+    env: input.env,
+    db: scope.db,
+    organisationId: scope.organisationId,
+  };
+  const supplier = await supplierOfBill(reach, draft.value);
+  if (!supplier.ok) return supplier;
+  const written = await writeBillLots(reach, {
+    userId: input.userId,
+    supplierId: supplier.value.supplierId,
+    currency: state.value.books.currency,
+    entryId: confirmed.value.entryId!,
+    lots,
+  });
+  return written.ok ? confirmed : written;
 }
 
 /** Sets a waiting row aside for a member. Its file stays in the books. */
@@ -349,17 +425,66 @@ async function keepReceiptFile(
     : { ok: false, error: failure(document) };
 }
 
-/** The credit line of who paid, or null when the member did not say. */
+/**
+ * The credit line of who paid, or null when the member did not say. A bill
+ * on account also gives the supplier's name and T-number for the row.
+ */
 async function creditOf(
+  scope: BooksScope,
   ledger: LedgerClient,
   booksId: string,
-  paidBy: BooksPaidBy | null,
-  member: BooksMember,
-): Promise<BooksResult<PayerLine | null>> {
-  if (paidBy === null) return { ok: true, value: null };
+  input: Readonly<{ payer: BooksPayer | null; member: BooksMember; env: Env }>,
+): Promise<BooksResult<PayerCredit | null>> {
+  const { payer } = input;
+  if (payer === null) return { ok: true, value: null };
   const state = await setUpState(ledger, booksId);
   if (!state.ok) return state;
-  return payerLine(ledger, booksId, state.value, paidBy, member);
+  if (payer.paidBy !== "on_account") {
+    const line = await payerLine(
+      ledger,
+      booksId,
+      state.value,
+      payer.paidBy,
+      input.member,
+    );
+    return line.ok ? { ok: true, value: { line: line.value } } : line;
+  }
+  const supplier = await readBillSupplier(
+    { env: input.env, db: scope.db, organisationId: scope.organisationId },
+    payer.supplierId,
+  );
+  if (!supplier.ok) return supplier;
+  const payable = await supplierPayable(
+    ledger,
+    booksId,
+    state.value,
+    supplier.value,
+  );
+  if (!payable.ok) return payable;
+  return {
+    ok: true,
+    value: {
+      line: payable.value.line,
+      counterparty: payable.value.counterparty,
+      ...(payable.value.registrationNumber === null
+        ? {}
+        : { registrationNumber: payable.value.registrationNumber }),
+    },
+  };
+}
+
+/** The counterparty and the T-number of a bill's supplier, for its row. */
+function supplierFacts(
+  credit: PayerCredit | null,
+): Readonly<{ counterparty?: string; registrationNumber?: string }> {
+  return {
+    ...(credit?.counterparty === undefined
+      ? {}
+      : { counterparty: credit.counterparty }),
+    ...(credit?.registrationNumber === undefined
+      ? {}
+      : { registrationNumber: credit.registrationNumber }),
+  };
 }
 
 /** The state of books that are set up, or `books_not_set_up`. */
@@ -382,7 +507,7 @@ async function payerLine(
   ledger: LedgerClient,
   booksId: string,
   state: SetUpState,
-  paidBy: BooksPaidBy,
+  paidBy: Exclude<BooksPayer["paidBy"], "on_account">,
   member: BooksMember,
 ): Promise<BooksResult<PayerLine>> {
   const account = (code: string) =>
@@ -409,7 +534,7 @@ async function payerLine(
           : { accountCode: payables.code },
     };
   }
-  const code = memberSubAccountCode(member.userId);
+  const code = subAccountCodeOf("member", member.userId);
   const name = member.name.trim().slice(0, 80) || "Member";
   const added = await ensureSubAccount(ledger, booksId, payables, {
     code,
@@ -422,14 +547,6 @@ async function payerLine(
     ok: true,
     value: { accountCode: payables.code, subAccountCode: code },
   };
-}
-
-/** The code of a member's sub-account: one for each member, for good. */
-function memberSubAccountCode(userId: string): string {
-  return `member-${userId.toLowerCase().replace(/[^a-z0-9_.-]/gu, "-")}`.slice(
-    0,
-    64,
-  );
 }
 
 /**
@@ -446,9 +563,10 @@ function noReceiptInvoiceState(
   const code = request.taxCategory ?? account?.defaultTaxCategory;
   const category = state.taxCategories.find((each) => each.code === code);
   if (category?.group !== "purchase") return null;
-  const invoiceState =
-    request.amount < BOOKS_SMALL_AMOUNT_LIMIT ? "small_amount" : "no_credit";
-  return state.invoiceStates.some((each) => each.code === invoiceState)
-    ? invoiceState
-    : null;
+  return purchaseInvoiceState(state.invoiceStates, {
+    bookDate: request.bookDate,
+    total: request.amount,
+    registrationNumber: null,
+    hasPaper: false,
+  });
 }

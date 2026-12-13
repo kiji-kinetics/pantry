@@ -261,15 +261,52 @@ export async function postManualEntry(
 ): Promise<BooksResult<LedgerEntry>> {
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
-  return fromLedger(
-    await bound.value.ledger.post(bound.value.booksId, {
-      bookDate: input.request.bookDate,
+  const { ledger, booksId } = bound.value;
+  const actor = personActor(input.userId);
+  const { clears, ...request } = input.request;
+  const posted = fromLedger(
+    await ledger.post(booksId, {
+      bookDate: request.bookDate,
       source: { kind: "manual", id: input.requestKey },
-      memo: input.request.memo,
-      actor: personActor(input.userId),
-      lines: input.request.lines,
+      memo: request.memo,
+      actor,
+      lines: request.lines,
     }),
   );
+  if (!posted.ok || clears === undefined) return posted;
+  // Each cleared line pairs with the line of the payment on its account and
+  // sub-account, on the other side. A repeat posts and links nothing new.
+  const links = [];
+  for (const clear of clears) {
+    const target = await ledger.readEntry(booksId, clear.entryId);
+    if (!target.ok) return fromLedger(target);
+    const cleared = target.value.lines.find(
+      (line) => line.lineNo === clear.lineNo,
+    );
+    const clearing = posted.value.lines.find(
+      (line) =>
+        cleared !== undefined &&
+        line.accountCode === cleared.accountCode &&
+        line.subAccountCode === cleared.subAccountCode &&
+        line.side !== cleared.side,
+    );
+    if (cleared === undefined || clearing === undefined)
+      return {
+        ok: false,
+        error: { code: "books_clearing_line_missing", status: 422 },
+      };
+    links.push({
+      clearing: { entryId: posted.value.entryId, lineNo: clearing.lineNo },
+      cleared: { entryId: clear.entryId, lineNo: clear.lineNo },
+      amount: clear.amount,
+    });
+  }
+  const linked = await ledger.linkClearing(booksId, {
+    requestKey: `entry:${input.requestKey}`,
+    actor,
+    links,
+  });
+  return linked.ok ? posted : fromLedger(linked);
 }
 
 /**
