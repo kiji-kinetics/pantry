@@ -57,6 +57,9 @@ export const CONFIGURATION_MESSAGES = defineMessages({
         "The shop has no saved hours yet. Set the week on the Hours & roster page first.",
       entryAlreadyReversed:
         "This entry was reversed after this card was written. Nothing changed. See it on the Books page.",
+      shopDayChanged:
+        "A sale or a refund came in after this card was written. Nothing closed. Ask the agent to read the day again, and count again.",
+      dayAlreadyClosed: "The shop closed this day already. Nothing changed.",
       failed: "Pantry could not make this change. Nothing changed. Try again.",
     },
   },
@@ -102,6 +105,10 @@ export const CONFIGURATION_MESSAGES = defineMessages({
         "お店の営業時間がまだ保存されていません。先に「営業時間とシフト」ページで1週間の時間を設定してください。",
       entryAlreadyReversed:
         "このカードを作った後に、この仕訳は取り消されました。何も変わっていません。帳簿ページで確認してください。",
+      shopDayChanged:
+        "このカードを作った後に売上か返金が入りました。閉店処理はしていません。エージェントにもう一度この日を読み込むよう頼み、もう一度数えてください。",
+      dayAlreadyClosed:
+        "この日はすでに閉店処理済みです。何も変わっていません。",
       failed:
         "Pantry はこの変更を行えませんでした。何も変わっていません。もう一度お試しください。",
     },
@@ -152,6 +159,21 @@ async function configurationDraftMutation(
 }
 
 function configurationRefusalText(code: unknown): string {
+  return (
+    knownRefusalText(code) ??
+    CONFIGURATION_MESSAGES[portalLanguage()].refusal.failed
+  );
+}
+
+/**
+ * The reason of a card that settled with a refusal, or null for a code with
+ * no sentence of its own: the card then shows only "Not changed".
+ */
+export function settledRefusalText(code: string | null): string | null {
+  return knownRefusalText(code);
+}
+
+function knownRefusalText(code: unknown): string | null {
   const text = CONFIGURATION_MESSAGES[portalLanguage()].refusal;
   switch (code) {
     case "operator_draft_expired":
@@ -181,7 +203,11 @@ function configurationRefusalText(code: unknown): string {
       return text.shopHoursNotSet;
     case "ledger_entry_already_reversed":
       return text.entryAlreadyReversed;
+    case "shop_day_changed":
+      return text.shopDayChanged;
+    case "day_already_closed":
+      return text.dayAlreadyClosed;
     default:
-      return text.failed;
+      return null;
   }
 }

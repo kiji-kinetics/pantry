@@ -1,7 +1,8 @@
 import React from "react";
-import type {
-  BakeBoard,
-  ShopDayView,
+import {
+  expectedCountMinor,
+  type BakeBoard,
+  type ShopDayView,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
   Button,
@@ -318,7 +319,11 @@ function CashAndSummary(
   const countedMinor = minorOf(counted, currency);
   const paidOutMinor = minorOf(paidOut, currency) ?? 0;
   const nextFloatMinor = minorOf(nextFloat, currency) ?? 0;
-  const expected = day.expectedBeforePaidOutMinor + opening - paidOutMinor;
+  const expected = expectedCountMinor({
+    expectedBeforePaidOutMinor: day.expectedBeforePaidOutMinor,
+    cashPaidOutMinor: paidOutMinor,
+    ...(day.firstClose ? { openingFloatMinor: opening } : {}),
+  });
   const money = (minor: number) => formatMoneyMinor(minor, currency);
   const toSafe = countedMinor === null ? null : countedMinor - nextFloatMinor;
   return (

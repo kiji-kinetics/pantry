@@ -148,10 +148,21 @@ function presentShopDayClose(
   };
 }
 
-/** A minor-unit amount in English with the currency's symbol: "¥630". */
-function moneyText(minor: number, currency: string): string {
+/**
+ * A minor-unit amount in English with the currency's symbol ("¥630"), or
+ * with its code ("JPY 630").
+ */
+function moneyText(
+  minor: number,
+  currency: string,
+  currencyDisplay: "symbol" | "code" = "symbol",
+): string {
   try {
-    const format = new Intl.NumberFormat("en", { style: "currency", currency });
+    const format = new Intl.NumberFormat("en", {
+      style: "currency",
+      currency,
+      currencyDisplay,
+    });
     const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
     return format.format(minor / 10 ** digits);
   } catch {
@@ -357,17 +368,7 @@ function allowanceReference(
   ) {
     return "the price it is at now";
   }
-  try {
-    const format = new Intl.NumberFormat("en", {
-      style: "currency",
-      currency: command.currency,
-      currencyDisplay: "code",
-    });
-    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-    return format.format(command.referencePriceMinor / 10 ** digits);
-  } catch {
-    return `${command.referencePriceMinor} ${command.currency}`;
-  }
+  return moneyText(command.referencePriceMinor, command.currency, "code");
 }
 
 function presentAgentOperation(

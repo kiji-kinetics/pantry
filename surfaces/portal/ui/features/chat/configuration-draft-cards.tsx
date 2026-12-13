@@ -10,6 +10,7 @@ import { VoiceApprovalLine } from "@kiji-kinetics/surface-voice/ui/features/voic
 import type { ChatTimelineInsert } from "./activity";
 import {
   CONFIGURATION_MESSAGES,
+  settledRefusalText,
   type ConfigurationDraftActions,
 } from "./configuration-drafts";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -58,6 +59,11 @@ function ChatConfigurationDraftCard(
   const [error, setError] = React.useState<string | null>(null);
   const draft = answered ?? props.draft;
   const status = statusOf(draft, busy, text);
+  // Why a confirmed change was refused, such as a sale since the card.
+  const refusal =
+    draft.state === "settled" && draft.receiptCode !== "accepted"
+      ? settledRefusalText(draft.receiptCode)
+      : null;
   // A change whose end nobody knows takes the same confirmation again, which
   // finishes it. It can no longer be discarded.
   const unfinished = draft.state === "confirmed";
@@ -111,6 +117,9 @@ function ChatConfigurationDraftCard(
       {draft.state === "pending" ? (
         <p className="side-case-card-lead">{draft.consequence}</p>
       ) : null}
+      {refusal === null ? null : (
+        <p className="side-case-card-lead">{refusal}</p>
+      )}
       {draft.state === "pending" && !mayDecide ? (
         <p className="side-case-card-lead">
           {draft.staffMayConfirm ? text.staffConfirm : text.adminConfirm}
