@@ -6,6 +6,7 @@ import {
 } from "@kiji-kinetics/control/worker/authorization";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { BooksReceiptReadActor } from "../../actors/receipt-read";
+import { changeBooksYearRoute, readBooksYearRoute } from "./books-year";
 import {
   controlError,
   controlJson,
@@ -98,6 +99,7 @@ import {
  *   GET  …/books/archive                          the archive: each month and the owner's answer
  *   POST …/books/archive/release                  the owner's answer after the archive download
  *   GET  …/books/accounts/<code>/ledger/<month>   the account ledger
+ *   GET, POST …/books/years…, POST …/books/assets…   the year end: `books-year.ts`
  *   POST …/books/entries                          a manual entry
  *   POST …/books/entries/<entryId>/reverse        the reversal of an entry
  *   POST …/books/entries/<entryId>/correct        the reversal and the corrected entry
@@ -267,7 +269,10 @@ export async function handleBooksControlRoute(
       if (length === 3 && third === "file")
         return documentFile(await readBooksDocumentFile(scope, second!));
     }
-    return controlError("not_found", 404);
+    const yearRead = await readBooksYearRoute(scope, route.rest);
+    return yearRead === null
+      ? controlError("not_found", 404)
+      : answer(yearRead);
   }
   if (receipt) {
     const form = await readReceiptForm(request);
@@ -304,6 +309,16 @@ export async function handleBooksControlRoute(
   }
   const body = await readJsonRecord(request);
   if (!body.ok) return controlError("books_request_invalid", 422);
+  // The year end (Plan 113): the assets, the write-off and the year close.
+  const yearChange = await changeBooksYearRoute(scope, {
+    rest: route.rest,
+    body: body.value,
+    userId,
+    requestKey: keyed ? requestKey : null,
+  });
+  if (yearChange === "invalid")
+    return controlError("books_request_invalid", 422);
+  if (yearChange !== null) return answer(yearChange);
   if (first === "setup" && length === 1) {
     const setup = parseBooksSetupRequest(body.value);
     if (!setup.ok) return controlError("books_request_invalid", 422);

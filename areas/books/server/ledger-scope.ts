@@ -5,11 +5,13 @@ import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handle
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { LedgerClient, LedgerResult } from "@kiji-kinetics/ledger-client";
-import type {
-  AddLedgerSubAccount,
-  LedgerAccount,
-  LedgerActor,
-  LedgerLineInput,
+import {
+  jpChartTemplate,
+  type AddLedgerSubAccount,
+  type LedgerAccount,
+  type LedgerActor,
+  type LedgerBooksForm,
+  type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
 import { isRecord } from "@kiji-kinetics/std";
 import {
@@ -98,6 +100,16 @@ const CHANGES: Readonly<
   setUp: () => null,
   // A clearing link changes no balance of a month; each open page reads.
   linkClearing: () => null,
+  // A new account and a fixed asset change no month; each open page reads.
+  addAccount: () => null,
+  addFixedAsset: () => null,
+  retireFixedAsset: () => null,
+  closeYear: () => null,
+  // The write-off of a year posts on its last day.
+  postDepreciation: (value) =>
+    isRecord(value) && typeof value.posted === "number" && value.posted > 0
+      ? null
+      : undefined,
   // A fixed entry changes no month until it posts; the page lists them.
   addFixedEntry: () => null,
   endFixedEntry: () => null,
@@ -198,6 +210,38 @@ export async function ensureSubAccount(
   return added.ok || added.code === "sub_account_exists"
     ? { ok: true, value: true }
     : { ok: false, error: failure(added) };
+}
+
+/**
+ * Adds each account of `codes` that the books lack, from the chart template
+ * of Japan: books that were set up before an account came into the template
+ * get it on its first use (Plan 113). An account that a call at the same
+ * time added counts as added. A code that neither the books nor the
+ * template has answers `books_account_missing`.
+ */
+export async function ensureAccounts(
+  ledger: LedgerClient,
+  booksId: string,
+  books: Readonly<{
+    form: LedgerBooksForm;
+    accounts: readonly LedgerAccount[];
+  }>,
+  codes: readonly string[],
+): Promise<BooksResult<true>> {
+  const template = jpChartTemplate(books.form).accounts;
+  for (const code of new Set(codes)) {
+    if (books.accounts.some((each) => each.code === code)) continue;
+    const account = template.find((each) => each.code === code);
+    if (account === undefined)
+      return {
+        ok: false,
+        error: { code: "books_account_missing", status: 409 },
+      };
+    const added = await ledger.addAccount(booksId, account);
+    if (!added.ok && added.code !== "account_exists")
+      return { ok: false, error: failure(added) };
+  }
+  return { ok: true, value: true };
 }
 
 /**

@@ -31,7 +31,9 @@ import { definePort } from "@kiji-kinetics/kernel/port";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import {
+  LEDGER_FIXED_ASSET_SOURCE,
   LEDGER_FIXED_ENTRY_SOURCE,
+  ledgerBusinessYear,
   ledgerFixedEntryPlan,
   ledgerFixedEntrySource,
   ledgerLastDay,
@@ -51,6 +53,7 @@ import type {
   BooksMonthCloseView,
 } from "@kiji-kinetics/area-books-contract/ui/month-close";
 
+import { postYearWriteOff } from "./assets";
 import { DAY_CLOSE_SOURCE, closedDayLines, postMissingDay } from "./day-close";
 import { postMonthFixedEntries } from "./fixed-entries";
 import {
@@ -109,6 +112,7 @@ const CLOSE_SOURCE_KINDS = [
   DAY_CLOSE_SOURCE,
   PAYOUT_SOURCE,
   LEDGER_FIXED_ENTRY_SOURCE,
+  LEDGER_FIXED_ASSET_SOURCE,
   STOCK_SOURCE,
   MONTH_CLOSE_SOURCE,
 ];
@@ -253,6 +257,11 @@ async function postCloseEntries(
   if (!payouts.ok) return payouts;
   const fixed = await postMonthFixedEntries(scope, { userId, month });
   if (!fixed.ok) return fixed;
+  const year = ledgerBusinessYear(bound.state.books, month);
+  if (year.lastMonth === month) {
+    const writeOff = await postYearWriteOff(scope, { userId, year: year.year });
+    if (!writeOff.ok) return writeOff;
+  }
   const stock = await postMonthStock(scope, {
     month,
     env: scope.env,
@@ -455,6 +464,29 @@ async function planClose(
       memo: each.memo,
       amount: debitTotal(due.lines),
     });
+  }
+  // The last month of a business year also posts the write-off of each
+  // asset that has none yet, at its limit (Plan 113). A person who takes
+  // less posts it on the Assets sheet before the close.
+  const year = ledgerBusinessYear(bound.state.books, month);
+  if (year.lastMonth === month) {
+    const [assets, writeOff] = await Promise.all([
+      ledger.listFixedAssets(booksId),
+      ledger.readDepreciation(booksId, year.year),
+    ]);
+    if (!assets.ok) return { ok: false, error: failure(assets) };
+    if (!writeOff.ok) return { ok: false, error: failure(writeOff) };
+    for (const row of writeOff.value.rows) {
+      if (row.limit === 0 || row.posted !== null) continue;
+      posts.push({
+        kind: "write_off",
+        bookDate: lastDay,
+        memo:
+          assets.value.fixedAssets.find((each) => each.assetId === row.assetId)
+            ?.name ?? "",
+        amount: row.limit,
+      });
+    }
   }
   const stock = await readMonthStock(scope, month);
   if (!stock.ok) return stock;

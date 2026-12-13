@@ -55,6 +55,7 @@ const DEFENCE_FUNDING_ACT = "505AC0000000069";
 const CONSUMPTION_TAX_ACT = "363AC0000000108";
 const CONSUMPTION_TAX_ORDER = "363CO0000000360";
 const LOCAL_TAX_ACT = "325AC0000000226";
+const USEFUL_LIFE_ORDER = "340M50000040015";
 const SPECIAL_BUSINESS_TAX_ACT = "431AC0000000004";
 
 const TOKYO_CORPORATE_PAGE = page(
@@ -495,6 +496,37 @@ const assets: readonly TaxRule[] = [
     validUntil: "2029-03-31",
     note: "At most this number; 500 for an asset from before 1 April 2026.",
     sources: SMALL_ASSET_SOURCES,
+  }),
+  rule({
+    key: "assets.short_year.rate_decimals",
+    nameEn: "Decimals of the depreciation rate of a year under 12 months",
+    nameJa:
+      "事業年度が1年に満たない場合の償却率の端数（小数点以下3位未満切上げ）",
+    value: 3,
+    unit: "number",
+    dateOf: "business_year_start",
+    validFrom: "2007-04-01",
+    note: "The rate × the months of the year / 12, rounded up at this decimal. The test of the guarantee amount uses the rate of a whole year, and the guarantee rate is not changed.",
+    sources: [
+      law("減価償却資産の耐用年数等に関する省令 第5条第2項", USEFUL_LIFE_ORDER),
+      page(
+        "国税庁 耐用年数の適用等に関する取扱通達 5-1-1",
+        "https://www.nta.go.jp/law/tsutatsu/kobetsu/sonota/700525/05/05_01.htm",
+      ),
+    ],
+  }),
+  rule({
+    key: "assets.deferred.free_write_off",
+    nameEn: "Founding and opening costs: any amount in any year",
+    nameJa: "創立費・開業費の償却限度額（その繰延資産の額）",
+    value: 100,
+    unit: "percent",
+    dateOf: "event",
+    validFrom: "2007-04-01",
+    note: "The limit of a year is the whole amount that is left, so the company chooses the year and the amount.",
+    sources: [
+      law("法人税法施行令 第14条第1項, 第64条第1項第1号", CORPORATE_TAX_ORDER),
+    ],
   }),
   rule({
     key: "assets.depreciation.last_book_value",

@@ -110,6 +110,13 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `tax-depreciation-jp.ts` and `tax-forms-jp.ts`. A rate, a limit or a date of a tax rule is
   a row there with its source, never a number in the code. Read a new row at the law
   (e-Gov) or at the tax office, not at a secondary page, and run `pnpm lint:books-tax-rules`.
+- **The year end** (Plan 113, phase 2): `server/assets.ts` (the fixed assets, the choice of
+  the write-off rule from `contract/ui/assets.ts`, the write-off of a year),
+  `server/year-end.ts` (the Year sheet and the year close), `server/year-checks.ts` (the
+  checks) and `server/control/routes/books-year.ts` (the routes under `…/books/years` and
+  `…/books/assets`). The engine keeps the assets, the years and the statements; Books
+  holds each tax rule as a row of the rule table and gives the engine terms, never a rule.
+  The close of the last month of a business year posts the write-off of the year.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas books`, or
   [the layers page](../../docs/layers.md).
 

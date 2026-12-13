@@ -71,6 +71,7 @@ const BOOKS_MONTH_CLOSE_POSTS = [
   "day",
   "payout",
   "fixed_entry",
+  "write_off",
   "stock",
   "safe_difference",
   "cash_over_short",

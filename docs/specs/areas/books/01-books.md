@@ -734,6 +734,10 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
 | `GET /fixed-entries`, `POST /fixed-entries`                     | Admin    | The fixed entries; a new one (keyed), with its file     |
 | `POST /fixed-entries/:id/end`                                   | Admin    | The end of a fixed entry from a month on                |
 | `POST /months/:month/fixed-entries`                             | Admin    | The fixed entries of a month, posted (each its key)     |
+| `GET /years`, `GET /years/:year`                                | Admin    | The business years; the Year sheet of one               |
+| `GET /years/:year/assets`                                       | Admin    | The Assets sheet of a business year                     |
+| `POST /assets` (keyed), `POST /assets/:id/retire`               | Admin    | A new fixed asset; the end of the use of one            |
+| `POST /years/:year/write-off`, `POST /years/:year/close`        | Admin    | The write-off of a year; the year close                 |
 | `POST /drafts/:id/confirm`, `/drafts/:id/dismiss`               | Admin    | A row that waits, posted or set aside                   |
 | `GET /documents`, `/documents/:id`, `/documents/:id/file`       | Admin    | The search, the facts and the file of a document        |
 | `GET /archive`, `POST /archive/release`                         | Owner    | The archive and the owner's answer                      |
@@ -778,8 +782,8 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
 ## The rule table of the year end
 
 Plan 113 adds the year end and the tax returns that the shop files itself. Its first phase
-is built: the data that the later phases read, in `areas/books/contract/ui/`. No check, no
-return and no page reads it yet.
+is the data that the later phases read, in `areas/books/contract/ui/`. The fixed assets and
+the year close read it (the next section). No return reads it yet.
 
 - `tax-rules.ts`: the shape of a row (`taxRuleSchema`), of a choice of the law
   (`taxChoiceSchema`), and `taxRuleOn`, which gives the row of a key on a date. A row has a
@@ -796,6 +800,45 @@ return and no page reads it yet.
 - `pnpm lint:books-tax-rules` (`areas/books/scripts/check-tax-rules.mjs`) refuses a row
   that does not fit its schema, a source that is not a page of the law or of a tax office,
   and two rows of one key that share a day.
+
+## The year end
+
+Plan 113 phase 2. The engine keeps the fixed assets, the business years and the statements
+([the ledger spec](../../../../services/ledger/docs/spec.md), sections 5A and 6D). Books
+gives it the tax rules as data and runs the checks.
+
+- **A business year** is its first month on the calendar of the business year (`2026-04`).
+  The first year of the books can be shorter.
+- **A fixed asset** (`server/assets.ts`). An admin adds an asset with its class, its dates
+  and its cost. `booksAssetOptions` (`contract/ui/assets.ts`) gives the ways that the law
+  allows for it, from the rule table, with the write-off of the first year of each, the
+  largest first; the first one is the default, and a person can choose a later one:
+  - `expense`: under ¥100,000. It adds no asset.
+  - `small_company`: under the limit of the day that the shop got the asset (¥400,000 from
+    1 April 2026), while the total of the year stays in ¥3,000,000 × the months of the
+    year / 12. The whole cost in the year of use.
+  - `three_year`: under ¥200,000, in 36 equal months (一括償却資産).
+  - `declining_balance` and `straight_line`: over the life of the class. A class of
+    equipment attached to a building has the straight line only.
+  - `deferred`: founding and opening costs, any amount in any year.
+    The server accepts only a rule of that list (`books_asset_rule_invalid`). It adds an
+    account of the chart template that old books lack (`ensureAccounts`). A purchase that
+    its entry booked on another account moves to the asset account with one entry (source
+    `books.asset`), outside the tax: the purchase line keeps its tax.
+- **The write-off of a year.** `POST …/years/<year>/write-off` posts each asset at its
+  limit, or at the amount of the request when it is under the limit. The close of the last
+  month of a business year posts the limit of each asset that has no entry yet (the post
+  `write_off` of the month close), so a closed year always has its write-off.
+- **The Year sheet** (`server/year-end.ts`): the year with what keeps it open, the
+  statements of the engine, and the items of the checks (`server/year-checks.ts`). An item
+  names its check, a key, the account, the amounts and the row of the rule table. A
+  blocking item is a step that the close needs or books that are wrong: an open month, a
+  draft that waits, a balance on 仮払金 or 現金過不足. A person can accept each other item.
+- **The year close.** The page sends the two figures of the statements that the person
+  saw and the keys of the accepted items. The server runs the checks again and sends each
+  check to the engine as `ok` or `todo`; the engine refuses a close with an open month, a
+  draft that waits, an open check or a figure that differs. The year keeps the proof.
+- Only an admin and the owner reach these routes (`control/routes/books-year.ts`).
 
 ## Open work
 

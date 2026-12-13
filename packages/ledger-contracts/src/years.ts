@@ -100,7 +100,7 @@ export function ledgerBusinessYears(
  * One business year with what still keeps it open: the months that are not
  * closed, and the count of the drafts that wait in it.
  */
-const ledgerYearReadSchema = StrictObject({
+export const ledgerYearReadSchema = StrictObject({
   ...ledgerYearSchema.properties,
   /** Whether the last month of the year has ended on the clock of the books. */
   ended: Type.Boolean(),
@@ -161,7 +161,7 @@ export type LedgerStatementLine = Static<typeof ledgerStatementLineSchema>;
  * earnings line of the balance sheet. An open year answers the books as
  * they are now.
  */
-const ledgerStatementsSchema = StrictObject({
+export const ledgerStatementsSchema = StrictObject({
   year: ledgerYearSchema,
   balanceSheet: Type.Array(ledgerStatementLineSchema),
   incomeStatement: Type.Array(ledgerStatementLineSchema),
