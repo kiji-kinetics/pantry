@@ -134,6 +134,18 @@ const booksYearFactsSchema = StrictObject({
       { maxItems: 20 },
     ),
   }),
+  corporate: StrictObject({
+    /** The interim taxes that the company declared for the year and booked on 法人税等. */
+    interimCorporate: yen,
+    interimLocalCorporate: yen,
+    interimDefence: yen,
+    interimInhabitant: yen,
+    interimEnterprise: yen,
+    /** Income tax that a bank withheld from interest in the year, booked on 法人税等. */
+    withheldIncomeTax: yen,
+    /** The part of the entertainment costs of the year that is dining with guests. */
+    entertainmentDining: yen,
+  }),
 });
 export type BooksYearFacts = Static<typeof booksYearFactsSchema>;
 export const parseBooksYearFacts = recordParser(
@@ -152,7 +164,38 @@ export const BOOKS_YEAR_FACTS_DEFAULT: BooksYearFacts = {
     simplifiedClassStandard: 4,
     simplifiedClassBySubAccount: [],
   },
+  corporate: {
+    interimCorporate: 0,
+    interimLocalCorporate: 0,
+    interimDefence: 0,
+    interimInhabitant: 0,
+    interimEnterprise: 0,
+    withheldIncomeTax: 0,
+    entertainmentDining: 0,
+  },
 };
+
+/**
+ * Stored facts with the default of each fact that they lack: facts that
+ * were stored before a fact came into the schema still read.
+ */
+export function booksYearFactsOf(stored: unknown): BooksYearFacts {
+  const record =
+    typeof stored === "object" && stored !== null
+      ? (stored as Record<string, unknown>)
+      : {};
+  const section = (name: keyof BooksYearFacts) => ({
+    ...BOOKS_YEAR_FACTS_DEFAULT[name],
+    ...(typeof record[name] === "object" && record[name] !== null
+      ? record[name]
+      : {}),
+  });
+  const parsed = parseBooksYearFacts({
+    consumption: section("consumption"),
+    corporate: section("corporate"),
+  });
+  return parsed.ok ? parsed.value : BOOKS_YEAR_FACTS_DEFAULT;
+}
 
 /** The facts of a year as the page reads them, with who typed them last. */
 const booksYearFactsViewSchema = StrictObject({

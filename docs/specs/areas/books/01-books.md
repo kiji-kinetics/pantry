@@ -719,37 +719,38 @@ The control routes (`server/control/routes/books.ts`) are under
 calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`,
 `fixed-entries.ts`, `month-pack.ts`, `month-stock.ts`, `month-close.ts` or `archive.ts`.
 
-| Route                                                           | Role     | Purpose                                                 |
-| --------------------------------------------------------------- | -------- | ------------------------------------------------------- |
-| `GET`                                                           | Admin    | The state, the chart, the months and the limit          |
-| `POST /setup`                                                   | Admin    | The setup and the opening entry                         |
-| `GET /months/:month`                                            | Admin    | The trial balance, the entries and the rows that wait   |
-| `GET /months/:month/pack`                                       | Admin    | The month pack                                          |
-| `POST /months/:month/stock`                                     | Admin    | The month-end stock: its list and its entries           |
-| `GET /months/:month/close`, `POST /months/:month/close`         | Admin    | The checks of the month close; the close (with a count) |
-| `GET /accounts/:code/ledger/:month`                             | Admin    | The account ledger                                      |
-| `POST /entries`, `/entries/:id/reverse`, `/entries/:id/correct` | Admin    | A manual entry, a reversal, a correction (each keyed)   |
-| `POST /receipts`                                                | Operator | Add a receipt                                           |
-| `POST /no-receipt`                                              | Admin    | "No receipt" (keyed)                                    |
-| `POST /bills`                                                   | Admin    | A supplier's bill with no file (keyed)                  |
-| `GET /suppliers`                                                | Admin    | The suppliers with their open lots                      |
-| `GET /open-items`                                               | Admin    | The open lines of an account (買掛金 by default)        |
-| `POST /receipt-post-limit`                                      | Admin    | The limit of D4                                         |
-| `POST /payouts`                                                 | Admin    | The payouts of a month, posted (the payout is the key)  |
-| `GET /fixed-entries`, `POST /fixed-entries`                     | Admin    | The fixed entries; a new one (keyed), with its file     |
-| `POST /fixed-entries/:id/end`                                   | Admin    | The end of a fixed entry from a month on                |
-| `POST /months/:month/fixed-entries`                             | Admin    | The fixed entries of a month, posted (each its key)     |
-| `GET /years`, `GET /years/:year`                                | Admin    | The business years; the Year sheet of one               |
-| `GET /years/:year/assets`                                       | Admin    | The Assets sheet of a business year                     |
-| `POST /assets` (keyed), `POST /assets/:id/retire`               | Admin    | A new fixed asset; the end of the use of one            |
-| `POST /years/:year/write-off`, `POST /years/:year/close`        | Admin    | The write-off of a year; the year close                 |
-| `GET /dates`                                                    | Admin    | The list of dates: the next choices and returns         |
-| `GET /years/:year/facts`, `POST /years/:year/facts`             | Admin    | The facts of a year that a person types for the returns |
-| `GET /years/:year/returns/consumption`                          | Admin    | The consumption tax return of a year, calculated        |
-| `POST /drafts/:id/confirm`, `/drafts/:id/dismiss`               | Admin    | A row that waits, posted or set aside                   |
-| `GET /documents`, `/documents/:id`, `/documents/:id/file`       | Admin    | The search, the facts and the file of a document        |
-| `GET /archive`, `POST /archive/release`                         | Owner    | The archive and the owner's answer                      |
-| `GET /socket`                                                   | Admin    | The socket of the room                                  |
+| Route                                                            | Role     | Purpose                                                 |
+| ---------------------------------------------------------------- | -------- | ------------------------------------------------------- |
+| `GET`                                                            | Admin    | The state, the chart, the months and the limit          |
+| `POST /setup`                                                    | Admin    | The setup and the opening entry                         |
+| `GET /months/:month`                                             | Admin    | The trial balance, the entries and the rows that wait   |
+| `GET /months/:month/pack`                                        | Admin    | The month pack                                          |
+| `POST /months/:month/stock`                                      | Admin    | The month-end stock: its list and its entries           |
+| `GET /months/:month/close`, `POST /months/:month/close`          | Admin    | The checks of the month close; the close (with a count) |
+| `GET /accounts/:code/ledger/:month`                              | Admin    | The account ledger                                      |
+| `POST /entries`, `/entries/:id/reverse`, `/entries/:id/correct`  | Admin    | A manual entry, a reversal, a correction (each keyed)   |
+| `POST /receipts`                                                 | Operator | Add a receipt                                           |
+| `POST /no-receipt`                                               | Admin    | "No receipt" (keyed)                                    |
+| `POST /bills`                                                    | Admin    | A supplier's bill with no file (keyed)                  |
+| `GET /suppliers`                                                 | Admin    | The suppliers with their open lots                      |
+| `GET /open-items`                                                | Admin    | The open lines of an account (買掛金 by default)        |
+| `POST /receipt-post-limit`                                       | Admin    | The limit of D4                                         |
+| `POST /payouts`                                                  | Admin    | The payouts of a month, posted (the payout is the key)  |
+| `GET /fixed-entries`, `POST /fixed-entries`                      | Admin    | The fixed entries; a new one (keyed), with its file     |
+| `POST /fixed-entries/:id/end`                                    | Admin    | The end of a fixed entry from a month on                |
+| `POST /months/:month/fixed-entries`                              | Admin    | The fixed entries of a month, posted (each its key)     |
+| `GET /years`, `GET /years/:year`                                 | Admin    | The business years; the Year sheet of one               |
+| `GET /years/:year/assets`                                        | Admin    | The Assets sheet of a business year                     |
+| `POST /assets` (keyed), `POST /assets/:id/retire`                | Admin    | A new fixed asset; the end of the use of one            |
+| `POST /years/:year/write-off`, `POST /years/:year/close`         | Admin    | The write-off of a year; the year close                 |
+| `GET /dates`                                                     | Admin    | The list of dates: the next choices and returns         |
+| `GET /years/:year/facts`, `POST /years/:year/facts`              | Admin    | The facts of a year that a person types for the returns |
+| `GET /years/:year/returns/consumption`, `…/corporate`, `…/local` | Admin    | A tax return of a year, calculated                      |
+| `POST /years/:year/tax-entries`                                  | Admin    | The tax entries of the year end, posted or corrected    |
+| `POST /drafts/:id/confirm`, `/drafts/:id/dismiss`                | Admin    | A row that waits, posted or set aside                   |
+| `GET /documents`, `/documents/:id`, `/documents/:id/file`        | Admin    | The search, the facts and the file of a document        |
+| `GET /archive`, `POST /archive/release`                          | Owner    | The archive and the owner's answer                      |
+| `GET /socket`                                                    | Admin    | The socket of the room                                  |
 
 "Admin" means an admin or the owner, and "Operator" an operator or higher.
 
@@ -895,6 +896,37 @@ gives it the tax rules as data and runs the checks.
     or over ¥500,000,000 a year, is outside the scope.
   - Not built: the sum of the tax of each invoice (積上げ計算); the planned food rate of
     1%, which is not law and has no tax category in the engine.
+- **The corporate tax return and the Tokyo return** (`contract/ui/company-return.ts`,
+  `server/company-returns.ts`), for a company with capital of ¥100M or less and one place
+  in the 23 wards. One calculation gives both returns, because the taxes of a year carry
+  into the next year: its losses (10 years), and the business tax, which the next year
+  deducts when it is paid. So a return is calculated from the first year of the books on.
+  - 別表四 (the simplified sheet) goes from the profit of the books to the income: it adds
+    the provision for the taxes of the year, a write-off above the limit, a rise of
+    director pay outside the window and entertainment above the limit, takes the business
+    tax of the year before that was paid from the provision, and takes the earlier losses.
+  - 別表一 with its two next sheets: the first ¥8,000,000 × months / 12 of income at the
+    rate of a small company, the rest at the standard rate; the local corporate tax; the
+    defence special corporate tax above its basic deduction.
+  - 別表五(一) and 五(二), 別表七(一), 別表十五, the write-off sheets 別表十六(一), (二),
+    (六), (七) and (八) from the fixed assets, and the list of applied special measures.
+  - 第6号様式 of Tokyo: the inhabitant tax on the corporate tax and per capita, the
+    business tax in its three bands and the special business tax.
+  - Each box has its number on the form of the tax agency for a year that ends from 1
+    April 2026, or of the Tokyo form of 2025.
+  - A sole proprietor, a company above the capital limit and a company above the limits
+    of the Tokyo standard rates are outside the scope.
+  - Not built: 別表二, 別表六(一), the account details, the business outline, the claim of
+    a loss carried back, and the code numbers of the list of applied special measures,
+    which are not read at their source.
+- **The tax entries of the year end** (`postYearTaxEntries`,
+  `POST /years/:year/tax-entries`). In the order of the plan: the consumption tax of the
+  year (租税公課 against 未払消費税等; a refund as 未収入金 against 雑収入), then the
+  corporate and local taxes of the year (法人税、住民税及び事業税 against 未払法人税等).
+  Each entry has the source `books.year_end` and is on the last day of the year. A second
+  call writes nothing when the amount is the same, and corrects the entry when the books
+  changed. An entry that a person reversed stays reversed. The close of the last month of
+  a business year posts them after the write-off (the post `year_tax`).
 - Only an admin and the owner reach these routes (`control/routes/books-year.ts`).
 
 ## Open work

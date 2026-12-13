@@ -3,7 +3,6 @@ import {
   parseBooksAssetRetireRequest,
   parseBooksWriteOffRequest,
 } from "@kiji-kinetics/area-books-contract/ui/assets";
-import { parseBooksYearFacts } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 import { parseBooksYearCloseRequest } from "@kiji-kinetics/area-books-contract/ui/year-end";
 
 import {
@@ -12,6 +11,7 @@ import {
   readBooksAssets,
   retireBooksAsset,
 } from "../../assets";
+import { postYearTaxEntries, readCompanyReturn } from "../../company-returns";
 import type { BooksResult, BooksScope } from "../../ledger-scope";
 import {
   readBooksYearFacts,
@@ -39,6 +39,9 @@ const ASSET_ID = /^ast_[0-9a-f]{32}$/u;
  *   GET  …/books/years/<year>/facts       the facts of the year that a person types for the returns
  *   POST …/books/years/<year>/facts       new facts of the year
  *   GET  …/books/years/<year>/returns/consumption   the consumption tax return, calculated
+ *   GET  …/books/years/<year>/returns/corporate     the corporate tax return, calculated
+ *   GET  …/books/years/<year>/returns/local         the Tokyo return, calculated
+ *   POST …/books/years/<year>/tax-entries  the tax entries of the year end, posted or changed
  *   POST …/books/years/<year>/write-off   the write-off of a year that has ended, posted
  *   POST …/books/years/<year>/close       the year close, with the figures that the person saw
  *   POST …/books/assets                   a new fixed asset
@@ -62,8 +65,10 @@ export async function readBooksYearRoute(
     return readBooksAssets(scope, second!);
   if (rest.length === 3 && third === "facts")
     return readBooksYearFacts(scope, second!);
-  return rest.length === 4 && third === "returns" && rest[3] === "consumption"
-    ? readConsumptionReturn(scope, second!)
+  if (rest.length !== 4 || third !== "returns") return null;
+  if (rest[3] === "consumption") return readConsumptionReturn(scope, second!);
+  return rest[3] === "corporate" || rest[3] === "local"
+    ? readCompanyReturn(scope, second!, rest[3])
     : null;
 }
 
@@ -121,15 +126,16 @@ export async function changeBooksYearRoute(
     });
   }
   if (third === "facts") {
-    const facts = parseBooksYearFacts(body);
-    if (!facts.ok) return "invalid";
+    // A request may send one part of the facts; the other parts stay.
     return saveBooksYearFacts(scope, {
       userId,
       year: second!,
-      facts: facts.value,
+      facts: body,
       now: Date.now(),
     });
   }
+  if (third === "tax-entries")
+    return postYearTaxEntries(scope, { userId, year: second! });
   if (third === "close") {
     const close = parseBooksYearCloseRequest(body);
     if (!close.ok) return "invalid";

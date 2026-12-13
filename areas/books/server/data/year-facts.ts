@@ -7,7 +7,7 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { canonicalJson } from "@kiji-kinetics/std";
 import {
   BOOKS_YEAR_FACTS_DEFAULT,
-  parseBooksYearFacts,
+  booksYearFactsOf,
   type BooksYearFacts,
 } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 
@@ -29,11 +29,10 @@ export async function readYearFacts(
     .bind(organisationId, year)
     .first<{ facts: string; updatedAt: number }>();
   if (row === null) return { facts: BOOKS_YEAR_FACTS_DEFAULT, updatedAt: null };
-  const parsed = parseBooksYearFacts(JSON.parse(row.facts) as unknown);
-  // Facts of an older shape read as the defaults; the next save replaces them.
-  return parsed.ok
-    ? { facts: parsed.value, updatedAt: row.updatedAt }
-    : { facts: BOOKS_YEAR_FACTS_DEFAULT, updatedAt: null };
+  return {
+    facts: booksYearFactsOf(JSON.parse(row.facts) as unknown),
+    updatedAt: row.updatedAt,
+  };
 }
 
 /** Stores the facts of a year. The same facts again write nothing. */

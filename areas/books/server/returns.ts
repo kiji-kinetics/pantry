@@ -15,10 +15,12 @@ import {
   type ConsumptionInputs,
   type ConsumptionRateTotals,
 } from "@kiji-kinetics/area-books-contract/ui/consumption-tax";
-import type {
-  BooksReturnView,
-  BooksYearFacts,
-  BooksYearFactsView,
+import { isRecord } from "@kiji-kinetics/std";
+import {
+  parseBooksYearFacts,
+  type BooksReturnView,
+  type BooksYearFacts,
+  type BooksYearFactsView,
 } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 
 import { readYearFacts, writeYearFacts } from "./data/year-facts";
@@ -304,13 +306,18 @@ export async function readBooksYearFacts(
   return { ok: true, value: { year, ...stored } };
 }
 
-/** Stores the facts of a business year of the books; the same facts write nothing. */
+/**
+ * Stores facts of a business year of the books. The request may hold one
+ * part, such as `consumption`: each fact that it names replaces the stored
+ * one, and a value that does not fit refuses the whole request
+ * (`books_request_invalid`). The same facts write nothing.
+ */
 export async function saveBooksYearFacts(
   scope: BooksScope,
   input: Readonly<{
     userId: string;
     year: string;
-    facts: BooksYearFacts;
+    facts: unknown;
     now: number;
   }>,
 ): Promise<BooksResult<BooksYearFactsView>> {
@@ -322,10 +329,28 @@ export async function saveBooksYearFacts(
     input.year,
   );
   if (!read.ok) return { ok: false, error: failure(read) };
+  const before = await readYearFacts(
+    scope.db,
+    scope.organisationId,
+    input.year,
+  );
+  const sent = isRecord(input.facts) ? input.facts : {};
+  const merged = parseBooksYearFacts({
+    consumption: {
+      ...before.facts.consumption,
+      ...(isRecord(sent.consumption) ? sent.consumption : {}),
+    },
+    corporate: {
+      ...before.facts.corporate,
+      ...(isRecord(sent.corporate) ? sent.corporate : {}),
+    },
+  });
+  if (!merged.ok)
+    return { ok: false, error: { code: "books_request_invalid", status: 422 } };
   const stored = await writeYearFacts(scope.db, {
     organisationId: scope.organisationId,
     year: input.year,
-    facts: input.facts,
+    facts: merged.value,
     userId: input.userId,
     now: input.now,
   });

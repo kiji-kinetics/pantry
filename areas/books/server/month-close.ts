@@ -54,6 +54,7 @@ import type {
 } from "@kiji-kinetics/area-books-contract/ui/month-close";
 
 import { postYearWriteOff } from "./assets";
+import { YEAR_END_SOURCE, postYearTaxEntries } from "./company-returns";
 import { DAY_CLOSE_SOURCE, closedDayLines, postMissingDay } from "./day-close";
 import { postMonthFixedEntries } from "./fixed-entries";
 import {
@@ -113,6 +114,7 @@ const CLOSE_SOURCE_KINDS = [
   PAYOUT_SOURCE,
   LEDGER_FIXED_ENTRY_SOURCE,
   LEDGER_FIXED_ASSET_SOURCE,
+  YEAR_END_SOURCE,
   STOCK_SOURCE,
   MONTH_CLOSE_SOURCE,
 ];
@@ -261,6 +263,9 @@ async function postCloseEntries(
   if (year.lastMonth === month) {
     const writeOff = await postYearWriteOff(scope, { userId, year: year.year });
     if (!writeOff.ok) return writeOff;
+    // Then the taxes of the year, which the write-off changes.
+    const taxes = await postYearTaxEntries(scope, { userId, year: year.year });
+    if (!taxes.ok) return taxes;
   }
   const stock = await postMonthStock(scope, {
     month,
@@ -487,6 +492,14 @@ async function planClose(
         amount: row.limit,
       });
     }
+    // The taxes of the year follow the write-off; the close calculates
+    // them then, from the books as they are after its other entries.
+    posts.push({
+      kind: "year_tax",
+      bookDate: lastDay,
+      memo: `決算整理: 消費税等、法人税等 ${year.year}`,
+      amount: null,
+    });
   }
   const stock = await readMonthStock(scope, month);
   if (!stock.ok) return stock;

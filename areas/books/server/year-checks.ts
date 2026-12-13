@@ -83,7 +83,7 @@ function item(
 
 /** The value of a row of the rule table for a company or a sole proprietor. */
 function ruleValue(
-  books: YearBooks,
+  books: Pick<YearBooks, "state">,
   key: string,
   date: string,
 ): number | undefined {
@@ -193,7 +193,10 @@ function assetLimitItems(books: YearBooks): BooksYearCheckItem[] {
  * the tax agency in the row of the rule table). A cut after the window has
  * no amount here: the person reads the row and decides.
  */
-function directorPayItems(books: YearBooks): BooksYearCheckItem[] {
+export function directorPayItems(
+  books: Pick<YearBooks, "state" | "entries"> &
+    Readonly<{ year: Pick<LedgerYearRead, "firstMonth" | "lastMonth"> }>,
+): BooksYearCheckItem[] {
   const { year } = books;
   const window = ruleValue(
     books,

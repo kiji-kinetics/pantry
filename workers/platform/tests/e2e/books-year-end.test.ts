@@ -409,9 +409,11 @@ it(
         .find((each) => each.code === "selling_and_administrative")
         ?.accounts.find((each) => each.accountCode === "depreciation")?.amount,
     ).toBe(writeOff);
-    // Sales 2,000,000, purchases 700,000, rent 600,000.
+    // Sales 2,000,000, purchases 700,000, rent 600,000: a loss, so the
+    // only tax of the year is the per-capita tax of 70,000 × 3 / 12, which
+    // the close of the last month posted.
     expect(ready.statements.netIncome).toBe(
-      2_000_000 - 700_000 - 600_000 - writeOff,
+      2_000_000 - 700_000 - 600_000 - writeOff - 17_500,
     );
     expect(amount(ready.statements.balanceSheet, "founding_costs")).toBe(
       140_000,

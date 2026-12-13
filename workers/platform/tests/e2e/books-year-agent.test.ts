@@ -307,7 +307,12 @@ it(
     // proof in the close of the last month.
     const toAccept = ready.checks.map(booksYearCheckKey);
     expect(toAccept).toContain("unproved_balances:ordinary_deposits");
-    expect(ready.statements.netIncome).toBe(netIncome);
+    // The close of the last month also posted the taxes of the year, on
+    // an income of 350,000 in three months: corporate tax 52,500 (15%),
+    // local corporate tax 5,300, inhabitant tax 3,600 and 17,500 per
+    // capita, business tax 12,200 and special business tax 4,500.
+    const afterTax = netIncome - 95_600;
+    expect(ready.statements.netIncome).toBe(afterTax);
 
     // 6. The agent stages no close while the admin did not accept that
     //    item; with the admin's answer, it stages the card with the figures
@@ -340,7 +345,7 @@ it(
       staffMayConfirm: false,
     });
     expect(closeCard.summary).toContain(
-      `Close the business year ${year}, which ended with ${third}: net income ¥350,000, total assets ¥${ready.statements.totalAssets.toLocaleString("en")}.`,
+      `Close the business year ${year}, which ended with ${third}: net income ¥254,400, total assets ¥${ready.statements.totalAssets.toLocaleString("en")}.`,
     );
     expect(closeCard.summary).toContain("unproved_balances:ordinary_deposits");
     expect((await yearView(fixture, admin, year)).year.state).toBe("open");
@@ -374,7 +379,7 @@ it(
       state: "closed",
       closedBy: { kind: "person", id: admin.userId },
       proof: {
-        netIncome,
+        netIncome: afterTax,
         totalAssets: ready.statements.totalAssets,
       },
     });
