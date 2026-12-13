@@ -19,7 +19,9 @@
 //
 // The 売掛金 line of a payout clears the 売掛金 lines of the closed days that
 // it pays (`clearPaidDays` of paid-days.ts, which the KOMOJU and GMO lines of
-// a bank statement share).
+// a bank statement share). Each post of the month first adds the links that
+// an earlier post could not add (`clearMonthPayouts`), so a payout that is
+// in the books already still clears its days.
 import type {
   CommerceBankPayoutsV1,
   CommerceBankPayoutV1,
@@ -53,11 +55,8 @@ import {
   providerSubAccount,
   type SubAccount,
 } from "./providers";
-import { clearPaidDays } from "./paid-days";
+import { PAYOUT_SOURCE, clearMonthPayouts, clearPaidDays } from "./paid-days";
 import { setUpState } from "./receipts";
-
-/** The source of a payout's entry; its id is `<provider>:<payout id>`. */
-export const PAYOUT_SOURCE = "payout";
 
 /**
  * The payouts that arrive in a window of calendar days, with the sums of
@@ -83,7 +82,7 @@ const COMMERCE_UNAVAILABLE = { code: "commerce_unavailable", status: 503 };
 /**
  * Posts each payout that arrived in the month, for the person who asked. A
  * payout that is in the books already, or whose row a person decided,
- * writes nothing.
+ * posts nothing; its days get only the clearing links that they miss.
  */
 export async function postMonthPayouts(
   scope: BooksScope & Readonly<{ env: Env }>,
@@ -94,6 +93,11 @@ export async function postMonthPayouts(
   const { ledger, booksId } = bound.value;
   const state = await setUpState(ledger, booksId);
   if (!state.ok) return state;
+  const healed = await clearMonthPayouts(
+    { ledger, booksId, actorId: input.userId },
+    input.month,
+  );
+  if (!healed.ok) return healed;
   const read = await readMonthPayouts(
     { ...scope, ledger, booksId, currency: state.value.books.currency },
     input.month,
@@ -240,14 +244,11 @@ async function postPayout(
       lines: postable,
     });
     if (posted.ok) {
-      const linked = await clearPaidDays(bound, {
-        entry: posted.value,
-        receivable: providerSubAccount(payout.provider).code,
-        date: payout.arrivalDate,
-        key: sourceId(payout),
-      });
+      const linked = await clearPaidDays(bound, [posted.value]);
       return linked.ok ? { ok: true, value: "posted" } : linked;
     }
+    // Posted since the read: `clearMonthPayouts` of the next post adds any
+    // link that the first post could not add.
     if (posted.code === "source_conflict")
       return { ok: true, value: "inBooks" };
     const refused = failure(posted);

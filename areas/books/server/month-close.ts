@@ -6,7 +6,8 @@
 //
 // The close, in this order:
 //   1. begin_close, with the source kinds of the entries of the close;
-//   2. the checks, read inside the lock: the opening entry, the shop days of
+//   2. the missing clearing links of the month's payouts (paid-days.ts),
+//      then the checks, read inside the lock: the opening entry, the shop days of
 //      the month (Commerce, through the port `booksShopDays`), the closed
 //      days with no entry, the rows that wait, 現金 (レジ) against the next
 //      float of the last close, 現金 (金庫) against the admin's count, each
@@ -73,8 +74,8 @@ import {
   type BooksScope,
 } from "./ledger-scope";
 import { STOCK_SOURCE, postMonthStock, readMonthStock } from "./month-stock";
+import { PAYOUT_SOURCE, clearMonthPayouts } from "./paid-days";
 import {
-  PAYOUT_SOURCE,
   payoutMemo,
   payoutPostsItself,
   postMonthPayouts,
@@ -200,6 +201,13 @@ export async function closeMonth(
       ? { ok: true, value: { outcome: "closed", close: closed.value.view } }
       : closed;
   }
+  // A payout of the month whose link call failed once clears its days now:
+  // with every link in place, this only reads.
+  const cleared = await clearMonthPayouts(
+    { ledger, booksId, actorId: input.userId },
+    month,
+  );
+  if (!cleared.ok) return cleared;
   const plan = await planClose(scope, bound.value, input, input.request);
   if (!plan.ok) return plan;
   if (plan.value.view.checks.some((check) => check.state === "fail")) {

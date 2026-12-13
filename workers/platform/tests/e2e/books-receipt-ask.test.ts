@@ -22,8 +22,6 @@ import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/auth
 import {
   parseBooksStatementAccounts,
   parseBooksStatementUploadResult,
-  parseBooksStatementView,
-  type BooksStatementView,
 } from "@kiji-kinetics/area-books-contract/ui/statements";
 import {
   ledgerLocalDate,
@@ -32,7 +30,7 @@ import {
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 
 import { writeArtifact } from "./bake-support";
-import { books, month } from "./books-support";
+import { books, month, statement } from "./books-support";
 import { lastCalledTool } from "./chat-permission-support";
 import { commerceHeaders } from "./commerce-support";
 import { controlBase } from "./device-fleet-support";
@@ -231,7 +229,11 @@ it(
         { timeout: 60_000 },
       )
       .toBeGreaterThan(0);
-    const staged = await statement(shop, owner, "card-1", statementMonth);
+    const staged = await statement(
+      shop,
+      owner,
+      `/statements/card-1/${statementMonth}`,
+    );
     const stagedLine = staged.lines.find(
       (each) => each.lineId === cardLine.lineId,
     )!;
@@ -272,7 +274,11 @@ it(
       },
     );
     expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
-    const after = await statement(shop, owner, "card-1", statementMonth);
+    const after = await statement(
+      shop,
+      owner,
+      `/statements/card-1/${statementMonth}`,
+    );
     const matched = after.lines.find(
       (each) => each.lineId === cardLine.lineId,
     )!;
@@ -386,24 +392,6 @@ async function upload(
   const parsed = parseBooksStatementUploadResult(body);
   if (!parsed.ok || parsed.value.outcome !== "read")
     throw new Error(`The file was not read: ${JSON.stringify(body)}`);
-  return parsed.value;
-}
-
-async function statement(
-  shop: Shop,
-  person: Person,
-  subAccountCode: string,
-  statementMonth: string,
-): Promise<BooksStatementView> {
-  const read = await books(
-    shop,
-    person,
-    "GET",
-    `/statements/${subAccountCode}/${statementMonth}`,
-  );
-  expect(read.status, JSON.stringify(read.body)).toBe(200);
-  const parsed = parseBooksStatementView(read.body);
-  if (!parsed.ok) throw new Error("The statement answer is not valid.");
   return parsed.value;
 }
 

@@ -58,3 +58,18 @@ export function providerFeeSubAccount(provider: string): SubAccount {
     ? sub
     : { ...sub, defaultTaxCategory: category };
 }
+
+/**
+ * The payment kinds whose payouts the engine does not read, by the bank
+ * text: each payout reaches the books as a line of a bank statement.
+ */
+export const BANK_LINE_PROVIDERS: readonly (readonly [RegExp, string])[] = [
+  [/KOMOJU|コモジュ|ｺﾓｼﾞｭ|DEGICA|デジカ|ﾃﾞｼﾞｶ/iu, "komoju_online"],
+  [/STERA|ステラ|ｽﾃﾗ/iu, "gmo_stera"],
+  [/GMO|ジーエムオー|ｼﾞｰｴﾑｵｰ|ｼﾞ-ｴﾑｵ-/iu, "gmo_pg_online"],
+];
+
+/** The sub-accounts of 売掛金 that the bank line of such a payout clears. */
+export const BANK_LINE_RECEIVABLES: ReadonlySet<string> = new Set(
+  BANK_LINE_PROVIDERS.map(([, provider]) => providerSubAccount(provider).code),
+);

@@ -35,7 +35,6 @@ import {
 import {
   parseBooksPayrollResult,
   parseBooksStatementAccounts,
-  parseBooksStatementView,
   type BooksStatementColumns,
   type BooksStatementView,
 } from "@kiji-kinetics/area-books-contract/ui/statements";
@@ -53,6 +52,7 @@ import {
   draftOf,
   month,
   photo,
+  statement,
   uploadForm,
   uploadStatement,
   utf8Csv,
@@ -742,18 +742,6 @@ it(
     }
   },
 );
-
-async function statement(
-  shop: Readonly<{ organisationId: OrganisationId; owner: Member }>,
-  person: Member,
-  path: string,
-): Promise<BooksStatementView> {
-  const read = await books(shop, person, "GET", path);
-  expect(read.status, JSON.stringify(read.body)).toBe(200);
-  const parsed = parseBooksStatementView(read.body);
-  if (!parsed.ok) throw new Error(JSON.stringify(read.body));
-  return parsed.value;
-}
 
 async function closeView(
   shop: Readonly<{ organisationId: OrganisationId; owner: Member }>,

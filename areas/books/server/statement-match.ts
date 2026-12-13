@@ -54,7 +54,11 @@ import {
   sourceIdsOfMonth,
   type BooksResult,
 } from "./ledger-scope";
-import { providerFeeSubAccount, providerSubAccount } from "./providers";
+import {
+  BANK_LINE_PROVIDERS,
+  providerFeeSubAccount,
+  providerSubAccount,
+} from "./providers";
 import type { SetUpState } from "./receipts";
 
 /** A transfer fee or a bank fee is at most this much. */
@@ -73,12 +77,6 @@ const CASH_IN = /ATM|ＡＴＭ|現金|預入|ご入金/u;
 const CASH_OUT = /ATM|ＡＴＭ|現金|引出|引き出/u;
 const FEE_TEXT = /手数料/u;
 const TRANSFER = /振込|振替/u;
-/** The payment kinds whose payouts the engine does not read, by the bank text. */
-const PROVIDER_TEXTS: readonly (readonly [RegExp, string])[] = [
-  [/KOMOJU|コモジュ|ｺﾓｼﾞｭ|DEGICA|デジカ|ﾃﾞｼﾞｶ/iu, "komoju_online"],
-  [/STERA|ステラ|ｽﾃﾗ/iu, "gmo_stera"],
-  [/GMO|ジーエムオー|ｼﾞｰｴﾑｵｰ|ｼﾞ-ｴﾑｵ-/iu, "gmo_pg_online"],
-];
 
 export type MatchContext = Readonly<{
   ledger: LedgerClient;
@@ -414,7 +412,9 @@ async function postByRule(
           other: [{ ...SAFE, side: "credit", amount, memo: line.text }],
         }),
       );
-    const provider = PROVIDER_TEXTS.find(([text]) => text.test(line.text))?.[1];
+    const provider = BANK_LINE_PROVIDERS.find(([text]) =>
+      text.test(line.text),
+    )?.[1];
     if (provider !== undefined)
       return providerRow(context, account, line, provider);
   }

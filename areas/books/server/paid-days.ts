@@ -5,110 +5,255 @@
 // (`ledger_clearing`, the open items), the oldest first. A refund line of a
 // day clears a sale line first, so the days that the payout paid in full
 // have no open amount; what the payout does not cover stays open for the
-// month close. A Square payout (payouts.ts) and the KOMOJU or GMO line of a
-// bank statement after its fee (statements.ts) both call `clearPaidDays`.
+// month close.
+//
+// A payout is an entry with the source `payout` (a Square payout,
+// payouts.ts), or the entry of a KOMOJU or GMO line of a bank statement
+// (statements.ts). Each post of either clears its days (`clearPostedPayout`).
+// Each run reads the open amounts first and links only what is still open,
+// so a run after a failed link call adds the missing links, and a run with
+// every link in place writes nothing: a repeat of "Post the payouts" and
+// the month close run `clearMonthPayouts` for the payouts of the month.
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
-import type {
-  LedgerEntry,
-  LedgerOpenItem,
-  LinkLedgerClearing,
+import {
+  LEDGER_STATEMENT_LINE_SOURCE,
+  ledgerEntryStatus,
+  type LedgerEntry,
+  type LedgerLine,
+  type LedgerOpenItem,
+  type LinkLedgerClearing,
 } from "@kiji-kinetics/ledger-contracts";
+import { sha256Hex } from "@kiji-kinetics/std";
 
 import { DAY_CLOSE_SOURCE } from "./day-close";
-import { failure, personActor, type BooksResult } from "./ledger-scope";
+import {
+  entriesOfMonth,
+  failure,
+  personActor,
+  type BooksResult,
+} from "./ledger-scope";
+import { BANK_LINE_RECEIVABLES } from "./providers";
+
+/** The source of a payout's entry; its id is `<provider>:<payout id>`. */
+export const PAYOUT_SOURCE = "payout";
+
+const RECEIVABLE = "accounts_receivable";
 
 /** The links of one engine call. */
 const CLEARING_BATCH = 50;
 
+type Books = Readonly<{
+  ledger: LedgerClient;
+  booksId: string;
+  actorId: string;
+}>;
+
 type ClearingLink = LinkLedgerClearing["links"][number];
 
+/** A line that clears, with what is still open of it. */
 type Clearer = Pick<LedgerOpenItem, "entryId" | "lineNo" | "openAmount">;
 
+/** The 売掛金 line of a payout and the date up to which it pays. */
+type PayoutLine = Readonly<{
+  entryId: string;
+  lineNo: number;
+  receivable: string;
+  date: string;
+}>;
+
+/** A line of an entry or of a row that waits, whose account may be open. */
+type AnyLine = Readonly<{
+  accountCode: string | null;
+  subAccountCode: string | null;
+  side: LedgerLine["side"];
+}>;
+
 /**
- * Links the 売掛金 credit line of a posted payout to the open 売掛金 lines of
- * the provider's closed days on or before `date`, the oldest first, up to
- * the line's amount. `receivable` is the provider's sub-account of 売掛金.
- * The payout's `key` keys the links, so a repeat adds none.
+ * The sub-account of the 売掛金 credit line of a payout: any provider's for
+ * the source `payout`, KOMOJU's or GMO's for a bank line. Null for any
+ * other entry or row.
  */
-export async function clearPaidDays(
-  books: Readonly<{ ledger: LedgerClient; booksId: string; actorId: string }>,
-  payout: Readonly<{
-    entry: LedgerEntry;
-    receivable: string;
-    date: string;
-    key: string;
+function payoutReceivable(
+  source: LedgerEntry["source"],
+  lines: readonly AnyLine[],
+): string | null {
+  const line = lines.find(
+    (each) =>
+      each.accountCode === RECEIVABLE &&
+      each.side === "credit" &&
+      each.subAccountCode !== null,
+  );
+  const receivable = line?.subAccountCode ?? null;
+  if (receivable === null) return null;
+  if (source.kind === PAYOUT_SOURCE) return receivable;
+  return source.kind === LEDGER_STATEMENT_LINE_SOURCE &&
+    BANK_LINE_RECEIVABLES.has(receivable)
+    ? receivable
+    : null;
+}
+
+function payoutOf(entry: LedgerEntry): PayoutLine | null {
+  if (ledgerEntryStatus(entry) !== "live") return null;
+  const receivable = payoutReceivable(entry.source, entry.lines);
+  const line = entry.lines.find(
+    (each) =>
+      each.accountCode === RECEIVABLE &&
+      each.side === "credit" &&
+      each.subAccountCode === receivable,
+  );
+  return receivable === null || line === undefined
+    ? null
+    : {
+        entryId: entry.entryId,
+        lineNo: line.lineNo,
+        receivable,
+        date: entry.bookDate,
+      };
+}
+
+/**
+ * After a post: when the row or the entry is a payout, its 売掛金 line
+ * clears the days that it pays. Any other post reads and writes nothing.
+ */
+export async function clearPostedPayout(
+  books: Books,
+  posted: Readonly<{
+    entryId: string | null;
+    source: LedgerEntry["source"];
+    lines: readonly AnyLine[];
   }>,
 ): Promise<BooksResult<null>> {
-  const { entry, receivable, date } = payout;
-  const payoutLine = entry.lines.find(
-    (line) =>
-      line.accountCode === "accounts_receivable" &&
-      line.subAccountCode === receivable &&
-      line.side === "credit",
-  );
-  if (payoutLine === undefined) return { ok: true, value: null };
-  const open = await books.ledger.listOpenItems(books.booksId, {
-    accountCode: "accounts_receivable",
-    subAccountCode: receivable,
-    date,
-  });
-  if (!open.ok) return { ok: false, error: failure(open) };
-  const days = open.value.items.filter(
-    (item) => item.source.kind === DAY_CLOSE_SOURCE && item.bookDate <= date,
-  );
-  const links = dayLinks(
-    days.filter((item) => item.side === "debit"),
-    [
-      ...days.filter((item) => item.side === "credit"),
-      {
-        entryId: entry.entryId,
-        lineNo: payoutLine.lineNo,
-        openAmount: payoutLine.amount,
-      },
-    ],
-  );
-  for (let start = 0; start < links.length; start += CLEARING_BATCH) {
-    const linked = await books.ledger.linkClearing(books.booksId, {
-      requestKey: `payout:${payout.key}:${String(start)}`,
-      actor: personActor(books.actorId),
-      links: links.slice(start, start + CLEARING_BATCH),
+  if (
+    posted.entryId === null ||
+    payoutReceivable(posted.source, posted.lines) === null
+  )
+    return { ok: true, value: null };
+  const entry = await books.ledger.readEntry(books.booksId, posted.entryId);
+  if (!entry.ok) return { ok: false, error: failure(entry) };
+  return clearPaidDays(books, [entry.value]);
+}
+
+/**
+ * Clears the days of each payout of a month that are still open: the
+ * missing links of a link call that failed, or of a payout that a person
+ * posted again. With every link in place it only reads.
+ */
+export async function clearMonthPayouts(
+  books: Books,
+  month: string,
+): Promise<BooksResult<null>> {
+  const entries: LedgerEntry[] = [];
+  for (const sourceKind of [PAYOUT_SOURCE, LEDGER_STATEMENT_LINE_SOURCE]) {
+    const listed = await entriesOfMonth(books.ledger, books.booksId, {
+      month,
+      sourceKind,
     });
-    if (!linked.ok) return { ok: false, error: failure(linked) };
+    if (!listed.ok) return listed;
+    entries.push(...listed.value);
+  }
+  return clearPaidDays(books, entries);
+}
+
+/**
+ * Links the 売掛金 line of each payout to the open 売掛金 lines of the
+ * provider's closed days on or before its date, the oldest payout and the
+ * oldest day first, up to what is still open of each. Entries that are not
+ * payouts are left out. One read of the open items for each provider.
+ */
+export async function clearPaidDays(
+  books: Books,
+  entries: readonly LedgerEntry[],
+): Promise<BooksResult<null>> {
+  const byReceivable = new Map<string, PayoutLine[]>();
+  for (const entry of entries) {
+    const payout = payoutOf(entry);
+    if (payout === null) continue;
+    const group = byReceivable.get(payout.receivable) ?? [];
+    group.push(payout);
+    byReceivable.set(payout.receivable, group);
+  }
+  for (const [receivable, payouts] of byReceivable) {
+    // The open amounts of today: a link of a later payout counts too.
+    const open = await books.ledger.listOpenItems(books.booksId, {
+      accountCode: RECEIVABLE,
+      subAccountCode: receivable,
+    });
+    if (!open.ok) return { ok: false, error: failure(open) };
+    const links = dayLinks(open.value.items, payouts);
+    for (let start = 0; start < links.length; start += CLEARING_BATCH) {
+      const batch = links.slice(start, start + CLEARING_BATCH);
+      // The key is the content: a repeat of the same call adds nothing, and
+      // a later run that finds other open lines sends a call of its own.
+      const digest = await sha256Hex(
+        JSON.stringify({ actor: books.actorId, batch }),
+      );
+      const linked = await books.ledger.linkClearing(books.booksId, {
+        requestKey: `paid-days:${digest.slice(0, 48)}`,
+        actor: personActor(books.actorId),
+        links: batch,
+      });
+      if (!linked.ok) return { ok: false, error: failure(linked) };
+    }
   }
   return { ok: true, value: null };
 }
 
 /**
- * Each clearing line, in order, takes the oldest sale lines that are still
- * open, up to its own open amount.
+ * For each payout, the oldest first: the refund lines of the days on or
+ * before its date, then its own line, each take the oldest sale lines on or
+ * before that date that are still open, up to its own open amount.
  */
 function dayLinks(
-  sales: readonly LedgerOpenItem[],
-  clearers: readonly Clearer[],
+  items: readonly LedgerOpenItem[],
+  payouts: readonly PayoutLine[],
 ): ClearingLink[] {
-  const left = sales
+  const days = items
+    .filter((item) => item.source.kind === DAY_CLOSE_SOURCE)
     .toSorted(
       (first, second) =>
         first.bookDate.localeCompare(second.bookDate) ||
         first.entryId.localeCompare(second.entryId) ||
         first.lineNo - second.lineNo,
     )
-    .map((sale) => ({ sale, open: sale.openAmount }));
+    .map((item) => ({ item, open: item.openAmount }));
+  const sales = days.filter((each) => each.item.side === "debit");
+  const refunds = days.filter((each) => each.item.side === "credit");
   const links: ClearingLink[] = [];
-  for (const clearer of clearers) {
+  const take = (clearer: Clearer, date: string): number => {
     let amount = clearer.openAmount;
-    for (const each of left) {
-      if (amount === 0) break;
+    for (const each of sales) {
+      if (amount === 0 || each.item.bookDate > date) break;
       if (each.open === 0) continue;
       const part = Math.min(amount, each.open);
       links.push({
         clearing: { entryId: clearer.entryId, lineNo: clearer.lineNo },
-        cleared: { entryId: each.sale.entryId, lineNo: each.sale.lineNo },
+        cleared: { entryId: each.item.entryId, lineNo: each.item.lineNo },
         amount: part,
       });
       each.open -= part;
       amount -= part;
     }
+    return clearer.openAmount - amount;
+  };
+  for (const payout of payouts.toSorted(
+    (first, second) =>
+      first.date.localeCompare(second.date) ||
+      first.entryId.localeCompare(second.entryId),
+  )) {
+    for (const refund of refunds) {
+      if (refund.item.bookDate > payout.date) break;
+      if (refund.open === 0) continue;
+      refund.open -= take(
+        { ...refund.item, openAmount: refund.open },
+        payout.date,
+      );
+    }
+    // A payout line that is not open any more has every link already.
+    const own = items.find(
+      (item) =>
+        item.entryId === payout.entryId && item.lineNo === payout.lineNo,
+    );
+    if (own !== undefined) take(own, payout.date);
   }
   return links;
 }

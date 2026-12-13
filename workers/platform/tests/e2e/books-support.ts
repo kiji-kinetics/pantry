@@ -6,15 +6,19 @@ import { isRecord } from "@kiji-kinetics/std";
 import {
   parseBooksDraftView,
   parseBooksMonthView,
+  parseBooksPayoutsResult,
   parseBooksView,
   type BooksMonthView,
+  type BooksPayoutsResult,
   type BooksView,
   type BooksSetupRequest,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   parseBooksStatementUploadResult,
+  parseBooksStatementView,
   type BooksStatementColumns,
   type BooksStatementUploadResult,
+  type BooksStatementView,
 } from "@kiji-kinetics/area-books-contract/ui/statements";
 
 import {
@@ -115,6 +119,34 @@ export async function uploadStatement(
   expect(sent.status, JSON.stringify(sent.body)).toBe(200);
   const parsed = parseBooksStatementUploadResult(sent.body);
   if (!parsed.ok) throw new Error(JSON.stringify(sent.body));
+  return parsed.value;
+}
+
+/** The statement of an account and a month: `/statements/<sub-account>/<month>`. */
+export async function statement(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  path: string,
+): Promise<BooksStatementView> {
+  const read = await books(fixture, person, "GET", path);
+  expect(read.status, JSON.stringify(read.body)).toBe(200);
+  const parsed = parseBooksStatementView(read.body);
+  if (!parsed.ok) throw new Error(JSON.stringify(read.body));
+  return parsed.value;
+}
+
+/** **Post the payouts** of a month, as the Books page sends it. */
+export async function postPayouts(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  value: string,
+): Promise<BooksPayoutsResult> {
+  const posted = await books(fixture, person, "POST", "/payouts", {
+    month: value,
+  });
+  expect(posted.status, JSON.stringify(posted.body)).toBe(200);
+  const parsed = parseBooksPayoutsResult(posted.body);
+  if (!parsed.ok) throw new Error("The payouts answer is not valid.");
   return parsed.value;
 }
 

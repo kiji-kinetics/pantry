@@ -37,7 +37,7 @@ import {
   writeBillLots,
 } from "./bills";
 import { withPurchaseInvoiceStates } from "./invoice-state";
-import { matchPostedLineRow, waitingLineRow } from "./statements";
+import { afterRowPost, waitingLineRow } from "./statements";
 
 import {
   NOT_SET_UP,
@@ -258,7 +258,7 @@ async function noReceiptOfLine(
     ],
   });
   if (!posted.ok) return { ok: false, error: failure(posted) };
-  const matched = await matchPostedLineRow(scope, {
+  const matched = await afterRowPost(scope, {
     userId: input.userId,
     draft: posted.value,
   });
@@ -422,9 +422,10 @@ export async function confirmBooksDraft(
         actor,
       }),
     );
-    // The row of a bank or card line matches the line with its entry.
+    // The row of a bank or card line matches the line with its entry, and
+    // the row of a payout clears the days that it pays.
     return confirmed.ok
-      ? matchPostedLineRow(scope, {
+      ? afterRowPost(scope, {
           userId: input.userId,
           draft: confirmed.value,
         })

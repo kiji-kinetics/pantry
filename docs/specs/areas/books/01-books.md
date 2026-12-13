@@ -528,10 +528,17 @@ the days that it pays as a Square payout does.
 - **The days that a payout pays.** The 売掛金 line of a posted payout clears the open
   売掛金 lines of the closed days up to its arrival, the oldest first, because the
   provider pays the days in order: a refund line of a day clears a sale line first, then
-  the payout clears the sale lines that are still open. The payout is the key of the
-  links. What the payout does not cover stays open (`GET …/books/open-items`). The
-  function is `clearPaidDays` (`server/paid-days.ts`), which the fee post of a KOMOJU or
-  GMO bank line calls too.
+  the payout clears the sale lines that are still open. What the payout does not cover
+  stays open (`GET …/books/open-items`). The function is `clearPaidDays`
+  (`server/paid-days.ts`). It reads the open amounts first and links only what is still
+  open; the key of each call is its content, so a repeat adds nothing. Each post of a
+  payout runs it: a Square payout that posts by itself, the row of a payout that a person
+  confirms, a corrected payout entry, and a KOMOJU or GMO bank line by any path
+  (section "Statements"). When a link call fails after the post, the entry stays: each
+  **Post the payouts** of the month and the month close first run it for every payout of
+  the month (`clearMonthPayouts`) and add the missing links. With every link in place,
+  that run only reads. One open-items read lists at most 500 open lines of a provider; a
+  payout line past them waits for a later run.
 - **Not built.** A payout that Square fails after it posted is not reversed.
 
 ### Fixed entries
@@ -585,7 +592,9 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
 
 - **The order.** `begin_close` with the source kinds of the close (`pantry.day_close`,
   `payout`, `fixed_entry`, `pantry.stock`, `month_close`): from here the month takes no
-  other entry. Then the checks, read inside the lock. A check that fails stops the close
+  other entry. Then the missing clearing links of the month's payouts
+  (`clearMonthPayouts`, section "Payouts"), so that a link call that failed once leaves
+  no paid day open. Then the checks, read inside the lock. A check that fails stops the close
   (`stop_close`), and nothing is posted: the checks run on the plan of the entries
   before any post. Else the entries of the close post, each under its own source: each
   closed day with no entry (`postMissingDay`, the same post as the queue), the payouts
@@ -729,11 +738,12 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
 - **KOMOJU and GMO.** The admin enters the fee of the provider's statement
   (`POST …/books/statement-lines/<line id>/fee` with `fee` and the row's `version`);
   the row posts the net (普通預金), the fee (支払手数料 of the provider) and the gross
-  (売掛金 of the provider), so 売掛金 of the provider returns to zero. The gross then
-  clears the open 売掛金 lines of the provider's closed days on or before the line's
-  date, the oldest first, as a Square payout does (section "Payouts"): a refund line of
-  a day clears a sale line first, the statement line keys the links (a repeat adds
-  none), and the links go to the engine 50 at a time.
+  (売掛金 of the provider), so 売掛金 of the provider returns to zero. The admin can also
+  type the three lines in the journal and confirm the row. Either way, the step after
+  each post of a line's row (`afterLinePost`) matches the line and, for a KOMOJU or GMO
+  payout, clears the open 売掛金 lines of the provider's closed days on or before the
+  line's date, the oldest first, as a Square payout does (section "Payouts"): a refund
+  line of a day clears a sale line first, and the links go to the engine 50 at a time.
 - **The statement view** (`GET …/books/statements/<sub-account>/<month>`): the period,
   the files, the balance before and after, and each line with its state (`matched`,
   `at_close`, `waiting`, `fee`, `open`), its entries and, for a line that waits, `ask`:
@@ -1403,8 +1413,10 @@ each return and the files.
   - `books-room.test.ts`: the room, its signals and its end at a role change.
   - `books-day-close.test.ts`: a closed day posts by itself or waits; the close through
     the agent; chargebacks and money with no order of the KOMOJU café (one day posts,
-    the next waits for a lost chargeback and an order made by hand), and KOMOJU's bank
-    line, whose fee post clears 売掛金 of KOMOJU of the day that it pays. The engine journey
+    the next waits for a lost chargeback and an order made by hand), and two KOMOJU bank
+    lines of the day: the fee post of the first fails at its link call and leaves the day
+    open, **Post the payouts** adds the missing links, and the second line, confirmed in
+    the journal, clears the rest of the day. The engine journey
     `services/commerce/tests/shop-day-payments-journey.test.ts` proves the export rows.
   - `books-payouts.test.ts`: a Square café's closed day and its payout, which clears
     売掛金 of Square with the fee at `purchase_non_taxable`; a Square Capital payment

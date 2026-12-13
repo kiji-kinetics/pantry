@@ -24,7 +24,6 @@ import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/org
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
   booksReason,
-  parseBooksPayoutsResult,
   type BooksMonthView,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type {
@@ -35,7 +34,7 @@ import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import { parseShopDayView } from "@kiji-kinetics/kitchen-control-api";
 
 import { writeArtifact } from "./bake-support";
-import { books, month, setUpBooks, view } from "./books-support";
+import { books, month, postPayouts, setUpBooks, view } from "./books-support";
 import { required } from "./cafe-order-support";
 import { draftAction, onlyDraft } from "./chat-journey-support";
 import {
@@ -487,20 +486,6 @@ async function closeTheDay(
 }
 
 /** The payouts of a month as an admin posts them on the Books page. */
-async function postPayouts(
-  shop: Parameters<typeof books>[0],
-  person: Member,
-  value: string,
-) {
-  const posted = await books(shop, person, "POST", "/payouts", {
-    month: value,
-  });
-  expect(posted.status, JSON.stringify(posted.body)).toBe(200);
-  const parsed = parseBooksPayoutsResult(posted.body);
-  if (!parsed.ok) throw new Error("The payouts answer is not valid.");
-  return parsed.value;
-}
-
 /** The one live entry of a source, once it is in the books. */
 async function sourceEntry(
   shop: Parameters<typeof month>[0],

@@ -38,9 +38,13 @@
 // in 預り金, and 売掛金 of KOMOJU moves with each. The next day the café
 // loses the third chargeback and staff make the second payment's order by
 // hand: the day waits with both checks, and the owner confirms it with the
-// accounts they choose. KOMOJU then pays the first day into the bank: the
-// line of the bank file waits for KOMOJU's fee, and with the fee it posts and
-// clears 売掛金 of KOMOJU of that day (no open line stays). A shop closes one
+// accounts they choose. KOMOJU then pays the first day into the bank in two
+// parts: each line of the bank file waits for KOMOJU's fee. The admin enters
+// the first fee while the ledger engine refuses each clearing link: the
+// payout posts and its line matches, but the day stays open. A second "Post
+// the payouts" adds the missing links (a third adds nothing), and the admin
+// confirms the second line's row in the journal, not on the fee route: the
+// rest of 売掛金 of KOMOJU of that day clears (no open line stays). A shop closes one
 // day for each local date, so the shop moves its zone from Pago Pago (UTC−11)
 // to Kiritimati (UTC+14) between the two closes. The KOMOJU webhook of a chargeback ends in the engine's
 // dispute command, which the journey sends with the operator token. An
@@ -62,6 +66,7 @@ import {
   type BooksDayCloseQueueMessage,
 } from "@kiji-kinetics/area-books-contract/server/day-close-queue";
 import { receiveClosedDay } from "@kiji-kinetics/area-books/server/day-close";
+import { postProviderFee } from "@kiji-kinetics/area-books/server/statements";
 import { parseOrganisationId, parseRequestId } from "@kiji-kinetics/kernel/ids";
 import {
   ledgerLocalDate,
@@ -75,7 +80,9 @@ import { writeArtifact } from "./bake-support";
 import {
   books,
   month,
+  postPayouts,
   setUpBooks,
+  statement,
   toolValue,
   uploadStatement,
   utf8Csv,
@@ -103,6 +110,7 @@ import {
 } from "./komoju-shop-support";
 import { installMemoryFixture, joinMember } from "./memory-support";
 import { MERCHANT } from "./pi-sdk-effect-support";
+import { organisationDatabase } from "./organisation-database";
 import { ORGANISATION_ID } from "./slack-journey-support";
 import {
   installScriptedModel,
@@ -947,16 +955,19 @@ it(
     ).toHaveLength(0);
     expect(dayEntries(secondMonth, secondClose)).toHaveLength(1);
 
-    // 5. KOMOJU pays the first day into the bank, less its fee. The admin
-    //    names the bank account and uploads its file: the line waits for
-    //    the fee of KOMOJU's statement. With the fee, the payout posts and
-    //    clears 売掛金 of KOMOJU of the day that it pays.
+    // 5. KOMOJU pays the first day into the bank in two parts, each less
+    //    its fee. The admin names the bank account and uploads its file:
+    //    each line waits for the fee of KOMOJU's statement.
     const paidDay = firstClose.businessDate;
     const owed =
       sum("accounts_receivable", "debit", "komoju") -
       sum("accounts_receivable", "credit", "komoju");
-    const komojuFee = 100;
-    expect(owed).toBeGreaterThan(komojuFee);
+    const firstFee = 100;
+    const secondFee = 50;
+    const firstGross = Math.floor(owed / 2);
+    const secondGross = owed - firstGross;
+    expect(firstGross).toBeGreaterThan(firstFee);
+    expect(secondGross).toBeGreaterThan(secondFee);
     const openOfKomoju = async () => {
       const read = await books(
         shop,
@@ -969,27 +980,33 @@ it(
       if (!parsed.ok) throw new Error(JSON.stringify(read.body));
       return parsed.value.items.map((item) => ({
         bookDate: item.bookDate,
+        source: item.source.kind,
         side: item.side,
         openAmount: item.openAmount,
       }));
     };
-    const openBefore = await openOfKomoju();
-    expect(
-      openBefore
-        .filter((item) => item.bookDate === paidDay)
+    /** What is still open of the paid day's 売掛金 of KOMOJU. */
+    const openOfPaidDay = (items: Awaited<ReturnType<typeof openOfKomoju>>) =>
+      items
+        .filter(
+          (item) =>
+            item.bookDate === paidDay && item.source === "pantry.day_close",
+        )
         .reduce(
           (total, item) =>
             total + (item.side === "debit" ? 1 : -1) * item.openAmount,
           0,
-        ),
-    ).toBe(owed);
+        );
+    const openBefore = await openOfKomoju();
+    expect(openOfPaidDay(openBefore)).toBe(owed);
     const bank = await books(shop, shop.owner, "POST", "/statement-accounts", {
       kind: "bank",
       name: "みずほ銀行 普通",
     });
     expect(bank.status, JSON.stringify(bank.body)).toBe(200);
     const statementPath = `/statements/bank-1/${paidDay.slice(0, 7)}`;
-    const net = owed - komojuFee;
+    const firstNet = firstGross - firstFee;
+    const secondNet = secondGross - secondFee;
     const read = await uploadStatement(
       shop,
       shop.owner,
@@ -1000,23 +1017,98 @@ it(
           paidDay.replaceAll("-", "/"),
           "振込 KOMOJU",
           "",
-          String(net),
-          String(1_000_000 + net),
+          String(firstNet),
+          String(1_000_000 + firstNet),
+        ],
+        [
+          paidDay.replaceAll("-", "/"),
+          "振込 KOMOJU 2",
+          "",
+          String(secondNet),
+          String(1_000_000 + firstNet + secondNet),
         ],
       ]),
     );
     if (read.outcome !== "read") throw new Error("The bank file waits");
-    const payoutLine = read.statement.lines[0]!;
-    expect(payoutLine.state).toBe("fee");
-    const fee = await books(
+    const [firstLine, secondLine] = read.statement.lines;
+    expect([firstLine?.state, secondLine?.state]).toEqual(["fee", "fee"]);
+
+    // 6. The admin enters the fee of the first line while the ledger engine
+    //    refuses each clearing link: the payout posts and its line matches,
+    //    but the day stays open.
+    const organisationId = parseOrganisationId(ORGANISATION_ID);
+    if (!organisationId.ok) throw new Error("The Organisation id is invalid");
+    const linkAway = await postProviderFee(
+      {
+        env: ledgerLinksAway(),
+        db: organisationDatabase(ORGANISATION_ID),
+        organisationId: organisationId.value,
+      },
+      {
+        userId: owner.session.userId,
+        lineId: firstLine!.lineId,
+        request: { fee: firstFee, version: firstLine!.draftVersion! },
+      },
+    );
+    expect(linkAway).toMatchObject({
+      ok: false,
+      error: { code: "books_unavailable" },
+    });
+    const afterLinkAway = (await statement(shop, shop.owner, statementPath))
+      .lines;
+    expect(afterLinkAway.map((line) => line.state)).toEqual(["matched", "fee"]);
+    const openLinkAway = await openOfKomoju();
+    expect(openOfPaidDay(openLinkAway)).toBe(owed);
+
+    // 7. A second "Post the payouts" of the month finds the payout in the
+    //    books and adds the links that it missed: the first payout's part
+    //    of the day clears. A third post adds nothing more.
+    await postPayouts(shop, shop.owner, paidDay.slice(0, 7));
+    const openHealed = await openOfKomoju();
+    expect(openOfPaidDay(openHealed)).toBe(owed - firstGross);
+    await postPayouts(shop, shop.owner, paidDay.slice(0, 7));
+    expect(await openOfKomoju()).toEqual(openHealed);
+
+    // 8. The admin types the fee and the gross of the second line in the
+    //    journal and confirms its row there, not on the fee route: the
+    //    rest of the day clears, and no open line of the paid day stays.
+    const secondRow = (
+      await month(shop, shop.owner, paidDay.slice(0, 7))
+    ).drafts.find((each) => each.source.id === secondLine!.lineId);
+    if (secondRow === undefined) throw new Error("The second line has no row");
+    const [own, feeLine, receivable] = secondRow.lines;
+    const place = (line: typeof own) => ({
+      accountCode: line!.accountCode!,
+      ...(line!.subAccountCode === null
+        ? {}
+        : { subAccountCode: line!.subAccountCode }),
+      memo: line!.memo,
+    });
+    const confirmedSecond = await books(
       shop,
       shop.owner,
       "POST",
-      `/statement-lines/${payoutLine.lineId}/fee`,
-      { fee: komojuFee, version: payoutLine.draftVersion },
-      "day-close-komoju-fee",
+      `/drafts/${secondRow.draftId}/confirm`,
+      {
+        version: secondRow.version,
+        bookDate: secondRow.bookDate,
+        memo: secondRow.memo,
+        lines: [
+          { ...place(own), side: "debit", amount: secondNet },
+          { ...place(feeLine), side: "debit", amount: secondFee },
+          { ...place(receivable), side: "credit", amount: secondGross },
+        ],
+      },
     );
-    expect(fee.status, JSON.stringify(fee.body)).toBe(200);
+    expect(confirmedSecond.status, JSON.stringify(confirmedSecond.body)).toBe(
+      200,
+    );
+    const afterConfirm = (await statement(shop, shop.owner, statementPath))
+      .lines;
+    expect(afterConfirm.map((line) => line.state)).toEqual([
+      "matched",
+      "matched",
+    ]);
     const openAfter = await openOfKomoju();
     expect(openAfter.filter((item) => item.bookDate <= paidDay)).toEqual([]);
 
@@ -1056,12 +1148,15 @@ it(
         waitingReason: waiting.reason,
         confirmed: confirmed.status,
       },
-      komojuPayout: {
+      komojuPayouts: {
         paidDay,
-        gross: owed,
-        fee: komojuFee,
+        owed,
+        first: { gross: firstGross, fee: firstFee, route: "fee" },
+        second: { gross: secondGross, fee: secondFee, route: "confirm" },
         openBefore,
-        openAfter,
+        openWhenTheLinkCallFailed: openLinkAway,
+        openAfterPostThePayouts: openHealed,
+        openAfterTheConfirm: openAfter,
       },
     });
   },
@@ -1304,6 +1399,26 @@ function ledgerAway(): typeof env {
       if (key === "LEDGER")
         return {
           fetch: () => Promise.reject(new Error("The ledger engine is away")),
+        };
+      return Reflect.get(target, key, receiver) as unknown;
+    },
+  });
+}
+
+/**
+ * The Worker's bindings with a ledger engine that refuses each clearing
+ * link and answers every other call.
+ */
+function ledgerLinksAway(): typeof env {
+  return new Proxy(env, {
+    get(target, key, receiver) {
+      if (key === "LEDGER")
+        return {
+          fetch: (request: Request) =>
+            request.method === "POST" &&
+            new URL(request.url).pathname.endsWith("/clearings")
+              ? Promise.reject(new Error("The ledger engine is away"))
+              : env.LEDGER.fetch(request),
         };
       return Reflect.get(target, key, receiver) as unknown;
     },

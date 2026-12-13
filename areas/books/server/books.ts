@@ -35,6 +35,7 @@ import {
   type BooksResult,
   type BooksScope,
 } from "./ledger-scope";
+import { clearPaidDays } from "./paid-days";
 
 export type { BooksFailure } from "./ledger-scope";
 
@@ -314,7 +315,8 @@ export async function postManualEntry(
  * entry that replaces it, in one engine transaction. The replacement keeps
  * the source, the counterparty and the documents of the first; a refused
  * replacement leaves the entry as it was. The form's key makes a repeat
- * answer the same replacement.
+ * answer the same replacement. The replacement of a payout clears the days
+ * that it pays again, as the links of the first entry stop counting.
  */
 export async function correctLedgerEntry(
   scope: BooksScope,
@@ -327,8 +329,9 @@ export async function correctLedgerEntry(
 ): Promise<BooksResult<LedgerEntry>> {
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
-  return fromLedger(
-    await bound.value.ledger.correct(bound.value.booksId, input.entryId, {
+  const { ledger, booksId } = bound.value;
+  const corrected = fromLedger(
+    await ledger.correct(booksId, input.entryId, {
       requestKey: input.requestKey,
       reason: input.request.reason,
       bookDate: input.request.bookDate,
@@ -337,6 +340,12 @@ export async function correctLedgerEntry(
       actor: personActor(input.userId),
     }),
   );
+  if (!corrected.ok) return corrected;
+  const cleared = await clearPaidDays(
+    { ledger, booksId, actorId: input.userId },
+    [corrected.value],
+  );
+  return cleared.ok ? corrected : cleared;
 }
 
 /**

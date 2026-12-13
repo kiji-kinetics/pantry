@@ -11,6 +11,7 @@ import {
   type LedgerAccount,
   type LedgerActor,
   type LedgerBooksForm,
+  type LedgerEntry,
   type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
 import { isRecord } from "@kiji-kinetics/std";
@@ -297,9 +298,22 @@ export function postableLines(
 export async function sourceIdsOfMonth(
   ledger: LedgerClient,
   booksId: string,
-  query: Readonly<{ month: string; sourceKind: string }>,
+  query: MonthSourceQuery,
 ): Promise<Set<string> | Extract<BooksResult<never>, { ok: false }>> {
-  const ids = new Set<string>();
+  const entries = await entriesOfMonth(ledger, booksId, query);
+  if (!entries.ok) return entries;
+  return new Set(entries.value.map((entry) => entry.source.id));
+}
+
+type MonthSourceQuery = Readonly<{ month: string; sourceKind: string }>;
+
+/** Each entry of one source kind in a month, page by page. */
+export async function entriesOfMonth(
+  ledger: LedgerClient,
+  booksId: string,
+  query: MonthSourceQuery,
+): Promise<BooksResult<LedgerEntry[]>> {
+  const entries: LedgerEntry[] = [];
   let cursor: string | undefined;
   do {
     const page = await ledger.listEntries(booksId, {
@@ -307,8 +321,8 @@ export async function sourceIdsOfMonth(
       ...(cursor === undefined ? {} : { cursor }),
     });
     if (!page.ok) return { ok: false, error: failure(page) };
-    for (const entry of page.value.entries) ids.add(entry.source.id);
+    entries.push(...page.value.entries);
     cursor = page.value.nextCursor ?? undefined;
   } while (cursor !== undefined);
-  return ids;
+  return { ok: true, value: entries };
 }

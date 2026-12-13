@@ -1340,8 +1340,15 @@ Each phase ships alone and is useful alone.
      (`RoomSockets.signal`), and both pages wait for more frames with `ChangedFrames`.
      `books-supplier-bills.test.ts` proves it.
 
-   Left of phase 3: KOMOJU and GMO payouts; the read of a PDF bill (it waits for a file
-   part in Pi or a renderer of PDF pages).
+   - Each post of a payout clears its days, and a repeat heals (14 December 2026): the
+     row of a Square payout that a person confirms and a corrected payout entry clear
+     their days too. Each **Post the payouts** and each month close first add the
+     clearing links that a failed link call left out (`clearMonthPayouts` of
+     `areas/books/server/paid-days.ts`); the key of a link call is its content, and with
+     every link in place the run only reads.
+
+   Left of phase 3: the read of a PDF bill (it waits for a file part in Pi or a
+   renderer of PDF pages). The KOMOJU and GMO payouts are built in phase 7, part 2.
 
 4. **The accountant pack.** The CSV module with the plain journal, the pack with its waste
    list, the archive download by month, the delete rule of ORG-01, `books_month_export`.
@@ -1541,12 +1548,15 @@ Each phase ships alone and is useful alone.
      sub-account only. The payouts post during a bank upload; a Commerce that does not
      answer leaves their lines to wait. A card file covers whole cycles: a cycle that starts in a
      file must have all its lines in it or in a kept file.
-   - A KOMOJU or GMO fee post clears the 売掛金 of the provider's closed days on or before
-     the line's date, the oldest first, with the same function as a Square payout
+   - A KOMOJU or GMO payout line clears the 売掛金 of the provider's closed days on or
+     before the line's date, the oldest first, with the same function as a Square payout
      (`clearPaidDays` of `areas/books/server/paid-days.ts`): a refund line of a day clears
-     a sale line first, the line keys the links, and the links go in batches (14 December
-     2026). The proof is the KOMOJU café of `books-day-close.test.ts`, which has closed
-     days of KOMOJU; the café of `books-statements.test.ts` closes no KOMOJU day.
+     a sale line first, and the links go in batches (14 December 2026). The clearing runs
+     in the one step after each post of a line's row, so the fee route and a confirm in
+     the journal both clear. A link call that fails leaves the entry posted; the next
+     **Post the payouts** or the month close adds the missing links. The proof is the
+     KOMOJU café of `books-day-close.test.ts`, which has closed days of KOMOJU; the café
+     of `books-statements.test.ts` closes no KOMOJU day.
 
 8. **freee.** Stopped by D6 of Plan 113, until a paying shop asks. The provider and the D1
    patches for its name, the shared lease, the master map, the push of manual journals, the

@@ -6,8 +6,10 @@
 // (`bank_file`), reads its lines, keeps each line one time in the engine,
 // posts the payouts of the month, and matches each new line
 // (statement-match.ts). A line that no entry proves waits as a row whose
-// source is the line: Add a receipt, No receipt or the fee of a KOMOJU or
-// GMO payout posts it, and the post matches the line.
+// source is the line: Add a receipt, No receipt, a confirm in the journal
+// or the fee of a KOMOJU or GMO payout posts it, and the post matches the
+// line; the post of a KOMOJU or GMO payout also clears the days that it
+// pays (paid-days.ts).
 //
 // Nothing here runs by itself: an admin uploads each file, and the month
 // close matches the lines of its fixed entries after it posts them.
@@ -48,7 +50,7 @@ import {
   type BooksResult,
   type BooksScope,
 } from "./ledger-scope";
-import { clearPaidDays } from "./paid-days";
+import { PAYOUT_SOURCE, clearPostedPayout } from "./paid-days";
 import { postMonthPayouts } from "./payouts";
 import {
   bindSetUpBooks,
@@ -640,7 +642,7 @@ async function openLine(
  * of the bank line posts the net, the fee and the gross (the net and the
  * fee), so 売掛金 of the provider returns to zero, and the line matches.
  * The gross then clears the 売掛金 of the provider's closed days up to the
- * line's date, as a Square payout does (`clearPaidDays`).
+ * line's date, as a Square payout does (`afterLinePost`).
  */
 export async function postProviderFee(
   scope: BooksScope,
@@ -695,55 +697,42 @@ export async function postProviderFee(
     },
   );
   if (!confirmed.ok) return { ok: false, error: failure(confirmed) };
-  const matched = await afterLinePost(
-    bound.value,
-    input.userId,
-    confirmed.value,
-    line,
-  );
-  if (!matched.ok || confirmed.value.entryId === null) return matched;
-  const subAccount = receivable.subAccountCode;
-  if (subAccount === null) return matched;
-  const { ledger, booksId } = bound.value;
-  const entry = await ledger.readEntry(booksId, confirmed.value.entryId);
-  if (!entry.ok) return { ok: false, error: failure(entry) };
-  const cleared = await clearPaidDays(
-    { ledger, booksId, actorId: input.userId },
-    {
-      entry: entry.value,
-      receivable: subAccount,
-      date: confirmed.value.bookDate,
-      key: `${LEDGER_STATEMENT_LINE_SOURCE}:${line.lineId}`,
-    },
-  );
-  return cleared.ok ? matched : cleared;
+  return afterLinePost(bound.value, input.userId, confirmed.value, line);
 }
 
 /**
- * After a row of a statement line posts (a confirm on the page, "No
- * receipt" or the fee of a payout), its entry matches the line.
+ * After a row posts: the row of a statement line (a confirm on the page,
+ * "No receipt" or the fee of a payout) matches the line with its entry, and
+ * the row of a payout (a KOMOJU or GMO bank line, a Square payout) clears
+ * the days that it pays.
  */
-export async function matchPostedLineRow(
+export async function afterRowPost(
   scope: BooksScope,
   input: Readonly<{ userId: string; draft: LedgerDraft }>,
 ): Promise<BooksResult<LedgerDraft>> {
   const { draft } = input;
-  if (
-    draft.source.kind !== LEDGER_STATEMENT_LINE_SOURCE ||
-    draft.entryId === null
-  )
-    return { ok: true, value: draft };
+  if (draft.entryId === null) return { ok: true, value: draft };
+  if (draft.source.kind === LEDGER_STATEMENT_LINE_SOURCE) {
+    const own = draft.lines[0];
+    if (own?.amount === null || own === undefined)
+      return { ok: true, value: draft };
+    const bound = await bindSetUpBooks(scope);
+    if (!bound.ok) return bound;
+    return afterLinePost(bound.value, input.userId, draft, {
+      lineId: draft.source.id,
+      amount: own.amount,
+    });
+  }
+  if (draft.source.kind !== PAYOUT_SOURCE) return { ok: true, value: draft };
   const bound = await bindSetUpBooks(scope);
   if (!bound.ok) return bound;
-  const own = draft.lines[0];
-  if (own?.amount === null || own === undefined)
-    return { ok: true, value: draft };
-  return afterLinePost(bound.value, input.userId, draft, {
-    lineId: draft.source.id,
-    amount: own.amount,
-  });
+  return clearAfterPost(bound.value, input.userId, draft);
 }
 
+/**
+ * The one step after each post of a statement line's row: the line matches
+ * the entry, and a KOMOJU or GMO payout clears the days that it pays.
+ */
 async function afterLinePost(
   bound: Bound,
   userId: string,
@@ -756,7 +745,25 @@ async function afterLinePost(
     line,
     draft.entryId,
   );
-  return linked.ok ? { ok: true, value: draft } : linked;
+  if (!linked.ok) return linked;
+  return clearAfterPost(bound, userId, draft);
+}
+
+/**
+ * The posted row of a payout clears its days. A failed link call answers
+ * its refusal; the entry stays, and the next post of the month's payouts or
+ * the month close adds the missing links.
+ */
+async function clearAfterPost(
+  bound: Bound,
+  userId: string,
+  draft: LedgerDraft,
+): Promise<BooksResult<LedgerDraft>> {
+  const cleared = await clearPostedPayout(
+    { ledger: bound.ledger, booksId: bound.booksId, actorId: userId },
+    draft,
+  );
+  return cleared.ok ? { ok: true, value: draft } : cleared;
 }
 
 /**
