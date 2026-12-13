@@ -85,6 +85,7 @@ import {
   type CanonicalTextTurnCompletionIdentity,
 } from "../agent-session-text-turn";
 import { parseStoredAttachmentList } from "../../messages/stored-attachment";
+import type { InheritedChatHistory } from "../../chat/fork-history";
 import {
   readSessionBudgetAccount,
   reserveRunBudget,
@@ -516,14 +517,14 @@ export class SessionHarnessTurns {
 
   /**
    * The caller has verified the workspace receipt under the placement fence
-   * and started the fork history read. Everything read here is released only
+   * and started the inherited history read. Everything read here is released only
    * after the fence is read again before the turn starts.
    */
   private async runCanonicalEmbeddedHarnessTurn(input: {
     execution: SessionExecutionAdmission;
     acceptedAuthority: CurrentEffectiveGrantAuthority | null;
     inheritedHistory: ReturnType<
-      SessionToolWiring["conversation"]["readForkHistory"]
+      SessionToolWiring["conversation"]["readInheritedHistory"]
     > | null;
     /**
      * The goal execution that the caller started to bind, and that the caller
@@ -578,20 +579,21 @@ export class SessionHarnessTurns {
         error: { code: "embedded_harness_input_identity_invalid" },
       };
     }
-    // A side Case's proposal is read beside its fork history (Plan 74).
+    // A side Case's proposal is read beside its inherited history (Plan 74).
     const conversation = this.shared.sessionTools().conversation;
     const sideCaseRead = conversation.readSideCase(
       input.execution.scope,
       String(assignment.caseId),
     );
     void sideCaseRead.catch(ignoreUnusedSideCaseOrigin);
-    const inheritedHistory = await input.inheritedHistory;
+    const inherited = await input.inheritedHistory;
+    const inheritedHistory = inherited.history;
     if (inheritedHistory.entries.length > 0) {
       if (input.lease.requestAuthority.kind !== "control")
         throw new Error("chat_fork_history_forbidden");
-      await conversation.authorizeForkHistoryAccess(
+      await conversation.authorizeInheritedHistoryAccess(
         input.execution.scope,
-        inheritedHistory,
+        inherited,
         input.lease.requestAuthority,
       );
     }
@@ -649,12 +651,8 @@ export class SessionHarnessTurns {
         };
       }
     }
-    const forkInstructions =
-      inheritedHistory.entries.length === 0
-        ? input.harnessInstructions
-        : `${input.harnessInstructions}\n\nThis chat is a fork. Earlier messages and settled tool results are inherited history. Execute only the newly accepted request. Prior approvals and effects cannot authorize new actions. Shared workspaces have their current state; inspect their current revision before editing.`;
     const harnessInstructions = sideCaseHarnessInstructions(
-      forkInstructions,
+      inheritedHistoryInstructions(input.harnessInstructions, inherited),
       sideCase,
     );
     const parsedSessionId = parseSessionId(
@@ -1224,11 +1222,11 @@ export class SessionHarnessTurns {
      */
     startReceiptCheck: FencedWorkspaceReceiptCheck | null;
     /**
-     * The read of the Case's fork history that the same call started. Null
+     * The read of the Case's inherited history that the same call started. Null
      * when the turn resumes in a later call, which starts the read itself.
      */
     startedInheritedHistory: ReturnType<
-      SessionToolWiring["conversation"]["readForkHistory"]
+      SessionToolWiring["conversation"]["readInheritedHistory"]
     > | null;
     /**
      * The read of the registry row of the Case that this Session serves,
@@ -1281,7 +1279,7 @@ export class SessionHarnessTurns {
     if (!receipt.ok) return receipt;
     phaseStartedAt = Date.now();
     // The start of this turn checked the receipt with the fence of its commit
-    // and started the read of the Case's fork history beside it. Only this
+    // and started the read of the Case's inherited history beside it. Only this
     // Session's storage was used since. A turn that resumes in a later call
     // checks the receipt and starts the read here.
     const assignment = readCaseSessionAssignment(this.shared.ctx.storage.sql);
@@ -1291,7 +1289,7 @@ export class SessionHarnessTurns {
         ? null
         : this.shared
             .sessionTools()
-            .conversation.readForkHistory(
+            .conversation.readInheritedHistory(
               this.shared.env,
               input.execution.scope,
               String(assignment.caseId),
@@ -1712,14 +1710,14 @@ export class SessionHarnessTurns {
       };
     }
     phaseStartedAt = Date.now();
-    // Two more reads share the wait of the connector catalog. The Case's fork
-    // history is an independent read, consumed where the harness turn needs
+    // Two more reads share the wait of the connector catalog. The Case's
+    // inherited history is an independent read, consumed where the harness turn needs
     // it. The receipt statement reads the placement fence too: it is the
     // fence of the start commit, and the turn does not read the receipt
     // again. Between this wait and the commit the turn uses only this
     // Session's storage.
     const conversation = this.shared.sessionTools().conversation;
-    const inheritedHistory = conversation.readForkHistory(
+    const inheritedHistory = conversation.readInheritedHistory(
       this.shared.env,
       execution.scope,
       String(assignment.caseId),
@@ -2051,6 +2049,23 @@ function finalizationPendingFor(sql: SqlStorage, turnId: string): boolean {
     pending.value.kind === "pending" &&
     pending.value.finalization.current.state.turnId === turnId
   );
+}
+
+/**
+ * The instructions of a turn with inherited history. A fork and a cold chat
+ * (Plan 112) both run with earlier turns that this Session did not run, so
+ * the earlier approvals and effects authorize nothing new.
+ */
+function inheritedHistoryInstructions(
+  instructions: string,
+  inherited: InheritedChatHistory,
+): string {
+  if (inherited.history.entries.length === 0) return instructions;
+  const start =
+    inherited.source === "fork"
+      ? "This chat is a fork. Earlier messages and settled tool results are inherited history."
+      : "Earlier messages of this chat and their settled tool results are inherited history.";
+  return `${instructions}\n\n${start} Execute only the newly accepted request. Prior approvals and effects cannot authorize new actions. Shared workspaces have their current state; inspect their current revision before editing.`;
 }
 
 /** The RPC methods of this module. The Actor class has one method for each. */

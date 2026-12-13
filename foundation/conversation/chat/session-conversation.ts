@@ -8,7 +8,7 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import {
   admitChatForkInformationFlow,
   authorizeForkHistoryAccess,
-  readChatForkHistoryForCase,
+  readInheritedChatHistory,
 } from "./forks";
 import { decideChatFlowDelivery } from "./information-flow";
 import { isOwnPrivateChatTurn } from "./turn-access";
@@ -21,16 +21,26 @@ import {
 } from "./side-cases";
 
 /**
- * The conversation part of a Session turn: the inherited history of a fork,
- * the side Case, and the flow checks of the conversation. Slack gives the
- * parser of the side Cases of its threads.
+ * The conversation part of a Session turn: the inherited history of a fork
+ * or of a cold chat (Plan 112), the side Case, and the flow checks of the
+ * conversation. Slack gives the parser of the side Cases of its threads.
  */
 export function sessionConversation(
   slackThread: SessionSideCaseSource,
 ): SessionConversation {
   return {
-    readForkHistory: readChatForkHistoryForCase,
-    authorizeForkHistoryAccess,
+    readInheritedHistory: readInheritedChatHistory,
+    authorizeInheritedHistoryAccess: (scope, inherited, authority) =>
+      authorizeForkHistoryAccess(
+        scope,
+        inherited.history,
+        authority,
+        { kind: "current" },
+        // The earlier turns of a cold chat are the chat itself, which the
+        // person read while it was warm (Plan 112). A fork reads another
+        // chat and needs the Case context read.
+        inherited.source === "earlier_turns" ? "earlier_turns" : "grant",
+      ),
     admitForkInformationFlow: admitChatForkInformationFlow,
     readSideCase: (scope, caseId) => readSideCase(scope, caseId, slackThread),
     decideFlowDelivery: decideChatFlowDelivery,

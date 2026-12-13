@@ -41,7 +41,7 @@ import {
 } from "./conversation-access";
 import {
   materializeForkHistory,
-  readChatForkHistoryForCase,
+  readInheritedChatHistory,
   authorizeForkHistoryAccess,
   verifyForkAttachments,
   ForkHistoryAccessError,
@@ -307,8 +307,8 @@ export async function checkConversationDisclosure(
         code: "chat_history_unavailable",
         reason: "evidence_unavailable",
       };
-    const [inherited, sideCase] = await Promise.all([
-      readChatForkHistoryForCase(env, placement, identity.value.caseId),
+    const [{ history: inherited }, sideCase] = await Promise.all([
+      readInheritedChatHistory(env, placement, identity.value.caseId),
       conversation.lineage.kind === "side_case"
         ? readSideCaseOriginForCase(placement, identity.value.caseId)
         : null,

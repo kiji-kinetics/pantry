@@ -1,7 +1,8 @@
 # Chat retention of a plan
 
-This runbook covers the periods after which Kiji Pantry deletes old Portal chats
-(Plan 112). Kiji staff set them for each plan. A shop cannot change them.
+This runbook covers the periods after which Kiji Pantry deletes old Portal chats, the
+move of a shop to another plan, and the cold chats (Plan 112). Kiji staff set the
+periods for each plan and move a shop. A shop cannot change either.
 
 ## Rules
 
@@ -15,6 +16,12 @@ This runbook covers the periods after which Kiji Pantry deletes old Portal chats
 - The daily pass of each Organisation deletes at most 100 chats a day, oldest first.
 - Settings › Billing shows the rule of the shop's plan to its owner and admins, and the
   agent reads it with `billing_account_read`.
+- The catalog has `beta`, each shop's plan, and `plus`, which no shop has until
+  Pantry billing opens. A move of a shop to another plan gives the whole `old_days` of
+  the new plan's rule as notice from the move.
+- A chat that stays, pinned or on a plan with no rule, goes cold after 60 days with no
+  message: the daily pass stores what its agent knows as one archive object and removes
+  its Actors. The shop sees no change; the next message continues the chat.
 
 ## Operator surface
 
@@ -41,6 +48,22 @@ keeps each chat again. The answer is `{ kind: "success", plan }`.
 | 403    | `support_role_required`       | The user holds no support role (GET)                 |
 | 403    | `support_admin_role_required` | The user is not `support_admin` (PUT)                |
 | 422    | `chat_retention_invalid`      | An unknown plan, a value out of range, or other keys |
+
+```text
+PUT /v1/control/operator/organisations/{organisationId}/plan
+{ "planId": "plus" }
+```
+
+Only `support_admin` moves a shop. The answer is `{ kind: "success", plan: { planId,
+name, changedAt } }`. A move to the plan that the shop has writes nothing and keeps the
+time of the last move. `422 plan_invalid` names an unknown plan or other keys; `404
+organisation_not_found` an Organisation that is not active.
+
+## Before the release of phase 4
+
+Apply `workers/platform/scripts/plan-112-phase-4-global-d1-patch.sql` to the global D1
+and `plan-112-phase-4-regional-d1-patch.sql` to each regional D1, then release the
+Worker. The schema gate refuses the Worker until both are applied.
 
 ## Before the first rule
 

@@ -235,6 +235,11 @@ export const PURGE_R2_PREFIXES = [
     holds: "The harness checkpoints of the Sessions.",
   },
   {
+    root: "chat-history",
+    encoded: false,
+    holds: "The stored histories of the cold Portal chats (Plan 112).",
+  },
+  {
     root: "workspace-revisions",
     encoded: false,
     holds: "The manifests and changesets of the workspace revisions.",

@@ -3,10 +3,10 @@
  * module holds every write of it. See docs/history/refactor-12.md.
  *
  * - Onboarding and a Slack install write both copies in the same request.
- * - The regional row is the record of name and status. A rename, an archive,
- *   a restore, a deletion and a purge write it in their fenced batch, and the
- *   same request then copies name and status to the global row
- *   (`copyOrganisationRowToDirectory`). If that copy fails, the scheduled
+ * - The regional row is the record of name, status and plan. A rename, an
+ *   archive, a restore, a deletion, a purge and a plan move (Plan 112) write
+ *   it in their fenced batch, and the same request then copies name, status
+ *   and plan to the global row (`copyOrganisationRowToDirectory`). If that copy fails, the scheduled
  *   onboarding run copies it (`publishOrganisationDirectoryRow`): the copies
  *   differ for at most one run, 15 minutes.
  * - A move provisions the row in the target cell (regional-move.ts) before
@@ -30,14 +30,18 @@ export type RowGuard = Readonly<{
 type OrganisationRow = {
   readonly name: unknown;
   readonly status: unknown;
+  readonly plan: unknown;
+  readonly plan_changed_at: unknown;
+  readonly plan_changed_by_user_id: unknown;
 };
 
 /**
  * The global directory keeps a copy of each Organisation's row. Handle
- * allocation reads it, and so do the jobs that list every Organisation. A
- * rename, an archive, a restore, a deletion and a purge write the regional
- * row. This copies its name and status to the directory. It reads the current
- * regional values, so it is safe to repeat.
+ * allocation reads it, and so do the jobs that list every Organisation and
+ * the chat rule of its plan (Plan 112). A rename, an archive, a restore, a
+ * deletion, a purge and a plan move write the regional row. This copies its
+ * name, status and plan to the directory. It reads the current regional
+ * values, so it is safe to repeat.
  */
 export async function publishOrganisationDirectoryRow(input: {
   readonly directory: GlobalDatabase;
@@ -46,31 +50,43 @@ export async function publishOrganisationDirectoryRow(input: {
 }): Promise<boolean> {
   const row = await input.db
     .withSession("first-primary")
-    .prepare("SELECT name, status FROM organisation WHERE organisation_id = ?")
+    .prepare(
+      "SELECT name, status, plan, plan_changed_at, plan_changed_by_user_id FROM organisation WHERE organisation_id = ?",
+    )
     .bind(input.organisationId)
     .first<OrganisationRow>();
   if (
     row === null ||
     typeof row.name !== "string" ||
-    typeof row.status !== "string"
+    typeof row.status !== "string" ||
+    typeof row.plan !== "string" ||
+    (row.plan_changed_at !== null && typeof row.plan_changed_at !== "number") ||
+    (row.plan_changed_by_user_id !== null &&
+      typeof row.plan_changed_by_user_id !== "string")
   )
     return false;
   // A purge also gives up the handle, which handle allocation reads here.
   const result = await input.directory
     .prepare(
       `UPDATE organisation
-       SET name = ?, status = ?,
+       SET name = ?, status = ?, plan = ?, plan_changed_at = ?, plan_changed_by_user_id = ?,
            organisation_handle = CASE WHEN ? = 'purged' THEN NULL ELSE organisation_handle END
        WHERE organisation_id = ?
-         AND (name != ? OR status != ? OR (? = 'purged' AND organisation_handle IS NOT NULL))`,
+         AND (name != ? OR status != ? OR plan != ? OR plan_changed_at IS NOT ?
+           OR (? = 'purged' AND organisation_handle IS NOT NULL))`,
     )
     .bind(
       row.name,
       row.status,
+      row.plan,
+      row.plan_changed_at,
+      row.plan_changed_by_user_id,
       row.status,
       input.organisationId,
       row.name,
       row.status,
+      row.plan,
+      row.plan_changed_at,
       row.status,
     )
     .run();
@@ -172,6 +188,36 @@ export function prepareInstallOrganisationRename(
          WHERE organisation_id = ? AND ${input.guard.sql}`,
     )
     .bind(input.name, input.organisationId, ...input.guard.bindings);
+}
+
+/**
+ * The move of the regional row to another plan (Plan 112 phase 4), under the
+ * placement guard of the request. The move keeps its time and the staff
+ * member. A move to the plan that the row has changes nothing.
+ */
+export function prepareOrganisationPlanMove(
+  db: OrganisationQuerySource,
+  input: Readonly<{
+    organisationId: OrganisationId;
+    planId: string;
+    userId: string;
+    now: number;
+    guard: RowGuard;
+  }>,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE organisation SET plan = ?, plan_changed_at = ?, plan_changed_by_user_id = ?
+       WHERE organisation_id = ? AND status = 'active' AND plan <> ? AND ${input.guard.sql}`,
+    )
+    .bind(
+      input.planId,
+      input.now,
+      input.userId,
+      input.organisationId,
+      input.planId,
+      ...input.guard.bindings,
+    );
 }
 
 /** A rename of the regional row, under the lifecycle batch's guard. */

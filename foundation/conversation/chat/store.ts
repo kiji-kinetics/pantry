@@ -771,6 +771,37 @@ export async function listConversationDirectory(
 }
 
 /**
+ * The move of a chat to its new Case when it goes cold (Plan 112): the chat
+ * presents the Case that inherits its history. The revision changes, so a
+ * request that read the old Case fails; the time of the last message stays.
+ * Applies only when the statement before it in the batch changed one row.
+ */
+export function prepareColdChatCaseSwitch(
+  db: OrganisationDatabase,
+  input: Readonly<{
+    organisationId: OrganisationId;
+    conversationId: ConversationId;
+    expectedRevision: number;
+    caseId: string;
+    actorIdentity: string;
+  }>,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE portal_conversation SET case_id = ?, revision = revision + 1,
+         state_json = json_set(state_json, '$.actorIdentity', ?)
+       WHERE organisation_id = ? AND conversation_id = ? AND revision = ? AND changes() = 1`,
+    )
+    .bind(
+      input.caseId,
+      input.actorIdentity,
+      input.organisationId,
+      input.conversationId,
+      input.expectedRevision,
+    );
+}
+
+/**
  * When the expiry deletes this chat, or null when the chat is not old: it
  * is recent, kept or busy, or no rule applies (Plan 112).
  */

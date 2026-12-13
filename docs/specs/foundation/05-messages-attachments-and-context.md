@@ -213,8 +213,8 @@ The link reader (`messages/link-reader.ts`) works as follows:
   the prefix comes first (`hasAttachmentsPastGrace`). If it finds no object older than
   one day and no second page, the outcome is `nothing_old`, and no Actor is asked.
   Otherwise the run asks each Case and Session Actor for its keys
-  (`listReachableAttachmentObjectKeys`) and reads the Portal conversations and the
-  forks. It lists the whole prefix, keeps each reachable object and each object younger
+  (`listReachableAttachmentObjectKeys`) and reads the Portal conversations, the
+  forks and the stored histories of cold chats (Plan 112). It lists the whole prefix, keeps each reachable object and each object younger
   than one day, and deletes the others.
 - It deletes nothing without a complete inventory. A `retired` Actor is left out of the
   inventory and causes no skip. The run skips the Organisation when another Case or

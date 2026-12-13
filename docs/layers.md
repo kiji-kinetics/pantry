@@ -166,7 +166,7 @@ import each of its files. A module with no line for one of these has none.
   - `foundation/conversation/projects/`
   - `foundation/conversation/slack/`
 - Packages: `foundation/conversation`
-- Tables (16): `case_project`, `organisation_default_project`, `portal_chat_conversation_access_operation`, `portal_chat_deletion`, `portal_chat_directory`, `portal_chat_directory_operation`, `portal_chat_directory_project`, `portal_chat_fork`, `portal_conversation`, `portal_conversation_user`, `project`, `project_access_operation`, `project_member`, `project_operation`, `session_turn_access`, `side_case_proposal`
+- Tables (17): `case_project`, `organisation_default_project`, `portal_chat_cold_history`, `portal_chat_conversation_access_operation`, `portal_chat_deletion`, `portal_chat_directory`, `portal_chat_directory_operation`, `portal_chat_directory_project`, `portal_chat_fork`, `portal_conversation`, `portal_conversation_user`, `project`, `project_access_operation`, `project_member`, `project_operation`, `session_turn_access`, `side_case_proposal`
 
 ## foundation/tool-handlers
 

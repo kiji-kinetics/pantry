@@ -48,6 +48,10 @@ import {
   type PlanChatRetention,
 } from "@kiji-kinetics/tenancy/chat-retention";
 import {
+  moveOrganisationPlan,
+  parsePlanMove,
+} from "@kiji-kinetics/tenancy/plan-move";
+import {
   parseIntegrationAccountId,
   parseProviderConnectionAttemptId,
   parseOrganisationId,
@@ -117,7 +121,8 @@ export type OperatorControlRoute =
   | Readonly<{ kind: "operatorReconcile"; organisationIdRaw: string }>
   | Readonly<{ kind: "operatorAction"; organisationIdRaw: string }>
   | Readonly<{ kind: "operatorHarnessHistory"; organisationIdRaw: string }>
-  | Readonly<{ kind: "operatorHarnessErasure"; organisationIdRaw: string }>;
+  | Readonly<{ kind: "operatorHarnessErasure"; organisationIdRaw: string }>
+  | Readonly<{ kind: "operatorPlan"; organisationIdRaw: string }>;
 
 export function matchOperatorControlRoute(
   pathname: string,
@@ -164,7 +169,7 @@ export function matchOperatorControlRoute(
     };
   }
   const operator =
-    /^\/v1\/control\/operator\/organisations\/([^/]+)\/(reconcile|actions|harness-history|harness-erasure)$/u.exec(
+    /^\/v1\/control\/operator\/organisations\/([^/]+)\/(reconcile|actions|harness-history|harness-erasure|plan)$/u.exec(
       pathname,
     );
   if (operator?.[1] === undefined || operator[2] === undefined) return null;
@@ -178,6 +183,8 @@ export function matchOperatorControlRoute(
       return { kind: "operatorHarnessHistory", organisationIdRaw };
     case "harness-erasure":
       return { kind: "operatorHarnessErasure", organisationIdRaw };
+    case "plan":
+      return { kind: "operatorPlan", organisationIdRaw };
     default:
       return null;
   }
@@ -236,6 +243,8 @@ export function handleOperatorControlRoute(
         env,
         route.organisationIdRaw,
       );
+    case "operatorPlan":
+      return handleOperatorPlan(request, env, route.organisationIdRaw);
     default:
       return assertNever(route);
   }
@@ -354,6 +363,47 @@ async function handleOperatorChatRetention(
     now: Date.now(),
   });
   return controlJson({ kind: "success", plan: chatRetentionWire(changed) });
+}
+
+/**
+ * The move of an Organisation to another plan of the catalog (Plan 112
+ * phase 4). Only `support_admin` moves a plan. The chat rule of the new
+ * plan gives each chat its whole old period as notice from the move.
+ */
+async function handleOperatorPlan(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+): Promise<Response> {
+  if (request.method !== "PUT") return controlError("method_not_allowed", 405);
+  const authorized = await authorizeSupportAdmin(request, env, true);
+  if (!authorized.ok) return authorized.response;
+  const organisationId = parseOrganisationId(organisationIdRaw);
+  if (!organisationId.ok) return controlError("organisation_not_found", 404);
+  const body = await readJsonRecord(request);
+  const plan = body.ok ? parsePlanMove(body.value) : null;
+  if (plan === null) return controlError("plan_invalid", 422);
+  const execution = await OrganisationExecutionScope.resolve(
+    env,
+    organisationId.value,
+  );
+  if (!execution.ok) return controlError(execution.error.code, 409);
+  const moved = await moveOrganisationPlan({
+    directory: env.DB,
+    execution: execution.value,
+    plan,
+    userId: authorized.userId,
+    now: Date.now(),
+  });
+  if (moved === null) return controlError("organisation_not_found", 404);
+  return controlJson({
+    kind: "success",
+    plan: {
+      planId: moved.plan.id,
+      name: moved.plan.name,
+      changedAt: moved.changedAt,
+    },
+  });
 }
 
 function chatRetentionWire(entry: PlanChatRetention) {

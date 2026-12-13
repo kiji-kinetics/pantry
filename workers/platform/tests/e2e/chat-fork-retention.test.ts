@@ -18,7 +18,7 @@ import {
   type ChatForkHistory,
   parseChatForkHistory,
 } from "@kiji-kinetics/agent/chat/fork-history";
-import { readChatForkHistoryForCase } from "@kiji-kinetics/conversation/chat/forks";
+import { readInheritedChatHistory } from "@kiji-kinetics/conversation/chat/forks";
 import {
   RecordingBoundary,
   sdkInput,
@@ -148,12 +148,12 @@ it("retains prepared and restored fork files, blocks missing content, and collec
     .bind(organisationId)
     .run();
   expect(
-    await readChatForkHistoryForCase(
+    await readInheritedChatHistory(
       env,
       await requireOrganisationExecutionScope(env, organisationId),
       "case_fork_retention",
     ),
-  ).toEqual(history);
+  ).toEqual({ source: "fork", history });
   const first = history.entries[0];
   if (first?.kind !== "user_input") throw new Error("Missing inherited input");
   for (const conflicting of [
@@ -187,7 +187,7 @@ it("retains prepared and restored fork files, blocks missing content, and collec
       )
       .run();
     await expect(
-      readChatForkHistoryForCase(
+      readInheritedChatHistory(
         env,
         await requireOrganisationExecutionScope(env, organisationId),
         "case_fork_retention",
@@ -202,7 +202,7 @@ it("retains prepared and restored fork files, blocks missing content, and collec
     .run();
   await env.ARCHIVE.delete(objectKey);
   await expect(
-    readChatForkHistoryForCase(
+    readInheritedChatHistory(
       env,
       await requireOrganisationExecutionScope(env, organisationId),
       "case_fork_retention",
@@ -210,12 +210,12 @@ it("retains prepared and restored fork files, blocks missing content, and collec
   ).rejects.toThrow("chat_fork_attachment_unavailable");
   await env.ARCHIVE.put(objectKey, bytes);
   expect(
-    await readChatForkHistoryForCase(
+    await readInheritedChatHistory(
       env,
       await requireOrganisationExecutionScope(env, organisationId),
       "case_fork_retention",
     ),
-  ).toEqual(history);
+  ).toEqual({ source: "fork", history });
   const unresolved = {
     entries: [
       history.entries[0],
@@ -255,7 +255,7 @@ it("retains prepared and restored fork files, blocks missing content, and collec
     .bind(JSON.stringify(unresolved), organisationId)
     .run();
   await expect(
-    readChatForkHistoryForCase(
+    readInheritedChatHistory(
       env,
       await requireOrganisationExecutionScope(env, organisationId),
       "case_fork_retention",
