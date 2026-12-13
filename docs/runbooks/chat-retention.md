@@ -9,7 +9,9 @@ periods for each plan and move a shop. A shop cannot change either.
 - The rule of a plan is one row of `plan_chat_retention` in the global D1:
   `list_days` (1 to 3650) and `old_days` (7 to 3650). A chat with no message for
   `list_days` leaves the chat list. It is deleted `old_days` later.
-- A plan with no row keeps each chat. On the day of the release, no plan has a row.
+- A plan with no row keeps each chat. Since 13 December 2026, `beta` has 30 + 30 days.
+- A rule has no hidden period: the owner decided on 13 December 2026 that an old chat is
+  deleted, not hidden.
 - A pinned chat, a workspace canvas chat, a chat with work and a chat with a fork stay.
 - Each change gives the whole `old_days` as notice: no chat is deleted before
   `changed_at + old_days`. The same values again write nothing and keep the notice.
@@ -59,11 +61,13 @@ name, changedAt } }`. A move to the plan that the shop has writes nothing and ke
 time of the last move. `422 plan_invalid` names an unknown plan or other keys; `404
 organisation_not_found` an Organisation that is not active.
 
-## Before the release of phase 5
+## The release that removes the hidden period
 
-Apply `workers/platform/scripts/plan-112-phase-5-global-d1-patch.sql` to the global D1
-and `plan-112-phase-5-regional-d1-patch.sql` to each regional D1, after the phase 4
-patches, then release the Worker.
+Release the Worker first: the Worker of phase 5 (pantry `4be54e60`) reads the two
+columns. Then apply `workers/platform/scripts/plan-112-no-hidden-global-d1-patch.sql` to
+the global D1 and `plan-112-no-hidden-regional-d1-patch.sql` to each regional D1. The
+schema gate lists an extra column as extra and does not fail before the drop. After the
+drop, a rollback to `4be54e60` fails each chat read: roll back to `e839d161` instead.
 
 ## Before the release of phase 4
 

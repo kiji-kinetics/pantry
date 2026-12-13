@@ -53,9 +53,8 @@ export async function chatWithTurn(
 export type ListedChat = Readonly<{ id: string; deleteAt: number | null }>;
 
 /**
- * The chat page of a member: the current list, the old list, the archived
- * list, the rule and the number of hidden chats. A search reads the lists of
- * the chats whose title matches.
+ * The chat page of a member: the current list, the old list and the rule.
+ * A search reads the lists of the chats whose title matches.
  */
 export async function chatLists(
   fixture: MemoryFixture,
@@ -64,9 +63,7 @@ export async function chatLists(
 ): Promise<{
   current: readonly ListedChat[];
   old: readonly ListedChat[];
-  archived: readonly ListedChat[];
   rule: unknown;
-  hidden: unknown;
 }> {
   const query = search === "" ? "" : `&search=${encodeURIComponent(search)}`;
   const response = await exports.default.fetch(
@@ -77,16 +74,13 @@ export async function chatLists(
   if (
     !isRecord(body) ||
     !Array.isArray(body.conversations) ||
-    !Array.isArray(body.oldConversations) ||
-    !Array.isArray(body.archivedConversations)
+    !Array.isArray(body.oldConversations)
   )
     throw new Error(`Invalid chat page: ${JSON.stringify(body)}`);
   return {
     current: body.conversations.map(listedChat),
     old: body.oldConversations.map(listedChat),
-    archived: body.archivedConversations.map(listedChat),
     rule: body.chatHistory,
-    hidden: body.hiddenConversations,
   };
 }
 

@@ -188,12 +188,6 @@ export async function readChat(
     archivedConversations,
     oldConversations,
     chatHistory: parseChatHistoryRule(raw.chatHistory),
-    hiddenConversations:
-      typeof raw.hiddenConversations === "number" &&
-      Number.isSafeInteger(raw.hiddenConversations) &&
-      raw.hiddenConversations >= 0
-        ? raw.hiddenConversations
-        : 0,
     conversation:
       raw.conversation === null ? null : parseChat(raw.conversation),
     emailReview: parseEmailReviewQueue(raw.emailReviews),

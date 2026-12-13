@@ -15,41 +15,28 @@ import { updateChatConversation } from "./api";
 import "./chat-expiry.css";
 
 /**
- * The expiry of an old chat in the Portal (Plan 112): its delete date, or
- * the date that the rule hides it (phase 5), the Keep action and the one
- * line that states the rule and counts the hidden chats. Keep restores the
- * chat and pins it for the person, so that no member's pin is needed again.
+ * The expiry of an old chat in the Portal (Plan 112): its delete date, the
+ * Keep action and the one line that states the rule. Keep restores the chat
+ * and pins it for the person, so that no member's pin is needed again.
  */
 const EXPIRY_MESSAGES = defineMessages({
   en: {
     deletedOn: (date: string) => `Deleted on ${date}`,
-    hiddenOn: (date: string) => `Hidden on ${date}`,
     keep: "Keep",
     keepNamed: (title: string) => `Keep ${title}`,
     kept: (title: string) => `Kept “${title}”. It stays pinned.`,
     keepFailed: "Could not keep this chat.",
     rule: (listDays: number, oldDays: number) =>
       `A chat with no message for ${listDays} days moves here. It is deleted ${oldDays} days later, unless you keep it.`,
-    hidingRule: (listDays: number, oldDays: number, hiddenDays: number) =>
-      `A chat with no message for ${listDays} days moves here. It is hidden ${oldDays} days later, unless you keep it, and deleted ${hiddenDays} days after that.`,
-    hiddenChats: (count: number) =>
-      count === 1
-        ? "1 older chat is hidden. A plan that keeps each chat shows it again."
-        : `${count} older chats are hidden. A plan that keeps each chat shows them again.`,
   },
   ja: {
     deletedOn: (date) => `${date}に削除`,
-    hiddenOn: (date) => `${date}に非表示`,
     keep: "残す",
     keepNamed: (title) => `${title}を残す`,
     kept: (title) => `「${title}」を残しました。ピン留めされます。`,
     keepFailed: "このチャットを残せませんでした。",
     rule: (listDays, oldDays) =>
       `${listDays}日間メッセージがないチャットはここに移ります。残さない場合、その${oldDays}日後に削除されます。`,
-    hidingRule: (listDays, oldDays, hiddenDays) =>
-      `${listDays}日間メッセージがないチャットはここに移ります。残さない場合、その${oldDays}日後に非表示になり、さらに${hiddenDays}日後に削除されます。`,
-    hiddenChats: (count) =>
-      `${count}件の古いチャットは非表示です。すべてのチャットを残すプランで再び表示されます。`,
   },
 });
 
@@ -57,51 +44,25 @@ function expiryText(): (typeof EXPIRY_MESSAGES)["en"] {
   return EXPIRY_MESSAGES[portalLanguage()];
 }
 
-const DAY_MS = 24 * 60 * 60 * 1_000;
-
-/**
- * "Deleted on 14 January", in the Portal's language. With a hidden period,
- * the chat leaves the view earlier: "Hidden on 14 January".
- */
-export function chatEndDate(
-  deleteAt: number,
-  rule: ChatHistoryRule | null,
-): string {
-  const hiddenDays = rule?.hiddenDays;
-  const text = expiryText();
-  const date = (at: number) =>
-    new Date(at).toLocaleDateString(portalLocale(), {
+/** "Deleted on 14 January", in the Portal's language. */
+export function chatDeleteDate(deleteAt: number): string {
+  return expiryText().deletedOn(
+    new Date(deleteAt).toLocaleDateString(portalLocale(), {
       month: "long",
       day: "numeric",
-    });
-  return hiddenDays === undefined
-    ? text.deletedOn(date(deleteAt))
-    : text.hiddenOn(date(deleteAt - hiddenDays * DAY_MS));
+    }),
+  );
 }
 
-/**
- * The rule line at the top of the archived view, and the count of the
- * hidden chats; none with no rule and no hidden chat.
- */
+/** The rule line at the top of the archived view; none with no rule. */
 export function ChatHistoryRuleLine(props: {
   readonly rule: ChatHistoryRule | null;
-  readonly hidden: number;
 }): React.ReactNode {
-  const { rule } = props;
-  const text = expiryText();
+  if (props.rule === null) return null;
   return (
-    <>
-      {rule === null ? null : (
-        <p className="chat-expiry-rule">
-          {rule.hiddenDays === undefined
-            ? text.rule(rule.listDays, rule.oldDays)
-            : text.hidingRule(rule.listDays, rule.oldDays, rule.hiddenDays)}
-        </p>
-      )}
-      {props.hidden === 0 ? null : (
-        <p className="chat-expiry-rule">{text.hiddenChats(props.hidden)}</p>
-      )}
-    </>
+    <p className="chat-expiry-rule">
+      {expiryText().rule(props.rule.listDays, props.rule.oldDays)}
+    </p>
   );
 }
 
@@ -154,13 +115,12 @@ export function openChatDeleteAt(
 /** The line above the timeline of an open old chat, with Keep. */
 export function ChatExpiryNotice(props: {
   readonly deleteAt: number;
-  readonly rule: ChatHistoryRule | null;
   readonly busy: boolean;
   readonly onKeep: () => void;
 }): React.ReactNode {
   return (
     <div className="chat-expiry-notice" role="note">
-      <span>{chatEndDate(props.deleteAt, props.rule)}</span>
+      <span>{chatDeleteDate(props.deleteAt)}</span>
       <Button disabled={props.busy} onClick={props.onKeep}>
         {expiryText().keep}
       </Button>

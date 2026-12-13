@@ -3575,10 +3575,6 @@ CREATE TABLE portal_conversation (
   updated_at INTEGER NOT NULL,
   last_activity_at INTEGER NOT NULL DEFAULT 0 CHECK (last_activity_at >= 0),
   latest_sequence INTEGER NOT NULL DEFAULT 0 CHECK (latest_sequence >= 0),
-  -- Plan 112 phase 5: when the daily pass hid the chat. A hidden chat is in
-  -- no view; the pass shows it again when the rule of the plan no longer
-  -- hides it, and deletes it at the end of the hidden period.
-  hidden_at INTEGER,
   CHECK ((access_kind = 'workspace_canvas' AND canvas_document_id IS NOT NULL AND canvas_generation >= 1 AND canvas_generation IS NOT NULL) OR (access_kind <> 'workspace_canvas' AND canvas_document_id IS NULL AND canvas_generation IS NULL)),
   UNIQUE (organisation_id, canvas_document_id, canvas_generation),
   UNIQUE (organisation_id, case_id),
