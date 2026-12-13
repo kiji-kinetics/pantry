@@ -296,7 +296,7 @@ export function FixedEntries(
   );
 
   return (
-    <section className="books-sheet books-fixed" aria-label={text.title}>
+    <section className="books-sheet books-subsection" aria-label={text.title}>
       <div className="books-sheet-tools">
         <span className="books-sheet-name">{text.title}</span>
         <p className="books-muted">{text.detail}</p>

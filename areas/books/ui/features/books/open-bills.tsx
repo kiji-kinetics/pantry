@@ -188,17 +188,35 @@ export function OpenBills(
     });
     setPaying(next);
   };
-  const payButton = (label: string, aria: string, next: Paying) =>
-    props.live ? (
-      <Button
-        variant="link"
-        disabled={busy}
-        aria-label={aria}
-        onClick={() => open(next)}
-      >
-        {label}
-      </Button>
-    ) : null;
+  const payButton = (label: string, aria: string, next: Paying) => (
+    <Button
+      variant="link"
+      disabled={busy}
+      aria-label={aria}
+      onClick={() => open(next)}
+    >
+      {label}
+    </Button>
+  );
+  // The column of Pay shows only with the controls that write (not in the
+  // demo), so a page with no control has no empty column.
+  const payColumn = <Row,>(
+    width: number,
+    label: string,
+    button: (row: Row) => React.ReactNode,
+  ): CrmColumn<Row>[] =>
+    props.live
+      ? [
+          {
+            id: "pay",
+            label: "",
+            width,
+            kind: "display",
+            render: (row, index) =>
+              readonlySheetCell(index, "pay", label, button(row)),
+          },
+        ]
+      : [];
 
   const supplierColumns: CrmColumn<Supplier>[] = [
     {
@@ -239,22 +257,12 @@ export function OpenBills(
           "end",
         ),
     },
-    {
-      id: "pay",
-      label: "",
-      width: 130,
-      kind: "display",
-      render: (row, index) =>
-        readonlySheetCell(
-          index,
-          "pay",
-          text.payAll,
-          payButton(text.payAll, text.payOf(row.name), {
-            supplier: row,
-            bills: row.bills,
-          }),
-        ),
-    },
+    ...payColumn<Supplier>(130, text.payAll, (row) =>
+      payButton(text.payAll, text.payOf(row.name), {
+        supplier: row,
+        bills: row.bills,
+      }),
+    ),
   ];
   type BillRow = (typeof bills)[number];
   const billColumns: CrmColumn<BillRow>[] = [
@@ -317,22 +325,12 @@ export function OpenBills(
           "end",
         ),
     },
-    {
-      id: "pay",
-      label: "",
-      width: 100,
-      kind: "display",
-      render: (row, index) =>
-        readonlySheetCell(
-          index,
-          "pay",
-          text.pay,
-          payButton(text.pay, text.payOf(row.supplier.name), {
-            supplier: row.supplier,
-            bills: [row.bill],
-          }),
-        ),
-    },
+    ...payColumn<BillRow>(100, text.pay, (row) =>
+      payButton(text.pay, text.payOf(row.supplier.name), {
+        supplier: row.supplier,
+        bills: [row.bill],
+      }),
+    ),
   ];
   const total =
     paying === null
@@ -340,7 +338,7 @@ export function OpenBills(
       : paying.bills.reduce((sum, bill) => sum + bill.openAmount, 0);
 
   return (
-    <section className="books-sheet books-open-bills" aria-label={text.title}>
+    <section className="books-sheet books-subsection" aria-label={text.title}>
       <div className="books-sheet-tools">
         <span className="books-sheet-name">{text.title}</span>
         <p className="books-muted">{text.detail}</p>

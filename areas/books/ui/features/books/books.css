@@ -619,18 +619,19 @@
   gap: 8px;
 }
 
-/* The fixed entries under the trial balance (Plan 110 phase 6). */
-.books-fixed {
+/* A section under the trial balance: the bills to pay and the fixed
+   entries. Its name leads, with its sentence beside it. */
+.books-subsection {
   margin-block-start: 18px;
 }
 
-.books-fixed .books-sheet-name {
+.books-subsection .books-sheet-name {
   margin-inline-start: 0;
   color: var(--pantry-ink-strong);
   font-weight: 500;
 }
 
-.books-fixed .books-muted {
+.books-subsection .books-muted {
   flex: 1 1 320px;
   margin: 0;
   font-size: 13px;
