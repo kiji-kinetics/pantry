@@ -5,10 +5,11 @@
 // account, the printed tax of each rate fits its amount and the lines sum to
 // the total, the date is in the last 60 days, no other entry or row has the
 // same shop, date and total, a T-number that was read is one that an earlier
-// entry of the shop has, the total is under the limit (D4), and the member
-// said who paid. Otherwise the filled row waits for a person, and its reason
-// names each check that failed. A person who confirms a row with a new
-// T-number makes it known for the shop's later receipts.
+// entry of the shop has, a receipt with no T-number is of a shop whose
+// earlier entries have none, the total is under the limit (D4), and the
+// member said who paid. Otherwise the filled row waits for a person, and its
+// reason names each check that failed. A person who confirms a row with a
+// new T-number makes it known for the shop's later receipts.
 import { Type, type Static } from "typebox";
 
 import {
@@ -172,10 +173,10 @@ export async function fillReceiptRow(
       (category) =>
         category.group === "purchase" && category.ratePercent === ratePercent,
     )?.code;
-  const shop: ReceiptShop = {
-    name: read.counterparty,
-    registrationNumber: read.registrationNumber,
-  };
+  // A bill on account has the supplier's T-number before the read.
+  const registrationNumber =
+    read.registrationNumber ?? draft.value.registrationNumber;
+  const shop: ReceiptShop = { name: read.counterparty, registrationNumber };
   const { account: known, registration } = await shopHistory(
     ledger,
     booksId,
@@ -217,8 +218,6 @@ export async function fillReceiptRow(
       : [{ amount: total ?? undefined, taxCategory: undefined }];
   const memo = draft.value.memo || (read.counterparty ?? "");
   const counterparty = read.counterparty ?? draft.value.counterparty;
-  const registrationNumber =
-    read.registrationNumber ?? draft.value.registrationNumber;
   const revised = await ledger.reviseDraft(booksId, input.draftId, {
     version: draft.value.version,
     bookDate,
@@ -267,7 +266,7 @@ export async function fillReceiptRow(
   const invoiceState = purchaseInvoiceState(state.value.invoiceStates, {
     bookDate,
     total: read.total,
-    registrationNumber: read.registrationNumber,
+    registrationNumber,
     hasPaper: true,
   });
   const lines: LedgerLineInput[] = [
@@ -302,7 +301,7 @@ export async function fillReceiptRow(
   };
 }
 
-/** The shop of a receipt as the model read it: its name and its T-number. */
+/** The shop of a receipt: the name that the model read, and the T-number. */
 type ReceiptShop = Readonly<{
   name: string | null;
   registrationNumber: string | null;
@@ -351,16 +350,14 @@ function shopQueries(
 type ShopHistory = Readonly<{
   /** The account of the shop's newest live entry with an expense debit. */
   account: string | null;
-  /** The check that the read T-number fails, or null. */
+  /** The check that the read T-number, or its absence, fails; or null. */
   registration: Extract<BooksReceiptCheck, `registration_${string}`> | null;
 }>;
 
 /**
  * The earlier live entries of the shop, by its T-number first, then by its
  * exact name: the account of the newest with an expense debit, and the
- * check of the read T-number. A T-number that an earlier entry has passes,
- * as a person confirmed it. A new one waits: for its check digit, for a
- * shop whose earlier entries have another T-number, or as new.
+ * check of the read T-number.
  */
 async function shopHistory(
   ledger: LedgerClient,
@@ -370,7 +367,7 @@ async function shopHistory(
 ): Promise<ShopHistory> {
   let account: string | null = null;
   let byNumber = 0;
-  const otherNumbers = new Set<string>();
+  let numberedByName = false;
   for (const query of shopQueries(shop, {})) {
     const byName = query.counterparty !== undefined;
     // The name tells nothing more when the T-number gave both answers.
@@ -381,24 +378,37 @@ async function shopHistory(
           .filter((entry) => ledgerEntryStatus(entry) === "live")
           .sort((a, b) => b.bookDate.localeCompare(a.bookDate))
       : [];
-    if (!byName) byNumber = live.length;
-    for (const entry of live)
-      if (byName && entry.registrationNumber !== null)
-        otherNumbers.add(entry.registrationNumber);
+    if (byName)
+      numberedByName = live.some((entry) => entry.registrationNumber !== null);
+    else byNumber = live.length;
     account ??= expenseAccount(live, isExpense);
   }
-  const number = shop.registrationNumber;
   return {
     account,
-    registration:
-      number === null || byNumber > 0
-        ? null
-        : !holdsCorporateCheckDigit(number)
-          ? "registration_digit"
-          : otherNumbers.size > 0
-            ? "registration_changed"
-            : "registration_new",
+    registration: registrationCheck(
+      shop.registrationNumber,
+      byNumber,
+      numberedByName,
+    ),
   };
+}
+
+/**
+ * The check of the read T-number. A T-number that an earlier entry has
+ * passes, as a person confirmed it. A new one waits: for its check digit,
+ * for a shop whose earlier entries by name have another T-number, or as new.
+ * No T-number waits when the earlier entries of the shop by name have one,
+ * as a blurry photo is the usual cause; it passes for a shop with none.
+ */
+function registrationCheck(
+  number: string | null,
+  byNumber: number,
+  numberedByName: boolean,
+): ShopHistory["registration"] {
+  if (number === null) return numberedByName ? "registration_missing" : null;
+  if (byNumber > 0) return null;
+  if (!holdsCorporateCheckDigit(number)) return "registration_digit";
+  return numberedByName ? "registration_changed" : "registration_new";
 }
 
 /** The account of the first entry with an expense debit, or null. */

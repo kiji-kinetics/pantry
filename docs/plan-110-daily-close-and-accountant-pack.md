@@ -1342,7 +1342,9 @@ Each phase ships alone and is useful alone.
    missing T-number): a read T-number that no earlier live entry has waits for a person,
    as `registration_digit` (the check digit of a corporate number fails),
    `registration_changed` (the shop's earlier entries have another one) or
-   `registration_new`; a confirmed one is known from then on. No call to the registry of
+   `registration_new`; a confirmed one is known from then on. A receipt with no T-number
+   waits as `registration_missing` when the shop's earlier entries have one (owner, the same
+   day: four of the five blurry posts had no T-number read). No call to the registry of
    the National Tax Agency (a later decision).
    **Review fixes (2026-12-11).** A review of phases 1 to 5 found nine faults, now fixed. An
    edit of an entry is one engine call (`correct_entry`): a refused replacement leaves the

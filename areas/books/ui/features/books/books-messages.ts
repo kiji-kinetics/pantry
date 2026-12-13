@@ -351,6 +351,8 @@ export const BOOKS_MESSAGES = defineMessages({
           `The T-number ${number} is new for this shop. Compare it with the receipt.`,
         registration_changed: (number: string) =>
           `The earlier entries of this shop have another T-number than ${number}. Compare it with the receipt.`,
+        registration_missing: () =>
+          "No T-number was read, but the earlier entries of this shop have one. Look for it on the receipt.",
       } satisfies Readonly<
         Record<BooksReceiptCheck, (registrationNumber: string) => string>
       >,
@@ -971,6 +973,8 @@ export const BOOKS_MESSAGES = defineMessages({
           `登録番号 ${number} はこの取引先で初めてです。レシートと照らし合わせてください。`,
         registration_changed: (number: string) =>
           `この取引先の以前の仕訳には ${number} と違う登録番号があります。レシートと照らし合わせてください。`,
+        registration_missing: () =>
+          "登録番号を読み取れませんでしたが、この取引先の以前の仕訳には登録番号があります。レシートで確認してください。",
       } satisfies Readonly<
         Record<BooksReceiptCheck, (registrationNumber: string) => string>
       >,

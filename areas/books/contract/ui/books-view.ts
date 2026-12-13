@@ -46,7 +46,9 @@ export const BOOKS_SMALL_AMOUNT_LIMIT = 10_000;
  *   `registration_digit`, a T-number that no earlier entry has and that
  *   fails the check digit of a corporate number; `registration_new`, a
  *   T-number that no earlier entry of the shop has; `registration_changed`,
- *   a T-number of a shop whose earlier entries have another one.
+ *   a T-number of a shop whose earlier entries have another one;
+ *   `registration_missing`, no T-number for a shop whose earlier entries
+ *   have one.
  * - `day_close`, a closed day of the shop that Books does not post by itself
  *   (phase 2): `rate`, a sale that is not at 8% or 10%; `refund_rate`, a
  *   refund of an order with several rates; `charge`, a service fee, a tip or
@@ -75,6 +77,7 @@ const BOOKS_REASONS = {
       "registration_digit",
       "registration_new",
       "registration_changed",
+      "registration_missing",
     ],
   },
   day_close: {

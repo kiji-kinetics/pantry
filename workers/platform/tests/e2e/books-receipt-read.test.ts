@@ -50,7 +50,7 @@ const OTHER = "T2876543210987";
 const BAD_DIGIT = "T1234567890123";
 
 it(
-  "reads receipt photos once with no tools, posts a known small receipt with who paid, finds a known shop by its T-number, holds a new, changed or badly checked T-number, a misread amount, a missing tax, an old date and a duplicate with their reasons, leaves each other row filled or as it was, and changes the limit on the page or on the agent's card",
+  "reads receipt photos once with no tools, posts a known small receipt with who paid, finds a known shop by its T-number, holds a new, changed, badly checked or missing T-number, a misread amount, a missing tax, an old date and a duplicate with their reasons, leaves each other row filled or as it was, and changes the limit on the page or on the agent's card",
   { timeout: 300_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -120,6 +120,7 @@ it(
       firstNumber: photo(2_480, 3_508, 22),
       otherNumber: photo(2_480, 3_508, 23),
       badDigit: photo(2_480, 3_508, 24),
+      noNumber: photo(2_480, 3_508, 25),
     };
     const model = readingModel([
       [
@@ -152,6 +153,18 @@ it(
           registrationNumber: BAD_DIGIT,
           lines: [{ ratePercent: 8, amount: 216, tax: 16 }],
           total: 216,
+          accountCode: null,
+        },
+      ],
+      // A blurry T-number that the model could not read.
+      [
+        photos.noNumber,
+        {
+          bookDate: today,
+          counterparty: "Corner shop",
+          registrationNumber: null,
+          lines: [{ ratePercent: 8, amount: 324, tax: 24 }],
+          total: 324,
           accountCode: null,
         },
       ],
@@ -196,7 +209,7 @@ it(
         {
           bookDate: today,
           counterparty: "Corner shop",
-          registrationNumber: null,
+          registrationNumber: CORNER,
           lines: [{ ratePercent: 8, amount: 540, tax: 40 }],
           total: 540,
           accountCode: null,
@@ -222,7 +235,7 @@ it(
         {
           bookDate: today,
           counterparty: "Corner shop",
-          registrationNumber: null,
+          registrationNumber: CORNER,
           lines: [{ ratePercent: 10, amount: 330, tax: null }],
           total: 330,
           accountCode: null,
@@ -245,7 +258,7 @@ it(
         {
           bookDate: today,
           counterparty: "Corner shop",
-          registrationNumber: null,
+          registrationNumber: CORNER,
           lines: [{ ratePercent: 8, amount: 800, tax: 59 }],
           total: 800,
           accountCode: null,
@@ -493,7 +506,8 @@ it(
       reason: booksReason("receipt", ["duplicate"]),
     });
     // Another T-number for the Corner shop, whose earlier entries have
-    // CORNER, and a T-number that fails the check digit: both wait.
+    // CORNER, a T-number that fails the check digit, and no T-number for
+    // the shop whose entries have one: each waits.
     const otherRow = await readRow(
       fixture,
       owner,
@@ -517,6 +531,23 @@ it(
       state: "waiting",
       registrationNumber: BAD_DIGIT,
       reason: booksReason("receipt", ["registration_digit"]),
+    });
+    const noNumberRow = await readRow(
+      fixture,
+      owner,
+      photos.noNumber,
+      today,
+      "drawer",
+    );
+    expect(noNumberRow).toMatchObject({
+      state: "waiting",
+      counterparty: "Corner shop",
+      registrationNumber: null,
+      reason: booksReason("receipt", ["registration_missing"]),
+      lines: [
+        { accountCode: "supplies", amount: 324 },
+        { side: "credit", accountCode: "suspense_payments", amount: 324 },
+      ],
     });
 
     // 8. The Corner shop with another spelling of its name: its T-number
@@ -588,7 +619,7 @@ it(
     });
 
     // Each read was one model call with the photo and no tools.
-    expect(model.reads).toHaveLength(14);
+    expect(model.reads).toHaveLength(15);
     for (const read of model.reads) {
       expect(read.tools).toBe(0);
       expect(read.sawPhoto).toBe(true);
@@ -657,6 +688,7 @@ it(
         firstConfirmed: firstEntry,
         changed: otherRow,
         badDigit: badDigitRow,
+        missing: noNumberRow,
       },
       unread: unreadRow,
       heldUnderNever: heldRow,

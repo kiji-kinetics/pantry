@@ -576,9 +576,12 @@ it was, for a person. A PDF has no read.
   T-number, else `registration_new`. The page names the T-number in the reason, in English
   and Japanese. The National Tax Agency states no check digit for the 13 digits of a sole
   proprietor, so a failed check digit is a reason to look, not a refusal, and a T-number
-  that a person confirmed passes even when it fails it. A receipt with no T-number skips
-  the check. The check uses the reads of the known shop and adds no call; it does not ask
-  the registry of the National Tax Agency.
+  that a person confirmed passes even when it fails it. A receipt with no T-number waits
+  as `registration_missing` when earlier entries of the shop by its exact name have one,
+  because a blurry photo is the usual cause; it passes for a shop with none. The T-number
+  of the row counts: a bill on account has the supplier's before the read, and its lines
+  take the invoice state of that number. The check uses the reads of the known shop and
+  adds no call; it does not ask the registry of the National Tax Agency.
 - The reason of the row is `booksReason("receipt", …)`, for example
   `Sous Chef read the receipt. Check: amounts, date.`
 - **The rule of D4** posts the row with no person only when each field is read, no
@@ -858,7 +861,7 @@ each return and the files.
   - `books-office-rule.test.ts`: 7 business days with no rule, the rule on the agent's
     card, its text, its first day and a new version.
   - `books-receipt-read.test.ts`: the read, the rule of D4, each check, the known shop by
-    T-number, a first, a changed and a badly checked T-number, and the limit on the page
+    T-number, a first, a changed, a badly checked and a missing T-number, and the limit on the page
     and on a card.
   - `books-receipt-read-real.test.ts`: recorded answers of a real model; it runs only
     with `output/plan-110/receipt-read-real/bundle.json`.
