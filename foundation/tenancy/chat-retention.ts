@@ -22,8 +22,10 @@ export type ChatRetention = Readonly<{
   /** Days as an old chat, with its delete date, before the delete. */
   oldDays: number;
   /**
-   * The last change. A change gives each chat at least `oldDays` of notice,
-   * so no chat goes in the first `oldDays` after a change.
+   * The last change of the rule, or the last move of the Organisation to
+   * this plan when it is later (Plan 112 phase 4). A change gives each chat
+   * at least `oldDays` of notice, so no chat goes in the first `oldDays`
+   * after a change.
    */
   changedAt: number;
 }>;
@@ -60,8 +62,9 @@ export async function readOrganisationChatRetention(
 ): Promise<ChatRetention | null> {
   const row = await globalDatabase
     .prepare(
-      `SELECT r.list_days, r.old_days, r.changed_at FROM organisation o
-       JOIN plan_chat_retention r ON r.plan_id = o.plan
+      `SELECT r.list_days, r.old_days,
+         MAX(r.changed_at, COALESCE(o.plan_changed_at, 0)) AS changed_at
+       FROM organisation o JOIN plan_chat_retention r ON r.plan_id = o.plan
        WHERE o.organisation_id = ?`,
     )
     .bind(organisationId)

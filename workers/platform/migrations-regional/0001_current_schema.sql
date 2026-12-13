@@ -9,7 +9,7 @@ CREATE TABLE organisation (
   name TEXT NOT NULL,
   plan TEXT NOT NULL DEFAULT 'beta',
   created_at INTEGER NOT NULL
-, organisation_handle TEXT, status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'deleted', 'purged')));
+, organisation_handle TEXT, status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'deleted', 'purged')), plan_changed_at INTEGER, plan_changed_by_user_id TEXT);
 CREATE TABLE workspace_ai_budget (
   organisation_id TEXT PRIMARY KEY REFERENCES organisation(organisation_id),
   max_tokens INTEGER NOT NULL DEFAULT 500000 CHECK (max_tokens BETWEEN 1 AND 1000000),
@@ -3814,6 +3814,35 @@ CREATE TABLE portal_chat_fork (
   CHECK (status <> 'failed' OR failure_code IS NOT NULL)
 );
 CREATE INDEX portal_chat_fork_source ON portal_chat_fork (organisation_id, user_id, source_conversation_id);
+
+-- Plan 112, cold chats: the history that the agent of a Portal chat knows,
+-- after the daily pass removed the Actors of the chat. The history is one
+-- object in the archive bucket. The chat presents a new Case, and the next
+-- turn of that Case inherits this history. One row for each Case that
+-- inherits; a later move replaces it. A failed move keeps the chat warm
+-- until its next message.
+CREATE TABLE portal_chat_cold_history (
+  organisation_id TEXT NOT NULL,
+  conversation_id TEXT NOT NULL,
+  -- The Case that inherits the history, and its Actor address.
+  case_id TEXT NOT NULL,
+  actor_identity TEXT NOT NULL,
+  -- The Case whose Actors the move removes.
+  source_case_id TEXT NOT NULL,
+  expected_revision INTEGER NOT NULL CHECK (expected_revision >= 1),
+  status TEXT NOT NULL CHECK (status IN ('preparing', 'erasing', 'cold', 'failed')),
+  object_key TEXT,
+  digest TEXT,
+  -- The files that the history names, which the file collection keeps.
+  attachment_keys_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(attachment_keys_json)),
+  -- The Sessions of the old Case and their archive objects, while they go.
+  cleanup_json TEXT NOT NULL DEFAULT 'null' CHECK (json_valid(cleanup_json)),
+  created_at INTEGER NOT NULL CHECK (created_at > 0),
+  CHECK (status NOT IN ('erasing', 'cold') OR (object_key IS NOT NULL AND digest IS NOT NULL)),
+  PRIMARY KEY (organisation_id, case_id),
+  FOREIGN KEY (organisation_id, conversation_id) REFERENCES portal_conversation (organisation_id, conversation_id) ON DELETE CASCADE
+);
+CREATE INDEX idx_portal_chat_cold_history_conversation ON portal_chat_cold_history (organisation_id, conversation_id);
 
 -- A side Case that an agent proposed (Plan 74): in a Portal chat or in a
 -- Slack thread. A started proposal is the evidence of its side Case: its

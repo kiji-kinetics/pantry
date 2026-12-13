@@ -7,7 +7,7 @@ CREATE TABLE organisation (
   name TEXT NOT NULL,
   plan TEXT NOT NULL DEFAULT 'beta',
   created_at INTEGER NOT NULL
-, organisation_handle TEXT, status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'deleted', 'purged')));
+, organisation_handle TEXT, status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'deleted', 'purged')), plan_changed_at INTEGER, plan_changed_by_user_id TEXT);
 CREATE TABLE organisation_placement (
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
   placement_epoch INTEGER NOT NULL CHECK (placement_epoch > 0),

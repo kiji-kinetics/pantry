@@ -1,8 +1,9 @@
 # Plan 112 — Chat expiry, and chat history as a part of a plan
 
-Status: phase 3 built on branch `plan-112-chat-expiry`, 13 December 2026. Not pushed, not
-released. Phase 2 is in production since 12 December 2026 (pantry `adc19347`), and its
-proofs and two fixes since 13 December 2026 (pantry `14cf5ff3`). No plan has a rule yet.
+Status: phase 4 built on branch `plan-112-phase-4-5`, 13 December 2026; not pushed, not
+released. Phase 3 is in production since 13 December 2026 (pantry `e839d161`), phase 2
+since 12 December 2026 (pantry `adc19347`), and its proofs and two fixes since 13
+December 2026 (pantry `14cf5ff3`). No plan has a rule yet.
 Phase 1 done on 12 December 2026: the sizes and the prices below are measured
 (see "Measured in production"). The facts are from `origin/dev` `074c91a59`. The owner decided the periods of the base rule on 11
 December: 30 days with no activity, then 30 more days, then the delete. The owner also
@@ -228,6 +229,37 @@ Prices, read on 12 December 2026 from the Cloudflare pages for Workers Paid:
   the old chat gets the whole 7 days of notice, and the pass after the notice deletes it.
   The result is in `output/chat/history-of-a-plan.json`.
 
+## Built in phase 4 (13 December 2026)
+
+- **Cold chats.** A chat that stays, pinned or on a plan with no rule, goes cold after
+  60 days with no message (a code value: the person sees no change). The daily step
+  stores the history that the agent knows as one archive object, about 14 kB in the
+  journey, and erases and retires the Case and Sessions, as a delete does. The chat gets
+  a new Case, and its next turn inherits the stored history as the Session of a fork
+  inherits its source (FND-03, "Cold chats").
+- **Built differently from section 5.** The timeline stays in the chat row: it is 0.6%
+  of the bytes of a chat, and each read of a chat uses it. The archive holds the
+  history of the agent, which was in the Sessions. A cold chat stays forkable from each
+  old answer, because a fork reads the stored history. The journal of the old Case goes
+  unless a record cites it, so the Activity graph of a cold chat starts again.
+- **The second plan.** The catalog has `plus` ("Plus"), with the Jev limits of Beta and no
+  chat rule. No shop has it. Kiji staff move a shop with
+  `PUT /v1/control/operator/organisations/{id}/plan`. The regional row of the
+  Organisation is the record and keeps the time and the staff member of the move; the
+  request copies them to the directory row. The rule of the new plan gives the whole
+  old period as notice from the move.
+- **Merged on the way.** The Actor erase of a chat moved from `chat/deletion.ts` to
+  `chat/chat-actor-erasure.ts`, which the delete and the cold move share; it uses the
+  placement guard of tenancy. The chat page journeys share their helpers in
+  `tests/e2e/chat-page-support.ts`.
+- Proof: `tests/e2e/chat-cold-history.test.ts` (cold, read, file kept, fork, continue,
+  a second pass writes nothing, delete) and steps 5 and 6 of
+  `tests/e2e/chat-history-of-a-plan.test.ts` (the move to Plus keeps a chat with no
+  message for 200 days; the move back gives the whole notice). The results are in
+  `output/chat/cold-history.json` and `output/chat/history-of-a-plan.json`.
+- Release: `plan-112-phase-4-global-d1-patch.sql` and
+  `plan-112-phase-4-regional-d1-patch.sql` first.
+
 ## Design
 
 ### 1. The three ages of a chat
@@ -348,9 +380,10 @@ The prices are in "Measured in production".
    The 30 days of notice. The agent tool. Correct FND-02, FND-03 and FND-05.
 3. **The plan field** (1 day). DONE on 13 December 2026: the line in Settings › Billing
    and the agent's read. The rule for a plan change moved to phase 4.
-4. **Cold chats** (6 days). The R2 transcript, the read, the move back, and a plan entry
-   with no rule. No Organisation gets that plan before billing opens. The notice for a
-   move of an Organisation to a plan with a shorter history.
+4. **Cold chats** (6 days). DONE on 13 December 2026: the stored history, the read, the
+   continuation, and the plan `plus` with no rule. No Organisation gets that plan
+   before billing opens. The notice for a move of an Organisation to a plan with a
+   shorter history.
 5. **Hide, then delete** (2 days). Only with a yes to D3.
 
 Each phase is one release. Phase 2 needs the D1 patch on each bound database first.
@@ -371,7 +404,8 @@ One E2E journey for each phase from 2, with the clock as an input and a file of 
 - **Phase 3.** The same shop on a plan with no limit loses no chat. Built as
   `chat-history-of-a-plan` (see "Built in phase 3").
 - **Phase 4.** A chat goes cold, a person reads it, a new message continues it, and the
-  agent's answer uses a fact from the old part.
+  agent's answer uses a fact from the old part. Built as `chat-cold-history` and steps
+  5 and 6 of `chat-history-of-a-plan` (see "Built in phase 4").
 
 ## Decisions for the owner
 

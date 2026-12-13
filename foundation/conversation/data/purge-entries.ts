@@ -21,6 +21,12 @@ export const CONVERSATION_PURGE_ENTRIES = [
     statement: "DELETE FROM session_turn_access",
   },
   {
+    order: 385,
+    table: "portal_chat_cold_history",
+    action: "erase",
+    statement: "DELETE FROM portal_chat_cold_history",
+  },
+  {
     order: 390,
     table: "portal_conversation",
     action: "erase",

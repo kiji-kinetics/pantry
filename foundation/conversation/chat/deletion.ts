@@ -1,6 +1,5 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import type { Result } from "@kiji-kinetics/kernel/result";
 import { VISIBLE_CONVERSATIONS_SQL } from "./conversation-access";
 import { authorizeConversation } from "./conversation-access";
 import { isConversationId, isUserId, type UserId } from "@kiji-kinetics/control-api";
@@ -8,35 +7,25 @@ import type { ConversationId } from "@kiji-kinetics/control-api";
 import {
   assertNever,
   isNonNegativeInteger,
-  isRecord,
   sha256Hex,
 } from "@kiji-kinetics/std";
-import { deriveDirectCaseIdentities } from "../actors/case-direct-processing";
-import {
-  resolveActiveCaseActor,
-  resolveActiveSessionActor,
-} from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import {
-  actorActivationIdentity,
-  readActorRegistryEntryAtEpoch,
-  retireErasedActorRegistryEntry,
-  type ActorRegistryEntry,
-} from "@kiji-kinetics/actor-runtime/actors/actor-registry";
-import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
-import type { VariantBy } from "@kiji-kinetics/type-utils";
-import { chatCaseCitations } from "./case-citations";
-import { sideCaseCitesCase } from "./side-cases";
 import { CHAT_MAY_EXPIRE_SQL } from "./expiry-rule";
-import {
-  parseCaseId,
-  parseSessionId,
-  type OrganisationId,
-  type SessionId,
-} from "@kiji-kinetics/kernel/ids";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { readConversation, type ConversationScope } from "./store";
 import { prepareSourceSideCaseErasure } from "./side-cases";
 import { parseConversationActorIdentity } from "./conversation-actor-identity";
+import {
+  ACTIVE_PLACEMENT,
+  chatSessionInventory,
+  eraseChatSession,
+  parseCleanupInventory,
+  placementBindings,
+  releaseChatCase,
+  type ChatErasureStep,
+  type SessionCleanup,
+} from "./chat-actor-erasure";
+import { eraseColdChatHistories } from "./cold-chats";
 
 export type ChatDeletionCommand = Readonly<{
   operationId: string;
@@ -54,15 +43,9 @@ type ChatDeletionResult =
       operationId: string;
       message: string;
     }>;
-type SessionCleanup = Readonly<{
-  sessionId: SessionId;
-  objectKeys: readonly string[];
-}>;
 type DeletionCleanup =
   | Readonly<{ kind: "discovering"; sessions?: never }>
   | Readonly<{ kind: "ready"; sessions: readonly SessionCleanup[] }>;
-
-type DeletionStep<T> = Result<T, { readonly code: "chat_delete_conflict" }>;
 
 export async function deleteArchivedChat(
   env: Env,
@@ -216,7 +199,8 @@ type AdmittedDeletion = Readonly<{
  * The erase that the delete by a person and the expiry share. It erases
  * each fork of the chat and each Session with its files, empties the Case
  * unless a record cites it, retires those Actors and removes their
- * databases (Plan 112), and then deletes the chat row. Each step repeats
+ * databases (Plan 112), removes the histories of a cold chat, and then
+ * deletes the chat row. Each step repeats
  * safely, so a failed erase finishes on the next request or pass.
  */
 async function eraseAdmittedChat(
@@ -270,6 +254,8 @@ async function eraseAdmittedChat(
     );
     const released = await releaseChatCase(env, execution, caseId);
     if (!released.ok) return { kind: "rejected", code: released.error.code };
+    const cold = await eraseColdChatHistories(env, execution, conversationId);
+    if (!cold.ok) return { kind: "rejected", code: cold.error.code };
     const [settlement, removed] = await db.batch([
       db
         .prepare(
@@ -345,7 +331,7 @@ async function eraseForkDescendants(
   env: Env,
   execution: OrganisationExecutionScope,
   sourceId: ConversationId,
-): Promise<DeletionStep<void>> {
+): Promise<ChatErasureStep<void>> {
   if (!(await execution.isActive()))
     return { ok: false, error: { code: "chat_delete_conflict" } };
   const db = execution.database;
@@ -386,7 +372,7 @@ async function eraseRetainedFork(
   userId: UserId,
   sourceId: ConversationId,
   destinationId: ConversationId,
-): Promise<DeletionStep<void>> {
+): Promise<ChatErasureStep<void>> {
   if (!(await execution.isActive()))
     return { ok: false, error: { code: "chat_delete_conflict" } };
   const db = execution.database;
@@ -440,6 +426,8 @@ async function eraseRetainedFork(
   );
   const released = await releaseChatCase(env, execution, caseId);
   if (!released.ok) return released;
+  const cold = await eraseColdChatHistories(env, execution, destinationId);
+  if (!cold.ok) return cold;
   const [settlement] = await db.batch([
     db
       .prepare(
@@ -488,7 +476,7 @@ async function prepareDeletionCleanup(
   userId: UserId,
   conversationId: ConversationId,
   cleanup: DeletionCleanup,
-): Promise<DeletionStep<readonly SessionCleanup[]>> {
+): Promise<ChatErasureStep<readonly SessionCleanup[]>> {
   if (!(await execution.isActive()))
     return { ok: false, error: { code: "chat_delete_conflict" } };
   switch (cleanup.kind) {
@@ -549,239 +537,6 @@ async function prepareDeletionCleanup(
   return { ok: true, value: current.cleanup.sessions };
 }
 
-/**
- * Erases one Session of the chat, retires its registry row and removes its
- * database (Plan 112). The row erase alone keeps the tables, about 80% of
- * the stored bytes. A retired row means that an earlier attempt erased the
- * content, so a repeat only removes the database again.
- */
-async function eraseChatSession(
-  env: Env,
-  execution: OrganisationExecutionScope,
-  cleanup: SessionCleanup,
-): Promise<DeletionStep<void>> {
-  if (!(await execution.isActive()))
-    return { ok: false, error: { code: "chat_delete_conflict" } };
-  const entry = await readActorRegistryEntryAtEpoch({
-    db: execution.database,
-    identity: {
-      objectKind: "session",
-      organisationId: execution.organisationId,
-      logicalObjectId: cleanup.sessionId,
-    },
-    placementEpoch: execution.placement.placementEpoch,
-  });
-  if (!entry.ok) throw new Error(entry.error.code);
-  if (entry.value.lifecycleStatus === "active") {
-    const erased = await eraseSessionContent(env, execution, cleanup);
-    if (!erased.ok) return erased;
-  }
-  const retired = await retireErasedActor(execution, entry.value);
-  if (!retired.ok) return retired;
-  const released = await actorStub(
-    env.SESSION,
-    retired.value.physicalObjectName,
-    retired.value.placement,
-  ).releaseErasedPortalChatSession(
-    actorActivationIdentity(retired.value, retired.value.activatedAt),
-  );
-  if (!released.ok) {
-    switch (released.error.code) {
-      case "chat_cleanup_conflict":
-        return { ok: false, error: { code: "chat_delete_conflict" } };
-      case "chat_cleanup_failed":
-        throw new Error(released.error.detail);
-      default:
-        return assertNever(released.error);
-    }
-  }
-  return { ok: true, value: undefined };
-}
-
-async function eraseSessionContent(
-  env: Env,
-  execution: OrganisationExecutionScope,
-  cleanup: SessionCleanup,
-): Promise<DeletionStep<void>> {
-  const actor = await resolveActiveSessionActor({
-    env: env,
-    namespace: env.SESSION,
-    organisationId: execution.organisationId,
-    sessionId: cleanup.sessionId,
-    now: Date.now(),
-  });
-  if (!actor.ok) throw new Error(actor.error.code);
-  if (!(await execution.isActive()))
-    return { ok: false, error: { code: "chat_delete_conflict" } };
-  const erased = await actor.value.erasePortalChatSession({
-    requestingOrganisationId: execution.organisationId,
-    sessionId: cleanup.sessionId,
-    placement: execution.placement,
-    placementFenceToken: execution.fenceToken,
-    objectKeys: cleanup.objectKeys,
-  });
-  if (!(await execution.isActive()))
-    return { ok: false, error: { code: "chat_delete_conflict" } };
-  if (!erased.ok) {
-    switch (erased.error.code) {
-      case "chat_cleanup_conflict":
-        return { ok: false, error: { code: "chat_delete_conflict" } };
-      case "chat_cleanup_failed":
-        throw new Error(erased.error.detail);
-      default:
-        return assertNever(erased.error);
-    }
-  }
-  return { ok: true, value: undefined };
-}
-
-/**
- * Empties the Case of an erased chat and removes its database, unless a
- * record cites the Case (Plan 112): a Memory, a started side Case or an
- * approval that waits. A cited Case keeps its journal, so that a Memory
- * still opens its evidence. A chat with no turn has no Case Actor.
- */
-async function releaseChatCase(
-  env: Env,
-  execution: OrganisationExecutionScope,
-  caseId: string | null,
-): Promise<DeletionStep<void>> {
-  if (caseId === null) return { ok: true, value: undefined };
-  const parsed = parseCaseId(caseId);
-  if (!parsed.ok) throw new Error(parsed.error.code);
-  const cited = await chatCaseCitations
-    .use()
-    .citedCases(env, execution, [caseId]);
-  if (
-    cited.has(caseId) ||
-    (await sideCaseCitesCase(
-      execution.database,
-      execution.organisationId,
-      caseId,
-    ))
-  )
-    return { ok: true, value: undefined };
-  if (!(await execution.isActive()))
-    return { ok: false, error: { code: "chat_delete_conflict" } };
-  const entry = await readActorRegistryEntryAtEpoch({
-    db: execution.database,
-    identity: {
-      objectKind: "case",
-      organisationId: execution.organisationId,
-      logicalObjectId: parsed.value,
-    },
-    placementEpoch: execution.placement.placementEpoch,
-  });
-  if (!entry.ok) {
-    if (entry.error.code === "registry_entry_missing")
-      return { ok: true, value: undefined };
-    throw new Error(entry.error.code);
-  }
-  if (entry.value.lifecycleStatus === "active") {
-    const waits = await actorStub(
-      env.CASE,
-      entry.value.physicalObjectName,
-      entry.value.placement,
-    ).holdsOpenApproval(
-      actorActivationIdentity(entry.value, entry.value.activatedAt),
-    );
-    if (!waits.ok) return { ok: false, error: { code: "chat_delete_conflict" } };
-    if (waits.value) return { ok: true, value: undefined };
-  }
-  const retired = await retireErasedActor(execution, entry.value);
-  if (!retired.ok) return retired;
-  const released = await actorStub(
-    env.CASE,
-    retired.value.physicalObjectName,
-    retired.value.placement,
-  ).releaseErasedChatCase(
-    actorActivationIdentity(retired.value, retired.value.activatedAt),
-  );
-  if (!released.ok) throw new Error(released.error.code);
-  return { ok: true, value: undefined };
-}
-
-/** The retired row of an erased Actor; an active row retires here. */
-async function retireErasedActor(
-  execution: OrganisationExecutionScope,
-  entry: ActorRegistryEntry,
-): Promise<
-  DeletionStep<VariantBy<ActorRegistryEntry, "lifecycleStatus", "retired">>
-> {
-  if (!(await execution.isActive()))
-    return { ok: false, error: { code: "chat_delete_conflict" } };
-  let current = entry;
-  if (current.lifecycleStatus === "active") {
-    const retired = await retireErasedActorRegistryEntry({
-      db: execution.database,
-      registryId: current.registryId,
-      expectedFenceToken: current.fenceToken,
-      now: Date.now(),
-    });
-    if (!retired.ok) throw new Error(retired.error.code);
-    current = retired.value;
-  }
-  if (current.lifecycleStatus !== "retired")
-    throw new Error("chat_actor_not_erasable");
-  return { ok: true, value: current };
-}
-
-async function chatSessionInventory(
-  env: Env,
-  execution: OrganisationExecutionScope,
-  actorIdentity: string,
-  hasHistory: boolean,
-): Promise<DeletionStep<readonly SessionCleanup[]>> {
-  if (!(await execution.isActive()))
-    return { ok: false, error: { code: "chat_delete_conflict" } };
-  if (!hasHistory) return { ok: true, value: [] };
-  const organisationId = execution.organisationId;
-  const identities = await deriveDirectCaseIdentities(actorIdentity);
-  if (!identities.ok) throw new Error(identities.error.code);
-  const actor = await resolveActiveCaseActor({
-    env: env,
-    namespace: env.CASE,
-    organisationId,
-    caseId: identities.value.caseId,
-    now: Date.now(),
-  });
-  if (!actor.ok) throw new Error(actor.error.code);
-  if (!(await execution.isActive()))
-    return { ok: false, error: { code: "chat_delete_conflict" } };
-  const snapshot = await actor.value.inspect();
-  if (!snapshot.ok) {
-    if (snapshot.error.code === "case_missing") return { ok: true, value: [] };
-    throw new Error(snapshot.error.code);
-  }
-  const inventory: SessionCleanup[] = [];
-  const seen = new Set<string>();
-  for (const lifecycle of snapshot.value.assignmentLifecycles) {
-    const rawId = lifecycle.assignment.sessionId;
-    if (seen.has(rawId)) continue;
-    seen.add(rawId);
-    const sessionId = parseSessionId(rawId);
-    if (!sessionId.ok) throw new Error(sessionId.error.code);
-    if (!(await execution.isActive()))
-      return { ok: false, error: { code: "chat_delete_conflict" } };
-    const session = await resolveActiveSessionActor({
-      env: env,
-      namespace: env.SESSION,
-      organisationId,
-      sessionId: sessionId.value,
-      now: Date.now(),
-    });
-    if (!session.ok) throw new Error(session.error.code);
-    if (!(await execution.isActive()))
-      return { ok: false, error: { code: "chat_delete_conflict" } };
-    const refs = await session.value.inspectHarnessHistoryReferences({
-      requestingOrganisationId: organisationId,
-    });
-    if (!refs.ok) throw new Error(refs.error.code);
-    inventory.push({ sessionId: sessionId.value, objectKeys: refs.value });
-  }
-  return { ok: true, value: inventory };
-}
-
 type DeletionReceiptIdentity = Readonly<{
   operationId: string;
   expectedRevision: number;
@@ -838,43 +593,9 @@ async function readDeletionReceipt(
   }
 }
 
-const ACTIVE_PLACEMENT = `EXISTS (SELECT 1 FROM organisation_placement
-  WHERE organisation_id = ? AND placement_epoch = ? AND placement_cell_id = ?
-    AND fence_token = ? AND status = 'active')`;
-
-function placementBindings(execution: OrganisationExecutionScope) {
-  return [
-    execution.organisationId,
-    execution.placement.placementEpoch,
-    execution.placement.placementCellId,
-    execution.fenceToken,
-  ];
-}
-
 function parseDeletionCleanup(raw: unknown): DeletionCleanup {
   if (raw === null) return { kind: "discovering" };
   return { kind: "ready", sessions: parseCleanupInventory(raw) };
-}
-
-function parseCleanupInventory(raw: unknown): readonly SessionCleanup[] {
-  if (!Array.isArray(raw)) throw new Error("chat_delete_inventory_invalid");
-  const entries: SessionCleanup[] = [];
-  for (const item of raw) {
-    if (
-      !isRecord(item) ||
-      typeof item.sessionId !== "string" ||
-      !Array.isArray(item.objectKeys) ||
-      !item.objectKeys.every(isObjectKey)
-    )
-      throw new Error("chat_delete_inventory_invalid");
-    const sessionId = parseSessionId(item.sessionId);
-    if (!sessionId.ok) throw new Error("chat_delete_inventory_invalid");
-    entries.push({ sessionId: sessionId.value, objectKeys: item.objectKeys });
-  }
-  return entries;
-}
-function isObjectKey(raw: unknown): raw is string {
-  return typeof raw === "string" && raw.length > 0;
 }
 
 type PendingChatDeletion = Readonly<{

@@ -328,6 +328,7 @@
     "plan_chat_retention": "foundation/tenancy",
     "policy_snapshot": "foundation/authority",
     "portal_chat_conversation_access_operation": "foundation/conversation",
+    "portal_chat_cold_history": "foundation/conversation",
     "portal_chat_deletion": "foundation/conversation",
     "portal_chat_directory": "foundation/conversation",
     "portal_chat_directory_operation": "foundation/conversation",

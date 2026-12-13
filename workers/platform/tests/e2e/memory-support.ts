@@ -219,6 +219,7 @@ export async function instruct(
   user: Member,
   conversationId: ConversationId,
   requestId: string,
+  text: string = CUTOFF_INSTRUCTION,
 ): Promise<void> {
   const stored = await storedConversation(user, conversationId);
   if (stored === null) throw new Error("conversation missing");
@@ -227,7 +228,7 @@ export async function instruct(
     conversationId,
     requestId,
     model: stored.conversation.modelRoute.model,
-    text: CUTOFF_INSTRUCTION,
+    text,
     browserContext: { kind: "unavailable" },
   });
   expect(started.status, await started.clone().text()).toBe(200);

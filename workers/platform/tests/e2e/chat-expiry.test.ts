@@ -1,5 +1,4 @@
-import { env, exports } from "cloudflare:workers";
-import { runInDurableObject } from "cloudflare:test";
+import { env } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
 import { http, type HttpResponseResolver } from "msw";
 import {
@@ -9,11 +8,8 @@ import {
 } from "@kiji-kinetics/control-api";
 import type { MemoryContent } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
-import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
-import {
-  attachmentCollectionRecordKey,
-  runOrganisationDailyPass,
-} from "@kiji-kinetics/conversation/messages/attachment-collection";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { runOrganisationDailyPass } from "@kiji-kinetics/conversation/messages/attachment-collection";
 import { deleteExpiredChats } from "@kiji-kinetics/conversation/chat/expiry";
 import {
   parseEntityRef,
@@ -26,7 +22,6 @@ import {
   grantChatHistoryRead,
   publishOrganisationPolicy,
 } from "./organisation-fixture";
-import { commerceHeaders } from "./commerce-support";
 import {
   command,
   createConversation,
@@ -53,11 +48,21 @@ import { network } from "./network";
 import {
   DAY,
   backdate,
+  chatActors,
   chatIds,
   chatLists,
   chatWithTurn,
+  collectionOutcome,
+  databaseBytes,
   grantSupportAdmin,
+  harnessObjectKeys,
+  lifecycles,
+  missingKeys,
+  patchChat,
   putRetention,
+  sendFiles,
+  sha256,
+  startTurn,
 } from "./chat-page-support";
 import { WriteMeter } from "./write-meter";
 
@@ -424,59 +429,6 @@ class HeldModel {
   }
 }
 
-async function startTurn(
-  fixture: MemoryFixture,
-  id: ConversationId,
-  requestId: string,
-  text = "Check the proofing schedule.",
-): Promise<void> {
-  const stored = await storedConversation(fixture.author, id);
-  if (stored === null) throw new Error("conversation missing");
-  const started = await post(fixture.author, fixture.paths.chat, {
-    kind: "message",
-    conversationId: id,
-    requestId,
-    model: stored.conversation.modelRoute.model,
-    text,
-    browserContext: { kind: "unavailable" },
-  });
-  expect(started.status, await started.clone().text()).toBe(200);
-}
-
-/** A message with files, as the composer of the Portal sends it. */
-async function sendFiles(
-  fixture: MemoryFixture,
-  id: ConversationId,
-  requestId: string,
-  files: readonly File[],
-): Promise<void> {
-  const stored = await storedConversation(fixture.author, id);
-  if (stored === null) throw new Error("conversation missing");
-  const form = new FormData();
-  form.set(
-    "command",
-    JSON.stringify({
-      kind: "message",
-      conversationId: id,
-      requestId,
-      model: stored.conversation.modelRoute.model,
-      text: "Use the attached notes.",
-      browserContext: { kind: "unavailable" },
-    }),
-  );
-  for (const file of files) form.append("files", file);
-  const headers = commerceHeaders(fixture.author.session);
-  headers.delete("content-type");
-  const sent = await exports.default.fetch(
-    `https://localhost${fixture.paths.chat}`,
-    { method: "POST", headers, body: form },
-  );
-  expect(sent.status, await sent.clone().text()).toBe(200);
-  await expect
-    .poll(workKind.bind(null, fixture.author, id), { timeout: 25_000 })
-    .toBe("ready");
-}
-
 /**
  * A chat of the author, shared with a new Project in which the reviewer is
  * an editor, with one turn. Both may read the chat history.
@@ -585,59 +537,6 @@ async function chatFiles(
   };
 }
 
-/** The keys that R2 does not hold. */
-async function missingKeys(keys: readonly string[]): Promise<string[]> {
-  const missing: string[] = [];
-  for (const key of keys)
-    if ((await env.ARCHIVE.head(key)) === null) missing.push(key);
-  return missing;
-}
-
-async function sha256(file: File): Promise<string> {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    await file.arrayBuffer(),
-  );
-  return [...new Uint8Array(digest)]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-/** The outcome that the daily pass recorded for its file collection. */
-async function collectionOutcome(
-  organisationId: OrganisationId,
-  collectedAt: number,
-): Promise<Readonly<{ kind: unknown; deleted: readonly string[] }>> {
-  const object = await env.ARCHIVE.get(
-    attachmentCollectionRecordKey(organisationId, collectedAt),
-  );
-  const record: unknown = await object?.json();
-  const outcome = isRecord(record) ? record.outcome : null;
-  if (!isRecord(outcome))
-    throw new Error(`Missing collection record: ${JSON.stringify(record)}`);
-  const receipt = isRecord(outcome.receipt) ? outcome.receipt : null;
-  const deleted = Array.isArray(receipt?.deleted)
-    ? receipt.deleted.filter((key): key is string => typeof key === "string")
-    : [];
-  return { kind: outcome.kind, deleted };
-}
-
-function patchChat(
-  fixture: MemoryFixture,
-  id: ConversationId,
-  body: Readonly<{ action: "pin" | "keep" }>,
-  member: Member = fixture.author,
-): Promise<Response> {
-  return exports.default.fetch(
-    `https://localhost${fixture.paths.chat}/conversations/${id}`,
-    {
-      method: "PATCH",
-      headers: commerceHeaders(member.session),
-      body: JSON.stringify(body),
-    },
-  );
-}
-
 async function proposeCitingMemory(
   author: Member,
   conversationId: ConversationId,
@@ -674,116 +573,4 @@ async function proposeCitingMemory(
   });
   expect(proposed.status, JSON.stringify(proposed.body)).toBe(200);
   return receiptMemoryId(proposed.body);
-}
-
-type ChatActors = Readonly<{
-  caseRegistryId: string;
-  sessionRegistryIds: readonly string[];
-  registryIds: readonly string[];
-  sessionIds: readonly string[];
-  sessions: readonly DurableObjectStub[];
-}>;
-
-/** The registry rows of the Case of one chat and of its Sessions. */
-async function chatActors(
-  organisationId: string,
-  conversationId: ConversationId,
-): Promise<ChatActors> {
-  const row = await fixtureDatabase()
-    .prepare(
-      "SELECT case_id FROM portal_conversation WHERE organisation_id = ? AND conversation_id = ?",
-    )
-    .bind(organisationId, conversationId)
-    .first<{ case_id: string }>();
-  if (row === null) throw new Error("chat missing");
-  const caseRow = await fixtureDatabase()
-    .prepare(
-      "SELECT registry_id FROM durable_object_registry WHERE organisation_id = ? AND object_kind = 'case' AND logical_object_id = ?",
-    )
-    .bind(organisationId, row.case_id)
-    .first<{ registry_id: string }>();
-  if (caseRow === null) throw new Error("Case Actor missing");
-  const caseActor = await env.CASE.get(
-    env.CASE.idFromName((await physicalName(caseRow.registry_id)) ?? "missing"),
-  );
-  const assigned = await runInDurableObject(caseActor, assignedSessions);
-  const sessions = await fixtureDatabase()
-    .prepare(
-      `SELECT registry_id, logical_object_id, physical_object_name FROM durable_object_registry
-       WHERE organisation_id = ? AND object_kind = 'session'
-         AND logical_object_id IN (${assigned.map(() => "?").join(", ")})`,
-    )
-    .bind(organisationId, ...assigned)
-    .all<{
-      registry_id: string;
-      logical_object_id: string;
-      physical_object_name: string;
-    }>();
-  if (sessions.results.length === 0) throw new Error("Sessions missing");
-  return {
-    caseRegistryId: caseRow.registry_id,
-    sessionRegistryIds: sessions.results.map((session) => session.registry_id),
-    registryIds: [
-      caseRow.registry_id,
-      ...sessions.results.map((session) => session.registry_id),
-    ],
-    sessionIds: sessions.results.map((session) => session.logical_object_id),
-    sessions: sessions.results.map((session) =>
-      env.SESSION.get(env.SESSION.idFromName(session.physical_object_name)),
-    ),
-  };
-}
-
-function assignedSessions(
-  _actor: unknown,
-  state: DurableObjectState,
-): readonly string[] {
-  return state.storage.sql
-    .exec<{ session_id: string }>(
-      "SELECT DISTINCT session_id FROM case_assignment",
-    )
-    .toArray()
-    .map((row) => row.session_id);
-}
-
-async function physicalName(registryId: string): Promise<string | null> {
-  const row = await fixtureDatabase()
-    .prepare(
-      "SELECT physical_object_name FROM durable_object_registry WHERE registry_id = ?",
-    )
-    .bind(registryId)
-    .first<{ physical_object_name: string }>();
-  return row?.physical_object_name ?? null;
-}
-
-function databaseBytes(stub: DurableObjectStub | undefined): Promise<number> {
-  if (stub === undefined) throw new Error("Session missing");
-  return runInDurableObject(
-    stub,
-    (_actor, state) => state.storage.sql.databaseSize,
-  );
-}
-
-async function harnessObjectKeys(organisationId: string): Promise<string[]> {
-  const listed = await env.ARCHIVE.list({
-    prefix: `harness-checkpoints/${encodeURIComponent(organisationId)}/`,
-  });
-  return listed.objects.map((object) => object.key);
-}
-
-async function lifecycles(
-  organisationId: string,
-  registryIds: readonly string[],
-): Promise<string[]> {
-  const statuses: string[] = [];
-  for (const id of registryIds) {
-    const row = await fixtureDatabase()
-      .prepare(
-        "SELECT lifecycle_status FROM durable_object_registry WHERE organisation_id = ? AND registry_id = ?",
-      )
-      .bind(organisationId, id)
-      .first<{ lifecycle_status: string }>();
-    statuses.push(row?.lifecycle_status ?? "missing");
-  }
-  return statuses;
 }
