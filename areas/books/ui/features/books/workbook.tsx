@@ -35,6 +35,7 @@ import { AccountsSheet } from "./accounts-sheet";
 import { CloseSheet } from "./close-sheet";
 import { BOOKS_MESSAGES } from "./books-messages";
 import {
+  accountLabel,
   currentMonth,
   failureText,
   isStaleRefusal,
@@ -219,22 +220,24 @@ export function Workbook(
   const room = useBooksRoom({
     organisationId,
     surface,
-    place: { month, sheet },
+    place: { month, sheet, account: sheet === "accounts" ? account : null },
     editing:
       draft === null
         ? null
         : draft.entryId === null
           ? "new"
           : `entry:${draft.entryId}`,
-    go: (nextMonth, nextSheet) => {
-      if (months.includes(nextMonth)) setMonth(nextMonth);
+    go: (place) => {
+      if (months.includes(place.month)) setMonth(place.month);
       if (
-        nextSheet === "journal" ||
-        nextSheet === "accounts" ||
-        nextSheet === "documents" ||
-        nextSheet === "close"
+        place.sheet === "journal" ||
+        place.sheet === "accounts" ||
+        place.sheet === "documents" ||
+        place.sheet === "close"
       )
-        setSheet(nextSheet);
+        setSheet(place.sheet);
+      // The ledger of an account opens on the Accounts sheet only.
+      if (place.sheet === "accounts") setAccount(place.account);
     },
     read: (shown) => {
       if (shown) setChanges((count) => count + 1);
@@ -656,6 +659,7 @@ export function Workbook(
                   ? text.close
                   : text.journal
           }
+          accountLabel={(code) => accountLabel(view, code)}
         />
         <SheetHistoryButtons
           canUndo={!busy && history.canUndo}

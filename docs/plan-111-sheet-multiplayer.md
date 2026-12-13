@@ -226,7 +226,14 @@ most two times in 10 s, not 40 times a second. Costs gets this too.
   the page.
 - **Undo and redo** stay the person's own, as today.
 - **The sheets that come later** (Documents, Close) get the same parts with no new server
-  code, when each cell has its cell key.
+  code, when each cell has its cell key. Built (13 December 2026): the Documents sheet had
+  its keys from the start. The Accounts and Close sheets got them after the release: the
+  trial balance, the ledger of an account, the fixed entries, the posts of a close and the
+  proof of a closed month. The place of the Accounts sheet names the open ledger
+  (`2026-12/accounts/cash`), so a jump and a follow open that ledger. Until then a pointer
+  on these sheets was a share of the window, and a selected cell showed no mark. A key
+  carries no memo, amount or payee: a post of a close is its kind and its place among the
+  posts of that kind.
 
 ### 5. The recipe sheets
 
@@ -347,7 +354,10 @@ screenshot of both pages as its artifact.
    the other.
 7. **Costs is the same.** The journey of the Costs sheet passes on the shared parts.
 8. **Follow.** B follows A. A changes the month. The page of B shows that month and the
-   cell of A. B scrolls, and the follow stops.
+   cell of A. A opens the Accounts sheet: B sees her border and her pointer on the same
+   cells of the trial balance. A opens the ledger of an account: the page of B opens the
+   same ledger with her cell, and B's chip of A names the ledger. B scrolls, and the
+   follow stops (`scripts/plan-111/browser-follow.js`).
 
 ## Decisions of the owner
 

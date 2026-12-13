@@ -6,7 +6,13 @@ async (page) => {
   //    and draws a line in her colour.
   // 2. Aiko goes to the month of the opening balances and selects a cell:
   //    Ben's page shows that month and her cell.
-  // 3. Ben scrolls: the follow stops, and a later move of Aiko leaves his
+  // 3. Aiko opens the Accounts sheet, selects a cell of the trial balance and
+  //    points at its row: Ben's page shows the sheet, her border and her
+  //    pointer on the same cells. She opens the ledger of that account and
+  //    selects a line: Ben's page opens the same ledger, and his chip of her
+  //    names it. She selects a post on the Close sheet: Ben sees her border
+  //    on it. She goes back to the journal.
+  // 4. Ben scrolls: the follow stops, and a later move of Aiko leaves his
   //    page where it is.
   const WORKER = "http://127.0.0.1:8811";
   const PORTAL = "http://127.0.0.1:3111";
@@ -116,7 +122,160 @@ async (page) => {
     );
     await capture(ben, "follow-ben");
 
-    // 3. Ben scrolls: the follow stops.
+    // 3. The Accounts sheet: the trial balance, then the ledger of one account.
+    const sheetTab = (target, name) =>
+      target
+        .getByRole("group", { name: "Sheets of the books" })
+        .getByRole("button", { name, exact: true });
+    const markOn = (target, markKey) =>
+      target
+        .locator(`.sheet-cell-mark:not([hidden])[data-mark-key="${markKey}"]`)
+        .count();
+    await sheetTab(aiko, "Accounts").click();
+    // An account with a debit in the month has a line in its ledger.
+    const debits = aiko.locator(
+      '[data-sheet-key^="trial:"][data-sheet-key$=":debit"]',
+    );
+    await debits.first().waitFor({ state: "visible" });
+    const withDebit = await debits.evaluateAll((nodes) =>
+      nodes
+        .filter((node) => node.textContent.trim() !== "")
+        .map((node) => node.dataset.sheetKey),
+    );
+    check(
+      "the trial balance has an account with a debit",
+      withDebit.length > 0,
+    );
+    const account = withDebit[0].split(":")[1];
+    const closingKey = `trial:${account}:closing`;
+    await aiko.locator(`[data-sheet-key="${closingKey}"]`).click();
+    await until(
+      "Ben's page shows Aiko's cell of the trial balance",
+      () =>
+        ben
+          .locator(`[data-sheet-key="${closingKey}"]`)
+          .isVisible()
+          .catch(() => false),
+      (visible) => visible,
+    );
+    await until(
+      "Ben sees the mark of Aiko's cell of the trial balance",
+      () => markOn(ben, closingKey),
+      (count) => count === 1,
+    );
+    const debitKey = `trial:${account}:debit`;
+    const debitOnAiko = await aiko
+      .locator(`[data-sheet-key="${debitKey}"]`)
+      .boundingBox();
+    await aiko.mouse.move(debitOnAiko.x + 4, debitOnAiko.y + 4);
+    await aiko.mouse.move(
+      debitOnAiko.x + debitOnAiko.width / 2,
+      debitOnAiko.y + debitOnAiko.height / 2,
+      { steps: 4 },
+    );
+    const debitOnBen = await ben
+      .locator(`[data-sheet-key="${debitKey}"]`)
+      .boundingBox();
+    const pointer = await until(
+      "Ben sees Aiko's pointer on the same cell of the trial balance",
+      () =>
+        ben.locator(".sheet-pointer:not([hidden])").evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const box = node.getBoundingClientRect();
+            return {
+              anchor: node.dataset.pointerAnchor ?? null,
+              x: box.left + 2,
+              y: box.top + 2,
+            };
+          }),
+        ),
+      (pointers) =>
+        pointers.length === 1 &&
+        pointers[0].anchor === debitKey &&
+        Math.abs(pointers[0].x - (debitOnBen.x + debitOnBen.width / 2)) <= 3 &&
+        Math.abs(pointers[0].y - (debitOnBen.y + debitOnBen.height / 2)) <= 3,
+    );
+    check("the pointer is anchored to the cell of the trial balance", true, {
+      pointer,
+      debitOnBen,
+    });
+    await capture(ben, "follow-trial-balance-ben");
+
+    await aiko
+      .locator(`[data-sheet-key="trial:${account}:account"] button`)
+      .click();
+    const line = aiko
+      .locator(
+        `[data-sheet-key^="ledger:${account}:"][data-sheet-key$=":balance"]`,
+      )
+      .first();
+    await line.waitFor({ state: "visible" });
+    const lineKey = await line.getAttribute("data-sheet-key");
+    await line.click();
+    await until(
+      "Ben's page opens the ledger and shows Aiko's line",
+      () =>
+        ben
+          .locator(`[data-sheet-key="${lineKey}"]`)
+          .isVisible()
+          .catch(() => false),
+      (visible) => visible,
+    );
+    await until(
+      "Ben sees the mark of Aiko's line of the ledger",
+      () => markOn(ben, lineKey),
+      (count) => count === 1,
+    );
+    const ledgerChip = await until(
+      "Ben's chip of Aiko names the ledger",
+      () => chip.getAttribute("aria-label"),
+      (label) =>
+        /^Owner · April 2026, Accounts, ledger of .+/u.test(label ?? ""),
+    );
+    check("the chip names the ledger of the account", true, ledgerChip);
+    check(
+      "Ben still follows Aiko",
+      (await followTag(ben))?.startsWith("Following Owner") ?? false,
+    );
+    await capture(ben, "follow-ledger-ben");
+
+    // The Close sheet: a post of the close (the month-end stock of a month
+    // with no stock entry).
+    await sheetTab(aiko, "Close").click();
+    const post = aiko
+      .locator('[data-sheet-key^="close-post:"][data-sheet-key$=":entry"]')
+      .first();
+    await post.waitFor({ state: "visible" });
+    const postKey = await post.getAttribute("data-sheet-key");
+    await post.click();
+    await until(
+      "Ben's page shows Aiko's post on the Close sheet",
+      () =>
+        ben
+          .locator(`[data-sheet-key="${postKey}"]`)
+          .isVisible()
+          .catch(() => false),
+      (visible) => visible,
+    );
+    await until(
+      "Ben sees the mark of Aiko's post",
+      () => markOn(ben, postKey),
+      (count) => count === 1,
+    );
+    await capture(ben, "follow-close-ben");
+    await sheetTab(aiko, "Journal").click();
+    await aiko.locator(`[data-sheet-key="${key}"]`).click();
+    await until(
+      "Ben's page goes back to the journal with Aiko",
+      () =>
+        ben
+          .locator(`[data-sheet-key="${key}"]`)
+          .isVisible()
+          .catch(() => false),
+      (visible) => visible,
+    );
+
+    // 4. Ben scrolls: the follow stops.
     await ben.mouse.move(500, 500);
     await ben.mouse.wheel(0, 200);
     await until(

@@ -334,6 +334,22 @@ function checkDetail(
   }
 }
 
+type KeyedPost = BooksMonthClosePost & Readonly<{ key: string }>;
+
+/**
+ * The posts of the close, each with the key of its cells for the other
+ * people (Plan 111): its kind and its place among the posts of that kind.
+ * A key carries no memo and no amount.
+ */
+function keyedPosts(posts: readonly BooksMonthClosePost[]): KeyedPost[] {
+  const seen = new Map<string, number>();
+  return posts.map((post) => {
+    const place = (seen.get(post.kind) ?? 0) + 1;
+    seen.set(post.kind, place);
+    return { ...post, key: `close-post:${post.kind}:${place}` };
+  });
+}
+
 function PostsGrid(
   props: Readonly<{
     posts: readonly BooksMonthClosePost[];
@@ -342,7 +358,8 @@ function PostsGrid(
   }>,
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).close;
-  const columns: CrmColumn<BooksMonthClosePost>[] = [
+  const rows = keyedPosts(props.posts);
+  const columns: CrmColumn<KeyedPost>[] = [
     {
       id: "date",
       label: text.columns.date,
@@ -354,6 +371,8 @@ function PostsGrid(
           "date",
           text.columns.date,
           dayWords(row.bookDate),
+          "start",
+          `${row.key}:date`,
         ),
     },
     {
@@ -362,7 +381,14 @@ function PostsGrid(
       minWidth: 240,
       kind: "display",
       render: (row, index) =>
-        readonlySheetCell(index, "entry", text.columns.entry, row.memo),
+        readonlySheetCell(
+          index,
+          "entry",
+          text.columns.entry,
+          row.memo,
+          "start",
+          `${row.key}:entry`,
+        ),
     },
     {
       id: "amount",
@@ -377,6 +403,7 @@ function PostsGrid(
           text.columns.amount,
           row.amount === null ? text.atClose : props.yen(row.amount),
           "end",
+          `${row.key}:amount`,
         ),
     },
   ];
@@ -387,8 +414,8 @@ function PostsGrid(
         <SheetGrid
           label={props.title}
           className="books-grid"
-          rows={[...props.posts]}
-          rowId={(row) => `${row.kind}:${row.bookDate}:${row.memo}`}
+          rows={rows}
+          rowId={(row) => row.key}
           rowLabel={(row) => row.memo}
           columns={columns}
           hideCalculations
@@ -416,6 +443,8 @@ function ClosedMonth(
     row.subAccountCode === null
       ? accountLabel(view, row.accountCode)
       : `${accountLabel(view, row.accountCode)} · ${subAccountLabel(view.accounts, row.accountCode, row.subAccountCode)}`;
+  const keyOf = (row: Proof) =>
+    `close-proof:${row.accountCode}:${row.subAccountCode ?? ""}`;
   const columns: CrmColumn<Proof>[] = [
     {
       id: "account",
@@ -428,6 +457,8 @@ function ClosedMonth(
           "account",
           text.proofColumns.account,
           accountOf(row),
+          "start",
+          `${keyOf(row)}:account`,
         ),
     },
     {
@@ -443,6 +474,7 @@ function ClosedMonth(
           text.proofColumns.amount,
           money(view, row.balance),
           "end",
+          `${keyOf(row)}:amount`,
         ),
     },
     {
@@ -456,6 +488,8 @@ function ClosedMonth(
           "basis",
           text.proofColumns.basis,
           text.basis[row.basis] ?? row.basis,
+          "start",
+          `${keyOf(row)}:basis`,
         ),
     },
   ];
@@ -478,7 +512,7 @@ function ClosedMonth(
             label={text.proofTitle}
             className="books-grid"
             rows={[...rows]}
-            rowId={(row) => `${row.accountCode}/${row.subAccountCode ?? ""}`}
+            rowId={keyOf}
             rowLabel={accountOf}
             columns={columns}
             hideCalculations

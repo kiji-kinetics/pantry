@@ -159,6 +159,24 @@ export function FixedEntries(
 
   const entries =
     list.read.kind === "ready" ? list.read.value.fixedEntries : [];
+  // Each cell has the key of its fixed entry and column, the same on each
+  // screen, for the other people (Plan 111).
+  const fixedCell = (
+    row: LedgerFixedEntry,
+    index: number,
+    column: string,
+    label: string,
+    content: React.ReactNode,
+    align: "start" | "end" = "start",
+  ) =>
+    readonlySheetCell(
+      index,
+      column,
+      label,
+      content,
+      align,
+      `fixed:${row.fixedEntryId}:${column}`,
+    );
   const columns: CrmColumn<LedgerFixedEntry>[] = [
     {
       id: "name",
@@ -166,7 +184,7 @@ export function FixedEntries(
       minWidth: 200,
       kind: "display",
       render: (row, index) =>
-        readonlySheetCell(index, "name", text.columns.name, row.memo),
+        fixedCell(row, index, "name", text.columns.name, row.memo),
     },
     {
       id: "account",
@@ -174,7 +192,8 @@ export function FixedEntries(
       minWidth: 160,
       kind: "display",
       render: (row, index) =>
-        readonlySheetCell(
+        fixedCell(
+          row,
           index,
           "account",
           text.columns.account,
@@ -188,7 +207,8 @@ export function FixedEntries(
       kind: "display",
       align: "end",
       render: (row, index) =>
-        readonlySheetCell(
+        fixedCell(
+          row,
           index,
           "amount",
           text.columns.amount,
@@ -205,7 +225,8 @@ export function FixedEntries(
       kind: "display",
       align: "end",
       render: (row, index) =>
-        readonlySheetCell(
+        fixedCell(
+          row,
           index,
           "day",
           text.columns.day,
@@ -219,7 +240,8 @@ export function FixedEntries(
       minWidth: 200,
       kind: "display",
       render: (row, index) =>
-        readonlySheetCell(
+        fixedCell(
+          row,
           index,
           "months",
           text.columns.months,
@@ -235,7 +257,8 @@ export function FixedEntries(
       width: 150,
       kind: "display",
       render: (row, index) =>
-        readonlySheetCell(
+        fixedCell(
+          row,
           index,
           "state",
           text.columns.state,
