@@ -123,7 +123,11 @@ function toolName(tool: { name: string }) {
 }
 
 const WHOLE_CATALOG_TOOLS = 16;
-const WHOLE_CATALOG_BYTES = 8 * 1024;
+// The chat of an operator on the Register page holds the four Register
+// commands, the Portal tools and the read and the close of the shop's day:
+// about 10.5 KiB. It stays a whole catalog, so a barista's order takes one
+// model call.
+const WHOLE_CATALOG_BYTES = 12 * 1024;
 /** The bytes of script output that one execution may return to the model. */
 const MAX_CODE_MODE_RESULT_BYTES = CODE_MODE_PILOT_BUDGET.maxOutputBytes;
 

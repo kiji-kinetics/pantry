@@ -56,7 +56,6 @@ import {
   type BooksDayCloseQueueMessage,
 } from "@kiji-kinetics/area-books-contract/server/day-close-queue";
 import { receiveClosedDay } from "@kiji-kinetics/area-books/server/day-close";
-import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { parseOrganisationId, parseRequestId } from "@kiji-kinetics/kernel/ids";
 import { ledgerLocalDate } from "@kiji-kinetics/ledger-contracts";
 import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
@@ -89,7 +88,6 @@ import {
 import { installMemoryFixture, joinMember } from "./memory-support";
 import { MERCHANT } from "./pi-sdk-effect-support";
 import { ORGANISATION_ID } from "./slack-journey-support";
-import { fixtureDatabase } from "./organisation-database";
 import {
   installScriptedModel,
   lastScriptedOutput,
@@ -461,11 +459,14 @@ it(
     ]);
 
     // 2. The owner asks. The agent reads the day as the sheet shows it.
+    //    The access defaults of a shop hold the read and the close of the
+    //    day, so no script asks for a permission: a turn without the tool
+    //    fails here.
     const read = installScriptedModel({
       READDAY: {
         tool: "shop_day_read",
         args: {},
-        ask: ["cafe.shop_day.read"],
+        ask: [],
       },
     });
     await scriptedChat(fixture, owner, "READDAY");
@@ -504,12 +505,12 @@ it(
       CLOSEOWNER: {
         tool: "shop_day_close_propose",
         args: count(expectedSeen + 630),
-        ask: ["cafe.shop_day.close"],
+        ask: [],
       },
       CLOSESTALE: {
         tool: "shop_day_close_propose",
         args: count(expectedSeen - 570),
-        ask: ["cafe.shop_day.close"],
+        ask: [],
       },
     });
     const ownerChat = await scriptedChat(fixture, owner, "CLOSEOWNER");
@@ -548,9 +549,8 @@ it(
     //    pays a milk tea in cash. The card's expected cash no longer holds:
     //    the confirmation is refused, the card settles as refused and the
     //    day stays open.
-    //    A barista chats from the Register page, and the owner gives the
-    //    operators the capability of the close.
-    await grantOperatorsTheClose(organisationId);
+    //    A barista chats from the Register page. The access defaults give
+    //    the operators the close, as the Close the day sheet does.
     const register = registerObservation("Empty");
     const staleChat = await scriptedChat(
       fixture,
@@ -590,7 +590,7 @@ it(
       CLOSEFRESH: {
         tool: "shop_day_close_propose",
         args: count(expectedNow),
-        ask: ["cafe.shop_day.close"],
+        ask: [],
       },
     });
     const freshChat = await scriptedChat(
@@ -631,7 +631,7 @@ it(
       CLOSEAGAIN: {
         tool: "shop_day_close_propose",
         args: count(expectedNow),
-        ask: ["cafe.shop_day.close"],
+        ask: [],
       },
     });
     await scriptedChat(fixture, owner, "CLOSEAGAIN");
@@ -1004,31 +1004,6 @@ function lineSum(
         each.subAccountCode === subAccountCode,
     )
     .reduce((sum, each) => sum + each.amount, 0);
-}
-
-/** The capability of the close for each operator, as the owner grants it. */
-async function grantOperatorsTheClose(
-  organisationId: Shop["organisationId"],
-): Promise<void> {
-  const granted = await createAccessGrant({
-    db: fixtureDatabase(),
-    organisationId,
-    grantId: `grant_dayclose_${crypto.randomUUID().replaceAll("-", "")}`,
-    subject: { kind: "organisation_role", role: "operator" },
-    target: {
-      kind: "platform_capability",
-      capabilityId: "cafe.shop_day.close",
-      capabilityVersion: 1,
-    },
-    provenance: {
-      kind: "baseline",
-      profile: "read_and_propose",
-      profileVersion: 1,
-      materializationReceiptId: `receipt_dayclose_${organisationId}`,
-    },
-    now: Date.now(),
-  });
-  if (!granted.ok) throw new Error(`The grant failed: ${granted.error.code}`);
 }
 
 function adminClient(): CommerceAdminClient {

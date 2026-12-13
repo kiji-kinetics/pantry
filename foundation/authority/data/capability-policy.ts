@@ -34,25 +34,70 @@ import {
 
 const BASELINE_PROFILE = "read_and_propose";
 const BASELINE_PROFILE_VERSION = 1;
-const BASELINE_OWNER_CONTEXT_GRANT_ID =
-  "grant_baseline_owner_context_case_read";
-const BASELINE_ADMIN_CONTEXT_GRANT_ID =
-  "grant_baseline_admin_context_case_read";
-const BASELINE_OWNER_DISCOVERY_GRANT_ID =
-  "grant_baseline_owner_integration_discovery_read";
-const BASELINE_ADMIN_DISCOVERY_GRANT_ID =
-  "grant_baseline_admin_integration_discovery_read";
-// A Portal chat reads a link that the person pasted, as a Slack channel does.
-const BASELINE_OWNER_LINK_GRANT_ID = "grant_baseline_owner_message_link_read";
-const BASELINE_ADMIN_LINK_GRANT_ID = "grant_baseline_admin_message_link_read";
-export const READ_AND_PROPOSE_ORGANISATION_GRANT_IDS = [
-  BASELINE_OWNER_CONTEXT_GRANT_ID,
-  BASELINE_ADMIN_CONTEXT_GRANT_ID,
-  BASELINE_OWNER_DISCOVERY_GRANT_ID,
-  BASELINE_ADMIN_DISCOVERY_GRANT_ID,
-  BASELINE_OWNER_LINK_GRANT_ID,
-  BASELINE_ADMIN_LINK_GRANT_ID,
+/**
+ * The baseline grants of an Organisation: a role may use a capability. A
+ * Portal chat reads a link that the person pasted, as a Slack channel does.
+ * The people who close the day on the Close the day sheet may ask the agent
+ * to read the day and to propose its close.
+ */
+const BASELINE_ROLE_GRANTS = [
+  [
+    "grant_baseline_owner_context_case_read",
+    "owner",
+    CAPABILITY_KEYS.contextCaseRead,
+  ],
+  [
+    "grant_baseline_admin_context_case_read",
+    "admin",
+    CAPABILITY_KEYS.contextCaseRead,
+  ],
+  [
+    "grant_baseline_owner_integration_discovery_read",
+    "owner",
+    CAPABILITY_KEYS.integrationDiscoveryRead,
+  ],
+  [
+    "grant_baseline_admin_integration_discovery_read",
+    "admin",
+    CAPABILITY_KEYS.integrationDiscoveryRead,
+  ],
+  [
+    "grant_baseline_owner_message_link_read",
+    "owner",
+    CAPABILITY_KEYS.messageLinkRead,
+  ],
+  [
+    "grant_baseline_admin_message_link_read",
+    "admin",
+    CAPABILITY_KEYS.messageLinkRead,
+  ],
+  ["grant_baseline_owner_shop_day_read", "owner", CAPABILITY_KEYS.shopDayRead],
+  ["grant_baseline_admin_shop_day_read", "admin", CAPABILITY_KEYS.shopDayRead],
+  [
+    "grant_baseline_operator_shop_day_read",
+    "operator",
+    CAPABILITY_KEYS.shopDayRead,
+  ],
+  [
+    "grant_baseline_owner_shop_day_close",
+    "owner",
+    CAPABILITY_KEYS.shopDayClose,
+  ],
+  [
+    "grant_baseline_admin_shop_day_close",
+    "admin",
+    CAPABILITY_KEYS.shopDayClose,
+  ],
+  [
+    "grant_baseline_operator_shop_day_close",
+    "operator",
+    CAPABILITY_KEYS.shopDayClose,
+  ],
 ] as const;
+type BaselineRoleGrant = (typeof BASELINE_ROLE_GRANTS)[number];
+export const READ_AND_PROPOSE_ORGANISATION_GRANT_IDS = BASELINE_ROLE_GRANTS.map(
+  ([grantId]) => grantId,
+);
 const BASELINE_ENABLED_CAPABILITIES = new Set<ActiveCapabilityId>([
   CAPABILITY_KEYS.contextCaseRead,
   CAPABILITY_KEYS.integrationDiscoveryRead,
@@ -61,6 +106,8 @@ const BASELINE_ENABLED_CAPABILITIES = new Set<ActiveCapabilityId>([
   CAPABILITY_KEYS.messageLinkRead,
   CAPABILITY_KEYS.whatsappSupportReplySend,
   CAPABILITY_KEYS.voiceTranscription,
+  CAPABILITY_KEYS.shopDayRead,
+  CAPABILITY_KEYS.shopDayClose,
 ]);
 
 type CapabilityPolicyRow = Readonly<{
@@ -397,54 +444,16 @@ export function prepareReadAndProposeAccessDefaults(
   });
   const statements = [
     ...prepareReadAndProposeCapabilityPolicies(input),
-    baselinePlatformGrantStatement(input.source, {
-      admission: input.admission,
-      grantId: BASELINE_OWNER_CONTEXT_GRANT_ID,
-      subject: { kind: "organisation_role", role: "owner" },
-      capabilityId: CAPABILITY_KEYS.contextCaseRead,
-      provenance,
-      now: input.now,
-    }),
-    baselinePlatformGrantStatement(input.source, {
-      admission: input.admission,
-      grantId: BASELINE_ADMIN_CONTEXT_GRANT_ID,
-      subject: { kind: "organisation_role", role: "admin" },
-      capabilityId: CAPABILITY_KEYS.contextCaseRead,
-      provenance,
-      now: input.now,
-    }),
-    baselinePlatformGrantStatement(input.source, {
-      admission: input.admission,
-      grantId: BASELINE_OWNER_DISCOVERY_GRANT_ID,
-      subject: { kind: "organisation_role", role: "owner" },
-      capabilityId: CAPABILITY_KEYS.integrationDiscoveryRead,
-      provenance,
-      now: input.now,
-    }),
-    baselinePlatformGrantStatement(input.source, {
-      admission: input.admission,
-      grantId: BASELINE_ADMIN_DISCOVERY_GRANT_ID,
-      subject: { kind: "organisation_role", role: "admin" },
-      capabilityId: CAPABILITY_KEYS.integrationDiscoveryRead,
-      provenance,
-      now: input.now,
-    }),
-    baselinePlatformGrantStatement(input.source, {
-      admission: input.admission,
-      grantId: BASELINE_OWNER_LINK_GRANT_ID,
-      subject: { kind: "organisation_role", role: "owner" },
-      capabilityId: CAPABILITY_KEYS.messageLinkRead,
-      provenance,
-      now: input.now,
-    }),
-    baselinePlatformGrantStatement(input.source, {
-      admission: input.admission,
-      grantId: BASELINE_ADMIN_LINK_GRANT_ID,
-      subject: { kind: "organisation_role", role: "admin" },
-      capabilityId: CAPABILITY_KEYS.messageLinkRead,
-      provenance,
-      now: input.now,
-    }),
+    ...BASELINE_ROLE_GRANTS.map(([grantId, role, capabilityId]) =>
+      baselinePlatformGrantStatement(input.source, {
+        admission: input.admission,
+        grantId,
+        subject: { kind: "organisation_role", role },
+        capabilityId,
+        provenance,
+        now: input.now,
+      }),
+    ),
   ];
   switch (input.destination.kind) {
     case "organisation":
@@ -539,7 +548,7 @@ function baselinePlatformGrantStatement(
     readonly subject:
       | Readonly<{
           readonly kind: "organisation_role";
-          readonly role: "owner" | "admin";
+          readonly role: BaselineRoleGrant[1];
         }>
       | Readonly<{
           readonly kind: "conversation";
@@ -547,10 +556,7 @@ function baselinePlatformGrantStatement(
           readonly conversationId: ChannelId;
         }>;
     readonly capabilityId:
-      | typeof CAPABILITY_KEYS.contextCaseRead
-      | typeof CAPABILITY_KEYS.integrationDiscoveryRead
-      | typeof CAPABILITY_KEYS.messageAttachmentInspect
-      | typeof CAPABILITY_KEYS.messageLinkRead;
+      BaselineRoleGrant[2] | typeof CAPABILITY_KEYS.messageAttachmentInspect;
     readonly provenance: string;
     readonly now: number;
   }>,

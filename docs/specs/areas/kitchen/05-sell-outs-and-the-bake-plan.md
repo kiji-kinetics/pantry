@@ -293,7 +293,9 @@ sell-out.
 - Product names come from people; the tools say so to the agent.
 - No capability of the plan is new: the plan reads with `kitchen.bake.read`, and
   Accept takes the role that sets a level. The day close adds `cafe.shop_day.read`
-  and `cafe.shop_day.close` (Plan 110 phase 2).
+  and `cafe.shop_day.close` (Plan 110 phase 2). The access defaults enable the two and
+  grant them to the owner, admin and operator roles (FND-06), so a shop needs no
+  permission prompt before its first close.
 - A card of the day close writes the rows of a card; its read and its tools add no
   cron, alarm, poll or queue.
 

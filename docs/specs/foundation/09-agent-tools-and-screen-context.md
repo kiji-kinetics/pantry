@@ -66,7 +66,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
 - The digest covers the definitions and the pins of the added tools. A turn with
   another digest is refused (`embedded_harness_tool_catalog_digest_mismatch`). A surface
   tool or an added tool with no handler also refuses the catalog.
-- With Code Mode, a catalog of at most 16 tools and 8 KiB is enabled as a whole. A
+- With Code Mode, a catalog of at most 16 tools and 12 KiB is enabled as a whole. A
   larger catalog starts with `tool_search`, `codemode` and `request_permission`.
   `tool_search` enables 8 matches, or at most 20.
 - A Slack thread turn or a Portal chat step that lacks a requestable capability gets
@@ -410,7 +410,7 @@ proposal tool only stages its proposal. A person approves or confirms it (FND-06
 | The `output` field of a tool result; the text of a failure                                                                            | 24 KiB                                | `MAX_CODE_MODE_OUTPUT_BYTES`                                                                                      |
 | Script: source, time, calls, calls at one time, output                                                                                | 64 KiB, 30 s, 8, 2, 24 KiB            | `CODE_MODE_PILOT_BUDGET`, `MAX_CODE_MODE_SOURCE_BYTES`                                                            |
 | Script: sandbox memory; interrupt polls                                                                                               | 32 MiB; 50,000                        | `CODE_MODE_SANDBOX_MEMORY_BYTES`, `CODE_MODE_SANDBOX_INTERRUPT_BUDGET`                                            |
-| Catalog with no search                                                                                                                | 16 tools and 8 KiB                    | `WHOLE_CATALOG_TOOLS`, `WHOLE_CATALOG_BYTES`                                                                      |
+| Catalog with no search                                                                                                                | 16 tools and 12 KiB                   | `WHOLE_CATALOG_TOOLS`, `WHOLE_CATALOG_BYTES`                                                                      |
 | Relevance draft; pause; last answer                                                                                                   | 12 to 4,000 characters; 500 ms; 1,000 | `SCREEN_RELEVANCE_MIN_DRAFT`, `SCREEN_RELEVANCE_MAX_DRAFT`, `SCREEN_RELEVANCE_PAUSE_MS`, `LAST_ANSWER_CHARACTERS` |
 | Relevance request; wait; one day                                                                                                      | 8 KiB; 5 s; 500 checks and $0.20      | `SCREEN_RELEVANCE_MAX_REQUEST_BYTES`, `SCREEN_RELEVANCE_LIMITS`                                                   |
 
