@@ -230,6 +230,19 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   never warns about tax.
 - **The mark `copy`** comes from the engine (the scanner rule of the pack: the pixels
   and the input period). It never stops a post. The band shows it as a fact.
+- **The office rule** (事務処理規程, `POST …/books/office-rule`, admin) is a line above
+  the search of the Documents sheet. With no rule, a receipt photo has about 7 business
+  days after its date (施行規則 2(6)(i)(イ)); the line says so and offers **Adopt an office
+  rule**. The drawer asks for the business name, the person who checks each photo
+  (管理責任者) and the person who takes the photos (作業担当者), and shows the Japanese
+  text that the books keep (`booksOfficeRuleText` of `contract/ui/office-rule.ts`, cut
+  from the NTA sample rule). Books keeps the text as a document of the kind
+  `office_rule` (`server/office-rule.ts`). From its first day, each new receipt has the
+  business cycle (about 2 months) and then about 7 business days (ロ, NTA Q&A Q53); the
+  rule does not reach back. **Change the names** keeps a new version, with the day of
+  the change in the text; the first day stays, and the same names again keep nothing.
+  **Show the rule** opens the version now in the band; each version is a row of the
+  sheet.
 - **A receipt in the chat or Slack.** A member sends a photo or a PDF in the Portal
   chat or in Slack. Sous Chef reads the file in its own turn and calls
   `ledger_draft_propose` with `receiptFile`. The books keep the file as the document of
@@ -374,10 +387,11 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
 | `ledger_entry_reverse`     | proposal | `books.entry.reverse`   | Admin and owner | Stages the reversal of a live entry, or with `correction` its correction, on a card                                       |
 | `ledger_draft_propose`     | receipt  | `books.entry.propose`   | Operator and up | Stages an expense from a person's words as a row that waits, with `receiptFile` for a file of the message                 |
 | `ledger_receipt_limit_set` | proposal | `books.settings.change` | Admin and owner | Stages a new limit of D4, 0 to 10,000, on a card                                                                          |
+| `ledger_office_rule_adopt` | proposal | `books.settings.change` | Admin and owner | Stages the office rule with the business and the two people on a card, or a new version of it                             |
 | `books_month_export`       | read     | `books.ledger.read`     | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                    |
 
-- `ledger_entry_reverse` and `ledger_receipt_limit_set` are direct only: a Code Mode
-  script cannot call them. An admin or the owner confirms the card. The confirmed card
+- `ledger_entry_reverse`, `ledger_receipt_limit_set` and `ledger_office_rule_adopt` are
+  direct only: a Code Mode script cannot call them. An admin or the owner confirms the card. The confirmed card
   calls the port `booksEntries`; the card is the key (`card:<draft id>`), and the
   entries name the person who asked as their actor. The same limit is refused before
   the card.
@@ -463,9 +477,6 @@ not built:
 - Bank, card and wages statements, and the month close on the page and through the agent
   with the state `closing` (phase 7).
 - The read of a PDF (it waits for Pi) and a smaller model for the read.
-- The template of the office rule (事務処理規程). The engine applies the input period of
-  the business cycle (about 2 months, then about 7 business days) to every shop, but that
-  period counts only for a shop with the rule; Plan 110 section 3 gives the facts.
 - The writers for freee, Money Forward and Yayoi and the connectors, stopped by D6 of
   [Plan 113](../../../plan-113-year-end-and-self-filing.md).
 
@@ -475,13 +486,16 @@ not built:
   and [Plan 111](../../../plan-111-sheet-multiplayer.md) for the room. Where a plan
   differs from the code, this spec follows the code.
 - Engine journey: `services/ledger/tests/ledger-engine.test.ts`: the `plain` pack with
-  no Pantry code, a Japanese sole proprietor on the shop's clock, and an erase that
+  no Pantry code, a Japanese sole proprietor on the shop's clock, the input period of a
+  receipt photo with and without the office rule on a fixed clock, and an erase that
   refuses each request in its middle (`output/plan-110/ledger-engine.json`).
 - E2E journeys in `workers/platform/tests/e2e/`, with their artifacts in `output/`:
   - `ledger-core.test.ts`: the setup, manual entries, the reversal and correction on the
     page and on cards, a receipt row confirmed or set aside, and the purge hold.
   - `books-receipts.test.ts`: the Register, who paid, the mark `copy`, "No receipt", the
     document search and an expense that the agent stages.
+  - `books-office-rule.test.ts`: 7 business days with no rule, the rule on the agent's
+    card, its text, its first day and a new version.
   - `books-receipt-read.test.ts`: the read, the rule of D4, each check, the known shop by
     T-number, and the limit on the page and on a card.
   - `books-receipt-read-real.test.ts`: recorded answers of a real model; it runs only

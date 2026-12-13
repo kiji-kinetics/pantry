@@ -183,6 +183,7 @@ import {
   reverseLedgerEntry,
   setReceiptPostLimit,
 } from "@kiji-kinetics/area-books/server/books";
+import { adoptOfficeRule } from "@kiji-kinetics/area-books/server/office-rule";
 import { readShopHoursAt } from "@kiji-kinetics/area-cafe/server/data/shop-hours";
 import { saveShopHoursChange } from "@kiji-kinetics/area-cafe/server/shop-hours-save";
 import { bakeParts } from "@kiji-kinetics/area-kitchen/server/bakes/parts";
@@ -589,6 +590,15 @@ booksEntries.register({
     return set.ok
       ? { ok: true, value: true }
       : { ok: false, error: set.error.code };
+  },
+  adoptOfficeRule: async ({ env, db, organisationId, userId, request }) => {
+    const adopted = await adoptOfficeRule(
+      booksPortScope({ env, db, organisationId }),
+      { userId, request, now: Date.now() },
+    );
+    return adopted.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: adopted.error.code };
   },
 });
 

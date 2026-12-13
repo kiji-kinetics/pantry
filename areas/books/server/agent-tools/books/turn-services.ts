@@ -27,7 +27,10 @@ import {
   type LedgerEntry,
   type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
-import { BOOKS_RECEIPT_CONTENT_TYPES } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import {
+  BOOKS_RECEIPT_CONTENT_TYPES,
+  type BooksView,
+} from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 import {
   listLedgerEntries,
@@ -50,8 +53,10 @@ import {
   type LedgerDraftProposeRequest,
   type LedgerEntryReverseRequest,
   type LedgerReadRequest,
+  type LedgerOfficeRuleRequest,
   type LedgerReceiptLimitRequest,
 } from "./services";
+import { parseBooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
 import { booksChanged } from "../../actors/books-collaboration-rooms";
 import type { BooksScope } from "../../ledger-scope";
 
@@ -73,6 +78,14 @@ export function booksToolServices(
     proposeReceiptLimit: withToolContext(turn)(
       (context: SessionToolContext, request: LedgerReceiptLimitRequest) =>
         proposeReceiptLimitForEmbeddedHarness(
+          context,
+          stageConfigurationDraft,
+          request,
+        ),
+    ),
+    proposeOfficeRule: withToolContext(turn)(
+      (context: SessionToolContext, request: LedgerOfficeRuleRequest) =>
+        proposeOfficeRuleForEmbeddedHarness(
           context,
           stageConfigurationDraft,
           request,
@@ -133,6 +146,7 @@ function readLedgerForEmbeddedHarness(
             })),
             months: view.periods,
             receiptPostLimit: view.receiptPostLimit,
+            officeRule: view.officeRule,
           };
         }
         case "trial_balance":
@@ -270,12 +284,13 @@ async function proposeEntryReverseForEmbeddedHarness(
   );
 }
 
-/** A new limit of D4 on a card, for an admin or the owner who asked. */
-async function proposeReceiptLimitForEmbeddedHarness(
+/**
+ * The books before a card changes one of their settings: only an admin or
+ * the owner who asked reads them, and the books must be set up.
+ */
+async function settingsView(
   context: SessionToolContext,
-  stageConfigurationDraft: StageConfigurationDraft,
-  request: LedgerReceiptLimitRequest,
-): Promise<unknown> {
+): Promise<Extract<BooksView, { state: "set_up" }>> {
   const scope = scopeOf(context);
   const view = await readMemberRecord(context, {
     source: "books_ledger",
@@ -291,6 +306,16 @@ async function proposeReceiptLimitForEmbeddedHarness(
     throw new BooksRequestError(
       "The books are not set up. An admin sets them up on the Books page. Tell the person.",
     );
+  return view;
+}
+
+/** A new limit of D4 on a card, for an admin or the owner who asked. */
+async function proposeReceiptLimitForEmbeddedHarness(
+  context: SessionToolContext,
+  stageConfigurationDraft: StageConfigurationDraft,
+  request: LedgerReceiptLimitRequest,
+): Promise<unknown> {
+  const view = await settingsView(context);
   if (view.receiptPostLimit === request.receiptPostLimit)
     throw new BooksRequestError(
       `The limit is already ${request.receiptPostLimit} yen. Nothing changed. Tell the person.`,
@@ -308,6 +333,31 @@ async function proposeReceiptLimitForEmbeddedHarness(
         receiptPostLimit: request.receiptPostLimit,
         previousLimit: view.receiptPostLimit,
       },
+    },
+    {},
+  );
+}
+
+/** The office rule with its names on a card, for an admin or the owner who asked. */
+async function proposeOfficeRuleForEmbeddedHarness(
+  context: SessionToolContext,
+  stageConfigurationDraft: StageConfigurationDraft,
+  request: LedgerOfficeRuleRequest,
+): Promise<unknown> {
+  const names = parseBooksOfficeRuleRequest(request);
+  if (!names.ok)
+    throw new BooksRequestError(
+      "Each name of the rule is one line of words. Nothing changed. Ask the person for the names.",
+    );
+  const view = await settingsView(context);
+  const staging = await beginProposalStaging(context, "Books office rule", {
+    portalChat: true,
+  });
+  return stageConfigurationDraft(
+    staging,
+    {
+      family: "books_office_rule",
+      change: { ...names.value, revision: view.officeRule !== null },
     },
     {},
   );

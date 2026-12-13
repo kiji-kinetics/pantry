@@ -198,6 +198,16 @@ export const LEDGER_SET_UP_FIELDS = {
   invoiceStates: Type.Array(ledgerInvoiceStateSchema),
   /** The time zone of the pack: today and a month are dates on its clock. */
   timeZone: textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+  /**
+   * The office rule of the books (事務処理規程 of the scanner rule), or null.
+   * The books adopt it with a document of the kind `office_rule`; each later
+   * one is a new version. `fromDate` is the first day of the first version
+   * on the clock of the books, and `documentId` is the version now.
+   */
+  officeRule: Type.Union([
+    StrictObject({ fromDate: ledgerDateSchema, documentId: Type.String() }),
+    Type.Null(),
+  ]),
 };
 
 /** The state of a set of books, with its chart and the data of its pack. */
@@ -420,6 +430,7 @@ export const LEDGER_DOCUMENT_KINDS = [
   "receipt_photo",
   "bank_file",
   "payroll_file",
+  "office_rule",
   "other",
 ] as const;
 export type LedgerDocumentKind = (typeof LEDGER_DOCUMENT_KINDS)[number];
@@ -441,7 +452,9 @@ export const ledgerDocumentSchema = StrictObject({
   pixelCount: Type.Union([NonNegativeInteger, Type.Null()]),
   /**
    * `copy` when a photo misses a scanner rule of the pack: too few pixels,
-   * or added after the input period of its entry. The entry posts all the
+   * or added after the input period of its entry. The input period is about
+   * 7 business days; for an entry from the first day of the office rule, it
+   * is the business cycle and then those days. The entry posts all the
    * same; the paper stays the original.
    */
   mark: literalUnion(LEDGER_DOCUMENT_MARKS),

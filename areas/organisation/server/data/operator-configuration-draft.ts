@@ -34,6 +34,7 @@ import {
 import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import {
   booksEntries,
+  parseBooksOfficeRuleDraft,
   parseBooksReceiptLimitDraft,
   parseLedgerEntryReverseDraft,
   type LedgerEntryReverseDraft,
@@ -620,6 +621,30 @@ async function applyClaimedDraft(
       stored,
       stored.command.close,
       actorRole,
+      now,
+      scope,
+      boundary,
+    );
+  }
+  if (stored.command.family === "books_office_rule") {
+    const { revision: _revision, ...request } = stored.command.change;
+    const adopted = await booksEntries.use().adoptOfficeRule({
+      env,
+      db: execution.value.database,
+      organisationId,
+      userId: stored.actorUserId,
+      request,
+    });
+    return settleClaimedChange(
+      execution.value,
+      organisationId,
+      stored,
+      adopted.ok
+        ? { ok: true, value: true }
+        : {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "change" },
+          },
       now,
       scope,
       boundary,
@@ -1435,7 +1460,8 @@ function draftMutationScope(
                   ? "shop_hours.change"
                   : stored.command.family === "ledger_entry_reverse"
                     ? "books.entry.reverse"
-                    : stored.command.family === "books_receipt_limit"
+                    : stored.command.family === "books_receipt_limit" ||
+                        stored.command.family === "books_office_rule"
                       ? "books.settings.change"
                       : stored.command.family === "shop_day_close"
                         ? "kitchen.shop_day.close"
@@ -1687,6 +1713,15 @@ function parseDraftCommand(
             error: { code: "operator_draft_invalid", field: "close" },
           }
         : { ok: true, value: { family: "shop_day_close", close } };
+    }
+    if (body.family === "books_office_rule") {
+      const change = parseBooksOfficeRuleDraft(body.change);
+      return change === null
+        ? {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "change" },
+          }
+        : { ok: true, value: { family: "books_office_rule", change } };
     }
     if (body.family === "shop_hours") {
       const change = parseShopHoursChange(body.change);

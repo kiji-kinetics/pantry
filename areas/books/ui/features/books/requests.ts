@@ -23,6 +23,11 @@ import {
   type BooksSetupRequest,
   type BooksView,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import {
+  parseBooksOfficeRuleView,
+  type BooksOfficeRuleRequest,
+  type BooksOfficeRuleView,
+} from "@kiji-kinetics/area-books-contract/ui/office-rule";
 import type {
   LedgerDocumentQuery,
   LedgerDraft,
@@ -133,6 +138,29 @@ export async function setReceiptPostLimit(
     ),
     "limit",
   ).receiptPostLimit;
+}
+
+/**
+ * Keeps the office rule of the receipt photos with these names. The answer
+ * is the rule of the books: its first day and its version now.
+ */
+export async function adoptOfficeRule(
+  organisationId: string,
+  request: BooksOfficeRuleRequest,
+  idempotencyKey: string,
+): Promise<BooksOfficeRuleView> {
+  return valid(
+    parseBooksOfficeRuleView(
+      await controlMutation(
+        booksPath(organisationId, "office-rule"),
+        "POST",
+        request,
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "office rule",
+  );
 }
 
 /**

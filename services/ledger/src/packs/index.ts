@@ -18,9 +18,10 @@ const JP: LedgerPackData = {
   version: JP_PACK_VERSION,
   taxCategories: JP_TAX_CATEGORIES,
   invoiceStates: JP_INVOICE_STATES,
-  // 電子帳簿保存法 (スキャナ保存): 200 dpi in colour, about 3.87 million
-  // pixels for an A4 page; input within the business cycle (at most about 2
-  // months) and then about 7 business days.
+  // 電子帳簿保存法 (スキャナ保存, 施行規則 2(6)(i)): 200 dpi in colour, about
+  // 3.87 million pixels for an A4 page; input within about 7 business days
+  // (イ), or, with the shop's office rule, within the business cycle (at most
+  // about 2 months) and then about 7 business days (ロ).
   scannerRule: { minPixels: 3_870_000, inputMonths: 2, inputBusinessDays: 7 },
   timeZone: "Asia/Tokyo",
   language: "ja",

@@ -291,18 +291,25 @@ function scannerMisses(
   return misses;
 }
 
-/** The last day of the input period: the months, then the business days. */
+/**
+ * The last day of the input period: the months of the business cycle when
+ * the office rule covers the entry, then the business days.
+ */
 function inputDeadline(rule: LocalScannerRule, bookDate: string): string {
+  const months =
+    rule.cycleFrom !== null && bookDate >= rule.cycleFrom
+      ? rule.inputMonths
+      : 0;
   const [year, month, day] = bookDate.split("-").map(Number) as [
     number,
     number,
     number,
   ];
   const monthEnd = new Date(
-    Date.UTC(year, month - 1 + rule.inputMonths + 1, 0),
+    Date.UTC(year, month - 1 + months + 1, 0),
   ).getUTCDate();
   const date = new Date(
-    Date.UTC(year, month - 1 + rule.inputMonths, Math.min(day, monthEnd)),
+    Date.UTC(year, month - 1 + months, Math.min(day, monthEnd)),
   );
   let left = rule.inputBusinessDays;
   while (left > 0) {

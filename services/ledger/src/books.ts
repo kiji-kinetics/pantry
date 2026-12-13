@@ -241,6 +241,7 @@ export class LedgerBooksStore {
       taxCategories: [...pack.taxCategories],
       invoiceStates: [...pack.invoiceStates],
       timeZone: pack.timeZone,
+      officeRule: this.#officeRule(pack.timeZone),
     };
   }
 
@@ -1013,14 +1014,43 @@ export class LedgerBooksStore {
     return this.#books();
   }
 
-  /** The scanner rule of the books' pack with its time zone, or null. */
+  /**
+   * The scanner rule of the books' pack with its time zone and the first day
+   * of the office rule, or null.
+   */
   scannerRule(): LocalScannerRule | null {
     const books = this.#books();
     if (books === undefined) return null;
     const pack = ledgerPack(books.pack);
     return pack.scannerRule === null
       ? null
-      : { ...pack.scannerRule, timeZone: pack.timeZone };
+      : {
+          ...pack.scannerRule,
+          timeZone: pack.timeZone,
+          cycleFrom: this.#officeRule(pack.timeZone)?.fromDate ?? null,
+        };
+  }
+
+  /**
+   * The office rule of the books: the day that its first version arrived,
+   * on the clock of the books, and its last version. A document never
+   * changes, so the first day never moves.
+   */
+  #officeRule(
+    timeZone: string,
+  ): Readonly<{ fromDate: string; documentId: string }> | null {
+    const versions = sqlRows(
+      this.#sql,
+      "SELECT document_id, received_at FROM ledger_document WHERE kind = 'office_rule' ORDER BY received_at, document_id",
+    );
+    const first = versions[0];
+    const last = versions.at(-1);
+    return first === undefined || last === undefined
+      ? null
+      : {
+          fromDate: ledgerLocalDate(sqlText(first, "received_at"), timeZone),
+          documentId: sqlText(last, "document_id"),
+        };
   }
 
   /** Today on the clock of the books' time zone, as YYYY-MM-DD. */

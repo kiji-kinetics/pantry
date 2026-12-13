@@ -13,8 +13,10 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
 - **Agent tool family** (`server/agent-tools/books/`): `ledger_read`, `ledger_entry_reverse`,
   `ledger_draft_propose` (an expense from a person's words, with the photo or the PDF of the
   message when one is the receipt, as a row that waits; capability
-  `books.entry.propose`, operator and up) and `ledger_receipt_limit_set` (a new limit of D4
-  on a card; capability `books.settings.change`, admin and owner). A card's change reaches
+  `books.entry.propose`, operator and up), `ledger_receipt_limit_set` (a new limit of D4
+  on a card; capability `books.settings.change`, admin and owner) and
+  `ledger_office_rule_adopt` (the office rule of the receipt photos on a card, with the same
+  capability). A card's change reaches
   Books through the port `booksEntries` of the contract, which the Worker wires. A new capability needs
   `node scripts/capability-policy-backfill-sql.mjs` on each regional database before the release.
   With `correction`, the reversal card also posts the corrected entry, as an edit on the page does.
@@ -28,6 +30,9 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   instructions, its answer, the fill of the row and the rule of D4 that posts it, under the
   limit that `books_binding` keeps; see "The checks of a read" below) and
   `server/ledger-scope.ts` (the client of the books, the refusals and `ensureSubAccount`).
+  `server/office-rule.ts` keeps the office rule (事務処理規程) as a text document of the
+  kind `office_rule`; `contract/ui/office-rule.ts` writes its text for the server and the
+  drawer of the Documents sheet, so both show the same words.
   `server/day-close.ts` posts a day that the shop closed (phase 2): the event queue gives
   the close id (`books.day_close.v1` of `contract/server/day-close-queue.ts`, through the
   port `booksDayCloseIntake`), Books reads the close through the port `booksShopDayClose`
@@ -135,4 +140,5 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   counterparty, the purpose the memo. A purchase line takes 少額特例 under ¥10,000 with tax, else
   控除不可. Books never warns about tax on the page (owner rule).
 - **The mark `copy`** of a receipt photo comes from the engine (the pack's scanner rule); it
-  never stops a post.
+  never stops a post. With no office rule, the input period is about 7 business days; the
+  business cycle (about 2 months) counts only for an entry from the rule's first day.

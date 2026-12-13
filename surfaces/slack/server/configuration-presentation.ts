@@ -18,6 +18,7 @@ import {
 
 export { previewCode };
 import type {
+  BooksOfficeRuleDraft,
   BooksReceiptLimitDraft,
   LedgerEntryReverseDraft,
 } from "@kiji-kinetics/area-books-contract/server/books-entries";
@@ -73,6 +74,8 @@ export function presentConfigurationCommand(
     return presentReceiptLimit(draft.change);
   if (draft.family === "shop_day_close")
     return presentShopDayClose(draft.close);
+  if (draft.family === "books_office_rule")
+    return presentOfficeRule(draft.change);
   return draft.family === "offer_price_allowance"
     ? presentOfferPriceAllowance(draft.allowance)
     : presentAgentOperation(draft.operation);
@@ -144,6 +147,22 @@ function presentShopDayClose(
     actionLabel: "Close the day",
     consequence:
       "The day closes one time, and the books post it. A sale or a refund since this card refuses it, and nothing closes: count again.",
+    portalSection: "overview",
+  };
+}
+
+/** The office rule of the receipt photos, with its names (Plan 110). */
+function presentOfficeRule(
+  change: BooksOfficeRuleDraft,
+): ConfigurationCommandPresentation {
+  return {
+    summary: `${change.revision ? "A new version of the office rule" : "The office rule"} of the receipt photos (事務処理規程) for ${change.business}: ${change.manager} checks each photo, and ${change.operator} takes the photos.`,
+    actionLabel: change.revision
+      ? "Keep the new version"
+      : "Adopt the office rule",
+    consequence: change.revision
+      ? "The rule with these names is kept in the books. Its first day does not change."
+      : "From today, a receipt photo stays the original when it is added within the business cycle (about 2 months) and then about 7 business days. Without the rule, it has about 7 business days. The rule is kept in the books, and the Documents sheet downloads it.",
     portalSection: "overview",
   };
 }

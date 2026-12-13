@@ -252,6 +252,7 @@ export const BOOKS_MESSAGES = defineMessages({
         receipt_photo: "Receipt photo",
         bank_file: "Bank file",
         payroll_file: "Payroll file",
+        office_rule: "Office rule",
         other: "File",
       },
       file: "File",
@@ -270,6 +271,7 @@ export const BOOKS_MESSAGES = defineMessages({
       failed: "The file could not be read.",
       pdf: "The PDF of the document",
       openPdf: "Open the PDF",
+      openFile: "Open the file",
       addTitle: "Add a receipt",
       addDetail: "A photo or a PDF, at most 10 MB.",
       choose: "Take a photo or choose a file",
@@ -341,6 +343,36 @@ export const BOOKS_MESSAGES = defineMessages({
       count: (count: number) =>
         count === 1 ? "1 document" : `${count} documents`,
       truncated: "The first 500 show. Narrow the search.",
+    },
+    officeRule: {
+      without:
+        "A receipt photo stays the original when you add it within about 7 business days of its date. Later, it is a copy, and you keep the paper. An office rule gives about 2 months more.",
+      with: (day: string) =>
+        `Office rule from ${day}: a receipt photo stays the original when you add it within about 2 months and then 7 business days of its date.`,
+      show: "Show the rule",
+      adopt: "Adopt an office rule",
+      revise: "Change the names",
+      title: "Office rule for receipt photos",
+      detail:
+        "The tax office gives a receipt photo the business cycle (about 2 months) and then about 7 business days only when the shop has a written rule. The rule names who takes the photos and who checks them. In a shop of one person, both are you. The rule counts from today; it does not reach back.",
+      reviseDetail:
+        "A new version of the rule keeps its first day. Change it when the people change.",
+      fields: {
+        business: "Business name",
+        manager: "Checks each photo (管理責任者)",
+        operator: "Takes the photos (作業担当者)",
+      },
+      hints: {
+        business: "The name of the company or the shop",
+        manager: "A full name",
+        operator: "A full name",
+      },
+      blank: "＿＿＿＿",
+      textLabel: "The rule, as the books keep it",
+      cancel: "Cancel",
+      confirm: "Adopt the rule",
+      keep: "Keep the new version",
+      adopting: "Keeping the rule…",
     },
     register: {
       button: "Add a receipt",
@@ -603,6 +635,7 @@ export const BOOKS_MESSAGES = defineMessages({
         receipt_photo: "領収書の写真",
         bank_file: "銀行の明細ファイル",
         payroll_file: "給与のファイル",
+        office_rule: "事務処理規程",
         other: "ファイル",
       },
       file: "ファイル",
@@ -617,6 +650,7 @@ export const BOOKS_MESSAGES = defineMessages({
       failed: "ファイルを読み込めませんでした。",
       pdf: "書類の PDF",
       openPdf: "PDF を開く",
+      openFile: "ファイルを開く",
       addTitle: "領収書を追加",
       addDetail: "写真または PDF、10 MB まで。",
       choose: "写真を撮るか、ファイルを選ぶ",
@@ -685,6 +719,36 @@ export const BOOKS_MESSAGES = defineMessages({
       noMatchDetail: "日付、金額、または取引先を変えてください。",
       count: (count: number) => `書類 ${count}件`,
       truncated: "最初の500件を表示しています。検索を絞り込んでください。",
+    },
+    officeRule: {
+      without:
+        "領収書の写真は、日付からおおむね7営業日以内に追加すると原本になります。それより後は写しになり、紙を保存します。事務処理規程を定めると、さらに約2か月の猶予があります。",
+      with: (day: string) =>
+        `事務処理規程（${day}から）: 領収書の写真は、日付から約2か月とその後おおむね7営業日以内に追加すると原本になります。`,
+      show: "規程を表示",
+      adopt: "事務処理規程を定める",
+      revise: "名前を変更",
+      title: "スキャナ保存の事務処理規程",
+      detail:
+        "業務の処理サイクル（約2か月）とその後おおむね7営業日の入力期間は、書面の規程がある場合に限り認められます。規程には、写真を撮る人と確認する人を定めます。一人の店では、どちらもあなたです。規程は今日から適用され、過去にはさかのぼりません。",
+      reviseDetail:
+        "規程の新しい版でも、施行日は変わりません。担当者が替わったときに改定してください。",
+      fields: {
+        business: "事業者名",
+        manager: "管理責任者（写真を確認する人）",
+        operator: "作業担当者（写真を撮る人）",
+      },
+      hints: {
+        business: "会社名または店名",
+        manager: "氏名",
+        operator: "氏名",
+      },
+      blank: "＿＿＿＿",
+      textLabel: "帳簿に保存される規程",
+      cancel: "キャンセル",
+      confirm: "規程を定める",
+      keep: "新しい版を保存",
+      adopting: "規程を保存しています…",
     },
     register: {
       button: "領収書を追加",

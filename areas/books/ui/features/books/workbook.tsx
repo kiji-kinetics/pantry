@@ -760,6 +760,7 @@ export function Workbook(
           changes={changes}
           band={band?.kind === "document" ? bandNode : null}
           shownDocumentId={band?.kind === "document" ? band.documentId : null}
+          reload={props.reload}
           showDocument={(documentId) =>
             setBand({
               kind: "document",

@@ -676,6 +676,7 @@ export const booksArea: DemoArea = (request) => {
       taxCategories: [...TAX_CATEGORIES],
       invoiceStates: [],
       timeZone: "Asia/Tokyo",
+      officeRule: null,
       periods: months.map((month) => ({
         month,
         state: month < monthOf(now, 1) ? "closed" : "open",

@@ -29,6 +29,7 @@ const BOOKS = "books_engine_journey";
 const OTHER_BOOKS = "books_engine_other";
 const ERASE_BOOKS = "books_engine_erase";
 const JP_BOOKS = "books_engine_jp";
+const RULE_BOOKS = "books_engine_office_rule";
 
 let worker: LedgerTestWorker;
 
@@ -996,6 +997,148 @@ test("the books of a Japanese sole proprietor follow the shop's clock, empty 現
       staleAfterChange: stale.ok ? null : stale.code,
       end,
       afterChartChange: afterChart,
+    },
+  });
+}, 60_000);
+
+test("a receipt photo has about 7 business days, and the office rule gives the business cycle to each entry from its first day", async () => {
+  const operator = client(worker.operatorToken);
+  await operator.provision(RULE_BOOKS, {
+    appId: "pantry",
+    externalReference: "shop-rule",
+  });
+  const app = client(
+    await ledgerAppInstallationToken(worker.operatorToken, {
+      appId: "pantry",
+      booksId: RULE_BOOKS,
+      externalReference: "shop-rule",
+    }),
+  );
+  // 09:00 on Wednesday 1 April 2026 in Tokyo.
+  await testClock(RULE_BOOKS, "2026-04-01T00:00:00.000Z");
+  const setUp = await app.setUp(RULE_BOOKS, {
+    form: "sole_proprietor",
+    businessYearStartMonth: 1,
+    firstMonth: "2026-03",
+    currency: "JPY",
+    taxMethod: "standard",
+    pack: "jp",
+    opening: {
+      memo: "開始残高",
+      lines: [
+        line("cash", "debit", 50_000),
+        line("owner_capital", "credit", 50_000),
+      ],
+    },
+    actor: OWNER,
+  });
+  expect(setUp.ok ? "set_up" : setUp.code).toBe("set_up");
+  const ruleOf = async () => {
+    const books = await app.readBooks(RULE_BOOKS);
+    return books.ok && books.value.state === "set_up"
+      ? books.value.officeRule
+      : undefined;
+  };
+  expect(await ruleOf()).toBeNull();
+
+  // A photo of a receipt and the expense that it proves; the photo arrives
+  // at the time of the clock. The photo has no pixels to count, so only the
+  // input period decides its mark.
+  let posted = 0;
+  const expenseWithPhoto = async (bookDate: string) => {
+    posted += 1;
+    const photo = await app.addDocument(RULE_BOOKS, {
+      kind: "receipt_photo",
+      fileName: `receipt-${posted}.jpg`,
+      contentType: "image/jpeg",
+      actor: OWNER,
+      bytes: new TextEncoder().encode(`the receipt of ${bookDate}, ${posted}`),
+    });
+    if (!photo.ok) throw new Error(photo.code);
+    const entry = await app.post(RULE_BOOKS, {
+      bookDate,
+      source: { kind: "manual", id: `expense-${posted}` },
+      memo: "消耗品",
+      actor: OWNER,
+      lines: [line("supplies", "debit", 1_100), line("cash", "credit", 1_100)],
+      documentIds: [photo.value.documentId],
+    });
+    if (!entry.ok) throw new Error(entry.code);
+    return photo.value.documentId;
+  };
+  const markOf = async (documentId: string) => {
+    const document = await app.readDocument(RULE_BOOKS, documentId);
+    if (!document.ok) throw new Error(document.code);
+    return [document.value.mark, ...document.value.copyReasons].join(" ");
+  };
+
+  // With no office rule, a photo has about 7 business days. The receipt of
+  // Friday 20 March had them until Tuesday 31 March, so on 1 April its photo
+  // is a copy; the receipt of Wednesday 25 March has them until 3 April.
+  const lateWithoutRule = await expenseWithPhoto("2026-03-20");
+  const onTime = await expenseWithPhoto("2026-03-25");
+  expect(await markOf(lateWithoutRule)).toBe("copy late");
+  expect(await markOf(onTime)).toBe("original");
+
+  // The shop adopts its office rule on 1 April: the rule is a document of
+  // the books, and its first day is 1 April on the clock of the books.
+  const adopted = await app.addDocument(RULE_BOOKS, {
+    kind: "office_rule",
+    fileName: "office-rule-2026-04-01.txt",
+    contentType: "text/plain; charset=utf-8",
+    actor: OWNER,
+    bytes: new TextEncoder().encode("スキャナによる電子化保存規程 第1版"),
+  });
+  if (!adopted.ok) throw new Error(adopted.code);
+  expect(adopted.value).toMatchObject({ mark: "original", copyReasons: [] });
+  expect(await ruleOf()).toEqual({
+    fromDate: "2026-04-01",
+    documentId: adopted.value.documentId,
+  });
+  // The rule does not reach back: the receipt of 20 March stays a copy.
+  expect(await markOf(lateWithoutRule)).toBe("copy late");
+
+  // Friday 29 May: the receipt of 2 April has the business cycle (to 2 June)
+  // and then 7 business days (to 11 June), so its photo is the original.
+  // Without the rule its days ended on 13 April.
+  await testClock(RULE_BOOKS, "2026-05-29T00:00:00.000Z");
+  const inCycle = await expenseWithPhoto("2026-04-02");
+  expect(await markOf(inCycle)).toBe("original");
+
+  // Monday 15 June: the receipt of 1 April, the first day of the rule, had
+  // its days until 10 June, so its photo is a copy.
+  await testClock(RULE_BOOKS, "2026-06-15T00:00:00.000Z");
+  const afterCycle = await expenseWithPhoto("2026-04-01");
+  expect(await markOf(afterCycle)).toBe("copy late");
+
+  // A second version of the rule, such as new names, is the rule now; its
+  // first day stays 1 April.
+  const revised = await app.addDocument(RULE_BOOKS, {
+    kind: "office_rule",
+    fileName: "office-rule-2026-06-15.txt",
+    contentType: "text/plain; charset=utf-8",
+    actor: OWNER,
+    bytes: new TextEncoder().encode("スキャナによる電子化保存規程 第2版"),
+  });
+  if (!revised.ok) throw new Error(revised.code);
+  const ruleNow = await ruleOf();
+  expect(ruleNow).toEqual({
+    fromDate: "2026-04-01",
+    documentId: revised.value.documentId,
+  });
+  expect(await markOf(inCycle)).toBe("original");
+
+  await testClock(RULE_BOOKS, null);
+  writeArtifact("plan-110/ledger-engine-office-rule.json", {
+    status: "passed",
+    withoutRule: {
+      "2026-03-20 photo on 2026-04-01": await markOf(lateWithoutRule),
+      "2026-03-25 photo on 2026-04-01": await markOf(onTime),
+    },
+    officeRule: ruleNow,
+    withRule: {
+      "2026-04-02 photo on 2026-05-29": await markOf(inCycle),
+      "2026-04-01 photo on 2026-06-15": await markOf(afterCycle),
     },
   });
 }, 60_000);
