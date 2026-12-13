@@ -50,6 +50,15 @@ import {
 } from "./slack-journey-support";
 import { currentRequest, lastCalledTool } from "./chat-permission-support";
 import { network } from "./network";
+import {
+  DAY,
+  backdate,
+  chatIds,
+  chatLists,
+  chatWithTurn,
+  grantSupportAdmin,
+  putRetention,
+} from "./chat-page-support";
 import { WriteMeter } from "./write-meter";
 
 declare module "vitest" {
@@ -57,9 +66,6 @@ declare module "vitest" {
     chatExpiry?: Record<string, unknown>;
   }
 }
-
-const DAY = 24 * 60 * 60 * 1_000;
-const RETENTION_PATH = "/v1/control/operator/chat-retention";
 
 it(
   "lists old chats with their delete date, keeps a chat that a person or the agent keeps, deletes the chats past their date after the notice period, keeps pinned and working chats, a shared chat that another member pinned, and the Case that a Memory cites, frees the Actor storage, collects the files of a deleted chat on the next pass but keeps a file that a kept chat names, and writes nothing on the next pass",
@@ -80,11 +86,7 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
 
   // 1. Kiji staff set the periods of the plan. A member without the
   //    support role cannot, and a request below one week of notice fails.
-  await env.DB.prepare(
-    "INSERT INTO control_support_role (user_id, role, granted_at) VALUES (?, 'support_admin', ?)",
-  )
-    .bind(author.userId, Date.now())
-    .run();
+  await grantSupportAdmin(author);
   const periods = { listDays: 30, oldDays: 30 };
   expect(
     (await putRetention(reviewer, { planId: "beta", periods })).status,
@@ -422,16 +424,6 @@ class HeldModel {
   }
 }
 
-async function chatWithTurn(
-  fixture: MemoryFixture,
-  requestId: string,
-): Promise<ConversationId> {
-  const id = newConversationId();
-  await createConversation(fixture.author, id, fixture.route);
-  await instruct(fixture.author, id, requestId);
-  return id;
-}
-
 async function startTurn(
   fixture: MemoryFixture,
   id: ConversationId,
@@ -646,53 +638,6 @@ function patchChat(
   );
 }
 
-type ListedChat = Readonly<{ id: string; deleteAt: number | null }>;
-
-/** The chat page of a member: the current list, the old list and the rule. */
-async function chatLists(
-  fixture: MemoryFixture,
-  member: Member = fixture.author,
-): Promise<{
-  current: readonly ListedChat[];
-  old: readonly ListedChat[];
-  rule: unknown;
-}> {
-  const response = await exports.default.fetch(
-    `https://localhost${fixture.paths.chat}?observe=true`,
-    { headers: commerceHeaders(member.session) },
-  );
-  const body: unknown = await response.json();
-  if (
-    !isRecord(body) ||
-    !Array.isArray(body.conversations) ||
-    !Array.isArray(body.oldConversations)
-  )
-    throw new Error(`Invalid chat page: ${JSON.stringify(body)}`);
-  return {
-    current: body.conversations.map(listedChat),
-    old: body.oldConversations.map(listedChat),
-    rule: body.chatHistory,
-  };
-}
-
-function listedChat(raw: unknown): ListedChat {
-  if (
-    !isRecord(raw) ||
-    typeof raw.id !== "string" ||
-    (raw.deleteAt !== null && typeof raw.deleteAt !== "number")
-  )
-    throw new Error(`Invalid listed chat: ${JSON.stringify(raw)}`);
-  return { id: raw.id, deleteAt: raw.deleteAt };
-}
-
-function putRetention(user: Member, body: unknown): Promise<Response> {
-  return exports.default.fetch(`https://localhost${RETENTION_PATH}`, {
-    method: "PUT",
-    headers: commerceHeaders(user.session),
-    body: JSON.stringify(body),
-  });
-}
-
 async function proposeCitingMemory(
   author: Member,
   conversationId: ConversationId,
@@ -824,30 +769,6 @@ async function harnessObjectKeys(organisationId: string): Promise<string[]> {
     prefix: `harness-checkpoints/${encodeURIComponent(organisationId)}/`,
   });
   return listed.objects.map((object) => object.key);
-}
-
-async function backdate(
-  organisationId: string,
-  chats: readonly ConversationId[],
-  age: number,
-): Promise<void> {
-  for (const id of chats)
-    await fixtureDatabase()
-      .prepare(
-        "UPDATE portal_conversation SET last_activity_at = ? WHERE organisation_id = ? AND conversation_id = ?",
-      )
-      .bind(Date.now() - age, organisationId, id)
-      .run();
-}
-
-async function chatIds(organisationId: string): Promise<string[]> {
-  const rows = await fixtureDatabase()
-    .prepare(
-      "SELECT conversation_id FROM portal_conversation WHERE organisation_id = ?",
-    )
-    .bind(organisationId)
-    .all<{ conversation_id: string }>();
-  return rows.results.map((row) => row.conversation_id);
 }
 
 async function lifecycles(

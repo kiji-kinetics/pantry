@@ -88,7 +88,10 @@ import {
   publicConversationWork,
 } from "../../chat/public-conversation";
 import { readOnboardingRow } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
-import { readOrganisationChatRetention } from "@kiji-kinetics/tenancy/chat-retention";
+import {
+  chatHistoryRule,
+  readOrganisationChatRetention,
+} from "@kiji-kinetics/tenancy/chat-retention";
 import {
   readConversationLinks,
   unreadConversationCount,
@@ -409,13 +412,7 @@ async function handlePortalChatRequest(
       conversations: active,
       archivedConversations: archived,
       oldConversations: old,
-      chatHistory:
-        expiry === null
-          ? null
-          : {
-              listDays: expiry.retention.listDays,
-              oldDays: expiry.retention.oldDays,
-            },
+      chatHistory: chatHistoryRule(expiry?.retention ?? null),
       pendingDeletions,
       pinnedConversations,
       conversation:

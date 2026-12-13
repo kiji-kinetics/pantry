@@ -96,6 +96,7 @@ async function paidUseJourney(): Promise<void> {
       name: "Beta",
       freeJevUseMicrousd: 1_000_000,
       highestSpendingLimitMinor: 1_000,
+      chatHistory: null,
     },
     open: true,
     paymentState: "none",

@@ -196,6 +196,9 @@ then reports its usage (`actors/session-goal-usage.ts`).
   with the support role `support_admin` set or remove the row through
   `PUT /v1/control/operator/chat-retention`; each support role reads it with `GET`. The
   same values again write nothing.
+- The rule follows the plan of the Organisation. Settings › Billing and the agent's
+  `billing_account_read` show it as `plan.chatHistory` (ORG-02). No code changes the
+  plan of an Organisation yet, so only a change of the rule starts a notice.
 - A chat may expire when no member pinned it, it is not a workspace canvas chat, its
   work is `ready` or `failed` with no queued message, no delete of it is under way, and
   no fork of it exists (`CHAT_MAY_EXPIRE_SQL`, `chat/expiry-rule.ts`). Such a chat is

@@ -7,6 +7,7 @@
 import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api";
+import type { ChatHistoryRule } from "@kiji-kinetics/control-api/portal/chat";
 import { isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import {
   organisationPlans,
@@ -26,6 +27,18 @@ export type ChatRetention = Readonly<{
    */
   changedAt: number;
 }>;
+
+/**
+ * The periods of a rule, as the chat list, Settings › Billing, the agent and
+ * the operator route show them; null when the plan keeps each chat.
+ */
+export function chatHistoryRule(
+  retention: ChatRetention | null,
+): ChatHistoryRule | null {
+  return retention === null
+    ? null
+    : { listDays: retention.listDays, oldDays: retention.oldDays };
+}
 
 /** The bounds of a setting: one week of notice at least, ten years at most. */
 const CHAT_RETENTION_BOUNDS = Object.freeze({

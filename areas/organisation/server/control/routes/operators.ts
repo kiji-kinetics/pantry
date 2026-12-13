@@ -42,6 +42,7 @@ import {
 import { archiveOrganisation } from "@kiji-kinetics/tenancy/data/organisation-lifecycle";
 import {
   changePlanChatRetention,
+  chatHistoryRule,
   listPlanChatRetention,
   parseChatRetentionChange,
   type PlanChatRetention,
@@ -359,13 +360,7 @@ function chatRetentionWire(entry: PlanChatRetention) {
   return {
     planId: entry.plan.id,
     name: entry.plan.name,
-    periods:
-      entry.retention === null
-        ? null
-        : {
-            listDays: entry.retention.listDays,
-            oldDays: entry.retention.oldDays,
-          },
+    periods: chatHistoryRule(entry.retention),
     changedAt: entry.retention?.changedAt ?? null,
   };
 }

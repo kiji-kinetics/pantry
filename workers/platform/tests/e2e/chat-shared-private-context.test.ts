@@ -1,4 +1,4 @@
-import { env, exports } from "cloudflare:workers";
+import { env } from "cloudflare:workers";
 import { expect, it, type TestContext } from "vitest";
 import { http } from "msw";
 import {
@@ -6,13 +6,11 @@ import {
   newProjectId,
   type ConversationId,
 } from "@kiji-kinetics/control-api";
-import { isRecord } from "@kiji-kinetics/std";
 import { fixtureDatabase } from "./organisation-database";
 import {
   grantChatHistoryRead,
   publishOrganisationPolicy,
 } from "./organisation-fixture";
-import { commerceHeaders } from "./commerce-support";
 import {
   createConversation,
   installMemoryFixture,
@@ -20,11 +18,11 @@ import {
   post,
   storedConversation,
   workKind,
-  type Member,
   type MemoryFixture,
 } from "./memory-support";
 import { openRouterText } from "./slack-journey-support";
 import { network } from "./network";
+import { chatPageAnswers } from "./chat-page-support";
 
 /** What the author tells the agent in a private chat (`instruct`). */
 const PRIVATE_FACT = "closes next-day orders at noon";
@@ -76,7 +74,7 @@ async function sharedPrivateContextJourney({
   await createConversation(author, asked, fixture.route);
   const privatePrompt = await ask(fixture, asked, prompts);
   expect(privatePrompt).toContain(PRIVATE_FACT);
-  expect(await answers(fixture, author, asked)).toEqual([ANSWER]);
+  expect(await chatPageAnswers(fixture, author, asked)).toEqual([ANSWER]);
 
   // 3. In a chat that the author shares with the Project, the same question
   //    gets an answer. The reviewer may not read the private chat, so the
@@ -85,8 +83,8 @@ async function sharedPrivateContextJourney({
   const sharedPrompt = await ask(fixture, shared, prompts);
   expect(sharedPrompt).toContain(QUESTION);
   expect(sharedPrompt).not.toContain(PRIVATE_FACT);
-  expect(await answers(fixture, author, shared)).toEqual([ANSWER]);
-  expect(await answers(fixture, reviewer, shared)).toEqual([ANSWER]);
+  expect(await chatPageAnswers(fixture, author, shared)).toEqual([ANSWER]);
+  expect(await chatPageAnswers(fixture, reviewer, shared)).toEqual([ANSWER]);
 
   task.meta.sharedPrivateContext = {
     privateChatOfferedPrivateFact: true,
@@ -102,12 +100,12 @@ async function sharedPrivateContextJourney({
         question: QUESTION,
         privateChat: {
           offeredPrivateFact: privatePrompt.includes(PRIVATE_FACT),
-          answers: await answers(fixture, author, asked),
+          answers: await chatPageAnswers(fixture, author, asked),
         },
         sharedChat: {
           offeredPrivateFact: sharedPrompt.includes(PRIVATE_FACT),
-          authorReads: await answers(fixture, author, shared),
-          reviewerReads: await answers(fixture, reviewer, shared),
+          authorReads: await chatPageAnswers(fixture, author, shared),
+          reviewerReads: await chatPageAnswers(fixture, reviewer, shared),
         },
       }),
     },
@@ -164,33 +162,6 @@ async function ask(
     JSON.stringify(settled?.conversation.timeline.at(-1)),
   ).toEqual({ kind: "ready" });
   return prompts.slice(first).join("\n");
-}
-
-/** The answers that one member reads in a chat, as the Portal reads it. */
-async function answers(
-  fixture: MemoryFixture,
-  member: Member,
-  conversationId: ConversationId,
-): Promise<readonly string[]> {
-  const response = await exports.default.fetch(
-    `https://localhost${fixture.paths.chat}?conversation=${conversationId}`,
-    { headers: commerceHeaders(member.session) },
-  );
-  expect(response.status, await response.clone().text()).toBe(200);
-  const body: unknown = await response.json();
-  if (
-    !isRecord(body) ||
-    !isRecord(body.conversation) ||
-    !Array.isArray(body.conversation.timeline)
-  )
-    throw new Error(`Invalid chat: ${JSON.stringify(body)}`);
-  return body.conversation.timeline.flatMap((event: unknown) =>
-    isRecord(event) &&
-    event.kind === "assistant" &&
-    typeof event.text === "string"
-      ? [event.text]
-      : [],
-  );
 }
 
 async function shareProject(fixture: MemoryFixture): Promise<string> {

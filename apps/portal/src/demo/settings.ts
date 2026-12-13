@@ -69,6 +69,7 @@ function billing(): BillingView {
       name: "Beta",
       freeJevUseMicrousd: MONTH_FREE,
       highestSpendingLimitMinor: 1_000,
+      chatHistory: null,
     },
     open: true,
     paymentState: "none",

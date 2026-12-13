@@ -13,6 +13,8 @@ This runbook covers the periods after which Kiji Pantry deletes old Portal chats
 - Each change gives the whole `old_days` as notice: no chat is deleted before
   `changed_at + old_days`. The same values again write nothing and keep the notice.
 - The daily pass of each Organisation deletes at most 100 chats a day, oldest first.
+- Settings › Billing shows the rule of the shop's plan to its owner and admins, and the
+  agent reads it with `billing_account_read`.
 
 ## Operator surface
 

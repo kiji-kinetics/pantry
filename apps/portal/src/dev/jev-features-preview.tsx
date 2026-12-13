@@ -96,6 +96,7 @@ function billingView(): BillingView {
       name: "Beta",
       freeJevUseMicrousd: 1_000_000,
       highestSpendingLimitMinor: 1_000,
+      chatHistory: { listDays: 30, oldDays: 30 },
     },
     open: view.paidUse.priced,
     paymentState:

@@ -8,10 +8,14 @@ import {
   readOrganisationBillingProfile,
 } from "./billing-account";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import {
+  chatHistoryRule,
+  readOrganisationChatRetention,
+} from "@kiji-kinetics/tenancy/chat-retention";
 
 /**
- * Settings › Billing (Plan 95 step 6): the plan, the payment state and the
- * Jev use of the month. The billing account row is the record of the payment
+ * Settings › Billing (Plan 95 step 6): the plan with its chat history (Plan
+ * 112), the payment state and the Jev use of the month. The billing account row is the record of the payment
  * state; the Organisation Actor is the record of the use. The Portal page and
  * the agent's read tool share this view. The caller checks that the person is
  * the owner or an admin.
@@ -24,9 +28,10 @@ export async function readBillingView(
   }>,
 ): Promise<Result<BillingView, Readonly<{ code: string }>>> {
   const { scope } = input;
-  const [profile, account] = await Promise.all([
+  const [profile, account, retention] = await Promise.all([
     readOrganisationBillingProfile(scope.database, scope.organisationId),
     readBillingAccount(scope.database, scope.organisationId),
+    readOrganisationChatRetention(input.env.DB, scope.organisationId),
   ]);
   if (profile === null)
     return { ok: false, error: { code: "billing_organisation_not_found" } };
@@ -48,6 +53,7 @@ export async function readBillingView(
         name: profile.plan.name,
         freeJevUseMicrousd: profile.plan.freeJevUseMicrousd,
         highestSpendingLimitMinor: profile.plan.highestSpendingLimitMinor,
+        chatHistory: chatHistoryRule(retention),
       },
       open: stripeBillingConfig(input.env) !== null,
       paymentState: account?.paymentState ?? "none",

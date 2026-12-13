@@ -1,7 +1,9 @@
 # Plan 112 — Chat expiry, and chat history as a part of a plan
 
-Status: phase 2 built on branch `plan-112-chat-expiry`, 12 December 2026. Not pushed, not
-released. Phase 1 done on 12 December 2026: the sizes and the prices below are measured
+Status: phase 3 built on branch `plan-112-chat-expiry`, 13 December 2026. Not pushed, not
+released. Phase 2 is in production since 12 December 2026 (pantry `adc19347`), and its
+proofs and two fixes since 13 December 2026 (pantry `14cf5ff3`). No plan has a rule yet.
+Phase 1 done on 12 December 2026: the sizes and the prices below are measured
 (see "Measured in production"). The facts are from `origin/dev` `074c91a59`. The owner decided the periods of the base rule on 11
 December: 30 days with no activity, then 30 more days, then the delete. The owner also
 decided the business model: a more expensive plan keeps the chats, as Slack does.
@@ -205,6 +207,27 @@ Prices, read on 12 December 2026 from the Cloudflare pages for Workers Paid:
   `tests/e2e/chat-shared-private-context.test.ts`.
 - The Billing line, cold chats and D3 stay in phases 3 to 5.
 
+## Built in phase 3 (13 December 2026)
+
+- **Settings › Billing shows the rule of the plan.** The billing view has
+  `plan.chatHistory`: the two periods of the plan's row, or null when the plan keeps each
+  chat. The page shows one row, "Chat history": "A chat with no message for 60 days is
+  deleted. A pinned chat stays." or "Each chat stays.", in English and Japanese. The
+  owner and the admins read it, as each row of the page.
+- **The agent reads it.** `billing_account_read` gives the same view, and its description
+  says what `chatHistory` means. The agent cannot change the rule.
+- **The rule for a plan change waits for phase 4.** No code changes the plan of an
+  Organisation today, and the catalogue has one plan, `beta`. A change of the rule of a
+  plan already gives the whole notice (phase 2). Phase 4 adds the second plan; a move of an
+  Organisation to a plan with a shorter history then needs the same notice, from the time
+  of the move.
+- Proof: `tests/e2e/chat-history-of-a-plan.test.ts`. Staff set 30 + 30 days, and the
+  owner and the admin read it on Billing. Staff remove the rule: Billing and the chat page
+  show that each chat stays, a chat with no message for 200 days is current again, the
+  daily pass deletes no chat, and the owner still reads its answer. Staff set 7 + 7 days:
+  the old chat gets the whole 7 days of notice, and the pass after the notice deletes it.
+  The result is in `output/chat/history-of-a-plan.json`.
+
 ## Design
 
 ### 1. The three ages of a chat
@@ -259,9 +282,10 @@ is the time in the list.
 
 ### 4. The history of a plan
 
-- `OrganisationPlan` gets `chatHistoryDays: number | null`. `null` keeps each chat.
-- Settings › Billing shows one fact of the plan: "Chat history: 60 days" or "Chat history:
-  all chats".
+- Built differently in phases 2 and 3: the rule of a plan is a row that Kiji staff set,
+  not the field `chatHistoryDays` of `OrganisationPlan`. A plan with no row keeps each chat.
+- Settings › Billing shows one fact of the plan: the days of the rule, or that each chat
+  stays.
 - A change to a plan with a shorter history starts a new 30 days with no delete, as the
   first run does.
 
@@ -322,10 +346,11 @@ The prices are in "Measured in production".
    an open chat, in English and Japanese. The daily step, the shared erase, the Case erase,
    `deleteAll()` if the measurement needs it, the registry retire and the receipt cleanup.
    The 30 days of notice. The agent tool. Correct FND-02, FND-03 and FND-05.
-3. **The plan field** (1 day). `chatHistoryDays`, the line in Settings › Billing, and the
-   rule for a plan change.
+3. **The plan field** (1 day). DONE on 13 December 2026: the line in Settings › Billing
+   and the agent's read. The rule for a plan change moved to phase 4.
 4. **Cold chats** (6 days). The R2 transcript, the read, the move back, and a plan entry
-   with `chatHistoryDays: null`. No Organisation gets that plan before billing opens.
+   with no rule. No Organisation gets that plan before billing opens. The notice for a
+   move of an Organisation to a plan with a shorter history.
 5. **Hide, then delete** (2 days). Only with a yes to D3.
 
 Each phase is one release. Phase 2 needs the D1 patch on each bound database first.
@@ -343,7 +368,8 @@ One E2E journey for each phase from 2, with the clock as an input and a file of 
 - **Phase 2, cost.** The guard journey `tests/e2e/idle-tenant-cost.test.ts` stays green.
 - **Phase 2, agent.** A chat journey: the agent keeps the chat on request, and the chat
   survives the pass.
-- **Phase 3.** The same shop on a plan with no limit loses no chat.
+- **Phase 3.** The same shop on a plan with no limit loses no chat. Built as
+  `chat-history-of-a-plan` (see "Built in phase 3").
 - **Phase 4.** A chat goes cold, a person reads it, a new message continues it, and the
   agent's answer uses a fact from the old part.
 
