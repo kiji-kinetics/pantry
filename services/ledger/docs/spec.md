@@ -145,7 +145,9 @@ across systems is derived by one read each time, and no row stores it.
   account codes. `jp` has the chart templates of a
   company and of a sole proprietor, the sub-accounts of the cash places (`drawer` レジ,
   `safe` 金庫) and of the sales channels, 13 tax categories and 4 invoice states with the
-  dates of 経過措置. `plain` has one category (`none`); the app gives its own chart.
+  dates of 経過措置. The invoice states are in the contract too (`JP_INVOICE_STATES`), so
+  that an app reads the same dates. `plain` has one category (`none`); the app gives its
+  own chart.
 - A pack has a version, and the books keep the version of their setup (`packVersion`). A
   pack only adds a tax category or an invoice state. It never renames, removes or changes
   the group or the rate of one, so each posted line reads as it was posted.

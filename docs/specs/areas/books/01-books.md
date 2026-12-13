@@ -775,6 +775,28 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
   `node scripts/capability-policy-backfill-sql.mjs`. A change of `books_binding` ships
   with a D1 patch (`workers/platform/scripts/plan-110-*-d1-patch.sql`).
 
+## The rule table of the year end
+
+Plan 113 adds the year end and the tax returns that the shop files itself. Its first phase
+is built: the data that the later phases read, in `areas/books/contract/ui/`. No check, no
+return and no page reads it yet.
+
+- `tax-rules.ts`: the shape of a row (`taxRuleSchema`), of a choice of the law
+  (`taxChoiceSchema`), and `taxRuleOn`, which gives the row of a key on a date. A row has a
+  value, a unit, the forms of books, its first and last day, the date that they compare
+  with, a status (`law` or `announced`) and its sources.
+- `tax-rules-jp-2026.ts`: the rows of Japan for a business year that starts from 1 April
+  2026 to 31 March 2027, and the choices with the lowest tax first.
+- `tax-depreciation-jp.ts`: the useful lives of a bakery and a café and the depreciation
+  rates. `tax-forms-jp.ts`: the forms of a small company and of a sole proprietor.
+- Each row names the law article or the page of the tax office that it was read at, with
+  the day. A row with the status `announced` is not law: no return may use it.
+- The dates of the invoice rules are `JP_INVOICE_STATES` of `ledger-contracts`: the engine
+  credits a purchase with them, and the table adds the source.
+- `pnpm lint:books-tax-rules` (`areas/books/scripts/check-tax-rules.mjs`) refuses a row
+  that does not fit its schema, a source that is not a page of the law or of a tax office,
+  and two rows of one key that share a day.
+
 ## Open work
 
 [Plan 110](../../../plan-110-daily-close-and-accountant-pack.md) holds the work that is
@@ -792,6 +814,10 @@ not built:
 - The read of a PDF (it waits for Pi) and a smaller model for the read.
 - The writers for freee, Money Forward and Yayoi and the connectors, stopped by D6 of
   [Plan 113](../../../plan-113-year-end-and-self-filing.md).
+
+[Plan 113](../../../plan-113-year-end-and-self-filing.md) holds the year end and the
+returns: the fixed assets, the year close, the statements, the checks, the list of dates,
+each return and the files.
 
 ## Sources
 

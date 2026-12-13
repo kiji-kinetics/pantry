@@ -105,6 +105,11 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   month again and names that person; the typed row stays.
 - **The Register** shows **Add a receipt** (`register-receipt.tsx`) for an operator. Café imports
   no Books file: the Portal surface gives the part to the Register's `headingActions` slot.
+- **The rule table** (Plan 113, phase 1): `contract/ui/tax-rules.ts` (the shape and
+  `taxRuleOn`), `tax-rules-jp-2026.ts` (the rows and the choices of Japan),
+  `tax-depreciation-jp.ts` and `tax-forms-jp.ts`. A rate, a limit or a date of a tax rule is
+  a row there with its source, never a number in the code. Read a new row at the law
+  (e-Gov) or at the tax office, not at a secondary page, and run `pnpm lint:books-tax-rules`.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas books`, or
   [the layers page](../../docs/layers.md).
 

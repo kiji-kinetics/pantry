@@ -1,9 +1,10 @@
 // The tax categories and the invoice states of Japan (Plan 110). Pantry
 // prepares the books; the accountant keeps the tax decisions.
-import type {
-  LedgerInvoiceState,
-  LedgerTaxCategory,
-} from "@kiji-kinetics/ledger-contracts";
+import type { LedgerTaxCategory } from "@kiji-kinetics/ledger-contracts";
+
+// The invoice states are part of the contract (`jp-invoice-states.ts`): the
+// engine credits a purchase with them, and an app gives each date its source.
+export { JP_INVOICE_STATES } from "@kiji-kinetics/ledger-contracts";
 
 /** The version of the Japan pack; raise it with each new code. */
 export const JP_PACK_VERSION = 1;
@@ -99,42 +100,5 @@ export const JP_TAX_CATEGORIES: readonly LedgerTaxCategory[] = [
     nameEn: "Outside the scope",
     group: "outside",
     ratePercent: 0,
-  },
-];
-
-/**
- * The invoice states of a purchase line. The dates of 経過措置 are from the
- * tax reform of 令和8年度 (2026); phase 3 checks them against the pages of
- * the National Tax Agency before a purchase uses them.
- */
-export const JP_INVOICE_STATES: readonly LedgerInvoiceState[] = [
-  {
-    code: "qualified",
-    nameJa: "適格",
-    nameEn: "Qualified invoice",
-    creditSteps: [{ until: "9999-12-31", creditPercent: 100 }],
-  },
-  {
-    code: "small_amount",
-    nameJa: "少額特例",
-    nameEn: "Small-amount exception",
-    creditSteps: [{ until: "2029-09-30", creditPercent: 100 }],
-  },
-  {
-    code: "transitional",
-    nameJa: "経過措置",
-    nameEn: "Transitional measure",
-    creditSteps: [
-      { until: "2026-09-30", creditPercent: 80 },
-      { until: "2028-09-30", creditPercent: 70 },
-      { until: "2030-09-30", creditPercent: 50 },
-      { until: "2031-09-30", creditPercent: 30 },
-    ],
-  },
-  {
-    code: "no_credit",
-    nameJa: "控除不可",
-    nameEn: "No credit",
-    creditSteps: [],
   },
 ];
