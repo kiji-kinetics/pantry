@@ -21,9 +21,13 @@ import {
   BOOKS_INBOX_BILL_TYPES,
   booksInboxBills,
   type BooksInboxBillOutcome,
+  type BooksInboxBillStage,
 } from "@kiji-kinetics/area-books-contract/server/inbox-bills";
 
-import type { GmailMessageContent } from "../mail/gmail-adapter";
+import {
+  extractMailbox,
+  type GmailMessageContent,
+} from "../mail/gmail-adapter";
 import { findGmailModelReview } from "./contract/gmail-model-reviews";
 import { readVerifiedMessageSender } from "./verified-sender";
 
@@ -31,9 +35,11 @@ import { readVerifiedMessageSender } from "./verified-sender";
  * A supplier's bill that arrives by email (Plan 110 phase 3, 電子取引). The
  * mailbox agent names one attachment of an admitted message, and the books
  * keep it as a row that waits for a person, on account with the supplier
- * that the Inbox binds the sender to. Only the attachment goes to the books,
- * read live from Gmail; the Inbox keeps no copy. A bill never posts by
- * itself: a person confirms it on the Books page.
+ * that the Inbox binds the sender to. For a sender with no link, the agent
+ * names the supplier that the bill names; the row then says that the sender
+ * is not linked to it, and a person checks the supplier. Only the attachment
+ * goes to the books, read live from Gmail; the Inbox keeps no copy. A bill
+ * never posts by itself: a person confirms it on the Books page.
  */
 type MailboxAuthority = Variant<RequestAuthority, "agent_mailbox">;
 
@@ -47,6 +53,11 @@ export async function stageMailSupplierBill(
     caseId: string;
     messageId: string;
     attachmentId: string;
+    /**
+     * The supplier that the bill names (its T-number or its name), as the
+     * agent read it; it counts only for a sender with no link.
+     */
+    supplier: string | null;
     content: GmailMessageContent;
     /** The attachment's bytes, read live from Gmail. */
     readAttachment: () => Promise<Result<Uint8Array, string>>;
@@ -86,10 +97,8 @@ export async function stageMailSupplierBill(
     caseId: caseId.value,
     messageId: input.messageId,
   });
-  if (sender.kind !== "supplier")
-    return refused(
-      "The sender of this message is not linked to a supplier, so the books take no bill from it. Nothing changed. A person can link the sender to a supplier in the Inbox; then a new bill from the sender goes to the books.",
-    );
+  const supplier = billSupplier(sender, input.supplier, input.content);
+  if (!supplier.ok) return supplier;
   if (!(await billMayReachBooks(scope.value, input.authority)))
     return refused(
       "The people who may read this mailbox are not all the people who read the books, so its mail stays out of the books. Nothing changed. An owner can let the admins read the mailbox.",
@@ -104,7 +113,7 @@ export async function stageMailSupplierBill(
     env: input.env,
     db,
     organisationId: organisationId.value,
-    supplierId: sender.endpoint.target.supplierId,
+    supplier: supplier.value,
     place: {
       integrationAccountId: integrationAccountId.value,
       messageId: input.messageId,
@@ -124,15 +133,54 @@ export async function stageMailSupplierBill(
     return refused(
       staged.error === "books_not_set_up"
         ? "The shop has no books yet, so the bill stays in the mail. Nothing changed."
-        : `The books refused the bill: ${staged.error}. Nothing changed.`,
+        : staged.error === "books_supplier_not_found"
+          ? `${UNLINKED} No one supplier of the Supplier Directory has the T-number or the name "${input.supplier ?? ""}", so the books take no bill from this mail. Nothing changed. A person can add the bill on the Books page, or link the sender to a supplier in the Inbox.`
+          : `The books refused the bill: ${staged.error}. Nothing changed.`,
     );
-  return { ok: true, value: stagedText(staged.value) };
+  return {
+    ok: true,
+    value: stagedText(staged.value, supplier.value.kind === "named"),
+  };
 }
 
-function stagedText(outcome: BooksInboxBillOutcome): string {
+const UNLINKED = "The sender of this message is not linked to a supplier.";
+
+type BillSupplier = BooksInboxBillStage["supplier"];
+
+/**
+ * The supplier of a bill: the one of the sender's link; else, for a sender
+ * with no link, the supplier that the bill names, with the sender's address
+ * for the row. Books finds the named supplier in the Supplier Directory, and
+ * a person checks it before the confirm. A sender whose verification cannot
+ * be read stages nothing.
+ */
+function billSupplier(
+  sender: Awaited<ReturnType<typeof readVerifiedMessageSender>>,
+  named: string | null,
+  content: GmailMessageContent,
+): Result<BillSupplier, string> {
+  if (sender.kind === "supplier")
+    return {
+      ok: true,
+      value: { kind: "linked", supplierId: sender.endpoint.target.supplierId },
+    };
+  const senderAddress =
+    content.headers.from === null ? null : extractMailbox(content.headers.from);
+  if (sender.kind === "unreadable" || senderAddress === null)
+    return refused(
+      "The sender of this message cannot be checked now, so the books take no bill from it. Nothing changed.",
+    );
+  if (named === null)
+    return refused(
+      `${UNLINKED} Name the supplier that the bill names (its T-number or its name) to put the bill in the books for a person to check. If the bill names no supplier of the shop, nothing changes; a person can link the sender to a supplier in the Inbox.`,
+    );
+  return { ok: true, value: { kind: "named", named, senderAddress } };
+}
+
+function stagedText(outcome: BooksInboxBillOutcome, named: boolean): string {
   switch (outcome.kind) {
     case "staged":
-      return `The bill waits on the Books page as a row for a person to check and confirm (row ${outcome.draftId}).${outcome.read ? " Sous Chef reads the image once and fills the row." : " A person fills it in."} Nothing is posted yet.`;
+      return `The bill waits on the Books page as a row for a person to check and confirm (row ${outcome.draftId}).${named ? " The sender is not linked to the supplier, so the person checks the supplier first." : ""}${outcome.read ? " Sous Chef reads the image once and fills the row." : " A person fills it in."} Nothing is posted yet.`;
     case "waiting":
       return `This bill waits on the Books page already (row ${outcome.draftId}). Nothing changed.`;
     case "in_books":
@@ -146,7 +194,7 @@ function tooLarge(fileName: string): string {
   return `${fileName} is larger than 10 MB, and the books keep a bill of at most 10 MB. Nothing changed. A person can add a smaller copy on the Books page.`;
 }
 
-function refused(text: string): BillStage {
+function refused(text: string): Readonly<{ ok: false; error: string }> {
   return { ok: false, error: text };
 }
 

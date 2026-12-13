@@ -860,9 +860,12 @@ async function readEmailAttachment(
 }
 
 /** The message and the attachment that a tool call names, or null. */
-function readAttachmentIds(
-  inputJson: string,
-): Readonly<{ messageId: string; attachmentId: string }> | null {
+function readAttachmentIds(inputJson: string): Readonly<{
+  messageId: string;
+  attachmentId: string;
+  /** The supplier that a bill names, when the tool has one. */
+  supplier: string | null;
+}> | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(inputJson);
@@ -870,9 +873,15 @@ function readAttachmentIds(
     return null;
   }
   if (!isRecord(parsed)) return null;
-  const { messageId, attachmentId } = parsed;
-  return typeof messageId === "string" && typeof attachmentId === "string"
-    ? { messageId, attachmentId }
+  const { messageId, attachmentId, supplier } = parsed;
+  if (typeof messageId !== "string" || typeof attachmentId !== "string")
+    return null;
+  if (supplier === undefined || supplier === null)
+    return { messageId, attachmentId, supplier: null };
+  return typeof supplier === "string" &&
+    supplier.trim() !== "" &&
+    supplier.length <= 200
+    ? { messageId, attachmentId, supplier: supplier.trim() }
     : null;
 }
 

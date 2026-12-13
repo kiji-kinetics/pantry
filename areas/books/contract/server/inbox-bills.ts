@@ -1,9 +1,10 @@
 // A supplier's bill that arrives by email (Plan 110 phase 3, 電子取引): the
 // mailbox agent of the Inbox reads a mail from a sender that the Inbox binds
-// to a supplier, and stages each bill or invoice of the mail in the books as
-// a row that waits for a person. The Inbox reaches Books only through this
-// port, which the Worker wires; the books keep the file as the row's
-// document, as the law asks for a bill sent as data.
+// to a supplier, or that names a known supplier, and stages each bill or
+// invoice of the mail in the books as a row that waits for a person. The
+// Inbox reaches Books only through this port, which the Worker wires; the
+// books keep the file as the row's document, as the law asks for a bill sent
+// as data.
 import type { RequestAuthority } from "@kiji-kinetics/contracts";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -28,13 +29,23 @@ type BooksInboxBillPlace = Readonly<{
   attachmentId: string;
 }>;
 
+/**
+ * The supplier of a bill: the one that the Inbox binds the sender of the
+ * mail to, or, for a sender with no link, the one that the bill names (its
+ * T-number or its name, as the mailbox agent read it), which Books finds in
+ * the Supplier Directory. The row of a named supplier says that the sender
+ * is not linked to it, and a person checks the supplier before the confirm.
+ */
+type BooksInboxBillSupplier =
+  | Readonly<{ kind: "linked"; supplierId: string }>
+  | Readonly<{ kind: "named"; named: string; senderAddress: string }>;
+
 /** A bill of the Inbox as the mailbox agent stages it. */
 export type BooksInboxBillStage = Readonly<{
   env: Env;
   db: OrganisationDatabase;
   organisationId: OrganisationId;
-  /** The supplier that the Inbox binds the sender of the mail to. */
-  supplierId: string;
+  supplier: BooksInboxBillSupplier;
   place: BooksInboxBillPlace;
   /** When the mail arrived: the date of the row, on the clock of the books. */
   receivedAt: number;
@@ -60,7 +71,9 @@ export type BooksInboxBillsPort = Readonly<{
    * Stages one bill as a row that waits, on account with the supplier. The
    * place of the file is the source of the row, so a second delivery or a
    * second turn adds no row: it answers the row, or that a person already
-   * confirmed it or set it aside. The error is the code of the refusal.
+   * confirmed it or set it aside. The error is the code of the refusal:
+   * `books_supplier_not_found` when no one supplier of the Supplier
+   * Directory has the named T-number or name.
    */
   stage: (
     input: BooksInboxBillStage,

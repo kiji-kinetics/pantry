@@ -490,7 +490,11 @@ export function Workbook(
         keep,
       );
   };
-  const decide = (row: WaitingRow, kind: "confirm" | "dismiss") => {
+  const decide = (
+    row: WaitingRow,
+    kind: "confirm" | "dismiss",
+    supplierChecked = false,
+  ) => {
     const { draftId, version } = row.draft;
     const keep = (current: Typed): Typed => ({
       ...current,
@@ -525,7 +529,12 @@ export function Workbook(
       {
         kind: "confirm",
         draftId,
-        request: { version, ...ready, ...(lots === undefined ? {} : { lots }) },
+        request: {
+          version,
+          ...ready,
+          ...(lots === undefined ? {} : { lots }),
+          ...(supplierChecked ? { supplierChecked } : {}),
+        },
       },
       changeTarget(row.current),
       messages.journal.confirmed,
@@ -893,7 +902,7 @@ export function Workbook(
               (current) => current,
             );
           }}
-          confirmWaiting={(row) => decide(row, "confirm")}
+          confirmWaiting={(row, checked) => decide(row, "confirm", checked)}
           dismissWaiting={(row) => decide(row, "dismiss")}
           showDocument={(documentId, draftId) =>
             setBand({ kind: "document", documentId, draftId })

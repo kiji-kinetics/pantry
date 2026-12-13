@@ -29,7 +29,9 @@ particular to this area.
 
 - A supplier's bill reaches the books only through the port `booksInboxBills` of the
   Books contract (`mail-inbox/supplier-bills.ts`, the mailbox tool
-  `stage_supplier_bill`). The Inbox keeps no copy of the file.
+  `stage_supplier_bill`). The Inbox keeps no copy of the file. A sender with no link gives
+  a bill only of a supplier that the bill names; the row says that the sender is not
+  linked, and a person checks the supplier.
 - The mail calls of Gmail come from the Gmail adapter of this area, `server/mail/`
   (`GMAIL_MAILBOX`). The provider catalogue of Integrations holds only the connection
   part of Gmail: the OAuth start, the connection and the cleanup.

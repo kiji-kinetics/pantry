@@ -287,8 +287,18 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   a second turn adds no row: the answer is that the row waits, or that the bill is in
   the books, or that a person set it aside. The same file in another mail is the same
   document, and it adds no row either. A file over 10 MB, or one that is not a PDF or a
-  JPEG, PNG or WebP image, stays out, and the agent hears why. A sender with no link
-  stages nothing; the agent hears that a person can link the sender. A photo gets the
+  JPEG, PNG or WebP image, stays out, and the agent hears why. For a sender with no
+  link, the agent gives the supplier that the bill names (its T-number or its name),
+  and Books finds the one supplier of the Supplier Directory with that T-number, else
+  that name (full-width forms, case and spaces do not count). The row is that
+  supplier's, and its reason starts with "The sender <address> is not linked to the
+  supplier." (`unlinkedSenderReason` of `contract/ui/books-view.ts`); the read keeps
+  this clause, and the page shows it in English or Japanese. The confirm of such a row
+  needs the person's check of the supplier (a box on the row, `supplierChecked` of the
+  confirm); without it, the answer is `books_supplier_unchecked` (409) and nothing
+  posts. A bill that names no known supplier, or a name that two suppliers share,
+  stages nothing, and the agent hears that a person can add the bill or link the
+  sender. A photo gets the
   one-time read when the Organisation's model route has a review in
   `GMAIL_MODEL_REVIEWS`, as the mailbox agent of the mailbox; else the row waits with
   no read. A PDF always waits for a person: the read of PDF pages waits for Pi. A

@@ -25,7 +25,10 @@ import type {
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type { Env } from "@kiji-kinetics/kernel/env";
 
-import { booksBillSubAccount } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import {
+  booksBillSubAccount,
+  readUnlinkedSender,
+} from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   readBillSupplier,
   supplierOfBill,
@@ -370,7 +373,9 @@ export async function stageMessageDraft(
  * that changed since the page showed it (`decision_stale`). A supplier's
  * bill gets the invoice state of each purchase line on its date, and then
  * writes the invoice cost of the lots that the person named; a repeat of
- * the same confirm finishes the lots of a confirm that stopped there.
+ * the same confirm finishes the lots of a confirm that stopped there. A bill
+ * from a mail sender that is not linked to its supplier needs the person's
+ * check of the supplier (`books_supplier_unchecked`).
  */
 export async function confirmBooksDraft(
   scope: BooksScope,
@@ -384,8 +389,20 @@ export async function confirmBooksDraft(
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
   const { ledger, booksId } = bound.value;
-  const { lots, ...request } = input.request;
+  const { lots, supplierChecked, ...request } = input.request;
   const actor = personActor(input.userId);
+  const draft = await ledger.readDraft(booksId, input.draftId);
+  if (!draft.ok) return fromLedger(draft);
+  // A bill from a mail sender with no link to its supplier posts only after
+  // the person checked the supplier.
+  if (
+    readUnlinkedSender(draft.value.reason) !== null &&
+    supplierChecked !== true
+  )
+    return {
+      ok: false,
+      error: { code: "books_supplier_unchecked", status: 409 },
+    };
   if (booksBillSubAccount(request.lines) === null) {
     if (lots !== undefined)
       return {
@@ -413,11 +430,7 @@ export async function confirmBooksDraft(
         })
       : confirmed;
   }
-  const [draft, state] = await Promise.all([
-    ledger.readDraft(booksId, input.draftId),
-    setUpState(ledger, booksId),
-  ]);
-  if (!draft.ok) return fromLedger(draft);
+  const state = await setUpState(ledger, booksId);
   if (!state.ok) return state;
   const lines = await billLinesWithInvoiceStates(ledger, booksId, state.value, {
     bookDate: request.bookDate,

@@ -1,17 +1,24 @@
 // Plan 110 phase 3, the rest: supplier bills from the Inbox (電子取引), the
 // read of a bill photo, Pay on the Accounts sheet, and the ¥100M limit of
-// 経過措置. A mail sender that an admin linked to a supplier in the Inbox
-// sends a bill as a PDF and one as an image; a sender with no link sends a
-// PDF. The mailbox agent's real turn stages each bill of the linked sender as
-// a row that waits, with the file as its document, and nothing for the other
-// sender. Sous Chef reads the image once and fills its row; the PDF waits for
-// a person. A person confirms both: the image bill writes the lot cost that
-// Kitchen reads, and the PDF bill crosses the yearly limit of 経過措置 of the
-// supplier, so one line splits. Pay from a bank account with a transfer fee
-// clears both bills, and the bank line of that payment matches the entry and
-// posts nothing. Fake Gmail and a fake model provider only answer calls.
+// 経過措置 (proof item 3 of the plan). A mail sender that an admin linked to
+// a supplier in the Inbox sends a bill as a PDF and one as an image. A sender
+// with no link sends a scanned bill with no text that names a known supplier
+// (with no T-number); another sender with no link names no supplier of the
+// shop. The mailbox agent's real turn stages each bill of the linked sender
+// and the scan as rows that wait, with the file as the document, and nothing
+// for the last sender. Sous Chef reads the two images once and fills their
+// rows; the PDF waits for a person. The scan's row says that its sender is not
+// linked to the supplier, and its confirm needs the person's check of the
+// supplier; it posts with 経過措置 at the credit rate of its date. The image
+// bill writes the lot cost that Kitchen reads, and the PDF bill crosses the
+// yearly limit of 経過措置 of the dairy, so one line splits. Pay from a bank
+// account with a transfer fee clears the dairy's bills, and the bank line of
+// that payment matches the entry and posts nothing. After a run of the
+// attachment collection (FND-05) past its grace period, each bill file still
+// reads with the same SHA-256. Fake Gmail and a fake model provider only
+// answer calls.
 import { http, type HttpResponseResolver } from "msw";
-import { runInDurableObject } from "cloudflare:test";
+import { env, runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
 import { encodeBase64, isRecord, sha256Hex } from "@kiji-kinetics/std";
 import {
@@ -25,9 +32,20 @@ import {
   parseBooksStatementUploadResult,
 } from "@kiji-kinetics/area-books-contract/ui/statements";
 import { exports } from "cloudflare:workers";
+import {
+  ATTACHMENT_COLLECTION_GRACE_MS,
+  collectOrganisationAttachments,
+} from "@kiji-kinetics/conversation/messages/attachment-collection";
 
 import { writeArtifact } from "./bake-support";
-import { books, documentFile, entryId, month, photo } from "./books-support";
+import {
+  books,
+  documentFile,
+  entryId,
+  month,
+  photo,
+  view,
+} from "./books-support";
 import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
 import { fetchCosts, readPortalCosts } from "./costs-support";
 import {
@@ -48,6 +66,7 @@ import { network } from "./network";
 import { providerClient } from "./pi-sdk-effect-support";
 import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
+import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 
 const MERCHANT_ID = "merchant_books_purchases";
 const SUPPLIER = "hinata-dairy";
@@ -56,9 +75,27 @@ const SUB = `supplier-${SUPPLIER}`;
 const ADDRESS = "orders@shop.test";
 const SENDER = "billing@hinata-dairy.test";
 const STRANGER = "accounts@unknown-mill.test";
+/** A supplier with no T-number whose sender nobody linked. */
+const MILL = "kobayashi-mill";
+const MILL_NAME = "Kobayashi Mill";
+const MILL_SENDER = "office@kobayashi-mill.test";
 /** The earlier purchases of the year from the dairy: ¥10,000 under the limit. */
 const EARLIER = 99_990_000;
 const READ_INSTRUCTIONS = "You read one photo of a receipt";
+
+/**
+ * A bill that a scanner wrote as a JPEG: a frame of an A4 page at 300 dpi and
+ * no text layer.
+ */
+function scan(salt: number): Uint8Array {
+  return new Uint8Array([
+    ...[0xff, 0xd8],
+    ...[0xff, 0xfe, 0x00, 0x03, salt],
+    ...[0xff, 0xc0, 0x00, 0x11, 0x08, 0x0d, 0xb4, 0x09, 0xb0, 0x03],
+    ...[0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01],
+    ...[0xff, 0xd9],
+  ]);
+}
 
 /** A PDF of a bill, as the supplier's software writes it. */
 function pdf(text: string): Uint8Array {
@@ -68,7 +105,7 @@ function pdf(text: string): Uint8Array {
 }
 
 it(
-  "stages supplier bills from the Inbox as rows that a person confirms, reads a bill photo, pays the bills from the Accounts sheet, matches the bank line, and splits a line over the ¥100M limit of 経過措置",
+  "stages supplier bills from the Inbox as rows that a person confirms, also a scanned bill that names a known supplier from an unknown sender, reads the images, pays the bills from the Accounts sheet, matches the bank line, splits a line over the ¥100M limit of 経過措置, and keeps each file through the attachment collection",
   { timeout: 480_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -129,6 +166,25 @@ it(
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
     const costs = await readPortalCosts(owner, fixture.paths.organisation);
     const ingredient = costs.items.find((item) => item.id === lotId.itemId)!;
+    // The mill sells another ingredient of the shop.
+    const flour = costs.items.find(
+      (item) => item.category === "ingredient" && item.id !== lotId.itemId,
+    )!;
+    const mill = await commercePost(fixture, "commerce/suppliers", {
+      supplierId: MILL,
+      displayName: MILL_NAME,
+      legalName: `${MILL_NAME} KK`,
+      countryCode: "JP",
+      contactName: null,
+      email: null,
+      phone: null,
+      leadTimeDays: 3,
+      minimumOrderQuantity: null,
+      minimumOrderUnit: null,
+      purchasingNotes: null,
+      inventoryItemIds: [flour.id],
+    });
+    expect(mill.status, JSON.stringify(mill.body)).toBe(200);
     const terms = await fetchCosts(owner, fixture.paths.organisation, "POST", {
       merchantRevision: costs.merchantRevision,
       requestedAt: new Date().toISOString(),
@@ -235,8 +291,9 @@ it(
     });
     expect(linked, JSON.stringify(linked)).toMatchObject({ status: 200 });
 
-    // 4. The mail: the dairy's two bills (a PDF at 10%, a photo at 8%) and
-    //    the other sender's PDF.
+    // 4. The mail: the dairy's two bills (a PDF at 10%, a photo at 8%), the
+    //    mill's scan from a sender with no link, and the other sender's PDF,
+    //    which names no supplier of the shop.
     const files = {
       pdf: {
         attachmentId: "att_dairy_pdf",
@@ -250,6 +307,12 @@ it(
         mimeType: "image/png",
         bytes: photo(2_480, 3_508, 41),
       },
+      scan: {
+        attachmentId: "att_mill_scan",
+        filename: "scan-0412.jpg",
+        mimeType: "image/jpeg",
+        bytes: scan(7),
+      },
       stranger: {
         attachmentId: "att_stranger_pdf",
         filename: "invoice.pdf",
@@ -257,6 +320,18 @@ it(
         bytes: pdf("Unknown Mill invoice 88, flour 22,000 yen"),
       },
     };
+    // The agent reads the supplier that each mail of a sender with no link
+    // names.
+    agent.names("mill_message", MILL_NAME);
+    agent.names("stranger_message", "Unknown Mill");
+    agent.readAnswer(files.scan.bytes, {
+      bookDate: today,
+      counterparty: "小林製粉",
+      registrationNumber: null,
+      lines: [{ ratePercent: 8, amount: 32_400, tax: 2_400 }],
+      total: 32_400,
+      accountCode: "purchases",
+    });
     agent.readAnswer(files.photo.bytes, {
       bookDate: today,
       counterparty: "ひなた乳業",
@@ -275,15 +350,24 @@ it(
     gmail.arrive("dairy_message", "dairy_thread", {
       attachments: [files.pdf, files.photo],
     });
+    gmail.arrive("mill_message", "mill_thread", {
+      sender: `小林製粉 <${MILL_SENDER}>`,
+      attachments: [files.scan],
+    });
     gmail.arrive("stranger_message", "stranger_thread", {
       sender: `Unknown Mill <${STRANGER}>`,
       attachments: [files.stranger],
     });
-    expect(await deliver()).toMatchObject({ kind: "evaluated", admitted: 2 });
-    await turnsOf(connector, agent, ["dairy_thread", "stranger_thread"]);
+    expect(await deliver()).toMatchObject({ kind: "evaluated", admitted: 3 });
+    await turnsOf(connector, agent, [
+      "dairy_thread",
+      "mill_thread",
+      "stranger_thread",
+    ]);
 
-    // 5. One row waits for each bill of the linked sender, and none for the
-    //    other sender: the agent heard why.
+    // 5. One row waits for each bill of the linked sender and for the scan
+    //    that names the mill, and none for the other sender: the agent heard
+    //    why.
     const inboxRows = async (): Promise<LedgerDraft[]> =>
       (await month(fixture, owner, thisMonth)).drafts.filter(
         (draft) => draft.source.kind === "inbox_bill",
@@ -293,10 +377,16 @@ it(
       const documentId = (await documentsByFile(fixture, rows)).get(fileName);
       return rows.find((draft) => draft.documentIds[0] === documentId);
     };
-    expect(await inboxRows()).toHaveLength(2);
+    expect(await inboxRows()).toHaveLength(3);
     const staged = agent.stageResults();
     expect(staged.get("att_stranger_pdf")).toContain(
       "not linked to a supplier",
+    );
+    expect(staged.get("att_stranger_pdf")).toContain(
+      'No one supplier of the Supplier Directory has the T-number or the name "Unknown Mill"',
+    );
+    expect(staged.get("att_mill_scan")).toContain(
+      "The sender is not linked to the supplier, so the person checks the supplier first.",
     );
     expect(staged.get("att_dairy_pdf")).toContain("waits on the Books page");
     // The agent staged the PDF twice in its turn: the second call adds nothing.
@@ -309,7 +399,8 @@ it(
       string,
       Readonly<{ sha256: string; equal: boolean }>
     > = {};
-    for (const file of [files.pdf, files.photo]) {
+    const billFiles = [files.pdf, files.photo, files.scan];
+    for (const file of billFiles) {
       const documentId = documents.get(file.filename);
       if (documentId === undefined) throw new Error(`No ${file.filename}`);
       const response = await documentFile(fixture, owner, documentId);
@@ -321,13 +412,14 @@ it(
     }
     expect(Object.values(stored).every((each) => each.equal)).toBe(true);
 
-    // 7. Sous Chef read the photo once and filled its row; the row waits.
-    //    The PDF waits for a person with its lines empty.
-    await expect
-      .poll(async () => (await rowOf(files.photo.filename))?.version, {
-        timeout: 60_000,
-      })
-      .toBe(2);
+    // 7. Sous Chef read the photo and the scan once each and filled their
+    //    rows; the rows wait. The PDF waits for a person with its lines empty.
+    for (const file of [files.photo, files.scan])
+      await expect
+        .poll(async () => (await rowOf(file.filename))?.version, {
+          timeout: 60_000,
+        })
+        .toBe(2);
     const photoRow = (await rowOf(files.photo.filename))!;
     const pdfRow = (await rowOf(files.pdf.filename))!;
     expect(photoRow).toMatchObject({
@@ -362,7 +454,29 @@ it(
         },
       ],
     });
-    expect(agent.reads).toBe(1);
+    expect(agent.reads).toBe(2);
+    // The scan's row is the mill's, and says that its sender is not linked.
+    const scanRow = (await rowOf(files.scan.filename))!;
+    expect(scanRow).toMatchObject({
+      state: "waiting",
+      counterparty: MILL_NAME,
+      registrationNumber: null,
+      reason: `The sender ${MILL_SENDER} is not linked to the supplier. Sous Chef read the receipt.`,
+      lines: [
+        {
+          side: "debit",
+          accountCode: "purchases",
+          amount: 32_400,
+          taxCategory: "purchase_8_reduced",
+        },
+        {
+          side: "credit",
+          accountCode: "accounts_payable",
+          subAccountCode: `supplier-${MILL}`,
+          amount: 32_400,
+        },
+      ],
+    });
 
     // 8. A second delivery of the same mail adds no row.
     gmail.arrive("dairy_message", "dairy_thread", {
@@ -373,7 +487,7 @@ it(
     expect(agent.finished.filter((each) => each === "dairy_thread")).toEqual([
       "dairy_thread",
     ]);
-    expect(await inboxRows()).toHaveLength(2);
+    expect(await inboxRows()).toHaveLength(3);
 
     // 9. A person confirms the photo bill with the read's lines; it pays for
     //    the lot, whose cost Kitchen then reads. Under ¥10,000 with no
@@ -465,6 +579,82 @@ it(
       ["accounts_payable", SUB, "credit", 33_000, "outside_scope", null],
     ]);
     expect(pdfEntry.documentIds).toEqual(pdfRow.documentIds);
+
+    // 10b. The scan of the mill: a confirm with no check of the supplier
+    //      posts nothing; with the check, it posts with 経過措置 (no
+    //      T-number), at the credit rate of the bill's date.
+    const scanConfirm = {
+      version: scanRow.version,
+      bookDate: today,
+      memo: "Flour",
+      lines: [
+        {
+          accountCode: "purchases",
+          side: "debit",
+          amount: 32_400,
+          taxCategory: "purchase_8_reduced",
+        },
+        {
+          accountCode: "accounts_payable",
+          subAccountCode: `supplier-${MILL}`,
+          side: "credit",
+          amount: 32_400,
+        },
+      ],
+    };
+    const unchecked = await books(
+      fixture,
+      owner,
+      "POST",
+      `/drafts/${scanRow.draftId}/confirm`,
+      scanConfirm,
+    );
+    expect(unchecked).toMatchObject({
+      status: 409,
+      body: { ok: false, error: "books_supplier_unchecked" },
+    });
+    expect((await rowOf(files.scan.filename))?.state).toBe("waiting");
+    const scanConfirmed = await books(
+      fixture,
+      owner,
+      "POST",
+      `/drafts/${scanRow.draftId}/confirm`,
+      { ...scanConfirm, supplierChecked: true },
+    );
+    expect(scanConfirmed.status, JSON.stringify(scanConfirmed.body)).toBe(200);
+    const scanEntry = await entryIn(
+      fixture,
+      thisMonth,
+      draftEntryId(scanConfirmed.body),
+    );
+    expect(lineFacts(scanEntry)).toEqual([
+      [
+        "purchases",
+        null,
+        "debit",
+        32_400,
+        "purchase_8_reduced",
+        "transitional",
+      ],
+      [
+        "accounts_payable",
+        `supplier-${MILL}`,
+        "credit",
+        32_400,
+        "outside_scope",
+        null,
+      ],
+    ]);
+    expect(scanEntry.documentIds).toEqual(scanRow.documentIds);
+    // The credit of 経過措置 on the bill's date: 70% from 1 October 2026 to
+    // 30 September 2028.
+    const booksView = await view(fixture, owner);
+    if (booksView.state !== "set_up")
+      throw new Error("The books are not set up");
+    const transitionalRate = booksView.invoiceStates
+      .find((state) => state.code === "transitional")
+      ?.creditSteps.find((step) => step.until >= today)?.creditPercent;
+    expect(transitionalRate).toBe(70);
     // A delivery after the confirm answers that the bill is in the books.
     gmail.arrive("dairy_again", "dairy_thread_again", {
       attachments: [files.pdf],
@@ -560,6 +750,43 @@ it(
       .length;
     expect(entriesAfter).toBe(entriesBefore);
 
+    // 14. The attachment collection of FND-05 runs past its grace period: it
+    //     deletes an object of the Organisation that no Case names, and each
+    //     bill file of the books still reads with the same SHA-256.
+    const orphanKey = `attachments/${fixture.organisationId}/slack/${"c".repeat(64)}`;
+    await env.ARCHIVE.put(orphanKey, "unreferenced");
+    const collection = await collectOrganisationAttachments({
+      scope: await requireOrganisationExecutionScope(
+        env,
+        fixture.organisationId,
+      ),
+      archive: env.ARCHIVE,
+      namespaces: env,
+      now: Date.now() + ATTACHMENT_COLLECTION_GRACE_MS + 1_000,
+    });
+    expect(collection).toMatchObject({
+      kind: "collected",
+      receipt: { deleted: expect.arrayContaining([orphanKey]) },
+    });
+    expect(await env.ARCHIVE.get(orphanKey)).toBeNull();
+    const afterCollection: Record<string, string> = {};
+    for (const file of billFiles) {
+      const response = await documentFile(
+        fixture,
+        owner,
+        documents.get(file.filename)!,
+      );
+      expect(response.status).toBe(200);
+      afterCollection[file.filename] = await sha256Hex(
+        new Uint8Array(await response.arrayBuffer()),
+      );
+    }
+    expect(afterCollection).toEqual(
+      Object.fromEntries(
+        Object.entries(stored).map(([name, each]) => [name, each.sha256]),
+      ),
+    );
+
     await writeArtifact("plan-110/purchases.json", {
       substituted: ["Gmail", "the model provider (OpenRouter)"],
       real: [
@@ -568,20 +795,34 @@ it(
         "the one-time read of the bill photo",
         "the ledger engine",
         "Commerce and Kitchen lots",
+        "the attachment collection pass of FND-05",
       ],
       inbox: {
         rowsOfLinkedSender: 2,
+        rowsOfUnlinkedSenderOfKnownSupplier: 1,
         rowsOfOtherSender: 0,
+        unlinkedSender: {
+          agent: staged.get("att_mill_scan"),
+          reason: scanRow.reason,
+          confirmWithoutCheck: (unchecked.body as Record<string, unknown>)
+            .error,
+        },
         otherSender: staged.get("att_stranger_pdf"),
         repeatInTurn,
         afterConfirm: agent.stageResults().get("att_dairy_pdf"),
         storedFiles: stored,
         attachmentReads: gmail.attachmentReads.length,
       },
-      photoRead: { reads: agent.reads, lines: photoRow.lines },
+      imageReads: {
+        reads: agent.reads,
+        photo: photoRow.lines,
+        scan: scanRow.lines,
+      },
       confirmed: {
         photo: lineFacts(photoEntry),
         pdf: lineFacts(pdfEntry),
+        scanWithNoTNumber: lineFacts(scanEntry),
+        transitionalCreditPercentOnBillDate: transitionalRate,
       },
       limit: {
         periodStart,
@@ -603,6 +844,15 @@ it(
         matchedEntry: bankLine.entries[0]?.entryId === payment.entryId,
         newEntries: entriesAfter - entriesBefore,
       },
+      attachmentCollection: {
+        outcome: collection.kind,
+        orphanDeleted: true,
+        billFilesAfter: afterCollection,
+      },
+      elsewhere: {
+        payoutWithRefundAndFee: "books-payouts.test.ts",
+        stockOfTwoMonths: "books-month-stock.test.ts",
+      },
     });
   },
 );
@@ -610,7 +860,8 @@ it(
 /**
  * The mailbox agent and the reader of a photo, with fixed scripts. A mailbox
  * turn reads its Case, stages each PDF or image attachment of each message
- * (the first PDF twice, to show that a repeat adds nothing), and chooses no
+ * (the first file twice, to show that a repeat adds nothing), with the
+ * supplier that the mail names when the journey gives one, and chooses no
  * reply. A read answers the fields of its photo.
  */
 class BillAgent {
@@ -621,6 +872,12 @@ class BillAgent {
   readonly repeats = new Map<string, string>();
   private readonly answers = new Map<string, string>();
   private readonly results = new Map<string, string>();
+  /** The supplier that the mail of each message names, if any. */
+  private readonly suppliers = new Map<string, string>();
+
+  names(messageId: string, supplier: string): void {
+    this.suppliers.set(messageId, supplier);
+  }
 
   readAnswer(bytes: Uint8Array, answer: unknown): void {
     this.answers.set(encodeBase64(bytes), JSON.stringify(answer));
@@ -657,7 +914,14 @@ class BillAgent {
           ...section.matchAll(/\(([a-z/]+), [0-9]+ bytes, id: ([a-z_]+)\)/gu),
         ]
           .filter((file) => /pdf|image/u.test(file[1]!))
-          .map((file) => ({ messageId: match[1]!, attachmentId: file[2]! }));
+          .map((file) => {
+            const supplier = this.suppliers.get(match[1]!);
+            return {
+              messageId: match[1]!,
+              attachmentId: file[2]!,
+              ...(supplier === undefined ? {} : { supplier }),
+            };
+          });
       },
     );
     // The first PDF is staged twice.

@@ -303,6 +303,13 @@
 /* A row that waits for a person (a receipt that somebody added): a warm tint,
    its tag, and its bar of decisions. */
 .books-grid td.books-cell.is-waiting,
+.books-supplier-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+
 .books-draft.is-waiting {
   background: color-mix(
     in oklch,

@@ -153,8 +153,8 @@ The owner's decisions of 10 December 2026:
   3: the books keep a bill that a supplier sent, as the law needs (電子帳簿保存法,
   電子取引). The mailbox agent reads an attachment live from Gmail and refuses a PDF as
   "not textual" (`areas/inbox/server/actors/email-harness-tools.ts`); its tool
-  `stage_supplier_bill` gives a bill of a linked supplier to the books, which keep the
-  file in the engine's bucket.
+  `stage_supplier_bill` gives a bill of a linked supplier, or of a known supplier that
+  the bill names, to the books, which keep the file in the engine's bucket.
 - Attachments in R2 `ARCHIVE` have the sources Slack and Portal only, with the retention
   class `session`. The daily collection deletes each object that nothing reaches and that
   is older than one day (FND-05).
@@ -1294,7 +1294,7 @@ Each phase ships alone and is useful alone.
      `inbox_bill` with the SHA-256 of the mailbox, the message and the attachment, so a
      second delivery or turn adds no row, and the same file in another mail is the same
      document and adds no row either. A file over 10 MB, or one that is not a PDF or an
-     image, stays out with the reason; a sender with no link stages nothing. The
+     image, stays out with the reason. The
      mailbox's content reaches the books only when the label of the mailbox lets the
      owner and the admins read it. A bill never posts by itself. The stage runs inside
      the turn that the mailbox already runs: no cron, alarm, poll or queue.
@@ -1318,8 +1318,21 @@ Each phase ships alone and is useful alone.
      the books count up to the row of the rule table for the tax period (¥1B from
      October 2024, ¥100M from October 2026); the part of a bill over it is 控除不可, and a
      line that crosses it splits.
+   - **A known supplier from an unknown sender** (14 December 2026, the second commit
+     of the branch). For a sender with no link, the agent gives the supplier that the
+     bill names (its T-number or its name; the agent sees no supplier id), and Books
+     finds the one supplier of the Supplier Directory with that T-number, else that
+     name (full-width forms, case and spaces do not count). The bill waits as a row of
+     that supplier whose reason starts "The sender <address> is not linked to the
+     supplier." (the page shows it in English or Japanese, and the read of a photo keeps
+     it). The confirm of such a row needs the person's check of the supplier (a box on
+     the row, `supplierChecked`); without it, Books answers `books_supplier_unchecked`
+     and posts nothing. A bill that names no known supplier, or a name that two
+     suppliers share, stages nothing, and the agent hears why. A sender whose
+     verification cannot be read stages nothing.
    - The journey is `workers/platform/tests/e2e/books-purchases.test.ts`
-     (`output/plan-110/purchases.json`).
+     (`output/plan-110/purchases.json`). It holds proof item 3 except the payouts and
+     the stock, which have their own journeys.
    - An open Costs page does not settle after a lot cost from a bill: the Costs room of
      Kitchen (Plan 111) has presence and its shared draft, but no `changed` frame for a
      saved cost, so the page shows the cost at its next read. This plan builds no such
@@ -1327,12 +1340,7 @@ Each phase ships alone and is useful alone.
 
    Left of phase 3: KOMOJU and GMO payouts; the read of a PDF bill (it waits for a file
    part in Pi or a renderer of PDF pages); the settle of an open Costs page after a lot
-   cost from a bill (it needs a `changed` frame of Kitchen's Costs room). Proof item 3
-   also asks for a bill of a known supplier from an unknown sender, a scanned bill with
-   no text, the file after a run of the attachment collection, a payout with a refund
-   and a fee, and the stock of two months: the payouts and the stock have their own
-   journeys (`books-payouts.test.ts`, `books-month-stock.test.ts`), and the others are
-   not built into `books-purchases.test.ts`.
+   cost from a bill (it needs a `changed` frame of Kitchen's Costs room).
 
 4. **The accountant pack.** The CSV module with the plain journal, the pack with its waste
    list, the archive download by month, the delete rule of ORG-01, `books_month_export`.
@@ -1570,9 +1578,16 @@ Each journey is in `workers/platform/tests/e2e/` and writes its artifact to
    supplier with no T-number and a scanned bill with no text. Assert that each one waits
    for a person, also one that names a known supplier from an unknown sender. After the
    confirmation, assert the stored bytes (SHA-256), the purchase entries, their tax
-   categories and invoice states, the lot cost, the file after a run of the attachment
-   collection, a payout with a refund and a fee, and the stock entries of two months of one
-   business year.
+   categories and invoice states, the lot cost, and the file after a run of the attachment
+   collection. The payout with a refund and a fee is proven in `books-payouts.test.ts`, and
+   the stock entries of two months of one business year in `books-month-stock.test.ts`.
+   Built (14 December 2026): the dairy (no T-number, linked sender) sends a PDF at 10% and
+   a photo at 8%; a sender with no link sends a scanned JPEG with no text that names the
+   mill, a known supplier with no T-number; a third sender names no supplier of the shop.
+   The read fills the two images, the scan's row names its unlinked sender, its confirm
+   needs the check of the supplier, and it posts with 経過措置 at 70% (the step of its
+   date). After the attachment collection runs past its grace period and deletes an
+   unreachable object, each bill file reads with the same SHA-256.
 4. `books-month-pack.test.ts`: a closed month with a refund on a later day. Assert that the
    journal CSV has one row for each line, that an entry of five lines keeps its five rows
    under one entry, and that its totals equal the trial balance; a memo that starts with

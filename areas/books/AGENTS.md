@@ -48,7 +48,9 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   the open items, and **Pay** (`payBills`, `POST …/books/bills/pay`), whose 買掛金 line
   clears each bill. `server/inbox-bills.ts` stages a supplier's bill from the Inbox
   (電子取引) as a row that waits: the Inbox reaches it only through the port
-  `booksInboxBills` of `contract/server/inbox-bills.ts`, which the Worker wires.
+  `booksInboxBills` of `contract/server/inbox-bills.ts`, which the Worker wires. A
+  bill of a supplier that the mail names from a sender with no link has the reason
+  `unlinkedSenderReason`; its confirm needs `supplierChecked`.
   `server/invoice-state.ts` is the one rule of the invoice state of a purchase, with
   the dates of the pack, and the yearly limit of 経過措置 for one seller
   (`withTransitionLimit`, the row of the rule table).

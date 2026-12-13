@@ -101,6 +101,13 @@ const STAGE_SUPPLIER_BILL_PARAMETERS = {
       description:
         "The attachment id of the bill or the invoice, from read_email_case.",
     },
+    supplier: textLimit({
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      description:
+        "The supplier that the bill names: its T-number (T and 13 digits) or its name as the bill or the mail prints it. Give it when the sender is not linked to a supplier.",
+    }),
   },
   additionalProperties: false,
   required: ["messageId", "attachmentId"],
@@ -110,7 +117,7 @@ export const mailboxSupplierBillStage = defineMailboxAgentTool({
   ...hostTool(MAILBOX_AGENT_HOST),
   name: "stage_supplier_bill",
   description:
-    "Put one bill or invoice that a supplier sent as a PDF or an image attachment into the shop's books, as a row that waits for a person to check and confirm on the Books page. Use it only for a bill or an invoice of the shop's purchases, one call for each such file. It works only for a sender that a person linked to a supplier in the Inbox. A second call for the same file adds nothing.",
+    "Put one bill or invoice that a supplier sent as a PDF or an image attachment into the shop's books, as a row that waits for a person to check and confirm on the Books page. Use it only for a bill or an invoice of the shop's purchases, one call for each such file. For a sender that a person linked to a supplier in the Inbox, the row is on account with that supplier. For a sender with no link, give the supplier that the bill names; the row then waits until a person checks that supplier, and a bill that names no supplier of the shop stays out. A second call for the same file adds nothing.",
   input: jsonSchema(STAGE_SUPPLIER_BILL_PARAMETERS),
   parameters: STAGE_SUPPLIER_BILL_PARAMETERS,
   effect: "proposal",

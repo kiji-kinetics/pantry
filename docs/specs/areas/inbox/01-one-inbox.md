@@ -148,9 +148,14 @@ An owner or admin opens the sheet "How should the agent help?" from the list hea
   message starts a later turn. The agent reads the Case and its text attachments.
   Before it chooses its outcome, it can put a supplier's bill in the books:
   `stage_supplier_bill` names an attachment of an admitted message of the turn's own
-  mail (`mail-inbox/supplier-bills.ts`). Only a sender that the Inbox binds to a
-  supplier (the sender link below, read with `readVerifiedMessageSender`) gives a bill;
-  else the agent hears that a person can link the sender. The file must be a PDF or a
+  mail (`mail-inbox/supplier-bills.ts`). A sender that the Inbox binds to a supplier
+  (the sender link below, read with `readVerifiedMessageSender`) gives a bill of that
+  supplier. For a sender with no link, the agent gives the supplier that the bill names
+  (`supplier`: its T-number or its name), and Books finds it in the Supplier Directory;
+  the row then says that the sender, with its address, is not linked to the supplier,
+  and a person checks the supplier before the confirm. A bill that names no known
+  supplier stages nothing, and the agent hears that a person can link the sender. A
+  sender whose verification cannot be read stages nothing. The file must be a PDF or a
   JPEG, PNG or WebP image of at most 10 MB. The mailbox's content must reach the
   books: the label of the mailbox (from the grants that let people read it) must let
   the owner and the admins read it, as they read the books. The Inbox reads the file

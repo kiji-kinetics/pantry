@@ -24,6 +24,7 @@ import {
 import {
   booksBillSubAccount,
   booksReason,
+  keepUnlinkedSender,
   type BooksReceiptCheck,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
@@ -239,7 +240,11 @@ export async function fillReceiptRow(
     memo,
     counterparty,
     ...(registrationNumber === null ? {} : { registrationNumber }),
-    reason: booksReason("receipt", failed),
+    // A bill from a mail sender with no link keeps that fact for the confirm.
+    reason: keepUnlinkedSender(
+      draft.value.reason,
+      booksReason("receipt", failed),
+    ),
     lines: [
       ...debits.map((line) => ({
         side: "debit" as const,

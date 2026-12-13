@@ -158,6 +158,44 @@ export function readBooksReason(reason: string): BooksReason | null {
   return null;
 }
 
+/**
+ * A bill from the Inbox whose mail sender no person linked to the supplier
+ * that the bill names (Plan 110 phase 3): the reason of its row starts with
+ * this clause and the sender's address, and a later reason of the row, such
+ * as the one of the read, comes after it. The confirm of such a row needs
+ * the person's check of the supplier (`supplierChecked`).
+ */
+const UNLINKED_SENDER =
+  /^The sender (\S{1,80}) is not linked to the supplier\.(?: (.*))?$/su;
+/** The longest address that the clause keeps; a longer one ends in "…". */
+const UNLINKED_SENDER_ADDRESS_LIMIT = 80;
+
+/** The reason of a row whose mail sender is not linked to its supplier. */
+export function unlinkedSenderReason(address: string, reason = ""): string {
+  const shown =
+    address.length > UNLINKED_SENDER_ADDRESS_LIMIT
+      ? `${address.slice(0, UNLINKED_SENDER_ADDRESS_LIMIT - 1)}…`
+      : address;
+  const clause = `The sender ${shown} is not linked to the supplier.`;
+  return reason === "" ? clause : `${clause} ${reason}`;
+}
+
+/** The unlinked sender of a reason and the rest of the reason, or null. */
+export function readUnlinkedSender(
+  reason: string,
+): Readonly<{ sender: string; rest: string }> | null {
+  const match = UNLINKED_SENDER.exec(reason);
+  return match === null ? null : { sender: match[1]!, rest: match[2] ?? "" };
+}
+
+/** A new reason of a row that keeps the unlinked sender of its old reason. */
+export function keepUnlinkedSender(previous: string, reason: string): string {
+  const unlinked = readUnlinkedSender(previous);
+  return unlinked === null
+    ? reason
+    : unlinkedSenderReason(unlinked.sender, reason);
+}
+
 const receiptPostLimitSchema = Type.Integer({
   minimum: 0,
   maximum: BOOKS_SMALL_AMOUNT_LIMIT,
@@ -482,6 +520,12 @@ const booksDraftConfirmRequestSchema = StrictObject({
   counterparty: Type.Optional(ledgerCounterpartySchema),
   lines: linesSchema,
   lots: Type.Optional(booksBillLotsSchema),
+  /**
+   * The person checked the supplier of a bill whose mail sender is not
+   * linked to it (`readUnlinkedSender` of the row's reason). Such a row
+   * posts only with it.
+   */
+  supplierChecked: Type.Optional(Type.Literal(true)),
 });
 export type BooksDraftConfirmRequest = Static<
   typeof booksDraftConfirmRequestSchema

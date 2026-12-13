@@ -8,6 +8,7 @@ import {
 } from "@kiji-kinetics/ledger-contracts";
 import {
   readBooksReason,
+  readUnlinkedSender,
   type BooksMonthView,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
@@ -106,7 +107,8 @@ type JournalProps = Readonly<{
   changeReverse: (next: ReverseDraft) => void;
   cancelReverse: () => void;
   confirmReverse: () => void;
-  confirmWaiting: (row: WaitingRow) => void;
+  /** Confirms a waiting row, with the person's check of its supplier. */
+  confirmWaiting: (row: WaitingRow, supplierChecked: boolean) => void;
   dismissWaiting: (row: WaitingRow) => void;
   showDocument: (documentId: string, draftId: string | null) => void;
 }>;
@@ -538,13 +540,15 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
       if (waiting !== undefined)
         return (
           <WaitingBar
+            // The check of the supplier belongs to one row.
+            key={waiting.draft.draftId}
             view={view}
             row={waiting}
             busy={busy}
             error={errorOf(current)}
             addLine={addLine}
             showDocument={props.showDocument}
-            confirm={() => props.confirmWaiting(waiting)}
+            confirm={(checked) => props.confirmWaiting(waiting, checked)}
             dismiss={() => props.dismissWaiting(waiting)}
           />
         );
@@ -729,18 +733,33 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
 }
 
 /**
- * Why a row waits, in the person's language: each check of a receipt that
- * Sous Chef read (with the T-number of the row), of a closed day or of a
- * payout, else the reason that its maker wrote.
+ * Why a row waits, in the person's language: the mail sender that is not
+ * linked to the supplier of a bill, then each check of a receipt that Sous
+ * Chef read (with the T-number of the row), of a closed day or of a payout,
+ * else the reason that its maker wrote.
  */
 function waitingReason(
   text: BooksText["journal"],
   draft: Readonly<{ reason: string; registrationNumber: string | null }>,
 ): string {
-  const { reason } = draft;
+  const { registrationNumber } = draft;
+  const unlinked = readUnlinkedSender(draft.reason);
+  if (unlinked === null)
+    return reasonSentences(text, draft.reason, registrationNumber);
+  return [
+    text.unlinkedSender(unlinked.sender),
+    reasonSentences(text, unlinked.rest, registrationNumber),
+  ].join(text.sentenceGap);
+}
+
+function reasonSentences(
+  text: BooksText["journal"],
+  reason: string,
+  registrationNumber: string | null,
+): string {
   const read = readBooksReason(reason);
   if (read === null) return reason === "" ? text.fillIn : reason;
-  const number = draft.registrationNumber ?? "";
+  const number = registrationNumber ?? "";
   const sentences =
     read.kind === "receipt"
       ? [
@@ -924,13 +943,16 @@ function WaitingBar(
     error: string | null;
     addLine: () => void;
     showDocument: (documentId: string, draftId: string | null) => void;
-    confirm: () => void;
+    confirm: (supplierChecked: boolean) => void;
     dismiss: () => void;
   }>,
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).journal;
   const { row, busy } = props;
   const documentId = row.draft.documentIds[0];
+  // A bill from a mail sender with no link posts after the person's check.
+  const unlinked = readUnlinkedSender(row.draft.reason) !== null;
+  const [checked, setChecked] = React.useState(false);
   return (
     <div className="books-draft is-waiting">
       <div className="books-draft-bar">
@@ -953,13 +975,26 @@ function WaitingBar(
         </Button>
         <Button
           variant="primary"
-          disabled={busy || readyEntry(row.current) === null}
-          onClick={props.confirm}
+          disabled={
+            busy || readyEntry(row.current) === null || (unlinked && !checked)
+          }
+          onClick={() => props.confirm(checked)}
         >
           {busy ? text.confirming : text.confirm}
         </Button>
       </div>
       <p className="books-muted">{waitingReason(text, row.draft)}</p>
+      {unlinked ? (
+        <label className="books-supplier-check">
+          <input
+            type="checkbox"
+            checked={checked}
+            disabled={busy}
+            onChange={(event) => setChecked(event.currentTarget.checked)}
+          />
+          {text.supplierCheck(row.draft.counterparty)}
+        </label>
+      ) : null}
       {props.error === null ? null : (
         <p className="error-text" role="alert">
           {props.error}

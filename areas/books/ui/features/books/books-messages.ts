@@ -59,6 +59,8 @@ export const BOOKS_MESSAGES = defineMessages({
         "This month has not ended. Post its fixed entries after its last day.",
       books_bill_not_open:
         "This bill is paid already, or the books do not have it. Nothing was posted.",
+      books_supplier_unchecked:
+        "The sender of this bill is not linked to the supplier. Check the supplier in the document, tick the box, then confirm. Nothing was posted.",
     },
     setUp: {
       title: "Set up the books",
@@ -518,6 +520,10 @@ export const BOOKS_MESSAGES = defineMessages({
         provider_fee:
           "A payout of KOMOJU or GMO: enter the fee of the provider's statement on the Close sheet.",
       } satisfies Readonly<Record<BooksStatementCheck, string>>,
+      unlinkedSender: (sender: string) =>
+        `The bill came by mail from ${sender}, and nobody linked this sender to the supplier. Check in the document that the bill is from this supplier.`,
+      supplierCheck: (supplier: string) =>
+        `I checked that the bill is from ${supplier}`,
       truncated:
         "This month has more than 5,000 entries. The journal shows the first 5,000.",
       showDocument: "Show the document",
@@ -864,6 +870,8 @@ export const BOOKS_MESSAGES = defineMessages({
         "この月はまだ終わっていません。月末の後に定期仕訳を記帳してください。",
       books_bill_not_open:
         "この請求書は支払済みか、帳簿にありません。記帳されていません。",
+      books_supplier_unchecked:
+        "この請求書の送信者は仕入先に紐付いていません。書類で仕入先を確認し、チェックを入れてから確認してください。記帳されていません。",
     },
     setUp: {
       title: "帳簿を始める",
@@ -1290,6 +1298,10 @@ export const BOOKS_MESSAGES = defineMessages({
         provider_fee:
           "KOMOJUまたはGMOの入金です。締めのシートで決済会社の明細の手数料を入力してください。",
       } satisfies Readonly<Record<BooksStatementCheck, string>>,
+      unlinkedSender: (sender: string) =>
+        `この請求書は ${sender} からメールで届きました。この送信者は仕入先に紐付いていません。書類を見て、この仕入先の請求書か確認してください。`,
+      supplierCheck: (supplier: string) =>
+        `${supplier}の請求書であることを確認しました`,
       truncated:
         "この月の仕訳は5,000件を超えています。仕訳帳には最初の5,000件を表示しています。",
       showDocument: "書類を表示",

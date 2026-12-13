@@ -1,6 +1,9 @@
 // A supplier's bill from the Inbox (Plan 110 phase 3, 電子取引): the mailbox
 // agent stages each bill or invoice of a mail from a sender that the Inbox
-// binds to a supplier. The bill becomes a row that waits, on account with
+// binds to a supplier, or that names a supplier of the Supplier Directory
+// (then the row says that the sender is not linked to the supplier, and a
+// person checks the supplier before the confirm). The bill becomes a row
+// that waits, on account with
 // the supplier (買掛金 of `supplier-<id>`), and its file the row's document
 // of the kind `bill`. The place of the file (the mailbox, the message and the
 // attachment) is the source of the row, so a second delivery or a second
@@ -14,9 +17,13 @@ import type {
   BooksInboxBillOutcome,
   BooksInboxBillStage,
 } from "@kiji-kinetics/area-books-contract/server/inbox-bills";
+import {
+  unlinkedSenderReason,
+  type BooksSupplier,
+} from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 import { requestBooksReceiptRead } from "./actors/receipt-read";
-import { readBillSupplier, supplierPayable } from "./bills";
+import { booksSuppliers, readBillSupplier, supplierPayable } from "./bills";
 import {
   boundLedger,
   failure,
@@ -48,9 +55,9 @@ export async function stageInboxBill(
       `${place.integrationAccountId}\u0000${place.messageId}\u0000${place.attachmentId}`,
     ),
   };
-  const supplier = await readBillSupplier(
+  const supplier = await billSupplier(
     { env: input.env, db: scope.db, organisationId: scope.organisationId },
-    input.supplierId,
+    input.supplier,
   );
   if (!supplier.ok) return supplier;
   const payable = await supplierPayable(
@@ -84,6 +91,10 @@ export async function stageInboxBill(
     ...(payable.value.registrationNumber === null
       ? {}
       : { registrationNumber: payable.value.registrationNumber }),
+    // A sender with no link: a person checks the supplier before the confirm.
+    ...(input.supplier.kind === "named"
+      ? { reason: unlinkedSenderReason(input.supplier.senderAddress) }
+      : {}),
     lines: [{ side: "debit" }, { side: "credit", ...payable.value.line }],
     documentIds: [document.value.documentId],
     actor,
@@ -113,6 +124,41 @@ export async function stageInboxBill(
     ok: true,
     value: { kind: "staged", draftId: draft.draftId, read },
   };
+}
+
+type SupplierReach = Parameters<typeof readBillSupplier>[0];
+
+/**
+ * The supplier of a bill: the one of the sender's link, or the one supplier
+ * of the Supplier Directory that the bill names, by its T-number, else by its
+ * name. A name that two suppliers share names none.
+ */
+async function billSupplier(
+  reach: SupplierReach,
+  supplier: BooksInboxBillStage["supplier"],
+): Promise<BooksResult<BooksSupplier>> {
+  if (supplier.kind === "linked")
+    return readBillSupplier(reach, supplier.supplierId);
+  const listed = await booksSuppliers.use().list(reach);
+  if (!listed.ok)
+    return { ok: false, error: { code: "commerce_unavailable", status: 503 } };
+  const named = plainName(supplier.named);
+  const number = named.replace(/[\s-]/gu, "").toUpperCase();
+  const byNumber = /^T[0-9]{13}$/u.test(number)
+    ? listed.value.filter((each) => each.invoiceRegistrationNumber === number)
+    : [];
+  const found =
+    byNumber.length > 0
+      ? byNumber
+      : listed.value.filter((each) => plainName(each.displayName) === named);
+  return found.length === 1
+    ? { ok: true, value: found[0]! }
+    : { ok: false, error: { code: "books_supplier_not_found", status: 404 } };
+}
+
+/** A name for comparison: full-width forms, case and spaces do not count. */
+function plainName(text: string): string {
+  return text.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
 }
 
 /** What became of a document that an entry or a waiting row has already. */
