@@ -52,6 +52,7 @@ import {
   readSideCaseOriginForCase,
 } from "./side-cases";
 import type { Variant } from "@kiji-kinetics/type-utils";
+import type { TurnDestination } from "@kiji-kinetics/agent/context/assembly/index";
 
 /**
  * Whether every source that the chat's turns read is the chat itself: its
@@ -121,12 +122,38 @@ function isOwnSource(
 
 /**
  * Whether every current reader of a conversation may be shown content under
- * `label`. A turn's reply reaches that whole audience, so optional context is
- * offered to the turn only when this allows it. `unavailable` means a lookup
- * could not decide, which is not a denial. The completed step still passes
- * `checkConversationDisclosure` with its cumulative binding.
+ * a label: the destination check of one turn step. A turn's reply reaches
+ * that whole audience, so optional context (Memory, and a search result from
+ * another Case or from a file) is offered to the turn only when this allows
+ * it. `unavailable` means a lookup could not decide, which is not a denial.
+ * The completed step still passes `checkConversationDisclosure` with its
+ * cumulative binding. A step offers many items under the same label, so the
+ * check decides each label once.
  */
-export async function conversationAudienceMayReceive(
+export function conversationAudienceGate(
+  db: OrganisationDatabase,
+  accountAccess: import("@kiji-kinetics/tenancy/organisation-access/access").OrganisationAccess,
+  scope: ConversationScope,
+  conversationId: ConversationId,
+): TurnDestination {
+  const decided = new Map<string, ReturnType<TurnDestination>>();
+  return (label) => {
+    let decision = decided.get(label.digest);
+    if (decision === undefined) {
+      decision = conversationAudienceMayReceive(
+        db,
+        accountAccess,
+        scope,
+        conversationId,
+        label,
+      );
+      decided.set(label.digest, decision);
+    }
+    return decision;
+  };
+}
+
+async function conversationAudienceMayReceive(
   db: OrganisationDatabase,
   accountAccess: import("@kiji-kinetics/tenancy/organisation-access/access").OrganisationAccess,
   scope: ConversationScope,

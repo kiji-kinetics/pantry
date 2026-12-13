@@ -5,6 +5,7 @@ import type {
 import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import {
   turnMemoryReaderWithoutSubjects,
+  type TurnDestination,
   type TurnMemoryReader,
 } from "@kiji-kinetics/agent/context/assembly/index";
 import type { CompiledTurnAuthority } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
@@ -152,6 +153,12 @@ type DirectCaseCommand = {
    * with no verified subject passes none and reads no Memory.
    */
   readonly memoryReader?: TurnMemoryReader;
+  /**
+   * Whether each reader of this turn's destination may receive content under
+   * a label. A Portal conversation passes one: a search result from another
+   * Case or from a file is offered only when this allows it.
+   */
+  readonly destinationMayReceive?: TurnDestination;
 };
 
 export type DirectCaseCommandDelivery =
@@ -616,6 +623,9 @@ async function prepareDirectCaseContext(
       // With no reader from its surface, the turn has no verified subject,
       // so no Memory scope can match.
       memoryReader: command.memoryReader ?? turnMemoryReaderWithoutSubjects(),
+      ...(command.destinationMayReceive === undefined
+        ? {}
+        : { destinationMayReceive: command.destinationMayReceive }),
       // A step of the requester's own private chat reads its own Case.
       ...(command.requestAuthority.kind === "control"
         ? {

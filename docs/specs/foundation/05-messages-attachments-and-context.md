@@ -258,7 +258,16 @@ The link reader (`messages/link-reader.ts`) works as follows:
   rule matters for an operator's Register chat (Plan 90 D9).
 - The assembler reads the tail of the Case, the searchable projections (Case entries and
   file segments) and the accepted Memory. It admits a candidate only when its
-  visibility and its flow label let this turn read it.
+  visibility and its flow label let this turn read it. The search also finds what the
+  same person wrote in their other chats.
+- The reply of a Portal chat reaches each current reader of the chat, so the turn also
+  passes the destination check of the chat (`destinationMayReceive`,
+  `conversationAudienceGate`, decided once for each label in one step). Memory and a
+  search result from another Case or from a file enter the turn only when each reader
+  may receive them. A private message of a person thus stays out of a shared chat, and
+  the shared answer is not refused at delivery. The entries of the turn's own Case are
+  its history and need no such check. A turn of another surface passes no destination
+  check: its own authority is its audience.
 - Each Case entry names its replay authority. A message of a person is
   `partition_independent`. An answer of the agent, the note of a dropped output and the
   note of a refused effect name the authority partition of their turn

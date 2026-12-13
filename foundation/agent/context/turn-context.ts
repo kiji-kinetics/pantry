@@ -32,6 +32,7 @@ import {
   type CaseContextTailReader,
   type ContextAssemblyResult,
   type ContextAssemblyScope,
+  type TurnDestination,
   type TurnMemoryReader,
 } from "./assembly";
 import {
@@ -84,6 +85,12 @@ export async function prepareTurnContext(
      * wait of a turn that a person waits for.
      */
     readonly memoryDeadlineMs?: number;
+    /**
+     * Whether each reader of the turn's destination may receive content
+     * under a label. A Portal chat passes one, because its reply reaches
+     * each reader of the conversation.
+     */
+    readonly destinationMayReceive?: TurnDestination;
     /**
      * Whether the turn is a step of the requester's own private Case: a
      * Portal chat, or a one-time read that the person started. Such a turn
@@ -245,6 +252,7 @@ function buildContextReadFields(
     readonly projectionReader: ReturnType<typeof createContextProjectionReader>;
     readonly replyRecipient?: FlowRecipient | null;
     readonly memoryDeadlineMs?: number;
+    readonly destinationMayReceive?: TurnDestination;
   }>,
 ): ContextReadFields {
   return {
@@ -273,6 +281,7 @@ function buildContextReadFields(
     memoryReader: input.memoryReader,
     memoryDeadlineMs: input.memoryDeadlineMs ?? INTERACTIVE_MEMORY_DEADLINE_MS,
     replyRecipient: input.replyRecipient ?? null,
+    destinationMayReceive: input.destinationMayReceive ?? null,
   };
 }
 
@@ -455,6 +464,9 @@ class AuthorizedContextRead {
   }
   get replyRecipient() {
     return this.#fields.replyRecipient;
+  }
+  get destinationMayReceive() {
+    return this.#fields.destinationMayReceive;
   }
 }
 export type { AuthorizedContextRead };

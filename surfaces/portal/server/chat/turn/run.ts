@@ -10,7 +10,7 @@ import { chatUserMessage } from "@kiji-kinetics/conversation/chat/attachments";
 import { screenObservationReachesModel } from "../screen-observation-admission";
 import {
   checkConversationDisclosure,
-  conversationAudienceMayReceive,
+  conversationAudienceGate,
 } from "@kiji-kinetics/conversation/chat/conversation-disclosure";
 import { memoryService } from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
 import { listProjectMembers } from "@kiji-kinetics/conversation/projects/access";
@@ -269,6 +269,15 @@ export async function runConversation(
       )
         return { ok: false, error: { kind: "conflict" } };
       const userMessage = currentUserMessage(conversation);
+      // The reply reaches each reader of the conversation, so that whole
+      // audience must be able to receive the optional context that the turn
+      // is shown: Memory, and search results from other Cases and files.
+      const destinationMayReceive = conversationAudienceGate(
+        placement.database,
+        placement.accountAccess,
+        scope,
+        conversation.id,
+      );
       const result = await processConversationCaseCommand(
         env,
         {
@@ -306,24 +315,16 @@ export async function runConversation(
           browserContext: currentUserBrowserContext(conversation),
           surfaceContext: currentUserSurfaceContext(conversation),
           // A turn of a Portal conversation is offered the accepted Memory
-          // that applies to Portal chats. The reply reaches each reader of
-          // the conversation, so that whole audience must be able to
-          // receive what the turn is shown.
+          // that applies to Portal chats.
           memoryReader: memoryService.use().createTurnMemoryReader({
             env,
             execution: placement,
             organisationId: scope.organisationId,
             subjects: { applicability: [{ kind: "portal_chat" }] },
-            destinationMayReceive: (label) =>
-              conversationAudienceMayReceive(
-                placement.database,
-                placement.accountAccess,
-                scope,
-                conversation.id,
-                label,
-              ),
+            destinationMayReceive,
             now: Date.now(),
           }),
+          destinationMayReceive,
         },
         actorIdentity,
         caseActor,

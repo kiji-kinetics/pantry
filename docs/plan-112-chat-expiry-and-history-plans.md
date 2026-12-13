@@ -197,10 +197,12 @@ Prices, read on 12 December 2026 from the Cloudflare pages for Workers Paid:
   names. This proof found a fault: the erase of a Session deleted the stored files of
   its messages at once, also a file that another chat named. The erase now leaves each
   file to the collection (FND-05).
-- Found by the same proof, not in this plan: a private instruction to remember a fact
-  enters the context of the person's later turns, so the next turn of a shared chat
-  ends with "This response includes context that cannot be shared with every project
-  member."
+- Found by the same proof, not in this plan, and fixed on 13 December: what a person
+  said in a private chat entered the context of their later turns through the search,
+  so the next turn of a shared chat ended with "This response includes context that
+  cannot be shared with every project member." A search result now enters a Portal
+  turn only when each reader of the chat may receive it (FND-05). Proof:
+  `tests/e2e/chat-shared-private-context.test.ts`.
 - The Billing line, cold chats and D3 stay in phases 3 to 5.
 
 ## Design

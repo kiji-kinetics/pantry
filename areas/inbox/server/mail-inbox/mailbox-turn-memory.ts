@@ -17,10 +17,8 @@ import type {
   OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import {
-  memoryService,
-  type TurnMemoryDestination,
-} from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
+import { memoryService } from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
+import type { TurnDestination } from "@kiji-kinetics/agent/context/assembly/index";
 
 /**
  * The Memory reader for one mailbox turn.
@@ -40,7 +38,7 @@ export function createMailboxTurnMemoryReader(
     /** The newest admitted message, whose sender the reply answers. */
     messageId: string;
     skillIds: readonly string[];
-    destinationMayReceive: TurnMemoryDestination;
+    destinationMayReceive: TurnDestination;
     now: number;
   }>,
 ): TurnMemoryReader {

@@ -323,7 +323,41 @@ async function candidateIsAdmitted(
 ): Promise<boolean> {
   if (!(await candidateReplayAuthorityMatches(permit, candidate))) return false;
   if (!candidateIsTrusted(candidate)) return false;
-  return labelIsAdmitted(permit, candidate.inputLabel, null);
+  if (!(await labelIsAdmitted(permit, candidate.inputLabel, null)))
+    return false;
+  return (
+    isOwnCaseEntry(permit, candidate) ||
+    (await destinationMayReceive(permit, candidate.inputLabel))
+  );
+}
+
+/** An entry of the turn's own Case: its history, which its readers share. */
+function isOwnCaseEntry(
+  permit: AuthorizedContextRead,
+  candidate: AssemblyCandidate,
+): boolean {
+  return (
+    candidate.source.kind === "case_entry" &&
+    candidate.source.caseId === permit.caseId
+  );
+}
+
+/**
+ * Whether each reader of the turn's destination may receive a search result
+ * from another Case or from a file. The reply reaches each of them. A lookup
+ * that fails leaves the result out.
+ */
+async function destinationMayReceive(
+  permit: AuthorizedContextRead,
+  label: FlowLabel,
+): Promise<boolean> {
+  const destination = permit.destinationMayReceive;
+  if (destination === null) return true;
+  try {
+    return (await destination(label)) === "allow";
+  } catch {
+    return false;
+  }
 }
 
 /**
