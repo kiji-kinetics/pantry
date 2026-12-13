@@ -567,7 +567,19 @@ it was, for a person. A PDF has no read.
   1 yen from the tax of its amount, or the lines do not sum to the total. `date`: the
   date is after today or more than 60 days before it, on the clock of the books.
   `duplicate`: another live entry or row that waits has the same shop, date and total.
-  The reason of the row is `booksReason("receipt", …)`, for example
+- **The T-number check.** A read T-number passes when an earlier live entry has it: a
+  person confirmed it once, or a supplier gave it. Otherwise the row waits with one
+  reason: `registration_digit` when the 13 digits fail the check digit of a corporate
+  number (9 less the remainder, divided by 9, of the other 12 digits, counted from the
+  right with the even places doubled; `holdsCorporateCheckDigit` of `ledger-contracts`),
+  `registration_changed` when earlier entries of the shop by its exact name have another
+  T-number, else `registration_new`. The page names the T-number in the reason, in English
+  and Japanese. The National Tax Agency states no check digit for the 13 digits of a sole
+  proprietor, so a failed check digit is a reason to look, not a refusal, and a T-number
+  that a person confirmed passes even when it fails it. A receipt with no T-number skips
+  the check. The check uses the reads of the known shop and adds no call; it does not ask
+  the registry of the National Tax Agency.
+- The reason of the row is `booksReason("receipt", …)`, for example
   `Sous Chef read the receipt. Check: amounts, date.`
 - **The rule of D4** posts the row with no person only when each field is read, no
   check failed, the shop is known, the total is under the limit, and the member said
@@ -846,7 +858,8 @@ each return and the files.
   - `books-office-rule.test.ts`: 7 business days with no rule, the rule on the agent's
     card, its text, its first day and a new version.
   - `books-receipt-read.test.ts`: the read, the rule of D4, each check, the known shop by
-    T-number, and the limit on the page and on a card.
+    T-number, a first, a changed and a badly checked T-number, and the limit on the page
+    and on a card.
   - `books-receipt-read-real.test.ts`: recorded answers of a real model; it runs only
     with `output/plan-110/receipt-read-real/bundle.json`.
   - `books-slack-receipt.test.ts`: a photo in Slack becomes the document of one row.

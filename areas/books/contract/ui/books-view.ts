@@ -42,7 +42,11 @@ export const BOOKS_SMALL_AMOUNT_LIMIT = 10_000;
  *   printed tax was not read; `amounts`, a printed tax that does not fit the
  *   amount of its rate, or lines that do not sum to the total; `date`, a date
  *   after today or more than 60 days before it; `duplicate`, another live
- *   entry or row that waits with the same shop, date and total.
+ *   entry or row that waits with the same shop, date and total;
+ *   `registration_digit`, a T-number that no earlier entry has and that
+ *   fails the check digit of a corporate number; `registration_new`, a
+ *   T-number that no earlier entry of the shop has; `registration_changed`,
+ *   a T-number of a shop whose earlier entries have another one.
  * - `day_close`, a closed day of the shop that Books does not post by itself
  *   (phase 2): `rate`, a sale that is not at 8% or 10%; `refund_rate`, a
  *   refund of an order with several rates; `charge`, a service fee, a tip or
@@ -63,7 +67,15 @@ export const BOOKS_SMALL_AMOUNT_LIMIT = 10_000;
 const BOOKS_REASONS = {
   receipt: {
     lead: "Sous Chef read the receipt.",
-    checks: ["tax", "amounts", "date", "duplicate"],
+    checks: [
+      "tax",
+      "amounts",
+      "date",
+      "duplicate",
+      "registration_digit",
+      "registration_new",
+      "registration_changed",
+    ],
   },
   day_close: {
     lead: "Pantry did not post the closed day.",

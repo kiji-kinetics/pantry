@@ -155,6 +155,7 @@ export {
 } from "./routes.ts";
 export { jpChartTemplate } from "./packs/jp-chart.ts";
 export { JP_INVOICE_STATES } from "./packs/jp-invoice-states.ts";
+export { holdsCorporateCheckDigit } from "./packs/jp-registration-number.ts";
 export {
   ledgerDateBefore,
   ledgerLastDay,

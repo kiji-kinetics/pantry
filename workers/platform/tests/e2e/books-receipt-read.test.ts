@@ -4,9 +4,12 @@
 // misread amount (its printed tax does not fit), a missing printed tax, an
 // old date and a second receipt of the same shop, date and total wait, each
 // with its reason; a known shop is found by its T-number when the receipt
-// spells its name another way. An admin sets the limit of D4 on the Books
-// page, and the chat agent proposes a new limit on a card that only an admin
-// or the owner confirms.
+// spells its name another way. A T-number that no earlier entry of the shop
+// has waits: the first one of the Corner shop until the owner confirms it,
+// another T-number of the same shop, and one that fails the check digit of a
+// corporate number. An admin sets the limit of D4 on the Books page, and the
+// chat agent proposes a new limit on a card that only an admin or the owner
+// confirms.
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
 import { encodeBase64, isRecord } from "@kiji-kinetics/std";
@@ -39,9 +42,15 @@ import {
 import { openRouterText } from "./slack-journey-support";
 
 const INSTRUCTIONS = "You read one photo of a receipt";
+/** The T-number of the Corner shop: it holds the corporate check digit. */
+const CORNER = "T9234567890123";
+/** Another T-number with the check digit, for the Corner shop by mistake. */
+const OTHER = "T2876543210987";
+/** A T-number that fails the check digit (it should start with 9). */
+const BAD_DIGIT = "T1234567890123";
 
 it(
-  "reads receipt photos once with no tools, posts a known small receipt with who paid, finds a known shop by its T-number, holds a misread amount, a missing tax, an old date and a duplicate with their reasons, leaves each other row filled or as it was, and changes the limit on the page or on the agent's card",
+  "reads receipt photos once with no tools, posts a known small receipt with who paid, finds a known shop by its T-number, holds a new, changed or badly checked T-number, a misread amount, a missing tax, an old date and a duplicate with their reasons, leaves each other row filled or as it was, and changes the limit on the page or on the agent's card",
   { timeout: 300_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -108,14 +117,50 @@ it(
       old: photo(2_480, 3_508, 19),
       duplicate: photo(2_480, 3_508, 20),
       byNumber: photo(2_480, 3_508, 21),
+      firstNumber: photo(2_480, 3_508, 22),
+      otherNumber: photo(2_480, 3_508, 23),
+      badDigit: photo(2_480, 3_508, 24),
     };
     const model = readingModel([
+      [
+        photos.firstNumber,
+        {
+          bookDate: today,
+          counterparty: "Corner shop",
+          registrationNumber: CORNER,
+          lines: [{ ratePercent: 8, amount: 756, tax: 56 }],
+          total: 756,
+          accountCode: null,
+        },
+      ],
+      [
+        photos.otherNumber,
+        {
+          bookDate: today,
+          counterparty: "Corner shop",
+          registrationNumber: OTHER,
+          lines: [{ ratePercent: 8, amount: 432, tax: 32 }],
+          total: 432,
+          accountCode: null,
+        },
+      ],
+      [
+        photos.badDigit,
+        {
+          bookDate: today,
+          counterparty: "Corner shop",
+          registrationNumber: BAD_DIGIT,
+          lines: [{ ratePercent: 8, amount: 216, tax: 16 }],
+          total: 216,
+          accountCode: null,
+        },
+      ],
       [
         photos.posted,
         {
           bookDate: today,
           counterparty: "Corner shop",
-          registrationNumber: "T1234567890123",
+          registrationNumber: CORNER,
           lines: [{ ratePercent: 8, amount: 1_080, tax: 80 }],
           total: 1_080,
           accountCode: "advertising",
@@ -137,7 +182,7 @@ it(
         {
           bookDate: today,
           counterparty: "Corner shop",
-          registrationNumber: "T1234567890123",
+          registrationNumber: CORNER,
           lines: [
             { ratePercent: 8, amount: 10_800, tax: 800 },
             { ratePercent: 10, amount: 1_100, tax: 100 },
@@ -166,7 +211,7 @@ it(
         {
           bookDate: today,
           counterparty: "Corner shop",
-          registrationNumber: "T1234567890123",
+          registrationNumber: CORNER,
           lines: [{ ratePercent: 8, amount: 2_760, tax: 160 }],
           total: 2_760,
           accountCode: null,
@@ -188,7 +233,7 @@ it(
         {
           bookDate: longAgo,
           counterparty: "Corner shop",
-          registrationNumber: "T1234567890123",
+          registrationNumber: CORNER,
           lines: [{ ratePercent: 8, amount: 864, tax: 64 }],
           total: 864,
           accountCode: null,
@@ -212,7 +257,7 @@ it(
         {
           bookDate: today,
           counterparty: "ｺｰﾅｰｼｮｯﾌﾟ 駅前店",
-          registrationNumber: "T1234567890123",
+          registrationNumber: CORNER,
           lines: [
             { ratePercent: 8, amount: 1_620, tax: 120 },
             { ratePercent: 10, amount: 220, tax: 20 },
@@ -226,7 +271,7 @@ it(
         {
           bookDate: today,
           counterparty: "Corner shop",
-          registrationNumber: "T1234567890123",
+          registrationNumber: CORNER,
           lines: [{ ratePercent: 8, amount: 648, tax: 48 }],
           total: 648,
           accountCode: null,
@@ -235,10 +280,67 @@ it(
     ]);
     network.use(model.handler);
 
-    // 1. An operator adds a receipt at the Register, paid from the drawer.
-    //    The Corner shop is known, the sums agree and the total is under
-    //    ¥10,000: the read posts it as Sous Chef, under the rule of D4, with
-    //    the account of the shop's earlier entry and not the model's choice.
+    // 1. The first receipt with the Corner shop's T-number: the shop is
+    //    known by its name, but no earlier entry has the T-number, so the
+    //    filled row waits and names it. The owner compares it with the
+    //    receipt and confirms the row, which makes the T-number known.
+    const firstRow = await readRow(
+      fixture,
+      operator,
+      photos.firstNumber,
+      today,
+      "drawer",
+      owner,
+    );
+    expect(firstRow).toMatchObject({
+      state: "waiting",
+      reason: booksReason("receipt", ["registration_new"]),
+      registrationNumber: CORNER,
+      lines: [
+        { accountCode: "supplies", amount: 756 },
+        { side: "credit", accountCode: "suspense_payments", amount: 756 },
+      ],
+    });
+    const firstConfirmed = await books(
+      fixture,
+      owner,
+      "POST",
+      `/drafts/${firstRow!.draftId}/confirm`,
+      {
+        version: firstRow!.version,
+        bookDate: today,
+        memo: firstRow!.memo,
+        lines: [
+          {
+            accountCode: "supplies",
+            side: "debit",
+            amount: 756,
+            taxCategory: "purchase_8_reduced",
+          },
+          { accountCode: "suspense_payments", side: "credit", amount: 756 },
+        ],
+      },
+    );
+    expect(firstConfirmed.status, JSON.stringify(firstConfirmed.body)).toBe(
+      200,
+    );
+    const firstEntry = await entryOfSource(
+      fixture,
+      owner,
+      thisMonth,
+      firstRow!,
+    );
+    expect(firstEntry).toMatchObject({
+      counterparty: "Corner shop",
+      registrationNumber: CORNER,
+      confirmer: { kind: "person", id: owner.userId },
+    });
+
+    // 2. An operator adds a receipt at the Register, paid from the drawer.
+    //    The Corner shop and its T-number are known, the sums agree and the
+    //    total is under ¥10,000: the read posts it as Sous Chef, under the
+    //    rule of D4, with the account of the shop's earlier entry and not
+    //    the model's choice.
     const postedRow = draftOf(
       (await addReceipt(fixture, operator, photos.posted, today, "drawer"))
         .body,
@@ -257,7 +359,7 @@ it(
     expect(postedEntry).toMatchObject({
       bookDate: today,
       counterparty: "Corner shop",
-      registrationNumber: "T1234567890123",
+      registrationNumber: CORNER,
       actor: { kind: "person", id: operator.userId },
       lines: [
         {
@@ -271,7 +373,7 @@ it(
       ],
     });
 
-    // 2. A shop with no earlier entry: the row fills with the model's
+    // 3. A shop with no earlier entry: the row fills with the model's
     //    account and waits for a person.
     const newShopRow = await readRow(
       fixture,
@@ -295,7 +397,7 @@ it(
       ],
     });
 
-    // 3. A known shop over the limit, at two rates: filled, waits.
+    // 4. A known shop over the limit, at two rates: filled, waits.
     const overRow = await readRow(
       fixture,
       owner,
@@ -316,7 +418,7 @@ it(
       ],
     });
 
-    // 4. Nobody said who paid: filled, waits for a person to say it.
+    // 5. Nobody said who paid: filled, waits for a person to say it.
     const noPayerRow = await readRow(fixture, owner, photos.noPayer, today);
     expect(noPayerRow).toMatchObject({
       state: "waiting",
@@ -326,7 +428,7 @@ it(
       ],
     });
 
-    // 5. An answer that is no read leaves the row as it was.
+    // 6. An answer that is no read leaves the row as it was.
     const unreadAdded = draftOf(
       (await addReceipt(fixture, owner, photos.unread, today, "drawer")).body,
     );
@@ -343,7 +445,7 @@ it(
       reason: unreadAdded.reason,
     });
 
-    // 6. The checks of the read. Each row fills, waits for a person and
+    // 7. The checks of the read. Each row fills, waits for a person and
     //    names the checks that failed; nothing posts.
     const misreadRow = await readRow(
       fixture,
@@ -356,7 +458,7 @@ it(
     expect(misreadRow).toMatchObject({
       state: "waiting",
       reason: booksReason("receipt", ["amounts"]),
-      registrationNumber: "T1234567890123",
+      registrationNumber: CORNER,
       lines: [
         { accountCode: "supplies", amount: 2_760 },
         { side: "credit", accountCode: "suspense_payments", amount: 2_760 },
@@ -390,8 +492,34 @@ it(
       state: "waiting",
       reason: booksReason("receipt", ["duplicate"]),
     });
+    // Another T-number for the Corner shop, whose earlier entries have
+    // CORNER, and a T-number that fails the check digit: both wait.
+    const otherRow = await readRow(
+      fixture,
+      owner,
+      photos.otherNumber,
+      today,
+      "drawer",
+    );
+    expect(otherRow).toMatchObject({
+      state: "waiting",
+      registrationNumber: OTHER,
+      reason: booksReason("receipt", ["registration_changed"]),
+    });
+    const badDigitRow = await readRow(
+      fixture,
+      owner,
+      photos.badDigit,
+      today,
+      "drawer",
+    );
+    expect(badDigitRow).toMatchObject({
+      state: "waiting",
+      registrationNumber: BAD_DIGIT,
+      reason: booksReason("receipt", ["registration_digit"]),
+    });
 
-    // 7. The Corner shop with another spelling of its name: its T-number
+    // 8. The Corner shop with another spelling of its name: its T-number
     //    finds the shop, so the receipt of two rates posts with the
     //    account of the shop's earlier entry, not the model's choice.
     const byNumberAdded = draftOf(
@@ -411,7 +539,7 @@ it(
     );
     expect(byNumberEntry).toMatchObject({
       counterparty: "ｺｰﾅｰｼｮｯﾌﾟ 駅前店",
-      registrationNumber: "T1234567890123",
+      registrationNumber: CORNER,
       confirmer: { kind: "app", id: "books.receipt_rule" },
       lines: [
         {
@@ -430,7 +558,7 @@ it(
       ],
     });
 
-    // 8. The limit of D4 on the Books page: an operator cannot change it.
+    // 9. The limit of D4 on the Books page: an operator cannot change it.
     //    An admin sets "Never", and the same known small receipt with who
     //    paid then fills and waits for a person.
     const limitPath = "/receipt-post-limit";
@@ -460,14 +588,14 @@ it(
     });
 
     // Each read was one model call with the photo and no tools.
-    expect(model.reads).toHaveLength(11);
+    expect(model.reads).toHaveLength(14);
     for (const read of model.reads) {
       expect(read.tools).toBe(0);
       expect(read.sawPhoto).toBe(true);
       expect(read.sawAccounts).toBe(true);
     }
 
-    // 9. The owner asks the agent for a limit of ¥5,000 and allows the
+    // 10. The owner asks the agent for a limit of ¥5,000 and allows the
     //    capability that the agent asks for. The card says the change;
     //    nothing changes until a person confirms it, and an operator cannot
     //    confirm it. The owner confirms, and the books keep ¥5,000.
@@ -524,6 +652,12 @@ it(
         duplicate: duplicateRow,
       },
       postedByRegistrationNumber: byNumberEntry,
+      registrationChecks: {
+        firstTime: firstRow,
+        firstConfirmed: firstEntry,
+        changed: otherRow,
+        badDigit: badDigitRow,
+      },
       unread: unreadRow,
       heldUnderNever: heldRow,
       limitCard: { summary: card.summary, actionLabel: card.actionLabel },

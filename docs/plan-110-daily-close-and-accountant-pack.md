@@ -1337,7 +1337,13 @@ Each phase ships alone and is useful alone.
    and `timeZone` in the books state); the export digest is now `ledger.export.v3`, because
    each entry has the new field. The Books page says when a month has more than 5,000
    entries (`entriesTruncated`). The proof is the extended
-   `workers/platform/tests/e2e/books-receipt-read.test.ts`.
+   `workers/platform/tests/e2e/books-receipt-read.test.ts`. The T-number check (owner,
+   13 December 2026, after the real-model run posted five blurry receipts with a wrong or
+   missing T-number): a read T-number that no earlier live entry has waits for a person,
+   as `registration_digit` (the check digit of a corporate number fails),
+   `registration_changed` (the shop's earlier entries have another one) or
+   `registration_new`; a confirmed one is known from then on. No call to the registry of
+   the National Tax Agency (a later decision).
    **Review fixes (2026-12-11).** A review of phases 1 to 5 found nine faults, now fixed. An
    edit of an entry is one engine call (`correct_entry`): a refused replacement leaves the
    entry live, and its documents carry over. A `jp` sole proprietor's 事業主借 and 事業主貸

@@ -730,15 +730,23 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
 
 /**
  * Why a row waits, in the person's language: each check of a receipt that
- * Sous Chef read, of a closed day or of a payout, else the reason that its
- * maker wrote.
+ * Sous Chef read (with the T-number of the row), of a closed day or of a
+ * payout, else the reason that its maker wrote.
  */
-function waitingReason(text: BooksText["journal"], reason: string): string {
+function waitingReason(
+  text: BooksText["journal"],
+  draft: Readonly<{ reason: string; registrationNumber: string | null }>,
+): string {
+  const { reason } = draft;
   const read = readBooksReason(reason);
   if (read === null) return reason === "" ? text.fillIn : reason;
+  const number = draft.registrationNumber ?? "";
   const sentences =
     read.kind === "receipt"
-      ? [text.readReceipt, ...read.checks.map((each) => text.readChecks[each])]
+      ? [
+          text.readReceipt,
+          ...read.checks.map((each) => text.readChecks[each](number)),
+        ]
       : read.kind === "payout"
         ? [text.payout, ...read.checks.map((each) => text.payoutChecks[each])]
         : [text.closedDay, ...read.checks.map((each) => text.dayChecks[each])];
@@ -943,7 +951,7 @@ function WaitingBar(
           {busy ? text.confirming : text.confirm}
         </Button>
       </div>
-      <p className="books-muted">{waitingReason(text, row.draft.reason)}</p>
+      <p className="books-muted">{waitingReason(text, row.draft)}</p>
       {props.error === null ? null : (
         <p className="error-text" role="alert">
           {props.error}

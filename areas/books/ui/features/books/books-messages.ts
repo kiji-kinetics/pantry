@@ -337,13 +337,23 @@ export const BOOKS_MESSAGES = defineMessages({
       readReceipt: "Sous Chef read the receipt. Look at it, then confirm.",
       /** Between two sentences of the reason of a row. */
       sentenceGap: " ",
+      /** Each check of a read receipt, with the T-number that it read. */
       readChecks: {
-        tax: "The tax of a rate was not read.",
-        amounts:
+        tax: () => "The tax of a rate was not read.",
+        amounts: () =>
           "The tax on the receipt does not fit the amount, or the lines do not add up to the total.",
-        date: "The date is after today or more than 60 days ago.",
-        duplicate: "Another entry or row has the same shop, date and total.",
-      } satisfies Readonly<Record<BooksReceiptCheck, string>>,
+        date: () => "The date is after today or more than 60 days ago.",
+        duplicate: () =>
+          "Another entry or row has the same shop, date and total.",
+        registration_digit: (number: string) =>
+          `The T-number ${number} fails the check digit of a corporate number. Compare it with the receipt.`,
+        registration_new: (number: string) =>
+          `The T-number ${number} is new for this shop. Compare it with the receipt.`,
+        registration_changed: (number: string) =>
+          `The earlier entries of this shop have another T-number than ${number}. Compare it with the receipt.`,
+      } satisfies Readonly<
+        Record<BooksReceiptCheck, (registrationNumber: string) => string>
+      >,
       closedDay:
         "Pantry did not post this closed day. Check the lines, then confirm.",
       dayChecks: {
@@ -949,13 +959,21 @@ export const BOOKS_MESSAGES = defineMessages({
         "Sous Chef がレシートを読み取りました。内容を見てから確認してください。",
       sentenceGap: "",
       readChecks: {
-        tax: "税率ごとの消費税額を読み取れませんでした。",
-        amounts:
+        tax: () => "税率ごとの消費税額を読み取れませんでした。",
+        amounts: () =>
           "レシートの消費税額が金額と合わないか、明細の合計が総額と合いません。",
-        date: "日付が今日より後か、60日より前です。",
-        duplicate:
+        date: () => "日付が今日より後か、60日より前です。",
+        duplicate: () =>
           "取引先・日付・総額が同じ仕訳または確認待ちの行がほかにあります。",
-      } satisfies Readonly<Record<BooksReceiptCheck, string>>,
+        registration_digit: (number: string) =>
+          `登録番号 ${number} は法人番号の検査用数字と合いません。レシートと照らし合わせてください。`,
+        registration_new: (number: string) =>
+          `登録番号 ${number} はこの取引先で初めてです。レシートと照らし合わせてください。`,
+        registration_changed: (number: string) =>
+          `この取引先の以前の仕訳には ${number} と違う登録番号があります。レシートと照らし合わせてください。`,
+      } satisfies Readonly<
+        Record<BooksReceiptCheck, (registrationNumber: string) => string>
+      >,
       closedDay:
         "Pantry はこの締めた日を記帳しませんでした。明細を見てから確認してください。",
       dayChecks: {
