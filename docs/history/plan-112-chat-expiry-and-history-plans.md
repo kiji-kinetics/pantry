@@ -1,9 +1,9 @@
 # Plan 112 — Chat expiry, and chat history as a part of a plan
 
-Status: phase 4 is in production since 13 December 2026 (pantry `4be54e60`).
-Phase 5 (hide, then delete) went out in the same release, and the owner removed it the
-same day: no plan hides a chat (D3). The removal is not released yet; see "Removed:
-phase 5". The rule of `beta` is 30 + 30 days since 13 December 2026, 14:05 UTC: no chat
+Status: done on 13 December 2026. The removal of phase 5 is in production since 15:05
+UTC (pantry `258285f8`): no plan hides a chat (D3), and both hidden columns are dropped.
+Phase 4 is in production since 12:45 UTC (pantry `4be54e60`). D2, the price of Plus,
+waits until Pantry billing opens. The rule of `beta` is 30 + 30 days since 13 December 2026, 14:05 UTC: no chat
 goes before 12 January 2027; the oldest chat of that day goes on 30 January 2027 at the
 earliest.
 Phase 3 is in production since 13 December 2026 (pantry `e839d161`), phase 2

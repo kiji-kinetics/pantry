@@ -63,7 +63,7 @@ organisation_not_found` an Organisation that is not active.
 
 ## The release that removes the hidden period
 
-Release the Worker first: the Worker of phase 5 (pantry `4be54e60`) reads the two
+Done on 13 December 2026, 15:05 UTC (pantry `258285f8`). Release the Worker first: the Worker of phase 5 (pantry `4be54e60`) reads the two
 columns. Then apply `workers/platform/scripts/plan-112-no-hidden-global-d1-patch.sql` to
 the global D1 and `plan-112-no-hidden-regional-d1-patch.sql` to each regional D1. The
 schema gate lists an extra column as extra and does not fail before the drop. After the
