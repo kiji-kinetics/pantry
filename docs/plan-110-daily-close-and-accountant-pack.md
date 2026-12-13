@@ -9,7 +9,13 @@ Releases: phase 1 and phase 5 slices 1 to 4 are live since 11 December 2026, 15:
 (`pantry` `9985ec49`, `pantry-ledger` `4f637b1b`). Phase 5 slices 5 to 7 are live since
 12 December 2026, 14:11 UTC (`pantry` `3f999bde`, `pantry-ledger` `54bb6552`, whole `dev`
 `c7ed2c600`), with the D1 patch `plan-110-receipt-post-limit-d1-patch.sql` and the
-capability backfill applied. Phase 4 is not released.
+capability backfill applied. Phase 4 is live since 12 December 2026, 17:02 UTC (`pantry`
+`72b2ec3d`, `pantry-ledger` `0bf43e75`, whole `dev` `e2c6018be`), with the D1 patch
+`plan-110-books-archive-release-d1-patch.sql` applied. The office rule of the receipt
+photos is live since 13 December 2026, 03:58 UTC (`pantry` `1604e214`, `pantry-ledger`
+`cf232d1f`): a narrow release of `e2c6018be` and the office rule (source `6f57877f5`, branch
+`release-office-rule-2026-12-13`), so production is not a tip of `dev`. Phase 2 is not
+released.
 
 Phase 1 is built on the branch `plan-110-ledger` (11 December 2026): the engine
 `services/ledger` with the Japan pack, and the Books adapter `areas/books` with the binding,
@@ -26,7 +32,7 @@ writers for freee, Money Forward and Yayoi (phase 4) and the connectors (phases 
 stopped by D6 of Plan 113, until a paying shop asks. Phase 4 keeps the archive download and
 one plain journal CSV for a shop that still has an accountant.
 
-Phase 4 is built on the branch `plan-110-phase-4` (12 December 2026), not released: the
+Phase 4 is built on the branch `plan-110-phase-4` (12 December 2026), released the same day: the
 engine route `read_month_pack` with the CSV module (`@kiji-kinetics/std/csv`), the ZIP stream
 (`@kiji-kinetics/std/zip`), the month download on the Books page, the waste list of Kitchen
 through the port `booksWasteList`, the archive and the owner's answer in the delete dialog,
@@ -836,7 +842,7 @@ the one day of a Slack attachment in the session store does not matter.
   normal business cycle, at most about 2 months. (ロ) applies only when the shop has a rule
   for each step from the receipt to the input (Q53: who does each step, who checks it). A
   photo after its period is not a valid scanner record, and the paper stays the original
-  (Q24). Built (13 December 2026, not released): the engine gives (イ) to every shop and
+  (Q24). Built and released (13 December 2026): the engine gives (イ) to every shop and
   (ロ) to each entry from the first day of the shop's office rule, a document of the kind
   `office_rule`. Pantry writes the rule from the NTA sample
   (`スキャナによる電子化保存規程`, `0021006-031_a.docx`, page of sample rules), cut to the
@@ -1175,8 +1181,8 @@ Each phase ships alone and is useful alone.
    books, and a file that is not a photo or a PDF stays out. Slice 6: the setting of the
    limit (D4) in the band of **Add a receipt** and on the agent's card
    (`ledger_receipt_limit_set`, capability `books.settings.change`), with the D1 patch
-   `plan-110-receipt-post-limit-d1-patch.sql`. The office rule (13 December 2026, not
-   released): the template, its adoption on the Documents sheet and on the agent's card,
+   `plan-110-receipt-post-limit-d1-patch.sql`. The office rule (13 December 2026,
+   released the same day): the template, its adoption on the Documents sheet and on the agent's card,
    and the input period of 7 business days for a shop with no rule. Still in this phase:
    the read of a PDF (it waits for Pi). The model read needs a
    Session: each model call of Pantry runs in the Session of a Case, under its model route,
