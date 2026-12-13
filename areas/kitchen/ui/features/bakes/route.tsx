@@ -65,7 +65,11 @@ const REFRESH_MS = HAND_BAKE_FRESH_MS / 2;
 type BakesView = "today" | "tomorrow" | "week" | "robots";
 
 export function BakesRoute(
-  props: Readonly<{ organisationId: string }>,
+  props: Readonly<{
+    organisationId: string;
+    /** The Hours & roster page, for Close the day in a shop with no hours. */
+    hoursHref: string | null;
+  }>,
 ): React.ReactNode {
   const { organisationId } = props;
   const text = useMessages(BAKES_MESSAGES);
@@ -151,6 +155,7 @@ export function BakesRoute(
           board={board}
           mayCloseDay={mayDecide}
           reloadBoard={() => void reload()}
+          hoursHref={props.hoursHref}
         />
       ) : null}
       {view === "robots" ? (

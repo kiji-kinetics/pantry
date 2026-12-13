@@ -87,31 +87,43 @@ Without any priced product the page shows pieces only.
 The page has the tabs Today, Tomorrow and Last 7 days (PRT-01). Last 7 days holds the
 table and Close the day; Tomorrow holds the bake plan.
 
-- **Close the day.** A sheet lists each counted product with stock on the counter:
-  "Croissant · 4 left", with **Discard 4** and **Keep**. For a lot-tracked product,
-  Discard takes the lots that expire first, one stock command for each lot with its own
-  key; for any other product it sends one command on the position. The reason is
-  `waste`. A count that changed since the read is refused (`close_day_changed`). It needs
-  the operator role. **Keep** in this sheet writes nothing: the pieces stay in their
-  lots.
-- **The cash step of Close the day** (Plan 110 phase 2). `bakes/shop-day.ts` reads the
-  day of the shop from the commerce engine (`ShopDayView` of `kitchen-control-api`):
-  `open` with the engine's summary, the expected cash before the cash paid out (the float
-  - the cash sales − the cash refunds) and `firstClose` when the shop never closed a day;
-    `closed` when the newest close has the local date of the open day; `shop_hours_not_set`;
-    or `not_connected` with no merchant binding. The person gives the counted cash, the cash
-    paid from the drawer, the float for the next day and, on the first close only, the
-    float that the drawer started with (`ShopDayCloseInput`). The close sends the expected
-    cash that the person saw; Pantry reads the day again and refuses the close when it
-    changed (`shop_day_changed`), so a sale or a refund since the read closes nothing. A
-    float on a later close is refused (`shop_day_float_fixed`): a later day opens with the
-    float that the close before left. The engine closes the day with the request's
-    idempotency key, so a repeat answers the same close. The other refusals:
-    `shop_hours_not_set`, `day_already_closed`, `shop_currency_unknown` (a shop with no
-    offer and no close), `commerce_not_connected` (all 409) and `commerce_unavailable`
-    (503). Each has its English and Japanese sentence in `BAKE_TEXTS`. The reads write
-    nothing; a close writes the engine's one row and one feed event, which Books posts
-    (BKS-01). Proof: `books-day-close.test.ts`.
+- **Close the day.** One flat sheet with three steps. The Bakes page (Last 7 days) and
+  the heading of the Register (Café) open it, for an operator or a higher role.
+  `close-day-drawer.tsx` holds it; the Register's `register-close-day.tsx` reads the
+  counter itself.
+  1. **Leftovers.** Each counted product with stock on the counter: "Croissant · 4
+     left", with **Discard 4** and **Keep**. For a lot-tracked product, Discard takes the
+     lots that expire first, one stock command for each lot with its own key; for any
+     other product it sends one command on the position. The reason is `waste`. A count
+     that changed since the read is refused (`close_day_changed`). **Keep** writes
+     nothing: the pieces stay in their lots.
+  2. **Cash** (Plan 110 phase 2). The person types the counted cash, the cash paid from
+     the drawer and the float for tomorrow (the float of today by default), and on the
+     first close only the float that the drawer started with. The sheet shows the cash
+     that the drawer should hold, the difference (short, over or a match) and the cash
+     that goes to the safe or comes from it. Full-width digits, commas and a yen sign
+     count.
+  3. **Summary.** The sales by channel and rate with their tax, the refunds, how the
+     customers paid, and the number of orders that are not in the sums (the Books show
+     them for a check). **Close the day** closes the day; a closed day shows its time
+     and its difference. A shop with no hours gets a link to Hours & roster.
+- **The day of the shop** (Plan 110 phase 2). `bakes/shop-day.ts` reads the day from
+  the commerce engine (`ShopDayView` of `kitchen-control-api`): `open` with the engine's
+  summary, the expected cash before the cash paid out (the float, plus the cash sales,
+  less the cash refunds) and `firstClose` when the shop never closed a day; `closed` when
+  the newest close has the local date of the open day; `shop_hours_not_set`; or
+  `not_connected` with no merchant binding. The close (`ShopDayCloseInput`) sends the
+  expected cash that the person saw; Pantry reads the day again and refuses the close
+  when it changed (`shop_day_changed`), so a sale or a refund since the read closes
+  nothing, and the sheet reads the day again. A float on a later close is refused
+  (`shop_day_float_fixed`): a later day opens with the float that the close before
+  left. The engine closes the day with the request's idempotency key, so a repeat
+  answers the same close. The other refusals: `shop_hours_not_set`,
+  `day_already_closed`, `shop_currency_unknown` (a shop with no offer and no close),
+  `commerce_not_connected` (all 409) and `commerce_unavailable` (503). Each has its
+  English and Japanese sentence in `BAKE_TEXTS`. The reads write nothing; a close writes
+  the engine's one row and one feed event, which Books posts (BKS-01). Proof:
+  `books-day-close.test.ts`. The demo shop answers the read from its sales of today.
 - **Last 7 days.** One table of each product that sold out, that customers asked for, or
   that left as waste: the sell-outs (days and times), the asks, the lost profit, and the
   waste. One line above it gives the sums. Every member reads it, with the yen columns.

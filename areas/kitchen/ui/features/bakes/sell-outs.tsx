@@ -7,14 +7,12 @@ import type {
 import {
   Button,
   CrmTable,
-  SideDrawer,
   useLatestRead,
-  useMutation,
   type CrmColumn,
 } from "@kiji-kinetics/ui/index";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
-import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import {
   PageSkeleton,
@@ -22,7 +20,8 @@ import {
 } from "@kiji-kinetics/ui/page-components";
 
 import { BAKES_MESSAGES, type BakesText } from "./bakes-messages";
-import { discardLeftovers, readSellOuts, refusalText } from "./requests";
+import { CloseDayDrawer } from "./close-day-drawer";
+import { readSellOuts } from "./requests";
 
 type SellOutText = BakesText["sellOuts"];
 
@@ -40,6 +39,8 @@ export function SellOutsView(
     board: BakeBoard;
     mayCloseDay: boolean;
     reloadBoard: () => void;
+    /** The Hours & roster page, for a shop that has no hours yet. */
+    hoursHref: string | null;
   }>,
 ): React.ReactNode {
   const { organisationId } = props;
@@ -84,10 +85,11 @@ export function SellOutsView(
         board={props.board}
         open={closing}
         close={() => setClosing(false)}
-        discarded={async () => {
+        changed={async () => {
           props.reloadBoard();
           await reload();
         }}
+        hoursHref={props.hoursHref}
       />
     </section>
   );
@@ -231,113 +233,4 @@ function amountText(
   return product.money.costSource === "shop_average"
     ? `${amount} (${text.averageCost})`
     : amount;
-}
-
-/**
- * Plan 106: Close the day. Each product with pieces left on the counter has
- * one row: Discard records them as waste; Keep leaves them for tomorrow.
- */
-function CloseDayDrawer(
-  props: Readonly<{
-    organisationId: string;
-    board: BakeBoard;
-    open: boolean;
-    close: () => void;
-    discarded: () => Promise<void>;
-  }>,
-): React.ReactNode {
-  const text = useMessages(BAKES_MESSAGES).sellOuts;
-  const language = useLanguage();
-  const [kept, setKept] = React.useState<ReadonlySet<string>>(new Set());
-  const [notice, setNotice] = React.useState<string | null>(null);
-  const discard = useMutation(
-    (
-      input: Readonly<{ inventoryItemId: string; pieces: number }>,
-      idempotencyKey: string,
-    ) =>
-      discardLeftovers(
-        props.organisationId,
-        input.inventoryItemId,
-        input.pieces,
-        idempotencyKey,
-      ),
-    () => props.discarded(),
-  );
-  const left = props.board.products.filter(
-    (product) =>
-      (product.counterPieces ?? 0) > 0 && !kept.has(product.inventoryItemId),
-  );
-  return (
-    <SideDrawer
-      open={props.open}
-      title={text.closeDayTitle}
-      close={() => {
-        setKept(new Set());
-        setNotice(null);
-        props.close();
-      }}
-    >
-      <div className="side-drawer-body">
-        <p className="bakes-close-day-intro">{text.closeDayIntro}</p>
-        {notice === null ? null : (
-          <p className="bakes-close-day-notice" role="status">
-            {notice}
-          </p>
-        )}
-        {left.length === 0 ? (
-          <p className="bakes-close-day-empty">{text.nothingLeft}</p>
-        ) : (
-          <ul className="bakes-close-day-list">
-            {left.map((product) => {
-              const pieces = product.counterPieces ?? 0;
-              const state = discard.state(product.inventoryItemId);
-              return (
-                <li
-                  key={product.inventoryItemId}
-                  className="bakes-close-day-row"
-                >
-                  <span className="bakes-close-day-name">
-                    {text.left(product.name, pieces)}
-                  </span>
-                  <span className="bakes-close-day-actions">
-                    <Button
-                      variant="danger"
-                      disabled={state.kind === "running"}
-                      onClick={() => {
-                        void discard
-                          .run(product.inventoryItemId, {
-                            inventoryItemId: product.inventoryItemId,
-                            pieces,
-                          })
-                          .then((outcome) => {
-                            if (outcome.kind === "done")
-                              setNotice(text.discarded(product.name, pieces));
-                          });
-                      }}
-                    >
-                      {text.discard(pieces)}
-                    </Button>
-                    <Button
-                      onClick={() =>
-                        setKept((current) =>
-                          new Set(current).add(product.inventoryItemId),
-                        )
-                      }
-                    >
-                      {text.keep}
-                    </Button>
-                  </span>
-                  {state.kind === "failed" ? (
-                    <span className="bakes-close-day-error" role="alert">
-                      {refusalText(language, state.error)}
-                    </span>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-    </SideDrawer>
-  );
 }

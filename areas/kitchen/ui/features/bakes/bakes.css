@@ -179,6 +179,92 @@
   color: var(--danger-text);
 }
 
+/* Plan 110 phase 2: the three steps of Close the day, one flat column. Each
+   step is a small heading; the figures stay in the size of the text. */
+.bakes-close-day {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+
+.bakes-close-day-step {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bakes-cash-fields {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.bakes-cash-field {
+  display: grid;
+  gap: 4px;
+}
+
+.bakes-cash-label {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.bakes-cash-input {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 220px;
+  block-size: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--pantry-select-border, var(--hairline));
+  border-radius: var(--pantry-radius-control);
+  background: var(--pantry-control-fill, var(--paper));
+  color: var(--pantry-ink-strong);
+  font: inherit;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.bakes-cash-input:focus-visible {
+  border-color: var(--pantry-focus);
+  outline: 0;
+}
+
+.bakes-cash-hint {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.bakes-cash-result {
+  margin: 0;
+}
+
+.bakes-day-table {
+  inline-size: 100%;
+  margin-bottom: 12px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.bakes-day-table th,
+.bakes-day-table td {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+  text-align: start;
+}
+
+.bakes-day-table thead th {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.bakes-day-table .bakes-day-number {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  padding-inline-start: 12px;
+}
+
 /* Plan 106 phase 2: the Tomorrow view. One quiet list; the facts of the list are
    lines in the size of the text above and below it. */
 .bakes-plan-line,

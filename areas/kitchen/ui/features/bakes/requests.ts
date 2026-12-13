@@ -3,7 +3,10 @@ import {
   parseBakePlan,
   parseBakeRunRead,
   parseSellOutBoard,
+  parseShopDayView,
   type SellOutBoard,
+  type ShopDayCloseInput,
+  type ShopDayView,
   parseHandBakeAnswer,
   type BakeAuthorityInput,
   type BakeBoard,
@@ -169,6 +172,45 @@ export async function proposeBakePlanPrice(
     input,
     undefined,
     { kind: "prepared", idempotencyKey: keys.step },
+  );
+}
+
+/**
+ * Plan 110 phase 2: the day of the shop on the Close the day sheet: the
+ * sales, the refunds and the cash that the drawer should hold.
+ */
+export async function readShopDay(
+  organisationId: string,
+  signal: AbortSignal,
+): Promise<ShopDayView> {
+  return parseShopDayView(
+    await controlRead(controlPath(organisationId, "bakes/shop-day"), signal),
+  );
+}
+
+/** Closes the day with the cash count; the answer is the close. */
+export async function closeShopDay(
+  organisationId: string,
+  input: ShopDayCloseInput,
+  idempotencyKey: string,
+): Promise<ShopDayView> {
+  return parseShopDayView(
+    await controlMutation(
+      controlPath(organisationId, "bakes/shop-day/close"),
+      "POST",
+      input,
+      undefined,
+      { kind: "prepared", idempotencyKey },
+    ),
+  );
+}
+
+/** True when a sale or a refund came in after the person read the day. */
+export function shopDayChanged(error: unknown): boolean {
+  return (
+    error instanceof ControlApiError &&
+    isRecord(error.details) &&
+    error.details.error === "shop_day_changed"
   );
 }
 

@@ -1113,9 +1113,12 @@ Each phase ships alone and is useful alone.
      drawer started with (`openingFloat` of `commerce.close-shop-day.v1`); a close
      refuses `shop_day_changed` when the expected cash moved since the read. The first
      shop of `books-day-close.test.ts` closes through these routes.
+   - Slice 3, the sheet (13 December 2026, same branch, not released): Close the day has
+     three flat steps, Leftovers, Cash and Summary (KIT-05). The Bakes page and the
+     heading of the Register open it. The demo shop answers the day from its sales.
    - Not built yet: the rest of slice 1 (the sales timeline, `sales_read` and Sales
-     today on the shop's day), the sheet and the Register entry of slice 3,
-     `day_close_read` and `day_close_propose`, the list of given-up days, and the rest
+     today on the shop's day), the agent tools of slice 3 (`shop_day_read` and
+     `shop_day_close_propose`), the list of given-up days, and the rest
      of slice 5.
    - Limits found in the build. A day that the shop never closed is in no entry; the
      month close of phase 7 must find such a day. A close after midnight takes the date

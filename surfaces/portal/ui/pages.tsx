@@ -36,6 +36,7 @@ import {
   OrderQueueRoute,
   PaymentsRoute,
   RecipesPage,
+  RegisterCloseDay,
   RegisterReceipt,
   RegisterRoute,
   ShopHoursRoute,
@@ -428,6 +429,11 @@ function renderBakes(page: PageContext): React.ReactNode {
       <BakesRoute
         key={state.organisation.organisation.organisationId}
         organisationId={state.organisation.organisation.organisationId}
+        hoursHref={workspacePagePath(
+          state.organisation.membership.organisationHandle,
+          state.workspace.workspaceHandle,
+          "shop-hours",
+        )}
       />
     </ProductPhotosProvider>
   );
@@ -455,9 +461,20 @@ function renderRegister(page: PageContext): React.ReactNode {
     <RegisterRoute
       organisationId={organisationId}
       headingActions={
-        // Plan 110: a receipt paid at the counter goes to the Books.
+        // Plan 110: a receipt paid at the counter goes to the Books, and an
+        // operator closes the day from the Register (KIT-05).
         <React.Suspense fallback={null}>
           <RegisterReceipt organisationId={organisationId} />
+          {canOperateCommerce(page.state.organisation.membership.role) ? (
+            <RegisterCloseDay
+              organisationId={organisationId}
+              hoursHref={workspacePagePath(
+                page.state.organisation.membership.organisationHandle,
+                page.state.workspace.workspaceHandle,
+                "shop-hours",
+              )}
+            />
+          ) : null}
         </React.Suspense>
       }
       countersHref={workspacePagePath(

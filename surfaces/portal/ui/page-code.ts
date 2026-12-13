@@ -55,6 +55,7 @@ export const RegisterRoute = React.lazy(loadRegisterRoute);
 export const ShopHoursRoute = React.lazy(loadShopHoursRoute);
 export const BooksRoute = React.lazy(loadBooksRoute);
 export const RegisterReceipt = React.lazy(loadRegisterReceipt);
+export const RegisterCloseDay = React.lazy(loadRegisterCloseDay);
 const BooksArchivePanel = React.lazy(loadBooksArchivePanel);
 
 /**
@@ -264,6 +265,12 @@ async function loadBooksArchivePanel() {
   const { BooksArchivePanel } =
     await import("@kiji-kinetics/area-books/ui/features/books/archive-panel");
   return { default: BooksArchivePanel };
+}
+
+async function loadRegisterCloseDay() {
+  const { RegisterCloseDay } =
+    await import("@kiji-kinetics/area-kitchen/ui/features/bakes/register-close-day");
+  return { default: RegisterCloseDay };
 }
 
 async function loadRegisterReceipt() {
