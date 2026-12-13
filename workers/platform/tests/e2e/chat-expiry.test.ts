@@ -116,9 +116,7 @@ async function chatExpiryJourney({ task }: TestContext): Promise<void> {
   //    The author shares one chat with a Project of the reviewer, and only
   //    the reviewer pins it: a pin of one member keeps a shared chat for
   //    each member. One more chat holds two files; the shared chat holds the
-  //    same menu file, which R2 keeps once for each content. The shared chat
-  //    comes first: a private instruction to remember a fact enters the
-  //    context of the author's later turns, and a shared chat may not show it.
+  //    same menu file, which R2 keeps once for each content.
   const shared = await sharedChat(fixture);
   await sendFiles(fixture, shared, "expiry_shared_files", [MENU_FILE]);
   const plain = await chatWithTurn(fixture, "expiry_plain");

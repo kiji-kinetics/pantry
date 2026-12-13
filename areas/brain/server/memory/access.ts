@@ -82,10 +82,7 @@ import type {
   TurnMemoryReaderInput,
 } from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
 
-export type {
-  MemoryAccessError,
-  TurnMemoryDestination,
-} from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
+export type { MemoryAccessError } from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
 
 /**
  * A signed-in person whose live authority may read accepted Case context. It

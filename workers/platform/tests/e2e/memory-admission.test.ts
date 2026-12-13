@@ -33,10 +33,11 @@ import {
   renderModelContext,
 } from "@kiji-kinetics/agent/actors/model-context-prompt";
 import { initialConversationCaseIdentity } from "@kiji-kinetics/conversation/chat/conversation-actor-identity";
-import { conversationAudienceMayReceive } from "@kiji-kinetics/conversation/chat/conversation-disclosure";
+import { conversationAudienceGate } from "@kiji-kinetics/conversation/chat/conversation-disclosure";
 import { readChatControlAuthority } from "@kiji-kinetics/conversation/chat/information-flow";
 import {
   digestHistoricalContextBundle,
+  type TurnDestination,
   type TurnMemoryReader,
 } from "@kiji-kinetics/agent/context/assembly/index";
 import {
@@ -46,7 +47,6 @@ import {
 import {
   createTurnMemoryReader,
   TURN_MEMORY_PAGE,
-  type TurnMemoryDestination,
 } from "@kiji-kinetics/area-brain/server/memory/access";
 import { turnMemoryReaderWithoutSubjects } from "@kiji-kinetics/area-brain-contract/server/memory/turn-memory";
 import {
@@ -290,22 +290,22 @@ async function memoryAdmissionJourney({ task }: TestContext): Promise<void> {
   if (!snapshot.ok) throw new Error(snapshot.error.code);
   // The reader a turn about the primary supplier receives. The destination is
   // the conversation's whole current audience.
-  const conversationDestination =
-    (person: Member, conversationId: ConversationId): TurnMemoryDestination =>
-    (label) =>
-      conversationAudienceMayReceive(
-        fixtureDatabase(),
-        execution.accountAccess,
-        { organisationId, userId: person.userId },
-        conversationId,
-        label,
-      );
+  const conversationDestination = (
+    person: Member,
+    conversationId: ConversationId,
+  ): TurnDestination =>
+    conversationAudienceGate(
+      fixtureDatabase(),
+      execution.accountAccess,
+      { organisationId, userId: person.userId },
+      conversationId,
+    );
   const reader = (
     person: Member,
     conversationId: ConversationId,
     options: Readonly<{
       now?: number;
-      destinationMayReceive?: TurnMemoryDestination;
+      destinationMayReceive?: TurnDestination;
       applicability?: readonly MemoryContent["applicability"][];
     }> = {},
   ): TurnMemoryReader =>

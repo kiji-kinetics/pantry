@@ -5,7 +5,10 @@ import type {
   MemoryView,
   EvalContent,
 } from "@kiji-kinetics/control-api";
-import type { TurnMemoryReader } from "@kiji-kinetics/agent/context/assembly/index";
+import type {
+  TurnDestination,
+  TurnMemoryReader,
+} from "@kiji-kinetics/agent/context/assembly/index";
 import type { FlowLabel } from "@kiji-kinetics/authority/policy/information-flow/index";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -39,18 +42,13 @@ type TurnMemorySubjects = Readonly<{
   applicability: readonly MemoryApplicability[];
 }>;
 
-/** Whether a turn's destination audience may receive content under a label. */
-export type TurnMemoryDestination = (
-  label: FlowLabel,
-) => Promise<"allow" | "deny" | "unavailable">;
-
 /** The turn that a Memory reader reads for. */
 export type TurnMemoryReaderInput = Readonly<{
   env: Env;
   execution: OrganisationExecutionScope;
   organisationId: OrganisationId;
   subjects: TurnMemorySubjects;
-  destinationMayReceive: TurnMemoryDestination;
+  destinationMayReceive: TurnDestination;
   now: number;
 }>;
 

@@ -84,7 +84,23 @@ export type ContextReadFields = {
    * that exact recipient. Trusted code derives it; no request supplies it.
    */
   readonly replyRecipient: FlowRecipient | null;
+  /**
+   * Whether each reader of this turn's destination may receive content under
+   * a label, from the surface that knows the destination. A search result
+   * from another Case or from a file is offered only when this allows it.
+   * Null when the turn's own authority is its whole audience.
+   */
+  readonly destinationMayReceive: TurnDestination | null;
 };
+
+/**
+ * Whether each reader of a turn's destination may receive content under a
+ * label. The reply reaches each of them, so optional context passes this
+ * check. `unavailable` means that a lookup could not decide.
+ */
+export type TurnDestination = (
+  label: FlowLabel,
+) => Promise<"allow" | "deny" | "unavailable">;
 
 export type { AuthorizedContextRead } from "../turn-context";
 
