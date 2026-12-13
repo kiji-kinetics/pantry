@@ -1,7 +1,7 @@
 # Plan 112 — Chat expiry, and chat history as a part of a plan
 
-Status: phase 4 built on branch `plan-112-phase-4-5`, 13 December 2026; not pushed, not
-released. Phase 3 is in production since 13 December 2026 (pantry `e839d161`), phase 2
+Status: phases 4 and 5 built on branch `plan-112-phase-4-5`, 13 December 2026; not
+pushed, not released. Phase 3 is in production since 13 December 2026 (pantry `e839d161`), phase 2
 since 12 December 2026 (pantry `adc19347`), and its proofs and two fixes since 13
 December 2026 (pantry `14cf5ff3`). No plan has a rule yet.
 Phase 1 done on 12 December 2026: the sizes and the prices below are measured
@@ -260,6 +260,27 @@ Prices, read on 12 December 2026 from the Cloudflare pages for Workers Paid:
 - Release: `plan-112-phase-4-global-d1-patch.sql` and
   `plan-112-phase-4-regional-d1-patch.sql` first.
 
+## Built in phase 5 (13 December 2026)
+
+- **Hide, then delete (D3).** A rule may have `hiddenDays`. At the end of its old period
+  an old chat is hidden, and it is deleted `hiddenDays` later. The daily pass writes
+  `hidden_at`, and the one visibility view of the chats leaves a hidden chat out, so no
+  list, search, read, turn, keep, fork or Activity view finds it. The archived view
+  says "N older chats are hidden. A plan that keeps each chat shows them again.", and
+  an old chat shows "Hidden on …". Billing and `billing_account_read` state the hidden
+  period.
+- **Shown again.** A move to Plus shows each hidden chat at the next daily pass. A move
+  back gives the whole old period as notice before the chat is hidden again.
+- **Cold while hidden.** A hidden chat goes cold after 60 days with no message, as any
+  idle chat does, so a long hidden period costs one archive object for each chat.
+- **Merged on the way.** The chat journeys share the daily pass, the rule, the plan
+  move and the Billing read in `tests/e2e/chat-page-support.ts`.
+- Proof: `tests/e2e/chat-hidden-history.test.ts` (hide, search, open, keep, cold while
+  hidden, shown after the move to Plus, the notice after the move back, the delete).
+  The result is in `output/chat/hidden-history.json`.
+- Release: `plan-112-phase-5-global-d1-patch.sql` and
+  `plan-112-phase-5-regional-d1-patch.sql`, after the phase 4 patches.
+
 ## Design
 
 ### 1. The three ages of a chat
@@ -384,7 +405,8 @@ The prices are in "Measured in production".
    continuation, and the plan `plus` with no rule. No Organisation gets that plan
    before billing opens. The notice for a move of an Organisation to a plan with a
    shorter history.
-5. **Hide, then delete** (2 days). Only with a yes to D3.
+5. **Hide, then delete** (2 days). DONE on 13 December 2026, by the default of D3. No
+   plan has a hidden period yet: Kiji staff set `hiddenDays` with the rule.
 
 Each phase is one release. Phase 2 needs the D1 patch on each bound database first.
 
@@ -406,6 +428,9 @@ One E2E journey for each phase from 2, with the clock as an input and a file of 
 - **Phase 4.** A chat goes cold, a person reads it, a new message continues it, and the
   agent's answer uses a fact from the old part. Built as `chat-cold-history` and steps
   5 and 6 of `chat-history-of-a-plan` (see "Built in phase 4").
+- **Phase 5.** An old chat is hidden, nothing finds it, a move to Plus shows it again, and
+  the pass deletes it at the end of its hidden period. Built as `chat-hidden-history`
+  (see "Built in phase 5").
 
 ## Decisions for the owner
 

@@ -12,8 +12,18 @@ import {
   type ConversationId,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
-import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import { attachmentCollectionRecordKey } from "@kiji-kinetics/conversation/messages/attachment-collection";
+import {
+  attachmentCollectionRecordKey,
+  runOrganisationDailyPass,
+} from "@kiji-kinetics/conversation/messages/attachment-collection";
+import {
+  parseBillingView,
+  type BillingView,
+} from "@kiji-kinetics/control-api/portal/billing";
+import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { ORGANISATION_DAILY_STEPS } from "../../src/organisation-daily-steps";
+import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
+import { controlFetch } from "./chat-journey-support";
 import { commerceHeaders } from "./commerce-support";
 import { fixtureDatabase } from "./organisation-database";
 import {
@@ -42,30 +52,41 @@ export async function chatWithTurn(
 
 export type ListedChat = Readonly<{ id: string; deleteAt: number | null }>;
 
-/** The chat page of a member: the current list, the old list and the rule. */
+/**
+ * The chat page of a member: the current list, the old list, the archived
+ * list, the rule and the number of hidden chats. A search reads the lists of
+ * the chats whose title matches.
+ */
 export async function chatLists(
   fixture: MemoryFixture,
   member: Member = fixture.author,
+  search = "",
 ): Promise<{
   current: readonly ListedChat[];
   old: readonly ListedChat[];
+  archived: readonly ListedChat[];
   rule: unknown;
+  hidden: unknown;
 }> {
+  const query = search === "" ? "" : `&search=${encodeURIComponent(search)}`;
   const response = await exports.default.fetch(
-    `https://localhost${fixture.paths.chat}?observe=true`,
+    `https://localhost${fixture.paths.chat}?observe=true${query}`,
     { headers: commerceHeaders(member.session) },
   );
   const body: unknown = await response.json();
   if (
     !isRecord(body) ||
     !Array.isArray(body.conversations) ||
-    !Array.isArray(body.oldConversations)
+    !Array.isArray(body.oldConversations) ||
+    !Array.isArray(body.archivedConversations)
   )
     throw new Error(`Invalid chat page: ${JSON.stringify(body)}`);
   return {
     current: body.conversations.map(listedChat),
     old: body.oldConversations.map(listedChat),
+    archived: body.archivedConversations.map(listedChat),
     rule: body.chatHistory,
+    hidden: body.hiddenConversations,
   };
 }
 
@@ -373,4 +394,91 @@ export async function collectionOutcome(
     ? receipt.deleted.filter((key): key is string => typeof key === "string")
     : [];
   return { kind: outcome.kind, deleted };
+}
+
+/** The daily pass of the Organisation at `now`, with each daily step. */
+export async function dailyPass(
+  organisationId: OrganisationId,
+  now: number,
+): Promise<void> {
+  await runOrganisationDailyPass({
+    env,
+    scope: await requireOrganisationExecutionScope(env, organisationId),
+    now,
+    dailySteps: ORGANISATION_DAILY_STEPS,
+    requestId: newRequestId(),
+  });
+}
+
+/** Sets the rule of the plan `beta`; answers the time of the change. */
+export async function setRule(
+  staff: Member,
+  periods: unknown,
+): Promise<number> {
+  const response = await putRetention(staff, { planId: "beta", periods });
+  const body: unknown = await response.json();
+  expect(response.status, JSON.stringify(body)).toBe(200);
+  if (!isRecord(body) || !isRecord(body.plan))
+    throw new Error(`Invalid retention answer: ${JSON.stringify(body)}`);
+  return typeof body.plan.changedAt === "number" ? body.plan.changedAt : 0;
+}
+
+/** The plan, as Settings › Billing shows it to a member. */
+export async function billingPlan(
+  fixture: MemoryFixture,
+  member: Member,
+): Promise<BillingView["plan"]> {
+  const response = await controlFetch(
+    fixture.organisationId,
+    member.session,
+    "billing",
+    null,
+  );
+  const raw: unknown = await response.json();
+  expect(response.status, JSON.stringify(raw)).toBe(200);
+  if (!isRecord(raw)) throw new Error("Invalid billing answer");
+  return parseBillingView(raw.value).plan;
+}
+
+/** Kiji staff move the Organisation of the fixture to another plan. */
+export function movePlan(
+  fixture: MemoryFixture,
+  staff: Member,
+  planId: string,
+): Promise<Response> {
+  return exports.default.fetch(
+    `https://localhost/v1/control/operator/organisations/${fixture.organisationId}/plan`,
+    {
+      method: "PUT",
+      headers: commerceHeaders(staff.session),
+      body: JSON.stringify({ planId }),
+    },
+  );
+}
+
+/** The time of the move that an answer of the operator route names. */
+export async function movedAt(response: Response): Promise<number> {
+  const body: unknown = await response.json();
+  expect(response.status, JSON.stringify(body)).toBe(200);
+  if (
+    !isRecord(body) ||
+    !isRecord(body.plan) ||
+    typeof body.plan.changedAt !== "number"
+  )
+    throw new Error(`Invalid plan answer: ${JSON.stringify(body)}`);
+  return body.plan.changedAt;
+}
+
+/** The rows of `portal_chat_cold_history` of a chat. */
+export async function coldRows(
+  organisationId: string,
+  conversationId: ConversationId,
+): Promise<Record<string, unknown>[]> {
+  const rows = await fixtureDatabase()
+    .prepare(
+      "SELECT * FROM portal_chat_cold_history WHERE organisation_id = ? AND conversation_id = ?",
+    )
+    .bind(organisationId, conversationId)
+    .all<Record<string, unknown>>();
+  return rows.results;
 }

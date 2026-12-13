@@ -277,6 +277,11 @@ export type ChatPageData = {
     ActiveConversationMetadata)[];
   /** The expiry rule of the Organisation's plan; null keeps each chat. */
   readonly chatHistory: ChatHistoryRule | null;
+  /**
+   * The chats of the person that the rule hides now (Plan 112 phase 5). A
+   * hidden chat is in no list; a plan that keeps each chat shows it again.
+   */
+  readonly hiddenConversations: number;
   readonly conversation: Chat | null;
   readonly emailReview: EmailReviewQueue;
   readonly slackDrafts: readonly SlackDraftView[];
@@ -287,19 +292,37 @@ export type ChatPageData = {
   readonly sideCaseSource: ChatSideCaseSource | null;
 };
 
-/** Days with no message before a chat is old, then days until its delete. */
-export type ChatHistoryRule = Readonly<{ listDays: number; oldDays: number }>;
+/**
+ * Days with no message before a chat is old, then days as an old chat. With
+ * `hiddenDays` (Plan 112 phase 5), the chat is then hidden, and it is
+ * deleted `hiddenDays` later; without it, the chat is deleted at the end of
+ * its old days.
+ */
+export type ChatHistoryRule = Readonly<{
+  listDays: number;
+  oldDays: number;
+  hiddenDays?: number;
+}>;
 
 export function parseChatHistoryRule(raw: unknown): ChatHistoryRule | null {
-  return isRecord(raw) &&
-    typeof raw.listDays === "number" &&
-    Number.isSafeInteger(raw.listDays) &&
-    raw.listDays > 0 &&
-    typeof raw.oldDays === "number" &&
-    Number.isSafeInteger(raw.oldDays) &&
-    raw.oldDays > 0
+  if (
+    !isRecord(raw) ||
+    !positiveDays(raw.listDays) ||
+    !positiveDays(raw.oldDays) ||
+    (raw.hiddenDays !== undefined && !positiveDays(raw.hiddenDays))
+  )
+    return null;
+  return raw.hiddenDays === undefined
     ? { listDays: raw.listDays, oldDays: raw.oldDays }
-    : null;
+    : {
+        listDays: raw.listDays,
+        oldDays: raw.oldDays,
+        hiddenDays: raw.hiddenDays,
+      };
+}
+
+function positiveDays(raw: unknown): raw is number {
+  return typeof raw === "number" && Number.isSafeInteger(raw) && raw > 0;
 }
 
 export type ChatModelOption = {

@@ -59,6 +59,12 @@ name, changedAt } }`. A move to the plan that the shop has writes nothing and ke
 time of the last move. `422 plan_invalid` names an unknown plan or other keys; `404
 organisation_not_found` an Organisation that is not active.
 
+## Before the release of phase 5
+
+Apply `workers/platform/scripts/plan-112-phase-5-global-d1-patch.sql` to the global D1
+and `plan-112-phase-5-regional-d1-patch.sql` to each regional D1, after the phase 4
+patches, then release the Worker.
+
 ## Before the release of phase 4
 
 Apply `workers/platform/scripts/plan-112-phase-4-global-d1-patch.sql` to the global D1

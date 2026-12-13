@@ -7,7 +7,11 @@ import {
 } from "@kiji-kinetics/control-api";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { isProjectRole, type ProjectRole } from "@kiji-kinetics/control-api";
-import { VISIBLE_CONVERSATIONS_SQL } from "./conversation-access";
+import {
+  HIDDEN_CONVERSATIONS_SQL,
+  KEPT_CONVERSATIONS_SQL,
+  VISIBLE_CONVERSATIONS_SQL,
+} from "./conversation-access";
 import type { ChatRetention } from "@kiji-kinetics/tenancy/chat-retention";
 import {
   CHAT_MAY_EXPIRE_SQL,
@@ -241,15 +245,28 @@ export async function readConversation(
   return parseStoredConversationRow(scope, row);
 }
 
+/**
+ * Reads a chat for a daily step of the Organisation (Plan 112): as its owner
+ * reads it, and also when the rule of the plan hides it.
+ */
+export async function readKeptConversation(
+  db: OrganisationDatabase,
+  scope: ConversationScope,
+  id: string,
+): Promise<StoredConversation | null> {
+  const row = await prepareConversationRead(db, scope, id, KEPT_CONVERSATIONS_SQL)
+    .first<StoredConversationRow>();
+  return parseStoredConversationRow(scope, row);
+}
+
 function prepareConversationRead(
   db: D1Database,
   scope: ConversationScope,
   id: string,
+  view = VISIBLE_CONVERSATIONS_SQL,
 ): D1PreparedStatement {
   return db
-    .prepare(
-      `${VISIBLE_CONVERSATIONS_SQL} SELECT * FROM visible_conversation WHERE conversation_id = ?`,
-    )
+    .prepare(`${view} SELECT * FROM visible_conversation WHERE conversation_id = ?`)
     .bind(scope.organisationId, scope.userId, id);
 }
 
@@ -799,6 +816,24 @@ export function prepareColdChatCaseSwitch(
       input.conversationId,
       input.expectedRevision,
     );
+}
+
+/**
+ * The chats of the person that the rule of the plan hides now (Plan 112
+ * phase 5): the chats that the person would see if they were not hidden.
+ */
+export async function countHiddenConversations(
+  db: OrganisationDatabase,
+  scope: ConversationScope,
+): Promise<number> {
+  const row = await db
+    .prepare(
+      `${HIDDEN_CONVERSATIONS_SQL} SELECT COUNT(*) AS hidden FROM visible_conversation`,
+    )
+    .bind(scope.organisationId, scope.userId)
+    .first<{ hidden: unknown }>();
+  if (typeof row?.hidden !== "number") throw new Error("chat_storage_invalid");
+  return row.hidden;
 }
 
 /**
