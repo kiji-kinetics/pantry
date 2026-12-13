@@ -34,6 +34,14 @@ import {
   parseBooksFixedEntryRequest,
   type BooksFixedEntryRequest,
 } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
+import {
+  parseBooksPayrollRequest,
+  parseBooksStatementColumns,
+  parseBooksProviderFeeRequest,
+  parseBooksStatementAccountRequest,
+  type BooksPayrollRequest,
+  type BooksStatementColumns,
+} from "@kiji-kinetics/area-books-contract/ui/statements";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   LEDGER_DOCUMENT_BYTE_LIMIT,
@@ -71,6 +79,16 @@ import { postMonthPayouts } from "../../payouts";
 import { readBooksMonthPack, type BooksMonthPackFile } from "../../month-pack";
 import { postMonthStock } from "../../month-stock";
 import { closeMonth, readMonthClose } from "../../month-close";
+import { postPayroll } from "../../payroll";
+import { BOOKS_CSV_BYTE_LIMIT } from "../../statement-files";
+import {
+  addLineReceipt,
+  addStatementAccount,
+  listStatementAccounts,
+  postProviderFee,
+  readStatement,
+  uploadStatement,
+} from "../../statements";
 import {
   addReceipt,
   confirmBooksDraft,
@@ -118,6 +136,13 @@ import {
  *   GET  …/books/documents                        the documents by date, amount and counterparty
  *   GET  …/books/documents/<documentId>           the facts of a document
  *   GET  …/books/documents/<documentId>/file      the file of a document
+ *   GET  …/books/statement-accounts               the bank accounts and cards of the shop
+ *   POST …/books/statement-accounts               a new bank account or card
+ *   GET  …/books/statements/<sub>/<month>         the statement of an account for a month, line by line
+ *   POST …/books/statements/<sub>/<month>         a statement file (a form, with the column map when Pantry asks)
+ *   POST …/books/statement-lines/<lineId>/fee     the fee of a KOMOJU or GMO payout line, posted
+ *   POST …/books/statement-lines/<lineId>/receipt the receipt of a bank or card line, kept with its row
+ *   POST …/books/payroll                          a payroll file: one entry for each pay run
  *
  * A manual entry takes the idempotency key of its request as its source, so a
  * second send posts nothing. A receipt's file is its key, and a waiting row
@@ -140,6 +165,16 @@ const AMOUNT = /^(0|[1-9][0-9]{0,14})$/u;
 const CODE = /^[a-z0-9][a-z0-9_.-]{0,63}$/u;
 const SUPPLIER_ID = /^[A-Za-z0-9_.:-]{1,256}$/u;
 const FIXED_ENTRY_ID = /^fix_[0-9a-f]{32}$/u;
+const LINE_ID = /^stl_[0-9a-f]{32}$/u;
+/** The types that a browser gives a CSV file. */
+const CSV_TYPES = [
+  "text/csv",
+  "application/csv",
+  "application/vnd.ms-excel",
+  "text/plain",
+  "text/comma-separated-values",
+  "",
+] as const;
 
 export function matchBooksControlRoute(
   pathname: string,
@@ -215,6 +250,17 @@ export async function handleBooksControlRoute(
       return answer(await listBillSuppliers(reach));
     if (first === "fixed-entries" && length === 1)
       return answer(await listFixedEntries(scope));
+    if (first === "statement-accounts" && length === 1)
+      return answer(await listStatementAccounts(scope));
+    if (
+      first === "statements" &&
+      length === 3 &&
+      CODE.test(second ?? "") &&
+      MONTH.test(third ?? "")
+    )
+      return answer(
+        await readStatement(scope, { subAccountCode: second!, month: third! }),
+      );
     if (first === "open-items" && length === 1) {
       const query = openItemQuery(new URL(request.url).searchParams);
       return query === null
@@ -281,6 +327,67 @@ export async function handleBooksControlRoute(
     if (added.ok && form.payer?.paidBy !== "on_account")
       await startReceiptRead(env, authorized, added.value);
     return answer(added);
+  }
+  // A statement file, a payroll file and the receipt of a statement line
+  // are forms; each keeps its file as a document of the books.
+  if (
+    first === "statements" &&
+    length === 3 &&
+    CODE.test(second ?? "") &&
+    MONTH.test(third ?? "")
+  ) {
+    const form = await readCsvForm(request, "columns", parseColumns);
+    if (form === null) return controlError("books_request_invalid", 422);
+    return answer(
+      await uploadStatement(
+        { ...scope, env },
+        {
+          userId,
+          subAccountCode: second!,
+          month: third!,
+          file: form.file,
+          columns: form.fields,
+        },
+      ),
+    );
+  }
+  if (first === "payroll" && length === 1) {
+    const form = await readCsvForm(request, "request", parsePayroll);
+    if (form === null || form.fields === null)
+      return controlError("books_request_invalid", 422);
+    return answer(
+      await postPayroll(scope, {
+        userId,
+        file: form.file,
+        request: form.fields,
+      }),
+    );
+  }
+  if (
+    first === "statement-lines" &&
+    LINE_ID.test(second ?? "") &&
+    third === "receipt" &&
+    length === 3
+  ) {
+    const form = await readImageForm(request, {
+      field: "file",
+      maxBytes: LEDGER_DOCUMENT_BYTE_LIMIT,
+      contentTypes: BOOKS_RECEIPT_CONTENT_TYPES,
+    });
+    const file = form?.form.get("file");
+    if (form === null || typeof file !== "object" || file === null)
+      return controlError("books_receipt_invalid", 422);
+    return answer(
+      await addLineReceipt(scope, {
+        userId,
+        lineId: second!,
+        file: {
+          bytes: form.image.bytes,
+          contentType: form.image.contentType,
+          fileName: file.name.slice(0, 200),
+        },
+      }),
+    );
   }
   // Each change carries the key of its request, so a repeat is safe.
   const requestKey = request.headers.get("idempotency-key");
@@ -391,6 +498,29 @@ export async function handleBooksControlRoute(
         { ...scope, env },
         { userId, month: payouts.value.month },
       ),
+    );
+  }
+  if (first === "statement-accounts" && length === 1) {
+    const account = parseBooksStatementAccountRequest(body.value);
+    if (!account.ok) return controlError("books_request_invalid", 422);
+    return answer(
+      await addStatementAccount(scope, { userId, request: account.value }),
+    );
+  }
+  if (
+    first === "statement-lines" &&
+    LINE_ID.test(second ?? "") &&
+    third === "fee" &&
+    length === 3
+  ) {
+    const fee = parseBooksProviderFeeRequest(body.value);
+    if (!fee.ok) return controlError("books_request_invalid", 422);
+    return answer(
+      await postProviderFee(scope, {
+        userId,
+        lineId: second!,
+        request: fee.value,
+      }),
     );
   }
   if (first === "fixed-entries" && length === 1) {
@@ -574,15 +704,22 @@ async function readReceiptForm(request: Request) {
   const file = read?.form.get("file");
   const paidBy = read?.form.get("paidBy") ?? null;
   const supplierId = read?.form.get("supplierId") ?? null;
+  const cardCode = read?.form.get("cardCode") ?? null;
   const known = BOOKS_PAID_BY.find((each) => each === paidBy) ?? null;
   const payer: BooksPayer | null =
     known === null
       ? null
-      : known !== "on_account"
-        ? { paidBy: known }
-        : typeof supplierId === "string" && SUPPLIER_ID.test(supplierId)
-          ? { paidBy: known, supplierId }
-          : null;
+      : known === "card"
+        ? cardCode === null
+          ? { paidBy: known }
+          : typeof cardCode === "string" && CODE.test(cardCode)
+            ? { paidBy: known, cardCode }
+            : null
+        : known !== "on_account"
+          ? { paidBy: known }
+          : typeof supplierId === "string" && SUPPLIER_ID.test(supplierId)
+            ? { paidBy: known, supplierId }
+            : null;
   if (
     read === null ||
     typeof bookDate !== "string" ||
@@ -637,6 +774,53 @@ async function readFixedEntryForm(request: Request): Promise<Readonly<{
         },
       }
     : null;
+}
+
+/**
+ * A form with a CSV file of at most 2 MB in `file` and, in `field`, an
+ * optional JSON value that `parse` reads (null when the form has none).
+ * The file is kept as `text/csv`, whatever type the browser gave it.
+ */
+async function readCsvForm<T>(
+  request: Request,
+  field: string,
+  parse: (value: unknown) => T | null,
+): Promise<Readonly<{ file: BooksReceiptFile; fields: T | null }> | null> {
+  const read = await readImageForm(request, {
+    field: "file",
+    maxBytes: BOOKS_CSV_BYTE_LIMIT,
+    contentTypes: CSV_TYPES,
+  });
+  const file = read?.form.get("file");
+  if (read === null || typeof file !== "object" || file === null) return null;
+  const raw = read.form.get(field);
+  let fields: T | null = null;
+  if (typeof raw === "string" && raw !== "") {
+    try {
+      fields = parse(JSON.parse(raw));
+    } catch {
+      return null;
+    }
+    if (fields === null) return null;
+  }
+  return {
+    file: {
+      bytes: read.image.bytes,
+      contentType: "text/csv",
+      fileName: file.name.slice(0, 200),
+    },
+    fields,
+  };
+}
+
+function parseColumns(value: unknown): BooksStatementColumns | null {
+  const parsed = parseBooksStatementColumns(value);
+  return parsed.ok ? parsed.value : null;
+}
+
+function parsePayroll(value: unknown): BooksPayrollRequest | null {
+  const parsed = parseBooksPayrollRequest(value);
+  return parsed.ok ? parsed.value : null;
 }
 
 /**

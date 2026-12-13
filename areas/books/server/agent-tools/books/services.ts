@@ -25,7 +25,9 @@ export type LedgerReadRequest =
     }>
   | Readonly<{ view: "pack"; month: string }>
   | Readonly<{ view: "stock"; month: string }>
-  | Readonly<{ view: "fixed_entries" }>;
+  | Readonly<{ view: "fixed_entries" }>
+  | Readonly<{ view: "statement"; subAccountCode: string; month: string }>
+  | Readonly<{ view: "open_lines" }>;
 
 export type LedgerEntryReverseRequest = Readonly<{
   entryId: string;
@@ -46,6 +48,11 @@ export type LedgerDraftProposeRequest = BooksMessageDraft &
      * for the first; null when no file of the message is the receipt.
      */
     receiptFile: number | null;
+    /**
+     * The bank or card line that the expense pays (ledger_read view
+     * open_lines): its row gets the expense; null for a new row.
+     */
+    statementLineId: string | null;
   }>;
 
 /** A new limit of D4 that the agent proposes. */

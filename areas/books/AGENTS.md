@@ -65,6 +65,15 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `readMonthShopDays`), `stop_close` when one fails, else the entries of the close (the
   days with no entry, the payouts, the fixed entries, the stock, the safe) and
   `finish_close` with the proof. The Close sheet is `ui/features/books/close-sheet.tsx`.
+  `server/statements.ts` keeps the bank accounts and cards with statements and their
+  files (phase 7, part 2): `server/statement-files.ts` reads a CSV file (UTF-8 or
+  Shift_JIS) and the payroll file, `server/statement-match.ts` matches each new line by
+  its rules (an entry in the books, a fixed entry at the close, a supplier payment with
+  its fee, a card bill, cash between the safe and the bank, a KOMOJU or GMO payout),
+  and a line with no entry is a row whose source is the line (`statement_line`).
+  `server/payroll.ts` posts one entry for each pay run of a payroll file. The month
+  close checks each account against its statement and matches the lines again after
+  its posts.
   `server/providers.ts` names a
   provider's sub-accounts of 売掛金 and 支払手数料 for the day close and the payouts.
   `server/month-pack.ts` streams the ZIP file of a month (phase 4): the engine's CSV files
@@ -158,7 +167,8 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   operator may only add a receipt (`POST …/books/receipts`, the Register route); the answer is
   the row of their own file.
 - **Who paid** names the credit line: the drawer is 仮払金 (the day close clears it), a card of
-  the shop is 未払金 (its one card sub-account, else none), and a member's own money is 未払金 of
+  the shop is 未払金 (the card that the person names, else its one card sub-account, else
+  none), and a member's own money is 未払金 of
   a person sub-account `member-<user id>` that the first payment adds, or 役員借入金 (company)
   or 事業主借 (sole proprietor) for the owner.
 - **The checks of a read.** A receipt that Sous Chef read posts with no person only when each

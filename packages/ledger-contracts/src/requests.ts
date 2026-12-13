@@ -297,6 +297,8 @@ const reviseLedgerDraftSchema = StrictObject({
   registrationNumber: Type.Optional(ledgerRegistrationNumberSchema),
   reason: memoSchema,
   lines: draftLinesSchema,
+  /** Documents that the draft gets beside its own, such as a receipt of a bank line. */
+  documentIds: Type.Optional(documentIdsSchema),
   actor: ledgerActorSchema,
 });
 export type ReviseLedgerDraft = Static<typeof reviseLedgerDraftSchema>;

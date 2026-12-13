@@ -66,6 +66,10 @@ export const BOOKS_SMALL_AMOUNT_LIMIT = 10_000;
  *   entry type that Books does not know, whose account a person chooses;
  *   `balance`, sums of the entries that do not add up to the payout;
  *   `currency`, `month_closed` and `posting` as for a day.
+ * - `statement`, a line of a bank or card statement that no entry proves
+ *   (phase 7): a person adds its receipt or answers "No receipt";
+ *   `provider_fee`, a payout of KOMOJU or GMO, whose fee the admin enters
+ *   from the provider's statement.
  */
 const BOOKS_REASONS = {
   receipt: {
@@ -104,6 +108,10 @@ const BOOKS_REASONS = {
     lead: "Pantry did not post the payout.",
     checks: ["payout_type", "balance", "currency", "month_closed", "posting"],
   },
+  statement: {
+    lead: "The statement line has no entry.",
+    checks: ["provider_fee"],
+  },
 } as const;
 
 type BooksReasonKind = keyof typeof BOOKS_REASONS;
@@ -112,6 +120,7 @@ type BooksReasonCheck<Kind extends BooksReasonKind> =
 export type BooksReceiptCheck = BooksReasonCheck<"receipt">;
 export type BooksDayCloseCheck = BooksReasonCheck<"day_close">;
 export type BooksPayoutCheck = BooksReasonCheck<"payout">;
+export type BooksStatementCheck = BooksReasonCheck<"statement">;
 
 /** A reason as the page reads it: its kind and its failed checks. */
 type BooksReason = {
@@ -134,7 +143,7 @@ export function booksReason<Kind extends BooksReasonKind>(
 
 /** The kind and the failed checks of a reason, or null for a person's words. */
 export function readBooksReason(reason: string): BooksReason | null {
-  for (const kind of ["receipt", "day_close", "payout"] as const) {
+  for (const kind of ["receipt", "day_close", "payout", "statement"] as const) {
     const { lead, checks } = BOOKS_REASONS[kind];
     if (!reason.startsWith(lead)) continue;
     const match = CHECK_LIST.exec(reason.slice(lead.length));
@@ -462,9 +471,13 @@ const booksPaidBySchema = Type.Union([
   Type.Literal("me"),
 ]);
 
-/** Who paid, with the supplier of a bill on account. */
+/**
+ * Who paid, with the supplier of a bill on account, and the card when the
+ * shop has more than one (its sub-account of 未払金).
+ */
 export type BooksPayer =
-  | Readonly<{ paidBy: Exclude<BooksPaidBy, "on_account"> }>
+  | Readonly<{ paidBy: "drawer" | "me" }>
+  | Readonly<{ paidBy: "card"; cardCode?: string }>
   | Readonly<{ paidBy: "on_account"; supplierId: string }>;
 
 /**
@@ -570,6 +583,15 @@ const booksNoReceiptRequestSchema = StrictObject({
   accountCode: ledgerCodeSchema,
   taxCategory: Type.Optional(ledgerCodeSchema),
   paidBy: booksPaidBySchema,
+  /** The card of the shop when it has more than one (its sub-account of 未払金). */
+  cardCode: Type.Optional(ledgerCodeSchema),
+  /**
+   * The bank or card line that the expense pays (phase 7): the expense
+   * posts as the line's row, with the line's amount, and matches it.
+   */
+  statementLineId: Type.Optional(
+    textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+  ),
 });
 export type BooksNoReceiptRequest = Static<typeof booksNoReceiptRequestSchema>;
 export const parseBooksNoReceiptRequest = recordParser(

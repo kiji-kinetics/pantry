@@ -47,6 +47,20 @@ import {
   type BooksMonthCloseView,
 } from "@kiji-kinetics/area-books-contract/ui/month-close";
 import {
+  parseBooksPayrollResult,
+  parseBooksStatementAccounts,
+  parseBooksStatementUploadResult,
+  parseBooksStatementView,
+  type BooksPayrollRequest,
+  type BooksPayrollResult,
+  type BooksProviderFeeRequest,
+  type BooksStatementAccountRequest,
+  type BooksStatementAccounts,
+  type BooksStatementColumns,
+  type BooksStatementUploadResult,
+  type BooksStatementView,
+} from "@kiji-kinetics/area-books-contract/ui/statements";
+import {
   parseLedgerFixedEntry,
   parseLedgerFixedEntryList,
   type LedgerDocumentQuery,
@@ -412,6 +426,8 @@ export async function addReceipt(
   form.set("bookDate", bookDate);
   if (payer !== null) form.set("paidBy", payer.paidBy);
   if (payer?.paidBy === "on_account") form.set("supplierId", payer.supplierId);
+  if (payer?.paidBy === "card" && payer.cardCode !== undefined)
+    form.set("cardCode", payer.cardCode);
   form.set("file", file);
   return valid(
     parseBooksDraftView(
@@ -612,5 +628,142 @@ export async function closeMonth(
       ),
     ),
     "month close",
+  );
+}
+
+/** Names a bank account or a card; the same name again changes nothing. */
+export async function addStatementAccount(
+  organisationId: string,
+  request: BooksStatementAccountRequest,
+  idempotencyKey: string,
+): Promise<BooksStatementAccounts> {
+  return valid(
+    parseBooksStatementAccounts(
+      await controlMutation(
+        booksPath(organisationId, "statement-accounts"),
+        "POST",
+        request,
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "statement accounts",
+  );
+}
+
+/** The statement of a bank account or a card for a month, line by line. */
+export async function readStatement(
+  organisationId: string,
+  subAccountCode: string,
+  month: string,
+  signal: AbortSignal,
+): Promise<BooksStatementView> {
+  return valid(
+    parseBooksStatementView(
+      await controlRead(
+        booksPath(organisationId, "statements", subAccountCode, month),
+        signal,
+      ),
+    ),
+    "statement",
+  );
+}
+
+/**
+ * Uploads the statement file of an account for a month, with the column
+ * map when Pantry asked for it.
+ */
+export async function uploadStatement(
+  organisationId: string,
+  input: Readonly<{
+    subAccountCode: string;
+    month: string;
+    file: File;
+    columns: BooksStatementColumns | null;
+  }>,
+  idempotencyKey: string,
+): Promise<BooksStatementUploadResult> {
+  const form = new FormData();
+  form.set("file", input.file);
+  if (input.columns !== null)
+    form.set("columns", JSON.stringify(input.columns));
+  return valid(
+    parseBooksStatementUploadResult(
+      await controlUpload(
+        booksPath(
+          organisationId,
+          "statements",
+          input.subAccountCode,
+          input.month,
+        ),
+        form,
+        idempotencyKey,
+      ),
+    ),
+    "statement",
+  );
+}
+
+/** The fee of a KOMOJU or GMO payout line: its row posts. */
+export async function postProviderFee(
+  organisationId: string,
+  lineId: string,
+  request: BooksProviderFeeRequest,
+  idempotencyKey: string,
+): Promise<LedgerDraft> {
+  return valid(
+    parseBooksDraftView(
+      await controlMutation(
+        booksPath(organisationId, "statement-lines", lineId, "fee"),
+        "POST",
+        request,
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "payout fee",
+  );
+}
+
+/** The receipt of a bank or card line: its row keeps the file. */
+export async function addLineReceipt(
+  organisationId: string,
+  lineId: string,
+  file: File,
+  idempotencyKey: string,
+): Promise<LedgerDraft> {
+  const form = new FormData();
+  form.set("file", file);
+  return valid(
+    parseBooksDraftView(
+      await controlUpload(
+        booksPath(organisationId, "statement-lines", lineId, "receipt"),
+        form,
+        idempotencyKey,
+      ),
+    ),
+    "receipt",
+  );
+}
+
+/** A payroll file: one entry for each pay run. */
+export async function postPayroll(
+  organisationId: string,
+  file: File,
+  request: BooksPayrollRequest,
+  idempotencyKey: string,
+): Promise<BooksPayrollResult> {
+  const form = new FormData();
+  form.set("file", file);
+  form.set("request", JSON.stringify(request));
+  return valid(
+    parseBooksPayrollResult(
+      await controlUpload(
+        booksPath(organisationId, "payroll"),
+        form,
+        idempotencyKey,
+      ),
+    ),
+    "payroll",
   );
 }

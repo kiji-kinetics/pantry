@@ -749,7 +749,15 @@ function waitingReason(
         ]
       : read.kind === "payout"
         ? [text.payout, ...read.checks.map((each) => text.payoutChecks[each])]
-        : [text.closedDay, ...read.checks.map((each) => text.dayChecks[each])];
+        : read.kind === "statement"
+          ? [
+              text.statementLine,
+              ...read.checks.map((each) => text.statementChecks[each]),
+            ]
+          : [
+              text.closedDay,
+              ...read.checks.map((each) => text.dayChecks[each]),
+            ];
   return sentences.join(text.sentenceGap);
 }
 

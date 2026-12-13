@@ -25,6 +25,7 @@ const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/u;
 const CODE = /^[a-z0-9][a-z0-9_.-]{0,63}$/u;
 const ENTRY_ID = /^ent_[0-9a-f]{32}$/u;
 const DATE = /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/u;
+const LINE_ID = /^stl_[0-9a-f]{32}$/u;
 
 export const ledgerRead = defineBooksTool({
   name: "ledger_read",
@@ -38,6 +39,8 @@ export const ledgerRead = defineBooksTool({
     "view fixed_entries: the contracts that the books post each month (rent, insurance, subscriptions, loans), with the account, the amount or the repayment schedule, the day, the first and the end month, and the state (active or ended). " +
     "view open_items: the lines that are not paid or cleared yet, with the amount that stays open; by default the suppliers' bills (買掛金, accounts_payable) with the sub-account of each supplier. Give accountCode for another account, such as other_payables, and subAccountCode for one supplier or card, such as supplier-<supplier id>; else null. " +
     "view stock: the month-end stock of month as the books keep it: the stock list (each item, its kind, quantity, unit cost at the last purchase cost, value and cost basis; CSV text) and the stock entries; stockList null when an admin has not posted the stock of that month on the Books page. " +
+    "view statement: the bank or card statement of subAccountCode (a bank account or a card, such as bank-1 or card-1; view overview lists the sub-accounts of ordinary_deposits and other_payables) for month: its period, its files, its closing balance and each line with its state (matched, at_close: a fixed entry posts at the month close, waiting: a row waits for a receipt or No receipt, fee: a KOMOJU or GMO payout waits for its fee, open) and the entries that it matches. " +
+    "view open_lines: each bank or card line that no entry proves yet, the oldest first, with its row (draftId) when one waits. Ask the person who paid what the line was; with the answer, stage the expense on the line's row with ledger_draft_propose and statementLineId. " +
     "Amounts are yen, with tax. Answer where the person asks: Pantry itself holds an answer that would reach a person who may not read the books, until a person who may read them allows it.",
   input: Type.Object(
     {
@@ -52,6 +55,8 @@ export const ledgerRead = defineBooksTool({
         Type.Literal("open_items"),
         Type.Literal("stock"),
         Type.Literal("fixed_entries"),
+        Type.Literal("statement"),
+        Type.Literal("open_lines"),
       ]),
       month: Type.Union([
         textLimit(Type.String({ maxLength: 7 })),
@@ -101,6 +106,16 @@ export const ledgerRead = defineBooksTool({
         return { view: "drafts" };
       case "fixed_entries":
         return { view: "fixed_entries" };
+      case "open_lines":
+        return { view: "open_lines" };
+      case "statement": {
+        const sub = input.subAccountCode ?? null;
+        if (sub === null || !CODE.test(sub))
+          throw new ProposalArgumentError(
+            "ledger_read view statement needs subAccountCode, a bank account or a card such as bank-1 or card-1. Read view overview for the sub-accounts.",
+          );
+        return { view: "statement", subAccountCode: sub, month: month() };
+      }
       case "open_items": {
         const sub = input.subAccountCode ?? null;
         for (const code of [input.accountCode, sub])
@@ -302,7 +317,8 @@ export const ledgerDraftPropose = defineBooksTool({
     "Give bookDate (YYYY-MM-DD, the day of the payment), memo (what it was for, in the person's words), counterparty (the shop or the person who was paid, or null), and paidBy: drawer for cash from the register drawer, card for the shop's card, me when the person who asked paid, on_account for a supplier's bill that the shop pays later (give supplierId, the id of the supplier that supplier_read gives), or null when the person did not say. " +
     "Give lines: one line for each kind of expense, with amount in yen with tax, accountCode from ledger_read view overview or null when you do not know it, and taxCategory or null for the account's own. The books add the line of who paid. " +
     "Ask the person for the amount when they did not give it; do not guess it. " +
-    "When the person's current message carries the receipt as a photo or a PDF, read the date, the counterparty and the amounts from it, and give receiptFile: the place of the receipt among the files of the message, 1 for the first. The books keep the file with the row. Give receiptFile null when no file of the message is the receipt. One call is one receipt.",
+    "When the person's current message carries the receipt as a photo or a PDF, read the date, the counterparty and the amounts from it, and give receiptFile: the place of the receipt among the files of the message, 1 for the first. The books keep the file with the row. Give receiptFile null when no file of the message is the receipt. One call is one receipt. " +
+    "When the expense is a bank or card line with no entry (ledger_read view open_lines), give statementLineId: the line's row gets the expense, with the line's date and amount; the lines must add up to the line's amount, and paidBy is null. Else give statementLineId null.",
   input: Type.Object(
     {
       bookDate: textLimit(Type.String({ maxLength: 10 })),
@@ -331,10 +347,16 @@ export const ledgerDraftPropose = defineBooksTool({
         Type.Integer({ minimum: 1, maximum: 20 }),
         Type.Null(),
       ]),
+      statementLineId: Type.Optional(nullableText(64)),
     },
     { additionalProperties: false },
   ),
   decode: (input): LedgerDraftProposeRequest => {
+    const lineId = input.statementLineId ?? null;
+    if (lineId !== null && !LINE_ID.test(lineId))
+      throw new ProposalArgumentError(
+        "ledger_draft_propose needs statementLineId as ledger_read view open_lines gives it, such as stl_…, or null.",
+      );
     if (!DATE.test(input.bookDate))
       throw new ProposalArgumentError(
         "ledger_draft_propose needs bookDate as YYYY-MM-DD, such as 2026-12-10.",
@@ -357,6 +379,7 @@ export const ledgerDraftPropose = defineBooksTool({
         amount: line.amount,
       })),
       receiptFile: input.receiptFile,
+      statementLineId: lineId,
     };
   },
   effect: "receipt",

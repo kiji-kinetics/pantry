@@ -34,6 +34,7 @@ const RULE_BOOKS = "books_engine_office_rule";
 const OPEN_BOOKS = "books_engine_open_items";
 const FIXED_BOOKS = "books_engine_fixed_entries";
 const CLOSE_BOOKS = "books_engine_month_close";
+const STATEMENT_BOOKS = "books_engine_statements";
 
 let worker: LedgerTestWorker;
 
@@ -2211,17 +2212,468 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   });
 }, 60_000);
 
+test("statement lines are kept once over overlapping files, a file that does not continue is refused, one line matches many entries, and the export replays them", async () => {
+  const operator = client(worker.operatorToken);
+  await operator.provision(STATEMENT_BOOKS, {
+    appId: "pantry",
+    externalReference: "shop-statements",
+  });
+  const app = client(
+    await ledgerAppInstallationToken(worker.operatorToken, {
+      appId: "pantry",
+      booksId: STATEMENT_BOOKS,
+      externalReference: "shop-statements",
+    }),
+  );
+  // 10:00 on 5 March 2027 in Tokyo: January and February have ended.
+  await testClock(STATEMENT_BOOKS, "2027-03-05T01:00:00.000Z");
+  const bank = (side: "debit" | "credit", amount: number): LedgerLineInput => ({
+    accountCode: "ordinary_deposits",
+    subAccountCode: "mizuho",
+    side,
+    amount,
+  });
+  const card = (side: "debit" | "credit", amount: number): LedgerLineInput => ({
+    accountCode: "other_payables",
+    subAccountCode: "smbc",
+    side,
+    amount,
+  });
+  const setUp = await app.setUp(STATEMENT_BOOKS, {
+    form: "company",
+    businessYearStartMonth: 1,
+    firstMonth: "2027-01",
+    currency: "JPY",
+    taxMethod: "standard",
+    pack: "jp",
+    opening: {
+      memo: "開始残高",
+      lines: [
+        line("ordinary_deposits", "debit", 500_000),
+        line("capital_stock", "credit", 500_000),
+      ],
+    },
+    actor: OWNER,
+  });
+  expect(setUp.ok ? "set_up" : setUp.code).toBe("set_up");
+  for (const sub of [
+    { accountCode: "ordinary_deposits", code: "mizuho", role: "bank_account" },
+    { accountCode: "other_payables", code: "smbc", role: "card" },
+  ] as const) {
+    const added = await app.addSubAccount(STATEMENT_BOOKS, {
+      ...sub,
+      nameJa: sub.code,
+      nameEn: sub.code,
+    });
+    expect(added.ok).toBe(true);
+  }
+  // A card needs its closing day; a sub-account that does not exist has no
+  // statements.
+  const noDay = await app.setStatementAccount(STATEMENT_BOOKS, {
+    accountCode: "other_payables",
+    subAccountCode: "smbc",
+    kind: "card",
+    actor: OWNER,
+  });
+  expect(noDay.ok ? "set" : noDay.code).toBe("request_invalid");
+  const bankAccount = await app.setStatementAccount(STATEMENT_BOOKS, {
+    accountCode: "ordinary_deposits",
+    subAccountCode: "mizuho",
+    kind: "bank",
+    columns: {
+      date: "日付",
+      text: "摘要",
+      moneyOut: "お引出し",
+      moneyIn: "お預入れ",
+      amount: null,
+      balance: "残高",
+    },
+    actor: OWNER,
+  });
+  expect(bankAccount.ok).toBe(true);
+  const cardAccount = await app.setStatementAccount(STATEMENT_BOOKS, {
+    accountCode: "other_payables",
+    subAccountCode: "smbc",
+    kind: "card",
+    closingDay: 15,
+    actor: OWNER,
+  });
+  expect(cardAccount.ok ? cardAccount.value.closingDay : cardAccount.code).toBe(
+    15,
+  );
+
+  // Entries of February: a payment of two bills and its transfer fee, as
+  // two entries that one bank line proves; rent; a card purchase.
+  const post = async (
+    id: string,
+    bookDate: string,
+    lines: LedgerLineInput[],
+  ) => {
+    const posted = await app.post(STATEMENT_BOOKS, {
+      bookDate,
+      source: { kind: "manual", id },
+      memo: id,
+      actor: OWNER,
+      lines,
+    });
+    if (!posted.ok) throw new Error(posted.code);
+    return posted.value.entryId;
+  };
+  const payment = await post("payment", "2027-02-10", [
+    line("purchases", "debit", 33_000),
+    bank("credit", 33_000),
+  ]);
+  const fee = await post("fee", "2027-02-10", [
+    line("fees", "debit", 220),
+    bank("credit", 220),
+  ]);
+  const rent = await post("rent", "2027-02-25", [
+    line("rent", "debit", 110_000),
+    bank("credit", 110_000),
+  ]);
+  const purchase = await post("card-purchase", "2027-02-12", [
+    line("supplies", "debit", 4_378),
+    card("credit", 4_378),
+  ]);
+
+  const documentOf = async (name: string, text: string) => {
+    const added = await app.addDocument(STATEMENT_BOOKS, {
+      bytes: new TextEncoder().encode(text),
+      contentType: "text/csv",
+      fileName: name,
+      kind: "bank_file",
+      actor: OWNER,
+    });
+    if (!added.ok) throw new Error(added.code);
+    return added.value.documentId;
+  };
+  const first = await documentOf("mizuho-1.csv", "first");
+  const second = await documentOf("mizuho-2.csv", "second");
+  const wrong = await documentOf("mizuho-wrong.csv", "wrong");
+  const bankLine = (
+    date: string,
+    text: string,
+    amount: number,
+    balance: number,
+  ) => ({
+    date,
+    text,
+    amount,
+    balance,
+  });
+  const firstLines = [
+    bankLine("2027-02-03", "ATM ご入金", 20_000, 520_000),
+    bankLine("2027-02-10", "振込 ヒナタデイリー", -33_220, 486_780),
+  ];
+  const firstFile = await app.addStatementLines(STATEMENT_BOOKS, {
+    accountCode: "ordinary_deposits",
+    subAccountCode: "mizuho",
+    month: "2027-02",
+    documentId: first,
+    actor: OWNER,
+    lines: firstLines,
+  });
+  if (!firstFile.ok) throw new Error(firstFile.code);
+  expect([firstFile.value.added, firstFile.value.known]).toEqual([2, 0]);
+
+  // A second file over the same dates adds only its new lines, and the
+  // same file again adds none and writes nothing.
+  const secondLines = [
+    ...firstLines,
+    bankLine("2027-02-25", "振込 キヨスミビル", -110_000, 376_780),
+    bankLine("2027-02-26", "ATM ご入金", 20_000, 396_780),
+  ];
+  const secondFile = await app.addStatementLines(STATEMENT_BOOKS, {
+    accountCode: "ordinary_deposits",
+    subAccountCode: "mizuho",
+    month: "2027-02",
+    documentId: second,
+    actor: OWNER,
+    lines: secondLines,
+  });
+  if (!secondFile.ok) throw new Error(secondFile.code);
+  expect([secondFile.value.added, secondFile.value.known]).toEqual([2, 2]);
+  const revision = async () =>
+    (await testSql(STATEMENT_BOOKS, "SELECT revision FROM ledger_life")).rows;
+  const before = await revision();
+  const again = await app.addStatementLines(STATEMENT_BOOKS, {
+    accountCode: "ordinary_deposits",
+    subAccountCode: "mizuho",
+    month: "2027-02",
+    documentId: second,
+    actor: OWNER,
+    lines: secondLines,
+  });
+  expect(
+    again.ok ? [again.value.added, again.value.known] : again.code,
+  ).toEqual([0, 4]);
+  expect(await revision()).toEqual(before);
+
+  // A file whose first new line does not continue from the kept balance is
+  // refused and adds nothing; so is a file whose lines do not add up.
+  const gap = await app.addStatementLines(STATEMENT_BOOKS, {
+    accountCode: "ordinary_deposits",
+    subAccountCode: "mizuho",
+    month: "2027-02",
+    documentId: wrong,
+    actor: OWNER,
+    lines: [bankLine("2027-02-27", "振込 スクエア", 9_700, 500_000)],
+  });
+  expect(gap.ok ? "added" : gap.code).toBe("statement_lines_invalid");
+  const sums = await app.addStatementLines(STATEMENT_BOOKS, {
+    accountCode: "ordinary_deposits",
+    subAccountCode: "mizuho",
+    month: "2027-02",
+    documentId: wrong,
+    actor: OWNER,
+    lines: [
+      bankLine("2027-02-27", "振込 スクエア", 9_700, 406_480),
+      bankLine("2027-02-28", "振込 スクエア", 1_000, 999_999),
+    ],
+  });
+  expect(sums.ok ? "added" : sums.code).toBe("statement_lines_invalid");
+  const stored = await testSql(
+    STATEMENT_BOOKS,
+    "SELECT COUNT(*) AS lines FROM ledger_statement_line",
+  );
+  expect(stored.rows).toEqual([{ lines: 4 }]);
+  // The unique index is the second guard: an insert of a kept line fails.
+  const duplicate = await testSql(
+    STATEMENT_BOOKS,
+    "INSERT INTO ledger_statement_line (line_id, seq, account_code, sub_account_code, line_date, amount, text, balance, place, document_id, actor_kind, actor_id, added_at) SELECT 'stl_copy', 99, account_code, sub_account_code, line_date, amount, text, balance, place, document_id, actor_kind, actor_id, added_at FROM ledger_statement_line WHERE seq = 1",
+  );
+  expect(duplicate.ok).toBe(false);
+  const change = await testSql(
+    STATEMENT_BOOKS,
+    "UPDATE ledger_statement_line SET amount = 1 WHERE seq = 1",
+  );
+  expect(change.error).toContain("ledger_row_immutable");
+
+  // One line matches two entries: the payment and its fee. A match past the
+  // line's amount is refused; a repeat of the key adds nothing.
+  const transfer = secondFile.value.lines[1]!;
+  const rentLine = secondFile.value.lines[2]!;
+  const matched = await app.linkStatementMatch(STATEMENT_BOOKS, {
+    requestKey: "match:transfer",
+    actor: OWNER,
+    links: [
+      { lineId: transfer.lineId, entryId: payment, amount: 33_000 },
+      { lineId: transfer.lineId, entryId: fee, amount: 220 },
+    ],
+  });
+  expect(matched.ok ? matched.value.matches.length : matched.code).toBe(2);
+  const repeat = await app.linkStatementMatch(STATEMENT_BOOKS, {
+    requestKey: "match:transfer",
+    actor: OWNER,
+    links: [
+      { lineId: transfer.lineId, entryId: payment, amount: 33_000 },
+      { lineId: transfer.lineId, entryId: fee, amount: 220 },
+    ],
+  });
+  expect(repeat.ok ? repeat.value : repeat.code).toEqual(
+    matched.ok ? matched.value : null,
+  );
+  const over = await app.linkStatementMatch(STATEMENT_BOOKS, {
+    requestKey: "match:transfer-over",
+    actor: OWNER,
+    links: [{ lineId: transfer.lineId, entryId: rent, amount: 1 }],
+  });
+  expect(over.ok ? "linked" : over.code).toBe("statement_match_exceeds_line");
+  const offAccount = await app.linkStatementMatch(STATEMENT_BOOKS, {
+    requestKey: "match:card-entry",
+    actor: OWNER,
+    links: [{ lineId: rentLine.lineId, entryId: purchase, amount: 4_378 }],
+  });
+  expect(offAccount.ok ? "linked" : offAccount.code).toBe(
+    "statement_entry_invalid",
+  );
+  const rentMatch = await app.linkStatementMatch(STATEMENT_BOOKS, {
+    requestKey: "match:rent",
+    actor: OWNER,
+    links: [{ lineId: rentLine.lineId, entryId: rent, amount: 110_000 }],
+  });
+  expect(rentMatch.ok).toBe(true);
+
+  // The statement of February: its files, its balances and each match. A
+  // reversal of the fee opens the line again.
+  const february = await app.listStatementLines(STATEMENT_BOOKS, {
+    accountCode: "ordinary_deposits",
+    subAccountCode: "mizuho",
+    month: "2027-02",
+  });
+  if (!february.ok) throw new Error(february.code);
+  expect(february.value.imports.map((each) => each.addedCount)).toEqual([2, 2]);
+  expect([
+    february.value.openingBalance,
+    february.value.closingBalance,
+  ]).toEqual([null, 396_780]);
+  expect(february.value.lines.map((each) => each.matchedAmount)).toEqual([
+    0, 33_220, 110_000, 0,
+  ]);
+  const reversed = await app.reverse(STATEMENT_BOOKS, fee, {
+    requestKey: "reverse-fee",
+    actor: OWNER,
+  });
+  expect(reversed.ok).toBe(true);
+  const open = await app.listStatementLines(STATEMENT_BOOKS, {
+    unmatched: true,
+  });
+  if (!open.ok) throw new Error(open.code);
+  expect(
+    open.value.lines.map((each) => [each.date, each.matchedAmount]),
+  ).toEqual([
+    ["2027-02-03", 0],
+    ["2027-02-10", 33_000],
+    ["2027-02-26", 0],
+  ]);
+
+  // A card: the balance of its cycle is the sum of its lines from the day
+  // after the last closing day; a new cycle starts from 0.
+  const cardFile = await documentOf("smbc.csv", "card");
+  const cardLines = await app.addStatementLines(STATEMENT_BOOKS, {
+    accountCode: "other_payables",
+    subAccountCode: "smbc",
+    month: "2027-02",
+    documentId: cardFile,
+    actor: OWNER,
+    lines: [
+      bankLine("2027-01-20", "カッパバシドウグテン", 8_800, 8_800),
+      bankLine("2027-02-12", "AMAZON.CO.JP", 4_378, 13_178),
+      bankLine("2027-02-20", "マルヤマストア", 2_640, 2_640),
+    ],
+  });
+  if (!cardLines.ok) throw new Error(cardLines.code);
+  const purchaseLine = cardLines.value.lines[1]!;
+  const cardMatch = await app.linkStatementMatch(STATEMENT_BOOKS, {
+    requestKey: "match:card",
+    actor: OWNER,
+    links: [{ lineId: purchaseLine.lineId, entryId: purchase, amount: 4_378 }],
+  });
+  expect(cardMatch.ok).toBe(true);
+  const cycle = await app.listStatementLines(STATEMENT_BOOKS, {
+    accountCode: "other_payables",
+    subAccountCode: "smbc",
+    month: "2027-02",
+  });
+  if (!cycle.ok) throw new Error(cycle.code);
+  expect([
+    cycle.value.from,
+    cycle.value.to,
+    cycle.value.closingBalance,
+  ]).toEqual(["2027-01-16", "2027-02-15", 13_178]);
+  const cardMoved = await app.setStatementAccount(STATEMENT_BOOKS, {
+    accountCode: "other_payables",
+    subAccountCode: "smbc",
+    kind: "card",
+    closingDay: 10,
+    actor: OWNER,
+  });
+  expect(cardMoved.ok ? "set" : cardMoved.code).toBe(
+    "statement_account_has_lines",
+  );
+
+  // A close proof may date a figure inside its month, such as a card on its
+  // closing day; a figure that differs on that day stops the finish.
+  await app.closePeriod(STATEMENT_BOOKS, "2027-01", { actor: OWNER });
+  const begun = await app.beginClose(STATEMENT_BOOKS, "2027-02", {
+    sourceKinds: ["month_close"],
+    actor: OWNER,
+  });
+  expect(begun.ok ? begun.value.state : begun.code).toBe("closing");
+  const cardFigure = (balance: number) => ({
+    accountCode: "other_payables",
+    subAccountCode: "smbc",
+    balance,
+    basis: "statement",
+    date: "2027-02-15",
+  });
+  const wrongCard = await app.finishClose(STATEMENT_BOOKS, "2027-02", {
+    proof: { balances: [cardFigure(-13_178)], checks: [] },
+    actor: OWNER,
+  });
+  expect(wrongCard.ok ? "closed" : wrongCard.code).toBe("close_proof_mismatch");
+  const finished = await app.finishClose(STATEMENT_BOOKS, "2027-02", {
+    proof: {
+      balances: [
+        {
+          accountCode: "ordinary_deposits",
+          subAccountCode: "mizuho",
+          balance: -143_000,
+          basis: "statement",
+        },
+        cardFigure(-4_378),
+      ],
+      checks: [],
+    },
+    actor: OWNER,
+  });
+  expect(finished.ok ? finished.value.state : finished.code).toBe("closed");
+
+  // The export carries the accounts, the files, each line with its matches
+  // (the reversed one too), and a replay of its pages gives its digest.
+  const pages = await exportAll(app, STATEMENT_BOOKS);
+  const end = pages.at(-1)?.end;
+  expect(pages[0]!.head?.statementAccounts.map((each) => each.kind)).toEqual([
+    "bank",
+    "card",
+  ]);
+  expect(pages[0]!.head?.statementImports).toHaveLength(3);
+  const exported = pages.flatMap((page) => page.statementLines);
+  expect(exported.map((each) => each.matches.length)).toEqual([
+    0, 2, 1, 0, 0, 1, 0,
+  ]);
+  expect(end?.statementLineCount).toBe(7);
+  const replayed = await replayDigest(pages);
+  expect(replayed).toBe(end?.digest);
+  expect((await exportAll(app, STATEMENT_BOOKS)).at(-1)?.end).toEqual(end);
+
+  writeArtifact("plan-110/ledger-statements.json", {
+    status: "passed",
+    files: {
+      first: [firstFile.value.added, firstFile.value.known],
+      second: [secondFile.value.added, secondFile.value.known],
+      again: [0, 4],
+    },
+    refusals: {
+      cardWithoutClosingDay: noDay.ok ? null : noDay.code,
+      gap: gap.ok ? null : gap.code,
+      unbalanced: sums.ok ? null : sums.code,
+      overMatch: over.ok ? null : over.code,
+      entryOffAccount: offAccount.ok ? null : offAccount.code,
+      closingDayWithLines: cardMoved.ok ? null : cardMoved.code,
+      cardFigure: wrongCard.ok ? null : wrongCard.message,
+    },
+    oneLineManyEntries: matched.ok ? matched.value.matches : null,
+    february: {
+      closingBalance: february.value.closingBalance,
+      openAfterReversal: open.value.lines.map((each) => each.lineId),
+    },
+    card: {
+      from: cycle.value.from,
+      to: cycle.value.to,
+      closingBalance: cycle.value.closingBalance,
+    },
+    export: {
+      statementLines: end?.statementLineCount,
+      digest: end?.digest,
+      replayed,
+    },
+  });
+}, 60_000);
+
 /**
  * The digest of an export from its pages alone, by the rule of the spec: a
- * chain from the schema and the head over each entry, then each document.
+ * chain from the schema and the head over each entry, then each document,
+ * then each statement line.
  */
 async function replayDigest(pages: readonly LedgerExportPage[]) {
   let chain = await sha256Hex(
-    `ledger.export.v6\n${canonicalJson(pages[0]!.head)}`,
+    `ledger.export.v7\n${canonicalJson(pages[0]!.head)}`,
   );
   for (const each of [
     ...pages.flatMap((page) => page.entries),
     ...pages.flatMap((page) => page.documents),
+    ...pages.flatMap((page) => page.statementLines),
   ])
     chain = await sha256Hex(`${chain}\n${canonicalJson(each)}`);
   return chain;

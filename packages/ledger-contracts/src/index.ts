@@ -64,6 +64,7 @@ export {
   type LedgerExportPage,
   type LedgerExportEntry,
   parseLedgerExportPage,
+  ledgerStatementColumnsSchema,
 } from "./records.ts";
 export {
   type ProvisionLedgerBooks,
@@ -137,6 +138,32 @@ export {
   ledgerFixedEntryPlan,
   ledgerFixedEntryLines,
 } from "./fixed-entries.ts";
+export {
+  LEDGER_STATEMENT_LINE_SOURCE,
+  type LedgerStatementAccount,
+  type LedgerStatementImport,
+  type LedgerStatementMatch,
+  type SetLedgerStatementAccount,
+  parseSetLedgerStatementAccount,
+  parseLedgerStatementAccount,
+  type LedgerStatementAccountList,
+  parseLedgerStatementAccountList,
+  type AddLedgerStatementLines,
+  parseAddLedgerStatementLines,
+  type LedgerStatementLineView,
+  type LedgerStatementAddResult,
+  parseLedgerStatementAddResult,
+  type LedgerStatementLineQuery,
+  type LedgerStatementList,
+  parseLedgerStatementList,
+  type LinkLedgerStatementMatch,
+  parseLinkLedgerStatementMatch,
+  type LedgerStatementMatchResult,
+  parseLedgerStatementMatchResult,
+  ledgerCardClosingDate,
+  ledgerStatementPeriod,
+  ledgerStatementMonthOf,
+} from "./statements.ts";
 export {
   LEDGER_ERROR_STATUS,
   type LedgerErrorCode,

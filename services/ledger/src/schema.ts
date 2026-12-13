@@ -167,7 +167,10 @@ const IMMUTABLE_TABLES = [
 export type LedgerImmutableTable =
   | (typeof IMMUTABLE_TABLES)[number]
   | "ledger_clearing"
-  | "ledger_fixed_entry_schedule";
+  | "ledger_fixed_entry_schedule"
+  | "ledger_statement_line"
+  | "ledger_statement_import"
+  | "ledger_statement_match";
 
 /** The triggers that refuse each change of a posted row of `table`. */
 export function immutableTriggers(table: LedgerImmutableTable): string {

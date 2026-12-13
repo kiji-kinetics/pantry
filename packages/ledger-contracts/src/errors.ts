@@ -73,6 +73,20 @@ export const LEDGER_ERROR_STATUS = {
   fixed_entry_posted: 409,
   /** A repayment schedule whose rows do not add up. */
   fixed_entry_schedule_invalid: 422,
+  /** No account with statements for this account and sub-account. */
+  statement_account_unknown: 404,
+  /** The kind or the closing day of an account that has lines already. */
+  statement_account_has_lines: 409,
+  /** A line whose balance does not follow from the line before it. */
+  statement_lines_invalid: 422,
+  /** No such statement line. */
+  statement_line_not_found: 404,
+  /** The entry is not live, or has no line of the statement's account. */
+  statement_entry_invalid: 422,
+  /** The matches of a line would exceed its amount. */
+  statement_match_exceeds_line: 409,
+  /** A different match call under the key of an earlier one. */
+  statement_match_key_conflict: 409,
 } as const;
 
 export type LedgerErrorCode = keyof typeof LEDGER_ERROR_STATUS;

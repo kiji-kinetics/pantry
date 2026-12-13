@@ -30,7 +30,12 @@ import {
   subAccountLabel,
   type SetUpBooks,
 } from "./books-format";
-import { wholeYen } from "./entry-draft";
+import { accountName, wholeYen } from "./entry-draft";
+import {
+  StatementDetail,
+  StatementSide,
+  useStatements,
+} from "./statements-panel";
 import { closeMonth, monthPackPath, readMonthClose } from "./requests";
 
 /*
@@ -65,7 +70,14 @@ export function CloseSheet(
     (signal: AbortSignal) => readMonthClose(organisationId, month, signal),
     [organisationId, month],
   );
-  const read = useLatestRead(reader, { reloadOn: props.changes });
+  // The statements change the books from this sheet too: read again.
+  const [written, setWritten] = React.useState(0);
+  const read = useLatestRead(reader, { reloadOn: props.changes + written });
+  const statements = useStatements({
+    organisationId,
+    month,
+    onChanged: () => setWritten((count) => count + 1),
+  });
   const [count, setCount] = React.useState("");
   const [postDifference, setPostDifference] = React.useState(false);
   const [answer, setAnswer] = React.useState<Readonly<{
@@ -134,13 +146,17 @@ export function CloseSheet(
       <ul className="books-checks">
         {close.checks.map((check) => (
           <CheckRow
-            key={check.code}
+            key={`${check.code}:${check.account?.subAccountCode ?? ""}`}
             state={
               check.code === "safe"
                 ? safeState(counted, close.safeBalance, postDifference)
                 : check.state
             }
-            title={text.titles[check.code]}
+            title={
+              check.account === null
+                ? text.titles[check.code]
+                : text.statementTitle(accountName(check.account))
+            }
             detail={checkDetail(check, {
               text,
               yen,
@@ -166,11 +182,35 @@ export function CloseSheet(
                 <Button variant="link" onClick={props.showJournal}>
                   {text.showJournal}
                 </Button>
+              ) : check.code === "bank" || check.code === "cards" ? (
+                <StatementSide
+                  check={check}
+                  statements={statements}
+                  live={props.live}
+                />
               ) : null
             }
           />
         ))}
       </ul>
+      <StatementDetail
+        organisationId={organisationId}
+        view={view}
+        month={month}
+        statements={statements}
+        banks={close.checks.flatMap((check) =>
+          check.code === "bank" && check.account !== null
+            ? [
+                {
+                  subAccountCode: check.account.subAccountCode,
+                  name: accountName(check.account),
+                },
+              ]
+            : [],
+        )}
+        live={props.live}
+        changes={props.changes + written}
+      />
       {differs ? (
         <label className="books-close-difference">
           <Switch
@@ -329,8 +369,17 @@ function checkDetail(
       );
     }
     case "bank":
-    case "cards":
-      return text.statementTodo;
+    case "cards": {
+      const day = first === undefined ? "" : dayWords(first);
+      if (check.account === null) return text.statementNone(check.code);
+      if (check.expected === null)
+        return text.statementTodo(
+          monthWords(check.dates[0]?.slice(0, 7) ?? ""),
+        );
+      return check.state === "ok"
+        ? text.statementOk(yen(check.expected), day)
+        : text.statementFail(yen(check.books ?? 0), yen(check.expected), day);
+    }
   }
 }
 

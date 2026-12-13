@@ -861,6 +861,7 @@ function demoMonthClose(
     count: null,
     books: null,
     expected: null,
+    account: null,
     ...facts,
   });
   const opening = entries[0]!;

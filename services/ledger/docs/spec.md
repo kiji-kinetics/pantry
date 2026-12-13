@@ -101,7 +101,10 @@ across systems is derived by one read each time, and no row stores it.
   `ledger_document.replaces_document_id` with a partial unique index (section 6), 7
   `fixed_entries`: the tables `ledger_fixed_entry` and `ledger_fixed_entry_schedule` with
   their triggers (section 6C), 8 `month_close`: the nullable columns
-  `ledger_period.close_source_kinds` and `ledger_period.proof` (section 5).
+  `ledger_period.close_source_kinds` and `ledger_period.proof` (section 5), 9
+  `statements`: the tables `ledger_statement_account`, `ledger_statement_line` (a unique
+  index keeps each line once), `ledger_statement_import` and `ledger_statement_match`, with
+  their triggers (section 6D).
 
 ## 2. Access
 
@@ -210,7 +213,9 @@ across systems is derived by one read each time, and no row stores it.
   and refuses each other entry with `period_closing`. A draft can still wait in it.
   `finish_close` (closing → closed) has the guard `balance_proved`: each balance of the
   proof (`accountCode`, `subAccountCode` or null for the whole account, `balance` signed
-  on the debit side at the end of the month, `basis`) equals the books, and the debits and
+  on the debit side at the end of the month, `basis`, and an optional `date` in the month
+  for a balance at the end of that day, such as a card on its closing day; a date outside
+  the month is a mismatch) equals the books, and the debits and
   the credits to the month end are equal; else `close_proof_mismatch` names the first
   figure that differs and nothing changes. In the same transaction the temporary accounts
   empty, as with `close`, and the month keeps the proof with its `checks` (each `ok` or
@@ -261,7 +266,12 @@ sha256("<schema>\n" +` the canonical JSON of the head`)` and `hᵢ = sha256(hᵢ
   the head also carries `fixedEntries`, each fixed entry in the order of its `seq` with its
   schedule, its state and its key (section 6C). The schema is `ledger.export.v6` since step
   8: each month of the head carries `closeSourceKinds` and `proof`, as `read_period` gives
-  them without the balances. A reader replays the digest from the pages
+  them without the balances. The schema is `ledger.export.v7` since step 9: the head also
+  carries `statementAccounts` and `statementImports`, and after the documents come the
+  statement lines (`statementLines`) in the order of their `seq`, each with each of its
+  matches, live or not (section 6D); the chain goes on over them, and the end counts
+  `statementLineCount`. The cursor phase is `e` (entries), `d` (documents) or `s`
+  (statement lines). A reader replays the digest from the pages
   with this rule alone; the import (Plan 110, later) ends when its digest equals the export
   digest.
 - `read_month_pack` gives the ledger part of the pack of one month (Plan 110 phase 4). It
@@ -354,7 +364,9 @@ sha256("<schema>\n" +` the canonical JSON of the head`)` and `hᵢ = sha256(hᵢ
   `decision_stale`, and a draft that is not waiting answers `draft_not_waiting`.
 - `revise_draft` gives a waiting draft a new date, memo, counterparty, registration number
   (none when absent), reason and lines,
-  such as the fields that a model read from its receipt. A person who saw the version
+  such as the fields that a model read from its receipt, and adds the documents of
+  `documentIds` (each exists, `document_not_found`) to its own, such as the receipt of a
+  bank line (step 9). A person who saw the version
   before gets `decision_stale` on a confirm and sees the new values.
 - `create_draft` is keyed by the source: a repeat answers the first draft, and a different
   request for the source answers `draft_exists`. A source with a draft posts only through
@@ -445,6 +457,50 @@ accounts, its amount and its days.
 - `list_fixed_entries` gives each fixed entry, ended ones too, in the order of its add. The
   export carries them in its head (section 5).
 
+## 6D. Statements
+
+The statements of a bank account or a card (step 9). The engine reads no file format:
+the app reads the file and sends its lines.
+
+- `set_statement_account` names an account with statements: an account and a sub-account
+  of the chart (`sub_account_unknown`), its `kind` (`bank` or `card`), the closing day of a
+  card (1 to 31, the last day of a shorter month; a bank has none, `request_invalid`), and
+  the column map of its file (`columns`: the names of the date, the text, the money out
+  and in or one amount, and the balance), which the app keeps here. The same request again
+  writes nothing; a new column map changes the account. Once the account has a line, its
+  kind and its closing day stay (`statement_account_has_lines`). No account goes away.
+  `list_statement_accounts` lists them.
+- `add_statement_lines` keeps the lines of one file for an account and the month that it
+  stands for, in the order of the file: each line has its date, its text, its `amount`
+  (above 0 when the balance grows: money in for a bank, a charge for a card) and the
+  `balance` after it. Its place among the equal lines of the file before it makes the
+  line whole. A line is kept one time: the unique index on the account, the sub-account,
+  the date, the amount, the text, the balance and the place is the second guard, and a
+  line that the books have is `known`, so a second file over the same dates adds only its
+  new lines. The statement period of a bank never ends; a card's is its cycle, from the
+  day after the closing date of the month before to the closing date of the month. Each
+  line's balance is the balance of the line before it in its period and its amount; the
+  first line of a period in the file is a kept line, or it continues from the kept line
+  before it in its period (a card's cycle starts at 0; a bank's first file has nothing
+  before it). Else the whole file is refused (`statement_lines_invalid`) and nothing is
+  kept. The document of the file exists (`document_not_found`). The file is kept as an
+  import of the account and the month, one time. A file that adds nothing writes nothing.
+- `link_statement_match` links lines to the entries that they prove, with a part of the
+  line's amount: one line can match many entries. The entry is live and has a line of the
+  statement's account, of its sub-account or with none (`statement_entry_invalid`); the
+  live matches of a line never exceed its amount (`statement_match_exceeds_line`). The key
+  is `requestKey`: a repeat answers the first matches, and a different call under the key
+  answers `statement_match_key_conflict`. A match counts while its entry is live, so a
+  reversal opens the line again; no row changes.
+- `list_statement_lines` answers the statement of an account for a month (`accountCode`,
+  `subAccountCode`, `month`): its period, its imports, the balance before and after it (a
+  card's period with no line owes 0) and each line with its live matches, `matchedAmount`
+  and the waiting draft whose source is the line (`statement_line`/`<line id>`). With
+  `unmatched=1` (and an optional account), it answers each line whose live matches do not
+  cover its amount, at most 500, the oldest first.
+- Triggers refuse a change and a delete of a line, an import and a match, and the delete
+  of an account (`ledger_row_immutable`).
+
 ## 7. The end of the books
 
 `erase_books` (operator only; an app token gets `forbidden`) ends the books in two steps
@@ -471,46 +527,51 @@ downloads, and the export moves the books. The engine keeps no other backup.
 
 <!-- ledger-spec:routes:start -->
 
-| Method   | Path                                                     | Kind                  | Access      |
-| -------- | -------------------------------------------------------- | --------------------- | ----------- |
-| `POST`   | `/v1/books/:booksId`                                     | `provision_books`     | operator    |
-| `DELETE` | `/v1/books/:booksId`                                     | `erase_books`         | operator    |
-| `GET`    | `/v1/books/:booksId`                                     | `read_books`          | books:read  |
-| `POST`   | `/v1/books/:booksId/setup`                               | `set_up_books`        | books:write |
-| `POST`   | `/v1/books/:booksId/accounts`                            | `add_account`         | books:write |
-| `PATCH`  | `/v1/books/:booksId/accounts/:accountCode`               | `rename_account`      | books:write |
-| `POST`   | `/v1/books/:booksId/sub-accounts`                        | `add_sub_account`     | books:write |
-| `POST`   | `/v1/books/:booksId/entries`                             | `post_entry`          | books:write |
-| `GET`    | `/v1/books/:booksId/entries`                             | `list_entries`        | books:read  |
-| `GET`    | `/v1/books/:booksId/entries/:entryId`                    | `read_entry`          | books:read  |
-| `POST`   | `/v1/books/:booksId/entries/:entryId/reverse`            | `reverse_entry`       | books:write |
-| `POST`   | `/v1/books/:booksId/entries/:entryId/correct`            | `correct_entry`       | books:write |
-| `POST`   | `/v1/books/:booksId/entries/:entryId/documents`          | `link_document`       | books:write |
-| `POST`   | `/v1/books/:booksId/documents`                           | `add_document`        | books:write |
-| `GET`    | `/v1/books/:booksId/documents`                           | `list_documents`      | books:read  |
-| `GET`    | `/v1/books/:booksId/documents/:documentId`               | `read_document`       | books:read  |
-| `GET`    | `/v1/books/:booksId/documents/:documentId/file`          | `read_document_file`  | books:read  |
-| `POST`   | `/v1/books/:booksId/clearings`                           | `link_clearing`       | books:write |
-| `GET`    | `/v1/books/:booksId/open-items`                          | `list_open_items`     | books:read  |
-| `POST`   | `/v1/books/:booksId/fixed-entries`                       | `add_fixed_entry`     | books:write |
-| `GET`    | `/v1/books/:booksId/fixed-entries`                       | `list_fixed_entries`  | books:read  |
-| `POST`   | `/v1/books/:booksId/fixed-entries/:fixedEntryId/end`     | `end_fixed_entry`     | books:write |
-| `POST`   | `/v1/books/:booksId/periods/:month/fixed-entries`        | `post_fixed_entries`  | books:write |
-| `POST`   | `/v1/books/:booksId/drafts`                              | `create_draft`        | books:write |
-| `GET`    | `/v1/books/:booksId/drafts`                              | `list_drafts`         | books:read  |
-| `GET`    | `/v1/books/:booksId/drafts/:draftId`                     | `read_draft`          | books:read  |
-| `POST`   | `/v1/books/:booksId/drafts/:draftId/confirm`             | `confirm_draft`       | books:write |
-| `POST`   | `/v1/books/:booksId/drafts/:draftId/revise`              | `revise_draft`        | books:write |
-| `POST`   | `/v1/books/:booksId/drafts/:draftId/dismiss`             | `dismiss_draft`       | books:write |
-| `GET`    | `/v1/books/:booksId/periods`                             | `list_periods`        | books:read  |
-| `GET`    | `/v1/books/:booksId/export`                              | `export_books`        | books:read  |
-| `GET`    | `/v1/books/:booksId/periods/:month/pack`                 | `read_month_pack`     | books:read  |
-| `POST`   | `/v1/books/:booksId/periods/:month/close`                | `close_period`        | books:write |
-| `GET`    | `/v1/books/:booksId/periods/:month`                      | `read_period`         | books:read  |
-| `POST`   | `/v1/books/:booksId/periods/:month/close/begin`          | `begin_close`         | books:write |
-| `POST`   | `/v1/books/:booksId/periods/:month/close/finish`         | `finish_close`        | books:write |
-| `POST`   | `/v1/books/:booksId/periods/:month/close/stop`           | `stop_close`          | books:write |
-| `GET`    | `/v1/books/:booksId/trial-balance/:month`                | `read_trial_balance`  | books:read  |
-| `GET`    | `/v1/books/:booksId/accounts/:accountCode/ledger/:month` | `read_account_ledger` | books:read  |
+| Method   | Path                                                     | Kind                      | Access      |
+| -------- | -------------------------------------------------------- | ------------------------- | ----------- |
+| `POST`   | `/v1/books/:booksId`                                     | `provision_books`         | operator    |
+| `DELETE` | `/v1/books/:booksId`                                     | `erase_books`             | operator    |
+| `GET`    | `/v1/books/:booksId`                                     | `read_books`              | books:read  |
+| `POST`   | `/v1/books/:booksId/setup`                               | `set_up_books`            | books:write |
+| `POST`   | `/v1/books/:booksId/accounts`                            | `add_account`             | books:write |
+| `PATCH`  | `/v1/books/:booksId/accounts/:accountCode`               | `rename_account`          | books:write |
+| `POST`   | `/v1/books/:booksId/sub-accounts`                        | `add_sub_account`         | books:write |
+| `POST`   | `/v1/books/:booksId/entries`                             | `post_entry`              | books:write |
+| `GET`    | `/v1/books/:booksId/entries`                             | `list_entries`            | books:read  |
+| `GET`    | `/v1/books/:booksId/entries/:entryId`                    | `read_entry`              | books:read  |
+| `POST`   | `/v1/books/:booksId/entries/:entryId/reverse`            | `reverse_entry`           | books:write |
+| `POST`   | `/v1/books/:booksId/entries/:entryId/correct`            | `correct_entry`           | books:write |
+| `POST`   | `/v1/books/:booksId/entries/:entryId/documents`          | `link_document`           | books:write |
+| `POST`   | `/v1/books/:booksId/documents`                           | `add_document`            | books:write |
+| `GET`    | `/v1/books/:booksId/documents`                           | `list_documents`          | books:read  |
+| `GET`    | `/v1/books/:booksId/documents/:documentId`               | `read_document`           | books:read  |
+| `GET`    | `/v1/books/:booksId/documents/:documentId/file`          | `read_document_file`      | books:read  |
+| `POST`   | `/v1/books/:booksId/clearings`                           | `link_clearing`           | books:write |
+| `GET`    | `/v1/books/:booksId/open-items`                          | `list_open_items`         | books:read  |
+| `POST`   | `/v1/books/:booksId/fixed-entries`                       | `add_fixed_entry`         | books:write |
+| `GET`    | `/v1/books/:booksId/fixed-entries`                       | `list_fixed_entries`      | books:read  |
+| `POST`   | `/v1/books/:booksId/fixed-entries/:fixedEntryId/end`     | `end_fixed_entry`         | books:write |
+| `POST`   | `/v1/books/:booksId/periods/:month/fixed-entries`        | `post_fixed_entries`      | books:write |
+| `POST`   | `/v1/books/:booksId/statement-accounts`                  | `set_statement_account`   | books:write |
+| `GET`    | `/v1/books/:booksId/statement-accounts`                  | `list_statement_accounts` | books:read  |
+| `POST`   | `/v1/books/:booksId/statement-lines`                     | `add_statement_lines`     | books:write |
+| `GET`    | `/v1/books/:booksId/statement-lines`                     | `list_statement_lines`    | books:read  |
+| `POST`   | `/v1/books/:booksId/statement-matches`                   | `link_statement_match`    | books:write |
+| `POST`   | `/v1/books/:booksId/drafts`                              | `create_draft`            | books:write |
+| `GET`    | `/v1/books/:booksId/drafts`                              | `list_drafts`             | books:read  |
+| `GET`    | `/v1/books/:booksId/drafts/:draftId`                     | `read_draft`              | books:read  |
+| `POST`   | `/v1/books/:booksId/drafts/:draftId/confirm`             | `confirm_draft`           | books:write |
+| `POST`   | `/v1/books/:booksId/drafts/:draftId/revise`              | `revise_draft`            | books:write |
+| `POST`   | `/v1/books/:booksId/drafts/:draftId/dismiss`             | `dismiss_draft`           | books:write |
+| `GET`    | `/v1/books/:booksId/periods`                             | `list_periods`            | books:read  |
+| `GET`    | `/v1/books/:booksId/export`                              | `export_books`            | books:read  |
+| `GET`    | `/v1/books/:booksId/periods/:month/pack`                 | `read_month_pack`         | books:read  |
+| `POST`   | `/v1/books/:booksId/periods/:month/close`                | `close_period`            | books:write |
+| `GET`    | `/v1/books/:booksId/periods/:month`                      | `read_period`             | books:read  |
+| `POST`   | `/v1/books/:booksId/periods/:month/close/begin`          | `begin_close`             | books:write |
+| `POST`   | `/v1/books/:booksId/periods/:month/close/finish`         | `finish_close`            | books:write |
+| `POST`   | `/v1/books/:booksId/periods/:month/close/stop`           | `stop_close`              | books:write |
+| `GET`    | `/v1/books/:booksId/trial-balance/:month`                | `read_trial_balance`      | books:read  |
+| `GET`    | `/v1/books/:booksId/accounts/:accountCode/ledger/:month` | `read_account_ledger`     | books:read  |
 
 <!-- ledger-spec:routes:end -->

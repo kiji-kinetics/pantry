@@ -51,6 +51,11 @@ import { readBooksMonthPackSummary } from "../../month-pack";
 import { readMonthStock } from "../../month-stock";
 import { closeMonth } from "../../month-close";
 import {
+  readOpenStatementLines,
+  readStatement,
+  stageLineExpense,
+} from "../../statements";
+import {
   listWaitingDrafts,
   searchBooksDocuments,
   stageMessageDraft,
@@ -240,6 +245,25 @@ function readLedgerForEmbeddedHarness(
               endMonth: fixed.endMonth,
               state: fixed.state,
               hasContract: fixed.documentIds.length > 0,
+            })),
+          };
+        case "statement":
+          return valueOf(
+            await readStatement(scope, {
+              subAccountCode: request.subAccountCode,
+              month: request.month,
+            }),
+          );
+        case "open_lines":
+          return {
+            lines: valueOf(await readOpenStatementLines(scope)).map((line) => ({
+              lineId: line.lineId,
+              account: `${line.accountCode}/${line.subAccountCode}`,
+              date: line.date,
+              text: line.text,
+              amount: line.amount,
+              matchedAmount: line.matchedAmount,
+              draftId: line.draftId,
             })),
           };
         case "drafts":
@@ -565,6 +589,27 @@ async function proposeDraftForEmbeddedHarness(
     refusal: (decision) =>
       `The expense may not go into the books: ${decision}. Nothing changed. Tell the person.`,
     run: async () => {
+      if (request.statementLineId !== null) {
+        const onLine = await stageLineExpense(scopeOf(context), {
+          agentFor: member.userId,
+          lineId: request.statementLineId,
+          memo: request.memo,
+          counterparty: request.counterparty,
+          lines: request.lines,
+        });
+        if (!onLine.ok)
+          throw new BooksRequestError(
+            onLine.error.code === "statement_amount_differs"
+              ? "The lines of the expense do not add up to the amount of the bank or card line. Nothing changed. Give lines whose amounts add up to the line's amount."
+              : onLine.error.code === "statement_line_not_waiting"
+                ? "The bank or card line has no row that waits: an entry proves it already, or a person decided its row. Nothing changed. Tell the person."
+                : `The books refused the expense: ${onLine.error.code}. Nothing changed. Tell the person.`,
+          );
+        return {
+          receiptId: `books_${request.statementLineId}`,
+          result: `The expense of ${yen(total)} waits on the Books page on the row of the bank or card line (row ${onLine.value.draftId}). An admin or the owner checks it and confirms it; then the line matches its entry. Tell the person.`,
+        };
+      }
       const staged = await stageMessageDraft(scopeOf(context), {
         member: {
           userId: member.userId,
@@ -688,7 +733,9 @@ function checkWords(check: BooksMonthCloseCheck): string {
       return "現金 (金庫) in the books is not the count of the safe. The person counts again, or posts the difference to 現金過不足 (postSafeDifference true).";
     case "bank":
     case "cards":
-      return "";
+      return check.expected === null
+        ? `${check.account?.nameEn ?? "A bank account or a card"} has no statement for the month: an admin uploads it on the Close sheet.`
+        : `${check.account?.nameEn ?? "An account"} in the books is not the balance of its statement on ${dates}.`;
   }
 }
 

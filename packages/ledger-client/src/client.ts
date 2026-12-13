@@ -26,6 +26,7 @@ import {
   parseLedgerPeriodDetail,
   parseLedgerPeriodRead,
   parseLedgerTrialBalance,
+  parseLedgerStatementAccount,
   type AddLedgerAccount,
   type AddLedgerSubAccount,
   type BeginLedgerClose,
@@ -71,6 +72,19 @@ import {
   type ReverseLedgerEntry,
   type CorrectLedgerEntry,
   type SetUpLedgerBooks,
+  parseLedgerStatementAccountList,
+  parseLedgerStatementAddResult,
+  parseLedgerStatementList,
+  parseLedgerStatementMatchResult,
+  type AddLedgerStatementLines,
+  type LedgerStatementAccount,
+  type LedgerStatementAccountList,
+  type LedgerStatementAddResult,
+  type LedgerStatementLineQuery,
+  type LedgerStatementList,
+  type LedgerStatementMatchResult,
+  type LinkLedgerStatementMatch,
+  type SetLedgerStatementAccount,
 } from "@kiji-kinetics/ledger-contracts";
 import { errorMessage, isRecord } from "@kiji-kinetics/std";
 
@@ -402,6 +416,79 @@ export class LedgerClient {
       { month },
       body,
       parseLedgerFixedEntryPost,
+    );
+  }
+
+  /** Names an account with statements, or changes its column map. */
+  setStatementAccount(
+    booksId: string,
+    body: SetLedgerStatementAccount,
+  ): Promise<LedgerResult<LedgerStatementAccount>> {
+    return this.#call(
+      "set_statement_account",
+      booksId,
+      {},
+      body,
+      parseLedgerStatementAccount,
+    );
+  }
+
+  listStatementAccounts(
+    booksId: string,
+  ): Promise<LedgerResult<LedgerStatementAccountList>> {
+    return this.#call(
+      "list_statement_accounts",
+      booksId,
+      {},
+      undefined,
+      parseLedgerStatementAccountList,
+    );
+  }
+
+  /** Keeps the lines of one statement file, each line one time. */
+  addStatementLines(
+    booksId: string,
+    body: AddLedgerStatementLines,
+  ): Promise<LedgerResult<LedgerStatementAddResult>> {
+    return this.#call(
+      "add_statement_lines",
+      booksId,
+      {},
+      body,
+      parseLedgerStatementAddResult,
+    );
+  }
+
+  /** The statement of an account for a month, or each open line. */
+  listStatementLines(
+    booksId: string,
+    query: LedgerStatementLineQuery,
+  ): Promise<LedgerResult<LedgerStatementList>> {
+    const search = new URLSearchParams();
+    for (const [name, value] of Object.entries(query))
+      if (typeof value === "string") search.set(name, value);
+    if ("unmatched" in query) search.set("unmatched", "1");
+    return this.#call(
+      "list_statement_lines",
+      booksId,
+      {},
+      undefined,
+      parseLedgerStatementList,
+      search,
+    );
+  }
+
+  /** Links statement lines to the entries that they prove: one call, one key. */
+  linkStatementMatch(
+    booksId: string,
+    body: LinkLedgerStatementMatch,
+  ): Promise<LedgerResult<LedgerStatementMatchResult>> {
+    return this.#call(
+      "link_statement_match",
+      booksId,
+      {},
+      body,
+      parseLedgerStatementMatchResult,
     );
   }
 

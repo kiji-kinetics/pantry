@@ -1427,9 +1427,47 @@ Each phase ships alone and is useful alone.
      later month. A row of a closed day that a person set aside is planned as a day to
      post; the post then writes nothing, and the proof stops the close if a figure
      differs. The agent's answer names the checks and no amount.
-   - Part 2 adds the bank and card statements: their upload, the match of the lines, the
-     receipt asks, the payroll CSV, and the checks `bank` and `cards`, which part 1 shows
-     as "not checked yet".
+
+   Built, part 2 (13 December 2026, branch `plan-110-phase-7-statements`, not released):
+   bank and card statements, the match of their lines, KOMOJU and GMO payouts, wages, and
+   the checks `bank` and `cards`.
+   - The engine, migration step 9 `statements`: the tables `ledger_statement_account`
+     (the kind, a card's closing day and the column map of its file),
+     `ledger_statement_line` (one row for each line, unique on its date, amount, text,
+     balance and place among equal lines), `ledger_statement_import` and
+     `ledger_statement_match` (a line to many entries), each immutable. A file that does
+     not continue from the last balance is refused whole. The proof takes a `date` for a
+     card's closing day. A revised draft may take documents. The export is
+     `ledger.export.v7` with the lines and their matches; the seventh test of
+     `services/ledger/tests/ledger-engine.test.ts` proves the lines kept once over
+     overlapping files, a refused file, one line to many entries, and the same digest
+     after a replay.
+   - Books: `server/statement-files.ts` (the read of a CSV file in UTF-8 or Shift_JIS, the
+     header among the first 15 rows, the known names, the payroll file),
+     `server/statement-match.ts` (the rules of the match, in order),
+     `server/statements.ts` (the accounts, the upload, the line state, the fee of a
+     KOMOJU or GMO line, a receipt of a line, the agent's stage of a line's expense) and
+     `server/payroll.ts` (one entry for each pay run). The Close sheet shows each account
+     beside its check, the upload, the column map step, the lines with their state,
+     the fee input, **Add a receipt** and **No receipt** on a line, and the payroll
+     upload. The card choice is in the receipt band when the shop has more than one card.
+     `ledger_read` has the views `statement` and `open_lines`, and `ledger_draft_propose`
+     takes `statementLineId`; no new capability.
+   - The Workers runtime: `TextDecoder` takes `shift_jis`, `sjis` and `windows-31j` with
+     `fatal: true` (its encoding is `shift_jis`), and also `euc-jp` and `iso-2022-jp`.
+     Books reads UTF-8 first, then Shift_JIS.
+   - The receipt ask: the platform has no way for an agent to start a message to a
+     member (only the onboarding cue starts a turn), so Sous Chef does not ask the payer.
+     A person sees each line with no entry on the Close sheet, and the agent lists them
+     when a person asks. This waits for a general agent-start path.
+   - The journey is `workers/platform/tests/e2e/books-statements.test.ts`
+     (`output/plan-110/statements.json`).
+   - Limits: with two or more bank accounts, a payout and a fixed entry post with no
+     sub-account, so their lines wait for a person and the bank check reads the
+     sub-account only. The payouts post during a bank upload; a Commerce that does not
+     answer leaves their lines to wait. A KOMOJU or GMO fee post adds no clearing links to
+     the sales of the provider. A card file covers whole cycles: a cycle that starts in a
+     file must have all its lines in it or in a kept file.
 
 8. **freee.** Stopped by D6 of Plan 113, until a paying shop asks. The provider and the D1
    patches for its name, the shared lease, the master map, the push of manual journals, the

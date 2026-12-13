@@ -19,6 +19,8 @@ import {
 } from "@kiji-kinetics/ledger-contracts";
 import { csvRows } from "@kiji-kinetics/std/csv";
 
+import { csvAmount, csvDate } from "./csv-cells";
+
 export const BOOKS_FIXED_ENTRY_KINDS = [
   "rent",
   "insurance",
@@ -112,8 +114,6 @@ const COLUMNS: Readonly<Record<keyof LedgerScheduleRow, readonly string[]>> = {
   balance: ["balance", "残高", "残元金", "返済後残高", "元金残高"],
 };
 
-const DATE = /^([0-9]{4})[-/]([0-9]{1,2})[-/]([0-9]{1,2})$/u;
-
 /**
  * The rows of a loan's schedule from the CSV of the bank (返済予定表): a
  * date, the principal, the interest and the balance after the payment, in
@@ -134,15 +134,14 @@ export function parseScheduleCsv(
     (column) => header.findIndex((cell) => COLUMNS[column].includes(cell)),
   );
   const hasHeader = named.every((index) => index >= 0);
-  if (!hasHeader && DATE.exec(table[0]![0]?.trim() ?? "") === null)
-    table.shift();
+  if (!hasHeader && csvDate(table[0]![0] ?? "") === null) table.shift();
   const [dateAt, principalAt, interestAt, balanceAt] = hasHeader
     ? named
     : [0, 1, 2, 3];
   const rows: LedgerScheduleRow[] = [];
   for (const [index, cells] of table.slice(hasHeader ? 1 : 0).entries()) {
     const at = `Row ${index + 1}`;
-    const date = dateOf(cells[dateAt!] ?? "");
+    const date = csvDate(cells[dateAt!] ?? "");
     const principal = amountOf(cells[principalAt!] ?? "");
     const interest = amountOf(cells[interestAt!] ?? "");
     const balance = amountOf(cells[balanceAt!] ?? "");
@@ -156,19 +155,8 @@ export function parseScheduleCsv(
   return fault === undefined ? { ok: true, rows } : { ok: false, fault };
 }
 
-function dateOf(cell: string): string | null {
-  const match = DATE.exec(cell.trim());
-  if (match === null) return null;
-  const [, year, month, day] = match;
-  const date = `${year}-${month!.padStart(2, "0")}-${day!.padStart(2, "0")}`;
-  const instant = Date.parse(`${date}T00:00:00Z`);
-  return Number.isFinite(instant) &&
-    new Date(instant).toISOString().slice(0, 10) === date
-    ? date
-    : null;
-}
-
+/** A schedule's amount: a whole amount of 0 or more in a cell that is not empty. */
 function amountOf(cell: string): number | null {
-  const digits = cell.trim().replace(/[¥￥,\s円]/gu, "");
-  return /^[0-9]{1,13}$/u.test(digits) ? Number(digits) : null;
+  const amount = cell.trim() === "" ? null : csvAmount(cell);
+  return amount === null || amount < 0 ? null : amount;
 }

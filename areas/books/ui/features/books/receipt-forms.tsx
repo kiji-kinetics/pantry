@@ -18,6 +18,7 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 
 import { BOOKS_MESSAGES } from "./books-messages";
 import { accountLabel, money, type SetUpBooks } from "./books-format";
+import { accountName } from "./entry-draft";
 import { readBillSuppliers } from "./requests";
 
 /*
@@ -170,10 +171,16 @@ export function NoReceiptForm(
     view: SetUpBooks;
     bookDate: string;
     busy: boolean;
+    /**
+     * A bank or card line that the expense pays (phase 7): its amount and
+     * its date stay, and who paid is the line's account.
+     */
+    line?: Readonly<{ amount: number }>;
     submit: (request: BooksNoReceiptRequest) => void;
     back: () => void;
   }>,
 ): React.ReactNode {
+  const line = props.line;
   const messages = useMessages(BOOKS_MESSAGES);
   const text = messages.receipt;
   const expenses = props.view.accounts
@@ -185,7 +192,10 @@ export function NoReceiptForm(
   const [bookDate, setBookDate] = React.useState(props.bookDate);
   const [payee, setPayee] = React.useState("");
   const [purpose, setPurpose] = React.useState("");
-  const [amount, setAmount] = React.useState("");
+  const [amount, setAmount] = React.useState(
+    line === undefined ? "" : String(line.amount),
+  );
+  const [cardCode, setCardCode] = React.useState<string | null>(null);
   const [accountCode, setAccountCode] = React.useState(
     expenses.find((each) => each.value === "supplies")?.value ??
       expenses[0]?.value ??
@@ -212,6 +222,7 @@ export function NoReceiptForm(
           amount: yen,
           accountCode,
           paidBy,
+          ...(paidBy === "card" && cardCode !== null ? { cardCode } : {}),
         });
       }}
     >
@@ -222,7 +233,7 @@ export function NoReceiptForm(
           <DateField
             label={text.date}
             value={bookDate}
-            disabled={props.busy}
+            disabled={props.busy || line !== undefined}
             onChange={setBookDate}
           />
         </div>
@@ -255,7 +266,7 @@ export function NoReceiptForm(
             value={amount}
             inputMode="numeric"
             placeholder="¥"
-            disabled={props.busy}
+            disabled={props.busy || line !== undefined}
             onChange={(event) => setAmount(event.target.value)}
           />
         </label>
@@ -267,12 +278,23 @@ export function NoReceiptForm(
           onChange={(value) => setAccountCode(value ?? accountCode)}
         />
       </div>
-      <PaidByChoice
-        options={PAID_NOW}
-        value={paidBy}
-        disabled={props.busy}
-        onChange={setPaidBy}
-      />
+      {line === undefined ? (
+        <>
+          <PaidByChoice
+            options={PAID_NOW}
+            value={paidBy}
+            disabled={props.busy}
+            onChange={setPaidBy}
+          />
+          {paidBy === "card" ? (
+            <CardChoice
+              view={props.view}
+              value={cardCode}
+              onChange={setCardCode}
+            />
+          ) : null}
+        </>
+      ) : null}
       <div className="books-band-actions">
         <Button type="submit" variant="primary" disabled={!ready || props.busy}>
           {props.busy ? text.posting : text.post}
@@ -287,6 +309,39 @@ export function NoReceiptForm(
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * The card of the shop that paid, when the shop has more than one card
+ * (sub-accounts of 未払金); with one card, the books take it.
+ */
+export function CardChoice(
+  props: Readonly<{
+    view: SetUpBooks;
+    value: string | null;
+    onChange: (cardCode: string) => void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).receipt;
+  const cards =
+    props.view.accounts
+      .find((account) => account.code === "other_payables")
+      ?.subAccounts.filter((sub) => sub.role === "card") ?? [];
+  if (cards.length < 2) return null;
+  return (
+    <SelectField
+      className="books-labelled"
+      label={text.card}
+      items={cards.map((card) => ({
+        value: card.code,
+        label: accountName(card),
+      }))}
+      value={props.value ?? ""}
+      onChange={(value) => {
+        if (value !== null && value !== "") props.onChange(value);
+      }}
+    />
   );
 }
 
