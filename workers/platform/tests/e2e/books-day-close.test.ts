@@ -1,7 +1,11 @@
 // Plan 110 phase 2: the books post a day that the shop closed. A café sells
-// two cookies and a milk tea for cash at the Register, gives one cookie back
-// in cash, pays ¥500 for milk from the drawer and counts ¥100 less than the
-// drawer should hold. The engine closes the day; the feed drain puts the
+// two cookies and a milk tea for cash at the Register and gives one cookie
+// back in cash. The barista closes the shop's first day on the Close the day
+// sheet: a viewer gets no day and closes nothing, and a cash sale after the
+// barista's read refuses the close, so the barista counts again. The drawer
+// started with a float of ¥1,000; ¥500 went on milk, and the count is ¥100
+// less than the drawer should hold. A repeat of the request answers the same
+// close, and a second close of the day is refused. The feed drain puts the
 // close on the event queue, and the queue consumer posts one entry with the
 // close as its source. While the ledger engine does not answer, the day
 // waits for a retry and nothing is posted. The entry keeps the tax of each
@@ -28,10 +32,13 @@ import { parseOrganisationId, parseRequestId } from "@kiji-kinetics/kernel/ids";
 import { ledgerLocalDate } from "@kiji-kinetics/ledger-contracts";
 import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 
+import { parseShopDayView } from "@kiji-kinetics/kitchen-control-api";
+
 import { writeArtifact } from "./bake-support";
 import { books, month, view } from "./books-support";
 import { required } from "./cafe-order-support";
 import { drainCommerceFeed } from "./commerce-support";
+import { send } from "./device-fleet-support";
 import {
   COOKIE_ENTRY,
   DRINK_ENTRY,
@@ -88,11 +95,47 @@ it(
     );
     expect(refunded.afterSale?.refundState).toBe("completed");
 
-    // 2. The day as the engine sees it before the close.
-    const open = await required(admin.readShopDay(shop.merchantId));
+    // 2. The Close the day sheet. A viewer gets no day and closes nothing.
+    const viewerRead = await sheet(shop, shop.viewer, "GET");
+    expect(viewerRead.status).toBe(403);
+    expect(viewerRead.body).toMatchObject({ error: "bake_role_insufficient" });
+    const viewerClose = await sheet(shop, shop.viewer, "POST", {
+      countedCashMinor: 0,
+      cashPaidOutMinor: 0,
+      nextFloatMinor: 0,
+      openingFloatMinor: 0,
+      expectedBeforePaidOutMinor: 0,
+    });
+    expect(viewerClose.status).toBe(403);
+    expect(viewerClose.body).toMatchObject({ error: "bake_role_insufficient" });
+
+    // The barista reads the shop's first day, then a customer pays a milk
+    // tea in cash: the expected cash that the barista saw no longer holds,
+    // so the close is refused and nothing closes.
+    const seen = await openDay(shop);
+    expect(seen.firstClose).toBe(true);
+    expect(seen.summary.cash.openingFloat).toEqual(jpy(0));
+    await sellForCash(staff.session, shop.organisationId, shop.locationId, [
+      DRINK_ENTRY,
+    ]);
+    const stale = await sheet(shop, staff, "POST", {
+      countedCashMinor: seen.expectedBeforePaidOutMinor,
+      cashPaidOutMinor: 0,
+      nextFloatMinor: 0,
+      openingFloatMinor: 0,
+      expectedBeforePaidOutMinor: seen.expectedBeforePaidOutMinor,
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({ error: "shop_day_changed" });
+
+    // The day as the sheet shows it after the barista looks again.
+    const open = await openDay(shop);
+    expect(open.firstClose).toBe(true);
     const { summary } = open;
     const cashSales = summary.cash.sales.amountMinor;
     const cashRefunds = summary.cash.refunds.amountMinor;
+    expect(open.expectedBeforePaidOutMinor).toBe(cashSales - cashRefunds);
+    expect(cashSales).toBeGreaterThan(seen.summary.cash.sales.amountMinor);
     const counterSales = summary.sales.find(
       (each) => each.channel === "counter" && each.ratePercent === 10,
     );
@@ -100,17 +143,40 @@ it(
     expect(summary.exceptions).toEqual([]);
     expect(cashRefunds).toBe(cookie.quote?.amount.amountMinor);
 
-    // 3. The owner closes the day: ¥500 paid for milk from the drawer, ¥100
-    //    short in the count, and a float of ¥300 for tomorrow; the rest goes
-    //    to the safe. The drawer started the day with no float.
-    const expected = cashSales - cashRefunds - 500;
+    // 3. The barista closes the day: the drawer started with a float of
+    //    ¥1,000, ¥500 went on milk, the count is ¥100 short, and ¥300 stays
+    //    as the float for tomorrow; the rest goes to the safe.
+    const openingFloat = 1_000;
+    const expected = openingFloat + cashSales - cashRefunds - 500;
     const counted = expected - 100;
-    const close = await closeDay(admin, shop, {
-      countedCash: counted,
-      cashPaidOut: 500,
-      nextFloat: 300,
-    });
+    const cash = {
+      countedCashMinor: counted,
+      cashPaidOutMinor: 500,
+      nextFloatMinor: 300,
+      openingFloatMinor: openingFloat,
+      expectedBeforePaidOutMinor: open.expectedBeforePaidOutMinor,
+    };
+    const closeKey = `close_${shop.merchantId}`;
+    const closed = await sheet(shop, staff, "POST", cash, closeKey);
+    expect(closed.status, JSON.stringify(closed.body)).toBe(200);
+    const close = closedDay(closed.body);
+    expect(close.openingFloat).toEqual(jpy(openingFloat));
+    expect(close.summary.cash.openingFloat).toEqual(jpy(openingFloat));
+    expect(close.expectedCash).toEqual(jpy(expected));
     expect(close.difference.amountMinor).toBe(-100);
+    // The same request again answers the same close; the sheet reads the
+    // day as closed; a second close of the day is refused.
+    const repeat = await sheet(shop, staff, "POST", cash, closeKey);
+    expect(repeat.status).toBe(200);
+    expect(closedDay(repeat.body)).toEqual(close);
+    const after = await sheet(shop, staff, "GET");
+    expect(parseShopDayView(after.body)).toEqual({ state: "closed", close });
+    const second = await sheet(shop, staff, "POST", {
+      ...cash,
+      openingFloatMinor: undefined,
+    });
+    expect(second.status).toBe(409);
+    expect(second.body).toMatchObject({ error: "day_already_closed" });
     const message = dayCloseMessage(shop.organisationId, close.closeId);
 
     // 4. The ledger engine does not answer: the day waits for a retry, and
@@ -174,10 +240,11 @@ it(
     expect(line("cash", "debit", "safe")).toBe(
       counted - close.nextFloat.amountMinor,
     );
-    // The drawer holds the next float in the books, as in the shop.
+    // The drawer goes from the float that it started with to the next
+    // float, in the books as in the shop.
     expect(
       line("cash", "debit", "drawer") - line("cash", "credit", "drawer"),
-    ).toBe(close.nextFloat.amountMinor);
+    ).toBe(close.nextFloat.amountMinor - openingFloat);
 
     // 6. A second delivery of the same close posts nothing more.
     const again = await receiveClosedDay({ env, message });
@@ -281,12 +348,20 @@ it(
         sales: summary.sales,
         refunds: summary.refunds,
         cash: {
+          openingFloat,
           expected: close.expectedCash.amountMinor,
           counted,
           difference: close.difference.amountMinor,
           paidOut: 500,
           nextFloat: close.nextFloat.amountMinor,
         },
+      },
+      sheet: {
+        viewer: { read: viewerRead.status, close: viewerClose.status },
+        staleClose: stale.body,
+        repeat: repeat.status,
+        afterClose: parseShopDayView(after.body).state,
+        secondClose: second.body,
       },
       ledgerAway: away,
       entry: {
@@ -356,6 +431,41 @@ async function noTaxCounter(
   );
 }
 
+/** The Close the day sheet's read (no body) or close, as the Portal sends it. */
+function sheet(
+  shop: Shop,
+  person: Shop["staff"],
+  method: "GET" | "POST",
+  body?: unknown,
+  idempotencyKey?: string,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  return method === "GET"
+    ? send(`${shop.base}/bakes/shop-day`, person.session, "GET")
+    : send(
+        `${shop.base}/bakes/shop-day/close`,
+        person.session,
+        "POST",
+        body,
+        idempotencyKey,
+      );
+}
+
+/** The open day as the operator's sheet reads it. */
+async function openDay(shop: Shop) {
+  const read = await sheet(shop, shop.staff, "GET");
+  expect(read.status, JSON.stringify(read.body)).toBe(200);
+  const day = parseShopDayView(read.body);
+  if (day.state !== "open") throw new Error(`The day is ${day.state}`);
+  return day;
+}
+
+function closedDay(body: unknown): CommerceShopDayCloseV1 {
+  const day = parseShopDayView(body);
+  if (day.state !== "closed") throw new Error(`The day is ${day.state}`);
+  return day.close as CommerceShopDayCloseV1;
+}
+
+/** The second shop closes on the engine client, as a shop's own app would. */
 async function closeDay(
   admin: CommerceAdminClient,
   shop: Shop,

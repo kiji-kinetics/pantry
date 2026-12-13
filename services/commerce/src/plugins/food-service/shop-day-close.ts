@@ -65,13 +65,15 @@ type OpenShopDay =
 /**
  * The day that is open at `now`. The time zone is the one of the shop hours.
  * The currency is the one of the close before, else of the shop's offers,
- * else `fallbackCurrency` (the money of a close command).
+ * else `fallbackCurrency` (the money of a close command). The float is the
+ * `nextFloat` of the close before, else `firstFloatMinor` (the float of the
+ * first close command), else 0.
  */
 function openShopDay(
   database: CommerceDatabase,
   merchantId: string,
   now: string,
-  fallbackCurrency?: string,
+  first: Readonly<{ currency?: string; floatMinor?: number }> = {},
 ): OpenShopDay {
   const timeZone = shopHoursOf(database, merchantId, now)?.timeZone;
   if (timeZone === undefined) return { kind: "shop_hours_not_set" };
@@ -79,7 +81,7 @@ function openShopDay(
   const currency =
     newestClose?.summary.currency ??
     offerCurrency(database, merchantId) ??
-    fallbackCurrency;
+    first.currency;
   if (currency === undefined) return { kind: "currency_unknown" };
   const end = Date.parse(now);
   const midnight = localDayStart(end, timeZone);
@@ -101,7 +103,8 @@ function openShopDay(
       timeZone,
       window: { start, end },
       currency,
-      openingFloatMinor: newestClose?.nextFloat.amountMinor ?? 0,
+      openingFloatMinor:
+        newestClose?.nextFloat.amountMinor ?? first.floatMinor ?? 0,
     }),
   };
 }
@@ -140,14 +143,18 @@ export function planShopDayClose(
 ):
   | Readonly<{ kind: "rejected"; error: CommerceMutationErrorV1 }>
   | Readonly<{ kind: "planned"; close: CommerceShopDayCloseV1 }> {
-  const { merchantId, requestedAt, countedCash, cashPaidOut, nextFloat } =
-    command;
-  const day = openShopDay(
-    database,
+  const {
     merchantId,
     requestedAt,
-    countedCash.currency,
-  );
+    countedCash,
+    cashPaidOut,
+    nextFloat,
+    openingFloat,
+  } = command;
+  const day = openShopDay(database, merchantId, requestedAt, {
+    currency: countedCash.currency,
+    floatMinor: openingFloat?.amountMinor,
+  });
   if (day.kind === "shop_hours_not_set")
     return { kind: "rejected", error: { code: "shop_hours_not_set" } };
   if (day.kind === "currency_unknown")
@@ -157,6 +164,9 @@ export function planShopDayClose(
     ["countedCash", countedCash],
     ["cashPaidOut", cashPaidOut],
     ["nextFloat", nextFloat],
+    ...(openingFloat === undefined
+      ? []
+      : [["openingFloat", openingFloat] as const]),
   ] as const)
     if (money.currency !== summary.currency)
       return {
@@ -179,6 +189,13 @@ export function planShopDayClose(
         businessDate: summary.businessDate,
         closeId: closed,
       },
+    };
+  // Only the first close gives the float; a later day opens with the float
+  // that the close before left.
+  if (openingFloat !== undefined && day.newestClose !== undefined)
+    return {
+      kind: "rejected",
+      error: { code: "resource_relationship_invalid", field: "openingFloat" },
     };
   const money = (amountMinor: number) => ({
     amountMinor,

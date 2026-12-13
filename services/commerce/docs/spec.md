@@ -1585,8 +1585,10 @@ who paused the plugin ships nothing either.
   units. The read answers 409 `shop_hours_not_set` with no hours, and 409
   `shop_currency_unknown` for a shop with no offer and no close.
   `POST …/food-service/shop-days/close` (`commerce.close-shop-day.v1`, body
-  `countedCash`, `cashPaidOut`, `nextFloat`) computes the day at the
-  command's time and keeps it in `shop_day_close` (schema 104): the window,
+  `countedCash`, `cashPaidOut`, `nextFloat`, and `openingFloat` only on the
+  shop's first close: the float that the drawer started with, else 0)
+  computes the day at the command's time and keeps it in `shop_day_close`
+  (schema 104): the window,
   the time zone, the float, the cash sales and refunds, the cash paid out,
   the expected cash (float + cash sales − cash refunds − cash paid out), the
   counted cash, the difference (counted − expected), the next float and the
@@ -1594,7 +1596,8 @@ who paused the plugin ships nothing either.
   answers the first close. It refuses `shop_hours_not_set`,
   `day_already_closed` (with the `businessDate` and the `closeId`) for a
   second close of the shop's local date, and `resource_relationship_invalid`
-  for money in another currency than the day. The feed gives
+  for money in another currency than the day, or (field `openingFloat`) for
+  an `openingFloat` after the shop's first close. The feed gives
   `shop_day.closed` with the resource `shop_day_close`.
   `GET …/food-service/shop-days/closes/:closeId` reads one close, and
   `GET …/food-service/shop-days?from=&to=` lists the closes of those local

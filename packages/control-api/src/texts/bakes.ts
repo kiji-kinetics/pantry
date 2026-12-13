@@ -162,6 +162,21 @@ export const BAKE_TEXTS = defineServerTexts({
   "The counter stock changed since you looked. Nothing was discarded. Look again.":
     "確認した後に店頭在庫が変わりました。何も廃棄していません。もう一度確認してください。",
 
+  // The close of the shop day and its cash count (Plan 110 phase 2).
+  "The cash of the day changed since you looked. Nothing was closed. Count again.":
+    "確認した後に、今日の現金が変わりました。締めていません。もう一度数えてください。",
+  "The day opens with the float that the last close left. Nothing was closed.":
+    "今日の釣り銭は、前回の締めで残した額から始まります。締めていません。",
+  "The shop sells nothing yet, so its day has no currency.":
+    "このお店はまだ何も販売していないため、1日の通貨が決まっていません。",
+  "The shop has no opening hours, so its day has no time zone. Set the hours first.":
+    "このお店には営業時間がないため、1日のタイムゾーンが決まっていません。先に営業時間を設定してください。",
+  "The shop closed this day already.": "この日はすでに締めています。",
+  "The shop has no commerce connection for its sales.":
+    "このお店には、売上のための販売システムの接続がありません。",
+  "Commerce did not answer, so Pantry does not know yet if the day closed. Try again: it closes one time.":
+    "販売システムから応答がないため、1日を締めたかどうか、Pantry ではまだ分かりません。もう一度お試しください。締めるのは1回だけです。",
+
   // A stock level, the authority of a kitchen and the bake plan.
   "One tray or mould group cannot hold more pieces than the level.":
     "1トレイまたは1グループの個数を、目安より多くすることはできません。",

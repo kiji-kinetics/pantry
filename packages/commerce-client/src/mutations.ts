@@ -206,7 +206,13 @@ export type CommerceClientError =
       error: CommerceMutationErrorV1;
       message: string;
     }>
-  | Readonly<{ kind: "http"; status: number; message: string }>
+  | Readonly<{
+      kind: "http";
+      status: number;
+      message: string;
+      /** The engine's code of a read that it refused, such as `shop_hours_not_set`. */
+      code?: string;
+    }>
   | Readonly<{ kind: "invalid_response"; message: string }>;
 
 export type CommerceClientResult<T> =

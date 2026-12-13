@@ -7,6 +7,7 @@ import {
   parseBakePlanAcceptInput,
   parseBakePlanDismissInput,
   parseBakePlanPriceStepInput,
+  parseShopDayCloseInput,
   isSellOutWindowDays,
   type BakeRunActionInput,
   type HandBakeInput,
@@ -27,6 +28,11 @@ import {
 } from "../../bakes/deadline-card";
 import { changeCounterStock } from "../../bakes/counter-stock";
 import { readSellOutBoard } from "../../bakes/sell-outs";
+import {
+  closeShopDayFromSheet,
+  readShopDayView,
+  type ShopDayErrorCode,
+} from "../../bakes/shop-day";
 import {
   acceptBakePlanStep,
   dismissBakePlanSuggestion,
@@ -59,7 +65,8 @@ import {
  * same check as a Slack click: a viewer is refused there, with the reason.
  * An admin or the owner also sets the authority of each kitchen location
  * (Plan 24 S5): shadow mode, the default, or approval mode. A person with the
- * operator role or a higher one records, corrects and undoes a hand bake.
+ * operator role or a higher one records, corrects and undoes a hand bake,
+ * and reads and closes the day of the shop with its cash count (Plan 110).
  */
 export type BakeControlRoute = Readonly<{
   kind: "bakes";
@@ -72,6 +79,8 @@ export type BakeControlRoute = Readonly<{
     | Readonly<{ kind: "plan_dismiss" }>
     | Readonly<{ kind: "plan_price_step" }>
     | Readonly<{ kind: "close_day" }>
+    | Readonly<{ kind: "shop_day" }>
+    | Readonly<{ kind: "shop_day_close" }>
     | Readonly<{ kind: "level" }>
     | Readonly<{ kind: "authority" }>
     | Readonly<{ kind: "decision"; proposalId: string }>
@@ -80,7 +89,7 @@ export type BakeControlRoute = Readonly<{
 }>;
 
 const BAKES =
-  /^\/v1\/control\/organisations\/([^/]+)\/bakes(?:\/(levels|authority|sell-outs|close-day|plan|plan\/accept|plan\/dismiss|plan\/price-step)|\/proposals\/(bake_[a-f0-9]{24})\/(decision|run)|\/hand-records\/(hand_[a-f0-9]{24}))?$/u;
+  /^\/v1\/control\/organisations\/([^/]+)\/bakes(?:\/(levels|authority|sell-outs|close-day|shop-day|shop-day\/close|plan|plan\/accept|plan\/dismiss|plan\/price-step)|\/proposals\/(bake_[a-f0-9]{24})\/(decision|run)|\/hand-records\/(hand_[a-f0-9]{24}))?$/u;
 
 const PLAN_TARGETS = new Map<
   string,
@@ -106,6 +115,14 @@ export function matchBakeControlRoute(
     return { kind: "bakes", organisationIdRaw, target: { kind: "sell_outs" } };
   if (match[2] === "close-day")
     return { kind: "bakes", organisationIdRaw, target: { kind: "close_day" } };
+  if (match[2] === "shop-day")
+    return { kind: "bakes", organisationIdRaw, target: { kind: "shop_day" } };
+  if (match[2] === "shop-day/close")
+    return {
+      kind: "bakes",
+      organisationIdRaw,
+      target: { kind: "shop_day_close" },
+    };
   const plan = PLAN_TARGETS.get(match[2] ?? "");
   if (plan !== undefined)
     return { kind: "bakes", organisationIdRaw, target: { kind: plan } };
@@ -153,6 +170,16 @@ export function handleBakeControlRoute(
       return recordPriceStep(request, env, route.organisationIdRaw);
     case "close_day":
       return closeDay(request, env, route.organisationIdRaw);
+    case "shop_day":
+      return memberRead(
+        request,
+        env,
+        route.organisationIdRaw,
+        (authorized) => readShopDay(env, authorized),
+        "operator",
+      );
+    case "shop_day_close":
+      return closeShopDay(request, env, route.organisationIdRaw);
     case "level":
       return putLevel(request, env, route.organisationIdRaw);
     case "authority":
@@ -191,21 +218,36 @@ function refusal(code: string, message: string, status: number): Response {
 }
 
 /** One read of the Bakes page: a GET by any member of the Organisation. */
-async function viewerRead(
+function viewerRead(
   request: Request,
   env: Env,
   organisationIdRaw: string,
   read: (authorized: AuthorizedOrganisationRequest) => Promise<Response>,
+): Promise<Response> {
+  return memberRead(request, env, organisationIdRaw, read, "viewer");
+}
+
+/** One read of the Bakes page: a GET by a member with `role` or a higher one. */
+async function memberRead(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+  read: (authorized: AuthorizedOrganisationRequest) => Promise<Response>,
+  role: "viewer" | "operator",
 ): Promise<Response> {
   if (request.method !== "GET") return controlError("method_not_allowed", 405);
   const authorized = await authorizeOrganisationRequest(
     request,
     env,
     organisationIdRaw,
-    "viewer",
+    role,
     false,
   );
-  return authorized.ok ? read(authorized) : authorized.response;
+  if (authorized.ok) return read(authorized);
+  return role === "viewer"
+    ? authorized.response
+    : ((await viewerRefusal(request, env, organisationIdRaw)) ??
+        authorized.response);
 }
 
 async function readBoard(
@@ -478,6 +520,72 @@ function closeDay(
   });
 }
 
+/**
+ * Plan 110 phase 2: the day of the shop on the Close the day sheet, with the
+ * cash that the drawer should hold. An operator or a higher role reads it,
+ * as they close it.
+ */
+async function readShopDay(
+  env: Env,
+  authorized: AuthorizedOrganisationRequest,
+): Promise<Response> {
+  const view = await readShopDayView({
+    env,
+    scope: authorized.executionScope,
+    actor: authorized.authenticated.session.userId,
+  });
+  return view.ok
+    ? controlJson(view.value)
+    : refusal(
+        view.error.code,
+        view.error.message,
+        shopDayStatus(view.error.code),
+      );
+}
+
+/**
+ * Plan 110 phase 2: the cash step of Close the day closes the shop day with
+ * the counted cash, the cash paid from the drawer and the next float. The
+ * answer is the closed day.
+ */
+function closeShopDay(
+  request: Request,
+  env: Env,
+  organisationIdRaw: string,
+): Promise<Response> {
+  return bakeWrite(request, env, organisationIdRaw, {
+    method: "POST",
+    role: "operator",
+    path: "shop-day/close",
+    parse: parseShopDayCloseInput,
+    invalid: "shop_day_close_invalid",
+    operation: () => "kitchen.shop_day.close",
+    write: async (authorized, input, idempotencyKey) => {
+      const closed = await closeShopDayFromSheet(
+        {
+          env,
+          scope: authorized.executionScope,
+          actor: authorized.authenticated.session.userId,
+        },
+        input,
+        `shop_day_${idempotencyKey}`,
+      );
+      return closed.ok
+        ? { ok: true, body: closed.value, plain: true }
+        : {
+            ok: false,
+            code: closed.error.code,
+            message: closed.error.message,
+            status: shopDayStatus(closed.error.code),
+          };
+    },
+  });
+}
+
+function shopDayStatus(code: ShopDayErrorCode): number {
+  return code === "commerce_unavailable" ? 503 : 409;
+}
+
 function parseCloseDayInput(
   value: Record<string, unknown>,
 ): Readonly<{ inventoryItemId: string; pieces: number }> | null {
@@ -499,7 +607,12 @@ type Authorized = Extract<
 >;
 
 type BakeWriteOutcome =
-  | Readonly<{ ok: true; body: Record<string, unknown> }>
+  | Readonly<{
+      ok: true;
+      body: Readonly<Record<string, unknown>>;
+      /** The body is the whole answer, with no `ok`: a view that the page parses strictly. */
+      plain?: true;
+    }>
   | Readonly<{ ok: false; code: string; message: string; status: number }>;
 
 /**
@@ -587,7 +700,8 @@ async function bakeWrite<Input>(
   );
   if (!written.ok)
     return refusal(written.code, written.message, written.status);
-  const responseBody = { ok: true, ...written.body };
+  const responseBody =
+    written.plain === true ? written.body : { ok: true, ...written.body };
   await recordSessionMutationReceipt(
     authorized,
     admitted,

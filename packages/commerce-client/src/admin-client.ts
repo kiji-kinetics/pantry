@@ -283,6 +283,7 @@ import {
   requireBaseUrl,
   requirePositiveInteger,
   requireText,
+  responseCode,
   responseMessage,
 } from "./wire-readers.ts";
 import {
@@ -2616,12 +2617,14 @@ export class CommerceAdminClient {
     if (!response.ok) {
       const rejection = parseRejectedMutation(response.status, body);
       if (rejection !== undefined) return { ok: false, error: rejection };
+      const code = responseCode(body);
       return {
         ok: false,
         error: {
           kind: "http",
           status: response.status,
           message: responseMessage(body),
+          ...(code === undefined ? {} : { code }),
         },
       };
     }

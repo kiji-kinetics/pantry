@@ -50,6 +50,16 @@ export async function readJsonResponse(response: Response): Promise<unknown> {
   }
 }
 
+/** The `code` of an engine answer that names one, as a refused read does. */
+export function responseCode(value: unknown): string | undefined {
+  return typeof value === "object" &&
+    value !== null &&
+    "code" in value &&
+    typeof value.code === "string"
+    ? value.code
+    : undefined;
+}
+
 export function responseMessage(value: unknown): string {
   if (typeof value === "string") return value;
   if (

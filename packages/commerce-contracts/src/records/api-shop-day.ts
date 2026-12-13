@@ -197,7 +197,10 @@ export const commerceShopDaySummaryV1Schema = ReadonlyStrictObject({
   refunds: ImmutableArray(shopDayRefundV1Schema),
   exceptions: ImmutableArray(shopDayExceptionV1Schema),
   cash: ReadonlyStrictObject({
-    /** The `nextFloat` of the close before, or 0 before the first close. */
+    /**
+     * The `nextFloat` of the close before. Before the first close: 0 on a
+     * read, and the `openingFloat` of the first close command when it gives one.
+     */
     openingFloat: wireMoneySchema,
     sales: wireMoneySchema,
     refunds: wireMoneySchema,
@@ -264,7 +267,9 @@ export type CommerceShopDayClosesV1 = Static<
 /**
  * Closes the day that is open at `requestedAt`. The engine computes the
  * window and the summary itself; the person gives the counted cash, the cash
- * paid from the drawer and the float for the next day.
+ * paid from the drawer and the float for the next day. `openingFloat` is the
+ * float that the drawer started with, only on the shop's first close: a later
+ * day opens with the `nextFloat` of the close before.
  */
 const closeShopDayCommandSchema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.close-shop-day.v1"),
@@ -274,6 +279,7 @@ const closeShopDayCommandSchema = ReadonlyStrictObject({
   countedCash: wireMoneySchema,
   cashPaidOut: wireMoneySchema,
   nextFloat: wireMoneySchema,
+  openingFloat: Type.Optional(wireMoneySchema),
 });
 export type CloseShopDayCommand = Static<typeof closeShopDayCommandSchema>;
 

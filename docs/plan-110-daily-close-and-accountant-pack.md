@@ -1107,13 +1107,22 @@ Each phase ships alone and is useful alone.
      amount and category; an edit of a posted line keeps its tax too.
    - Shipping and duty post (slice 5 in part). Store credit spent posts to 前受金; a gift
      card sale and an expiry do not post yet.
+   - Slice 3, server part (13 December 2026, same branch, not released): the routes
+     `GET …/bakes/shop-day` and `POST …/bakes/shop-day/close` (KIT-05) with the contract
+     `ShopDayView` and `ShopDayCloseInput`; the first close takes the float that the
+     drawer started with (`openingFloat` of `commerce.close-shop-day.v1`); a close
+     refuses `shop_day_changed` when the expected cash moved since the read. The first
+     shop of `books-day-close.test.ts` closes through these routes.
    - Not built yet: the rest of slice 1 (the sales timeline, `sales_read` and Sales
-     today on the shop's day), slice 3, the list of given-up days, and the rest of
-     slice 5.
+     today on the shop's day), the sheet and the Register entry of slice 3,
+     `day_close_read` and `day_close_propose`, the list of given-up days, and the rest
+     of slice 5.
    - Limits found in the build. A day that the shop never closed is in no entry; the
      month close of phase 7 must find such a day. A close after midnight takes the date
      of the new day. The first close starts from a float of 0, so the cash step of
-     slice 3 asks for the float of the first day.
+     slice 3 asks for the float of the first day (built: `openingFloat`). That float
+     must be in the opening entry of the books as 現金 (レジ): the day's entry moves the
+     drawer from the opening float to the next float.
 
 3. **Purchases, payouts and stock.** The supplier T-number and the invoice state by date,
    invoices from the Inbox as documents (電子取引) that a person confirms, the lot cost

@@ -94,6 +94,24 @@ table and Close the day; Tomorrow holds the bake plan.
   `waste`. A count that changed since the read is refused (`close_day_changed`). It needs
   the operator role. **Keep** in this sheet writes nothing: the pieces stay in their
   lots.
+- **The cash step of Close the day** (Plan 110 phase 2). `bakes/shop-day.ts` reads the
+  day of the shop from the commerce engine (`ShopDayView` of `kitchen-control-api`):
+  `open` with the engine's summary, the expected cash before the cash paid out (the float
+  - the cash sales − the cash refunds) and `firstClose` when the shop never closed a day;
+    `closed` when the newest close has the local date of the open day; `shop_hours_not_set`;
+    or `not_connected` with no merchant binding. The person gives the counted cash, the cash
+    paid from the drawer, the float for the next day and, on the first close only, the
+    float that the drawer started with (`ShopDayCloseInput`). The close sends the expected
+    cash that the person saw; Pantry reads the day again and refuses the close when it
+    changed (`shop_day_changed`), so a sale or a refund since the read closes nothing. A
+    float on a later close is refused (`shop_day_float_fixed`): a later day opens with the
+    float that the close before left. The engine closes the day with the request's
+    idempotency key, so a repeat answers the same close. The other refusals:
+    `shop_hours_not_set`, `day_already_closed`, `shop_currency_unknown` (a shop with no
+    offer and no close), `commerce_not_connected` (all 409) and `commerce_unavailable`
+    (503). Each has its English and Japanese sentence in `BAKE_TEXTS`. The reads write
+    nothing; a close writes the engine's one row and one feed event, which Books posts
+    (BKS-01). Proof: `books-day-close.test.ts`.
 - **Last 7 days.** One table of each product that sold out, that customers asked for, or
   that left as waste: the sell-outs (days and times), the asks, the lost profit, and the
   waste. One line above it gives the sums. Every member reads it, with the yen columns.
@@ -110,10 +128,13 @@ table and Close the day; Tomorrow holds the bake plan.
 - The level drawer holds the decide-by time (D8) and the limit (D12), both optional.
 
 Routes, all under `…/control/organisations/:id/bakes/`: `sell-outs` and `plan` for every
-member; `close-day` for an operator or above; `plan/accept`, `plan/dismiss` and
-`plan/price-step` for an admin or the owner. The route file calls `bakes/sell-outs.ts`,
-`bakes/plan-commands.ts`, `bakes/deadline-card.ts` (the plan read and the level save) and
-`bakes/counter-stock.ts` (Close the day).
+member; `close-day`, `GET shop-day` and `POST shop-day/close` (with an `idempotency-key`;
+an invalid body is `shop_day_close_invalid`, 422) for an operator or above, and a viewer
+gets `bake_role_insufficient` (403); `plan/accept`, `plan/dismiss` and `plan/price-step`
+for an admin or the owner. The answer of `shop-day/close` is the `closed` view, with no
+`ok` field. The route file calls `bakes/sell-outs.ts`, `bakes/plan-commands.ts`,
+`bakes/deadline-card.ts` (the plan read and the level save), `bakes/counter-stock.ts`
+(Close the day) and `bakes/shop-day.ts` (its cash step).
 
 ### The level of each weekday
 

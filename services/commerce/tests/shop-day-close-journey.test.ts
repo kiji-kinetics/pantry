@@ -2,11 +2,12 @@
 // has no time zone, and the close is refused. On Friday 14 August 2026 in
 // Tokyo the Register sells two cash sales at 10 % included tax, a buyer pays
 // a pickup order online by card, and staff give the second cash sale back in
-// cash. At 18:30 staff count the drawer: ¥100 short after ¥500 paid out for
-// milk. The engine computes the day, keeps the close and gives one
-// `shop_day.closed` event. A repeat of the request answers the same close; a
-// second close of the date is refused. A sale at 18:40 goes into Saturday,
-// which opens with the float that Friday left. Set SHOP_DAY_CLOSE_ARTIFACT_DIR
+// cash. At 18:30 staff close the shop's first day: the drawer started with
+// ¥200, and they count it ¥100 short after ¥500 paid out for milk. The
+// engine computes the day, keeps the close and gives one `shop_day.closed`
+// event. A repeat of the request answers the same close; a second close of
+// the date is refused. A sale at 18:40 goes into Saturday, which opens with
+// the float that Friday left and takes no float of its own. Set SHOP_DAY_CLOSE_ARTIFACT_DIR
 // to keep the run's evidence; the file repeats byte for byte for the same
 // commit.
 import type {
@@ -169,9 +170,12 @@ async function shopDayCloseJourney(): Promise<void> {
       .map((row) => row.detail);
     expect(plan.join("\n")).toContain("USING INDEX payment_captured_at");
 
-    // 4. Staff paid ¥500 from the drawer for milk and count ¥300: ¥100
-    //    short. They leave ¥300 as the float for Saturday.
-    const closed = await required(desk.close("close_friday", 300, 500, 300));
+    // 4. The first close gives the float that the drawer started with:
+    //    ¥200. Staff paid ¥500 from the drawer for milk and count ¥500:
+    //    ¥100 short. They leave ¥300 as the float for Saturday.
+    const closed = await required(
+      desk.close("close_friday", 500, 500, 300, 200),
+    );
     if (closed.outcome !== "applied") throw new Error(JSON.stringify(closed));
     const closeId = closed.receipt.resource.id;
     expect(closed.receipt).toMatchObject({
@@ -185,15 +189,18 @@ async function shopDayCloseJourney(): Promise<void> {
       businessDate: "2026-08-14",
       timeZone: "Asia/Tokyo",
       window: fridayWindow,
-      openingFloat: yen(0),
+      openingFloat: yen(200),
       cashSales: yen(1_400),
       cashRefunds: yen(500),
       cashPaidOut: yen(500),
-      expectedCash: yen(400),
-      countedCash: yen(300),
+      expectedCash: yen(600),
+      countedCash: yen(500),
       difference: yen(-100),
       nextFloat: yen(300),
-      summary: fridaySummary as CommerceShopDayCloseV1["summary"],
+      summary: {
+        ...fridaySummary,
+        cash: { ...fridaySummary.cash, openingFloat: yen(200) },
+      } as CommerceShopDayCloseV1["summary"],
       closedAt: FRIDAY_1830,
     };
     expect(await required(admin.readShopDayClose(merchantId, closeId))).toEqual(
@@ -203,7 +210,9 @@ async function shopDayCloseJourney(): Promise<void> {
     // 5. The same request again answers the same close; a second close of
     //    the same date is refused.
     minutesLater(1);
-    expect(await required(desk.close("close_friday", 300, 500, 300))).toEqual({
+    expect(
+      await required(desk.close("close_friday", 500, 500, 300, 200)),
+    ).toEqual({
       outcome: "replayed",
       receipt: closed.receipt,
     });
@@ -251,6 +260,13 @@ async function shopDayCloseJourney(): Promise<void> {
       expectedCashBeforePaidOut: yen(1_200),
       newestCloseId: closeId,
     });
+    // Saturday opens with Friday's float, so its close takes no float.
+    expect(
+      await required(desk.close("close_saturday_float", 0, 0, 0, 100)),
+    ).toEqual({
+      outcome: "rejected",
+      error: { code: "resource_relationship_invalid", field: "openingFloat" },
+    });
     expect(
       await required(
         admin.listShopDayCloses(merchantId, {
@@ -288,6 +304,7 @@ class ClosingDesk extends RegisterDesk {
     countedCash: number,
     cashPaidOut: number,
     nextFloat: number,
+    openingFloat?: number,
   ) {
     return this.admin.closeShopDay({
       merchantId,
@@ -295,6 +312,9 @@ class ClosingDesk extends RegisterDesk {
       countedCash: jpy(countedCash),
       cashPaidOut: jpy(cashPaidOut),
       nextFloat: jpy(nextFloat),
+      ...(openingFloat === undefined
+        ? {}
+        : { openingFloat: jpy(openingFloat) }),
     });
   }
 
