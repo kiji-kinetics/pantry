@@ -27,16 +27,17 @@ import {
   type SetUpBooks,
 } from "./books-format";
 import { FixedEntries } from "./fixed-entries";
+import { OpenBills } from "./open-bills";
 import { readAccountLedger } from "./requests";
 
 /*
  * The Accounts sheet of the Books workbook: the trial balance of the month
- * (残高試算表) with the fixed entries under it, and the ledger of one account
- * (総勘定元帳) when the person opens an account. Nobody types in the grids:
- * an entry changes in the journal. Each cell has a key that is the same on
- * each screen, for the other people (Plan 111): the account and the column
- * in the trial balance; the account, the entry, the place of the line among
- * the lines of that entry and the column in a ledger.
+ * (残高試算表) with the bills to pay and the fixed entries under it, and the
+ * ledger of one account (総勘定元帳) when the person opens an account. Nobody
+ * types in the grids: an entry changes in the journal. Each cell has a key
+ * that is the same on each screen, for the other people (Plan 111): the
+ * account and the column in the trial balance; the account, the entry, the
+ * place of the line among the lines of that entry and the column in a ledger.
  */
 
 type TrialRow = LedgerTrialBalance["rows"][number];
@@ -127,6 +128,12 @@ export function AccountsSheet(
   return props.account === null ? (
     <>
       <TrialBalanceSheet {...props} />
+      <OpenBills
+        organisationId={props.organisationId}
+        view={props.view}
+        live={props.live}
+        changes={props.changes}
+      />
       <FixedEntries
         organisationId={props.organisationId}
         view={props.view}

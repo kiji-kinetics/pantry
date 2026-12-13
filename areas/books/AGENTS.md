@@ -31,7 +31,9 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   (capability `books.payouts.post`, admin and owner), through `booksEntries.postPayouts`.
   `books_fixed_entry_propose` (phase 6) stages a new fixed entry on a card (capability
   `books.settings.change`), through `booksEntries.addFixedEntry`; `ledger_read` view
-  `fixed_entries` lists them. `books_month_close` (phase 7, effect `receipt`, capability
+  `fixed_entries` lists them. `books_bill_pay` (phase 3) stages **Pay** of open bills
+  of one supplier on a card (capability `books.bills.pay`, admin and owner), through
+  `booksEntries.payBills`. `books_month_close` (phase 7, effect `receipt`, capability
   `books.month.close`, admin and owner) runs the month close with the person's count of
   the safe; its answer names the checks and no amount.
 - **Server modules:** `server/books.ts` (setup, months, manual entries, reversals, corrections),
@@ -43,8 +45,13 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `server/bills.ts` keeps the suppliers' bills on account (phase 3): 買掛金 of
   `supplier-<id>`, the bill with no file, the lots through the port `booksBillLots`
   (Kitchen's `writeBillLotCosts`), the suppliers through the port `booksSuppliers`, and
-  the open items. `server/invoice-state.ts` is the one rule of the invoice state of a
-  purchase, with the dates of the pack.
+  the open items, and **Pay** (`payBills`, `POST …/books/bills/pay`), whose 買掛金 line
+  clears each bill. `server/inbox-bills.ts` stages a supplier's bill from the Inbox
+  (電子取引) as a row that waits: the Inbox reaches it only through the port
+  `booksInboxBills` of `contract/server/inbox-bills.ts`, which the Worker wires.
+  `server/invoice-state.ts` is the one rule of the invoice state of a purchase, with
+  the dates of the pack, and the yearly limit of 経過措置 for one seller
+  (`withTransitionLimit`, the row of the rule table).
   `server/office-rule.ts` keeps the office rule (事務処理規程) as a text document of the
   kind `office_rule`; `contract/ui/office-rule.ts` writes its text for the server and the
   drawer of the Documents sheet, so both show the same words.

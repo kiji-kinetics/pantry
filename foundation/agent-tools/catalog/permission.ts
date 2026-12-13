@@ -169,6 +169,9 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.booksPayoutsPost)
         ? ` When the work posts the payouts of a month to the books, ask for ${CAPABILITY_KEYS.booksPayoutsPost}.`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.booksBillsPay)
+        ? ` When the work pays bills of a supplier, ask for ${CAPABILITY_KEYS.booksBillsPay}.`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.booksMonthClose)
         ? ` When the work closes a month of the books, ask for ${CAPABILITY_KEYS.booksMonthClose}.`
         : "") +

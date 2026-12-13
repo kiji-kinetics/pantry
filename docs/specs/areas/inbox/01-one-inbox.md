@@ -145,8 +145,22 @@ An owner or admin opens the sheet "How should the agent help?" from the list hea
 
 - Admitted Gmail mail starts a mailbox turn for its email Case
   (`processEmailThreadTurn`). The turn answers the newest admitted message, and a later
-  message starts a later turn. The agent reads the Case and its text attachments. It
-  ends the turn with one outcome:
+  message starts a later turn. The agent reads the Case and its text attachments.
+  Before it chooses its outcome, it can put a supplier's bill in the books:
+  `stage_supplier_bill` names an attachment of an admitted message of the turn's own
+  mail (`mail-inbox/supplier-bills.ts`). Only a sender that the Inbox binds to a
+  supplier (the sender link below, read with `readVerifiedMessageSender`) gives a bill;
+  else the agent hears that a person can link the sender. The file must be a PDF or a
+  JPEG, PNG or WebP image of at most 10 MB. The mailbox's content must reach the
+  books: the label of the mailbox (from the grants that let people read it) must let
+  the owner and the admins read it, as they read the books. The Inbox reads the file
+  live from Gmail and gives it to Books through the port `booksInboxBills` of the Books
+  contract; Books keeps the file as the document of a row that waits for a person
+  (BKS-01, "A bill from the Inbox"). An eval turn and a turn with evidence of other
+  mail stage nothing. A photo gets the one-time read of Books when the Organisation's
+  model route has a review in `GMAIL_MODEL_REVIEWS`. The stage runs only inside a turn
+  that the mailbox runs: no cron, alarm, poll or queue. It ends the turn with one
+  outcome:
   - `email_reply_for_approval`: Pantry saves a Gmail draft and sends the fixed
     acknowledgement `HUMAN_REVIEW_ACKNOWLEDGEMENT`.
   - `email_reply_now`: a direct reply. It goes only when the sender is a verified
@@ -470,6 +484,7 @@ exact Case and body, and the customer gets nothing before the Allow.
   `mail-reply-shared-draft.test.ts`, `mail-chat-reply-sources.test.ts`,
   `mailbox-setup.test.ts`, `mailbox-check-now.test.ts`, `mailbox-spam-rescue.test.ts`,
   `mailbox-sender-supplier-link.test.ts`, `outside-written-effect.test.ts`,
-  `whatsapp-send-attempt.test.ts` and `whatsapp-erasure.test.ts`.
+  `whatsapp-send-attempt.test.ts` and `whatsapp-erasure.test.ts`. The bills of a linked
+  sender are in `books-purchases.test.ts` (BKS-01).
 - Browser journeys in `scripts/mail-inbox/`: `verify-browser-one-inbox.js` and
   `verify-browser-claim-trace.js`.

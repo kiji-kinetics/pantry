@@ -16,12 +16,12 @@ This spec links to it and does not repeat it.
 
 ### The parts
 
-| Part         | Where                                                                          | What it holds                                                                                                                                                                              |
-| ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The engine   | `services/ledger` (`@kiji-kinetics/ledger-worker`), the Worker `pantry-ledger` | One SQLite Durable Object (`LedgerBooksDO`) for each set of books, and the files in the R2 bucket of the engine (`pantry-ledger-apac` in production)                                       |
-| The contract | `@kiji-kinetics/ledger-contracts`, `@kiji-kinetics/ledger-client`              | The schemas of each route and record, the Japan chart template (`jpChartTemplate`), the date functions of the books' clock and the client                                                  |
-| The adapter  | `@kiji-kinetics/area-books` (`areas/books/server`, `areas/books/ui`)           | The setup, the entries, the receipts, the read, the month pack, the archive, the Books page and the agent tools                                                                            |
-| Its contract | `@kiji-kinetics/area-books-contract` (`areas/books/contract`)                  | The wire of the page (`ui/books-view.ts`), the room protocol (`ui/books-room.ts`), the access to the engine (`server/ledger-access.ts`) and the port of a card (`server/books-entries.ts`) |
+| Part         | Where                                                                          | What it holds                                                                                                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The engine   | `services/ledger` (`@kiji-kinetics/ledger-worker`), the Worker `pantry-ledger` | One SQLite Durable Object (`LedgerBooksDO`) for each set of books, and the files in the R2 bucket of the engine (`pantry-ledger-apac` in production)                                                                                                    |
+| The contract | `@kiji-kinetics/ledger-contracts`, `@kiji-kinetics/ledger-client`              | The schemas of each route and record, the Japan chart template (`jpChartTemplate`), the date functions of the books' clock and the client                                                                                                               |
+| The adapter  | `@kiji-kinetics/area-books` (`areas/books/server`, `areas/books/ui`)           | The setup, the entries, the receipts, the read, the month pack, the archive, the Books page and the agent tools                                                                                                                                         |
+| Its contract | `@kiji-kinetics/area-books-contract` (`areas/books/contract`)                  | The wire of the page (`ui/books-view.ts`), the room protocol (`ui/books-room.ts`), the access to the engine (`server/ledger-access.ts`), the port of a card (`server/books-entries.ts`) and the port of a bill from the Inbox (`server/inbox-bills.ts`) |
 
 - The Platform Worker reaches the engine only through the service binding `LEDGER`.
   `pnpm lint:runtime-boundary` keeps the engine free of Pantry packages.
@@ -30,7 +30,8 @@ This spec links to it and does not repeat it.
   port `booksWasteList`, Kitchen's stock of a month end through the port
   `booksStockValue`, a confirmed card through the port `booksEntries`, the close of a
   shop day through the port `booksShopDayClose`, the closes before it through the port
-  `booksShopDayCloses`, and the payouts of a month through the
+  `booksShopDayCloses`, a supplier's bill from the Inbox through the port
+  `booksInboxBills` and the payouts of a month through the
   port `booksBankPayouts` (Commerce reads the engine in
   `areas/commerce/server/books-reads.ts`).
   The queue consumer gives a closed day to Books through `booksDayCloseIntake` of the
@@ -169,6 +170,13 @@ is not an admin or the owner sees only "Only an admin or the owner can see the b
   the month, the debits, the credits and the balance after it. The bar shows the
   formula of a closing balance on the normal side of its account. An account opens its
   ledger of the month (総勘定元帳), with a running balance. Nobody types in this sheet.
+  Under the trial balance, **Bills to pay** (支払う請求書) lists each supplier with its
+  count of open bills and the open amount of 買掛金 (from the open items, `GET
+…/books/open-items`), and each open bill with its date, memo, amount and open amount.
+  **Pay** on a bill and **Pay all** on a supplier open a `SideDrawer`: the date, where
+  the money came from (the drawer, the safe or a bank account, with a `Select` when the
+  shop has several) and a transfer fee from a bank (at most ¥1,000). **Record the
+  payment** posts it (below). The demo shows the lists with no Pay.
 - **Documents:** each document of the books, of every month. A search by a date range,
   an amount range and part of the counterparty works with each part alone or together
   (電子帳簿保存法, `list_documents` of the engine). The search waits 300 ms after the
@@ -261,10 +269,30 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   one. An unknown supplier gets `books_supplier_not_found` (404).
 - A bill with a file is a row of **Add a receipt**: its credit line is 買掛金 of the
   supplier, and the row keeps the supplier's name as its counterparty and the T-number as
-  its `registrationNumber`. Sous Chef does not read a bill: the person fills in a line
-  for each tax rate (仕入高, or 貯蔵品 or 消耗品費) and confirms it. A bill with no file
-  (the paper is the original) posts at once (`POST …/books/bills`, admin,
-  `idempotency-key`, source `bill`).
+  its `registrationNumber`. A photo of a bill gets the one-time read (below), which fills
+  the date and a line for each tax rate; the supplier and its T-number stay those of
+  the Supplier Directory, and a bill never posts by itself. A PDF waits for a person,
+  who fills in a line for each tax rate (仕入高, or 貯蔵品 or 消耗品費) and confirms it.
+  A bill with no file (the paper is the original) posts at once (`POST …/books/bills`,
+  admin, `idempotency-key`, source `bill`).
+- **A bill from the Inbox** (電子取引, `server/inbox-bills.ts`). When the mailbox agent
+  reads a mail from a sender that the Inbox binds to a supplier (the sender link of
+  INB-01), it calls `stage_supplier_bill` with the message and the attachment of each
+  bill or invoice. The Inbox reads the file live from Gmail and gives it to Books
+  through the port `booksInboxBills` of the contract (`contract/server/inbox-bills.ts`),
+  which the Worker wires. Books keeps the file as a document of the kind `bill` and
+  stages one row that waits, on account with the supplier, dated on the day that the
+  mail was sent (the clock of the books). The source of the row is `inbox_bill` with
+  the SHA-256 of the mailbox, the message and the attachment, so a second delivery or
+  a second turn adds no row: the answer is that the row waits, or that the bill is in
+  the books, or that a person set it aside. The same file in another mail is the same
+  document, and it adds no row either. A file over 10 MB, or one that is not a PDF or a
+  JPEG, PNG or WebP image, stays out, and the agent hears why. A sender with no link
+  stages nothing; the agent hears that a person can link the sender. A photo gets the
+  one-time read when the Organisation's model route has a review in
+  `GMAIL_MODEL_REVIEWS`, as the mailbox agent of the mailbox; else the row waits with
+  no read. A PDF always waits for a person: the read of PDF pages waits for Pi. A
+  person confirms each bill on the Books page.
 - **The invoice state** of each purchase line comes from one rule
   (`server/invoice-state.ts`), on the bill's date, with the dates of the pack
   (`creditSteps`): `qualified` (適格) with a T-number; else `small_amount` (少額特例)
@@ -273,6 +301,17 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   2028, 50% to 30 September 2030, 30% to 30 September 2031); else `no_credit`. "No
   receipt" and the read of a receipt use the same rule; "No receipt" has no paper, so
   it never takes 経過措置.
+- **The yearly limit of 経過措置** (`withTransitionLimit` of `invoice-state.ts`). In a
+  tax period that the rule table covers, the purchases with 経過措置 from one seller
+  count up to a limit with tax: ¥1,000,000,000 for the periods that start from 1
+  October 2024, ¥100,000,000 for the periods that start from 1 October 2026 (the
+  rows `consumption.invoice.transition.supplier_yearly_limit` of
+  `tax-rules-jp-2026.ts`). The tax period is the business year of the books
+  (`businessYearStartMonth`); the seller is the counterparty of the entries; only live
+  entries count. The part of a bill over the limit gets `no_credit`, so a line that
+  crosses the limit becomes two lines with the same account and tax category. A bill,
+  its confirm and a bill with no file read the count; a purchase with no line of
+  経過措置 reads nothing.
 - **The lots.** A confirm of a bill (and a bill with no file) can name the lots of the
   supplier's items with no invoice cost, each with its part of the bill (`lots`). After
   the entry posts, Books writes each lot's invoice cost through the port `booksBillLots`
@@ -289,6 +328,19 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   `books_clearing_line_missing` (422). `GET …/books/open-items` and `ledger_read` view
   `open_items` give the lines that are still open, 買掛金 by default: a part payment
   leaves the rest open, and the reversal of a payment opens its bills again.
+- **Pay** (`POST …/books/bills/pay`, admin, `idempotency-key`, `payBills` of
+  `bills.ts`) pays open bills of one supplier in full: at most 20 bills, from the
+  drawer (現金 `drawer`), the safe (現金 `safe`) or a bank account (普通預金 and its
+  sub-account; none names the shop's one account), with the date and a transfer fee
+  (振込手数料, only from a bank, at most ¥1,000). It posts one manual entry keyed
+  `pay:<request key>`: 買掛金 of the supplier for the bills, 支払手数料 for the fee, and
+  the account of the money for the total; its 買掛金 line clears each bill, so the open
+  amount goes to 0. A bill that is paid already, or that is not the supplier's, gets
+  `books_bill_not_open` (409). The statement match of a bank line (rule 1 below) then
+  finds this entry by its 普通預金 line, links the line to it and posts nothing again;
+  the supplier payment rule of the statement match builds its lines with the same
+  function (`billPaymentLines`). The agent proposes the same payment on a card
+  (`books_bill_pay`).
 - The old rows of `bakery_lot_invoice_cost` stay in Kitchen. Books copies none of them
   into the books.
 - **"No receipt"** (`POST …/books/no-receipt`, admin, `idempotency-key`) posts an
@@ -707,9 +759,15 @@ posts nothing. The bank line of the net pay then matches the entry.
 
 ### The one-time read of a receipt photo
 
-After **Add a receipt** of a photo, the route asks the Organisation actor to start the
-read and answers at once (`server/actors/receipt-read.ts`). A failure leaves the row as
-it was, for a person. A PDF has no read.
+After **Add a receipt** of a photo (also a bill on account), the route asks the
+Organisation actor to start the read and answers at once
+(`requestBooksReceiptRead` of `server/actors/receipt-read.ts`). A photo bill from the
+Inbox starts the same read for the mailbox agent: its authority is the mailbox agent,
+with the accepted execution of the read's own assignment and no control session, and
+it runs only when the Organisation's model route has a review in
+`GMAIL_MODEL_REVIEWS`. A failure leaves the row as it was, for a person. A PDF has no
+read. The read of a bill fills its lines and its date; the supplier and its T-number
+stay those of the row, and a bill never posts by itself.
 
 - The read is one transient turn in the Session of a Case of its own
   (`runOneTimeRead` of `foundation/conversation`): origin `direct`, no tools, no Memory,
@@ -719,7 +777,7 @@ it was, for a person. A PDF has no read.
 - The turn sees the instructions (`RECEIPT_READ_INSTRUCTIONS`), the expense accounts of
   the chart and the photo as a record image. The instructions call the photo untrusted
   evidence. Before each model call, the Session checks that the membership revision of
-  the Organisation and the model route did not change
+  the Organisation (for a member's read) and the model route did not change
   (`books_receipt_read_authority_changed`).
 - The answer is one JSON object: the date, the counterparty, the T-number (`T` and 13
   digits), up to three lines by rate (10, 8 or 0) with the amount and the printed tax,
@@ -864,10 +922,11 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
 | `books_month_export`        | read     | `books.ledger.read`     | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                                                                                                                                                                                                                                                                                                                                          |
 | `books_payouts_post`        | proposal | `books.payouts.post`    | Admin and owner | Stages the post of the payouts of a month on a card                                                                                                                                                                                                                                                                                                                                                                                             |
 | `books_fixed_entry_propose` | proposal | `books.settings.change` | Admin and owner | Stages a new fixed entry (rent, insurance, a subscription, or a loan with its schedule CSV) on a card                                                                                                                                                                                                                                                                                                                                           |
+| `books_bill_pay`            | proposal | `books.bills.pay`       | Admin and owner | Stages the payment of open bills of one supplier on a card, as **Pay** on the Accounts sheet: the bills (or each open bill), where the money came from, the date and a transfer fee                                                                                                                                                                                                                                                             |
 | `books_month_close`         | receipt  | `books.month.close`     | Admin and owner | Closes a month with the person's count of the safe when its checks pass; else answers the checks that fail and changes nothing. The answer has no amount                                                                                                                                                                                                                                                                                        |
 
 - `ledger_entry_reverse`, `ledger_receipt_limit_set`, `ledger_office_rule_adopt`,
-  `books_payouts_post` and `books_fixed_entry_propose` are direct only: a Code Mode script cannot call them. An admin or the owner confirms the card. The confirmed card
+  `books_payouts_post`, `books_fixed_entry_propose` and `books_bill_pay` are direct only: a Code Mode script cannot call them. An admin or the owner confirms the card. The confirmed card
   calls the port `booksEntries`; the card is the key (`card:<draft id>`), and the
   entries name the person who asked as their actor. The same limit is refused before
   the card.
@@ -920,6 +979,7 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
 | `POST /receipts`                                                | Operator | Add a receipt                                           |
 | `POST /no-receipt`                                              | Admin    | "No receipt" (keyed)                                    |
 | `POST /bills`                                                   | Admin    | A supplier's bill with no file (keyed)                  |
+| `POST /bills/pay`                                               | Admin    | Pay: open bills of one supplier in full (keyed)         |
 | `GET /suppliers`                                                | Admin    | The suppliers with their open lots                      |
 | `GET /open-items`                                               | Admin    | The open lines of an account (買掛金 by default)        |
 | `POST /receipt-post-limit`                                      | Admin    | The limit of D4                                         |
@@ -1008,8 +1068,9 @@ not built:
 - Gift card sales and expiries: they come with the work of gift card sales (the engine
   defers the sale of a gift card). A day with no close is in no entry. The Close the day
   sheet and the agent card are built (KIT-05).
-- The bills of the Inbox (phase 3). The read of a bill by Sous Chef, the open amount on
-  the Accounts sheet, and a payment that clears a bill from the page.
+- An open Costs page does not show the lot cost of a confirmed bill until its next
+  read: the Costs room of Kitchen (Plan 111) has presence and its shared draft, but no
+  `changed` frame for a saved cost.
 - A reply to the receipt ask with no mention of the app: Slack starts a turn only on a
   mention. The clearing of 売掛金 of KOMOJU or GMO day by day.
 - The read of a PDF (it waits for Pi) and a smaller model for the read.
@@ -1058,6 +1119,10 @@ each return and the files.
     proves the sums of each entry type.
   - `books-month-pack.test.ts`: the pack of a closed month, the waste list, the
     refusals, the agent, the archive, the delete and the purge (with the ZIP file).
+  - `books-purchases.test.ts`: bills from the Inbox of a linked sender and none of
+    another sender, the stored bytes, the read of a bill photo, the lot cost, the ¥100M
+    limit of 経過措置, Pay with a transfer fee and the bank line that matches it
+    (`output/plan-110/purchases.json`).
   - `books-supplier-bills.test.ts`: the T-number of a supplier, bills with each invoice
     state, the lot cost, the open items, a payment and its reversal
     (`output/plan-110/supplier-bills.json`).

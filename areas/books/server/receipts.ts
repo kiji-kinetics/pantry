@@ -30,6 +30,7 @@ import {
   readBillSupplier,
   supplierOfBill,
   supplierPayable,
+  billLinesWithInvoiceStates,
   writeBillLots,
 } from "./bills";
 import { withPurchaseInvoiceStates } from "./invoice-state";
@@ -418,15 +419,17 @@ export async function confirmBooksDraft(
   ]);
   if (!draft.ok) return fromLedger(draft);
   if (!state.ok) return state;
+  const lines = await billLinesWithInvoiceStates(ledger, booksId, state.value, {
+    bookDate: request.bookDate,
+    counterparty: request.counterparty ?? draft.value.counterparty,
+    registrationNumber: draft.value.registrationNumber,
+    lines: request.lines,
+  });
+  if (!lines.ok) return lines;
   const confirmed = fromLedger(
     await ledger.confirmDraft(booksId, input.draftId, {
       ...request,
-      lines: withPurchaseInvoiceStates(state.value, {
-        bookDate: request.bookDate,
-        registrationNumber: draft.value.registrationNumber,
-        hasPaper: true,
-        lines: request.lines,
-      }),
+      lines: lines.value,
       actor,
     }),
   );

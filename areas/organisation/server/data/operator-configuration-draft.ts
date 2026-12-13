@@ -34,6 +34,7 @@ import {
 import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import {
   booksEntries,
+  parseBooksBillPayDraft,
   parseBooksOfficeRuleDraft,
   parseBooksPayoutsDraft,
   parseBooksFixedEntryDraft,
@@ -593,6 +594,23 @@ async function applyClaimedDraft(
       boundary,
     );
   }
+  // A Books card: the port of Books makes the change, and the draft settles
+  // with its answer.
+  const settleBooks = (
+    changed: Result<true, string>,
+    field: "change" | "payouts" | "entry" | "payment",
+  ) =>
+    settleClaimedChange(
+      execution.value,
+      organisationId,
+      stored,
+      changed.ok
+        ? { ok: true, value: true }
+        : { ok: false, error: { code: "operator_draft_invalid", field } },
+      now,
+      scope,
+      boundary,
+    );
   if (stored.command.family === "books_receipt_limit") {
     const set = await booksEntries.use().setReceiptPostLimit({
       env,
@@ -600,20 +618,7 @@ async function applyClaimedDraft(
       organisationId,
       receiptPostLimit: stored.command.change.receiptPostLimit,
     });
-    return settleClaimedChange(
-      execution.value,
-      organisationId,
-      stored,
-      set.ok
-        ? { ok: true, value: true }
-        : {
-            ok: false,
-            error: { code: "operator_draft_invalid", field: "change" },
-          },
-      now,
-      scope,
-      boundary,
-    );
+    return settleBooks(set, "change");
   }
   if (stored.command.family === "shop_day_close") {
     return applyClaimedShopDayClose(
@@ -636,20 +641,7 @@ async function applyClaimedDraft(
       userId: stored.actorUserId,
       month: stored.command.payouts.month,
     });
-    return settleClaimedChange(
-      execution.value,
-      organisationId,
-      stored,
-      posted.ok
-        ? { ok: true, value: true }
-        : {
-            ok: false,
-            error: { code: "operator_draft_invalid", field: "payouts" },
-          },
-      now,
-      scope,
-      boundary,
-    );
+    return settleBooks(posted, "payouts");
   }
   if (stored.command.family === "books_fixed_entry") {
     const added = await booksEntries.use().addFixedEntry({
@@ -660,20 +652,23 @@ async function applyClaimedDraft(
       requestKey: `card:${stored.draftId}`,
       request: stored.command.entry,
     });
-    return settleClaimedChange(
-      execution.value,
+    return settleBooks(added, "entry");
+  }
+  if (stored.command.family === "books_bill_pay") {
+    const {
+      supplierName: _name,
+      total: _total,
+      ...request
+    } = stored.command.payment;
+    const paid = await booksEntries.use().payBills({
+      env,
+      db: execution.value.database,
       organisationId,
-      stored,
-      added.ok
-        ? { ok: true, value: true }
-        : {
-            ok: false,
-            error: { code: "operator_draft_invalid", field: "entry" },
-          },
-      now,
-      scope,
-      boundary,
-    );
+      userId: stored.actorUserId,
+      requestKey: `card:${stored.draftId}`,
+      request,
+    });
+    return settleBooks(paid, "payment");
   }
   if (stored.command.family === "books_office_rule") {
     const { revision: _revision, ...request } = stored.command.change;
@@ -684,20 +679,7 @@ async function applyClaimedDraft(
       userId: stored.actorUserId,
       request,
     });
-    return settleClaimedChange(
-      execution.value,
-      organisationId,
-      stored,
-      adopted.ok
-        ? { ok: true, value: true }
-        : {
-            ok: false,
-            error: { code: "operator_draft_invalid", field: "change" },
-          },
-      now,
-      scope,
-      boundary,
-    );
+    return settleBooks(adopted, "change");
   }
   if (stored.command.family === "shop_hours") {
     return applyClaimedShopHours(
@@ -1515,11 +1497,13 @@ function draftMutationScope(
                       ? "books.settings.change"
                       : stored.command.family === "books_payouts_post"
                         ? "books.payouts.post"
-                        : stored.command.family === "shop_day_close"
-                          ? "kitchen.shop_day.close"
-                          : stored.command.family === "offer_price_allowance"
-                            ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
-                            : `agent.operations.${stored.command.operation.kind}`,
+                        : stored.command.family === "books_bill_pay"
+                          ? "books.bills.pay"
+                          : stored.command.family === "shop_day_close"
+                            ? "kitchen.shop_day.close"
+                            : stored.command.family === "offer_price_allowance"
+                              ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
+                              : `agent.operations.${stored.command.operation.kind}`,
   };
 }
 
@@ -1783,6 +1767,15 @@ function parseDraftCommand(
             error: { code: "operator_draft_invalid", field: "entry" },
           }
         : { ok: true, value: { family: "books_fixed_entry", entry } };
+    }
+    if (body.family === "books_bill_pay") {
+      const payment = parseBooksBillPayDraft(body.payment);
+      return payment === null
+        ? {
+            ok: false,
+            error: { code: "operator_draft_invalid", field: "payment" },
+          }
+        : { ok: true, value: { family: "books_bill_pay", payment } };
     }
     if (body.family === "books_office_rule") {
       const change = parseBooksOfficeRuleDraft(body.change);

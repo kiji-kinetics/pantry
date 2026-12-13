@@ -173,6 +173,7 @@ import { readKitchenWasteList } from "@kiji-kinetics/area-kitchen/server/waste-l
 import {
   booksBillLots,
   booksSuppliers,
+  payBills,
 } from "@kiji-kinetics/area-books/server/bills";
 import {
   readSupplierInvoiceIdentities,
@@ -206,6 +207,8 @@ import {
 } from "@kiji-kinetics/area-books/server/books";
 import { adoptOfficeRule } from "@kiji-kinetics/area-books/server/office-rule";
 import { addFixedEntry } from "@kiji-kinetics/area-books/server/fixed-entries";
+import { booksInboxBills } from "@kiji-kinetics/area-books-contract/server/inbox-bills";
+import { stageInboxBill } from "@kiji-kinetics/area-books/server/inbox-bills";
 import {
   booksBankPayouts,
   postMonthPayouts,
@@ -697,6 +700,38 @@ booksEntries.register({
     return added.ok
       ? { ok: true, value: true }
       : { ok: false, error: added.error.code };
+  },
+  payBills: async ({
+    env,
+    db,
+    organisationId,
+    userId,
+    requestKey,
+    request,
+  }) => {
+    const paid = await payBills(booksPortScope({ env, db, organisationId }), {
+      userId,
+      requestKey,
+      request,
+    });
+    return paid.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: paid.error.code };
+  },
+});
+
+// A supplier's bill from the Inbox (Plan 110 phase 3): the mailbox agent
+// stages it in the books as a row that waits for a person.
+booksInboxBills.register({
+  stage: async ({ db, organisationId, ...input }) => {
+    const staged = await stageInboxBill(
+      {
+        ...booksPortScope({ env: input.env, db, organisationId }),
+        env: input.env,
+      },
+      input,
+    );
+    return staged.ok ? staged : { ok: false, error: staged.error.code };
   },
 });
 

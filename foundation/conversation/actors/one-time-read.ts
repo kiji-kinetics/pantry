@@ -17,7 +17,12 @@ import {
   parseSessionId,
   type ControlSessionId,
   type OrganisationId,
+  type SessionId,
 } from "@kiji-kinetics/kernel/ids";
+import {
+  acceptedExecutionAuthority,
+  type OrganisationUserAuthority,
+} from "@kiji-kinetics/tenancy/organisation-access/access";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -86,9 +91,12 @@ export type OneTimeReadInput<T> = Readonly<{
   purpose: string;
   objective: string;
   principal: EventPrincipal;
-  /** The member who asked, and the control session of the request. */
-  authority: Variant<RequestAuthority, "control">;
-  controlSessionId: ControlSessionId;
+  /**
+   * The member who asked, with the control session of the request; or the
+   * mailbox agent of a mail turn, which has no control session.
+   */
+  authority: Variant<RequestAuthority, "control" | "agent_mailbox">;
+  controlSessionId: ControlSessionId | null;
   policy: PinnedSessionPolicy;
   memoryReader: TurnMemoryReader;
   /**
@@ -133,14 +141,12 @@ export async function runOneTimeRead<T>(
   });
   if (!placed.ok) return failure(placed.error.code);
   const turnId = `turn_${idPrefix}_${operationId}`;
-  const bound = await bindOperatorTurnAccess(
-    scope,
-    sessionId.value,
+  const userAuthority = await readerAuthority(scope, input, {
+    sessionId: sessionId.value,
+    assignmentId: assignmentId.value,
     turnId,
-    input.authority,
-    { kind: "control_session", controlSessionId: input.controlSessionId },
-  );
-  if (!bound) return failure("session_origin_conflict");
+  });
+  if (userAuthority === null) return failure("session_origin_conflict");
   const [caseActor, session] = await Promise.all([
     resolveActiveCaseActor({
       env,
@@ -165,10 +171,6 @@ export async function runOneTimeRead<T>(
     lifecycle: { kind: "open", openedAt: Date.now() },
   });
   if (!ensured.ok) return failure(ensured.error.code);
-  const userAuthority = {
-    kind: "authenticated_session" as const,
-    nativeSessionId: input.controlSessionId,
-  };
   const preparedContext = await prepareTurnContext({
     db: scope.database,
     accountAccess: scope.accountAccess,
@@ -302,6 +304,35 @@ export async function runOneTimeRead<T>(
     });
     if (!settled.ok) throw new Error("one_time_read_completion_failed");
   }
+}
+
+/**
+ * The user authority of the read: a member's control session, bound to the
+ * turn as a chat turn is; or, for the mailbox agent, the accepted execution
+ * of the read's own assignment, as a mail turn has. Null when the member's
+ * session cannot bind.
+ */
+async function readerAuthority(
+  scope: OrganisationExecutionScope,
+  input: Pick<OneTimeReadInput<unknown>, "authority" | "controlSessionId">,
+  ids: Readonly<{ sessionId: SessionId; assignmentId: string; turnId: string }>,
+): Promise<OrganisationUserAuthority | null> {
+  if (input.authority.kind === "agent_mailbox")
+    return acceptedExecutionAuthority(ids.sessionId, ids.assignmentId);
+  if (input.controlSessionId === null) return null;
+  const bound = await bindOperatorTurnAccess(
+    scope,
+    ids.sessionId,
+    ids.turnId,
+    input.authority,
+    { kind: "control_session", controlSessionId: input.controlSessionId },
+  );
+  return bound
+    ? {
+        kind: "authenticated_session",
+        nativeSessionId: input.controlSessionId,
+      }
+    : null;
 }
 
 /** The Case of a one-time read is the person's own: the read opened it. */

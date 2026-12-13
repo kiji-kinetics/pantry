@@ -29,6 +29,7 @@ import {
   type SetUpBooks,
 } from "./books-format";
 import { addFixedEntry, endFixedEntry, readFixedEntries } from "./requests";
+import { SectionBody } from "./section-body";
 
 /*
  * The fixed entries of the books (Plan 110 phase 6), under the trial balance
@@ -313,16 +314,14 @@ export function FixedEntries(
           </Button>
         ) : null}
       </div>
-      {notice === null ? null : (
-        <p className="books-muted" role="status">
-          {notice}
-        </p>
-      )}
-      {list.read.kind === "failed" ? (
-        <p className="error-text" role="alert">
-          {failureText(list.read.error, messages)}
-        </p>
-      ) : (
+      <SectionBody
+        notice={notice}
+        failure={
+          list.read.kind === "failed"
+            ? failureText(list.read.error, messages)
+            : null
+        }
+      >
         <div className="books-grid-frame">
           <SheetGrid
             label={text.title}
@@ -335,7 +334,7 @@ export function FixedEntries(
             emptyTitle={text.empty}
           />
         </div>
-      )}
+      </SectionBody>
       {ending === null || endRow === undefined ? null : (
         <div className="books-sheet-tools books-fixed-end">
           <b>{endRow.memo}</b>

@@ -78,6 +78,7 @@ export const CAPABILITY_KEYS = {
   booksEntryPropose: "books.entry.propose",
   booksSettingsChange: "books.settings.change",
   booksPayoutsPost: "books.payouts.post",
+  booksBillsPay: "books.bills.pay",
   booksMonthClose: "books.month.close",
   rosterRead: "cafe.roster.read",
   rosterSave: "cafe.roster.save",
@@ -605,6 +606,17 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Propose the post of the payouts of a month"),
     description: capabilityText(
       "Propose the post of the payouts that a payment provider sent to the bank in a month, as on the Books page. An admin or the owner confirms it on a card. Each payout becomes one entry: the bank, the fees and the sales that it pays out.",
+    ),
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.booksBillsPay]: {
+    label: capabilityText("Propose the payment of supplier bills"),
+    description: capabilityText(
+      "Propose the payment of open bills of one supplier, as Pay on the Accounts sheet of the Books page: from the drawer, the safe or a bank account, with the date and a transfer fee. An admin or the owner confirms it on a card. One entry posts, and the bills are paid.",
     ),
     category: "agent_operations",
     risk: "propose",

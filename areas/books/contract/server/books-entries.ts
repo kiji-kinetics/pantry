@@ -19,7 +19,11 @@ import {
   ledgerLineInputSchema,
 } from "@kiji-kinetics/ledger-contracts";
 
-import { BOOKS_SMALL_AMOUNT_LIMIT } from "../ui/books-view";
+import {
+  BOOKS_SMALL_AMOUNT_LIMIT,
+  parseBooksBillPayRequest,
+  type BooksBillPayRequest,
+} from "../ui/books-view";
 import {
   parseBooksOfficeRuleRequest,
   type BooksOfficeRuleRequest,
@@ -201,6 +205,31 @@ export function parseBooksFixedEntryDraft(
   return parsed.ok ? parsed.value : null;
 }
 
+/**
+ * The payment of open bills of one supplier that the agent staged for an
+ * admin or the owner (phase 3): the request of **Pay** on the Accounts
+ * sheet, with the supplier's name and the total for the card.
+ */
+export type BooksBillPayDraft = BooksBillPayRequest &
+  Readonly<{ supplierName: string; total: number }>;
+
+/** The draft of a stored or a sent body, or null. */
+export function parseBooksBillPayDraft(
+  value: unknown,
+): BooksBillPayDraft | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { supplierName, total, ...request } = value as Record<string, unknown>;
+  const parsed = parseBooksBillPayRequest(request);
+  return parsed.ok &&
+    typeof supplierName === "string" &&
+    supplierName.length > 0 &&
+    supplierName.length <= 120 &&
+    Number.isSafeInteger(total) &&
+    (total as number) > 0
+    ? { ...parsed.value, supplierName, total: total as number }
+    : null;
+}
+
 /** The books of an Organisation as a confirmed card changes them. */
 export type BooksPortScope = Readonly<{
   env: LedgerEnv & BooksRoomEnv;
@@ -259,6 +288,20 @@ export type BooksEntriesPort = Readonly<{
         userId: string;
         requestKey: string;
         request: BooksFixedEntryRequest;
+      }>,
+  ) => Promise<Result<true, string>>;
+  /**
+   * Pays open bills of one supplier for the person who asked, as **Pay** on
+   * the Accounts sheet does. The key is the card: a repeat of the
+   * confirmation answers the same entry. The error is the code of the
+   * refusal.
+   */
+  payBills: (
+    input: BooksPortScope &
+      Readonly<{
+        userId: string;
+        requestKey: string;
+        request: BooksBillPayRequest;
       }>,
   ) => Promise<Result<true, string>>;
 }>;

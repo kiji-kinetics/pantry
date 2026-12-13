@@ -237,6 +237,12 @@ The link reader (`messages/link-reader.ts`) works as follows:
 - The erasure of an Organisation deletes each R2 prefix of `PURGE_R2_PREFIXES`
   (`data/purge-catalogue.ts`). Two of them are `attachments/<organisationId>/` and
   `attachment-collection/<organisationId>/`.
+- A mail attachment of the Inbox is not stored here: the mailbox agent reads it live
+  from Gmail. One kind of mail file is kept, by the books and not by this store: a
+  supplier's bill that the mailbox agent stages (INB-01). The law asks the shop to
+  keep a bill that arrives as data (電子帳簿保存法, 電子取引), so the ledger engine keeps
+  it as a document in its own R2 bucket (`books/<booksId>/<sha256>`, BKS-01), out of
+  the reach of this collection.
 
 ### The context of a turn
 

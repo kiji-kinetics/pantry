@@ -4,8 +4,7 @@ import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import type { BooksReceiptReadActor } from "../../actors/receipt-read";
+import { requestBooksReceiptRead } from "../../actors/receipt-read";
 import {
   controlError,
   controlJson,
@@ -23,6 +22,7 @@ import {
   parseBooksReceiptPostLimitRequest,
   parseBooksReverseRequest,
   parseBooksArchiveReleaseRequest,
+  parseBooksBillPayRequest,
   parseBooksBillRequest,
   parseBooksSetupRequest,
   type BooksPayer,
@@ -68,7 +68,12 @@ import {
   type BooksFailure,
 } from "../../books";
 import { readBooksArchive, releaseBooksArchive } from "../../archive";
-import { listBillSuppliers, postBill, readOpenItems } from "../../bills";
+import {
+  listBillSuppliers,
+  payBills,
+  postBill,
+  readOpenItems,
+} from "../../bills";
 import {
   addFixedEntry,
   endFixedEntry,
@@ -131,6 +136,7 @@ import {
  *   POST …/books/fixed-entries/<id>/end           the end of a fixed entry from a month on
  *   POST …/books/months/<month>/fixed-entries     the fixed entries of a month that has ended, posted
  *   POST …/books/bills                            a supplier's bill with no file, on account
+ *   POST …/books/bills/pay                        Pay: open bills of one supplier, paid in full, which it clears
  *   GET  …/books/suppliers                        the suppliers, each with its lots that a bill can pay for
  *   GET  …/books/open-items                       the open lines of an account (買掛金 by default)
  *   POST …/books/drafts/<draftId>/confirm         a waiting row, posted as the person confirms it
@@ -326,9 +332,9 @@ export async function handleBooksControlRoute(
       ...form,
       env,
     });
-    // A supplier's bill waits for a person, who can name its lots.
-    if (added.ok && form.payer?.paidBy !== "on_account")
-      await startReceiptRead(env, authorized, added.value);
+    // The read fills the row; a supplier's bill still waits for a person,
+    // who can name its lots.
+    if (added.ok) await startReceiptRead(env, authorized, added.value);
     return answer(added);
   }
   // A statement file, a payroll file and the receipt of a statement line
@@ -602,6 +608,17 @@ export async function handleBooksControlRoute(
         userId,
         requestKey: requestKey!,
         request: bill.value,
+      }),
+    );
+  }
+  if (first === "bills" && second === "pay" && length === 2) {
+    const pay = parseBooksBillPayRequest(body.value);
+    if (!pay.ok || !keyed) return controlError("books_request_invalid", 422);
+    return answer(
+      await payBills(scope, {
+        userId,
+        requestKey: `pay:${requestKey!}`,
+        request: pay.value,
       }),
     );
   }
@@ -896,25 +913,13 @@ async function startReceiptRead(
   authorized: AuthorizedOrganisationRequest,
   draft: LedgerDraft,
 ): Promise<void> {
-  const documentId = draft.documentIds[0];
-  if (documentId === undefined) return;
-  try {
-    const authority = await memberControlAuthority(authorized);
-    if (authority === null) return;
-    const organisation =
-      await requireActiveOrganisationActor<BooksReceiptReadActor>({
-        env,
-        organisationId: authorized.organisationId,
-        now: Date.now(),
-      });
-    await organisation.startBooksReceiptRead({
-      organisationId: authorized.organisationId,
-      draftId: draft.draftId,
-      documentId,
-      authority,
-      controlSessionId: authorized.authenticated.session.controlSessionId,
-    });
-  } catch {
-    // The row waits for a person.
-  }
+  const authority = await memberControlAuthority(authorized).catch(() => null);
+  if (authority === null) return;
+  await requestBooksReceiptRead(env, {
+    organisationId: authorized.organisationId,
+    draftId: draft.draftId,
+    documentIds: draft.documentIds,
+    authority,
+    controlSessionId: authorized.authenticated.session.controlSessionId,
+  });
 }

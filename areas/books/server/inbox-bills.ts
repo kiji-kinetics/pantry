@@ -1,0 +1,168 @@
+// A supplier's bill from the Inbox (Plan 110 phase 3, 電子取引): the mailbox
+// agent stages each bill or invoice of a mail from a sender that the Inbox
+// binds to a supplier. The bill becomes a row that waits, on account with
+// the supplier (買掛金 of `supplier-<id>`), and its file the row's document
+// of the kind `bill`. The place of the file (the mailbox, the message and the
+// attachment) is the source of the row, so a second delivery or a second
+// turn adds no row; the same file in another mail is the same document, so
+// it adds no row either. A bill from the Inbox never posts by itself: a person
+// confirms it on the Books page. A photo gets the one-time read when the
+// Inbox gives a reader; a PDF waits for a person.
+import { sha256Hex } from "@kiji-kinetics/std";
+import { ledgerLocalDate } from "@kiji-kinetics/ledger-contracts";
+import type {
+  BooksInboxBillOutcome,
+  BooksInboxBillStage,
+} from "@kiji-kinetics/area-books-contract/server/inbox-bills";
+
+import { requestBooksReceiptRead } from "./actors/receipt-read";
+import { readBillSupplier, supplierPayable } from "./bills";
+import {
+  boundLedger,
+  failure,
+  fromLedger,
+  type BooksResult,
+  type BooksScope,
+} from "./ledger-scope";
+import { setUpState } from "./receipts";
+
+/** The source kind of a bill from the Inbox. */
+const INBOX_BILL_SOURCE = "inbox_bill";
+/** The photos that the one-time read takes; a PDF waits for a person. */
+const READ_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+/** Stages one bill of the Inbox, or answers what became of it. */
+export async function stageInboxBill(
+  scope: BooksScope,
+  input: Omit<BooksInboxBillStage, "db" | "organisationId">,
+): Promise<BooksResult<BooksInboxBillOutcome>> {
+  const bound = await boundLedger(scope);
+  if (!bound.ok) return bound;
+  const { ledger, booksId } = bound.value;
+  const state = await setUpState(ledger, booksId);
+  if (!state.ok) return state;
+  const { place } = input;
+  const source = {
+    kind: INBOX_BILL_SOURCE,
+    id: await sha256Hex(
+      `${place.integrationAccountId}\u0000${place.messageId}\u0000${place.attachmentId}`,
+    ),
+  };
+  const supplier = await readBillSupplier(
+    { env: input.env, db: scope.db, organisationId: scope.organisationId },
+    input.supplierId,
+  );
+  if (!supplier.ok) return supplier;
+  const payable = await supplierPayable(
+    ledger,
+    booksId,
+    state.value,
+    supplier.value,
+  );
+  if (!payable.ok) return payable;
+  // A repeat answers the row of the first delivery, as it stands now.
+  const earlier = await rowOfSource(scope, source);
+  if (earlier !== null) return { ok: true, value: earlier };
+  // The agent of the mailbox staged the row; no person did.
+  const actor = { kind: "agent" as const, id: "inbox" };
+  const document = fromLedger(
+    await ledger.addDocument(booksId, { ...input.file, kind: "bill", actor }),
+  );
+  if (!document.ok) return document;
+  // The same file in another mail is the same document: a bill that an
+  // entry proves, or that a row has, is not staged again.
+  const same = await rowOfDocument(scope, document.value);
+  if (same !== null) return { ok: true, value: same };
+  const created = await ledger.createDraft(booksId, {
+    bookDate: ledgerLocalDate(
+      new Date(input.receivedAt).toISOString(),
+      state.value.timeZone,
+    ),
+    source,
+    memo: "",
+    counterparty: payable.value.counterparty,
+    ...(payable.value.registrationNumber === null
+      ? {}
+      : { registrationNumber: payable.value.registrationNumber }),
+    lines: [{ side: "debit" }, { side: "credit", ...payable.value.line }],
+    documentIds: [document.value.documentId],
+    actor,
+  });
+  // A row that a person set aside is no longer listed; its source stays.
+  if (!created.ok)
+    return created.code === "draft_exists"
+      ? { ok: true, value: { kind: "set_aside" } }
+      : { ok: false, error: failure(created) };
+  const draft = created.value;
+  if (draft.state !== "waiting")
+    return {
+      ok: true,
+      value: { kind: draft.state === "posted" ? "in_books" : "set_aside" },
+    };
+  const read =
+    input.reader !== null &&
+    READ_TYPES.includes(input.file.contentType) &&
+    (await requestBooksReceiptRead(input.env, {
+      organisationId: scope.organisationId,
+      draftId: draft.draftId,
+      documentIds: draft.documentIds,
+      authority: input.reader,
+      controlSessionId: null,
+    }));
+  return {
+    ok: true,
+    value: { kind: "staged", draftId: draft.draftId, read },
+  };
+}
+
+/** What became of a document that an entry or a waiting row has already. */
+async function rowOfDocument(
+  scope: BooksScope,
+  document: Readonly<{ documentId: string; entryIds: readonly string[] }>,
+): Promise<BooksInboxBillOutcome | null> {
+  if (document.entryIds.length > 0) return { kind: "in_books" };
+  const bound = await boundLedger(scope);
+  if (!bound.ok) return null;
+  const waiting = await bound.value.ledger.listDrafts(bound.value.booksId);
+  const same = waiting.ok
+    ? waiting.value.drafts.find(
+        (each) =>
+          each.state === "waiting" &&
+          each.documentIds.includes(document.documentId),
+      )
+    : undefined;
+  return same === undefined ? null : { kind: "waiting", draftId: same.draftId };
+}
+
+/**
+ * What became of the row of a source that the books have already: it waits,
+ * or a person confirmed it. Null when the books have no row that waits and
+ * no entry of the source.
+ */
+async function rowOfSource(
+  scope: BooksScope,
+  source: Readonly<{ kind: string; id: string }>,
+): Promise<BooksInboxBillOutcome | null> {
+  const bound = await boundLedger(scope);
+  if (!bound.ok) return null;
+  const { ledger, booksId } = bound.value;
+  const [waiting, posted] = await Promise.all([
+    ledger.listDrafts(booksId),
+    ledger.listEntries(booksId, {
+      sourceKind: source.kind,
+      sourceId: source.id,
+    }),
+  ]);
+  const same = waiting.ok
+    ? waiting.value.drafts.find(
+        (each) =>
+          each.state === "waiting" &&
+          each.source.kind === source.kind &&
+          each.source.id === source.id,
+      )
+    : undefined;
+  if (same !== undefined) return { kind: "waiting", draftId: same.draftId };
+  return posted.ok && posted.value.entries.length > 0
+    ? { kind: "in_books" }
+    : null;
+}

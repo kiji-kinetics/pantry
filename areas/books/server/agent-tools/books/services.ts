@@ -4,6 +4,7 @@ import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
 import type { BooksMessageDraft } from "../../receipts";
 import type { BooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
 import type { BooksFixedEntryRequest } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
+import type { BooksBillPayRequest } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type {
   LedgerDocumentQuery,
   LedgerLineInput,
@@ -68,6 +69,13 @@ export type LedgerMonthCloseRequest = Readonly<{
 /** The month whose payouts the agent proposes to post (phase 3). */
 export type LedgerPayoutsPostRequest = Readonly<{ month: string }>;
 
+/**
+ * The payment of open bills of one supplier that the agent proposes (phase
+ * 3): its bills, or each open bill of the supplier when null.
+ */
+export type LedgerBillPayRequest = Omit<BooksBillPayRequest, "bills"> &
+  Readonly<{ bills: BooksBillPayRequest["bills"] | null }>;
+
 /** A new fixed entry that the agent proposes (phase 6). */
 export type LedgerFixedEntryRequest = BooksFixedEntryRequest;
 
@@ -95,6 +103,7 @@ export type BooksToolServices = {
   readonly proposeFixedEntry: (
     request: LedgerFixedEntryRequest,
   ) => Promise<unknown>;
+  readonly proposeBillPay: (request: LedgerBillPayRequest) => Promise<unknown>;
   readonly proposeDraft: (
     request: LedgerDraftProposeRequest,
     operationId: string,

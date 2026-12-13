@@ -9,7 +9,9 @@
 // earlier entries have none, the total is under the limit (D4), and the
 // member said who paid. Otherwise the filled row waits for a person, and its
 // reason names each check that failed. A person who confirms a row with a
-// new T-number makes it known for the shop's later receipts.
+// new T-number makes it known for the shop's later receipts. A supplier's
+// bill on account (from Add a receipt or from the Inbox) only gets its
+// lines: a person confirms it.
 import { Type, type Static } from "typebox";
 
 import {
@@ -20,6 +22,7 @@ import {
   textLimit,
 } from "@kiji-kinetics/contract-schema";
 import {
+  booksBillSubAccount,
   booksReason,
   type BooksReceiptCheck,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
@@ -173,10 +176,20 @@ export async function fillReceiptRow(
       (category) =>
         category.group === "purchase" && category.ratePercent === ratePercent,
     )?.code;
-  // A bill on account has the supplier's T-number before the read.
-  const registrationNumber =
-    read.registrationNumber ?? draft.value.registrationNumber;
-  const shop: ReceiptShop = { name: read.counterparty, registrationNumber };
+  // A supplier's bill on account names its supplier already, with the
+  // supplier's T-number: the read fills its lines, and a person confirms it
+  // (a bill never posts by itself).
+  const bill = booksBillSubAccount(draft.value.lines) !== null;
+  const shop: ReceiptShop = bill
+    ? {
+        name: draft.value.counterparty,
+        registrationNumber:
+          draft.value.registrationNumber ?? read.registrationNumber,
+      }
+    : {
+        name: read.counterparty,
+        registrationNumber: read.registrationNumber,
+      };
   const { account: known, registration } = await shopHistory(
     ledger,
     booksId,
@@ -216,8 +229,10 @@ export async function fillReceiptRow(
           taxCategory: purchaseCategory(line.ratePercent),
         }))
       : [{ amount: total ?? undefined, taxCategory: undefined }];
-  const memo = draft.value.memo || (read.counterparty ?? "");
-  const counterparty = read.counterparty ?? draft.value.counterparty;
+  const memo = draft.value.memo || (shop.name ?? "");
+  const counterparty = shop.name ?? draft.value.counterparty;
+  const registrationNumber =
+    shop.registrationNumber ?? draft.value.registrationNumber;
   const revised = await ledger.reviseDraft(booksId, input.draftId, {
     version: draft.value.version,
     bookDate,
@@ -251,6 +266,7 @@ export async function fillReceiptRow(
   const filled: ReceiptFill = { outcome: "filled", draft: revised.value };
   const creditAccount = credit?.accountCode ?? null;
   if (
+    bill ||
     read.bookDate === null ||
     read.counterparty === null ||
     read.total === null ||

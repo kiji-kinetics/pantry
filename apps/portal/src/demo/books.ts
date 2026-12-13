@@ -10,6 +10,7 @@ import {
   type LedgerEntry,
   type LedgerFixedEntry,
   type LedgerLine,
+  type LedgerOpenItemList,
   type LedgerSide,
   type LedgerTaxCategory,
 } from "@kiji-kinetics/ledger-contracts";
@@ -50,6 +51,7 @@ const TEXT = demoText(
       telco: "Hikari Telecom",
       wrongAmount: "Wrong amount: one zero short",
       flour: "Flour and butter",
+      milk: "Milk and cream",
       cardPaid: "Card sales paid in",
       wages: "Wages",
       landlord: "Sakura Estate",
@@ -73,6 +75,7 @@ const TEXT = demoText(
       telco: "ひかり通信",
       wrongAmount: "金額の誤り:ゼロが一つ不足",
       flour: "小麦粉とバター",
+      milk: "牛乳と生クリーム",
       cardPaid: "カード売上の入金",
       wages: "給与",
       landlord: "さくら不動産",
@@ -97,7 +100,11 @@ const COUNTERPARTY_OF: Readonly<
 > = {
   [TEXT.rent]: { name: TEXT.landlord, file: "sakura-estate" },
   [TEXT.flour]: { name: TEXT.mill, file: "kotobuki-flour" },
+  [TEXT.milk]: { name: TEXT.dairy, file: "hinata-dairy" },
 };
+
+/** The supplier's sub-account of 買掛金 of the demo's bills on account. */
+const DAIRY_PAYABLE = "supplier-hinata_dairy";
 
 function yen(amount: number): string {
   return `¥${amount.toLocaleString(DEMO_LOCALE)}`;
@@ -299,6 +306,14 @@ function demoEntries(now: number): LedgerEntry[] {
       add(cardDate, TEXT.cardPaid, `manual:card-${month}`, [
         ["ordinary_deposits", "debit", 880_000],
         ["accounts_receivable", "credit", 880_000],
+      ]);
+    // The dairy bills the shop on account; the bills of the last two months
+    // wait for a payment on the Accounts sheet.
+    const milkDate = `${month}-${back === 0 ? "05" : "18"}`;
+    if (back <= 1 && milkDate <= todayText)
+      add(milkDate, TEXT.milk, `bill:milk-${month}`, [
+        ["purchases", "debit", 64_800],
+        ["accounts_payable", "credit", 64_800, DAIRY_PAYABLE],
       ]);
     const payDate = `${month}-25`;
     if (payDate <= todayText)
@@ -791,8 +806,51 @@ export const booksArea: DemoArea = (request) => {
   if (ledger !== null)
     return answer(accountLedger(entries, ledger[1]!, ledger[2]!));
   if (request.path === "/books/suppliers") return answer(billSuppliers());
+  if (request.path === "/books/open-items")
+    return answer(demoOpenBills(entries, now));
   return null;
 };
+
+/**
+ * The bills to pay of the demo (Plan 110 phase 3): each 買掛金 line of a live
+ * entry is open in full, as nothing pays it yet.
+ */
+function demoOpenBills(
+  entries: readonly LedgerEntry[],
+  now: number,
+): LedgerOpenItemList {
+  const date = new Date(now).toISOString().slice(0, 10);
+  return {
+    accountCode: "accounts_payable",
+    subAccountCode: null,
+    date,
+    items: entries.flatMap((entry) =>
+      entry.reversedByEntryId !== null || entry.bookDate > date
+        ? []
+        : entry.lines
+            .filter(
+              (line) =>
+                line.accountCode === "accounts_payable" &&
+                line.side === "credit",
+            )
+            .map((line) => ({
+              entryId: entry.entryId,
+              lineNo: line.lineNo,
+              bookDate: entry.bookDate,
+              source: entry.source,
+              subAccountCode: line.subAccountCode,
+              side: line.side,
+              amount: line.amount,
+              openAmount: line.amount,
+              counterparty: entry.counterparty,
+              registrationNumber: entry.registrationNumber,
+              memo: entry.memo,
+              documentIds: entry.documentIds,
+            })),
+    ),
+    truncated: false,
+  };
+}
 
 /** The float that the demo shop leaves in the drawer at each close. */
 const DEMO_FLOAT = 30_000;

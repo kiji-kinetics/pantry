@@ -38,6 +38,7 @@ import {
   mailboxReplyForApproval,
   mailboxReplyNow,
   mailboxReviewDraftSave,
+  mailboxSupplierBillStage,
   mailboxSupplierContextRead,
   type MailboxAgentToolServices,
 } from "../agent-tools/channels/mailbox-agent";
@@ -53,6 +54,7 @@ import {
   type EmailCommerceEvidence,
 } from "../mail-inbox/supplier-context";
 import { EmailOrderContext } from "../mail-inbox/order-context";
+import { stageMailSupplierBill } from "../mail-inbox/supplier-bills";
 import {
   parseReplyCitations,
   replySourceReference,
@@ -423,6 +425,47 @@ export async function createEmailHarnessToolHost(
         inputJson,
       );
     },
+    stageSupplierBill: async (inputJson) => {
+      // An eval turn reads a reviewed scenario, and a turn with evidence of
+      // other mail stages nothing: only the turn's own mail goes to the books.
+      if (input.fixture !== undefined || dependency.kind !== "source_only")
+        return authorizedRead(
+          "This turn cannot put a bill in the books.",
+          "failed",
+        );
+      const ids = readAttachmentIds(inputJson);
+      if (ids === null || !input.manifest.messageIds.includes(ids.messageId))
+        return authorizedRead("Invalid tool arguments.", "failed");
+      const content = await admittedContent(ids.messageId);
+      if (!content.ok)
+        return authorizedRead(
+          `Message unavailable: ${content.error.code}`,
+          "failed",
+        );
+      const staged = await stageMailSupplierBill({
+        env: input.env,
+        authority: input.authority,
+        caseId: input.caseId,
+        ...ids,
+        content: content.value,
+        readAttachment: async () => {
+          const token = await accessToken();
+          if (!token.ok) return { ok: false, error: token.error.code };
+          const read = await GMAIL_MAILBOX.reads.readAttachment({
+            accessToken: token.value,
+            ...ids,
+            fetcher: input.fetcher,
+          });
+          return read.ok
+            ? { ok: true, value: read.value.bytes }
+            : { ok: false, error: read.error.code };
+        },
+        now: input.now(),
+      });
+      return staged.ok
+        ? authorizedRead(staged.value)
+        : authorizedRead(staged.error, "failed");
+    },
     readSupplierContext: async (inputJson) => {
       const incomplete = needsCompleteCase(
         "Read the complete admitted email Case first.",
@@ -573,6 +616,7 @@ function mailboxAgentTools(
       return [
         mailboxCaseRead,
         mailboxAttachmentRead,
+        mailboxSupplierBillStage,
         mailboxReplyNow,
         mailboxReplyForApproval,
         mailboxNoReply,
@@ -581,6 +625,7 @@ function mailboxAgentTools(
       return [
         mailboxCaseRead,
         mailboxAttachmentRead,
+        mailboxSupplierBillStage,
         mailboxReviewDraftSave,
         mailboxNoReply,
       ];
@@ -744,21 +789,9 @@ async function readEmailAttachment(
   inputJson: string,
 ): Promise<AuthorizedHarnessToolResult> {
   const mailOperations = GMAIL_MAILBOX;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(inputJson);
-  } catch {
-    return authorizedRead("Invalid tool arguments.", "failed");
-  }
-  if (typeof parsed !== "object" || parsed === null) {
-    return authorizedRead("Invalid tool arguments.", "failed");
-  }
-  const record = parsed as Record<string, unknown>;
-  const messageId = record.messageId;
-  const attachmentId = record.attachmentId;
-  if (typeof messageId !== "string" || typeof attachmentId !== "string") {
-    return authorizedRead("Invalid tool arguments.", "failed");
-  }
+  const ids = readAttachmentIds(inputJson);
+  if (ids === null) return authorizedRead("Invalid tool arguments.", "failed");
+  const { messageId, attachmentId } = ids;
   const content = await admittedContent(messageId);
   if (!content.ok)
     return authorizedRead(
@@ -824,6 +857,23 @@ async function readEmailAttachment(
     );
   }
   return authorizedRead(new TextDecoder().decode(bytes.value.bytes));
+}
+
+/** The message and the attachment that a tool call names, or null. */
+function readAttachmentIds(
+  inputJson: string,
+): Readonly<{ messageId: string; attachmentId: string }> | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(inputJson);
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed)) return null;
+  const { messageId, attachmentId } = parsed;
+  return typeof messageId === "string" && typeof attachmentId === "string"
+    ? { messageId, attachmentId }
+    : null;
 }
 
 function detectAttachmentBreaches(

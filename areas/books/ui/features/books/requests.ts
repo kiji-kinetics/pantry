@@ -14,6 +14,7 @@ import {
   type BooksAccountLedgerView,
   type BooksArchiveRelease,
   type BooksArchiveView,
+  type BooksBillPayRequest,
   type BooksCorrectionRequest,
   type BooksDocumentListView,
   type BooksDocumentView,
@@ -64,11 +65,13 @@ import {
 import {
   parseLedgerFixedEntry,
   parseLedgerFixedEntryList,
+  parseLedgerOpenItemList,
   type LedgerDocumentQuery,
   type LedgerDraft,
   type LedgerEntry,
   type LedgerFixedEntry,
   type LedgerFixedEntryList,
+  type LedgerOpenItemList,
 } from "@kiji-kinetics/ledger-contracts";
 import {
   controlFile,
@@ -316,6 +319,33 @@ export function postManualEntry(
   idempotencyKey: string,
 ): Promise<LedgerEntry> {
   return postEntryChange(organisationId, ["entries"], request, idempotencyKey);
+}
+
+/** The bills of the suppliers that are not paid yet: the open 買掛金 lines. */
+export async function readOpenBills(
+  organisationId: string,
+  signal: AbortSignal,
+): Promise<LedgerOpenItemList> {
+  return valid(
+    parseLedgerOpenItemList(
+      await controlRead(booksPath(organisationId, "open-items"), signal),
+    ),
+    "open bills",
+  );
+}
+
+/** **Pay**: open bills of one supplier, paid in full in one entry. */
+export function payBills(
+  organisationId: string,
+  request: BooksBillPayRequest,
+  idempotencyKey: string,
+): Promise<LedgerEntry> {
+  return postEntryChange(
+    organisationId,
+    ["bills", "pay"],
+    request,
+    idempotencyKey,
+  );
 }
 
 export function reverseEntry(

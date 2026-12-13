@@ -361,6 +361,9 @@ importers:
       '@kiji-kinetics/contract-schema':
         specifier: workspace:*
         version: link:../../../packages/contract-schema
+      '@kiji-kinetics/contracts':
+        specifier: workspace:*
+        version: link:../../../packages/contracts
       '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../../foundation/kernel
@@ -376,6 +379,9 @@ importers:
       '@kiji-kinetics/tenancy':
         specifier: workspace:*
         version: link:../../../foundation/tenancy
+      '@kiji-kinetics/type-utils':
+        specifier: workspace:*
+        version: link:../../../packages/type-utils
       typebox:
         specifier: 1.3.27
         version: 1.3.27
@@ -970,6 +976,9 @@ importers:
       '@kiji-kinetics/agent-tools':
         specifier: workspace:*
         version: link:../../foundation/agent-tools
+      '@kiji-kinetics/area-books-contract':
+        specifier: workspace:*
+        version: link:../books/contract
       '@kiji-kinetics/area-brain-contract':
         specifier: workspace:*
         version: link:../brain/contract

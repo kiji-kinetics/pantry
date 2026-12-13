@@ -10,6 +10,7 @@ import {
 
 import {
   defineBooksTool,
+  type LedgerBillPayRequest,
   type LedgerDraftProposeRequest,
   type LedgerFixedEntryRequest,
   type LedgerEntryReverseRequest,
@@ -489,6 +490,83 @@ export const booksPayoutsPost = defineBooksTool({
     proposePayoutsPost === undefined
       ? undefined
       : (request) => proposePayoutsPost(request),
+});
+
+export const booksBillPay = defineBooksTool({
+  name: "books_bill_pay",
+  description:
+    "Propose the payment of open bills of one supplier, as Pay on the Accounts sheet of the Books page. ledger_read view open_items lists the open bills (買掛金) with the sub-account of each supplier (supplier-<supplier id>), the entry id, the line number and the open amount. " +
+    "Give subAccountCode of the supplier; bills: the entryId and lineNo of each bill that the payment pays in full (at most 20), or null for each open bill of the supplier; paidFrom drawer (現金 レジ), safe (現金 金庫) or bank (普通預金; bankCode: the sub-account of the bank account, null for the shop's one account); bookDate (YYYY-MM-DD) of the payment; fee: the transfer fee (振込手数料) in yen, 0 for none and for cash, at most 1,000. " +
+    "It changes nothing: an admin or the owner who asked confirms on a card. Then one entry posts, and the bills are paid. A bank line of the payment on a statement later matches the entry; it posts nothing again.",
+  input: Type.Object(
+    {
+      subAccountCode: textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+      bills: Type.Union([
+        Type.Array(
+          Type.Object(
+            {
+              entryId: textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+              lineNo: Type.Integer({ minimum: 1 }),
+            },
+            { additionalProperties: false },
+          ),
+          { minItems: 1, maxItems: 20 },
+        ),
+        Type.Null(),
+      ]),
+      paidFrom: Type.Union([
+        Type.Literal("drawer"),
+        Type.Literal("safe"),
+        Type.Literal("bank"),
+      ]),
+      bankCode: Type.Union([
+        textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+        Type.Null(),
+      ]),
+      bookDate: textLimit(Type.String({ minLength: 10, maxLength: 10 })),
+      fee: Type.Integer({ minimum: 0, maximum: 1_000 }),
+    },
+    { additionalProperties: false },
+  ),
+  decode: (input): LedgerBillPayRequest => {
+    if (
+      !CODE.test(input.subAccountCode) ||
+      !DATE.test(input.bookDate) ||
+      (input.bankCode !== null && !CODE.test(input.bankCode)) ||
+      input.bills?.some((bill) => !ENTRY_ID.test(bill.entryId)) === true
+    )
+      throw new ProposalArgumentError(
+        "books_bill_pay needs subAccountCode (supplier-<supplier id>), bookDate as YYYY-MM-DD, and entry ids as ent_ and 32 hex digits.",
+      );
+    if (input.fee > 0 && input.paidFrom !== "bank")
+      throw new ProposalArgumentError(
+        "A transfer fee comes only with a payment from a bank account: give fee 0 for the drawer or the safe.",
+      );
+    return {
+      subAccountCode: input.subAccountCode,
+      bills: input.bills,
+      paidFrom:
+        input.paidFrom === "bank"
+          ? input.bankCode === null
+            ? { kind: "bank" }
+            : { kind: "bank", subAccountCode: input.bankCode }
+          : { kind: input.paidFrom },
+      bookDate: input.bookDate,
+      fee: input.fee,
+    };
+  },
+  effect: "proposal",
+  rerun: { kind: "none" },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.booksBillsPay,
+  },
+  directOnly: true,
+  unavailable: "the payment of bills is unavailable",
+  handler: ({ proposeBillPay }) =>
+    proposeBillPay === undefined
+      ? undefined
+      : (request) => proposeBillPay(request),
 });
 
 export const booksFixedEntryPropose = defineBooksTool({

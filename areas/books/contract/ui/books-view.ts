@@ -3,6 +3,7 @@
 import { Type, type Static } from "typebox";
 
 import {
+  NonNegativeInteger,
   PositiveInteger,
   StrictObject,
   recordParser,
@@ -356,6 +357,52 @@ export type BooksManualEntryRequest = Static<
 export const parseBooksManualEntryRequest = recordParser(
   booksManualEntryRequestSchema,
   "books.manual_entry",
+);
+
+/** The most bills that one payment clears: the clears of a manual entry. */
+export const BOOKS_BILL_PAY_LIMIT = 20;
+/** A transfer fee (振込手数料) is at most this much. */
+export const BOOKS_TRANSFER_FEE_LIMIT = 1_000;
+
+/**
+ * Where the money of a payment came from: the drawer (現金 (レジ)), the safe
+ * (現金 (金庫)) or a bank account (普通預金 and its sub-account; none for the
+ * shop's one account).
+ */
+const booksPaidFromSchema = Type.Union([
+  StrictObject({ kind: Type.Literal("drawer") }),
+  StrictObject({ kind: Type.Literal("safe") }),
+  StrictObject({
+    kind: Type.Literal("bank"),
+    subAccountCode: Type.Optional(ledgerCodeSchema),
+  }),
+]);
+export type BooksPaidFrom = Static<typeof booksPaidFromSchema>;
+
+/**
+ * **Pay** on the Accounts sheet (Plan 110 phase 3): the payment of open bills
+ * of one supplier, each in full, with the date and a transfer fee of a bank
+ * payment. It posts one entry whose 買掛金 line clears each bill.
+ */
+const booksBillPayRequestSchema = StrictObject({
+  bookDate: ledgerDateSchema,
+  /** The supplier's sub-account of 買掛金 (`supplier-<id>`). */
+  subAccountCode: ledgerCodeSchema,
+  bills: Type.Array(
+    StrictObject({
+      entryId: textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+      lineNo: PositiveInteger,
+    }),
+    { minItems: 1, maxItems: BOOKS_BILL_PAY_LIMIT },
+  ),
+  paidFrom: booksPaidFromSchema,
+  /** The transfer fee (振込手数料) in yen; only from a bank account. */
+  fee: NonNegativeInteger,
+});
+export type BooksBillPayRequest = Static<typeof booksBillPayRequestSchema>;
+export const parseBooksBillPayRequest = recordParser(
+  booksBillPayRequestSchema,
+  "books.bill_pay",
 );
 
 const booksReverseRequestSchema = StrictObject({

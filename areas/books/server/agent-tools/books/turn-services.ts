@@ -28,6 +28,7 @@ import {
   type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
 import {
+  BOOKS_BILL_PAY_LIMIT,
   BOOKS_RECEIPT_CONTENT_TYPES,
   BOOKS_SMALL_AMOUNT_LIMIT,
   type BooksView,
@@ -67,6 +68,7 @@ import {
   type BooksToolServices,
   type LedgerDraftProposeRequest,
   type LedgerEntryReverseRequest,
+  type LedgerBillPayRequest,
   type LedgerFixedEntryRequest,
   type LedgerMonthCloseRequest,
   type LedgerReadRequest,
@@ -114,6 +116,14 @@ export function booksToolServices(
     proposePayoutsPost: withToolContext(turn)(
       (context: SessionToolContext, request: LedgerPayoutsPostRequest) =>
         proposePayoutsPostForEmbeddedHarness(
+          context,
+          stageConfigurationDraft,
+          request,
+        ),
+    ),
+    proposeBillPay: withToolContext(turn)(
+      (context: SessionToolContext, request: LedgerBillPayRequest) =>
+        proposeBillPayForEmbeddedHarness(
           context,
           stageConfigurationDraft,
           request,
@@ -521,6 +531,66 @@ async function proposePayoutsPostForEmbeddedHarness(
   return stageConfigurationDraft(
     staging,
     { family: "books_payouts_post", payouts: { month: request.month } },
+    {},
+  );
+}
+
+/**
+ * The payment of open bills of one supplier on a card, for an admin or the
+ * owner who asked: the bills must be open now, and the card shows the
+ * supplier and the total.
+ */
+async function proposeBillPayForEmbeddedHarness(
+  context: SessionToolContext,
+  stageConfigurationDraft: StageConfigurationDraft,
+  request: LedgerBillPayRequest,
+): Promise<unknown> {
+  await settingsView(context, "pay bills of a supplier");
+  const open = valueOf(
+    await readOpenItems(scopeOf(context), {
+      subAccountCode: request.subAccountCode,
+      date: request.bookDate,
+    }),
+  );
+  const bills = open.items.filter(
+    (item) =>
+      item.side === "credit" &&
+      item.subAccountCode === request.subAccountCode &&
+      (request.bills === null ||
+        request.bills.some(
+          (bill) =>
+            bill.entryId === item.entryId && bill.lineNo === item.lineNo,
+        )),
+  );
+  if (
+    bills.length === 0 ||
+    (request.bills !== null && bills.length !== request.bills.length)
+  )
+    throw new BooksRequestError(
+      "The supplier has no such open bill on that date: a bill is paid already, or the books do not have it. Nothing changed. Read ledger_read view open_items for the open bills.",
+    );
+  if (bills.length > BOOKS_BILL_PAY_LIMIT)
+    throw new BooksRequestError(
+      `One payment pays at most ${BOOKS_BILL_PAY_LIMIT} bills. Nothing changed. Name the bills of this payment.`,
+    );
+  const staging = await beginProposalStaging(context, "Books bill payment", {
+    portalChat: true,
+  });
+  return stageConfigurationDraft(
+    staging,
+    {
+      family: "books_bill_pay",
+      payment: {
+        ...request,
+        bills: bills.map((bill) => ({
+          entryId: bill.entryId,
+          lineNo: bill.lineNo,
+        })),
+        supplierName:
+          bills[0]!.counterparty.slice(0, 120) || request.subAccountCode,
+        total: bills.reduce((sum, bill) => sum + bill.openAmount, 0),
+      },
+    },
     {},
   );
 }

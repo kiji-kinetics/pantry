@@ -52,6 +52,7 @@ export const PERMISSION_REQUESTABLE = [
   CAPABILITY_KEYS.booksEntryPropose,
   CAPABILITY_KEYS.booksSettingsChange,
   CAPABILITY_KEYS.booksPayoutsPost,
+  CAPABILITY_KEYS.booksBillsPay,
   CAPABILITY_KEYS.booksMonthClose,
   CAPABILITY_KEYS.rosterRead,
   CAPABILITY_KEYS.rosterSave,

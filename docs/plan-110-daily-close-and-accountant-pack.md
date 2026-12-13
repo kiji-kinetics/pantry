@@ -149,9 +149,12 @@ The owner's decisions of 10 December 2026:
 
 **Suppliers, documents and stock**
 
-- Pantry keeps no email and no attachment of the Inbox. The mailbox agent reads an
-  attachment live from Gmail and refuses a PDF as "not textual"
-  (`areas/inbox/server/actors/email-harness-tools.ts`).
+- Pantry keeps no email and no attachment of the Inbox, with one exception since phase
+  3: the books keep a bill that a supplier sent, as the law needs (電子帳簿保存法,
+  電子取引). The mailbox agent reads an attachment live from Gmail and refuses a PDF as
+  "not textual" (`areas/inbox/server/actors/email-harness-tools.ts`); its tool
+  `stage_supplier_bill` gives a bill of a linked supplier to the books, which keep the
+  file in the engine's bucket.
 - Attachments in R2 `ARCHIVE` have the sources Slack and Portal only, with the retention
   class `session`. The daily collection deletes each object that nothing reaches and that
   is older than one day (FND-05).
@@ -1230,7 +1233,8 @@ Each phase ships alone and is useful alone.
      leaflet of the 令和8年度 reform (`invoice-review/pdf/0026004-099-01-1.pdf`): 80% to
      R8.9, 70% to R10.9, 50% to R12.9, 30% to R13.9, then 0%. The same reform limits the
      measure to ¥100M a year of purchases from one supplier with no T-number, from the
-     tax periods that start on or after 1 October 2026; Books does not count it.
+     tax periods that start on or after 1 October 2026; Books counts it since the
+     rest of phase 3 (below).
 
    Built, slice 2 "Payouts and fees" (13 December 2026, branch
    `plan-110-phase-3-payouts`, not released): the commerce engine reads every entry of a
@@ -1279,12 +1283,56 @@ Each phase ships alone and is useful alone.
    Kitchen knows at the post, since Kitchen keeps no cost history; an entry by hand to a
    stock account in a month stays until the take-out of the next month.
 
-   Left of phase 3: the bills of the Inbox as documents that a person confirms; the read
-   of a bill photo by Sous Chef (a bill on account starts no read); a payment that clears
-   a bill from the page (the route takes `clears`, the page sends none yet) and the open
-   amount on the Accounts sheet; KOMOJU and GMO payouts; the ¥100M limit of 経過措置; the
-   settle of an open Costs page after a lot cost from a bill (the page shows it at its
-   next read).
+   Built, the rest of phase 3 (13 December 2026, branch `plan-110-phase-3-rest`, not
+   released): bills from the Inbox, the read of a bill photo, Pay, and the ¥100M limit.
+   - **Bills from the Inbox** (電子取引). The mailbox agent has the tool
+     `stage_supplier_bill` (message and attachment ids). For a sender that the Inbox
+     binds to a supplier, the Inbox reads the file live from Gmail and gives it to Books
+     through the port `booksInboxBills` (`areas/books/contract/server/inbox-bills.ts`),
+     which the Worker wires. Books keeps the file as a document of the kind `bill` and
+     stages one row that waits, on account with the supplier; the source of the row is
+     `inbox_bill` with the SHA-256 of the mailbox, the message and the attachment, so a
+     second delivery or turn adds no row, and the same file in another mail is the same
+     document and adds no row either. A file over 10 MB, or one that is not a PDF or an
+     image, stays out with the reason; a sender with no link stages nothing. The
+     mailbox's content reaches the books only when the label of the mailbox lets the
+     owner and the admins read it. A bill never posts by itself. The stage runs inside
+     the turn that the mailbox already runs: no cron, alarm, poll or queue.
+   - **The read of a bill photo.** Add a receipt with `on_account` and an image bill
+     from the Inbox start the one-time read (the one-time read now also runs for the
+     mailbox agent, with the accepted execution of its own assignment). The read fills
+     the date and the lines; the supplier and its T-number stay those of the Supplier
+     Directory, and the row waits for a person. An image bill of the Inbox gets the
+     read only when the Organisation's model route has a review in
+     `GMAIL_MODEL_REVIEWS`. A PDF waits for a person.
+   - **Pay.** The Accounts sheet lists the bills to pay: the open amount of 買掛金 of
+     each supplier and each open bill. **Pay** (one bill) and **Pay all** (a supplier)
+     post one entry (`POST …/books/bills/pay`) from the drawer, the safe or a bank
+     account, with the date and a transfer fee from a bank; its 買掛金 line clears each
+     bill. A bank line of the payment matches the entry later (rule 1 of the statement
+     match) and posts nothing; the journey proves it. The agent proposes the same
+     payment on a card (`books_bill_pay`, new capability `books.bills.pay`, with its
+     backfill).
+   - **The ¥100M limit of 経過措置** (`withTransitionLimit` of `invoice-state.ts`): the
+     purchases with 経過措置 from one seller (the counterparty) in the business year of
+     the books count up to the row of the rule table for the tax period (¥1B from
+     October 2024, ¥100M from October 2026); the part of a bill over it is 控除不可, and a
+     line that crosses it splits.
+   - The journey is `workers/platform/tests/e2e/books-purchases.test.ts`
+     (`output/plan-110/purchases.json`).
+   - An open Costs page does not settle after a lot cost from a bill: the Costs room of
+     Kitchen (Plan 111) has presence and its shared draft, but no `changed` frame for a
+     saved cost, so the page shows the cost at its next read. This plan builds no such
+     frame.
+
+   Left of phase 3: KOMOJU and GMO payouts; the read of a PDF bill (it waits for a file
+   part in Pi or a renderer of PDF pages); the settle of an open Costs page after a lot
+   cost from a bill (it needs a `changed` frame of Kitchen's Costs room). Proof item 3
+   also asks for a bill of a known supplier from an unknown sender, a scanned bill with
+   no text, the file after a run of the attachment collection, a payout with a refund
+   and a fee, and the stock of two months: the payouts and the stock have their own
+   journeys (`books-payouts.test.ts`, `books-month-stock.test.ts`), and the others are
+   not built into `books-purchases.test.ts`.
 
 4. **The accountant pack.** The CSV module with the plain journal, the pack with its waste
    list, the archive download by month, the delete rule of ORG-01, `books_month_export`.

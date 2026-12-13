@@ -18,6 +18,7 @@ import {
 
 export { previewCode };
 import type {
+  BooksBillPayDraft,
   BooksFixedEntryDraft,
   BooksOfficeRuleDraft,
   BooksPayoutsDraft,
@@ -82,6 +83,7 @@ export function presentConfigurationCommand(
     return presentPayoutsPost(draft.payouts);
   if (draft.family === "books_fixed_entry")
     return presentFixedEntry(draft.entry);
+  if (draft.family === "books_bill_pay") return presentBillPay(draft.payment);
   return draft.family === "offer_price_allowance"
     ? presentOfferPriceAllowance(draft.allowance)
     : presentAgentOperation(draft.operation);
@@ -169,6 +171,31 @@ function presentOfficeRule(
     consequence: change.revision
       ? "The rule with these names is kept in the books. Its first day does not change."
       : "From today, a receipt photo stays the original when it is added within the business cycle (about 2 months) and then about 7 business days. Without the rule, it has about 7 business days. The rule is kept in the books, and the Documents sheet downloads it.",
+    portalSection: "overview",
+  };
+}
+
+/** The payment of open bills of one supplier (Plan 110 phase 3). */
+function presentBillPay(
+  payment: BooksBillPayDraft,
+): ConfigurationCommandPresentation {
+  const from =
+    payment.paidFrom.kind === "drawer"
+      ? "the drawer (現金 レジ)"
+      : payment.paidFrom.kind === "safe"
+        ? "the safe (現金 金庫)"
+        : "the bank (普通預金)";
+  const bills =
+    payment.bills.length === 1 ? "1 bill" : `${payment.bills.length} bills`;
+  const fee =
+    payment.fee === 0
+      ? ""
+      : ` with a transfer fee (振込手数料) of ¥${payment.fee.toLocaleString("en")}`;
+  return {
+    summary: `Pay ${bills} of ${payment.supplierName}, ¥${payment.total.toLocaleString("en")}, from ${from} on ${payment.bookDate}${fee}.`,
+    actionLabel: "Record the payment",
+    consequence:
+      "One entry posts, and the bills are paid: their open amount of 買掛金 goes to 0. A bank line of this payment on a statement later matches the entry.",
     portalSection: "overview",
   };
 }

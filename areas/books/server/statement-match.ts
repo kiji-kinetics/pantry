@@ -41,7 +41,12 @@ import {
   type LedgerStatementAccount,
   type LedgerStatementLineView,
 } from "@kiji-kinetics/ledger-contracts";
-import { booksReason } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import {
+  BOOKS_TRANSFER_FEE_LIMIT,
+  booksReason,
+} from "@kiji-kinetics/area-books-contract/ui/books-view";
+
+import { billPaymentLines } from "./bills";
 
 import {
   ensureSubAccount,
@@ -53,7 +58,7 @@ import { providerFeeSubAccount, providerSubAccount } from "./providers";
 import type { SetUpState } from "./receipts";
 
 /** A transfer fee or a bank fee is at most this much. */
-const FEE_LIMIT = 1_000;
+const FEE_LIMIT = BOOKS_TRANSFER_FEE_LIMIT;
 /** A book line matches a statement line within this many days. */
 const MATCH_DAYS = 7;
 /** A sum of entries matches with at most this many entries. */
@@ -519,25 +524,7 @@ async function supplierPayment(
   const entry = await postLine(context, account, line, {
     memo: `振込 ${name}`,
     counterparty: name,
-    other: [
-      {
-        accountCode: PAYABLES,
-        subAccountCode: sub,
-        side: "debit",
-        amount: paid,
-        memo: `買掛金の支払 ${bills.length}件`,
-      },
-      ...(fee === 0
-        ? []
-        : [
-            {
-              accountCode: "fees",
-              side: "debit" as const,
-              amount: fee,
-              memo: "振込手数料",
-            },
-          ]),
-    ],
+    other: billPaymentLines(sub, { paid, bills: bills.length, fee }),
   });
   if (!entry.ok) return entry;
   // The payment line clears each bill that it pays.

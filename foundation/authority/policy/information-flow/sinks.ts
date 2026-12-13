@@ -377,6 +377,7 @@ export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.booksEntryPropose,
   CAPABILITY_KEYS.booksSettingsChange,
   CAPABILITY_KEYS.booksPayoutsPost,
+  CAPABILITY_KEYS.booksBillsPay,
   // The month close changes only the Organisation's own books; it closes
   // nothing when a check fails.
   CAPABILITY_KEYS.booksMonthClose,
