@@ -4,10 +4,7 @@
 // calculation is in the contract (`consumption-tax.ts`), so the page shows
 // the same boxes. This module turns the books into the totals that the
 // forms start from.
-import {
-  ledgerBusinessYear,
-  type LedgerEntry,
-} from "@kiji-kinetics/ledger-contracts";
+import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import {
   consumptionReturn,
   consumptionReturnDue,
@@ -15,9 +12,8 @@ import {
   type ConsumptionInputs,
   type ConsumptionRateTotals,
 } from "@kiji-kinetics/area-books-contract/ui/consumption-tax";
-import { isRecord } from "@kiji-kinetics/std";
 import {
-  parseBooksYearFacts,
+  mergeBooksYearFacts,
   type BooksReturnView,
   type BooksYearFacts,
   type BooksYearFactsView,
@@ -25,14 +21,9 @@ import {
 
 import { readYearFacts, writeYearFacts } from "./data/year-facts";
 import { purchaseInvoiceState } from "./invoice-state";
-import {
-  boundLedger,
-  failure,
-  type BooksResult,
-  type BooksScope,
-} from "./ledger-scope";
-import { setUpState, type SetUpState } from "./receipts";
-import { readYearEntries } from "./year-books";
+import type { BooksResult, BooksScope } from "./ledger-scope";
+import type { SetUpState } from "./receipts";
+import { bindBooksYear, readYearEntries } from "./year-books";
 
 /** The tax categories of the `jp` pack with no tax that count as sales. */
 const EXPORT_SALES = "sales_export";
@@ -205,15 +196,10 @@ async function consumptionInputs(
   scope: BooksScope,
   year: string,
 ): Promise<BooksResult<ConsumptionInputs>> {
-  const bound = await boundLedger(scope);
+  const bound = await bindBooksYear(scope, year);
   if (!bound.ok) return bound;
-  const { ledger, booksId } = bound.value;
-  const state = await setUpState(ledger, booksId);
-  if (!state.ok) return state;
-  const read = await ledger.readYear(booksId, year);
-  if (!read.ok) return { ok: false, error: failure(read) };
-  const { books } = state.value;
-  const business = ledgerBusinessYear(books, read.value.firstMonth);
+  const { ledger, booksId, state, year: business } = bound.value;
+  const { books } = state;
   const stored = await readYearFacts(scope.db, scope.organisationId, year);
   const facts = stored.facts.consumption;
   const base = {
@@ -223,7 +209,7 @@ async function consumptionInputs(
     months: business.months,
     interimNational: facts.interimNational,
     interimLocal: facts.interimLocal,
-    dueDate: consumptionReturnDue(business.lastMonth),
+    dueDate: consumptionReturnDue(business.lastMonth, books.form),
   };
   // An exempt shop has no return: its entries are not read.
   if (books.taxMethod === "exempt") {
@@ -240,9 +226,9 @@ async function consumptionInputs(
       },
     };
   }
-  const entries = await readYearEntries(ledger, booksId, business);
+  const entries = await readYearEntries(ledger, booksId, business, "posted");
   if (!entries.ok) return entries;
-  const totals = consumptionTotals(state.value, entries.value);
+  const totals = consumptionTotals(state, entries.value);
   return {
     ok: true,
     value: {
@@ -321,36 +307,21 @@ export async function saveBooksYearFacts(
     now: number;
   }>,
 ): Promise<BooksResult<BooksYearFactsView>> {
-  const bound = await boundLedger(scope);
-  if (!bound.ok) return bound;
   // Only a business year of the books has facts.
-  const read = await bound.value.ledger.readYear(
-    bound.value.booksId,
-    input.year,
-  );
-  if (!read.ok) return { ok: false, error: failure(read) };
+  const bound = await bindBooksYear(scope, input.year);
+  if (!bound.ok) return bound;
   const before = await readYearFacts(
     scope.db,
     scope.organisationId,
     input.year,
   );
-  const sent = isRecord(input.facts) ? input.facts : {};
-  const merged = parseBooksYearFacts({
-    consumption: {
-      ...before.facts.consumption,
-      ...(isRecord(sent.consumption) ? sent.consumption : {}),
-    },
-    corporate: {
-      ...before.facts.corporate,
-      ...(isRecord(sent.corporate) ? sent.corporate : {}),
-    },
-  });
-  if (!merged.ok)
+  const merged = mergeBooksYearFacts(before.facts, input.facts);
+  if (merged === null)
     return { ok: false, error: { code: "books_request_invalid", status: 422 } };
   const stored = await writeYearFacts(scope.db, {
     organisationId: scope.organisationId,
     year: input.year,
-    facts: merged.value,
+    facts: merged,
     userId: input.userId,
     now: input.now,
   });

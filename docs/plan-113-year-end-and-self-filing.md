@@ -1,7 +1,9 @@
 # Plan 113 — The year end and the tax return that the shop files itself
 
-Status: proposed, 12 December 2026. Phase 1 is built on the branch `plan-113` (13 December
-2026): the rule table, the form list and the facts below. Nothing else is built. The facts
+Status: in work. Proposed on 12 December 2026. Phase 1 is on `dev` (13 December 2026).
+Phases 2 to 7 and 9 and proof 8 are built on the branch `plan-113` (14 December 2026); see
+"Phases" for what each one holds and what is left. Phase 8 waits for a test request to the
+tax office, and phase 10 for decision D5. The facts
 of the code are from `origin/dev` `c55386fe0`. Each tax fact was read at its source on 13
 December 2026: the law at e-Gov, the National Tax Agency, e-Tax, the local tax body (eLTAX)
 and the Tokyo tax office. A fact that was not read says so.
@@ -353,17 +355,40 @@ The agent does not file a return. A person without the right stays refused.
 1. **The sources and the rule table.** Done on 13 December 2026: each rule read at its
    source, the rule table, the form list, the useful lives and the size of phase 8.
 2. **The year end in the engine.** Fixed assets, depreciation, the year-end entries, the
-   year close and the statements. About 7 days.
-3. **The checks and the list of dates.** About 4 days.
+   year close and the statements. About 7 days. _Built on 13 December 2026_, with the
+   Assets and Year sheets and the tax entries of the year end.
+3. **The checks and the list of dates.** About 4 days. _Built on 13 December 2026_, with
+   the agent tools of design 6.
 4. **The consumption tax return.** About 6 days: 2 more than the first plan, for the
    planned food rate of 1%. A year that holds 1 April 2027 has sales at 8% and at 1%, the
-   simplified method has a new calculation, and the choice of the method changes.
+   simplified method has a new calculation, and the choice of the method changes. _Built on
+   13 December 2026 for the rates of today_: the two worked examples of the tax agency to
+   the yen. _Left:_ the rate of 1%, which is not law and has no tax category in the engine
+   (D7), and the sum of the tax of each invoice (積上げ計算).
 5. **The corporate tax return** and its attached forms. About 10 days: 1 more, for the
-   defence special corporate tax and the claim of a loss carried back.
+   defence special corporate tax and the claim of a loss carried back. _Built on 14
+   December 2026_: 別表一, 四, 五(一), 五(二), 七(一), 十五, 十六(一), (二), (六), (七), (八)
+   and the 適用額明細書. _Left:_ 別表二, 別表六(一), the columns ② and ③ of 別表四, the
+   claim of a loss carried back.
 6. **The local returns.** About 4 days. The attached sheets of the Tokyo return are not
    read; the estimate holds if they are the loss sheet and the per-capita sheet only.
+   _Built on 14 December 2026_: 第6号様式, and the return of depreciable assets
+   (償却資産申告書 and 種類別明細書) of a company and of a sole proprietor, with the value
+   of each asset by the guide of the Tokyo tax office and the fixed asset tax as an
+   estimate. _Left:_ a shop that owns its building, and a return by the general method
+   with the rows of the last year only.
 7. **Paper and the files.** About 5 days: 3 for the PDF of each form, 2 for the CSV and
    XML files. Build the PDF first. The files serve only a shop with a Windows computer.
+   _Built on 14 December 2026_: the Returns sheet with a print of each form; the filled PDF
+   of the corporate forms (別表一, 四, 五(一), 五(二), 七(一) and the schedules), the
+   consumption tax forms (第一表, 第二表 and 付表 of each method) and 第6号様式, each on the
+   blank form of the tax office with a list of the boxes to write by hand; and the CSV
+   files of e-Tax for the statements and five sheets of 勘定科目内訳明細書, one by one or
+   in a ZIP file. _Left:_ the filled PDF of 青色申告決算書 and of the return of depreciable
+   assets, the layouts of the consumption tax forms of a period from 1 October 2026, the
+   sheets of 勘定科目内訳明細書 that the books cannot fill (the list names them), the legal
+   name of the company in the files, and the XML of the return data, which only direct
+   sending needs.
 8. **Direct sending.** About 12 days for e-Tax, and a wait for the tax office. eLTAX is
    not sized and may not be possible; the local return stays on paper.
    - _What the work is:_ the login with the e-Tax number and password of the shop, the
@@ -385,6 +410,11 @@ The agent does not file a return. A person without the right stays refused.
      sending way come only after the pledge; before that, the work has no size.
 9. **The sole proprietor.** 青色申告決算書, the income return and the consumption tax
    return, with the values to enter on the free page of the tax office. About 6 days.
+   _Built on 14 December 2026_: the four pages of 青色申告決算書（一般用）, the business
+   boxes of the income return, the blue deduction of each way of filing (e-Tax is the
+   default), the business tax as an estimate, the consumption tax due on 31 March, and
+   the return of depreciable assets.
+   _Left:_ a family employee (専従者給与) and the allowance for bad debts.
 10. **Pay** (decision D5). Pay, the pay slip, the year-end adjustment and the yearly
     reports. About 12 days.
 
@@ -421,6 +451,13 @@ fixture. A fake outside service only records calls and answers them.
    a closed period has no change, a reversal is the exact opposite, and a repeat writes
    nothing.
 9. `idle-tenant-cost.test.ts` stays at zero for this plan.
+
+The state on 14 December 2026: proofs 1 to 5, 7 and 8 pass (`books-year-end`,
+`books-company-return`, `books-consumption-tax`, `books-year-checks`, `books-sole-return`,
+`books-assets-return`, `books-year-agent` and the engine journey
+`ledger-random-commands`). Proof 6 passes for the PDF (`books-paper-forms`: 22 filled
+forms, no box missing) and for the format of the CSV files (`books-etax-files`); the run of
+the files through the check page of the tax office waits for a person. Proof 9 passes.
 
 ## Decisions for the owner
 

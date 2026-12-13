@@ -8,20 +8,26 @@ import {
   ledgerPreviousMonth,
   type LedgerAccount,
   type LedgerBooks,
+  type LedgerDepreciationRow,
   type LedgerEntry,
   type LedgerStatementLayoutLine,
   type LedgerStatementLine,
   type LedgerStatements,
+  type LedgerTaxCategory,
   type LedgerYearRead,
 } from "@kiji-kinetics/ledger-contracts";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import {
   booksAssetOptions,
+  booksAssetUseYear,
   booksSmallAssetLimit,
   type BooksAssetRow,
   type BooksAssetRule,
   type BooksAssetsView,
 } from "@kiji-kinetics/area-books-contract/ui/assets";
+import type { AssetReturnAsset } from "@kiji-kinetics/area-books-contract/ui/asset-return";
+import type { ReturnAssetRow } from "@kiji-kinetics/area-books-contract/ui/company-return";
+import { JP_ASSET_CLASSES } from "@kiji-kinetics/area-books-contract/ui/tax-depreciation-jp";
 import {
   booksTaxDates,
   type BooksTaxDatesView,
@@ -153,6 +159,7 @@ export function demoAssetPurchases(
 export type DemoYearBooks = Readonly<{
   books: LedgerBooks;
   accounts: readonly LedgerAccount[];
+  taxCategories: readonly LedgerTaxCategory[];
   entries: readonly LedgerEntry[];
   /**
    * The balance of each account at the start and the end of a month, on the
@@ -195,52 +202,137 @@ function yearRead(demo: DemoYearBooks, year: string): LedgerYearRead {
   };
 }
 
-/** Each asset of the demo with its write-off in a business year. */
-function assetRows(demo: DemoYearBooks, year: string): BooksAssetRow[] {
+/** One asset of the demo in a business year: its terms and its write-off. */
+type DemoWriteOff = Readonly<{
+  purchase: AssetPurchase;
+  asset: NonNullable<AssetPurchase["asset"]>;
+  /** The day that the shop got the asset, which is its first day of use. */
+  date: string;
+  lifeYears: number | null;
+  terms: ReturnType<typeof ledgerDepreciationTermsOf>;
+  /** Undefined when the asset has no write-off in the year. */
+  row: LedgerDepreciationRow | undefined;
+}>;
+
+/** The write-off of each asset of the demo in a business year. */
+function writeOffs(demo: DemoYearBooks, year: string): DemoWriteOff[] {
   const { books } = demo;
-  return PURCHASES.flatMap((purchase): BooksAssetRow[] => {
+  return PURCHASES.flatMap((purchase): DemoWriteOff[] => {
+    const { asset } = purchase;
     const date = dateOf(purchase, books.firstMonth);
-    if (purchase.asset === null || date > demo.today) return [];
-    const terms = booksAssetOptions({
+    if (asset === null || date > demo.today) return [];
+    const option = booksAssetOptions({
       form: books.form,
-      classCode: purchase.asset.classCode,
+      classCode: asset.classCode,
       cost: purchase.cost,
       acquiredOn: date,
       inUseOn: date,
       year: ledgerBusinessYear(books, date.slice(0, 7)),
       smallAssetTotal: 0,
-    }).find((each) => each.rule === purchase.asset?.rule);
-    if (terms === undefined || terms.terms === null) return [];
+    }).find((each) => each.rule === asset.rule);
+    if (option === undefined || option.terms === null) return [];
+    const terms = ledgerDepreciationTermsOf(option.terms);
     // The years from the first use on, each with no write-off posted yet.
     const years = ledgerBusinessYears(books, year).filter(
       (each) => each.lastMonth >= date.slice(0, 7),
     );
     const row = ledgerDepreciationRows(
-      ledgerDepreciationTermsOf(terms.terms),
+      terms,
       years.map((each) => ({ ...each, posted: null })),
     )[years.findIndex((each) => each.year === year)];
+    return [{ purchase, asset, date, lifeYears: option.lifeYears, terms, row }];
+  });
+}
+
+/**
+ * The fixed assets of the demo as the books hold them, for the return of
+ * depreciable assets: each one that the shop has got by today.
+ */
+export function demoFixedAssets(
+  demo: DemoYearBooks,
+  year: string,
+): AssetReturnAsset[] {
+  return writeOffs(demo, year).map(
+    ({ purchase, asset, date, lifeYears, terms }, index) => ({
+      seq: index + 1,
+      name: purchase.name,
+      classCode: asset.classCode,
+      ruleCode: asset.rule,
+      acquiredOn: date,
+      lifeYears,
+      retiredOn: null,
+      terms: { cost: terms.cost },
+      asset: { accountCode: purchase.accountCode },
+    }),
+  );
+}
+
+/** Each asset of the demo with its write-off in a business year. */
+function assetRows(demo: DemoYearBooks, year: string): BooksAssetRow[] {
+  return writeOffs(demo, year).map(
+    ({ purchase, asset, date, lifeYears, row }) => ({
+      assetId: `ast_${purchase.key}`,
+      name: purchase.name,
+      classCode: asset.classCode,
+      rule: asset.rule,
+      acquiredOn: date,
+      inUseOn: date,
+      cost: purchase.cost,
+      lifeYears,
+      state: "in_use",
+      retiredOn: null,
+      writeOff:
+        row === undefined
+          ? null
+          : {
+              openingBookValue: row.openingBookValue,
+              limit: row.limit,
+              posted: null,
+              entryId: null,
+              closingBookValue: row.closingBookValue,
+            },
+    }),
+  );
+}
+
+/**
+ * Each asset of the demo as a row of the write-off sheets of the corporate
+ * tax return (別表十六). The year has posted no write-off yet.
+ */
+export function demoCompanyAssets(
+  demo: DemoYearBooks,
+  year: string,
+): ReturnAssetRow[] {
+  return writeOffs(demo, year).flatMap((each): ReturnAssetRow[] => {
+    const { purchase, asset, date, terms, row } = each;
+    if (row === undefined) return [];
+    const { rateNumerator, rateDenominator } = row;
+    const { openingBookValue, limit, adjustedAmount, guaranteeAmount } = row;
     return [
       {
-        assetId: `ast_${purchase.key}`,
         name: purchase.name,
-        classCode: purchase.asset.classCode,
-        rule: purchase.asset.rule,
+        classNameJa:
+          JP_ASSET_CLASSES.find((found) => found.code === asset.classCode)
+            ?.nameJa ?? "",
+        rule: asset.rule,
+        method: terms.method,
+        cost: purchase.cost,
+        lifeYears: each.lifeYears,
         acquiredOn: date,
         inUseOn: date,
-        cost: purchase.cost,
-        lifeYears: terms.lifeYears,
-        state: "in_use",
-        retiredOn: null,
-        writeOff:
-          row === undefined
+        useYear: booksAssetUseYear(demo.books, date),
+        openingBookValue,
+        limit,
+        posted: 0,
+        ratePerMille:
+          rateNumerator === null || rateDenominator === null
             ? null
-            : {
-                openingBookValue: row.openingBookValue,
-                limit: row.limit,
-                posted: null,
-                entryId: null,
-                closingBookValue: row.closingBookValue,
-              },
+            : Math.round((rateNumerator * 1000) / rateDenominator),
+        adjustedAmount,
+        guaranteeAmount,
+        revisedBase: row.revisedBase,
+        guaranteePer100k: terms.guaranteePer100k,
+        revisedRatePerMille: terms.revisedRatePerMille,
       },
     ];
   });

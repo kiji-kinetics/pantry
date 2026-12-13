@@ -377,7 +377,7 @@ export async function yearCheckItems(
   const { ledger, booksId, year } = facts;
   const [entries, balance, lastMonth, assets, fixedEntries, years] =
     await Promise.all([
-      readYearEntries(ledger, booksId, year),
+      readYearEntries(ledger, booksId, year, "live"),
       ledger.trialBalance(booksId, year.lastMonth),
       ledger.readPeriod(booksId, year.lastMonth),
       ledger.listFixedAssets(booksId),

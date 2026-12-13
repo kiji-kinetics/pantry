@@ -12,6 +12,10 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 import {
+  parseBooksReturnView,
+  type BooksReturnView,
+} from "@kiji-kinetics/area-books-contract/ui/tax-return";
+import {
   ledgerLocalDate,
   type LedgerEntry,
 } from "@kiji-kinetics/ledger-contracts";
@@ -209,4 +213,34 @@ export async function confirm(
   const entry = entries.find((each) => each.entryId === draft.entryId);
   if (entry === undefined) throw new Error(`No entry for ${draftId}`);
   return entry;
+}
+
+/** A tax return of a business year, as the Returns sheet reads it. */
+export async function readReturn(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  year: string,
+  kind: "consumption" | "corporate" | "local" | "income" | "assets",
+): Promise<BooksReturnView> {
+  const read = await books(
+    fixture,
+    person,
+    "GET",
+    `/years/${year}/returns/${kind}`,
+  );
+  expect(read.status, JSON.stringify(read.body)).toBe(200);
+  const parsed = parseBooksReturnView(read.body);
+  if (!parsed.ok) throw new Error(JSON.stringify(read.body));
+  return parsed.value;
+}
+
+/** The amount of each box of one form that has an amount, by its number. */
+export function returnBoxes(view: BooksReturnView, code: string) {
+  const form = view.forms.find((each) => each.code === code);
+  if (form === undefined) throw new Error(`No form ${code}`);
+  return Object.fromEntries(
+    form.boxes
+      .filter((each) => each.amount !== null)
+      .map((each) => [each.box, each.amount]),
+  );
 }

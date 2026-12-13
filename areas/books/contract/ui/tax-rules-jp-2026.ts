@@ -49,6 +49,7 @@ function answer(code: string, folder: string): Source {
 
 const CORPORATE_TAX_ACT = "340AC0000000034";
 const CORPORATE_TAX_ORDER = "340CO0000000097";
+const INCOME_TAX_ORDER = "340CO0000000096";
 const SPECIAL_MEASURES_ACT = "332AC0000000026";
 const LOCAL_CORPORATE_TAX_ACT = "426AC0000000011";
 const DEFENCE_FUNDING_ACT = "505AC0000000069";
@@ -67,6 +68,13 @@ const TOKYO_SOLE_PAGE = page(
   "東京都主税局 個人事業税",
   "https://www.tax.metro.tokyo.lg.jp/kazei/work/kojin_ji",
 );
+/** The rows of the return of depreciable assets were read on 14 December 2026. */
+const ASSET_RETURN_READ_ON = "2026-12-14";
+const TOKYO_ASSET_GUIDE: Source = {
+  cite: "東京都主税局 令和9年度 固定資産税（償却資産）申告の手引き",
+  url: "https://www.tax.metro.tokyo.lg.jp/documents/d/tax/R9_shinkokutebiki_mihiraki",
+  readOn: ASSET_RETURN_READ_ON,
+};
 const INVOICE_QA_113 = page(
   "国税庁 インボイスQ&A 問113（令和8年4月改訂）",
   "https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/113.pdf",
@@ -415,9 +423,12 @@ const entertainmentAndPay: readonly TaxRule[] = [
   }),
 ];
 
+/** The small-asset rule: 第67条の5 for a company, 第28条の2 for a sole proprietor. */
 const SMALL_ASSET_SOURCES = [
   law("租税特別措置法 第67条の5", SPECIAL_MEASURES_ACT),
   answer("5408", "hojin"),
+  law("租税特別措置法 第28条の2", SPECIAL_MEASURES_ACT),
+  answer("2100", "shotoku"),
 ];
 
 const assets: readonly TaxRule[] = [
@@ -427,11 +438,13 @@ const assets: readonly TaxRule[] = [
     nameJa: "少額の減価償却資産（取得価額10万円未満）",
     value: 100_000,
     unit: "yen",
+    forms: BOTH,
     dateOf: "event",
     note: "Under this amount, for each unit that is usually traded as one. The books record the whole cost as an expense in the year of first use.",
     sources: [
       law("法人税法施行令 第133条", CORPORATE_TAX_ORDER),
       answer("5403", "hojin"),
+      answer("2100", "shotoku"),
     ],
   }),
   rule({
@@ -440,11 +453,13 @@ const assets: readonly TaxRule[] = [
     nameJa: "一括償却資産（取得価額20万円未満）",
     value: 200_000,
     unit: "yen",
+    forms: BOTH,
     dateOf: "event",
     note: "Under this amount. The return adds 別表十六(八).",
     sources: [
       law("法人税法施行令 第133条の2", CORPORATE_TAX_ORDER),
       answer("5403", "hojin"),
+      answer("2100", "shotoku"),
     ],
   }),
   rule({
@@ -453,8 +468,12 @@ const assets: readonly TaxRule[] = [
     nameJa: "一括償却資産の償却期間",
     value: 3,
     unit: "years",
+    forms: BOTH,
     dateOf: "event",
-    sources: [law("法人税法施行令 第133条の2", CORPORATE_TAX_ORDER)],
+    sources: [
+      law("法人税法施行令 第133条の2", CORPORATE_TAX_ORDER),
+      answer("2100", "shotoku"),
+    ],
   }),
   rule({
     key: "assets.small_company.cost_limit",
@@ -462,6 +481,7 @@ const assets: readonly TaxRule[] = [
     nameJa: "中小企業者等の少額減価償却資産（取得価額30万円未満）",
     value: 300_000,
     unit: "yen",
+    forms: BOTH,
     dateOf: "event",
     validFrom: "2006-04-01",
     validUntil: "2026-03-31",
@@ -474,6 +494,7 @@ const assets: readonly TaxRule[] = [
     nameJa: "中小企業者等の少額減価償却資産（取得価額40万円未満）",
     value: 400_000,
     unit: "yen",
+    forms: BOTH,
     dateOf: "event",
     validFrom: "2026-04-01",
     validUntil: "2029-03-31",
@@ -486,6 +507,7 @@ const assets: readonly TaxRule[] = [
     nameJa: "少額減価償却資産の取得価額の合計額の限度（年300万円）",
     value: 3_000_000,
     unit: "yen",
+    forms: BOTH,
     dateOf: "business_year_start",
     note: "The assets count up to this total. For a year under 12 months: the amount × months / 12, and a part of a month is a month.",
     sources: SMALL_ASSET_SOURCES,
@@ -527,11 +549,13 @@ const assets: readonly TaxRule[] = [
     nameJa: "創立費・開業費の償却限度額（その繰延資産の額）",
     value: 100,
     unit: "percent",
+    forms: BOTH,
     dateOf: "event",
     validFrom: "2007-04-01",
-    note: "The limit of a year is the whole amount that is left, so the company chooses the year and the amount.",
+    note: "The limit of a year is the whole amount that is left, so the shop chooses the year and the amount. A sole proprietor has opening costs only.",
     sources: [
       law("法人税法施行令 第14条第1項, 第64条第1項第1号", CORPORATE_TAX_ORDER),
+      law("所得税法施行令 第7条第1項, 第137条第3項", INCOME_TAX_ORDER),
     ],
   }),
   rule({
@@ -540,9 +564,10 @@ const assets: readonly TaxRule[] = [
     nameJa: "備忘価額",
     value: 1,
     unit: "yen",
+    forms: BOTH,
     dateOf: "event",
     validFrom: "2007-04-01",
-    sources: [answer("5410", "hojin")],
+    sources: [answer("5410", "hojin"), answer("2100", "shotoku")],
   }),
 ];
 
@@ -1097,8 +1122,92 @@ const localTax: readonly TaxRule[] = [
     unit: "yen",
     forms: BOTH,
     dateOf: "calendar_year",
-    note: "Under this amount. The return is still due.",
+    validUntil: "2026-12-31",
+    note: "Under this amount. The return is still due. The date is 1 January of the year of the tax (賦課期日, 地方税法 第359条).",
     sources: [law("地方税法 第351条", LOCAL_TAX_ACT)],
+  }),
+  rule({
+    key: "local.depreciable_assets.exempt_base_limit",
+    nameEn:
+      "Tax base of depreciable assets under which no fixed asset tax is due",
+    nameJa: "固定資産税の免税点（償却資産 180万円未満）",
+    value: 1_800_000,
+    unit: "yen",
+    forms: BOTH,
+    dateOf: "calendar_year",
+    validFrom: "2027-01-01",
+    note: "Under this amount; the 2026 reform raised it from the tax of 令和9年度, whose date is 1 January 2027. The return is still due.",
+    sources: [
+      {
+        ...law(
+          "地方税法 第351条（令和8年法律第2号 附則第14条第2項）",
+          LOCAL_TAX_ACT,
+        ),
+        readOn: ASSET_RETURN_READ_ON,
+      },
+      TOKYO_ASSET_GUIDE,
+    ],
+  }),
+  rule({
+    key: "local.depreciable_assets.rate",
+    nameEn: "Fixed asset tax rate on depreciable assets",
+    nameJa: "固定資産税の税率（100分の1.4）",
+    value: 1.4,
+    unit: "percent",
+    forms: BOTH,
+    dateOf: "calendar_year",
+    note: "The standard rate of the law; the 23 wards of Tokyo use it. The tax base drops the yen under 1,000 and the tax the yen under 100.",
+    sources: [
+      {
+        ...law("地方税法 第350条第1項", LOCAL_TAX_ACT),
+        readOn: ASSET_RETURN_READ_ON,
+      },
+      TOKYO_ASSET_GUIDE,
+    ],
+  }),
+  rule({
+    key: "local.depreciable_assets.value_floor_percent",
+    nameEn: "Lowest value of a depreciable asset, as a part of its cost",
+    nameJa: "償却資産の評価額の最低限度（取得価額の100分の5）",
+    value: 5,
+    unit: "percent",
+    forms: BOTH,
+    dateOf: "calendar_year",
+    note: "The evaluation of the city (固定資産評価基準, 地方税法 第388条): a value under this part of the cost is this part of the cost.",
+    sources: [TOKYO_ASSET_GUIDE],
+  }),
+  rule({
+    key: "local_tax.base_rounding_unit",
+    nameEn: "Unit under which a tax base of a local tax is dropped",
+    nameJa: "地方税の課税標準額の端数計算（千円未満切捨て）",
+    value: 1000,
+    unit: "yen",
+    forms: BOTH,
+    dateOf: "event",
+    // The business tax of a sole proprietor reads it from the return of 2020.
+    validFrom: "2020-01-01",
+    sources: [
+      {
+        ...law("地方税法 第20条の4の2第1項", LOCAL_TAX_ACT),
+        readOn: ASSET_RETURN_READ_ON,
+      },
+    ],
+  }),
+  rule({
+    key: "local_tax.amount_rounding_unit",
+    nameEn: "Unit under which the amount of a local tax is dropped",
+    nameJa: "地方税の確定金額の端数計算（百円未満切捨て）",
+    value: 100,
+    unit: "yen",
+    forms: BOTH,
+    dateOf: "event",
+    validFrom: "2020-01-01",
+    sources: [
+      {
+        ...law("地方税法 第20条の4の2第3項", LOCAL_TAX_ACT),
+        readOn: ASSET_RETURN_READ_ON,
+      },
+    ],
   }),
   rule({
     key: "local.sole_business_tax.rate",
@@ -1108,6 +1217,7 @@ const localTax: readonly TaxRule[] = [
     unit: "percent",
     forms: SOLE,
     dateOf: "calendar_year",
+    validFrom: "2020-01-01",
     sources: [
       law("地方税法 第72条の49の17第1項第1号", LOCAL_TAX_ACT),
       TOKYO_SOLE_PAGE,
@@ -1122,6 +1232,7 @@ const localTax: readonly TaxRule[] = [
     unit: "yen",
     forms: SOLE,
     dateOf: "calendar_year",
+    validFrom: "2020-01-01",
     note: "For a year under 12 months: the amount × months / 12.",
     sources: [law("地方税法 第72条の49の14", LOCAL_TAX_ACT)],
   }),
@@ -1136,6 +1247,7 @@ const incomeTax: readonly TaxRule[] = [
     unit: "month_day",
     forms: SOLE,
     dateOf: "calendar_year",
+    validFrom: "2020-01-01",
     note: "Of the next year.",
     sources: [answer("2020", "shotoku")],
   }),
@@ -1159,7 +1271,7 @@ const incomeTax: readonly TaxRule[] = [
     unit: "yen",
     forms: SOLE,
     dateOf: "calendar_year",
-    validFrom: "2026-01-01",
+    validFrom: "2020-01-01",
     validUntil: "2026-12-31",
     sources: [answer("2072", "shotoku")],
   }),
@@ -1184,8 +1296,8 @@ const incomeTax: readonly TaxRule[] = [
     unit: "yen",
     forms: SOLE,
     dateOf: "calendar_year",
-    validFrom: "2026-01-01",
-    note: "The return goes through e-Tax with the balance sheet and the profit and loss statement, by the due date.",
+    validFrom: "2020-01-01",
+    note: "Since the return of 2020. The return goes through e-Tax with the balance sheet and the profit and loss statement, by the due date.",
     sources: [answer("2072", "shotoku"), BLUE_DEDUCTION_CHART],
   }),
   rule({

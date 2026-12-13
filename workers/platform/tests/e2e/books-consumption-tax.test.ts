@@ -15,14 +15,12 @@
 import { expect, it } from "vitest";
 import { parseBooksTaxDatesView } from "@kiji-kinetics/area-books-contract/ui/tax-dates";
 import {
-  parseBooksReturnView,
   parseBooksYearFactsView,
-  type BooksReturnView,
   type BooksYearFacts,
 } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 
 import { writeArtifact } from "./bake-support";
-import { books } from "./books-support";
+import { books, readReturn, returnBoxes } from "./books-support";
 import {
   installMemoryFixture,
   joinMember,
@@ -89,29 +87,6 @@ async function shop(taxMethod: "standard" | "simplified" | "exempt") {
     expect(posted.status, JSON.stringify(posted.body)).toBe(200);
   };
   return { fixture, admin, post };
-}
-
-async function consumptionReturn(
-  fixture: MemoryFixture,
-  person: Member,
-): Promise<BooksReturnView> {
-  const read = await books(
-    fixture,
-    person,
-    "GET",
-    `/years/${YEAR}/returns/consumption`,
-  );
-  expect(read.status, JSON.stringify(read.body)).toBe(200);
-  const parsed = parseBooksReturnView(read.body);
-  if (!parsed.ok) throw new Error(JSON.stringify(read.body));
-  return parsed.value;
-}
-
-/** The amount of each box of one form, by its number. */
-function boxes(view: BooksReturnView, code: string) {
-  const form = view.forms.find((each) => each.code === code);
-  if (form === undefined) throw new Error(`No form ${code}`);
-  return Object.fromEntries(form.boxes.map((each) => [each.box, each.amount]));
 }
 
 async function saveFacts(
@@ -280,15 +255,17 @@ it(
     );
     expect(again.updatedAt).toBe(facts.updatedAt);
 
-    const generalReturn = await consumptionReturn(
+    const generalReturn = await readReturn(
       general.fixture,
       general.admin,
+      YEAR,
+      "consumption",
     );
     expect(generalReturn).toMatchObject({
       state: "ready",
       dueDate: "2027-05-31",
     });
-    const one = boxes(generalReturn, "consumption_schedule_1_3");
+    const one = returnBoxes(generalReturn, "consumption_schedule_1_3");
     expect(one).toMatchObject({
       "①-1A": 188_775_925,
       "①-1B": 123_090_909,
@@ -309,7 +286,7 @@ it(
       "⑨C": 8_501_100,
       "⑬C": 2_397_700,
     });
-    const two = boxes(generalReturn, "consumption_schedule_2_3");
+    const two = returnBoxes(generalReturn, "consumption_schedule_2_3");
     expect(two).toMatchObject({
       "①A": 184_589_703,
       "①B": 119_090_905,
@@ -331,7 +308,7 @@ it(
         .find((each) => each.code === "consumption_schedule_2_3")
         ?.boxes.find((each) => each.box === "⑧C")?.text,
     ).toBe("97%");
-    expect(boxes(generalReturn, "consumption_1")).toMatchObject({
+    expect(returnBoxes(generalReturn, "consumption_1")).toMatchObject({
       "①": 311_865_000,
       "②": 21_380_580,
       "④": 12_219_025,
@@ -442,37 +419,46 @@ it(
         { subAccountCode: "online", businessClass: 4 },
       ],
     });
-    const simpleReturn = await consumptionReturn(simple.fixture, simple.admin);
+    const simpleReturn = await readReturn(
+      simple.fixture,
+      simple.admin,
+      YEAR,
+      "consumption",
+    );
     expect(simpleReturn.state).toBe("ready");
-    expect(boxes(simpleReturn, "consumption_schedule_4_3")).toMatchObject({
-      "①A": 17_770_000,
-      "①B": 10_469_000,
-      "②C": 1_925_430,
-      "④A": 829_300,
-      "④B": 610_380,
-      "④C": 1_439_680,
-      "⑤C": 125_829,
-      "⑥C": 39_709,
-      "⑦C": 1_605_218,
-      "⑨C": 320_200,
-      "⑬C": 90_300,
-    });
-    expect(boxes(simpleReturn, "consumption_schedule_5_3")).toMatchObject({
-      "④A": 1_036_626,
-      "④B": 762_975,
-      "⑥C": 26_394_781,
-      "⑧C": 23_209_327,
-      "⑩C": 3_185_454,
-      "⑬C": 1_799_631,
-      "⑮C": 1_551_165,
-      "⑰C": 248_466,
-      // The rule of each kind, the 75% rule of one kind, and of two kinds.
-      "⑳C": 1_389_985,
-      "㉑C": 1_439_680,
-      "㉘C": 1_389_985,
-      "㊲C": 1_439_680,
-    });
-    expect(boxes(simpleReturn, "consumption_1")).toMatchObject({
+    expect(returnBoxes(simpleReturn, "consumption_schedule_4_3")).toMatchObject(
+      {
+        "①A": 17_770_000,
+        "①B": 10_469_000,
+        "②C": 1_925_430,
+        "④A": 829_300,
+        "④B": 610_380,
+        "④C": 1_439_680,
+        "⑤C": 125_829,
+        "⑥C": 39_709,
+        "⑦C": 1_605_218,
+        "⑨C": 320_200,
+        "⑬C": 90_300,
+      },
+    );
+    expect(returnBoxes(simpleReturn, "consumption_schedule_5_3")).toMatchObject(
+      {
+        "④A": 1_036_626,
+        "④B": 762_975,
+        "⑥C": 26_394_781,
+        "⑧C": 23_209_327,
+        "⑩C": 3_185_454,
+        "⑬C": 1_799_631,
+        "⑮C": 1_551_165,
+        "⑰C": 248_466,
+        // The rule of each kind, the 75% rule of one kind, and of two kinds.
+        "⑳C": 1_389_985,
+        "㉑C": 1_439_680,
+        "㉘C": 1_389_985,
+        "㊲C": 1_439_680,
+      },
+    );
+    expect(returnBoxes(simpleReturn, "consumption_1")).toMatchObject({
       "①": 28_239_000,
       "②": 1_925_430,
       "④": 1_439_680,
@@ -491,9 +477,14 @@ it(
       sale("sales_8_reduced"),
       3_000_000,
     );
-    expect(await consumptionReturn(exempt.fixture, exempt.admin)).toMatchObject(
-      { state: "not_needed", reason: "exempt", forms: [], totals: [] },
-    );
+    expect(
+      await readReturn(exempt.fixture, exempt.admin, YEAR, "consumption"),
+    ).toMatchObject({
+      state: "not_needed",
+      reason: "exempt",
+      forms: [],
+      totals: [],
+    });
 
     // The list of dates gives the choice of the method with its yen effect
     // in the books of this year; an exempt shop has no number.

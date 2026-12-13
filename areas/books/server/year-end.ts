@@ -30,7 +30,7 @@ import {
   type BooksResult,
   type BooksScope,
 } from "./ledger-scope";
-import { setUpState } from "./receipts";
+import { bindBooks, bindBooksYear } from "./year-books";
 import { readConsumptionMethodEffect } from "./returns";
 import { yearCheckItems } from "./year-checks";
 
@@ -51,11 +51,9 @@ export async function readBooksDates(
   scope: BooksScope,
   now: number,
 ): Promise<BooksResult<BooksTaxDatesView>> {
-  const bound = await boundLedger(scope);
+  const bound = await bindBooks(scope);
   if (!bound.ok) return bound;
-  const state = await setUpState(bound.value.ledger, bound.value.booksId);
-  if (!state.ok) return state;
-  const { books, timeZone } = state.value;
+  const { books, timeZone } = bound.value.state;
   const today = ledgerLocalDate(new Date(now).toISOString(), timeZone);
   const current = ledgerBusinessYear(books, today.slice(0, 7));
   // The choice of the method for the next period, in the yen of this year.
@@ -86,38 +84,30 @@ export async function readBooksYear(
   scope: BooksScope,
   year: string,
 ): Promise<BooksResult<BooksYearView>> {
-  const bound = await boundLedger(scope);
+  const bound = await bindBooksYear(scope, year);
   if (!bound.ok) return bound;
-  const { ledger, booksId } = bound.value;
-  const state = await setUpState(ledger, booksId);
-  if (!state.ok) return state;
-  const [read, statements, writeOff] = await Promise.all([
-    ledger.readYear(booksId, year),
+  const { ledger, booksId, state, year: read } = bound.value;
+  const [statements, writeOff] = await Promise.all([
     ledger.readStatements(booksId, year),
     ledger.readDepreciation(booksId, year),
   ]);
-  if (!read.ok) return { ok: false, error: failure(read) };
   if (!statements.ok) return { ok: false, error: failure(statements) };
   if (!writeOff.ok) return { ok: false, error: failure(writeOff) };
   // A closed year keeps its proof; its checks do not run again.
   const checks =
-    read.value.state === "closed"
+    read.state === "closed"
       ? { ok: true as const, value: [] }
       : await yearCheckItems({
           ledger,
           booksId,
-          state: state.value,
-          year: read.value,
+          state,
+          year: read,
           writeOff: writeOff.value,
         });
   if (!checks.ok) return checks;
   return {
     ok: true,
-    value: {
-      year: read.value,
-      statements: statements.value,
-      checks: checks.value,
-    },
+    value: { year: read, statements: statements.value, checks: checks.value },
   };
 }
 

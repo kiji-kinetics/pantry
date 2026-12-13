@@ -174,6 +174,35 @@ it(
     );
     expect(expenseRule?.sources.join(" ")).toContain("https://");
 
+    // The agent reads the corporate return of the year as the Returns sheet
+    // shows it: the boxes that are not 0, each with its number on the form.
+    const returns = installScriptedModel({
+      READRETURN: {
+        tool: "books_year_read",
+        args: { view: "return_corporate", year },
+        ask: ["books.ledger.read"],
+      },
+    });
+    await scriptedChat(fixture, admin, "READRETURN");
+    const agentReturn = toolValue(
+      lastScriptedOutput(returns, "READRETURN"),
+    ) as {
+      kind: string;
+      state: string;
+      forms: { code: string; boxes: { box: string; amount?: number }[] }[];
+    };
+    expect(agentReturn).toMatchObject({
+      year,
+      kind: "corporate_tax",
+      state: "ready",
+    });
+    expect(agentReturn.forms.map((each) => each.code)).toContain("corporate_1");
+    expect(
+      agentReturn.forms
+        .flatMap((each) => each.boxes)
+        .some((box) => box.amount === 0),
+    ).toBe(false);
+
     // 2. Three equal years are for an asset under ¥200,000: the agent's
     //    first proposal is refused with the rules that the law allows for
     //    this computer and the write-off of the first year of each (a year

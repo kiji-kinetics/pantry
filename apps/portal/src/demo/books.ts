@@ -24,6 +24,7 @@ import type {
 } from "@kiji-kinetics/area-books-contract/ui/month-close";
 
 import { NOT_SAVED, isRead, type DemoAnswer, type DemoArea } from "./answers";
+import { demoReturn, demoYearFacts } from "./books-returns";
 import {
   demoAssetPurchases,
   demoAssets,
@@ -44,7 +45,8 @@ import { DEMO_PERSON } from "./shop";
  * its bill in the Documents sheet. Two rows wait in the month of today: a
  * receipt photo and a bill, each with its picture. The shop bought its
  * machines in these months: the Assets sheet and the Year sheet are in
- * `books-year.ts`. A change is refused, as each change of the demo is.
+ * `books-year.ts`, and the tax returns of the year in `books-returns.ts`. A
+ * change is refused, as each change of the demo is.
  */
 
 /** The words that the demo person and the demo's papers wrote. */
@@ -748,7 +750,8 @@ function demoBooks(now: number, openingEntryId: string): SetUpBooks["books"] {
 type SetUpBooks = Extract<BooksView, { state: "set_up" }>;
 
 const MONTH = /^\/books\/months\/([0-9]{4}-[0-9]{2})$/u;
-const YEAR = /^\/books\/years\/([0-9]{4}-[0-9]{2})(\/assets)?$/u;
+const YEAR =
+  /^\/books\/years\/([0-9]{4}-[0-9]{2})(?:\/(assets|facts)|\/returns\/(consumption|corporate|local|assets))?$/u;
 const CLOSE = /^\/books\/months\/([0-9]{4}-[0-9]{2})\/close$/u;
 const DOCUMENT = /^\/books\/documents\/(doc_[0-9a-f]{32})(\/file)?$/u;
 const LEDGER =
@@ -789,6 +792,7 @@ export const booksArea: DemoArea = (request) => {
   const yearEnd: DemoYearBooks = {
     books,
     accounts: ACCOUNTS,
+    taxCategories: TAX_CATEGORIES,
     entries,
     balances: (each) => trialBalance(entries, each).rows,
     firstOpenMonth: monthOf(now, 1),
@@ -797,12 +801,23 @@ export const booksArea: DemoArea = (request) => {
   };
   if (request.path === "/books/dates") return answer(demoTaxDates(yearEnd));
   const year = YEAR.exec(request.path);
-  if (year !== null)
+  if (year !== null) {
+    const [, id = "", part, taxReturn] = year;
+    if (
+      taxReturn === "consumption" ||
+      taxReturn === "corporate" ||
+      taxReturn === "local" ||
+      taxReturn === "assets"
+    )
+      return answer(demoReturn(yearEnd, id, taxReturn));
     return answer(
-      year[2] === undefined
-        ? demoYear(yearEnd, year[1]!)
-        : demoAssets(yearEnd, year[1]!),
+      part === "assets"
+        ? demoAssets(yearEnd, id)
+        : part === "facts"
+          ? demoYearFacts(id)
+          : demoYear(yearEnd, id),
     );
+  }
   const month = MONTH.exec(request.path);
   if (month !== null)
     return answer({

@@ -76,7 +76,18 @@ export type BooksYearReadRequest =
   | Readonly<{ view: "years" }>
   | Readonly<{ view: "year"; year: string }>
   | Readonly<{ view: "assets"; year: string }>
-  | Readonly<{ view: "dates" }>;
+  | Readonly<{ view: "dates" }>
+  | Readonly<{ view: BooksReturnReadView; year: string }>;
+
+/** The returns that the agent reads, as the Returns sheet shows them. */
+export const BOOKS_RETURN_READ_VIEWS = [
+  "return_consumption",
+  "return_corporate",
+  "return_local",
+  "return_income",
+  "return_assets",
+] as const;
+export type BooksReturnReadView = (typeof BOOKS_RETURN_READ_VIEWS)[number];
 
 /** A new fixed asset that the agent proposes, as the Assets sheet sends it. */
 export type BooksAssetProposeRequest = BooksAssetRequest;

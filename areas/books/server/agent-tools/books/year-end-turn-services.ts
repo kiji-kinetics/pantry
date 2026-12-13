@@ -15,6 +15,7 @@ import {
   type BooksAssetsView,
 } from "@kiji-kinetics/area-books-contract/ui/assets";
 import { JP_ASSET_CLASSES } from "@kiji-kinetics/area-books-contract/ui/tax-depreciation-jp";
+import type { BooksReturnView } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 import { taxRuleOn } from "@kiji-kinetics/area-books-contract/ui/tax-rules";
 import { JP_TAX_RULES_2026 } from "@kiji-kinetics/area-books-contract/ui/tax-rules-jp-2026";
 import {
@@ -30,13 +31,18 @@ import {
   type LedgerYearRead,
 } from "@kiji-kinetics/ledger-contracts";
 
+import { readAssetReturn } from "../../asset-returns";
 import { readBooksAssets } from "../../assets";
-import type { BooksResult } from "../../ledger-scope";
+import { readCompanyReturn } from "../../company-returns";
+import type { BooksResult, BooksScope } from "../../ledger-scope";
+import { readConsumptionReturn } from "../../returns";
+import { readSoleReturn } from "../../sole-returns";
 import { readBooksDates, readBooksYear, readBooksYears } from "../../year-end";
 import {
   BooksRequestError,
   type BooksAssetProposeRequest,
   type BooksToolServices,
+  type BooksReturnReadView,
   type BooksYearCloseProposeRequest,
   type BooksYearReadRequest,
 } from "./services";
@@ -107,6 +113,17 @@ function readYearForEmbeddedHarness(
               request.year,
             ),
           );
+        case "return_consumption":
+        case "return_corporate":
+        case "return_local":
+        case "return_income":
+        case "return_assets":
+          return returnText(
+            yearValueOf(
+              await readReturnOf(scope, request.view, request.year),
+              request.year,
+            ),
+          );
         case "dates": {
           const view = valueOf(await readBooksDates(scope, Date.now()));
           return {
@@ -126,6 +143,57 @@ function readYearForEmbeddedHarness(
     },
     "Nothing was read",
   );
+}
+
+/** One return by the view of the tool. */
+function readReturnOf(
+  scope: BooksScope,
+  view: BooksReturnReadView,
+  year: string,
+): Promise<BooksResult<BooksReturnView>> {
+  switch (view) {
+    case "return_consumption":
+      return readConsumptionReturn(scope, year);
+    case "return_corporate":
+      return readCompanyReturn(scope, year, "corporate");
+    case "return_local":
+      return readCompanyReturn(scope, year, "local");
+    case "return_income":
+      return readSoleReturn(scope, year);
+    case "return_assets":
+      return readAssetReturn(scope, year);
+  }
+}
+
+/** A return for the agent: each box that is not 0, with no inputs. */
+function returnText(view: BooksReturnView) {
+  return {
+    year: view.year,
+    kind: view.kind,
+    state: view.state,
+    reason: view.reason,
+    totals: view.totals,
+    dueDate: view.dueDate,
+    forms: view.forms.map((form) => ({
+      code: form.code,
+      form: `${form.numberJa} ${form.nameJa}`,
+      boxes: form.boxes
+        .filter(
+          (box) =>
+            (box.amount !== null && box.amount !== 0) ||
+            (box.text ?? "") !== "",
+        )
+        .map((box) => ({
+          box: box.box,
+          nameJa: box.nameJa,
+          ...(box.amount === null
+            ? { text: box.text }
+            : { amount: box.amount }),
+          ...(box.formula === "" ? {} : { formula: box.formula }),
+          ...(box.ruleKey === null ? {} : { ruleKey: box.ruleKey }),
+        })),
+    })),
+  };
 }
 
 /** A business year with what keeps it open. */
@@ -173,6 +241,8 @@ function yearText(view: BooksYearView) {
       view.checks.map((item) => item.ruleKey),
       ledgerLastDay(view.year.lastMonth),
     ),
+    files:
+      "For a company, the e-Tax CSV files of this year (the statements, HOT010, and the account details) download on the Books page, and the person loads them into e-Taxソフト; you send no file.",
   };
 }
 

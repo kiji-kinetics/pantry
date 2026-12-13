@@ -23,20 +23,11 @@
 //   the special business tax 576,000 × 37% = 213,120, so 213,100.
 import { expect, it } from "vitest";
 import { parseBooksMonthCloseResult } from "@kiji-kinetics/area-books-contract/ui/month-close";
-import {
-  parseBooksReturnView,
-  type BooksReturnView,
-} from "@kiji-kinetics/area-books-contract/ui/tax-return";
 import { parseBooksYearView } from "@kiji-kinetics/area-books-contract/ui/year-end";
 
 import { writeArtifact } from "./bake-support";
-import { books } from "./books-support";
-import {
-  installMemoryFixture,
-  joinMember,
-  type Member,
-  type MemoryFixture,
-} from "./memory-support";
+import { books, readReturn, returnBoxes } from "./books-support";
+import { installMemoryFixture, joinMember } from "./memory-support";
 
 const YEAR_ONE = "2025-07";
 const YEAR_TWO = "2026-07";
@@ -95,9 +86,9 @@ it(
     for (const month of ["2026-04", "2026-05", "2026-06"])
       await entry(`${month}-25`, "役員報酬", "officer_pay", BANK, 300_000);
 
-    const before = await returnOf(fixture, admin, YEAR_ONE, "corporate");
+    const before = await readReturn(fixture, admin, YEAR_ONE, "corporate");
     expect(before.state).toBe("ready");
-    expect(boxes(before, "corporate_4")).toMatchObject({
+    expect(returnBoxes(before, "corporate_4")).toMatchObject({
       "1①": -300_000,
       "4①": 0,
       "52①": -300_000,
@@ -120,9 +111,9 @@ it(
       ).toBe("closed");
     }
     // The close of June posted the provision of 17,500.
-    const yearOne = await returnOf(fixture, admin, YEAR_ONE, "corporate");
+    const yearOne = await readReturn(fixture, admin, YEAR_ONE, "corporate");
     expect(yearOne.dueDate).toBe("2026-08-31");
-    expect(boxes(yearOne, "corporate_4")).toMatchObject({
+    expect(returnBoxes(yearOne, "corporate_4")).toMatchObject({
       "1①": -317_500,
       "4①": 17_500,
       "11①": 17_500,
@@ -130,7 +121,7 @@ it(
       "44①": 0,
       "52①": -300_000,
     });
-    expect(boxes(yearOne, "corporate_1")).toMatchObject({
+    expect(returnBoxes(yearOne, "corporate_1")).toMatchObject({
       "1": -300_000,
       "2": 0,
       "15": 0,
@@ -138,19 +129,19 @@ it(
       "40": 0,
       "59": 0,
     });
-    expect(boxes(yearOne, "corporate_7_1")).toMatchObject({
+    expect(returnBoxes(yearOne, "corporate_7_1")).toMatchObject({
       "当期分-欠損金額": 300_000,
       "5-合計": 300_000,
     });
-    expect(boxes(yearOne, "corporate_5_1")).toMatchObject({
+    expect(returnBoxes(yearOne, "corporate_5_1")).toMatchObject({
       "25④": -317_500,
       "26④": 17_500,
       "29④": -17_500,
       "31④": -317_500,
       "32④": 10_000_000,
     });
-    const localOne = await returnOf(fixture, admin, YEAR_ONE, "local");
-    expect(boxes(localOne, "local_tokyo_6")).toMatchObject({
+    const localOne = await readReturn(fixture, admin, YEAR_ONE, "local");
+    expect(returnBoxes(localOne, "local_tokyo_6")).toMatchObject({
       "㊵": 0,
       "⑬": 0,
       "⑱": 17_500,
@@ -196,16 +187,16 @@ it(
       await entry(`${month}-25`, "役員報酬", "officer_pay", BANK, 500_000);
     await entry("2026-11-25", "役員報酬", "officer_pay", BANK, 700_000);
 
-    const yearTwo = await returnOf(fixture, admin, YEAR_TWO, "corporate");
+    const yearTwo = await readReturn(fixture, admin, YEAR_TWO, "corporate");
     expect(yearTwo.state).toBe("ready");
     expect(yearTwo.dueDate).toBe("2027-08-31");
-    expect(boxes(yearTwo, "corporate_15")).toMatchObject({
+    expect(returnBoxes(yearTwo, "corporate_15")).toMatchObject({
       "1": 8_500_000,
       "3": 8_000_000,
       "4": 8_000_000,
       "5": 500_000,
     });
-    expect(boxes(yearTwo, "corporate_4")).toMatchObject({
+    expect(returnBoxes(yearTwo, "corporate_4")).toMatchObject({
       "1①": 10_800_000,
       "7①": 200_000,
       "8①": 500_000,
@@ -213,14 +204,14 @@ it(
       "44①": -300_000,
       "52①": 11_200_000,
     });
-    expect(boxes(yearTwo, "corporate_7_1")).toMatchObject({
+    expect(returnBoxes(yearTwo, "corporate_7_1")).toMatchObject({
       "1": 11_500_000,
       "3-1": 300_000,
       "4-1": 300_000,
       "5-1": 0,
       "5-合計": 0,
     });
-    expect(boxes(yearTwo, "corporate_1")).toMatchObject({
+    expect(returnBoxes(yearTwo, "corporate_1")).toMatchObject({
       "1": 11_200_000,
       "74": 8_000_000,
       "76": 3_200_000,
@@ -239,7 +230,7 @@ it(
       "67": 0,
       "59": 0,
     });
-    expect(boxes(yearTwo, "corporate_5_2")).toMatchObject({
+    expect(returnBoxes(yearTwo, "corporate_5_2")).toMatchObject({
       "6①": 17_500,
       "6③": 17_500,
       "34": 17_500,
@@ -250,11 +241,11 @@ it(
       ),
     ).toEqual({ corporate: 1_942_400, local_corporate: 200_000, defence: 0 });
     // The reduced rate is on the list of applied special measures.
-    expect(boxes(yearTwo, "corporate_special_measures")).toEqual({
+    expect(returnBoxes(yearTwo, "corporate_special_measures")).toEqual({
       第42条の3の2第1項第1号: 8_000_000,
     });
-    const localTwo = await returnOf(fixture, admin, YEAR_TWO, "local");
-    expect(boxes(localTwo, "local_tokyo_6")).toMatchObject({
+    const localTwo = await readReturn(fixture, admin, YEAR_TWO, "local");
+    expect(returnBoxes(localTwo, "local_tokyo_6")).toMatchObject({
       "①": 1_942_400,
       "⑤": 1_942_000,
       "⑦": 135_940,
@@ -288,32 +279,3 @@ it(
     });
   },
 );
-
-async function returnOf(
-  fixture: MemoryFixture,
-  person: Member,
-  year: string,
-  kind: "corporate" | "local",
-): Promise<BooksReturnView> {
-  const read = await books(
-    fixture,
-    person,
-    "GET",
-    `/years/${year}/returns/${kind}`,
-  );
-  expect(read.status, JSON.stringify(read.body)).toBe(200);
-  const parsed = parseBooksReturnView(read.body);
-  if (!parsed.ok) throw new Error(JSON.stringify(read.body));
-  return parsed.value;
-}
-
-/** The amount of each box of one form, by its number. */
-function boxes(view: BooksReturnView, code: string) {
-  const form = view.forms.find((each) => each.code === code);
-  if (form === undefined) throw new Error(`No form ${code}`);
-  return Object.fromEntries(
-    form.boxes
-      .filter((each) => each.amount !== null)
-      .map((each) => [each.box, each.amount]),
-  );
-}

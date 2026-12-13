@@ -854,17 +854,17 @@
   font-size: 13px;
 }
 
-/* A statement shows whole, with no scroll of its own, in rows that are
-   denser than the rows of the journal. */
-.books-year .crm-scroll {
+/* A statement or a form of a return shows whole, with no scroll of its own,
+   in rows that are denser than the rows of the journal. */
+:is(.books-year, .books-returns) .crm-scroll {
   max-block-size: none;
 }
 
-.books-year .sheet-grid tbody td {
+:is(.books-year, .books-returns) .sheet-grid tbody td {
   block-size: 36px;
 }
 
-.books-year .sheet-grid .sheet-cell {
+:is(.books-year, .books-returns) .sheet-grid .sheet-cell {
   min-height: 35px;
 }
 
@@ -882,13 +882,15 @@
   color: var(--pantry-ink-muted);
 }
 
-.books-rule a {
+.books-rule a,
+.books-return-link {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.books-rule a:hover {
+.books-rule a:hover,
+.books-return-link:hover {
   color: var(--pantry-ink-strong);
 }
 
@@ -949,4 +951,230 @@
 
 .books-date-row:last-child {
   border-block-end: 0;
+}
+
+/* The Returns sheet (Plan 113 phases 4 to 7): the business year and the
+   choice of the return, then its totals, each form as a grid of its boxes,
+   the facts of the year and the tax entries. Flat: one column, no panel. */
+.books-returns {
+  max-inline-size: 1120px;
+  gap: 18px;
+  margin-block-start: 8px;
+}
+
+.books-returns .books-muted {
+  font-size: 13px;
+}
+
+/* The facts and the tax entries are as wide as the forms above them. */
+.books-returns .books-asset-form {
+  max-inline-size: none;
+}
+
+.books-returns-head {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.books-return-stop {
+  max-inline-size: 70ch;
+  margin: 0;
+  color: var(--pantry-ink-strong);
+}
+
+/* The taxes of a return and its due date: a name, an amount, and whether
+   the shop pays it or gets it back. */
+.books-return-totals {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) max-content max-content;
+  gap: 6px 20px;
+  margin: 0;
+  color: var(--pantry-ink-strong);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.books-return-totals dd {
+  margin: 0;
+  text-align: end;
+}
+
+.books-return-totals dd.books-muted {
+  text-align: start;
+}
+
+/* The head of a form: its number and its name, the link to the form of the
+   tax office, and Print. */
+.books-return-form-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+}
+
+.books-return-form-name {
+  display: grid;
+  flex: 1 1 320px;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.books-return-link {
+  color: var(--pantry-ink-muted);
+  font-size: 13px;
+}
+
+/* A box of a form: its name and its formula wrap, and each cell starts at
+   the top of its row. */
+.books-returns .sheet-grid tbody td {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.books-returns .sheet-grid .sheet-cell {
+  align-items: flex-start;
+  padding-block: 8px;
+  line-height: 1.45;
+}
+
+/* The formula of a box, then the amounts that it comes from and the sources
+   of its rule. */
+.books-box-lines {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.books-box-input {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  color: var(--sheet-ink-muted);
+  font-size: 12px;
+}
+
+.books-box-lines .books-rule {
+  font-size: 12px;
+}
+
+/* The facts of a year: each field in a column of one width, with its label
+   above it. */
+.books-fact-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+}
+
+.books-fact-fields .books-amount-input {
+  inline-size: 160px;
+}
+
+/* The name of a business class needs the room of two columns, where the
+   window has two. */
+@media (min-width: 720px) {
+  .books-fact-class {
+    grid-column: span 2;
+  }
+}
+
+/* One form as a plain sheet: only the print shows it, alone. Nothing else
+   of the page prints, and each box around the sheet lets it run over the
+   pages: the Portal frame has a fixed height and scrolls, which would cut
+   a long form at one page. */
+.books-return-print {
+  display: none;
+}
+
+@media print {
+  body:has(.books-return-print)
+    :not(
+      :has(.books-return-print),
+      .books-return-print,
+      .books-return-print *
+    ) {
+    display: none !important;
+  }
+
+  :is(html, body, body *):has(.books-return-print) {
+    display: block !important;
+    position: static !important;
+    inline-size: auto !important;
+    max-inline-size: none !important;
+    block-size: auto !important;
+    min-block-size: 0 !important;
+    max-block-size: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+  }
+
+  .books-return-print {
+    display: block;
+    color: black;
+    font-size: 10.5pt;
+  }
+
+  .books-return-print h2 {
+    margin: 0 0 4pt;
+    font-size: 13pt;
+    font-weight: 600;
+  }
+
+  .books-return-print p {
+    margin: 0 0 10pt;
+  }
+
+  .books-return-print table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .books-return-print :is(th, td) {
+    padding: 3pt 6pt;
+    border-block-end: 0.5pt solid currentColor;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  .books-return-print :is(th, td):last-child {
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .books-return-print tr {
+    break-inside: avoid;
+  }
+}
+
+/* The e-Tax files of the Returns sheet: one row for each file. */
+.books-file-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.books-file-list li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 16px;
+  padding: 8px 0;
+  border-block-start: 1px solid var(--border);
+}
+
+.books-file-list li > :not(a) {
+  grid-column: 1;
+}
+
+.books-file-list li > a {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+}
+
+.books-file-typed {
+  margin: 0;
+  padding-left: 20px;
 }

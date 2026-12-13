@@ -146,9 +146,21 @@ const booksYearFactsSchema = StrictObject({
     /** The part of the entertainment costs of the year that is dining with guests. */
     entertainmentDining: yen,
   }),
+  sole: StrictObject({
+    /**
+     * How the income return of a sole proprietor goes in. e-Tax through
+     * the free page of the tax office gives the larger blue deduction; the
+     * approved digital books give more from 2027, after their notice.
+     */
+    route: literalUnion([
+      "e_filing",
+      "e_filing_digital_books",
+      "paper",
+    ] as const),
+  }),
 });
 export type BooksYearFacts = Static<typeof booksYearFactsSchema>;
-export const parseBooksYearFacts = recordParser(
+const parseBooksYearFacts = recordParser(
   booksYearFactsSchema,
   "books.year_facts",
 );
@@ -173,28 +185,50 @@ export const BOOKS_YEAR_FACTS_DEFAULT: BooksYearFacts = {
     withheldIncomeTax: 0,
     entertainmentDining: 0,
   },
+  sole: { route: "e_filing" },
 };
+
+const FACT_SECTIONS = Object.keys(
+  BOOKS_YEAR_FACTS_DEFAULT,
+) as readonly (keyof BooksYearFacts)[];
+
+/**
+ * The facts of a year: each section of `base`, with each fact of the same
+ * section of `sent` in its place. Null when a sent value does not fit.
+ */
+export function mergeBooksYearFacts(
+  base: BooksYearFacts,
+  sent: unknown,
+): BooksYearFacts | null {
+  const record =
+    typeof sent === "object" && sent !== null
+      ? (sent as Record<string, unknown>)
+      : {};
+  const parsed = parseBooksYearFacts(
+    Object.fromEntries(
+      FACT_SECTIONS.map((name) => [
+        name,
+        {
+          ...base[name],
+          ...(typeof record[name] === "object" && record[name] !== null
+            ? record[name]
+            : {}),
+        },
+      ]),
+    ),
+  );
+  return parsed.ok ? parsed.value : null;
+}
 
 /**
  * Stored facts with the default of each fact that they lack: facts that
  * were stored before a fact came into the schema still read.
  */
 export function booksYearFactsOf(stored: unknown): BooksYearFacts {
-  const record =
-    typeof stored === "object" && stored !== null
-      ? (stored as Record<string, unknown>)
-      : {};
-  const section = (name: keyof BooksYearFacts) => ({
-    ...BOOKS_YEAR_FACTS_DEFAULT[name],
-    ...(typeof record[name] === "object" && record[name] !== null
-      ? record[name]
-      : {}),
-  });
-  const parsed = parseBooksYearFacts({
-    consumption: section("consumption"),
-    corporate: section("corporate"),
-  });
-  return parsed.ok ? parsed.value : BOOKS_YEAR_FACTS_DEFAULT;
+  return (
+    mergeBooksYearFacts(BOOKS_YEAR_FACTS_DEFAULT, stored) ??
+    BOOKS_YEAR_FACTS_DEFAULT
+  );
 }
 
 /** The facts of a year as the page reads them, with who typed them last. */
@@ -218,4 +252,65 @@ export function circled(number: number): string {
   if (number >= 36 && number <= 50)
     return String.fromCodePoint(0x32b1 + number - 36);
   return `(${number})`;
+}
+
+/**
+ * A percent of an amount, rounded down to the yen. The percent may have one
+ * decimal, such as 23.2 or 1.4: in tenths of a percent, the product stays a
+ * whole number.
+ */
+export function percentOf(amount: number, percent: number): number {
+  return Math.floor((amount * Math.round(percent * 10)) / 1000);
+}
+
+/** An amount rounded down to a unit of the tax law, such as 1,000 or 100 yen. */
+export function roundDown(amount: number, unit: number): number {
+  return Math.floor(amount / unit) * unit;
+}
+
+/** One box of a form with its amount, its formula and what it comes from. */
+export function returnBox(
+  id: string,
+  nameJa: string,
+  amount: number | null,
+  formula = "",
+  more: Partial<Pick<BooksReturnBox, "text" | "ruleKey" | "inputs">> = {},
+): BooksReturnBox {
+  return {
+    box: id,
+    nameJa,
+    amount,
+    text: null,
+    formula,
+    inputs: [],
+    ruleKey: null,
+    ...more,
+  };
+}
+
+/** A box whose value is text, such as a date or a kind of asset. */
+export function returnTextBox(
+  id: string,
+  nameJa: string,
+  text: string,
+): BooksReturnBox {
+  return returnBox(id, nameJa, null, "", { text: text.slice(0, 80) });
+}
+
+/** A date in the era of the forms: 令和8年4月1日. */
+export function eraDate(date: string): string {
+  const [year, month, day] = date.split("-").map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  return `令和${year - 2018}年${month}月${day}日`;
+}
+
+/** A day of the year after the year of `lastMonth`, from a rule value such as 315 for 15 March. */
+export function dayOfNextYear(lastMonth: string, monthDay: number): string {
+  const year = Number(lastMonth.slice(0, 4)) + 1;
+  const month = String(Math.floor(monthDay / 100)).padStart(2, "0");
+  const day = String(monthDay % 100).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }

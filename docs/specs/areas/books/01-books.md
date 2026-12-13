@@ -675,7 +675,7 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
 | `books_payouts_post`        | proposal | `books.payouts.post`    | Admin and owner | Stages the post of the payouts of a month on a card                                                                                                                                                                                  |
 | `books_fixed_entry_propose` | proposal | `books.settings.change` | Admin and owner | Stages a new fixed entry (rent, insurance, a subscription, or a loan with its schedule CSV) on a card                                                                                                                                |
 | `books_month_close`         | receipt  | `books.month.close`     | Admin and owner | Closes a month with the person's count of the safe when its checks pass; else answers the checks that fail and changes nothing. The answer has no amount                                                                             |
-| `books_year_read`           | read     | `books.ledger.read`     | Admin and owner | The business years; the statements, the checks and the rules of one year; the assets; the list of dates                                                                                                                              |
+| `books_year_read`           | read     | `books.ledger.read`     | Admin and owner | The business years; the statements, the checks and the rules of one year; the assets; the list of dates; a return with its boxes that are not 0                                                                                      |
 | `books_asset_propose`       | proposal | `books.settings.change` | Admin and owner | Stages a fixed asset on a card; refuses a write-off rule that the law does not allow, with the allowed ones                                                                                                                          |
 | `books_year_close`          | proposal | `books.year.close`      | Admin and owner | Stages the year close on a card with the figures that it read; refuses a blocking or an open item                                                                                                                                    |
 
@@ -719,38 +719,41 @@ The control routes (`server/control/routes/books.ts`) are under
 calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`,
 `fixed-entries.ts`, `month-pack.ts`, `month-stock.ts`, `month-close.ts` or `archive.ts`.
 
-| Route                                                            | Role     | Purpose                                                 |
-| ---------------------------------------------------------------- | -------- | ------------------------------------------------------- |
-| `GET`                                                            | Admin    | The state, the chart, the months and the limit          |
-| `POST /setup`                                                    | Admin    | The setup and the opening entry                         |
-| `GET /months/:month`                                             | Admin    | The trial balance, the entries and the rows that wait   |
-| `GET /months/:month/pack`                                        | Admin    | The month pack                                          |
-| `POST /months/:month/stock`                                      | Admin    | The month-end stock: its list and its entries           |
-| `GET /months/:month/close`, `POST /months/:month/close`          | Admin    | The checks of the month close; the close (with a count) |
-| `GET /accounts/:code/ledger/:month`                              | Admin    | The account ledger                                      |
-| `POST /entries`, `/entries/:id/reverse`, `/entries/:id/correct`  | Admin    | A manual entry, a reversal, a correction (each keyed)   |
-| `POST /receipts`                                                 | Operator | Add a receipt                                           |
-| `POST /no-receipt`                                               | Admin    | "No receipt" (keyed)                                    |
-| `POST /bills`                                                    | Admin    | A supplier's bill with no file (keyed)                  |
-| `GET /suppliers`                                                 | Admin    | The suppliers with their open lots                      |
-| `GET /open-items`                                                | Admin    | The open lines of an account (買掛金 by default)        |
-| `POST /receipt-post-limit`                                       | Admin    | The limit of D4                                         |
-| `POST /payouts`                                                  | Admin    | The payouts of a month, posted (the payout is the key)  |
-| `GET /fixed-entries`, `POST /fixed-entries`                      | Admin    | The fixed entries; a new one (keyed), with its file     |
-| `POST /fixed-entries/:id/end`                                    | Admin    | The end of a fixed entry from a month on                |
-| `POST /months/:month/fixed-entries`                              | Admin    | The fixed entries of a month, posted (each its key)     |
-| `GET /years`, `GET /years/:year`                                 | Admin    | The business years; the Year sheet of one               |
-| `GET /years/:year/assets`                                        | Admin    | The Assets sheet of a business year                     |
-| `POST /assets` (keyed), `POST /assets/:id/retire`                | Admin    | A new fixed asset; the end of the use of one            |
-| `POST /years/:year/write-off`, `POST /years/:year/close`         | Admin    | The write-off of a year; the year close                 |
-| `GET /dates`                                                     | Admin    | The list of dates: the next choices and returns         |
-| `GET /years/:year/facts`, `POST /years/:year/facts`              | Admin    | The facts of a year that a person types for the returns |
-| `GET /years/:year/returns/consumption`, `…/corporate`, `…/local` | Admin    | A tax return of a year, calculated                      |
-| `POST /years/:year/tax-entries`                                  | Admin    | The tax entries of the year end, posted or corrected    |
-| `POST /drafts/:id/confirm`, `/drafts/:id/dismiss`                | Admin    | A row that waits, posted or set aside                   |
-| `GET /documents`, `/documents/:id`, `/documents/:id/file`        | Admin    | The search, the facts and the file of a document        |
-| `GET /archive`, `POST /archive/release`                          | Owner    | The archive and the owner's answer                      |
-| `GET /socket`                                                    | Admin    | The socket of the room                                  |
+| Route                                                                        | Role     | Purpose                                                 |
+| ---------------------------------------------------------------------------- | -------- | ------------------------------------------------------- |
+| `GET`                                                                        | Admin    | The state, the chart, the months and the limit          |
+| `POST /setup`                                                                | Admin    | The setup and the opening entry                         |
+| `GET /months/:month`                                                         | Admin    | The trial balance, the entries and the rows that wait   |
+| `GET /months/:month/pack`                                                    | Admin    | The month pack                                          |
+| `POST /months/:month/stock`                                                  | Admin    | The month-end stock: its list and its entries           |
+| `GET /months/:month/close`, `POST /months/:month/close`                      | Admin    | The checks of the month close; the close (with a count) |
+| `GET /accounts/:code/ledger/:month`                                          | Admin    | The account ledger                                      |
+| `POST /entries`, `/entries/:id/reverse`, `/entries/:id/correct`              | Admin    | A manual entry, a reversal, a correction (each keyed)   |
+| `POST /receipts`                                                             | Operator | Add a receipt                                           |
+| `POST /no-receipt`                                                           | Admin    | "No receipt" (keyed)                                    |
+| `POST /bills`                                                                | Admin    | A supplier's bill with no file (keyed)                  |
+| `GET /suppliers`                                                             | Admin    | The suppliers with their open lots                      |
+| `GET /open-items`                                                            | Admin    | The open lines of an account (買掛金 by default)        |
+| `POST /receipt-post-limit`                                                   | Admin    | The limit of D4                                         |
+| `POST /payouts`                                                              | Admin    | The payouts of a month, posted (the payout is the key)  |
+| `GET /fixed-entries`, `POST /fixed-entries`                                  | Admin    | The fixed entries; a new one (keyed), with its file     |
+| `POST /fixed-entries/:id/end`                                                | Admin    | The end of a fixed entry from a month on                |
+| `POST /months/:month/fixed-entries`                                          | Admin    | The fixed entries of a month, posted (each its key)     |
+| `GET /years`, `GET /years/:year`                                             | Admin    | The business years; the Year sheet of one               |
+| `GET /years/:year/assets`                                                    | Admin    | The Assets sheet of a business year                     |
+| `POST /assets` (keyed), `POST /assets/:id/retire`                            | Admin    | A new fixed asset; the end of the use of one            |
+| `POST /years/:year/write-off`, `POST /years/:year/close`                     | Admin    | The write-off of a year; the year close                 |
+| `GET /dates`                                                                 | Admin    | The list of dates: the next choices and returns         |
+| `GET /years/:year/facts`, `POST /years/:year/facts`                          | Admin    | The facts of a year that a person types for the returns |
+| `GET /years/:year/returns/consumption`, `…/corporate`, `…/local`, `…/income` | Admin    | A tax return of a year, calculated                      |
+| `GET /years/:year/returns/assets`                                            | Admin    | The return of depreciable assets of the next 1 January  |
+| `POST /years/:year/tax-entries`                                              | Admin    | The tax entries of the year end, posted or corrected    |
+| `GET /years/:year/files`, `…/files/:key.csv`, `…/files/etax.zip`             | Admin    | The e-Tax CSV files of a year: the list, one, all       |
+| `GET /paper/:key`                                                            | Admin    | The blank form of the tax office for one layout         |
+| `POST /drafts/:id/confirm`, `/drafts/:id/dismiss`                            | Admin    | A row that waits, posted or set aside                   |
+| `GET /documents`, `/documents/:id`, `/documents/:id/file`                    | Admin    | The search, the facts and the file of a document        |
+| `GET /archive`, `POST /archive/release`                                      | Owner    | The archive and the owner's answer                      |
+| `GET /socket`                                                                | Admin    | The socket of the room                                  |
 
 "Admin" means an admin or the owner, and "Operator" an operator or higher.
 
@@ -830,6 +833,9 @@ gives it the tax rules as data and runs the checks.
   - `declining_balance` and `straight_line`: over the life of the class. A class of
     equipment attached to a building has the straight line only.
   - `deferred`: founding and opening costs, any amount in any year.
+    A sole proprietor with a blue return has the same limits of `expense`, `three_year` and
+    `small_company` (所得税法施行令 第138条, 第139条; 租税特別措置法 第28条の2), and the
+    straight line unless the tax office has the notice of another method.
     The server accepts only a rule of that list (`books_asset_rule_invalid`). It adds an
     account of the chart template that old books lack (`ensureAccounts`). A purchase that
     its entry booked on another account moves to the asset account with one entry (source
@@ -877,8 +883,13 @@ gives it the tax rules as data and runs the checks.
   on read and sends no message.
 - **The facts of a year** (`server/data/year-facts.ts`, the table `books_year_facts`): what
   the books do not hold and a return needs: the interim tax that the shop declared, a bad
-  debt, the business class of the simplified method. A year with no row has the defaults.
-  The same facts again write nothing.
+  debt, the business class of the simplified method, and how the income return of a sole
+  proprietor goes in. A year with no row has the defaults. A request may send one section
+  (`mergeBooksYearFacts`). The same facts again write nothing.
+- **The entries of a return.** A sum of a return counts each entry that is posted in the
+  months of the year, also a reversal and the entry that it reverses
+  (`readYearEntries(…, "posted")`). So a return equals the books of each month, also when a
+  later year reverses an entry of a closed year. A list of a check shows the live entries.
 - **The consumption tax return** (`contract/ui/consumption-tax.ts`, `server/returns.ts`).
   The server sums the lines of the year by tax category and by invoice state on the date
   of each entry; the calculation in the contract gives each box of 付表1-3 and 付表2-3
@@ -894,6 +905,8 @@ gives it the tax rules as data and runs the checks.
     75% rules, it takes the largest credit.
   - An exempt shop has no return. A shop whose taxable sales are under 95% of its sales,
     or over ¥500,000,000 a year, is outside the scope.
+  - The due date is two months after the year end for a company and 31 March of the next
+    year for a sole proprietor.
   - Not built: the sum of the tax of each invoice (積上げ計算); the planned food rate of
     1%, which is not law and has no tax category in the engine.
 - **The corporate tax return and the Tokyo return** (`contract/ui/company-return.ts`,
@@ -916,9 +929,50 @@ gives it the tax rules as data and runs the checks.
     April 2026, or of the Tokyo form of 2025.
   - A sole proprietor, a company above the capital limit and a company above the limits
     of the Tokyo standard rates are outside the scope.
-  - Not built: 別表二, 別表六(一), the account details, the business outline, the claim of
-    a loss carried back, and the code numbers of the list of applied special measures,
-    which are not read at their source.
+  - Not built: 別表二, 別表六(一), the account details other than the e-Tax files (next
+    section), the business outline, the claim of a loss carried back, and the code
+    numbers of the list of applied special measures, which are not read at their source.
+- **The return of a sole proprietor** (`contract/ui/sole-return.ts`,
+  `server/sole-returns.ts`, `GET /years/:year/returns/income`), for one calendar year:
+  - 青色申告決算書（一般用）: the profit and loss statement (①–㊺; the free lines ㉕–㉚
+    take the other expense accounts, the largest first, and 雑費 the rest), the sales and
+    the purchases of each month with their reduced-rate parts, the calculation of the blue
+    deduction, the write-off of each asset, and the balance sheet at the start and at the
+    end. Bank interest is 利子所得, not business income: the balance sheet shows it in
+    事業主借, with the owner's money and a change of 元入金 in the year.
+  - The blue deduction comes from the way that the return goes in (the facts of the year):
+    e-Tax (¥650,000), e-Tax with the approved digital books (¥750,000 from 2027), or paper
+    (¥550,000 to 2026, ¥100,000 from 2027). The default is e-Tax, the lowest tax.
+  - The income return: the two business boxes of 第一表 (ア and ①). The income tax needs the
+    personal deductions of the owner: the person enters the values on the free return page
+    of the tax office, which calculates the tax and sends the return through e-Tax.
+  - The business tax of the owner as an estimate: the income before the blue deduction
+    less ¥2,900,000 × months / 12, at 5%. Tokyo calculates it from the income return.
+  - A family employee (専従者給与) and an allowance are not built: the boxes are 0.
+- **The return of depreciable assets** (償却資産申告書; `contract/ui/asset-return.ts`,
+  `server/asset-returns.ts`, `GET /years/:year/returns/assets`), for a company and a sole
+  proprietor: the assets of the first 1 January after the first day of the business year.
+  That day is inside the year (`2026-04` gives 1 January 2027), or the day after the end of
+  a year from January (`2026-01` also gives 1 January 2027). So each year has one return,
+  and the first year of a new shop has its first return.
+  - 第二十六号様式 (`local_depreciable_assets`, or `sole_depreciable_assets`): the cost of
+    each kind on 1 January of the last year (イ), retired (ロ) and bought (ハ) in the last
+    year, the total (ニ), the value (ホ, ヘ), the tax base (ト) and the count.
+    種類別明細書 (`depreciable_assets_detail`, one form for each page of 20 rows): each
+    asset on 1 January with its kind, month of purchase, cost, life and value.
+  - The asset account gives the kind: 建物附属設備 is the fit-out of a tenant (構築物).
+    An asset of the small-company rule is in the return. An expense under ¥100,000, an
+    asset in three equal years, a deferred asset, software and a vehicle that pays the
+    car tax are not.
+  - The value is the one of the guide of the Tokyo tax office: the cost × A of the
+    減価残存率 table for the first 1 January, then × B for each next one, to the yen, and
+    at least 5% of the cost. The total is the fixed asset tax as an estimate: the tax base
+    × 1.4%, and 0 under the exempt base (¥1,800,000 from 令和9年度). Tokyo sends the tax.
+  - This is the return of the computer method (電算処理方式): each asset each year, so it
+    needs no earlier return. With the general method, the shop hands in the rows of the
+    last year only. The person marks 増加事由 (new or used). The due date is 31 January;
+    the list of dates moves it to the Monday after a weekend. A shop with no asset of the
+    return gets `not_needed`.
 - **The tax entries of the year end** (`postYearTaxEntries`,
   `POST /years/:year/tax-entries`). In the order of the plan: the consumption tax of the
   year (租税公課 against 未払消費税等; a refund as 未収入金 against 雑収入), then the
@@ -928,6 +982,90 @@ gives it the tax rules as data and runs the checks.
   changed. An entry that a person reversed stays reversed. The close of the last month of
   a business year posts them after the write-off (the post `year_tax`).
 - Only an admin and the owner reach these routes (`control/routes/books-year.ts`).
+
+## The Returns sheet and the paper forms
+
+Plan 113 phase 7, route 1 of design 5. The Returns sheet of the workbook
+(`ui/features/books/returns-sheet.tsx`) shows each return of the business year of the
+month in the order that the shop fills them: for a company the consumption tax, the
+corporate tax and the Tokyo return; for a sole proprietor the consumption tax and the
+income tax. A return shows its totals, its due date and each form as a grid of its boxes,
+with the amounts that a box comes from and the source of its rule. Under the return are
+the facts of the year, the tax entries of the year end and, for the corporate return, the
+e-Tax files.
+
+- **Print** gives one form as a plain sheet of its boxes.
+- **Filled PDF** gives the blank form of the tax office with the amounts in its boxes
+  (`contract/ui/tax-paper*.ts`, `ui/features/books/paper-pdf.ts`). A layout names the
+  exact blank PDF and the place of each box of the return on it, measured on the scan;
+  `booksPaperMarks` turns a form of the return into the text to draw. The digits are
+  Helvetica; a box that the form prints with its last zeros (千円, 百円) takes the digits
+  before them, and a negative amount gets the triangle or the minus that the form asks
+  for. A box of kanji text, a date of the era and an amount that the form cannot hold are
+  in the list of the boxes that the person writes by hand, next to the button.
+- **The blank form.** `GET …/books/paper/<key>` (admin and owner;
+  `server/paper-forms.ts`, `control/routes/books-paper.ts`) answers the PDF of the `pdfUrl`
+  of one layout, and of no other address: an unknown key or a URL in the key answers 404.
+  The Worker keeps each blank for a day in the Cache API, follows no redirect, and refuses
+  an answer that is not a PDF or is over 8 MB. The fill runs in the browser with pdf-lib,
+  which loads only when a person asks for a form.
+- **The encryption of the blanks.** Each blank of the tax office opens with no password
+  but is encrypted with AES-128 (the standard security handler of PDF). The fill adds its
+  content with the key of the file, so a reader shows it, and keeps the protection of the
+  blank (`paper-pdf-crypt.ts`). The blank's flags allow print and copy; the fill does not
+  follow its flag against change, because the forms are public and the file is for print.
+- **The layouts** are for the forms of a business year that ends from 1 April 2026 (the
+  corporate forms), the consumption tax forms of a period that ends from 1 October 2023
+  and starts before 1 October 2026 (第一表 and 第二表 of each method, 付表1-3, 2-3, 4-3 and
+  5-3), and 第6号様式 of Tokyo. A new print of the tax office needs a new layout.
+  `scripts/books-paper-preview.mjs` downloads the blanks and renders the filled forms of
+  the journey as pictures.
+- **Not built:** the filled PDF of 青色申告決算書 (a sole proprietor enters the values on
+  the free return page of the tax office), of the consumption tax forms of a period from
+  1 October 2026, and of the return of depreciable assets.
+
+## The e-Tax files
+
+Plan 113 phase 7, route 2 of design 5. A company that files through e-Tax sends the
+statements and the account details (勘定科目内訳明細書) as data. Books writes them as the
+CSV files of the tax office (`contract/ui/etax-csv.ts`, `server/year-files.ts`,
+`control/routes/books-year-files.ts`). The person loads them into e-Taxソフト (Windows) and
+signs there. A read writes nothing and keeps no file. A sole proprietor gets no file.
+
+- **The formats**, read on 14 December 2026:
+  - 財務諸表 HOT010 Ver.3.0 ([the page](https://www.e-tax.nta.go.jp/hojin/gimuka/csv_jyoho4.htm),
+    its record layout `csv_jyoho4_5_1.pdf` and the code lists of 2019 for 一般商工業,
+    `BScode10_2019.xlsx` and `PLcode10_2019.xlsx`). One file, `HOT010_3.0.csv`, holds the
+    貸借対照表 and the 損益計算書: five fields in each record (the name, the amount, 行区分
+    `1` or `T`, 階層番号 from 2, the code of the tax office).
+  - 勘定科目内訳明細書 of the business years that end from 1 March 2024
+    ([the page](https://www.e-tax.nta.go.jp/hojin/gimuka/csv_jyoho2_meisai_20240325a.htm)):
+    `HOI010_4.0.csv` (預貯金等), `HOI030_4.0.csv` (売掛金・未収入金), `HOI090_5.0.csv`
+    (買掛金・未払金・未払費用, 9-1), `HOI150_4.0.csv` (地代家賃, 15-1) and `HOI141_5.0.csv`
+    (人件費の内訳, 14-3).
+  - Each file is Shift_JIS with CRLF line ends and no header row. Text is in full-width
+    characters of JIS X 0208. A character outside it becomes 「？」, and the list names it.
+    The Worker builds the Shift_JIS table from `TextDecoder("shift_jis")`.
+- **The statements file.** Each line of the statements is one record with the code of its
+  line. 販売費及び一般管理費, 営業外収益, 営業外費用 and 特別損失 show each account: an
+  account with no code goes to the `その他` code of its group. The totals of the file are
+  the totals of the statements. The books hold no 法人名, so the record B is empty.
+- **The account details.** A balance is the sum of each posted entry from the first month
+  of the books to the year end, for each sub-account. A bank sub-account names the bank,
+  the branch, the kind and the number with spaces between them, such as 「三井住友銀行 渋谷支店
+  普通 1234567」. A supplier's row has its T-number as 登録番号. A party of ¥500,000 or
+  more has its row, or the 5 largest when fewer have; the others are one row 「その他」. A
+  total row ends each page. The rent is by the counterparty of its entries, with the months
+  of the entries as the period. The pay is 役員報酬 and 給料手当 of the statements.
+- **What the person types.** The list (`GET /years/:year/files`) gives the columns of each
+  file that the books do not hold (for example 法人名, an address, the kind and the use of a
+  rented property), and the sheets whose accounts have an amount and that Books does not
+  write: 仮払金, 棚卸資産, 仮受金・預り金, 借入金及び支払利子, the rows of each director of
+  役員給与等, and 雑益・雑損失.
+- **Check.** The tax office's CSV check page (CSVファイルチェックコーナー) checks a file
+  in a browser, also Safari on a Mac. A person runs each file through it one time before
+  a release (proof 6).
+- The agent's `books_year_read` view `year` says that the files exist; it sends no file.
 
 ## Open work
 
@@ -995,3 +1133,15 @@ each return and the files.
     sides of its end, the last purchase cost of each kind, the opening entry one time, a
     second post, the refusals, `stock-value.csv` and the agent's view
     (`output/plan-110/month-stock.json`).
+  - `books-paper-forms.test.ts`: each form of the worked returns on its blank, with no
+    box missing, the cache of the blank route and the refused keys
+    (`output/plan-113/paper/`).
+  - `books-sole-return.test.ts`: the blue return statements of a sole proprietor, the
+    blue deduction of e-Tax and of paper, and the balance sheet that balances
+    (`output/plan-113/books-sole-return.json`).
+  - The engine journey `services/ledger/tests/ledger-random-commands.test.ts`: about
+    10,000 random commands against a model (Plan 113 proof 8).
+  - `books-etax-files.test.ts`: the e-Tax files of a closed year with two bank accounts,
+    supplier bills, 未払金 of a card and a member, rent and pay: the field counts and the
+    codes, Shift_JIS and CRLF, the totals of the statements, the ZIP file and a refused
+    operator (`output/plan-113/etax/`).

@@ -11,6 +11,7 @@ import {
   readBooksAssets,
   retireBooksAsset,
 } from "../../assets";
+import { readAssetReturn } from "../../asset-returns";
 import { postYearTaxEntries, readCompanyReturn } from "../../company-returns";
 import type { BooksResult, BooksScope } from "../../ledger-scope";
 import {
@@ -18,6 +19,7 @@ import {
   readConsumptionReturn,
   saveBooksYearFacts,
 } from "../../returns";
+import { readSoleReturn } from "../../sole-returns";
 import {
   closeBooksYear,
   readBooksDates,
@@ -41,6 +43,8 @@ const ASSET_ID = /^ast_[0-9a-f]{32}$/u;
  *   GET  …/books/years/<year>/returns/consumption   the consumption tax return, calculated
  *   GET  …/books/years/<year>/returns/corporate     the corporate tax return, calculated
  *   GET  …/books/years/<year>/returns/local         the Tokyo return, calculated
+ *   GET  …/books/years/<year>/returns/income        the blue return statements of a sole proprietor
+ *   GET  …/books/years/<year>/returns/assets        the return of depreciable assets of the next 1 January
  *   POST …/books/years/<year>/tax-entries  the tax entries of the year end, posted or changed
  *   POST …/books/years/<year>/write-off   the write-off of a year that has ended, posted
  *   POST …/books/years/<year>/close       the year close, with the figures that the person saw
@@ -67,6 +71,8 @@ export async function readBooksYearRoute(
     return readBooksYearFacts(scope, second!);
   if (rest.length !== 4 || third !== "returns") return null;
   if (rest[3] === "consumption") return readConsumptionReturn(scope, second!);
+  if (rest[3] === "income") return readSoleReturn(scope, second!);
+  if (rest[3] === "assets") return readAssetReturn(scope, second!);
   return rest[3] === "corporate" || rest[3] === "local"
     ? readCompanyReturn(scope, second!, rest[3])
     : null;

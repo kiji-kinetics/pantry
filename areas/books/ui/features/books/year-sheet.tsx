@@ -65,8 +65,13 @@ type Equity = LedgerStatements["equity"][number];
  * The row of the rule table on a date, with its name and its sources. A
  * date after the last row of the key shows the newest row.
  */
-function RuleSource(
-  props: Readonly<{ ruleKey: string; date: string }>,
+export function RuleSource(
+  props: Readonly<{
+    ruleKey: string;
+    date: string;
+    /** Only the sources: the box of a form already names what the row is. */
+    sourcesOnly?: boolean;
+  }>,
 ): React.ReactNode {
   const row =
     taxRuleOn(JP_TAX_RULES_2026, props.ruleKey, props.date) ??
@@ -74,7 +79,7 @@ function RuleSource(
   if (row === undefined) return null;
   return (
     <span className="books-rule">
-      {accountName(row)}
+      {props.sourcesOnly === true ? null : accountName(row)}
       {row.sources.map((source) => (
         <a key={source.url} href={source.url} target="_blank" rel="noreferrer">
           {source.cite}

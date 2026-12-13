@@ -6,7 +6,6 @@
 // year carry into the next one (its losses, the business tax that the next
 // year deducts), so a return is calculated from the first year of the books
 // on. It is a calculation on read and stores nothing.
-import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import {
   ledgerBusinessYears,
   ledgerEntryStatus,
@@ -16,32 +15,30 @@ import {
   type LedgerStatementLine,
 } from "@kiji-kinetics/ledger-contracts";
 import {
-  BOOKS_DEFERRED_CLASSES,
-  booksAssetUseYear,
-} from "@kiji-kinetics/area-books-contract/ui/assets";
-import {
   COMPANY_CARRY_NONE,
   companyReturn,
-  type CompanyAssetRow,
   type CompanyCarry,
   type CompanyTaxes,
   type CompanyYearInputs,
 } from "@kiji-kinetics/area-books-contract/ui/company-return";
-import { JP_ASSET_CLASSES } from "@kiji-kinetics/area-books-contract/ui/tax-depreciation-jp";
 import type { BooksReturnView } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 
 import { readYearFacts } from "./data/year-facts";
 import {
-  boundLedger,
   ensureAccounts,
   failure,
   personActor,
   type BooksResult,
   type BooksScope,
 } from "./ledger-scope";
-import { setUpState, type SetUpState } from "./receipts";
 import { readConsumptionReturn } from "./returns";
-import { readYearEntries } from "./year-books";
+import { readYearAssets } from "./year-assets";
+import {
+  bindBooks,
+  bindBooksYear,
+  readYearEntries,
+  type BoundBooks,
+} from "./year-books";
 import { directorPayItems } from "./year-checks";
 
 /** The source kind of the tax entries that Books posts at a year end. */
@@ -55,23 +52,10 @@ const CONSUMPTION_TAX_PAYABLE = "consumption_tax_payable";
 const OTHER_RECEIVABLES = "other_receivables";
 const MISCELLANEOUS_INCOME = "miscellaneous_income";
 
-type Bound = Readonly<{
-  scope: BooksScope;
-  ledger: LedgerClient;
-  booksId: string;
-  state: SetUpState;
-}>;
+type Bound = BoundBooks & Readonly<{ scope: BooksScope }>;
 
 function lineAmount(lines: readonly LedgerStatementLine[], code: string) {
   return lines.find((each) => each.code === code)?.amount ?? 0;
-}
-
-function classNameJa(classCode: string | null): string {
-  return (
-    JP_ASSET_CLASSES.find((each) => each.code === classCode)?.nameJa ??
-    BOOKS_DEFERRED_CLASSES.find((each) => each.code === classCode)?.nameJa ??
-    ""
-  );
 }
 
 /** What the calculation of one year starts from, read from the books. */
@@ -80,16 +64,14 @@ async function companyYearInputs(
   business: LedgerBusinessYear,
 ): Promise<BooksResult<CompanyYearInputs>> {
   const { scope, ledger, booksId, state } = bound;
-  const [statements, writeOff, assets, entries, stored] = await Promise.all([
+  const [statements, assets, entries, stored] = await Promise.all([
     ledger.readStatements(booksId, business.year),
-    ledger.readDepreciation(booksId, business.year),
-    ledger.listFixedAssets(booksId),
-    readYearEntries(ledger, booksId, business),
+    readYearAssets(ledger, booksId, state.books, business),
+    readYearEntries(ledger, booksId, business, "posted"),
     readYearFacts(scope.db, scope.organisationId, business.year),
   ]);
   if (!statements.ok) return { ok: false, error: failure(statements) };
-  if (!writeOff.ok) return { ok: false, error: failure(writeOff) };
-  if (!assets.ok) return { ok: false, error: failure(assets) };
+  if (!assets.ok) return assets;
   if (!entries.ok) return entries;
   const { books } = state;
   const { balanceSheet, incomeStatement, equity } = statements.value;
@@ -110,38 +92,6 @@ async function companyYearInputs(
     (each) => each.accountCode === books.retainedEarningsAccountCode,
   );
   const facts = stored.facts.corporate;
-  const rows = writeOff.value.rows.flatMap((row): CompanyAssetRow[] => {
-    const asset = assets.value.fixedAssets.find(
-      (each) => each.assetId === row.assetId,
-    );
-    if (asset === undefined) return [];
-    const { terms } = asset;
-    return [
-      {
-        name: asset.name,
-        classNameJa: classNameJa(asset.classCode),
-        rule: asset.ruleCode,
-        method: terms.method,
-        acquiredOn: asset.acquiredOn,
-        inUseOn: terms.inUseOn,
-        lifeYears: asset.lifeYears,
-        cost: terms.cost,
-        openingBookValue: row.openingBookValue,
-        limit: row.limit,
-        posted: row.posted ?? 0,
-        ratePerMille:
-          row.rateNumerator === null || row.rateDenominator === null
-            ? null
-            : Math.round((row.rateNumerator * 1000) / row.rateDenominator),
-        adjustedAmount: row.adjustedAmount,
-        guaranteeAmount: row.guaranteeAmount,
-        guaranteePer100k: terms.guaranteePer100k,
-        revisedBase: row.revisedBase,
-        revisedRatePerMille: terms.revisedRatePerMille,
-        useYear: booksAssetUseYear(books, terms.inUseOn),
-      },
-    ];
-  });
   return {
     ok: true,
     value: {
@@ -169,10 +119,7 @@ async function companyYearInputs(
         enterprise: facts.interimEnterprise,
       },
       withheldIncomeTax: facts.withheldIncomeTax,
-      depreciationExcess: writeOff.value.rows.reduce(
-        (sum, row) => sum + Math.max(0, (row.posted ?? 0) - row.limit),
-        0,
-      ),
+      depreciationExcess: assets.value.overLimit,
       directorPayExcess: directorPayItems({
         state,
         year: business,
@@ -180,7 +127,7 @@ async function companyYearInputs(
       }).reduce((sum, item) => sum + (item.incomeEffect ?? 0), 0),
       entertainment,
       entertainmentDining: facts.entertainmentDining,
-      assets: rows,
+      assets: assets.value.rows,
     },
   };
 }
@@ -207,19 +154,8 @@ function unsupported(
 }
 
 async function bind(scope: BooksScope): Promise<BooksResult<Bound>> {
-  const bound = await boundLedger(scope);
-  if (!bound.ok) return bound;
-  const state = await setUpState(bound.value.ledger, bound.value.booksId);
-  if (!state.ok) return state;
-  return {
-    ok: true,
-    value: {
-      scope,
-      ledger: bound.value.ledger,
-      booksId: bound.value.booksId,
-      state: state.value,
-    },
-  };
+  const bound = await bindBooks(scope);
+  return bound.ok ? { ok: true, value: { ...bound.value, scope } } : bound;
 }
 
 async function companyReturns(
@@ -364,12 +300,11 @@ export async function postYearTaxEntries(
   scope: BooksScope,
   input: Readonly<{ userId: string; year: string }>,
 ): Promise<BooksResult<Readonly<{ year: string; posted: number }>>> {
-  const bound = await bind(scope);
-  if (!bound.ok) return bound;
-  const { ledger, booksId, state } = bound.value;
-  const read = await ledger.readYear(booksId, input.year);
-  if (!read.ok) return { ok: false, error: failure(read) };
-  const year: LedgerBusinessYear = read.value;
+  const read = await bindBooksYear(scope, input.year);
+  if (!read.ok) return read;
+  const { year, ...books } = read.value;
+  const bound: Bound = { ...books, scope };
+  const { ledger, booksId, state } = bound;
   const ensured = await ensureAccounts(
     ledger,
     booksId,
@@ -391,7 +326,7 @@ export async function postYearTaxEntries(
     (each) => each.code === "consumption_total",
   )?.amount;
   if (consumption.value.state === "ready" && due !== undefined && due !== 0) {
-    const put = await putTaxEntry(bound.value, {
+    const put = await putTaxEntry(bound, {
       userId: input.userId,
       year,
       entry: {
@@ -406,7 +341,7 @@ export async function postYearTaxEntries(
     if (!put.ok) return put;
     if (put.value) posted += 1;
   }
-  const returns = await companyReturns(bound.value, input.year);
+  const returns = await companyReturns(bound, input.year);
   if (!returns.ok) return returns;
   const { taxes } = returns.value;
   if (taxes !== null && returns.value.local.state === "ready") {
@@ -416,7 +351,7 @@ export async function postYearTaxEntries(
       taxes.defence +
       taxes.inhabitant +
       taxes.enterprise;
-    const put = await putTaxEntry(bound.value, {
+    const put = await putTaxEntry(bound, {
       userId: input.userId,
       year,
       entry: {

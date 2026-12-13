@@ -18,6 +18,8 @@ import { JP_TAX_RULES_2026 } from "./tax-rules-jp-2026.ts";
 import { taxRuleOn } from "./tax-rules.ts";
 import {
   circled,
+  dayOfNextYear,
+  roundDown as down,
   type BooksReturnBox,
   type BooksReturnForm,
   type BooksReturnView,
@@ -86,7 +88,7 @@ type Rules = Readonly<{
   mainClassShare: number;
 }>;
 
-function rulesOn(date: string): Rules | undefined {
+export function rulesOn(date: string): Rules | undefined {
   const value = (key: string) => taxRuleOn(JP_TAX_RULES_2026, key, date)?.value;
   const standard = value("consumption.rate.standard.national");
   const reduced = value("consumption.rate.reduced.national");
@@ -148,10 +150,6 @@ function net(amount: number, rate: Rate): number {
 /** The national tax in an amount with tax, at a rate. */
 function taxIn(amount: number, rate: Rate): number {
   return Math.floor((amount * rate.national) / (10_000 + rate.whole));
-}
-
-function down(amount: number, unit: number): number {
-  return Math.floor(amount / unit) * unit;
 }
 
 function box(
@@ -1043,15 +1041,31 @@ export function consumptionReturn(inputs: ConsumptionInputs): BooksReturnView {
     : generalReturn(inputs, rules);
 }
 
-/** The due date of the return of a period that ends with `lastMonth`, by the count of months of the rule table. */
-export function consumptionReturnDue(lastMonth: string): string | null {
+/**
+ * The due date of the return of a period that ends with `lastMonth`: the
+ * count of months of the rule table for a company, the day of the next year
+ * for a sole proprietor.
+ */
+export function consumptionReturnDue(
+  lastMonth: string,
+  form: "company" | "sole_proprietor" = "company",
+): string | null {
+  const end = ledgerLastDay(lastMonth);
+  const [year, month] = lastMonth.split("-").map(Number) as [number, number];
+  if (form === "sole_proprietor") {
+    const day = taxRuleOn(
+      JP_TAX_RULES_2026,
+      "consumption.return.sole_due_day",
+      end,
+    )?.value;
+    return day === undefined ? null : dayOfNextYear(lastMonth, day);
+  }
   const months = taxRuleOn(
     JP_TAX_RULES_2026,
     "consumption.return.due_months",
-    ledgerLastDay(lastMonth),
+    end,
   )?.value;
   if (months === undefined) return null;
-  const [year, month] = lastMonth.split("-").map(Number) as [number, number];
   const due = new Date(Date.UTC(year, month - 1 + months + 1, 0));
   return due.toISOString().slice(0, 10);
 }

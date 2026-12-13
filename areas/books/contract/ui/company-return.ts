@@ -19,13 +19,18 @@ import { JP_TAX_RULES_2026 } from "./tax-rules-jp-2026.ts";
 import { taxRuleOn } from "./tax-rules.ts";
 import {
   circled,
+  eraDate,
+  percentOf,
+  returnBox as box,
+  returnTextBox as textBox,
+  roundDown as down,
   type BooksReturnBox,
   type BooksReturnForm,
   type BooksReturnView,
 } from "./tax-return.ts";
 
-/** One asset on a write-off sheet of the return. */
-export type CompanyAssetRow = Readonly<{
+/** One asset on a write-off sheet of a return: the corporate return and the blue return statements. */
+export type ReturnAssetRow = Readonly<{
   name: string;
   classNameJa: string;
   rule: string | null;
@@ -86,7 +91,7 @@ export type CompanyYearInputs = Readonly<{
   entertainment: number;
   /** The part of the entertainment costs that is dining with guests. */
   entertainmentDining: number;
-  assets: readonly CompanyAssetRow[];
+  assets: readonly ReturnAssetRow[];
 }>;
 
 /** What one year gives the next: the losses and the taxes that are not paid yet. */
@@ -125,6 +130,9 @@ type Rules = Readonly<{
   diningPercent: number;
   baseUnit: number;
   taxUnit: number;
+  /** The rounding of the inhabitant tax and the business tax (地方税法). */
+  localBaseUnit: number;
+  localTaxUnit: number;
   capitalLimit: number;
   inhabitantRate: number;
   inhabitantTaxLimit: number;
@@ -156,6 +164,8 @@ function rulesOf(inputs: CompanyYearInputs): Rules | undefined {
     diningPercent: on("corporate.entertainment.dining_percent"),
     baseUnit: on("national_tax.base_rounding_unit"),
     taxUnit: on("national_tax.amount_rounding_unit"),
+    localBaseUnit: on("local_tax.base_rounding_unit"),
+    localTaxUnit: on("local_tax.amount_rounding_unit"),
     capitalLimit: on("corporate.small_company.capital_limit", end),
     inhabitantRate: on("local.tokyo.inhabitant.corporate_tax_part"),
     inhabitantTaxLimit: on("local.tokyo.inhabitant.standard_rate_tax_limit"),
@@ -192,6 +202,8 @@ function rulesOf(inputs: CompanyYearInputs): Rules | undefined {
     diningPercent: v.diningPercent,
     baseUnit: v.baseUnit,
     taxUnit: v.taxUnit,
+    localBaseUnit: v.localBaseUnit,
+    localTaxUnit: v.localTaxUnit,
     capitalLimit: v.capitalLimit,
     inhabitantRate: v.inhabitantRate,
     inhabitantTaxLimit: v.inhabitantTaxLimit,
@@ -205,56 +217,17 @@ function rulesOf(inputs: CompanyYearInputs): Rules | undefined {
   };
 }
 
-function down(amount: number, unit: number): number {
-  return Math.floor(amount / unit) * unit;
-}
-
-/** A percent of an amount; the percent may have one decimal, such as 23.2. */
-function percentOf(amount: number, percent: number): number {
-  return Math.floor((amount * Math.round(percent * 10)) / 1000);
-}
-
 /** A yearly amount of the rule table for the months of the year. */
 function forMonths(amount: number, months: number): number {
   return Math.floor((amount * months) / 12);
 }
 
-function box(
-  id: string,
-  nameJa: string,
-  amount: number | null,
-  formula = "",
-  more: Partial<Pick<BooksReturnBox, "text" | "ruleKey" | "inputs">> = {},
-): BooksReturnBox {
-  return {
-    box: id,
-    nameJa,
-    amount,
-    text: null,
-    formula,
-    inputs: [],
-    ruleKey: null,
-    ...more,
-  };
-}
-
-function textBox(id: string, nameJa: string, text: string): BooksReturnBox {
-  return box(id, nameJa, null, "", { text: text.slice(0, 80) });
-}
-
-/** The date of a business year in the era of the forms: 令和8年4月1日. */
-function eraDate(date: string): string {
-  const [year, month, day] = date.split("-").map(Number) as [
-    number,
-    number,
-    number,
-  ];
-  return `令和${year - 2018}年${month}月${day}日`;
-}
-
 function yearRange(year: Readonly<{ firstMonth: string; lastMonth: string }>) {
   return `${eraDate(`${year.firstMonth}-01`)}～${eraDate(ledgerLastDay(year.lastMonth))}`;
 }
+
+/** The columns of 別表十六(八) for past business years; the sixth is this year. */
+const PAST_COLUMNS = 5;
 
 /** The sheets of the write-off: 別表十六(一), (二), (六), (七) and (八). */
 function assetForms(inputs: CompanyYearInputs): BooksReturnForm[] {
@@ -263,9 +236,9 @@ function assetForms(inputs: CompanyYearInputs): BooksReturnForm[] {
     code: string,
     numberJa: string,
     nameJa: string,
-    rows: readonly CompanyAssetRow[],
+    rows: readonly ReturnAssetRow[],
     perSheet: number,
-    boxesOf: (asset: CompanyAssetRow, column: number) => BooksReturnBox[],
+    boxesOf: (asset: ReturnAssetRow, column: number) => BooksReturnBox[],
     tail: (last: boolean) => BooksReturnBox[] = () => [],
   ) => {
     for (let first = 0; first < rows.length; first += perSheet) {
@@ -282,7 +255,7 @@ function assetForms(inputs: CompanyYearInputs): BooksReturnForm[] {
       });
     }
   };
-  const head = (asset: CompanyAssetRow, column: number) => {
+  const head = (asset: ReturnAssetRow, column: number) => {
     const [kind, ...detail] = asset.classNameJa.split(" ");
     return [
       textBox(`1-${column}`, "種類", kind ?? ""),
@@ -304,7 +277,7 @@ function assetForms(inputs: CompanyYearInputs): BooksReturnForm[] {
       box(`9-${column}`, "差引取得価額", asset.cost, "(7)－(8)"),
     ];
   };
-  const bookValue = (asset: CompanyAssetRow, column: number) => {
+  const bookValue = (asset: ReturnAssetRow, column: number) => {
     const closing = asset.openingBookValue - asset.posted;
     return [
       box(
@@ -318,7 +291,7 @@ function assetForms(inputs: CompanyYearInputs): BooksReturnForm[] {
     ];
   };
   const result = (
-    asset: CompanyAssetRow,
+    asset: ReturnAssetRow,
     column: number,
     ids: Readonly<{
       limit: string;
@@ -487,8 +460,10 @@ function assetForms(inputs: CompanyYearInputs): BooksReturnForm[] {
           ]
         : [],
   );
-  // Three equal years: one column for each business year of first use.
-  const groups = new Map<string, CompanyAssetRow[]>();
+  // Three equal years: one column for each business year of first use. The
+  // form has five columns for past years and a sixth for this year (当期分).
+  // A past year with nothing left to write off leaves the form first.
+  const groups = new Map<string, ReturnAssetRow[]>();
   for (const asset of inputs.assets.filter(
     (each) => each.rule === "three_year",
   ))
@@ -496,17 +471,33 @@ function assetForms(inputs: CompanyYearInputs): BooksReturnForm[] {
       ...(groups.get(asset.useYear.year) ?? []),
       asset,
     ]);
-  const columns = [...groups].sort(([left], [right]) =>
+  const sorted = [...groups].sort(([left], [right]) =>
     left.localeCompare(right),
   );
+  const past = sorted.filter(([year]) => year !== inputs.year);
+  const open = past.filter(([, assets]) =>
+    assets.some((each) => each.limit > 0 || each.posted > 0),
+  );
+  const shown = (past.length > PAST_COLUMNS ? open : past).slice(-PAST_COLUMNS);
+  const columns: [number, ReturnAssetRow[]][] = [
+    ...shown.map(([, assets], index): [number, ReturnAssetRow[]] => [
+      index + 1,
+      assets,
+    ]),
+    ...sorted
+      .filter(([year]) => year === inputs.year)
+      .map(([, assets]): [number, ReturnAssetRow[]] => [
+        PAST_COLUMNS + 1,
+        assets,
+      ]),
+  ];
   if (columns.length > 0)
     forms.push({
       code: "corporate_16_8",
       numberJa: "別表十六(八)",
       nameJa: "一括償却資産の損金算入に関する明細書",
-      boxes: columns.flatMap(([, assets], index) => {
-        const column = index + 1;
-        const sum = (pick: (asset: CompanyAssetRow) => number) =>
+      boxes: columns.flatMap(([column, assets]) => {
+        const sum = (pick: (asset: ReturnAssetRow) => number) =>
           assets.reduce((total, each) => total + pick(each), 0);
         const limit = sum((each) => each.limit);
         const posted = sum((each) => each.posted);
@@ -713,15 +704,18 @@ export function companyReturn(
 
   // The Tokyo return: the inhabitant tax and the business tax.
   const yearly = (amount: number) =>
-    down(forMonths(amount, months), rules.baseUnit);
+    down(forMonths(amount, months), rules.localBaseUnit);
   const outsideTokyoRates =
     corporateTax > forMonths(rules.inhabitantTaxLimit, months) ||
     income > forMonths(rules.businessIncomeLimit, months) ||
     inputs.revenue > forMonths(rules.businessRevenueLimit, months);
-  const inhabitantBase = down(corporateTax, rules.baseUnit);
+  const inhabitantBase = down(corporateTax, rules.localBaseUnit);
   const inhabitantRaw = percentOf(inhabitantBase, rules.inhabitantRate);
-  const inhabitantOnTax = down(inhabitantRaw, rules.taxUnit);
-  const perCapita = down(forMonths(rules.perCapita, months), rules.taxUnit);
+  const inhabitantOnTax = down(inhabitantRaw, rules.localTaxUnit);
+  const perCapita = down(
+    forMonths(rules.perCapita, months),
+    rules.localTaxUnit,
+  );
   const band1 = Math.min(taxable, yearly(rules.businessLimits[0]));
   const band2 = Math.min(
     taxable - band1,
@@ -729,12 +723,12 @@ export function companyReturn(
   );
   const band3 = taxable - band1 - band2;
   const bandTax = [band1, band2, band3].map((band, index) =>
-    down(percentOf(band, rules.businessRates[index]!), rules.taxUnit),
+    down(percentOf(band, rules.businessRates[index]!), rules.localTaxUnit),
   ) as [number, number, number];
   const businessTax = bandTax[0] + bandTax[1] + bandTax[2];
   const specialBusinessTax = down(
     percentOf(businessTax, rules.specialBusinessRate),
-    rules.taxUnit,
+    rules.localTaxUnit,
   );
 
   const nationalFinal = corporatePay + localPay + defencePay;

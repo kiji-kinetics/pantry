@@ -63,6 +63,22 @@ import {
   type BooksTaxDatesView,
 } from "@kiji-kinetics/area-books-contract/ui/tax-dates";
 import {
+  booksPaperKey,
+  type BooksPaperLayout,
+} from "@kiji-kinetics/area-books-contract/ui/tax-paper";
+import {
+  parseBooksYearFilesView,
+  type BooksYearFilesView,
+} from "@kiji-kinetics/area-books-contract/ui/etax-csv";
+import {
+  parseBooksReturnView,
+  parseBooksYearFactsView,
+  type BooksReturnView,
+  type BooksYearFacts,
+  type BooksYearFactsView,
+} from "@kiji-kinetics/area-books-contract/ui/tax-return";
+import {
+  ledgerMonthSchema,
   parseLedgerFixedAsset,
   parseLedgerFixedEntry,
   parseLedgerFixedEntryList,
@@ -80,6 +96,8 @@ import {
   controlUpload,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { StrictObject, recordParser } from "@kiji-kinetics/contract-schema";
+import { Type } from "typebox";
 
 /** The Books page's calls to the Platform (Plan 110). */
 
@@ -757,5 +775,157 @@ export async function readTaxDates(
       await controlRead(booksPath(organisationId, "dates"), signal),
     ),
     "dates",
+  );
+}
+
+/**
+ * The returns of a business year of a company and of a sole proprietor, in
+ * the order that the shop fills them. The return of depreciable assets is of
+ * the first 1 January after the first day of the year.
+ */
+export const BOOKS_RETURNS = {
+  company: ["consumption", "corporate", "local", "assets"],
+  sole_proprietor: ["consumption", "income", "assets"],
+} as const;
+export type BooksReturnName =
+  | (typeof BOOKS_RETURNS.company)[number]
+  | (typeof BOOKS_RETURNS.sole_proprietor)[number];
+
+/**
+ * One tax return of a business year (Plan 113 phases 4 to 6): its forms with
+ * their boxes, calculated from the books on this read. It writes nothing.
+ */
+export async function readBooksReturn(
+  organisationId: string,
+  year: string,
+  name: BooksReturnName,
+  signal: AbortSignal,
+): Promise<BooksReturnView> {
+  return valid(
+    parseBooksReturnView(
+      await controlRead(
+        booksPath(organisationId, "years", year, "returns", name),
+        signal,
+      ),
+    ),
+    "return",
+  );
+}
+
+/** The facts of a business year that the books do not hold. */
+export async function readBooksYearFacts(
+  organisationId: string,
+  year: string,
+  signal: AbortSignal,
+): Promise<BooksYearFactsView> {
+  return valid(
+    parseBooksYearFactsView(
+      await controlRead(
+        booksPath(organisationId, "years", year, "facts"),
+        signal,
+      ),
+    ),
+    "facts",
+  );
+}
+
+/** One part of the facts of a year: each fact that it names replaces the stored one. */
+export type BooksYearFactsPart = {
+  readonly [Section in keyof BooksYearFacts]?: Partial<BooksYearFacts[Section]>;
+};
+
+/** Stores facts of a business year. The answer is the facts as the books keep them. */
+export async function saveBooksYearFacts(
+  organisationId: string,
+  year: string,
+  part: BooksYearFactsPart,
+  idempotencyKey: string,
+): Promise<BooksYearFactsView> {
+  return valid(
+    parseBooksYearFactsView(
+      await postBooks(
+        organisationId,
+        ["years", year, "facts"],
+        part,
+        idempotencyKey,
+      ),
+    ),
+    "facts",
+  );
+}
+
+const parseTaxEntriesResult = recordParser(
+  StrictObject({
+    year: ledgerMonthSchema,
+    posted: Type.Integer({ minimum: 0 }),
+  }),
+  "books.tax_entries_result",
+);
+
+/**
+ * Posts the tax entries of a year end on the last day of the year: the
+ * consumption tax, then the corporate and local taxes. An entry with the
+ * same amount stays, so the answer counts only the entries that this post
+ * wrote or changed.
+ */
+export async function postYearTaxEntries(
+  organisationId: string,
+  year: string,
+  idempotencyKey: string,
+): Promise<number> {
+  return valid(
+    parseTaxEntriesResult(
+      await postBooks(
+        organisationId,
+        ["years", year, "tax-entries"],
+        {},
+        idempotencyKey,
+      ),
+    ),
+    "tax entries",
+  ).posted;
+}
+
+/**
+ * The e-Tax files of a business year (Plan 113 phase 7): each file that the
+ * books write, and the sheets that the person types in e-Taxソフト.
+ */
+export async function readBooksYearFiles(
+  organisationId: string,
+  year: string,
+  signal: AbortSignal,
+): Promise<BooksYearFilesView> {
+  return valid(
+    parseBooksYearFilesView(
+      await controlRead(
+        booksPath(organisationId, "years", year, "files"),
+        signal,
+      ),
+    ),
+    "e-Tax files",
+  );
+}
+
+/**
+ * The address of one e-Tax file of a year (`statements.csv`) or of all of
+ * them (`etax.zip`). The browser downloads it with the session cookie.
+ */
+export function yearFilePath(
+  organisationId: string,
+  year: string,
+  file: string,
+): string {
+  return booksPath(organisationId, "years", year, "files", file);
+}
+
+/** The blank form of the tax office for a layout (the paper route). */
+export function readPaperBlank(
+  organisationId: string,
+  layout: BooksPaperLayout,
+  signal: AbortSignal,
+): Promise<Blob> {
+  return controlFile(
+    booksPath(organisationId, "paper", booksPaperKey(layout)),
+    signal,
   );
 }

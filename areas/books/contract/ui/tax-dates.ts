@@ -33,6 +33,7 @@ export const BOOKS_TAX_DATES = [
   "consumption_return",
   "local_return",
   "income_return",
+  "sole_consumption_return",
   "withholding_first_half",
   "withholding_second_half",
   "depreciable_assets_return",
@@ -49,6 +50,7 @@ const DATE_RULES: Readonly<Record<BooksTaxDateCode, string>> = {
   consumption_return: "consumption.return.due_months",
   local_return: "local.return.due_months",
   income_return: "income.return.due_day",
+  sole_consumption_return: "consumption.return.sole_due_day",
   withholding_first_half: "withholding.half_year.first_due_day",
   withholding_second_half: "withholding.half_year.second_due_day",
   depreciable_assets_return: "local.depreciable_assets.return_due_day",
@@ -211,6 +213,7 @@ export function booksTaxDates(facts: DateFacts): BooksTaxDate[] {
     }
   } else {
     dayOfYear("income_return");
+    if (!facts.exempt) dayOfYear("sole_consumption_return");
   }
   // The choice of the consumption tax method of the next period: the notice
   // goes to the tax office before that period starts.

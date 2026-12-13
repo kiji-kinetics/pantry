@@ -65,6 +65,7 @@ import {
   type ReverseDraft,
   type WaitingRow,
 } from "./journal-sheet";
+import { ReturnsSheet } from "./returns-sheet";
 import { YearSheet } from "./year-sheet";
 import {
   addReceipt,
@@ -84,12 +85,12 @@ import {
 
 /*
  * The Books workbook (Plan 110): one full page for a month of the books, with
- * a month switch and six sheets: the Journal, the Accounts, the Documents,
- * the Close (the month close of phase 7), and the Assets and the Year of the
- * business year of the month (Plan 113). A new entry, a correction and the
- * rows that wait for a person are rows of the journal; a document shows in a
- * band above the sheet. Undo, redo and "Back to default" cover the changes
- * that are not saved; a save clears the changes of its row.
+ * a month switch and seven sheets: the Journal, the Accounts, the Documents,
+ * the Close (the month close of phase 7), and the Assets, the Year and the
+ * Returns of the business year of the month (Plan 113). A new entry, a
+ * correction and the rows that wait for a person are rows of the journal; a
+ * document shows in a band above the sheet. Undo, redo and "Back to default"
+ * cover the changes that are not saved; a save clears the changes of its row.
  */
 
 /** The sheets in the order of their tabs; each name is a key of the text. */
@@ -100,6 +101,7 @@ const SHEETS = [
   "close",
   "assets",
   "year",
+  "returns",
 ] as const;
 type Sheet = (typeof SHEETS)[number];
 
@@ -916,6 +918,15 @@ export function Workbook(
               setMonth(nextMonth);
             setSheet(next);
           }}
+        />
+      ) : sheet === "returns" ? (
+        <ReturnsSheet
+          organisationId={organisationId}
+          view={view}
+          month={month}
+          live={props.live}
+          changes={changes}
+          onChanged={booksChanged}
         />
       ) : sheet === "documents" ? (
         <DocumentsSheet

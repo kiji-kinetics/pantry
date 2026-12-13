@@ -101,10 +101,11 @@ const TOKYO_RETURN = {
   url: "https://www.tax.metro.tokyo.lg.jp/kazei/work/houjinji",
   readOn: READ_ON,
 } as const;
+/** The forms of the return of depreciable assets (地方税法 第383条), read on 14 December 2026. */
 const ASSET_RETURN = {
-  cite: "地方税法 第383条",
-  url: "https://laws.e-gov.go.jp/law/325AC0000000226",
-  readOn: READ_ON,
+  cite: "東京都主税局 固定資産税（償却資産）申請様式",
+  url: "https://www.tax.metro.tokyo.lg.jp/application/kakusyuyoshiki/shomei/z10",
+  readOn: "2026-12-14",
 } as const;
 const BLUE_RETURN = {
   cite: "国税庁 タックスアンサー No.2072 青色申告特別控除",

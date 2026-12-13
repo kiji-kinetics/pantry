@@ -126,6 +126,19 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   (`books_year_read`, `books_asset_propose`, `books_year_close`), with their handlers in
   `year-end-turn-services.ts`; the capability `books.year.close` needs the backfill.
   The Portal sheets are `ui/features/books/assets-sheet.tsx` and `year-sheet.tsx`.
+- **The returns** (Plan 113, phases 5 to 9): the corporate and Tokyo returns
+  (`contract/ui/company-return.ts`, `server/company-returns.ts`, with the tax entries of the
+  year end), the return of a sole proprietor (`contract/ui/sole-return.ts`,
+  `server/sole-returns.ts`) and the return of depreciable assets (`contract/ui/asset-return.ts`,
+  `server/asset-returns.ts`). A sum of a return reads `readYearEntries(…, "posted")`: each
+  entry posted in the months, also a reversal; a check lists the `live` entries.
+  `bindBooksYear` (`server/year-books.ts`) reads the books, their state and one business year.
+  The Returns sheet is `ui/features/books/returns-sheet.tsx`. The paper route: the layouts
+  of the blank forms (`contract/ui/tax-paper*.ts`, the place of each box, measured on the
+  scan), the blank route `GET …/books/paper/<key>` (`server/paper-forms.ts`, only the
+  `pdfUrl` of a layout) and the fill in the browser (`ui/features/books/paper-pdf.ts`, with
+  pdf-lib). The e-Tax CSV files are `contract/ui/etax-csv.ts` and `server/year-files.ts`.
+  The agent reads each return with `books_year_read` view `return_*`.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas books`, or
   [the layers page](../../docs/layers.md).
 

@@ -7,6 +7,7 @@ import type {
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type { BooksWriteOffResult } from "@kiji-kinetics/area-books-contract/ui/assets";
 import type { BOOKS_TAX_DATES } from "@kiji-kinetics/area-books-contract/ui/tax-dates";
+import type { BooksReturnView } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 import type { BooksYearCheck } from "@kiji-kinetics/area-books-contract/ui/year-end";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
@@ -25,6 +26,9 @@ type YearCheckText = Readonly<{
   title: (name: string) => string;
   detail: (facts: YearCheckFacts) => string;
 }>;
+
+/** Why a return has no forms, for a case outside what Pantry calculates. */
+type ReturnStop = Exclude<NonNullable<BooksReturnView["reason"]>, "exempt">;
 
 /*
  * The text of the Books page (Plan 110). An account shows its name in the
@@ -93,6 +97,10 @@ export const BOOKS_MESSAGES = defineMessages({
         "The books changed since the page showed them. Look at the figures again, then close. Nothing is closed.",
       year_closed:
         "This business year is closed. It takes no write-off and no change.",
+      year_not_found:
+        "The books have no business year for that month. Nothing changed.",
+      books_request_invalid:
+        "A value of the request does not fit. Check each field. Nothing changed.",
     },
     setUp: {
       title: "Set up the books",
@@ -120,6 +128,7 @@ export const BOOKS_MESSAGES = defineMessages({
       close: "Close",
       assets: "Assets",
       year: "Year",
+      returns: "Returns",
       month: "Month",
       before: "The month before",
       after: "The month after",
@@ -827,6 +836,7 @@ export const BOOKS_MESSAGES = defineMessages({
         consumption_return: "Consumption tax: the return and the payment",
         local_return: "Prefecture and city taxes: the return and the payment",
         income_return: "Income tax: the return",
+        sole_consumption_return: "Consumption tax: the return and the payment",
         withholding_first_half:
           "Tax withheld from January to June: the payment (納期の特例)",
         withholding_second_half:
@@ -836,6 +846,154 @@ export const BOOKS_MESSAGES = defineMessages({
       } satisfies Readonly<Record<(typeof BOOKS_TAX_DATES)[number], string>>,
       taxEffect: (amount: string, less: boolean) =>
         less ? `${amount} less tax` : `${amount} more tax`,
+    },
+    returns: {
+      choice: "Tax return",
+      kinds: {
+        consumption: "Consumption tax",
+        corporate: "Corporate tax",
+        local: "Tokyo return",
+        income: "Income tax",
+        assets: "Depreciable assets",
+      },
+      notNeeded:
+        "An exempt shop (免税事業者) hands in no consumption tax return.",
+      noAssets:
+        "The books hold no asset of this return on 1 January, so the shop hands in none. Tokyo can send a form all the same: then send it back with 該当資産なし (no asset).",
+      outOfScope: {
+        rules_missing: () =>
+          "The rule table has no tax rules for this business year yet, so Pantry does not calculate this return. Use the month packs for an accountant.",
+        taxable_sales_ratio_under_limit: (limit) =>
+          `The taxable sales are under ${limit ?? "the limit"} of all sales (課税売上割合), and Pantry does not calculate that case. Use the month packs for an accountant.`,
+        taxable_sales_over_limit: (limit) =>
+          `The taxable sales of the year are over ${limit ?? "the limit"}, and Pantry does not calculate that case. Use the month packs for an accountant.`,
+        form_not_supported: () =>
+          "Pantry does not calculate this return for a business of this form or size. Use the month packs for an accountant.",
+      } satisfies Readonly<
+        Record<ReturnStop, (limit: string | null) => string>
+      >,
+      toPay: "to pay (納付)",
+      refund: "refund (還付)",
+      dueDate: "Due date (申告期限)",
+      copy: {
+        consumption:
+          "Print a form, then copy each number to the form of the tax office, or type it into e-Tax.",
+        corporate:
+          "Print a form, then copy each number to the form of the tax office, or type it into e-Tax.",
+        local:
+          "Print the form, then copy each number to the form of the Tokyo tax office, or type it into eLTAX.",
+        income:
+          "Type these numbers into the free return page of the tax office (確定申告書等作成コーナー), add your personal deductions there, and send the return through e-Tax with your My Number card: the page calculates the income tax. Tokyo calculates the business tax from that return.",
+        assets:
+          "Print the forms, then copy each number to the form that Tokyo sends in December, or type it into eLTAX. Mark 増加事由 (new or used) for each asset bought in the year. Tokyo sends the tax bill; the total here is an estimate.",
+      },
+      files: {
+        title: "Files for e-Tax (CSV)",
+        detail:
+          "The free e-Taxソフト of the tax office loads these files: the financial statements and the account details (勘定科目内訳明細書). It runs on Windows. A paper return needs no file.",
+        all: "Download all (ZIP)",
+        download: "Download",
+        records: (count: number) => (count === 1 ? "1 row" : `${count} rows`),
+        complete: (columns: string) => `Type in e-Taxソフト: ${columns}`,
+        replaced: (characters: string) =>
+          `Written as ？, which e-Tax cannot hold: ${characters}`,
+        typed: "Type these sheets in e-Taxソフト:",
+        none: "The books give no file for this year.",
+        demo: "The demo makes no file.",
+      },
+      officeForm: {
+        tax_office: "Form of the tax office",
+        tokyo_tax_office: "Form of the Tokyo tax office",
+      },
+      print: "Print",
+      printOf: (form: string) => `Print ${form}`,
+      paper: {
+        fill: "Filled PDF",
+        filling: "Filling…",
+        ofForm: (form: string) => `The form ${form} of the tax office, filled`,
+        hand: "Write these boxes by hand:",
+      },
+      columns: {
+        box: "Box",
+        name: "Name",
+        amount: "Amount",
+        formula: "Formula",
+      },
+      facts: {
+        titles: {
+          consumption: "Facts of the year for the consumption tax return",
+          corporate: "Facts of the year for the corporate tax return",
+          local: "Interim taxes of the Tokyo return",
+          income: "How the income return goes in",
+        },
+        route: {
+          detail:
+            "The way that the return goes in fixes the blue deduction (青色申告特別控除). e-Tax works on a Mac or a phone with the My Number card.",
+          label: "Way of the return",
+          options: {
+            e_filing: "e-Tax, by the due date",
+            e_filing_digital_books:
+              "e-Tax, and the notice of the approved digital books (優良な電子帳簿) at the tax office",
+            paper: "On paper",
+          },
+          amount: (name: string, amount: string) => `${name} · ${amount}`,
+        },
+        detail:
+          "The books do not hold these amounts. Type each one in yen, and 0 when there is none.",
+        fields: {
+          interimNational: "Interim tax declared, national (中間納付額)",
+          interimLocal: "Interim tax declared, local (中間納付額)",
+          interimCorporate: "Interim corporate tax (法人税)",
+          interimLocalCorporate: "Interim local corporate tax (地方法人税)",
+          interimDefence:
+            "Interim defence special corporate tax (防衛特別法人税)",
+          interimInhabitant: "Interim inhabitant tax (法人都民税)",
+          interimEnterprise:
+            "Interim business tax (法人事業税・特別法人事業税)",
+          withheldIncomeTax: "Income tax withheld from bank interest",
+          entertainmentDining:
+            "Dining part of the entertainment costs (接待飲食費)",
+        },
+        badDebts: (rate: string) => `Bad debts at ${rate}, with tax (貸倒れ)`,
+        businessClass: (rate: string) =>
+          `Business class of the sales at ${rate} (事業区分)`,
+        reducedRate: "the reduced rate",
+        standardRate: "the standard rate",
+        classes: [
+          "Class 1 (第1種): wholesale",
+          "Class 2 (第2種): retail",
+          "Class 3 (第3種): making and selling",
+          "Class 4 (第4種): other trades, such as a café",
+          "Class 5 (第5種): services",
+          "Class 6 (第6種): real estate",
+        ],
+        classLabel: (name: string, percent: number | null) =>
+          percent === null ? name : `${name} · ${percent}%`,
+        save: "Save",
+        saving: "Saving…",
+        saved: "The facts are saved. The return shows them.",
+        demo: "The demo shows the facts. It saves nothing.",
+      },
+      entries: {
+        title: "Tax entries of the year end (決算整理)",
+        detail: (company: boolean, date: string) =>
+          `${
+            company
+              ? "Posts the consumption tax of the year, then the corporate and local taxes,"
+              : "Posts the consumption tax of the year"
+          } on ${date}, the last day of the year. A second click changes an entry only when the books changed.`,
+        post: "Post the tax entries of the year",
+        posting: "Posting…",
+        posted: (count: number) =>
+          count === 0
+            ? "The tax entries are up to date. Nothing changed."
+            : count === 1
+              ? "1 tax entry is in the books now."
+              : `${count} tax entries are in the books now.`,
+        closed:
+          "The last month of the year is closed, so the tax entries cannot change.",
+        demo: "The demo posts nothing.",
+      },
     },
     officeRule: {
       without:
@@ -952,6 +1110,10 @@ export const BOOKS_MESSAGES = defineMessages({
       close_proof_mismatch:
         "表示した後に帳簿が変わりました。金額をもう一度見てから締めてください。何も締めていません。",
       year_closed: "この事業年度は締め済みです。減価償却も変更も入りません。",
+      year_not_found:
+        "その月の事業年度は帳簿にありません。何も変わっていません。",
+      books_request_invalid:
+        "入力できない値があります。各項目を確かめてください。何も変わっていません。",
     },
     setUp: {
       title: "帳簿を始める",
@@ -979,6 +1141,7 @@ export const BOOKS_MESSAGES = defineMessages({
       close: "月締め",
       assets: "固定資産",
       year: "決算",
+      returns: "申告",
       month: "月",
       before: "前の月",
       after: "次の月",
@@ -1642,6 +1805,7 @@ export const BOOKS_MESSAGES = defineMessages({
         consumption_return: "消費税の確定申告と納付の期限",
         local_return: "法人住民税・法人事業税の申告と納付の期限",
         income_return: "所得税の確定申告の期限",
+        sole_consumption_return: "消費税の確定申告と納付の期限",
         withholding_first_half:
           "1月〜6月分の源泉所得税の納付期限（納期の特例）",
         withholding_second_half:
@@ -1650,6 +1814,144 @@ export const BOOKS_MESSAGES = defineMessages({
       } satisfies Readonly<Record<(typeof BOOKS_TAX_DATES)[number], string>>,
       taxEffect: (amount: string, less: boolean) =>
         less ? `税額が${amount}減ります` : `税額が${amount}増えます`,
+    },
+    returns: {
+      choice: "申告書",
+      kinds: {
+        consumption: "消費税",
+        corporate: "法人税",
+        local: "都民税・事業税",
+        income: "所得税",
+        assets: "償却資産",
+      },
+      notNeeded: "免税事業者は、消費税の申告が不要です。",
+      noAssets:
+        "1月1日に申告の対象となる資産が帳簿にないため、申告は不要です。東京都から申告書が届いた場合は、「該当資産なし」と記入して返送してください。",
+      outOfScope: {
+        rules_missing: () =>
+          "この事業年度の税法の規定がまだ登録されていないため、Pantry はこの申告書を計算しません。税理士には月次の会計パックを渡してください。",
+        taxable_sales_ratio_under_limit: (limit) =>
+          `課税売上割合が${limit ?? "基準"}未満です。この場合の申告書を Pantry は計算しません。税理士には月次の会計パックを渡してください。`,
+        taxable_sales_over_limit: (limit) =>
+          `当期の課税売上高が${limit ?? "基準"}を超えています。この場合の申告書を Pantry は計算しません。税理士には月次の会計パックを渡してください。`,
+        form_not_supported: () =>
+          "この事業形態または規模の申告書を Pantry は計算しません。税理士には月次の会計パックを渡してください。",
+      },
+      toPay: "納付",
+      refund: "還付",
+      dueDate: "申告期限",
+      copy: {
+        consumption:
+          "様式を印刷し、各金額を税務署の様式に書き写すか、e-Tax に入力してください。",
+        corporate:
+          "様式を印刷し、各金額を税務署の様式に書き写すか、e-Tax に入力してください。",
+        local:
+          "様式を印刷し、各金額を都税事務所の様式に書き写すか、eLTAX に入力してください。",
+        income:
+          "これらの金額を国税庁の確定申告書等作成コーナーに入力し、所得控除を加えて、マイナンバーカードで e-Tax から送信してください。所得税はそのページが計算します。個人事業税は、その申告書から東京都が計算します。",
+        assets:
+          "様式を印刷し、12月に東京都から届く申告書に各金額を書き写すか、eLTAX に入力してください。当年中に取得した資産には増加事由（新品・中古）を記入してください。税額は東京都が通知します。ここの税額は見込みです。",
+      },
+      files: {
+        title: "e-Tax 用のファイル（CSV）",
+        detail:
+          "国税庁の e-Taxソフト（無料）がこれらのファイルを読み込みます。財務諸表と勘定科目内訳明細書です。e-Taxソフトは Windows で動きます。書面で申告する場合、ファイルは不要です。",
+        all: "すべてダウンロード（ZIP）",
+        download: "ダウンロード",
+        records: (count: number) => `${count}行`,
+        complete: (columns: string) => `e-Taxソフトで入力: ${columns}`,
+        replaced: (characters: string) =>
+          `e-Tax で使えない文字は「？」になります: ${characters}`,
+        typed: "次の明細書は e-Taxソフトで入力してください:",
+        none: "この年度の帳簿から作れるファイルはありません。",
+        demo: "デモではファイルを作りません。",
+      },
+      officeForm: {
+        tax_office: "税務署の様式",
+        tokyo_tax_office: "都税事務所の様式",
+      },
+      print: "印刷",
+      printOf: (form: string) => `${form}を印刷`,
+      paper: {
+        fill: "記入済みPDF",
+        filling: "作成中…",
+        ofForm: (form: string) => `税務署の様式に記入した${form}`,
+        hand: "手書きで記入する欄:",
+      },
+      columns: {
+        box: "欄",
+        name: "項目",
+        amount: "金額",
+        formula: "計算式",
+      },
+      facts: {
+        titles: {
+          consumption: "消費税及び地方消費税の申告に必要な金額",
+          corporate: "法人税の申告に必要な金額",
+          local: "法人都民税・法人事業税の中間納付額",
+          income: "確定申告書の提出方法",
+        },
+        route: {
+          detail:
+            "申告書の提出方法で青色申告特別控除の額が決まります。e-Tax は、マイナンバーカードがあれば Mac やスマートフォンからも送信できます。",
+          label: "提出方法",
+          options: {
+            e_filing: "期限内に e-Tax で提出",
+            e_filing_digital_books:
+              "e-Tax で提出し、優良な電子帳簿の届出書を税務署に提出済み",
+            paper: "書面で提出",
+          },
+          amount: (name: string, amount: string) => `${name}・${amount}`,
+        },
+        detail:
+          "帳簿にない金額です。円で入力し、ない場合は 0 を入力してください。",
+        fields: {
+          interimNational: "中間納付額（消費税）",
+          interimLocal: "中間納付額（地方消費税）",
+          interimCorporate: "中間納付額（法人税）",
+          interimLocalCorporate: "中間納付額（地方法人税）",
+          interimDefence: "中間納付額（防衛特別法人税）",
+          interimInhabitant: "中間納付額（法人都民税）",
+          interimEnterprise: "中間納付額（法人事業税・特別法人事業税）",
+          withheldIncomeTax: "預金利息から源泉徴収された所得税",
+          entertainmentDining: "交際費等のうち接待飲食費",
+        },
+        badDebts: (rate: string) => `貸倒れ（${rate}・税込）`,
+        businessClass: (rate: string) => `${rate}の売上の事業区分`,
+        reducedRate: "軽減税率",
+        standardRate: "標準税率",
+        classes: [
+          "第1種 卸売業",
+          "第2種 小売業",
+          "第3種 製造業等",
+          "第4種 その他（飲食店等）",
+          "第5種 サービス業等",
+          "第6種 不動産業",
+        ],
+        classLabel: (name: string, percent: number | null) =>
+          percent === null ? name : `${name} ${percent}%`,
+        save: "保存",
+        saving: "保存しています…",
+        saved: "保存しました。申告書に反映されています。",
+        demo: "デモでは金額を表示します。保存は行いません。",
+      },
+      entries: {
+        title: "決算整理：税金の仕訳",
+        detail: (company: boolean, date: string) =>
+          `${
+            company
+              ? "当期の消費税、次に法人税と地方税を、"
+              : "当期の消費税を、"
+          }期末日（${date}）の仕訳として記帳します。もう一度押した場合は、帳簿が変わったときだけ仕訳を修正します。`,
+        post: "当期の税金の仕訳を記帳",
+        posting: "記帳中…",
+        posted: (count: number) =>
+          count === 0
+            ? "税金の仕訳は最新です。何も変わっていません。"
+            : `${count}件の税金の仕訳を記帳しました。`,
+        closed: "期末の月が締め済みのため、税金の仕訳は変更できません。",
+        demo: "デモでは記帳を行いません。",
+      },
     },
     officeRule: {
       without:

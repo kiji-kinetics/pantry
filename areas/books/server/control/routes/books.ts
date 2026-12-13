@@ -7,6 +7,8 @@ import {
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { BooksReceiptReadActor } from "../../actors/receipt-read";
 import { changeBooksYearRoute, readBooksYearRoute } from "./books-year";
+import { readBooksPaperRoute } from "./books-paper";
+import { readBooksYearFilesRoute } from "./books-year-files";
 import {
   controlError,
   controlJson,
@@ -100,6 +102,8 @@ import {
  *   POST …/books/archive/release                  the owner's answer after the archive download
  *   GET  …/books/accounts/<code>/ledger/<month>   the account ledger
  *   GET, POST …/books/years…, POST …/books/assets…   the year end: `books-year.ts`
+ *   GET  …/books/paper/<key>                      a blank form of the tax office: `books-paper.ts`
+ *   GET  …/books/years/<year>/files…              the e-Tax files of a year: `books-year-files.ts`
  *   POST …/books/entries                          a manual entry
  *   POST …/books/entries/<entryId>/reverse        the reversal of an entry
  *   POST …/books/entries/<entryId>/correct        the reversal and the corrected entry
@@ -269,6 +273,10 @@ export async function handleBooksControlRoute(
       if (length === 3 && third === "file")
         return documentFile(await readBooksDocumentFile(scope, second!));
     }
+    const paper = await readBooksPaperRoute(route.rest);
+    if (paper !== null) return paper;
+    const yearFiles = await readBooksYearFilesRoute(scope, route.rest);
+    if (yearFiles !== null) return yearFiles;
     const yearRead = await readBooksYearRoute(scope, route.rest);
     return yearRead === null
       ? controlError("not_found", 404)
