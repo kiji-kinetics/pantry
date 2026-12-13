@@ -976,6 +976,12 @@ async function closeKomojuDay(
   admin: CommerceAdminClient,
   key: string,
 ): Promise<CommerceShopDayCloseV1> {
+  // A day ends where its close begins, so a change in the same millisecond
+  // as the close belongs to the next day. The engine's clock moves only
+  // between requests, and under load it can stamp the last change and the
+  // close with the same time. Staff never close in the same millisecond as
+  // their last change, so the journey waits a moment before it closes.
+  await new Promise((resolve) => setTimeout(resolve, 5));
   const closed = await required(
     admin.closeShopDay({
       merchantId: MERCHANT,
