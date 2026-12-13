@@ -2,10 +2,6 @@
 // Japan with the `plain` pack, its own chart and Australian dollars, and no
 // Pantry code. It runs the built Worker and talks HTTP through the client.
 // The artifact is output/plan-110/ledger-engine.json.
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-
 import {
   LedgerClient,
   ledgerAppInstallationToken,
@@ -21,6 +17,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 
 import {
   startLedgerTestWorker,
+  writeLedgerArtifact,
   type LedgerTestWorker,
 } from "./ledger-test-worker.ts";
 
@@ -50,16 +47,7 @@ function client(token: string) {
 }
 
 async function testSql(booksId: string, statement: string) {
-  const response = await worker.fetch(
-    new Request(`${BASE}/__test/books/${booksId}/sql`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${worker.operatorToken}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ statement }),
-    }),
-  );
+  const response = await worker.hook(booksId, "sql", { statement });
   return (await response.json()) as {
     ok: boolean;
     error?: string;
@@ -67,32 +55,8 @@ async function testSql(booksId: string, statement: string) {
   };
 }
 
-/** Fixes the time of a set of books, or gives it back to the machine. */
-async function testClock(booksId: string, at: string | null) {
-  const response = await worker.fetch(
-    new Request(`${BASE}/__test/books/${booksId}/clock`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${worker.operatorToken}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ at }),
-    }),
-  );
-  expect(response.status).toBe(200);
-}
-
 async function testMigrate(booksId: string, through: "note" | "broken") {
-  const response = await worker.fetch(
-    new Request(`${BASE}/__test/books/${booksId}/migrate`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${worker.operatorToken}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ through }),
-    }),
-  );
+  const response = await worker.hook(booksId, "migrate", { through });
   return (await response.json()) as {
     ok: boolean;
     error?: string;
@@ -719,7 +683,7 @@ test("the engine keeps the books of a shop outside Japan with no Pantry code", a
   });
   expect(reused.ok ? "provisioned" : reused.code).toBe("books_erased");
 
-  writeArtifact("plan-110/ledger-engine.json", {
+  writeLedgerArtifact("plan-110/ledger-engine.json", {
     status: "passed",
     pack: "plain",
     currency: "AUD",
@@ -792,7 +756,7 @@ test("the books of a Japanese sole proprietor follow the shop's clock, empty 現
     taxCategory: "outside_scope",
   });
   // 07:00 on 1 December 2025 in Tokyo, which is still 30 November in UTC.
-  await testClock(JP_BOOKS, "2025-11-30T22:00:00.000Z");
+  await worker.setClock(JP_BOOKS, "2025-11-30T22:00:00.000Z");
   const setUp = await app.setUp(JP_BOOKS, {
     form: "sole_proprietor",
     businessYearStartMonth: 1,
@@ -980,8 +944,8 @@ test("the books of a Japanese sole proprietor follow the shop's clock, empty 現
   expect(afterChart?.entryCount).toBe(end?.entryCount);
   expect(afterChart?.digest).not.toBe(end?.digest);
 
-  await testClock(JP_BOOKS, null);
-  writeArtifact("plan-110/ledger-engine-jp.json", {
+  await worker.setClock(JP_BOOKS, null);
+  writeLedgerArtifact("plan-110/ledger-engine-jp.json", {
     status: "passed",
     clock: "2025-11-30T22:00:00Z (07:00 on 1 December in Tokyo)",
     months,
@@ -1019,7 +983,7 @@ test("a receipt photo has about 7 business days, and the office rule gives the b
     }),
   );
   // 09:00 on Wednesday 1 April 2026 in Tokyo.
-  await testClock(RULE_BOOKS, "2026-04-01T00:00:00.000Z");
+  await worker.setClock(RULE_BOOKS, "2026-04-01T00:00:00.000Z");
   const setUp = await app.setUp(RULE_BOOKS, {
     form: "sole_proprietor",
     businessYearStartMonth: 1,
@@ -1105,13 +1069,13 @@ test("a receipt photo has about 7 business days, and the office rule gives the b
   // Friday 29 May: the receipt of 2 April has the business cycle (to 2 June)
   // and then 7 business days (to 11 June), so its photo is the original.
   // Without the rule its days ended on 13 April.
-  await testClock(RULE_BOOKS, "2026-05-29T00:00:00.000Z");
+  await worker.setClock(RULE_BOOKS, "2026-05-29T00:00:00.000Z");
   const inCycle = await expenseWithPhoto("2026-04-02");
   expect(await markOf(inCycle)).toBe("original");
 
   // Monday 15 June: the receipt of 1 April, the first day of the rule, had
   // its days until 10 June, so its photo is a copy.
-  await testClock(RULE_BOOKS, "2026-06-15T00:00:00.000Z");
+  await worker.setClock(RULE_BOOKS, "2026-06-15T00:00:00.000Z");
   const afterCycle = await expenseWithPhoto("2026-04-01");
   expect(await markOf(afterCycle)).toBe("copy late");
 
@@ -1132,8 +1096,8 @@ test("a receipt photo has about 7 business days, and the office rule gives the b
   });
   expect(await markOf(inCycle)).toBe("original");
 
-  await testClock(RULE_BOOKS, null);
-  writeArtifact("plan-110/ledger-engine-office-rule.json", {
+  await worker.setClock(RULE_BOOKS, null);
+  writeLedgerArtifact("plan-110/ledger-engine-office-rule.json", {
     status: "passed",
     withoutRule: {
       "2026-03-20 photo on 2026-04-01": await markOf(lateWithoutRule),
@@ -1233,7 +1197,7 @@ test("an erase refuses each request in its middle and leaves no file", async () 
   });
   expect(afterwards.ok ? "posted" : afterwards.code).toBe("books_erased");
 
-  writeArtifact("plan-110/ledger-engine-erase.json", {
+  writeLedgerArtifact("plan-110/ledger-engine-erase.json", {
     status: "passed",
     duringErase: {
       post: late.ok ? null : late.code,
@@ -1259,7 +1223,7 @@ test("the open items of 買掛金 follow the payments and their reversals, a doc
     }),
   );
   // 10:00 on 20 January 2027 in Tokyo.
-  await testClock(OPEN_BOOKS, "2027-01-20T01:00:00.000Z");
+  await worker.setClock(OPEN_BOOKS, "2027-01-20T01:00:00.000Z");
   const setUp = await app.setUp(OPEN_BOOKS, {
     form: "company",
     businessYearStartMonth: 4,
@@ -1570,7 +1534,7 @@ test("the open items of 買掛金 follow the payments and their reversals, a doc
   expect(chain).toBe(end?.digest);
   expect((await exportAll(app, OPEN_BOOKS)).at(-1)?.end).toEqual(end);
 
-  writeArtifact("plan-110/ledger-open-items.json", {
+  writeLedgerArtifact("plan-110/ledger-open-items.json", {
     status: "passed",
     partPayment: { paid: 20_000, open: 12_400 },
     threeBills: three.ok ? three.value.links : null,
@@ -1603,7 +1567,7 @@ test("fixed entries post rent with tax, a subscription to its end and a loan spl
     }),
   );
   // 10:00 on 10 April 2027 in Tokyo: January to March have ended.
-  await testClock(FIXED_BOOKS, "2027-04-10T01:00:00.000Z");
+  await worker.setClock(FIXED_BOOKS, "2027-04-10T01:00:00.000Z");
   const setUp = await app.setUp(FIXED_BOOKS, {
     form: "company",
     businessYearStartMonth: 4,
@@ -1882,7 +1846,7 @@ test("fixed entries post rent with tax, a subscription to its end and a loan spl
   expect(replayed).toBe(end?.digest);
   expect((await exportAll(app, FIXED_BOOKS)).at(-1)?.end).toEqual(end);
 
-  writeArtifact("plan-110/ledger-fixed-entries.json", {
+  writeLedgerArtifact("plan-110/ledger-fixed-entries.json", {
     status: "passed",
     february: february.value.entries.map((each) => ({
       fixedEntryId: each.fixedEntryId,
@@ -1928,7 +1892,7 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
     }),
   );
   // 10:00 on 5 March 2027 in Tokyo: January and February have ended.
-  await testClock(CLOSE_BOOKS, "2027-03-05T01:00:00.000Z");
+  await worker.setClock(CLOSE_BOOKS, "2027-03-05T01:00:00.000Z");
   const cash = (
     sub: "drawer" | "safe",
     side: "debit" | "credit",
@@ -2190,7 +2154,7 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   expect(replayed).toBe(end?.digest);
   expect((await exportAll(app, CLOSE_BOOKS)).at(-1)?.end).toEqual(end);
 
-  writeArtifact("plan-110/ledger-month-close.json", {
+  writeLedgerArtifact("plan-110/ledger-month-close.json", {
     status: "passed",
     refusals: {
       earlierMonthOpen: february.ok ? null : february.code,
@@ -2238,11 +2202,4 @@ async function exportAll(app: LedgerClient, booksId: string) {
     cursor = page.value.nextCursor ?? undefined;
   } while (cursor !== undefined);
   return pages;
-}
-
-function writeArtifact(path: string, value: unknown): void {
-  const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-  const target = join(root, "output", path);
-  mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, `${JSON.stringify(value, null, 2)}\n`);
 }

@@ -1,8 +1,13 @@
 // Runs the built test Worker of the ledger engine in Miniflare, as a
 // deployment runs the production Worker: the journey talks HTTP only.
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
-import { mkdtempSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +19,14 @@ const service = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export type LedgerTestWorker = Readonly<{
   operatorToken: string;
   fetch(request: Request): Promise<Response>;
+  /** A POST to a test hook of one set of books: `sql`, `clock` or `migrate`. */
+  hook(
+    booksId: string,
+    name: "sql" | "clock" | "migrate",
+    body: unknown,
+  ): Promise<Response>;
+  /** Fixes the time of a set of books, or gives it back to the machine. */
+  setClock(booksId: string, at: string | null): Promise<void>;
   /** The keys of the files in R2 under a prefix. */
   files(prefix: string): Promise<string[]>;
   dispose(): Promise<void>;
@@ -53,16 +66,34 @@ export async function startLedgerTestWorker(): Promise<LedgerTestWorker> {
     bindings: { LEDGER_SERVICE_TOKEN: operatorToken },
   });
   await miniflare.ready;
+  const fetch = async (request: Request) =>
+    (await miniflare.dispatchFetch(request.url, {
+      method: request.method,
+      headers: Object.fromEntries(request.headers),
+      ...(request.body === null
+        ? {}
+        : { body: new Uint8Array(await request.arrayBuffer()) }),
+    })) as unknown as Response;
+  const hook: LedgerTestWorker["hook"] = (booksId, name, body) =>
+    fetch(
+      new Request(`https://ledger.test/__test/books/${booksId}/${name}`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${operatorToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(body),
+      }),
+    );
   return {
     operatorToken,
-    fetch: async (request) =>
-      (await miniflare.dispatchFetch(request.url, {
-        method: request.method,
-        headers: Object.fromEntries(request.headers),
-        ...(request.body === null
-          ? {}
-          : { body: new Uint8Array(await request.arrayBuffer()) }),
-      })) as unknown as Response,
+    fetch,
+    hook,
+    setClock: async (booksId, at) => {
+      const response = await hook(booksId, "clock", { at });
+      if (response.status !== 200)
+        throw new Error(`The clock hook answered ${response.status}`);
+    },
     files: async (prefix) => {
       const bucket = await miniflare.getR2Bucket("BUCKET");
       return (await bucket.list({ prefix })).objects.map(
@@ -71,4 +102,11 @@ export async function startLedgerTestWorker(): Promise<LedgerTestWorker> {
     },
     dispose: () => miniflare.dispose(),
   };
+}
+
+/** Writes the artifact of a journey under `output/` of the repository. */
+export function writeLedgerArtifact(path: string, value: unknown): void {
+  const target = join(service, "../..", "output", path);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, `${JSON.stringify(value, null, 2)}\n`);
 }

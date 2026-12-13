@@ -14,10 +14,6 @@
 //   0.250, guarantee rate 0.06552.
 //
 // The artifact is output/plan-113/ledger-year-end.json.
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-
 import {
   LedgerClient,
   ledgerAppInstallationToken,
@@ -32,6 +28,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 
 import {
   startLedgerTestWorker,
+  writeLedgerArtifact,
   type LedgerTestWorker,
 } from "./ledger-test-worker.ts";
 
@@ -48,20 +45,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await worker?.dispose();
 });
-
-async function testClock(booksId: string, at: string) {
-  const response = await worker.fetch(
-    new Request(`${BASE}/__test/books/${booksId}/clock`, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${worker.operatorToken}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ at }),
-    }),
-  );
-  expect(response.status).toBe(200);
-}
 
 const line = (
   accountCode: string,
@@ -94,7 +77,7 @@ test("a company writes off its assets by each method, reads its statements, clos
   });
   // 10:00 on 10 April 2027 in Tokyo. The company began in August 2026 with
   // a business year from April: its first year has 8 months.
-  await testClock(BOOKS, "2027-04-10T01:00:00.000Z");
+  await worker.setClock(BOOKS, "2027-04-10T01:00:00.000Z");
   const setUp = await app.setUp(BOOKS, {
     form: "company",
     businessYearStartMonth: 4,
@@ -482,7 +465,7 @@ test("a company writes off its assets by each method, reads its statements, clos
   });
   expect(notEnded.ok ? "posted" : notEnded.code).toBe("period_not_ended");
 
-  await testClock(BOOKS, "2028-04-10T01:00:00.000Z");
+  await worker.setClock(BOOKS, "2028-04-10T01:00:00.000Z");
   const secondYear = await app.postDepreciation(BOOKS, "2027-04", {
     actor: OWNER,
   });
@@ -512,7 +495,7 @@ test("a company writes off its assets by each method, reads its statements, clos
   expect(tooEarly.ok ? "retired" : tooEarly.code).toBe(
     "fixed_asset_written_off",
   );
-  await testClock(BOOKS, "2028-07-05T01:00:00.000Z");
+  await worker.setClock(BOOKS, "2028-07-05T01:00:00.000Z");
   const retired = await app.retireFixedAsset(BOOKS, ids.oven!, {
     date: "2028-06-30",
     loss: { accountCode: "asset_retirement_loss" },
@@ -552,7 +535,7 @@ test("a company writes off its assets by each method, reads its statements, clos
   // The deck oven to its last year: the figures of the tax agency.
   const example10: number[] = [200_000];
   for (let year = 2028; year <= 2036; year += 1) {
-    await testClock(BOOKS, `${year + 1}-04-10T01:00:00.000Z`);
+    await worker.setClock(BOOKS, `${year + 1}-04-10T01:00:00.000Z`);
     const each = await app.postDepreciation(BOOKS, `${year}-04`, {
       actor: OWNER,
     });
@@ -589,7 +572,7 @@ test("a company writes off its assets by each method, reads its statements, clos
     exported.ok && exported.value.head?.years.map((each) => each.year),
   ).toEqual(["2026-04"]);
 
-  writeArtifact("plan-113/ledger-year-end.json", {
+  writeLedgerArtifact("plan-113/ledger-year-end.json", {
     firstYear: {
       plan: plan.value.rows,
       netIncome: statements.value.netIncome,
@@ -606,10 +589,3 @@ test("a company writes off its assets by each method, reads its statements, clos
     decliningBalanceOfTenYears: example10,
   });
 }, 120_000);
-
-function writeArtifact(path: string, value: unknown): void {
-  const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-  const target = join(root, "output", path);
-  mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, `${JSON.stringify(value, null, 2)}\n`);
-}
