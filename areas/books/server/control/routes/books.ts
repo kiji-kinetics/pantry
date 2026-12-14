@@ -4,6 +4,7 @@ import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
+import { decodeSegment } from "@kiji-kinetics/control/worker/path-match";
 import { requestBooksReceiptRead } from "../../actors/receipt-read";
 import { changeBooksYearRoute, readBooksYearRoute } from "./books-year";
 import { readBooksPaperRoute } from "./books-paper";
@@ -200,13 +201,16 @@ export function matchBooksControlRoute(
 ): BooksControlRoute | null {
   const match = BOOKS_PATH.exec(pathname);
   if (match?.[1] === undefined) return null;
+  const segments = [
+    match[1],
+    ...(match[2] ?? "").split("/").filter((part) => part !== ""),
+  ].map(decodeSegment);
+  // A segment that does not decode, such as "%E0", matches no route.
+  if (segments.includes("")) return null;
   return {
     kind: "books",
-    organisationIdRaw: decodeURIComponent(match[1]),
-    rest: (match[2] ?? "")
-      .split("/")
-      .filter((part) => part !== "")
-      .map(decodeURIComponent),
+    organisationIdRaw: segments[0]!,
+    rest: segments.slice(1),
   };
 }
 

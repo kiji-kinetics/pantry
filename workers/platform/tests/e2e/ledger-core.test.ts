@@ -770,6 +770,19 @@ it(
     expect(newEntry.status, JSON.stringify(newEntry.body)).toBe(200);
     const stalePage = await operatorClient.exportBooks(booksId, cursor);
     expect(stalePage.ok ? null : stalePage.code).toBe("export_stale");
+    // A path segment that does not decode matches no route, on the Books
+    // routes and on the engine: not found, not a server error.
+    const badPath = await books(fixture, owner, "GET", "/entries/%E0%A4%A");
+    expect(badPath.status).toBe(404);
+    const badEnginePath = await env.LEDGER.fetch(
+      `https://pantry-ledger/v1/books/${booksId}/entries/%E0%A4%A`,
+      {
+        headers: {
+          authorization: `Bearer ${env.LEDGER_SERVICE_TOKEN ?? ""}`,
+        },
+      },
+    );
+    expect(badEnginePath.status).toBe(404);
 
     // 16. The owner archives and deletes the Organisation, but the purge
     //     does not start: its books are set up, and they are legal records
@@ -791,6 +804,7 @@ it(
         afterRepeat: secondPage.ok ? "next page" : secondPage.code,
         afterNewEntry: stalePage.ok ? "next page" : stalePage.code,
       },
+      malformedPath: { books: badPath.status, engine: badEnginePath.status },
       refusals: {
         unbalancedSetup: "entry_unbalanced",
         unbalancedEntry: "entry_unbalanced",

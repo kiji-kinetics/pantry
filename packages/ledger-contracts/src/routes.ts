@@ -257,7 +257,9 @@ export function parseLedgerRoute(
     const matches = pattern.every((part, index) => {
       const segment = rest[index]!;
       if (part.startsWith(":")) {
-        params[part.slice(1)] = decodeURIComponent(segment);
+        const value = decodedSegment(segment);
+        if (value === null) return false;
+        params[part.slice(1)] = value;
         return true;
       }
       return part === segment;
@@ -265,6 +267,15 @@ export function parseLedgerRoute(
     if (matches) return { kind, booksId, params };
   }
   return undefined;
+}
+
+/** A decoded path segment, or null for one that does not decode ("%E0"). */
+function decodedSegment(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
 }
 
 /** The path of a route with its parameters. */
