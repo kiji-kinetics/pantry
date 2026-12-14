@@ -14,7 +14,6 @@
 // insurance posts on it, and its line on the statement of that bank matches.
 // The engine journey proves the end, the closed month and the export
 // (ledger-engine.test.ts).
-import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
   ledgerLocalDate,
