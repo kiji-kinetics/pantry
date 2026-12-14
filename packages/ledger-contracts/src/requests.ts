@@ -68,6 +68,14 @@ const documentIdsSchema = Type.Array(
   { maxItems: 20 },
 );
 
+/**
+ * The registration number of a confirm or a correction: absent keeps the
+ * number that the draft or the entry has, null clears it (a misread number).
+ */
+const clearableRegistrationNumberSchema = Type.Optional(
+  Type.Union([ledgerRegistrationNumberSchema, Type.Null()]),
+);
+
 const postLedgerEntrySchema = StrictObject({
   bookDate: ledgerDateSchema,
   source: ledgerSourceSchema,
@@ -127,8 +135,8 @@ const correctLedgerEntrySchema = StrictObject({
   bookDate: ledgerDateSchema,
   memo: memoSchema,
   counterparty: Type.Optional(ledgerCounterpartySchema),
-  /** The default is the registration number of the entry. */
-  registrationNumber: Type.Optional(ledgerRegistrationNumberSchema),
+  /** The default is the registration number of the entry; null clears it. */
+  registrationNumber: clearableRegistrationNumberSchema,
   lines: linesSchema,
   /** More documents that the corrected entry proves. */
   documentIds: Type.Optional(documentIdsSchema),
@@ -270,8 +278,8 @@ const confirmLedgerDraftSchema = StrictObject({
   memo: memoSchema,
   /** The default is the draft's counterparty. */
   counterparty: Type.Optional(ledgerCounterpartySchema),
-  /** The default is the draft's registration number. */
-  registrationNumber: Type.Optional(ledgerRegistrationNumberSchema),
+  /** The default is the draft's registration number; null clears it. */
+  registrationNumber: clearableRegistrationNumberSchema,
   lines: linesSchema,
   /**
    * Who confirms: a person, or the app when its rule posts the draft with no

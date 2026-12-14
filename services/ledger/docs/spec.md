@@ -208,7 +208,8 @@ across systems is derived by one read each time, and no row stores it.
 - An entry can carry `registrationNumber`: the tax registration number of the
   counterparty as its document prints it (a T-number in Japan), or null (step 5). The
   engine checks only letters, digits and `-`, at most 32; the app checks a country's
-  form. A reversal keeps it, and a correction keeps it unless it gives another.
+  form. A reversal keeps it, and a correction keeps it unless it gives another, or null to
+  clear a misread number.
 - `list_entries` gives at most 500 entries in book order, and `nextCursor` for the next
   page (the query `cursor`), or null after the last page. The queries `month`,
   `accountCode`, `sourceKind`, `sourceId`, `counterparty` (exact) and
@@ -450,7 +451,7 @@ of the contract). A setup whose `businessStartMonth` is after `firstMonth` answe
   posted or was dismissed, so a late delivery does not post a day or a receipt that a
   person decided.
 - `confirm_draft` carries the entry as the person confirms it: the date, the memo, the
-  counterparty and the registration number (the draft's, when it gives none) and whole
+  counterparty and the registration number (the draft's, when it gives none; null clears it) and whole
   lines. In one transaction it
   posts the entry with the draft's source, actor and documents, with the confirmer as the
   entry's confirmer, and moves the draft to `posted` with the entry id. The confirmer is a

@@ -650,7 +650,11 @@ export class LedgerBooksStore {
           source: entry.source,
           memo: input.memo,
           counterparty: input.counterparty ?? entry.counterparty,
-          ...registration(input.registrationNumber ?? entry.registrationNumber),
+          ...registration(
+            input.registrationNumber === undefined
+              ? entry.registrationNumber
+              : input.registrationNumber,
+          ),
           actor: input.actor,
           ...confirmer,
           replacesEntryId: entryId,
@@ -805,7 +809,11 @@ export class LedgerBooksStore {
           source: draft.source,
           memo: input.memo,
           counterparty: input.counterparty ?? draft.counterparty,
-          ...registration(input.registrationNumber ?? draft.registrationNumber),
+          ...registration(
+            input.registrationNumber === undefined
+              ? draft.registrationNumber
+              : input.registrationNumber,
+          ),
           actor: draft.actor,
           confirmer: input.actor,
           lines: input.lines,
