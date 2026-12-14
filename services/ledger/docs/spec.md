@@ -324,7 +324,9 @@ sha256("<schema>\n" +` the canonical JSON of the head`)` and `hᵢ = sha256(hᵢ
   - `documents.csv`: each document of the month: each document that an entry of the month
     names, and each document with no entry that arrived in the month on the clock of the
     books. A row has the date, the counterparty, the registration number and the debit
-    total of the first such entry, the entry numbers, the kind, the path in the pack, the
+    total of the live entry that it proves (the last one linked; after a correction, the
+    corrected entry), the entry numbers of each entry of the month that names it, the
+    kind, the path in the pack, the
     original file name, the SHA-256, the size, the arrival and the mark.
   - The names and the headers are in the language of the pack (`ja` for `jp`, `en` for
     `plain`). Amounts are whole numbers in the minor unit of the books currency. The CSV
@@ -402,7 +404,8 @@ of the contract). A setup whose `businessStartMonth` is after `firstMonth` answe
 - **The mark `copy`.** A pack can have a scanner rule: the `jp` pack keeps a receipt photo
   in place of its paper (電子帳簿保存法, スキャナ保存, 施行規則 2(6)(i)) when it has at least
   3,870,000 pixels (200 dpi on A4) and arrived within the input period: 7 business days
-  after the date of the first entry that it proves (イ). With an office rule (ロ), an entry
+  after the date of the live entry that it proves (イ; the last one linked, else the first:
+  a correction of a wrong date changes the mark). With an office rule (ロ), an entry
   from the rule's first day has 2 months, then the 7 business days. A `receipt_photo` that
   misses a rule has `mark: "copy"` and its `copyReasons` (`pixels`, `late`); else
   `original`. The mark is not stored: it follows from the pixel count, the arrival, that

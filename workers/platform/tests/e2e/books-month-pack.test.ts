@@ -1,12 +1,14 @@
 // Plan 110 phase 4: the pack of a month and the archive of the books. The
 // owner sets up the books and posts the last month: a day of sales of five
 // lines, a refund on a later day whose memo starts with "=", a rent entry and
-// its reversal, and a receipt photo with its document. The kitchen discarded
+// its reversal, and a receipt photo with its document, whose entry the owner
+// corrects. The kitchen discarded
 // three eggs in that month, at a standing price. The month closes.
 // The pack of the closed month is one ZIP file: the journal has one row for
 // each line, the five rows of the day share one entry number, the debits and
 // the credits equal the trial balance, the refund's memo runs no formula, the
-// document is the same bytes under its SHA-256, and the waste list has the
+// document is the same bytes under its SHA-256 with the facts of the
+// corrected entry, and the waste list has the
 // discard with its cost. An operator and a viewer get no pack. The chat
 // agent of the owner names the pack and sends no file. Then the owner
 // archives the shop: the delete is refused, and the purge of day 30 waits,
@@ -187,6 +189,34 @@ it(
         credit: { accountCode: "cash", subAccountCode: "drawer" },
       },
     );
+    // The bags were ¥1,980: the owner corrects the entry of the receipt. The
+    // corrected entry keeps the photo.
+    const fixedReceipt = await books(
+      fixture,
+      owner,
+      "POST",
+      `/entries/${receipt.entryId}/correct`,
+      {
+        reason: "The bags were 1,980",
+        bookDate: receipt.bookDate,
+        memo: receipt.memo,
+        lines: receipt.lines.map((line) => ({
+          accountCode: line.accountCode,
+          ...(line.subAccountCode === null
+            ? {}
+            : { subAccountCode: line.subAccountCode }),
+          side: line.side,
+          amount: 1_980,
+          taxCategory: line.taxCategory,
+          ...(line.invoiceState === null
+            ? {}
+            : { invoiceState: line.invoiceState }),
+        })),
+      },
+      crypto.randomUUID(),
+    );
+    expect(fixedReceipt.status, JSON.stringify(fixedReceipt.body)).toBe(200);
+    expect(receipt.lines).toHaveLength(2);
 
     // 3. The kitchen discarded three eggs in the month, and the eggs have a
     //    standing price of 180 yen for a pack of six.
@@ -276,7 +306,9 @@ it(
     const column = (name: string) => header.indexOf(name);
     const rows = journal.slice(1);
     const entries = [day, refund, rent, receipt.entryId];
-    expect(rows).toHaveLength(2 + 5 + 2 + 2 + 2 + 2);
+    // The opening, the day, the refund, the rent and its reversal, the
+    // receipt, its reversal and its corrected entry.
+    expect(rows).toHaveLength(2 + 5 + 2 + 2 + 2 + 2 + 2 + 2);
     const dayRows = rows.filter((row) => row[column("仕訳ID")] === day);
     expect(dayRows.map((row) => row[column("行")])).toEqual([
       "1",
@@ -311,7 +343,8 @@ it(
       String(monthView.trialBalance.creditTotal),
     ]);
 
-    // The document is the photo, under its SHA-256, on the row of its entry.
+    // The document is the photo, under its SHA-256, with the facts of its
+    // live entry: the corrected amount, and the numbers of both entries.
     const documentRows = csvRows(text(files, "documents.csv"));
     const documentRow = documentRows[1]!;
     const documentPath = documentPaths[0]!;
@@ -325,6 +358,10 @@ it(
     expect(documentRow[documentRows[0]!.indexOf("取引先")]).toBe(
       "Tsubame Paper",
     );
+    expect(documentRow[documentRows[0]!.indexOf("金額")]).toBe("1980");
+    expect(
+      documentRow[documentRows[0]!.indexOf("伝票番号")]?.split(" "),
+    ).toHaveLength(2);
     expect(files.get(documentPath)).toEqual(receiptPhoto);
 
     // The waste list: the discard with its standing cost, and no entry.
@@ -372,7 +409,7 @@ it(
     expect(agentPack).toMatchObject({
       month: closedMonth,
       state: "closed",
-      entryCount: 6,
+      entryCount: 8,
       lineCount: rows.length,
       documentCount: 1,
       files: [

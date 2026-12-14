@@ -285,15 +285,20 @@ function documentOf(
   const pixelCount = typeof pixels === "number" ? pixels : null;
   const links = sqlRows(
     sql,
-    "SELECT x.entry_id, e.book_date FROM ledger_entry_document x JOIN ledger_entry e ON e.entry_id = x.entry_id WHERE x.document_id = ? ORDER BY x.linked_at, x.entry_id",
+    `SELECT x.entry_id, e.book_date,
+      NOT EXISTS (SELECT 1 FROM ledger_entry r WHERE r.reverses_entry_id = e.entry_id) AS live
+    FROM ledger_entry_document x JOIN ledger_entry e ON e.entry_id = x.entry_id
+    WHERE x.document_id = ? ORDER BY x.linked_at, x.entry_id`,
     documentId,
   );
-  const firstDate =
-    links[0] === undefined ? null : sqlText(links[0], "book_date");
+  // The date of the live entry that the document proves (the last one
+  // linked), as the search reads it; else of the first entry.
+  const dated = links.findLast((link) => link["live"] === 1) ?? links[0];
+  const bookDate = dated === undefined ? null : sqlText(dated, "book_date");
   const copyReasons =
     rule === null || kind !== "receipt_photo"
       ? []
-      : scannerMisses(rule, pixelCount, receivedAt, firstDate);
+      : scannerMisses(rule, pixelCount, receivedAt, bookDate);
   return {
     documentId,
     kind,
