@@ -2,7 +2,6 @@ import React from "react";
 import {
   jpChartTemplate,
   ledgerBusinessYear,
-  ledgerMonthCount,
   ledgerPreviousMonth,
   type LedgerBooksForm,
 } from "@kiji-kinetics/ledger-contracts";
@@ -128,7 +127,7 @@ function businessStartChoices(yearStartMonth: number, firstMonth: string) {
   const months: string[] = [];
   for (
     let month = ledgerPreviousMonth(firstMonth);
-    ledgerMonthCount(year, month) >= 1;
+    month >= year;
     month = ledgerPreviousMonth(month)
   )
     months.push(month);

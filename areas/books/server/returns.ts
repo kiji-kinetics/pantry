@@ -16,6 +16,7 @@ import {
   type ConsumptionRateTotals,
 } from "@kiji-kinetics/area-books-contract/ui/consumption-tax";
 import {
+  isBooksYearFactsRequest,
   mergeBooksYearFacts,
   type BooksReturnView,
   type BooksYearFacts,
@@ -335,7 +336,9 @@ export async function saveBooksYearFacts(
     scope.organisationId,
     input.year,
   );
-  const merged = mergeBooksYearFacts(before.facts, input.facts);
+  const merged = isBooksYearFactsRequest(input.facts)
+    ? mergeBooksYearFacts(before.facts, input.facts)
+    : null;
   if (merged === null)
     return { ok: false, error: { code: "books_request_invalid", status: 422 } };
   const stored = await writeYearFacts(scope.db, {

@@ -1,7 +1,8 @@
 # Plan 113 — The year end and the tax return that the shop files itself
 
 Status: in work. Proposed on 12 December 2026. Phase 1 is on `dev` (13 December 2026).
-Phases 2 to 7 and 9 are on `dev` (14 December 2026, `df470f8a9`), not released; "Proof"
+Phases 2 to 7 and 9 are on `dev` (14 December 2026, `df470f8a9`), not released; the
+fixes of the review of 14 December 2026 are on the branch `plan-113-fixes`; "Proof"
 gives the state of each proof; see "Phases" for what each one holds and what is left. Phase 8 waits for a test
 request to the tax office, and phase 10 for decision D5. The facts
 of the code are from `origin/dev` `c55386fe0`. Each tax fact was read at its source on 13
@@ -383,8 +384,11 @@ The agent does not file a return. A person without the right stays refused.
    of the corporate forms (別表一, 四, 五(一), 五(二), 七(一) and the schedules), the
    consumption tax forms (第一表, 第二表 and 付表 of each method) and 第6号様式, each on the
    blank form of the tax office with a list of the boxes to write by hand; and the CSV
-   files of e-Tax for the statements and five sheets of 勘定科目内訳明細書, one by one or
-   in a ZIP file. _Left:_ the filled PDF of 青色申告決算書 and of the return of depreciable
+   files of e-Tax for the statements (貸借対照表, 損益計算書 and, since the fixes of 14
+   December 2026, 株主資本等変動計算書 in the same file, 法人税法施行規則 第35条 第2号)
+   and five sheets of 勘定科目内訳明細書, one by one or in a ZIP file. The paper fill
+   refuses a blank whose SHA-256 differs from the measured one, and a form of another
+   tax period. _Left:_ the filled PDF of 青色申告決算書 and of the return of depreciable
    assets, the layouts of the consumption tax forms of a period from 1 October 2026, the
    sheets of 勘定科目内訳明細書 that the books cannot fill (the list names them), the legal
    name of the company in the files, and the XML of the return data, which only direct

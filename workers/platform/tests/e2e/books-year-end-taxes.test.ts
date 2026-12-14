@@ -385,6 +385,24 @@ it(
       dueDate: "2026-03-31",
     });
     expect(total(consumption, ["consumption_total"])).toBeGreaterThan(0);
+    // Facts with a section of another shape, or a name that is no section,
+    // are refused and change nothing.
+    for (const facts of [
+      { consumption: 5 },
+      { consumption: [] },
+      { consumtion: { interimNational: 1_000 } },
+    ]) {
+      const saved = await books(
+        fixture,
+        admin,
+        "POST",
+        "/years/2025-01/facts",
+        facts,
+      );
+      expect(saved.status, JSON.stringify(facts)).toBe(422);
+    }
+    const kept = await books(fixture, admin, "GET", "/years/2025-01/facts");
+    expect(kept.body).toMatchObject({ updatedAt: null });
     writeArtifact("plan-113/books-year-end-taxes-sole.json", { consumption });
   },
 );

@@ -265,6 +265,24 @@ export function mergeBooksYearFacts(
 }
 
 /**
+ * Whether a request of new facts names only sections of the facts, each an
+ * object: a section with another shape, or a name that is no section, is
+ * refused, not read as nothing.
+ */
+export function isBooksYearFactsRequest(sent: unknown): boolean {
+  if (typeof sent !== "object" || sent === null || Array.isArray(sent))
+    return false;
+  const sections: readonly string[] = FACT_SECTIONS;
+  return Object.entries(sent).every(
+    ([name, section]) =>
+      sections.includes(name) &&
+      typeof section === "object" &&
+      section !== null &&
+      !Array.isArray(section),
+  );
+}
+
+/**
  * Stored facts with the default of each fact that they lack: facts that
  * were stored before a fact came into the schema still read.
  */
