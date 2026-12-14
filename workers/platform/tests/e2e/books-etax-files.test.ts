@@ -324,7 +324,8 @@ it(
     expect(reversed.status, JSON.stringify(reversed.body)).toBe(200);
 
     // The rent of the shop: a fixed entry of the landlord, which each
-    // month close posts from the deposits that name no bank.
+    // month close posts from the account at みずほ (a shop with two bank
+    // accounts names the one that pays).
     const rent = await books(
       fixture,
       admin,
@@ -338,6 +339,7 @@ it(
         amount: 220_000,
         dayOfMonth: 25,
         firstMonth: first,
+        bankSubAccountCode: "bank-mizuho",
       },
       crypto.randomUUID(),
     );
@@ -680,20 +682,11 @@ it(
     );
     expect(deposits).toEqual([
       ["1", "0", "三井住友銀行", "渋谷支店", "普通", "1234567", "4050000", ""],
-      [
-        "1",
-        "0",
-        "みずほ銀行",
-        "新宿支店",
-        "当座預金",
-        "7654321",
-        "1000000",
-        "",
-      ],
-      ["1", "0", "", "", "普通預金", "", "840000", ""],
+      ["1", "0", "みずほ銀行", "新宿支店", "当座預金", "7654321", "340000", ""],
+      ["1", "0", "", "", "普通預金", "", "1500000", ""],
       ["1", "1", "", "", "", "", String(depositsBalance), ""],
     ]);
-    expect(4_050_000 + 1_000_000 + 840_000).toBe(depositsBalance);
+    expect(4_050_000 + 340_000 + 1_500_000).toBe(depositsBalance);
 
     // HOI090 (9-1): nine fields; the mill with its T-number, the dairy, the
     // card's charges and the money of the member; the total is 買掛金 and
