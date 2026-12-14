@@ -66,6 +66,7 @@ export async function readYearAssets(
         creditAccountCode: asset.credit.accountCode,
         retiredOn: asset.retiredOn,
         tableRatePerMille: terms.ratePerMille,
+        revisedRatePerMille: terms.revisedRatePerMille,
         useMonths: row.useMonths,
         ...returnAssetFigures(terms, business, row),
       },

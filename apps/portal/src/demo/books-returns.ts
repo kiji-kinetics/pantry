@@ -141,9 +141,6 @@ function companyInputs(
   return {
     ...business,
     capital: lineAmount(statements.balanceSheet, "capital_stock"),
-    revenue:
-      lineAmount(statements.incomeStatement, "sales") +
-      lineAmount(statements.incomeStatement, "non_operating_income"),
     netIncome: statements.netIncome,
     retainedOpening: retained?.opening ?? 0,
     retainedClosing: retained?.closing ?? 0,

@@ -108,9 +108,7 @@ async function companyYearInputs(
       lastMonth: business.lastMonth,
       months: business.months,
       capital: lineAmount(balanceSheet, "capital_stock"),
-      revenue:
-        lineAmount(incomeStatement, "sales") +
-        lineAmount(incomeStatement, "non_operating_income"),
+      staff: facts.staffCount,
       netIncome: statements.value.netIncome,
       incomeTaxesExpense: lineAmount(incomeStatement, INCOME_TAXES),
       provisionAdded,
@@ -124,7 +122,9 @@ async function companyYearInputs(
         localCorporate: facts.interimLocalCorporate,
         defence: facts.interimDefence,
         inhabitant: facts.interimInhabitant,
+        perCapita: facts.interimPerCapita,
         enterprise: facts.interimEnterprise,
+        specialBusiness: facts.interimSpecialBusiness,
       },
       withheldIncomeTax: facts.withheldIncomeTax,
       depreciationExcess: assets.value.overLimit,

@@ -137,11 +137,6 @@ export type CompanyYearInputs = Readonly<{
    */
   capital: number;
   /**
-   * The revenue of the year. No calculation reads it: the Tokyo revenue
-   * limit is for a company that pays the business tax on its revenue.
-   */
-  revenue: number;
-  /**
    * The staff in the 23 wards on the last day of the year (従業者数, with
    * the directors and the part-time staff); 0 when the facts have none.
    */

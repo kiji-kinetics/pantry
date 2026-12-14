@@ -63,6 +63,8 @@ export type SoleAssetRow = ReturnAssetRow &
     retiredOn: string | null;
     /** The rate of the life over 1,000 (定額法 or 定率法), before the months of the year. */
     tableRatePerMille: number | null;
+    /** 改定償却率 of the life over 1,000, before the months of the year. */
+    revisedRatePerMille: number | null;
     /** The months of the year from the first use on. */
     useMonths: number;
   }>;
