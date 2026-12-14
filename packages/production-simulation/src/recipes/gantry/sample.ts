@@ -56,6 +56,9 @@ export type GantrySample = Readonly<{
   rackSlot7Contacts: number;
   rackSlotContacts: readonly [number, number, number, number];
   unexpectedArmContacts: number;
+  wristForceN?: readonly [number, number, number];
+  wristTorqueNm?: readonly [number, number, number];
+  peakTorqueRatio?: number;
   control: Readonly<{
     phase: string;
     task: string;
@@ -153,6 +156,14 @@ function quadPoses(
   return [pose(raw[0]), pose(raw[1]), pose(raw[2]), pose(raw[3])];
 }
 
+function optionalVec3(
+  raw: unknown,
+): readonly [number, number, number] | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!Array.isArray(raw) || raw.length !== 3) invalid();
+  return [finite(raw[0]), finite(raw[1]), finite(raw[2])];
+}
+
 function parseGantrySample(raw: unknown): GantrySample {
   if (!isRecord(raw)) invalid();
   const control = raw.control;
@@ -199,6 +210,15 @@ function parseGantrySample(raw: unknown): GantrySample {
       0,
     ]),
     unexpectedArmContacts: finite(raw.unexpectedArmContacts),
+    ...(optionalVec3(raw.wristForceN) !== undefined
+      ? { wristForceN: optionalVec3(raw.wristForceN) }
+      : {}),
+    ...(optionalVec3(raw.wristTorqueNm) !== undefined
+      ? { wristTorqueNm: optionalVec3(raw.wristTorqueNm) }
+      : {}),
+    ...(raw.peakTorqueRatio !== undefined && raw.peakTorqueRatio !== null
+      ? { peakTorqueRatio: finite(raw.peakTorqueRatio) }
+      : {}),
     control: {
       phase: control.phase,
       task: control.task,

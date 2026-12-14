@@ -118,6 +118,10 @@ pub enum Definition {
         fault: crate::gantry_control::Fault,
         #[serde(default)]
         tray_count: Option<u8>,
+        #[serde(default)]
+        payload_mass_g: Option<u16>,
+        #[serde(default)]
+        door_actuation: Option<crate::gantry_control::DoorActuation>,
     },
     TwoArm {
         cell: String,
@@ -750,6 +754,8 @@ impl Host {
                 mode,
                 fault,
                 tray_count,
+                payload_mass_g,
+                door_actuation,
             } => Ok(Defined::Gantry(crate::gantry_cell::Definition::new(
                 &self.assets,
                 "gantry-bake-service".into(),
@@ -759,6 +765,8 @@ impl Host {
                     mode,
                     fault,
                     tray_count: tray_count.unwrap_or(1),
+                    payload_mass_g,
+                    door_actuation: door_actuation.unwrap_or_default(),
                 },
             )?)),
             Definition::TwoArm { cell, mode } => Ok(Defined::TwoArm(crate::two_arm_cell::define(

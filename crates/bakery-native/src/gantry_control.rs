@@ -42,6 +42,14 @@ pub enum Mode {
     UnloadToRack,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DoorActuation {
+    #[default]
+    Motorized,
+    RobotArm,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Fault {
@@ -149,6 +157,7 @@ pub struct Phase {
     pub q_waypoints: Vec<[f64; 6]>,
     pub clamp_m0: f64,
     pub clamp_m1: f64,
+    pub door_deg0: f64,
     pub door_deg: f64,
     pub fan_rad_s: f64,
     pub damper_deg: f64,
@@ -377,6 +386,7 @@ impl<'a> Builder<'a> {
                 q_waypoints: knots,
                 clamp_m0,
                 clamp_m1,
+                door_deg0: door_deg,
                 door_deg,
                 fan_rad_s: 0.0,
                 damper_deg: 0.0,
@@ -412,6 +422,7 @@ impl<'a> Builder<'a> {
             q_waypoints: vec![q, q],
             clamp_m0: clamp_m,
             clamp_m1: clamp_m,
+            door_deg0: door_deg,
             door_deg,
             fan_rad_s,
             damper_deg,
@@ -448,6 +459,7 @@ impl<'a> Builder<'a> {
             q_waypoints: vec![q0, q1],
             clamp_m0: clamp_m,
             clamp_m1: clamp_m,
+            door_deg0: door_deg,
             door_deg,
             fan_rad_s,
             damper_deg,
@@ -456,6 +468,135 @@ impl<'a> Builder<'a> {
             active_tray,
             stage_prep_tray,
         }
+    }
+
+    /// Computes a collision-free, kinematically guaranteed waypoint alongside
+    /// the MBCO-4ME door handle at `theta_deg` (`0`, `52`, or `104` deg). Every
+    /// waypoint keeps `ee_y` inside FR10's verified `[-0.54, -0.41]` corridor,
+    /// `left_fork_x` strictly `+X` of the door panel, and `rx = ee_x + 0.20`.
+    fn handle_sweep_pose(theta_deg: f64) -> (f64, [f64; 3]) {
+        let th = theta_deg.to_radians();
+        let left_fork_x = if theta_deg <= 52.0 {
+            let u = (theta_deg / 52.0).clamp(0.0, 1.0);
+            0.85 + (0.68 - 0.85) * u
+        } else {
+            let u = ((theta_deg - 52.0) / 52.0).clamp(0.0, 1.0);
+            0.68 + (0.40 - 0.68) * u
+        };
+        let ee_x = left_fork_x + 0.14;
+        let ee_y = -0.41 - 0.13 * th.sin().clamp(0.0, 1.0);
+        let ee_z = 1.24;
+        let rx = (ee_x + RAIL_X_OFFSET_M).clamp(-1.05, 1.65);
+        (rx, [ee_x, ee_y, ee_z])
+    }
+
+    /// Opt-in robot-arm door actuation skill: approaches the oven handle
+    /// empty-handed, turns the latch, sweeps smoothly in two linear rail+arm
+    /// segments along the door swing arc (`theta0_deg -> 52 -> theta1_deg`),
+    /// and retracts cleanly to `q_return_transit` at `rx_return`.
+    #[allow(clippy::too_many_arguments)]
+    fn actuate_oven_door(
+        &mut self,
+        task: PhaseTask,
+        label_verb: &str,
+        rx_start: f64,
+        q_start: [f64; 6],
+        rx_return: f64,
+        q_return_transit: [f64; 6],
+        theta0_deg: f64,
+        theta1_deg: f64,
+        active_tray: usize,
+    ) -> Result<(Vec<Phase>, [f64; 6])> {
+        let mut phases = Vec::new();
+        let (rx0, p0) = Self::handle_sweep_pose(theta0_deg);
+        let (q_approach, perr0, rerr0) = self.engine.solve_level_ik(rx0, p0, q_start)?;
+        ensure!(
+            perr0 <= 0.005 && rerr0 <= 1.2,
+            "Door approach IK failed at theta={theta0_deg:.1}: pos={:.2}mm rot={rerr0:.2}deg",
+            perr0 * 1000.0
+        );
+        phases.push(Self::joint_move(
+            task,
+            format!("Oven Door (Robot Arm): Approach Handle to {label_verb}"),
+            ((rx0 - rx_start).abs() / 0.50).max(1.3),
+            rx_start,
+            rx0,
+            q_start,
+            q_approach,
+            CLAMP_OPEN_M,
+            theta0_deg,
+            0.0,
+            0.0,
+            false,
+            active_tray,
+            None,
+        ));
+
+        let mid_deg = 0.5 * (theta0_deg + theta1_deg);
+        let segments = [(theta0_deg, mid_deg), (mid_deg, theta1_deg)];
+        let mut q_cur = q_approach;
+        let mut rx_last = rx0;
+        for (seg_idx, (a_deg, b_deg)) in segments.iter().copied().enumerate() {
+            let (rxa, pa) = Self::handle_sweep_pose(a_deg);
+            let (rxb, pb) = Self::handle_sweep_pose(b_deg);
+            let n_sub = 6usize;
+            let mut knots = Vec::with_capacity(n_sub + 1);
+            knots.push(q_cur);
+            for i in 1..=n_sub {
+                let u = i as f64 / n_sub as f64;
+                let rx_u = rxa + (rxb - rxa) * u;
+                let pt = [
+                    pa[0] + (pb[0] - pa[0]) * u,
+                    pa[1] + (pb[1] - pa[1]) * u,
+                    pa[2] + (pb[2] - pa[2]) * u,
+                ];
+                let (q_next, perr, rerr) = self.engine.solve_level_ik(rx_u, pt, q_cur)?;
+                ensure!(
+                    perr <= 0.005 && rerr <= 1.2,
+                    "Door arc IK failed at seg={seg_idx} u={u:.2}: pos={:.2}mm rot={rerr:.2}deg",
+                    perr * 1000.0
+                );
+                knots.push(q_next);
+                q_cur = q_next;
+            }
+            phases.push(Phase {
+                task,
+                label: format!("Oven Door (Robot Arm): Sweep {label_verb} ({}/2)", seg_idx + 1),
+                duration_s: 1.4,
+                rail_x0: rxa,
+                rail_x1: rxb,
+                q_waypoints: knots,
+                clamp_m0: CLAMP_OPEN_M,
+                clamp_m1: CLAMP_OPEN_M,
+                door_deg0: a_deg,
+                door_deg: b_deg,
+                fan_rad_s: 0.0,
+                damper_deg: 0.0,
+                require_door_open: false,
+                is_transit_to_oven: false,
+                active_tray,
+                stage_prep_tray: None,
+            });
+            rx_last = rxb;
+        }
+
+        phases.push(Self::joint_move(
+            task,
+            format!("Oven Door (Robot Arm): Clear After {label_verb}"),
+            ((rx_return - rx_last).abs() / 0.50).max(1.3),
+            rx_last,
+            rx_return,
+            q_cur,
+            q_return_transit,
+            CLAMP_OPEN_M,
+            theta1_deg,
+            0.0,
+            0.0,
+            false,
+            active_tray,
+            None,
+        ));
+        Ok((phases, q_return_transit))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -809,7 +950,9 @@ pub fn build_plan(
     setup: &GantrySetup,
     mode: Mode,
     tray_count: u8,
+    door_actuation: DoorActuation,
 ) -> Result<Plan> {
+    let robot_arm_door = door_actuation == DoorActuation::RobotArm;
     let assignments = shift_assignments(tray_count);
     let multi = assignments.len() > 1;
     let rx_prep = setup.prep_tray_pos[0] + RAIL_X_OFFSET_M;
@@ -864,6 +1007,21 @@ pub fn build_plan(
         ));
 
         let mut q = q_transit;
+        if robot_arm_door {
+            let (open_phases, q_after_open) = b.actuate_oven_door(
+                PhaseTask::LoadOven,
+                "Open",
+                rx_prep,
+                q,
+                rx_prep,
+                q_transit,
+                DOOR_CLOSED_DEG,
+                DOOR_OPEN_DEG,
+                first_tray,
+            )?;
+            phases.extend(open_phases);
+            q = q_after_open;
+        }
         let total_trays = assignments.len();
         for (idx, a) in assignments.iter().enumerate() {
             let prep_prefix = if multi {
@@ -881,7 +1039,7 @@ pub fn build_plan(
             } else {
                 "Oven".to_owned()
             };
-            let pick_door_deg = if idx == 0 {
+            let pick_door_deg = if idx == 0 && !robot_arm_door {
                 DOOR_CLOSED_DEG
             } else {
                 DOOR_OPEN_DEG
@@ -969,6 +1127,21 @@ pub fn build_plan(
         }
 
         let last_tray = assignments.last().unwrap().tray_index;
+        if robot_arm_door {
+            let (close_phases, q_after_close) = b.actuate_oven_door(
+                PhaseTask::LoadOven,
+                "Close",
+                rx_oven,
+                q,
+                rx_oven,
+                q_transit,
+                DOOR_OPEN_DEG,
+                DOOR_CLOSED_DEG,
+                last_tray,
+            )?;
+            phases.extend(close_phases);
+            q = q_after_close;
+        }
         phases.push(Builder::hold(
             PhaseTask::LoadOven,
             "Oven: Close Door & Start Convection".into(),
@@ -1046,6 +1219,11 @@ pub fn build_plan(
         let unload_order: Vec<TrayAssignment> = assignments.iter().copied().rev().collect();
         let first_unload = unload_order[0].tray_index;
 
+        let unload_init_door = if robot_arm_door {
+            DOOR_CLOSED_DEG
+        } else {
+            DOOR_OPEN_DEG
+        };
         phases.push(Builder::joint_move(
             PhaseTask::UnloadToRack,
             "Oven: Stop Fan, Open Door & Tilt Arm".into(),
@@ -1055,7 +1233,7 @@ pub fn build_plan(
             setup.q_stow,
             setup.q_drop,
             CLAMP_OPEN_M,
-            DOOR_OPEN_DEG,
+            unload_init_door,
             0.0,
             0.0,
             false,
@@ -1071,7 +1249,7 @@ pub fn build_plan(
             setup.q_drop,
             q_transit,
             CLAMP_OPEN_M,
-            DOOR_OPEN_DEG,
+            unload_init_door,
             0.0,
             0.0,
             false,
@@ -1080,6 +1258,21 @@ pub fn build_plan(
         ));
 
         let mut q = q_transit;
+        if robot_arm_door {
+            let (open_phases, q_after_open) = b.actuate_oven_door(
+                PhaseTask::UnloadToRack,
+                "Open",
+                rx_oven,
+                q,
+                rx_oven,
+                q_transit,
+                DOOR_CLOSED_DEG,
+                DOOR_OPEN_DEG,
+                first_unload,
+            )?;
+            phases.extend(open_phases);
+            q = q_after_open;
+        }
         let total_trays = unload_order.len();
         for (idx, a) in unload_order.iter().enumerate() {
             let is_last = idx + 1 == total_trays;
@@ -1118,7 +1311,7 @@ pub fn build_plan(
             )?;
             phases.extend(pick_oven);
 
-            let door_after_pick = if is_last {
+            let door_after_pick = if is_last && !robot_arm_door {
                 DOOR_CLOSED_DEG
             } else {
                 DOOR_OPEN_DEG
@@ -1193,6 +1386,21 @@ pub fn build_plan(
         }
 
         let last_tray = unload_order.last().unwrap().tray_index;
+        if robot_arm_door {
+            let (close_phases, q_after_close) = b.actuate_oven_door(
+                PhaseTask::UnloadToRack,
+                "Close",
+                rx_rack,
+                q,
+                rx_rack,
+                q_transit,
+                DOOR_OPEN_DEG,
+                DOOR_CLOSED_DEG,
+                last_tray,
+            )?;
+            phases.extend(close_phases);
+            q = q_after_close;
+        }
         phases.push(Builder::joint_move(
             PhaseTask::UnloadToRack,
             "Rack: Fold Elbow Clear Below Rail".into(),
@@ -1311,7 +1519,7 @@ pub fn sample_plan<'a>(plan: &'a Plan, elapsed_s: f64, fault: Fault) -> PlanSamp
 
             let planned_clamp_m = ph.clamp_m0 + (ph.clamp_m1 - ph.clamp_m0) * s;
             let mut clamp_m = planned_clamp_m;
-            let mut door_deg = ph.door_deg;
+            let mut door_deg = ph.door_deg0 + (ph.door_deg - ph.door_deg0) * s;
             let mut q_cmd = q_target;
             if fault == Fault::ClosedDoor {
                 door_deg = 0.0;
@@ -1325,6 +1533,24 @@ pub fn sample_plan<'a>(plan: &'a Plan, elapsed_s: f64, fault: Fault) -> PlanSamp
                 q_cmd[5] += 0.65;
             }
 
+            let compliant = ph.label.contains("Insert")
+                || ph.label.contains("Seat")
+                || ph.label.contains("Slide")
+                || ph.label.contains("Clamp")
+                || ph.label.contains("Withdraw")
+                || ph.label.contains("Release");
+            let prev_door = phase
+                .checked_sub(1)
+                .map_or(ph.door_deg0, |idx| plan.phases[idx].door_deg);
+            let door_delta = (ph.door_deg - ph.door_deg0)
+                .abs()
+                .max((ph.door_deg - prev_door).abs());
+            let handle_rad = if door_delta > 10.0 && fault != Fault::ClosedDoor {
+                0.42 * (std::f64::consts::PI * (local_t / dur).clamp(0.0, 1.0)).sin()
+            } else {
+                0.0
+            };
+
             return PlanSample {
                 control: GantryControl {
                     rail_x,
@@ -1333,9 +1559,11 @@ pub fn sample_plan<'a>(plan: &'a Plan, elapsed_s: f64, fault: Fault) -> PlanSamp
                     qd_target,
                     clamp_m,
                     door_rad: door_deg.to_radians(),
+                    handle_rad,
                     fan_rad_s: ph.fan_rad_s,
                     damper_rad: ph.damper_deg.to_radians(),
                     carrying: planned_clamp_m < 0.0 && clamp_m < 0.0,
+                    compliant,
                 },
                 phase,
                 task: ph.task,
@@ -1364,9 +1592,11 @@ pub fn sample_plan<'a>(plan: &'a Plan, elapsed_s: f64, fault: Fault) -> PlanSamp
             } else {
                 last.door_deg.to_radians()
             },
+            handle_rad: 0.0,
             fan_rad_s: last.fan_rad_s,
             damper_rad: last.damper_deg.to_radians(),
             carrying: false,
+            compliant: false,
         },
         phase: plan.phases.len() - 1,
         task: last.task,

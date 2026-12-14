@@ -90,9 +90,11 @@ pub fn run_door_actuation_probe(assets: &Assets) -> Result<DoorActuationEvidence
         qd_target: [0.0; 6],
         clamp_m: CLAMP_OPEN_M,
         door_rad,
+        handle_rad: 0.0,
         fan_rad_s: 0.0,
         damper_rad: 0.0,
         carrying: false,
+        compliant: false,
     };
 
     // 1. Open cycle: 0 -> 104° under ±85 N·m door actuator.

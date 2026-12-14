@@ -114,13 +114,22 @@ const GANTRY_FIELDS = {
   ]),
   // A definition from before the tray count names none: one tray.
   trayCount: Type.Optional(TrayCountSchema),
+  payloadMassG: Type.Optional(Type.Integer({ minimum: 200, maximum: 2500 })),
+  doorActuation: Type.Optional(
+    Type.Union([Type.Literal("motorized"), Type.Literal("robot-arm")]),
+  ),
 };
 const GantryStationSchema = Type.Object(GANTRY_FIELDS, {
   additionalProperties: false,
 });
-export type GantryStation = Readonly<
-  Required<Static<typeof GantryStationSchema>>
->;
+export type GantryStation = Readonly<{
+  mount: Static<typeof GantryStationSchema>["mount"];
+  mode: Static<typeof GantryStationSchema>["mode"];
+  fault: Static<typeof GantryStationSchema>["fault"];
+  trayCount: GantryTrayCount;
+  payloadMassG?: number;
+  doorActuation?: "motorized" | "robot-arm";
+}>;
 
 const POUR_OVER_FIELDS = {
   drainage: Type.Union([Type.Literal("nominal"), Type.Literal("reduced")]),
@@ -190,6 +199,12 @@ export function parseGantryStation(value: unknown): GantryStation | null {
     mode: value.mode,
     fault: value.fault,
     trayCount: value.trayCount ?? 1,
+    ...(value.payloadMassG === undefined
+      ? {}
+      : { payloadMassG: value.payloadMassG }),
+    ...(value.doorActuation === undefined
+      ? {}
+      : { doorActuation: value.doorActuation }),
   });
 }
 

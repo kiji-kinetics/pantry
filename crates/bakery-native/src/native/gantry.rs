@@ -37,6 +37,26 @@ pub const RAIL_SERVO_KV: f64 = 440.0;
 pub const RAIL_TRAVEL_RANGE: (f64, f64) = (-1.15, 1.82);
 pub const TRAY_MASS_KG: f64 = 0.85;
 pub const TRAY_COM_AHEAD_Y: f64 = 0.148;
+/// Static mass of the fork-and-rim gripper assembly below the wrist F/T site (kg).
+const GRIPPER_STATIC_MASS_KG: f64 = 1.25;
+/// First-order harmonic-drive command bandwidth time constant (s, uncalibrated-assumed).
+const ACTUATOR_LAG_TAU_S: f64 = 0.006;
+/// Analytical cantilever / RC-anchor rotational compliance (rad/(N·m), uncalibrated-assumed):
+/// Option A2 0.9 m 150x100x6 mm steel cantilever vs Option A1 direct M12 RC ceiling anchors.
+const OPTION_A1_COMPLIANCE_RAD_PER_NM: f64 = 1.0 / 1_800_000.0;
+const OPTION_A2_COMPLIANCE_RAD_PER_NM: f64 = 1.0 / 220_000.0;
+
+fn round_1(v: f64) -> f64 {
+    (v * 10.0).round() / 10.0
+}
+
+fn round_2(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
+
+fn round_3(v: f64) -> f64 {
+    (v * 1000.0).round() / 1000.0
+}
 
 /// Measured state of the gantry workcell at one physics step.
 #[derive(Clone, Debug)]
@@ -62,6 +82,9 @@ pub struct GantryMeasurement {
     pub gripper_tray_contacts: [usize; MAX_TRAYS],
     pub obstacle_contacts: usize,
     pub unexpected_arm_contacts: usize,
+    pub wrist_force_n: [f64; 3],
+    pub wrist_torque_nm: [f64; 3],
+    pub peak_torque_ratio: f64,
 }
 
 /// Control inputs applied to the ceiling gantry actuators before one step.
@@ -73,9 +96,11 @@ pub struct GantryControl {
     pub qd_target: [f64; 6],
     pub clamp_m: f64,
     pub door_rad: f64,
+    pub handle_rad: f64,
     pub fan_rad_s: f64,
     pub damper_rad: f64,
     pub carrying: bool,
+    pub compliant: bool,
 }
 
 pub struct GantryEngine {
@@ -101,7 +126,15 @@ pub struct GantryEngine {
     ee_site: usize,
     ee_body: usize,
     oven_touch_adrs: [usize; MAX_TRAYS],
+    wrist_force_adr: usize,
+    wrist_torque_adr: usize,
     obstacle_mocap: usize,
+    payload_mass_kg: f64,
+    mount_compliance_rad_per_nm: f64,
+    filtered_q_cmd: Option<[f64; 6]>,
+    admittance_offset_m: [f64; 3],
+    jacp_buf: Vec<f64>,
+    jacr_buf: Vec<f64>,
     names: GeomNames,
     stages: Stages,
 }
@@ -187,6 +220,11 @@ impl GantryEngine {
             *adr = model.sensor_adr()[touch_sensor] as usize;
         }
 
+        let wrist_force_sensor = id(&model, Object::Sensor, "arm/grip/wrist_force")?;
+        let wrist_force_adr = model.sensor_adr()[wrist_force_sensor] as usize;
+        let wrist_torque_sensor = id(&model, Object::Sensor, "arm/grip/wrist_torque")?;
+        let wrist_torque_adr = model.sensor_adr()[wrist_torque_sensor] as usize;
+
         let obstacle_body = id(&model, Object::Body, "gantry_rack_obstacle")?;
         let obstacle_mocap_raw = model.body_mocapid()[obstacle_body];
         ensure!(
@@ -195,6 +233,7 @@ impl GantryEngine {
         );
         let obstacle_mocap = obstacle_mocap_raw as usize;
 
+        let nv = model.nv();
         Ok(Self {
             model,
             live,
@@ -218,7 +257,15 @@ impl GantryEngine {
             ee_site,
             ee_body,
             oven_touch_adrs,
+            wrist_force_adr,
+            wrist_torque_adr,
             obstacle_mocap,
+            payload_mass_kg: TRAY_MASS_KG,
+            mount_compliance_rad_per_nm: OPTION_A1_COMPLIANCE_RAD_PER_NM,
+            filtered_q_cmd: None,
+            admittance_offset_m: [0.0; 3],
+            jacp_buf: vec![0.0; 3 * nv],
+            jacr_buf: vec![0.0; 3 * nv],
             names,
             stages: Stages::default(),
         })
@@ -238,7 +285,46 @@ impl GantryEngine {
 
     pub fn restore(&mut self, state: &[f64]) -> Result<()> {
         self.stages.clear();
+        self.filtered_q_cmd = None;
+        self.admittance_offset_m = [0.0; 3];
         restore_state(&self.model, &mut self.live, state, "gantry ", |_| Ok(()))
+    }
+
+    pub fn controller_state(&self) -> (Option<[f64; 6]>, [f64; 3]) {
+        (self.filtered_q_cmd, self.admittance_offset_m)
+    }
+
+    pub fn restore_controller_state(
+        &mut self,
+        filtered_q_cmd: Option<[f64; 6]>,
+        admittance_offset_m: [f64; 3],
+    ) {
+        self.filtered_q_cmd = filtered_q_cmd;
+        self.admittance_offset_m = admittance_offset_m;
+    }
+
+    /// Configures per-station tray mass and Option A1/A2 analytical structural compliance.
+    pub fn configure_station(&mut self, option_a2: bool, payload_mass_kg: f64) {
+        self.stages.clear();
+        let clamped_mass = payload_mass_kg.clamp(0.20, 2.50);
+        self.payload_mass_kg = clamped_mass;
+        self.mount_compliance_rad_per_nm = if option_a2 {
+            OPTION_A2_COMPLIANCE_RAD_PER_NM
+        } else {
+            OPTION_A1_COMPLIANCE_RAD_PER_NM
+        };
+        let scale = clamped_mass / TRAY_MASS_KG;
+        if (scale - 1.0).abs() > 1e-6 {
+            for &body in &self.tray_bodies {
+                self.model.body_mass_mut()[body] = clamped_mass;
+                let base = body * 3;
+                let inertia = self.model.body_inertia_mut();
+                inertia[base] *= scale;
+                inertia[base + 1] *= scale;
+                inertia[base + 2] *= scale;
+            }
+            self.model.set_const(&mut self.live);
+        }
     }
 
     pub fn set_obstacle_pos(&mut self, pos: [f64; 3]) {
@@ -274,6 +360,8 @@ impl GantryEngine {
         tray_positions: [[f64; 3]; MAX_TRAYS],
     ) {
         self.stages.clear();
+        self.filtered_q_cmd = Some(arm_q);
+        self.admittance_offset_m = [0.0; 3];
         self.live.qpos_mut()[self.rail_qpos] = rail_x;
         self.live.qvel_mut()[self.rail_dof] = 0.0;
         self.arm.set_joints(&mut self.live, &arm_q);
@@ -346,14 +434,92 @@ impl GantryEngine {
                 site[1] + sm[3] * TRAY_COM_AHEAD_Y,
                 site[2] + sm[6] * TRAY_COM_AHEAD_Y,
             ],
-            mass: TRAY_MASS_KG,
+            mass: self.payload_mass_kg,
         }
     }
 
+    /// Reads 6-axis wrist F/T sensor in site frame (`[fx, fy, fz]`, `[tx, ty, tz]`).
+    fn raw_wrist_wrench(&self) -> ([f64; 3], [f64; 3]) {
+        let s = self.live.sensordata();
+        let fa = self.wrist_force_adr;
+        let ta = self.wrist_torque_adr;
+        let f = [s[fa], s[fa + 1], s[fa + 2]];
+        let t = [s[ta], s[ta + 1], s[ta + 2]];
+        (f, t)
+    }
+
     pub fn step_with_control(&mut self, ctrl: GantryControl) -> Result<()> {
+        let dt = self.model.timestep();
         let rail_bias = self.live.qfrc_bias()[self.rail_dof];
         let rail_ff = (rail_bias + RAIL_SERVO_KV * ctrl.rail_v) / RAIL_SERVO_KP;
         let rail_cmd = (ctrl.rail_x + rail_ff).clamp(RAIL_TRAVEL_RANGE.0, RAIL_TRAVEL_RANGE.1);
+
+        // First-order actuator bandwidth filter (tau = 6 ms) for realistic harmonic-drive response
+        let alpha = dt / (ACTUATOR_LAG_TAU_S + dt);
+        let mut q_cmd = match self.filtered_q_cmd {
+            Some(prev) => {
+                let mut next = [0.0; 6];
+                for i in 0..6 {
+                    next[i] = prev[i] + alpha * (ctrl.q_target[i] - prev[i]);
+                }
+                next
+            }
+            None => ctrl.q_target,
+        };
+        self.filtered_q_cmd = Some(q_cmd);
+
+        // Bounded Cartesian admittance compliance during rail insertion & tray seating
+        if ctrl.compliant {
+            let (f_site, _) = self.raw_wrist_wrench();
+            let sm = &self.live.site_xmat()[self.ee_site * 9..self.ee_site * 9 + 9];
+            let fx_w = sm[0] * f_site[0] + sm[1] * f_site[1] + sm[2] * f_site[2];
+            let fy_w = sm[3] * f_site[0] + sm[4] * f_site[1] + sm[5] * f_site[2];
+            let fz_w = sm[6] * f_site[0] + sm[7] * f_site[1] + sm[8] * f_site[2];
+            let expected_weight_n =
+                (GRIPPER_STATIC_MASS_KG + if ctrl.carrying { self.payload_mass_kg } else { 0.0 })
+                    * 9.81;
+            let contact_f = [fx_w, fy_w, fz_w + expected_weight_n];
+            let deadband = 2.5;
+            let mut desired_dx = [0.0; 3];
+            let gains = [0.00018, 0.00014, 0.00005];
+            let clamps = [0.0035, 0.0025, 0.0008];
+            for axis in 0..3 {
+                let mag = contact_f[axis].abs();
+                if mag > deadband {
+                    let eff = (mag - deadband) * contact_f[axis].signum();
+                    desired_dx[axis] = (eff * gains[axis]).clamp(-clamps[axis], clamps[axis]);
+                }
+                self.admittance_offset_m[axis] +=
+                    0.18 * (desired_dx[axis] - self.admittance_offset_m[axis]);
+            }
+            let norm_dx = (self.admittance_offset_m[0].powi(2)
+                + self.admittance_offset_m[1].powi(2)
+                + self.admittance_offset_m[2].powi(2))
+            .sqrt();
+            if norm_dx > 1e-5 {
+                let nv = self.model.nv();
+                self.model
+                    .jac_site(&self.live, self.ee_site, &mut self.jacp_buf, &mut self.jacr_buf);
+                for (k, &dof) in self.arm.velocities.iter().enumerate() {
+                    let dq = self.jacp_buf[dof] * self.admittance_offset_m[0]
+                        + self.jacp_buf[nv + dof] * self.admittance_offset_m[1]
+                        + self.jacp_buf[2 * nv + dof] * self.admittance_offset_m[2];
+                    let (lo, hi) = self.arm.limits[k];
+                    q_cmd[k] = (q_cmd[k] + dq.clamp(-0.012, 0.012)).clamp(lo, hi);
+                }
+            }
+        } else {
+            for slot in &mut self.admittance_offset_m {
+                *slot *= 0.88;
+            }
+        }
+
+        // Analytical Option A1/A2 structural compliance pitch coupling under braking moment
+        let base_tau = self.live.actuator_force()[self.arm.actuators[1]];
+        let flex_pitch_rad =
+            (base_tau * self.mount_compliance_rad_per_nm).clamp(-0.0025, 0.0025);
+        let (lo2, hi2) = self.arm.limits[1];
+        q_cmd[1] = (q_cmd[1] - flex_pitch_rad).clamp(lo2, hi2);
 
         let mut feed = [0.0; 6];
         for (slot, (kv, qd)) in feed
@@ -368,14 +534,14 @@ impl GantryEngine {
             &mut self.live,
             &self.arm,
             &ARM_SERVO_KP,
-            &ctrl.q_target,
+            &q_cmd,
             Some(&feed),
             payload,
         );
         {
             let c = self.live.ctrl_mut();
             c[self.door_act] = ctrl.door_rad;
-            c[self.handle_act] = 0.0;
+            c[self.handle_act] = ctrl.handle_rad;
             c[self.fan_act] = ctrl.fan_rad_s;
             c[self.damper_act] = ctrl.damper_rad;
             c[self.clamp_act] = ctrl.clamp_m;
@@ -465,6 +631,18 @@ impl GantryEngine {
             }
         }
 
+        let (raw_f, raw_t) = self.raw_wrist_wrench();
+        let wrist_force_n = [round_1(raw_f[0]), round_1(raw_f[1]), round_1(raw_f[2])];
+        let wrist_torque_nm = [round_2(raw_t[0]), round_2(raw_t[1]), round_2(raw_t[2])];
+
+        let act_f = self.live.actuator_force();
+        let ranges = self.model.actuator_forcerange();
+        let mut peak_ratio = 0.0_f64;
+        for &aid in &self.arm.actuators {
+            let max_f = ranges[aid * 2].abs().max(ranges[aid * 2 + 1].abs()).max(1.0);
+            peak_ratio = peak_ratio.max(act_f[aid].abs() / max_f);
+        }
+
         GantryMeasurement {
             rail_x,
             joints,
@@ -487,6 +665,9 @@ impl GantryEngine {
             gripper_tray_contacts,
             obstacle_contacts,
             unexpected_arm_contacts,
+            wrist_force_n,
+            wrist_torque_nm,
+            peak_torque_ratio: round_3(peak_ratio),
         }
     }
 

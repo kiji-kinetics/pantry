@@ -210,6 +210,9 @@ const GantrySample = Type.Object({
   ovenRail2TouchN: Finite,
   rackSlot7Contacts: Count,
   unexpectedArmContacts: Count,
+  wristForceN: Type.Optional(Vector(3)),
+  wristTorqueNm: Type.Optional(Vector(3)),
+  peakTorqueRatio: Type.Optional(Finite),
   control: Type.Object({
     phase: Type.String(),
     task: Type.String(),

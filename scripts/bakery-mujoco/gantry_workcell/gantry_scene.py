@@ -33,6 +33,7 @@ OVEN_VISUAL_ASSETS_XML = OVEN_DIR / 'visual_assets.xml'
 ROBOTS_DIR = REPO_ROOT / 'assets/bakery-robots'
 GRIPPER_XML = REPO_ROOT / 'assets/bakery-mujoco/fr10-workcell/gripper.xml'
 UR5E_GRIPPER_XML = ROBOTS_DIR / 'universal-robots-ur5e/tooling/gripper.xml'
+HERO_MESH_DIR = REPO_ROOT / 'assets/bakery-mujoco/gantry-workcell/hero_meshes'
 SCENE_XML = WORKSPACE_DIR / 'scene.xml'
 
 # Workcell layout coordinates (meters, Z-up, oven front faces -Y).
@@ -436,7 +437,15 @@ def _prepare_styled_robot(
     grip_spec.add_material(name=f'{mat_prefix}_grip_body', rgba=list(gb_rgba), metallic=gb_met, roughness=gb_rough)
     grip_spec.add_material(name=f'{mat_prefix}_grip_fork', rgba=list(gf_rgba), metallic=gf_met, roughness=gf_rough)
     grip_spec.add_material(name=f'{mat_prefix}_grip_pad', rgba=list(gp_rgba), metallic=0.10, roughness=0.58)
+    grip_spec.add_material(name=f'{mat_prefix}_grip_dark', rgba=[0.14, 0.15, 0.18, 1.0], metallic=0.72, roughness=0.30)
+    use_hero_grip = (
+        rdef.gripper_xml == GRIPPER_XML
+        and (HERO_MESH_DIR / 'hero_cell_gripper__grip_fork.obj').is_file()
+    )
     for g in grip_spec.geoms:
+      if use_hero_grip:
+        # Preserve exact collision primitive in group 3; hero OBJs supply group 2 visuals
+        g.group = 3
       if 'pad' in g.name:
         g.material = f'{mat_prefix}_grip_pad'
         g.rgba = list(gp_rgba)
@@ -446,6 +455,35 @@ def _prepare_styled_robot(
       else:
         g.material = f'{mat_prefix}_grip_body'
         g.rgba = list(gb_rgba)
+    if use_hero_grip:
+      mat_map = {
+          'grip_body': f'{mat_prefix}_grip_body',
+          'grip_fork': f'{mat_prefix}_grip_fork',
+          'grip_pad': f'{mat_prefix}_grip_pad',
+          'mat_dark_anodized': f'{mat_prefix}_grip_dark',
+      }
+      for body_name, hero_prefix, parts in (
+          ('cell_gripper', 'hero_cell_gripper', ('grip_body', 'grip_fork', 'mat_dark_anodized')),
+          ('cell_upper_jaw', 'hero_cell_upper_jaw', ('grip_body', 'grip_fork', 'grip_pad')),
+      ):
+        body_el = grip_spec.body(body_name)
+        for part in parts:
+          obj_path = HERO_MESH_DIR / f'{hero_prefix}__{part}.obj'
+          if not obj_path.is_file():
+            continue
+          mname = f'{mat_prefix}_{hero_prefix}_{part}'
+          grip_spec.add_mesh(name=mname, file=str(obj_path))
+          body_el.add_geom(
+              name=f'{body_name}_hero_{part}',
+              type=mujoco.mjtGeom.mjGEOM_MESH,
+              meshname=mname,
+              material=mat_map[part],
+              contype=0,
+              conaffinity=0,
+              density=0.0,
+              mass=0.0,
+              group=2,
+          )
     for s in grip_spec.sites:
       s.group = 4
       s.rgba = [0.95, 0.25, 0.25, 0.45]
@@ -1070,16 +1108,38 @@ class GantrySceneBuilder:
     z_bot_pin = 0.015
 
     # Low-profile carriage saddle riding directly on twin linear rails (Z_local = +0.105 .. +0.135)
-    _add_visual_box(carriage, f'{mast_prefix}saddle', (0.0, 0.0, 0.118), (plate_hx + 0.010, 0.136, 0.014), saddle_mat)
-    for sx in (-0.118, 0.118):
-      for sy in (-0.068, 0.068):
-        _add_visual_box(
-            carriage, f'{mast_prefix}truck_{sx:+.2f}_{sy:+.2f}', (sx, sy, 0.134), (0.042, 0.022, 0.012), 'mat_ss_frame'
+    use_hero_car = is_fixed and (HERO_MESH_DIR / 'hero_carriage__mat_ss_frame.obj').is_file()
+    if use_hero_car:
+      for part, mmat in (
+          ('mat_gantry_white', saddle_mat),
+          ('mat_ss_frame', 'mat_ss_frame'),
+          ('mat_dark_anodized', 'mat_dark_anodized'),
+      ):
+        mname = f'{mast_prefix}hero_car_{part}'
+        spec.add_mesh(name=mname, file=str(HERO_MESH_DIR / f'hero_carriage__{part}.obj'))
+        carriage.add_geom(
+            name=f'{mast_prefix}saddle_hero_{part}',
+            type=mujoco.mjtGeom.mjGEOM_MESH,
+            meshname=mname,
+            material=mmat,
+            contype=0,
+            conaffinity=0,
+            density=0.0,
+            mass=0.0,
+            group=2,
         )
+    else:
+      _add_visual_box(carriage, f'{mast_prefix}saddle', (0.0, 0.0, 0.118), (plate_hx + 0.010, 0.136, 0.014), saddle_mat)
+      for sx in (-0.118, 0.118):
+        for sy in (-0.068, 0.068):
+          _add_visual_box(
+              carriage, f'{mast_prefix}truck_{sx:+.2f}_{sy:+.2f}', (sx, sy, 0.134), (0.042, 0.022, 0.012), 'mat_ss_frame'
+          )
     _add_visual_box(carriage, f'{mast_prefix}status_led', (0.0, -0.140, 0.118), (0.130, 0.005, 0.006), led_mat)
     if is_fixed:
-      # Solid direct-bolted stainless flange neck (ZERO vertical lift mast, ZERO scissor flex!)
-      _add_visual_cyl(carriage, f'{mast_prefix}direct_neck', (0.0, 0.0, 0.056), (0.094, 0.048), 'mat_ss_frame')
+      if not use_hero_car:
+        # Solid direct-bolted stainless flange neck (ZERO vertical lift mast, ZERO scissor flex!)
+        _add_visual_cyl(carriage, f'{mast_prefix}direct_neck', (0.0, 0.0, 0.056), (0.094, 0.048), 'mat_ss_frame')
     else:
       # Compact horizontal lead-screw + flat brushless Z-drive tucked inside the 10 cm carriage
       _add_visual_cyl(
@@ -1399,10 +1459,70 @@ class GantrySceneBuilder:
         colorspace=mujoco.mjtColorSpace.mjCOLORSPACE_SRGB,
     )
     spec.add_texture(
+        name='bakery_floor_normal',
+        type=mujoco.mjtTexture.mjTEXTURE_2D,
+        file=str(tex_paths['floor_normal']),
+        colorspace=mujoco.mjtColorSpace.mjCOLORSPACE_LINEAR,
+    )
+    spec.add_texture(
+        name='bakery_floor_orm',
+        type=mujoco.mjtTexture.mjTEXTURE_2D,
+        file=str(tex_paths['floor_orm']),
+        colorspace=mujoco.mjtColorSpace.mjCOLORSPACE_LINEAR,
+    )
+    spec.add_texture(
         name='bakery_subway_tex',
         type=mujoco.mjtTexture.mjTEXTURE_2D,
         file=str(tex_paths['subway']),
         colorspace=mujoco.mjtColorSpace.mjCOLORSPACE_SRGB,
+    )
+    spec.add_texture(
+        name='bakery_subway_normal',
+        type=mujoco.mjtTexture.mjTEXTURE_2D,
+        file=str(tex_paths['subway_normal']),
+        colorspace=mujoco.mjtColorSpace.mjCOLORSPACE_LINEAR,
+    )
+    spec.add_texture(
+        name='bakery_subway_orm',
+        type=mujoco.mjtTexture.mjTEXTURE_2D,
+        file=str(tex_paths['subway_orm']),
+        colorspace=mujoco.mjtColorSpace.mjCOLORSPACE_LINEAR,
+    )
+    spec.add_texture(
+        name='bakery_oak_tex',
+        type=mujoco.mjtTexture.mjTEXTURE_2D,
+        file=str(tex_paths['oak']),
+        colorspace=mujoco.mjtColorSpace.mjCOLORSPACE_SRGB,
+    )
+    spec.add_texture(
+        name='bakery_oak_normal',
+        type=mujoco.mjtTexture.mjTEXTURE_2D,
+        file=str(tex_paths['oak_normal']),
+        colorspace=mujoco.mjtColorSpace.mjCOLORSPACE_LINEAR,
+    )
+    spec.add_texture(
+        name='bakery_oak_orm',
+        type=mujoco.mjtTexture.mjTEXTURE_2D,
+        file=str(tex_paths['oak_orm']),
+        colorspace=mujoco.mjtColorSpace.mjCOLORSPACE_LINEAR,
+    )
+    spec.add_texture(
+        name='bakery_concrete_tex',
+        type=mujoco.mjtTexture.mjTEXTURE_2D,
+        file=str(tex_paths['concrete']),
+        colorspace=mujoco.mjtColorSpace.mjCOLORSPACE_SRGB,
+    )
+    spec.add_texture(
+        name='bakery_concrete_normal',
+        type=mujoco.mjtTexture.mjTEXTURE_2D,
+        file=str(tex_paths['concrete_normal']),
+        colorspace=mujoco.mjtColorSpace.mjCOLORSPACE_LINEAR,
+    )
+    spec.add_texture(
+        name='bakery_concrete_orm',
+        type=mujoco.mjtTexture.mjTEXTURE_2D,
+        file=str(tex_paths['concrete_orm']),
+        colorspace=mujoco.mjtColorSpace.mjCOLORSPACE_LINEAR,
     )
     spec.add_texture(
         name='zone_tape_tex',
@@ -1427,27 +1547,31 @@ class GantrySceneBuilder:
           colorspace=mujoco.mjtColorSpace.mjCOLORSPACE_LINEAR,
       )
 
-    # PBR materials
+    # PBR materials (with multi-channel Normal + ORM maps)
     mat_floor = spec.add_material(
         name='mat_floor_tile',
         rgba=[1.0, 1.0, 1.0, 1.0],
         metallic=0.0,
-        roughness=0.26,
+        roughness=1.0,
         reflectance=0.14,
         texrepeat=[1.25, 1.25],
         texuniform=True,
     )
     mat_floor.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = 'bakery_floor_tex'
+    mat_floor.textures[mujoco.mjtTextureRole.mjTEXROLE_NORMAL] = 'bakery_floor_normal'
+    mat_floor.textures[mujoco.mjtTextureRole.mjTEXROLE_ORM] = 'bakery_floor_orm'
 
     mat_subway = spec.add_material(
         name='mat_subway_wall',
         rgba=[1.0, 1.0, 1.0, 1.0],
         metallic=0.0,
-        roughness=0.18,
+        roughness=1.0,
         texrepeat=[1.8, 1.8],
         texuniform=True,
     )
     mat_subway.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = 'bakery_subway_tex'
+    mat_subway.textures[mujoco.mjtTextureRole.mjTEXROLE_NORMAL] = 'bakery_subway_normal'
+    mat_subway.textures[mujoco.mjtTextureRole.mjTEXROLE_ORM] = 'bakery_subway_orm'
 
     mat_tape = spec.add_material(
         name='mat_zone_tape',
@@ -1478,7 +1602,17 @@ class GantrySceneBuilder:
     spec.add_material(name='mat_gantry_black', rgba=[0.10, 0.11, 0.13, 1.0], metallic=0.82, roughness=0.26)
     spec.add_material(name='mat_plaster_wall', rgba=[0.86, 0.85, 0.82, 1.0], metallic=0.0, roughness=0.84)
     spec.add_material(name='mat_dark_anodized', rgba=[0.22, 0.24, 0.28, 1.0], metallic=0.65, roughness=0.30)
-    spec.add_material(name='mat_warm_oak', rgba=[0.56, 0.39, 0.24, 1.0], metallic=0.0, roughness=0.52)
+    mat_oak = spec.add_material(
+        name='mat_warm_oak',
+        rgba=[1.0, 1.0, 1.0, 1.0],
+        metallic=0.0,
+        roughness=1.0,
+        texrepeat=[1.2, 1.2],
+        texuniform=True,
+    )
+    mat_oak.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = 'bakery_oak_tex'
+    mat_oak.textures[mujoco.mjtTextureRole.mjTEXROLE_NORMAL] = 'bakery_oak_normal'
+    mat_oak.textures[mujoco.mjtTextureRole.mjTEXROLE_ORM] = 'bakery_oak_orm'
     spec.add_material(name='mat_led_bay', rgba=[1.0, 0.97, 0.91, 1.0], metallic=0.0, roughness=0.15, emission=1.0)
     spec.add_material(name='mat_gantry_led', rgba=[0.16, 0.88, 0.76, 1.0], metallic=0.0, roughness=0.12, emission=0.95)
     spec.add_material(name='mat_swatch_white', rgba=[0.98, 0.98, 0.97, 1.0], metallic=0.0, roughness=0.18, emission=0.45)
@@ -1487,10 +1621,21 @@ class GantrySceneBuilder:
     spec.add_material(name='mat_gantry_amber', rgba=[0.90, 0.48, 0.10, 1.0], metallic=0.20, roughness=0.32)
     spec.add_material(name='mat_pastry_gold', rgba=[0.82, 0.52, 0.18, 1.0], metallic=0.0, roughness=0.46)
     spec.add_material(name='mat_pastry_crust', rgba=[0.66, 0.36, 0.11, 1.0], metallic=0.0, roughness=0.52)
+    spec.add_material(name='mat_parchment', rgba=[0.95, 0.92, 0.85, 1.0], metallic=0.0, roughness=0.74)
     spec.add_material(name='mat_aluminum_pan', rgba=[0.76, 0.78, 0.81, 1.0], metallic=0.88, roughness=0.25)
     spec.add_material(name='mat_cobot_pearl', rgba=[0.91, 0.92, 0.94, 1.0], metallic=0.22, roughness=0.24)
     # Recessed ceiling pocket, drop ceiling, flush doors, and live X-Ray cutaway materials
-    spec.add_material(name='mat_raw_concrete', rgba=[0.66, 0.68, 0.70, 1.0], metallic=0.0, roughness=0.86)
+    mat_conc = spec.add_material(
+        name='mat_raw_concrete',
+        rgba=[1.0, 1.0, 1.0, 1.0],
+        metallic=0.0,
+        roughness=1.0,
+        texrepeat=[0.8, 0.8],
+        texuniform=True,
+    )
+    mat_conc.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = 'bakery_concrete_tex'
+    mat_conc.textures[mujoco.mjtTextureRole.mjTEXROLE_NORMAL] = 'bakery_concrete_normal'
+    mat_conc.textures[mujoco.mjtTextureRole.mjTEXROLE_ORM] = 'bakery_concrete_orm'
     spec.add_material(name='mat_drop_ceiling', rgba=[0.93, 0.93, 0.91, 1.0], metallic=0.0, roughness=0.58)
     spec.add_material(name='mat_drop_ceiling_front', rgba=[0.93, 0.93, 0.91, 1.0], metallic=0.0, roughness=0.58)
     spec.add_material(name='mat_hatch_door', rgba=[0.90, 0.91, 0.92, 1.0], metallic=0.05, roughness=0.38)
@@ -1503,11 +1648,13 @@ class GantrySceneBuilder:
         name='mat_cframe_tile_skin',
         rgba=[1.0, 1.0, 1.0, 1.0],
         metallic=0.0,
-        roughness=0.18,
+        roughness=1.0,
         texrepeat=[0.4, 1.8],
         texuniform=True,
     )
     mat_cf_tile.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = 'bakery_subway_tex'
+    mat_cf_tile.textures[mujoco.mjtTextureRole.mjTEXROLE_NORMAL] = 'bakery_subway_normal'
+    mat_cf_tile.textures[mujoco.mjtTextureRole.mjTEXROLE_ORM] = 'bakery_subway_orm'
     spec.add_material(name='mat_cframe_plaster_skin', rgba=[0.88, 0.87, 0.84, 1.0], metallic=0.0, roughness=0.82)
     spec.add_material(name='mat_bystander_ceramic', rgba=[0.22, 0.44, 0.72, 1.0], metallic=0.05, roughness=0.25)
 
@@ -1692,11 +1839,14 @@ class GantrySceneBuilder:
       _add_visual_box(world, tname, tpos, tsize, 'mat_zone_tape')
 
     # Keep ONLY the rear tiled backsplash wall (open left, right, and front for easy 3D inspection!)
+    # Lower pale-oak wainscoting (Z=0.06..0.88) + glazed white subway tile (Z=0.88..1.66) matches Tokyo 1F store views.
     rear_quat = (0.70710678, 0.70710678, 0.0, 0.0)
     wall_half_x = 2.40
     wall_x_mid = 0.22
-    _add_visual_box(world, 'wall_rear_kick', (wall_x_mid, 1.03, 0.06), (wall_half_x, 0.012, 0.06), 'mat_ss_frame')
-    _add_visual_box(world, 'wall_rear_subway', (wall_x_mid, 1.05, 0.88), (wall_half_x, 0.76, 0.02), 'mat_subway_wall', quat=rear_quat)
+    _add_visual_box(world, 'wall_rear_kick', (wall_x_mid, 1.03, 0.04), (wall_half_x, 0.012, 0.04), 'mat_ss_frame')
+    _add_visual_box(world, 'wall_rear_wainscot', (wall_x_mid, 1.042, 0.48), (wall_half_x, 0.40, 0.016), 'mat_warm_oak', quat=rear_quat)
+    _add_visual_box(world, 'wall_rear_chair_rail', (wall_x_mid, 1.028, 0.89), (wall_half_x, 0.018, 0.018), 'mat_warm_oak')
+    _add_visual_box(world, 'wall_rear_subway', (wall_x_mid, 1.05, 1.28), (wall_half_x, 0.39, 0.02), 'mat_subway_wall', quat=rear_quat)
     _add_visual_box(world, 'wall_rear_trim', (wall_x_mid, 1.035, 1.66), (wall_half_x, 0.018, 0.025), 'mat_warm_oak')
     upper_h = 0.5 * (wall_top_z - 1.68)
     _add_visual_box(world, 'wall_rear_upper', (wall_x_mid, 1.06, 1.68 + upper_h), (wall_half_x, 0.02, upper_h), 'mat_plaster_wall')
@@ -1704,10 +1854,27 @@ class GantrySceneBuilder:
 
     # Commercial stainless canopy exhaust hood & ceiling LED bays (omitted in gauntlet so overhead_cam has unobstructed FOV!)
     if not for_gauntlet:
-      _add_visual_box(world, 'hood_canopy_body', (0.58, 0.38, 2.08), (0.56, 0.44, 0.14), 'mat_kitchen_stainless')
-      _add_visual_box(world, 'hood_canopy_lip', (0.58, 0.38, 1.93), (0.57, 0.45, 0.015), 'mat_ss_frame')
-      duct_h = max(0.04, 0.5 * (wall_top_z - 2.22))
-      _add_visual_cyl(world, 'hood_duct_riser', (0.58, 0.55, 2.22 + duct_h), (0.11, duct_h), 'mat_ss_frame')
+      if (HERO_MESH_DIR / 'hero_hood_canopy__mat_kitchen_stainless.obj').is_file():
+        for part in ('mat_kitchen_stainless', 'mat_ss_frame', 'mat_dark_anodized'):
+          mname = f'hero_hood_{part}'
+          spec.add_mesh(name=mname, file=str(HERO_MESH_DIR / f'hero_hood_canopy__{part}.obj'))
+          world.add_geom(
+              name=f'hood_canopy_{part}',
+              type=mujoco.mjtGeom.mjGEOM_MESH,
+              meshname=mname,
+              pos=[0.58, 0.38, 1.93],
+              material=part,
+              contype=0,
+              conaffinity=0,
+              density=0.0,
+              mass=0.0,
+              group=2,
+          )
+      else:
+        _add_visual_box(world, 'hood_canopy_body', (0.58, 0.38, 2.08), (0.56, 0.44, 0.14), 'mat_kitchen_stainless')
+        _add_visual_box(world, 'hood_canopy_lip', (0.58, 0.38, 1.93), (0.57, 0.45, 0.015), 'mat_ss_frame')
+        duct_h = max(0.04, 0.5 * (wall_top_z - 2.22))
+        _add_visual_cyl(world, 'hood_duct_riser', (0.58, 0.55, 2.22 + duct_h), (0.11, duct_h), 'mat_ss_frame')
 
       # Overhead commercial kitchen LED bay fixtures (flush on drop ceiling in pocket mode, or 2.65 m ceiling in open mode)
       led_z = (DROP_CEILING_Z - 0.020) if is_pocket else (wall_top_z - 0.018)
@@ -1762,7 +1929,25 @@ class GantrySceneBuilder:
       )
     else:
       _add_visual_box(world, 'prep_silicone_mat', (px - 0.24, py - 0.02, 0.8515), (0.20, 0.16, 0.0015), 'mat_warm_oak')
-      _add_visual_cyl(world, 'prep_mixing_bowl', (px - 0.34, py + 0.16, 0.91), (0.10, 0.06), 'mat_ss_frame')
+      if (HERO_MESH_DIR / 'hero_mixing_bowl__mat_kitchen_stainless.obj').is_file():
+        spec.add_mesh(
+            name='hero_prep_mixing_bowl',
+            file=str(HERO_MESH_DIR / 'hero_mixing_bowl__mat_kitchen_stainless.obj'),
+        )
+        world.add_geom(
+            name='prep_mixing_bowl',
+            type=mujoco.mjtGeom.mjGEOM_MESH,
+            meshname='hero_prep_mixing_bowl',
+            pos=[px - 0.34, py + 0.16, 0.850],
+            material='mat_kitchen_stainless',
+            contype=0,
+            conaffinity=0,
+            density=0.0,
+            mass=0.0,
+            group=2,
+        )
+      else:
+        _add_visual_cyl(world, 'prep_mixing_bowl', (px - 0.34, py + 0.16, 0.91), (0.10, 0.06), 'mat_ss_frame')
 
       # Stainless tray staging cradle on right half of prep table (Z_top = 0.925 m, 360 mm open fork tunnel!)
       cx_p, cy_p, _ = PREP_TRAY_WORLD
@@ -1862,10 +2047,49 @@ class GantrySceneBuilder:
       if lvl in (2, 4, 6, 8):
         _add_visual_box(world, f'rack_pan_{lvl}', (rx, ry, lz + 0.008), (0.20, 0.15, 0.004), 'mat_aluminum_pan')
         if self.cfg.pastry_load and lvl in (4, 6):
-          _add_croissant_cluster(world, f'rack_{lvl}', lz + 0.012, 'mat_pastry_gold', 'mat_pastry_crust')
-          for g in list(world.geoms):
-            if g.name.startswith(f'rack_{lvl}_croissant_'):
-              g.pos = [g.pos[0] + rx, g.pos[1] + ry, g.pos[2]]
+          croissant_obj = HERO_MESH_DIR / 'hero_croissant__pastry_gold.obj'
+          parchment_obj = HERO_MESH_DIR / 'hero_parchment__parchment.obj'
+          if croissant_obj.is_file():
+            if not any(m.name == 'hero_rack_croissant' for m in spec.meshes):
+              spec.add_mesh(name='hero_rack_croissant', file=str(croissant_obj))
+            if parchment_obj.is_file() and not any(m.name == 'hero_rack_parchment' for m in spec.meshes):
+              spec.add_mesh(name='hero_rack_parchment', file=str(parchment_obj))
+            if parchment_obj.is_file():
+              world.add_geom(
+                  name=f'rack_{lvl}_parchment',
+                  type=mujoco.mjtGeom.mjGEOM_MESH,
+                  meshname='hero_rack_parchment',
+                  pos=[rx, ry, lz + 0.009],
+                  material='mat_parchment',
+                  contype=0,
+                  conaffinity=0,
+                  density=0.0,
+                  mass=0.0,
+                  group=2,
+              )
+            c_idx = 0
+            for crx in (-0.115, 0.0, 0.115):
+              for cry in (-0.068, 0.068):
+                c_idx += 1
+                yaw = 0.12 * ((c_idx % 3) - 1)
+                world.add_geom(
+                    name=f'rack_{lvl}_croissant_{c_idx}',
+                    type=mujoco.mjtGeom.mjGEOM_MESH,
+                    meshname='hero_rack_croissant',
+                    pos=[rx + crx, ry + cry, lz + 0.0125],
+                    quat=[math.cos(yaw * 0.5), 0.0, 0.0, math.sin(yaw * 0.5)],
+                    material='mat_pastry_gold',
+                    contype=0,
+                    conaffinity=0,
+                    density=0.0,
+                    mass=0.0,
+                    group=2,
+                )
+          else:
+            _add_croissant_cluster(world, f'rack_{lvl}', lz + 0.012, 'mat_pastry_gold', 'mat_pastry_crust')
+            for g in list(world.geoms):
+              if g.name.startswith(f'rack_{lvl}_croissant_'):
+                g.pos = [g.pos[0] + rx, g.pos[1] + ry, g.pos[2]]
 
     # --- 7. Attach Maruzen MBCO-4ME Oven ---
     oven_spec = mujoco.MjSpec.from_file(str(OVEN_MODEL_XML))
@@ -1895,9 +2119,47 @@ class GantrySceneBuilder:
         elif g.name.endswith('_deck_col'):
           g.friction = [0.65, 0.015, 0.003]
     if self.cfg.pastry_load:
-      tray_spec.add_material(name='tray_pastry_gold', rgba=[0.84, 0.54, 0.19, 1.0], metallic=0.0, roughness=0.44)
-      tray_spec.add_material(name='tray_pastry_crust', rgba=[0.66, 0.36, 0.11, 1.0], metallic=0.0, roughness=0.52)
-      _add_croissant_cluster(tray_root, 'tray', 0.003, 'tray_pastry_gold', 'tray_pastry_crust')
+      tray_spec.add_material(name='tray_pastry_gold', rgba=[0.84, 0.54, 0.19, 1.0], metallic=0.0, roughness=0.42)
+      tray_spec.add_material(name='tray_pastry_crust', rgba=[0.66, 0.36, 0.11, 1.0], metallic=0.0, roughness=0.50)
+      tray_spec.add_material(name='tray_parchment', rgba=[0.95, 0.92, 0.85, 1.0], metallic=0.0, roughness=0.74)
+      croissant_obj = HERO_MESH_DIR / 'hero_croissant__pastry_gold.obj'
+      parchment_obj = HERO_MESH_DIR / 'hero_parchment__parchment.obj'
+      if croissant_obj.is_file():
+        tray_spec.add_mesh(name='hero_tray_croissant', file=str(croissant_obj))
+        if parchment_obj.is_file():
+          tray_spec.add_mesh(name='hero_tray_parchment', file=str(parchment_obj))
+          tray_root.add_geom(
+              name='tray_parchment_liner',
+              type=mujoco.mjtGeom.mjGEOM_MESH,
+              meshname='hero_tray_parchment',
+              pos=[0.0, 0.0, 0.0],
+              material='tray_parchment',
+              contype=0,
+              conaffinity=0,
+              density=0.0,
+              mass=0.0,
+              group=2,
+          )
+        c_idx = 0
+        for crx in (-0.115, 0.0, 0.115):
+          for cry in (-0.068, 0.068):
+            c_idx += 1
+            yaw = 0.10 * ((c_idx % 3) - 1)
+            tray_root.add_geom(
+                name=f'tray_croissant_{c_idx}',
+                type=mujoco.mjtGeom.mjGEOM_MESH,
+                meshname='hero_tray_croissant',
+                pos=[crx, cry, 0.0038],
+                quat=[math.cos(yaw * 0.5), 0.0, 0.0, math.sin(yaw * 0.5)],
+                material='tray_pastry_gold',
+                contype=0,
+                conaffinity=0,
+                density=0.0,
+                mass=0.0,
+                group=2,
+            )
+      else:
+        _add_croissant_cluster(tray_root, 'tray', 0.003, 'tray_pastry_gold', 'tray_pastry_crust')
     tray_start_pos = GAUNTLET_PREP_TRAY_WORLD if for_gauntlet else OVEN_RAIL2_WORLD
     tray_frame = world.add_frame(pos=list(tray_start_pos))
     spec.attach(tray_spec, frame=tray_frame, prefix='tray/')

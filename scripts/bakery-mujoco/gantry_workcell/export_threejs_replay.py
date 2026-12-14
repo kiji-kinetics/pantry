@@ -35,9 +35,16 @@ if str(WORKSPACE_DIR) not in sys.path:
   sys.path.insert(0, str(WORKSPACE_DIR))
 
 import gantry_scene as gs
-import messages as user_messages
-from mujoco.studio import messages
-import sim_plugin as sp
+
+# Optional Studio imports (only needed for full --replay rollout export, not --portal-glb)
+try:
+  import messages as user_messages  # type: ignore
+  from mujoco.studio import messages  # type: ignore
+  import sim_plugin as sp  # type: ignore
+except Exception:
+  user_messages = None
+  messages = None
+  sp = None
 
 # glTF 2.0 constants
 GLTF_MAGIC = 0x46546C67
@@ -157,33 +164,111 @@ def _mj_quat_to_gltf(q: np.ndarray) -> list[float]:
 def _build_box_geometry(
     sx: float, sy: float, sz: float, uv_scale: tuple[float, float] | None = None
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-  """Build a 24-vertex sharp-edged box in [-s, +s] with world-scaled UVs."""
+  """Build a micro-beveled box in [-s, +s] with world-scaled UVs for edge speculars."""
   ru, rv = uv_scale if uv_scale is not None else (1.0, 1.0)
-  faces = [
-      # (+X)
-      ((1, 0, 0), [(sx, -sy, -sz), (sx, sy, -sz), (sx, sy, sz), (sx, -sy, sz)], 2 * sy, 2 * sz),
-      # (-X)
-      ((-1, 0, 0), [(-sx, sy, -sz), (-sx, -sy, -sz), (-sx, -sy, sz), (-sx, sy, sz)], 2 * sy, 2 * sz),
-      # (+Y)
-      ((0, 1, 0), [(sx, sy, -sz), (-sx, sy, -sz), (-sx, sy, sz), (sx, sy, sz)], 2 * sx, 2 * sz),
-      # (-Y)
-      ((0, -1, 0), [(-sx, -sy, -sz), (sx, -sy, -sz), (sx, -sy, sz), (-sx, -sy, sz)], 2 * sx, 2 * sz),
-      # (+Z)
-      ((0, 0, 1), [(-sx, -sy, sz), (sx, -sy, sz), (sx, sy, sz), (-sx, sy, sz)], 2 * sx, 2 * sy),
-      # (-Z)
-      ((0, 0, -1), [(-sx, sy, -sz), (sx, sy, -sz), (sx, -sy, -sz), (-sx, -sy, -sz)], 2 * sx, 2 * sy),
-  ]
-  verts, norms, uvs, idx = [], [], [], []
-  for fi, (n, corners, w_span, h_span) in enumerate(faces):
+  min_s = min(sx, sy, sz)
+  # Apply a crisp 1.5–2.4 mm chamfer on structural solids; keep ultra-thin sheets flat.
+  b = min(0.0024, 0.16 * min_s) if min_s >= 0.004 else 0.0
+  if b <= 0.0:
+    faces = [
+        ((1, 0, 0), [(sx, -sy, -sz), (sx, sy, -sz), (sx, sy, sz), (sx, -sy, sz)], 2 * sy, 2 * sz),
+        ((-1, 0, 0), [(-sx, sy, -sz), (-sx, -sy, -sz), (-sx, -sy, sz), (-sx, sy, sz)], 2 * sy, 2 * sz),
+        ((0, 1, 0), [(sx, sy, -sz), (-sx, sy, -sz), (-sx, sy, sz), (sx, sy, sz)], 2 * sx, 2 * sz),
+        ((0, -1, 0), [(-sx, -sy, -sz), (sx, -sy, -sz), (sx, -sy, sz), (-sx, -sy, sz)], 2 * sx, 2 * sz),
+        ((0, 0, 1), [(-sx, -sy, sz), (sx, -sy, sz), (sx, sy, sz), (-sx, sy, sz)], 2 * sx, 2 * sy),
+        ((0, 0, -1), [(-sx, sy, -sz), (sx, sy, -sz), (sx, -sy, -sz), (-sx, -sy, -sz)], 2 * sx, 2 * sy),
+    ]
+    verts, norms, uvs, idx = [], [], [], []
+    for fi, (n, corners, w_span, h_span) in enumerate(faces):
+      u_max = (w_span * ru) if uv_scale is not None else 1.0
+      v_max = (h_span * rv) if uv_scale is not None else 1.0
+      f_uvs = [(0.0, v_max), (u_max, v_max), (u_max, 0.0), (0.0, 0.0)]
+      base = fi * 4
+      for c_pt, c_uv in zip(corners, f_uvs):
+        verts.append(c_pt)
+        norms.append(n)
+        uvs.append(c_uv)
+      idx.extend([base, base + 1, base + 2, base, base + 2, base + 3])
+    return (
+        np.asarray(verts, dtype=np.float32),
+        np.asarray(norms, dtype=np.float32),
+        np.asarray(uvs, dtype=np.float32),
+        np.asarray(idx, dtype=np.uint16),
+    )
+
+  ix, iy, iz = sx - b, sy - b, sz - b
+  verts: list[tuple[float, float, float]] = []
+  norms: list[tuple[float, float, float]] = []
+  uvs: list[tuple[float, float]] = []
+  idx: list[int] = []
+
+  def _push_quad(p0, p1, p2, p3, n0, n1=None, n2=None, n3=None, w_span=1.0, h_span=1.0):
+    base = len(verts)
     u_max = (w_span * ru) if uv_scale is not None else 1.0
     v_max = (h_span * rv) if uv_scale is not None else 1.0
-    f_uvs = [(0.0, v_max), (u_max, v_max), (u_max, 0.0), (0.0, 0.0)]
-    base = fi * 4
-    for c_pt, c_uv in zip(corners, f_uvs):
-      verts.append(c_pt)
-      norms.append(n)
-      uvs.append(c_uv)
+    qs = [(p0, n0, (0.0, v_max)), (p1, n1 or n0, (u_max, v_max)), (p2, n2 or n0, (u_max, 0.0)), (p3, n3 or n0, (0.0, 0.0))]
+    for pt, nm, uv in qs:
+      verts.append(pt)
+      norms.append(nm)
+      uvs.append(uv)
     idx.extend([base, base + 1, base + 2, base, base + 2, base + 3])
+
+  def _push_tri(p0, p1, p2, n0, n1, n2):
+    base = len(verts)
+    for pt, nm in ((p0, n0), (p1, n1), (p2, n2)):
+      verts.append(pt)
+      norms.append(nm)
+      uvs.append((0.5, 0.5))
+    idx.extend([base, base + 1, base + 2])
+
+  # 6 inset main faces (crisp flat normals)
+  _push_quad((sx, -iy, -iz), (sx, iy, -iz), (sx, iy, iz), (sx, -iy, iz), (1, 0, 0), w_span=2 * iy, h_span=2 * iz)
+  _push_quad((-sx, iy, -iz), (-sx, -iy, -iz), (-sx, -iy, iz), (-sx, iy, iz), (-1, 0, 0), w_span=2 * iy, h_span=2 * iz)
+  _push_quad((ix, sy, -iz), (-ix, sy, -iz), (-ix, sy, iz), (ix, sy, iz), (0, 1, 0), w_span=2 * ix, h_span=2 * iz)
+  _push_quad((-ix, -sy, -iz), (ix, -sy, -iz), (ix, -sy, iz), (-ix, -sy, iz), (0, -1, 0), w_span=2 * ix, h_span=2 * iz)
+  _push_quad((-ix, -iy, sz), (ix, -iy, sz), (ix, iy, sz), (-ix, iy, sz), (0, 0, 1), w_span=2 * ix, h_span=2 * iy)
+  _push_quad((-ix, iy, -sz), (ix, iy, -sz), (ix, -iy, -sz), (-ix, -iy, -sz), (0, 0, -1), w_span=2 * ix, h_span=2 * iy)
+
+  # 12 edge chamfers (45-deg normals) + 8 corner triangles
+  s2 = 1.0 / math.sqrt(2.0)
+  s3 = 1.0 / math.sqrt(3.0)
+  # Edges parallel to Z (4)
+  for ex, ey, qpts in (
+      (1, -1, [(sx, -iy, -iz), (sx, -iy, iz), (ix, -sy, iz), (ix, -sy, -iz)]),
+      (1, 1, [(ix, sy, -iz), (ix, sy, iz), (sx, iy, iz), (sx, iy, -iz)]),
+      (-1, 1, [(-sx, iy, -iz), (-sx, iy, iz), (-ix, sy, iz), (-ix, sy, -iz)]),
+      (-1, -1, [(-ix, -sy, -iz), (-ix, -sy, iz), (-sx, -iy, iz), (-sx, -iy, -iz)]),
+  ):
+    _push_quad(*qpts, (ex * s2, ey * s2, 0.0), w_span=b * 1.4, h_span=2 * iz)
+  # Edges parallel to X (4)
+  for ey, ez, qpts in (
+      (-1, 1, [(-ix, -sy, iz), (ix, -sy, iz), (ix, -iy, sz), (-ix, -iy, sz)]),
+      (1, 1, [(ix, sy, iz), (-ix, sy, iz), (-ix, iy, sz), (ix, iy, sz)]),
+      (-1, -1, [(-ix, -iy, -sz), (ix, -iy, -sz), (ix, -sy, -iz), (-ix, -sy, -iz)]),
+      (1, -1, [(ix, iy, -sz), (-ix, iy, -sz), (-ix, sy, -iz), (ix, sy, -iz)]),
+  ):
+    _push_quad(*qpts, (0.0, ey * s2, ez * s2), w_span=2 * ix, h_span=b * 1.4)
+  # Edges parallel to Y (4)
+  for ex, ez, qpts in (
+      (1, 1, [(sx, -iy, iz), (sx, iy, iz), (ix, iy, sz), (ix, -iy, sz)]),
+      (-1, 1, [(-sx, iy, iz), (-sx, -iy, iz), (-ix, -iy, sz), (-ix, iy, sz)]),
+      (1, -1, [(ix, -iy, -sz), (ix, iy, -sz), (sx, iy, -iz), (sx, -iy, -iz)]),
+      (-1, -1, [(-ix, iy, -sz), (-ix, -iy, -sz), (-sx, -iy, -iz), (-sx, iy, -iz)]),
+  ):
+    _push_quad(*qpts, (ex * s2, 0.0, ez * s2), w_span=2 * iy, h_span=b * 1.4)
+  # 8 corner triangles
+  for ex in (-1, 1):
+    for ey in (-1, 1):
+      for ez in (-1, 1):
+        px = (ex * sx, ey * iy, ez * iz)
+        py = (ex * ix, ey * sy, ez * iz)
+        pz = (ex * ix, ey * iy, ez * sz)
+        cn = (ex * s3, ey * s3, ez * s3)
+        if ex * ey * ez > 0:
+          _push_tri(px, py, pz, cn, cn, cn)
+        else:
+          _push_tri(px, pz, py, cn, cn, cn)
+
   return (
       np.asarray(verts, dtype=np.float32),
       np.asarray(norms, dtype=np.float32),
@@ -345,6 +430,7 @@ class GltfBuilder:
     self.materials: list[dict[str, Any]] = []
     self.meshes: list[dict[str, Any]] = []
     self.nodes: list[dict[str, Any]] = []
+    self.extensions_used: set[str] = set()
     self._tex_cache: dict[tuple[int, int, int, bytes], int] = {}
     self._mat_cache: dict[Any, int] = {}
     self._mesh_cache: dict[Any, int] = {}
@@ -411,20 +497,25 @@ class GltfBuilder:
       emiss = float(model.mat_emission[mid])
       rgb_tid = int(model.mat_texid[mid, int(mujoco.mjtTextureRole.mjTEXROLE_RGB)])
       orm_tid = int(model.mat_texid[mid, int(mujoco.mjtTextureRole.mjTEXROLE_ORM)])
+      nrm_tid = int(model.mat_texid[mid, int(mujoco.mjtTextureRole.mjTEXROLE_NORMAL)])
       # MuJoCo default -1 means unspecified metallic/roughness
       if met < 0.0:
         met = 0.05
       if rough < 0.0:
         rough = 0.55
       # Deduplicate identical materials across A1/A2 models by value + texture content
-      rgb_tex_idx = self._embed_mj_texture(model, rgb_tid, max_dim=512 if 'control_panel' in mname else 384) if rgb_tid >= 0 else -1
-      orm_tex_idx = self._embed_mj_texture(model, orm_tid, max_dim=256) if orm_tid >= 0 else -1
+      rgb_max = 1024 if ('control_panel' in mname or 'membrane' in mname or 'nameplate' in mname) else 512
+      rgb_tex_idx = self._embed_mj_texture(model, rgb_tid, max_dim=rgb_max) if rgb_tid >= 0 else -1
+      orm_tex_idx = self._embed_mj_texture(model, orm_tid, max_dim=512) if orm_tid >= 0 else -1
+      nrm_tex_idx = self._embed_mj_texture(model, nrm_tid, max_dim=512) if nrm_tid >= 0 else -1
       # If an ORM texture is absent on a material flagged met=1/rough=1, keep realistic brushed steel
       if orm_tex_idx < 0 and met >= 0.99 and rough >= 0.99:
         met, rough = 0.88, 0.24
       key = (
+          mname,
           round(rgba[0], 3), round(rgba[1], 3), round(rgba[2], 3), round(rgba[3], 3),
-          round(met, 3), round(rough, 3), round(emiss, 3), rgb_tex_idx, orm_tex_idx,
+          round(met, 3), round(rough, 3), round(emiss, 3),
+          rgb_tex_idx, orm_tex_idx, nrm_tex_idx,
       )
       if key in self._mat_cache:
         return self._mat_cache[key]
@@ -438,10 +529,25 @@ class GltfBuilder:
       if orm_tex_idx >= 0:
         pbr['metallicRoughnessTexture'] = {'index': orm_tex_idx}
       mat: dict[str, Any] = {'name': mname, 'pbrMetallicRoughness': pbr}
+      if nrm_tex_idx >= 0:
+        mat['normalTexture'] = {'index': nrm_tex_idx, 'scale': 0.85}
       if orm_tex_idx >= 0:
         mat['occlusionTexture'] = {'index': orm_tex_idx}
+      extensions: dict[str, Any] = {}
       if emiss > 1e-3:
-        mat['emissiveFactor'] = [min(1.0, rgba[0] * emiss), min(1.0, rgba[1] * emiss), min(1.0, rgba[2] * emiss)]
+        mat['emissiveFactor'] = [min(1.0, rgba[0]), min(1.0, rgba[1]), min(1.0, rgba[2])]
+        strength = round(max(1.0, emiss * 2.2), 3)
+        if strength > 1.0:
+          extensions['KHR_materials_emissive_strength'] = {'emissiveStrength': strength}
+          self.extensions_used.add('KHR_materials_emissive_strength')
+      if 'subway' in mname or 'cframe_tile' in mname or 'chrome' in mname:
+        extensions['KHR_materials_clearcoat'] = {
+            'clearcoatFactor': 0.45 if 'chrome' not in mname else 0.35,
+            'clearcoatRoughnessFactor': 0.12,
+        }
+        self.extensions_used.add('KHR_materials_clearcoat')
+      if extensions:
+        mat['extensions'] = extensions
       if rgba[3] < 0.98:
         mat['alphaMode'] = 'BLEND'
         mat['doubleSided'] = True
@@ -547,12 +653,18 @@ class GltfBuilder:
       gltf['samplers'] = self.samplers
       gltf['images'] = self.images
       gltf['textures'] = self.textures
+    if self.extensions_used:
+      gltf['extensionsUsed'] = sorted(self.extensions_used)
 
     json_bytes = json.dumps(gltf, separators=(',', ':')).encode('utf-8')
     pad_j = (4 - (len(json_bytes) & 3)) & 3
     json_bytes += b' ' * pad_j
 
     total_len = 12 + 8 + len(json_bytes) + 8 + len(self.bin_data)
+    if total_len > 8 * 1024 * 1024:
+      raise RuntimeError(
+          f'Portal GLB exceeded 8 MiB budget: {total_len / (1024 * 1024):.2f} MiB'
+      )
     header = struct.pack('<III', GLTF_MAGIC, GLTF_VERSION, total_len)
     j_chunk = struct.pack('<II', len(json_bytes), CHUNK_JSON) + json_bytes
     b_chunk = struct.pack('<II', len(self.bin_data), CHUNK_BIN) + bytes(self.bin_data)
@@ -908,15 +1020,126 @@ def export_replay(out_dir: pathlib.Path, fps: int = 30) -> dict[str, Any]:
   return meta
 
 
+def export_portal_glb(glb_path: pathlib.Path) -> pathlib.Path:
+  """Export ONLY the standalone Portal visual GLB (Option A1 + A2 + dynamic nodes)."""
+  cfg_a1 = gs.GantrySceneConfig(
+      scene_mode='workcell',
+      robot_model='fairino-fr10',
+      ceiling_enclosure='direct_ceiling',
+      pastry_load=True,
+  )
+  cfg_a2 = gs.GantrySceneConfig(
+      scene_mode='workcell',
+      robot_model='fairino-fr10',
+      ceiling_enclosure='rear_cframe',
+      pastry_load=True,
+  )
+  model = gs.build_gantry_workcell_spec(cfg_a1).compile()
+  m_a2 = gs.build_gantry_workcell_spec(cfg_a2).compile()
+  data = mujoco.MjData(model)
+  mujoco.mj_forward(model, data)
+
+  dyn_body_ids = [
+      mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, bname)
+      for bname in DYNAMIC_BODY_NAMES
+  ]
+  builder = GltfBuilder()
+  root_node_idx = builder.add_node(
+      'mujoco_world',
+      rotation=[-0.7071067811865475, 0.0, 0.0, 0.7071067811865476],
+      children=[],
+  )
+  root_children: list[int] = []
+  dyn_set = set(dyn_body_ids)
+  static_children: list[int] = []
+  a1_children: list[int] = []
+  a2_children: list[int] = []
+
+  for gi in range(model.ngeom):
+    if int(model.geom_group[gi]) in (3, 4):
+      continue
+    bid = int(model.geom_bodyid[gi])
+    if bid in dyn_set:
+      continue
+    gname = mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, gi) or f'geom_{gi}'
+    if gname in ('ceiling_slab_vis', 'wall_rear_ceiling_trim') or gname.startswith('ceiling_bay_'):
+      continue
+    n_idx = _add_geom_node(builder, model, gi, 'a1')
+    if n_idx is None:
+      continue
+    if bid != 0:
+      b_pos = model.body_pos[bid]
+      b_quat = model.body_quat[bid]
+      g_world_pos = np.zeros(3)
+      mujoco.mju_rotVecQuat(g_world_pos, model.geom_pos[gi], b_quat)
+      g_world_pos += b_pos
+      g_world_quat = np.zeros(4)
+      mujoco.mju_mulQuat(g_world_quat, b_quat, model.geom_quat[gi])
+      builder.nodes[n_idx]['translation'] = [float(x) for x in g_world_pos]
+      builder.nodes[n_idx]['rotation'] = _mj_quat_to_gltf(g_world_quat)
+    if gname.startswith('direct_'):
+      a1_children.append(n_idx)
+    else:
+      static_children.append(n_idx)
+
+  for gi in range(m_a2.ngeom):
+    if int(m_a2.geom_group[gi]) in (3, 4):
+      continue
+    gname = mujoco.mj_id2name(m_a2, mujoco.mjtObj.mjOBJ_GEOM, gi) or ''
+    if not gname.startswith('cframe_'):
+      continue
+    n_idx = _add_geom_node(builder, m_a2, gi, 'a2')
+    if n_idx is not None:
+      a2_children.append(n_idx)
+
+  root_children.append(builder.add_node('static_bakery', children=static_children))
+  root_children.append(builder.add_node('option_a1_mount', children=a1_children))
+  root_children.append(builder.add_node('option_a2_mount', children=a2_children))
+
+  for bname, bid in zip(DYNAMIC_BODY_NAMES, dyn_body_ids):
+    body_geom_nodes: list[int] = []
+    for gi in range(model.ngeom):
+      if int(model.geom_bodyid[gi]) != bid or int(model.geom_group[gi]) in (3, 4):
+        continue
+      n_idx = _add_geom_node(builder, model, gi, 'a1')
+      if n_idx is not None:
+        body_geom_nodes.append(n_idx)
+    b_node = builder.add_node(
+        _safe_gltf_node_name(bname),
+        translation=[float(x) for x in data.xpos[bid]],
+        rotation=_mj_quat_to_gltf(data.xquat[bid]),
+        children=body_geom_nodes,
+    )
+    root_children.append(b_node)
+
+  builder.nodes[root_node_idx]['children'] = root_children
+  glb_path.parent.mkdir(parents=True, exist_ok=True)
+  builder.write_glb(glb_path)
+  print(
+      f'Exported Portal GLB: {glb_path} ({glb_path.stat().st_size / (1024 * 1024):.2f} MiB, '
+      f'{len(builder.meshes)} meshes, {len(builder.materials)} mats, {len(builder.textures)} textures, '
+      f'ext={sorted(builder.extensions_used)})'
+  )
+  return glb_path
+
+
 def main() -> int:
   parser = argparse.ArgumentParser(description='Export Kiji Gantry Three.js 3D replay bundle.')
   parser.add_argument(
       '--out-dir',
-      required=True,
       help='Directory where gantry-scene.glb, gantry-frames.bin, and gantry-replay.json are written.',
+  )
+  parser.add_argument(
+      '--portal-glb',
+      help='Export ONLY the standalone Portal visual GLB to this path (no studio runtime needed).',
   )
   parser.add_argument('--fps', type=int, default=30, help='Trajectory sample rate in Hz (default 30).')
   args = parser.parse_args()
+  if args.portal_glb:
+    export_portal_glb(pathlib.Path(args.portal_glb).resolve())
+    return 0
+  if not args.out_dir:
+    parser.error('Provide either --portal-glb or --out-dir')
   export_replay(pathlib.Path(args.out_dir).resolve(), fps=args.fps)
   return 0
 

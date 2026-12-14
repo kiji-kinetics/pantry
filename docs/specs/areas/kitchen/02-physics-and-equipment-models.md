@@ -345,6 +345,48 @@ generates the TypeScript `ApplianceName` union and updates the appliance entries
   `appliances.json` and its model folder (plus an asset hash rebuild), with no new Rust
   `match` arm.
 
+### Ceiling gantry workcell
+
+- The Plan 24 ceiling gantry cell (`persistent-gantry-bake/1`, `gantry_cell.rs`,
+  `gantry_control.rs`, `native/gantry.rs`) runs an inverted FAIRINO FR10 on an overhead
+  X-rail (Option A1 direct ceiling or Option A2 rear-wall C-frame) transferring 1–4 freejoint
+  trays between the prep cradle, Maruzen MBCO-4ME convection oven Rails #1–#4, and Cooling
+  Speed Rack Slots #5–#8 at 500 Hz (`dt = 0.002 s`) in MuJoCo 4.0.0.
+- The native MJCF (`assets/bakery-mujoco/gantry-workcell/native.xml`, exported by
+  `scripts/bakery-mujoco/gantry_workcell/export_native_gantry.py`) uses an elliptic friction
+  cone (`cone="elliptic"`, `impratio="10"`, `noslip_iterations="0"` for browser WASM budget;
+  offline high-fi sweeps add `noslip_iterations="3"`), joint-scaled FR10
+  harmonic-drive armature/damping/frictionloss (`J1..J6`), material-differentiated contact
+  pairs (aluminum tray deck vs stainless rails `μ = 0.24`, `solref = [0.003, 0.90]`; high-temp
+  silicone clamp pads vs tray rims `μ = 1.05`, `solref = [0.007, 1.0]`; stainless forks vs deck
+  `μ = 0.32`), and a 6-axis wrist F/T sensor (`arm/grip/wrist_force`, `arm/grip/wrist_torque`
+  on `arm/grip/cell_grasp`). All friction, damping, compliance and lag values are uncalibrated
+  simulation assumptions.
+- `native/gantry.rs` applies a first-order actuator bandwidth filter (`τ = 6 ms`), bounded
+  Cartesian admittance compliance during rail insertion, seating, clamping and withdrawal
+  phases (`±3.5 mm` X, `±2.5 mm` Y, `±0.8 mm` Z to protect Rail #4's 14 mm headroom), and
+  analytical structural pitch compliance coupling differentiating Option A1 direct anchors
+  from Option A2 cantilever stiffness. Both filter and admittance state serialize into cell
+  checkpoints so restored runs produce identical segment digests.
+- `define` accepts optional `payloadMassG` (`200..=2500`, default 850 g; rescales tray mass
+  and inertia via `mj_setConst`) and optional `doorActuation` (`"motorized"` default;
+  `"robot-arm"` opt-in empty-handed handle sweep synchronized with `oven_door_act` and
+  `oven_handle_act`). Each sample reports quantized `wristForceN`, `wristTorqueNm` and
+  `peakTorqueRatio`.
+- The Portal renders the pinned beveled visual GLB (`apps/portal/public/bakery-physics/visuals/<sha>.glb`,
+  built from Blender hero assemblies in `scripts/bakery-mujoco/gantry_workcell/build_gantry_hero_visuals.py`
+  and exported with normal maps and `KHR_materials_clearcoat`/`KHR_materials_emissive_strength`)
+  via `GantryScene` (`gantry-scene.ts`) using shared warm bakery PMREM lighting and post-processing
+  (`scene/bakery-post.ts`: `Inspection` default with GTAO + ACES, `Showcase` adding selective bloom
+  and oven steam plumes, and `Low GPU` direct fallback), live 3D backsplash telemetry
+  (`gantry-telemetry-tablet.ts`), Maillard pastry browning, and rolling overhead drag-chain
+  kinematics.
+- Offline-only verification (`verify_highfi_gauntlet.py`) adds 6 independent freejoint
+  croissants on parchment (`μ = 0.38`), a 6-link flexible cobot dress-pack umbilical, and
+  paired Common Random Numbers T0–T4 sweeps; `render_cycles_replay.py` and
+  `synth_foley_audio.py` render path-traced Cycles showcase replays with telemetry-driven
+  mechanical foley strictly outside the browser runtime budget.
+
 ### The browser engine
 
 - `engine-jobs.ts` keeps one engine worker for each page. "Run in browser", the agent's

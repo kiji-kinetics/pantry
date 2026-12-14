@@ -119,7 +119,7 @@
     }
   },
   "folders": {
-    "apps/portal/public/bakery-physics/bundles/853e8f77fe3db948aedbe376b3c0bbb9b8358ae13c4367560fd883dd8be5b1ea/": {
+    "apps/portal/public/bakery-physics/bundles/6ba2a320464fad3730818540216d292d5dd211053815b4b3100e5e15234e9703/": {
       "files": {
         "LICENSE": {
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -134,11 +134,11 @@
           "bytes": 65863
         },
         "bakery_native.wasm": {
-          "sha256": "e0e7d6df856db760077ffb1e478724b17db72c8812383b69d3f32859a89389bc",
-          "bytes": 7194081
+          "sha256": "744cc83700c1c55e91ebb32cd42fa076b9f90840ece5e702da0457fb0927b512",
+          "bytes": 7662288
         },
         "bundle.json": {
-          "sha256": "9c10c192586aaffe8e5ed43acd617a8d18109c14d65381c884ca13e4486c2686",
+          "sha256": "3378b0679251ac2a0bed3790c193bf4f90f74aad9e45cfcdf6699af3982865db",
           "bytes": 2893
         },
         "models-aicoh-ms-30.pack": {
@@ -146,8 +146,8 @@
           "bytes": 4901622
         },
         "models-core.pack": {
-          "sha256": "e08078ae647dfe20f522d36af34061a2cdab98daaebb42a547711c182e461b5c",
-          "bytes": 1126823
+          "sha256": "155dab44c7b9419eda31732e0ab4c45729a2773f79ee3c6e11678d263c4ba153",
+          "bytes": 1227085
         },
         "models-dobot-cr10.pack": {
           "sha256": "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
@@ -166,8 +166,8 @@
           "bytes": 1808930
         },
         "models-gantry-workcell.pack": {
-          "sha256": "aaadd11b6b3525f929f86be67579f07fc0a9ca3945d9d3a68d49bab698cbf421",
-          "bytes": 48674
+          "sha256": "7731d40afd3f0d1977af4582561305f01720f829843a28752d9282485db1ef54",
+          "bytes": 67848
         },
         "models-hobart-hl200.pack": {
           "sha256": "150349381de20e78fc56e379cc2ecc8f6ccaf4a3cf6bda388c5a977c2a752436",
@@ -190,8 +190,8 @@
           "bytes": 205158
         },
         "models.json": {
-          "sha256": "1f94b67dbf489642605389735e2dec7abf77dda1f25a010faabed2263cb376d7",
-          "bytes": 32380
+          "sha256": "e81b73f379f154e8f6252ddc6f34d35f9b600d25fe8c6f3edf04378075410093",
+          "bytes": 33300
         },
         "package.json": {
           "sha256": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
@@ -279,6 +279,18 @@
         }
       }
     },
+    "apps/portal/public/bakery-physics/executions/74ef3efd973797456e9d1cea2bf6d8fb126e08eab2a7d4c4fac6f0d651052295/": {
+      "files": {
+        "execution.json": {
+          "sha256": "fbba0a9cb3679c04ba8a48c3349dea9c48ad72757723e7918516aed34cd918fd",
+          "bytes": 3479
+        },
+        "production-engine.mjs": {
+          "sha256": "b313a8977c63a5aae805091a7d05c36e0ce8060db2ed7e72f32ef1041879bb65",
+          "bytes": 873114
+        }
+      }
+    },
     "apps/portal/public/bakery-physics/executions/acab7b4bbd85ad8e47cf26314b8284f6083714298cb4e7372cc118e58d690ee6/": {
       "files": {
         "execution.json": {
@@ -288,18 +300,6 @@
         "production-engine.mjs": {
           "sha256": "1a2a29863fe5cb1c37e0286311130a2476f59fa86e0b36c6ca9a5f67625d3eaa",
           "bytes": 872594
-        }
-      }
-    },
-    "apps/portal/public/bakery-physics/executions/ecb6c16b529948b7d28478321858a27a7215d1b1ac3422550df005157e92eac2/": {
-      "files": {
-        "execution.json": {
-          "sha256": "52ffc59d83f100581e00540e7663e5c49804702e9e56831bd2fcc4b22d6409ae",
-          "bytes": 3479
-        },
-        "production-engine.mjs": {
-          "sha256": "f635f1448490d5f8dafb733a250bf5155684a9ca1050984841e5cac04514117a",
-          "bytes": 862642
         }
       }
     },
@@ -3637,17 +3637,121 @@
           "sha256": "2637609acad0c379a6570a9cadcee036f709a063966f4b36b3f96e67da3baac8",
           "bytes": 1002704
         },
+        "gantry-workcell/gantry-hero.blend": {
+          "sha256": "cda0c376a93edceb6ab5333119cba928117e6439bea183bc663e19aa580bf2e2",
+          "bytes": 159782
+        },
+        "gantry-workcell/hero_meshes/hero_carriage__mat_dark_anodized.obj": {
+          "sha256": "b3df22dcb9d221d51e1f8b62b6f2c33de73b3e1d7330d2daac6dccafd3f6515b",
+          "bytes": 465069
+        },
+        "gantry-workcell/hero_meshes/hero_carriage__mat_gantry_white.obj": {
+          "sha256": "c25d0ccb0cf9e01dcb3c8bd60ace57d54d576970b2bc4bd6b51fef1d073dd2e0",
+          "bytes": 15398
+        },
+        "gantry-workcell/hero_meshes/hero_carriage__mat_ss_frame.obj": {
+          "sha256": "f82d37924c3892f9a7127cb6816414d3937f6f59518ba4e616f3e9c2f68d6f9f",
+          "bytes": 125811
+        },
+        "gantry-workcell/hero_meshes/hero_cell_gripper__grip_body.obj": {
+          "sha256": "908a93c0960c3528a940b4dbfca6cd8533352eef50e16b1e0cf29982ff79333e",
+          "bytes": 15395
+        },
+        "gantry-workcell/hero_meshes/hero_cell_gripper__grip_fork.obj": {
+          "sha256": "283d97f7c0f0edce5f22a6c0911284aa3ea29347dc7d004942c9084d27ec01bd",
+          "bytes": 239224
+        },
+        "gantry-workcell/hero_meshes/hero_cell_gripper__mat_dark_anodized.obj": {
+          "sha256": "220429fa8d7b5b2606402862b5084667c66b772bea242cddeec55292b7d92ed5",
+          "bytes": 137671
+        },
+        "gantry-workcell/hero_meshes/hero_cell_upper_jaw__grip_body.obj": {
+          "sha256": "5eba336bd702e7a52a8335049d1e757b5ca0f391dd6073c8a8b5edeb96d9daa1",
+          "bytes": 15369
+        },
+        "gantry-workcell/hero_meshes/hero_cell_upper_jaw__grip_fork.obj": {
+          "sha256": "1664af4e87e521f7d8384a6a03648f6dd70e97b150471ee00555a27c367fafc5",
+          "bytes": 31136
+        },
+        "gantry-workcell/hero_meshes/hero_cell_upper_jaw__grip_pad.obj": {
+          "sha256": "b5434f83707c7c6c4c79112b4b3b3280062a03f2be53689d779868a794458b9b",
+          "bytes": 129417
+        },
+        "gantry-workcell/hero_meshes/hero_croissant__pastry_gold.obj": {
+          "sha256": "ee3671ef07f833ab56b46f50157c814f3d274c592218623e46e817a8e6d48de1",
+          "bytes": 132389
+        },
+        "gantry-workcell/hero_meshes/hero_hood_canopy__mat_dark_anodized.obj": {
+          "sha256": "5aa6032f8970f46bf436372ac24f45e7c335711a832ab5a4648718b0afad259f",
+          "bytes": 15402
+        },
+        "gantry-workcell/hero_meshes/hero_hood_canopy__mat_kitchen_stainless.obj": {
+          "sha256": "a939123ff638e7d6d1bf72818566d498935e57622b4d62a231f1c1eaac6e645b",
+          "bytes": 21424
+        },
+        "gantry-workcell/hero_meshes/hero_hood_canopy__mat_ss_frame.obj": {
+          "sha256": "a86d07890b8f52de5d059d8100070df6e501dc90587ba95cc92719c77ce55fb2",
+          "bytes": 241526
+        },
+        "gantry-workcell/hero_meshes/hero_manifest.json": {
+          "sha256": "89d2223875063ac12367bd9ae11412dea803aea019df4e65d6a3d66d7e95637b",
+          "bytes": 3744
+        },
+        "gantry-workcell/hero_meshes/hero_mixing_bowl__mat_kitchen_stainless.obj": {
+          "sha256": "90ead9e10a09aa4f60adb32fe38dce12521dd42395ee427b7049955301337493",
+          "bytes": 191325
+        },
+        "gantry-workcell/hero_meshes/hero_parchment__parchment.obj": {
+          "sha256": "f021e58e787f8d095a277e69fc042e82d85d95b8fbb4d11c04b0634354831b17",
+          "bytes": 98169
+        },
         "gantry-workcell/manifest.json": {
-          "sha256": "555138dedb638fdb6a24b72e44f41d74dd9df5526653e37bac240fa48b179a06",
+          "sha256": "62e8911aa05fced3c6b03a3d249e92647d049272db0a0665c23b297ca41f7982",
           "bytes": 1447
         },
         "gantry-workcell/native.xml": {
-          "sha256": "81788989e98aa9fe964853cd5ce659e3c78fdc031e7a865036755953cf49a9c5",
-          "bytes": 41655
+          "sha256": "49e7b1c45981d4fabe0a16cb70eac9066bc9b34df73a0060a79dae57244854ba",
+          "bytes": 60829
         },
         "gantry-workcell/setup.json": {
-          "sha256": "663d8200377abe75cfed3d0922d08d913de4b1e719cba6556dfe3ff987fc8509",
+          "sha256": "945f1a51caeb69d550349f7715565e88a7448709d6a720186b8746b81a257f3d",
           "bytes": 5294
+        },
+        "hario-tca-3/README.md": {
+          "sha256": "53a5f8778d0cda994fa03e6f6927be13f63f37f7a4f1e8736043f55f31f70f1f",
+          "bytes": 1496
+        },
+        "hario-tca-3/build-report.json": {
+          "sha256": "d3ab86e1dfdf961d95684a085877e7bed337c3f06e02894a475f01aefdd808c8",
+          "bytes": 592
+        },
+        "hario-tca-3/hario-tca-3-paddle.glb": {
+          "sha256": "5b8f68f7657055f7c809b82b61f857db82715fc6e59c3aa4a5093accaaa7ae71",
+          "bytes": 18172
+        },
+        "hario-tca-3/hario-tca-3-upper-bowl.glb": {
+          "sha256": "a7365a5cfaa84ae149fd9c51d772fde88bf21ffe27f2ba8d3abae051e27676b4",
+          "bytes": 88380
+        },
+        "hario-tca-3/hario-tca-3.blend": {
+          "sha256": "dd43b61fc0678cc2a3f72252919eba11b54b83a85d915a861527bdcb6e23e1af",
+          "bytes": 203751
+        },
+        "hario-tca-3/hario-tca-3.glb": {
+          "sha256": "0d3a4d1c264c9b1296151f0ef79775a1c6394776f3245a5045f77df88458ab5a",
+          "bytes": 314772
+        },
+        "hario-tca-3/studio-disassembled.png": {
+          "sha256": "69f444766ed922db1ff5ece8f0f42288d9afb3afdbe1d015452aad822204ea4b",
+          "bytes": 1447776
+        },
+        "hario-tca-3/studio-front.png": {
+          "sha256": "d597bac7c0cef8874fe47be5ca41dc5d24bfe504025bbdd0d7026ef336403ccc",
+          "bytes": 1406978
+        },
+        "hario-tca-3/studio-main.png": {
+          "sha256": "01722087fce5ba2e36529e8ac0f93bd18cf61371254ba294e70c1248aa9e0b44",
+          "bytes": 1470610
         },
         "hitachi-r-hws47xl/README.md": {
           "sha256": "0c909379c11aa58b11411a035ec69dc65f2daa8f4b5e4b9e430b4fe55e36e9a5",
@@ -8176,6 +8280,14 @@
         "severin-sm-3587/visual_sm3587_stirrer.xml": {
           "sha256": "9d89b47d7136b9ef2c5bf158b702aa995bf878fa8c144c43fce03be24b931303",
           "bytes": 247
+        },
+        "siphon-station/README.md": {
+          "sha256": "5afdb16cb839e711af64fab860a0caf316b19932d2eb4dc9dd0d1506fb4581b3",
+          "bytes": 2627
+        },
+        "siphon-station/station.xml": {
+          "sha256": "9bd14a742aaf3ff5cdfe2f90640699f4911b78eea804631ba876a17b2fde47a1",
+          "bytes": 5141
         },
         "square-register-2g/README.md": {
           "sha256": "e17081fa2c608cc3b9c8ca54381c53b800ffcce7c741c9936b04fabd9ac1692d",

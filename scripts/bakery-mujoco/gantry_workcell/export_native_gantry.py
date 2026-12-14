@@ -32,12 +32,30 @@ for _p in (str(WORKSPACE_DIR), str(REPO_ROOT / "scripts/bakery-mujoco")):
 import bakery_orchestrator as bo  # noqa: E402
 from export_native_appliances import strip_visual_meshes  # noqa: E402
 import gantry_scene as gs  # noqa: E402
-import sim_plugin as sp  # noqa: E402
 
 OUTPUT_DIR = REPO_ROOT / "assets/bakery-mujoco/gantry-workcell"
 VISUAL_GLB_SHA256 = (
-    "05b67a968314dc1f7bff6ddb1c08520c8a1baffa32f10e1cb10ee674f3c27925"
+    "92e922a9eefc5f40fe2d393a08f6ed8ed67d178e79cf7706b45e701f01802ce8"
 )
+# Joint-scaled FAIRINO FR10 harmonic-drive parameters (uncalibrated-assumed):
+# (damping N·m·s/rad, armature kg·m^2, frictionloss N·m) for J1..J6.
+FR10_HARMONIC_JOINT_DYNAMICS: tuple[tuple[float, float, float], ...] = (
+    (6.5, 0.090, 1.20),
+    (7.5, 0.110, 1.40),
+    (5.5, 0.070, 1.00),
+    (2.8, 0.035, 0.45),
+    (2.4, 0.028, 0.35),
+    (1.8, 0.022, 0.25),
+)
+
+
+def _fixed_rail_drop_q(q_stow: np.ndarray) -> np.ndarray:
+  """Shoulder-pitch-first clearance pose so fixed-rail FR10 clears the overhead beam."""
+  q_drop = q_stow.copy()
+  q_drop[0] = math.radians(-68.0)
+  q_drop[1] -= math.radians(52.0)
+  q_drop[2] = math.radians(144.0)
+  return q_drop
 VISUAL_GLB_PATH = (
     REPO_ROOT
     / "apps/portal/public/bakery-physics/visuals"
@@ -86,14 +104,41 @@ def export_native_gantry() -> None:
   if _sha256(VISUAL_GLB_PATH) != VISUAL_GLB_SHA256:
     raise RuntimeError(f"Visual GLB SHA-256 mismatch at {VISUAL_GLB_PATH}")
 
-  p = sp.SimPlugin()
-  p.scene_mode = "workcell"
-  p.robot_model = "fairino-fr10"
-  p.ceiling_enclosure = "direct_ceiling"
-  p.robot_mode = "bakery_orchestrator"
-  p.pastry_load = True
+  cfg = gs.GantrySceneConfig(
+      scene_mode="workcell",
+      robot_model="fairino-fr10",
+      ceiling_enclosure="direct_ceiling",
+      pastry_load=True,
+  )
+  spec = gs.build_gantry_workcell_spec(cfg)
 
-  spec = p.build_spec()
+  # Phase 3 contact solver fidelity: elliptic friction cone + impratio=10
+  # (keeps browser WASM solve-time delta well under +25%; offline gauntlet adds noslip_iterations=3)
+  spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
+  spec.option.impratio = 10.0
+  spec.option.noslip_iterations = 0
+
+  # Joint-scaled FAIRINO FR10 harmonic-drive damping, rotor inertia, and stiction
+  rdef_fr10 = gs.ROBOT_DEFS["fairino-fr10"]
+  for jname, (damp, arm, floss) in zip(rdef_fr10.joints, FR10_HARMONIC_JOINT_DYNAMICS):
+    j_el = spec.joint(f"arm/{jname}")
+    j_el.damping = [damp, 0.0, 0.0]
+    j_el.armature = arm
+    j_el.frictionloss = floss
+
+  # 6-axis wrist force/torque sensors on the tool grasp site (flange reaction wrench)
+  spec.add_sensor(
+      name="arm/grip/wrist_force",
+      type=mujoco.mjtSensor.mjSENS_FORCE,
+      objtype=mujoco.mjtObj.mjOBJ_SITE,
+      objname="arm/grip/cell_grasp",
+  )
+  spec.add_sensor(
+      name="arm/grip/wrist_torque",
+      type=mujoco.mjtSensor.mjSENS_TORQUE,
+      objtype=mujoco.mjtObj.mjOBJ_SITE,
+      objname="arm/grip/cell_grasp",
+  )
 
   # Add a mocap obstacle body for the `blocked-rack` fault case.
   obs_body = spec.worldbody.add_body(
@@ -146,6 +191,46 @@ def export_native_gantry() -> None:
     finger = spec.geom(f"arm/grip/clamp_finger_{side}")
     finger.pos[2] = 0.029
     finger.size[2] = 0.004
+
+  # Material-differentiated contact pairs (uncalibrated-assumed, KIT-02):
+  # - Aluminum tray deck on brushed stainless oven/rack/cradle rails: mu = 0.24
+  # - High-temp ribbed silicone clamp pads on tray rims: mu = 1.05 (compliant elastomer)
+  # - Stainless gripper fork tines under aluminum tray deck: mu = 0.32
+  rail_geoms = [
+      *(f"oven/mbco4_rail_{r}_{s}_ledge_col" for r in (1, 2, 3, 4) for s in ("left", "right")),
+      *(f"rack_rail_col_{lvl}_{s}" for lvl in (5, 6, 7, 8) for s in ("l", "r")),
+      "prep_cradle_rail_col_l",
+      "prep_cradle_rail_col_r",
+  ]
+  for prefix in TRAY_PREFIXES:
+    deck = f"{prefix}mbco4_tray_deck_col"
+    for rgeom in rail_geoms:
+      spec.add_pair(
+          geomname1=deck,
+          geomname2=rgeom,
+          condim=4,
+          friction=[0.24, 0.24, 0.008, 0.002, 0.002],
+          solref=[0.003, 0.90],
+          solimp=[0.95, 0.99, 0.001, 0.5, 2.0],
+      )
+    for side in ("left", "right"):
+      spec.add_pair(
+          geomname1=deck,
+          geomname2=f"arm/grip/clamp_fork_{side}",
+          condim=4,
+          friction=[0.32, 0.32, 0.010, 0.002, 0.002],
+          solref=[0.004, 1.0],
+          solimp=[0.95, 0.99, 0.001, 0.5, 2.0],
+      )
+      for rim in ("front", "rear", "left", "right"):
+        spec.add_pair(
+            geomname1=f"{prefix}mbco4_tray_{rim}_rim_col",
+            geomname2=f"arm/grip/clamp_pad_{side}",
+            condim=4,
+            friction=[1.05, 1.05, 0.025, 0.005, 0.005],
+            solref=[0.007, 1.0],
+            solimp=[0.95, 0.99, 0.001, 0.5, 2.0],
+        )
 
   # Bake the stiff Plan 24 orchestrator servo gains directly into the XML.
   for idx, (kp, kv, fmax) in enumerate(bo.ORCH_ARM_SERVO_SPECS, start=1):
@@ -268,7 +353,7 @@ def export_native_gantry() -> None:
   door_jid = model.joint("oven/mbco4_door_hinge").id
 
   q_stow = np.radians(rdef.slot_stow_deg)
-  q_drop = sp.SimPlugin._fixed_rail_drop_q("fairino-fr10", q_stow)
+  q_drop = _fixed_rail_drop_q(q_stow)
   seed_q = np.radians(rdef.inv_seeds_deg[0])
 
   orch = bo.BakeryTaskOrchestrator(

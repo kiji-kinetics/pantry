@@ -92,114 +92,254 @@ def _write_rgb_png(path: pathlib.Path, rgb: np.ndarray) -> None:
   )
 
 
+def _height_to_normal(height: np.ndarray, strength: float = 2.0) -> np.ndarray:
+  """Convert a tileable 2D heightfield in [0, 1] to a tangent-space RGB normal map."""
+  dx = (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * 0.5 * strength
+  dy = (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * 0.5 * strength
+  nx = -dx
+  ny = -dy
+  nz = np.ones_like(height, dtype=np.float32)
+  inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-12)
+  rgb = np.stack([nx * inv_len, ny * inv_len, nz * inv_len], axis=-1)
+  return np.clip(0.5 + 0.5 * rgb, 0.0, 1.0).astype(np.float32)
+
+
 def ensure_procedural_textures() -> dict[str, pathlib.Path]:
-  """Generate cached architectural cubemap IBL and PBR surface PNGs in TMPDIR."""
-  tex_dir = pathlib.Path(tempfile.gettempdir()) / 'kiji_pantry_studio_workcell_tex_v2'
+  """Generate cached Tokyo pâtisserie cubemap IBL and multi-channel PBR PNGs in TMPDIR."""
+  tex_dir = pathlib.Path(tempfile.gettempdir()) / 'kiji_pantry_studio_workcell_tex_v4'
   tex_dir.mkdir(parents=True, exist_ok=True)
   paths = {
       'ibl': tex_dir / 'bakery_ibl_cube.png',
       'floor': tex_dir / 'bakery_floor_tiles.png',
+      'floor_normal': tex_dir / 'bakery_floor_tiles_normal.png',
+      'floor_orm': tex_dir / 'bakery_floor_tiles_orm.png',
       'subway': tex_dir / 'bakery_wall_subway.png',
+      'subway_normal': tex_dir / 'bakery_wall_subway_normal.png',
+      'subway_orm': tex_dir / 'bakery_wall_subway_orm.png',
+      'oak': tex_dir / 'bakery_warm_oak.png',
+      'oak_normal': tex_dir / 'bakery_warm_oak_normal.png',
+      'oak_orm': tex_dir / 'bakery_warm_oak_orm.png',
+      'concrete': tex_dir / 'bakery_rc_concrete.png',
+      'concrete_normal': tex_dir / 'bakery_rc_concrete_normal.png',
+      'concrete_orm': tex_dir / 'bakery_rc_concrete_orm.png',
       'tape': tex_dir / 'zone_tape_hazard.png',
   }
 
   if not paths['ibl'].is_file():
-    n = 128
+    n = 512
     u = np.linspace(-1.0, 1.0, n, dtype=np.float32)
     v = np.linspace(-1.0, 1.0, n, dtype=np.float32)
     uu, vv = np.meshgrid(u, v)
 
-    def make_wall(base_top, base_bot, softbox_rect=None, softbox_col=None):
+    def make_wall(base_top, base_bot, softbox_rect=None, softbox_col=None, mullion=False):
       t = np.clip(0.5 - 0.5 * vv, 0.0, 1.0)[..., None]
       img = base_bot * (1.0 - t) + base_top * t
+      # Warm pale-oak wainscoting horizon bounce for metallic reflections
+      horizon = np.exp(-((vv - 0.18) * 4.5) ** 2)[..., None]
+      img = np.clip(img + horizon * np.array([0.14, 0.10, 0.05], dtype=np.float32), 0.0, 1.0)
       if softbox_rect is not None and softbox_col is not None:
         u0, u1, v0, v1 = softbox_rect
         du = np.maximum(0.0, np.maximum(u0 - uu, uu - u1))
         dv = np.maximum(0.0, np.maximum(v0 - vv, vv - v1))
-        mask = np.exp(-((du * 12.0) ** 2 + (dv * 12.0) ** 2))[..., None]
-        img = np.clip(img * (1.0 - 0.85 * mask) + softbox_col * mask, 0.0, 1.0)
+        mask = np.exp(-((du * 14.0) ** 2 + (dv * 14.0) ** 2))
+        if mullion:
+          bars = (np.abs(uu) < 0.03) | (np.abs(uu - 0.42) < 0.025) | (np.abs(uu + 0.42) < 0.025)
+          mask = mask * np.where(bars, 0.35, 1.0)
+        mask = mask[..., None]
+        img = np.clip(img * (1.0 - 0.88 * mask) + softbox_col * mask, 0.0, 1.0)
       return img
 
+    # +X (right): warm interior shop bounce + warm pendant softbox
     face_r = make_wall(
-        np.array([0.52, 0.50, 0.48], dtype=np.float32),
-        np.array([0.22, 0.23, 0.25], dtype=np.float32),
-        (-0.55, 0.55, -0.55, -0.05),
+        np.array([0.62, 0.58, 0.53], dtype=np.float32),
+        np.array([0.34, 0.29, 0.24], dtype=np.float32),
+        (-0.55, 0.55, -0.58, -0.04),
         np.array([1.0, 0.94, 0.84], dtype=np.float32),
     )
+    # -X (left): sunlit Tokyo 1F storefront glazing bank with mullion modulation
     face_l = make_wall(
-        np.array([0.58, 0.64, 0.72], dtype=np.float32),
-        np.array([0.24, 0.26, 0.30], dtype=np.float32),
-        (-0.68, 0.68, -0.62, 0.12),
-        np.array([0.92, 0.96, 1.0], dtype=np.float32),
+        np.array([0.74, 0.78, 0.82], dtype=np.float32),
+        np.array([0.36, 0.36, 0.35], dtype=np.float32),
+        (-0.78, 0.78, -0.70, 0.28),
+        np.array([0.98, 0.99, 1.0], dtype=np.float32),
+        mullion=True,
     )
-    face_u = np.full((n, n, 3), np.array([0.36, 0.38, 0.41], dtype=np.float32))
-    for cy in (-0.56, 0.0, 0.56):
-      du = np.maximum(0.0, np.abs(uu) - 0.72)
-      dv = np.maximum(0.0, np.abs(vv - cy) - 0.13)
-      bay = np.exp(-((du * 18.0) ** 2 + (dv * 22.0) ** 2))[..., None]
+    # +Z (ceiling): raw RC concrete slab + 3 warm-neutral LED cove strips
+    face_u = np.full((n, n, 3), np.array([0.50, 0.50, 0.49], dtype=np.float32))
+    for cy in (-0.54, 0.0, 0.54):
+      du = np.maximum(0.0, np.abs(uu) - 0.74)
+      dv = np.maximum(0.0, np.abs(vv - cy) - 0.11)
+      bay = np.exp(-((du * 20.0) ** 2 + (dv * 24.0) ** 2))[..., None]
       face_u = np.clip(
-          face_u + bay * np.array([0.85, 0.84, 0.80], dtype=np.float32),
+          face_u + bay * np.array([0.92, 0.89, 0.82], dtype=np.float32),
           0.0,
           1.0,
       )
-    face_d = np.full((n, n, 3), np.array([0.30, 0.31, 0.33], dtype=np.float32))
+    # -Z (floor): warm pale ceramic bounce
+    face_d = np.full((n, n, 3), np.array([0.42, 0.39, 0.36], dtype=np.float32))
+    # +Y / -Y walls
     face_f = make_wall(
-        np.array([0.48, 0.50, 0.54], dtype=np.float32),
-        np.array([0.20, 0.21, 0.23], dtype=np.float32),
-        (-0.65, 0.65, -0.60, -0.15),
-        np.array([0.96, 0.97, 1.0], dtype=np.float32),
+        np.array([0.62, 0.61, 0.59], dtype=np.float32),
+        np.array([0.32, 0.29, 0.26], dtype=np.float32),
+        (-0.68, 0.68, -0.62, -0.10),
+        np.array([0.98, 0.97, 0.94], dtype=np.float32),
     )
     face_b = make_wall(
-        np.array([0.56, 0.58, 0.62], dtype=np.float32),
-        np.array([0.24, 0.25, 0.27], dtype=np.float32),
+        np.array([0.66, 0.65, 0.63], dtype=np.float32),
+        np.array([0.35, 0.32, 0.28], dtype=np.float32),
         (-0.75, 0.75, -0.58, 0.05),
-        np.array([1.0, 0.98, 0.95], dtype=np.float32),
+        np.array([1.0, 0.97, 0.92], dtype=np.float32),
     )
     _write_rgb_png(paths['ibl'], np.vstack([face_r, face_l, face_u, face_d, face_f, face_b]))
 
-  if not paths['floor'].is_file():
+  if not paths['floor'].is_file() or not paths['floor_normal'].is_file() or not paths['floor_orm'].is_file():
     rng = np.random.default_rng(4242)
     n = 512
     tile_px = n // 4
     img = np.zeros((n, n, 3), dtype=np.float32)
-    base = np.array([0.64, 0.65, 0.67], dtype=np.float32)
-    grout = np.array([0.32, 0.33, 0.35], dtype=np.float32)
+    height = np.ones((n, n), dtype=np.float32)
+    rough = np.full((n, n), 0.30, dtype=np.float32)
+    ao = np.ones((n, n), dtype=np.float32)
+    base = np.array([0.74, 0.72, 0.69], dtype=np.float32)
+    grout = np.array([0.46, 0.44, 0.42], dtype=np.float32)
     for ty in range(4):
       for tx in range(4):
-        shade = float(rng.uniform(-0.025, 0.025))
-        img[ty * tile_px : (ty + 1) * tile_px, tx * tile_px : (tx + 1) * tile_px] = base + shade
-    img = np.clip(img + rng.normal(0.0, 0.012, size=(n, n, 1)).astype(np.float32), 0.0, 1.0)
+        shade = float(rng.uniform(-0.022, 0.022))
+        y0, y1 = ty * tile_px, (ty + 1) * tile_px
+        x0, x1 = tx * tile_px, (tx + 1) * tile_px
+        img[y0:y1, x0:x1] = base + shade
+        rough[y0:y1, x0:x1] = float(rng.uniform(0.24, 0.34))
+    speckle = rng.normal(0.0, 0.012, size=(n, n)).astype(np.float32)
+    img = np.clip(img + speckle[..., None], 0.0, 1.0)
+    height += speckle * 0.35
+    rough = np.clip(rough + rng.normal(0.0, 0.025, size=(n, n)).astype(np.float32), 0.16, 0.55)
     for k in range(4):
       p = k * tile_px
       img[p : p + 3, :] = grout
       img[:, p : p + 3] = grout
-      img[min(p + 3, n - 1), :] *= 0.92
-      img[:, min(p + 3, n - 1)] *= 0.92
+      height[p : p + 3, :] = 0.25
+      height[:, p : p + 3] = 0.25
+      ao[p : p + 4, :] = 0.68
+      ao[:, p : p + 4] = 0.68
+      rough[p : p + 3, :] = 0.86
+      rough[:, p : p + 3] = 0.86
+      # Subtle beveled tile shoulder next to grout
+      for off in (3, tile_px - 1):
+        idx = (p + off) % n
+        height[idx, :] = 0.72
+        height[:, idx] = 0.72
+    orm = np.stack([ao, rough, np.zeros_like(ao)], axis=-1)
     _write_rgb_png(paths['floor'], img)
+    _write_rgb_png(paths['floor_normal'], _height_to_normal(height, strength=2.6))
+    _write_rgb_png(paths['floor_orm'], orm)
 
-  if not paths['subway'].is_file():
+  if not paths['subway'].is_file() or not paths['subway_normal'].is_file() or not paths['subway_orm'].is_file():
     rng = np.random.default_rng(7711)
     n = 512
     rows, cols = 16, 8
     rh, cw = n // rows, n // cols
-    img = np.full((n, n, 3), np.array([0.89, 0.90, 0.89], dtype=np.float32))
-    mortar = np.array([0.66, 0.67, 0.68], dtype=np.float32)
+    img = np.full((n, n, 3), np.array([0.92, 0.92, 0.90], dtype=np.float32))
+    height = np.ones((n, n), dtype=np.float32)
+    rough = np.full((n, n), 0.16, dtype=np.float32)
+    ao = np.ones((n, n), dtype=np.float32)
+    mortar = np.array([0.70, 0.70, 0.69], dtype=np.float32)
     for r in range(rows):
       y0, y1 = r * rh, (r + 1) * rh
       x_shift = (cw // 2) if (r % 2 == 1) else 0
       for c in range(cols + 1):
-        shade = float(rng.uniform(-0.018, 0.018))
+        shade = float(rng.uniform(-0.016, 0.016))
         x0 = max(0, c * cw - x_shift)
         x1 = min(n, (c + 1) * cw - x_shift)
         if x1 > x0:
           img[y0:y1, x0:x1] = np.clip(
-              np.array([0.89, 0.90, 0.89], dtype=np.float32) + shade, 0.0, 1.0
+              np.array([0.92, 0.92, 0.90], dtype=np.float32) + shade, 0.0, 1.0
           )
+          rough[y0:y1, x0:x1] = float(rng.uniform(0.12, 0.20))
       img[y0 : y0 + 2, :] = mortar
+      height[y0 : y0 + 2, :] = 0.22
+      height[min(y0 + 2, n - 1), :] = 0.72
+      height[max(y1 - 1, 0), :] = 0.72
+      ao[y0 : y0 + 3, :] = 0.72
+      rough[y0 : y0 + 2, :] = 0.84
       for c in range(cols + 1):
         xs = (c * cw - x_shift) % n
-        img[y0:y1, xs : min(xs + 2, n)] = mortar
+        x_end = min(xs + 2, n)
+        img[y0:y1, xs:x_end] = mortar
+        height[y0:y1, xs:x_end] = 0.22
+        ao[y0:y1, xs : min(xs + 3, n)] = 0.72
+        rough[y0:y1, xs:x_end] = 0.84
+    orm = np.stack([ao, rough, np.zeros_like(ao)], axis=-1)
     _write_rgb_png(paths['subway'], img)
+    _write_rgb_png(paths['subway_normal'], _height_to_normal(height, strength=2.8))
+    _write_rgb_png(paths['subway_orm'], orm)
+
+  if not paths['oak'].is_file() or not paths['oak_normal'].is_file() or not paths['oak_orm'].is_file():
+    rng = np.random.default_rng(9103)
+    n = 512
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    u = xx / n
+    v = yy / n
+    # Pale Japanese white-oak vertical wainscoting boards (matches Tokyo 1F store views)
+    n_boards = 8
+    board_w = n // n_boards
+    board_id = (xx // board_w).astype(np.int32)
+    board_shifts = rng.uniform(0.0, 1.0, size=n_boards).astype(np.float32)
+    board_tints = rng.uniform(-0.032, 0.032, size=n_boards).astype(np.float32)
+    shift = board_shifts[board_id]
+    tint = board_tints[board_id]
+    warp = 0.012 * np.sin(2.0 * math.pi * (v * 1.5 + shift))
+    rings = np.sin(2.0 * math.pi * ((u + warp) * 32.0 + shift * 7.0)) * 0.5 + 0.5
+    fine = np.sin(2.0 * math.pi * (u * 96.0 + v * 1.5 + shift * 11.0)) * 0.5 + 0.5
+    pore = rng.normal(0.0, 0.018, size=(n, n)).astype(np.float32)
+    grain = np.clip(0.55 * rings + 0.45 * fine + pore, 0.0, 1.0)
+    light_oak = np.array([0.85, 0.74, 0.58], dtype=np.float32)
+    dark_oak = np.array([0.72, 0.59, 0.43], dtype=np.float32)
+    rgb = dark_oak * (1.0 - grain[..., None]) + light_oak * grain[..., None] + tint[..., None]
+    ao = np.ones((n, n), dtype=np.float32)
+    height = 0.65 + 0.14 * grain
+    for b_idx in range(n_boards):
+      px = b_idx * board_w
+      rgb[:, px : px + 2] *= 0.80
+      height[:, px : px + 2] = 0.22
+      ao[:, px : px + 3] = 0.74
+    rough = np.clip(0.46 + 0.14 * (1.0 - grain), 0.38, 0.66).astype(np.float32)
+    orm = np.stack([ao, rough, np.zeros_like(ao)], axis=-1)
+    _write_rgb_png(paths['oak'], np.clip(rgb, 0.0, 1.0))
+    _write_rgb_png(paths['oak_normal'], _height_to_normal(height, strength=1.4))
+    _write_rgb_png(paths['oak_orm'], orm)
+
+  if not paths['concrete'].is_file() or not paths['concrete_normal'].is_file() or not paths['concrete_orm'].is_file():
+    rng = np.random.default_rng(5151)
+    n = 512
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    mottle = (
+        0.5
+        + 0.22 * np.sin(2.0 * math.pi * (xx / n * 3.0 + yy / n * 2.0))
+        + 0.18 * np.cos(2.0 * math.pi * (xx / n * 5.0 - yy / n * 4.0))
+        + rng.normal(0.0, 0.055, size=(n, n))
+    ).astype(np.float32)
+    mottle = np.clip(mottle, 0.0, 1.0)
+    base = np.array([0.67, 0.67, 0.65], dtype=np.float32)
+    rgb = np.clip(base * (0.86 + 0.24 * mottle[..., None]), 0.0, 1.0)
+    height = 0.5 + 0.3 * mottle
+    ao = np.ones((n, n), dtype=np.float32)
+    # Subtle architectural formwork seams + tie-cone dimples
+    for p in (0, n // 2):
+      rgb[p : p + 2, :] *= 0.84
+      height[p : p + 2, :] = 0.25
+      ao[p : p + 3, :] = 0.78
+    for cy in (n // 4, 3 * n // 4):
+      for cx in (n // 4, 3 * n // 4):
+        r2 = (xx - cx) ** 2 + (yy - cy) ** 2
+        cone = r2 < 36.0
+        rgb[cone] *= 0.74
+        height[cone] = 0.15
+        ao[cone] = 0.62
+    rough = np.clip(0.76 + 0.16 * (1.0 - mottle), 0.70, 0.94).astype(np.float32)
+    orm = np.stack([ao, rough, np.zeros_like(ao)], axis=-1)
+    _write_rgb_png(paths['concrete'], rgb)
+    _write_rgb_png(paths['concrete_normal'], _height_to_normal(height, strength=2.2))
+    _write_rgb_png(paths['concrete_orm'], orm)
 
   if not paths['tape'].is_file():
     n = 256

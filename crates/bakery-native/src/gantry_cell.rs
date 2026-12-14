@@ -11,9 +11,9 @@ use crate::{
     assets::Assets,
     checkpoint::{self, Kind},
     gantry_control::{
-        CLAMP_OPEN_M, Failure, Fault, GantrySetup, Measurements, Mode, Mount, PhaseTask, Plan,
-        SETTLE_MARGIN_S, StationReceipt, build_plan, sample_plan, verify_oven_rail,
-        verify_rack_slot,
+        CLAMP_OPEN_M, DoorActuation, Failure, Fault, GantrySetup, Measurements, Mode, Mount,
+        PhaseTask, Plan, SETTLE_MARGIN_S, StationReceipt, build_plan, sample_plan,
+        verify_oven_rail, verify_rack_slot,
     },
     host::{CheckpointRef, Executing},
     native::{GantryControl, GantryEngine, GantryMeasurement, MAX_TRAYS},
@@ -50,6 +50,14 @@ pub struct GantryStation {
     pub fault: Fault,
     #[serde(default = "default_tray_count")]
     pub tray_count: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub payload_mass_g: Option<u16>,
+    #[serde(default, skip_serializing_if = "is_default_door_actuation")]
+    pub door_actuation: DoorActuation,
+}
+
+fn is_default_door_actuation(d: &DoorActuation) -> bool {
+    *d == DoorActuation::Motorized
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -98,6 +106,10 @@ impl Definition {
                 && self.fixture == FIXTURE_ID
                 && self.robot.is_fairino_fr10()
                 && (1..=MAX_TRAYS as u8).contains(&self.station.tray_count)
+                && self
+                    .station
+                    .payload_mass_g
+                    .is_none_or(|g| (200..=2500).contains(&g))
                 && !self.run_id.is_empty()
                 && !self.cell_id.is_empty()
                 && (self.timestep - TIMESTEP).abs() < 1e-12,
@@ -151,6 +163,9 @@ pub struct Sample {
     rack_slot7_contacts: usize,
     rack_slot_contacts: [usize; MAX_TRAYS],
     unexpected_arm_contacts: usize,
+    wrist_force_n: [f64; 3],
+    wrist_torque_nm: [f64; 3],
+    peak_torque_ratio: f64,
     control: ControlSample,
     #[serde(skip_serializing_if = "Option::is_none")]
     report: Option<Report>,
@@ -256,6 +271,10 @@ struct Saved {
     status: Status,
     hold: HoldTarget,
     integration_state: Vec<f64>,
+    #[serde(default)]
+    filtered_q_cmd: Option<[f64; 6]>,
+    #[serde(default)]
+    admittance_offset_m: [f64; 3],
     running: Option<RunningState>,
 }
 
@@ -291,12 +310,18 @@ impl World {
     fn create(assets: &Assets, definition: Definition) -> Result<Self> {
         definition.validate(assets)?;
         let (mut engine, setup) = open_engine(assets)?;
+        let payload_kg = definition
+            .station
+            .payload_mass_g
+            .map_or(crate::native::TRAY_MASS_KG, |g| f64::from(g) / 1000.0);
+        engine.configure_station(definition.station.mount == Mount::OptionA2, payload_kg);
         engine.restore(&setup.initial_state)?;
         let plan = build_plan(
             &mut engine,
             &setup,
             definition.station.mode,
             definition.station.tray_count,
+            definition.station.door_actuation,
         )?;
         let obstacle = if definition.station.fault == Fault::BlockedRack {
             plan.obstacle_target_pos
@@ -341,14 +366,22 @@ impl World {
         saved.definition.validate(assets)?;
         ensure!(saved.schema_version == 1, "Unsupported gantry checkpoint");
         let (mut engine, setup) = open_engine(assets)?;
+        let payload_kg = saved
+            .definition
+            .station
+            .payload_mass_g
+            .map_or(crate::native::TRAY_MASS_KG, |g| f64::from(g) / 1000.0);
+        engine.configure_station(saved.definition.station.mount == Mount::OptionA2, payload_kg);
         engine.restore(&setup.initial_state)?;
         let plan = build_plan(
             &mut engine,
             &setup,
             saved.definition.station.mode,
             saved.definition.station.tray_count,
+            saved.definition.station.door_actuation,
         )?;
         engine.restore(&saved.integration_state)?;
+        engine.restore_controller_state(saved.filtered_q_cmd, saved.admittance_offset_m);
         // An operation's checkpoint holds its next segment number, and a
         // restore names the same number (Refactor 18, step 12; F39). Its
         // fields agree: a running bake is prepared, its phase is the plan
@@ -397,6 +430,7 @@ impl World {
     }
 
     fn seal(&self) -> Result<(String, CheckpointRef)> {
+        let (filtered_q_cmd, admittance_offset_m) = self.engine.controller_state();
         let saved = Saved {
             schema_version: 1,
             definition: self.definition.clone(),
@@ -404,6 +438,8 @@ impl World {
             status: self.status,
             hold: self.hold.clone(),
             integration_state: self.engine.state(),
+            filtered_q_cmd,
+            admittance_offset_m,
             running: self.running.clone(),
         };
         let content = checkpoint::write(Kind::GantryCellCheckpoint, &saved)?;
@@ -456,6 +492,9 @@ impl World {
             rack_slot7_contacts: m.rack_slot7_contacts,
             rack_slot_contacts: m.rack_slot_contacts,
             unexpected_arm_contacts: m.unexpected_arm_contacts,
+            wrist_force_n: m.wrist_force_n,
+            wrist_torque_nm: m.wrist_torque_nm,
+            peak_torque_ratio: m.peak_torque_ratio,
             control,
             report: None,
         }
@@ -469,9 +508,11 @@ impl World {
             qd_target: [0.0; 6],
             clamp_m: self.hold.clamp_m,
             door_rad: self.hold.door_rad,
+            handle_rad: 0.0,
             fan_rad_s: self.hold.fan_rad_s,
             damper_rad: self.hold.damper_rad,
             carrying: false,
+            compliant: false,
         };
         self.engine.step_with_control(ctrl)?;
         self.steps += 1;

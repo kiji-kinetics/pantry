@@ -3,22 +3,22 @@
 export const PRODUCTION_EXECUTION_MANIFEST = {
   "schemaVersion": 1,
   "bundle": {
-    "id": "acab7b4bbd85ad8e47cf26314b8284f6083714298cb4e7372cc118e58d690ee6",
+    "id": "74ef3efd973797456e9d1cea2bf6d8fb126e08eab2a7d4c4fac6f0d651052295",
     "backend": "browser",
     "protocolVersion": 7,
     "checkpointSchemaVersion": 4,
-    "controllerSourceHash": "50ba3f8d41ad52b7b5505455e4bfcc081f026e7fc325b5dee1f6a99721079b2a",
-    "controllerHash": "a8d32d4991c5ea57aac73fea6391ae038a2e6892e6e133825262ebc0b75772d5",
-    "runtimeHash": "bfda0b71325502bb5a1c65a8ae63719aa585ab12a61acfc17cc8a49a06ce771d",
-    "engineHash": "1a2a29863fe5cb1c37e0286311130a2476f59fa86e0b36c6ca9a5f67625d3eaa"
+    "controllerSourceHash": "dfdc56b4fc1d9bcc8cfb55e3ca8b00f342e5e6d2dfa67a10c6898e5cebcebfee",
+    "controllerHash": "c323a43c0f65ad051ce37b8856263acf2925d2550d04a52604d11c67e9485885",
+    "runtimeHash": "70b60c251e666a668c414982c5bf5db79db4bd5cd9f090ed3561c0b6fa0ac1e5",
+    "engineHash": "b313a8977c63a5aae805091a7d05c36e0ce8060db2ed7e72f32ef1041879bb65"
   },
   "engine": {
     "file": "production-engine.mjs",
-    "sha256": "1a2a29863fe5cb1c37e0286311130a2476f59fa86e0b36c6ca9a5f67625d3eaa",
-    "byteLength": 872594
+    "sha256": "b313a8977c63a5aae805091a7d05c36e0ce8060db2ed7e72f32ef1041879bb65",
+    "byteLength": 873114
   },
   "runtime": {
-    "id": "f1b5430e6be7d98c09ded553a50a5d09efebe1695120ff39eeb2a99f22504188",
+    "id": "6ba2a320464fad3730818540216d292d5dd211053815b4b3100e5e15234e9703",
     "files": [
       {
         "file": "bakery-native.js",
@@ -27,8 +27,8 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "bakery_native.wasm",
-        "sha256": "0fadfca1f22ef8466b2b1f7bf278466f53a9b4284ef3d27b217d9b62ee53b430",
-        "byteLength": 7644572
+        "sha256": "744cc83700c1c55e91ebb32cd42fa076b9f90840ece5e702da0457fb0927b512",
+        "byteLength": 7662288
       },
       {
         "file": "models.json",
@@ -77,8 +77,8 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "models-gantry-workcell.pack",
-        "sha256": "aaadd11b6b3525f929f86be67579f07fc0a9ca3945d9d3a68d49bab698cbf421",
-        "byteLength": 48674
+        "sha256": "7731d40afd3f0d1977af4582561305f01720f829843a28752d9282485db1ef54",
+        "byteLength": 67848
       },
       {
         "file": "models-hobart-hl200.pack",

@@ -4,6 +4,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { CanvasResize } from "./canvas-resize";
 import { disposeObject } from "./dispose";
 import { FramePace } from "./frame-pace";
+import { createWarmBakeryHdriTexture } from "./bakery-post";
 
 /** The renderer setup of a recipe station. The simulator's lighting rig sets its own. */
 type StationLook = Readonly<{
@@ -12,6 +13,8 @@ type StationLook = Readonly<{
   background: number | null;
   /** The intensity of the room environment map, or null for the three.js default. */
   environmentIntensity: number | null;
+  /** Environment IBL preset: generic studio room (default) or sunlit Tokyo bakery HDRI. */
+  environment?: "room" | "bakery";
   /** Black Sesame and Ginger Tea set the output colour space by name. */
   outputColorSpace?: THREE.ColorSpace;
 }>;
@@ -112,13 +115,20 @@ export class SceneHost {
       if (look.background !== null)
         this.scene.background = new THREE.Color(look.background);
       const generator = new THREE.PMREMGenerator(this.renderer);
-      const room = new RoomEnvironment();
-      this.environment = generator.fromScene(room, 0.04);
+      if (look.environment === "bakery") {
+        generator.compileEquirectangularShader();
+        const hdri = createWarmBakeryHdriTexture();
+        this.environment = generator.fromEquirectangular(hdri);
+        hdri.dispose();
+      } else {
+        const room = new RoomEnvironment();
+        this.environment = generator.fromScene(room, 0.04);
+        room.dispose();
+      }
       this.scene.environment = this.environment.texture;
       if (look.environmentIntensity !== null)
         this.scene.environmentIntensity = look.environmentIntensity;
       generator.dispose();
-      room.dispose();
     }
     const attach = options.attach ?? "append";
     if (attach === "replace")

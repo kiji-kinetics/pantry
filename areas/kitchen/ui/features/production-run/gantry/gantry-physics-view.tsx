@@ -9,6 +9,7 @@ import {
   GantryScene,
   type GantryCameraPreset,
   type GantrySetup,
+  type VisualQualityTier,
 } from "./gantry-scene";
 import { RecipeSampleStation } from "../shared/recipe-station";
 
@@ -37,6 +38,14 @@ const MESSAGES = defineMessages({
       oven: "Oven",
       rack: "Rack",
       overhead: "Top",
+      gripper: "Gripper",
+      threshold: "Oven mouth",
+      wrist: "Wrist",
+    },
+    tiers: {
+      inspection: "Inspection",
+      showcase: "Showcase",
+      lowGpu: "Low GPU",
     },
     stages: {
       prep: "Prep",
@@ -62,6 +71,7 @@ const MESSAGES = defineMessages({
       ovenAllRails: "Oven Rails #1–#4",
       rackContacts: "Rack Slot #7 contacts",
       rackAllSlots: "Rack Slots #5–#8",
+      wristForce: "Wrist F/T",
       armContacts: "Unexpected arm contacts",
     },
     batchValue: (active: number, total: number) =>
@@ -108,6 +118,14 @@ const MESSAGES = defineMessages({
       oven: "オーブン",
       rack: "ラック",
       overhead: "俯瞰",
+      gripper: "グリッパー",
+      threshold: "オーブン口",
+      wrist: "手首",
+    },
+    tiers: {
+      inspection: "検査",
+      showcase: "ショーケース",
+      lowGpu: "軽量",
     },
     stages: {
       prep: "準備",
@@ -133,6 +151,7 @@ const MESSAGES = defineMessages({
       ovenAllRails: "オーブン段1〜4",
       rackContacts: "ラック7段 接触数",
       rackAllSlots: "ラック5〜8段",
+      wristForce: "手首 F/T",
       armContacts: "予期しない接触",
     },
     batchValue: (active: number, total: number) =>
@@ -247,18 +266,36 @@ function receiptSummary(
 export function GantryPhysicsView(props: Props): React.ReactNode {
   const { sample, setup } = props;
   const text = useMessages(MESSAGES);
+  const [tier, setTier] = React.useState<VisualQualityTier>("inspection");
+  const sceneRef = React.useRef<GantryScene | null>(null);
   const cameras: readonly (readonly [GantryCameraPreset, string])[] = [
     ["overview", text.cameras.overview],
     ["oven", text.cameras.oven],
     ["rack", text.cameras.rack],
     ["overhead", text.cameras.overhead],
+    ["gripper", text.cameras.gripper],
+    ["threshold", text.cameras.threshold],
+    ["wrist", text.cameras.wrist],
   ];
+  const tiers: readonly (readonly [VisualQualityTier, string])[] = [
+    ["inspection", text.tiers.inspection],
+    ["showcase", text.tiers.showcase],
+    ["low-gpu", text.tiers.lowGpu],
+  ];
+  const selectTier = (next: VisualQualityTier): void => {
+    setTier(next);
+    sceneRef.current?.setVisualTier(next);
+  };
   return (
     <RecipeSampleStation
       key={`${setup.mount}:${setup.mode}:${setup.fault}:${setup.trayCount}`}
       sample={sample}
       samples={props.samples}
-      scene={(element) => new GantryScene(element, setup)}
+      scene={(element) => {
+        const instance = new GantryScene(element, setup, tier);
+        sceneRef.current = instance;
+        return instance;
+      }}
       unavailable={text.unavailable}
       label={text.label}
       attributes={{
@@ -266,9 +303,25 @@ export function GantryPhysicsView(props: Props): React.ReactNode {
         "data-gantry-step": sample?.step,
         "data-gantry-mount": setup.mount,
         "data-gantry-trays": setup.trayCount,
+        "data-gantry-tier": tier,
       }}
       camera="overview"
       cameras={cameras}
+      cameraBarExtra={
+        <>
+          <span className="station-camera-rule" aria-hidden="true" />
+          {tiers.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={tier === id}
+              onClick={() => selectTier(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </>
+      }
     >
       {sample === null ? (
         <p>{text.waiting}</p>
@@ -379,6 +432,22 @@ function GantryStatus(
             <dd>{sample.ovenRail2TouchN.toFixed(1)} N</dd>
             <dt>{text.kpi.rackContacts}</dt>
             <dd>{sample.rackSlot7Contacts}</dd>
+          </>
+        )}
+        {sample.wristForceN !== undefined && (
+          <>
+            <dt>{text.kpi.wristForce}</dt>
+            <dd>
+              {Math.hypot(
+                sample.wristForceN[0],
+                sample.wristForceN[1],
+                sample.wristForceN[2],
+              ).toFixed(1)}{" "}
+              N
+              {sample.peakTorqueRatio !== undefined
+                ? ` · ${(sample.peakTorqueRatio * 100).toFixed(0)}%`
+                : ""}
+            </dd>
           </>
         )}
         <dt>{text.kpi.armContacts}</dt>

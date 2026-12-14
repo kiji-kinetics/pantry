@@ -18,7 +18,9 @@ mod two_arm;
 
 pub use appliance::{ApplianceEngine, ApplianceModelState, FlexMeshSample};
 pub use composed::{ProbeTray, TRAY_QUAT};
-pub use gantry::{GantryControl, GantryEngine, GantryMeasurement, MAX_TRAYS, RACK_SLOT_NUMBERS};
+pub use gantry::{
+    GantryControl, GantryEngine, GantryMeasurement, MAX_TRAYS, RACK_SLOT_NUMBERS, TRAY_MASS_KG,
+};
 pub use loose_tin::{
     LooseTinControl, LooseTinEngine, LooseTinMeasurement, LooseTinStepStats, TIN_COUNT, TinRegime,
 };

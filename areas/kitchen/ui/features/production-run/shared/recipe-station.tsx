@@ -101,6 +101,8 @@ type StationProps<Sample, Preset extends string> = Readonly<{
   canvasLabel: string;
   camera: Preset;
   cameras: Cameras<Preset>;
+  /** Optional extra controls placed inside the camera bar. */
+  cameraBarExtra?: React.ReactNode;
   /** The readouts and the note of the station card. */
   children: React.ReactNode;
 }>;
@@ -234,6 +236,8 @@ type SampleStationProps<Sample, Preset extends string> = Readonly<{
   attributes?: Readonly<Record<`data-${string}`, string | number | undefined>>;
   camera: Preset;
   cameras: Cameras<Preset>;
+  /** Optional extra controls placed inside the camera bar. */
+  cameraBarExtra?: React.ReactNode;
   /** The readouts and the note of the station card. */
   children: React.ReactNode;
 }>;
@@ -317,7 +321,9 @@ export class RecipeSampleStation<
           camera={this.state.camera}
           cameras={this.props.cameras}
           select={this.selectCamera.bind(this)}
-        />
+        >
+          {this.props.cameraBarExtra}
+        </RecipeCameraBar>
         {this.state.error !== null && <p role="status">{this.state.error}</p>}
         <StationCard>{this.props.children}</StationCard>
       </section>
