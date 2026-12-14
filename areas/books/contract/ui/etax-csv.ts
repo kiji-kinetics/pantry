@@ -4,6 +4,11 @@
 // loads. The server reads the books and gives them here; these functions
 // write nothing and read no clock.
 //
+// The return of a company takes the 貸借対照表, the 損益計算書 and the
+// 株主資本等変動計算書 (法人税法施行規則 第35条 第1号 and 第2号, read at
+// e-Gov on 14 December 2026); 会社計算規則 第76条 (純資産の部) and 第96条
+// (株主資本等変動計算書) give their items.
+//
 // The formats, read at the tax office on 14 December 2026:
 // - 財務諸表 HOT010 Ver.3.0 (令和2年4月1日以後提出分):
 //   https://www.e-tax.nta.go.jp/hojin/gimuka/csv_jyoho4.htm, its record
@@ -11,7 +16,13 @@
 //   28 February 2024) and the account codes of 一般商工業 (業種番号 10) in
 //   the code lists of 2019 (2019年版): csv_jyoho3/1/BScode10_2019.xlsx (the
 //   balance sheet) and csv_jyoho3/2/PLcode10_2019.xlsx (the profit and loss
-//   statement) of https://www.e-tax.nta.go.jp/hojin/gimuka/.
+//   statement) of https://www.e-tax.nta.go.jp/hojin/gimuka/. The
+//   株主資本等変動計算書 (SS): csv_jyoho3/3/SScode_2019.xlsx (its codes),
+//   csv_jyoho3/3/HOT010_3.0_SS.xlsx (the standard form) and
+//   csv_jyoho4_5_5.pdf. One file may hold two or more statements, each from
+//   its record A; a file of SS holds one SS (csv_jyoho4_5_1.pdf, page 2).
+//   When e-Tax gets two or more files of statements, each file holds one
+//   statement (csv_jyoho4.htm), so Books writes one file.
 // - 勘定科目内訳明細書 (令和6年3月1日以後終了事業年度分):
 //   https://www.e-tax.nta.go.jp/hojin/gimuka/csv_jyoho2_meisai_20240325a.htm,
 //   the record layouts csv_jyoho1/10/HOI010.pdf, HOI090.pdf, HOI141.pdf,
@@ -99,17 +110,20 @@ export type BooksEtaxFile = Readonly<{
   complete: readonly string[];
 }>;
 
-/** A sheet of the account details that the books hold amounts for and do not write. */
+/** A sheet or a statement that the books hold amounts for and do not write. */
 type BooksEtaxSheet = Readonly<{ formId: string; title: string }>;
 
-/** What the account details read from the books, besides the statements. */
+/** What the files read from the books, besides the statements. */
 type BooksEtaxBooks = Readonly<{
   /** The chart: each account with its sub-accounts. */
   accounts: readonly LedgerAccount[];
   /**
    * Each posted entry from the first month of the books to the last month
-   * of the year, also a reversal and the entry that it reverses: their sum
-   * is the balance of the books at the year end.
+   * of the year: the entries before the year, then the entries of the year.
+   * An entry and its reversal are left out when both are in the year, or
+   * both before it; a reversal in the year of an earlier entry stays, as in
+   * the trial balance of the year. Their sum is the balance of the books at
+   * the year end.
    */
   entries: readonly LedgerEntry[];
   /** The first year of the books: the company can start later in its first month. */
@@ -129,19 +143,37 @@ function etax(code: string, name: string): EtaxCode {
 }
 
 /**
+ * The code of a line, and the records that the file adds around it:
+ * - `then`: a title after the line, so that the lines after it go one
+ *   level deeper;
+ * - `under`: titles before the line, each one level deeper, with the line
+ *   under the last one, and `total`: the total of the first title after the
+ *   line, with the amount of the line;
+ * - `lead`: a total before the line, two levels deeper, with the amount of
+ *   the line.
+ */
+type LineCode = EtaxCode &
+  Readonly<{
+    then?: EtaxCode;
+    under?: readonly EtaxCode[];
+    total?: EtaxCode;
+    lead?: EtaxCode;
+  }>;
+
+/**
  * The code of each line of the layout of the `jp` pack for a company
  * (`jp-statements.ts`): a heading is a title (タイトル項目), a line and a
  * total have an amount. Each account of the chart of the balance sheet is
- * in one line, so the balance sheet maps by line. `then` is a title that
- * the file adds after the line, so that the depth of the next line is one
- * more. An account of the balance sheet that a person added counts in the
- * `その他` line of its kind; the net assets have no `その他` code, so that
- * line takes a branch (枝番) of 株主資本, which the record layout allows
- * for an account that the code list does not have.
+ * in one line, so the balance sheet maps by line. An account of the
+ * balance sheet that a person added counts in the `その他` line of its
+ * kind; the net assets have no `その他` code, so that line takes a branch
+ * (枝番) of 株主資本, which the record layout allows for an account that
+ * the code list does not have. The net assets have the items of 会社計算規則
+ * 第76条: 株主資本 with 資本金 and 利益剰余金, whose その他利益剰余金 holds
+ * 繰越利益剰余金 (第5項, 第6項), and 株主資本合計. Each account of the net
+ * assets of the `jp` layout is 株主資本, so 株主資本合計 is 純資産合計.
  */
-const LINE_CODES: Readonly<
-  Record<string, EtaxCode & Readonly<{ then?: EtaxCode }>>
-> = {
+const LINE_CODES: Readonly<Record<string, LineCode>> = {
   assets: etax("10A000010", "資産の部"),
   current_assets_head: etax("10A100010", "流動資産"),
   cash_and_deposits: etax("10A100020", "現金及び預金"),
@@ -190,9 +222,19 @@ const LINE_CODES: Readonly<
     then: etax("10C100010", "株主資本"),
   },
   capital_stock: etax("10C110010", "資本金"),
-  retained_earnings: etax("10C130370", "繰越利益剰余金"),
+  retained_earnings: {
+    ...etax("10C130370", "繰越利益剰余金"),
+    under: [
+      etax("10C130010", "利益剰余金"),
+      etax("10C130030", "その他利益剰余金"),
+    ],
+    total: etax("10C130390", "利益剰余金合計"),
+  },
   other_equity: etax("10C100010-1", "株主資本（枝番）"),
-  total_net_assets: etax("10C000030", "純資産合計"),
+  total_net_assets: {
+    ...etax("10C000030", "純資産合計"),
+    lead: etax("10C100040", "株主資本合計"),
+  },
   total_liabilities_and_net_assets: etax("10C000040", "負債純資産合計"),
   sales: etax("10D100030", "売上高"),
   cost_of_sales_head: etax("10E100020", "売上原価"),
@@ -276,7 +318,10 @@ const ACCOUNT_CODES: Readonly<Record<string, EtaxCode>> = {
   asset_retirement_loss: etax("10E400110", "固定資産除却損"),
 };
 
-// The accounts of the account details, in the `jp` chart.
+// The accounts of the account details and of the 株主資本等変動計算書, in
+// the `jp` chart.
+const CAPITAL_STOCK = "capital_stock";
+const RETAINED_EARNINGS = "retained_earnings";
 const DEPOSITS = "ordinary_deposits";
 const RENT = "rent";
 const OFFICER_PAY = "officer_pay";
@@ -306,11 +351,13 @@ function file(
   key: BooksEtaxFileKey,
   records: readonly (readonly string[])[],
   complete: readonly string[],
+  title: string = ETAX_FORMS[key].title,
 ): BooksEtaxFile {
   const form = ETAX_FORMS[key];
   return {
     key,
     ...form,
+    title,
     fileName: `${form.formId}_${form.version}.csv`,
     text: csvText(records),
     records: records.length,
@@ -385,10 +432,40 @@ function groupRecords(
 }
 
 /**
+ * The records of a statement as the file writes them. A title (タイトル項目)
+ * with no amount but 0 under it is an empty section: it goes, with each
+ * record under it and the total of 0 that closes it at its depth, as the
+ * tax office deletes the unused rows of its standard forms
+ * (csv_jyoho4_5_4_1.pdf, 手順7). 階層番号 starts at 2 (1 is the name of the
+ * statement) and is at most one more than the record before it
+ * (csv_jyoho4_5_1.pdf, page 4).
+ */
+function filedRecords(records: readonly StatementRecord[]): StatementRecord[] {
+  const dropped = new Set<number>();
+  records.forEach((record, index) => {
+    if (record[2] !== "T" || dropped.has(index)) return;
+    let end = index + 1;
+    while (end < records.length && records[end]![3] > record[3]) end += 1;
+    const section = records.slice(index + 1, end);
+    if (section.some((each) => each[2] === "1" && each[1] !== "0")) return;
+    for (let at = index; at < end; at += 1) dropped.add(at);
+    const closing = records[end];
+    if (closing?.[1] === "0" && closing[3] === record[3]) dropped.add(end);
+  });
+  let before = 1;
+  return records
+    .filter((_, index) => !dropped.has(index))
+    .map((record) => {
+      const depth = Math.min(record[3], before + 1);
+      before = depth;
+      return [record[0], record[1], record[2], depth, record[4]] as const;
+    });
+}
+
+/**
  * The records of one statement in the order of its lines. A line of no
- * amount has no record; a section whose total is 0 and that has no line
- * has none either. 階層番号 starts at 2 (1 is the name of the statement)
- * and is at most one more than the record before it (csv_jyoho4_5_1.pdf).
+ * amount has no record; a total has one. A line of `LINE_CODES` adds the
+ * titles and totals of its code (`LineCode`).
  */
 function statementRecords(
   lines: readonly LedgerStatementLine[],
@@ -405,38 +482,208 @@ function statementRecords(
     const mapped = LINE_CODES[line.code];
     if (mapped === undefined)
       throw new Error(`etax_line_unmapped:${line.code}`);
+    const amount = line.amount ?? 0;
+    if (mapped.lead !== undefined)
+      records.push(
+        amountRecord(mapped.lead.name, amount, depth + 2, mapped.lead.code),
+      );
     if (line.kind === "heading")
       records.push(titleRecord(line.nameJa, depth, mapped.code));
-    else if (line.kind === "total" || line.amount !== 0)
-      records.push(
-        amountRecord(line.nameJa, line.amount ?? 0, depth, mapped.code),
+    else if (line.kind === "total" || amount !== 0) {
+      const titles = mapped.under ?? [];
+      titles.forEach((title, index) =>
+        records.push(titleRecord(title.name, depth + index, title.code)),
       );
+      records.push(
+        amountRecord(line.nameJa, amount, depth + titles.length, mapped.code),
+      );
+      if (mapped.total !== undefined)
+        records.push(
+          amountRecord(mapped.total.name, amount, depth + 1, mapped.total.code),
+        );
+    }
     if (mapped.then !== undefined)
       records.push(titleRecord(mapped.then.name, depth + 1, mapped.then.code));
   }
-  // A title right before a total of 0 at its depth is an empty section.
-  const emptyTitle = (title?: StatementRecord, total?: StatementRecord) =>
-    title?.[2] === "T" && total?.[1] === "0" && total[3] === title[3];
-  const kept = records.filter(
-    (record, index) =>
-      !emptyTitle(record, records[index + 1]) &&
-      !emptyTitle(records[index - 1], record),
-  );
-  let before = 1;
-  return kept.map((record) => {
-    const depth = Math.min(record[3], before + 1);
-    before = depth;
-    return [record[0], record[1], record[2], depth, record[4]] as const;
-  });
+  return filedRecords(records);
+}
+
+/** The balance of an equity account at the start and the end of the year, with its changes. */
+type EquityColumn = Readonly<{
+  opening: number;
+  change: number;
+  netIncome: number;
+  closing: number;
+}>;
+
+/** A cause of a change (変動事由): the last two digits of its code and its name. */
+type ChangeCause = Readonly<{ code: string; name: string }>;
+
+const NEW_SHARES: ChangeCause = { code: "03", name: "新株の発行" };
+const NET_INCOME: ChangeCause = { code: "06", name: "当期純利益" };
+
+/**
+ * The records of one column of the 株主資本等変動計算書, by the codes of
+ * the code list: `SS<block>00` is the title of the column, then 01 当期首残高,
+ * 02 当期変動額 (a title) with each cause of a change and 98 当期変動額合計,
+ * and 99 当期末残高. A column with no change has no records of 当期変動額.
+ */
+function changesColumn(
+  column: Readonly<{
+    block: string;
+    name: string;
+    depth: number;
+    opening: number;
+    changes: readonly (readonly [ChangeCause, number])[];
+    closing: number;
+  }>,
+): StatementRecord[] {
+  const { block, depth } = column;
+  const code = (last: string) => `SS${block}${last}`;
+  const changes = column.changes.filter(([, amount]) => amount !== 0);
+  return [
+    titleRecord(column.name, depth, code("00")),
+    amountRecord("当期首残高", column.opening, depth + 1, code("01")),
+    ...(changes.length === 0
+      ? []
+      : [
+          titleRecord("当期変動額", depth + 1, code("02")),
+          ...changes.map(([cause, amount]) =>
+            amountRecord(cause.name, amount, depth + 2, code(cause.code)),
+          ),
+          amountRecord(
+            "当期変動額合計",
+            changes.reduce((sum, [, amount]) => sum + amount, 0),
+            depth + 2,
+            code("98"),
+          ),
+        ]),
+    amountRecord("当期末残高", column.closing, depth + 1, code("99")),
+  ];
 }
 
 /**
- * The financial statements of a company's business year: the 貸借対照表 and
- * the 損益計算書 in one file of HOT010 (`HOT010_3.0.csv`, the name for two
- * statements in one file). Each record of an amount is a line of the
- * statements of the engine, or an account of a group line, so the totals of
- * the file are the totals of the statements. The books hold no name of the
- * company (法人名), so the record B is empty.
+ * The 株主資本等変動計算書 of a company's year (会社計算規則 第96条): for
+ * 資本金, 繰越利益剰余金 (in 利益剰余金 and その他利益剰余金, 第96条 第4項),
+ * 利益剰余金合計, 株主資本合計 and 純資産合計, the balance at the start
+ * (当期首残高), each change with its cause (第7項) and the balance at the end.
+ * The books know two causes: new shares for a rise of 資本金, and the profit
+ * of the year in 繰越利益剰余金. In the first year of the books the opening
+ * entry is in the year; its amounts are the balance at the start
+ * (`opening`). `null` when the books cannot name a cause: an equity
+ * account that a person added, a fall of 資本金, or a change of
+ * 繰越利益剰余金 other than the profit (a dividend, a reserve). Then the
+ * person types the statement.
+ */
+function statementOfChanges(
+  statements: LedgerStatements,
+  books: BooksEtaxBooks,
+): Readonly<{ records: StatementRecord[]; opening: boolean }> | null {
+  const { firstMonth, lastMonth } = statements.year;
+  const atStart = new Map<string, number>();
+  for (const entry of books.entries) {
+    if (entry.source.kind !== "opening") continue;
+    if (entry.period < firstMonth || entry.period > lastMonth) continue;
+    for (const line of entry.lines)
+      atStart.set(
+        line.accountCode,
+        (atStart.get(line.accountCode) ?? 0) +
+          (line.side === "credit" ? line.amount : -line.amount),
+      );
+  }
+  const column = (accountCode: string): EquityColumn => {
+    const found = statements.equity.find(
+      (each) => each.accountCode === accountCode,
+    );
+    const start = atStart.get(accountCode) ?? 0;
+    return {
+      opening: (found?.opening ?? 0) + start,
+      change: (found?.change ?? 0) - start,
+      netIncome: found?.netIncome ?? 0,
+      closing: found?.closing ?? 0,
+    };
+  };
+  const capital = column(CAPITAL_STOCK);
+  const retained = column(RETAINED_EARNINGS);
+  const added = statements.equity.some(
+    (each) =>
+      each.accountCode !== CAPITAL_STOCK &&
+      each.accountCode !== RETAINED_EARNINGS &&
+      (each.opening !== 0 || each.change !== 0 || each.closing !== 0),
+  );
+  if (added || capital.change < 0 || retained.change !== 0) return null;
+  const retainedChanges = [[NET_INCOME, retained.netIncome]] as const;
+  const totalChanges = [
+    [NEW_SHARES, capital.change],
+    [NET_INCOME, retained.netIncome],
+  ] as const;
+  const records = filedRecords([
+    titleRecord("株主資本", 2, "SS0100"),
+    ...changesColumn({
+      block: "02",
+      name: "資本金",
+      depth: 3,
+      opening: capital.opening,
+      changes: [[NEW_SHARES, capital.change]],
+      closing: capital.closing,
+    }),
+    titleRecord("利益剰余金", 3, "SS0700"),
+    titleRecord("その他利益剰余金", 4, "SS0900"),
+    ...changesColumn({
+      block: "20",
+      name: "繰越利益剰余金",
+      depth: 5,
+      opening: retained.opening,
+      changes: retainedChanges,
+      closing: retained.closing,
+    }),
+    ...changesColumn({
+      block: "21",
+      name: "利益剰余金合計",
+      depth: 4,
+      opening: retained.opening,
+      changes: retainedChanges,
+      closing: retained.closing,
+    }),
+    ...changesColumn({
+      block: "23",
+      name: "株主資本合計",
+      depth: 3,
+      opening: capital.opening + retained.opening,
+      changes: totalChanges,
+      closing: capital.closing + retained.closing,
+    }),
+    ...changesColumn({
+      block: "31",
+      name: "純資産合計",
+      depth: 2,
+      opening: capital.opening + retained.opening,
+      changes: totalChanges,
+      closing: capital.closing + retained.closing,
+    }),
+  ]);
+  return records.length === 0
+    ? null
+    : {
+        records,
+        opening:
+          (atStart.get(CAPITAL_STOCK) ?? 0) !== 0 ||
+          (atStart.get(RETAINED_EARNINGS) ?? 0) !== 0,
+      };
+}
+
+/**
+ * The financial statements of a company's business year: the 貸借対照表,
+ * the 損益計算書 and the 株主資本等変動計算書 in one file of HOT010
+ * (`HOT010_3.0.csv`, the name for two or more statements in one file). Each
+ * record of an amount is a line of the statements of the engine, an account
+ * of a group line or a change of an equity account, so the totals of the
+ * file are the totals of the statements. The books hold no name of the
+ * company (法人名), so the record B is empty. When the books cannot name a
+ * change of the net assets, the file has no 株主資本等変動計算書 and the
+ * person types it (`booksTypedSheets`). In the first year of the books, the
+ * opening balances are 当期首残高; a company that starts in the year shows
+ * its first capital as new shares (新株の発行), which the person types.
  */
 export function booksStatementsCsv(
   statements: LedgerStatements,
@@ -452,6 +699,7 @@ export function booksStatementsCsv(
     String(record[3]),
     record[4],
   ];
+  const changes = statementOfChanges(statements, books);
   const records = [
     ["A", "BS", "", "", ""],
     ["B", "", "", "", ""],
@@ -462,11 +710,27 @@ export function booksStatementsCsv(
     ["A", "PL", "", "", ""],
     ["損益計算書", "", "", "", ""],
     ...statementRecords(statements.incomeStatement, names).map(row),
+    ...(changes === null
+      ? []
+      : [
+          ["A", "SS", "", "", ""],
+          ["株主資本等変動計算書", "", "", "", ""],
+          ...changes.records.map(row),
+        ]),
   ];
   return file(
     "statements",
     records,
-    books.firstYear ? ["法人名", "事業年度（自）"] : ["法人名"],
+    [
+      "法人名",
+      ...(books.firstYear ? ["事業年度（自）"] : []),
+      ...(changes?.opening === true
+        ? ["株主資本等変動計算書の当期首残高（設立した年は新株の発行）"]
+        : []),
+    ],
+    changes === null
+      ? ETAX_FORMS.statements.title
+      : "財務諸表（貸借対照表・損益計算書・株主資本等変動計算書）",
   );
 }
 
@@ -928,13 +1192,23 @@ const TYPED_SHEETS: readonly (BooksEtaxSheet &
   },
 ];
 
-/** The sheets that the person types, for the statements of a year. */
+/**
+ * The sheets that the person types, for the statements of a year: first
+ * the 株主資本等変動計算書 when the books cannot name a change of the net
+ * assets (`statementOfChanges`).
+ */
 export function booksTypedSheets(
   statements: LedgerStatements,
+  books: BooksEtaxBooks,
 ): BooksEtaxSheet[] {
-  return TYPED_SHEETS.filter((sheet) =>
-    sheet.accounts.some((code) => accountAmount(statements, code) !== 0),
-  ).map(({ formId, title }) => ({ formId, title }));
+  return [
+    ...(statementOfChanges(statements, books) === null
+      ? [{ formId: "HOT010", title: "株主資本等変動計算書" }]
+      : []),
+    ...TYPED_SHEETS.filter((sheet) =>
+      sheet.accounts.some((code) => accountAmount(statements, code) !== 0),
+    ).map(({ formId, title }) => ({ formId, title })),
+  ];
 }
 
 // Shift_JIS. TextEncoder writes UTF-8 only, so the table of JIS X 0208 comes

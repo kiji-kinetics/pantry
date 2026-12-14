@@ -1343,10 +1343,14 @@ signs there. A read writes nothing and keeps no file. A sole proprietor gets no 
 
 - **The formats**, read on 14 December 2026:
   - 財務諸表 HOT010 Ver.3.0 ([the page](https://www.e-tax.nta.go.jp/hojin/gimuka/csv_jyoho4.htm),
-    its record layout `csv_jyoho4_5_1.pdf` and the code lists of 2019 for 一般商工業,
-    `BScode10_2019.xlsx` and `PLcode10_2019.xlsx`). One file, `HOT010_3.0.csv`, holds the
-    貸借対照表 and the 損益計算書: five fields in each record (the name, the amount, 行区分
-    `1` or `T`, 階層番号 from 2, the code of the tax office).
+    its record layout `csv_jyoho4_5_1.pdf`, the code lists of 2019 for 一般商工業,
+    `BScode10_2019.xlsx` and `PLcode10_2019.xlsx`, and `SScode_2019.xlsx` for the
+    株主資本等変動計算書). One file, `HOT010_3.0.csv`, holds the 貸借対照表, the
+    損益計算書 and the 株主資本等変動計算書, each from its record A (`BS`, `PL`, `SS`):
+    five fields in each record (the name, the amount, 行区分 `1` or `T`, 階層番号 from 2,
+    the code of the tax office). e-Tax takes two or more files of statements only with
+    one statement in each, so Books writes one file. The return of a company takes the
+    three statements (法人税法施行規則 第35条 第1号 and 第2号).
   - 勘定科目内訳明細書 of the business years that end from 1 March 2024
     ([the page](https://www.e-tax.nta.go.jp/hojin/gimuka/csv_jyoho2_meisai_20240325a.htm)):
     `HOI010_4.0.csv` (預貯金等), `HOI030_4.0.csv` (売掛金・未収入金), `HOI090_5.0.csv`
@@ -1358,19 +1362,39 @@ signs there. A read writes nothing and keeps no file. A sole proprietor gets no 
 - **The statements file.** Each line of the statements is one record with the code of its
   line. 販売費及び一般管理費, 営業外収益, 営業外費用 and 特別損失 show each account: an
   account with no code goes to the `その他` code of its group. The totals of the file are
-  the totals of the statements. The books hold no 法人名, so the record B is empty.
+  the totals of the statements. The books hold no 法人名, so the record B is empty. A title
+  (タイトル項目) is written only with an amount other than 0 under it: an empty section
+  goes, with its total of 0, as the tax office deletes the unused rows of its standard
+  forms. The net assets have the items of 会社計算規則 第76条: 株主資本 with 資本金, 利益剰余金
+  (その他利益剰余金, then 繰越利益剰余金) and 利益剰余金合計, an account that a person added
+  (a branch of 株主資本), and 株主資本合計.
+- **The 株主資本等変動計算書** (会社計算規則 第96条). The engine gives the start, the change
+  and the end of each equity account of the year. The file has the columns 資本金,
+  繰越利益剰余金, 利益剰余金合計, 株主資本合計 and 純資産合計, each with 当期首残高, each
+  change with its cause and 当期末残高; a column with no change has no 当期変動額. The books
+  name two causes: 新株の発行 for a rise of 資本金, and 当期純利益 in 繰越利益剰余金. In the
+  first year of the books the opening entry is in the year; its amounts are 当期首残高, and
+  the list asks the person to check them (a company that starts in the year shows its
+  first capital as 新株の発行). With an equity account that a person added, a fall of
+  資本金, or another change of 繰越利益剰余金 (a dividend, a reserve), the file has no
+  株主資本等変動計算書 and the person types it.
 - **The account details.** A balance is the sum of each posted entry from the first month
-  of the books to the year end, for each sub-account. A bank sub-account names the bank,
+  of the books to the year end, for each sub-account. The entries of the year and the
+  entries before it are two reads: an entry and its reversal drop out when both are in
+  one of them. A bank sub-account names the bank,
   the branch, the kind and the number with spaces between them, such as 「三井住友銀行 渋谷支店
   普通 1234567」. A supplier's row has its T-number as 登録番号. A party of ¥500,000 or
   more has its row, or the 5 largest when fewer have; the others are one row 「その他」. A
-  total row ends each page. The rent is by the counterparty of its entries, with the months
-  of the entries as the period. The pay is 役員報酬 and 給料手当 of the statements.
+  total row ends each page. The rent is by the counterparty of the entries of the year,
+  with the months of the entries as the period: a reversed rent is in no row, and a
+  reversal in the year of an earlier year's rent is in the year's row, as in the trial
+  balance. The pay is 役員報酬 and 給料手当 of the statements.
 - **What the person types.** The list (`GET /years/:year/files`) gives the columns of each
   file that the books do not hold (for example 法人名, an address, the kind and the use of a
   rented property), and the sheets whose accounts have an amount and that Books does not
-  write: 仮払金, 棚卸資産, 仮受金・預り金, 借入金及び支払利子, the rows of each director of
-  役員給与等, and 雑益・雑損失.
+  write: the 株主資本等変動計算書 when the books cannot name a change, 仮払金, 棚卸資産,
+  仮受金・預り金, 借入金及び支払利子, the rows of each director of 役員給与等, and
+  雑益・雑損失.
 - **Check.** The tax office's CSV check page (CSVファイルチェックコーナー) checks a file
   in a browser, also Safari on a Mac. A person runs each file through it one time before
   a release (proof 6).
@@ -1455,6 +1479,8 @@ each return and the files.
   - The engine journey `services/ledger/tests/ledger-random-commands.test.ts`: about
     10,000 random commands against a model (Plan 113 proof 8).
   - `books-etax-files.test.ts`: the e-Tax files of a closed year with two bank accounts,
-    supplier bills, 未払金 of a card and a member, rent and pay: the field counts and the
-    codes, Shift_JIS and CRLF, the totals of the statements, the ZIP file and a refused
-    operator (`output/plan-113/etax/`).
+    supplier bills, 未払金 of a card and a member, rent with a corrected and a reversed
+    entry, and pay: the field counts and the codes, a title only over an amount, the net
+    assets and the 株主資本等変動計算書, Shift_JIS and CRLF, the totals of the statements,
+    the ZIP file, a refused operator, and a rent reversed after the year close in the
+    next year's sheet (`output/plan-113/etax/`).

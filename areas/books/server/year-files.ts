@@ -6,7 +6,10 @@
 // of the engine, and each entry from the first month of the books to the end
 // of the year, whose sums are the balance of each sub-account. A read writes
 // nothing and keeps no file.
-import { ledgerLocalDateTime } from "@kiji-kinetics/ledger-contracts";
+import {
+  ledgerLocalDateTime,
+  ledgerPreviousMonth,
+} from "@kiji-kinetics/ledger-contracts";
 import { zipStream, type ZipFile } from "@kiji-kinetics/std/zip";
 import {
   booksAccountDetailsCsv,
@@ -50,16 +53,32 @@ async function yearFiles(
       ok: true,
       value: { view: { ...head, files: [], typed: [] }, files: [], timeZone },
     };
-  const entries = await readYearEntries(
-    ledger,
-    booksId,
-    { firstMonth: books.firstMonth, lastMonth: read.lastMonth },
-    "posted",
-  );
-  if (!entries.ok) return entries;
+  // The months before the year and the year, each read by itself: an entry
+  // and its reversal drop out only in the same part, so the rent of the year
+  // keeps a reversal of an earlier year's rent, as the trial balance does.
+  // In the first year of the books, the part before the year has no month.
+  const [before, during] = await Promise.all([
+    readYearEntries(
+      ledger,
+      booksId,
+      {
+        firstMonth: books.firstMonth,
+        lastMonth: ledgerPreviousMonth(read.firstMonth),
+      },
+      "posted",
+    ),
+    readYearEntries(
+      ledger,
+      booksId,
+      { firstMonth: read.firstMonth, lastMonth: read.lastMonth },
+      "posted",
+    ),
+  ]);
+  if (!before.ok) return before;
+  if (!during.ok) return during;
   const facts = {
     accounts,
-    entries: entries.value,
+    entries: [...before.value, ...during.value],
     firstYear: read.firstMonth === books.firstMonth,
   };
   const files = [
@@ -81,7 +100,7 @@ async function yearFiles(
           complete: [...each.complete],
           replaced: each.replaced,
         })),
-        typed: booksTypedSheets(statements.value),
+        typed: booksTypedSheets(statements.value, facts),
       },
       files,
       timeZone,
