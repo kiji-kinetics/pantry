@@ -259,11 +259,16 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
   private activeFocusCommittedLive = false;
   private readonly pageView = new CostsPageViewSource(this);
   /** The `changed` frames of the room: one read after a short wait. */
-  private readonly changedFrames = new ChangedFrames(() => {
-    if (this.state.kind !== "ready" || this.state.saving) return;
-    forgetControlReads();
-    void this.load(this.state.notice, this.state.noticeIsError);
-  });
+  private readonly changedFrames = new ChangedFrames(() =>
+    this.readAfterChange(),
+  );
+  /**
+   * A change of the saved data came while the page saved: the read that
+   * starts next covers it, and a change after that start reads again.
+   */
+  private changedDuringSave = false;
+  /** The number of the newest read: only its answer sets the page's data. */
+  private loadSeq = 0;
 
   private get text(): CostsText {
     return COSTS_MESSAGES[this.props.language];
@@ -331,7 +336,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       sheetView.savedAt !== this.lastObservedSavedAt
     ) {
       this.lastObservedSavedAt = sheetView.savedAt;
-      shouldReloadBaseline = this.state.kind === "ready" && !this.state.saving;
+      shouldReloadBaseline = true;
     }
 
     this.setState((prev) =>
@@ -343,11 +348,32 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
           }
         : prev,
     );
-    if (shouldReloadBaseline && this.state.kind === "ready") {
-      forgetControlReads();
-      void this.load(this.state.notice, this.state.noticeIsError);
-    }
+    if (shouldReloadBaseline) this.readAfterChange();
   };
+
+  /**
+   * Someone saved data that the page shows: read it again. During a save,
+   * the read waits until the save ends, so the change is not lost.
+   */
+  private readAfterChange(): void {
+    if (this.state.kind !== "ready") return;
+    if (this.state.saving) {
+      this.changedDuringSave = true;
+      return;
+    }
+    forgetControlReads();
+    void this.load(this.state.notice, this.state.noticeIsError);
+  }
+
+  /**
+   * The save ended: a change that came after the start of the last read
+   * gets its own read, after the page shows the save's end.
+   */
+  private readChangeOfSave(): void {
+    if (!this.changedDuringSave) return;
+    this.changedDuringSave = false;
+    this.changedFrames.note();
+  }
 
   private readonly handleWindowKeyDown = (event: KeyboardEvent): void => {
     const step = event.defaultPrevented ? null : sheetHistoryStep(event);
@@ -434,10 +460,13 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     if (this.state.kind !== "ready") {
       this.setState({ kind: "loading" });
     }
+    // A newer read replaces this one; this read covers each change before it.
+    const seq = ++this.loadSeq;
+    this.changedDuringSave = false;
     try {
       const path = costsPath(this.props.organisationId);
       const overview = parseCostsOverview(await controlRead(path));
-      if (!this.mounted) return;
+      if (!this.mounted || seq !== this.loadSeq) return;
       const prev = this.state.kind === "ready" ? this.state : null;
       // A link from Stock levels or Recipes names the record of the first view.
       const linked =
@@ -464,8 +493,9 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         notice: preserveNotice,
         noticeIsError,
       });
+      this.readChangeOfSave();
     } catch (error) {
-      if (this.mounted) {
+      if (this.mounted && seq === this.loadSeq) {
         this.setState({ kind: "failed", message: costsError(error) });
       }
     }
@@ -997,6 +1027,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         notice: costsError(error),
         noticeIsError: true,
       });
+      this.readChangeOfSave();
     }
   }
 

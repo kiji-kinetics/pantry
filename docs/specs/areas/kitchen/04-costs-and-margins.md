@@ -329,10 +329,15 @@ The columns that take a formula are `COST_FORMULA_COLUMNS`: `units`, `spoil`, `p
 - A save removes the cells that it committed. It keeps the other draft cells, such as a
   scenario cell, and stamps `meta:savedAt`. Each open tab then reads the saved baseline
   again. A save whose price writes all saved also removes every draft price cell.
-- **A cost saved outside the sheet.** A confirmed bill of Books writes the invoice cost
-  of its lots (`writeBillLotCosts`, the port `booksBillLots`) with no draft cell to
-  settle. After the writes of one request, also after a refusal between two lots,
-  Kitchen calls `costsSheetChanged` once: the Organisation actor's
+- **A cost saved outside the sheet.** Three kinds of save change what the page shows
+  with no draft cell to settle: a confirmed bill of Books writes the invoice cost of its
+  lots (`writeBillLotCosts`, the port `booksBillLots`); a recipe revision from the
+  Recipes page or the agent's `recipe_save` (`recipeRevisionsSaved`, which also tells
+  the Recipes room); and a price or a product from the Products page, an approved menu
+  price change or an approved `adjust_offer_price` of Commerce. After the writes of one
+  request, also after a refusal between two lots or two product commands, the saver
+  calls `costsSheetChanged` once (Commerce through the port `costsPagesChanged` of
+  `@kiji-kinetics/area-kitchen-contract/server/costs-pages`): the Organisation actor's
   `costsSheetChanged` sends the signal `changed` of `costs_sheet_sync.v1` (a frame
   with no content) to each socket of the room whose access holds and whose page said
   at the open that it reads signals (`?signals=1`): a Costs page of an older bundle
@@ -340,9 +345,12 @@ The columns that take a formula are `COST_FORMULA_COLUMNS`: `units`, `spoil`, `p
   socket, the actor builds no room, reads nothing and writes nothing. The page waits
   300 ms for more frames (`ChangedFrames` of the multiplayer module, as the Books page
   does), then reads its costs once; it also reads once after each sync of a socket
-  that opened again, as a frame can be lost while it was closed. A page that saves
-  skips the read: its save reads after it. A new path that saves a cost outside the
-  sheet calls `costsSheetChanged` too.
+  that opened again, as a frame can be lost while it was closed. A frame or a new
+  `meta:savedAt` that comes while the page saves waits for the end of the save: the
+  read that starts next covers it, and when it came after that read started, the page
+  reads once more, also after a refused save. Only the newest read sets the page's
+  data: the answer of an older read is dropped. A new path that saves a cost outside
+  the sheet calls `costsSheetChanged` too.
 - A refused **Save changes** can name the prices and supplier packs that saved before
   the refusal (`saved` in the answer). The page then reads the saved baseline again and
   says what saved. The other changes stay in the draft, so the next save sends only
@@ -606,4 +614,11 @@ saved rows.
   for the cost of an option, and
   `services/commerce/tests/purchasing-replenishment.test.ts` for the
   `supply_cost_terms` list. `workers/platform/tests/e2e/books-supplier-bills.test.ts`
-  proves the `changed` frame of an open Costs page after a confirmed bill.
+  proves one `changed` frame for each request of another person to an open Costs page:
+  a recipe save, a price change on the Products page and a confirmed bill, each with the
+  new value in the next read.
+  The demo run of the browser journeys also runs
+  `scripts/frontend-foundation/costs-changes-journey.js`: it drives the demo's Costs
+  page and plays a second person. A change during a save that is then refused shows
+  after the refusal, and when the read of an older change answers last, the page keeps
+  the newest prices.

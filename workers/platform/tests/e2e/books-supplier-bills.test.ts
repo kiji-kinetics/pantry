@@ -2,8 +2,11 @@
 // a supplier its T-number on the Suppliers route; a bad form is refused. A
 // bill of that supplier with a file posts 仕入高 at 8% and 10% as 適格, with
 // 買掛金 of the supplier, its name and its T-number, and it writes the invoice
-// cost of the ingredient lot that it names: an open Costs & margins page hears
-// one `changed` frame, and its read shows the cost. A Costs page of an older
+// cost of the ingredient lot that it names. A second admin has Costs & margins
+// open while the owner saves a recipe on the Recipes page, changes a price on
+// the Products page and confirms the bill: the open page hears one `changed`
+// frame for each request, and its read after it shows the new recipe, price
+// and lot cost. A Costs page of an older
 // bundle, which does not say in its socket URL that it reads signals, gets
 // no such frame and stays open. A bill of a supplier with
 // no T-number at ¥12,000 posts with 経過措置, and one under ¥10,000 with
@@ -18,6 +21,7 @@ import { COLLABORATION_SIGNALS_QUERY } from "@kiji-kinetics/collaboration";
 import { isRecord } from "@kiji-kinetics/std";
 import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import { parseBooksSupplierList } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import type { RecipeWrite } from "@kiji-kinetics/kitchen-control-api";
 
 import { writeArtifact } from "./bake-support";
 import {
@@ -218,6 +222,87 @@ it(
       await openSocket(costsSocket, fixture.reviewer.session),
     );
     await oldCostsPage.sync();
+    // The owner saves a recipe on the Recipes page: one frame, and the
+    // second admin's read shows the new revision.
+    const shown = await readPortalCosts(
+      fixture.reviewer,
+      fixture.paths.organisation,
+    );
+    const recipe = shown.recipes.find((each) => each.inputs.length > 0);
+    const firstInput = recipe?.inputs[0];
+    if (recipe === undefined || firstInput === undefined)
+      throw new Error("The demo has no recipe");
+    const recipeEdit: RecipeWrite = {
+      kind: "edit",
+      merchantRevision: shown.merchantRevision,
+      expectedRecipeRevision: recipe.revision,
+      requestedAt: new Date().toISOString(),
+      recipe: {
+        recipeId: recipe.recipeId,
+        name: recipe.name,
+        inputs: recipe.inputs.map((line) =>
+          line === firstInput
+            ? {
+                ...line,
+                quantity: {
+                  ...line.quantity,
+                  amount: line.quantity.amount + 1,
+                },
+              }
+            : line,
+        ),
+        output: recipe.output,
+      },
+    };
+    const recipeSaved = await commercePost(
+      fixture,
+      "commerce/recipes",
+      recipeEdit,
+    );
+    expect(recipeSaved.status, JSON.stringify(recipeSaved.body)).toBe(200);
+    await costsPage.sync();
+    expect(costsPage.changes).toBe(1);
+    const afterRecipe = await readPortalCosts(
+      fixture.reviewer,
+      fixture.paths.organisation,
+    );
+    const savedRecipe = afterRecipe.recipes.find(
+      (each) => each.recipeId === recipe.recipeId,
+    );
+    expect(savedRecipe?.revision).toBe(recipe.revision + 1);
+    expect(savedRecipe?.inputs[0]?.quantity.amount).toBe(
+      firstInput.quantity.amount + 1,
+    );
+    // The owner raises a product's price on the Products page: one frame,
+    // and the second admin's read shows the new price.
+    const product = afterRecipe.products[0];
+    const catalog = await native.readStockSnapshot(MERCHANT_ID);
+    if (!catalog.ok) throw new Error("No stock snapshot");
+    const productRevision = catalog.value.commerce.resources.products.find(
+      (each) => each.id === product?.productId,
+    )?.revision;
+    if (product === undefined || productRevision === undefined)
+      throw new Error("The demo has no product with a price");
+    const repriced = await commercePost(fixture, "commerce/products/edit", {
+      productId: product.productId,
+      expectedProductRevision: productRevision,
+      title: null,
+      description: null,
+      variant: null,
+      offer: {
+        offerId: product.offerId,
+        expectedRevision: product.offerRevision,
+        amountMinor: product.priceMinor + 10,
+        currency: product.currency,
+      },
+    });
+    expect(repriced.status, JSON.stringify(repriced.body)).toBe(200);
+    await costsPage.sync();
+    expect(costsPage.changes).toBe(2);
+    const newPrice = (
+      await readPortalCosts(fixture.reviewer, fixture.paths.organisation)
+    ).products.find((each) => each.offerId === product.offerId)?.priceMinor;
+    expect(newPrice).toBe(product.priceMinor + 10);
     const added = await addBill(fixture, photo(2_400, 1_800, 31), today, MILL);
     expect(added.status, JSON.stringify(added.body)).toBe(200);
     const millRow = draftOf(added.body);
@@ -286,7 +371,8 @@ it(
     ]);
     // The open Costs page hears one `changed` frame, and its read shows the
     // lot's invoice cost from the bill.
-    await expect.poll(() => costsPage.changes).toBe(1);
+    await costsPage.sync();
+    expect(costsPage.changes).toBe(3);
     const pricedLot = (
       await readPortalCosts(fixture.reviewer, fixture.paths.organisation)
     ).lots?.find((each) => each.id === lot.lotId);
@@ -552,6 +638,13 @@ it(
       },
       lotCost: pricedLot?.invoiceCost ?? null,
       costsPageChangedFrames: costsPageFrames,
+      costsPageReads: {
+        recipe: {
+          recipeId: recipe.recipeId,
+          revision: savedRecipe?.revision ?? null,
+        },
+        price: { offerId: product.offerId, priceMinor: newPrice ?? null },
+      },
       olderCostsTabFrameKinds: oldCostsPageKinds,
       dairyBills: {
         transitional: lineFacts(large),

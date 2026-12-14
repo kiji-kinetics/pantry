@@ -169,6 +169,8 @@ import {
 } from "@kiji-kinetics/area-books-contract/server/books-entries";
 import { booksChanged } from "@kiji-kinetics/area-books/server/actors/books-collaboration-rooms";
 import { booksWasteList } from "@kiji-kinetics/area-books/server/waste-list";
+import { costsPagesChanged } from "@kiji-kinetics/area-kitchen-contract/server/costs-pages";
+import { costsSheetChanged } from "@kiji-kinetics/area-kitchen/server/actors/costs-sheet-draft";
 import { readKitchenWasteList } from "@kiji-kinetics/area-kitchen/server/waste-list";
 import {
   booksBillLots,
@@ -584,6 +586,10 @@ booksBillLots.register({
   openLots: readBillLots,
   writeCosts: writeBillLotCosts,
 });
+
+// A price that Commerce saves (the Products page, an approved price change):
+// the open Costs pages of Kitchen read their costs again.
+costsPagesChanged.register(costsSheetChanged);
 
 // The suppliers of a bill (Plan 110 phase 3): the Supplier Directory with each
 // T-number. A shop with no merchant or no purchasing has no supplier.

@@ -88,6 +88,10 @@ const portalUiJourney = join(
   "scripts/frontend-foundation/portal-ui-journey.js",
 );
 const demoJourney = join(root, "scripts/frontend-foundation/demo-journey.js");
+const costsChangesJourney = join(
+  root,
+  "scripts/frontend-foundation/costs-changes-journey.js",
+);
 const languageJourney = join(
   root,
   "scripts/frontend-foundation/language-journey.js",
@@ -150,9 +154,14 @@ async function main() {
       // The journey reads the address of the Portal from the open page.
       runCli("goto", [`${portalUrl}/portal`]);
       const demo = checkDemo();
+      const costsChanges = checkCostsChanges();
       writeFileSync(
         join(artifactDir, "report.json"),
-        JSON.stringify({ result: "passed", portalUrl, demo }, null, 2),
+        JSON.stringify(
+          { result: "passed", portalUrl, demo, costsChanges },
+          null,
+          2,
+        ),
       );
       process.stdout.write("Demo browser journey passed.\n");
       return;
@@ -381,8 +390,9 @@ function checkPortal() {
   );
   for (const check of ui.checks) process.stdout.write(`  - ${check}\n`);
   const demo = checkDemo();
+  const costsChanges = checkCostsChanges();
   const languages = checkLanguages();
-  return { work: portal, navigation, pages, ui, demo, languages };
+  return { work: portal, navigation, pages, ui, demo, costsChanges, languages };
 }
 
 /** The demo of a presentation, in its own browser context. */
@@ -394,6 +404,18 @@ function checkDemo() {
     "the demo: each page is full, no read goes unanswered, a sale and a bake show on the other pages, and no request leaves the tab",
   );
   return demo;
+}
+
+/** The demo's Costs page while a second person saves (KIT-04). */
+function checkCostsChanges() {
+  const costs = runCli("run-code", ["--filename", costsChangesJourney]);
+  for (const problem of costs.problems)
+    process.stdout.write(`  - ${problem}\n`);
+  assertCheck(
+    costs.status === "passed",
+    "the Costs page: a change during a refused save shows after it, and the newest read wins",
+  );
+  return costs;
 }
 
 /** The languages of the Portal (Plan 101), on the demo. */

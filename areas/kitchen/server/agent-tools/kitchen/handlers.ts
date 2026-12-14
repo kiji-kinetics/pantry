@@ -24,7 +24,7 @@ import {
   saveRecipeDraft,
   type RecipeSaveResult,
 } from "../../recipe-commands";
-import { recipeSheetChanged } from "../../actors/recipe-sheet-rooms";
+import { recipeRevisionsSaved } from "../../actors/recipe-sheet-rooms";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { assertNever } from "@kiji-kinetics/std";
 import {
@@ -220,9 +220,9 @@ export async function saveRecipeForEmbeddedHarness(
           { ...request, recipeId: request.recipeId ?? `recipe_${key}` },
           key,
         );
-        // The open Recipes pages hear of the revision (Plan 111).
+        // The open Recipes and Costs pages hear of the revision.
         if (saved.ok)
-          await recipeSheetChanged(
+          await recipeRevisionsSaved(
             env,
             execution.scope,
             [saved.recipeId],

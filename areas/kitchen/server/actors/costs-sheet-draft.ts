@@ -820,8 +820,9 @@ type CostsSheetActor = PlacedActorRpc & {
 };
 
 /**
- * Tells the open Costs pages of an Organisation that Kitchen saved a cost
- * that they show outside the sheet, such as the lot cost of a confirmed bill.
+ * Tells the open Costs pages of an Organisation that a request saved a value
+ * that they show outside the sheet: the lot cost of a confirmed bill, a recipe
+ * revision, or a price of Commerce (through the port `costsPagesChanged`).
  * Call it once after the writes of a request.
  */
 export function costsSheetChanged(

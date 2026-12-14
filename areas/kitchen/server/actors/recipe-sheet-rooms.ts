@@ -9,6 +9,7 @@ import {
   type RoomSignalEnv,
 } from "@kiji-kinetics/collaboration/worker/room-signal";
 import { createPresenceProtocol } from "@kiji-kinetics/collaboration";
+import { costsSheetChanged } from "./costs-sheet-draft";
 import {
   RECIPE_SHEET_FRAME_LIMIT,
   RECIPE_SHEET_ROOM_SPEC,
@@ -83,4 +84,23 @@ export async function recipeSheetChanged(
     (actor, organisationId) =>
       actor.recipeSheetChanged({ organisationId, recipeIds, by }),
   );
+}
+
+/**
+ * A recipe save outside the Costs sheet (the Recipes page, the agent's
+ * `recipe_save`): the open Recipes pages hear the revisions, and the open
+ * Costs pages read their costs again. The Costs sheet's own save tells the
+ * Costs pages through its room, so it calls only `recipeSheetChanged`.
+ */
+export async function recipeRevisionsSaved(
+  env: RoomSignalEnv,
+  at: OrganisationExecutionScope | OrganisationId,
+  recipeIds: readonly string[],
+  by: string | null,
+): Promise<void> {
+  if (recipeIds.length === 0) return;
+  await Promise.all([
+    recipeSheetChanged(env, at, recipeIds, by),
+    costsSheetChanged(env, at),
+  ]);
 }

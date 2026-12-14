@@ -4,7 +4,7 @@ import { recipeCollectionOf } from "../../recipe-commands";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import { forwardRoomSocket } from "@kiji-kinetics/collaboration/worker/room-signal";
-import { recipeSheetChanged } from "../../actors/recipe-sheet-rooms";
+import { recipeRevisionsSaved } from "../../actors/recipe-sheet-rooms";
 import {
   controlError,
   controlJson,
@@ -82,7 +82,7 @@ export async function handleRecipes(
   if (result.value.outcome === "rejected")
     return controlJson({ ok: false, error: result.value.error.code }, 409);
   const authorized = mutation.value.authorized;
-  await recipeSheetChanged(
+  await recipeRevisionsSaved(
     env,
     authorized.executionScope,
     [action.recipe.recipeId],

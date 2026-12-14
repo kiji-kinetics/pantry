@@ -1445,8 +1445,9 @@ export class OrganisationDO
   }
 
   /**
-   * Plan 110: Kitchen saved a cost outside the sheet, such as the lot cost of
-   * a confirmed bill; each open Costs page reads its costs again.
+   * A value that the Costs page shows was saved outside the sheet: the lot
+   * cost of a confirmed bill, a recipe revision or a price. Each open Costs
+   * page reads its costs again.
    */
   costsSheetChanged(input: Readonly<{ organisationId: OrganisationId }>) {
     return this.#pageChange(() =>
