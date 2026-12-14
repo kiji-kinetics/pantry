@@ -15,6 +15,14 @@
 // stock of the setup goes to 期首棚卸高 one time, a second post writes
 // nothing, the month of today is refused, and the pack of the month has
 // `stock-value.csv` with the same rows. The chat agent reads the same list.
+//
+// A second café keeps books that start in the middle of a business year,
+// two months ago. The admin posts the stock of last month first, by
+// mistake: the earlier month is refused, because the later month took out
+// its balance. The admin reverses both entries of last month; the first
+// month of the books then posts, and its opening stock goes to 期首棚卸高.
+// Last month posts again: each step replaces its reversed entry, and the
+// stock that it takes out is the closing stock of the first month.
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
@@ -416,6 +424,138 @@ it(
       },
       packFiles: [...files.keys()],
       agentStock,
+    });
+  },
+);
+
+it(
+  "opens the stock in the first month of books that start in the middle of a year, and a reversed later month blocks nothing",
+  { timeout: 300_000 },
+  async (): Promise<void> => {
+    const fixture = await installMemoryFixture();
+    const { author: owner, organisationId } = fixture;
+    await openCounterShop(organisationId, owner.userId);
+    const today = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo");
+    const thisMonth = today.slice(0, 7);
+    const ended = previousMonth(thisMonth);
+    const first = previousMonth(ended);
+    // The business year starts this month, so the first month of the books
+    // is in the middle of the year before.
+    const setUp = await books(fixture, owner, "POST", "/setup", {
+      form: "company",
+      businessYearStartMonth: Number(thisMonth.slice(5)),
+      firstMonth: first,
+      taxMethod: "standard",
+      openingMemo: "Opening balances",
+      openingLines: [
+        { accountCode: "ordinary_deposits", side: "debit", amount: 1_000_000 },
+        { accountCode: "raw_materials", side: "debit", amount: 40_000 },
+        { accountCode: "finished_goods", side: "debit", amount: 6_000 },
+        { accountCode: "capital_stock", side: "credit", amount: 1_046_000 },
+      ],
+    });
+    expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
+    for (const [itemId, packQuantity, packPriceMinor] of [
+      [FLOUR, 1_000, 300],
+      [BUTTER, 450, 900],
+    ] as const)
+      await standingPrice(fixture, owner, itemId, packQuantity, packPriceMinor);
+    const postStock = (value: string) =>
+      books(fixture, owner, "POST", `/months/${value}/stock`, {});
+
+    // 1. Last month first, by mistake: the first month is then refused.
+    const mistake = await postStock(ended);
+    expect(mistake.status, JSON.stringify(mistake.body)).toBe(200);
+    const wrong = stockView(mistake.body);
+    expect(wrong.entries.map((entry) => entry.source.id).sort()).toEqual([
+      `${ended}/closing`,
+      `${ended}/take_out`,
+    ]);
+    const blocked = await postStock(first);
+    expect(blocked).toMatchObject({
+      status: 409,
+      body: { error: "stock_later_month_posted" },
+    });
+
+    // 2. The admin reverses both entries of last month. The first month of
+    //    the books posts: its opening stock goes to 期首棚卸高.
+    for (const entry of wrong.entries) {
+      const reversed = await books(
+        fixture,
+        owner,
+        "POST",
+        `/entries/${entry.entryId}/reverse`,
+        { memo: "Posted before the month before" },
+        crypto.randomUUID(),
+      );
+      expect(reversed.status, JSON.stringify(reversed.body)).toBe(200);
+    }
+    const opened = await postStock(first);
+    expect(opened.status, JSON.stringify(opened.body)).toBe(200);
+    const firstStock = stockView(opened.body);
+    const step = (view: typeof firstStock, name: string) => {
+      const entry = view.entries.find(
+        (each) => each.source.id === `${view.month}/${name}`,
+      );
+      if (entry === undefined) throw new Error(`No ${name} of ${view.month}`);
+      return entry;
+    };
+    expect(firstStock.entries).toHaveLength(2);
+    expect(lines(step(firstStock, "opening"))).toEqual([
+      ["opening_inventory", "debit", 46_000],
+      ["raw_materials", "credit", 40_000],
+      ["finished_goods", "credit", 6_000],
+    ]);
+    expect(firstStock.closingValue).toBeGreaterThan(0);
+    const firstView = await month(fixture, owner, first);
+    expect(row(firstView, "opening_inventory")?.closing).toBe(46_000);
+    expect(row(firstView, "closing_inventory")?.closing).toBe(
+      firstStock.closingValue,
+    );
+
+    // 3. Last month posts again: each step replaces its reversed entry, and
+    //    the stock that it takes out is the closing stock of the first month.
+    const again = await postStock(ended);
+    expect(again.status, JSON.stringify(again.body)).toBe(200);
+    const endedStock = stockView(again.body);
+    const takeOut = step(endedStock, "take_out");
+    const closing = step(endedStock, "closing");
+    const wrongTakeOut = step(wrong, "take_out");
+    const wrongClosing = step(wrong, "closing");
+    expect(takeOut.replacesEntryId).toBe(wrongTakeOut.entryId);
+    expect(closing.replacesEntryId).toBe(wrongClosing.entryId);
+    expect(total(takeOut, "debit")).toBe(firstStock.closingValue);
+    expect(lines(takeOut)[0]).toEqual([
+      "closing_inventory",
+      "debit",
+      firstStock.closingValue,
+    ]);
+    expect(total(closing, "debit")).toBe(endedStock.closingValue);
+    const repeat = await postStock(ended);
+    expect(stockView(repeat.body)).toEqual(endedStock);
+    const endedView = await month(fixture, owner, ended);
+    expect(row(endedView, "opening_inventory")?.closing).toBe(46_000);
+    expect(row(endedView, "closing_inventory")?.closing).toBe(
+      endedStock.closingValue,
+    );
+
+    await writeArtifact("plan-110/month-stock-mid-year.json", {
+      firstMonth: first,
+      businessYearStartMonth: Number(thisMonth.slice(5)),
+      mistake: wrong.entries.map((entry) => ({
+        source: entry.source,
+        lines: lines(entry),
+      })),
+      blocked: blocked.body,
+      firstMonthEntries: firstStock.entries.map((entry) => ({
+        source: entry.source,
+        lines: lines(entry),
+      })),
+      lastMonthEntries: endedStock.entries.map((entry) => ({
+        source: entry.source,
+        replacesEntryId: entry.replacesEntryId,
+        lines: lines(entry),
+      })),
     });
   },
 );

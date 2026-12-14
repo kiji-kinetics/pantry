@@ -933,11 +933,11 @@ any month, open or closed (`server/month-pack.ts`).
 - **The entries.** The source kind is `pantry.stock` and the id is `<month>/<step>`.
   Each entry names the list and is outside the consumption tax (`outside_scope`).
 
-| Step       | When                                 | Date          | Debit                           | Credit                          |
-| ---------- | ------------------------------------ | ------------- | ------------------------------- | ------------------------------- |
-| `opening`  | The first month of the business year | The first day | 期首棚卸高; 消耗品費 (supplies) | 原材料, 製品, 貯蔵品            |
-| `take_out` | Each other month                     | The first day | 期末棚卸高; 消耗品費 (supplies) | 原材料, 製品, 貯蔵品            |
-| `closing`  | Each month                           | The last day  | 原材料, 製品, 貯蔵品            | 期末棚卸高; 消耗品費 (supplies) |
+| Step       | When                                                                   | Date          | Debit                           | Credit                          |
+| ---------- | ---------------------------------------------------------------------- | ------------- | ------------------------------- | ------------------------------- |
+| `opening`  | The first month of the business year, and the first month of the books | The first day | 期首棚卸高; 消耗品費 (supplies) | 原材料, 製品, 貯蔵品            |
+| `take_out` | Each other month                                                       | The first day | 期末棚卸高; 消耗品費 (supplies) | 原材料, 製品, 貯蔵品            |
+| `closing`  | Each month                                                             | The last day  | 原材料, 製品, 貯蔵品            | 期末棚卸高; 消耗品費 (supplies) |
 
 - **The amounts.** The closing entry has the value of the list for each kind. The
   opening and the take-out move the balance of each stock account at the start of the
@@ -945,12 +945,19 @@ any month, open or closed (`server/month-pack.ts`).
   first month of the books. When the month before posted its stock, that balance is its
   closing stock. A zero gives no line, and a step with no line posts no entry. So the
   business year shows the opening stock one time and the newest closing stock one time.
-- **A second post writes nothing.** A step whose entry exists posts nothing again, and
-  the list of the month is the one that its entries name. The closing entry posts
-  first, so a month with entries and no closing entry has no closing stock.
+  Books that start in the middle of a business year open their stock in their first
+  month too: the setup has no profit or loss line, so that stock is the 期首棚卸高 of
+  the books.
+- **A second post writes nothing.** A step whose live entry exists posts nothing again,
+  and the list of the month is the one that its live entries name. The closing entry
+  posts first, so a month with entries and no closing entry has no closing stock.
+- **A reversed post.** Only live entries count. A step whose entry a person reversed
+  posts again as the replacement of that entry (`replacesEntryId`); a reversed closing
+  entry reads the stock from Kitchen again. A reversed later month does not block an
+  earlier month.
 - **Refusals:** `stock_month_not_ended` (409, the month of today or later),
-  `period_before_books` (409), `stock_later_month_posted` (409: a later month took out
-  the balance of this month already), `books_account_missing` (409),
+  `period_before_books` (409), `stock_later_month_posted` (409: a live entry of a later
+  month took out the balance of this month already), `books_account_missing` (409),
   `books_stock_unavailable` (503, Kitchen or the commerce engine did not answer), and
   the refusals of the engine, such as `period_closed`.
 - A list with no entry changes no balance but is on the Documents sheet, so the page

@@ -745,7 +745,8 @@ price (KIT-04). In Japan this is the method of a company that files no other met
 finished good takes its recipe cost.
 
 - **The first month of the business year:** one entry moves the opening stock to the cost
-  of sales (期首棚卸高 / 原材料, 製品). This entry posts one time in a year.
+  of sales (期首棚卸高 / 原材料, 製品). This entry posts one time in a year. Books that start
+  in the middle of a year post it in their first month too (fixed 2026-12-14).
 - **Each month:** one entry takes out the closing stock of the month before (期末棚卸高 /
   原材料, 製品), when that month is in the same business year. One entry posts the new
   closing stock (原材料, 製品 / 期末棚卸高).

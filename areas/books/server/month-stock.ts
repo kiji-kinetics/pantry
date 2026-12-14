@@ -3,8 +3,9 @@
 // so Books imports no Kitchen file. Books keeps the list as a document of
 // the books (kind `stock_list`, a CSV file) and posts the stock:
 //
-// - in the first month of the business year, the opening stock goes to the
-//   cost of sales (期首棚卸高 / 原材料, 製品), once a year;
+// - in the first month of the business year, and in the first month of the
+//   books (which can start in the middle of a year), the opening stock goes
+//   to the cost of sales (期首棚卸高 / 原材料, 製品), once a year;
 // - in each other month, the stock of the month before comes out
 //   (期末棚卸高 / 原材料, 製品);
 // - each month, the new closing stock goes in (原材料, 製品 / 期末棚卸高).
@@ -14,8 +15,10 @@
 // at the start of the month, with the opening entry of the books in their
 // first month: the closing stock of the month before when it was posted. The
 // source of each entry is the month and its step, and a step that has its
-// entry posts nothing again. A later read of the month reads the kept list
-// and calculates nothing again.
+// live entry posts nothing again. A step whose entry a person reversed posts
+// again as the replacement of that entry, and only live entries count: a
+// reversed later month blocks no earlier month. A later read of the month
+// reads the kept list and calculates nothing again.
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -154,18 +157,35 @@ export async function postMonthStock(
     return { ok: false, error: ACCOUNT_MISSING };
   const listed = await stockEntries(ledger, booksId);
   if (!listed.ok) return listed;
-  // A later month's stock took out this month's balance already.
-  if (listed.value.some((entry) => stockMonth(entry) > month))
+  // A later month's live stock took out this month's balance already.
+  if (
+    listed.value.some(
+      (entry) =>
+        ledgerEntryStatus(entry) === "live" && stockMonth(entry) > month,
+    )
+  )
     return { ok: false, error: LATER_POSTED };
-  const posted = bySteps(listed.value, month);
+  const posted = liveSteps(listed.value, month);
   const step = (name: StockStep) => posted.get(`${month}/${name}`);
-  const opening = Number(month.slice(5)) === books.businessYearStartMonth;
+  // The entry of a step that a person reversed: a new post replaces it.
+  const reversed = (name: StockStep) =>
+    listed.value.find(
+      (entry) =>
+        entry.source.id === `${month}/${name}` &&
+        ledgerEntryStatus(entry) === "reversed",
+    );
+  const opening =
+    month === books.firstMonth ||
+    Number(month.slice(5)) === books.businessYearStartMonth;
 
   // The kept list, or a new one from Kitchen. Its closing entry posts
-  // first, so a month with entries and no closing entry has no stock.
-  const keptId = [...posted.values()].find(
-    (entry) => entry.documentIds.length > 0,
-  )?.documentIds[0];
+  // first, so a month with entries and no closing entry has no stock. A
+  // reversed closing entry reads the stock again.
+  const keptId =
+    reversed("closing") === undefined
+      ? [...posted.values()].find((entry) => entry.documentIds.length > 0)
+          ?.documentIds[0]
+      : step("closing")?.documentIds[0];
   const kept =
     keptId === undefined
       ? await keepStockList(scope, ledger, booksId, state.value, input)
@@ -187,9 +207,11 @@ export async function postMonthStock(
       return { ok: true, value: true };
     }
     if (lines.length === 0) return { ok: true, value: true };
+    const replaces = reversed(name)?.entryId;
     const entry = await ledger.post(booksId, {
       bookDate,
       source: { kind: STOCK_SOURCE, id: `${month}/${name}` },
+      ...(replaces === undefined ? {} : { replacesEntryId: replaces }),
       memo: `${MEMOS[name]} ${month}`,
       actor: input.actor,
       lines: [...lines],
@@ -279,26 +301,22 @@ function stockMonth(entry: LedgerEntry): string {
 }
 
 /**
- * The stock entries of a month by their source: the live entry of each
- * step, else its first entry. A reversal keeps the source of its entry and
- * can be in a later month; a correction replaces the entry.
+ * The live stock entries of a month by their source, one for each step. A
+ * reversal keeps the source of its entry and can be in a later month; a
+ * correction or a new post replaces the reversed entry.
  */
-function bySteps(
+function liveSteps(
   entries: readonly LedgerEntry[],
   month: string,
 ): ReadonlyMap<string, LedgerEntry> {
-  const steps = new Map<string, LedgerEntry>();
-  for (const entry of entries) {
-    if (stockMonth(entry) !== month) continue;
-    const before = steps.get(entry.source.id);
-    if (
-      before === undefined ||
-      (ledgerEntryStatus(entry) === "live" &&
-        ledgerEntryStatus(before) !== "live")
-    )
-      steps.set(entry.source.id, entry);
-  }
-  return steps;
+  return new Map(
+    entries
+      .filter(
+        (entry) =>
+          stockMonth(entry) === month && ledgerEntryStatus(entry) === "live",
+      )
+      .map((entry) => [entry.source.id, entry]),
+  );
 }
 
 /** The stock entries of a month and the id of the list that they keep. */
@@ -317,7 +335,7 @@ export async function keptStockList(
     sourceKind: STOCK_SOURCE,
   });
   if (!listed.ok) return { ok: false, error: failure(listed) };
-  const entries = [...bySteps(listed.value.entries, month).values()];
+  const entries = [...liveSteps(listed.value.entries, month).values()];
   const documentId = entries.find((entry) => entry.documentIds.length > 0)
     ?.documentIds[0];
   return {
