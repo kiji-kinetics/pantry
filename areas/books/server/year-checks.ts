@@ -40,6 +40,8 @@ const BANK_ACCOUNT = "ordinary_deposits";
 const LOAN_ACCOUNT = "loans_payable";
 /** A check shows at most this many items. */
 const ITEM_LIMIT = 50;
+/** The longest key of an item (`booksYearCheckItemSchema`). */
+const ITEM_KEY_LIMIT = 120;
 
 type CheckFacts = Readonly<{
   ledger: LedgerClient;
@@ -186,12 +188,21 @@ function assetLimitItems(books: YearBooks): BooksYearCheckItem[] {
 }
 
 /**
- * The regular pay of the directors changed outside the window of the law.
- * The books give the total of each month. A change of the first months is
- * the change of the yearly meeting; a rise after that is not deductible for
- * the part above the pay before it, in each month after it (the answer of
- * the tax agency in the row of the rule table). A cut after the window has
- * no amount here: the person reads the row and decides.
+ * The regular pay of a director changed outside the window of the law
+ * (法人税法施行令 第69条第1項第1号イ), for each director apart. The books
+ * name a director by the sub-account of 役員報酬 or by the counterparty of
+ * the entry; the pay that names no one is one group.
+ *
+ * The meeting decides a change before its first payment, so a change that
+ * is first paid in the months of the window is in the window. A change
+ * first paid in the month after the window is lawful when the meeting
+ * decided it by the end of the window: an item with no effect on the
+ * income, which the person accepts. After that month, a rise is not
+ * deductible for the part above the regular pay, in each month (the answer
+ * of the tax agency in the row of the rule table); a cut has no amount
+ * here, and the person decides. A month with no pay is no change: the next
+ * payment may hold it. Pay that starts after the window (a new director)
+ * is an item with no effect.
  */
 export function directorPayItems(
   books: Pick<YearBooks, "state" | "entries"> &
@@ -211,33 +222,67 @@ export function directorPayItems(
     month = ledgerNextMonth(month)
   )
     months.push(month);
-  const paid = new Map<string, number>();
+  // The pay of each director in each month.
+  const paid = new Map<string, Map<string, number>>();
   for (const entry of books.entries)
-    for (const line of entry.lines)
-      if (line.accountCode === DIRECTOR_PAY_ACCOUNT)
-        paid.set(
-          entry.period,
-          (paid.get(entry.period) ?? 0) +
-            (line.side === "debit" ? line.amount : -line.amount),
-        );
+    for (const line of entry.lines) {
+      if (line.accountCode !== DIRECTOR_PAY_ACCOUNT) continue;
+      const director = line.subAccountCode ?? entry.counterparty;
+      const pay = paid.get(director) ?? new Map<string, number>();
+      pay.set(
+        entry.period,
+        (pay.get(entry.period) ?? 0) +
+          (line.side === "debit" ? line.amount : -line.amount),
+      );
+      paid.set(director, pay);
+    }
   const items: BooksYearCheckItem[] = [];
-  // The pay of the month after the window is the pay that the meeting set.
-  let regular = paid.get(months[Math.min(window, months.length - 1)]!) ?? 0;
-  for (const [index, month] of months.entries()) {
-    const amount = paid.get(month) ?? 0;
-    if (index <= window || amount === regular) continue;
-    const rise = amount - regular;
-    items.push(
-      item("director_pay", month, {
-        accountCode: DIRECTOR_PAY_ACCOUNT,
-        amount,
-        limit: regular,
-        incomeEffect: rise > 0 ? rise : null,
-        ruleKey: "corporate.director_pay.change_window_months",
-      }),
-    );
-    // A cut stays as the new regular pay; a rise does not move it.
-    if (rise < 0) regular = amount;
+  for (const [director, pay] of [...paid].sort(([left], [right]) =>
+    left.localeCompare(right),
+  )) {
+    const keyOf = (month: string) =>
+      director === "" ? month : `${month} ${director}`.slice(0, ITEM_KEY_LIMIT);
+    let regular: number | null = null;
+    // The regular pay of the months with no pay since the last payment.
+    let owed = 0;
+    for (const [index, month] of months.entries()) {
+      const amount = pay.get(month) ?? 0;
+      if (amount <= 0) {
+        if (regular !== null) owed += regular;
+        continue;
+      }
+      if (index < window || regular === null) {
+        // A change in the window, or the first pay of the year.
+        if (index > window && regular === null)
+          items.push(
+            item("director_pay", keyOf(month), {
+              accountCode: DIRECTOR_PAY_ACCOUNT,
+              amount,
+              ruleKey: "corporate.director_pay.change_window_months",
+            }),
+          );
+        regular = amount;
+        owed = 0;
+        continue;
+      }
+      const late = amount === regular + owed;
+      owed = 0;
+      if (amount === regular || late) continue;
+      const rise = amount - regular;
+      const afterWindow = index > window;
+      items.push(
+        item("director_pay", keyOf(month), {
+          accountCode: DIRECTOR_PAY_ACCOUNT,
+          amount,
+          limit: regular,
+          incomeEffect: afterWindow && rise > 0 ? rise : null,
+          ruleKey: "corporate.director_pay.change_window_months",
+        }),
+      );
+      // A change in the month after the window or a cut is the new
+      // regular pay; a rise after the window does not move it.
+      if (!afterWindow || rise < 0) regular = amount;
+    }
   }
   return items;
 }

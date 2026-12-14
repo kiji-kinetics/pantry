@@ -411,6 +411,7 @@ const TOKYO: BooksPaperLayout = {
     [circled(16)]: inhabitant(383.375, 2),
     [circled(17)]: text(cells(557.875, 367.625, TOKYO_PITCH, 2, TOKYO_SIZE)),
     [circled(18)]: inhabitant(350.375, 2),
+    [circled(19)]: inhabitant(335.375, 2),
     [circled(20)]: inhabitant(320.375, 2),
     [circled(21)]: inhabitant(304.625, 2),
     [circled(23)]: inhabitant(273.125),
@@ -434,11 +435,14 @@ const TOKYO: BooksPaperLayout = {
     "(53)税額": taxAmount(304.875, 2),
     "(55)": taxAmount(273.875, 2),
     "(57)": taxAmount(258.125, 2),
+    "(58)": taxLeft(242.375, 2),
     "(60)": taxLeft(227.375, 2),
     "(63)": taxAmount(194.125),
     "(68)": taxAmount(116.375),
     "(69)": taxAmount(100.625),
     "(70)": taxAmount(82.625),
+    // 還付請求: the interim taxes that the return gives back.
+    [circled(72)]: inhabitant(188.875),
   },
 };
 

@@ -110,10 +110,13 @@ type FactField<Key extends string> = Readonly<{
   businessClass?: true;
 }>;
 
-/** The interim taxes that the Tokyo return takes off. */
+/** The facts of the Tokyo return: its interim taxes and the staff count. */
 const LOCAL_FACTS = [
   "interimInhabitant",
+  "interimPerCapita",
   "interimEnterprise",
+  "interimSpecialBusiness",
+  "staffCount",
 ] as const satisfies readonly CorporateFact[];
 
 const ROUTES = [

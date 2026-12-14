@@ -1152,9 +1152,14 @@ export const BOOKS_MESSAGES = defineMessages({
           interimLocalCorporate: "Interim local corporate tax (地方法人税)",
           interimDefence:
             "Interim defence special corporate tax (防衛特別法人税)",
-          interimInhabitant: "Interim inhabitant tax (法人都民税)",
-          interimEnterprise:
-            "Interim business tax (法人事業税・特別法人事業税)",
+          interimInhabitant:
+            "Interim inhabitant tax on the corporate tax (法人都民税・法人税割)",
+          interimPerCapita: "Interim per-capita tax (法人都民税・均等割)",
+          interimEnterprise: "Interim business tax (法人事業税)",
+          interimSpecialBusiness:
+            "Interim special business tax (特別法人事業税)",
+          staffCount:
+            "Staff in the 23 wards on the last day of the year, with directors and part-time staff: a count (従業者数)",
           withheldIncomeTax: "Income tax withheld from bank interest",
           entertainmentDining:
             "Dining part of the entertainment costs (接待飲食費)",
@@ -2324,8 +2329,12 @@ export const BOOKS_MESSAGES = defineMessages({
           interimCorporate: "中間納付額（法人税）",
           interimLocalCorporate: "中間納付額（地方法人税）",
           interimDefence: "中間納付額（防衛特別法人税）",
-          interimInhabitant: "中間納付額（法人都民税）",
-          interimEnterprise: "中間納付額（法人事業税・特別法人事業税）",
+          interimInhabitant: "中間納付額（法人都民税・法人税割）",
+          interimPerCapita: "中間納付額（法人都民税・均等割）",
+          interimEnterprise: "中間納付額（法人事業税）",
+          interimSpecialBusiness: "中間納付額（特別法人事業税）",
+          staffCount:
+            "期末現在の従業者数（23区内、役員とパートタイマーを含む人数）",
           withheldIncomeTax: "預金利息から源泉徴収された所得税",
           entertainmentDining: "交際費等のうち接待飲食費",
         },

@@ -1172,8 +1172,13 @@ gives it the tax rules as data and runs the checks.
   - `asset_limits`: a purchase of ¥100,000 or more on 消耗品費 or 雑費 that no asset names.
     Under the small-company limit the cost can stay an expense, but only an asset on the
     list gets that rule in the return.
-  - `director_pay`: the pay of a month after the window of the year start differs from the
-    regular pay. A rise gives the part that is not deductible.
+  - `director_pay`: for each director apart (a sub-account of 役員報酬, or the counterparty
+    of the entry; pay that names no one is one group), the pay of a month after the window
+    of the year start differs from the regular pay. A change first paid in the first month
+    after the window is an item with no effect: it is lawful when the meeting decided it in
+    the window. After that month, a rise gives the part that is not deductible in each
+    month; a cut and pay that starts (a new director) are items with no effect. A month
+    with no pay is no change, and a later payment that holds it is no rise.
   - `entertainment`: the costs of the year pass ¥8,000,000 × the months of the year / 12.
   - `unproved_balances`: the bank balance is not in the proof of the last month's close; a
     loan balance differs from its repayment schedule.
@@ -1192,13 +1197,16 @@ gives it the tax rules as data and runs the checks.
   Sunday moves to the Monday; the list does not know the public holidays. It is calculated
   on read and sends no message.
 - **The facts of a year** (`server/data/year-facts.ts`, the table `books_year_facts`): what
-  the books do not hold and a return needs: the interim tax that the shop declared, a bad
-  debt, a bad debt of an earlier year that came back, the business class of the simplified
-  method, the taxable sales of the base period, the answer to the question of the special
-  rule of a small invoice issuer (`unknown`, `yes`, `no`), and how the income return of a
-  sole proprietor goes in. A year with no row has the defaults. A request may send one
-  section, or some facts of a section (`mergeBooksYearFacts`). The same facts again write
-  nothing.
+  the books do not hold and a return needs: the interim tax that the shop declared (for a
+  company, each tax as the interim return names it: the inhabitant tax on the corporate tax
+  apart from the per-capita tax, the business tax apart from the special business tax), the
+  staff count of a company in the 23 wards at the year end, a bad debt, a bad debt of an
+  earlier year that came back, the business class of the simplified method, the taxable
+  sales of the base period, the answer to the question of the special rule of a small
+  invoice issuer (`unknown`, `yes`, `no`), and how the income return of a sole proprietor
+  goes in. A year with no row has the defaults. A request may send one section, or some
+  facts of a section (`mergeBooksYearFacts`); a section of another shape, or a name that
+  is no section, answers 422. The same facts again write nothing.
 - **The entries of a return.** A sum of a return counts each entry that is posted in the
   months of the year, also a reversal and the entry that it reverses
   (`readYearEntries(…, "posted")`). So a return equals the books of each month, also when a
@@ -1252,26 +1260,47 @@ gives it the tax rules as data and runs the checks.
 - **The corporate tax return and the Tokyo return** (`contract/ui/company-return.ts`,
   `server/company-returns.ts`), for a company with capital of ¥100M or less and one place
   in the 23 wards. One calculation gives both returns, because the taxes of a year carry
-  into the next year: its losses (10 years), and the business tax, which the next year
-  deducts when it is paid. So a return is calculated from the first year of the books on.
+  into the next year: its losses, the taxes that the provision holds, and the interim taxes
+  that the returns give back. So a return is calculated from the first year of the books on.
   - 別表四 (the simplified sheet) goes from the profit of the books to the income: it adds
     the provision for the taxes of the year, a write-off above the limit, a rise of
-    director pay outside the window and entertainment above the limit, takes the business
-    tax of the year before that was paid from the provision, and takes the earlier losses.
+    director pay outside the window and entertainment above the limit; it takes the
+    business tax of the year before that the books paid from the provision (a part that
+    the books paid as an expense is in the profit already), the interim national and Tokyo
+    taxes and the withheld income tax that the returns of the year before gave back (no
+    income, 法人税法 第26条), and the earlier losses.
+  - The losses: a loss serves each year that starts at most 10 years after the start of its
+    own year (法人税法 第57条), the oldest first. In its last year, its rest does not carry
+    (別表七(一)「5」 0, 別表一「27」 without it).
   - 別表一 with its two next sheets: the first ¥8,000,000 × months / 12 of income at the
-    rate of a small company, the rest at the standard rate; the local corporate tax; the
-    defence special corporate tax above its basic deduction.
+    rate of a small company (17% in place of 15% in a year with income above ¥1,000M ×
+    months / 12, from the years that start on 1 April 2025), the rest at the standard rate;
+    the local corporate tax; the defence special corporate tax above its basic deduction.
+    An interim tax above the tax of the year comes back (「22」, 「42」, 「61」), and the totals
+    of the return are then negative.
   - 別表五(一) and 五(二), 別表七(一), 別表十五, the write-off sheets 別表十六(一), (二),
     (六), (七) and (八) from the fixed assets, and the list of applied special measures.
+    別表五(二) takes the payments from the provision from the books, each tax of the year
+    before in the order of the form, so its provision at the year end equals the balance of
+    未払法人税等. A tax that the return gives back is positive in 別表五(一)「27」 and
+    「29」 until the next year receives it. 別表十六(二) box 25 is the 定率法 rate, also after
+    the switch to the revised rate; in a year under 12 months, the rate of the year with the
+    rate of a whole year above it.
   - 第6号様式 of Tokyo: the inhabitant tax on the corporate tax and per capita, the
-    business tax in its three bands and the special business tax.
+    business tax in its three bands and the special business tax, each less its interim
+    tax; a negative one is money back (△, and (72) the sum). Tokyo takes its excess rates
+    (10.4%, and 3.75%, 5.665% and 7.48%) above ¥10M of corporate tax or ¥25M of income a
+    year; the special business tax is on the tax at the standard rates. The per-capita tax
+    is that of the capital (資本金等の額) and of the staff count of the facts: ¥70,000 a year
+    for ¥10M or less, ¥180,000 above it, and ¥140,000 or ¥200,000 with more than 50 staff.
   - Each box has its number on the form of the tax agency for a year that ends from 1
     April 2026, or of the Tokyo form of 2025.
-  - A sole proprietor, a company above the capital limit and a company above the limits
-    of the Tokyo standard rates are outside the scope.
+  - A sole proprietor and a company above the capital limit are outside the scope.
   - Not built: 別表二, 別表六(一), the account details other than the e-Tax files (next
-    section), the business outline, the claim of a loss carried back, and the code
-    numbers of the list of applied special measures, which are not read at their source.
+    section), the business outline, the claim of a loss carried back, 第6号様式別表4の3 (the
+    sheet of the per-capita tax) and 別表14 (the business tax at the standard rates, for a
+    company at the excess rates), and the code numbers of the list of applied special
+    measures, which are not read at their source.
 - **The return of a sole proprietor** (`contract/ui/sole-return.ts`,
   `server/sole-returns.ts`, `GET /years/:year/returns/income`), for one calendar year
   (books whose business year starts in another month get `form_not_supported`):

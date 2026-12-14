@@ -11,6 +11,7 @@ import {
   BOOKS_DEFERRED_CLASSES,
   booksAssetUseYear,
 } from "@kiji-kinetics/area-books-contract/ui/assets";
+import { returnAssetFigures } from "@kiji-kinetics/area-books-contract/ui/company-return";
 import type { SoleAssetRow } from "@kiji-kinetics/area-books-contract/ui/sole-return";
 import { JP_ASSET_CLASSES } from "@kiji-kinetics/area-books-contract/ui/tax-depreciation-jp";
 
@@ -60,21 +61,13 @@ export async function readYearAssets(
         openingBookValue: row.openingBookValue,
         limit: row.limit,
         posted: row.posted ?? 0,
-        ratePerMille:
-          row.rateNumerator === null || row.rateDenominator === null
-            ? null
-            : Math.round((row.rateNumerator * 1000) / row.rateDenominator),
-        adjustedAmount: row.adjustedAmount,
-        guaranteeAmount: row.guaranteeAmount,
-        guaranteePer100k: terms.guaranteePer100k,
-        revisedBase: row.revisedBase,
-        revisedRatePerMille: terms.revisedRatePerMille,
         useYear: booksAssetUseYear(books, terms.inUseOn),
         accountCode: asset.asset.accountCode,
         creditAccountCode: asset.credit.accountCode,
         retiredOn: asset.retiredOn,
         tableRatePerMille: terms.ratePerMille,
         useMonths: row.useMonths,
+        ...returnAssetFigures(terms, business, row),
       },
     ];
   });

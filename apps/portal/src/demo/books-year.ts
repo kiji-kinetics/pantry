@@ -26,7 +26,10 @@ import {
   type BooksAssetsView,
 } from "@kiji-kinetics/area-books-contract/ui/assets";
 import type { AssetReturnAsset } from "@kiji-kinetics/area-books-contract/ui/asset-return";
-import type { ReturnAssetRow } from "@kiji-kinetics/area-books-contract/ui/company-return";
+import {
+  returnAssetFigures,
+  type ReturnAssetRow,
+} from "@kiji-kinetics/area-books-contract/ui/company-return";
 import { JP_ASSET_CLASSES } from "@kiji-kinetics/area-books-contract/ui/tax-depreciation-jp";
 import {
   booksTaxDates,
@@ -306,8 +309,7 @@ export function demoCompanyAssets(
   return writeOffs(demo, year).flatMap((each): ReturnAssetRow[] => {
     const { purchase, asset, date, terms, row } = each;
     if (row === undefined) return [];
-    const { rateNumerator, rateDenominator } = row;
-    const { openingBookValue, limit, adjustedAmount, guaranteeAmount } = row;
+    const { openingBookValue, limit } = row;
     return [
       {
         name: purchase.name,
@@ -324,15 +326,7 @@ export function demoCompanyAssets(
         openingBookValue,
         limit,
         posted: 0,
-        ratePerMille:
-          rateNumerator === null || rateDenominator === null
-            ? null
-            : Math.round((rateNumerator * 1000) / rateDenominator),
-        adjustedAmount,
-        guaranteeAmount,
-        revisedBase: row.revisedBase,
-        guaranteePer100k: terms.guaranteePer100k,
-        revisedRatePerMille: terms.revisedRatePerMille,
+        ...returnAssetFigures(terms, ledgerBusinessYear(demo.books, year), row),
       },
     ];
   });

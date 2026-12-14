@@ -164,8 +164,13 @@ export function YearSheet(
   const yearEnd = ledgerLastDay(shown.year.lastMonth);
   const assetNames = assets.read.kind === "ready" ? assets.read.value : [];
   const nameOf = (item: BooksYearCheckItem): string => {
-    // The item of a director's pay is a month of the year.
-    if (item.check === "director_pay") return monthWords(item.key);
+    // The item of a director's pay is a month of the year, with the
+    // director when the books name one.
+    if (item.check === "director_pay") {
+      const director = item.key.slice(8);
+      const month = monthWords(item.key.slice(0, 7));
+      return director === "" ? month : `${month} · ${director}`;
+    }
     if (item.accountCode !== null) return accountLabel(view, item.accountCode);
     const asset = assetNames.find((each) => each.assetId === item.key);
     if (asset !== undefined) return asset.name;

@@ -176,12 +176,25 @@ const booksYearFactsSchema = StrictObject({
     ),
   }),
   corporate: StrictObject({
-    /** The interim taxes that the company declared for the year and booked on 法人税等. */
+    /**
+     * The interim taxes that the company declared for the year and booked on
+     * 法人税等, each as the interim return names it: the inhabitant tax on
+     * the corporate tax (法人税割) apart from the per-capita tax (均等割), and
+     * the business tax apart from the special business tax.
+     */
     interimCorporate: yen,
     interimLocalCorporate: yen,
     interimDefence: yen,
     interimInhabitant: yen,
+    interimPerCapita: yen,
     interimEnterprise: yen,
+    interimSpecialBusiness: yen,
+    /**
+     * The staff of the company in the 23 wards on the last day of the year,
+     * with the directors and the part-time staff: the per-capita tax is
+     * higher above 50. Each count up to 50 gives the same tax.
+     */
+    staffCount: Type.Integer({ minimum: 0, maximum: 1_000_000 }),
     /** Income tax that a bank withheld from interest in the year, booked on 法人税等. */
     withheldIncomeTax: yen,
     /** The part of the entertainment costs of the year that is dining with guests. */
@@ -226,7 +239,10 @@ export const BOOKS_YEAR_FACTS_DEFAULT: BooksYearFacts = {
     interimLocalCorporate: 0,
     interimDefence: 0,
     interimInhabitant: 0,
+    interimPerCapita: 0,
     interimEnterprise: 0,
+    interimSpecialBusiness: 0,
+    staffCount: 0,
     withheldIncomeTax: 0,
     entertainmentDining: 0,
   },

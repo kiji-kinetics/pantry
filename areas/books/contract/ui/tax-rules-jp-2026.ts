@@ -38,15 +38,18 @@ const DEFENCE_TAX_START = "2026-04-01";
 
 type Source = TaxRule["sources"][number];
 
-function law(cite: string, lawId: string): Source {
+/** The second read of the corporate and the Tokyo rows (the review of Plan 113). */
+const SECOND_READ_ON = "2026-12-14";
+
+function law(cite: string, lawId: string, readOn = READ_ON): Source {
   return {
     cite,
     url: `https://laws.e-gov.go.jp/law/${lawId}`,
-    readOn: READ_ON,
+    readOn,
   };
 }
-function page(cite: string, url: string): Source {
-  return { cite, url, readOn: READ_ON };
+function page(cite: string, url: string, readOn = READ_ON): Source {
+  return { cite, url, readOn };
 }
 function answer(code: string, folder: string): Source {
   return page(
@@ -190,10 +193,45 @@ const corporateTax: readonly TaxRule[] = [
     dateOf: "business_year_start",
     validFrom: "2012-04-01",
     validUntil: "2027-03-31",
-    note: "For a company with capital of ¥100M or less at the year end that no large company owns. 17% in a year with income above ¥1,000M. The return names it on the list of applied special measures (適用額明細書).",
+    note: "For a company with capital of ¥100M or less at the year end that no large company owns. The return names it on the list of applied special measures (適用額明細書).",
     sources: [
       law("租税特別措置法 第42条の3の2", SPECIAL_MEASURES_ACT),
       answer("5759", "hojin"),
+    ],
+  }),
+  rule({
+    key: "corporate.rate.small_company_special_large_income",
+    nameEn:
+      "Special rate of a small company on income up to the limit, in a year with large income",
+    nameJa:
+      "中小企業者等の法人税率の特例（所得の金額が年10億円を超える事業年度）",
+    value: 17,
+    unit: "percent",
+    dateOf: "business_year_start",
+    validFrom: "2025-04-01",
+    validUntil: "2027-03-31",
+    note: "In place of the special rate, on the first ¥8M × months / 12 of income, when the income of the year is above ¥1,000M × months / 12. The rest of the income keeps the standard rate.",
+    sources: [
+      law("租税特別措置法 第42条の3の2第1項, 第3項", SPECIAL_MEASURES_ACT),
+      answer("5759", "hojin"),
+    ],
+  }),
+  rule({
+    key: "corporate.rate.small_company_special_income_limit",
+    nameEn:
+      "Income of the year above which the special rate of a small company is 17%, for 12 months",
+    nameJa: "中小企業者等の法人税率の特例の所得基準（年10億円）",
+    value: 1_000_000_000,
+    unit: "yen",
+    dateOf: "business_year_start",
+    validFrom: "2025-04-01",
+    validUntil: "2027-03-31",
+    note: "Above this amount. For a year under 12 months: the amount × months / 12; a part of a month is a whole month.",
+    sources: [
+      law(
+        "租税特別措置法 第42条の3の2第1項, 第3項, 第4項",
+        SPECIAL_MEASURES_ACT,
+      ),
     ],
   }),
   rule({
@@ -341,7 +379,7 @@ const corporateTax: readonly TaxRule[] = [
     unit: "years",
     dateOf: "business_year_start",
     validFrom: "2018-04-01",
-    note: "The date is the start of the year of the loss. The company files a return for each year after it and keeps the books.",
+    note: "The date is the start of the year of the loss. A later year uses the loss when it starts at most this many years after the start of the year of the loss (開始の日前10年以内に開始した事業年度). The company files a return for each year after it and keeps the books.",
     sources: [
       law("法人税法 第57条第1項", CORPORATE_TAX_ACT),
       answer("5762", "hojin"),
@@ -1064,6 +1102,24 @@ const BUSINESS_TAX_SOURCES = [
   law("地方税法 第72条の24の7第1項第3号", LOCAL_TAX_ACT),
   TOKYO_CORPORATE_PAGE,
 ];
+const TOKYO_FAQ = page(
+  "東京都主税局 よくある質問 法人事業税・法人都民税（税率の判定、均等割の従業者数）",
+  "https://www.tax.metro.tokyo.lg.jp/shitsumon/work/a1",
+  SECOND_READ_ON,
+);
+const PER_CAPITA_SOURCES = [
+  law(
+    "地方税法 第52条第1項, 第2項, 第3項, 第312条第1項, 第3項, 第5項, 第734条第3項",
+    LOCAL_TAX_ACT,
+    SECOND_READ_ON,
+  ),
+  page(
+    "東京都主税局 均等割額の計算に関する明細書（第6号様式別表4の3）記載の手引（令和7年改正）I表",
+    "https://www.tax.metro.tokyo.lg.jp/documents/d/tax/11_4_3b",
+    SECOND_READ_ON,
+  ),
+  TOKYO_FAQ,
+];
 
 const localTax: readonly TaxRule[] = [
   rule({
@@ -1075,7 +1131,22 @@ const localTax: readonly TaxRule[] = [
     unit: "percent",
     dateOf: "business_year_start",
     validFrom: "2019-10-01",
-    note: "The prefecture part of 1.0% and the city part of 6.0%, for capital of ¥100M or less and corporate tax of ¥10M or less in the year. Each other company: 10.4%.",
+    note: "The prefecture part of 1.0% and the city part of 6.0%, for capital of ¥100M or less and corporate tax of ¥10M or less in the year. Each other company: the excess rate.",
+    sources: [
+      law("地方税法 第51条, 第314条の4, 第734条第3項", LOCAL_TAX_ACT),
+      TOKYO_CORPORATE_PAGE,
+    ],
+  }),
+  rule({
+    key: "local.tokyo.inhabitant.excess_rate",
+    nameEn:
+      "Tokyo inhabitant tax of a company in the 23 wards, on the corporate tax, at the excess rate",
+    nameJa: "法人都民税 法人税割（23区、超過税率）",
+    value: 10.4,
+    unit: "percent",
+    dateOf: "business_year_start",
+    validFrom: "2019-10-01",
+    note: "The prefecture part of 2.0% and the city part of 8.4%, for a company with capital above ¥100M or corporate tax above ¥10M in the year.",
     sources: [
       law("地方税法 第51条, 第314条の4, 第734条第3項", LOCAL_TAX_ACT),
       TOKYO_CORPORATE_PAGE,
@@ -1089,57 +1160,100 @@ const localTax: readonly TaxRule[] = [
     value: 10_000_000,
     unit: "yen",
     dateOf: "business_year_start",
-    note: "At most this amount. For a year under 12 months: the amount × months / 12.",
+    note: "At most this amount of the corporate tax that is the base of the tax (課税標準となる法人税額). For a year under 12 months: the amount × months / 12.",
     sources: [TOKYO_CORPORATE_PAGE],
-  }),
-  rule({
-    key: "local.inhabitant.per_capita.prefecture_part",
-    nameEn: "Per-capita tax of a company, prefecture part, for 12 months",
-    nameJa: "法人の道府県民税 均等割（資本金等の額が1,000万円以下）",
-    value: 20_000,
-    unit: "yen",
-    dateOf: "business_year_start",
-    note: "For capital and capital surplus of ¥10M or less. A fixed yearly amount: it does not depend on the income.",
-    sources: [law("地方税法 第52条第1項", LOCAL_TAX_ACT)],
-  }),
-  rule({
-    key: "local.inhabitant.per_capita.city_part",
-    nameEn: "Per-capita tax of a company, city part, for 12 months",
-    nameJa:
-      "法人の市町村民税 均等割（資本金等の額が1,000万円以下、従業者数50人以下）",
-    value: 50_000,
-    unit: "yen",
-    dateOf: "business_year_start",
-    note: "For capital and capital surplus of ¥10M or less and 50 staff or fewer. In the 23 wards, Tokyo takes it with the prefecture part: ¥70,000 on one return.",
-    sources: [
-      law("地方税法 第312条第1項, 第734条", LOCAL_TAX_ACT),
-      TOKYO_CORPORATE_PAGE,
-    ],
   }),
   ...(
     [
-      [1, 3.5, "年400万円以下の所得", "income up to ¥4M"],
+      [
+        "small_capital",
+        70_000,
+        "資本金等の額が1,000万円以下、従業者数50人以下",
+      ],
+      [
+        "small_capital_over_50_staff",
+        140_000,
+        "資本金等の額が1,000万円以下、従業者数50人超",
+      ],
+      [
+        "mid_capital",
+        180_000,
+        "資本金等の額が1,000万円超1億円以下、従業者数50人以下",
+      ],
+      [
+        "mid_capital_over_50_staff",
+        200_000,
+        "資本金等の額が1,000万円超1億円以下、従業者数50人超",
+      ],
+    ] as const
+  ).map(([band, amount, condition]) =>
+    rule({
+      key: `local.tokyo.per_capita.${band}`,
+      nameEn: `Per-capita tax of a company in the 23 wards only, for 12 months: ${band.replaceAll("_", " ")}`,
+      nameJa: `法人都民税 均等割（特別区のみに事務所等を有する法人、${condition}）`,
+      value: amount,
+      unit: "yen",
+      dateOf: "business_year_end",
+      note: "The prefecture part and the ward part on one return, at the capital (資本金等の額) and the staff count of the last day of the year. The staff are the people that the company pays in the 23 wards, with the directors and the part-time staff. For a year under 12 months: the amount × the months with an office / 12.",
+      sources: PER_CAPITA_SOURCES,
+    }),
+  ),
+  rule({
+    key: "local.tokyo.per_capita.small_capital_limit",
+    nameEn: "Capital (資本金等の額) of the lowest per-capita band",
+    nameJa: "法人都民税 均等割の資本金等の額の区分（1,000万円以下）",
+    value: 10_000_000,
+    unit: "yen",
+    dateOf: "business_year_end",
+    note: "At most this amount, at the end of the year.",
+    sources: PER_CAPITA_SOURCES,
+  }),
+  rule({
+    key: "local.tokyo.per_capita.staff_limit",
+    nameEn: "Staff count of the lower per-capita amounts",
+    nameJa: "法人都民税 均等割の従業者数の区分（50人以下）",
+    value: 50,
+    unit: "people",
+    dateOf: "business_year_end",
+    note: "At most this count, on the last day of the year.",
+    sources: PER_CAPITA_SOURCES,
+  }),
+  ...(
+    [
+      [1, 3.5, 3.75, "年400万円以下の所得", "income up to ¥4M"],
       [
         2,
         5.3,
+        5.665,
         "年400万円を超え年800万円以下の所得",
         "income above ¥4M up to ¥8M",
       ],
-      [3, 7, "年800万円を超える所得", "income above ¥8M"],
+      [3, 7, 7.48, "年800万円を超える所得", "income above ¥8M"],
     ] as const
-  ).map(([band, percent, nameJa, nameEn]) =>
+  ).flatMap(([band, standard, excess, nameJa, nameEn]) => [
     rule({
       key: `local.business_tax.rate.band_${band}`,
       nameEn: `Corporate business tax, ${nameEn}`,
       nameJa: `法人事業税 所得割（標準税率） ${nameJa}`,
-      value: percent,
+      value: standard,
       unit: "percent",
       dateOf: "business_year_start",
       validFrom: "2022-04-01",
-      note: "The standard rate. Tokyo uses it for capital of ¥100M or less with income of ¥25M or less and revenue of ¥200M or less in the year; each other company pays 3.75%, 5.665% and 7.48%.",
+      note: "The standard rate. Tokyo uses it for capital of ¥100M or less with income of ¥25M or less in the year; the special business tax is always on the tax at this rate.",
       sources: BUSINESS_TAX_SOURCES,
     }),
-  ),
+    rule({
+      key: `local.tokyo.business_tax.excess_rate.band_${band}`,
+      nameEn: `Corporate business tax in Tokyo at the excess rate, ${nameEn}`,
+      nameJa: `法人事業税 所得割（超過税率） ${nameJa}`,
+      value: excess,
+      unit: "percent",
+      dateOf: "business_year_start",
+      validFrom: "2022-04-01",
+      note: "For a company of capital of ¥100M or less with income above ¥25M in the year.",
+      sources: [...BUSINESS_TAX_SOURCES, TOKYO_FAQ],
+    }),
+  ]),
   rule({
     key: "local.business_tax.band_1_income_limit",
     nameEn: "Income limit of the first business tax band, for 12 months",
@@ -1166,19 +1280,8 @@ const localTax: readonly TaxRule[] = [
     value: 25_000_000,
     unit: "yen",
     dateOf: "business_year_start",
-    note: "For a year under 12 months: the amount × months / 12.",
-    sources: [TOKYO_CORPORATE_PAGE],
-  }),
-  rule({
-    key: "local.tokyo.business_tax.standard_rate_revenue_limit",
-    nameEn:
-      "Revenue of the year at or under which Tokyo uses the standard business tax rate",
-    nameJa: "法人事業税 不均一課税の基準（収入金額が年2億円以下）",
-    value: 200_000_000,
-    unit: "yen",
-    dateOf: "business_year_start",
-    note: "For a year under 12 months: the amount × months / 12.",
-    sources: [TOKYO_CORPORATE_PAGE],
+    note: "At most this amount of the income that is the base of the tax (所得割の課税標準). For a year under 12 months: the amount × months / 12. The revenue limit of ¥200M is for a company that pays the tax on its revenue (収入割), not for a shop.",
+    sources: [TOKYO_CORPORATE_PAGE, TOKYO_FAQ],
   }),
   rule({
     key: "local.special_business_tax.rate",
