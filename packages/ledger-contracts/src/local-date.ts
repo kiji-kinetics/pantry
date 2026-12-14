@@ -57,6 +57,15 @@ export function ledgerNextMonth(month: string): string {
     : `${year}-${String(monthNumber + 1).padStart(2, "0")}`;
 }
 
+/** Whether a YYYY-MM-DD text is a day of the calendar: 2026-02-31 is not. */
+export function ledgerIsDate(value: string): boolean {
+  const instant = Date.parse(`${value}T00:00:00Z`);
+  return (
+    Number.isFinite(instant) &&
+    new Date(instant).toISOString().slice(0, 10) === value
+  );
+}
+
 /** The last day of a YYYY-MM month, as YYYY-MM-DD. */
 export function ledgerLastDay(month: string): string {
   const [year, monthNumber] = month.split("-").map(Number) as [number, number];

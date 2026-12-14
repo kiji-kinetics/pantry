@@ -16,9 +16,10 @@
 // rule of `invoice-state.ts`: 適格 with a T-number. The contract file is a
 // document of the kind `contract`, linked to each entry that it proves.
 // The month close of phase 7 calls `postMonthFixedEntries`.
-import type {
-  LedgerFixedEntry,
-  LedgerScheduleRow,
+import {
+  ledgerPurchaseInvoiceState,
+  type LedgerFixedEntry,
+  type LedgerScheduleRow,
 } from "@kiji-kinetics/ledger-contracts";
 import {
   BOOKS_FIXED_ENTRY_ACCOUNT,
@@ -28,7 +29,6 @@ import {
   type BooksFixedEntryRequest,
 } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 
-import { purchaseInvoiceState } from "./invoice-state";
 import {
   bankLine,
   boundLedger,
@@ -133,7 +133,7 @@ export async function addFixedEntry(
     category.group === "purchase" &&
     category.ratePercent > 0;
   const invoiceState = taxable
-    ? purchaseInvoiceState(state.value.invoiceStates, {
+    ? ledgerPurchaseInvoiceState(state.value.invoiceStates, {
         bookDate: `${request.firstMonth}-${String(Math.min(dayOfMonth, 28)).padStart(2, "0")}`,
         total: request.amount ?? 0,
         registrationNumber,

@@ -506,7 +506,8 @@ accounts, its amount and its days.
   the end month (the last month that posts, or none), and its contract documents. It has an
   `amount` with tax, or a `schedule` with an `interest` account, not both
   (`request_invalid`). A schedule row is the date, the principal, the interest and the
-  balance after the payment; the rows come one in each month, each pays something, and the
+  balance after the payment; each date is a day of the calendar (not `2026-02-31`), the
+  rows come one in each month, each pays something, and the
   principal sums to the drop of the balance row by row (`ledgerScheduleFault` of the
   contract, `fixed_entry_schedule_invalid`). A schedule ends in the month of its last row
   unless the request ends it earlier. The add checks the accounts, the sub-accounts, the tax
@@ -529,7 +530,10 @@ accounts, its amount and its days.
   before it posts one entry, with the source `fixed_entry`/`<fixed entry id>.<month>`, the
   memo, the counterparty, the registration number and the documents of the fixed entry. An
   amount posts on its day: the debit with the tax category and the invoice state, against
-  the credit. A schedule posts the row of the month on its date: the principal on the debit
+  the credit. A stored `jp` invoice state whose last step of credit ends before the entry's
+  date (少額特例 after 30 September 2029) gives way to the state of that date by the rule of
+  a purchase (`ledgerPurchaseInvoiceState` of the contract: 経過措置 with a document or a
+  T-number, else 控除不可). A schedule posts the row of the month on its date: the principal on the debit
   account, the interest on the interest account, and the total on the credit account; a
   month with no row posts nothing. A fixed entry posted before answers its first entry,
   also when it was reversed since (section 4), so a second post of the month writes nothing:

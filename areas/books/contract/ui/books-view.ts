@@ -24,6 +24,7 @@ import {
   ledgerPeriodSchema,
   ledgerTrialBalanceSchema,
   LEDGER_SET_UP_FIELDS,
+  LEDGER_SMALL_AMOUNT_LIMIT,
 } from "@kiji-kinetics/ledger-contracts";
 
 /**
@@ -32,7 +33,7 @@ import {
  * sales of ¥100M or less, until 30 September 2029 (the pack's date). It is
  * also the highest limit under which a receipt posts by itself (D4).
  */
-export const BOOKS_SMALL_AMOUNT_LIMIT = 10_000;
+export const BOOKS_SMALL_AMOUNT_LIMIT = LEDGER_SMALL_AMOUNT_LIMIT;
 
 /** A T-number of Japan: `T` and the 13 digits of the registration. */
 export const BOOKS_T_NUMBER_PATTERN = "^T[0-9]{13}$";

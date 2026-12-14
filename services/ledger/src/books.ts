@@ -56,6 +56,7 @@ import {
   ledgerFixedEntryLines,
   ledgerFixedEntryPlan,
   ledgerFixedEntrySource,
+  ledgerIsDate,
   ledgerLastDay,
   ledgerLocalDate,
   ledgerScheduleFault,
@@ -154,7 +155,6 @@ import {
   periodState,
   registration,
   reversedLine,
-  validDate,
 } from "./books-rows.ts";
 
 export type LedgerOutcome<T> =
@@ -886,7 +886,7 @@ export class LedgerBooksStore {
       lines: CreateLedgerDraft["lines"];
     }>,
   ): LedgerOutcome<never> | undefined {
-    if (!validDate(input.bookDate))
+    if (!ledgerIsDate(input.bookDate))
       return refused("request_invalid", `${input.bookDate} is not a date`);
     if (input.bookDate.slice(0, 7) < books.firstMonth)
       return refused(
@@ -971,7 +971,7 @@ export class LedgerBooksStore {
   openItems(query: LedgerOpenItemQuery): LedgerOutcome<LedgerOpenItemList> {
     const books = this.#books();
     if (books === undefined) return notSetUp();
-    if (query.date !== undefined && !validDate(query.date))
+    if (query.date !== undefined && !ledgerIsDate(query.date))
       return refused("request_invalid", `${query.date} is not a date`);
     if (!this.#accounts().some((each) => each.code === query.accountCode))
       return refused("account_unknown", `No account ${query.accountCode}`);
@@ -1189,7 +1189,7 @@ export class LedgerBooksStore {
                 `The key ${input.requestKey} has the fixed asset ${earlier.assetId}`,
               );
         const terms = ledgerDepreciationTermsOf(input.terms);
-        if (!validDate(input.acquiredOn) || !validDate(terms.inUseOn))
+        if (!ledgerIsDate(input.acquiredOn) || !ledgerIsDate(terms.inUseOn))
           return refused("request_invalid", "Not a date");
         const fault =
           ledgerDepreciationTermsFault(terms) ??
@@ -1311,7 +1311,7 @@ export class LedgerBooksStore {
                 "fixed_asset_retired",
                 `The asset left the books on ${asset.retiredOn ?? "an earlier day"}`,
               );
-        if (!validDate(input.date) || input.date < asset.terms.inUseOn)
+        if (!ledgerIsDate(input.date) || input.date < asset.terms.inUseOn)
           return refused(
             "request_invalid",
             "The date is not a day from the first use on",
@@ -2390,7 +2390,7 @@ export class LedgerBooksStore {
     if (repeated !== undefined) return repeated;
     const books = this.#books()!;
     const period = input.bookDate.slice(0, 7);
-    if (!validDate(input.bookDate))
+    if (!ledgerIsDate(input.bookDate))
       return refused("request_invalid", `${input.bookDate} is not a date`);
     if (period < books.firstMonth)
       return refused("period_before_books", `${period} is before the books`);

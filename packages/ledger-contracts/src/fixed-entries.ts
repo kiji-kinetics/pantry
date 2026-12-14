@@ -16,7 +16,12 @@ import {
   textLimit,
 } from "@kiji-kinetics/contract-schema";
 
-import { ledgerLastDay } from "./local-date.ts";
+import { ledgerIsDate, ledgerLastDay } from "./local-date.ts";
+import {
+  JP_INVOICE_STATES,
+  ledgerInvoiceStateCounts,
+  ledgerPurchaseInvoiceState,
+} from "./packs/jp-invoice-states.ts";
 import type { LedgerLineInput } from "./requests.ts";
 import {
   ledgerActorSchema,
@@ -162,6 +167,7 @@ export function ledgerScheduleFault(
 ): string | undefined {
   for (const [index, row] of rows.entries()) {
     const at = `Row ${index + 1}`;
+    if (!ledgerIsDate(row.date)) return `${at}: ${row.date} is not a date`;
     if (row.principal + row.interest === 0) return `${at} pays nothing`;
     const before = rows[index - 1];
     if (before === undefined) continue;
@@ -201,9 +207,10 @@ export function ledgerFixedEntryPlan(
   if (fixed.amount !== null) {
     const lastDay = ledgerLastDay(month);
     const day = Math.min(fixed.dayOfMonth, Number(lastDay.slice(8)));
+    const bookDate = `${month}-${String(day).padStart(2, "0")}`;
     return {
-      bookDate: `${month}-${String(day).padStart(2, "0")}`,
-      lines: ledgerFixedEntryLines(fixed, {
+      bookDate,
+      lines: ledgerFixedEntryLines(stateOn(fixed, bookDate, fixed.amount), {
         principal: fixed.amount,
         interest: 0,
       }),
@@ -212,7 +219,46 @@ export function ledgerFixedEntryPlan(
   const row = fixed.schedule.find((each) => each.date.slice(0, 7) === month);
   return row === undefined
     ? undefined
-    : { bookDate: row.date, lines: ledgerFixedEntryLines(fixed, row) };
+    : {
+        bookDate: row.date,
+        lines: ledgerFixedEntryLines(
+          stateOn(fixed, row.date, row.principal),
+          row,
+        ),
+      };
+}
+
+/**
+ * The fixed entry with the invoice state of its debit on a date. The add
+ * gives the state of the first month. A state whose last step of credit
+ * ends before the date, such as 少額特例 after 30 September 2029, gives way
+ * to the state of that date by the same rule as a purchase.
+ */
+function stateOn(
+  fixed: LedgerFixedEntry,
+  date: string,
+  total: number,
+): LedgerFixedEntry {
+  const stored = fixed.debit.invoiceState;
+  if (
+    stored === null ||
+    !JP_INVOICE_STATES.some((state) => state.code === stored) ||
+    ledgerInvoiceStateCounts(JP_INVOICE_STATES, stored, date)
+  )
+    return fixed;
+  const registrationNumber = fixed.registrationNumber;
+  return {
+    ...fixed,
+    debit: {
+      ...fixed.debit,
+      invoiceState: ledgerPurchaseInvoiceState(JP_INVOICE_STATES, {
+        bookDate: date,
+        total,
+        registrationNumber,
+        hasPaper: fixed.documentIds.length > 0 || registrationNumber !== null,
+      }),
+    },
+  };
 }
 
 /**

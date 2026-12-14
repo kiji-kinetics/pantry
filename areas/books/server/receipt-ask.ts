@@ -28,7 +28,10 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import { readOperationsDestination } from "@kiji-kinetics/tenancy/data/operations-destination";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import type { LedgerInvoiceState } from "@kiji-kinetics/ledger-contracts";
+import {
+  ledgerPurchaseInvoiceState,
+  type LedgerInvoiceState,
+} from "@kiji-kinetics/ledger-contracts";
 import { BOOKS_SMALL_AMOUNT_LIMIT } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import type {
   BooksReceiptAsk,
@@ -42,7 +45,6 @@ import {
   readReceiptAsks,
   type ReceiptAsk,
 } from "./data/receipt-asks";
-import { purchaseInvoiceState } from "./invoice-state";
 import type { BooksScope } from "./ledger-scope";
 
 /** The members that a holder may be: an operator, an admin or the owner. */
@@ -242,7 +244,7 @@ function receiptAskText(
 ): string {
   const smallAmount = input.lines.some(
     (line) =>
-      purchaseInvoiceState(input.invoiceStates, {
+      ledgerPurchaseInvoiceState(input.invoiceStates, {
         bookDate: line.date,
         total: Math.abs(line.amount),
         registrationNumber: null,

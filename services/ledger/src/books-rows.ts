@@ -226,14 +226,6 @@ export function periodState(value: string): "open" | "closing" | "closed" {
       : "open";
 }
 
-export function validDate(value: string): boolean {
-  const instant = Date.parse(`${value}T00:00:00Z`);
-  return (
-    Number.isFinite(instant) &&
-    new Date(instant).toISOString().slice(0, 10) === value
-  );
-}
-
 /** Each month from `first` to `last`, both included. */
 export function monthsBetween(first: string, last: string): string[] {
   const months: string[] = [];

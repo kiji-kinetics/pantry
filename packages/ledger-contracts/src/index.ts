@@ -227,10 +227,16 @@ export {
 } from "./routes.ts";
 export { jpChartTemplate } from "./packs/jp-chart.ts";
 export { jpStatementLayout } from "./packs/jp-statements.ts";
-export { JP_INVOICE_STATES } from "./packs/jp-invoice-states.ts";
+export {
+  JP_INVOICE_STATES,
+  LEDGER_SMALL_AMOUNT_LIMIT,
+  ledgerInvoiceStateCounts,
+  ledgerPurchaseInvoiceState,
+} from "./packs/jp-invoice-states.ts";
 export { holdsCorporateCheckDigit } from "./packs/jp-registration-number.ts";
 export {
   ledgerDateBefore,
+  ledgerIsDate,
   ledgerLastDay,
   ledgerLocalDate,
   ledgerLocalDateTime,

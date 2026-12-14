@@ -7,14 +7,14 @@
 // purchase.
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import {
+  LEDGER_SMALL_AMOUNT_LIMIT,
   ledgerEntryStatus,
   ledgerNextMonth,
+  ledgerPurchaseInvoiceState,
   type LedgerBooksState,
   type LedgerEntry,
-  type LedgerInvoiceState,
   type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
-import { BOOKS_SMALL_AMOUNT_LIMIT } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import { taxRuleOn } from "@kiji-kinetics/area-books-contract/ui/tax-rules";
 import { JP_TAX_RULES_2026 } from "@kiji-kinetics/area-books-contract/ui/tax-rules-jp-2026";
 
@@ -38,53 +38,8 @@ const SMALL_AMOUNT_SPECIFIED_SALES =
 const EXPORT_SALES = "sales_export";
 
 /**
- * The invoice state of a purchase on its date, or null when the pack has
- * none that fits:
- *
- * - 適格 (`qualified`) with the supplier's T-number;
- * - else 少額特例 (`small_amount`) under ¥10,000 with tax for the whole
- *   purchase, while the pack's date of the rule lasts, unless the books show
- *   that the rule is closed to the shop (`smallAmountOpen` false);
- * - else 経過措置 (`transitional`) by the date, when the purchase has a
- *   paper that names the seller (a bill or a receipt, not "No receipt");
- * - else 控除不可 (`no_credit`).
- */
-export function purchaseInvoiceState(
-  invoiceStates: readonly LedgerInvoiceState[],
-  purchase: Readonly<{
-    bookDate: string;
-    /** The total of the purchase with tax, in yen. */
-    total: number;
-    registrationNumber: string | null;
-    /** False for an expense with no receipt: 経過措置 needs a paper. */
-    hasPaper: boolean;
-    /** False when the books show that 少額特例 is closed to the shop. */
-    smallAmountOpen?: boolean;
-  }>,
-): string | null {
-  const counts = (code: string) =>
-    invoiceStates.some(
-      (state) =>
-        state.code === code &&
-        state.creditSteps.some((step) => step.until >= purchase.bookDate),
-    );
-  const order = [
-    purchase.registrationNumber === null ? null : QUALIFIED,
-    purchase.total < BOOKS_SMALL_AMOUNT_LIMIT &&
-    purchase.smallAmountOpen !== false
-      ? "small_amount"
-      : null,
-    purchase.hasPaper ? TRANSITIONAL : null,
-  ];
-  for (const code of order) if (code !== null && counts(code)) return code;
-  return invoiceStates.some((state) => state.code === NO_CREDIT)
-    ? NO_CREDIT
-    : null;
-}
-
-/**
  * The lines of a purchase with the invoice state of each taxable purchase
- * line on its date (`purchaseInvoiceState` for the total of its taxable
+ * line on its date (`ledgerPurchaseInvoiceState` for the total of its taxable
  * purchase debits), up to the yearly limit of 経過措置 for the seller. Each
  * path that posts a purchase calls it: a supplier's bill (with its paper), a
  * receipt that Sous Chef read or a person confirmed, "No receipt", the row of
@@ -111,7 +66,7 @@ export async function purchaseLines(
   // would take.
   const small =
     purchase.registrationNumber === null &&
-    taxablePurchaseTotal(state, purchase.lines) < BOOKS_SMALL_AMOUNT_LIMIT;
+    taxablePurchaseTotal(state, purchase.lines) < LEDGER_SMALL_AMOUNT_LIMIT;
   const open = small
     ? await smallAmountOpen(ledger, booksId, state, purchase.bookDate)
     : ({ ok: true, value: true } as const);
@@ -267,7 +222,7 @@ function withPurchaseInvoiceStates(
     lines: readonly LedgerLineInput[];
   }>,
 ): LedgerLineInput[] {
-  const invoiceState = purchaseInvoiceState(state.invoiceStates, {
+  const invoiceState = ledgerPurchaseInvoiceState(state.invoiceStates, {
     bookDate: purchase.bookDate,
     total: taxablePurchaseTotal(state, purchase.lines),
     registrationNumber: purchase.registrationNumber,

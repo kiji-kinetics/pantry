@@ -6,6 +6,7 @@
 // forms start from.
 import {
   ledgerBusinessStart,
+  ledgerPurchaseInvoiceState,
   type LedgerEntry,
 } from "@kiji-kinetics/ledger-contracts";
 import {
@@ -24,11 +25,7 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 
 import { readYearFacts, writeYearFacts } from "./data/year-facts";
-import {
-  purchaseInvoiceState,
-  smallAmountOpen,
-  transitionYearlyLimit,
-} from "./invoice-state";
+import { smallAmountOpen, transitionYearlyLimit } from "./invoice-state";
 import type { BooksResult, BooksScope } from "./ledger-scope";
 import type { SetUpState } from "./receipts";
 import { bindBooksYear, readYearEntries } from "./year-books";
@@ -149,7 +146,7 @@ function consumptionTotals(
       const amount = back ? credit : -credit;
       const code =
         line.invoiceState ??
-        purchaseInvoiceState(state.invoiceStates, {
+        ledgerPurchaseInvoiceState(state.invoiceStates, {
           bookDate: entry.bookDate,
           total: line.amount,
           registrationNumber: entry.registrationNumber,

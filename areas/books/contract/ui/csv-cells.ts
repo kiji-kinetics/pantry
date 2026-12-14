@@ -2,6 +2,7 @@
 // a card or a payroll program: a date and an amount as Japanese files write
 // them. The schedule of a loan, the statements and the payroll file read
 // their cells here.
+import { ledgerIsDate } from "@kiji-kinetics/ledger-contracts";
 
 const DATE = /^([0-9]{4})[-/.年]([0-9]{1,2})[-/.月]([0-9]{1,2})日?$/u;
 const COMPACT_DATE = /^([0-9]{4})([0-9]{2})([0-9]{2})$/u;
@@ -26,11 +27,7 @@ export function csvDate(cell: string): string | null {
   if (match === null) return null;
   const [, year, month, day] = match;
   const date = `${year}-${month!.padStart(2, "0")}-${day!.padStart(2, "0")}`;
-  const instant = Date.parse(`${date}T00:00:00Z`);
-  return Number.isFinite(instant) &&
-    new Date(instant).toISOString().slice(0, 10) === date
-    ? date
-    : null;
+  return ledgerIsDate(date) ? date : null;
 }
 
 /** A whole amount: a sign or a pair of parentheses, and `.00` at most. */
