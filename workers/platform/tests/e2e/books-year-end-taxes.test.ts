@@ -388,3 +388,118 @@ it(
     writeArtifact("plan-113/books-year-end-taxes-sole.json", { consumption });
   },
 );
+
+it(
+  "counts a whole business year for a company that began before its books: the per-capita tax and the reduced rate of twelve months, a 2-year asset on the declining balance with its cost moved in one step",
+  { timeout: 180_000 },
+  async (): Promise<void> => {
+    // The company began in April 2020; its business year starts in
+    // December, and its books start in September 2026. The year 2025-12 is
+    // a whole year of the business, so (as read on 14 December 2026):
+    // - the per-capita tax of the 23 wards is 70,000 for 12 months (地方税法
+    //   第52条 第3項, 第312条 第3項), not 17,500 for 3;
+    // - the reduced rate takes the income up to 8,000,000 for 12 months
+    //   (租税特別措置法 第42条の3の2), not 2,000,000 for 3.
+    const fixture = await installMemoryFixture();
+    const admin = await joinMember(
+      fixture.organisationId,
+      "year-end-taxes-existing",
+      "admin",
+    );
+    const setUp = await books(fixture, fixture.author, "POST", "/setup", {
+      form: "company",
+      businessYearStartMonth: 12,
+      firstMonth: MONTHS[0],
+      businessStartMonth: "2020-04",
+      taxMethod: "exempt",
+      openingMemo: "Opening balances",
+      openingLines: [
+        { accountCode: BANK, side: "debit", amount: 5_000_000 },
+        { accountCode: "capital_stock", side: "credit", amount: 3_000_000 },
+        {
+          accountCode: "retained_earnings",
+          side: "credit",
+          amount: 2_000_000,
+        },
+      ],
+    });
+    expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
+    await post(fixture, admin, "2026-10-31", "売上", [
+      { accountCode: BANK, side: "debit", amount: 4_000_000 },
+      { accountCode: "sales", side: "credit", amount: 4_000_000 },
+    ]);
+    // Glass tableware for 400,000, posted as supplies. Its class has a life
+    // of 2 years (耐用年数省令 別表第一): the declining balance has a rate
+    // of 1.000 and no revised rate or guarantee (別表第十).
+    const bought = await post(fixture, admin, "2026-09-10", "グラス食器", [
+      { accountCode: "supplies", side: "debit", amount: 400_000 },
+      { accountCode: BANK, side: "credit", amount: 400_000 },
+    ]);
+    const request = {
+      name: "グラス食器",
+      classCode: "tool_tableware_fragile",
+      rule: "declining_balance",
+      cost: 400_000,
+      acquiredOn: "2026-09-10",
+      inUseOn: "2026-09-10",
+      sourceEntryId: bought,
+      fromAccountCode: "supplies",
+    };
+    const key = crypto.randomUUID();
+    const added = await books(fixture, admin, "POST", "/assets", request, key);
+    expect(added.status, JSON.stringify(added.body)).toBe(200);
+    // A repeat answers the same asset; another cost under the key is
+    // refused, and nothing moves twice.
+    const again = await books(fixture, admin, "POST", "/assets", request, key);
+    expect(again.body).toEqual(added.body);
+    const other = await books(
+      fixture,
+      admin,
+      "POST",
+      "/assets",
+      { ...request, cost: 390_000 },
+      key,
+    );
+    expect(other.status, JSON.stringify(other.body)).toBe(409);
+    const september = await month(fixture, admin, MONTHS[0]);
+    expect(row(september, "supplies")?.closing ?? 0).toBe(0);
+    expect(row(september, "tools_and_fixtures")?.closing).toBe(400_000);
+
+    // The write-off of the year: 400,000 × 1.000 × 3 / 12 = 100,000
+    // (法人税法施行令 第48条の2, 第59条: the months of use in the year).
+    const assets = await books(fixture, admin, "GET", `/years/${YEAR}/assets`);
+    expect(assets.status, JSON.stringify(assets.body)).toBe(200);
+    expect(assets.body).toMatchObject({
+      year: { year: YEAR, firstMonth: MONTHS[0], months: 12 },
+      assets: [{ name: "グラス食器", writeOff: { limit: 100_000 } }],
+      purchases: [],
+    });
+    const writeOff = await books(
+      fixture,
+      admin,
+      "POST",
+      `/years/${YEAR}/write-off`,
+      {},
+    );
+    expect(writeOff.status, JSON.stringify(writeOff.body)).toBe(200);
+
+    // The income is 4,000,000 − 100,000 = 3,900,000, all of it under the
+    // reduced rate of a whole year: 3,900,000 × 15% = 585,000.
+    const corporate = await readReturn(fixture, admin, YEAR, "corporate");
+    expect(corporate.state, corporate.reason ?? "").toBe("ready");
+    expect(returnBoxes(corporate, "corporate_1")).toMatchObject({
+      "1": 3_900_000,
+      "74": 3_900_000,
+      "76": 0,
+      "2": 585_000,
+    });
+    const local = await readReturn(fixture, admin, YEAR, "local");
+    expect(local.state, local.reason ?? "").toBe("ready");
+    expect(returnBoxes(local, "local_tokyo_6")["⑱"]).toBe(70_000);
+    writeArtifact("plan-113/books-year-end-taxes-existing.json", {
+      assets: assets.body,
+      corporate,
+      local,
+    });
+  },
+);

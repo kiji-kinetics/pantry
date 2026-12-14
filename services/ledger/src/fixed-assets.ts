@@ -170,7 +170,7 @@ export function insertFixedAsset(
       "seq",
     ) + 1;
   sql.exec(
-    `INSERT INTO ledger_fixed_asset (asset_id, seq, name, class_code, rule_code, acquired_on, life_years, method, cost, in_use_on, rate_per_mille, revised_rate_per_mille, guarantee_per_100k, months, residual, short_year_rate_decimals, opening_accumulated, asset_account_code, asset_sub_account_code, expense_account_code, expense_sub_account_code, credit_account_code, credit_sub_account_code, source_entry_id, document_ids, state, request_key, request_digest, actor_kind, actor_id, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'in_use', ?, ?, ?, ?, ?)`,
+    `INSERT INTO ledger_fixed_asset (asset_id, seq, name, class_code, rule_code, acquired_on, life_years, method, cost, in_use_on, rate_per_mille, revised_rate_per_mille, guarantee_per_100k, months, residual, short_year_rate_decimals, opening_accumulated, opening_revised_base, asset_account_code, asset_sub_account_code, expense_account_code, expense_sub_account_code, credit_account_code, credit_sub_account_code, source_entry_id, document_ids, state, request_key, request_digest, actor_kind, actor_id, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'in_use', ?, ?, ?, ?, ?)`,
     record.assetId,
     seq,
     input.name,
@@ -188,6 +188,7 @@ export function insertFixedAsset(
     terms.residual,
     terms.shortYearRateDecimals,
     terms.openingAccumulated,
+    terms.openingRevisedBase ?? null,
     input.asset.accountCode,
     input.asset.subAccountCode ?? null,
     input.expense.accountCode,
@@ -316,6 +317,9 @@ function fixedAssetOf(row: SqlRow): LedgerFixedAsset {
       residual: sqlNumber(row, "residual"),
       shortYearRateDecimals: optionalNumber("short_year_rate_decimals"),
       openingAccumulated: sqlNumber(row, "opening_accumulated"),
+      ...(optionalNumber("opening_revised_base") === null
+        ? {}
+        : { openingRevisedBase: optionalNumber("opening_revised_base")! }),
     },
     asset: account("asset"),
     expense: account("expense"),

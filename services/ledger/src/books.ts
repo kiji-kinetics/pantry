@@ -74,6 +74,7 @@ import {
   type RetireLedgerFixedAsset,
   LEDGER_FIXED_ASSET_RETIRE_SOURCE,
   LEDGER_FIXED_ASSET_SOURCE,
+  LEDGER_FIXED_ASSET_TRANSFER_SOURCE,
   ledgerBusinessYear,
   ledgerBusinessYears,
   ledgerDepreciationLines,
@@ -343,6 +344,14 @@ export class LedgerBooksStore {
         ) === digest
           ? done(this.readState())
           : refused("books_already_set_up", "The books are set up");
+      if (
+        input.businessStartMonth !== undefined &&
+        input.businessStartMonth > input.firstMonth
+      )
+        return refused(
+          "request_invalid",
+          "The business began after the first month of the books",
+        );
       const pack = ledgerPack(input.pack);
       const chart = pack.chart(input.form);
       const accounts = chart?.accounts ?? input.accounts;
@@ -375,11 +384,17 @@ export class LedgerBooksStore {
         if (!added.ok) return added;
       }
       this.#sql.exec(
-        "INSERT INTO ledger_books (books_id, form, business_year_start_month, first_month, currency, tax_method, pack, pack_version, retained_earnings_account_code, setup_digest, set_up_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO ledger_books (books_id, form, business_year_start_month, first_month, business_start_month, currency, tax_method, pack, pack_version, retained_earnings_account_code, setup_digest, set_up_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         this.#booksId,
         input.form,
         input.businessYearStartMonth,
         input.firstMonth,
+        // A month at or after the books says nothing: the business began
+        // with them.
+        input.businessStartMonth !== undefined &&
+          input.businessStartMonth < input.firstMonth
+          ? input.businessStartMonth
+          : null,
         input.currency,
         input.taxMethod,
         input.pack,
@@ -1196,10 +1211,42 @@ export class LedgerBooksStore {
           );
           if (!lines.ok) return lines;
         }
+        const assetId = this.#clock.newId("ast");
+        if (input.transfer !== undefined) {
+          const taxCategory =
+            input.transfer.taxCategory === undefined
+              ? {}
+              : { taxCategory: input.transfer.taxCategory };
+          const moved = this.#post(
+            {
+              bookDate: input.acquiredOn,
+              source: { kind: LEDGER_FIXED_ASSET_TRANSFER_SOURCE, id: assetId },
+              memo: input.name,
+              actor: input.actor,
+              lines: [
+                {
+                  ...input.asset,
+                  side: "debit",
+                  amount: terms.cost,
+                  ...taxCategory,
+                },
+                {
+                  ...input.transfer.from,
+                  side: "credit",
+                  amount: terms.cost,
+                  ...taxCategory,
+                },
+              ],
+            },
+            this.#clock.newId("ent"),
+            { digest },
+          );
+          if (!moved.ok) return moved;
+        }
         added = true;
         return done(
           insertFixedAsset(this.#sql, {
-            assetId: this.#clock.newId("ast"),
+            assetId,
             input,
             digest,
             addedAt: this.#clock.now(),
@@ -2596,6 +2643,7 @@ export class LedgerBooksStore {
       form: sqlText(row, "form") === "company" ? "company" : "sole_proprietor",
       businessYearStartMonth: sqlNumber(row, "business_year_start_month"),
       firstMonth: sqlText(row, "first_month"),
+      ...optionalMonth(sqlOptionalText(row, "business_start_month")),
       currency: sqlText(row, "currency") as LedgerBooks["currency"],
       taxMethod: sqlText(row, "tax_method") as LedgerBooks["taxMethod"],
       pack: sqlText(row, "pack") as LedgerPack,
@@ -2841,6 +2889,13 @@ const KIND_STATEMENTS: LedgerStatementLayout = {
 
 /** The source kind of the entries that the engine's own close posts. */
 const PERIOD_CLOSE_SOURCE = "period_close";
+
+/** The month that the business began, only when the books have one. */
+function optionalMonth(
+  value: string | null,
+): Pick<LedgerBooks, "businessStartMonth"> {
+  return value === null ? {} : { businessStartMonth: value };
+}
 
 /** A row of `ledger_period` with its close and its proof. */
 export function periodDetail(row: SqlRow): LedgerPeriodDetail {

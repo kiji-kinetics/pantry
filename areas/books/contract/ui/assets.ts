@@ -20,6 +20,7 @@ import {
   ledgerDepreciationRows,
   ledgerDepreciationTermsOf,
   ledgerMonthSchema,
+  ledgerBusinessStart,
   ledgerBusinessYear,
   type AddLedgerFixedAsset,
   type LedgerBooks,
@@ -146,7 +147,9 @@ function ruleValue(key: string, facts: AssetFacts): number | undefined {
   const row = taxRuleOn(
     JP_TAX_RULES_2026,
     key,
-    dateOf === "event" ? facts.acquiredOn : `${facts.year.firstMonth}-01`,
+    dateOf === "event"
+      ? facts.acquiredOn
+      : `${ledgerBusinessStart(facts.year)}-01`,
   );
   return row !== undefined && row.forms.includes(facts.form)
     ? row.value
@@ -179,7 +182,7 @@ export function booksSmallAssetLimit(
   const row = taxRuleOn(
     JP_TAX_RULES_2026,
     "assets.small_company.yearly_total_limit",
-    `${year.firstMonth}-01`,
+    `${ledgerBusinessStart(year)}-01`,
   );
   return row !== undefined && row.forms.includes(form)
     ? Math.floor((row.value * year.months) / 12)
@@ -299,14 +302,19 @@ export function booksAssetOptions(facts: AssetFacts): BooksAssetOption[] {
             ratePerMille: Math.round(rates.straightLine * 1000),
           }),
         );
-      else if (rates.revisedRate !== null && rates.guaranteeRate !== null)
+      else
         options.push(
           option("declining_balance", assetClass.years, accounts, {
             ...shared,
             method,
             ratePerMille: Math.round(rates.decliningBalance * 1000),
-            revisedRatePerMille: Math.round(rates.revisedRate * 1000),
-            guaranteePer100k: Math.round(rates.guaranteeRate * 100_000),
+            // A life of 2 years has a rate of 1.000 and no 改定償却率 or
+            // 保証率 (別表第十): the test of the guarantee never applies, so
+            // the revised rate is the rate and the guarantee is 0.
+            revisedRatePerMille: Math.round(
+              (rates.revisedRate ?? rates.decliningBalance) * 1000,
+            ),
+            guaranteePer100k: Math.round((rates.guaranteeRate ?? 0) * 100_000),
           }),
         );
     }

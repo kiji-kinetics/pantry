@@ -273,6 +273,12 @@ const booksSetupRequestSchema = StrictObject({
   form: ledgerBooksFormSchema,
   businessYearStartMonth: Type.Integer({ minimum: 1, maximum: 12 }),
   firstMonth: ledgerMonthSchema,
+  /**
+   * The month that the business began, when it is before the books: the
+   * business years count their months from it. Absent: the business began
+   * with the books.
+   */
+  businessStartMonth: Type.Optional(ledgerMonthSchema),
   taxMethod: Type.Union([
     Type.Literal("standard"),
     Type.Literal("simplified"),

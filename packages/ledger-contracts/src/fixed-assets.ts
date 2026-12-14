@@ -35,6 +35,8 @@ import { ledgerMonthCount, type LedgerBusinessYear } from "./years.ts";
 export const LEDGER_FIXED_ASSET_SOURCE = "fixed_asset";
 /** The source kind of the entry that takes an asset out of the books. */
 export const LEDGER_FIXED_ASSET_RETIRE_SOURCE = "fixed_asset_retire";
+/** The source kind of the entry that moves the cost of a new asset onto it. */
+export const LEDGER_FIXED_ASSET_TRANSFER_SOURCE = "fixed_asset_transfer";
 
 export type LedgerFixedAsset = Static<typeof ledgerFixedAssetSchema>;
 export const parseLedgerFixedAsset = recordParser(
@@ -90,6 +92,7 @@ const addLedgerFixedAssetSchema = StrictObject({
       Type.Integer({ minimum: 3, maximum: 6 }),
     ),
     openingAccumulated: Type.Optional(NonNegativeInteger),
+    openingRevisedBase: Type.Optional(PositiveInteger),
   }),
   asset: accountSchema,
   expense: accountSchema,
@@ -100,6 +103,17 @@ const addLedgerFixedAssetSchema = StrictObject({
   documentIds: Type.Optional(
     Type.Array(textLimit(Type.String({ minLength: 1, maxLength: 64 })), {
       maxItems: 5,
+    }),
+  ),
+  /**
+   * The account that holds the cost now, such as the expense account of a
+   * purchase: in the same transaction as the add, one entry on the day of
+   * the purchase moves the cost from it to the asset account.
+   */
+  transfer: Type.Optional(
+    StrictObject({
+      from: accountSchema,
+      taxCategory: Type.Optional(ledgerCodeSchema),
     }),
   ),
   actor: ledgerActorSchema,
@@ -125,6 +139,9 @@ export function ledgerDepreciationTermsOf(
     residual: terms.residual ?? 0,
     shortYearRateDecimals: terms.shortYearRateDecimals ?? null,
     openingAccumulated: terms.openingAccumulated ?? 0,
+    ...(terms.openingRevisedBase === undefined
+      ? {}
+      : { openingRevisedBase: terms.openingRevisedBase }),
   };
 }
 
@@ -136,6 +153,13 @@ export function ledgerDepreciationTermsFault(
     return "The value that stays is not under the cost";
   if (terms.openingAccumulated > terms.cost - terms.residual)
     return "The write-off before the books is more than the cost allows";
+  if (
+    terms.openingRevisedBase !== undefined &&
+    (terms.method !== "declining_balance" ||
+      terms.openingRevisedBase > terms.cost ||
+      terms.openingRevisedBase < terms.cost - terms.openingAccumulated)
+  )
+    return "A revised base before the books needs a declining balance, and it is between the book value and the cost";
   switch (terms.method) {
     case "straight_line":
       return terms.ratePerMille === null
@@ -335,7 +359,9 @@ export function ledgerDepreciationRows(
   const retiredMonth = retiredOn === null ? null : retiredOn.slice(0, 7);
   const equalMonths = terms.months ?? 1;
   let bookValue = terms.cost - terms.openingAccumulated;
-  let revisedBase: number | null = null;
+  // An asset from before the books that takes the revised rate already
+  // keeps the base of its first revised year (改定取得価額).
+  let revisedBase: number | null = terms.openingRevisedBase ?? null;
   // The months of `equal_months` that an asset from before the books used.
   let elapsed =
     terms.method === "equal_months"
@@ -344,10 +370,12 @@ export function ledgerDepreciationRows(
   const rows: LedgerDepreciationRow[] = [];
   for (const year of years) {
     if (year.lastMonth < inUseMonth) continue;
-    const useMonths =
-      inUseMonth > year.firstMonth
-        ? ledgerMonthCount(inUseMonth, year.lastMonth)
-        : year.months;
+    // The months of use in the year: from the month of the first use, at
+    // most the months of the business in the year.
+    const useMonths = Math.min(
+      year.months,
+      ledgerMonthCount(inUseMonth, year.lastMonth),
+    );
     // A person can post more than the book value (a correction); the
     // figures of the year then start from 0.
     const value = Math.max(0, bookValue);

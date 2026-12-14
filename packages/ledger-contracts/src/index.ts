@@ -142,6 +142,7 @@ export { type LedgerYearProof } from "./records.ts";
 export {
   LEDGER_FIXED_ASSET_SOURCE,
   LEDGER_FIXED_ASSET_RETIRE_SOURCE,
+  LEDGER_FIXED_ASSET_TRANSFER_SOURCE,
   type LedgerFixedAsset,
   parseLedgerFixedAsset,
   parseLedgerFixedAssetList,
@@ -165,6 +166,7 @@ export {
 export {
   type LedgerYear,
   type LedgerBusinessYear,
+  ledgerBusinessStart,
   ledgerBusinessYear,
   ledgerBusinessYears,
   ledgerYearReadSchema,

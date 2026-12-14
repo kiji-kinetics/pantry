@@ -1,6 +1,7 @@
 // The business years of the books (Plan 113 phase 2; migration step 10). A
 // business year is twelve months from the start month of the books; the
-// first year of the books is shorter when the books start inside it. A year
+// first year of the business is shorter when the business began inside it
+// (a new company), and the books then start with the business. A year
 // closes after its months, and the statements of a year are sums of the
 // accounts in the layout of the pack.
 import { Type, type Static } from "typebox";
@@ -34,11 +35,18 @@ export type LedgerBusinessYear = Readonly<{
   /** The first month of the year in the books. */
   firstMonth: string;
   lastMonth: string;
-  /** The count of the months from `firstMonth` to `lastMonth`. */
+  /**
+   * The months of the business in the year: from the start of the year, or
+   * from the month that the business began (`businessStartMonth`, else the
+   * first month of the books) when it is later, to `lastMonth`.
+   */
   months: number;
 }>;
 
-type YearCalendar = Pick<LedgerBooks, "businessYearStartMonth" | "firstMonth">;
+type YearCalendar = Pick<
+  LedgerBooks,
+  "businessYearStartMonth" | "firstMonth" | "businessStartMonth"
+>;
 
 function monthIndex(month: string): number {
   const [year, monthNumber] = month.split("-").map(Number) as [number, number];
@@ -48,6 +56,16 @@ function monthIndex(month: string): number {
 /** The count of the months from `first` to `last`, both included. */
 export function ledgerMonthCount(first: string, last: string): number {
   return monthIndex(last) - monthIndex(first) + 1;
+}
+
+/**
+ * The first month of the business in a business year: its start, or the
+ * month that the business began in it. A return of the year starts here;
+ * the books of the year start at `firstMonth`.
+ */
+export function ledgerBusinessStart(year: LedgerBusinessYear): string {
+  const index = monthIndex(year.lastMonth) - year.months + 1;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
 }
 
 /** The business year that holds `month`. */
@@ -67,11 +85,12 @@ export function ledgerBusinessYear(
   const year = `${startYear}-${start}`;
   const lastMonth = ledgerPreviousMonth(`${startYear + 1}-${start}`);
   const firstMonth = year < books.firstMonth ? books.firstMonth : year;
+  const began = books.businessStartMonth ?? books.firstMonth;
   return {
     year,
     firstMonth,
     lastMonth,
-    months: ledgerMonthCount(firstMonth, lastMonth),
+    months: ledgerMonthCount(year < began ? began : year, lastMonth),
   };
 }
 

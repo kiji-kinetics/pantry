@@ -15,6 +15,7 @@
 import {
   LEDGER_FIXED_ASSET_RETIRE_SOURCE,
   LEDGER_FIXED_ASSET_SOURCE,
+  LEDGER_FIXED_ASSET_TRANSFER_SOURCE,
   ledgerEntryStatus,
   type LedgerFixedAsset,
 } from "@kiji-kinetics/ledger-contracts";
@@ -45,13 +46,35 @@ import {
 } from "./ledger-scope";
 import { setUpState } from "./receipts";
 
-/** The source kind of the entry that moves a purchase to its asset account. */
+/**
+ * The source kind of the entry that moved a purchase to its asset account
+ * before the engine moved it in the add of the asset
+ * (LEDGER_FIXED_ASSET_TRANSFER_SOURCE); the books keep such entries.
+ */
 const ASSET_TRANSFER_SOURCE = "books.asset";
 
 const RULE_INVALID: BooksFailure = {
   code: "books_asset_rule_invalid",
   status: 422,
 };
+/** Another request under the key of an asset that the books have. */
+const KEY_CONFLICT: BooksFailure = {
+  code: "fixed_asset_key_conflict",
+  status: 409,
+};
+
+/** Whether the asset of a key is the one that this request asks for. */
+function sameAsset(asset: LedgerFixedAsset, request: BooksAssetRequest) {
+  return (
+    asset.name === request.name &&
+    asset.classCode === request.classCode &&
+    asset.ruleCode === request.rule &&
+    asset.acquiredOn === request.acquiredOn &&
+    asset.terms.cost === request.cost &&
+    asset.terms.inUseOn === request.inUseOn &&
+    asset.sourceEntryId === (request.sourceEntryId ?? null)
+  );
+}
 
 function ruleOf(asset: LedgerFixedAsset): BooksAssetRule | null {
   return BOOKS_ASSET_RULES.find((each) => each === asset.ruleCode) ?? null;
@@ -113,6 +136,7 @@ export async function readBooksAssets(
           ledgerEntryStatus(entry) !== "live" ||
           named.has(entry.entryId) ||
           entry.source.kind === ASSET_TRANSFER_SOURCE ||
+          entry.source.kind === LEDGER_FIXED_ASSET_TRANSFER_SOURCE ||
           entry.source.kind === LEDGER_FIXED_ASSET_SOURCE ||
           entry.source.kind === LEDGER_FIXED_ASSET_RETIRE_SOURCE
         )
@@ -209,7 +233,13 @@ export async function addBooksAsset(
   const earlier = listed.value.fixedAssets.find(
     (each) => each.requestKey === requestKey,
   );
-  if (earlier !== undefined) return { ok: true, value: earlier };
+  // A repeat answers the first asset; another request under the key is
+  // refused. The rule is not chosen again: the first asset may have used
+  // the yearly limit that it would check.
+  if (earlier !== undefined)
+    return sameAsset(earlier, request)
+      ? { ok: true, value: earlier }
+      : { ok: false, error: KEY_CONFLICT };
   const { books, accounts } = state.value;
   const year = booksAssetUseYear(books, request.inUseOn);
   const chosen = booksAssetOptions({
@@ -239,34 +269,7 @@ export async function addBooksAsset(
     ],
   );
   if (!ensured.ok) return ensured;
-  const actor = personActor(input.userId);
   const from = request.fromAccountCode;
-  if (from !== undefined && from !== chosen.assetAccountCode) {
-    // The purchase stays as it was posted, with its tax; this entry only
-    // moves its cost, outside the tax.
-    const taxCategory = "outside_scope";
-    const moved = await ledger.post(booksId, {
-      bookDate: request.acquiredOn,
-      source: { kind: ASSET_TRANSFER_SOURCE, id: input.requestKey },
-      memo: request.name,
-      actor,
-      lines: [
-        {
-          accountCode: chosen.assetAccountCode,
-          side: "debit",
-          amount: request.cost,
-          taxCategory,
-        },
-        {
-          accountCode: from,
-          side: "credit",
-          amount: request.cost,
-          taxCategory,
-        },
-      ],
-    });
-    if (!moved.ok) return { ok: false, error: failure(moved) };
-  }
   return fromLedger(
     await ledger.addFixedAsset(booksId, {
       requestKey,
@@ -282,7 +285,17 @@ export async function addBooksAsset(
       ...(request.sourceEntryId === undefined
         ? {}
         : { sourceEntryId: request.sourceEntryId }),
-      actor,
+      // The purchase stays as it was posted, with its tax; the entry of the
+      // add only moves its cost, outside the tax, in the same transaction.
+      ...(from === undefined || from === chosen.assetAccountCode
+        ? {}
+        : {
+            transfer: {
+              from: { accountCode: from },
+              taxCategory: "outside_scope",
+            },
+          }),
+      actor: personActor(input.userId),
     }),
   );
 }

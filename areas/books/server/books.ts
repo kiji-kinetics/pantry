@@ -130,6 +130,9 @@ export async function setUpBooks(
     form: request.form,
     businessYearStartMonth: request.businessYearStartMonth,
     firstMonth: request.firstMonth,
+    ...(request.businessStartMonth === undefined
+      ? {}
+      : { businessStartMonth: request.businessStartMonth }),
     currency: "JPY",
     taxMethod: request.taxMethod,
     pack: "jp",

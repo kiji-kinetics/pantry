@@ -1,6 +1,9 @@
 import React from "react";
 import {
   jpChartTemplate,
+  ledgerBusinessYear,
+  ledgerMonthCount,
+  ledgerPreviousMonth,
   type LedgerBooksForm,
 } from "@kiji-kinetics/ledger-contracts";
 import type { BooksSetupRequest } from "@kiji-kinetics/area-books-contract/ui/books-view";
@@ -115,6 +118,23 @@ function openingLines(form: LedgerBooksForm): readonly DraftLine[] {
   return [blankLine("ordinary_deposits"), blankLine(capitalOf(form))];
 }
 
+/** The choices of the month that the business began, from the books back. */
+function businessStartChoices(yearStartMonth: number, firstMonth: string) {
+  const { year } = ledgerBusinessYear(
+    { businessYearStartMonth: yearStartMonth, firstMonth },
+    firstMonth,
+  );
+  // The months of the business year before the books, the latest first.
+  const months: string[] = [];
+  for (
+    let month = ledgerPreviousMonth(firstMonth);
+    ledgerMonthCount(year, month) >= 1;
+    month = ledgerPreviousMonth(month)
+  )
+    months.push(month);
+  return { year, months };
+}
+
 function SetupForm(props: {
   readonly organisationId: string;
   readonly reload: () => Promise<void>;
@@ -125,6 +145,18 @@ function SetupForm(props: {
   const [form, setForm] = React.useState<LedgerBooksForm>("company");
   const [yearStart, setYearStart] = React.useState("4");
   const [firstMonth, setFirstMonth] = React.useState(currentMonth());
+  // Books that start inside a business year ask when the business began:
+  // before the year, in a month of it, or with the books.
+  const [businessStart, setBusinessStart] = React.useState("before");
+  const began = businessStartChoices(Number(yearStart), firstMonth);
+  const businessStartMonth =
+    began.months.length === 0 || businessStart === "books"
+      ? undefined
+      : businessStart === "before"
+        ? ledgerPreviousMonth(began.year)
+        : began.months.includes(businessStart)
+          ? businessStart
+          : ledgerPreviousMonth(began.year);
   const [taxMethod, setTaxMethod] =
     React.useState<BooksSetupRequest["taxMethod"]>("standard");
   const history = useSheetHistory<readonly DraftLine[]>(
@@ -168,6 +200,7 @@ function SetupForm(props: {
       form,
       businessYearStartMonth: Number(yearStart),
       firstMonth,
+      ...(businessStartMonth === undefined ? {} : { businessStartMonth }),
       taxMethod,
       openingMemo: text.openingMemo,
       openingLines: posted,
@@ -282,6 +315,33 @@ function SetupForm(props: {
           value={firstMonth}
           onChange={(value) => setFirstMonth(value ?? currentMonth())}
         />
+        {began.months.length === 0 ? null : (
+          <SelectField
+            label={text.businessStart}
+            items={[
+              {
+                value: "before",
+                label: text.businessBefore(monthWords(began.year)),
+              },
+              ...[...began.months].reverse().map((month) => ({
+                value: month,
+                label: monthWords(month),
+              })),
+              {
+                value: "books",
+                label: text.businessWithBooks(monthWords(firstMonth)),
+              },
+            ]}
+            value={
+              businessStart === "before" ||
+              businessStart === "books" ||
+              began.months.includes(businessStart)
+                ? businessStart
+                : "before"
+            }
+            onChange={(value) => setBusinessStart(value ?? "before")}
+          />
+        )}
         <SelectField
           label={text.taxMethod}
           items={[

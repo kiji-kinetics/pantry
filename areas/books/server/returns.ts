@@ -4,7 +4,10 @@
 // calculation is in the contract (`consumption-tax.ts`), so the page shows
 // the same boxes. This module turns the books into the totals that the
 // forms start from.
-import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
+import {
+  ledgerBusinessStart,
+  type LedgerEntry,
+} from "@kiji-kinetics/ledger-contracts";
 import {
   consumptionReturn,
   consumptionReturnDue,
@@ -205,7 +208,7 @@ async function consumptionInputs(
   const base = {
     year,
     method: books.taxMethod,
-    firstMonth: business.firstMonth,
+    firstMonth: ledgerBusinessStart(business),
     months: business.months,
     interimNational: facts.interimNational,
     interimLocal: facts.interimLocal,

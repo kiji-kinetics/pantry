@@ -7,6 +7,7 @@
 // year deducts), so a return is calculated from the first year of the books
 // on. It is a calculation on read and stores nothing.
 import {
+  ledgerBusinessStart,
   ledgerBusinessYears,
   ledgerEntryStatus,
   ledgerLastDay,
@@ -103,7 +104,7 @@ async function companyYearInputs(
     ok: true,
     value: {
       year: business.year,
-      firstMonth: business.firstMonth,
+      firstMonth: ledgerBusinessStart(business),
       lastMonth: business.lastMonth,
       months: business.months,
       capital: lineAmount(balanceSheet, "capital_stock"),

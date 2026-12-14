@@ -67,7 +67,7 @@ export async function readBooksDates(
         methodEffect: effect.value,
         form: books.form,
         exempt: books.taxMethod === "exempt",
-        firstMonth: books.firstMonth,
+        firstMonth: books.businessStartMonth ?? books.firstMonth,
         current,
         previous:
           current.firstMonth > books.firstMonth

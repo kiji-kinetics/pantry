@@ -91,7 +91,13 @@ as JSON (`server/data/year-facts.ts`; see "The year end").
 - On an Organisation with no books, the Books page shows the setup form: the form of the
   business (company or sole proprietor), the first month of the business year (April by
   default), the first month of the books (12 months before now to 2 months after) and
-  the tax method (`standard`, `simplified` or `exempt`).
+  the tax method (`standard`, `simplified` or `exempt`). When the books start inside a
+  business year, the form also asks when the business began: before that business year
+  (the default), in one of its months before the books, or with the books. The answer
+  goes to the engine as `businessStartMonth`; a business year then counts the months of
+  the business, so an existing business gets the per-capita tax, the bands of the rates
+  and the write-off of a whole year, and a return of the year starts at the start of the
+  business year (`ledgerBusinessStart`), not at the first month of the books.
 - The opening balances are lines of a grid, as in the journal. The grid starts with
   普通預金 and the capital account of the form: 資本金 for a company, 元入金 for a sole
   proprietor. It offers the asset, liability and equity accounts. The debits and the
@@ -1137,8 +1143,13 @@ gives it the tax rules as data and runs the checks.
     straight line unless the tax office has the notice of another method.
     The server accepts only a rule of that list (`books_asset_rule_invalid`). It adds an
     account of the chart template that old books lack (`ensureAccounts`). A purchase that
-    its entry booked on another account moves to the asset account with one entry (source
-    `books.asset`), outside the tax: the purchase line keeps its tax.
+    its entry booked on another account moves to the asset account with one entry, outside
+    the tax, that the engine posts in the transaction of the add (`transfer` of
+    `add_fixed_asset`, source `fixed_asset_transfer`; older books keep entries of the
+    source `books.asset`): the purchase line keeps its tax, and a refused add moves
+    nothing. A repeat of the key answers the first asset; another request under the key
+    answers `fixed_asset_key_conflict` (409). A class with a life of 2 years takes the
+    declining balance with the rate 1.000 and no guarantee (別表第十).
 - **The write-off of a year.** `POST …/years/<year>/write-off` posts each asset at its
   limit, or at the amount of the request when it is under the limit. The close of the last
   month of a business year posts the limit of each asset that has no entry yet (the post

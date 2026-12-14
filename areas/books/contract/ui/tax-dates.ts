@@ -12,6 +12,7 @@ import {
   recordParser,
 } from "@kiji-kinetics/contract-schema";
 import {
+  ledgerBusinessStart,
   ledgerDateSchema,
   ledgerLastDay,
   ledgerMonthSchema,
@@ -105,7 +106,10 @@ type DateFacts = Readonly<{
   form: LedgerBooksForm;
   /** True when the shop pays no consumption tax: it has no return. */
   exempt: boolean;
-  /** The first month of the books: the start of a new company. */
+  /**
+   * The month that the business began (the first month of the books when
+   * it began with them): the start of a new company.
+   */
   firstMonth: string;
   /** The business year of today, and the year before it when the books have one. */
   current: LedgerBusinessYear;
@@ -168,17 +172,16 @@ export function booksTaxDates(facts: DateFacts): BooksTaxDate[] {
       add(code, `${calendarYear}-${month}-${day}`, null);
     }
   };
-  const yearStart = `${current.firstMonth}-01`;
+  const start = ledgerBusinessStart(current);
+  const yearStart = `${start}-01`;
   if (form === "company") {
     // The first year of the books: the application comes three months from
     // the start, or on the day before the first year end when that is
     // earlier.
-    if (current.firstMonth === facts.firstMonth) {
+    if (start === facts.firstMonth) {
       const months = value("blue_return_application", yearStart);
       if (months !== undefined) {
-        const byMonths = ledgerLastDay(
-          monthAfter(current.firstMonth, months - 1),
-        );
+        const byMonths = ledgerLastDay(monthAfter(start, months - 1));
         const yearEnd = new Date(
           `${ledgerLastDay(current.lastMonth)}T00:00:00Z`,
         );
@@ -191,18 +194,8 @@ export function booksTaxDates(facts: DateFacts): BooksTaxDate[] {
         );
       }
     }
-    monthsFrom(
-      "director_pay_change",
-      yearStart,
-      current.firstMonth,
-      current.year,
-    );
-    monthsFrom(
-      "director_pay_notice",
-      yearStart,
-      current.firstMonth,
-      current.year,
-    );
+    monthsFrom("director_pay_change", yearStart, start, current.year);
+    monthsFrom("director_pay_notice", yearStart, start, current.year);
     if (previous !== null) {
       const after = ledgerNextMonth(previous.lastMonth);
       const yearEnd = ledgerLastDay(previous.lastMonth);

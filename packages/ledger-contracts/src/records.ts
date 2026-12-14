@@ -165,6 +165,12 @@ const ledgerBooksSchema = StrictObject({
   businessYearStartMonth: Type.Integer({ minimum: 1, maximum: 12 }),
   /** The first month of the books. */
   firstMonth: ledgerMonthSchema,
+  /**
+   * The month that the business began, when it is before the books: a
+   * business year counts its months from it, not from the first month of
+   * the books. Absent: the business began with the books.
+   */
+  businessStartMonth: Type.Optional(ledgerMonthSchema),
   currency: ledgerCurrencySchema,
   taxMethod: ledgerTaxMethodSchema,
   pack: ledgerPackSchema,
@@ -867,6 +873,11 @@ const ledgerDepreciationTermsSchema = StrictObject({
   ]),
   /** The write-off before the books: an asset that the shop brought in. */
   openingAccumulated: NonNegativeInteger,
+  /**
+   * The 改定取得価額 of a declining balance that took the revised rate
+   * before the books: the later years take the revised rate of it.
+   */
+  openingRevisedBase: Type.Optional(PositiveInteger),
 });
 export type LedgerDepreciationTerms = Static<
   typeof ledgerDepreciationTermsSchema

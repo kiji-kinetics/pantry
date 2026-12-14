@@ -149,6 +149,24 @@ ALTER TABLE ledger_period ADD COLUMN proof TEXT;`);
       sql.exec(immutableTriggers("ledger_year"));
     },
   },
+  {
+    // The fixes of Plan 113: the month that the business began, when it is
+    // before the books (a business year counts its months from it; books of
+    // before have none, so their years count from the first month of the
+    // books, as before), and the 改定取得価額 of an asset from before the
+    // books, a term that never changes like the others.
+    version: 11,
+    name: "business_start",
+    run(sql) {
+      sql.exec("ALTER TABLE ledger_books ADD COLUMN business_start_month TEXT");
+      sql.exec(
+        "ALTER TABLE ledger_fixed_asset ADD COLUMN opening_revised_base INTEGER",
+      );
+      sql.exec(`CREATE TRIGGER ledger_fixed_asset_revised_base_fixed
+BEFORE UPDATE OF opening_revised_base ON ledger_fixed_asset
+BEGIN SELECT RAISE(ABORT, 'ledger_row_immutable'); END;`);
+    },
+  },
 ];
 
 type LedgerMigrationResult = Readonly<{

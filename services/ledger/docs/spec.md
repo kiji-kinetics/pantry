@@ -112,7 +112,9 @@ across systems is derived by one read each time, and no row stores it.
   `statements`: the tables `ledger_statement_account`, `ledger_statement_line` (a unique
   index keeps each line once), `ledger_statement_import` and `ledger_statement_match`, with
   their triggers (section 6D), 10 `year_end`: the table `ledger_fixed_asset` with its
-  triggers (section 6E) and the append-only table `ledger_year` (section 5A).
+  triggers (section 6E) and the append-only table `ledger_year` (section 5A), 11
+  `business_start`: the nullable columns `ledger_books.business_start_month` (section 5A)
+  and `ledger_fixed_asset.opening_revised_base` with a trigger that keeps it (section 6E).
 
 ## 2. Access
 
@@ -323,9 +325,13 @@ sha256("<schema>\n" +` the canonical JSON of the head`)` and `hᵢ = sha256(hᵢ
 
 Step 10 (Plan 113 phase 2). A business year is twelve months from the start month of the
 books (`businessYearStartMonth`). Its id is its first month on that calendar (`2026-04`).
-The first year of the books is shorter when the books start inside it: `firstMonth` is then
-the first month of the books, and `months` counts from there (`ledgerBusinessYear` of the
-contract).
+When the books start inside a year, `firstMonth` of that year is the first month of the
+books. `months` counts the months of the business in the year: from the month that the
+business began (`businessStartMonth` of the setup, step 11) when it is inside the year,
+else from the start of the year, to its last month. With no `businessStartMonth`, the
+business began with the books, so a new company's first year is short (`ledgerBusinessYear`
+of the contract). A setup whose `businessStartMonth` is after `firstMonth` answers
+`request_invalid`; one at `firstMonth` is stored as none.
 
 - `list_years` gives each business year from the first year of the books to the year of
   today, the newest first; `read_year` gives one. A year carries its state, its close,
@@ -571,19 +577,25 @@ rate of the write-off are data of the asset, which the app gives.
   optional) and its documents. `classCode`, `ruleCode` and `lifeYears` are data of the app;
   the engine stores them and reads none. The add checks the terms (`fixed_asset_invalid`),
   the entry (`entry_not_found`), the documents and the accounts, as the post function
-  checks them. The key is `requestKey`: a repeat answers the first asset and writes
+  checks them. With `transfer` (the account that holds the cost now, such as the expense
+  of a purchase, and a tax category), the add posts in its transaction one entry on the day
+  of the purchase that moves the cost to the asset account (source
+  `fixed_asset_transfer`/`<asset id>`); a refusal of that entry adds no asset. The key is
+  `requestKey`: a repeat answers the first asset and writes
   nothing, and a different request under the key answers `fixed_asset_key_conflict`. An
   asset whose first business year with a write-off in the books (the year of its first use,
   or the first year of the books for an asset from before them) is closed answers
   `year_closed`: a closed year keeps its figures.
 - The terms: `method`, `cost`, `inUseOn` (the first day of use), `ratePerMille`,
   `revisedRatePerMille`, `guaranteePer100k`, `months`, `residual` (the value that stays for
-  ever), `shortYearRateDecimals` and `openingAccumulated` (the write-off before the books).
-  The methods:
+  ever), `shortYearRateDecimals`, `openingAccumulated` (the write-off before the books) and
+  `openingRevisedBase` (step 11: the 改定取得価額 of a declining balance that took the
+  revised rate before the books, between its book value and its cost). The methods:
   - `straight_line`: the cost times the rate, in each year.
   - `declining_balance`: the book value at the start of the year times the rate. When that
     amount is under the cost times the guarantee rate, that year and each later year take
-    the book value of that year times the revised rate.
+    the book value of that year times the revised rate; with `openingRevisedBase`, each
+    year takes it times the revised rate.
   - `equal_months`: the cost in `months` equal months, from the first month of the year of
     use, whatever the day of use. The year that reaches the last month takes the rest.
   - `immediate`: the whole book value, in any year.
@@ -595,8 +607,9 @@ rate of the write-off are data of the asset, which the app gives.
   times its months over 12, rounded up at `shortYearRateDecimals` decimals; the test of
   the guarantee uses the rate of a whole year. A yen fraction is dropped. The limit never
   takes the book value under `residual`.
-- Books that start inside a business year count their first year as a short year. An
-  asset from before the books starts at its cost less `openingAccumulated`.
+- A business year counts the months of the business (section 5A): books that start
+  inside a year of a business that began before them count a whole year. An asset from
+  before the books starts at its cost less `openingAccumulated`.
 - `read_depreciation` gives the write-off of each asset in a business year with each
   figure of its calculation, the amount that the year posted and its entry; it writes
   nothing, also for a year that has not ended.

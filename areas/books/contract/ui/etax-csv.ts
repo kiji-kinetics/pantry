@@ -45,6 +45,7 @@ import {
 } from "@kiji-kinetics/contract-schema";
 import {
   ledgerBooksFormSchema,
+  ledgerBusinessStart,
   ledgerLastDay,
   ledgerMonthSchema,
   type LedgerAccount,
@@ -703,7 +704,9 @@ export function booksStatementsCsv(
   const records = [
     ["A", "BS", "", "", ""],
     ["B", "", "", "", ""],
-    ["C1", `${statements.year.firstMonth}-01`, "", "", ""],
+    // The period of the statements is the business year, also when the
+    // books start inside it.
+    ["C1", `${ledgerBusinessStart(statements.year)}-01`, "", "", ""],
     ["C2", ledgerLastDay(statements.year.lastMonth), "", "", ""],
     ["貸借対照表", "", "", "", ""],
     ...statementRecords(statements.balanceSheet, names).map(row),

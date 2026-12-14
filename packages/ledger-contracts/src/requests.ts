@@ -183,6 +183,8 @@ const setUpLedgerBooksSchema = StrictObject({
   form: ledgerBooksFormSchema,
   businessYearStartMonth: Type.Integer({ minimum: 1, maximum: 12 }),
   firstMonth: ledgerMonthSchema,
+  /** The month that the business began, when it is before `firstMonth`. */
+  businessStartMonth: Type.Optional(ledgerMonthSchema),
   currency: ledgerCurrencySchema,
   taxMethod: ledgerTaxMethodSchema,
   pack: ledgerPackSchema,
