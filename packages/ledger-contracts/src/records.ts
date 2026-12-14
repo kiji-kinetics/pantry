@@ -309,7 +309,6 @@ export const ledgerPeriodSchema = StrictObject({
   entryCount: NonNegativeInteger,
   closedAt: Type.Union([Type.String(), Type.Null()]),
 });
-export type LedgerPeriod = Static<typeof ledgerPeriodSchema>;
 
 const ledgerPeriodListSchema = StrictObject({
   periods: Type.Array(ledgerPeriodSchema),

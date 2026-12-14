@@ -24,7 +24,6 @@ export {
   type LedgerEntryList,
   parseLedgerEntryList,
   ledgerPeriodSchema,
-  type LedgerPeriod,
   type LedgerPeriodList,
   parseLedgerPeriodList,
   ledgerCloseProofSchema,
@@ -230,7 +229,6 @@ export { jpStatementLayout } from "./packs/jp-statements.ts";
 export {
   JP_INVOICE_STATES,
   LEDGER_SMALL_AMOUNT_LIMIT,
-  ledgerInvoiceStateCounts,
   ledgerPurchaseInvoiceState,
 } from "./packs/jp-invoice-states.ts";
 export { holdsCorporateCheckDigit } from "./packs/jp-registration-number.ts";
