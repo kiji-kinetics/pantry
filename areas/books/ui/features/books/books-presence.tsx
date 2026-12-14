@@ -115,7 +115,9 @@ export type BooksRoom = SheetRoom<BooksSelection> &
 /**
  * The page's place in the Books room. `editing` is the row that the person
  * types in: `entry:<id>` for an entry, `"new"` for a new entry, or null; a
- * focused row that waits counts too. `read` reads the books again, and the
+ * focused row that waits counts too once the person typed in it
+ * (`typedRows`): a click alone edits nothing, so the other people neither
+ * see "edits this entry" nor blame the person for a change of that row. `read` reads the books again, and the
  * month when `month` is true. `go` shows a month, a sheet and a ledger or
  * a statement, for a jump to another person and a follow.
  */
@@ -125,6 +127,8 @@ export function useBooksRoom(
     surface: React.RefObject<HTMLElement | null>;
     place: BooksPlace;
     editing: string | null;
+    /** The rows that wait and that the person typed in: `draft:<id>`. */
+    typedRows: ReadonlySet<string>;
     read: (month: boolean) => void;
     go: (place: BooksPlace) => void;
   }>,
@@ -138,21 +142,26 @@ export function useBooksRoom(
   );
   const settle = React.useCallback(() => frames.settle(), [frames]);
   React.useEffect(() => settle, [settle]);
+  // A change of a month changes the balances of each later month too: a
+  // page reads its month after a change of that month or of an earlier one.
   const changed = (month: string | null) =>
-    frames.note(month === null || month === latest.current.place.month);
+    frames.note(month === null || month <= latest.current.place.month);
 
   const room = useSheetRoom<BooksSelection, BooksRoomEvent>({
     path: `/v1/control/organisations/${encodeURIComponent(input.organisationId)}/books/socket`,
     protocol: BOOKS_ROOM_PROTOCOL,
     surface: input.surface,
     selection: (cellKey) => {
-      const { place, editing } = latest.current;
+      const { place, editing, typedRows } = latest.current;
       const focusedRow = cellKey === null ? null : rowOfKey(cellKey);
       return {
         sheet: sheetOf(place),
         cellKey,
         editing:
-          editing ?? (focusedRow?.startsWith("draft:") ? focusedRow : null),
+          editing ??
+          (focusedRow !== null && typedRows.has(focusedRow)
+            ? focusedRow
+            : null),
       };
     },
     // A signal that did not arrive while the socket was closed leaves no

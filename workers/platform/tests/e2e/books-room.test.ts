@@ -184,7 +184,8 @@ it(
 
     // 5. The owner corrects the entry first. The admin's save of the same
     //    entry is refused by the engine, and only the accepted save tells
-    //    the pages.
+    //    the pages. A correction can move the entry to another month, so it
+    //    names no month: each open page reads.
     const correction = {
       reason: "The bill was 8,080",
       bookDate: `${NOVEMBER}-27`,
@@ -203,7 +204,7 @@ it(
       crypto.randomUUID(),
     );
     expect(first.status, JSON.stringify(first.body)).toBe(200);
-    await expect.poll(() => changed(adminOn)).toEqual([NOVEMBER]);
+    await expect.poll(() => changed(adminOn)).toEqual([null]);
     const late = await books(
       fixture,
       admin,

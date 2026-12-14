@@ -4,19 +4,24 @@ async (page) => {
   // those of the Kitchen preview; the room, the sockets and the access checks
   // are the real ones.
   //
-  // Aiko (the owner) has a wide window of the second release, which sends
-  // the cell under the pointer. Ben (an administrator) has a narrow window
-  // of the first release, scrolled down. Mina is a viewer.
+  // Aiko (the owner) has a wide window. Ben (an administrator) has a narrow
+  // window, scrolled down. Mina is a viewer.
   //
   // 1. Alone in the room, Aiko's page sends no pointer frame.
   // 2. With Ben in the room, Aiko's pointer over a cell shows on the same
   //    cell of Ben's page, with her name and in her colour.
-  // 3. Ben's pointer shows on Aiko's page.
+  // 3. Ben's pointer over a cell shows on the same cell of Aiko's page.
   // 4. Aiko selects a cell: Ben sees its border and her name tag.
-  // 5. Mina shows as a chip on Aiko's page, with no cell.
+  // 5. Mina shows as a chip on Aiko's page, with no cell. Her pointer over a
+  //    cell shows on Aiko's page; over no cell, it does not.
   // 6. Aiko's window loses the focus: her pointer leaves Ben's page.
   // 7. Ben follows Aiko (Plan 111, phase 4). She opens the ingredients:
   //    his page opens them too. A key of Ben stops the follow.
+  // 8. Aiko goes to the margins and points at no cell: Ben, on the
+  //    ingredients, sees no pointer of hers.
+  // 9. Aiko opens the lots drawer of an ingredient and selects its bulk
+  //    minimum. Ben goes to her place from her chip: his page opens the
+  //    same drawer. Her pointer on the field shows in his drawer.
   const WORKER = "http://127.0.0.1:8811";
   const PORTAL = "http://127.0.0.1:3111";
   const fixtures = JOURNEY_FIXTURES;
@@ -108,7 +113,7 @@ async (page) => {
       aiko,
       "Owner",
       { width: 1440, height: 900 },
-      "&sendAnchors",
+      "",
     );
     const key = await aiko
       .locator('[data-sheet-row="1"][data-sheet-col="price"]')
@@ -149,7 +154,7 @@ async (page) => {
     );
     check("the pointer has the name of its person", seen[0].name === "Owner", seen[0]);
     check("the pointer glides to each new place in 80 ms", seen[0].glide === "0.08s", seen[0]);
-    check("a page of the second release sends the cell under the pointer", aikoFrames.anchored > 0, aikoFrames);
+    check("a page sends the cell under the pointer", aikoFrames.anchored > 0, aikoFrames);
     await capture(aiko, "costs-pointer-aiko");
     await capture(ben, "costs-pointer-ben");
 
@@ -164,16 +169,16 @@ async (page) => {
         Math.abs(pointers[0].y - (moved.top + moved.height * share.y)) <= 3,
     );
 
-    // 3. Ben's page is of the first release: its pointer names no cell, and
-    //    Aiko's page still shows it.
-    await ben.mouse.move(400, 300);
-    await ben.mouse.move(420, 320, { steps: 3 });
+    // 3. Ben's pointer over the same cell.
+    const benCell = await cellRect(ben, key);
+    await ben.mouse.move(benCell.left + 4, benCell.top + 4);
+    await ben.mouse.move(benCell.left + benCell.width / 2, benCell.top + benCell.height / 2, { steps: 3 });
     const benSeen = await until(
-      "Aiko sees Ben's pointer",
+      "Aiko sees Ben's pointer on the cell",
       () => pointersOn(aiko),
-      (pointers) => pointers.length === 1 && pointers[0].name === "Other",
+      (pointers) => pointers.length === 1 && pointers[0].name === "Other" && pointers[0].anchor === key,
     );
-    check("a page of the first release sends no cell", benFrames.pointer > 0 && benFrames.anchored === 0, benFrames);
+    check("Ben's page sends the cell under his pointer", benFrames.anchored > 0, benFrames);
     check("two people have different colours", benSeen[0].color !== seen[0].color, { ben: benSeen[0].color, aiko: seen[0].color });
 
     // 4. Aiko selects the price cell.
@@ -199,6 +204,22 @@ async (page) => {
     const marks = await aiko.locator(".sheet-cell.has-peer").count();
     check("a viewer shows as a chip, with no cell", marks === 0, marks);
     await capture(aiko, "costs-people-aiko");
+    // A viewer has no place: a pointer that names a cell shows on that cell.
+    const minaCell = await cellRect(mina, key);
+    await mina.mouse.move(minaCell.left + 4, minaCell.top + 4);
+    await mina.mouse.move(minaCell.left + minaCell.width / 2, minaCell.top + minaCell.height / 2, { steps: 3 });
+    await until(
+      "Aiko sees the viewer's pointer on the cell",
+      () => pointersOn(aiko),
+      (pointers) => pointers.some((pointer) => pointer.name === "Member" && pointer.anchor === key),
+    );
+    await mina.mouse.move(10, 10, { steps: 3 });
+    await until(
+      "a viewer's pointer over no cell does not show",
+      () => pointersOn(aiko),
+      (pointers) => !pointers.some((pointer) => pointer.name === "Member"),
+      3_000,
+    );
 
     // 6. Aiko's window loses the focus.
     await aiko.mouse.move(onAiko.left + 10, onAiko.top + 10, { steps: 2 });
@@ -234,6 +255,78 @@ async (page) => {
     await ben.keyboard.press("Shift");
     await ben.locator(".sheet-follow-tag").waitFor({ state: "detached" });
     check("a key of the follower stops the follow", true);
+
+    // 8. A pointer over no cell: on the same sheet it shows, on another
+    //    sheet it does not.
+    const pointAtStrip = async () => {
+      const strip = await aiko.locator(".costs-chain").boundingBox();
+      await aiko.mouse.move(strip.x + strip.width * 0.5, strip.y + 6);
+      await aiko.mouse.move(strip.x + strip.width * 0.55, strip.y + 10, { steps: 4 });
+    };
+    await pointAtStrip();
+    await until(
+      "on the same sheet, Ben sees Aiko's pointer over no cell",
+      () => pointersOn(ben),
+      (pointers) => pointers.some((pointer) => pointer.name === "Owner" && pointer.anchor === null),
+    );
+    await aiko.locator('[data-surface-target="tab:margins"]').first().click();
+    await aiko.waitForTimeout(400);
+    await pointAtStrip();
+    await until(
+      "on another sheet, Ben sees no pointer of Aiko over no cell",
+      () => pointersOn(ben),
+      (pointers) => !pointers.some((pointer) => pointer.name === "Owner"),
+      3_000,
+    );
+    await ben.waitForTimeout(800);
+    check(
+      "a pointer of another sheet does not show",
+      !(await pointersOn(ben)).some((pointer) => pointer.name === "Owner"),
+      await pointersOn(ben),
+    );
+
+    // 9. The lots drawer: Ben goes to Aiko's place in it.
+    await aiko.locator('[data-surface-target="tab:supplies"]').first().click();
+    await aiko.locator('[data-sheet-col="tier"]').first().click();
+    const bulk = aiko.locator('dialog[open] [data-sheet-key$=":bulkMin7dQuantity"]');
+    await bulk.waitFor({ state: "visible" });
+    const bulkKey = await bulk.getAttribute("data-sheet-key");
+    await bulk.locator("input").click();
+    await ben.mouse.move(400, 300);
+    await ben.mouse.wheel(0, -3000);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await until(
+      "Ben's chip shows Aiko on the ingredients",
+      () => chip.getAttribute("aria-label"),
+      (label) => label?.startsWith("Owner ·") ?? false,
+    );
+    const chipBox = await chip.boundingBox();
+    await ben.mouse.click(chipBox.x + chipBox.width / 2, chipBox.y + chipBox.height / 2);
+    await ben.getByRole("menuitem", { name: /^Go to /u }).click();
+    const benBulk = ben.locator(`dialog[open] [data-sheet-key="${bulkKey}"]`);
+    await benBulk.waitFor({ state: "visible" });
+    check("Ben's page opens the drawer of Aiko's cell", true, bulkKey);
+    await ben.waitForTimeout(800);
+    const menus = await ben.locator('[role="menu"]').evaluateAll((nodes) =>
+      nodes.filter((node) => node.getBoundingClientRect().width > 0).length,
+    );
+    check("the menu of the chip closes after the jump", menus === 0, menus);
+    const aikoBulk = await cellRect(aiko, bulkKey);
+    await aiko.mouse.move(aikoBulk.left + 4, aikoBulk.top + 4);
+    await aiko.mouse.move(aikoBulk.left + aikoBulk.width / 2, aikoBulk.top + aikoBulk.height / 2, { steps: 4 });
+    const inDrawer = await until(
+      "Ben sees Aiko's pointer in his drawer",
+      () =>
+        ben.locator("dialog[open] .sheet-pointer:not([hidden])").evaluateAll((nodes) =>
+          nodes.map((node) => ({
+            name: node.querySelector(".sheet-pointer-name")?.textContent ?? "",
+            anchor: node.dataset.pointerAnchor ?? null,
+          })),
+        ),
+      (pointers) => pointers.some((pointer) => pointer.name === "Owner" && pointer.anchor === bulkKey),
+    );
+    check("the pointer in the drawer names the field", true, inDrawer);
+    await capture(ben, "costs-drawer-ben");
     return { result: "passed", checks, captures, frames: { aiko: aikoFrames, ben: benFrames } };
   } catch (error) {
     await capture(aiko, "failed-aiko").catch(() => {});

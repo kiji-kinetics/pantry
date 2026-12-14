@@ -2,8 +2,8 @@
  * The colour of each person in a room: one palette and one rule for the
  * module (Plan 111). A person keeps the colour of their user id where it is
  * free, and two people in one room never share a colour while the palette
- * has one left. The order is by session id, so each screen gives the same
- * colours.
+ * has one left. Each tab of one person has that person's colour. The order
+ * is by user id, so each screen gives the same colours.
  */
 const PARTICIPANT_PALETTE = [
   "#0d9488",
@@ -22,13 +22,13 @@ type ColoredParticipant = Readonly<{ sessionId: string; userId: string }>;
 export function participantColors(
   participants: readonly ColoredParticipant[],
 ): ReadonlyMap<string, string> {
-  const ordered = [...participants].sort((a, b) =>
-    a.sessionId.localeCompare(b.sessionId),
-  );
+  const users = [
+    ...new Set(participants.map((participant) => participant.userId)),
+  ].sort((a, b) => a.localeCompare(b));
   const used = new Set<number>();
-  const colors = new Map<string, string>();
-  for (const participant of ordered) {
-    let index = hashText(participant.userId) % PARTICIPANT_PALETTE.length;
+  const byUser = new Map<string, string>();
+  for (const userId of users) {
+    let index = hashText(userId) % PARTICIPANT_PALETTE.length;
     for (let step = 0; step < PARTICIPANT_PALETTE.length; step += 1) {
       const candidate = (index + step) % PARTICIPANT_PALETTE.length;
       if (!used.has(candidate)) {
@@ -37,12 +37,14 @@ export function participantColors(
         break;
       }
     }
-    colors.set(
-      participant.sessionId,
-      PARTICIPANT_PALETTE[index] ?? PARTICIPANT_PALETTE[0],
-    );
+    byUser.set(userId, PARTICIPANT_PALETTE[index] ?? PARTICIPANT_PALETTE[0]);
   }
-  return colors;
+  return new Map(
+    participants.map((participant) => [
+      participant.sessionId,
+      byUser.get(participant.userId) ?? PARTICIPANT_PALETTE[0],
+    ]),
+  );
 }
 
 /** The colour of one session, or the first colour for an unknown session. */

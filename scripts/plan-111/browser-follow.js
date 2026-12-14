@@ -15,8 +15,20 @@ async (page) => {
   //    bank statement and selects one: Ben sees her border on each, his page
   //    opens the same statement, and his chip names it. She goes back to the
   //    journal.
+  //    She opens the Year sheet and selects an amount of the balance sheet:
+  //    Ben sees her border on it.
   // 4. Ben scrolls: the follow stops, and a later move of Aiko leaves his
   //    page where it is.
+  // 5. Ben shows the Accounts sheet of April, Aiko of this month. She
+  //    selects the closing of the bank account, a key that each month has:
+  //    Ben's April shows no mark. On this month, his page shows it.
+  // 6. Aiko opens a second tab: her own page shows no chip of it, and Ben's
+  //    page shows both of her tabs in one colour.
+  // 7. Aiko and Ben, on two sheets, follow each other at the same moment:
+  //    their pages do not swap sheets for ever.
+  //
+  // Ben's browser clock is 30 s fast: the pointers of the room still show
+  // on his page.
   const WORKER = "http://127.0.0.1:8811";
   const PORTAL = "http://127.0.0.1:3111";
   const fixtures = JOURNEY_FIXTURES;
@@ -70,6 +82,10 @@ async (page) => {
   const aiko = page;
   const browser = page.context().browser();
   const benContext = await browser.newContext();
+  await benContext.addInitScript(() => {
+    const realNow = Date.now.bind(Date);
+    Date.now = () => realNow() + 30_000;
+  });
   const ben = await benContext.newPage();
   try {
     await open(aiko, "Owner", { width: 1440, height: 900 });
@@ -312,6 +328,23 @@ async (page) => {
     );
     check("the chip names the statement of the bank", true, statementChip);
     await capture(ben, "follow-statement-ben");
+
+    // The Year sheet (Plan 113): an amount of the balance sheet.
+    await sheetTab(aiko, "Year").click();
+    const yearCell = aiko
+      .locator(
+        '[data-sheet-key^="year:balance-sheet:"][data-sheet-key$=":amount"]',
+      )
+      .first();
+    await yearCell.waitFor({ state: "visible" });
+    const yearKey = await yearCell.getAttribute("data-sheet-key");
+    await yearCell.click();
+    await until(
+      "Ben sees the mark of Aiko's cell on the Year sheet",
+      () => markOn(ben, yearKey),
+      (count) => count === 1,
+    );
+    await capture(ben, "follow-year-ben");
     await sheetTab(aiko, "Journal").click();
     await aiko.locator(`[data-sheet-key="${key}"]`).click();
     await until(
@@ -341,6 +374,128 @@ async (page) => {
       (await monthOn(ben)) === "April 2026",
       await monthOn(ben),
     );
+
+    // 5. A key that each month has marks only the month of its person.
+    // Each page still holds the ledger of step 3: back to the trial balance.
+    for (const target of [ben, aiko]) {
+      await sheetTab(target, "Accounts").click();
+      const back = target.getByRole("button", {
+        name: "Back to the trial balance",
+      });
+      if (await back.isVisible().catch(() => false)) await back.click();
+    }
+    const closing = "trial:ordinary_deposits:closing";
+    await ben
+      .locator(`[data-sheet-key="${closing}"]`)
+      .waitFor({ state: "visible" });
+    await aiko.locator(`[data-sheet-key="${closing}"]`).click();
+    await until(
+      "Ben's chip shows Aiko on the Accounts sheet of her month",
+      () => chip.getAttribute("aria-label"),
+      (label) => label === `Owner · ${startMonth}, Accounts`,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    check(
+      "Ben's April shows no mark of Aiko's cell of another month",
+      (await markOn(ben, closing)) === 0,
+    );
+    await ben.getByRole("combobox", { name: "Month" }).click();
+    await ben.getByRole("option", { name: startMonth }).click();
+    await until(
+      "on Aiko's month, Ben's page shows her mark",
+      () => markOn(ben, closing),
+      (count) => count === 1,
+    );
+    await capture(ben, "follow-month-mark-ben");
+
+    // 6. A second tab of Aiko.
+    const aikoTab = await page.context().newPage();
+    await aikoTab.goto(
+      `${PORTAL}/books-preview.html?organisation=${fixtures.organisationId}`,
+    );
+    await aikoTab
+      .locator('.sheet-people-status[data-sync-state="synced"]')
+      .waitFor({ state: "attached" });
+    const avatarColors = (target, name) =>
+      target
+        .locator(
+          `.sheet-people .sheet-peer-avatar[aria-label^="${name}"], .sheet-people .sheet-peer-avatar[title^="${name}"]`,
+        )
+        .evaluateAll((nodes) =>
+          nodes.map((node) => getComputedStyle(node).backgroundColor),
+        );
+    const benSees = await until(
+      "Ben's page shows both tabs of Aiko",
+      () => avatarColors(ben, "Owner"),
+      (colors) => colors.length === 2,
+    );
+    check(
+      "both tabs of one person have one colour",
+      benSees[0] === benSees[1],
+      benSees,
+    );
+    const ownChips = await aiko
+      .locator(".sheet-people button.sheet-peer-avatar")
+      .count();
+    check(
+      "Aiko's page offers no chip of her own second tab",
+      ownChips === 1,
+      ownChips,
+    );
+    await aikoTab.close();
+    await until(
+      "Ben's page shows one tab of Aiko again",
+      () => avatarColors(ben, "Owner"),
+      (colors) => colors.length === 1,
+    );
+
+    // 7. Two people follow each other at the same moment.
+    await sheetTab(aiko, "Journal").click();
+    await aiko.locator('[data-sheet-key$=":1:memo"]').first().click();
+    const aikoChip = aiko
+      .locator(".sheet-people button.sheet-peer-avatar")
+      .first();
+    const openMenu = async (target, avatar) => {
+      await target.mouse.move(10, 10);
+      await target.evaluate(() => window.scrollTo(0, 0));
+      const box = await avatar.boundingBox();
+      await target.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    await until(
+      "Ben's chip shows Aiko on the journal",
+      () => chip.getAttribute("aria-label"),
+      (label) => label?.endsWith("Journal") ?? false,
+    );
+    await openMenu(ben, chip);
+    await openMenu(aiko, aikoChip);
+    await Promise.all([
+      ben.getByRole("menuitem", { name: "Follow Owner" }).click(),
+      aiko.getByRole("menuitem", { name: "Follow Other" }).click(),
+    ]);
+    const sheetOn = (target) =>
+      target
+        .getByRole("group", { name: "Sheets of the books" })
+        .locator('button[aria-pressed="true"]')
+        .textContent()
+        .catch(() => "");
+    const seen = { aiko: [], ben: [] };
+    for (let tick = 0; tick < 40; tick += 1) {
+      seen.aiko.push(await sheetOn(aiko));
+      seen.ben.push(await sheetOn(ben));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    const changes = (list) =>
+      list.filter((each, at) => at > 0 && each !== list[at - 1]).length;
+    const settled = (list) => new Set(list.slice(-15)).size === 1;
+    check(
+      "two people who follow each other do not swap sheets for ever",
+      changes(seen.aiko) <= 2 &&
+        changes(seen.ben) <= 2 &&
+        settled(seen.aiko) &&
+        settled(seen.ben),
+      { aiko: changes(seen.aiko), ben: changes(seen.ben), seen },
+    );
+    await capture(ben, "follow-mutual-ben");
     return { result: "passed", checks, captures };
   } catch (error) {
     await capture(aiko, "follow-failure-aiko").catch(() => {});

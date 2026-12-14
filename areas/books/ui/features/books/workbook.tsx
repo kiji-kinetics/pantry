@@ -254,6 +254,9 @@ export function Workbook(
         : draft.entryId === null
           ? "new"
           : `entry:${draft.entryId}`,
+    typedRows: new Set(
+      Object.keys(typed.waiting).map((draftId) => `draft:${draftId}`),
+    ),
     go: (place) => {
       if (months.includes(place.month)) setMonth(place.month);
       const next = sheetOf(place.sheet);

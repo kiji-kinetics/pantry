@@ -60,8 +60,10 @@ type SocketEvents = Readonly<{
 export class RoomPresence<Failure, Selection, Message> {
   readonly socket: DocumentSocket<Failure, Message>;
   readonly pointer: PointerTracker;
-  /** The people of the room, from its last presence frame. */
-  participants: readonly CollaborationParticipant<Selection>[] = [];
+  #participants: readonly CollaborationParticipant<Selection>[] = [];
+  // When this page received the pointer of each session, and the room's
+  // stamp of it: the clock of the room and of this browser can differ.
+  #received = new Map<string, Readonly<{ stamp: number; at: number }>>();
   /** The session of this page in the room, once the room answered. */
   sessionId: string | null = null;
   readonly #live: () => boolean;
@@ -96,6 +98,34 @@ export class RoomPresence<Failure, Selection, Message> {
       hasCompany: this.#hasCompany.bind(this),
       send: this.#sendPointer.bind(this),
     });
+  }
+
+  /** The people of the room, from its last presence frame. */
+  get participants(): readonly CollaborationParticipant<Selection>[] {
+    return this.#participants;
+  }
+
+  /**
+   * A presence frame of the room. A pointer's `updatedAt` becomes the time
+   * when this page received that pointer, so that its age counts on this
+   * browser's clock: a clock that is fast or slow against the room's still
+   * shows a pointer for 5 s after its last move.
+   */
+  set participants(next: readonly CollaborationParticipant<Selection>[]) {
+    const now = Date.now();
+    const received = new Map<string, Readonly<{ stamp: number; at: number }>>();
+    this.#participants = next.map((participant) => {
+      const pointer = participant.pointer;
+      if (pointer === null) return participant;
+      const known = this.#received.get(participant.sessionId);
+      const at =
+        known !== undefined && known.stamp === pointer.updatedAt
+          ? known.at
+          : now;
+      received.set(participant.sessionId, { stamp: pointer.updatedAt, at });
+      return { ...participant, pointer: { ...pointer, updatedAt: at } };
+    });
+    this.#received = received;
   }
 
   /** The people as the page shows them. */

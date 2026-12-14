@@ -13,7 +13,6 @@ import type { DocumentParticipant } from "./document-client";
 import type { SheetFollower } from "./sheet-follow";
 import { participantColor, participantColors } from "./participant-colors";
 import type { PointerAnchorFinder } from "./pointer-tracker";
-import { SHEET_POINTER_ANCHORS_SENT } from "./sheet-pointer-release";
 import "./sheet-presence.css";
 
 /*
@@ -114,12 +113,7 @@ export function buildSheetPresence<Sheet extends string>(
   for (const participant of participants) {
     const selection = participant.selection;
     if (participant.userId === self || selection === null) continue;
-    const peer: SheetPeer = {
-      id: participant.sessionId,
-      label: participant.displayName,
-      color: participantColor(colorBySession, participant.sessionId),
-      agent: null,
-    };
+    const peer = personPeer(participant, colorBySession);
     append(peersBySheet, selection.sheet, peer);
     if (selection.cellKey !== null) {
       append(peersByCell, selection.cellKey, peer);
@@ -145,9 +139,50 @@ export function buildSheetPresence<Sheet extends string>(
   return { colorBySession, peersByCell, peersBySheet };
 }
 
+function personPeer(
+  participant: SheetParticipant,
+  colorBySession: ReadonlyMap<string, string>,
+): SheetPeer {
+  return {
+    id: participant.sessionId,
+    label: participant.displayName,
+    color: participantColor(colorBySession, participant.sessionId),
+    agent: null,
+  };
+}
+
 /**
- * The person of this page. A second tab of the same person shows no mark
- * and no pointer here: it is the same person.
+ * The marks of the cells that the other people on `sheet` selected. A key
+ * may repeat on other sheets, such as a cell of the trial balance of each
+ * month: a person on another sheet marks no cell here.
+ */
+export function sheetSelectionMarks<Selection extends SheetSelection>(
+  participants: readonly SheetParticipant<Selection>[],
+  colorBySession: ReadonlyMap<string, string>,
+  sheet: string,
+): SheetCellMark[] {
+  const self = selfUserId(participants);
+  const peersByCell = new Map<string, SheetPeer[]>();
+  for (const participant of participants) {
+    const selection = participant.selection;
+    if (
+      participant.userId === self ||
+      selection?.sheet !== sheet ||
+      selection.cellKey === null
+    )
+      continue;
+    append(
+      peersByCell,
+      selection.cellKey,
+      personPeer(participant, colorBySession),
+    );
+  }
+  return sheetCellMarks(peersByCell);
+}
+
+/**
+ * The person of this page. A second tab of the same person shows no mark,
+ * no pointer and no chip of its own here: it is the same person.
  */
 export function selfUserId(
   participants: readonly DocumentParticipant<unknown>[],
@@ -206,8 +241,12 @@ export function SheetPeople<Selection extends SheetSelection>(
     onRetry: () => void;
   }>,
 ): React.ReactNode {
-  const { status, participants, agents, unsavedCount = 0 } = props;
+  const { status, agents, unsavedCount = 0 } = props;
   const words = useMessages(MESSAGES);
+  const self = selfUserId(props.participants);
+  const participants = props.participants.filter(
+    (participant) => participant.isSelf || participant.userId !== self,
+  );
   const statusLabel = syncStatusLabel(status, words.status);
   const liveCount = participants.length + agents.length;
 
@@ -440,8 +479,7 @@ function peerColorStyle(
 }
 
 /**
- * The cell under a pointer event, for the client of a room that pages of
- * the first release of Plan 111 never open, such as the Books room. A page
+ * The cell under a pointer event, for the client of a sheet room. A page
  * that gives this to its client also reads the pointers that name a cell.
  */
 export const sheetCellAnchor: PointerAnchorFinder = (target) => {
@@ -452,14 +490,6 @@ export const sheetCellAnchor: PointerAnchorFinder = (target) => {
     ? null
     : { anchor, element };
 };
-
-/**
- * The cell under a pointer event, for the client of a room that a page of
- * the first release can share, such as Costs: such a page closes on a
- * pointer with a cell. The pages send it from the second release on.
- */
-export const sheetPointerAnchor: PointerAnchorFinder = (target) =>
-  SHEET_POINTER_ANCHORS_SENT ? sheetCellAnchor(target) : null;
 
 /** The cell of a key inside `surface`, or null when the page does not show it. */
 function findSheetCell(
@@ -476,38 +506,58 @@ function findSheetCell(
  * surface that the page gave to its client. A pointer that names a cell
  * shows on that cell of this page, wherever the cell is here; a pointer with
  * no cell shows at its share of the surface. A pointer whose cell is not on
- * the screen does not show.
+ * the screen does not show, and neither does a pointer of another tab of
+ * this person.
+ *
+ * With `sheet`, only the pointers of the people on that sheet show. A person
+ * with no place, such as a viewer, shows only a pointer that names a cell:
+ * the cell is then on this page. With `anchoredOnly`, as in a drawer over the
+ * sheet, only pointers that name a cell show.
  */
 export function SheetPointers<Selection extends SheetSelection>(
   props: Readonly<{
     participants: readonly SheetParticipant<Selection>[];
     colorBySession: ReadonlyMap<string, string>;
+    sheet?: string;
+    anchoredOnly?: boolean;
   }>,
 ): React.ReactNode {
   const layer = React.useRef<HTMLDivElement>(null);
   const [, setClock] = React.useState(Date.now);
+  const now = Date.now();
+  const self = selfUserId(props.participants);
+  const shown = props.participants.filter((participant) => {
+    const pointer = participant.pointer;
+    if (
+      participant.userId === self ||
+      pointer === null ||
+      now - pointer.updatedAt >= COLLABORATION_POINTER_IDLE_MS
+    )
+      return false;
+    if (props.anchoredOnly === true && pointer.anchor === undefined)
+      return false;
+    if (props.sheet === undefined) return true;
+    return participant.selection === null
+      ? pointer.anchor !== undefined
+      : participant.selection.sheet === props.sheet;
+  });
+  // A pointer goes after 5 s with no move: the layer looks again each second
+  // while one shows, and not at all while none shows.
+  const live = shown.length > 0;
   React.useEffect(() => {
+    if (!live) return undefined;
     const timer = window.setInterval(() => setClock(Date.now()), 1_000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [live]);
 
   // Each frame of the room renders the layer again, and the pointers glide
   // to their new places.
   useLayerPlaces(layer, placePointers);
 
-  const now = Date.now();
-  const self = selfUserId(props.participants);
   return (
     <div ref={layer} className="sheet-pointer-layer" aria-hidden="true">
-      {props.participants.map((participant) => {
-        const pointer = participant.pointer;
-        if (
-          participant.userId === self ||
-          pointer === null ||
-          now - pointer.updatedAt >= COLLABORATION_POINTER_IDLE_MS
-        ) {
-          return null;
-        }
+      {shown.map((participant) => {
+        const pointer = participant.pointer!;
         const color = participantColor(
           props.colorBySession,
           participant.sessionId,
@@ -591,7 +641,7 @@ export type SheetCellMark = Readonly<{
  * the sheet itself draws no presence. A mark whose cell is not on the screen
  * does not show.
  */
-export function sheetCellMarks(
+function sheetCellMarks(
   peersByCell: ReadonlyMap<string, readonly SheetPeer[]>,
 ): SheetCellMark[] {
   const marks: SheetCellMark[] = [];
@@ -637,7 +687,7 @@ export function SheetCellMarks(
 
 function placeMarks(layer: HTMLElement): void {
   const surface = layer.parentElement;
-  if (surface === null) return;
+  if (surface === null || layer.childElementCount === 0) return;
   const frame = layer.getBoundingClientRect();
   for (const node of layer.children) {
     if (!(node instanceof HTMLElement)) continue;
@@ -657,9 +707,8 @@ function placeMarks(layer: HTMLElement): void {
       bottom: number;
     } | null = null;
     for (const cell of cells) {
-      if (cell === null || visiblePoint(cell, 0.5, 0.5, surface) === null)
-        continue;
-      const rect = cell.getBoundingClientRect();
+      const rect = cell === null ? null : visibleBox(cell, surface);
+      if (rect === null) continue;
       box =
         box === null
           ? {
@@ -697,7 +746,7 @@ function placeMarks(layer: HTMLElement): void {
  */
 function placePointers(layer: HTMLElement, glide: boolean): void {
   const surface = layer.parentElement;
-  if (surface === null) return;
+  if (surface === null || layer.childElementCount === 0) return;
   const frame = layer.getBoundingClientRect();
   for (const node of layer.children) {
     if (!(node instanceof HTMLElement)) continue;
@@ -733,9 +782,12 @@ function placePointers(layer: HTMLElement, glide: boolean): void {
   }
 }
 
+type Box = { left: number; top: number; right: number; bottom: number };
+
 /**
- * The point of a cell on the screen, or null when a scrolled container
- * between the cell and the surface hides it.
+ * The point of a cell on the screen, or null when the page does not show it
+ * there: a scrolled container hides it, or a sticky header, footer or pinned
+ * column of its table covers it.
  */
 function visiblePoint(
   cell: HTMLElement,
@@ -744,10 +796,39 @@ function visiblePoint(
   surface: HTMLElement,
 ): Readonly<{ x: number; y: number }> | null {
   const rect = cell.getBoundingClientRect();
-  if (rect.width === 0 || rect.height === 0) return null;
+  const box = visibleBox(cell, surface);
+  if (box === null) return null;
   const point = {
     x: rect.left + x * rect.width,
     y: rect.top + y * rect.height,
+  };
+  return point.x < box.left ||
+    point.x > box.right ||
+    point.y < box.top ||
+    point.y > box.bottom
+    ? null
+    : point;
+}
+
+/**
+ * The part of a cell that the page shows, or null with none: the cell inside
+ * each scrolled container between it and the surface, less the sticky
+ * header and footer of its table and the pinned cells of its row.
+ */
+function visibleBox(cell: HTMLElement, surface: HTMLElement): Box | null {
+  const rect = cell.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return null;
+  const box: Box = {
+    left: rect.left,
+    top: rect.top,
+    right: rect.right,
+    bottom: rect.bottom,
+  };
+  const clip = (edge: Box) => {
+    box.left = Math.max(box.left, edge.left);
+    box.top = Math.max(box.top, edge.top);
+    box.right = Math.min(box.right, edge.right);
+    box.bottom = Math.min(box.bottom, edge.bottom);
   };
   for (
     let parent = cell.parentElement;
@@ -757,16 +838,24 @@ function visiblePoint(
     const style = getComputedStyle(parent);
     if (style.overflowX === "visible" && style.overflowY === "visible")
       continue;
-    const clip = parent.getBoundingClientRect();
-    if (
-      point.x < clip.left ||
-      point.x > clip.right ||
-      point.y < clip.top ||
-      point.y > clip.bottom
-    )
-      return null;
+    clip(parent.getBoundingClientRect());
   }
-  return point;
+  const table = cell.closest("table");
+  const own = cell.closest("th, td");
+  if (table !== null && own !== null && !own.closest("thead, tfoot")) {
+    const head = table.tHead?.getBoundingClientRect();
+    if (head !== undefined && head.height > 0)
+      box.top = Math.max(box.top, head.bottom);
+    const foot = table.tFoot?.getBoundingClientRect();
+    if (foot !== undefined && foot.height > 0)
+      box.bottom = Math.min(box.bottom, foot.top);
+    if (own.getAttribute("data-pinned") !== "true")
+      for (const pinned of own.parentElement?.querySelectorAll(
+        ':scope > [data-pinned="true"]',
+      ) ?? [])
+        box.left = Math.max(box.left, pinned.getBoundingClientRect().right);
+  }
+  return box.right - box.left < 1 || box.bottom - box.top < 1 ? null : box;
 }
 
 function avatarInitials(displayName: string): string {

@@ -57,6 +57,7 @@ export default {
           url.searchParams.get("user") ?? "",
           Number(url.searchParams.get("count") ?? "1"),
           url.searchParams.get("label") ?? "Supplies",
+          url.searchParams.get("date") ?? undefined,
         ),
       );
     if (url.pathname === "/test/recipes/changed" && request.method === "POST")
@@ -224,8 +225,8 @@ async function seedBillAndStatement(
 }
 
 /**
- * Posts `count` entries of this month, as a day close posts its entries:
- * each tells the open Books pages of the change, as a route does.
+ * Posts `count` entries of `date` (default today), as a day close posts its
+ * entries: each tells the open Books pages of the change, as a route does.
  */
 async function postEntries(
   env: Env,
@@ -233,9 +234,10 @@ async function postEntries(
   userId: string,
   count: number,
   label = "Supplies",
+  date?: string,
 ) {
   const books = await booksScope(env, organisationId);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = date ?? new Date().toISOString().slice(0, 10);
   const posted: string[] = [];
   await Promise.all(
     Array.from({ length: count }, async (_, index) => {

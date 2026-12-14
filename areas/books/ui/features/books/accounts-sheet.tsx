@@ -117,6 +117,7 @@ export function AccountsSheet(
       month={props.month}
       accountCode={props.account}
       back={() => props.openAccount(null)}
+      changes={props.changes}
     />
   );
 }
@@ -270,6 +271,8 @@ function AccountLedgerSheet(
     month: string;
     accountCode: string;
     back: () => void;
+    /** A count that grows with each change of the books: read again. */
+    changes: number;
   }>,
 ): React.ReactNode {
   const messages = useMessages(BOOKS_MESSAGES);
@@ -280,7 +283,7 @@ function AccountLedgerSheet(
       readAccountLedger(organisationId, accountCode, month, signal),
     [organisationId, accountCode, month],
   );
-  const ledger = useLatestRead(reader);
+  const ledger = useLatestRead(reader, { reloadOn: props.changes });
   const read = ledger.read;
   const [selected, setSelected] = React.useState<Selected>(null);
   const name = accountLabel(view, accountCode);

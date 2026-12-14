@@ -8,7 +8,8 @@ async (page) => {
   //
   // 1. Each page shows both people.
   // 2. Both open the same recipe. Aiko selects a quantity: Ben sees the mark
-  //    with her name on the same cell.
+  //    with her name on the same cell. She selects a read-only cell, the cost
+  //    or the share of a line: Ben sees that mark too.
   // 3. Aiko's pointer over a cell shows on the same cell of Ben's page.
   // 4. Ben types a quantity. Aiko saves a new revision: Ben's page shows
   //    "Owner saved a new revision of …" with Load it, and his typed
@@ -88,7 +89,12 @@ async (page) => {
   const cellRect = (target, key) =>
     target.locator(`[data-sheet-key="${key}"]`).evaluate((node) => {
       const box = node.getBoundingClientRect();
-      return { left: box.left, top: box.top, width: box.width, height: box.height };
+      return {
+        left: box.left,
+        top: box.top,
+        width: box.width,
+        height: box.height,
+      };
     });
   async function capture(target, name) {
     await target.screenshot({ path: `${artifacts}/${name}.png` });
@@ -124,7 +130,8 @@ async (page) => {
     const mark = await until(
       "Ben sees Aiko's cell",
       () => marksOn(ben),
-      (marks) => marks.some((each) => each.key === first && each.tag === "Owner"),
+      (marks) =>
+        marks.some((each) => each.key === first && each.tag === "Owner"),
     );
     const markCell = await cellRect(ben, first);
     const markOf = mark.find((each) => each.key === first);
@@ -134,6 +141,33 @@ async (page) => {
         markOf.top <= markCell.top + 2 &&
         markOf.left + markOf.width >= markCell.left + markCell.width - 2,
       { markOf, markCell },
+    );
+    // A read-only cell of the same line: its cost, else its share.
+    const firstLine = first.slice(0, -":quantity".length);
+    const readOnly = aiko
+      .locator(
+        `[data-sheet-key="${firstLine}:cost"], [data-sheet-key="${firstLine}:share"]`,
+      )
+      .first();
+    await readOnly.waitFor({ state: "visible" });
+    const readOnlyKey = await readOnly.getAttribute("data-sheet-key");
+    await readOnly.click();
+    await ben
+      .locator(`[data-sheet-key="${readOnlyKey}"]`)
+      .scrollIntoViewIfNeeded();
+    await until(
+      "Ben sees Aiko's read-only cell",
+      () => marksOn(ben),
+      (marks) =>
+        marks.some((each) => each.key === readOnlyKey && each.tag === "Owner"),
+    );
+    await capture(ben, "recipes-read-only-mark-ben");
+    // Back to the quantity, as the steps below expect.
+    await aiko.locator(`[data-sheet-key="${first}"]`).focus();
+    await until(
+      "Ben sees Aiko's quantity again",
+      () => marksOn(ben),
+      (marks) => marks.some((each) => each.key === first && each.tag === "Owner"),
     );
 
     // 3. Aiko's pointer over the second quantity.
@@ -182,14 +216,15 @@ async (page) => {
     check("the save signal went to the room", signal.status() === 204);
     const line = await until(
       "Ben sees the new revision",
-      () => ben.locator(".recipes-revision").textContent().catch(() => ""),
+      () =>
+        ben
+          .locator(".recipes-revision")
+          .textContent()
+          .catch(() => ""),
       (text) => text.startsWith("Owner saved a new revision of "),
     );
     check("the line names Aiko and the recipe", true, line);
-    check(
-      "Ben's typed quantity stays",
-      (await typed.inputValue()) === "987",
-    );
+    check("Ben's typed quantity stays", (await typed.inputValue()) === "987");
     // The line moved the sheet down: the mark of Aiko's cell moved with it.
     const movedCell = await cellRect(ben, first);
     const moved = await until(
@@ -210,9 +245,7 @@ async (page) => {
     });
     await capture(ben, "recipes-revision-ben");
     await ben.getByRole("button", { name: "Load it" }).click();
-    await ben
-      .locator(".recipes-revision")
-      .waitFor({ state: "detached" });
+    await ben.locator(".recipes-revision").waitFor({ state: "detached" });
     check(
       "Load it keeps Ben's typed quantity",
       (await ben.locator(`[data-sheet-key="${second}"]`).inputValue()) ===
@@ -220,7 +253,11 @@ async (page) => {
     );
 
     // 5. Ben closes his sheet and goes to Aiko's place from her chip.
-    await ben.getByRole("button", { name: "Discard" }).first().click().catch(() => {});
+    await ben
+      .getByRole("button", { name: "Discard" })
+      .first()
+      .click()
+      .catch(() => {});
     await ben.locator(`[aria-controls="${panel}"]`).click();
     await until(
       "Ben's sheet is closed",
@@ -231,7 +268,9 @@ async (page) => {
     const chip = ben.locator(".sheet-peer-avatar.is-clickable").first();
     await chip.click();
     await ben.getByRole("menuitem", { name: /^Go to / }).click();
-    await ben.locator(`[data-sheet-key="${first}"]`).waitFor({ state: "visible" });
+    await ben
+      .locator(`[data-sheet-key="${first}"]`)
+      .waitFor({ state: "visible" });
     check("Ben's page opened Aiko's recipe from her chip", true, recipeId);
     await capture(ben, "recipes-jump-ben");
 
@@ -263,7 +302,11 @@ async (page) => {
     check(
       "no chip menu stays open on Ben's page",
       (await ben.locator('[role="menu"]').count()) === 0,
-      await ben.locator('[role="menu"]').evaluateAll((nodes) => nodes.map((node) => node.outerHTML.slice(0, 300))),
+      await ben
+        .locator('[role="menu"]')
+        .evaluateAll((nodes) =>
+          nodes.map((node) => node.outerHTML.slice(0, 300)),
+        ),
     );
     await capture(ben, "recipes-follow-ben");
     await ben.keyboard.press("Escape");

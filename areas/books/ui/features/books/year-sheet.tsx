@@ -322,11 +322,13 @@ export function YearSheet(
       ) : null}
       <StatementGrid
         view={view}
+        statement="balance-sheet"
         title={text.balanceSheet}
         lines={statements.balanceSheet}
       />
       <StatementGrid
         view={view}
+        statement="income-statement"
         title={text.incomeStatement}
         lines={statements.incomeStatement}
       />
@@ -389,6 +391,8 @@ export function YearSheet(
 function StatementGrid(
   props: Readonly<{
     view: SetUpBooks;
+    /** The statement of the grid, in the keys of its cells. */
+    statement: "balance-sheet" | "income-statement";
     title: string;
     lines: readonly LedgerStatementLine[];
   }>,
@@ -406,12 +410,14 @@ function StatementGrid(
       {content}
     </span>
   );
+  const keyOf = (row: LedgerStatementLine) =>
+    `year:${props.statement}:${row.code}`;
   const columns = [
     sheetColumn<LedgerStatementLine>(
       "line",
       text.columns.line,
       (row) => cell(row, accountName(row)),
-      { minWidth: 320 },
+      { keyOf, minWidth: 320 },
     ),
     sheetColumn<LedgerStatementLine>(
       "amount",
@@ -420,7 +426,7 @@ function StatementGrid(
         row.amount === null
           ? ""
           : cell({ ...row, depth: 0 }, money(props.view, row.amount)),
-      { width: 180, align: "end" },
+      { keyOf, width: 180, align: "end" },
     ),
   ];
   return (
@@ -430,7 +436,7 @@ function StatementGrid(
         label={props.title}
         className="books-grid"
         rows={rows}
-        rowId={(row) => row.code}
+        rowId={keyOf}
         rowLabel={accountName}
         columns={columns}
         hideCalculations
@@ -446,24 +452,30 @@ function EquityGrid(
   const text = useMessages(BOOKS_MESSAGES).year;
   const { view } = props;
   const names = text.columns;
+  const keyOf = (row: Equity) => `year:equity:${row.accountCode}`;
   const columns = [
     sheetColumn<Equity>(
       "account",
       names.account,
       (row) => accountLabel(view, row.accountCode),
-      { minWidth: 220 },
+      { keyOf, minWidth: 220 },
     ),
     amountColumn<Equity>(view, "opening", names.opening, (row) => row.opening, {
+      keyOf,
       balance: true,
     }),
-    amountColumn<Equity>(view, "change", names.change, (row) => row.change),
+    amountColumn<Equity>(view, "change", names.change, (row) => row.change, {
+      keyOf,
+    }),
     amountColumn<Equity>(
       view,
       "netIncome",
       names.netIncome,
       (row) => row.netIncome,
+      { keyOf },
     ),
     amountColumn<Equity>(view, "closing", names.closing, (row) => row.closing, {
+      keyOf,
       balance: true,
     }),
   ];
@@ -474,7 +486,7 @@ function EquityGrid(
         label={text.equity}
         className="books-grid"
         rows={[...props.rows]}
-        rowId={(row) => row.accountCode}
+        rowId={keyOf}
         rowLabel={(row) => accountLabel(view, row.accountCode)}
         columns={columns}
         hideCalculations

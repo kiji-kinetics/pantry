@@ -34,6 +34,7 @@ import {
   productDayCellKey,
   productFormulaCellKey,
   type CostsSheetCellChange,
+  type CostsSheetSelection,
   type CostsSheetTab,
 } from "@kiji-kinetics/costs-sheet-crdt";
 import {
@@ -142,6 +143,8 @@ import {
   SheetFollowFrame,
   SheetPointers,
   buildCostsPresence,
+  costsPlace,
+  revealSheetCell,
   sheetPeerCellStyle,
   type CostsPresenceIndex,
 } from "./costs-presence";
@@ -541,6 +544,34 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       focusedCell: null,
     });
     this.sheetClient?.select(tab, null);
+  }
+
+  /**
+   * Takes the page to a person's place, for a jump and a follow: the tab and
+   * what shows the cell there (`costsPlace`).
+   */
+  private showPlace(selection: CostsSheetSelection): void {
+    const state = this.state;
+    if (state.kind !== "ready") return;
+    const place = costsPlace(state.overview, selection);
+    const moved = place.sheet !== state.tab;
+    if (moved) this.clearFocusSession();
+    this.setState({
+      ...state,
+      tab: place.sheet,
+      ...(moved ? { focusedCell: null } : {}),
+      ...(selection.cellKey === null
+        ? {}
+        : { search: "", sectionFilter: "all" }),
+      ...(place.productId === undefined
+        ? {}
+        : { selectedProductId: place.productId }),
+      ...(place.supplyItemId === undefined
+        ? {}
+        : { selectedSupplyItemId: place.supplyItemId }),
+      ...(place.lotsOpen ? { lotsOpen: true } : {}),
+    });
+    if (moved) this.sheetClient?.select(place.sheet, null);
   }
 
   private inspectSupplyFromBom(inventoryItemId: string): void {
@@ -1260,15 +1291,14 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         <SheetPointers
           participants={state.sheetView.participants}
           colorBySession={presence.colorBySession}
+          sheet={state.tab}
         />
         <SheetFollowFrame
           follower={this.follower}
           participants={state.sheetView.participants}
           colorBySession={presence.colorBySession}
           surface={this.surfaceRef}
-          go={(selection) => {
-            if (selection.sheet !== state.tab) this.selectTab(selection.sheet);
-          }}
+          go={(selection) => this.showPlace(selection)}
         />
 
         <div className="costs-workspace-split">
@@ -1300,7 +1330,11 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                 view={state.sheetView}
                 presence={presence}
                 unsavedCount={dirtyInfo.totalDirtyCount + dirtyRecipeKeys.size}
-                onJumpToTab={(sheet) => this.selectTab(sheet)}
+                onJump={(selection) => {
+                  this.showPlace(selection);
+                  if (selection.cellKey !== null)
+                    revealSheetCell(this.surfaceRef, selection.cellKey);
+                }}
                 follower={this.follower}
                 onRetry={() => this.sheetClient?.retry()}
                 actions={headerActions}
@@ -1904,6 +1938,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
             projected={projected}
             dirtyLots={dirtyInfo.dirtyLots}
             presence={presence}
+            participants={state.sheetView.participants}
             focusedCell={state.focusedCell}
             canEdit={canEdit}
             currency={currency}

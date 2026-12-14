@@ -13,6 +13,9 @@ async (page) => {
   //    reload, after one read of the month.
   // 6. Aiko edits the same entry and saves first. Ben's save is refused:
   //    his page says that Aiko changed the entry, and his typed reason stays.
+  // 7. Ben opens the ledger of the bank account: two new entries show in it
+  //    with no reload. Back on the trial balance, an entry of last month
+  //    changes the opening balance of this month with no reload.
   const WORKER = "http://127.0.0.1:8811";
   const PORTAL = "http://127.0.0.1:3111";
   const fixtures = JOURNEY_FIXTURES;
@@ -90,7 +93,12 @@ async (page) => {
   const cellRect = (target, key) =>
     target.locator(`[data-sheet-key="${key}"]`).evaluate((node) => {
       const box = node.getBoundingClientRect();
-      return { left: box.left, top: box.top, width: box.width, height: box.height };
+      return {
+        left: box.left,
+        top: box.top,
+        width: box.width,
+        height: box.height,
+      };
     });
   async function capture(target, name) {
     await target.screenshot({ path: `${artifacts}/${name}.png` });
@@ -144,7 +152,11 @@ async (page) => {
         Math.abs(pointers[0].x - (onBen.left + onBen.width * share.x)) <= 3 &&
         Math.abs(pointers[0].y - (onBen.top + onBen.height * share.y)) <= 3,
     );
-    check("the pointer has the name of its person", seen[0].name === "Owner", seen[0]);
+    check(
+      "the pointer has the name of its person",
+      seen[0].name === "Owner",
+      seen[0],
+    );
     await capture(ben, "books-pointer-ben");
 
     // 3. Ben selects the debit of the same entry.
@@ -153,7 +165,8 @@ async (page) => {
     const cellMark = await until(
       "Aiko sees Ben's border and name tag on the cell",
       () => marksOn(aiko),
-      (marks) => marks.some((mark) => mark.key === debitKey && mark.tag === "Other"),
+      (marks) =>
+        marks.some((mark) => mark.key === debitKey && mark.tag === "Other"),
     );
     const debitOnAiko = await cellRect(aiko, debitKey);
     const mark = cellMark.find((each) => each.key === debitKey);
@@ -173,16 +186,26 @@ async (page) => {
       () => marksOn(aiko),
       (marks) =>
         marks.some(
-          (each) => each.group && each.key === `entry:${entry}:` && each.tag === "Other edits this entry",
+          (each) =>
+            each.group &&
+            each.key === `entry:${entry}:` &&
+            each.tag === "Other edits this entry",
         ),
     );
-    check("the warning is around the rows of the entry", warned.length > 0, warned);
+    check(
+      "the warning is around the rows of the entry",
+      warned.length > 0,
+      warned,
+    );
     await capture(aiko, "books-edit-warning-aiko");
 
     // 5. A day close posts seven entries: one read of the month on Ben's
     //    page, and the entries show with no reload.
     await ben.waitForTimeout(600);
-    const barBefore = await ben.locator(".sheet-bar-coord").first().textContent();
+    const barBefore = await ben
+      .locator(".sheet-bar-coord")
+      .first()
+      .textContent();
     const readsBefore = benReads.month;
     const close = await fetch(
       `${WORKER}/test/books/entries?organisation=${fixtures.organisationId}&user=${fixtures.users.Owner}&count=7&label=Close`,
@@ -196,8 +219,9 @@ async (page) => {
           .locator('[data-sheet-key$=":1:memo"]')
           .evaluateAll(
             (nodes) =>
-              nodes.filter((node) => /^Close \d$/u.test(node.textContent.trim()))
-                .length,
+              nodes.filter((node) =>
+                /^Close \d$/u.test(node.textContent.trim()),
+              ).length,
           ),
       (count) => count === 7,
     );
@@ -211,7 +235,10 @@ async (page) => {
       "Ben's typed edit stays through the read",
       await ben.locator(".books-reason").isVisible(),
     );
-    const barAfter = await ben.locator(".sheet-bar-coord").first().textContent();
+    const barAfter = await ben
+      .locator(".sheet-bar-coord")
+      .first()
+      .textContent();
     check(
       "Ben's bar still names his row after the read",
       barBefore.includes("#") && barAfter === barBefore,
@@ -228,7 +255,10 @@ async (page) => {
     await until(
       "Ben sees that Aiko edits the entry",
       () => marksOn(ben),
-      (marks) => marks.some((each) => each.group && each.tag === "Owner edits this entry"),
+      (marks) =>
+        marks.some(
+          (each) => each.group && each.tag === "Owner edits this entry",
+        ),
     );
     await aiko.getByRole("button", { name: "Save changes" }).click();
     await aiko
@@ -238,16 +268,85 @@ async (page) => {
     await ben.getByRole("button", { name: "Save changes" }).click();
     const refusal = await until(
       "Ben's page says who changed the entry",
-      () => ben.locator('.books-draft [role="alert"]').textContent().catch(() => ""),
+      () =>
+        ben
+          .locator('.books-draft [role="alert"]')
+          .textContent()
+          .catch(() => ""),
       (text) => text.startsWith("Owner changed this entry."),
     );
     check("the refusal names the other person", true, refusal);
     check(
       "Ben's typed reason stays in the row",
-      (await ben.locator(".books-reason").inputValue()) === "A typo in the memo",
+      (await ben.locator(".books-reason").inputValue()) ===
+        "A typo in the memo",
     );
     await ben.locator('.books-draft [role="alert"]').scrollIntoViewIfNeeded();
     await capture(ben, "books-stale-save-ben");
+
+    // 7. The open ledger and a later month read again after a change.
+    const post = (count, label, date) =>
+      fetch(
+        `${WORKER}/test/books/entries?organisation=${fixtures.organisationId}&user=${fixtures.users.Owner}&count=${count}&label=${label}${date === undefined ? "" : `&date=${date}`}`,
+        { method: "POST" },
+      );
+    await ben
+      .getByRole("group", { name: "Sheets of the books" })
+      .getByRole("button", { name: /^Accounts/u })
+      .click();
+    await ben
+      .locator('[data-sheet-key="trial:ordinary_deposits:account"] button')
+      .click();
+    const ledgerLines = () =>
+      ben
+        .locator(
+          '[data-sheet-key^="ledger:ordinary_deposits:"][data-sheet-key$=":balance"]',
+        )
+        .count();
+    const linesBefore = await until(
+      "Ben's page shows the ledger of the bank account",
+      ledgerLines,
+      (count) => count > 0,
+    );
+    check("two entries posted", (await post(2, "Ledger")).ok);
+    const linesAfter = await until(
+      "Ben's open ledger shows the two entries with no reload",
+      ledgerLines,
+      (count) => count === linesBefore + 2,
+    );
+    check("the open ledger read again", true, { linesBefore, linesAfter });
+    await capture(ben, "books-ledger-ben");
+    await ben
+      .getByRole("button", { name: "Back to the trial balance" })
+      .click();
+    const opening = () =>
+      ben
+        .locator('[data-sheet-key="trial:ordinary_deposits:opening"]')
+        .textContent()
+        .catch(() => "");
+    const openingBefore = await until(
+      "Ben's trial balance shows the opening of the bank account",
+      opening,
+      (text) => text.trim() !== "",
+    );
+    const lastMonth = new Date();
+    lastMonth.setDate(1);
+    lastMonth.setMonth(lastMonth.getMonth() - 1);
+    const earlier = `${lastMonth.toISOString().slice(0, 7)}-10`;
+    check(
+      "an entry of last month posted",
+      (await post(1, "Earlier", earlier)).ok,
+    );
+    const openingAfter = await until(
+      "the opening of this month changes with no reload",
+      opening,
+      (text) => text.trim() !== "" && text !== openingBefore,
+    );
+    check("a change of last month reads this month again", true, {
+      openingBefore,
+      openingAfter,
+    });
+    await capture(ben, "books-later-month-ben");
     return { result: "passed", checks, captures };
   } catch (error) {
     await capture(aiko, "books-failure-aiko").catch(() => {});

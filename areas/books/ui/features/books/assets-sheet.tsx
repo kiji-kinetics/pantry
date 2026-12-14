@@ -238,8 +238,11 @@ export function AssetsSheet(
     row.writeOff === null ? 0 : (row.writeOff.posted ?? row.writeOff.limit);
   const sum = (amount: (row: BooksAssetRow) => number): string =>
     yen(assets.assets.reduce((total, row) => total + amount(row), 0));
+  // The key of a row's cells for the other people (Plan 111): its id.
+  const keyOf = (row: BooksAssetRow) => `asset:${row.assetId}`;
   const columns = [
     sheetColumn<BooksAssetRow>("name", text.columns.name, (row) => row.name, {
+      keyOf,
       width: 140,
       minWidth: 120,
     }),
@@ -249,33 +252,33 @@ export function AssetsSheet(
       (row) => (
         <span className="books-cell-text">{classNameOf(row.classCode)}</span>
       ),
-      { width: 120, minWidth: 100 },
+      { keyOf, width: 120, minWidth: 100 },
     ),
     sheetColumn<BooksAssetRow>(
       "rule",
       text.columns.rule,
       (row) => <span className="books-cell-text">{ruleName(row.rule)}</span>,
-      { width: 120, minWidth: 100 },
+      { keyOf, width: 120, minWidth: 100 },
     ),
     sheetColumn<BooksAssetRow>(
       "inUse",
       text.columns.inUse,
       (row) => dateWords(row.inUseOn),
-      { width: 116 },
+      { keyOf, width: 116 },
     ),
     amountColumn<BooksAssetRow>(
       view,
       "cost",
       text.columns.cost,
       (row) => row.cost,
-      { balance: true, width: AMOUNT_WIDTH },
+      { keyOf, balance: true, width: AMOUNT_WIDTH },
     ),
     amountColumn<BooksAssetRow>(
       view,
       "opening",
       text.columns.opening,
       (row) => row.writeOff?.openingBookValue ?? null,
-      { balance: true, width: AMOUNT_WIDTH },
+      { keyOf, balance: true, width: AMOUNT_WIDTH },
     ),
     sheetColumn<BooksAssetRow>(
       "writeOff",
@@ -288,14 +291,14 @@ export function AssetsSheet(
             : row.writeOff.limit === 0
               ? yen(0)
               : text.notPosted(yen(row.writeOff.limit)),
-      { width: 168, align: "end" },
+      { keyOf, width: 168, align: "end" },
     ),
     amountColumn<BooksAssetRow>(
       view,
       "closing",
       text.columns.closing,
       (row) => row.writeOff?.closingBookValue ?? null,
-      { balance: true, width: AMOUNT_WIDTH },
+      { keyOf, balance: true, width: AMOUNT_WIDTH },
     ),
     sheetColumn<BooksAssetRow>(
       "state",
@@ -307,7 +310,7 @@ export function AssetsSheet(
             : text.inUse}
         </span>
       ),
-      { width: 120, minWidth: 90 },
+      { keyOf, width: 120, minWidth: 90 },
     ),
   ];
   const canPost =
@@ -371,7 +374,7 @@ export function AssetsSheet(
           label={label}
           className="books-grid"
           rows={assets.assets}
-          rowId={(row) => row.assetId}
+          rowId={keyOf}
           rowLabel={(row) => row.name}
           columns={columns}
           hideCalculations
@@ -505,14 +508,14 @@ function PurchasesGrid(
   const text = useMessages(BOOKS_MESSAGES).assets;
   const { view } = props;
   const names = text.purchaseColumns;
+  const keyOf = (row: Purchase) =>
+    `asset-purchase:${row.entryId}:${row.accountCode}`;
   const columns = [
     sheetColumn<Purchase>(
       "date",
       names.date,
       (row) => dateWords(row.bookDate),
-      {
-        width: 124,
-      },
+      { keyOf, width: 124 },
     ),
     sheetColumn<Purchase>(
       "memo",
@@ -523,15 +526,17 @@ function PurchasesGrid(
           <span className="books-muted">{row.counterparty}</span>
         </span>
       ),
-      { minWidth: 240 },
+      { keyOf, minWidth: 240 },
     ),
     sheetColumn<Purchase>(
       "account",
       names.account,
       (row) => accountLabel(view, row.accountCode),
-      { minWidth: 170 },
+      { keyOf, minWidth: 170 },
     ),
-    amountColumn<Purchase>(view, "amount", names.amount, (row) => row.amount),
+    amountColumn<Purchase>(view, "amount", names.amount, (row) => row.amount, {
+      keyOf,
+    }),
     sheetColumn<Purchase>(
       "action",
       names.action,
@@ -545,7 +550,7 @@ function PurchasesGrid(
           {text.addFrom}
         </Button>
       ),
-      { width: 170 },
+      { keyOf, width: 170 },
     ),
   ];
   return (
@@ -557,7 +562,7 @@ function PurchasesGrid(
           label={text.purchases}
           className="books-grid"
           rows={[...props.purchases]}
-          rowId={(row) => `${row.entryId}:${row.accountCode}`}
+          rowId={keyOf}
           rowLabel={(row) => row.memo}
           columns={columns}
           hideCalculations

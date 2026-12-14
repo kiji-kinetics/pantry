@@ -15,7 +15,10 @@ import {
   type PresenceClientMessage,
 } from "@kiji-kinetics/collaboration";
 import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
-import type { ActiveOrganisationMembership } from "@kiji-kinetics/tenancy/data/control-plane";
+import type {
+  ActiveOrganisationMembership,
+  ControlRole,
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   newRequestId,
@@ -175,6 +178,11 @@ type RoomSocketsInput<
   onEmpty: () => void;
   frameLimit: number;
   failureCodes: RoomFailureCodes<FailureCode>;
+  /**
+   * The least role that the room admits, checked again with each live
+   * check of a socket, as at its open. Default: `viewer`.
+   */
+  role?: ControlRole;
   parse(
     frame: string,
   ): Result<
@@ -418,30 +426,40 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
   }
 
   /**
-   * Sends a frame that carries no content, such as `changed`, to each socket
+   * Sends frames that carry no content, such as `changed`, to each socket
    * of the room whose access holds, checked as for presence: at most
-   * `PRESENCE_ACCESS_REUSE_MS` late. It runs after the work that the queue
-   * already holds, and the room stays until the frame is sent.
+   * `PRESENCE_ACCESS_REUSE_MS` late. One job checks the sockets one time for
+   * all the frames. It runs after the work that the queue already holds, and
+   * the room stays until the frames are sent.
    */
-  signal(frame: string): Promise<void> {
+  signal(frames: readonly string[]): Promise<void> {
     this.holdWork();
-    return this.enqueue(this.#signal.bind(this, frame)).finally(
+    return this.enqueue(this.#signal.bind(this, frames)).finally(
       this.releaseWork.bind(this),
     );
   }
 
-  async #signal(frame: string): Promise<void> {
+  async #signal(frames: readonly string[]): Promise<void> {
     if (this.#dropped) return;
     const admission = await this.presenceScope();
     if (!admission.ok) {
       await this.closeAll();
       return;
     }
+    const allowed: WebSocket[] = [];
     for (const peer of await this.peers()) {
       const access = await this.presenceAccess(peer, admission.value);
       if (!access.ok) this.refuse(peer.socket, access.error.code);
-      else this.send(peer.socket, frame);
+      else allowed.push(peer.socket);
     }
+    // The checks waited: a move of the Organisation that started meanwhile
+    // sends nothing more from here.
+    if (!(await this.placementActive(admission.value))) {
+      await this.closeAll();
+      return;
+    }
+    for (const socket of allowed)
+      for (const frame of frames) this.send(socket, frame);
   }
 
   async #open(
@@ -497,8 +515,11 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
       pointerAnchors: features.pointerAnchors,
     };
     return (
-      acceptSocket(this.#ctx, tag, attachment) ??
-      this.rejectedSocket(codes.invalidMessage)
+      acceptSocket(
+        this.#ctx,
+        [tag, roomKindTag(this.#route.kind)],
+        attachment,
+      ) ?? this.rejectedSocket(codes.invalidMessage)
     );
   }
 
@@ -565,7 +586,7 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
       controlSessionId: attachment.controlSessionId,
       userId: attachment.userId,
       action: "disclose",
-      requiredRole: "viewer",
+      requiredRole: this.#input.role ?? "viewer",
     });
     if (checked.kind === "unavailable")
       return { ok: false, error: { code: "access_unavailable" } };
@@ -744,6 +765,14 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
       organisationExecutionAdmissionOpen(this.#storage.sql)
       ? checked.scope
       : null;
+  }
+
+  /**
+   * Whether the Organisation still runs on this Actor at `scope`, after
+   * the room waited for something. A frame goes out only when it does.
+   */
+  placementActive(scope: OrganisationExecutionScope): Promise<boolean> {
+    return isOrganisationExecutionActive(this.#storage.sql, scope);
   }
 
   /** The recent scope of a presence refresh, or a live admission. */
@@ -950,15 +979,24 @@ export type CollaborationRoomSocket = Readonly<{
 }>;
 
 /**
- * The open sockets of every room of `kind`. The host sends a frame on them
- * without the room, such as a signal that carries no content.
+ * The tag of each socket of the rooms of one kind, beside the tag of its
+ * room. A deploy closes every socket of the Actor, so each open socket has it.
+ */
+function roomKindTag(kind: CollaborationRoomKind): string {
+  return `room-kind:${kind}`;
+}
+
+/**
+ * The open sockets of every room of `kind`, found by their tag: the Actor
+ * holds the sockets of every page of the Organisation. The host sends a
+ * frame on them without the room, such as a signal that carries no content.
  */
 export function openRoomSockets(
   ctx: DurableObjectState,
   kind: CollaborationRoomKind,
 ): CollaborationRoomSocket[] {
   const sockets: CollaborationRoomSocket[] = [];
-  for (const socket of openSockets(ctx)) {
+  for (const socket of openSockets(ctx, roomKindTag(kind))) {
     const attachment = parseSocketAttachment(socket.deserializeAttachment());
     if (attachment?.route.kind === kind)
       sockets.push({

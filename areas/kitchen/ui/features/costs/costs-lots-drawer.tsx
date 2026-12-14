@@ -36,9 +36,11 @@ import {
 } from "./costs-sheet-draft";
 import {
   SheetCellPeerTag,
+  SheetPointers,
   sheetPeerCellStyle,
   type CostsPresenceIndex,
 } from "./costs-presence";
+import type { CostsSheetPresence } from "./costs-sheet-client";
 import { SupplyBadge, type FocusedCellLike } from "./costs-ui";
 
 export function inspectDirtyLots(
@@ -263,6 +265,8 @@ export function CostsLotsDrawer(
     projected: ProjectedCostsSheet;
     dirtyLots: ReadonlySet<string>;
     presence: CostsPresenceIndex;
+    /** The people of the workbook, for their pointers over the drawer. */
+    participants: readonly CostsSheetPresence[];
     focusedCell: FocusedCellLike;
     canEdit: boolean;
     currency: string;
@@ -369,6 +373,13 @@ export function CostsLotsDrawer(
         </span>
       }
     >
+      {/* The drawer is a modal dialog above the page and its pointers: the
+          pointers on the cells of the drawer show in the dialog itself. */}
+      <SheetPointers
+        participants={props.participants}
+        colorBySession={props.presence.colorBySession}
+        anchoredOnly
+      />
       <div className="side-drawer-body costs-bom-drawer-body">
         <div className="costs-bom-stack-card">
           <div className="costs-bom-stack-top">

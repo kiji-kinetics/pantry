@@ -10,6 +10,20 @@ the pointer anchor (`SHEET_POINTER_ANCHORS_SENT` set to true) is live too: `pant
 `005c6fa6` (12 December 2026, 16:11 UTC), from the branch `release-pointer-anchors`. The
 owner chose to release it two hours after the first release, not one day after: a rollback
 of `pantry` must stop at the first release (FND-10 says why). Nothing of this plan is open.
+
+Review fixes (14 December 2026, not released): a code review found faults in the parts of
+this plan; each was checked in the code first. The fixes: cell keys on the Assets, Year and
+Returns sheets (Plan 113) and on the read-only cells of the recipe sheets; cell marks only
+of the people on the same sheet (a key such as `trial:cash:closing` repeats in each
+month); the pointer of a viewer, who has no place, when it names a cell; the age of a
+pointer on the browser's own clock; Costs pointers of the shown tab only, pointers in the
+lots drawer, and a jump or a follow that opens the recipe, the drawer or the row of the
+cell; no endless swap of two people who follow each other, one colour and no chip for the
+tabs of one person; reads of the open ledger, of later months and of the old month of a
+moved row; one job for the recipe signals of a save, a placement check before a signal, the
+room's own least role in its live check, and the sockets of a room kind found by their
+tag. The release switch of the anchor is gone. The journeys of `scripts/plan-111/` prove
+each fix with two people.
 Phase 2
 measured three facts that differ from this plan; each line below gives the measured number:
 the `changed` frame carries no sequence number, an open writes two rows, and a check of

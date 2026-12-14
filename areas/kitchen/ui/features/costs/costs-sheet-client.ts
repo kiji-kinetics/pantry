@@ -24,7 +24,7 @@ import {
   type DocumentParticipant,
   type DocumentState,
 } from "@kiji-kinetics/collaboration/portal/document-client";
-import { sheetPointerAnchor } from "@kiji-kinetics/collaboration/portal/sheet-presence";
+import { sheetCellAnchor } from "@kiji-kinetics/collaboration/portal/sheet-presence";
 
 const SYNC_RETRY_LIMIT = 3;
 const HISTORY_LIMIT = 100;
@@ -104,7 +104,7 @@ export class CostsSheetClient {
         `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/costs/sheet/socket`,
       ),
       surface,
-      pointerAnchor: sheetPointerAnchor,
+      pointerAnchor: sheetCellAnchor,
       create: () => CostsSheetDoc.create(),
       parse: parseCostsSheetServerMessage,
       encode: encodeCostsSheetClientMessage,

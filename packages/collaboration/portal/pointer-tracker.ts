@@ -107,7 +107,9 @@ export class PointerTracker {
   }
 
   #onMove(event: PointerEvent): void {
-    if (event.pointerType === "touch") {
+    // Alone in the room, nobody would see the pointer: the page measures
+    // nothing. The next move after a second person joins sends it.
+    if (event.pointerType === "touch" || !this.#config.hasCompany()) {
       return;
     }
     const anchored = this.#config.anchor?.(event.target) ?? null;

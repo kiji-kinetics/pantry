@@ -92,11 +92,14 @@ const CHANGES: Readonly<
   Record<string, (value: unknown) => string | null | undefined>
 > = {
   post: entryMonth,
-  correct: entryMonth,
-  reverse: entryMonth,
-  confirmDraft: draftMonth,
+  // A correction and a reversal change the entry in its own month too, and
+  // a revised or confirmed row may have moved its date out of its month:
+  // the answer names only one month, so each open page reads.
+  correct: () => null,
+  reverse: () => null,
+  confirmDraft: () => null,
+  reviseDraft: () => null,
   createDraft: draftMonth,
-  reviseDraft: draftMonth,
   dismissDraft: draftMonth,
   setUp: () => null,
   // A clearing link changes no balance of a month; each open page reads.

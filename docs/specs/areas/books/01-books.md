@@ -233,17 +233,29 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   `bill:<entry id>:<line>:<column>` for a bill. On the Close sheet a post is
   `close-post:<kind>:<n>:<column>` (`n` counts the posts of that kind), a balance of the
   proof is `close-proof:<account>:<sub-account>:<column>` and a statement line is
-  `statement:<line id>:<column>`. A key carries no memo, amount or payee. `editing` is `entry:<id>`, `draft:<id>`, `"new"`
-  or null.
-- Each other person's cell shows a mark. An entry that another person edits shows
-  "Aiko edits this entry": a warning, not a lock. A save that the engine refused because
-  another person changed the row first names that person; the typed row stays.
+  `statement:<line id>:<column>`. On the Assets sheet a key is `asset:<id>:<column>`
+  for an asset and `asset-purchase:<entry id>:<account>:<column>` for a purchase; on
+  the Year sheet `year:balance-sheet:<line>:<column>`,
+  `year:income-statement:<line>:<column>` and `year:equity:<account>:<column>`; on the
+  Returns sheet `return:<form>:<n>:<column>` for the `n`th box of a form. A key carries
+  no memo, amount or payee. `editing` is `entry:<id>`, `"new"`, `draft:<id>` for a
+  waiting row that the person typed in, or null.
+- Each other person's cell shows a mark, only on the same `sheet`: a key such as
+  `trial:cash:closing` repeats in each month. An entry that another person edits shows
+  "Aiko edits this entry": a warning, not a lock. A click on a waiting row edits
+  nothing: the warning shows once the person types in it. A save that the engine
+  refused because another person changed the row first names that person; the typed
+  row stays.
 - **Live data.** After each change that the engine accepts, the client of the books
-  (`boundLedger`) tells the room the month: a post, a correction, a reversal, and a new,
-  revised, confirmed or dismissed row. The setup and a new limit tell it with no month;
-  the same limit again tells nothing. The route, the agent tools, a confirmed card and
-  the receipt read all give these signals. A page waits 300 ms for more frames,
-  then reads once. It also reads once after each reopen of its socket.
+  (`boundLedger`) tells the room the month: a post, and a new or dismissed row. A
+  correction, a reversal, and a revised or confirmed row tell it with no month: each
+  changes a second month or can move its date out of its month. The setup and a new
+  limit tell it with no month; the same limit again tells nothing. The route, the
+  agent tools, a confirmed card and the receipt read all give these signals. A page
+  reads its month after a change of that month or of an earlier one, whose balances
+  carry into it, and with no month. It waits 300 ms for more frames, then reads once.
+  It also reads once after each reopen of its socket. An open ledger of an account
+  reads again too.
 
 ### Receipts
 

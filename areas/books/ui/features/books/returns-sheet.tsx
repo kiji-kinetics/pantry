@@ -665,24 +665,26 @@ function FormGrid(
   const title = formTitle(form);
   const listed = TAX_FORMS.find((each) => each.code === form.code);
   const names = text.columns;
+  // A box by its form and its place: no amount and no name.
+  const keyOf = (row: BoxRow) => `return:${form.code}:${row.id}`;
   const columns = [
     sheetColumn<BoxRow>(
       "box",
       names.box,
       (row) => <span lang="ja">{row.box.box}</span>,
-      { width: 124, minWidth: 80 },
+      { keyOf, width: 124, minWidth: 80 },
     ),
     sheetColumn<BoxRow>(
       "name",
       names.name,
       (row) => <span lang="ja">{row.box.nameJa}</span>,
-      { width: 340, minWidth: 200 },
+      { keyOf, width: 340, minWidth: 200 },
     ),
     sheetColumn<BoxRow>(
       "amount",
       names.amount,
       (row) => boxValue(view, row.box),
-      { width: 150, align: "end" },
+      { keyOf, width: 150, align: "end" },
     ),
     sheetColumn<BoxRow>(
       "formula",
@@ -705,7 +707,7 @@ function FormGrid(
           )}
         </span>
       ),
-      { width: 440, minWidth: 220 },
+      { keyOf, width: 440, minWidth: 220 },
     ),
   ];
   return (
@@ -767,7 +769,7 @@ function FormGrid(
         label={title}
         className="books-grid"
         rows={form.boxes.map((box, index) => ({ id: String(index), box }))}
-        rowId={(row) => row.id}
+        rowId={keyOf}
         rowLabel={(row) => `${row.box.box} ${row.box.nameJa}`}
         columns={columns}
         hideCalculations

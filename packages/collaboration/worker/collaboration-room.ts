@@ -329,7 +329,7 @@ export class CollaborationRoom<
    * through its checked routes.
    */
   signal(frame: string): Promise<void> {
-    return this.#sockets.signal(frame);
+    return this.#sockets.signal([frame]);
   }
 
   /**
