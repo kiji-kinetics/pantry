@@ -1383,15 +1383,33 @@ gives it the tax rules as data and runs the checks.
     `unconfirmed`. Taxable sales of the base period above the exempt limit close the rule.
     The comparison of the method for the next period (the list of dates) leaves the rule
     out.
-  - An exempt shop has no return. A shop whose taxable sales are under 95% of its sales,
-    or over ¥500,000,000 a year, is outside the scope of the general method; the special
-    rule still gives its return when the person answered yes.
+  - **A part of the input tax** (消費税法 第30条第2項): when the taxable sales are under 95%
+    of all sales (課税売上割合), or over ¥500,000,000 a year, the general method fills ⑲
+    to ㉒ of 付表2-3 in place of ⑱. A period with no sales has the ratio 0% (the tax
+    agency's questions and answers, 消費税 17/16): the shop's opening year. Each purchase
+    has a use (消費税法基本通達 11-2-18), which is the use of its account: the
+    purchases, packing, advertising, fees, consumables, repairs, power and rent of the
+    shop, and each asset, are for the taxable sales only (11-2-10), so they count whole
+    also in a year with no sales; the other costs of the business are common. The person
+    changes the use of an account in the facts of the year (`purchaseUseByAccount`); the
+    Returns sheet lists the accounts with their purchases when the return splits the
+    input tax. Pantry calculates 個別対応方式 (㉑ = ⑲ + ⑳ × ④/⑦) and 一括比例配分方式
+    (㉒ = ⑰ × ④/⑦), each column with the exact fraction and the yen dropped, and takes
+    the larger credit; a tie keeps 個別対応方式. A box `方式` names the method with the
+    credit of both. 一括比例配分方式 binds the periods that start less than two years
+    after the first day of the first period of it in a row (第30条第5項, 11-2-21): the
+    return reads the earlier years of the books in order to find that lock, only when
+    its own input tax counts in part. A period of 個別対応方式 ends a run.
+  - An exempt shop has no return.
   - The due date is two months after the year end for a company and 31 March of the next
     year for a sole proprietor.
   - Not built: the sum of the tax of each invoice (積上げ計算); the planned food rate of
     1%, which is not law and has no tax category in the engine; a shop that registered
     inside a period (the return counts the whole period); the sales of specified small
-    assets, which leave the base of the 3割特例 from 1 April 2028.
+    assets, which leave the base of the 3割特例 from 1 April 2028; the adjustments of a
+    fixed asset in a later year (㉓ to ㉕, 第33条 to 第35条); a use for one purchase in
+    place of the use of its account (book such a purchase on an account of its own); a
+    period of 一括比例配分方式 before the books.
 - **The corporate tax return and the Tokyo return** (`contract/ui/company-return.ts`,
   `server/company-returns.ts`), for a company with capital of ¥100M or less and one place
   in the 23 wards. One calculation gives both returns, because the taxes of a year carry

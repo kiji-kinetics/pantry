@@ -19,6 +19,14 @@
 // all, and the special rule of a small invoice issuer (2割特例 and 3割特例),
 // with the worked example of 「2割特例用 消費税及び地方消費税の確定申告の
 // 手引き」, https://www.nta.go.jp/publication/pamph/pdf/0023008-043.pdf.
+//
+// A later test proves the return of a period whose input tax counts only in
+// part (消費税法 第30条第2項), with cases calculated by hand from the law,
+// read on 14 December 2026: a year with no sales has the ratio 0% (the tax
+// agency's questions and answers, 消費税 17/16,
+// https://www.nta.go.jp/law/shitsugi/shohi/17/16.htm), a purchase for the
+// taxable sales counts whole in it (消費税法基本通達 11-2-10), and
+// 一括比例配分方式 binds the next period (第30条第5項, 11-2-21).
 import { expect, it } from "vitest";
 import { parseBooksTaxDatesView } from "@kiji-kinetics/area-books-contract/ui/tax-dates";
 import {
@@ -32,6 +40,7 @@ import {
   books,
   readReturn,
   returnBoxes,
+  returnTexts,
 } from "./books-support";
 import {
   installMemoryFixture,
@@ -1112,6 +1121,263 @@ it(
       baseSalesWithTax: 200_000_000,
       specifiedSalesWithTax: { over: 100_000_000, under: 30_000_000 },
       expenseOf5000: states,
+    });
+  },
+);
+
+it(
+  "refunds the input tax of an opening year with no sales by 個別対応方式, takes 一括比例配分方式 when it credits more, and keeps it in the next year",
+  { timeout: 300_000 },
+  async (): Promise<void> => {
+    const totalsOf = (view: Awaited<ReturnType<typeof readReturn>>) =>
+      Object.fromEntries(view.totals.map((each) => [each.code, each.amount]));
+    const bought = (accountCode: string, taxCategory: string): Line => ({
+      accountCode,
+      taxCategory,
+      invoiceState: "qualified",
+    });
+    // 1. A company that opens its bakery after the year: it buys an oven,
+    //    trial flour, the rent of the shop, a phone line and a trip, and it
+    //    sells nothing. Before the fix, the return stopped and named an
+    //    accountant. By hand, with the ratio 0%:
+    //    - ⑰ A 216,000 × 6.24/108 = 12,480; B (3,300,000 + 660,000 + 66,000
+    //      + 33,000) = 4,059,000 × 7.8/110 = 287,820.
+    //    - ⑳ the phone and the trip, common: 99,000 × 7.8/110 = 7,020.
+    //    - ⑲ = ⑰ − ⑳: A 12,480, B 280,800; ㉑ = ⑲ + ⑳ × 0 = 293,280.
+    //    - ㉒ = ⑰ × 0 = 0, so 個別対応方式 credits more.
+    //    - The refund: 293,280, and the local tax 293,280 × 22/78 = 82,720;
+    //      376,000 in all.
+    const opening = await shop("standard");
+    await opening.post(
+      "2026-06-10",
+      "Oven",
+      "debit",
+      bought("machinery", "purchase_10"),
+      3_300_000,
+    );
+    await opening.post(
+      "2026-07-15",
+      "Trial flour",
+      "debit",
+      bought("purchases", "purchase_8_reduced"),
+      216_000,
+    );
+    await opening.post(
+      "2026-08-25",
+      "Shop rent",
+      "debit",
+      bought("rent", "purchase_10"),
+      660_000,
+    );
+    await opening.post(
+      "2026-09-30",
+      "Phone line",
+      "debit",
+      bought("communication", "purchase_10"),
+      66_000,
+    );
+    await opening.post(
+      "2026-10-05",
+      "Trip to the supplier",
+      "debit",
+      bought("travel", "purchase_10"),
+      33_000,
+    );
+    const empty = await readReturn(
+      opening.fixture,
+      opening.admin,
+      YEAR,
+      "consumption",
+    );
+    expect(empty).toMatchObject({ state: "ready", creditMethod: "individual" });
+    const emptyBoxes = returnBoxes(empty, "consumption_schedule_2_3");
+    expect(emptyBoxes).toMatchObject({
+      "⑦C": 0,
+      "⑰A": 12_480,
+      "⑰B": 287_820,
+      "⑲A": 12_480,
+      "⑲B": 280_800,
+      "⑳B": 7_020,
+      "㉑C": 293_280,
+      "㉖C": 293_280,
+    });
+    expect(emptyBoxes["⑱C"]).toBeUndefined();
+    expect(returnTexts(empty, "consumption_schedule_2_3")).toMatchObject({
+      "⑧C": "0%",
+      方式: "個別対応方式",
+    });
+    expect(totalsOf(empty)).toEqual({
+      consumption_national: -293_280,
+      consumption_local: -82_720,
+      consumption_total: -376_000,
+    });
+    // The return lists the purchases of each account with the use that it
+    // gave them, and keeps the method of the books against the 2割特例,
+    // whose tax of no sales is 0.
+    expect(
+      [...(empty.purchaseUses ?? [])].sort((left, right) =>
+        left.accountCode.localeCompare(right.accountCode),
+      ),
+    ).toEqual([
+      { accountCode: "communication", use: "common", paid: 66_000 },
+      { accountCode: "machinery", use: "taxable", paid: 3_300_000 },
+      { accountCode: "purchases", use: "taxable", paid: 216_000 },
+      { accountCode: "rent", use: "taxable", paid: 660_000 },
+      { accountCode: "travel", use: "common", paid: 33_000 },
+    ]);
+    expect(empty.ways?.[0]).toMatchObject({
+      code: "standard",
+      total: -376_000,
+      state: "chosen",
+    });
+    // 2. The phone line takes the orders of the shop: the person gives the
+    //    account the use of the taxable sales. By hand: ⑳ is the trip,
+    //    33,000 × 7.8/110 = 2,340; ⑲ B 287,820 − 2,340 = 285,480; ㉑
+    //    297,960; the local tax 297,960 × 22/78 = 84,040; 382,000 in all.
+    await saveFacts(opening.fixture, opening.admin, {
+      purchaseUseByAccount: [{ accountCode: "communication", use: "taxable" }],
+    });
+    const phone = await readReturn(
+      opening.fixture,
+      opening.admin,
+      YEAR,
+      "consumption",
+    );
+    expect(returnBoxes(phone, "consumption_schedule_2_3")).toMatchObject({
+      "⑲B": 285_480,
+      "⑳B": 2_340,
+      "㉑C": 297_960,
+    });
+    expect(totalsOf(phone)).toEqual({
+      consumption_national: -297_960,
+      consumption_local: -84_040,
+      consumption_total: -382_000,
+    });
+    // 3. A bakery that lets two flats above the shop: the rent of a home is
+    //    a non-taxable sale. In the year from April 2026 it sells 33,000,000
+    //    with tax (30,000,000) and lets the flats for 3,000,000, so the
+    //    ratio is 30,000,000 / 33,000,000, 90%. It buys flour for 1,080,000
+    //    and repairs the flats for 11,000,000; the person gives the repairs
+    //    the use of the non-taxable sales. By hand:
+    //    - ⑰ A 1,080,000 × 6.24/108 = 62,400; B 11,000,000 × 7.8/110 =
+    //      780,000.
+    //    - 個別対応方式: ⑲ 62,400, ⑳ 0, ㉑ 62,400.
+    //    - 一括比例配分方式: ㉒ A 62,400 × 30/33 = 56,727; B 780,000 × 30/33
+    //      = 709,090; 765,817, which credits more.
+    //    - ② 30,000,000 × 7.8% = 2,340,000; ⑨ 2,340,000 − 765,817 =
+    //      1,574,183 → 1,574,100; the local tax 1,574,100 × 22/78 →
+    //      443,900; 2,018,000.
+    const flats = await shop("standard");
+    const year2 = "2027-04";
+    const yearOfFlats = async (
+      year: string,
+      dates: readonly [string, string],
+    ) => {
+      await flats.post(
+        dates[0],
+        "Bread and café",
+        "credit",
+        { accountCode: "sales", taxCategory: "sales_10" },
+        33_000_000,
+      );
+      await flats.post(
+        dates[0],
+        "Rent of the flats",
+        "credit",
+        {
+          accountCode: "miscellaneous_income",
+          taxCategory: "sales_non_taxable",
+        },
+        3_000_000,
+      );
+      await flats.post(
+        dates[1],
+        "Flour",
+        "debit",
+        bought("purchases", "purchase_8_reduced"),
+        1_080_000,
+      );
+      return readReturn(flats.fixture, flats.admin, year, "consumption");
+    };
+    await yearOfFlats(YEAR, ["2026-05-31", "2026-06-15"]);
+    await flats.post(
+      "2026-07-20",
+      "Repairs of the flats",
+      "debit",
+      bought("repairs", "purchase_10"),
+      11_000_000,
+    );
+    await saveFacts(flats.fixture, flats.admin, {
+      purchaseUseByAccount: [{ accountCode: "repairs", use: "non_taxable" }],
+    });
+    const lumpSum = await readReturn(
+      flats.fixture,
+      flats.admin,
+      YEAR,
+      "consumption",
+    );
+    expect(lumpSum).toMatchObject({ state: "ready", creditMethod: "lump_sum" });
+    const lumpBoxes = returnBoxes(lumpSum, "consumption_schedule_2_3");
+    expect(lumpBoxes).toMatchObject({
+      "④C": 30_000_000,
+      "⑦C": 33_000_000,
+      "⑰C": 842_400,
+      "㉒A": 56_727,
+      "㉒B": 709_090,
+      "㉒C": 765_817,
+      "㉖C": 765_817,
+    });
+    expect(lumpBoxes["㉑C"]).toBeUndefined();
+    expect(returnTexts(lumpSum, "consumption_schedule_2_3")).toMatchObject({
+      "⑧C": "90%",
+      方式: "一括比例配分方式",
+    });
+    expect(totalsOf(lumpSum)).toEqual({
+      consumption_national: 1_574_100,
+      consumption_local: 443_900,
+      consumption_total: 2_018_000,
+    });
+    // 4. The next year has the same sales and only the flour. 個別対応方式
+    //    would credit 62,400, more than ㉒ 62,400 × 30/33 = 56,727; the law
+    //    keeps 一括比例配分方式, as the year starts less than two years after
+    //    1 April 2026. By hand: ⑨ 2,340,000 − 56,727 = 2,283,273 →
+    //    2,283,200; the local tax 2,283,200 × 22/78 → 643,900; 2,927,100.
+    const kept = await yearOfFlats(year2, ["2027-05-31", "2027-06-15"]);
+    expect(kept).toMatchObject({ state: "ready", creditMethod: "lump_sum" });
+    expect(returnBoxes(kept, "consumption_schedule_2_3")).toMatchObject({
+      "㉒C": 56_727,
+      "㉖C": 56_727,
+    });
+    const keptMethod = kept.forms
+      .find((form) => form.code === "consumption_schedule_2_3")
+      ?.boxes.find((each) => each.box === "方式");
+    expect(keptMethod?.formula).toContain(
+      "前の課税期間に選択した一括比例配分方式",
+    );
+    expect(keptMethod?.inputs).toEqual([
+      { label: "個別対応方式（㉑）", amount: 62_400 },
+      { label: "一括比例配分方式（㉒）", amount: 56_727 },
+    ]);
+    expect(totalsOf(kept)).toMatchObject({ consumption_total: 2_927_100 });
+    writeArtifact("plan-113/books-consumption-partial-credit.json", {
+      openingYear: {
+        ratio: "0%",
+        method: empty.creditMethod,
+        refund: totalsOf(empty).consumption_total,
+        afterPhoneUse: totalsOf(phone).consumption_total,
+      },
+      flats: {
+        ratio: "90%",
+        individual: 62_400,
+        lumpSum: lumpBoxes["㉒C"],
+        method: lumpSum.creditMethod,
+        total: totalsOf(lumpSum).consumption_total,
+      },
+      nextYear: {
+        method: kept.creditMethod,
+        lumpSum: 56_727,
+        total: totalsOf(kept).consumption_total,
+      },
     });
   },
 );

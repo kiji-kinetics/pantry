@@ -1071,17 +1071,11 @@ export const BOOKS_MESSAGES = defineMessages({
       noAssets:
         "The books hold no asset of this return on 1 January, so the shop hands in none. Tokyo can send a form all the same: then send it back with 該当資産なし (no asset).",
       outOfScope: {
-        rules_missing: () =>
-          "The rule table has no tax rules for this business year yet, so Pantry does not calculate this return. Use the month packs for an accountant.",
-        taxable_sales_ratio_under_limit: (limit) =>
-          `The taxable sales are under ${limit ?? "the limit"} of all sales (課税売上割合), and Pantry does not calculate that case. Use the month packs for an accountant.`,
-        taxable_sales_over_limit: (limit) =>
-          `The taxable sales of the year are over ${limit ?? "the limit"}, and Pantry does not calculate that case. Use the month packs for an accountant.`,
-        form_not_supported: () =>
-          "Pantry does not calculate this return for a business of this form or size. Use the month packs for an accountant.",
-      } satisfies Readonly<
-        Record<ReturnStop, (limit: string | null) => string>
-      >,
+        rules_missing:
+          "The rule table has no tax rules for this business year yet, so Pantry does not calculate this return yet.",
+        form_not_supported:
+          "Pantry does not calculate this return for a business of this form or size yet.",
+      } satisfies Readonly<Record<ReturnStop, string>>,
       toPay: "to pay (納付)",
       refund: "refund (還付)",
       dueDate: "Due date (申告期限)",
@@ -1204,6 +1198,19 @@ export const BOOKS_MESSAGES = defineMessages({
             yes: "Yes",
             no: "No",
           },
+        },
+        purchaseUses: {
+          title: "Use of the purchases (個別対応方式)",
+          detail: (ratio: string) =>
+            `The taxable sales are ${ratio} of all sales, so only a part of the input tax counts. A purchase for the taxable sales counts whole, also in a year with no sales. A purchase for both kinds of sales counts at the ratio. Change the use of an account if it is wrong for your shop.`,
+          uses: {
+            taxable: "For the taxable sales only (課税売上げにのみ要する)",
+            common: "For both kinds of sales (共通して要する)",
+            non_taxable:
+              "For the non-taxable sales only (非課税売上げにのみ要する)",
+          },
+          use: (account: string, paid: string) =>
+            `Use of ${account}, ${paid} with tax`,
         },
         businessClass: (rate: string) =>
           `Business class of the sales at ${rate} (事業区分)`,
@@ -2274,14 +2281,10 @@ export const BOOKS_MESSAGES = defineMessages({
       noAssets:
         "1月1日に申告の対象となる資産が帳簿にないため、申告は不要です。東京都から申告書が届いた場合は、「該当資産なし」と記入して返送してください。",
       outOfScope: {
-        rules_missing: () =>
-          "この事業年度の税法の規定がまだ登録されていないため、Pantry はこの申告書を計算しません。税理士には月次の会計パックを渡してください。",
-        taxable_sales_ratio_under_limit: (limit) =>
-          `課税売上割合が${limit ?? "基準"}未満です。この場合の申告書を Pantry は計算しません。税理士には月次の会計パックを渡してください。`,
-        taxable_sales_over_limit: (limit) =>
-          `当期の課税売上高が${limit ?? "基準"}を超えています。この場合の申告書を Pantry は計算しません。税理士には月次の会計パックを渡してください。`,
-        form_not_supported: () =>
-          "この事業形態または規模の申告書を Pantry は計算しません。税理士には月次の会計パックを渡してください。",
+        rules_missing:
+          "この事業年度の税法の規定がまだ登録されていないため、Pantry はこの申告書をまだ計算しません。",
+        form_not_supported:
+          "この事業形態または規模の申告書を、Pantry はまだ計算しません。",
       },
       toPay: "納付",
       refund: "還付",
@@ -2399,6 +2402,18 @@ export const BOOKS_MESSAGES = defineMessages({
             yes: "はい",
             no: "いいえ",
           },
+        },
+        purchaseUses: {
+          title: "課税仕入れの用途区分（個別対応方式）",
+          detail: (ratio: string) =>
+            `課税売上割合が${ratio}のため、仕入税額の一部だけが控除されます。課税売上げにのみ要する仕入れは、売上げのない年でも全額が控除されます。共通して要する仕入れは、課税売上割合の分だけ控除されます。用途が違う勘定科目は変更してください。`,
+          uses: {
+            taxable: "課税売上げにのみ要するもの",
+            common: "課税売上げと非課税売上げに共通して要するもの",
+            non_taxable: "非課税売上げにのみ要するもの",
+          },
+          use: (account: string, paid: string) =>
+            `${account}の用途（税込み ${paid}）`,
         },
         businessClass: (rate: string) => `${rate}の売上の事業区分`,
         reducedRate: "軽減税率",

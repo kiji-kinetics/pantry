@@ -60,16 +60,38 @@ const BOOKS_RETURN_KINDS = [
 
 /**
  * Why a return has no forms: the shop needs none (`not_needed`), or its
- * case is outside what Pantry calculates (`out_of_scope`) and the shop uses
- * the pack for an accountant.
+ * case is outside what Pantry calculates yet (`out_of_scope`).
  */
 const BOOKS_RETURN_REASONS = [
   "exempt",
   "rules_missing",
-  "taxable_sales_ratio_under_limit",
-  "taxable_sales_over_limit",
   "form_not_supported",
 ] as const;
+
+/**
+ * The use of a purchase in a period whose input tax counts only in part
+ * (消費税法 第30条第2項, 消費税法基本通達 11-2-10 to 11-2-18): for the
+ * taxable sales only, for both kinds of sales, or for the non-taxable sales
+ * only.
+ */
+export const BOOKS_PURCHASE_USES = [
+  "taxable",
+  "common",
+  "non_taxable",
+] as const;
+export type BooksPurchaseUse = (typeof BOOKS_PURCHASE_USES)[number];
+
+/**
+ * The purchases of one account in a period whose input tax counts only in
+ * part, with the use that the return gives them: `paid` is the purchases
+ * with tax less their returns, at both rates.
+ */
+const booksPurchaseUseRowSchema = StrictObject({
+  accountCode: ledgerCodeSchema,
+  use: literalUnion(BOOKS_PURCHASE_USES),
+  paid: Type.Integer(),
+});
+export type BooksPurchaseUseRow = Static<typeof booksPurchaseUseRowSchema>;
 
 /**
  * One way of calculation that the law opens to the shop for a return, with
@@ -113,6 +135,18 @@ const booksReturnViewSchema = StrictObject({
   ),
   dueDate: Type.Union([ledgerDateSchema, Type.Null()]),
   ways: Type.Optional(Type.Array(booksReturnWaySchema, { maxItems: 4 })),
+  /**
+   * How the input tax counts when only a part of it counts: 個別対応方式
+   * (`individual`) or 一括比例配分方式 (`lump_sum`). Absent when the whole
+   * input tax counts, or when the return is of another method.
+   */
+  creditMethod: Type.Optional(
+    literalUnion(["individual", "lump_sum"] as const),
+  ),
+  /** The use of the purchases of each account, when the return splits the input tax. */
+  purchaseUses: Type.Optional(
+    Type.Array(booksPurchaseUseRowSchema, { maxItems: 200 }),
+  ),
 });
 export type BooksReturnView = Static<typeof booksReturnViewSchema>;
 export const parseBooksReturnView = recordParser(
@@ -174,6 +208,19 @@ const booksYearFactsSchema = StrictObject({
       }),
       { maxItems: 20 },
     ),
+    /**
+     * The use of the purchases of one account, in place of the use that
+     * Pantry gives that account: it counts only when the input tax of the
+     * period counts in part (the taxable sales are under 95% of all sales,
+     * or over ¥500,000,000 a year).
+     */
+    purchaseUseByAccount: Type.Array(
+      StrictObject({
+        accountCode: ledgerCodeSchema,
+        use: literalUnion(BOOKS_PURCHASE_USES),
+      }),
+      { maxItems: 200 },
+    ),
   }),
   corporate: StrictObject({
     /**
@@ -233,6 +280,7 @@ export const BOOKS_YEAR_FACTS_DEFAULT: BooksYearFacts = {
     simplifiedClassReduced: 3,
     simplifiedClassStandard: 4,
     simplifiedClassBySubAccount: [],
+    purchaseUseByAccount: [],
   },
   corporate: {
     interimCorporate: 0,

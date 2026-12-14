@@ -155,6 +155,7 @@
     "scripts/brand/": "scripts",
     "scripts/plan-99/": "scripts",
     "scripts/plan-110/": "areas/books",
+    "scripts/plan-113/": "areas/books",
     "scripts/repo-files/": "scripts",
     "scripts/cloudflare/": "scripts",
     "scripts/frontend-foundation/": "foundation/ui",

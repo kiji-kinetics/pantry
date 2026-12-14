@@ -1,6 +1,7 @@
 import React from "react";
 import {
   rulesOn as consumptionRulesOn,
+  defaultPurchaseUse,
   smallIssuerRuleOn,
   type SmallIssuerRule,
 } from "@kiji-kinetics/area-books-contract/ui/consumption-tax";
@@ -16,12 +17,15 @@ import {
   JP_COMPANY_TAX_FORMS,
   JP_SOLE_PROPRIETOR_TAX_FORMS,
 } from "@kiji-kinetics/area-books-contract/ui/tax-forms-jp";
-import type {
-  BooksReturnBox,
-  BooksReturnForm,
-  BooksReturnView,
-  BooksReturnWay,
-  BooksYearFacts,
+import {
+  BOOKS_PURCHASE_USES,
+  type BooksPurchaseUse,
+  type BooksPurchaseUseRow,
+  type BooksReturnBox,
+  type BooksReturnForm,
+  type BooksReturnView,
+  type BooksReturnWay,
+  type BooksYearFacts,
 } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 import {
   ledgerBusinessYear,
@@ -42,6 +46,7 @@ import { PageSkeleton } from "@kiji-kinetics/ui/page-components";
 
 import { BOOKS_MESSAGES } from "./books-messages";
 import {
+  accountLabel,
   dateWords,
   failureText,
   money,
@@ -89,8 +94,12 @@ type ReturnsChange =
 /** The facts that a person types as amounts or classes, by their section. */
 type ConsumptionFact = Exclude<
   keyof BooksYearFacts["consumption"],
-  "simplifiedClassBySubAccount" | "baseSales" | "smallIssuer"
+  | "simplifiedClassBySubAccount"
+  | "purchaseUseByAccount"
+  | "baseSales"
+  | "smallIssuer"
 >;
+type PurchaseUseFacts = BooksYearFacts["consumption"]["purchaseUseByAccount"];
 /** The facts of the base period and of the special rule of a small invoice issuer. */
 type SmallIssuerFacts = Pick<
   BooksYearFacts["consumption"],
@@ -320,6 +329,19 @@ export function ReturnsSheet(
             stored={facts.facts.consumption}
             save={(consumption) => saveFacts({ consumption })}
           />
+          {shown?.purchaseUses === undefined ? null : (
+            <PurchaseUsesForm
+              key={`${year}:purchase-uses`}
+              {...shared}
+              view={view}
+              ratio={salesRatio(shown)}
+              rows={shown.purchaseUses}
+              stored={facts.facts.consumption.purchaseUseByAccount}
+              save={(purchaseUseByAccount) =>
+                saveFacts({ consumption: { purchaseUseByAccount } })
+              }
+            />
+          )}
         </>
       );
     }
@@ -363,14 +385,6 @@ export function ReturnsSheet(
           period={{
             firstDay: periodStart,
             lastDay: ledgerLastDay(business.lastMonth),
-          }}
-          limits={{
-            taxable_sales_ratio_under_limit:
-              rules === undefined ? null : `${rules.fullCreditRatio}%`,
-            taxable_sales_over_limit:
-              rules === undefined
-                ? null
-                : money(view, rules.fullCreditSalesLimit),
           }}
         />
       ) : returnRead.read.kind === "failed" ? (
@@ -458,8 +472,6 @@ function ReturnBody(
     ruleDate: string;
     /** The tax period: a form of the tax office is for some periods only. */
     period: BooksPaperPeriod;
-    /** The limit of the rule table that a stop names, in words. */
-    limits: Readonly<Partial<Record<StopReason, string | null>>>;
   }>,
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).returns;
@@ -516,9 +528,7 @@ function ReturnBody(
         : shown.reason;
     return (
       <>
-        <p className="books-return-stop">
-          {text.outOfScope[reason](props.limits[reason] ?? null)}
-        </p>
+        <p className="books-return-stop">{text.outOfScope[reason]}</p>
         {shown.ways === undefined ? null : (
           <WaysList view={view} ways={shown.ways} />
         )}
@@ -1024,6 +1034,116 @@ function SmallIssuerForm(
         </p>
       )}
       <SaveActions {...props} ready={!disabled && sales.ok && changed} />
+    </form>
+  );
+}
+
+/** The ratio of the taxable sales (課税売上割合) as 付表2-3 prints it. */
+function salesRatio(view: BooksReturnView): string {
+  return (
+    view.forms
+      .find((form) => form.code === "consumption_schedule_2_3")
+      ?.boxes.find((each) => each.box === "⑧C")?.text ?? ""
+  );
+}
+
+/**
+ * The use of the purchases of each account, in a year whose input tax
+ * counts only in part: one dropdown for each account with purchases, with
+ * the use that the return gives it. Save keeps a use only where it differs
+ * from the use that Pantry gives the account, and the uses of the accounts
+ * that are not in the list.
+ */
+function PurchaseUsesForm(
+  props: Readonly<{
+    view: SetUpBooks;
+    ratio: string;
+    rows: readonly BooksPurchaseUseRow[];
+    stored: PurchaseUseFacts;
+    live: boolean;
+    busy: boolean;
+    saving: boolean;
+    error: string | null;
+    notice: string | null;
+    edited: () => void;
+    save: (uses: PurchaseUseFacts) => Promise<boolean>;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).returns.facts.purchaseUses;
+  const [typed, setTyped] = React.useState<
+    Readonly<Record<string, BooksPurchaseUse>>
+  >({});
+  const { view, rows } = props;
+  const disabled = props.busy || !props.live;
+  const useOf = (row: BooksPurchaseUseRow) => typed[row.accountCode] ?? row.use;
+  const changed = rows.some((row) => useOf(row) !== row.use);
+  const items = BOOKS_PURCHASE_USES.map((value) => ({
+    value,
+    label: text.uses[value],
+  }));
+  const defaultOf = (accountCode: string) =>
+    defaultPurchaseUse(
+      accountCode,
+      view.accounts.find((each) => each.code === accountCode)?.kind ??
+        "expense",
+    );
+  return (
+    <form
+      className="books-asset-form"
+      aria-label={text.title}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (disabled || !changed) return;
+        const listed = new Set(rows.map((row) => row.accountCode));
+        const uses: PurchaseUseFacts = [
+          ...props.stored.filter((each) => !listed.has(each.accountCode)),
+          ...rows
+            .map((row) => ({ accountCode: row.accountCode, use: useOf(row) }))
+            .filter((each) => each.use !== defaultOf(each.accountCode)),
+        ];
+        void props.save(uses).then((saved) => {
+          if (saved) setTyped({});
+        });
+      }}
+    >
+      <h3 className="books-close-title">{text.title}</h3>
+      <p className="books-muted">{text.detail(props.ratio)}</p>
+      <div className="books-fields books-fact-fields">
+        {rows.map((row) => {
+          const account = accountLabel(view, row.accountCode);
+          const label = text.use(account, money(view, row.paid));
+          return (
+            <div
+              key={row.accountCode}
+              className="books-labelled books-fact-class"
+            >
+              <span className="books-field-label">{label}</span>
+              <Select.Root
+                items={items}
+                value={useOf(row)}
+                disabled={disabled}
+                onValueChange={(next) => {
+                  const picked = BOOKS_PURCHASE_USES.find(
+                    (each) => each === next,
+                  );
+                  if (picked === undefined) return;
+                  props.edited();
+                  setTyped((current) => ({
+                    ...current,
+                    [row.accountCode]: picked,
+                  }));
+                }}
+              >
+                <Select.Trigger aria-label={label}>
+                  <Select.Value />
+                </Select.Trigger>
+                <Select.ItemsPopup items={items} />
+              </Select.Root>
+            </div>
+          );
+        })}
+      </div>
+      <SaveActions {...props} ready={!disabled && changed} />
     </form>
   );
 }

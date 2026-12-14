@@ -16,11 +16,24 @@
 //
 // The tax of the sales is calculated from the totals with tax (割戻し計算).
 // The sum of the tax of each invoice (積上げ計算, 消費税法 第45条第5項) is
-// not built. A shop whose taxable sales are under 95% of its sales, or over
-// ¥500,000,000 a year, is outside the scope: the general method then needs a
-// split of the purchases that the books do not hold.
+// not built.
+//
+// When the taxable sales are under 95% of all sales, or over ¥500,000,000 a
+// year, only a part of the input tax counts (消費税法 第30条第2項). A period
+// with no sales at all is such a period: its ratio is 0% (the questions and
+// answers of the tax agency, 消費税 17/16, read on 14 December 2026), and a
+// purchase for the taxable sales counts whole even when no sale came in that
+// period (消費税法基本通達 11-2-10). Each purchase then has a use (11-2-18):
+// for the taxable sales only, for both kinds of sales, or for the
+// non-taxable sales only. The use of a purchase is the use of its account
+// (`defaultPurchaseUse`, or the facts of the year). Pantry calculates both
+// methods of 付表2-3, 個別対応方式 (㉑) and 一括比例配分方式 (㉒), and
+// takes the larger credit; 一括比例配分方式 binds the shop for two years
+// (第30条第5項), so a tie keeps 個別対応方式. The adjustments of a fixed
+// asset in a later year (㉓ to ㉕, 第33条 to 第35条) are not built.
 import {
   ledgerLastDay,
+  type LedgerAccount,
   type LedgerBooksForm,
 } from "@kiji-kinetics/ledger-contracts";
 
@@ -33,6 +46,8 @@ import {
   type BooksReturnBox,
   type BooksReturnForm,
   type BooksReturnView,
+  type BooksPurchaseUse,
+  type BooksPurchaseUseRow,
   type BooksReturnWay,
   type BooksYearFacts,
 } from "./tax-return.ts";
@@ -40,10 +55,8 @@ import {
 /** A sum with tax and the returns that take away from it. */
 type SalesTotals = Readonly<{ sales: number; returns: number }>;
 
-/** The totals of one rate in a tax period, each with tax. */
-export type ConsumptionRateTotals = Readonly<{
-  sales: number;
-  salesReturns: number;
+/** Purchases at one rate in a tax period, each with tax. */
+export type ConsumptionPurchasePart = Readonly<{
   /** Purchases with the whole credit: a qualified invoice, or the small-amount rule. */
   purchases: number;
   purchaseReturns: number;
@@ -53,10 +66,63 @@ export type ConsumptionRateTotals = Readonly<{
     purchases: number;
     returns: number;
   }>[];
-  badDebts: number;
-  /** Bad debts of an earlier period that came back in this one; none when absent. */
-  badDebtRecoveries?: number;
 }>;
+
+/** The totals of one rate in a tax period, each with tax. */
+export type ConsumptionRateTotals = ConsumptionPurchasePart &
+  Readonly<{
+    sales: number;
+    salesReturns: number;
+    badDebts: number;
+    /** Bad debts of an earlier period that came back in this one; none when absent. */
+    badDebtRecoveries?: number;
+    /**
+     * The parts of the purchases above for both kinds of sales and for the
+     * non-taxable sales only; the rest is for the taxable sales only. None
+     * when absent.
+     */
+    common?: ConsumptionPurchasePart;
+    nonTaxable?: ConsumptionPurchasePart;
+  }>;
+
+const NO_PURCHASES: ConsumptionPurchasePart = {
+  purchases: 0,
+  purchaseReturns: 0,
+  transitional: [],
+};
+
+/**
+ * The accounts of the `jp` chart whose purchases are for the taxable sales
+ * only (消費税法基本通達 11-2-10): the goods and materials that the shop
+ * makes and sells, their packing, advertising and fees, the consumables,
+ * repairs, power and rent of the shop.
+ */
+const TAXABLE_USE_ACCOUNTS: ReadonlySet<string> = new Set([
+  "purchases",
+  "packing",
+  "advertising",
+  "fees",
+  "supplies",
+  "repairs",
+  "utilities",
+  "rent",
+]);
+
+/**
+ * The use that Pantry gives the purchases of an account: an account above,
+ * and each asset that the shop makes or sells with (an oven, the fit-out),
+ * is for the taxable sales only; the other costs of running the business
+ * are for both kinds of sales. A person changes the use of an account in
+ * the facts of the year.
+ */
+export function defaultPurchaseUse(
+  accountCode: string,
+  kind: LedgerAccount["kind"],
+): BooksPurchaseUse {
+  return kind === "asset" || TAXABLE_USE_ACCOUNTS.has(accountCode)
+    ? "taxable"
+    : "common";
+}
 
 /** The answer of the facts of the year to the question of the special rule. */
 type SmallIssuerAnswer = BooksYearFacts["consumption"]["smallIssuer"];
@@ -87,6 +153,14 @@ export type ConsumptionInputs = Readonly<{
   /** The facts of the year about the special rule and the base period; not answered when absent. */
   smallIssuer?: SmallIssuerAnswer;
   baseSales?: number | null;
+  /** The purchases of each account and their use, which the return shows when it splits the input tax. */
+  purchaseUses?: readonly BooksPurchaseUseRow[];
+  /**
+   * The law keeps 一括比例配分方式 in this period: an earlier period of the
+   * books that started less than two years before it took that method
+   * (消費税法 第30条第5項). False when absent.
+   */
+  lumpSumLocked?: boolean;
 }>;
 
 type Column = "A" | "B";
@@ -708,41 +782,24 @@ function ready(
   };
 }
 
-function generalReturn(
-  inputs: ConsumptionInputs,
+/**
+ * ⑩, ⑫ and ⑰ of a part of the purchases: the input tax of the purchases
+ * with the whole credit, the part that the transition rule credits, and
+ * their sum.
+ */
+function purchaseTax(
+  part: (rate: Rate) => ConsumptionPurchasePart,
   rules: Rules,
-): BooksReturnView {
-  const sales = salesRows(inputs, rules);
-  const { of } = sales;
-  const taxableSales = sales.netSales.C + inputs.exportSales;
-  const allSales = taxableSales + inputs.nonTaxableSales;
-  // The ratio and the yearly sales decide whether the whole input tax counts.
-  if (allSales <= 0 || taxableSales * 100 < rules.fullCreditRatio * allSales)
-    return stopped(inputs, "out_of_scope", "taxable_sales_ratio_under_limit");
-  if (
-    Math.floor((taxableSales * 12) / inputs.months) > rules.fullCreditSalesLimit
-  )
-    return stopped(inputs, "out_of_scope", "taxable_sales_over_limit");
-  const paid = row(
-    (rate) => of(rate).purchases - of(rate).purchaseReturns,
-    rules.rates,
-  );
+) {
   const inputTax = row(
     (rate) =>
-      taxIn(of(rate).purchases, rate) - taxIn(of(rate).purchaseReturns, rate),
-    rules.rates,
-  );
-  const transitionPaid = row(
-    (rate) =>
-      of(rate).transitional.reduce(
-        (sum, each) => sum + each.purchases - each.returns,
-        0,
-      ),
+      taxIn(part(rate).purchases, rate) -
+      taxIn(part(rate).purchaseReturns, rate),
     rules.rates,
   );
   const transitionTax = row(
     (rate) =>
-      of(rate).transitional.reduce(
+      part(rate).transitional.reduce(
         (sum, each) =>
           sum +
           Math.floor(
@@ -754,15 +811,86 @@ function generalReturn(
       ),
     rules.rates,
   );
-  /** ⑰ and ⑱: the input tax of the year, after the returns of purchases. */
-  const inputTotal = columns(
-    (column) => inputTax[column] + transitionTax[column],
+  return {
+    inputTax,
+    transitionTax,
+    total: columns((column) => inputTax[column] + transitionTax[column]),
+  };
+}
+
+/** How the input tax of a period counts: whole (⑱), or by one of the two methods of a part. */
+type CreditMethod = "whole" | "individual" | "lump_sum";
+
+function generalReturn(
+  inputs: ConsumptionInputs,
+  rules: Rules,
+): BooksReturnView {
+  const sales = salesRows(inputs, rules);
+  const { of } = sales;
+  const taxableSales = sales.netSales.C + inputs.exportSales;
+  const allSales = taxableSales + inputs.nonTaxableSales;
+  const paid = row(
+    (rate) => of(rate).purchases - of(rate).purchaseReturns,
+    rules.rates,
   );
+  const { inputTax, transitionTax, total: inputTotal } = purchaseTax(of, rules);
+  const transitionPaid = row(
+    (rate) =>
+      of(rate).transitional.reduce(
+        (sum, each) => sum + each.purchases - each.returns,
+        0,
+      ),
+    rules.rates,
+  );
+  // The whole input tax (⑰) counts when the taxable sales are 95% or more
+  // of all sales and ¥500,000,000 a year or less (第30条第1項). A period
+  // with no sales has the ratio 0% (17/16).
+  const whole =
+    allSales > 0 &&
+    taxableSales * 100 >= rules.fullCreditRatio * allSales &&
+    Math.floor((taxableSales * 12) / inputs.months) <=
+      rules.fullCreditSalesLimit;
+  // ⑲ and ⑳: the parts of ⑰ for the taxable sales only and for both kinds
+  // of sales. The rest of ⑰ is for the non-taxable sales only.
+  const commonTax = purchaseTax(
+    (rate) => of(rate).common ?? NO_PURCHASES,
+    rules,
+  ).total;
+  const nonTaxableTax = purchaseTax(
+    (rate) => of(rate).nonTaxable ?? NO_PURCHASES,
+    rules,
+  ).total;
+  const taxableTax = columns(
+    (column) => inputTotal[column] - commonTax[column] - nonTaxableTax[column],
+  );
+  /** An amount × ④/⑦, the yen fraction dropped toward zero. */
+  const share = (amount: number) =>
+    allSales <= 0
+      ? 0
+      : Math.sign(amount) *
+        Math.floor((Math.abs(amount) * taxableSales) / allSales);
+  /** ㉑: 個別対応方式. ㉒: 一括比例配分方式. */
+  const individual = columns(
+    (column) => taxableTax[column] + share(commonTax[column]),
+  );
+  const lumpSum = columns((column) => share(inputTotal[column]));
+  const locked = !whole && inputs.lumpSumLocked === true;
+  const method: CreditMethod = whole
+    ? "whole"
+    : locked || lumpSum.C > individual.C
+      ? "lump_sum"
+      : "individual";
+  const counted =
+    method === "whole"
+      ? inputTotal
+      : method === "individual"
+        ? individual
+        : lumpSum;
   // The returns of purchases can take the input tax of a rate below zero
   // (消費税法 第32条第2項): that rate credits nothing (㉖), and the part below
   // zero is added to the tax (㉗, the guide of 付表2-3 ■14).
-  const credit = columns((column) => Math.max(0, inputTotal[column]));
-  const excess = columns((column) => Math.max(0, -inputTotal[column]));
+  const credit = columns((column) => Math.max(0, counted[column]));
+  const excess = columns((column) => Math.max(0, -counted[column]));
   // 付表1-3 ③: ㉗ and the tax of the bad debts that came back (㉘).
   const adjustment = columns(
     (column) => excess[column] + sales.recoveryTax[column],
@@ -806,7 +934,9 @@ function generalReturn(
       ...result.boxes,
     ],
   };
-  const ratioPercent = Math.floor((taxableSales * 100) / allSales);
+  const ratioPercent =
+    allSales <= 0 ? 0 : Math.floor((taxableSales * 100) / allSales);
+  const countedBox = { whole: "⑱", individual: "㉑", lump_sum: "㉒" }[method];
   const scheduleTwo: BooksReturnForm = {
     code: "consumption_schedule_2_3",
     numberJa: "付表2-3",
@@ -891,20 +1021,24 @@ function generalReturn(
         inputTotal,
         "⑩＋⑫＋⑭＋⑮±⑯",
       ),
-      ...rowBoxes(
-        "⑱",
-        "課税売上高が５億円以下、かつ、課税売上割合が95％以上の場合",
+      ...creditBoxes(method, locked, {
         inputTotal,
-        "⑰",
-        () => [],
-        "consumption.credit.full_credit_sales_limit",
+        taxableTax,
+        commonTax,
+        individual,
+        lumpSum,
+      }),
+      ...rowBoxes(
+        "㉖",
+        "差引・控除対象仕入税額",
+        credit,
+        `${countedBox}（プラスの時）`,
       ),
-      ...rowBoxes("㉖", "差引・控除対象仕入税額", credit, "⑱（プラスの時）"),
       ...rowBoxes(
         "㉗",
         "差引・控除過大調整税額",
         excess,
-        "⑱（マイナスの時、符号を除く）",
+        `${countedBox}（マイナスの時、符号を除く）`,
       ),
       ...recoveryBoxes("㉘", sales),
     ],
@@ -928,7 +1062,89 @@ function generalReturn(
     ],
     notes: baseSalesBox(inputs, "standard"),
   });
-  return ready(inputs, sheets, [scheduleOne, scheduleTwo]);
+  const view = ready(inputs, sheets, [scheduleOne, scheduleTwo]);
+  return method === "whole"
+    ? view
+    : {
+        ...view,
+        creditMethod: method,
+        purchaseUses: [...(inputs.purchaseUses ?? [])],
+      };
+}
+
+/**
+ * The boxes of 付表2-3 that give the input tax that counts: ⑱ when it
+ * counts whole; else ⑲ to ㉑ of 個別対応方式 or ㉒ of 一括比例配分方式, as
+ * the guide fills the one method of the return, and a box that names the
+ * method with the credit of each. `locked`: the law keeps 一括比例配分方式.
+ */
+function creditBoxes(
+  method: CreditMethod,
+  locked: boolean,
+  rows: Readonly<{
+    inputTotal: Row;
+    taxableTax: Row;
+    commonTax: Row;
+    individual: Row;
+    lumpSum: Row;
+  }>,
+): BooksReturnBox[] {
+  if (method === "whole")
+    return rowBoxes(
+      "⑱",
+      "課税売上高が５億円以下、かつ、課税売上割合が95％以上の場合",
+      rows.inputTotal,
+      "⑰",
+      () => [],
+      "consumption.credit.full_credit_sales_limit",
+    );
+  const named = box(
+    "方式",
+    "仕入控除税額の計算方式",
+    null,
+    locked
+      ? "前の課税期間に選択した一括比例配分方式（２年間継続適用、消費税法第30条第５項）"
+      : "控除税額の多い方式（一括比例配分方式は２年間継続適用、消費税法第30条第５項）",
+    [
+      { label: "個別対応方式（㉑）", amount: rows.individual.C },
+      { label: "一括比例配分方式（㉒）", amount: rows.lumpSum.C },
+    ],
+    {
+      text: method === "individual" ? "個別対応方式" : "一括比例配分方式",
+      ruleKey: "consumption.credit.full_credit_ratio_percent",
+    },
+  );
+  if (method === "lump_sum")
+    return [
+      named,
+      ...rowBoxes(
+        "㉒",
+        "一括比例配分方式により控除する課税仕入れ等の税額",
+        rows.lumpSum,
+        "⑰×④／⑦",
+      ),
+    ];
+  return [
+    named,
+    ...rowBoxes(
+      "⑲",
+      "⑰のうち、課税売上げにのみ要するもの",
+      rows.taxableTax,
+      "課税売上げにのみ要する課税仕入れ等の税額",
+    ),
+    ...rowBoxes(
+      "⑳",
+      "⑰のうち、課税売上げと非課税売上げに共通して要するもの",
+      rows.commonTax,
+      "共通して要する課税仕入れ等の税額",
+    ),
+    ...rowBoxes(
+      "㉑",
+      "個別対応方式により控除する課税仕入れ等の税額",
+      rows.individual,
+      "⑲＋（⑳×④／⑦）",
+    ),
+  ];
 }
 
 function simplifiedReturn(
