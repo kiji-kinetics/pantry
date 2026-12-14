@@ -892,7 +892,7 @@ async function cardCycle(
       accountCode: input.accountCode,
     });
     if (!entries.ok) return entries;
-    for (const entry of entries.value) {
+    for (const entry of entries.value.entries) {
       const paid = entry.lines.some(
         (line) => line.side === "credit" && input.payers.has(line.accountCode),
       );

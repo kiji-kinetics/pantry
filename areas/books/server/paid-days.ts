@@ -155,7 +155,7 @@ export async function clearMonthPayouts(
       sourceKind,
     });
     if (!listed.ok) return listed;
-    entries.push(...listed.value);
+    entries.push(...listed.value.entries);
   }
   return clearPaidDays(books, entries);
 }

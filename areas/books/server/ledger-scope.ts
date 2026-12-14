@@ -310,20 +310,10 @@ export async function sourceIdsOfMonth(
 ): Promise<Set<string> | Extract<BooksResult<never>, { ok: false }>> {
   const entries = await allEntries(ledger, booksId, query);
   if (!entries.ok) return entries;
-  return new Set(entries.value.map((entry) => entry.source.id));
+  return new Set(entries.value.entries.map((entry) => entry.source.id));
 }
 
 type MonthSourceQuery = Readonly<{ month: string; sourceKind: string }>;
-
-/** Each entry of a query, page by page. */
-export async function allEntries(
-  ledger: LedgerClient,
-  booksId: string,
-  query: Omit<LedgerEntryQuery, "cursor">,
-): Promise<BooksResult<LedgerEntry[]>> {
-  const listed = await allEntries(ledger, booksId, query);
-  return listed.ok ? { ok: true, value: listed.value.entries } : listed;
-}
 
 /**
  * Each entry of a query, page after page to the last page, or to

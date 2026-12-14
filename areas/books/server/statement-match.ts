@@ -206,7 +206,7 @@ async function bookLines(
       accountCode: account.accountCode,
     });
     if (!entries.ok) return entries;
-    for (const entry of entries.value) {
+    for (const entry of entries.value.entries) {
       if (ledgerEntryStatus(entry) !== "live") continue;
       if (entry.bookDate < window.from || entry.bookDate > window.to) continue;
       const amount = accountAmount(entry, account, single);
@@ -533,7 +533,7 @@ async function postLine(
       sourceId: source.id,
     });
     if (!earlier.ok) return earlier;
-    const reversed = earlier.value.find(
+    const reversed = earlier.value.entries.find(
       (each) => ledgerEntryStatus(each) === "reversed",
     );
     if (reversed !== undefined)
