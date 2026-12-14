@@ -26,10 +26,10 @@ grants no hardware authority, and its coefficients are uncalibrated.
 
 ### Robot transfers
 
-- Six arms loaded from `assets/bakery-robots/robots.json` (`Robot` in
+- Five arms loaded from `assets/bakery-robots/robots.json` (`Robot` in
   `crates/bakery-native/src/robot.rs`, `ROBOT_IDS` in
   `packages/bakery-model/src/bakery-robots.ts`): `fairino-fr10`, `fairino-fr5`,
-  `ufactory-xarm6`, `fanuc-crx10ial`, `universal-robots-ur5e` and `dobot-cr10`.
+  `fanuc-crx10ial`, `universal-robots-ur5e` and `dobot-cr10`.
   `prepare` selects `fairino-fr10` when a request names no arm.
 - Three tasks (`BakeryTask` in `artifact.rs`) move one 600 × 400 mm cold tray with a
   hypothetical parallel-jaw clamp:
@@ -112,7 +112,7 @@ values come from a vendor simulation file, so they are not a rating.
   removed after release. Host protocol v7 (`define`) parameterizes persistent cells
   with `ingredients`, `clampForceN`, `rackXMm`/`rackYMm` (on rack and combined
   oven-rack cells), `ovenShelf` (`1..=5` on MBCO-5E; `1..=4` on MBCO-4ME, where shelf
-  4 physically collides with the oven roof), `robot` (all 6 arms on `pan-staging` and
+  4 physically collides with the oven roof), `robot` (all 5 arms on `pan-staging` and
   `pour-over`), `timestep` (`0.001` or `0.002`), and externalized `EspressoRecipeParams`
   / `PourOverRecipeParams`. An idle cell offers a settled hold (`cold-cell-rest.1`)
   after it rests for one second (500 steps at 2 ms). The hold is qualified against four
@@ -177,7 +177,7 @@ values come from a vendor simulation file, so they are not a rating.
   refused.
 - `compose.rs` builds the model from the curated packs of
   `crates/bakery-native/component-packs.json` with the `mjSpec` API (`mj.rs`
-  holds each unsafe call). The manifest has 14 packs: the six robots, three
+  holds each unsafe call). The manifest has 13 packs: the five robots, three
   grippers, the steel table and rack, the Maruzen MBCO-5E, its tray, the
   pour-over station, and the list of the baked scenes, so each baked model hash
   stays the same. The manifest is compiled into the engine, and its SHA-256
@@ -260,7 +260,7 @@ values come from a vendor simulation file, so they are not a rating.
 - The server compiles the scenario and names a cell configuration for each cell
   by its model hash (`curatedCellConfigurations` in
   `areas/kitchen/server/bakery/schedule-target.ts`): one of the four fixed robot
-  cells with one of the six robots. A schedule with no robot cell is refused
+  cells with one of the five robots. A schedule with no robot cell is refused
   (`physics_no_native_cell`), and so is a cell of another model
   (`physics_cell_unknown`). A preset takes its model hash from
   `workcellModelHash`, so the hash follows each release of the model assets.

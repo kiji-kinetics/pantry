@@ -170,7 +170,7 @@ export type PhysicsLayout =
   | Readonly<{ kind: "rack-translation"; xMm: number; yMm: number }>;
 
 export const PHYSICS_ASSETS_SHA256 =
-  "19a2313f2f01f8467fd5b3054651acb93d156624cdccbe83cafea4c5a4900cfd";
+  "64fef8330aa63569a89e4ff164d99673196ac06bcf1cf20e1e89d81ba4b95426";
 
 export function parsePhysicsLayout(value: unknown): PhysicsLayout {
   const raw = object(value);

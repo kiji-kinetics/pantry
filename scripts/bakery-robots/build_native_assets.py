@@ -128,11 +128,7 @@ def export_pour_over(
     signature = mujoco.mjtState.mjSTATE_INTEGRATION
     state = np.empty(mujoco.mj_stateSize(model, signature))
     mujoco.mj_getState(model, data, state, signature)
-    base = data.body(
-        robot_spec.slug + "__base_link"
-        if robot_spec.slug != "ufactory-xarm6"
-        else "ufactory-xarm6__link_base"
-    )
+    base = data.body(f"{robot_spec.slug}__base_link")
     setup_path = destination / "pour-over-station.json"
     write_json(
         setup_path,
@@ -373,11 +369,7 @@ def build() -> None:
                 signature = mujoco.mjtState.mjSTATE_INTEGRATION
                 state = np.empty(mujoco.mj_stateSize(model, signature))
                 mujoco.mj_getState(model, data, state, signature)
-                base = data.body(
-                    robot_spec.slug + "__base_link"
-                    if robot_spec.slug != "ufactory-xarm6"
-                    else "ufactory-xarm6__link_base"
-                )
+                base = data.body(f"{robot_spec.slug}__base_link")
                 setup_path = destination / f"{stem}.json"
                 write_json(
                     setup_path,

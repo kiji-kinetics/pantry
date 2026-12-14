@@ -119,6 +119,82 @@
     }
   },
   "folders": {
+    "apps/portal/public/bakery-physics/bundles/605c6ba70ef3d25abd5c3298365b0baff297ce8718cd23e5b97607545a7c433f/": {
+      "files": {
+        "LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358
+        },
+        "THIRD_PARTY_NOTICES": {
+          "sha256": "40279fe9ca235d7448aafc47deb0f3d6b7ac423176847356686eff3b02d9404e",
+          "bytes": 232233
+        },
+        "bakery-native.js": {
+          "sha256": "1a1d72dc999626d2be2da9e8651b8fd66c7595b6f486fd3d0bd69e559d05cdb4",
+          "bytes": 65863
+        },
+        "bakery_native.wasm": {
+          "sha256": "b9c824e1e453df4a4f2f8c20697102aa2a4a0a93671e4876680cc94c8d1e7a34",
+          "bytes": 7660058
+        },
+        "bundle.json": {
+          "sha256": "ce744611ae84c06d6b03ae25ce1772b1def79568c68b8fb93fce9179286a6363",
+          "bytes": 2701
+        },
+        "models-aicoh-ms-30.pack": {
+          "sha256": "a288e7bdd6a7a66e5d06996a0054b59b1550fc8e558e7882be76944e2baa4486",
+          "bytes": 4901622
+        },
+        "models-core.pack": {
+          "sha256": "ad338248a80a2ebabc2837063ba60abc0903487d62379f4d8b1fe5f64eb9c88f",
+          "bytes": 1207527
+        },
+        "models-dobot-cr10.pack": {
+          "sha256": "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
+          "bytes": 3979004
+        },
+        "models-fairino-fr10.pack": {
+          "sha256": "3536429e5cd474a9088a30ae947f2fa1a3dec0344fafc366dbb1b1d1efdb4d89",
+          "bytes": 5728670
+        },
+        "models-fairino-fr5.pack": {
+          "sha256": "68ac39cc4cdf5817154333bb5db8ffd6c8eda2bf2866b5a9de495f7bc7f8248c",
+          "bytes": 4052171
+        },
+        "models-fanuc-crx10ial.pack": {
+          "sha256": "3ad8e26ac8f8daf848765d0220bdc4140965f41b4d23caf751288e88726098a5",
+          "bytes": 1808930
+        },
+        "models-gantry-workcell.pack": {
+          "sha256": "7731d40afd3f0d1977af4582561305f01720f829843a28752d9282485db1ef54",
+          "bytes": 67848
+        },
+        "models-hobart-hl200.pack": {
+          "sha256": "150349381de20e78fc56e379cc2ecc8f6ccaf4a3cf6bda388c5a977c2a752436",
+          "bytes": 3248600
+        },
+        "models-two-arm-workcell.pack": {
+          "sha256": "60b5e159bbb5aaa94e8bc4299b72ddd36abacacb982c77ba2500af6afec4681c",
+          "bytes": 93036
+        },
+        "models-universal-robots-ur5e.pack": {
+          "sha256": "1fe57f57dececca83b4c1149f57d6569db00953e3a0078f694cac1f38fdf4d14",
+          "bytes": 2088682
+        },
+        "models-winterhalter-uc-l.pack": {
+          "sha256": "8d8c226efa4877349d864606367d1ac573d2e60c461cb7b5529ca9f67995a51f",
+          "bytes": 205158
+        },
+        "models.json": {
+          "sha256": "053362acc150130f2399dbdcc574e4de27f40875328cb42263af8d8f9690e088",
+          "bytes": 29224
+        },
+        "package.json": {
+          "sha256": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
+          "bytes": 18
+        }
+      }
+    },
     "apps/portal/public/bakery-physics/bundles/6ba2a320464fad3730818540216d292d5dd211053815b4b3100e5e15234e9703/": {
       "files": {
         "LICENSE": {
@@ -199,86 +275,6 @@
         }
       }
     },
-    "apps/portal/public/bakery-physics/bundles/f1b5430e6be7d98c09ded553a50a5d09efebe1695120ff39eeb2a99f22504188/": {
-      "files": {
-        "LICENSE": {
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-          "bytes": 11358
-        },
-        "THIRD_PARTY_NOTICES": {
-          "sha256": "bfba9f39509a35989d07bd073b3e56585e3f16a37fb15cc7007da993943f6724",
-          "bytes": 233779
-        },
-        "bakery-native.js": {
-          "sha256": "1a1d72dc999626d2be2da9e8651b8fd66c7595b6f486fd3d0bd69e559d05cdb4",
-          "bytes": 65863
-        },
-        "bakery_native.wasm": {
-          "sha256": "0fadfca1f22ef8466b2b1f7bf278466f53a9b4284ef3d27b217d9b62ee53b430",
-          "bytes": 7644572
-        },
-        "bundle.json": {
-          "sha256": "de1a29710214308df2e16c989cf0d128f4bff0e4c0a1ec11e9913cf5c9cbdd0b",
-          "bytes": 2893
-        },
-        "models-aicoh-ms-30.pack": {
-          "sha256": "a288e7bdd6a7a66e5d06996a0054b59b1550fc8e558e7882be76944e2baa4486",
-          "bytes": 4901622
-        },
-        "models-core.pack": {
-          "sha256": "155dab44c7b9419eda31732e0ab4c45729a2773f79ee3c6e11678d263c4ba153",
-          "bytes": 1227085
-        },
-        "models-dobot-cr10.pack": {
-          "sha256": "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
-          "bytes": 3979004
-        },
-        "models-fairino-fr10.pack": {
-          "sha256": "3536429e5cd474a9088a30ae947f2fa1a3dec0344fafc366dbb1b1d1efdb4d89",
-          "bytes": 5728670
-        },
-        "models-fairino-fr5.pack": {
-          "sha256": "68ac39cc4cdf5817154333bb5db8ffd6c8eda2bf2866b5a9de495f7bc7f8248c",
-          "bytes": 4052171
-        },
-        "models-fanuc-crx10ial.pack": {
-          "sha256": "3ad8e26ac8f8daf848765d0220bdc4140965f41b4d23caf751288e88726098a5",
-          "bytes": 1808930
-        },
-        "models-gantry-workcell.pack": {
-          "sha256": "aaadd11b6b3525f929f86be67579f07fc0a9ca3945d9d3a68d49bab698cbf421",
-          "bytes": 48674
-        },
-        "models-hobart-hl200.pack": {
-          "sha256": "150349381de20e78fc56e379cc2ecc8f6ccaf4a3cf6bda388c5a977c2a752436",
-          "bytes": 3248600
-        },
-        "models-two-arm-workcell.pack": {
-          "sha256": "60b5e159bbb5aaa94e8bc4299b72ddd36abacacb982c77ba2500af6afec4681c",
-          "bytes": 93036
-        },
-        "models-ufactory-xarm6.pack": {
-          "sha256": "eb488ecace876c6885e2cf51d7919f0b6f78f49e98d6d7e1ea87b8021af5398b",
-          "bytes": 1901149
-        },
-        "models-universal-robots-ur5e.pack": {
-          "sha256": "1fe57f57dececca83b4c1149f57d6569db00953e3a0078f694cac1f38fdf4d14",
-          "bytes": 2088682
-        },
-        "models-winterhalter-uc-l.pack": {
-          "sha256": "8d8c226efa4877349d864606367d1ac573d2e60c461cb7b5529ca9f67995a51f",
-          "bytes": 205158
-        },
-        "models.json": {
-          "sha256": "e81b73f379f154e8f6252ddc6f34d35f9b600d25fe8c6f3edf04378075410093",
-          "bytes": 33300
-        },
-        "package.json": {
-          "sha256": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
-          "bytes": 18
-        }
-      }
-    },
     "apps/portal/public/bakery-physics/executions/74ef3efd973797456e9d1cea2bf6d8fb126e08eab2a7d4c4fac6f0d651052295/": {
       "files": {
         "execution.json": {
@@ -291,15 +287,15 @@
         }
       }
     },
-    "apps/portal/public/bakery-physics/executions/acab7b4bbd85ad8e47cf26314b8284f6083714298cb4e7372cc118e58d690ee6/": {
+    "apps/portal/public/bakery-physics/executions/a98eff7cd172205f056c4e919028a231783c0d623b8ff8a6b590a2fea4403317/": {
       "files": {
         "execution.json": {
-          "sha256": "11774be3e88bcfabe7c66655f9b990a2d723efb41fb84cbf311448226944b2a1",
-          "bytes": 3479
+          "sha256": "e07c2b750a32baa7ebe9f8eaa89f8001df5fdae279308db282f200f1447c0cc9",
+          "bytes": 3300
         },
         "production-engine.mjs": {
-          "sha256": "1a2a29863fe5cb1c37e0286311130a2476f59fa86e0b36c6ca9a5f67625d3eaa",
-          "bytes": 872594
+          "sha256": "07a841691e2a344f564e4bb0c09d209071619e0693b206c2a144a6652e89c235",
+          "bytes": 872554
         }
       }
     },
@@ -2638,8 +2634,8 @@
           "bytes": 228286
         },
         "fr10-workcell/native/assets.json": {
-          "sha256": "19a2313f2f01f8467fd5b3054651acb93d156624cdccbe83cafea4c5a4900cfd",
-          "bytes": 52725
+          "sha256": "64fef8330aa63569a89e4ff164d99673196ac06bcf1cf20e1e89d81ba4b95426",
+          "bytes": 46096
         },
         "fr10-workcell/native/dobot-cr10/combined-blocked-rack-nominal.json": {
           "sha256": "4e4a7e286b4f32a23ba4ed6f42e9b6e64a7f7484422a9334a33c762563f61561",
@@ -3289,142 +3285,6 @@
           "sha256": "35fb189c6c55daabcbce57e36534b5e261d2f91840c40adf04cab19ed96928fd",
           "bytes": 19979
         },
-        "fr10-workcell/native/ufactory-xarm6/combined-blocked-rack-nominal.json": {
-          "sha256": "957bd53489df8e169672decd1ada078a53971c5738717b6ad07d70e85b4f4dfa",
-          "bytes": 40312
-        },
-        "fr10-workcell/native/ufactory-xarm6/combined-blocked-rack-nominal.xml": {
-          "sha256": "e404508103ab0d96dcd49745d15b0832472917bec3fba86727166a2d10a8e7a2",
-          "bytes": 42159
-        },
-        "fr10-workcell/native/ufactory-xarm6/combined-blocked.json": {
-          "sha256": "581da27bf2e032732ab1dd7a0daa1c5e7d22e18072b01f503e54df7f70b9a53b",
-          "bytes": 40344
-        },
-        "fr10-workcell/native/ufactory-xarm6/combined-blocked.xml": {
-          "sha256": "9ad2df926878b2e455fb21ab37d86b27aa6e94c0ede816aae035b37b7cb22d11",
-          "bytes": 42196
-        },
-        "fr10-workcell/native/ufactory-xarm6/combined-closed-door.json": {
-          "sha256": "af7b211f8bae9fff8e1fe63c9ae7bd2a2301273a0b9baa2c39877fe81c0b37de",
-          "bytes": 39814
-        },
-        "fr10-workcell/native/ufactory-xarm6/combined-closed-door.xml": {
-          "sha256": "c765aa16e755c56e898ebbe80e3148d07ea68473e17c3eb15dc134568ad4dc4d",
-          "bytes": 41894
-        },
-        "fr10-workcell/native/ufactory-xarm6/combined-nominal.json": {
-          "sha256": "b9ec21c364e937a4d130ab0585a76efa44a867b05c3afcc25d01b0dd2ce9f4a4",
-          "bytes": 39894
-        },
-        "fr10-workcell/native/ufactory-xarm6/combined-nominal.xml": {
-          "sha256": "b11279745934ac43d8689b7acf89cf0b37be891d72db23b9aca57acae7da1cea",
-          "bytes": 41946
-        },
-        "fr10-workcell/native/ufactory-xarm6/combined-unreachable-rack-nominal.json": {
-          "sha256": "03d3a63baef2551e12cff30a4838bc1f094d35278e328bcbf82a5d738dac9c5e",
-          "bytes": 39892
-        },
-        "fr10-workcell/native/ufactory-xarm6/combined-unreachable-rack-nominal.xml": {
-          "sha256": "232ee13e31a0aa68fbb22135db4c91736127e2a8200e910860835ff6235786ee",
-          "bytes": 41943
-        },
-        "fr10-workcell/native/ufactory-xarm6/combined-unreachable.json": {
-          "sha256": "c54600333b4bcb786471d9ebe874aa15906bb5b13be67c64aa9aa4af38f1f2c1",
-          "bytes": 40136
-        },
-        "fr10-workcell/native/ufactory-xarm6/combined-unreachable.xml": {
-          "sha256": "b302eaa329a60ef567926c467660d4be343eb268242a6e4c811201f55e31d29d",
-          "bytes": 41975
-        },
-        "fr10-workcell/native/ufactory-xarm6/pan-staging-blocked.json": {
-          "sha256": "b108a19431f2dc5c7074b1ec530a2b17a7b16d9d78173dbfea26bad209e4e2ce",
-          "bytes": 27772
-        },
-        "fr10-workcell/native/ufactory-xarm6/pan-staging-blocked.xml": {
-          "sha256": "84ebb78e17331e4d6f701243340e142dfa770df465c20e133f3dcfa223e70731",
-          "bytes": 28881
-        },
-        "fr10-workcell/native/ufactory-xarm6/pan-staging-nominal.json": {
-          "sha256": "1bbf6b5e218cb5edf7d55475b03468a21501fe718ebaf9d8a0fca9e6392a177a",
-          "bytes": 27370
-        },
-        "fr10-workcell/native/ufactory-xarm6/pan-staging-nominal.xml": {
-          "sha256": "364d7c5b1935ec1b21e051242d0f95080b8417ba4a3cbcf37198d92e5a2e64bd",
-          "bytes": 28669
-        },
-        "fr10-workcell/native/ufactory-xarm6/pan-staging-unreachable.json": {
-          "sha256": "274eb62ccd2bd486be3dec061553044e647c04de0b0ecdb3d9828829fa09a8da",
-          "bytes": 27366
-        },
-        "fr10-workcell/native/ufactory-xarm6/pan-staging-unreachable.xml": {
-          "sha256": "c3471759babd5aa09fc7a5b4f993c45c748674643fba242f8bb3a529e10b4b31",
-          "bytes": 28666
-        },
-        "fr10-workcell/native/ufactory-xarm6/pour-over-station.json": {
-          "sha256": "2a3281c2ffb0afec2c4b4aec2cb7d90e5a88b702582f3312554b3fd8d9c10c44",
-          "bytes": 18584
-        },
-        "fr10-workcell/native/ufactory-xarm6/pour-over-station.xml": {
-          "sha256": "3cf768df75f86f7331bd9360988c247a705a064c7086d1c1a314b64a252273e8",
-          "bytes": 23820
-        },
-        "fr10-workcell/native/ufactory-xarm6/table-to-oven-blocked.json": {
-          "sha256": "c882a2883d4beab6fcee4d8f869a2a3bee3f79b5793d4148fa49389a2f623031",
-          "bytes": 38420
-        },
-        "fr10-workcell/native/ufactory-xarm6/table-to-oven-blocked.xml": {
-          "sha256": "6aef64f67f248efa098dc52c6a4ea256795f27d047ca806b480307bb166211cd",
-          "bytes": 41166
-        },
-        "fr10-workcell/native/ufactory-xarm6/table-to-oven-closed-door.json": {
-          "sha256": "b559fa2cdaef83a1433debad6f51effb1ebd8438b6c0ecbefeee2106b5a0d37f",
-          "bytes": 37846
-        },
-        "fr10-workcell/native/ufactory-xarm6/table-to-oven-closed-door.xml": {
-          "sha256": "139b214c60b0174d9c1da515ab9e4ce33f483400aa521e3b9dfc445af9313bba",
-          "bytes": 40864
-        },
-        "fr10-workcell/native/ufactory-xarm6/table-to-oven-nominal.json": {
-          "sha256": "819c067d2f87ffbb531eedc00b6c36f0ca1ec95723a7d1a5de80c3a80cf2809d",
-          "bytes": 37941
-        },
-        "fr10-workcell/native/ufactory-xarm6/table-to-oven-nominal.xml": {
-          "sha256": "7393daba43b0c43890b8e890e6bfc86de310cf6c0f58c4b4307d546522374d7a",
-          "bytes": 40916
-        },
-        "fr10-workcell/native/ufactory-xarm6/table-to-oven-unreachable.json": {
-          "sha256": "50aab3bbf171fe97e5b9b8d3d9229b3b522714417cec7f3b77b5b1f269dbbf5e",
-          "bytes": 38057
-        },
-        "fr10-workcell/native/ufactory-xarm6/table-to-oven-unreachable.xml": {
-          "sha256": "eecb00920a231bb7bb491c6a691d132885cee317327026707c1dec05eb29abfe",
-          "bytes": 40945
-        },
-        "fr10-workcell/native/ufactory-xarm6/table-to-rack-blocked.json": {
-          "sha256": "4726366ff646a3f4d89fa1cc3ffe1ced1564fd447de0e24fbc40beee67ff6754",
-          "bytes": 14267
-        },
-        "fr10-workcell/native/ufactory-xarm6/table-to-rack-blocked.xml": {
-          "sha256": "0fb9b9d1ca1698b13e5298028e9a7094cef4c76207786f12871c0102002a8c14",
-          "bytes": 19995
-        },
-        "fr10-workcell/native/ufactory-xarm6/table-to-rack-nominal.json": {
-          "sha256": "1417a64d1f2b68ec6d449615c33e603c68807c5889b6317666b5eb565b57f274",
-          "bytes": 13865
-        },
-        "fr10-workcell/native/ufactory-xarm6/table-to-rack-nominal.xml": {
-          "sha256": "d0c327b6b1459c3c9d34cf0e012ea3b2aa22ef31b90b50d97de701bae34a8258",
-          "bytes": 19783
-        },
-        "fr10-workcell/native/ufactory-xarm6/table-to-rack-unreachable.json": {
-          "sha256": "3c9202ff1e29f7e2e7c1d188f5a631a3bc4318df0d72ebde6e14099c541bcfe7",
-          "bytes": 13861
-        },
-        "fr10-workcell/native/ufactory-xarm6/table-to-rack-unreachable.xml": {
-          "sha256": "6f55bfc4dca4cb34bac4258853c69b152b6bde39550afb26adbb461d747ffd8c",
-          "bytes": 19780
-        },
         "fr10-workcell/native/universal-robots-ur5e/combined-blocked-rack-nominal.json": {
           "sha256": "d2c3a31d6ac69d26eb63a5d9b2ccb5ee22f3cd050113dbdac043830dcdf7b9b9",
           "bytes": 43831
@@ -3614,19 +3474,19 @@
           "bytes": 227697
         },
         "fr10-workcell/recordings/nominal.json": {
-          "sha256": "241e6aa446243d4da30dfa5f6477e11e3d803fd71bff880cb7dfd58010edd7cd",
+          "sha256": "465fa7353110b5852a9643316c05bbd7318a69be7d3f21febb4590ca0682fded",
           "bytes": 537459
         },
         "fr10-workcell/recordings/oven-cycle.json": {
-          "sha256": "861395ba213c2c8d2617b60ea4261826ec0f8a6baf688027dc96e857e1a166d2",
+          "sha256": "ffcedccb628268af4bd6418c22cda9fe3d2086f80ad5c8226d5ea161e5ee30ed",
           "bytes": 1454776
         },
         "fr10-workcell/recordings/oven-loading.json": {
-          "sha256": "e384b6ae477dcb0da030d3fc4d2be4d76ef21ddd87754d8b2c4a4231446a5823",
-          "bytes": 715653
+          "sha256": "f293cf4c21fe24f5ec4fbfa1e4edf3ab86f95d482148ee0110f9168ef24ddf87",
+          "bytes": 714895
         },
         "fr10-workcell/recordings/oven-rack-cycle.json": {
-          "sha256": "47e49830f2f114f33dbb80647cc40914279083bbaccaf4f5938fdaddb381e5e4",
+          "sha256": "eecc1b808de8959deb6b63a7221366c56e1b15d42c4c077fcfd9cbe6874ee197",
           "bytes": 2011263
         },
         "fr10-workcell/source.png": {
@@ -11214,8 +11074,8 @@
     "assets/bakery-robots/": {
       "files": {
         "README.md": {
-          "sha256": "e5a00b5ceed2c7166b2571620bba93e906db117137605ab16d0e1b1e0104ca85",
-          "bytes": 15536
+          "sha256": "bbfdaa9133dc45462c897cd2ab2f639a63c96769f0fcd7cf12aa7e854e6289c6",
+          "bytes": 15357
         },
         "dobot-cr10/README.md": {
           "sha256": "53c49b962c29da8bed093ffea822ef9fa8f5088b9bebea394e61062a687edd05",
@@ -11530,44 +11390,12 @@
           "bytes": 2043891
         },
         "reference-poses.json": {
-          "sha256": "6c35d2145e71e8e712854fbaa7bf9af7a8b30d3757a7a7fa5f7395a227bdbebc",
-          "bytes": 55011
+          "sha256": "e5c62891c1720e3016ef439a30165e007250d0278ff26306fc92b184bdd7fc76",
+          "bytes": 40886
         },
         "robots.json": {
-          "sha256": "c7eecdb35265558d344b81fe3be8e8d0ea140eb71a5c3d15ef57b0698b854b35",
-          "bytes": 2350
-        },
-        "ufactory-xarm6/fidelity.json": {
-          "sha256": "1709ce1e49545d8480a9662221f4298c185692edfb53679281d6163911e06fe3",
-          "bytes": 3036
-        },
-        "ufactory-xarm6/joints.json": {
-          "sha256": "9dc149b119dc767e5636d04d51661a8aa4dc29fe5e2eff2b4354e4a6c82ba00b",
-          "bytes": 2835
-        },
-        "ufactory-xarm6/preview.png": {
-          "sha256": "be53b6696872315e4b692fa42da6264c47ee1eb78ea29119329f6043c3b18fdd",
-          "bytes": 1019490
-        },
-        "ufactory-xarm6/robot.blend": {
-          "sha256": "7b8317ab25e5acb695ac706f2b0f6d795d2b2fb0fcc94f1f1259f5c54eb141db",
-          "bytes": 2648609
-        },
-        "ufactory-xarm6/robot.glb": {
-          "sha256": "1877636e6db7fd854c934d4cc4093497caeb7f647806aea50754435102b297f4",
-          "bytes": 951544
-        },
-        "ufactory-xarm6/robot.urdf": {
-          "sha256": "17ebad5667f2e86d428981e701773a6748295a46bd4cd58570e789481a1eb979",
-          "bytes": 7234
-        },
-        "ufactory-xarm6/robot.xml": {
-          "sha256": "4dc7b60008b724e27bda5a1d4eace0e91d286b53b70694abb5086fa00166fa36",
-          "bytes": 9576
-        },
-        "ufactory-xarm6/scene.xml": {
-          "sha256": "869cd7a5b4b70c10959f94dba6ff7f0192370ca429a6edb41547558c77898278",
-          "bytes": 1456
+          "sha256": "746bcdfd159c7074671de1c09bdfebb7bb579fda9f90cdc9ae7a33669a70a5f0",
+          "bytes": 1984
         },
         "universal-robots-ur5e/README.md": {
           "sha256": "cdf3cfa3f35b6c63c6697d175cc9c224a36e96dd6295f1f70bdb60d6ea96f6b8",
@@ -11762,8 +11590,8 @@
           "bytes": 434904
         },
         "vendor/SHA256SUMS": {
-          "sha256": "d8a8518656d008b9806a22bbc75d6ef060256650413a05ca11d89d1f7887b3f7",
-          "bytes": 5068
+          "sha256": "b5f7c6675f0e57f3937e57ed23379733ea8ac8ebd565f38953720207ad74499d",
+          "bytes": 2023
         },
         "vendor/dobot-cr10/README.md": {
           "sha256": "64f7eabc4f8eb4b21690fac9de04f4e405714c7ae4cbb05d110ee13fa079ef33",
@@ -11984,118 +11812,6 @@
         "vendor/fanuc-crx10ial/fanuc_crx_description/urdf/crx10ia_l_urdf_macro.xacro": {
           "sha256": "1eea135361eb740f3664832b37feae6735db37b00230dfc679555f9d0ad12a9c",
           "bytes": 12716
-        },
-        "vendor/ufactory/LICENSE": {
-          "sha256": "685e81e0cd30124e24e834ea2bf39bfead4efc9907d021bc9d1ae0f2dcea1431",
-          "bytes": 1538
-        },
-        "vendor/ufactory/config/xarm6_default_kinematics.yaml": {
-          "sha256": "9e02c7ec66a06574d27cddebacfb294b8259b4e8b43cfc05d3bf38e8f358eac1",
-          "bytes": 505
-        },
-        "vendor/ufactory/config/xarm6_type6_HT_BR2.yaml": {
-          "sha256": "ee278042008ad01e0fbc95a3ce0c270c898fe73bb46793c8a54daf34234c0f5c",
-          "bytes": 1214
-        },
-        "vendor/ufactory/meshes/xarm6_1305/collision/link1.obj": {
-          "sha256": "bdd6abd74d96b5ca182cef4f20be980ffefe51f70e770b191957b29ea6841cb3",
-          "bytes": 129612
-        },
-        "vendor/ufactory/meshes/xarm6_1305/collision/link2.obj": {
-          "sha256": "6a9764923949f78d82a9fb33f4145b79b213c48005014e1c6d6b099cabc9054d",
-          "bytes": 156650
-        },
-        "vendor/ufactory/meshes/xarm6_1305/collision/link3.obj": {
-          "sha256": "c6d01e8c13442be6d4fae5d5ddb27bf1061c2647b4d91e4b724849bc5c13e2de",
-          "bytes": 124851
-        },
-        "vendor/ufactory/meshes/xarm6_1305/collision/link4.obj": {
-          "sha256": "2fc5584f1cc02bc07d901ef613313530db511d27d139ce5f6eb5d69afbc2aef4",
-          "bytes": 96003
-        },
-        "vendor/ufactory/meshes/xarm6_1305/collision/link5.obj": {
-          "sha256": "0b2d36bdcc477efd0dc50796f7ec40ccec10de17b7c08b059c6d99b134922977",
-          "bytes": 136360
-        },
-        "vendor/ufactory/meshes/xarm6_1305/collision/link6.obj": {
-          "sha256": "6af85f65f81897ac003c2dda095d2242f8d84d61f5b37cff2e725996b9a56615",
-          "bytes": 66328
-        },
-        "vendor/ufactory/meshes/xarm6_1305/collision/link_base.obj": {
-          "sha256": "1013423c625ff4a5c1cc61204e86811c1cab0663ad232eebf1418eaa805dcacb",
-          "bytes": 65333
-        },
-        "vendor/ufactory/meshes/xarm6_1305/visual/link1.dae": {
-          "sha256": "82709bfa8073dda4a3a225d813dee4ff2d51b17cbda3eaf8a34dea05e88da0be",
-          "bytes": 375849
-        },
-        "vendor/ufactory/meshes/xarm6_1305/visual/link1.stl": {
-          "sha256": "25fdfe132e46c5f5cf8ea8bfdeb52b5f7bfd4765179a6299fd9e2276ea3152b9",
-          "bytes": 290784
-        },
-        "vendor/ufactory/meshes/xarm6_1305/visual/link2.dae": {
-          "sha256": "f5959873a89c3116c390009e69eefb3994834c5d113d7c39e0a4ce5925449562",
-          "bytes": 372875
-        },
-        "vendor/ufactory/meshes/xarm6_1305/visual/link2.stl": {
-          "sha256": "d9fdfbb44a966f9c48479b8d015c98af396ad643c0a65d87219342c59d322d82",
-          "bytes": 291584
-        },
-        "vendor/ufactory/meshes/xarm6_1305/visual/link3.dae": {
-          "sha256": "8d54b4157ad284318cb0e975753048e7a86159c7d4eaabe4e14cea4eb4d08084",
-          "bytes": 423972
-        },
-        "vendor/ufactory/meshes/xarm6_1305/visual/link3.stl": {
-          "sha256": "48336e399ce49b8575da43c8053f7e0a07ec6774a11f57276aa1c0e327143a81",
-          "bytes": 340884
-        },
-        "vendor/ufactory/meshes/xarm6_1305/visual/link4.dae": {
-          "sha256": "c9564533f0903591c3667e6bd7fd406094cf5fef83bfeb49eac9f1d76a174fe6",
-          "bytes": 274332
-        },
-        "vendor/ufactory/meshes/xarm6_1305/visual/link4.stl": {
-          "sha256": "29d52195102bc5a01f29d97d2f0c8a32883a8050a2a29447ee9f70d7bad67943",
-          "bytes": 243084
-        },
-        "vendor/ufactory/meshes/xarm6_1305/visual/link5.dae": {
-          "sha256": "25e1f63c7deaaef7310f7ba025fac191745c252428c76d61f7f0ab73c8851776",
-          "bytes": 755114
-        },
-        "vendor/ufactory/meshes/xarm6_1305/visual/link5.stl": {
-          "sha256": "25272c881b50cf1d69d1a675fc2801a3e83e51186e3c999599ca482e50c0d771",
-          "bytes": 563584
-        },
-        "vendor/ufactory/meshes/xarm6_1305/visual/link6.dae": {
-          "sha256": "86346a59a1887a01c643c90074e13994b45dbee474d26fbf3b978a84eb9db69a",
-          "bytes": 1148859
-        },
-        "vendor/ufactory/meshes/xarm6_1305/visual/link6.stl": {
-          "sha256": "7604bde7881dc09ce16db57007bfc03e3885abe9d12da18e63b91cb1569d6d4f",
-          "bytes": 202384
-        },
-        "vendor/ufactory/meshes/xarm6_1305/visual/link_base.dae": {
-          "sha256": "904a7994007d05880b3ad64152b3ce3ecff7692a5bb5be32237d7a25a5d1f9de",
-          "bytes": 184946
-        },
-        "vendor/ufactory/meshes/xarm6_1305/visual/link_base.stl": {
-          "sha256": "479e88e779dcb811721d70ce0463c20cc22d8db196fa6c61af2e3f0d06c2dc28",
-          "bytes": 150084
-        },
-        "vendor/ufactory/urdf/_xarm6_macro.srdf.xacro": {
-          "sha256": "909c9cd166e36156e543090c957646484375a3378b29d3eb03077f15824d100c",
-          "bytes": 15918
-        },
-        "vendor/ufactory/urdf/common.link.xacro": {
-          "sha256": "bcdb75c2d56195d93e4637b790f9804782eacf5cb5d37a77ce31bf8bba9bc55d",
-          "bytes": 12197
-        },
-        "vendor/ufactory/urdf/common.material.xacro": {
-          "sha256": "2e0438da253454964e01b2008c8a6e59ddb3a4d19d271a6cb6d211929a6fbbc6",
-          "bytes": 522
-        },
-        "vendor/ufactory/urdf/xarm6.urdf.xacro": {
-          "sha256": "910b5193100796ad71dad15261f9a24942e3ab7f6b1e19088faca47a529fd7a9",
-          "bytes": 10663
         },
         "vendor/universal-robots-ur5e/CHANGELOG.rst": {
           "sha256": "6b036a09809a3d10c7fad5e72b6e6663febe37b20d810f87154b04f0de0d4807",
@@ -12664,6 +12380,10 @@
         "fellow-opus-2/specifications/sources.json": {
           "sha256": "d774fe8d45b7da302560f5f3aeadbb4343ff5135f740f7c7b26ed190208ab439",
           "bytes": 4691
+        },
+        "hario-tca-3/README.md": {
+          "sha256": "3895ebeb33f1c94acc9aafc4f8b7cfbc9dc9a5b67b8bc7e6bb7434e5e19c141f",
+          "bytes": 5159
         },
         "hitachi-r-hws47xl/README.md": {
           "sha256": "92e41ccb333fc76d7c8f590a21b679d1cb6a172be0978537590d87f6a93b9ec5",
@@ -13450,8 +13170,8 @@
           "bytes": 7785
         },
         "robot-selection-and-comparison.md": {
-          "sha256": "b78303f228709d55a0a380f420abb5134ac2b1b33583a06f8230bbad0f41453a",
-          "bytes": 15089
+          "sha256": "dc1990e24686b2fdf001cdbdf6d75f2baeca0ee89a7f70e7ce07eac0358bf247",
+          "bytes": 15141
         },
         "sensors-and-robots.md": {
           "sha256": "0bf5af78166149b46a7e9ad04630924341f225e813e2b6119fb472dfbc979c50",

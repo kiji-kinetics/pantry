@@ -309,7 +309,11 @@ async function runBackend(name, host) {
       shelf,
     );
     if (shelf === 4) {
-      assert.equal(res.opened, false, "MBCO-4ME shelf 4 must refuse on roof collision");
+      assert.equal(
+        res.opened,
+        false,
+        "MBCO-4ME shelf 4 must refuse on roof collision",
+      );
       assert.match(res.message, /Collision/u);
     } else {
       assert.equal(res.opened, true, `MBCO-4ME shelf ${shelf} must open`);
@@ -356,11 +360,7 @@ async function runBackend(name, host) {
       timestep: 0.001,
     },
   });
-  assert.equal(
-    customRobotDef.kind,
-    "defined",
-    JSON.stringify(customRobotDef),
-  );
+  assert.equal(customRobotDef.kind, "defined", JSON.stringify(customRobotDef));
   const parsedCustom = parsePersistentCell(customRobotDef.definition);
   assert.notEqual(parsedCustom, null, "Parametric combined cell must parse");
   assert.equal(parsedCustom.timestep, 0.001);
@@ -389,19 +389,22 @@ async function runBackend(name, host) {
     ingredients: customRobotDef.definition.ingredients,
   };
 
-  // 4. Multi-robot pan-staging and pour-over definitions across all 5 non-FR10 robots.
+  // 4. Multi-robot pan-staging and pour-over definitions across all 4 non-FR10 robots.
   for (const robot of [
     "dobot-cr10",
     "universal-robots-ur5e",
     "fanuc-crx10ial",
     "fairino-fr5",
-    "ufactory-xarm6",
   ]) {
     const ps = await host.send({
       op: "define",
       definition: { fixture: "pan-staging", cell: `ps-${robot}`, robot },
     });
-    assert.equal(ps.kind, "defined", `pan-staging ${robot}: ${JSON.stringify(ps)}`);
+    assert.equal(
+      ps.kind,
+      "defined",
+      `pan-staging ${robot}: ${JSON.stringify(ps)}`,
+    );
     assert.notEqual(parsePersistentCell(ps.definition), null);
     const po = await host.send({
       op: "define",
@@ -415,7 +418,11 @@ async function runBackend(name, host) {
         grinder: "wpm-zd-17od",
       },
     });
-    assert.equal(po.kind, "defined", `pour-over ${robot}: ${JSON.stringify(po)}`);
+    assert.equal(
+      po.kind,
+      "defined",
+      `pour-over ${robot}: ${JSON.stringify(po)}`,
+    );
     assert.notEqual(parsePersistentCell(po.definition), null);
     result.multiRobotDefinitions.push(robot);
   }
@@ -478,7 +485,11 @@ async function runBackend(name, host) {
     }
   }
   assert.equal(espOutcome.kind, "completed");
-  assert.equal(espSteps, 10_000, "5 s place + 10 s brew + 5 s remove = 10_000 steps");
+  assert.equal(
+    espSteps,
+    10_000,
+    "5 s place + 10 s brew + 5 s remove = 10_000 steps",
+  );
   const espObs = await host.send({
     op: "espresso",
     command: { op: "observe", cell: "esp-right" },
@@ -493,7 +504,10 @@ async function runBackend(name, host) {
     op: "espresso",
     command: { op: "dispose", cell: "esp-right" },
   });
-  result.customEspresso = { steps: espSteps, servedG: Number(servedG.toFixed(4)) };
+  result.customEspresso = {
+    steps: espSteps,
+    servedG: Number(servedG.toFixed(4)),
+  };
 
   // Out-of-bounds espresso recipe refusal (shotDurationS * flowRateGS > 120 g).
   const badEsp = await host.send({
@@ -505,7 +519,11 @@ async function runBackend(name, host) {
       recipe: { shotDurationS: 40, flowRateGS: 4 },
     },
   });
-  assert.equal(badEsp.kind, "failed", "Over-capacity espresso shot must be refused");
+  assert.equal(
+    badEsp.kind,
+    "failed",
+    "Over-capacity espresso shot must be refused",
+  );
   result.refusals.espressoOverCapacity = badEsp.message;
 
   // 6. Custom 2-pour pour-over on universal-robots-ur5e + wpm-zd-17od.
@@ -605,7 +623,11 @@ async function runBackend(name, host) {
       recipe: { pours: [{ startS: 0, targetG: 300, laps: 2 }] },
     },
   });
-  assert.equal(badPo.kind, "failed", "Pour target > kettle water must be refused");
+  assert.equal(
+    badPo.kind,
+    "failed",
+    "Pour target > kettle water must be refused",
+  );
   result.refusals.pourOverOverKettle = badPo.message;
 
   // 7. All 13 newly wired appliances + SetContents refusal on !hasPayload fixture.
@@ -734,5 +756,5 @@ writeFileSync(
   `${JSON.stringify(report, null, 2)}\n`,
 );
 console.log(
-  `parametric-mujoco-cells: Native and WASM matched across ${nativeResult.appliances.length} newly wired appliances, 5 oven shelf cases, 5 non-FR10 robots, custom right-group espresso, and custom UR5e 2-pour pour-over.`,
+  `parametric-mujoco-cells: Native and WASM matched across ${nativeResult.appliances.length} newly wired appliances, 5 oven shelf cases, ${nativeResult.multiRobotDefinitions.length} non-FR10 robots, custom right-group espresso, and custom UR5e 2-pour pour-over.`,
 );

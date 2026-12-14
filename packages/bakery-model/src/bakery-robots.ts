@@ -3,7 +3,6 @@
 export const ROBOT_IDS = [
   "fairino-fr10",
   "fairino-fr5",
-  "ufactory-xarm6",
   "fanuc-crx10ial",
   "universal-robots-ur5e",
   "dobot-cr10",
@@ -39,21 +38,6 @@ export const ROBOTS = {
       { node: "fairino-fr5__j4", axis: [0.0, 1.0, -0.0] },
       { node: "fairino-fr5__j5", axis: [0.0, 1.0, -0.0] },
       { node: "fairino-fr5__j6", axis: [0.0, 1.0, -0.0] },
-    ],
-  },
-  "ufactory-xarm6": {
-    label: "UFACTORY xArm 6",
-    glbSha256:
-      "1877636e6db7fd854c934d4cc4093497caeb7f647806aea50754435102b297f4",
-    payloadKg: 5,
-    reachM: 0.7,
-    joints: [
-      { node: "ufactory-xarm6__joint1", axis: [0.0, 1.0, -0.0] },
-      { node: "ufactory-xarm6__joint2", axis: [0.0, 1.0, -0.0] },
-      { node: "ufactory-xarm6__joint3", axis: [0.0, 1.0, -0.0] },
-      { node: "ufactory-xarm6__joint4", axis: [0.0, 1.0, -0.0] },
-      { node: "ufactory-xarm6__joint5", axis: [0.0, 1.0, -0.0] },
-      { node: "ufactory-xarm6__joint6", axis: [0.0, 1.0, -0.0] },
     ],
   },
   "fanuc-crx10ial": {
@@ -131,7 +115,6 @@ export function parseRobotModel(value: unknown): RobotModel {
   switch (value) {
     case "fairino-fr10":
     case "fairino-fr5":
-    case "ufactory-xarm6":
     case "fanuc-crx10ial":
     case "universal-robots-ur5e":
     case "dobot-cr10":

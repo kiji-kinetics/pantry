@@ -3,22 +3,22 @@
 export const PRODUCTION_EXECUTION_MANIFEST = {
   "schemaVersion": 1,
   "bundle": {
-    "id": "74ef3efd973797456e9d1cea2bf6d8fb126e08eab2a7d4c4fac6f0d651052295",
+    "id": "a98eff7cd172205f056c4e919028a231783c0d623b8ff8a6b590a2fea4403317",
     "backend": "browser",
     "protocolVersion": 7,
     "checkpointSchemaVersion": 4,
-    "controllerSourceHash": "dfdc56b4fc1d9bcc8cfb55e3ca8b00f342e5e6d2dfa67a10c6898e5cebcebfee",
-    "controllerHash": "c323a43c0f65ad051ce37b8856263acf2925d2550d04a52604d11c67e9485885",
-    "runtimeHash": "70b60c251e666a668c414982c5bf5db79db4bd5cd9f090ed3561c0b6fa0ac1e5",
-    "engineHash": "b313a8977c63a5aae805091a7d05c36e0ce8060db2ed7e72f32ef1041879bb65"
+    "controllerSourceHash": "d720518b81af4eb5ab1da860bb401b6ba52b00767a1a8ed7e5eb16b42098d1dc",
+    "controllerHash": "50a6d6128d24c63f1190d0dac80a453e94478b397d652618ef8d49ec194632a9",
+    "runtimeHash": "be53709151a45c62543cea34e58e03de6681585074a28bc2f854aad3659a2eb5",
+    "engineHash": "07a841691e2a344f564e4bb0c09d209071619e0693b206c2a144a6652e89c235"
   },
   "engine": {
     "file": "production-engine.mjs",
-    "sha256": "b313a8977c63a5aae805091a7d05c36e0ce8060db2ed7e72f32ef1041879bb65",
-    "byteLength": 873114
+    "sha256": "07a841691e2a344f564e4bb0c09d209071619e0693b206c2a144a6652e89c235",
+    "byteLength": 872554
   },
   "runtime": {
-    "id": "6ba2a320464fad3730818540216d292d5dd211053815b4b3100e5e15234e9703",
+    "id": "605c6ba70ef3d25abd5c3298365b0baff297ce8718cd23e5b97607545a7c433f",
     "files": [
       {
         "file": "bakery-native.js",
@@ -27,13 +27,13 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "bakery_native.wasm",
-        "sha256": "744cc83700c1c55e91ebb32cd42fa076b9f90840ece5e702da0457fb0927b512",
-        "byteLength": 7662288
+        "sha256": "b9c824e1e453df4a4f2f8c20697102aa2a4a0a93671e4876680cc94c8d1e7a34",
+        "byteLength": 7660058
       },
       {
         "file": "models.json",
-        "sha256": "e81b73f379f154e8f6252ddc6f34d35f9b600d25fe8c6f3edf04378075410093",
-        "byteLength": 33300
+        "sha256": "053362acc150130f2399dbdcc574e4de27f40875328cb42263af8d8f9690e088",
+        "byteLength": 29224
       },
       {
         "file": "models-aicoh-ms-30.pack",
@@ -42,8 +42,8 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "models-core.pack",
-        "sha256": "155dab44c7b9419eda31732e0ab4c45729a2773f79ee3c6e11678d263c4ba153",
-        "byteLength": 1227085
+        "sha256": "ad338248a80a2ebabc2837063ba60abc0903487d62379f4d8b1fe5f64eb9c88f",
+        "byteLength": 1207527
       },
       {
         "file": "models-dobot-cr10.pack",
@@ -64,11 +64,6 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
         "file": "models-fanuc-crx10ial.pack",
         "sha256": "3ad8e26ac8f8daf848765d0220bdc4140965f41b4d23caf751288e88726098a5",
         "byteLength": 1808930
-      },
-      {
-        "file": "models-ufactory-xarm6.pack",
-        "sha256": "eb488ecace876c6885e2cf51d7919f0b6f78f49e98d6d7e1ea87b8021af5398b",
-        "byteLength": 1901149
       },
       {
         "file": "models-universal-robots-ur5e.pack",

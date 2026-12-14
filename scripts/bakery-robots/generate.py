@@ -23,7 +23,6 @@ ROBOT_SLUGS = (
     "fairino-fr10",
     "fairino-fr5",
     "fanuc-crx10ial",
-    "ufactory-xarm6",
     "universal-robots-ur5e",
 )
 

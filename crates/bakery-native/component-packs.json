@@ -7,11 +7,11 @@
       "files": [
         {
           "path": "assets/bakery-mujoco/fr10-workcell/native/assets.json",
-          "sha256": "19a2313f2f01f8467fd5b3054651acb93d156624cdccbe83cafea4c5a4900cfd"
+          "sha256": "64fef8330aa63569a89e4ff164d99673196ac06bcf1cf20e1e89d81ba4b95426"
         }
       ],
       "parameters": {},
-      "digest": "f5738ed1774533229f3edcc9d0598432d3465eafb5a349afa6bd81a5587a1826"
+      "digest": "24ff5169fb896258bccca2725c4508ceceda5891bde871fc66be4f9816108d38"
     },
     {
       "id": "robot/fairino-fr10",
@@ -110,55 +110,6 @@
         "flangeOffset": [0, 0, 0.1]
       },
       "digest": "6da0c1ec240a2c2be412e2acb8fc05cf85f066e0a212e8b2052f214a3d1ef568"
-    },
-    {
-      "id": "robot/ufactory-xarm6",
-      "kind": "robot",
-      "files": [
-        {
-          "path": "assets/bakery-robots/ufactory-xarm6/joints.json",
-          "sha256": "9dc149b119dc767e5636d04d51661a8aa4dc29fe5e2eff2b4354e4a6c82ba00b"
-        },
-        {
-          "path": "assets/bakery-robots/ufactory-xarm6/robot.xml",
-          "sha256": "4dc7b60008b724e27bda5a1d4eace0e91d286b53b70694abb5086fa00166fa36"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/ufactory/meshes/xarm6_1305/collision/link1.obj",
-          "sha256": "bdd6abd74d96b5ca182cef4f20be980ffefe51f70e770b191957b29ea6841cb3"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/ufactory/meshes/xarm6_1305/collision/link2.obj",
-          "sha256": "6a9764923949f78d82a9fb33f4145b79b213c48005014e1c6d6b099cabc9054d"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/ufactory/meshes/xarm6_1305/collision/link3.obj",
-          "sha256": "c6d01e8c13442be6d4fae5d5ddb27bf1061c2647b4d91e4b724849bc5c13e2de"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/ufactory/meshes/xarm6_1305/collision/link4.obj",
-          "sha256": "2fc5584f1cc02bc07d901ef613313530db511d27d139ce5f6eb5d69afbc2aef4"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/ufactory/meshes/xarm6_1305/collision/link5.obj",
-          "sha256": "0b2d36bdcc477efd0dc50796f7ec40ccec10de17b7c08b059c6d99b134922977"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/ufactory/meshes/xarm6_1305/collision/link6.obj",
-          "sha256": "6af85f65f81897ac003c2dda095d2242f8d84d61f5b37cff2e725996b9a56615"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/ufactory/meshes/xarm6_1305/collision/link_base.obj",
-          "sha256": "1013423c625ff4a5c1cc61204e86811c1cab0663ad232eebf1418eaa805dcacb"
-        }
-      ],
-      "parameters": {
-        "slug": "ufactory-xarm6",
-        "model": "assets/bakery-robots/ufactory-xarm6/robot.xml",
-        "flangeBody": "ufactory-xarm6__link6",
-        "flangeOffset": [0, 0, 0]
-      },
-      "digest": "c3984c8870837b7d33010cf96228e881c4de119bfcb9fa0559bc3f398dab90d5"
     },
     {
       "id": "robot/fanuc-crx10ial",
@@ -322,12 +273,11 @@
         "robots": [
           "fairino-fr10",
           "fairino-fr5",
-          "ufactory-xarm6",
           "fanuc-crx10ial",
           "dobot-cr10"
         ]
       },
-      "digest": "386af29cb9396e3ae2bbc4cab14ff17d1d978f616429ed62038ce105b613a093"
+      "digest": "fa56f91a6b83088fb4fda38c98c59effb30fb8783d0867cd8f27386fafd24ff6"
     },
     {
       "id": "gripper/ur5e-fork-clamp",
@@ -360,13 +310,12 @@
         "robots": [
           "fairino-fr10",
           "fairino-fr5",
-          "ufactory-xarm6",
           "fanuc-crx10ial",
           "universal-robots-ur5e",
           "dobot-cr10"
         ]
       },
-      "digest": "926966720dbcf74ba6e654fa4ba5051427bf831d3e190520b202dfef2b1ca400"
+      "digest": "3e3924574bfa18c2173bcfb1b8f594bffeb8426c1869ed0ef23c873cfd4edfd8"
     },
     {
       "id": "fixture/steel-table-rack",

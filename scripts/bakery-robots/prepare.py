@@ -10,7 +10,6 @@ import xacro
 ASSETS = Path(__file__).resolve().parents[2] / "assets" / "bakery-robots"
 VENDOR = ASSETS / "vendor"
 FAIRINO_REVISION = "5bed0b0263c8f1e95f51aa45079f904d463c5c50"
-UFACTORY_REVISION = "62936f7ea1846a85f7350de2c4c18f39e6d19715"
 FANUC_REVISION = "fb40c9803a826ba68c7c8e28ba904a25efa7fcd2"
 UR_REVISION = "6662e15f32c23c12ece57d0050aee9a716e4fc41"
 DOBOT_REVISION = "34a9fceae35d7a131e8c6b6e96882faab7e80f0a"
@@ -106,15 +105,6 @@ ROBOTS = (
         0.922,
         FAIRINO_REVISION,
     ),
-    RobotSpec(
-        "ufactory-xarm6",
-        "UFACTORY xArm 6",
-        "xarm6",
-        (0, -0.35, -0.8, 0, 1.15, 0),
-        5,
-        0.7,
-        UFACTORY_REVISION,
-    ),
 )
 
 
@@ -174,42 +164,9 @@ def source_robot(spec: RobotSpec) -> ET.Element:
         for label in ("base_joint", "child_joint"):
             robot.remove(robot.find(f"joint[@name='{label}']"))
         return robot
-    if spec.source_name != "xarm6":
-        return ET.parse(
-            VENDOR / "fairino" / "urdf" / f"{spec.source_name}.urdf"
-        ).getroot()
-
-    directory = VENDOR / "ufactory"
-    ET.register_namespace("xacro", "http://ros.org/wiki/xacro")
-    source = ET.Element("robot", {"name": "ufactory_xarm6"})
-    namespace = "{http://ros.org/wiki/xacro}"
-    properties = {
-        "mesh_suffix": "stl",
-        "mesh_path": "package://xarm_description/meshes",
-        "use_xacro_load_yaml": "true",
-    }
-    for name, value in properties.items():
-        ET.SubElement(source, namespace + "property", name=name, value=value)
-    for filename in ("common.link.xacro", "common.material.xacro", "xarm6.urdf.xacro"):
-        source.extend(ET.parse(directory / "urdf" / filename).getroot())
-    ET.SubElement(source, namespace + "common_material", prefix="")
-    ET.SubElement(
-        source,
-        namespace + "xarm6_urdf",
-        prefix="",
-        model_num="1305",
-        kinematics_params_filename=str(
-            directory / "config" / "xarm6_default_kinematics.yaml"
-        ),
-    )
-
-    # Resolve the ROS package lookup once, without modifying vendored source.
-    text = ET.tostring(source, encoding="unicode").replace(
-        "$(find xarm_description)/config/link_inertial", str(directory / "config")
-    )
-    document = xacro.parse(text)
-    xacro.process_doc(document)
-    return ET.fromstring(document.toxml())
+    return ET.parse(
+        VENDOR / "fairino" / "urdf" / f"{spec.source_name}.urdf"
+    ).getroot()
 
 
 def source_exclusions(spec: RobotSpec) -> list[tuple[str, str]]:
@@ -228,14 +185,9 @@ def source_exclusions(spec: RobotSpec) -> list[tuple[str, str]]:
     if spec.source_name == "crx10ia_l":
         # No upstream SRDF was supplied. MuJoCo filters adjacent links itself.
         return []
-    if spec.source_name == "xarm6":
-        root = ET.parse(
-            VENDOR / "ufactory" / "urdf" / "_xarm6_macro.srdf.xacro"
-        ).getroot()
-    else:
-        root = ET.parse(
-            VENDOR / "fairino" / "srdf" / f"{spec.source_name}_robot.srdf"
-        ).getroot()
+    root = ET.parse(
+        VENDOR / "fairino" / "srdf" / f"{spec.source_name}_robot.srdf"
+    ).getroot()
     pairs = []
     for element in root.iter("disable_collisions"):
         first = element.attrib["link1"].replace("${prefix}", "")
@@ -315,9 +267,6 @@ def prepare(spec: RobotSpec) -> ET.Element:
         original = mesh.attrib["filename"]
         original = original.replace(
             "package://fairino_description/", "../vendor/fairino/"
-        )
-        original = original.replace(
-            "package://xarm_description/", "../vendor/ufactory/"
         )
         original = original.replace(
             "package://fanuc_crx_description/",

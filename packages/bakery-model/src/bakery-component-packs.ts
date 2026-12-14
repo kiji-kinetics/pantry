@@ -6,7 +6,7 @@
 export const COMPONENT_PACKS = {
   "scenes/fr10-workcell-baked": {
     kind: "scenes",
-    digest: "f5738ed1774533229f3edcc9d0598432d3465eafb5a349afa6bd81a5587a1826",
+    digest: "24ff5169fb896258bccca2725c4508ceceda5891bde871fc66be4f9816108d38",
   },
   "robot/fairino-fr10": {
     kind: "robot",
@@ -15,10 +15,6 @@ export const COMPONENT_PACKS = {
   "robot/fairino-fr5": {
     kind: "robot",
     digest: "6da0c1ec240a2c2be412e2acb8fc05cf85f066e0a212e8b2052f214a3d1ef568",
-  },
-  "robot/ufactory-xarm6": {
-    kind: "robot",
-    digest: "c3984c8870837b7d33010cf96228e881c4de119bfcb9fa0559bc3f398dab90d5",
   },
   "robot/fanuc-crx10ial": {
     kind: "robot",
@@ -34,7 +30,7 @@ export const COMPONENT_PACKS = {
   },
   "gripper/fork-clamp": {
     kind: "gripper",
-    digest: "386af29cb9396e3ae2bbc4cab14ff17d1d978f616429ed62038ce105b613a093",
+    digest: "fa56f91a6b83088fb4fda38c98c59effb30fb8783d0867cd8f27386fafd24ff6",
   },
   "gripper/ur5e-fork-clamp": {
     kind: "gripper",
@@ -42,7 +38,7 @@ export const COMPONENT_PACKS = {
   },
   "gripper/kettle-fingers": {
     kind: "gripper",
-    digest: "926966720dbcf74ba6e654fa4ba5051427bf831d3e190520b202dfef2b1ca400",
+    digest: "3e3924574bfa18c2173bcfb1b8f594bffeb8426c1869ed0ef23c873cfd4edfd8",
   },
   "fixture/steel-table-rack": {
     kind: "fixture",

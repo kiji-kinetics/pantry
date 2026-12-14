@@ -108,9 +108,7 @@ def attach_robot(
         offset = [
             0,
             0,
-            {"fairino-fr10": 0.106, "fairino-fr5": 0.1, "ufactory-xarm6": 0.0}[
-                robot_spec.slug
-            ],
+            {"fairino-fr10": 0.106, "fairino-fr5": 0.1}[robot_spec.slug],
         ]
     flange.add_site(name="cell_nominal_flange", pos=offset, size=[0.008, 0, 0], group=3)
     for index, source in enumerate(metadata["joint_order"]):
