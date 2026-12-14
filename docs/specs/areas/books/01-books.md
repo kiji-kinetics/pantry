@@ -351,13 +351,17 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   a person confirms, an expense that Sous Chef staged from a message, the row of a bank
   or card line, "No receipt" and a correction. "No receipt" has no paper, so it never
   takes 経過措置. A row of a closed day or a payout keeps its lines.
-- **少額特例 and the sales of the base period.** The law opens 少額特例 to a shop whose
-  taxable sales of the base period (two years before) are ¥100M or less, or of the
-  specified period ¥50M or less (rows `consumption.invoice.small_amount.*`). Books gives
-  it to each shop: the books often start after the base period, the shops that use
-  Pantry sell far less, and the rule ends on 30 September 2029. This is the owner's tax
-  rule (the best outcome that can be checked); the accountant changes a line when a
-  shop is over.
+- **少額特例 and the sales of the base period** (`smallAmountOpen` of
+  `invoice-state.ts`). The law opens 少額特例 to a shop whose taxable sales with no tax
+  of the base period (the business year two years before) are ¥100M or less, or of the
+  specified period (the first six months of the year before) ¥50M or less (rows
+  `consumption.invoice.small_amount.*`). By the owner's tax rule (the best outcome that
+  can be checked), Books closes it only when its own books prove both: each month of
+  both periods is in the books, and both sums are over their limits. Else it stays
+  open, as for each shop whose books start later. The sums count the sales at a rate
+  less their returns, with the tax taken out, and the export sales. A purchase reads
+  them only when 少額特例 would apply (no T-number, under ¥10,000), and the consumption
+  tax return reads them once for a line with no state.
 - **The yearly limit of 経過措置** (inside `purchaseLines` of `invoice-state.ts`). In a
   tax period that the rule table covers, the purchases with 経過措置 from one seller
   count up to a limit with tax: ¥1,000,000,000 for the periods that start from 1

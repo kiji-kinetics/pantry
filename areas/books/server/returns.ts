@@ -24,7 +24,11 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 
 import { readYearFacts, writeYearFacts } from "./data/year-facts";
-import { purchaseInvoiceState, transitionYearlyLimit } from "./invoice-state";
+import {
+  purchaseInvoiceState,
+  smallAmountOpen,
+  transitionYearlyLimit,
+} from "./invoice-state";
 import type { BooksResult, BooksScope } from "./ledger-scope";
 import type { SetUpState } from "./receipts";
 import { bindBooksYear, readYearEntries } from "./year-books";
@@ -65,7 +69,7 @@ function emptyRate(): MutableRate {
  * on the date of its entry: the whole tax, the part of the transition rule,
  * or none. A purchase line with no state gets the state of the one rule of
  * `invoice-state.ts`. The purchases of 経過措置 from one seller (the
- * counterparty) count up to the yearly limit (`limit`, null for none), and
+ * counterparty) count up to the yearly limit (`rules.limit`, null for none), and
  * the returns from that seller give their yen back first, as at a post: so
  * a line that no post limited, such as a fixed entry or an older entry,
  * counts no more than the law allows.
@@ -73,7 +77,12 @@ function emptyRate(): MutableRate {
 function consumptionTotals(
   state: SetUpState,
   entries: readonly LedgerEntry[],
-  limit: number | null,
+  rules: Readonly<{
+    /** The yearly limit of 経過措置 for one seller, or null for none. */
+    limit: number | null;
+    /** False when the books show that 少額特例 is closed to the shop. */
+    smallAmountOpen: boolean;
+  }>,
 ): Readonly<{
   reduced: MutableRate;
   standard: MutableRate;
@@ -88,7 +97,7 @@ function consumptionTotals(
   const sellers = new Map<string, { counted: number; returned: number }>();
   /** The part of a purchase of 経過措置 of a seller that counts. */
   const underLimit = (seller: string, amount: number, back: boolean) => {
-    if (limit === null || seller === "") return amount;
+    if (rules.limit === null || seller === "") return amount;
     const totals = sellers.get(seller) ?? { counted: 0, returned: 0 };
     sellers.set(seller, totals);
     if (back) {
@@ -101,7 +110,7 @@ function consumptionTotals(
         ? -Math.min(-amount, Math.max(0, totals.counted))
         : Math.min(
             amount,
-            Math.max(0, limit + totals.returned - totals.counted),
+            Math.max(0, rules.limit + totals.returned - totals.counted),
           );
     totals.counted += kept;
     return kept;
@@ -145,6 +154,7 @@ function consumptionTotals(
           total: line.amount,
           registrationNumber: entry.registrationNumber,
           hasPaper: entry.documentIds.length > 0,
+          smallAmountOpen: rules.smallAmountOpen,
         });
       const percent =
         state.invoiceStates
@@ -265,11 +275,13 @@ async function consumptionInputs(
   }
   const entries = await readYearEntries(ledger, booksId, business, "posted");
   if (!entries.ok) return entries;
-  const totals = consumptionTotals(
-    state,
-    entries.value,
-    transitionYearlyLimit(state, `${business.firstMonth}-01`),
-  );
+  const yearStart = `${business.firstMonth}-01`;
+  const open = await smallAmountOpen(ledger, booksId, state, yearStart);
+  if (!open.ok) return open;
+  const totals = consumptionTotals(state, entries.value, {
+    limit: transitionYearlyLimit(state, yearStart),
+    smallAmountOpen: open.value,
+  });
   return {
     ok: true,
     value: {

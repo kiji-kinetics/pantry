@@ -8,6 +8,7 @@
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import {
   ledgerEntryStatus,
+  ledgerNextMonth,
   type LedgerBooksState,
   type LedgerEntry,
   type LedgerInvoiceState,
@@ -28,6 +29,13 @@ const NO_CREDIT = "no_credit";
 /** The row of the yearly limit of 経過措置 for one seller, with tax. */
 const SUPPLIER_YEARLY_LIMIT =
   "consumption.invoice.transition.supplier_yearly_limit";
+/** The rows of the shops that 少額特例 is open to, by their sales. */
+const SMALL_AMOUNT_BASE_SALES =
+  "consumption.invoice.small_amount.base_period_sales_limit";
+const SMALL_AMOUNT_SPECIFIED_SALES =
+  "consumption.invoice.small_amount.specified_period_sales_limit";
+/** The zero-rated sales that count as taxable sales. */
+const EXPORT_SALES = "sales_export";
 
 /**
  * The invoice state of a purchase on its date, or null when the pack has
@@ -35,7 +43,8 @@ const SUPPLIER_YEARLY_LIMIT =
  *
  * - 適格 (`qualified`) with the supplier's T-number;
  * - else 少額特例 (`small_amount`) under ¥10,000 with tax for the whole
- *   purchase, while the pack's date of the rule lasts;
+ *   purchase, while the pack's date of the rule lasts, unless the books show
+ *   that the rule is closed to the shop (`smallAmountOpen` false);
  * - else 経過措置 (`transitional`) by the date, when the purchase has a
  *   paper that names the seller (a bill or a receipt, not "No receipt");
  * - else 控除不可 (`no_credit`).
@@ -49,6 +58,8 @@ export function purchaseInvoiceState(
     registrationNumber: string | null;
     /** False for an expense with no receipt: 経過措置 needs a paper. */
     hasPaper: boolean;
+    /** False when the books show that 少額特例 is closed to the shop. */
+    smallAmountOpen?: boolean;
   }>,
 ): string | null {
   const counts = (code: string) =>
@@ -59,7 +70,10 @@ export function purchaseInvoiceState(
     );
   const order = [
     purchase.registrationNumber === null ? null : QUALIFIED,
-    purchase.total < BOOKS_SMALL_AMOUNT_LIMIT ? "small_amount" : null,
+    purchase.total < BOOKS_SMALL_AMOUNT_LIMIT &&
+    purchase.smallAmountOpen !== false
+      ? "small_amount"
+      : null,
     purchase.hasPaper ? TRANSITIONAL : null,
   ];
   for (const code of order) if (code !== null && counts(code)) return code;
@@ -93,10 +107,119 @@ export async function purchaseLines(
     lines: readonly LedgerLineInput[];
   }>,
 ): Promise<BooksResult<LedgerLineInput[]>> {
+  // The sales of earlier years are read only for a purchase that 少額特例
+  // would take.
+  const small =
+    purchase.registrationNumber === null &&
+    taxablePurchaseTotal(state, purchase.lines) < BOOKS_SMALL_AMOUNT_LIMIT;
+  const open = small
+    ? await smallAmountOpen(ledger, booksId, state, purchase.bookDate)
+    : ({ ok: true, value: true } as const);
+  if (!open.ok) return open;
   return withTransitionLimit(ledger, booksId, state, {
     ...purchase,
-    lines: withPurchaseInvoiceStates(state, purchase),
+    lines: withPurchaseInvoiceStates(state, {
+      ...purchase,
+      smallAmountOpen: open.value,
+    }),
   });
+}
+
+/**
+ * Whether 少額特例 is open to the shop on a date. The law opens it to a shop
+ * whose taxable sales (with no tax) were ¥100M or less in the base period
+ * (the business year two years before) or ¥50M or less in the specified
+ * period (the first six months of the year before), by the rows of the rule
+ * table. By the owner's tax rule, Books closes it only when its own books
+ * prove both: each month of both periods is in the books, and both sums are
+ * over their limits. Else, as for books that start later, it stays open.
+ */
+export async function smallAmountOpen(
+  ledger: LedgerClient,
+  booksId: string,
+  state: SetUpState,
+  bookDate: string,
+): Promise<BooksResult<boolean>> {
+  const base = taxRuleOn(JP_TAX_RULES_2026, SMALL_AMOUNT_BASE_SALES, bookDate);
+  const specified = taxRuleOn(
+    JP_TAX_RULES_2026,
+    SMALL_AMOUNT_SPECIFIED_SALES,
+    bookDate,
+  );
+  if (base === undefined || specified === undefined)
+    return { ok: true, value: true };
+  const year = taxPeriodOf(bookDate, state.books.businessYearStartMonth).from;
+  const baseFirst = monthsBefore(year.slice(0, 7), 24);
+  // A period that starts before the books cannot be proved.
+  if (baseFirst < state.books.firstMonth) return { ok: true, value: true };
+  const baseSales = await taxableSales(ledger, booksId, state, baseFirst, 12);
+  if (!baseSales.ok) return baseSales;
+  if (baseSales.value <= base.value) return { ok: true, value: true };
+  const specifiedSales = await taxableSales(
+    ledger,
+    booksId,
+    state,
+    monthsBefore(year.slice(0, 7), 12),
+    6,
+  );
+  if (!specifiedSales.ok) return specifiedSales;
+  return { ok: true, value: specifiedSales.value <= specified.value };
+}
+
+/** The month `count` months before a month. */
+function monthsBefore(month: string, count: number): string {
+  const index = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1;
+  const before = index - count;
+  return `${String(Math.floor(before / 12))}-${String((before % 12) + 1).padStart(2, "0")}`;
+}
+
+/**
+ * The taxable sales with no tax of `count` months from `first`: the sales
+ * at a rate less their returns, with the tax taken out, and the zero-rated
+ * export sales. Each entry posted in the months counts, also a reversal.
+ */
+async function taxableSales(
+  ledger: LedgerClient,
+  booksId: string,
+  state: SetUpState,
+  first: string,
+  count: number,
+): Promise<BooksResult<number>> {
+  let total = 0;
+  let month = first;
+  for (let each = 0; each < count; each += 1) {
+    const listed = await allEntries(ledger, booksId, { month });
+    if (!listed.ok) return listed;
+    for (const entry of listed.value.entries)
+      for (const line of entry.lines) {
+        const category = state.taxCategories.find(
+          (each) => each.code === line.taxCategory,
+        );
+        if (
+          category === undefined ||
+          (category.group !== "sales" && category.group !== "sales_return") ||
+          (category.ratePercent === 0 && category.code !== EXPORT_SALES)
+        )
+          continue;
+        const credit = line.side === "credit" ? line.amount : -line.amount;
+        total += (credit * 100) / (100 + category.ratePercent);
+      }
+    month = ledgerNextMonth(month);
+  }
+  return { ok: true, value: Math.floor(total) };
+}
+
+/** The total of the taxable purchase debits, the base of 少額特例. */
+function taxablePurchaseTotal(
+  state: Pick<SetUpState, "accounts" | "taxCategories">,
+  lines: readonly LedgerLineInput[],
+): number {
+  return lines
+    .filter(
+      (line) =>
+        line.side === "debit" && taxablePurchase(state, line) === "purchase",
+    )
+    .reduce((sum, line) => sum + line.amount, 0);
 }
 
 /**
@@ -140,20 +263,16 @@ function withPurchaseInvoiceStates(
     bookDate: string;
     registrationNumber: string | null;
     hasPaper: boolean;
+    smallAmountOpen: boolean;
     lines: readonly LedgerLineInput[];
   }>,
 ): LedgerLineInput[] {
-  const total = purchase.lines
-    .filter(
-      (line) =>
-        line.side === "debit" && taxablePurchase(state, line) === "purchase",
-    )
-    .reduce((sum, line) => sum + line.amount, 0);
   const invoiceState = purchaseInvoiceState(state.invoiceStates, {
     bookDate: purchase.bookDate,
-    total,
+    total: taxablePurchaseTotal(state, purchase.lines),
     registrationNumber: purchase.registrationNumber,
     hasPaper: purchase.hasPaper,
+    smallAmountOpen: purchase.smallAmountOpen,
   });
   return purchase.lines.map((line) =>
     line.invoiceState !== undefined ||

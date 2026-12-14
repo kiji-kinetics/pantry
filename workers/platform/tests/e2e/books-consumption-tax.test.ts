@@ -50,9 +50,14 @@ type Line = Readonly<{
   invoiceState?: string;
 }>;
 
-/** A sole proprietor's books start in January, with the owner's money. */
+/**
+ * A sole proprietor's books start in January, with the owner's money. A
+ * company's books start in the business year of YEAR unless `firstMonth`
+ * names an earlier month.
+ */
 type ShopForm = Readonly<
-  { form: "company" } | { form: "sole_proprietor"; year: string }
+  | { form: "company"; firstMonth?: string }
+  | { form: "sole_proprietor"; year: string }
 >;
 
 async function shop(
@@ -69,7 +74,7 @@ async function shop(
   const setUp = await books(fixture, fixture.author, "POST", "/setup", {
     form: shape.form,
     businessYearStartMonth: company ? 4 : 1,
-    firstMonth: company ? YEAR : shape.year,
+    firstMonth: company ? (shape.firstMonth ?? YEAR) : shape.year,
     taxMethod,
     openingMemo: "Opening balances",
     openingLines: [
@@ -1041,6 +1046,72 @@ it(
     writeArtifact("plan-110/books-transition-limit-return.json", {
       rentOfOneSeller: 1_200_000_000,
       countedInReturn: returnBoxes(capped, "consumption_schedule_2_3")["⑪B"],
+    });
+  },
+);
+
+it(
+  "closes 少額特例 to a shop only when its own books prove the sales of the base period and of the specified period over the limits",
+  { timeout: 300_000 },
+  async (): Promise<void> => {
+    // Both shops keep books from April 2024, so the base period (April 2024
+    // to March 2025) and the specified period (April to September 2025) of
+    // the business year from April 2026 are in the books. Both sold ¥200M
+    // with tax in the base period (¥181,818,181 with no tax, over ¥100M).
+    // The first sold ¥100M in the specified period (over ¥50M), the second
+    // ¥30M (under it).
+    const expense = async (each: Awaited<ReturnType<typeof shop>>) => {
+      const posted = await books(
+        each.fixture,
+        each.admin,
+        "POST",
+        "/no-receipt",
+        {
+          bookDate: "2026-05-15",
+          payee: "Corner shop",
+          purpose: "Milk",
+          amount: 5_000,
+          accountCode: "supplies",
+          paidBy: "drawer",
+        },
+        crypto.randomUUID(),
+      );
+      expect(posted.status, JSON.stringify(posted.body)).toBe(200);
+      return (posted.body as { lines: { invoiceState: string | null }[] })
+        .lines[0]?.invoiceState;
+    };
+    const states: Record<string, unknown> = {};
+    for (const [name, specifiedSales] of [
+      ["over", 100_000_000],
+      ["under", 30_000_000],
+    ] as const) {
+      const each = await shop("standard", {
+        form: "company",
+        firstMonth: "2024-04",
+      });
+      await each.post(
+        "2024-05-31",
+        "課税売上 10%",
+        "credit",
+        { accountCode: "sales", taxCategory: "sales_10" },
+        200_000_000,
+      );
+      await each.post(
+        "2025-05-31",
+        "課税売上 10%",
+        "credit",
+        { accountCode: "sales", taxCategory: "sales_10" },
+        specifiedSales,
+      );
+      states[name] = await expense(each);
+    }
+    // A ¥5,000 expense with no receipt: 控除不可 where the books prove both
+    // periods over, 少額特例 where the specified period opens it.
+    expect(states).toEqual({ over: "no_credit", under: "small_amount" });
+    writeArtifact("plan-110/books-small-amount-base-period.json", {
+      baseSalesWithTax: 200_000_000,
+      specifiedSalesWithTax: { over: 100_000_000, under: 30_000_000 },
+      expenseOf5000: states,
     });
   },
 );
