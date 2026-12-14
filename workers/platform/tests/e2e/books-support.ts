@@ -1,6 +1,6 @@
 // The requests of the Books journeys (Plan 110): the control routes of the
 // Books page as the Portal sends them, and the answers as the page reads them.
-import { exports } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 import {
@@ -27,8 +27,11 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 import {
   ledgerLocalDate,
+  type AddLedgerFixedAsset,
   type LedgerEntry,
+  type LedgerFixedAsset,
 } from "@kiji-kinetics/ledger-contracts";
+import { organisationLedger } from "@kiji-kinetics/area-books-contract/server/ledger-access";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 
@@ -331,12 +334,66 @@ export async function readReturn(
   return parsed.value;
 }
 
-/** The amount of each box of one form that has an amount, by its number. */
-export function returnBoxes(view: BooksReturnView, code: string) {
-  const form = view.forms.find((each) => each.code === code);
-  if (form === undefined) throw new Error(`No form ${code}`);
+/**
+ * A fixed asset added through Pantry's client of the engine, for an asset
+ * that the asset route of the page does not add: one from before the books
+ * with the write-off of the years before them, or one whose life is not in
+ * the table.
+ */
+export async function addEngineAsset(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  asset: Omit<AddLedgerFixedAsset, "requestKey" | "actor">,
+): Promise<LedgerFixedAsset> {
+  const books = await view(fixture, person);
+  if (books.state !== "set_up") throw new Error("The books are not set up");
+  const ledger = await organisationLedger(
+    env,
+    fixture.organisationId,
+    books.books.booksId,
+  );
+  if (ledger === null) throw new Error("No ledger client");
+  const added = await ledger.addFixedAsset(books.books.booksId, {
+    ...asset,
+    requestKey: `journey.${crypto.randomUUID()}`,
+    actor: { kind: "person", id: "journey" },
+  });
+  if (!added.ok) throw new Error(JSON.stringify(added));
+  return added.value;
+}
+
+/** The boxes of one form of a return: the first of its code, or the one of `numberJa`. */
+function formBoxes(view: BooksReturnView, code: string, numberJa?: string) {
+  const form = view.forms.find(
+    (each) =>
+      each.code === code &&
+      (numberJa === undefined || each.numberJa === numberJa),
+  );
+  if (form === undefined) throw new Error(`No form ${code} ${numberJa ?? ""}`);
+  return form.boxes;
+}
+
+/** The text of each box of one form that has no amount, by its number. */
+export function returnTexts(
+  view: BooksReturnView,
+  code: string,
+  numberJa?: string,
+) {
   return Object.fromEntries(
-    form.boxes
+    formBoxes(view, code, numberJa)
+      .filter((each) => each.amount === null)
+      .map((each) => [each.box, each.text]),
+  );
+}
+
+/** The amount of each box of one form that has an amount, by its number. */
+export function returnBoxes(
+  view: BooksReturnView,
+  code: string,
+  numberJa?: string,
+) {
+  return Object.fromEntries(
+    formBoxes(view, code, numberJa)
       .filter((each) => each.amount !== null)
       .map((each) => [each.box, each.amount]),
   );

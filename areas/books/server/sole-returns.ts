@@ -17,7 +17,8 @@ import { bindBooksYear, readYearEntries } from "./year-books";
 
 /** The source of the entry that the setup of the books posts. */
 const OPENING_SOURCE = "opening";
-const OWNER_CAPITAL = "owner_capital";
+const TRANSFERS = "transfers_to_other_accounts";
+const OWNER_DRAWINGS = "owner_drawings";
 const REDUCED_SALES = new Set(["sales_8_reduced", "sales_return_8_reduced"]);
 const REDUCED_PURCHASES = new Set([
   "purchase_8_reduced",
@@ -30,6 +31,26 @@ function add(totals: Totals, code: string, amount: number): void {
   totals[code] = (totals[code] ?? 0) + amount;
 }
 
+/**
+ * 家事消費等 of one entry: the part of its 他勘定振替高 (a credit) that its
+ * 事業主貸 (a debit) takes, with the sign of a reversal.
+ */
+function householdUseOf(entry: LedgerEntry): number {
+  const signed = (code: string) =>
+    entry.lines.reduce(
+      (total, line) =>
+        line.accountCode === code
+          ? total + (line.side === "debit" ? line.amount : -line.amount)
+          : total,
+      0,
+    );
+  const transferred = -signed(TRANSFERS);
+  const drawn = signed(OWNER_DRAWINGS);
+  return Math.sign(transferred) === Math.sign(drawn)
+    ? Math.sign(transferred) * Math.min(Math.abs(transferred), Math.abs(drawn))
+    : 0;
+}
+
 /** The sums of a year from its posted entries; each amount is debit positive. */
 function yearFlows(entries: readonly LedgerEntry[]) {
   const flows: Totals = {};
@@ -37,9 +58,11 @@ function yearFlows(entries: readonly LedgerEntry[]) {
   const purchases = new Map<number, number>();
   let salesReduced = 0;
   let purchasesReduced = 0;
+  let householdUse = 0;
   for (const entry of entries) {
     if (entry.source.kind === OPENING_SOURCE) continue;
     const month = Number(entry.period.slice(5, 7));
+    householdUse += householdUseOf(entry);
     for (const line of entry.lines) {
       const amount = line.side === "debit" ? line.amount : -line.amount;
       add(flows, line.accountCode, amount);
@@ -58,7 +81,7 @@ function yearFlows(entries: readonly LedgerEntry[]) {
     sales: sales.get(index + 1) ?? 0,
     purchases: purchases.get(index + 1) ?? 0,
   }));
-  return { flows, monthly, salesReduced, purchasesReduced };
+  return { flows, monthly, salesReduced, purchasesReduced, householdUse };
 }
 
 function unsupported(year: string): BooksReturnView {
@@ -82,8 +105,9 @@ export async function readSoleReturn(
   if (!bound.ok) return bound;
   const { ledger, booksId, state, year: business } = bound.value;
   const { books, accounts } = state;
-  // A company files the corporate return.
-  if (books.form !== "sole_proprietor")
+  // A company files the corporate return; the income tax of a sole
+  // proprietor is for a calendar year, so its books start the year in January.
+  if (books.form !== "sole_proprietor" || books.businessYearStartMonth !== 1)
     return { ok: true, value: unsupported(year) };
   const [balance, entries, assets, stored] = await Promise.all([
     ledger.trialBalance(booksId, business.lastMonth),
@@ -127,7 +151,7 @@ export async function readSoleReturn(
         return kind === "revenue" || kind === "expense";
       }),
     ),
-    capitalChange: sums.flows[OWNER_CAPITAL] ?? 0,
+    householdUse: sums.householdUse,
     monthly: sums.monthly,
     salesReduced: sums.salesReduced,
     purchasesReduced: sums.purchasesReduced,

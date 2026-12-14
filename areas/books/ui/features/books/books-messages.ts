@@ -1090,7 +1090,7 @@ export const BOOKS_MESSAGES = defineMessages({
         income:
           "Type these numbers into the free return page of the tax office (確定申告書等作成コーナー), add your personal deductions there, and send the return through e-Tax with your My Number card: the page calculates the income tax. Tokyo calculates the business tax from that return.",
         assets:
-          "Print the forms, then copy each number to the form that Tokyo sends in December, or type it into eLTAX. Mark 増加事由 (new or used) for each asset bought in the year. Tokyo sends the tax bill; the total here is an estimate.",
+          "Print the forms, then copy each number to the form that Tokyo sends in December, or type it into eLTAX. Mark 増加事由 (new or used) for each asset bought in the year. A cell that shows 手で記入 has no rate in the table of the Tokyo guide: work out that value by hand, or file by the general method, where Tokyo calculates it. Tokyo sends the tax bill; the total here is an estimate.",
       },
       files: {
         title: "Files for e-Tax (CSV)",
@@ -2263,7 +2263,7 @@ export const BOOKS_MESSAGES = defineMessages({
         income:
           "これらの金額を国税庁の確定申告書等作成コーナーに入力し、所得控除を加えて、マイナンバーカードで e-Tax から送信してください。所得税はそのページが計算します。個人事業税は、その申告書から東京都が計算します。",
         assets:
-          "様式を印刷し、12月に東京都から届く申告書に各金額を書き写すか、eLTAX に入力してください。当年中に取得した資産には増加事由（新品・中古）を記入してください。税額は東京都が通知します。ここの税額は見込みです。",
+          "様式を印刷し、12月に東京都から届く申告書に各金額を書き写すか、eLTAX に入力してください。当年中に取得した資産には増加事由（新品・中古）を記入してください。「手で記入」の欄は、東京都の手引きの減価残存率表に率がありません。その価額は手で計算するか、東京都が計算する一般方式で申告してください。税額は東京都が通知します。ここの税額は見込みです。",
       },
       files: {
         title: "e-Tax 用のファイル（CSV）",

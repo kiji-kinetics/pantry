@@ -16,6 +16,7 @@ import {
 import {
   ledgerCodeSchema,
   ledgerDateSchema,
+  ledgerLastDay,
   ledgerMonthSchema,
 } from "@kiji-kinetics/ledger-contracts";
 
@@ -325,6 +326,14 @@ export function percentOf(amount: number, percent: number): number {
   return Math.floor((amount * Math.round(percent * 10)) / 1000);
 }
 
+/** The sum of an amount of each item. */
+export function sumOf<T>(
+  items: readonly T[],
+  amount: (item: T) => number,
+): number {
+  return items.reduce((total, item) => total + amount(item), 0);
+}
+
 /** An amount rounded down to a unit of the tax law, such as 1,000 or 100 yen. */
 export function roundDown(amount: number, unit: number): number {
   return Math.floor(amount / unit) * unit;
@@ -359,14 +368,75 @@ export function returnTextBox(
   return returnBox(id, nameJa, null, "", { text: text.slice(0, 80) });
 }
 
-/** A date in the era of the forms: 令和8年4月1日. */
-export function eraDate(date: string): string {
+/**
+ * The eras (元号) that the forms print, the newest first: the first day of
+ * each, and its number in the records of e-Tax (3 昭和, 4 平成, 5 令和). 令和
+ * starts on 1 May 2019 (平成31年政令第143号) and 平成 on 8 January 1989
+ * (昭和64年政令第1号), both under 元号法 (昭和54年法律第43号), which keeps
+ * 昭和 from 25 December 1926. A date before 昭和 has no era of the forms.
+ */
+const ERAS = [
+  { nameJa: "令和", first: "2019-05-01", code: "5" },
+  { nameJa: "平成", first: "1989-01-08", code: "4" },
+  { nameJa: "昭和", first: "1926-12-25", code: "3" },
+] as const;
+
+/** A date in its era: 令和 8, month 4, day 1, with the code of the era in e-Tax. */
+type BooksEraDate = Readonly<{
+  nameJa: (typeof ERAS)[number]["nameJa"];
+  code: (typeof ERAS)[number]["code"];
+  year: number;
+  month: number;
+  day: number;
+}>;
+
+/** The era of a date (`2018-03-31` is 平成30年3月31日), or undefined before 昭和. */
+export function booksEraOf(date: string): BooksEraDate | undefined {
+  const era = ERAS.find((each) => date >= each.first);
+  if (era === undefined) return undefined;
   const [year, month, day] = date.split("-").map(Number) as [
     number,
     number,
     number,
   ];
-  return `令和${year - 2018}年${month}月${day}日`;
+  return {
+    nameJa: era.nameJa,
+    code: era.code,
+    year: year - Number(era.first.slice(0, 4)) + 1,
+    month,
+    day,
+  };
+}
+
+/**
+ * The year of a date in the era of the forms: 令和8年. A date before 昭和 is
+ * a fault of the caller: a date that a person typed goes through
+ * `booksEraOf` first.
+ */
+export function eraYear(date: string): string {
+  const era = booksEraOf(date);
+  if (era === undefined)
+    throw new RangeError(
+      `${date} is before 昭和 (1926-12-25): the forms of the tax office print no era for it`,
+    );
+  return `${era.nameJa}${era.year}年`;
+}
+
+/** The month of a date in the era of the forms: 令和8年4月. */
+export function eraMonth(date: string): string {
+  return `${eraYear(date)}${Number(date.slice(5, 7))}月`;
+}
+
+/** A date in the era of the forms: 令和8年4月1日. */
+export function eraDate(date: string): string {
+  return `${eraMonth(date)}${Number(date.slice(8, 10))}日`;
+}
+
+/** The days of a business year in the era of the forms: 令和8年4月1日～令和9年3月31日. */
+export function eraPeriod(
+  year: Readonly<{ firstMonth: string; lastMonth: string }>,
+): string {
+  return `${eraDate(`${year.firstMonth}-01`)}～${eraDate(ledgerLastDay(year.lastMonth))}`;
 }
 
 /** A day of the year after the year of `lastMonth`, from a rule value such as 315 for 15 March. */

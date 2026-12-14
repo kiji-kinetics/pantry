@@ -20,6 +20,8 @@ import { taxRuleOn } from "./tax-rules.ts";
 import {
   circled,
   eraDate,
+  eraMonth,
+  eraPeriod as yearRange,
   percentOf,
   returnBox as box,
   returnTextBox as textBox,
@@ -222,10 +224,6 @@ function forMonths(amount: number, months: number): number {
   return Math.floor((amount * months) / 12);
 }
 
-function yearRange(year: Readonly<{ firstMonth: string; lastMonth: string }>) {
-  return `${eraDate(`${year.firstMonth}-01`)}～${eraDate(ledgerLastDay(year.lastMonth))}`;
-}
-
 /** The columns of 別表十六(八) for past business years; the sixth is this year. */
 const PAST_COLUMNS = 5;
 
@@ -265,11 +263,7 @@ function assetForms(inputs: CompanyYearInputs): BooksReturnForm[] {
         `${detail.join(" ")} ${asset.name}`.trim(),
       ),
       textBox(`4-${column}`, "取得年月日", eraDate(asset.acquiredOn)),
-      textBox(
-        `5-${column}`,
-        "事業の用に供した年月",
-        eraDate(asset.inUseOn).replace(/[0-9]+日$/u, ""),
-      ),
+      textBox(`5-${column}`, "事業の用に供した年月", eraMonth(asset.inUseOn)),
       ...(asset.lifeYears === null
         ? []
         : [textBox(`6-${column}`, "耐用年数", `${asset.lifeYears}年`)]),
@@ -436,11 +430,7 @@ function assetForms(inputs: CompanyYearInputs): BooksReturnForm[] {
           "細目",
           `${detail.join(" ")} ${asset.name}`.trim(),
         ),
-        textBox(
-          `4-${column}`,
-          "事業の用に供した年月",
-          eraDate(asset.inUseOn).replace(/[0-9]+日$/u, ""),
-        ),
+        textBox(`4-${column}`, "事業の用に供した年月", eraMonth(asset.inUseOn)),
         box(`5-${column}`, "取得価額又は製作価額", asset.cost),
         box(`7-${column}`, "差引改定取得価額", asset.cost, "(5)－(6)"),
       ];

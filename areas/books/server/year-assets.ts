@@ -11,7 +11,7 @@ import {
   BOOKS_DEFERRED_CLASSES,
   booksAssetUseYear,
 } from "@kiji-kinetics/area-books-contract/ui/assets";
-import type { ReturnAssetRow } from "@kiji-kinetics/area-books-contract/ui/company-return";
+import type { SoleAssetRow } from "@kiji-kinetics/area-books-contract/ui/sole-return";
 import { JP_ASSET_CLASSES } from "@kiji-kinetics/area-books-contract/ui/tax-depreciation-jp";
 
 import { failure, type BooksResult } from "./ledger-scope";
@@ -24,22 +24,24 @@ function classNameJa(classCode: string | null): string {
   );
 }
 
-/** The asset rows of a year, and the write-off that the books posted above the limits. */
+/**
+ * The asset rows of a year, and the write-off that the books posted above
+ * the limits. A row also carries the accounts, the retirement, the rate of
+ * the life and the months of use, which the blue return statements read.
+ */
 export async function readYearAssets(
   ledger: LedgerClient,
   booksId: string,
   books: LedgerBooks,
   business: LedgerBusinessYear,
-): Promise<
-  BooksResult<Readonly<{ rows: ReturnAssetRow[]; overLimit: number }>>
-> {
+): Promise<BooksResult<Readonly<{ rows: SoleAssetRow[]; overLimit: number }>>> {
   const [writeOff, assets] = await Promise.all([
     ledger.readDepreciation(booksId, business.year),
     ledger.listFixedAssets(booksId),
   ]);
   if (!writeOff.ok) return { ok: false, error: failure(writeOff) };
   if (!assets.ok) return { ok: false, error: failure(assets) };
-  const rows = writeOff.value.rows.flatMap((row): ReturnAssetRow[] => {
+  const rows = writeOff.value.rows.flatMap((row): SoleAssetRow[] => {
     const asset = assets.value.fixedAssets.find(
       (each) => each.assetId === row.assetId,
     );
@@ -68,6 +70,11 @@ export async function readYearAssets(
         revisedBase: row.revisedBase,
         revisedRatePerMille: terms.revisedRatePerMille,
         useYear: booksAssetUseYear(books, terms.inUseOn),
+        accountCode: asset.asset.accountCode,
+        creditAccountCode: asset.credit.accountCode,
+        retiredOn: asset.retiredOn,
+        tableRatePerMille: terms.ratePerMille,
+        useMonths: row.useMonths,
       },
     ];
   });

@@ -36,6 +36,11 @@
 // held on 1 January with its value, every year, so it needs no record of an
 // earlier return. A shop that files by the general method (一般方式) hands
 // in the rows of the assets of the last year and leaves (ホ) to (ト) empty.
+//
+// An asset whose life has no rate in the table of the guide (no life, or a
+// life over 52 years) stays in the return with its cost; the person enters
+// its value by hand (the Tokyo office calculates it in the general method),
+// and the totals of the values say that they leave it out.
 import type {
   LedgerBooksForm,
   LedgerFixedAsset,
@@ -45,11 +50,15 @@ import { JP_ASSET_CLASSES } from "./tax-depreciation-jp.ts";
 import { JP_TAX_RULES_2026 } from "./tax-rules-jp-2026.ts";
 import { taxRuleOn } from "./tax-rules.ts";
 import {
+  booksEraOf,
   dayOfNextYear,
+  eraMonth,
+  eraYear,
   percentOf,
   returnBox as box,
   returnTextBox as textBox,
   roundDown,
+  sumOf,
   type BooksReturnBox,
   type BooksReturnForm,
   type BooksReturnView,
@@ -170,22 +179,31 @@ type AssetReturnInputs = Readonly<{
   assets: readonly AssetReturnAsset[];
 }>;
 
-/** One asset of the return with its value on 1 January. */
-type Row = Readonly<{
-  asset: AssetReturnAsset;
-  kind: Kind;
-  life: number;
-  /** The year and month of the purchase; a purchase on 1 January counts in December before. */
-  bought: Readonly<{ year: number; month: number }>;
-  /** The 1 January days since the purchase: 1 for an asset of the last year. */
-  years: number;
+/** The value of an asset on 1 January, with the figures behind it. */
+type Value = Readonly<{
+  amount: number;
   /** The 減価残存率 of the last step, in thousandths. */
   rate: number;
-  value: number;
+  /** 前年度評価額: the value of the 1 January before, after the floor. */
   previous: number | null;
   floored: boolean;
   formula: string;
 }>;
+
+/** One asset of the return. */
+type Row = Readonly<{
+  asset: AssetReturnAsset;
+  kind: Kind;
+  /** The life of the asset or of its class; null when neither names one. */
+  life: number | null;
+  /** The day of the purchase as the guide counts it: a purchase on 1 January counts on 31 December before. */
+  boughtOn: string;
+  /** The value, or null when the table has no rate for the life: the person enters it by hand. */
+  value: Value | null;
+}>;
+
+/** What a cell of the return shows when the person enters it by hand. */
+const HAND = "（手で記入）";
 
 type Rules = Readonly<{
   dueDay: number;
@@ -242,70 +260,71 @@ function heldOn(asset: AssetReturnAsset, year: number): boolean {
   );
 }
 
-/** A year and month in the era of the forms: 令和8年10月, or 平成 before May 2019. */
-function eraMonth(bought: Row["bought"]): string {
-  const { year, month } = bought;
-  return year > 2019 || (year === 2019 && month >= 5)
-    ? `令和${year - 2018}年${month}月`
-    : `平成${year - 1988}年${month}月`;
-}
-
 /**
  * The value of an asset on 1 January of `year`: the cost × A for the first
  * 1 January, then the value of the year before × B for each next one, each
  * time to the yen under it (the worked example of the guide, page 11), and
- * at least the floor part of the cost. Undefined when the life has no row.
+ * each time at least the floor part of the cost (page 10), so 前年度評価額
+ * is the value after the floor. The value is null when the life has no row.
  */
 function rowOf(
   asset: AssetReturnAsset,
   kind: Kind,
   year: number,
   floorPercent: number,
-): Row | undefined {
+): Row {
   const life =
     asset.lifeYears ??
-    JP_ASSET_CLASSES.find((each) => each.code === asset.classCode)?.years;
+    JP_ASSET_CLASSES.find((each) => each.code === asset.classCode)?.years ??
+    null;
+  const boughtOn = asset.acquiredOn.endsWith("-01-01")
+    ? `${Number(asset.acquiredOn.slice(0, 4)) - 1}-12-31`
+    : asset.acquiredOn;
   const rates = RESIDUAL_ROWS.find(([years]) => years === life);
-  if (life === undefined || rates === undefined) return undefined;
+  if (rates === undefined) return { asset, kind, life, boughtOn, value: null };
   const [, , half, whole] = rates;
-  const [boughtYear, boughtMonth] = asset.acquiredOn.split("-").map(Number) as [
-    number,
-    number,
-  ];
-  const bought = asset.acquiredOn.endsWith("-01-01")
-    ? { year: boughtYear - 1, month: 12 }
-    : { year: boughtYear, month: boughtMonth };
-  const years = year - bought.year;
+  const years = year - Number(boughtOn.slice(0, 4));
   const cost = asset.terms.cost;
-  let value = Math.floor((cost * half) / 1000);
+  const floor = Math.floor((cost * floorPercent) / 100);
+  let computed = Math.floor((cost * half) / 1000);
+  let amount = Math.max(computed, floor);
   let previous: number | null = null;
   for (let step = 2; step <= years; step += 1) {
-    previous = value;
-    value = Math.floor((value * whole) / 1000);
+    previous = amount;
+    computed = Math.floor((previous * whole) / 1000);
+    amount = Math.max(computed, floor);
   }
-  const floor = Math.floor((cost * floorPercent) / 100);
+  const floored = computed < floor;
   const rate = years === 1 ? half : whole;
   return {
     asset,
     kind,
     life,
-    bought,
-    years,
-    rate,
-    value: Math.max(value, floor),
-    previous,
-    floored: value < floor,
-    formula:
-      value < floor
+    boughtOn,
+    value: {
+      amount,
+      rate,
+      previous,
+      floored,
+      formula: floored
         ? `取得価額×${floorPercent}%（評価額の最低限度）`
         : years === 1
           ? `取得価額×${thousandths(rate)}（前年中の取得、半年分）`
           : `前年度評価額×${thousandths(rate)}（${years}年目）、1円未満切捨て`,
+    },
   };
 }
 
-function sum<T>(items: readonly T[], amount: (item: T) => number): number {
-  return items.reduce((total, item) => total + amount(item), 0);
+/** The value of a row in a total: 0 for a row whose value the person enters. */
+function valueOf(row: Row): number {
+  return row.value?.amount ?? 0;
+}
+
+/** The formula of a total of values, with the note when it leaves out a row. */
+function valueTotal(rows: readonly Row[], formula: string): string {
+  if (!rows.some((row) => row.value === null)) return formula;
+  const note = "評価額を手で記入する資産を含まない";
+  return formula === "" ? note : `${formula}。${note}`;
 }
 
 function costInputs(assets: readonly AssetReturnAsset[]) {
@@ -335,27 +354,43 @@ function thousandths(rate: number): string {
 }
 
 function detailRowBoxes(row: Row, line: string): BooksReturnBox[] {
-  const { asset } = row;
+  const { asset, value } = row;
   return [
     textBox(`種類-${line}`, "資産の種類", `${row.kind.number}`),
     textBox(`名称-${line}`, "資産の名称等", asset.name.slice(0, NAME_LENGTH)),
     textBox(`数量-${line}`, "数量", "1"),
-    textBox(`取得年月-${line}`, "取得年月", eraMonth(row.bought)),
+    textBox(
+      `取得年月-${line}`,
+      "取得年月",
+      booksEraOf(row.boughtOn) === undefined ? HAND : eraMonth(row.boughtOn),
+    ),
     box(`イ-${line}`, "取得価額", asset.terms.cost),
-    textBox(`耐用年数-${line}`, "耐用年数", `${row.life}`),
-    textBox(`減価残存率-${line}`, "減価残存率", thousandths(row.rate)),
-    box(`ロ-${line}`, "価額", row.value, row.formula, {
-      inputs: [
-        { label: "取得価額", amount: asset.terms.cost },
-        ...(row.previous === null
-          ? []
-          : [{ label: "前年度評価額", amount: row.previous }]),
-      ],
-      ruleKey: row.floored
-        ? "local.depreciable_assets.value_floor_percent"
-        : null,
-    }),
-    box(`課税標準額-${line}`, "課税標準額", row.value, "価額（ロ）"),
+    textBox(
+      `耐用年数-${line}`,
+      "耐用年数",
+      row.life === null ? HAND : `${row.life}`,
+    ),
+    ...(value === null
+      ? [
+          textBox(`減価残存率-${line}`, "減価残存率", HAND),
+          textBox(`ロ-${line}`, "価額", HAND),
+          textBox(`課税標準額-${line}`, "課税標準額", HAND),
+        ]
+      : [
+          textBox(`減価残存率-${line}`, "減価残存率", thousandths(value.rate)),
+          box(`ロ-${line}`, "価額", value.amount, value.formula, {
+            inputs: [
+              { label: "取得価額", amount: asset.terms.cost },
+              ...(value.previous === null
+                ? []
+                : [{ label: "前年度評価額", amount: value.previous }]),
+            ],
+            ruleKey: value.floored
+              ? "local.depreciable_assets.value_floor_percent"
+              : null,
+          }),
+          box(`課税標準額-${line}`, "課税標準額", value.amount, "価額（ロ）"),
+        ]),
   ];
 }
 
@@ -377,17 +412,14 @@ function detailForms(rows: readonly Row[], era: string): BooksReturnForm[] {
         box(
           "イ-小計",
           "取得価額 小計",
-          sum(page, (row) => row.asset.terms.cost),
+          sumOf(page, (row) => row.asset.terms.cost),
         ),
-        box(
-          "ロ-小計",
-          "価額 小計",
-          sum(page, (row) => row.value),
-        ),
+        box("ロ-小計", "価額 小計", sumOf(page, valueOf), valueTotal(page, "")),
         box(
           "課税標準額-小計",
           "課税標準額 小計",
-          sum(page, (row) => row.value),
+          sumOf(page, valueOf),
+          valueTotal(page, ""),
         ),
       ],
     };
@@ -416,11 +448,11 @@ function kindBoxes(
   const id = (column: string) => `${number}${column}`;
   const name = (column: string) => `${nameJa} ${column}`;
   const cost = (assets: readonly AssetReturnAsset[]) =>
-    sum(assets, (asset) => asset.terms.cost);
+    sumOf(assets, (asset) => asset.terms.cost);
   const before = cost(columns.before);
   const retired = cost(columns.retired);
   const bought = cost(columns.bought);
-  const value = sum(rows, (row) => row.value);
+  const value = sumOf(rows, valueOf);
   return [
     box(
       id("イ"),
@@ -456,20 +488,28 @@ function kindBoxes(
         ],
       },
     ),
-    box(id("ホ"), name("評価額（ホ）"), value, "種類別明細書の価額（ロ）の計"),
+    box(
+      id("ホ"),
+      name("評価額（ホ）"),
+      value,
+      valueTotal(rows, "種類別明細書の価額（ロ）の計"),
+    ),
     box(id("ヘ"), name("決定価格（ヘ）"), value, "評価額（ホ）"),
     base === null
       ? box(
           id("ト"),
           name("課税標準額（ト）"),
           value,
-          "種類別明細書の課税標準額の計",
+          valueTotal(rows, "種類別明細書の課税標準額の計"),
         )
       : box(
           id("ト"),
           name("課税標準額（ト）"),
           base.amount,
-          `1〜6の課税標準額の計、${base.unit.toLocaleString("en-US")}円未満切捨て`,
+          valueTotal(
+            rows,
+            `1〜6の課税標準額の計、${base.unit.toLocaleString("en-US")}円未満切捨て`,
+          ),
           {
             inputs: [{ label: "1〜6の課税標準額の計", amount: value }],
             ruleKey: "local_tax.base_rounding_unit",
@@ -506,11 +546,10 @@ export function assetReturn(inputs: AssetReturnInputs): BooksReturnView {
     );
   if (before.length === 0 && held.length === 0)
     return emptyView(inputs.year, "not_needed");
-  const rows = held.flatMap(({ asset, kind }) => {
-    const row = rowOf(asset, kind, calendarYear, rules.floorPercent);
-    return row === undefined ? [] : [row];
-  });
-  if (rows.length < held.length) return emptyView(inputs.year, "out_of_scope");
+  const rows = held.map(({ asset, kind }) =>
+    rowOf(asset, kind, calendarYear, rules.floorPercent),
+  );
+  const hand = rows.filter((row) => row.value === null);
   const startOfLastYear = `${calendarYear - 1}-01-01`;
   const columnsOf = (
     number: number,
@@ -535,15 +574,12 @@ export function assetReturn(inputs: AssetReturnInputs): BooksReturnView {
       .map(({ asset }) => asset),
     rows: rows.filter((row) => accepts(row.kind)),
   });
-  const base = roundDown(
-    sum(rows, (row) => row.value),
-    rules.baseUnit,
-  );
+  const base = roundDown(sumOf(rows, valueOf), rules.baseUnit);
   const tax =
     base < rules.exemptLimit
       ? 0
       : roundDown(percentOf(base, rules.rate), rules.taxUnit);
-  const era = `令和${calendarYear - 2018}年度`;
+  const era = `${eraYear(`${calendarYear}-01-01`)}度`;
   const methods = (
     [
       ["declining_balance", "定率法"],
@@ -575,11 +611,21 @@ export function assetReturn(inputs: AssetReturnInputs): BooksReturnView {
         "税額",
         "税額（見込額）",
         tax,
-        `課税標準額（7ト）×${rules.rate}%、${rules.taxUnit}円未満切捨て。${rules.exemptLimit / 10_000}万円未満は課税されない（免税点）`,
+        valueTotal(
+          rows,
+          `課税標準額（7ト）×${rules.rate}%、${rules.taxUnit}円未満切捨て。${rules.exemptLimit / 10_000}万円未満は課税されない（免税点）`,
+        ),
         {
           inputs: [{ label: "課税標準額（7ト）", amount: base }],
           ruleKey: "local.depreciable_assets.rate",
         },
+      ),
+      ...hand.map((row, index) =>
+        textBox(
+          `手入力-${index + 1}`,
+          "評価額を手で記入する資産",
+          `${row.asset.name}：${row.life === null ? "耐用年数がない" : `耐用年数${row.life}年は減価残存率表にない`}`,
+        ),
       ),
     ],
   };

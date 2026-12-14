@@ -1203,6 +1203,11 @@ gives it the tax rules as data and runs the checks.
   months of the year, also a reversal and the entry that it reverses
   (`readYearEntries(…, "posted")`). So a return equals the books of each month, also when a
   later year reverses an entry of a closed year. A list of a check shows the live entries.
+- **The dates of a return** print in their era (元号) through one function of
+  `contract/ui/tax-return.ts` (`booksEraOf`, `eraYear`, `eraMonth`, `eraDate`,
+  `eraPeriod`): 令和 from 1 May 2019, 平成 from 8 January 1989, 昭和 from 25 December 1926,
+  with the code of the era in the records of e-Tax. A date before 昭和 has no era: a caller
+  with a date that a person typed checks `booksEraOf` first and asks for a hand entry.
 - **The consumption tax return** (`contract/ui/consumption-tax.ts`, `server/returns.ts`).
   The server sums the lines of the year by tax category and by invoice state on the date
   of each entry; the calculation in the contract gives each box of 付表1-3 and 付表2-3
@@ -1268,13 +1273,28 @@ gives it the tax rules as data and runs the checks.
     section), the business outline, the claim of a loss carried back, and the code
     numbers of the list of applied special measures, which are not read at their source.
 - **The return of a sole proprietor** (`contract/ui/sole-return.ts`,
-  `server/sole-returns.ts`, `GET /years/:year/returns/income`), for one calendar year:
+  `server/sole-returns.ts`, `GET /years/:year/returns/income`), for one calendar year
+  (books whose business year starts in another month get `form_not_supported`):
   - 青色申告決算書（一般用）: the profit and loss statement (①–㊺; the free lines ㉕–㉚
     take the other expense accounts, the largest first, and 雑費 the rest), the sales and
     the purchases of each month with their reduced-rate parts, the calculation of the blue
-    deduction, the write-off of each asset, and the balance sheet at the start and at the
-    end. Bank interest is 利子所得, not business income: the balance sheet shows it in
-    事業主借, with the owner's money and a change of 元入金 in the year.
+    deduction and the balance sheet at the start and at the end. Bank interest is 利子所得,
+    not business income: the balance sheet shows it in 事業主借.
+  - 他勘定振替高: the part against 事業主貸 is goods that the owner took (所得税法 第39条),
+    revenue in ① and in 家事消費等; the rest leaves ③ 仕入金額. It is never a free line.
+  - Page 3, 減価償却費の計算, is a form of its own (`sole_blue_statements`, 3ページ, 20
+    assets on each): each asset with a write-off in the year or a value at its start. 取得年月
+    is the month of the purchase. ロ is the cost for 定額法 and the book value at the end of
+    the last year for 定率法 (the revised cost after the switch). ハ is the rate of a whole
+    year and ニ the months of use (所得税法施行令 第132条), so ホ = ロ × ハ × ニ / 12 also in
+    the first year of a shop that opened in the year. An asset of 措法28の2 shows only リ,
+    and the totals ホ, ト and ヌ leave it out, as the example of the guide does.
+  - The balance sheet shows each fixed asset at its book value (the example of the guide):
+    the write-off on 減価償却累計額 moves to the asset line of each asset; a rest that no
+    asset explains stays on a free line. 元入金 is the assets less the debts at the start,
+    so books that start inside a year balance with each line of their opening entry.
+    事業主貸 and 事業主借 are the owner's money of the year after the opening entry;
+    事業主借 also takes a change of 元入金 in the year.
   - The blue deduction comes from the way that the return goes in (the facts of the year):
     e-Tax (¥650,000), e-Tax with the approved digital books (¥750,000 from 2027), or paper
     (¥550,000 to 2026, ¥100,000 from 2027). The default is e-Tax, the lowest tax.
@@ -1282,7 +1302,8 @@ gives it the tax rules as data and runs the checks.
     personal deductions of the owner: the person enters the values on the free return page
     of the tax office, which calculates the tax and sends the return through e-Tax.
   - The business tax of the owner as an estimate: the income before the blue deduction
-    less ¥2,900,000 × months / 12, at 5%. Tokyo calculates it from the income return.
+    less ¥2,900,000 × the months of the business in the year / 12, at 5%. Tokyo
+    calculates it from the income return.
   - A family employee (専従者給与) and an allowance are not built: the boxes are 0.
 - **The return of depreciable assets** (償却資産申告書; `contract/ui/asset-return.ts`,
   `server/asset-returns.ts`, `GET /years/:year/returns/assets`), for a company and a sole
@@ -1301,8 +1322,14 @@ gives it the tax rules as data and runs the checks.
     car tax are not.
   - The value is the one of the guide of the Tokyo tax office: the cost × A of the
     減価残存率 table for the first 1 January, then × B for each next one, to the yen, and
-    at least 5% of the cost. The total is the fixed asset tax as an estimate: the tax base
-    × 1.4%, and 0 under the exempt base (¥1,800,000 from 令和9年度). Tokyo sends the tax.
+    at least 5% of the cost at each step, so 前年度評価額 is the value after the floor.
+    The total is the fixed asset tax as an estimate: the tax base × 1.4%, and 0 under the
+    exempt base (¥1,500,000, and ¥1,800,000 from 令和9年度). Tokyo sends the tax.
+  - An asset whose life has no rate in the table (no life, or more than 52 years) stays in
+    the return with its cost and its count; its value cells show （手で記入）, the box
+    `手入力-<n>` names it, and the totals of the values and the tax say that they leave it
+    out. The person enters the value, or files by the general method.
+  - The month of purchase prints in its era (平成31年3月).
   - This is the return of the computer method (電算処理方式): each asset each year, so it
     needs no earlier return. With the general method, the shop hands in the rows of the
     last year only. The person marks 増加事由 (new or used). The due date is 31 January;
