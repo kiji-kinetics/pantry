@@ -9,8 +9,12 @@
 // month. A second post writes nothing, and this month, which has not ended,
 // is refused. An operator can read, add or post none of it. The admin asks
 // the chat agent for the shop's insurance: the card adds nothing until the
-// admin confirms it, and an operator cannot confirm it. The engine journey
-// proves the end, the closed month and the export (ledger-engine.test.ts).
+// admin confirms it, and an operator cannot confirm it. The shop then has two
+// bank accounts: the card names the second as the one that pays, the
+// insurance posts on it, and its line on the statement of that bank matches.
+// The engine journey proves the end, the closed month and the export
+// (ledger-engine.test.ts).
+import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
   ledgerLocalDate,
@@ -22,7 +26,14 @@ import {
 import { parseBooksFixedEntriesPostResult } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 
 import { writeArtifact } from "./bake-support";
-import { addFixedEntryWithContract, books, month, row } from "./books-support";
+import {
+  addFixedEntryWithContract,
+  books,
+  month,
+  row,
+  uploadStatement,
+  utf8Csv,
+} from "./books-support";
 import { draftAction, onlyDraft } from "./chat-journey-support";
 import {
   installMemoryFixture,
@@ -262,8 +273,16 @@ it(
     );
     expect(early.body).toMatchObject({ error: "period_not_ended" });
 
-    // 7. The admin asks the agent for the insurance of the shop. The card
-    //    adds nothing until the admin confirms it; an operator cannot.
+    // 7. The shop names two bank accounts. The admin asks the agent for
+    //    the insurance of the shop, paid from the second. The card adds
+    //    nothing until the admin confirms it; an operator cannot.
+    for (const name of ["みずほ銀行 普通", "りそな銀行 普通"]) {
+      const named = await books(fixture, admin, "POST", "/statement-accounts", {
+        kind: "bank",
+        name,
+      });
+      expect(named.status, JSON.stringify(named.body)).toBe(200);
+    }
     const journey = installScriptedModel({
       ADDINSURANCE: {
         tool: "books_fixed_entry_propose",
@@ -274,9 +293,10 @@ it(
           registrationNumber: null,
           amount: 12_000,
           dayOfMonth: 10,
-          firstMonth: thisMonth,
+          firstMonth: lastMonth,
           endMonth: null,
           scheduleCsv: null,
+          bankSubAccountCode: "bank-2",
         },
         ask: ["books.settings.change"],
       },
@@ -309,9 +329,9 @@ it(
     const insurance = listed.find((each) => each.memo === "Shop insurance");
     expect(insurance).toMatchObject({
       debit: { accountCode: "insurance", invoiceState: null },
-      credit: { accountCode: "ordinary_deposits" },
+      credit: { accountCode: "ordinary_deposits", subAccountCode: "bank-2" },
       amount: 12_000,
-      firstMonth: thisMonth,
+      firstMonth: lastMonth,
       state: "active",
       actor: { kind: "person" },
     });
@@ -322,7 +342,60 @@ it(
       "Shop insurance",
     ]);
 
+    // 8. Last month posts the insurance on the second bank account, and its
+    //    line on the statement of that bank matches it.
+    const third = await postMonth(fixture, admin, lastMonth);
+    expect(third).toEqual({ month: lastMonth, posted: 1, inBooks: 3 });
+    const moved = await books(
+      fixture,
+      admin,
+      "POST",
+      "/entries",
+      {
+        bookDate: `${lastMonth}-01`,
+        memo: "To the second bank account",
+        lines: [
+          {
+            accountCode: "ordinary_deposits",
+            subAccountCode: "bank-2",
+            side: "debit",
+            amount: 100_000,
+          },
+          { accountCode: "ordinary_deposits", side: "credit", amount: 100_000 },
+        ],
+      },
+      "fixed-journey-transfer",
+    );
+    expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+    const slashed = (day: number) =>
+      `${lastMonth}/${String(day).padStart(2, "0")}`.replaceAll("-", "/");
+    const statementOfBank = await uploadStatement(
+      fixture,
+      admin,
+      `/statements/bank-2/${lastMonth}`,
+      utf8Csv([
+        ["日付", "摘要", "お引出し", "お預入れ", "残高"],
+        [slashed(1), "振替", "", "100,000", "100,000"],
+        [slashed(10), "ﾄｳｷｮｳｶｲｼﾞｮｳ", "12,000", "", "88,000"],
+      ]),
+    );
+    if (statementOfBank.outcome !== "read") throw new Error("The file waits");
+    expect(
+      statementOfBank.statement.lines.map((each) => [each.text, each.state]),
+    ).toEqual([
+      ["振替", "matched"],
+      ["ﾄｳｷｮｳｶｲｼﾞｮｳ", "matched"],
+    ]);
+
     await writeArtifact("plan-110/fixed-entries.json", {
+      secondBank: {
+        insuranceCredit: insurance?.credit,
+        post: third,
+        lines: statementOfBank.statement.lines.map((each) => [
+          each.text,
+          each.state,
+        ]),
+      },
       months: { firstMonth, lastMonth, thisMonth },
       fixedEntries: listed.map((each) => ({
         memo: each.memo,

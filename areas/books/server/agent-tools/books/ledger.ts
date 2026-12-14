@@ -573,7 +573,7 @@ export const booksFixedEntryPropose = defineBooksTool({
   name: "books_fixed_entry_propose",
   description:
     "Propose a new fixed entry of the books: a contract that the books post each month, paid from the bank (普通預金). kind rent posts 地代家賃, insurance 保険料, subscription 通信費 (a phone line, a software plan), each with amount (yen with tax) on dayOfMonth (the last day of a shorter month). kind loan posts each payment of the bank's repayment schedule (返済予定表) split into 借入金 (the principal) and 支払利息 (the interest): give scheduleCsv, one row for each payment with date (YYYY-MM-DD), principal, interest and the balance after it, and amount and dayOfMonth null. " +
-    "Give memo (the name of the contract), counterparty (the landlord, the insurer, the bank) and registrationNumber (T and 13 digits) when the contract prints it, firstMonth and endMonth (the last month that posts; null for no end) as YYYY-MM. ledger_read view fixed_entries lists the fixed entries. It changes nothing: an admin or the owner who asked confirms on a card. Nothing posts until Post the fixed entries on the Books page posts a month that has ended. A contract file is added on the Books page only.",
+    "Give memo (the name of the contract), counterparty (the landlord, the insurer, the bank) and registrationNumber (T and 13 digits) when the contract prints it, firstMonth and endMonth (the last month that posts; null for no end) as YYYY-MM, and bankSubAccountCode: the bank account that pays (a sub-account of ordinary_deposits, such as bank-2; view overview lists them), needed when the shop has two or more, else null. ledger_read view fixed_entries lists the fixed entries. It changes nothing: an admin or the owner who asked confirms on a card. Nothing posts until Post the fixed entries on the Books page posts a month that has ended. A contract file is added on the Books page only.",
   input: Type.Object(
     {
       kind: Type.Union(
@@ -602,6 +602,10 @@ export const booksFixedEntryPropose = defineBooksTool({
         textLimit(Type.String({ minLength: 1, maxLength: 60_000 })),
         Type.Null(),
       ]),
+      bankSubAccountCode: Type.Union([
+        textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+        Type.Null(),
+      ]),
     },
     { additionalProperties: false },
   ),
@@ -620,6 +624,7 @@ export const booksFixedEntryPropose = defineBooksTool({
       ...optional("dayOfMonth", input.dayOfMonth),
       ...optional("endMonth", input.endMonth),
       ...optional("scheduleCsv", input.scheduleCsv),
+      ...optional("bankSubAccountCode", input.bankSubAccountCode),
     });
     if (!parsed.ok)
       throw new ProposalArgumentError(

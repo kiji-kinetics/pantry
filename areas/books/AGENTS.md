@@ -180,8 +180,9 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   crossing.
 - Another area or a surface reaches this area through `contract/`. The confirmation of an agent's
   reversal reaches Books through the port `booksEntries`, which the Worker wires.
-- Books owns four D1 tables: `books_binding` (the books id of an Organisation),
-  `books_card_holder`, `books_receipt_ask` (the receipt ask) and `books_year_facts` (the
+- Books owns five D1 tables: `books_binding` (the books id of an Organisation),
+  `books_card_holder`, `books_receipt_ask` (the receipt ask), `books_payout_bank` (the
+  bank account of each provider's payouts) and `books_year_facts` (the
   facts of a business year that a person types for the tax returns). The books themselves
   are in the engine; Books keeps no copy of an entry.
 

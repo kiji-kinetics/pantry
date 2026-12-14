@@ -4,6 +4,9 @@
 // posts one entry for each fixed entry of a month, with the fixed entry and
 // the month as its source, so a second post writes nothing. Books chooses
 // the accounts from the kind:
+// The credit is 普通預金 of the bank account that the person names, else of
+// the shop's one bank account; a shop with two or more names one
+// (`books_bank_needed`), so the bank check of the month close holds.
 //   rent           地代家賃      against 普通預金, 課税仕入 10%
 //   insurance      保険料        against 普通預金, 非課税仕入
 //   subscription   通信費        against 普通預金, 課税仕入 10%
@@ -20,7 +23,6 @@ import type {
 import {
   BOOKS_FIXED_ENTRY_ACCOUNT,
   BOOKS_FIXED_ENTRY_INTEREST,
-  BOOKS_FIXED_ENTRY_PAYER,
   parseScheduleCsv,
   type BooksFixedEntriesPostResult,
   type BooksFixedEntryRequest,
@@ -28,6 +30,7 @@ import {
 
 import { purchaseInvoiceState } from "./invoice-state";
 import {
+  bankLine,
   boundLedger,
   failure,
   personActor,
@@ -98,6 +101,15 @@ export async function addFixedEntry(
   const account = state.value.accounts.find((each) => each.code === debitCode);
   if (account === undefined)
     return { ok: false, error: { code: "books_account_missing", status: 409 } };
+  const bank = bankLine(state.value.accounts, request.bankSubAccountCode);
+  if (bank === null)
+    return {
+      ok: false,
+      error:
+        request.bankSubAccountCode === undefined
+          ? { code: "books_bank_needed", status: 422 }
+          : REQUEST_INVALID,
+    };
   let documentIds: string[] = [];
   if (input.contract !== null) {
     const added = await ledger.addDocument(booksId, {
@@ -139,7 +151,7 @@ export async function addFixedEntry(
       accountCode: debitCode,
       ...(invoiceState === null ? {} : { invoiceState }),
     },
-    credit: { accountCode: BOOKS_FIXED_ENTRY_PAYER },
+    credit: bank,
     ...(schedule === undefined
       ? { amount: request.amount! }
       : { schedule, interest: { accountCode: BOOKS_FIXED_ENTRY_INTEREST } }),

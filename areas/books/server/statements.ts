@@ -28,8 +28,11 @@ import {
 } from "@kiji-kinetics/ledger-contracts";
 import { readBooksReason } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
+  BOOKS_PAYOUT_PROVIDERS,
   BOOKS_STATEMENT_ACCOUNT,
   type BooksCardHolderRequest,
+  type BooksPayoutBankRequest,
+  type BooksPayoutProvider,
   type BooksProviderFeeRequest,
   type BooksStatementAccount,
   type BooksStatementAccountRequest,
@@ -41,6 +44,7 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/statements";
 
 import {
+  bankLine,
   boundLedger,
   ensureSubAccount,
   failure,
@@ -60,6 +64,7 @@ import {
   type SetUpBooks,
   type SetUpState,
 } from "./receipts";
+import { readPayoutBanks, writePayoutBank } from "./data/payout-banks";
 import { readCardHolders, writeCardHolder } from "./data/receipt-asks";
 import {
   askForMissingReceipts,
@@ -102,7 +107,10 @@ export async function listStatementAccounts(
     bound.value.booksId,
   );
   if (!accounts.ok) return accounts;
-  const holders = await holdersOf(scope);
+  const [holders, payoutBanks] = await Promise.all([
+    holdersOf(scope),
+    readPayoutBanks(scope.db, scope.organisationId),
+  ]);
   return {
     ok: true,
     value: {
@@ -113,8 +121,44 @@ export async function listStatementAccounts(
         userId: member.userId,
         name: member.displayName,
       })),
+      payoutBanks: BOOKS_PAYOUT_PROVIDERS.map((provider) => ({
+        provider,
+        subAccountCode: payoutBanks.get(provider) ?? null,
+      })),
     },
   };
+}
+
+/**
+ * Sets the bank account that a provider pays into, or clears it with null:
+ * a bank account of the shop. The same account again writes nothing.
+ */
+export async function setPayoutBank(
+  scope: BooksScope,
+  input: Readonly<{
+    userId: string;
+    provider: BooksPayoutProvider;
+    request: BooksPayoutBankRequest;
+    now: number;
+  }>,
+): Promise<BooksResult<BooksStatementAccounts>> {
+  const bound = await bindSetUpBooks(scope);
+  if (!bound.ok) return bound;
+  const { subAccountCode } = input.request;
+  if (
+    subAccountCode !== null &&
+    bankLine(bound.value.state.accounts, subAccountCode) === null
+  )
+    return { ok: false, error: { code: "books_request_invalid", status: 422 } };
+  const changed = await writePayoutBank(scope.db, {
+    organisationId: scope.organisationId,
+    provider: input.provider,
+    subAccountCode,
+    setBy: input.userId,
+    now: input.now,
+  });
+  if (changed) await scope.changed?.(null);
+  return listStatementAccounts(scope);
 }
 
 /** The holder of each card, and the members who may hold one. */
@@ -767,7 +811,7 @@ export async function afterRowPost(
   if (draft.source.kind !== PAYOUT_SOURCE) return { ok: true, value: draft };
   const bound = await bindSetUpBooks(scope);
   if (!bound.ok) return bound;
-  return clearAfterPost(bound.value, input.userId, draft);
+  return clearAfterPost(bound.value, draft);
 }
 
 /**
@@ -787,7 +831,7 @@ async function afterLinePost(
     draft.entryId,
   );
   if (!linked.ok) return linked;
-  return clearAfterPost(bound, userId, draft);
+  return clearAfterPost(bound, draft);
 }
 
 /**
@@ -797,11 +841,10 @@ async function afterLinePost(
  */
 async function clearAfterPost(
   bound: Bound,
-  userId: string,
   draft: LedgerDraft,
 ): Promise<BooksResult<LedgerDraft>> {
   const cleared = await clearPostedPayout(
-    { ledger: bound.ledger, booksId: bound.booksId, actorId: userId },
+    { ledger: bound.ledger, booksId: bound.booksId },
     draft,
   );
   return cleared.ok ? { ok: true, value: draft } : cleared;

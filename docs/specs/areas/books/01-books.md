@@ -44,9 +44,11 @@ This spec links to it and does not repeat it.
 
 ### The binding
 
-Books owns four regional D1 tables: `books_binding`, one row for each Organisation with
+Books owns five regional D1 tables: `books_binding`, one row for each Organisation with
 books (`server/data/books-binding.ts`); `books_card_holder` and `books_receipt_ask` of the
-receipt ask (`server/data/receipt-asks.ts`, section "Bank and card statements"); and
+receipt ask (`server/data/receipt-asks.ts`, section "Bank and card statements");
+`books_payout_bank`, the bank account that each payment provider pays into
+(`server/data/payout-banks.ts`, section "Payouts"); and
 `books_year_facts`, the facts of a business year that a person types for the tax returns,
 as JSON (`server/data/year-facts.ts`; see "The year end").
 
@@ -393,8 +395,11 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
 - **Open items.** A manual entry can name the lines that it clears (`clears`: an entry,
   a line and an amount), such as the 買掛金 of a bill that it pays. Books links each one
   to the line of the payment on the same account and sub-account (`link_clearing` of
-  the engine, keyed `entry:<request key>`); a cleared line with no such line gets
-  `books_clearing_line_missing` (422). `GET …/books/open-items` and `ledger_read` view
+  the engine, keyed `entry:<request key>`). The checks come before the post, so a refusal
+  posts nothing: a cleared line with no such line gets `books_clearing_line_missing`
+  (422), and a line that is not open today for the amount of its clears gets
+  `books_bill_not_open` (409). A repeat of the request answers its entry and adds a link
+  that the first call could not add. `GET …/books/open-items` and `ledger_read` view
   `open_items` give the lines that are still open, 買掛金 by default: a part payment
   leaves the rest open, and the reversal of a payment opens its bills again.
 - **Pay** (`POST …/books/bills/pay`, admin, `idempotency-key`, `payBills` of
@@ -404,8 +409,12 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   (振込手数料, only from a bank, at most ¥1,000). It posts one manual entry keyed
   `pay:<request key>`: 買掛金 of the supplier for the bills, 支払手数料 for the fee, and
   the account of the money for the total; its 買掛金 line clears each bill, so the open
-  amount goes to 0. A bill that is paid already, or that is not the supplier's, gets
-  `books_bill_not_open` (409). The statement match of a bank line (rule 1 below) then
+  amount goes to 0. A bill that the request names twice is paid once. A bill must be open
+  today (a later payment counts, so a back-dated second payment of a paid bill is
+  refused) and booked on or before the payment; a bill that is paid already, or that is
+  not the supplier's, gets `books_bill_not_open` (409) and nothing posts. A repeat of the
+  key answers its entry when it is the same payment, else `source_conflict` (409), and
+  links the bills again when the first call posted but did not link. The statement match of a bank line (rule 1 below) then
   finds this entry by its 普通預金 line, links the line to it and posts nothing again;
   the supplier payment rule of the statement match builds its lines with the same
   function (`billPaymentLines`). The agent proposes the same payment on a card
@@ -557,8 +566,12 @@ the days that it pays as a Square payout does.
 | 未収入金                   | A chargeback (`dispute`) or a `hold` that the provider took       | Its release                           |
 | A line with no account     | Each entry type that Books does not know (its net, the other way) | The same, for a type that added money |
 
-- **The bank.** 普通預金 takes the one sub-account of the role `bank_account` that the
-  books have, else none.
+- **The bank.** 普通預金 takes the bank account that the shop chose for the provider
+  (`books_payout_bank`; **Payouts of Square reach** on the Close sheet, shown with two or
+  more bank accounts, `POST …/books/payout-banks/<provider>` with `subAccountCode` or
+  null), else the one sub-account of the role `bank_account` that the books have, else
+  none. With two or more bank accounts and no choice, the payout waits with `bank`, so
+  that the bank check of each account holds. The same choice again writes nothing.
 - **The fee sub-account.** A provider gets a sub-account of 支払手数料 (role
   `payment_provider`) on its first payout, with the tax category of its fees as its
   default: Square `purchase_non_taxable`, because a Square payment fee carries no
@@ -567,7 +580,9 @@ the days that it pays as a Square payout does.
   default decides it.
 - **A row that waits.** A payout with an entry type that Books does not know waits with
   `payout_type` ("The payout has an entry of a kind that the books do not know. Choose
-  its account."); its line has no account, and its memo names Square's type. Sums whose
+  its account."); its line has no account, and its memo names Square's type. A payout of
+  a shop with two or more bank accounts and no choice for the provider waits with
+  `bank`: a person chooses the sub-account of its 普通預金 line. Sums whose
   nets are not the gross less the fee, or do not add up to the payout, wait with
   `balance`. The codes `currency`, `month_closed` and `posting` are as for a day. The
   reason is `Pantry did not post the payout. Check: <codes>.`, and the page shows each
@@ -583,21 +598,27 @@ the days that it pays as a Square payout does.
   the payout clears the sale lines that are still open. What the payout does not cover
   stays open (`GET …/books/open-items`). The function is `clearPaidDays`
   (`server/paid-days.ts`). It reads the open amounts first and links only what is still
-  open; the key of each call is its content, so a repeat adds nothing. Each post of a
+  open; the key of each call is its content only, and the links are the app's
+  (`books.paid_days`), so a repeat adds nothing, also when two people heal the same
+  payout at one time: the engine answers the second call with the links of the first.
+  Each post of a
   payout runs it: a Square payout that posts by itself, the row of a payout that a person
   confirms, a corrected payout entry, and a KOMOJU or GMO bank line by any path
   (section "Statements"). When a link call fails after the post, the entry stays: each
   **Post the payouts** of the month and the month close first run it for every payout of
   the month (`clearMonthPayouts`) and add the missing links. With every link in place,
-  that run only reads. One open-items read lists at most 500 open lines of a provider; a
-  payout line past them waits for a later run.
+  that run only reads. The open items read page by page, so a payout line past 500 open
+  lines of a provider clears too.
 - **Not built.** A payout that Square fails after it posted is not reversed.
 
 ### Fixed entries
 
 A fixed entry is a contract that the books post each month (phase 6,
 `server/fixed-entries.ts`). The engine keeps it (migration step 7, the ledger spec §6C);
-Books chooses its accounts from its kind, and each is paid from 普通預金:
+Books chooses its accounts from its kind, and each is paid from 普通預金 of the bank
+account that the person names (`bankSubAccountCode`, **Paid from the bank account** in the
+drawer with two or more bank accounts), else of the shop's one bank account. A shop with
+two or more that names none gets `books_bank_needed` (422):
 
 | Kind           | Debit                          | Tax category               | Invoice state                          |
 | -------------- | ------------------------------ | -------------------------- | -------------------------------------- |
@@ -1064,7 +1085,7 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
 | `ledger_office_rule_adopt`  | proposal | `books.settings.change` | Admin and owner | Stages the office rule with the business and the two people on a card, or a new version of it                                                                                                                                                                                                                                                                                                                                                   |
 | `books_month_export`        | read     | `books.ledger.read`     | Admin and owner | The state, the counts, the totals and the file names of a month pack. It sends no file                                                                                                                                                                                                                                                                                                                                                          |
 | `books_payouts_post`        | proposal | `books.payouts.post`    | Admin and owner | Stages the post of the payouts of a month on a card                                                                                                                                                                                                                                                                                                                                                                                             |
-| `books_fixed_entry_propose` | proposal | `books.settings.change` | Admin and owner | Stages a new fixed entry (rent, insurance, a subscription, or a loan with its schedule CSV) on a card                                                                                                                                                                                                                                                                                                                                           |
+| `books_fixed_entry_propose` | proposal | `books.settings.change` | Admin and owner | Stages a new fixed entry (rent, insurance, a subscription, or a loan with its schedule CSV) with its bank account on a card                                                                                                                                                                                                                                                                                                                     |
 | `books_bill_pay`            | proposal | `books.bills.pay`       | Admin and owner | Stages the payment of open bills of one supplier on a card, as **Pay** on the Accounts sheet: the bills (or each open bill), where the money came from, the date and a transfer fee                                                                                                                                                                                                                                                             |
 | `books_month_close`         | receipt  | `books.month.close`     | Admin and owner | Closes a month with the person's count of the safe when its checks pass; else answers the checks that fail and changes nothing. The answer has no amount                                                                                                                                                                                                                                                                                        |
 | `books_year_read`           | read     | `books.ledger.read`     | Admin and owner | The business years; the statements, the checks and the rules of one year; the assets; the list of dates; a return with its boxes that are not 0                                                                                                                                                                                                                                                                                                 |
@@ -1148,6 +1169,7 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
 | `GET /documents`, `/documents/:id`, `/documents/:id/file`                    | Admin    | The search, the facts and the file of a document        |
 | `GET /statement-accounts`, `POST /statement-accounts`                        | Admin    | The bank accounts and cards; a new one                  |
 | `POST /statement-accounts/:card/holder`                                      | Admin    | The holder of a card, whom Sous Chef asks               |
+| `POST /payout-banks/:provider`                                               | Admin    | The bank account that a provider's payouts reach        |
 | `GET /statements/:sub/:month`, `POST /statements/:sub/:month`                | Admin    | A statement line by line; the upload of its file        |
 | `POST /statement-lines/:id/fee`, `/statement-lines/:id/receipt`              | Admin    | The fee of a KOMOJU or GMO line; the receipt of a line  |
 | `POST /payroll`                                                              | Admin    | A payroll file: one entry for each pay run              |

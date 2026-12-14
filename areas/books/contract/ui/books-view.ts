@@ -80,6 +80,8 @@ const clearableRegistrationNumberSchema = Type.Optional(
  *   that is closed; `posting`, another refusal of the ledger engine.
  * - `payout`, a payout of a payment provider (phase 3): `payout_type`, an
  *   entry type that Books does not know, whose account a person chooses;
+ *   `bank`, a shop with two or more bank accounts that chose none for the
+ *   provider, so a person chooses the bank account of the line;
  *   `balance`, sums of the entries that do not add up to the payout;
  *   `currency`, `month_closed` and `posting` as for a day.
  * - `statement`, a line of a bank or card statement that no entry proves
@@ -126,7 +128,14 @@ const BOOKS_REASONS = {
   },
   payout: {
     lead: "Pantry did not post the payout.",
-    checks: ["payout_type", "balance", "currency", "month_closed", "posting"],
+    checks: [
+      "payout_type",
+      "bank",
+      "balance",
+      "currency",
+      "month_closed",
+      "posting",
+    ],
   },
   statement: {
     lead: "The statement line has no entry.",

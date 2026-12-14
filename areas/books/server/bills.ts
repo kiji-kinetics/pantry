@@ -33,9 +33,11 @@ import {
   type BooksSupplierList,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
-import { postManualEntry } from "./books";
+import { BILL_NOT_OPEN, postManualEntry } from "./books";
 import { purchaseLines } from "./invoice-state";
 import {
+  allOpenItems,
+  bankLine,
   boundLedger,
   ensureSubAccount,
   fromLedger,
@@ -361,7 +363,7 @@ export function billPaymentLines(
   ];
 }
 
-/** The 現金 and 普通預金 lines that a payment can come from. */
+/** The 現金 lines that a payment can come from; a bank is `bankLine`. */
 const PAID_FROM = {
   drawer: { accountCode: "cash", subAccountCode: "drawer" },
   safe: { accountCode: "cash", subAccountCode: "safe" },
@@ -371,9 +373,13 @@ const PAID_FROM = {
  * **Pay** (Plan 110 phase 3): pays open bills of one supplier in full, from
  * the drawer, the safe or a bank account, with a transfer fee from a bank.
  * One entry posts, keyed by the request, and its 買掛金 line clears each
- * bill, so the open amount of each goes to 0. A bank line of the payment on
- * a statement later matches this entry (rule 1 of `statement-match.ts`)
- * and posts nothing.
+ * bill, so the open amount of each goes to 0. A bill named twice is paid
+ * once. A bill is open today (a later payment counts, so a back-dated second
+ * payment is refused) and booked on or before the payment. A repeat of the
+ * request answers its entry when it is the same payment (else
+ * `source_conflict`) and adds a link that the first call could not. A bank
+ * line of the payment on a statement later matches this entry (rule 1 of
+ * `statement-match.ts`) and posts nothing.
  */
 export async function payBills(
   scope: BooksScope,
@@ -393,65 +399,81 @@ export async function payBills(
     (request.fee > 0 && request.paidFrom.kind !== "bank")
   )
     return invalid;
+  const named = [
+    ...new Map(
+      request.bills.map((bill) => [`${bill.entryId}:${bill.lineNo}`, bill]),
+    ).values(),
+  ];
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
   const { ledger, booksId } = bound.value;
-  // A repeat of the request answers its entry: the bills are paid by now.
-  const earlier = await ledger.listEntries(booksId, {
-    sourceKind: "manual",
-    sourceId: input.requestKey,
-  });
-  if (!earlier.ok) return fromLedger(earlier);
-  const first = earlier.value.entries[0];
-  if (first !== undefined) return { ok: true, value: first };
-  const [read, open] = await Promise.all([
+  const [read, open, earlier] = await Promise.all([
     ledger.readBooks(booksId),
-    ledger.listOpenItems(booksId, {
+    allOpenItems(ledger, booksId, {
       accountCode: BOOKS_PAYABLES_ACCOUNT,
       subAccountCode: request.subAccountCode,
-      date: request.bookDate,
+    }),
+    ledger.listEntries(booksId, {
+      sourceKind: "manual",
+      sourceId: input.requestKey,
     }),
   ]);
   if (!read.ok) return fromLedger(read);
-  if (!open.ok) return fromLedger(open);
+  if (!open.ok) return open;
+  if (!earlier.ok) return fromLedger(earlier);
   if (read.value.state !== "set_up")
     return { ok: false, error: { code: "books_not_set_up", status: 409 } };
-  const paying: LedgerOpenItem[] = [];
-  for (const bill of request.bills) {
-    const item = open.value.items.find(
-      (each) =>
-        each.entryId === bill.entryId &&
-        each.lineNo === bill.lineNo &&
-        each.side === "credit" &&
-        each.subAccountCode === request.subAccountCode,
-    );
-    if (item === undefined)
-      return { ok: false, error: { code: "books_bill_not_open", status: 409 } };
-    paying.push(item);
-  }
   const paidFrom = paidFromLine(read.value, request.paidFrom);
   if (paidFrom === null) return invalid;
-  const paid = paying.reduce((sum, bill) => sum + bill.openAmount, 0);
   const payables = read.value.accounts.find(
     (each) => each.code === BOOKS_PAYABLES_ACCOUNT,
   );
   const name =
     payables?.subAccounts.find((sub) => sub.code === request.subAccountCode)
       ?.nameJa ?? request.subAccountCode;
+  const payment = (paid: number) => ({
+    bookDate: request.bookDate,
+    memo: `${request.paidFrom.kind === "bank" ? "振込" : "支払"} ${name}`,
+    lines: [
+      ...billPaymentLines(request.subAccountCode, {
+        paid,
+        bills: named.length,
+        fee: request.fee,
+      }),
+      { ...paidFrom, side: "credit" as const, amount: paid + request.fee },
+    ],
+  });
+  // A repeat: the same payment, whose 買掛金 line has no open amount, is
+  // done; one whose links are missing links again below.
+  const first = earlier.value.entries[0];
+  if (first !== undefined) {
+    const paidLine = first.lines[0];
+    if (paidLine === undefined || !samePayment(first, payment(paidLine.amount)))
+      return { ok: false, error: { code: "source_conflict", status: 409 } };
+    const linked = !open.value.some(
+      (item) =>
+        item.entryId === first.entryId && item.lineNo === paidLine.lineNo,
+    );
+    if (linked) return { ok: true, value: first };
+  }
+  const paying: LedgerOpenItem[] = [];
+  for (const bill of named) {
+    const item = open.value.find(
+      (each) =>
+        each.entryId === bill.entryId &&
+        each.lineNo === bill.lineNo &&
+        each.side === "credit" &&
+        each.bookDate <= request.bookDate,
+    );
+    if (item === undefined) return { ok: false, error: BILL_NOT_OPEN };
+    paying.push(item);
+  }
+  const paid = paying.reduce((sum, bill) => sum + bill.openAmount, 0);
   return postManualEntry(scope, {
     userId: input.userId,
     requestKey: input.requestKey,
     request: {
-      bookDate: request.bookDate,
-      memo: `${request.paidFrom.kind === "bank" ? "振込" : "支払"} ${name}`,
-      lines: [
-        ...billPaymentLines(request.subAccountCode, {
-          paid,
-          bills: paying.length,
-          fee: request.fee,
-        }),
-        { ...paidFrom, side: "credit", amount: paid + request.fee },
-      ],
+      ...payment(paid),
       clears: paying.map((bill) => ({
         entryId: bill.entryId,
         lineNo: bill.lineNo,
@@ -459,6 +481,31 @@ export async function payBills(
       })),
     },
   });
+}
+
+/** Whether a posted entry is the payment that a request would post. */
+function samePayment(
+  entry: LedgerEntry,
+  payment: Readonly<{
+    bookDate: string;
+    memo: string;
+    lines: readonly LedgerLineInput[];
+  }>,
+): boolean {
+  return (
+    entry.bookDate === payment.bookDate &&
+    entry.memo === payment.memo &&
+    entry.lines.length === payment.lines.length &&
+    payment.lines.every((line, index) => {
+      const posted = entry.lines[index]!;
+      return (
+        posted.accountCode === line.accountCode &&
+        posted.subAccountCode === (line.subAccountCode ?? null) &&
+        posted.side === line.side &&
+        posted.amount === line.amount
+      );
+    })
+  );
 }
 
 /**
@@ -470,29 +517,11 @@ function paidFromLine(
   state: SetUpState,
   paidFrom: BooksBillPayRequest["paidFrom"],
 ): Readonly<{ accountCode: string; subAccountCode?: string }> | null {
-  if (paidFrom.kind !== "bank") {
-    const line = PAID_FROM[paidFrom.kind];
-    const cash = state.accounts.find((each) => each.code === line.accountCode);
-    return cash?.subAccounts.some((sub) => sub.code === line.subAccountCode)
-      ? line
-      : null;
-  }
-  const deposits = state.accounts.find(
-    (each) => each.code === "ordinary_deposits",
-  );
-  if (deposits === undefined) return null;
-  const banks = deposits.subAccounts.filter(
-    (sub) => sub.role === "bank_account",
-  );
-  const bank =
-    paidFrom.subAccountCode === undefined
-      ? banks.length <= 1
-        ? banks[0]
-        : undefined
-      : banks.find((sub) => sub.code === paidFrom.subAccountCode);
-  if (paidFrom.subAccountCode !== undefined && bank === undefined) return null;
-  if (bank === undefined && banks.length > 1) return null;
-  return bank === undefined
-    ? { accountCode: deposits.code }
-    : { accountCode: deposits.code, subAccountCode: bank.code };
+  if (paidFrom.kind === "bank")
+    return bankLine(state.accounts, paidFrom.subAccountCode);
+  const line = PAID_FROM[paidFrom.kind];
+  const cash = state.accounts.find((each) => each.code === line.accountCode);
+  return cash?.subAccounts.some((sub) => sub.code === line.subAccountCode)
+    ? line
+    : null;
 }

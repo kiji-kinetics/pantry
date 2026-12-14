@@ -15,13 +15,28 @@
 // agent, the card posts nothing until a person confirms it, an operator
 // cannot confirm it, and the owner's confirmation posts the fee. The model
 // answers from a script and only chooses the tool call; product code reads
-// the payouts and posts them. Square is a fake that only answers. The
-// artifact is `output/plan-110/payouts.json`.
+// the payouts and posts them. Square is a fake that only answers.
+//
+// The café has two bank accounts: Square pays into the second, which the
+// admin chooses on the Close sheet, and the rent is paid from the first.
+// Each payout posts on the second bank account. The first post of the
+// month posts the payout but the engine does not answer its clearing
+// link; then the owner and the admin post the payouts at the same time, and
+// both heal the same payout with no refusal. Last month closes with the
+// check of each bank account against its statement: a Square payout on
+// the second, the rent on the first. The artifact is
+// `output/plan-110/payouts.json`.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
 import { ensureCreatedOrganisationActor } from "@kiji-kinetics/agent/control/organisation-runtime";
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
+import { postMonthPayouts } from "@kiji-kinetics/area-books/server/payouts";
+import {
+  parseBooksMonthCloseResult,
+  parseBooksMonthCloseView,
+} from "@kiji-kinetics/area-books-contract/ui/month-close";
+import { parseBooksStatementAccounts } from "@kiji-kinetics/area-books-contract/ui/statements";
 import {
   booksReason,
   type BooksMonthView,
@@ -30,11 +45,25 @@ import type {
   CommerceAdminClient,
   CommerceShopDayCloseV1,
 } from "@kiji-kinetics/commerce-client";
-import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
+import {
+  ledgerLocalDate,
+  ledgerPreviousMonth,
+  type LedgerEntry,
+} from "@kiji-kinetics/ledger-contracts";
 import { parseShopDayView } from "@kiji-kinetics/kitchen-control-api";
 
 import { writeArtifact } from "./bake-support";
-import { books, month, postPayouts, setUpBooks, view } from "./books-support";
+import {
+  books,
+  ledgerFailing,
+  ledgerHolding,
+  month,
+  postPayouts,
+  setUpBooks,
+  uploadStatement,
+  utf8Csv,
+  view,
+} from "./books-support";
 import { required } from "./cafe-order-support";
 import { draftAction, onlyDraft } from "./chat-journey-support";
 import {
@@ -46,6 +75,7 @@ import {
 import { controlBase, send } from "./device-fleet-support";
 import { chatFixture, joinMember, type Member } from "./memory-support";
 import { network } from "./network";
+import { organisationDatabase } from "./organisation-database";
 import {
   installScriptedModel,
   lastScriptedOutput,
@@ -126,7 +156,86 @@ it(
         operatorClient().setShopHours(merchantId, { hours: HOURS }),
       );
       const shop = { organisationId, owner };
-      await setUpBooks(shop);
+      const today = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo");
+      const lastMonth = ledgerPreviousMonth(today.slice(0, 7));
+      const last = (day: number) =>
+        `${lastMonth}-${String(day).padStart(2, "0")}`;
+      await setUpBooks(shop, lastMonth);
+
+      // 1b. Two bank accounts. Square pays into the second, which the
+      //     admin chooses; the rent is paid from the first, and a fixed
+      //     entry that names no bank account is refused.
+      for (const name of ["みずほ銀行 普通", "りそな銀行 普通"]) {
+        const named = await books(shop, admin, "POST", "/statement-accounts", {
+          kind: "bank",
+          name,
+        });
+        expect(named.status, JSON.stringify(named.body)).toBe(200);
+      }
+      const chosen = await books(shop, admin, "POST", "/payout-banks/square", {
+        subAccountCode: "bank-2",
+      });
+      expect(chosen.status, JSON.stringify(chosen.body)).toBe(200);
+      const banks = parseBooksStatementAccounts(chosen.body);
+      if (!banks.ok) throw new Error(JSON.stringify(chosen.body));
+      expect(banks.value.payoutBanks).toEqual([
+        { provider: "square", subAccountCode: "bank-2" },
+      ]);
+      const rent = {
+        kind: "rent",
+        memo: "Rent of the shop",
+        counterparty: "Kiyosumi Building",
+        amount: 110_000,
+        dayOfMonth: 25,
+        firstMonth: lastMonth,
+      };
+      const noBank = await books(shop, admin, "POST", "/fixed-entries", rent);
+      expect(noBank.status).toBe(422);
+      expect(noBank.body).toMatchObject({ error: "books_bank_needed" });
+      const rentAdded = await books(
+        shop,
+        admin,
+        "POST",
+        "/fixed-entries",
+        { ...rent, bankSubAccountCode: "bank-1" },
+        "payouts-journey-rent",
+      );
+      expect(rentAdded.status, JSON.stringify(rentAdded.body)).toBe(200);
+      expect(rentAdded.body).toMatchObject({
+        credit: { accountCode: "ordinary_deposits", subAccountCode: "bank-1" },
+      });
+      const toFirstBank = await books(
+        shop,
+        admin,
+        "POST",
+        "/entries",
+        {
+          bookDate: last(1),
+          memo: "To the first bank account",
+          lines: [
+            {
+              accountCode: "ordinary_deposits",
+              subAccountCode: "bank-1",
+              side: "debit",
+              amount: 300_000,
+            },
+            {
+              accountCode: "ordinary_deposits",
+              side: "credit",
+              amount: 300_000,
+            },
+          ],
+        },
+        "payouts-journey-transfer",
+      );
+      expect(toFirstBank.status, JSON.stringify(toFirstBank.body)).toBe(200);
+      square.pay({
+        id: "po_last_month",
+        status: "PAID",
+        arrivalDate: last(20),
+        createdAt: `${last(19)}T00:00:00.000Z`,
+        entries: [{ type: "CHARGE", gross: 3_000, fee: 98 }],
+      });
 
       // 2. A barista sells a cookie; the Terminal takes the card.
       const { quote } = await sellCookieOnTerminal(
@@ -181,14 +290,50 @@ it(
       expect(byOperator.status).not.toBe(200);
       expect(square.payoutEntryReads).toBe(0);
 
-      // 6. An admin posts the payouts of the month.
+      // 6. An admin posts the payouts of the month. The payout posts, but
+      //    the engine does not answer its clearing link.
+      const direct = {
+        db: organisationDatabase(organisationId),
+        organisationId,
+      };
+      const failed = await postMonthPayouts(
+        { ...direct, env: ledgerFailing("/clearings", "POST") },
+        { userId: admin.userId, month: businessMonth },
+      );
+      expect(failed.ok).toBe(false);
+      // The owner and the admin post the payouts at the same time: both
+      // add the same missing link. The owner's link call waits until the
+      // admin's post is done; it then gets the admin's links, no refusal.
+      const held = ledgerHolding("/clearings", "POST");
+      const byOwner = postMonthPayouts(
+        { ...direct, env: held.env },
+        { userId: owner.userId, month: businessMonth },
+      );
+      await Promise.race([
+        held.reached,
+        byOwner.then((result) => {
+          throw new Error(`The owner's post ended: ${JSON.stringify(result)}`);
+        }),
+      ]);
       const first = await postPayouts(shop, admin, businessMonth);
       expect(first).toEqual({
         month: businessMonth,
-        posted: 1,
+        posted: 0,
         waiting: 1,
-        inBooks: 0,
+        inBooks: 1,
         unread: 0,
+      });
+      held.release();
+      const ownerPost = await byOwner;
+      expect(ownerPost).toEqual({
+        ok: true,
+        value: {
+          month: businessMonth,
+          posted: 0,
+          waiting: 1,
+          inBooks: 1,
+          unread: 0,
+        },
       });
       const payout = await sourceEntry(
         shop,
@@ -211,7 +356,7 @@ it(
       ).toEqual([
         {
           account: "ordinary_deposits",
-          sub: null,
+          sub: "bank-2",
           side: "debit",
           amount: charged - fee,
           taxCategory: "outside_scope",
@@ -269,12 +414,18 @@ it(
       expect(
         waiting.lines.map((line) => ({
           account: line.accountCode,
+          sub: line.subAccountCode,
           side: line.side,
           amount: line.amount,
         })),
       ).toEqual([
-        { account: "ordinary_deposits", side: "credit", amount: 500 },
-        { account: null, side: "debit", amount: 500 },
+        {
+          account: "ordinary_deposits",
+          sub: "bank-2",
+          side: "credit",
+          amount: 500,
+        },
+        { account: null, sub: null, side: "debit", amount: 500 },
       ]);
 
       // 8. A second post writes nothing and reads no entry of Square again.
@@ -305,7 +456,12 @@ it(
           memo: waiting.memo,
           lines: [
             { accountCode: "loans_payable", side: "debit", amount: 500 },
-            { accountCode: "ordinary_deposits", side: "credit", amount: 500 },
+            {
+              accountCode: "ordinary_deposits",
+              subAccountCode: "bank-2",
+              side: "credit",
+              amount: 500,
+            },
           ],
         },
       );
@@ -387,14 +543,84 @@ it(
       ).toEqual([
         {
           account: "ordinary_deposits",
-          sub: null,
+          sub: "bank-2",
           side: "credit",
           amount: 200,
         },
         { account: "fees", sub: "square", side: "debit", amount: 200 },
       ]);
 
+      // 11. Last month closes. Each bank account agrees with its
+      //     statement: the Square payout on the second, the rent that the
+      //     close posts on the first.
+      const bankHeader = ["日付", "摘要", "お引出し", "お預入れ", "残高"];
+      const slashed = (day: number) => last(day).replaceAll("-", "/");
+      const firstBank = await uploadStatement(
+        shop,
+        admin,
+        `/statements/bank-1/${lastMonth}`,
+        utf8Csv([
+          bankHeader,
+          [slashed(1), "振替", "", "300,000", "300,000"],
+          [slashed(25), "振込 キヨスミビル", "110,000", "", "190,000"],
+        ]),
+      );
+      expect(firstBank).toMatchObject({ outcome: "read", matched: 1 });
+      const secondBank = await uploadStatement(
+        shop,
+        admin,
+        `/statements/bank-2/${lastMonth}`,
+        utf8Csv([
+          bankHeader,
+          [slashed(20), "振込 スクエア", "", "2,902", "2,902"],
+        ]),
+      );
+      expect(secondBank).toMatchObject({ outcome: "read", matched: 1 });
+      const checks = await books(
+        shop,
+        admin,
+        "GET",
+        `/months/${lastMonth}/close`,
+      );
+      expect(checks.status, JSON.stringify(checks.body)).toBe(200);
+      const closeView = parseBooksMonthCloseView(checks.body);
+      if (!closeView.ok) throw new Error(JSON.stringify(checks.body));
+      const bankChecks = closeView.value.checks
+        .filter((each) => each.code === "bank")
+        .map((each) => [
+          each.account?.subAccountCode,
+          each.state,
+          each.books,
+          each.expected,
+        ]);
+      expect(bankChecks).toEqual([
+        ["bank-1", "ok", 190_000, 190_000],
+        ["bank-2", "ok", 2_902, 2_902],
+      ]);
+      const closed = await books(
+        shop,
+        admin,
+        "POST",
+        `/months/${lastMonth}/close`,
+        { safeCount: 0, postSafeDifference: false },
+      );
+      expect(closed.status, JSON.stringify(closed.body)).toBe(200);
+      const closeResult = parseBooksMonthCloseResult(closed.body);
+      if (!closeResult.ok) throw new Error(JSON.stringify(closed.body));
+      expect(
+        closeResult.value.outcome,
+        JSON.stringify(closeResult.value.close.checks),
+      ).toBe("closed");
+
       await writeArtifact("plan-110/payouts.json", {
+        twoBanks: {
+          payoutBanks: banks.value.payoutBanks,
+          noBank: noBank.body,
+          lastMonth,
+          bankChecks,
+          outcome: closeResult.value.outcome,
+        },
+        heal: { failedFirst: failed.ok, admin: first, owner: ownerPost },
         journey: "books-payouts",
         day: {
           businessDate: close.businessDate,

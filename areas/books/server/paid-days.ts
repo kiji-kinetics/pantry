@@ -14,10 +14,14 @@
 // so a run after a failed link call adds the missing links, and a run with
 // every link in place writes nothing: a repeat of "Post the payouts" and
 // the month close run `clearMonthPayouts` for the payouts of the month.
+// The links are the app's (`books.paid_days`), keyed by their content only:
+// two people who heal the same payout at one time send the same call, and
+// the engine answers the second with the links of the first.
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import {
   LEDGER_STATEMENT_LINE_SOURCE,
   ledgerEntryStatus,
+  type LedgerActor,
   type LedgerEntry,
   type LedgerLine,
   type LedgerOpenItem,
@@ -28,8 +32,8 @@ import { sha256Hex } from "@kiji-kinetics/std";
 import { DAY_CLOSE_SOURCE } from "./day-close";
 import {
   allEntries,
+  allOpenItems,
   failure,
-  personActor,
   type BooksResult,
 } from "./ledger-scope";
 import { BANK_LINE_RECEIVABLES } from "./providers";
@@ -42,10 +46,12 @@ const RECEIVABLE = "accounts_receivable";
 /** The links of one engine call. */
 const CLEARING_BATCH = 50;
 
+/** The actor of the links: the app, whoever's post or heal sends them. */
+const PAID_DAYS_ACTOR: LedgerActor = { kind: "app", id: "books.paid_days" };
+
 type Books = Readonly<{
   ledger: LedgerClient;
   booksId: string;
-  actorId: string;
 }>;
 
 type ClearingLink = LinkLedgerClearing["links"][number];
@@ -173,23 +179,23 @@ export async function clearPaidDays(
     byReceivable.set(payout.receivable, group);
   }
   for (const [receivable, payouts] of byReceivable) {
-    // The open amounts of today: a link of a later payout counts too.
-    const open = await books.ledger.listOpenItems(books.booksId, {
+    // The open amounts of today, each page: a link of a later payout counts
+    // too.
+    const open = await allOpenItems(books.ledger, books.booksId, {
       accountCode: RECEIVABLE,
       subAccountCode: receivable,
     });
-    if (!open.ok) return { ok: false, error: failure(open) };
-    const links = dayLinks(open.value.items, payouts);
+    if (!open.ok) return open;
+    const links = dayLinks(open.value, payouts);
     for (let start = 0; start < links.length; start += CLEARING_BATCH) {
       const batch = links.slice(start, start + CLEARING_BATCH);
-      // The key is the content: a repeat of the same call adds nothing, and
-      // a later run that finds other open lines sends a call of its own.
-      const digest = await sha256Hex(
-        JSON.stringify({ actor: books.actorId, batch }),
-      );
+      // The key is the content: a repeat of the same call, by any person,
+      // adds nothing, and a later run that finds other open lines sends a
+      // call of its own.
+      const digest = await sha256Hex(JSON.stringify(batch));
       const linked = await books.ledger.linkClearing(books.booksId, {
         requestKey: `paid-days:${digest.slice(0, 48)}`,
-        actor: personActor(books.actorId),
+        actor: PAID_DAYS_ACTOR,
         links: batch,
       });
       if (!linked.ok) return { ok: false, error: failure(linked) };

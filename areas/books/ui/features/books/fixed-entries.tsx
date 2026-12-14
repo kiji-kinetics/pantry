@@ -12,6 +12,7 @@ import {
   type CrmColumn,
   readonlySheetCell,
   SegmentedChoice,
+  SelectField,
   SheetGrid,
   SideDrawer,
   useLatestRead,
@@ -22,6 +23,7 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import { BOOKS_MESSAGES } from "./books-messages";
 import {
   accountLabel,
+  bankAccounts,
   currentMonth,
   failureText,
   money,
@@ -29,6 +31,7 @@ import {
   type SetUpBooks,
 } from "./books-format";
 import { addFixedEntry, endFixedEntry, readFixedEntries } from "./requests";
+import { accountName } from "./entry-draft";
 import { SectionBody } from "./section-body";
 
 /*
@@ -54,6 +57,8 @@ type Form = Readonly<{
   endMonth: string;
   contract: File | null;
   scheduleCsv: string | null;
+  /** The sub-account of the bank account that pays; "" for none. */
+  bank: string;
 }>;
 
 function emptyForm(): Form {
@@ -68,14 +73,18 @@ function emptyForm(): Form {
     endMonth: "",
     contract: null,
     scheduleCsv: null,
+    bank: "",
   };
 }
 
 const WHOLE = /^[0-9]{1,12}$/u;
 const T_NUMBER = /^T[0-9]{13}$/u;
 
-/** The request of the form, or null while a field is missing or wrong. */
-function requestOf(form: Form): BooksFixedEntryRequest | null {
+/**
+ * The request of the form, or null while a field is missing or wrong. A
+ * shop with two or more bank accounts names the one that pays.
+ */
+function requestOf(form: Form, banks: number): BooksFixedEntryRequest | null {
   const loan = form.kind === "loan";
   const amount = form.amount.replaceAll(",", "").trim();
   const day = Number(form.day);
@@ -88,6 +97,7 @@ function requestOf(form: Form): BooksFixedEntryRequest | null {
   )
     return null;
   if (!loan && !(Number.isInteger(day) && day >= 1 && day <= 31)) return null;
+  if (banks > 1 && form.bank === "") return null;
   return {
     kind: form.kind,
     memo: form.memo.trim(),
@@ -97,6 +107,7 @@ function requestOf(form: Form): BooksFixedEntryRequest | null {
       : { counterparty: form.counterparty.trim() }),
     ...(registration === "" ? {} : { registrationNumber: registration }),
     ...(form.endMonth === "" ? {} : { endMonth: form.endMonth }),
+    ...(form.bank === "" ? {} : { bankSubAccountCode: form.bank }),
     ...(loan
       ? { scheduleCsv: form.scheduleCsv! }
       : { amount: Number(amount), dayOfMonth: day }),
@@ -152,7 +163,8 @@ export function FixedEntries(
   const addState = write.state(ADD);
   const endState = write.state(END);
   const busy = addState.kind === "running" || endState.kind === "running";
-  const request = requestOf(form);
+  const banks = bankAccounts(view);
+  const request = requestOf(form, banks.length);
   const schedule =
     form.scheduleCsv === null ? null : parseScheduleCsv(form.scheduleCsv);
   const change = (next: Partial<Form>) =>
@@ -514,6 +526,21 @@ export function FixedEntries(
               </label>
             </div>
           )}
+          {banks.length > 1 ? (
+            <SelectField
+              className="books-labelled"
+              label={text.bank}
+              items={[
+                { value: "", label: text.bankChoose },
+                ...banks.map((bank) => ({
+                  value: bank.code,
+                  label: accountName(bank),
+                })),
+              ]}
+              value={form.bank}
+              onChange={(value) => change({ bank: value ?? "" })}
+            />
+          ) : null}
           <div className="books-pair">
             <label className="books-labelled">
               <span className="books-field-label">{text.firstMonth}</span>

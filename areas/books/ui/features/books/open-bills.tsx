@@ -21,6 +21,7 @@ import { Select } from "@kiji-kinetics/ui/select";
 
 import { BOOKS_MESSAGES } from "./books-messages";
 import {
+  bankAccounts,
   dayWords,
   failureText,
   money,
@@ -189,10 +190,7 @@ export function OpenBills(
   );
   const payState = write.state(PAY);
   const busy = payState.kind === "running";
-  const banks =
-    view.accounts
-      .find((account) => account.code === "ordinary_deposits")
-      ?.subAccounts.filter((sub) => sub.role === "bank_account") ?? [];
+  const banks = bankAccounts(view);
   const bankItems = banks.map((bank) => ({
     value: bank.code,
     label: accountName(bank),

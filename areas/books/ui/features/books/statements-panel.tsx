@@ -41,6 +41,7 @@ import {
   readStatement,
   readStatementAccounts,
   setCardHolder,
+  setPayoutBank,
   uploadStatement,
 } from "./requests";
 
@@ -80,7 +81,12 @@ type Change =
   | Readonly<{ kind: "receipt"; lineId: string; file: File }>
   | Readonly<{ kind: "noReceipt"; request: BooksNoReceiptRequest }>
   | Readonly<{ kind: "payroll"; file: File; paidFrom: string }>
-  | Readonly<{ kind: "holder"; subAccountCode: string; userId: string | null }>;
+  | Readonly<{ kind: "holder"; subAccountCode: string; userId: string | null }>
+  | Readonly<{
+      kind: "payoutBank";
+      provider: string;
+      subAccountCode: string | null;
+    }>;
 
 type Answer =
   | Readonly<{
@@ -183,6 +189,14 @@ export function useStatements(
             organisationId,
             change.subAccountCode,
             { userId: change.userId },
+            key,
+          );
+          return { kind: "done" };
+        case "payoutBank":
+          await setPayoutBank(
+            organisationId,
+            change.provider,
+            { subAccountCode: change.subAccountCode },
             key,
           );
           return { kind: "done" };
@@ -434,6 +448,9 @@ export function StatementDetail(
           changes={props.changes}
         />
       )}
+      {props.live && props.banks.length > 1 ? (
+        <PayoutBanks statements={statements} banks={props.banks} text={text} />
+      ) : null}
       {props.live ? (
         <Payroll statements={statements} banks={props.banks} text={text} />
       ) : null}
@@ -920,6 +937,54 @@ function askWords(ask: BooksReceiptAsk, text: Text): string {
 }
 
 /** The payroll upload: the account of the net pay and the file. */
+/** The names of the providers whose payouts Books posts. */
+const PROVIDER_NAMES: Readonly<Record<string, string>> = { square: "Square" };
+
+/**
+ * The bank account of each provider's payouts, for a shop with two or more
+ * bank accounts: with none chosen, each payout waits for a person.
+ */
+function PayoutBanks(
+  props: Readonly<{
+    statements: Statements;
+    banks: readonly Readonly<{ subAccountCode: string; name: string }>[];
+    text: Text;
+  }>,
+): React.ReactNode {
+  const { statements, text, banks } = props;
+  return (
+    <div className="books-fields">
+      {(statements.accounts?.payoutBanks ?? []).map((each) => (
+        <SelectField
+          key={each.provider}
+          className="books-labelled"
+          label={text.payoutBank(
+            PROVIDER_NAMES[each.provider] ?? each.provider,
+          )}
+          items={[
+            { value: "", label: text.payoutBankNone },
+            ...banks.map((bank) => ({
+              value: bank.subAccountCode,
+              label: bank.name,
+            })),
+          ]}
+          value={each.subAccountCode ?? ""}
+          onChange={(value) => {
+            const subAccountCode =
+              value === null || value === "" ? null : value;
+            if (subAccountCode !== each.subAccountCode && !statements.busy)
+              statements.run({
+                kind: "payoutBank",
+                provider: each.provider,
+                subAccountCode,
+              });
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 function Payroll(
   props: Readonly<{
     statements: Statements;

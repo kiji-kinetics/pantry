@@ -296,6 +296,8 @@ export function demoStatementAccounts(): BooksStatementAccounts {
       userId: member.userId,
       name: member.displayName,
     })),
+    // One bank account: the payouts reach it with no choice.
+    payoutBanks: [{ provider: "square", subAccountCode: null }],
   };
 }
 

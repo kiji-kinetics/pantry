@@ -56,11 +56,26 @@ const booksStatementAccountSchema = StrictObject({
 });
 export type BooksStatementAccount = Static<typeof booksStatementAccountSchema>;
 
+/** The payment providers whose payouts Books posts from Commerce. */
+export const BOOKS_PAYOUT_PROVIDERS = ["square"] as const;
+export type BooksPayoutProvider = (typeof BOOKS_PAYOUT_PROVIDERS)[number];
+
 const booksStatementAccountsSchema = StrictObject({
   accounts: Type.Array(booksStatementAccountSchema),
   /** The members who may hold a card: an operator, an admin or the owner. */
   members: Type.Array(
     StrictObject({ userId: Type.String(), name: Type.String() }),
+  ),
+  /**
+   * The bank account that each provider pays into, by its sub-account of
+   * 普通預金. Null when the shop chose none: with one bank account, the
+   * payouts go to it; with two or more, each payout waits for a person.
+   */
+  payoutBanks: Type.Array(
+    StrictObject({
+      provider: literalUnion(BOOKS_PAYOUT_PROVIDERS),
+      subAccountCode: Type.Union([ledgerCodeSchema, Type.Null()]),
+    }),
   ),
 });
 export type BooksStatementAccounts = Static<
@@ -83,6 +98,18 @@ export type BooksStatementAccountRequest = Static<
 export const parseBooksStatementAccountRequest = recordParser(
   booksStatementAccountRequestSchema,
   "books.statement_account_request",
+);
+
+/** The bank account of a provider's payouts, or null for none (an admin sets it). */
+const booksPayoutBankRequestSchema = StrictObject({
+  subAccountCode: Type.Union([ledgerCodeSchema, Type.Null()]),
+});
+export type BooksPayoutBankRequest = Static<
+  typeof booksPayoutBankRequestSchema
+>;
+export const parseBooksPayoutBankRequest = recordParser(
+  booksPayoutBankRequestSchema,
+  "books.payout_bank_request",
 );
 
 /** The holder of a card, or null for none (an admin sets it). */

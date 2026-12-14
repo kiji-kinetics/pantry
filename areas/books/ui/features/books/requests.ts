@@ -57,6 +57,7 @@ import {
   type BooksProviderFeeRequest,
   type BooksStatementAccountRequest,
   type BooksCardHolderRequest,
+  type BooksPayoutBankRequest,
   type BooksStatementAccounts,
   type BooksStatementColumns,
   type BooksStatementUploadResult,
@@ -1005,6 +1006,27 @@ export async function setCardHolder(
           subAccountCode,
           "holder",
         ),
+        "POST",
+        request,
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    ),
+    "statement accounts",
+  );
+}
+
+/** Sets the bank account that a provider's payouts reach. */
+export async function setPayoutBank(
+  organisationId: string,
+  provider: string,
+  request: BooksPayoutBankRequest,
+  idempotencyKey: string,
+): Promise<BooksStatementAccounts> {
+  return valid(
+    parseBooksStatementAccounts(
+      await controlMutation(
+        booksPath(organisationId, "payout-banks", provider),
         "POST",
         request,
         undefined,

@@ -255,10 +255,7 @@ async function closeInLock(
   const { month } = input;
   // A payout of the month whose link call failed once clears its days now:
   // with every link in place, this only reads.
-  const cleared = await clearMonthPayouts(
-    { ledger, booksId, actorId: input.userId },
-    month,
-  );
+  const cleared = await clearMonthPayouts({ ledger, booksId }, month);
   if (!cleared.ok) return cleared;
   const plan = await planClose(scope, bound, input, input.request);
   if (!plan.ok) return plan;
@@ -502,7 +499,13 @@ async function planClose(
 
   // The payouts, the fixed entries and the stock that the close posts.
   const payouts = await readMonthPayouts(
-    { ...scope, ledger, booksId, currency: state.books.currency },
+    {
+      ...scope,
+      ledger,
+      booksId,
+      currency: state.books.currency,
+      accounts: state.accounts,
+    },
     month,
   );
   if (!payouts.ok) return payouts;

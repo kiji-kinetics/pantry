@@ -13,6 +13,7 @@ import {
   textLimit,
 } from "@kiji-kinetics/contract-schema";
 import {
+  ledgerCodeSchema,
   ledgerMonthSchema,
   ledgerScheduleFault,
   type LedgerScheduleRow,
@@ -39,8 +40,6 @@ export const BOOKS_FIXED_ENTRY_ACCOUNT: Readonly<
   loan: "loans_payable",
 };
 
-/** The account that pays each fixed entry: the bank (普通預金). */
-export const BOOKS_FIXED_ENTRY_PAYER = "ordinary_deposits";
 /** The account of a loan's interest (支払利息). */
 export const BOOKS_FIXED_ENTRY_INTEREST = "interest_expense";
 
@@ -65,6 +64,11 @@ const booksFixedEntryRequestSchema = StrictObject({
   firstMonth: ledgerMonthSchema,
   /** The last month that posts; none for a contract with no end. */
   endMonth: Type.Optional(ledgerMonthSchema),
+  /**
+   * The bank account that pays, by its sub-account of 普通預金; none for the
+   * shop's one bank account. A shop with two or more names one.
+   */
+  bankSubAccountCode: Type.Optional(ledgerCodeSchema),
   scheduleCsv: Type.Optional(
     textLimit(Type.String({ minLength: 1, maxLength: SCHEDULE_CSV_LIMIT })),
   ),

@@ -18,8 +18,11 @@
 // none and stays 経過措置, and the read of its long sender, its misread tax and
 // a date before the books keeps the rest of the read. A non-taxable line of a
 // bill gets no invoice state and does not count to the limit. Pay from a bank
-// account with a transfer fee clears the dairy's bills, and the bank line of
-// that payment matches the entry and posts nothing. After a run of the
+// account with a transfer fee clears the dairy's bills (a bill that the
+// request names twice is paid once), and the bank line of that payment
+// matches the entry and posts nothing. A back-dated second payment of a paid
+// bill and a manual entry whose clear has no line to pair with are refused
+// and post nothing. After a run of the
 // attachment collection (FND-05) past its grace period, each bill file still
 // reads with the same SHA-256. Fake Gmail and a fake model provider only
 // answer calls.
@@ -768,11 +771,12 @@ it(
     ]);
 
     // 12. Pay the two bills of the mail from the bank with a transfer fee:
-    //     one entry clears both. The same request again posts nothing new.
+    //     one entry clears both, also when the page names the photo bill
+    //     twice. The same request again posts nothing new.
     const payRequest = {
       bookDate: today,
       subAccountCode: SUB,
-      bills: [photoEntry, pdfEntry].map((entry) => ({
+      bills: [photoEntry, pdfEntry, photoEntry].map((entry) => ({
         entryId: entry.entryId,
         lineNo: entry.lines.find(
           (line) => line.accountCode === "accounts_payable",
@@ -842,6 +846,77 @@ it(
     const entriesAfter = (await month(fixture, owner, thisMonth)).entries
       .length;
     expect(entriesAfter).toBe(entriesBefore);
+
+    // 13b. The earlier bill is paid today. A second payment of it,
+    //      back-dated to the bill's day (before today's payment), is
+    //      refused and posts nothing; so is a manual entry whose clear has
+    //      no line on the bill's account.
+    const earlierLine = {
+      entryId: earlierEntry.entryId,
+      lineNo: earlierEntry.lines.find(
+        (line) => line.accountCode === "accounts_payable",
+      )!.lineNo,
+    };
+    const payEarlier = {
+      bookDate: today,
+      subAccountCode: SUB,
+      bills: [earlierLine],
+      paidFrom: { kind: "bank", subAccountCode: "bank-1" },
+      fee: 0,
+    };
+    const paidEarlier = await books(
+      fixture,
+      owner,
+      "POST",
+      "/bills/pay",
+      payEarlier,
+      "pay-dairy-earlier-0001",
+    );
+    expect(paidEarlier.status, JSON.stringify(paidEarlier.body)).toBe(200);
+    const entryCount = async (value: string) =>
+      (await month(fixture, owner, value)).entries.length;
+    const startMonth = periodStart.slice(0, 7);
+    const beforeBackDated = await entryCount(startMonth);
+    const backDated = await books(
+      fixture,
+      owner,
+      "POST",
+      "/bills/pay",
+      { ...payEarlier, bookDate: periodStart },
+      "pay-dairy-earlier-0002",
+    );
+    expect(backDated).toMatchObject({
+      status: 409,
+      body: { ok: false, error: "books_bill_not_open" },
+    });
+    expect(await entryCount(startMonth)).toBe(beforeBackDated);
+    const beforeBadClear = await entryCount(thisMonth);
+    const badClear = await books(
+      fixture,
+      owner,
+      "POST",
+      "/entries",
+      {
+        bookDate: today,
+        memo: "Paper towels",
+        lines: [
+          { accountCode: "supplies", side: "debit", amount: 1_000 },
+          {
+            accountCode: "ordinary_deposits",
+            subAccountCode: "bank-1",
+            side: "credit",
+            amount: 1_000,
+          },
+        ],
+        clears: [{ ...earlierLine, amount: 1_000 }],
+      },
+      "entry-bad-clear-0001",
+    );
+    expect(badClear).toMatchObject({
+      status: 422,
+      body: { ok: false, error: "books_clearing_line_missing" },
+    });
+    expect(await entryCount(thisMonth)).toBe(beforeBadClear);
 
     // 14. The attachment collection of FND-05 runs past its grace period: it
     //     deletes an object of the Organisation that no Case names, and each
@@ -934,6 +1009,11 @@ it(
     ]);
 
     await writeArtifact("plan-110/purchases.json", {
+      payRefusals: {
+        namedTwice: payRequest.bills.length,
+        backDated: backDated.body,
+        badClear: badClear.body,
+      },
       substituted: ["Gmail", "the model provider (OpenRouter)"],
       real: [
         "Platform Worker and Actors",

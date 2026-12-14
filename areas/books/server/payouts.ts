@@ -4,7 +4,10 @@
 // one entry, with the payout as its source: a second post writes nothing.
 //
 // The entry of one payout (section 2 of the plan):
-//   普通預金              the net that reached the bank (debit)
+//   普通預金              the net that reached the bank (debit): the bank
+//                         account that the shop chose for the provider, else
+//                         its one bank account; with two or more and no
+//                         choice, the payout waits with `bank`
 //   支払手数料 (provider)  the provider's fees, at the category of its
 //                         sub-account: Square `purchase_non_taxable` (debit)
 //   売掛金 (provider)      the charges less the refunds, which the day close
@@ -32,7 +35,10 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
-import { ledgerNextMonth } from "@kiji-kinetics/ledger-contracts";
+import {
+  ledgerNextMonth,
+  type LedgerAccount,
+} from "@kiji-kinetics/ledger-contracts";
 import {
   booksReason,
   type BooksPayoutCheck,
@@ -40,7 +46,9 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 import {
+  BANK_ACCOUNT,
   UNAVAILABLE,
+  bankLine,
   boundLedger,
   ensureSubAccount,
   failure,
@@ -55,6 +63,7 @@ import {
   providerSubAccount,
   type SubAccount,
 } from "./providers";
+import { readPayoutBanks } from "./data/payout-banks";
 import { PAYOUT_SOURCE, clearMonthPayouts, clearPaidDays } from "./paid-days";
 import { setUpState } from "./receipts";
 
@@ -93,13 +102,16 @@ export async function postMonthPayouts(
   const { ledger, booksId } = bound.value;
   const state = await setUpState(ledger, booksId);
   if (!state.ok) return state;
-  const healed = await clearMonthPayouts(
-    { ledger, booksId, actorId: input.userId },
-    input.month,
-  );
+  const healed = await clearMonthPayouts({ ledger, booksId }, input.month);
   if (!healed.ok) return healed;
   const read = await readMonthPayouts(
-    { ...scope, ledger, booksId, currency: state.value.books.currency },
+    {
+      ...scope,
+      ledger,
+      booksId,
+      currency: state.value.books.currency,
+      accounts: state.value.accounts,
+    },
     input.month,
   );
   if (!read.ok) return read;
@@ -150,6 +162,7 @@ export async function readMonthPayouts(
       ledger: LedgerClient;
       booksId: string;
       currency: string;
+      accounts: readonly LedgerAccount[];
     }>,
   month: string,
 ): Promise<
@@ -179,6 +192,10 @@ export async function readMonthPayouts(
           sourceKind: PAYOUT_SOURCE,
         });
   if (!(inBooks instanceof Set)) return inBooks;
+  const banks =
+    payouts.length === 0
+      ? new Map<string, string>()
+      : await readPayoutBanks(scope.db, scope.organisationId);
   const pending: PendingPayout[] = [];
   let found = 0;
   let unread = 0;
@@ -191,7 +208,11 @@ export async function readMonthPayouts(
       unread += 1;
       continue;
     }
-    const entry = payoutEntry(payout, scope.currency);
+    const entry = payoutEntry(
+      payout,
+      scope.currency,
+      bankLine(scope.accounts, banks.get(payout.provider)),
+    );
     // A payout of nothing has no entry.
     if (entry.lines.length > 0) pending.push({ payout, entry });
   }
@@ -305,6 +326,7 @@ type PayoutEntry = Readonly<{
 function payoutEntry(
   payout: CommerceBankPayoutV1,
   currency: string,
+  bank: Readonly<{ accountCode: string; subAccountCode?: string }> | null,
 ): PayoutEntry {
   const sums = payout.entries ?? [];
   const checks = new Set<BooksPayoutCheck>();
@@ -342,8 +364,10 @@ function payoutEntry(
     sums
       .filter((sum) => kinds.includes(sum.kind))
       .reduce((sum, each) => sum + amount(each), 0);
+  // With two or more bank accounts and no choice, a person chooses the bank.
+  if (bank === null) checks.add("bank");
   line(
-    { accountCode: "ordinary_deposits" },
+    bank ?? { accountCode: BANK_ACCOUNT },
     payout.amount.amountMinor,
     `${name} 入金`,
   );

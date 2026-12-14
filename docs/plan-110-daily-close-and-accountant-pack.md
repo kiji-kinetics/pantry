@@ -1569,9 +1569,16 @@ Each phase ships alone and is useful alone.
      (`after`). A one-day file that lists the newest first is read oldest first, and an
      amount takes `+` and `.00` and refuses a lone parenthesis. The second journey of
      `books-statements.test.ts` writes `output/plan-110/statements-cycles.json`.
-   - Limits: with two or more bank accounts, a payout and a fixed entry post with no
-     sub-account, so their lines wait for a person and the bank check reads the
-     sub-account only. The payouts post during a bank upload; a Commerce that does not
+   - Two or more bank accounts (Gemini fix, 14 December 2026): the shop chooses the
+     bank account of each provider's payouts (`books_payout_bank`, the Close sheet) and
+     of each fixed entry (`bankSubAccountCode`); a payout with no choice waits with
+     `bank`, and a fixed entry with none is refused, so each bank check holds. The
+     clearing links of a payout are the app's, keyed by their content, so two people
+     who heal one payout send one call. **Pay** pays a bill named twice once, reads the
+     bills open today, and checks a repeat; a manual entry checks its `clears` before
+     it posts. The journeys are `books-payouts`, `books-fixed-entries` and
+     `books-purchases`.
+   - Limits: The payouts post during a bank upload; a Commerce that does not
      answer leaves their lines to wait. A card file covers whole cycles: a cycle that starts in a
      file must have all its lines in it or in a kept file.
    - A KOMOJU or GMO payout line clears the 売掛金 of the provider's closed days on or

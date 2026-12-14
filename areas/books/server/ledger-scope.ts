@@ -22,6 +22,7 @@ import {
   organisationLedger,
   type LedgerEnv,
 } from "@kiji-kinetics/area-books-contract/server/ledger-access";
+import { BOOKS_STATEMENT_ACCOUNT } from "@kiji-kinetics/area-books-contract/ui/statements";
 
 import { readBooksBinding } from "./data/books-binding";
 
@@ -417,4 +418,4 @@ export function bankLine(
 }
 
 /** The account of the shop's bank accounts: 普通預金. */
-export const BANK_ACCOUNT = "ordinary_deposits";
+export const BANK_ACCOUNT = BOOKS_STATEMENT_ACCOUNT.bank;

@@ -1408,6 +1408,18 @@ CREATE TABLE books_card_holder (
   set_by_user_id TEXT NOT NULL CHECK (length(set_by_user_id) > 0),
   PRIMARY KEY (organisation_id, sub_account_code)
 ) STRICT;
+-- Plan 110 (Gemini fix): the bank account that a payment provider pays into,
+-- by its sub-account of 普通預金, for a shop with two or more bank accounts.
+-- With none, a payout of that provider waits for a person. Books
+-- (areas/books) owns it.
+CREATE TABLE books_payout_bank (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  provider TEXT NOT NULL CHECK (length(provider) > 0),
+  sub_account_code TEXT NOT NULL CHECK (length(sub_account_code) > 0),
+  set_at INTEGER NOT NULL,
+  set_by_user_id TEXT NOT NULL CHECK (length(set_by_user_id) > 0),
+  PRIMARY KEY (organisation_id, provider)
+) STRICT;
 -- Plan 110 phase 7: Sous Chef asked for the receipt of a bank or card line
 -- with no entry, one time. The row is written once, after the message went
 -- out, so a second upload, a retry or a second worker asks nothing more.

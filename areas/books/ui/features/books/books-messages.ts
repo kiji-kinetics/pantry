@@ -73,6 +73,8 @@ export const BOOKS_MESSAGES = defineMessages({
         "A later month has its stock in the books already. Nothing was posted.",
       books_account_missing:
         "The chart of the books has no account that this needs. Nothing changed.",
+      books_bank_needed:
+        "The shop has more than one bank account. Choose the one that pays. Nothing was added.",
       books_schedule_invalid:
         "The schedule does not add up: each row needs a date, the principal, the interest and the balance after it, and the principal must sum to the drop of the balance. Nothing was added.",
       fixed_entry_posted:
@@ -387,6 +389,8 @@ export const BOOKS_MESSAGES = defineMessages({
       payrollTitle: "Wages",
       payrollBody:
         "Upload the totals of each pay run from the payroll program. Each run posts one entry: 給料手当, 預り金 and the net pay. Pantry calculates no pay.",
+      payoutBank: (provider: string) => `Payouts of ${provider} reach`,
+      payoutBankNone: "Not chosen: each payout waits",
       payrollFrom: "Net pay from",
       payrollUnpaid: "Not paid yet (未払金)",
       payrollUpload: "Upload a payroll file",
@@ -578,6 +582,7 @@ export const BOOKS_MESSAGES = defineMessages({
       payoutChecks: {
         payout_type:
           "The payout has an entry of a kind that the books do not know. Choose its account.",
+        bank: "The shop has more than one bank account. Choose the bank account of the payout, and choose one for the provider's next payouts on the Close sheet.",
         balance: "The entries of the payout do not add up to its amount.",
         currency:
           "The payout is in a currency that is not the one of the books.",
@@ -804,6 +809,8 @@ export const BOOKS_MESSAGES = defineMessages({
       counterparty: "Paid to",
       counterpartyHint: "The landlord, the insurer or the bank",
       registrationNumber: "T-number",
+      bank: "Paid from the bank account",
+      bankChoose: "Choose a bank account",
       amount: "Amount each month, with tax",
       day: "Day of the month",
       firstMonth: "First month",
@@ -1325,6 +1332,8 @@ export const BOOKS_MESSAGES = defineMessages({
         "後の月の棚卸がすでに記帳されています。何も記帳していません。",
       books_account_missing:
         "帳簿の勘定科目表に、必要な科目がありません。何も変わっていません。",
+      books_bank_needed:
+        "銀行口座が複数あります。支払元の口座を選んでください。何も追加していません。",
       books_schedule_invalid:
         "返済予定表が合いません。各行に日付、元金、利息、返済後の残高が必要で、元金の合計が残高の減少と一致する必要があります。何も追加していません。",
       fixed_entry_posted:
@@ -1621,6 +1630,8 @@ export const BOOKS_MESSAGES = defineMessages({
       payrollTitle: "給与",
       payrollBody:
         "給与ソフトから各支給回の合計をアップロードしてください。支給回ごとに、給料手当・預り金・差引支給額の仕訳を1件計上します。給与の計算はしません。",
+      payoutBank: (provider: string) => `${provider} の入金先`,
+      payoutBankNone: "未選択：入金ごとに確認します",
       payrollFrom: "差引支給額の支払元",
       payrollUnpaid: "未払い（未払金）",
       payrollUpload: "給与ファイルをアップロード",
@@ -1798,6 +1809,7 @@ export const BOOKS_MESSAGES = defineMessages({
       payoutChecks: {
         payout_type:
           "帳簿の知らない種類の明細が入金にあります。その勘定科目を選んでください。",
+        bank: "銀行口座が複数あります。この入金の口座を選んでください。次からの入金の口座は締めのシートで選べます。",
         balance: "入金の明細の合計が入金額と合いません。",
         currency: "帳簿と違う通貨の入金です。",
         month_closed: "この入金の月は締められています。",
@@ -2014,6 +2026,8 @@ export const BOOKS_MESSAGES = defineMessages({
       counterparty: "支払先",
       counterpartyHint: "大家、保険会社、銀行",
       registrationNumber: "登録番号（T番号）",
+      bank: "支払元の銀行口座",
+      bankChoose: "口座を選んでください",
       amount: "毎月の金額（税込）",
       day: "毎月の日",
       firstMonth: "最初の月",

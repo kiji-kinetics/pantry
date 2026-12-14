@@ -6,6 +6,7 @@
 import type {
   LedgerAccountLedger,
   LedgerEntry,
+  LedgerLine,
 } from "@kiji-kinetics/ledger-contracts";
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import {
@@ -30,6 +31,7 @@ import {
   NOT_SET_UP,
   UNAVAILABLE,
   allEntries,
+  allOpenItems,
   boundLedger,
   failure,
   fromLedger,
@@ -230,7 +232,12 @@ export async function readTrialBalance(scope: BooksScope, month: string) {
 /**
  * Posts a manual entry (振替伝票). The key of the request is the source id: the
  * engine answers a repeat of the same request with the first entry, and
- * refuses a different request under the key (`source_conflict`).
+ * refuses a different request under the key (`source_conflict`). An entry
+ * that clears lines (`clears`, a payment of bills) is checked before it
+ * posts: each cleared line exists, the entry has the line that pairs with it
+ * (its account and sub-account, on the other side), and each is open for its
+ * amount today. A refused check posts nothing. A repeat links what the first
+ * call could not.
  */
 export async function postManualEntry(
   scope: BooksScope,
@@ -245,6 +252,15 @@ export async function postManualEntry(
   const { ledger, booksId } = bound.value;
   const actor = personActor(input.userId);
   const { clears, ...request } = input.request;
+  const cleared =
+    clears === undefined
+      ? null
+      : await clearedLines(ledger, booksId, {
+          requestKey: input.requestKey,
+          lines: request.lines,
+          clears,
+        });
+  if (cleared !== null && !cleared.ok) return cleared;
   const posted = fromLedger(
     await ledger.post(booksId, {
       bookDate: request.bookDate,
@@ -257,28 +273,13 @@ export async function postManualEntry(
       lines: request.lines,
     }),
   );
-  if (!posted.ok || clears === undefined) return posted;
+  if (!posted.ok || cleared === null) return posted;
   // Each cleared line pairs with the line of the payment on its account and
   // sub-account, on the other side. A repeat posts and links nothing new.
   const links = [];
-  for (const clear of clears) {
-    const target = await ledger.readEntry(booksId, clear.entryId);
-    if (!target.ok) return fromLedger(target);
-    const cleared = target.value.lines.find(
-      (line) => line.lineNo === clear.lineNo,
-    );
-    const clearing = posted.value.lines.find(
-      (line) =>
-        cleared !== undefined &&
-        line.accountCode === cleared.accountCode &&
-        line.subAccountCode === cleared.subAccountCode &&
-        line.side !== cleared.side,
-    );
-    if (cleared === undefined || clearing === undefined)
-      return {
-        ok: false,
-        error: { code: "books_clearing_line_missing", status: 422 },
-      };
+  for (const { clear, line } of cleared.value) {
+    const clearing = posted.value.lines[pairOf(posted.value.lines, line)];
+    if (clearing === undefined) return { ok: false, error: LINE_MISSING };
     links.push({
       clearing: { entryId: posted.value.entryId, lineNo: clearing.lineNo },
       cleared: { entryId: clear.entryId, lineNo: clear.lineNo },
@@ -291,6 +292,90 @@ export async function postManualEntry(
     links,
   });
   return linked.ok ? posted : fromLedger(linked);
+}
+
+/** A line to clear that the entry has no line to pair with. */
+const LINE_MISSING = { code: "books_clearing_line_missing", status: 422 };
+
+/** A line to clear that is not open, or not for so much. */
+export const BILL_NOT_OPEN = { code: "books_bill_not_open", status: 409 };
+
+type Clear = NonNullable<BooksManualEntryRequest["clears"]>[number];
+type SidedLine = Pick<LedgerLine, "accountCode" | "side"> &
+  Readonly<{ subAccountCode?: string | null }>;
+
+/** The index of the line of `lines` that clears `cleared`, or -1. */
+function pairOf(lines: readonly SidedLine[], cleared: SidedLine): number {
+  return lines.findIndex(
+    (line) =>
+      line.accountCode === cleared.accountCode &&
+      (line.subAccountCode ?? null) === (cleared.subAccountCode ?? null) &&
+      line.side !== cleared.side,
+  );
+}
+
+/**
+ * The line of each clear, with the checks of a first post: the entry has
+ * the line that pairs with it, and the line is open for the amount of its
+ * clears today. A repeat of a posted request checks only the pairs.
+ */
+async function clearedLines(
+  ledger: LedgerClient,
+  booksId: string,
+  input: Readonly<{
+    requestKey: string;
+    lines: readonly SidedLine[];
+    clears: readonly Clear[];
+  }>,
+): Promise<
+  BooksResult<readonly Readonly<{ clear: Clear; line: LedgerLine }>[]>
+> {
+  const found: { clear: Clear; line: LedgerLine }[] = [];
+  for (const clear of input.clears) {
+    const target = await ledger.readEntry(booksId, clear.entryId);
+    if (!target.ok) return fromLedger(target);
+    const line = target.value.lines.find(
+      (each) => each.lineNo === clear.lineNo,
+    );
+    if (line === undefined || pairOf(input.lines, line) < 0)
+      return { ok: false, error: LINE_MISSING };
+    found.push({ clear, line });
+  }
+  const earlier = await ledger.listEntries(booksId, {
+    sourceKind: "manual",
+    sourceId: input.requestKey,
+  });
+  if (!earlier.ok) return fromLedger(earlier);
+  if (earlier.value.entries.length > 0) return { ok: true, value: found };
+  // A first post: each line is open today for what its clears take.
+  const taken = new Map<string, number>();
+  for (const { clear } of found) {
+    const key = `${clear.entryId}:${clear.lineNo}`;
+    taken.set(key, (taken.get(key) ?? 0) + clear.amount);
+  }
+  const accounts = new Map(
+    found.map(({ line }) => [
+      `${line.accountCode}/${line.subAccountCode ?? ""}`,
+      line,
+    ]),
+  );
+  for (const line of accounts.values()) {
+    const open = await allOpenItems(ledger, booksId, {
+      accountCode: line.accountCode,
+      ...(line.subAccountCode === null
+        ? {}
+        : { subAccountCode: line.subAccountCode }),
+    });
+    if (!open.ok) return open;
+    for (const item of open.value) {
+      const key = `${item.entryId}:${item.lineNo}`;
+      const amount = taken.get(key);
+      if (amount !== undefined && amount <= item.openAmount) taken.delete(key);
+    }
+  }
+  return taken.size === 0
+    ? { ok: true, value: found }
+    : { ok: false, error: BILL_NOT_OPEN };
 }
 
 /**
@@ -349,10 +434,7 @@ export async function correctLedgerEntry(
     }),
   );
   if (!corrected.ok) return corrected;
-  const cleared = await clearPaidDays(
-    { ledger, booksId, actorId: input.userId },
-    [corrected.value],
-  );
+  const cleared = await clearPaidDays({ ledger, booksId }, [corrected.value]);
   return cleared.ok ? corrected : cleared;
 }
 

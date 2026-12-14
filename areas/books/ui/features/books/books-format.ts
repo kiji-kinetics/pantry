@@ -54,6 +54,15 @@ export function money(view: SetUpBooks, amount: number): string {
   return formatMoneyMinor(amount, view.books.currency);
 }
 
+/** The shop's bank accounts: the sub-accounts of 普通預金 that are banks. */
+export function bankAccounts(view: SetUpBooks): LedgerAccount["subAccounts"] {
+  return (
+    view.accounts
+      .find((account) => account.code === BOOKS_STATEMENT_ACCOUNT.bank)
+      ?.subAccounts.filter((sub) => sub.role === "bank_account") ?? []
+  );
+}
+
 export function accountLabel(view: SetUpBooks, code: string): string {
   const account = view.accounts.find((each) => each.code === code);
   return account === undefined ? code : accountName(account);

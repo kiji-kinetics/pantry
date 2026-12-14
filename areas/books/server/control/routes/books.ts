@@ -38,7 +38,9 @@ import {
   type BooksFixedEntryRequest,
 } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 import {
+  BOOKS_PAYOUT_PROVIDERS,
   parseBooksCardHolderRequest,
+  parseBooksPayoutBankRequest,
   parseBooksPayrollRequest,
   parseBooksStatementColumns,
   parseBooksProviderFeeRequest,
@@ -97,6 +99,7 @@ import {
   postProviderFee,
   readStatement,
   setCardHolder,
+  setPayoutBank,
   uploadStatement,
 } from "../../statements";
 import {
@@ -153,6 +156,7 @@ import {
  *   GET  …/books/statement-accounts               the bank accounts and cards of the shop
  *   POST …/books/statement-accounts               a new bank account or card
  *   POST …/books/statement-accounts/<sub>/holder  the holder of a card, whom Sous Chef asks for a missing receipt
+ *   POST …/books/payout-banks/<provider>          the bank account that a provider's payouts reach
  *   GET  …/books/statements/<sub>/<month>         the statement of an account for a month, line by line
  *   POST …/books/statements/<sub>/<month>         a statement file (a form, with the column map when Pantry asks)
  *   POST …/books/statement-lines/<lineId>/fee     the fee of a KOMOJU or GMO payout line, posted
@@ -538,6 +542,20 @@ export async function handleBooksControlRoute(
     if (!account.ok) return controlError("books_request_invalid", 422);
     return answer(
       await addStatementAccount(scope, { userId, request: account.value }),
+    );
+  }
+  if (first === "payout-banks" && length === 2) {
+    const provider = BOOKS_PAYOUT_PROVIDERS.find((each) => each === second);
+    const bank = parseBooksPayoutBankRequest(body.value);
+    if (provider === undefined || !bank.ok)
+      return controlError("books_request_invalid", 422);
+    return answer(
+      await setPayoutBank(scope, {
+        userId,
+        provider,
+        request: bank.value,
+        now: Date.now(),
+      }),
     );
   }
   if (
