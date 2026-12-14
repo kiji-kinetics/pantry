@@ -389,13 +389,17 @@ async function proposeEntryReverseForEmbeddedHarness(
   const total = entry.lines
     .filter((line) => line.side === "debit")
     .reduce((sum, line) => sum + line.amount, 0);
+  const lines =
+    request.correction === null
+      ? []
+      : withEntryTax(entry, request.correction.lines);
   const correction =
     request.correction === null
       ? undefined
       : {
           ...request.correction,
-          lines: [...request.correction.lines],
-          linesText: await linesInWords(scope, request.correction.lines),
+          lines,
+          linesText: await linesInWords(scope, lines),
         };
   const staging = await beginProposalStaging(
     context,
@@ -580,6 +584,49 @@ async function proposeFixedEntryForEmbeddedHarness(
  * The lines of a corrected entry in words for the card, such as "Utilities
  * debit ¥8,250". A code that the chart of the books lacks is refused.
  */
+/**
+ * The lines of a correction with the tax of the entry that it replaces. The
+ * agent names the accounts and the amounts only: the n-th line on an
+ * account, sub-account and side takes the tax category and the invoice
+ * state of the entry's n-th line there, and its tax amount when the amount
+ * is the same. Else the defaults of the account would turn 8% into 10% and
+ * drop 適格 or 経過措置. The counterparty and the T-number stay by the engine.
+ */
+function withEntryTax(
+  entry: LedgerEntry,
+  lines: readonly LedgerLineInput[],
+): LedgerLineInput[] {
+  const place = (
+    line: Readonly<{
+      accountCode: string;
+      subAccountCode?: string | null;
+      side: string;
+    }>,
+  ) => `${line.accountCode}/${line.subAccountCode ?? ""}/${line.side}`;
+  const seen = new Map<string, number>();
+  return lines.map((line) => {
+    const key = place(line);
+    const index = seen.get(key) ?? 0;
+    seen.set(key, index + 1);
+    const first = entry.lines.filter((each) => place(each) === key)[index];
+    if (
+      first === undefined ||
+      (line.taxCategory !== undefined && line.taxCategory !== first.taxCategory)
+    )
+      return line;
+    return {
+      ...line,
+      taxCategory: first.taxCategory,
+      ...(line.invoiceState !== undefined || first.invoiceState === null
+        ? {}
+        : { invoiceState: first.invoiceState }),
+      ...(line.taxAmount !== undefined || first.amount !== line.amount
+        ? {}
+        : { taxAmount: first.taxAmount }),
+    };
+  });
+}
+
 async function linesInWords(
   scope: ReturnType<typeof scopeOf>,
   lines: readonly LedgerLineInput[],

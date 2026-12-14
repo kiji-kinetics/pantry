@@ -19,7 +19,8 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   capability). A card's change reaches
   Books through the port `booksEntries` of the contract, which the Worker wires. A new capability needs
   `node scripts/capability-policy-backfill-sql.mjs` on each regional database before the release.
-  With `correction`, the reversal card also posts the corrected entry, as an edit on the page does.
+  With `correction`, the reversal card also posts the corrected entry, as an edit on the page does;
+  each line keeps the tax category and the invoice state of the entry's line in the same place.
   `ledger_read` view `drafts` lists the rows that wait; a person confirms them on the page.
   View `open_lines` lists the bank and card lines with no entry; an operator (granted
   `books.ledger.read`) reads only the lines that Sous Chef asked them about, and stages

@@ -9,7 +9,9 @@
 // no T-number at ¥12,000 posts with 経過措置, and one under ¥10,000 with
 // 少額特例. The agent lists the unpaid bills; a payment that clears one bill
 // leaves the other open, and its reversal opens the bill again. The agent
-// stages a bill on account as a row that waits.
+// stages a bill on account as a row that waits. The agent corrects the
+// mill's bill on a card with accounts and amounts only: the corrected entry
+// keeps 8% and 10%, 適格, the mill's name and its T-number.
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { COLLABORATION_SIGNALS_QUERY } from "@kiji-kinetics/collaboration";
@@ -26,6 +28,7 @@ import {
   photo,
   toolValue,
 } from "./books-support";
+import { draftAction, onlyDraft } from "./chat-journey-support";
 import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
 import { fetchCosts, readPortalCosts } from "./costs-support";
 import { CostsSheetRoomClient } from "./costs-sheet-room-support";
@@ -379,6 +382,38 @@ it(
         },
         ask: ["books.entry.propose"],
       },
+      CORRECTMILL: {
+        tool: "ledger_entry_reverse",
+        args: {
+          entryId: millEntry.entryId,
+          reason: "The flour was 30,000",
+          correction: {
+            bookDate: today,
+            memo: "Flour and boxes",
+            lines: [
+              {
+                accountCode: "purchases",
+                subAccountCode: null,
+                side: "debit",
+                amount: 30_000,
+              },
+              {
+                accountCode: "purchases",
+                subAccountCode: null,
+                side: "debit",
+                amount: 11_000,
+              },
+              {
+                accountCode: "accounts_payable",
+                subAccountCode: `supplier-${MILL}`,
+                side: "credit",
+                amount: 41_000,
+              },
+            ],
+          },
+        },
+        ask: ["books.entry.reverse"],
+      },
     });
     const unpaid = async () => {
       await scriptedChat(fixture, owner, "UNPAID");
@@ -468,6 +503,44 @@ it(
       ],
     });
 
+    // 8. The agent corrects the mill's bill: the flour was ¥30,000. Its lines
+    //    name only the accounts and the amounts. After the owner confirms
+    //    the card, the corrected entry keeps the tax of each line, 適格, the
+    //    mill's name and its T-number.
+    const fixChat = await scriptedChat(fixture, owner, "CORRECTMILL");
+    expect(lastScriptedOutput(journey, "CORRECTMILL")).toContain(
+      "configuration_drafted",
+    );
+    const fixCard = await onlyDraft(fixture, owner, fixChat);
+    const fixed = await draftAction(
+      fixture,
+      owner,
+      fixChat,
+      fixCard,
+      "confirm",
+    );
+    expect(fixed.status, await fixed.clone().text()).toBe(200);
+    const millReplacement = (
+      await month(fixture, owner, today.slice(0, 7))
+    ).entries.find((entry) => entry.replacesEntryId === millEntry.entryId);
+    if (millReplacement === undefined) throw new Error("No corrected entry");
+    expect(millReplacement).toMatchObject({
+      counterparty: "Takanashi Mill",
+      registrationNumber: T_NUMBER,
+    });
+    expect(lineFacts(millReplacement)).toEqual([
+      ["purchases", null, "debit", 30_000, "purchase_8_reduced", "qualified"],
+      ["purchases", null, "debit", 11_000, "purchase_10", "qualified"],
+      [
+        "accounts_payable",
+        `supplier-${MILL}`,
+        "credit",
+        41_000,
+        "outside_scope",
+        null,
+      ],
+    ]);
+
     await writeArtifact("plan-110/supplier-bills.json", {
       status: "passed",
       tNumber: { refused: badNumber.status, stored: T_NUMBER },
@@ -486,6 +559,12 @@ it(
       },
       openItems: { allOpen, afterPayment, afterReversal },
       stagedBill: waiting?.lines ?? null,
+      agentCorrection: {
+        card: fixCard.summary,
+        lines: lineFacts(millReplacement),
+        counterparty: millReplacement.counterparty,
+        registrationNumber: millReplacement.registrationNumber,
+      },
     });
   },
 );
