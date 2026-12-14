@@ -831,7 +831,12 @@ two or more that names none gets `books_bank_needed` (422):
   9. else a row waits: "The statement line has no entry."
      An entry that a rule posts has the line as its source (`statement_line`/`<line id>`),
      and each match is a link of the engine that the month close and the agent read,
-     keyed by the line and its entries.
+     keyed by the line and its entries. A payment that a rule posts clears its bills or
+     card lines before the line matches, keyed by the line and the entry
+     (`statement:<line id>:<entry id>`), so a clearing call that fails leaves the line
+     open and the next upload clears again. When a person reverses the entry of a rule,
+     the line is open again, and the next upload of the file posts the rule's entry as
+     the replacement of the reversed one (`replacesEntryId`), which clears again.
 - **A line with no entry** is a row whose source is the line, on top of the journal and
   under the statement on the Close sheet, with **Add a receipt** (the file joins the
   row, `POST …/books/statement-lines/<line id>/receipt`; the person names the expense

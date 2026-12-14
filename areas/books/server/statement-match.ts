@@ -26,7 +26,10 @@
 // as NFKC gives them, upper case, with no spaces.
 // An entry that Books posts here has the line as its source, so a second
 // match of the line posts nothing; a match is a link of the engine
-// (`ledger_statement_match`), keyed by the line and its entries.
+// (`ledger_statement_match`), keyed by the line and its entries. When a
+// person reversed the entry of a rule, the line is open again, and the next
+// match posts as the replacement of that entry; the clearing of a payment is
+// keyed by the line and its entry, so the replacement clears again.
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import { sha256Hex } from "@kiji-kinetics/std";
 import {
@@ -77,6 +80,8 @@ const MATCH_DAYS = 7;
 const SUM_SIZE = 3;
 /** The subset search of bills looks at most at this many bills. */
 const SUBSET_LIMIT = 12;
+/** The clearing links of one engine call. */
+const CLEARING_BATCH = 50;
 
 const PAYABLES = "accounts_payable";
 const SAFE = { accountCode: "cash", subAccountCode: "safe" } as const;
@@ -479,7 +484,22 @@ function ownLine(
   };
 }
 
-/** Posts the entry of a rule with the line as its source, and matches the line. */
+/** A clearing link of the first line of a payment that a rule posts. */
+type PaidLine = Readonly<{
+  entryId: string;
+  lineNo: number;
+  amount: number;
+}>;
+
+/**
+ * Posts the entry of a rule with the line as its source, clears what its
+ * first line pays, and matches the line, in this order: a clearing call
+ * that fails leaves the line open, so the next match of the line posts
+ * nothing new (the engine answers the post) and clears again. The keys of
+ * the clearing are the line and the entry. The source's entry that a person
+ * reversed answers a repeat of its post, so the post replaces it
+ * (`replacesEntryId`).
+ */
 async function postLine(
   context: MatchContext,
   account: LedgerStatementAccount,
@@ -488,21 +508,58 @@ async function postLine(
     memo: string;
     counterparty?: string;
     other: readonly LedgerLineInput[];
+    clears?: readonly PaidLine[];
   }>,
 ): Promise<BooksResult<LedgerEntry>> {
-  const posted = await context.ledger.post(context.booksId, {
+  const { ledger, booksId } = context;
+  const source = { kind: LEDGER_STATEMENT_LINE_SOURCE, id: line.lineId };
+  const request = {
     bookDate: line.date,
-    source: { kind: LEDGER_STATEMENT_LINE_SOURCE, id: line.lineId },
+    source,
     memo: entry.memo.slice(0, 200),
     ...(entry.counterparty === undefined
       ? {}
       : { counterparty: entry.counterparty.slice(0, 120) }),
     actor: context.actor,
     lines: [...entry.other, ownLine(account, line)],
-  });
+  };
+  let posted = await ledger.post(booksId, request);
+  if (
+    (posted.ok && ledgerEntryStatus(posted.value) !== "live") ||
+    (!posted.ok && posted.code === "source_conflict")
+  ) {
+    const earlier = await allEntries(ledger, booksId, {
+      sourceKind: source.kind,
+      sourceId: source.id,
+    });
+    if (!earlier.ok) return earlier;
+    const reversed = earlier.value.find(
+      (each) => ledgerEntryStatus(each) === "reversed",
+    );
+    if (reversed !== undefined)
+      posted = await ledger.post(booksId, {
+        ...request,
+        replacesEntryId: reversed.entryId,
+      });
+  }
   if (!posted.ok) return { ok: false, error: failure(posted) };
-  const linked = await linkLineToEntry(context, line, posted.value.entryId);
-  return linked.ok ? { ok: true, value: posted.value } : linked;
+  const payment = posted.value;
+  const links = (entry.clears ?? []).map((each) => ({
+    clearing: { entryId: payment.entryId, lineNo: payment.lines[0]!.lineNo },
+    cleared: { entryId: each.entryId, lineNo: each.lineNo },
+    amount: each.amount,
+  }));
+  for (let start = 0; start < links.length; start += CLEARING_BATCH) {
+    const batch = start / CLEARING_BATCH;
+    const cleared = await ledger.linkClearing(booksId, {
+      requestKey: `statement:${line.lineId}:${payment.entryId}${batch === 0 ? "" : `:${batch}`}`,
+      actor: context.actor,
+      links: links.slice(start, start + CLEARING_BATCH),
+    });
+    if (!cleared.ok) return { ok: false, error: failure(cleared) };
+  }
+  const linked = await linkLineToEntry(context, line, payment.entryId);
+  return linked.ok ? { ok: true, value: payment } : linked;
 }
 
 /**
@@ -579,25 +636,18 @@ async function supplierPayment(
   const { sub, bills, fee } = found[0]!;
   const paid = amount - fee;
   const name = subName(context.state.accounts, PAYABLES, sub);
+  // The payment line clears each bill that it pays.
   const entry = await postLine(context, account, line, {
     memo: `振込 ${name}`,
     counterparty: name,
     other: billPaymentLines(sub, { paid, bills: bills.length, fee }),
-  });
-  if (!entry.ok) return entry;
-  // The payment line clears each bill that it pays.
-  const cleared = await ledger.linkClearing(booksId, {
-    requestKey: `statement:${line.lineId}`,
-    actor: context.actor,
-    links: bills.slice(0, 50).map((bill) => ({
-      clearing: { entryId: entry.value.entryId, lineNo: 1 },
-      cleared: { entryId: bill.entryId, lineNo: bill.lineNo },
+    clears: bills.map((bill) => ({
+      entryId: bill.entryId,
+      lineNo: bill.lineNo,
       amount: bill.openAmount,
     })),
   });
-  return cleared.ok
-    ? { ok: true, value: true }
-    : { ok: false, error: failure(cleared) };
+  return entry.ok ? { ok: true, value: true } : entry;
 }
 
 /**
@@ -642,6 +692,16 @@ async function cardPayment(
       card.accountCode,
       card.subAccountCode,
     );
+    // The payment clears the card's open lines up to the closing day, the
+    // oldest first, up to its amount.
+    let left = amount;
+    const clears: PaidLine[] = [];
+    for (const item of owed) {
+      if (left === 0) break;
+      const part = Math.min(left, item.openAmount);
+      clears.push({ entryId: item.entryId, lineNo: item.lineNo, amount: part });
+      left -= part;
+    }
     const entry = await postLine(context, account, line, {
       memo: `${name} 引落 ${closing}`,
       counterparty: name,
@@ -654,29 +714,9 @@ async function cardPayment(
           memo: `${name} ${closing}締め`,
         },
       ],
+      clears,
     });
-    if (!entry.ok) return entry;
-    let left = amount;
-    const links = [];
-    for (const item of owed) {
-      if (left === 0 || links.length === 50) break;
-      const part = Math.min(left, item.openAmount);
-      links.push({
-        clearing: { entryId: entry.value.entryId, lineNo: 1 },
-        cleared: { entryId: item.entryId, lineNo: item.lineNo },
-        amount: part,
-      });
-      left -= part;
-    }
-    if (links.length > 0) {
-      const cleared = await ledger.linkClearing(booksId, {
-        requestKey: `statement:${line.lineId}`,
-        actor: context.actor,
-        links,
-      });
-      if (!cleared.ok) return { ok: false, error: failure(cleared) };
-    }
-    return { ok: true, value: true };
+    return entry.ok ? { ok: true, value: true } : entry;
   }
   return { ok: true, value: null };
 }

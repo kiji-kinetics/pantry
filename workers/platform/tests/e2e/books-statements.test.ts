@@ -22,7 +22,9 @@
 // line with no entry and enters the fee of KOMOJU, so 売掛金 of KOMOJU is
 // back to 0. The month close passes its bank and card checks, matches the
 // rent line to the rent that it posts, and keeps the statement figures in
-// its proof. Square is a fake that only answers. The artifact is
+// its proof. The admin reverses the payment that the transfer rule posted;
+// the same file again posts it as the replacement and clears the bills
+// again. Square is a fake that only answers. The artifact is
 // `output/plan-110/statements.json`.
 //
 // A second shop, with no Square, has a card that closes on the 15th and
@@ -508,6 +510,50 @@ it(
       //    a file that does not continue from the last balance are refused.
       const again = await uploadStatement(shop, admin, statementPath, bankFile);
       expect(again).toMatchObject({ outcome: "read", added: 0, known: 8 });
+
+      // 6b. The admin reverses the payment that the transfer rule posted:
+      //     its line and the dairy's bills are open again. The same file
+      //     again posts the payment as the replacement of the reversed
+      //     entry, which clears the bills again.
+      const firstPayment = line(first.statement, "振込 ヒナタデイリー")
+        .entries[0]!.entryId;
+      const reversed = await books(
+        shop,
+        admin,
+        "POST",
+        `/entries/${firstPayment}/reverse`,
+        { memo: "Reversed to check the transfer" },
+        "statements-journey-reverse-transfer",
+      );
+      expect(reversed.status, JSON.stringify(reversed.body)).toBe(200);
+      expect(
+        line(await statement(shop, admin, statementPath), "振込 ヒナタデイリー")
+          .state,
+      ).toBe("open");
+      const replayed = await uploadStatement(
+        shop,
+        admin,
+        statementPath,
+        bankFile,
+      );
+      if (replayed.outcome !== "read") throw new Error("The bank file waits");
+      expect(replayed).toMatchObject({ added: 0, known: 8, matched: 1 });
+      const replacedLine = line(replayed.statement, "振込 ヒナタデイリー");
+      expect(replacedLine.state).toBe("matched");
+      const replacement = await entryOf(
+        shop,
+        owner,
+        replacedLine.entries[0]!.entryId,
+      );
+      expect(replacement.replacesEntryId).toBe(firstPayment);
+      expect(linesOf(replacement)).toEqual(linesOf(transfer));
+      const reopenedBills = await books(
+        shop,
+        owner,
+        "GET",
+        `/open-items?accountCode=accounts_payable&subAccountCode=supplier-${DAIRY}`,
+      );
+      expect(reopenedBills.body).toMatchObject({ items: [] });
       const noBalance = await uploadForm(
         shop,
         admin,
@@ -755,6 +801,11 @@ it(
             waiting: first.waiting,
           },
           again: { added: 0, known: 8 },
+          afterReversal: {
+            reversed: firstPayment,
+            replacement: replacement.entryId,
+            matched: replayed.matched,
+          },
           refused: [
             (noBalance.body as { code?: string }).code,
             (gap.body as { code?: string }).code,
