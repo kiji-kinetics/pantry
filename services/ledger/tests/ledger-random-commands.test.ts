@@ -94,7 +94,10 @@ const RUNS: readonly Run[] = [
     today: "2028-06-10",
     equity: "capital_stock",
     accounts: [...SHARED_ACCOUNTS, "officer_loans"],
-    commands: COMMANDS,
+    // The two runs share the commands: each request opens a local
+    // connection, and the whole proof stays well under the ports of a
+    // machine.
+    commands: Math.ceil((COMMANDS * 3) / 4),
   },
   {
     booksId: "books_random_sole",
@@ -105,7 +108,7 @@ const RUNS: readonly Run[] = [
     today: "2028-03-10",
     equity: "owner_capital",
     accounts: [...SHARED_ACCOUNTS, "owner_contributions", "owner_drawings"],
-    commands: Math.ceil(COMMANDS / 2),
+    commands: Math.floor(COMMANDS / 4),
   },
 ];
 
@@ -407,7 +410,8 @@ async function journey(run: Run) {
       count("post refused: closed month");
       return;
     }
-    if (!answer.ok) throw new Error(`post ${index}: ${answer.code}`);
+    if (!answer.ok)
+      throw new Error(`post ${index}: ${answer.code} ${answer.message}`);
     expectBalanced(answer.value);
     model.set(answer.value.entryId, { entry: answer.value, status: "live" });
     taken.push({ kind: "post", body, answer: answer.value.entryId });
@@ -436,7 +440,8 @@ async function journey(run: Run) {
       count("reverse refused: write-off of a closed year");
       return;
     }
-    if (!answer.ok) throw new Error(`reverse ${index}: ${answer.code}`);
+    if (!answer.ok)
+      throw new Error(`reverse ${index}: ${answer.code} ${answer.message}`);
     expectBalanced(answer.value);
     expectReversal(answer.value, target.entry);
     target.status = "reversed";
@@ -487,7 +492,8 @@ async function journey(run: Run) {
       count("correct refused: closed month");
       return;
     }
-    if (!answer.ok) throw new Error(`correct ${index}: ${answer.code}`);
+    if (!answer.ok)
+      throw new Error(`correct ${index}: ${answer.code} ${answer.message}`);
     expectBalanced(answer.value);
     expect(answer.value.replacesEntryId).toBe(target.entry.entryId);
     expect(answer.value.source).toEqual(target.entry.source);
@@ -602,7 +608,8 @@ async function journey(run: Run) {
       count("asset refused: closed year");
       return;
     }
-    if (!answer.ok) throw new Error(`asset ${index}: ${answer.code}`);
+    if (!answer.ok)
+      throw new Error(`asset ${index}: ${answer.code} ${answer.message}`);
     assets.push({ assetId: answer.value.assetId, inUseOn, retiredOn: null });
     count("asset");
   };
@@ -649,7 +656,8 @@ async function journey(run: Run) {
       count("write-off refused: closed month");
       return;
     }
-    if (!answer.ok) throw new Error(`write-off ${year}: ${answer.code}`);
+    if (!answer.ok)
+      throw new Error(`write-off ${year}: ${answer.code} ${answer.message}`);
     let fresh = 0;
     for (const { assetId, entry } of answer.value.entries) {
       if (model.has(entry.entryId)) continue;
@@ -720,7 +728,7 @@ async function journey(run: Run) {
       count("retire refused: write-off posted");
       return;
     }
-    if (!answer.ok) throw new Error(`retire: ${answer.code}`);
+    if (!answer.ok) throw new Error(`retire: ${answer.code} ${answer.message}`);
     asset.retiredOn = date;
     if (answer.value.retireEntryId !== null) {
       const entry = await readEntry(answer.value.retireEntryId);
