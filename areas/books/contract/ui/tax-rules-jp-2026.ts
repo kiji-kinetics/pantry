@@ -630,6 +630,46 @@ const assets: readonly TaxRule[] = [
   }),
 ];
 
+/**
+ * The special rule of a small invoice issuer (平成28年改正法 附則第51条の2
+ * and 第51条の3), read on 14 December 2026: the questions and answers of the
+ * tax office, and the guide of 付表6 in the forms of the consumption tax.
+ */
+const SMALL_ISSUER_READ_ON = "2026-12-14";
+function smallIssuerSource(cite: string, path: string): Source {
+  return {
+    cite,
+    url: `https://www.nta.go.jp/${path}`,
+    readOn: SMALL_ISSUER_READ_ON,
+  };
+}
+const SMALL_ISSUER_QA =
+  "taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa";
+const SMALL_ISSUER_FORMS = "law/tsutatsu/kobetsu/kansetsu/951225";
+const SMALL_ISSUER_QA_114 = smallIssuerSource(
+  "国税庁 インボイスQ&A 問114（2割特例、28年改正法附則51の2①②③）",
+  `${SMALL_ISSUER_QA}/114.pdf`,
+);
+const SMALL_ISSUER_QA_115 = smallIssuerSource(
+  "国税庁 インボイスQ&A 問115（2割特例の適用ができない課税期間）",
+  `${SMALL_ISSUER_QA}/115.pdf`,
+);
+const SMALL_ISSUER_QA_114_2 = smallIssuerSource(
+  "国税庁 インボイスQ&A 問114-2（3割特例、28年改正法附則51の3①②③）",
+  `${SMALL_ISSUER_QA}/114-2.pdf`,
+);
+const SMALL_ISSUER_QA_115_2 = smallIssuerSource(
+  "国税庁 インボイスQ&A 問115-2（3割特例の適用ができない課税期間）",
+  `${SMALL_ISSUER_QA}/115-2.pdf`,
+);
+const SMALL_ISSUER_FORM_20 = smallIssuerSource(
+  "国税庁 消費税関係申告書等の様式 付表6（令和5年10月1日以後終了課税期間用）",
+  `${SMALL_ISSUER_FORMS}/pdf/youryou_029.pdf`,
+);
+const SMALL_ISSUER_FORM_30 = smallIssuerSource(
+  "国税庁 消費税関係申告書等の様式 付表6（令和8年10月1日以後開始する課税期間用）",
+  `${SMALL_ISSUER_FORMS}/pdf2/youryou_032.pdf`,
+);
 const consumptionTax: readonly TaxRule[] = [
   rule({
     key: "consumption.rate.standard.national",
@@ -989,30 +1029,34 @@ const consumptionTax: readonly TaxRule[] = [
   rule({
     key: "consumption.small_issuer.tax_percent_of_sales",
     nameEn:
-      "Tax due as a part of the output tax, for a shop that was exempt before it registered",
-    nameJa: "2割特例",
+      "Tax due as a part of the output tax, for a shop that is taxable only because it registered as an invoice issuer",
+    nameJa: "小規模事業者に係る税額控除に関する経過措置（2割特例）",
     value: 20,
     unit: "percent",
     forms: BOTH,
     dateOf: "tax_period_start",
     validFrom: "2023-10-01",
     validUntil: "2026-09-30",
-    note: "For a tax period that holds a day up to 30 September 2026.",
-    sources: [answer("6498", "shohi")],
+    note: "For a tax period that holds a day up to 30 September 2026. The input tax is 80% of the output tax with the tax of recovered bad debts, less the tax of the sales returns (付表6). The shop chooses it on the return, with no notice. Not open when the shop is taxable for another reason, such as taxable sales above ¥10M in the base period.",
+    sources: [SMALL_ISSUER_QA_114, SMALL_ISSUER_QA_115, SMALL_ISSUER_FORM_20],
   }),
   rule({
     key: "consumption.small_issuer.tax_percent_of_sales",
     nameEn:
-      "Tax due as a part of the output tax, for a sole proprietor who was exempt before the registration",
-    nameJa: "3割特例",
+      "Tax due as a part of the output tax, for a sole proprietor who is taxable only because of the invoice registration",
+    nameJa: "小規模個人事業者に係る税額控除に関する経過措置（3割特例）",
     value: 30,
     unit: "percent",
     forms: SOLE,
     dateOf: "tax_period_start",
     validFrom: "2027-01-01",
     validUntil: "2028-12-31",
-    note: "The tax periods of 2027 and 2028, for a sole proprietor only.",
-    sources: [answer("6498", "shohi")],
+    note: "The tax periods of 2027 and 2028, for a sole proprietor only: the input tax is 70% of the same base (付表6, the print from 1 October 2026). From 1 April 2028 the sales of specified small assets leave the base; Pantry does not separate them.",
+    sources: [
+      SMALL_ISSUER_QA_114_2,
+      SMALL_ISSUER_QA_115_2,
+      SMALL_ISSUER_FORM_30,
+    ],
   }),
 ];
 

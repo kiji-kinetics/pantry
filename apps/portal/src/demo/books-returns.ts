@@ -56,7 +56,7 @@ function rateTotals(
   demo: DemoYearBooks,
   business: LedgerBusinessYear,
   ratePercent: number | undefined,
-  badDebts: number,
+  facts: Readonly<{ badDebts: number; badDebtRecoveries: number }>,
 ): ConsumptionRateTotals {
   let sales = 0;
   let purchases = 0;
@@ -80,12 +80,13 @@ function rateTotals(
     purchases,
     purchaseReturns: 0,
     transitional: [],
-    badDebts,
+    ...facts,
   };
 }
 
 function consumptionOf(demo: DemoYearBooks, year: string): BooksReturnView {
   const { books } = demo;
+  const { consumption } = FACTS;
   const business = ledgerBusinessYear(books, year);
   // The two whole rates of the period, from the rule table: 8% and 10%.
   const [reduced, standard] = rulesOn(`${business.firstMonth}-01`)?.rates ?? [];
@@ -96,25 +97,26 @@ function consumptionOf(demo: DemoYearBooks, year: string): BooksReturnView {
     method: books.taxMethod,
     firstMonth: business.firstMonth,
     months: business.months,
-    reduced: rateTotals(
-      demo,
-      business,
-      whole(reduced),
-      FACTS.consumption.badDebtsReduced,
-    ),
-    standard: rateTotals(
-      demo,
-      business,
-      whole(standard),
-      FACTS.consumption.badDebtsStandard,
-    ),
+    reduced: rateTotals(demo, business, whole(reduced), {
+      badDebts: consumption.badDebtsReduced,
+      badDebtRecoveries: consumption.badDebtRecoveriesReduced,
+    }),
+    standard: rateTotals(demo, business, whole(standard), {
+      badDebts: consumption.badDebtsStandard,
+      badDebtRecoveries: consumption.badDebtRecoveriesStandard,
+    }),
     exportSales: 0,
     nonTaxableSales: 0,
-    interimNational: FACTS.consumption.interimNational,
-    interimLocal: FACTS.consumption.interimLocal,
+    interimNational: consumption.interimNational,
+    interimLocal: consumption.interimLocal,
     // The demo keeps the standard method, which reads no business class.
     classes: [],
     dueDate: consumptionReturnDue(business.lastMonth),
+    // Nobody answered the question of the special rule: in its periods the
+    // return shows its tax beside the method of the books.
+    form: books.form,
+    smallIssuer: consumption.smallIssuer,
+    baseSales: consumption.baseSales,
   });
 }
 

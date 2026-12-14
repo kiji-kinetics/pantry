@@ -7,12 +7,22 @@
 // and a yen fraction is dropped at each step. Each rate, each limit and each
 // rounding unit is a row of the rule table.
 //
+// The special rule of a small invoice issuer (2割特例 and 3割特例, 平成28年
+// 改正法 附則第51条の2 and 第51条の3) is 付表6 with 第二表 and 第一表, from
+// the questions and answers of the tax office (問114 to 問115-2) and the
+// guide 「2割特例用 確定申告の手引き」, read on 14 December 2026. The shop
+// chooses it on the return, so Pantry calculates it beside the method of
+// the books and takes the lower tax when the person confirms the condition.
+//
 // The tax of the sales is calculated from the totals with tax (割戻し計算).
 // The sum of the tax of each invoice (積上げ計算, 消費税法 第45条第5項) is
 // not built. A shop whose taxable sales are under 95% of its sales, or over
 // ¥500,000,000 a year, is outside the scope: the general method then needs a
 // split of the purchases that the books do not hold.
-import { ledgerLastDay } from "@kiji-kinetics/ledger-contracts";
+import {
+  ledgerLastDay,
+  type LedgerBooksForm,
+} from "@kiji-kinetics/ledger-contracts";
 
 import { JP_TAX_RULES_2026 } from "./tax-rules-jp-2026.ts";
 import { taxRuleOn } from "./tax-rules.ts";
@@ -23,6 +33,8 @@ import {
   type BooksReturnBox,
   type BooksReturnForm,
   type BooksReturnView,
+  type BooksReturnWay,
+  type BooksYearFacts,
 } from "./tax-return.ts";
 
 /** A sum with tax and the returns that take away from it. */
@@ -42,7 +54,12 @@ export type ConsumptionRateTotals = Readonly<{
     returns: number;
   }>[];
   badDebts: number;
+  /** Bad debts of an earlier period that came back in this one; none when absent. */
+  badDebtRecoveries?: number;
 }>;
+
+/** The answer of the facts of the year to the question of the special rule. */
+type SmallIssuerAnswer = BooksYearFacts["consumption"]["smallIssuer"];
 
 /** The sales of one business class of the simplified method, by rate. */
 export type ConsumptionClassSales = Readonly<{
@@ -65,6 +82,11 @@ export type ConsumptionInputs = Readonly<{
   interimLocal: number;
   classes: readonly ConsumptionClassSales[];
   dueDate: string | null;
+  /** The form of the books: the 3割 rule is for a sole proprietor. A company when absent. */
+  form?: LedgerBooksForm;
+  /** The facts of the year about the special rule and the base period; not answered when absent. */
+  smallIssuer?: SmallIssuerAnswer;
+  baseSales?: number | null;
 }>;
 
 type Column = "A" | "B";
@@ -175,11 +197,20 @@ function box(
 /** A row of a sheet with the columns A, B and C: each rate and their sum. */
 type Row = Readonly<{ A: number; B: number; C: number }>;
 
-function row(each: (rate: Rate) => number, rates: readonly [Rate, Rate]): Row {
-  const A = each(rates[0]);
-  const B = each(rates[1]);
+function pair(A: number, B: number): Row {
   return { A, B, C: A + B };
 }
+
+function row(each: (rate: Rate) => number, rates: readonly [Rate, Rate]): Row {
+  return pair(each(rates[0]), each(rates[1]));
+}
+
+/** The A and B of a row from the A and B of other rows; C is their sum. */
+function columns(each: (column: Column) => number): Row {
+  return pair(each("A"), each("B"));
+}
+
+const ZERO: Row = { A: 0, B: 0, C: 0 };
 
 function rowBoxes(
   id: string,
@@ -220,12 +251,56 @@ function salesRows(inputs: ConsumptionInputs, rules: Rules) {
     rules.rates,
   );
   const badDebtTax = row((rate) => taxIn(of(rate).badDebts, rate), rules.rates);
+  /** The tax of the bad debts that came back: it is added (消費税法 第39条第3項). */
+  const recoveryTax = row(
+    (rate) => taxIn(of(rate).badDebtRecoveries ?? 0, rate),
+    rules.rates,
+  );
   /** The sales with no tax less the returns with no tax. */
   const netSales = row(
     (rate) => net(of(rate).sales, rate) - net(of(rate).salesReturns, rate),
     rules.rates,
   );
-  return { of, consideration, base, tax, returnsTax, badDebtTax, netSales };
+  /** The amounts with tax that a box of a column comes from. */
+  const withTax =
+    (label: string, amount: (totals: ConsumptionRateTotals) => number) =>
+    (column: Column) => [
+      {
+        label,
+        amount: amount(column === "A" ? inputs.reduced : inputs.standard),
+      },
+    ];
+  return {
+    of,
+    consideration,
+    base,
+    tax,
+    returnsTax,
+    badDebtTax,
+    recoveryTax,
+    netSales,
+    withTax,
+  };
+}
+
+/** The formula of the tax that an amount with tax holds, at each rate. */
+const TAX_IN = "×6.24/108 又は 7.8/110";
+
+/** The boxes of the bad debts that came back, on 付表2-3 ㉘, 付表4-3 ③ and 付表6 ④. */
+function recoveryBoxes(
+  id: string,
+  sales: ReturnType<typeof salesRows>,
+): BooksReturnBox[] {
+  return rowBoxes(
+    id,
+    "貸倒回収に係る消費税額",
+    sales.recoveryTax,
+    `回収した貸倒れの金額（税込み）${TAX_IN}`,
+    sales.withTax(
+      "回収した貸倒れの金額（税込み）",
+      (totals) => totals.badDebtRecoveries ?? 0,
+    ),
+  );
 }
 
 /** The end of the sheet 付表1-3 or 付表4-3: the tax to pay and the local tax. */
@@ -283,11 +358,57 @@ function resultBoxes(
   };
 }
 
-/** 第二表 and 第一表 from the columns of 付表1-3 or 付表4-3. */
+/**
+ * The schedule that 第二表 and 第一表 take their boxes from: 付表1-3 of the
+ * general method, 付表4-3 of the simplified method, or 付表6 of the special
+ * rule of a small invoice issuer.
+ */
+type SheetKind = "standard" | "simplified" | "small_issuer";
+
+/** Where each box of 第二表 and 第一表 comes from, in the words of the forms. */
+function sheetSources(kind: SheetKind) {
+  if (kind === "small_issuer") {
+    const from = (name: string) => `付表6 ${name}`;
+    return {
+      consideration: (column: Column | "C") => from(`①${column}`),
+      base: from("②C"),
+      tax: (column: Column | "C") => from(`③${column}`),
+      returns: from("⑤C"),
+      salesReturns: from("⑤C"),
+      localBase: "第一表 ⑨（プラスの場合）又は⑧（マイナスの場合）",
+      adjustment: from("④C"),
+      credit: from("⑦C"),
+      badDebt: from("⑧C"),
+      refundBase: "⑧",
+      dueBase: "⑨",
+      localRefund: "⑰×22/78",
+      localDue: "⑱×22/78（百円未満切捨て）",
+    };
+  }
+  const from = (name: string) =>
+    `${kind === "simplified" ? "付表4-3" : "付表1-3"} ${name}`;
+  return {
+    consideration: (column: Column | "C") => from(`①-1${column}`),
+    base: from("①C"),
+    tax: (column: Column | "C") => from(`②${column}`),
+    returns: from("⑤C"),
+    salesReturns: from(kind === "simplified" ? "⑤C" : "⑤-1C"),
+    localBase: from("⑪（プラスの場合）又は⑩（マイナスの場合）"),
+    adjustment: from("③C"),
+    credit: from("④C"),
+    badDebt: from("⑥C"),
+    refundBase: from("⑩"),
+    dueBase: from("⑪"),
+    localRefund: from("⑫"),
+    localDue: from("⑬"),
+  };
+}
+
+/** 第二表 and 第一表 from the columns of 付表1-3, 付表4-3 or 付表6. */
 function returnSheets(
   inputs: ConsumptionInputs,
   sheet: Readonly<{
-    simplified: boolean;
+    kind: SheetKind;
     consideration: Row;
     base: Row;
     tax: Row;
@@ -300,57 +421,65 @@ function returnSheets(
     due: number;
     localRefund: number;
     localDue: number;
-    /** The two boxes ⑮ and ⑯ of 第一表. */
-    reference: readonly [BooksReturnBox, BooksReturnBox];
+    /** The boxes ⑮ and ⑯ of 第一表, when the return fills them. */
+    reference: readonly BooksReturnBox[];
+    /** The boxes of 参考事項 of 第一表 that the return fills. */
+    notes: readonly BooksReturnBox[];
   }>,
 ): Readonly<{ forms: BooksReturnForm[]; totals: BooksReturnView["totals"] }> {
-  const schedule = sheet.simplified ? "付表4-3" : "付表1-3";
-  const from = (name: string) => `${schedule} ${name}`;
+  const source = sheetSources(sheet.kind);
+  // The shop files 第一表 of the method of its books, also with 付表6.
+  const simplified = inputs.method === "simplified";
   const second: BooksReturnForm = {
     code: "consumption_2",
     numberJa: "第二表",
     nameJa: "課税標準額等の内訳書",
     boxes: [
-      box(circled(1), "課税標準額", sheet.base.C, from("①C")),
+      box(circled(1), "課税標準額", sheet.base.C, source.base),
       box(
         circled(5),
         "課税資産の譲渡等の対価の額・6.24％適用分",
         sheet.consideration.A,
-        from("①-1A"),
+        source.consideration("A"),
       ),
       box(
         circled(6),
         "課税資産の譲渡等の対価の額・7.8％適用分",
         sheet.consideration.B,
-        from("①-1B"),
+        source.consideration("B"),
       ),
       box(
         circled(7),
         "課税資産の譲渡等の対価の額の合計額",
         sheet.consideration.C,
-        from("①-1C"),
+        source.consideration("C"),
       ),
-      box(circled(11), "消費税額", sheet.tax.C, from("②C")),
-      box(circled(15), "⑪の内訳・6.24％適用分", sheet.tax.A, from("②A")),
-      box(circled(16), "⑪の内訳・7.8％適用分", sheet.tax.B, from("②B")),
-      box(circled(17), "返還等対価に係る税額", sheet.returnsTax.C, from("⑤C")),
+      box(circled(11), "消費税額", sheet.tax.C, source.tax("C")),
+      box(circled(15), "⑪の内訳・6.24％適用分", sheet.tax.A, source.tax("A")),
+      box(circled(16), "⑪の内訳・7.8％適用分", sheet.tax.B, source.tax("B")),
+      box(
+        circled(17),
+        "返還等対価に係る税額",
+        sheet.returnsTax.C,
+        source.returns,
+      ),
       box(
         circled(18),
         "売上げの返還等対価に係る税額",
         sheet.returnsTax.C,
-        from(sheet.simplified ? "⑤C" : "⑤-1C"),
+        source.salesReturns,
       ),
       box(
         circled(20),
         "地方消費税の課税標準となる消費税額",
         sheet.due > 0 ? sheet.due : -sheet.refund,
-        from("⑪（プラスの場合）又は⑩（マイナスの場合）"),
+        source.localBase,
       ),
       box(
         circled(23),
         "地方消費税の課税標準となる消費税額・6.24％及び7.8％適用分",
         sheet.due > 0 ? sheet.due : -sheet.refund,
-        from("⑪（プラスの場合）又は⑩（マイナスの場合）"),
+        source.localBase,
       ),
     ],
   };
@@ -365,7 +494,7 @@ function returnSheets(
   const first: BooksReturnForm = {
     code: "consumption_1",
     numberJa: "第一表",
-    nameJa: sheet.simplified
+    nameJa: simplified
       ? "消費税及び地方消費税の申告書（簡易課税用）"
       : "消費税及び地方消費税の申告書（一般用）",
     boxes: [
@@ -373,13 +502,13 @@ function returnSheets(
       box(circled(2), "消費税額", sheet.tax.C, "第二表 ⑪"),
       box(
         circled(3),
-        sheet.simplified ? "貸倒回収に係る消費税額" : "控除過大調整税額",
+        simplified ? "貸倒回収に係る消費税額" : "控除過大調整税額",
         sheet.adjustment,
-        from("③C"),
+        source.adjustment,
       ),
-      box(circled(4), "控除対象仕入税額", sheet.credit, from("④C")),
+      box(circled(4), "控除対象仕入税額", sheet.credit, source.credit),
       box(circled(5), "返還等対価に係る税額", sheet.returnsTax.C, "第二表 ⑰"),
-      box(circled(6), "貸倒れに係る税額", sheet.badDebtTax, from("⑥C")),
+      box(circled(6), "貸倒れに係る税額", sheet.badDebtTax, source.badDebt),
       box(circled(7), "控除税額小計", sheet.creditSubtotal, "④＋⑤＋⑥"),
       box(circled(8), "控除不足還付税額", sheet.refund, "⑦－②－③"),
       box(circled(9), "差引税額", sheet.due, "②＋③－⑦"),
@@ -396,16 +525,21 @@ function returnSheets(
         circled(17),
         "地方消費税の課税標準となる消費税額・控除不足還付税額",
         sheet.refund,
-        from("⑩"),
+        source.refundBase,
       ),
       box(
         circled(18),
         "地方消費税の課税標準となる消費税額・差引税額",
         sheet.due,
-        from("⑪"),
+        source.dueBase,
       ),
-      box(circled(19), "譲渡割額・還付額", sheet.localRefund, from("⑫")),
-      box(circled(20), "譲渡割額・納税額", sheet.localDue, from("⑬")),
+      box(
+        circled(19),
+        "譲渡割額・還付額",
+        sheet.localRefund,
+        source.localRefund,
+      ),
+      box(circled(20), "譲渡割額・納税額", sheet.localDue, source.localDue),
       box(
         circled(21),
         "中間納付譲渡割額",
@@ -420,6 +554,7 @@ function returnSheets(
         total,
         "（⑪＋㉒）－（⑧＋⑫＋⑲＋㉓）",
       ),
+      ...sheet.notes,
     ],
   };
   return {
@@ -447,6 +582,31 @@ function returnSheets(
   };
 }
 
+/**
+ * 基準期間の課税売上高 of 第一表, when the facts of the year hold it: ⑯ of
+ * the simplified print in yen, and G27 of 参考事項 of the general print,
+ * which prints thousands of yen, so the amount drops the yen under ¥1,000.
+ */
+function baseSalesBox(
+  inputs: ConsumptionInputs,
+  print: "standard" | "simplified",
+): BooksReturnBox[] {
+  const sales = inputs.baseSales ?? null;
+  const formula = "基準期間（前々事業年度又は前々年）の課税売上高（税抜き）";
+  if (print === "simplified")
+    return [box(circled(16), "基準期間の課税売上高", sales, formula)];
+  return sales === null
+    ? []
+    : [
+        box(
+          "G27",
+          "基準期間の課税売上高",
+          down(sales, 1000),
+          `${formula}（千円未満切捨て）`,
+        ),
+      ];
+}
+
 function stopped(
   inputs: ConsumptionInputs,
   state: "not_needed" | "out_of_scope",
@@ -466,18 +626,20 @@ function stopped(
 /**
  * The credit with the tax of the returns and of the bad debts, the tax that
  * is left, and the columns that 第二表 and 第一表 take from the sheet.
+ * `adjustment` is the tax that box ③ adds: the input tax that the returns
+ * of purchases took below zero, and the tax of the bad debts that came back.
  */
 function settle(
   rules: Rules,
   sales: ReturnType<typeof salesRows>,
   credit: Row,
+  adjustment: Row,
 ) {
-  const subtotal: Row = {
-    A: credit.A + sales.returnsTax.A + sales.badDebtTax.A,
-    B: credit.B + sales.returnsTax.B + sales.badDebtTax.B,
-    C: credit.C + sales.returnsTax.C + sales.badDebtTax.C,
-  };
-  const result = resultBoxes(rules, sales.tax.C, 0, subtotal.C);
+  const subtotal = columns(
+    (column) =>
+      credit[column] + sales.returnsTax[column] + sales.badDebtTax[column],
+  );
+  const result = resultBoxes(rules, sales.tax.C, adjustment.C, subtotal.C);
   return {
     subtotal,
     result,
@@ -485,7 +647,7 @@ function settle(
       consideration: sales.consideration,
       base: sales.base,
       tax: sales.tax,
-      adjustment: 0,
+      adjustment: adjustment.C,
       credit: credit.C,
       returnsTax: sales.returnsTax,
       badDebtTax: sales.badDebtTax.C,
@@ -495,6 +657,54 @@ function settle(
       localRefund: result.localRefund,
       localDue: result.localDue,
     },
+  };
+}
+
+/** The boxes of the tax of the sales returns, with the returns with tax. */
+function returnsBoxes(
+  id: string,
+  nameJa: string,
+  sales: ReturnType<typeof salesRows>,
+): BooksReturnBox[] {
+  const label = "売上対価の返還等の金額（税込み）";
+  return rowBoxes(
+    id,
+    nameJa,
+    sales.returnsTax,
+    `${label}${TAX_IN}`,
+    sales.withTax(label, (each) => each.salesReturns),
+  );
+}
+
+/** The boxes of the tax of the bad debts of the period. */
+function badDebtBoxes(
+  id: string,
+  sales: ReturnType<typeof salesRows>,
+): BooksReturnBox[] {
+  const label = "貸倒処理した金額（税込み）";
+  return rowBoxes(
+    id,
+    "貸倒れに係る税額",
+    sales.badDebtTax,
+    `${label}${TAX_IN}`,
+    sales.withTax(label, (each) => each.badDebts),
+  );
+}
+
+/** A return with its forms: 第一表 and 第二表 first, then the schedules. */
+function ready(
+  inputs: ConsumptionInputs,
+  sheets: ReturnType<typeof returnSheets>,
+  schedules: readonly BooksReturnForm[],
+): BooksReturnView {
+  return {
+    year: inputs.year,
+    kind: "consumption_tax",
+    state: "ready",
+    reason: null,
+    forms: [...sheets.forms, ...schedules],
+    totals: sheets.totals,
+    dueDate: inputs.dueDate,
   };
 }
 
@@ -544,19 +754,21 @@ function generalReturn(
       ),
     rules.rates,
   );
-  const credit: Row = {
-    A: inputTax.A + transitionTax.A,
-    B: inputTax.B + transitionTax.B,
-    C: inputTax.C + transitionTax.C,
-  };
-  const { subtotal, result, sheet } = settle(rules, sales, credit);
-  const withTax = (column: Column) => [
-    {
-      label: "課税売上高（税込み）",
-      amount: column === "A" ? inputs.reduced.sales : inputs.standard.sales,
-    },
-  ];
-  const zero: Row = { A: 0, B: 0, C: 0 };
+  /** ⑰ and ⑱: the input tax of the year, after the returns of purchases. */
+  const inputTotal = columns(
+    (column) => inputTax[column] + transitionTax[column],
+  );
+  // The returns of purchases can take the input tax of a rate below zero
+  // (消費税法 第32条第2項): that rate credits nothing (㉖), and the part below
+  // zero is added to the tax (㉗, the guide of 付表2-3 ■14).
+  const credit = columns((column) => Math.max(0, inputTotal[column]));
+  const excess = columns((column) => Math.max(0, -inputTotal[column]));
+  // 付表1-3 ③: ㉗ and the tax of the bad debts that came back (㉘).
+  const adjustment = columns(
+    (column) => excess[column] + sales.recoveryTax[column],
+  );
+  const { subtotal, result, sheet } = settle(rules, sales, credit, adjustment);
+  const withTax = sales.withTax("課税売上高（税込み）", (each) => each.sales);
   const scheduleOne: BooksReturnForm = {
     code: "consumption_schedule_1_3",
     numberJa: "付表1-3",
@@ -585,30 +797,11 @@ function generalReturn(
         () => [],
         "consumption.rate.standard.national",
       ),
-      ...rowBoxes("③", "控除過大調整税額", zero, "付表2-3 ㉗＋㉘"),
+      ...rowBoxes("③", "控除過大調整税額", adjustment, "付表2-3 ㉗＋㉘"),
       ...rowBoxes("④", "控除対象仕入税額", credit, "付表2-3 ㉖"),
       ...rowBoxes("⑤", "返還等対価に係る税額", sales.returnsTax, "⑤-1"),
-      ...rowBoxes(
-        "⑤-1",
-        "売上げの返還等対価に係る税額",
-        sales.returnsTax,
-        "売上対価の返還等の金額（税込み）×6.24/108 又は 7.8/110",
-        (column) => [
-          {
-            label: "売上対価の返還等の金額（税込み）",
-            amount:
-              column === "A"
-                ? inputs.reduced.salesReturns
-                : inputs.standard.salesReturns,
-          },
-        ],
-      ),
-      ...rowBoxes(
-        "⑥",
-        "貸倒れに係る税額",
-        sales.badDebtTax,
-        "貸倒処理した金額（税込み）×6.24/108 又は 7.8/110",
-      ),
+      ...returnsBoxes("⑤-1", "売上げの返還等対価に係る税額", sales),
+      ...badDebtBoxes("⑥", sales),
       ...rowBoxes("⑦", "控除税額小計", subtotal, "④＋⑤＋⑥"),
       ...result.boxes,
     ],
@@ -692,20 +885,32 @@ function generalReturn(
         () => [],
         "consumption.invoice.transition.credit_percent",
       ),
-      ...rowBoxes("⑰", "課税仕入れ等の税額の合計額", credit, "⑩＋⑫＋⑭＋⑮±⑯"),
+      ...rowBoxes(
+        "⑰",
+        "課税仕入れ等の税額の合計額",
+        inputTotal,
+        "⑩＋⑫＋⑭＋⑮±⑯",
+      ),
       ...rowBoxes(
         "⑱",
         "課税売上高が５億円以下、かつ、課税売上割合が95％以上の場合",
-        credit,
+        inputTotal,
         "⑰",
         () => [],
         "consumption.credit.full_credit_sales_limit",
       ),
-      ...rowBoxes("㉖", "差引・控除対象仕入税額", credit, "⑱"),
+      ...rowBoxes("㉖", "差引・控除対象仕入税額", credit, "⑱（プラスの時）"),
+      ...rowBoxes(
+        "㉗",
+        "差引・控除過大調整税額",
+        excess,
+        "⑱（マイナスの時、符号を除く）",
+      ),
+      ...recoveryBoxes("㉘", sales),
     ],
   };
   const sheets = returnSheets(inputs, {
-    simplified: false,
+    kind: "standard",
     ...sheet,
     reference: [
       box(
@@ -721,16 +926,9 @@ function generalReturn(
         "付表2-3 ⑦",
       ),
     ],
+    notes: baseSalesBox(inputs, "standard"),
   });
-  return {
-    year: inputs.year,
-    kind: "consumption_tax",
-    state: "ready",
-    reason: null,
-    forms: [...sheets.forms, scheduleOne, scheduleTwo],
-    totals: sheets.totals,
-    dueDate: inputs.dueDate,
-  };
+  return ready(inputs, sheets, [scheduleOne, scheduleTwo]);
 }
 
 function simplifiedReturn(
@@ -739,12 +937,12 @@ function simplifiedReturn(
 ): BooksReturnView {
   const sales = salesRows(inputs, rules);
   const [rateA, rateB] = rules.rates;
-  // 付表5-3 ④: the tax that the deemed purchase rate applies to.
-  const basis: Row = {
-    A: sales.tax.A - sales.returnsTax.A,
-    B: sales.tax.B - sales.returnsTax.B,
-    C: sales.tax.C - sales.returnsTax.C,
-  };
+  // 付表5-3 ④: the tax that the deemed purchase rate applies to, with the
+  // tax of the bad debts that came back (①＋②－③).
+  const basis = columns(
+    (column) =>
+      sales.tax[column] + sales.recoveryTax[column] - sales.returnsTax[column],
+  );
   const classes = [1, 2, 3, 4, 5, 6].map((businessClass) => {
     const found = inputs.classes.find(
       (each) => each.businessClass === businessClass,
@@ -788,15 +986,14 @@ function simplifiedReturn(
       ((column === "A" ? basis.A : basis.B) * numerator) / total,
     );
   };
+  // The law takes a part of what is left of the output tax after the returns
+  // (消費税法 第37条第1項): when nothing is left, nothing is credited, and
+  // the tax of the returns gives the refund.
   const candidate = (
     id: number,
     nameJa: string,
     each: (column: Column) => number,
-  ) => {
-    const A = each("A");
-    const B = each("B");
-    return { id, nameJa, amounts: { A, B, C: A + B } };
-  };
+  ) => ({ id, nameJa, amounts: basis.C > 0 ? columns(each) : ZERO });
   const candidates = [];
   const single = used.length <= 1;
   if (single) {
@@ -818,10 +1015,14 @@ function simplifiedReturn(
         ),
       ),
     );
-    // One class with the main share: its rate for the whole basis.
-    const main = used.find(
-      (each) => each.sales.C * 100 >= rules.mainClassShare * classSales.C,
-    );
+    // One class with the main share: its rate for the whole basis. With no
+    // sales in all, no class has a share (消費税法施行令 第57条第3項).
+    const main =
+      classSales.C > 0
+        ? used.find(
+            (each) => each.sales.C * 100 >= rules.mainClassShare * classSales.C,
+          )
+        : undefined;
     if (main !== undefined)
       candidates.push(
         candidate(21, "特例計算・１種類の事業で75％以上", (column) =>
@@ -832,13 +1033,14 @@ function simplifiedReturn(
       );
     // Two classes with the main share: the rate of the first for its own
     // tax, and the rate of the second for the rest.
-    let pair = 21;
+    let pairId = 21;
     for (let first = 1; first <= 6; first += 1)
       for (let second = first + 1; second <= 6; second += 1) {
-        pair += 1;
+        pairId += 1;
         const x = classes[first - 1]!;
         const y = classes[second - 1]!;
         if (
+          classSales.C <= 0 ||
           x.sales.C === 0 ||
           y.sales.C === 0 ||
           (x.sales.C + y.sales.C) * 100 < rules.mainClassShare * classSales.C
@@ -846,7 +1048,7 @@ function simplifiedReturn(
           continue;
         candidates.push(
           candidate(
-            pair,
+            pairId,
             `特例計算・２種類の事業で75％以上（第${first}種事業及び第${second}種事業）`,
             (column) => {
               const own = column === "A" ? x.tax.A : x.tax.B;
@@ -865,8 +1067,12 @@ function simplifiedReturn(
     each.amounts.C > best.amounts.C ? each : best,
   );
   const credit = chosen.amounts;
-  const { subtotal, result, sheet } = settle(rules, sales, credit);
-  const zero: Row = { A: 0, B: 0, C: 0 };
+  const { subtotal, result, sheet } = settle(
+    rules,
+    sales,
+    credit,
+    sales.recoveryTax,
+  );
   const scheduleFour: BooksReturnForm = {
     code: "consumption_schedule_4_3",
     numberJa: "付表4-3",
@@ -878,6 +1084,7 @@ function simplifiedReturn(
         "課税資産の譲渡等の対価の額",
         sales.consideration,
         "課税売上高（税込み）×100/108 又は 100/110",
+        sales.withTax("課税売上高（税込み）", (each) => each.sales),
       ),
       ...rowBoxes(
         "①",
@@ -895,25 +1102,15 @@ function simplifiedReturn(
         () => [],
         "consumption.rate.standard.national",
       ),
-      ...rowBoxes("③", "貸倒回収に係る消費税額", zero, ""),
+      ...recoveryBoxes("③", sales),
       ...rowBoxes(
         "④",
         "控除対象仕入税額",
         credit,
         single ? "付表5-3 ⑤" : "付表5-3 ㊲",
       ),
-      ...rowBoxes(
-        "⑤",
-        "返還等対価に係る税額",
-        sales.returnsTax,
-        "売上対価の返還等の金額（税込み）×6.24/108 又は 7.8/110",
-      ),
-      ...rowBoxes(
-        "⑥",
-        "貸倒れに係る税額",
-        sales.badDebtTax,
-        "貸倒処理した金額（税込み）×6.24/108 又は 7.8/110",
-      ),
+      ...returnsBoxes("⑤", "返還等対価に係る税額", sales),
+      ...badDebtBoxes("⑥", sales),
       ...rowBoxes("⑦", "控除税額小計", subtotal, "④＋⑤＋⑥"),
       ...result.boxes,
     ],
@@ -924,7 +1121,12 @@ function simplifiedReturn(
     nameJa: "控除対象仕入税額等の計算表（簡易課税用）",
     boxes: [
       ...rowBoxes("①", "課税標準額に対する消費税額", sales.tax, "付表4-3 ②"),
-      ...rowBoxes("②", "貸倒回収に係る消費税額", zero, "付表4-3 ③"),
+      ...rowBoxes(
+        "②",
+        "貸倒回収に係る消費税額",
+        sales.recoveryTax,
+        "付表4-3 ③",
+      ),
       ...rowBoxes(
         "③",
         "売上対価の返還等に係る消費税額",
@@ -997,7 +1199,7 @@ function simplifiedReturn(
   };
   const taxableSales = sales.netSales.C + inputs.exportSales;
   const sheets = returnSheets(inputs, {
-    simplified: true,
+    kind: "simplified",
     ...sheet,
     reference: [
       box(
@@ -1006,39 +1208,238 @@ function simplifiedReturn(
         taxableSales,
         "課税売上高（税抜き）－返還等（税抜き）＋免税売上高",
       ),
-      box(
-        circled(16),
-        "基準期間の課税売上高",
-        null,
-        "前々事業年度の課税売上高",
-      ),
+      ...baseSalesBox(inputs, "simplified"),
     ],
+    notes: [],
   });
-  return {
-    year: inputs.year,
-    kind: "consumption_tax",
-    state: "ready",
-    reason: null,
-    forms: [...sheets.forms, scheduleFour, scheduleFive],
-    totals: sheets.totals,
-    dueDate: inputs.dueDate,
+  return ready(inputs, sheets, [scheduleFour, scheduleFive]);
+}
+
+/**
+ * The print of 付表6 and the words of 第一表 of each special rule of a small
+ * invoice issuer, by its tax as a percent of the output tax. A row of the
+ * rule table with another percent has no print here, so no return uses it.
+ */
+const SMALL_ISSUER_PRINTS: ReadonlyMap<
+  number,
+  Readonly<{ scheduleFor: string; rule: string; person: string }>
+> = new Map([
+  [
+    20,
+    {
+      scheduleFor:
+        "小規模事業者に係る税額控除に関する経過措置を適用する課税期間用",
+      rule: "2割特例",
+      person: "",
+    },
+  ],
+  [
+    30,
+    {
+      scheduleFor:
+        "小規模個人事業者に係る税額控除に関する経過措置を適用する課税期間用",
+      rule: "3割特例",
+      person: "（個人の方）",
+    },
+  ],
+]);
+
+/** A special rule of a small invoice issuer and its print. */
+export type SmallIssuerRule = Readonly<{
+  /** The tax as a percent of the output tax: 20 or 30. */
+  percent: number;
+  scheduleFor: string;
+  rule: string;
+  person: string;
+  /**
+   * The taxable sales of the base period above which a shop is taxable with
+   * no registration, so the rule is not open (問115 ②); null when the rule
+   * table has no row.
+   */
+  baseLimit: number | null;
+}>;
+
+/**
+ * The special rule of a small invoice issuer that a tax period may use: the
+ * row of the rule table on the first day of the period, for the form of the
+ * books. Undefined outside the periods of the rule: the 2割特例 for a period
+ * that holds a day up to 30 September 2026, the 3割特例 for 2027 and 2028
+ * of a sole proprietor.
+ */
+export function smallIssuerRuleOn(
+  periodStart: string,
+  form: LedgerBooksForm,
+): SmallIssuerRule | undefined {
+  const row = taxRuleOn(
+    JP_TAX_RULES_2026,
+    "consumption.small_issuer.tax_percent_of_sales",
+    periodStart,
+  );
+  if (row === undefined || row.status !== "law" || !row.forms.includes(form))
+    return undefined;
+  const print = SMALL_ISSUER_PRINTS.get(row.value);
+  if (print === undefined) return undefined;
+  const limit = taxRuleOn(
+    JP_TAX_RULES_2026,
+    "consumption.exempt.base_period_sales_limit",
+    periodStart,
+  );
+  return { percent: row.value, ...print, baseLimit: limit?.value ?? null };
+}
+
+/**
+ * The return by the special rule of a small invoice issuer (付表6 with 第二表
+ * and 第一表): the input tax is a fixed part of the output tax with the tax
+ * of the bad debts that came back, less the tax of the sales returns. The
+ * tax of the bad debts of the period still counts in full (付表6 ⑧).
+ */
+function smallIssuerReturn(
+  inputs: ConsumptionInputs,
+  rules: Rules,
+  rule: SmallIssuerRule,
+): BooksReturnView {
+  const sales = salesRows(inputs, rules);
+  // ⑥: ③＋④－⑤.
+  const basis = columns(
+    (column) =>
+      sales.tax[column] + sales.recoveryTax[column] - sales.returnsTax[column],
+  );
+  const part = 100 - rule.percent;
+  // ⑦: a part of what is left; when nothing is left, nothing is credited.
+  const special =
+    basis.C > 0
+      ? columns((column) => Math.floor((basis[column] * part) / 100))
+      : ZERO;
+  const { sheet } = settle(rules, sales, special, sales.recoveryTax);
+  const schedule: BooksReturnForm = {
+    code: "consumption_schedule_6",
+    numberJa: "付表6",
+    nameJa: `税率別消費税額計算表〔${rule.scheduleFor}〕`,
+    boxes: [
+      ...rowBoxes(
+        "①",
+        "課税資産の譲渡等の対価の額",
+        sales.consideration,
+        "課税売上高（税込み）×100/108 又は 100/110",
+        sales.withTax("課税売上高（税込み）", (each) => each.sales),
+      ),
+      ...rowBoxes(
+        "②",
+        "課税標準額",
+        sales.base,
+        "①（千円未満切捨て）",
+        () => [],
+        "national_tax.base_rounding_unit",
+      ),
+      ...rowBoxes(
+        "③",
+        "課税標準額に対する消費税額",
+        sales.tax,
+        "②×6.24/100 又は 7.8/100",
+        () => [],
+        "consumption.rate.standard.national",
+      ),
+      ...recoveryBoxes("④", sales),
+      ...returnsBoxes("⑤", "売上対価の返還等に係る消費税額", sales),
+      ...rowBoxes(
+        "⑥",
+        "控除対象仕入税額の計算の基礎となる消費税額",
+        basis,
+        "③＋④－⑤",
+      ),
+      ...rowBoxes(
+        "⑦",
+        "特別控除税額",
+        special,
+        `⑥×${part}％`,
+        () => [],
+        "consumption.small_issuer.tax_percent_of_sales",
+      ),
+      ...badDebtBoxes("⑧", sales),
+    ],
   };
+  // The shop files 第一表 of the method of its books and marks the rule.
+  // With the rule, the tax office asks for no ⑮ and ⑯ of the general print
+  // and no ⑮ of the simplified print (「2割特例用 確定申告の手引き」).
+  const mark = `${rule.person}税額控除に係る経過措置の適用`;
+  const simplified = inputs.method === "simplified";
+  const sheets = returnSheets(inputs, {
+    kind: "small_issuer",
+    ...sheet,
+    reference: simplified ? baseSalesBox(inputs, "simplified") : [],
+    notes: simplified
+      ? [
+          box("G40", `${mark}（${rule.rule}）`, null, "", [], {
+            text: "1：適用あり",
+          }),
+        ]
+      : [
+          box("G34", mark, null, "", [], { text: `8：${rule.rule}` }),
+          ...baseSalesBox(inputs, "standard"),
+        ],
+  });
+  return ready(inputs, sheets, [schedule]);
+}
+
+/** The tax of a return to pay, or below zero to get back. */
+function returnTotal(view: BooksReturnView): number {
+  return (
+    view.totals.find((each) => each.code === "consumption_total")?.amount ?? 0
+  );
 }
 
 /**
  * The consumption tax return of a tax period from the totals of the books.
  * An exempt shop has no return. A period that the rule table does not cover
  * has none either: the rates of another period are not used.
+ *
+ * In a period of the special rule of a small invoice issuer, the return
+ * also calculates the rule and lists both ways (`ways`). It takes the rule
+ * when the person confirmed its condition and its tax is lower: the owner's
+ * rule of the lowest lawful tax. A tie keeps the method of the books.
  */
 export function consumptionReturn(inputs: ConsumptionInputs): BooksReturnView {
-  if (inputs.method === "exempt")
-    return stopped(inputs, "not_needed", "exempt");
-  const rules = rulesOn(`${inputs.firstMonth}-01`);
+  const { method } = inputs;
+  if (method === "exempt") return stopped(inputs, "not_needed", "exempt");
+  const start = `${inputs.firstMonth}-01`;
+  const rules = rulesOn(start);
   if (rules === undefined)
     return stopped(inputs, "out_of_scope", "rules_missing");
-  return inputs.method === "simplified"
-    ? simplifiedReturn(inputs, rules)
-    : generalReturn(inputs, rules);
+  const own =
+    method === "simplified"
+      ? simplifiedReturn(inputs, rules)
+      : generalReturn(inputs, rules);
+  const rule = smallIssuerRuleOn(start, inputs.form ?? "company");
+  const answer = inputs.smallIssuer ?? "unknown";
+  const baseSales = inputs.baseSales ?? null;
+  if (rule === undefined || answer === "no") return own;
+  // Taxable sales above the limit in the base period make the shop taxable
+  // with no registration, so the rule is not open (問115 ②).
+  if (
+    baseSales !== null &&
+    (rule.baseLimit === null || baseSales > rule.baseLimit)
+  )
+    return own;
+  const special = smallIssuerReturn(inputs, rules, rule);
+  const ownTotal = own.state === "ready" ? returnTotal(own) : null;
+  const specialTotal = returnTotal(special);
+  const takeSpecial =
+    answer === "yes" && (ownTotal === null || specialTotal < ownTotal);
+  const ways: BooksReturnWay[] = [
+    {
+      code: method,
+      percent: null,
+      total: ownTotal,
+      state: takeSpecial ? "open" : "chosen",
+    },
+    {
+      code: "small_issuer",
+      percent: rule.percent,
+      total: specialTotal,
+      state: takeSpecial ? "chosen" : answer === "yes" ? "open" : "unconfirmed",
+    },
+  ];
+  return { ...(takeSpecial ? special : own), ways };
 }
 
 /**

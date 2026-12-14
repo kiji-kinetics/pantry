@@ -12,6 +12,13 @@
 // in a business year from April 2026: the same rates and the same two steps
 // of the transition rule hold in it, and the rule table starts there. A
 // third shop is exempt and has no return.
+//
+// The second test proves three fixes with cases calculated by hand from the
+// law and the forms, read on 14 December 2026 (the steps are at each case):
+// box ③ of 第一表, the 75% rule of the simplified method with no sales in
+// all, and the special rule of a small invoice issuer (2割特例 and 3割特例),
+// with the worked example of 「2割特例用 消費税及び地方消費税の確定申告の
+// 手引き」, https://www.nta.go.jp/publication/pamph/pdf/0023008-043.pdf.
 import { expect, it } from "vitest";
 import { parseBooksTaxDatesView } from "@kiji-kinetics/area-books-contract/ui/tax-dates";
 import {
@@ -38,22 +45,35 @@ type Line = Readonly<{
   invoiceState?: string;
 }>;
 
-async function shop(taxMethod: "standard" | "simplified" | "exempt") {
+/** A sole proprietor's books start in January, with the owner's money. */
+type ShopForm = Readonly<
+  { form: "company" } | { form: "sole_proprietor"; year: string }
+>;
+
+async function shop(
+  taxMethod: "standard" | "simplified" | "exempt",
+  shape: ShopForm = { form: "company" },
+) {
   const fixture = await installMemoryFixture();
   const admin = await joinMember(
     fixture.organisationId,
     `tax-admin-${taxMethod}`,
     "admin",
   );
+  const company = shape.form === "company";
   const setUp = await books(fixture, fixture.author, "POST", "/setup", {
-    form: "company",
-    businessYearStartMonth: 4,
-    firstMonth: YEAR,
+    form: shape.form,
+    businessYearStartMonth: company ? 4 : 1,
+    firstMonth: company ? YEAR : shape.year,
     taxMethod,
     openingMemo: "Opening balances",
     openingLines: [
       { accountCode: BANK, side: "debit", amount: 900_000_000 },
-      { accountCode: "capital_stock", side: "credit", amount: 900_000_000 },
+      {
+        accountCode: company ? "capital_stock" : "owner_capital",
+        side: "credit",
+        amount: 900_000_000,
+      },
     ],
   });
   expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
@@ -89,12 +109,14 @@ async function shop(taxMethod: "standard" | "simplified" | "exempt") {
   return { fixture, admin, post };
 }
 
+/** Saves facts of the consumption tax: each one that it names replaces the stored one. */
 async function saveFacts(
   fixture: MemoryFixture,
   person: Member,
-  consumption: BooksYearFacts["consumption"],
+  consumption: Partial<BooksYearFacts["consumption"]>,
+  year = YEAR,
 ) {
-  const saved = await books(fixture, person, "POST", `/years/${YEAR}/facts`, {
+  const saved = await books(fixture, person, "POST", `/years/${year}/facts`, {
     consumption,
   });
   expect(saved.status, JSON.stringify(saved.body)).toBe(200);
@@ -231,17 +253,7 @@ it(
       purchase("purchase_return_10", "transitional"),
       3_200_000,
     );
-    const defaults = {
-      interimNational: 0,
-      interimLocal: 0,
-      badDebtsReduced: 0,
-      badDebtsStandard: 0,
-      simplifiedClassReduced: 3,
-      simplifiedClassStandard: 4,
-      simplifiedClassBySubAccount: [],
-    };
     const facts = await saveFacts(general.fixture, general.admin, {
-      ...defaults,
       interimNational: 5_460_300,
       interimLocal: 1_540_000,
       badDebtsStandard: 1_230_000,
@@ -336,6 +348,22 @@ it(
       consumption_local: 857_700,
       consumption_total: 3_898_500,
     });
+    // Nobody answered the question of the special rule: the return keeps
+    // the method of the books and shows the 2割特例 beside it, by hand:
+    // 付表6 ⑥ 11,779,560 − 261,220 = 11,518,340 and 9,601,020 − 312,000 =
+    // 9,289,020; ⑦ × 80% = 9,214,672 + 7,431,216 = 16,645,888; ⑨ =
+    // 21,380,580 − (16,645,888 + 573,220 + 87,218) = 4,074,254 → 4,074,200;
+    // the local tax 4,074,200 × 22/78 → 1,149,100. The interim taxes are
+    // larger: 1,386,100 and 390,900 come back, −1,777,000.
+    expect(generalReturn.ways).toEqual([
+      { code: "standard", percent: null, total: 3_898_500, state: "chosen" },
+      {
+        code: "small_issuer",
+        percent: 20,
+        total: -1_777_000,
+        state: "unconfirmed",
+      },
+    ]);
     // An operator reads no return.
     const operator = await joinMember(
       general.fixture.organisationId,
@@ -412,7 +440,6 @@ it(
       300_000,
     );
     await saveFacts(simple.fixture, simple.admin, {
-      ...defaults,
       badDebtsStandard: 560_000,
       simplifiedClassBySubAccount: [
         { subAccountCode: "counter", businessClass: 2 },
@@ -467,6 +494,35 @@ it(
       "⑳": 90_300,
       "㉖": 410_500,
     });
+    // The shop says yes to the special rule. Its credit is 80% of 付表5-3
+    // ④: 1,036,626 × 80% = 829,300 and 762,975 × 80% = 610,380, the same
+    // 1,439,680 as the 75% rule of the second kind (80%). The tie keeps the
+    // simplified method, and 第一表 ⑯ prints the base period.
+    await saveFacts(simple.fixture, simple.admin, {
+      smallIssuer: "yes",
+      baseSales: 9_000_000,
+    });
+    const simpleTie = await readReturn(
+      simple.fixture,
+      simple.admin,
+      YEAR,
+      "consumption",
+    );
+    expect(simpleTie.ways).toEqual([
+      { code: "simplified", percent: null, total: 410_500, state: "chosen" },
+      { code: "small_issuer", percent: 20, total: 410_500, state: "open" },
+    ]);
+    expect(simpleTie.forms.map((form) => form.code)).toContain(
+      "consumption_schedule_4_3",
+    );
+    expect(returnBoxes(simpleTie, "consumption_1")["⑯"]).toBe(9_000_000);
+    // Taxable sales of the base period above ¥10,000,000 make the shop
+    // taxable with no registration (問115 ②): the rule is not open.
+    await saveFacts(simple.fixture, simple.admin, { baseSales: 12_000_000 });
+    expect(
+      (await readReturn(simple.fixture, simple.admin, YEAR, "consumption"))
+        .ways,
+    ).toBeUndefined();
 
     // 3. An exempt shop has no return.
     const exempt = await shop("exempt");
@@ -506,13 +562,418 @@ it(
     expect(generalChoice?.effect).toBe(2_081_400 - 3_898_500);
     expect((await choice(exempt))?.effect).toBeNull();
 
-    writeArtifact("plan-113/books-consumption-tax.json", {
+    await writeArtifact("plan-113/books-consumption-tax.json", {
       sources: [
         "https://www.nta.go.jp/publication/pamph/shohi/kaisei/yoshiki/pdf/202411_01.pdf",
         "https://www.nta.go.jp/publication/pamph/shohi/kaisei/yoshiki/pdf/202411_02.pdf",
       ],
       general: generalReturn,
       simplified: simpleReturn,
+    });
+  },
+);
+
+it(
+  "adds the input tax below zero and the bad debts got back in box ③, gives the 75% rule no share with no sales in all, and takes the lower tax of the special rule of a small invoice issuer",
+  { timeout: 300_000 },
+  async (): Promise<void> => {
+    const sale = (taxCategory: string, subAccountCode?: string): Line => ({
+      accountCode: "sales",
+      taxCategory,
+      ...(subAccountCode === undefined ? {} : { subAccountCode }),
+    });
+    const purchase = (taxCategory: string): Line => ({
+      accountCode: "purchases",
+      taxCategory,
+      invoiceState: "qualified",
+    });
+
+    // 1. Box ③ (控除過大調整税額). A café gets a rebate of 2,160,000 at 8%
+    //    on the flour of last year, more than its 1,080,000 of flour this
+    //    year, and gets back a bad debt of 330,000 at 10%. By hand:
+    //    - 付表1-3 ② 5,000,000 × 6.24% = 312,000 and 3,000,000 × 7.8% =
+    //      234,000.
+    //    - 付表2-3 ⑩A 1,080,000 × 6.24/108 − 2,160,000 × 6.24/108 = −62,400:
+    //      the tax of the returns of purchases is above the tax of the
+    //      purchases (消費税法 第32条第2項), so ㉖A is 0 and ㉗A 62,400 (the
+    //      guide of 付表2-3 ■14). ⑩B 2,200,000 × 7.8/110 = 156,000.
+    //    - ㉘B 330,000 × 7.8/110 = 23,400 (消費税法 第39条第3項).
+    //    - 付表1-3 ③ = ㉗ + ㉘ = 85,800, ④ = 156,000; ⑨ 546,000 + 85,800 −
+    //      156,000 = 475,800; the local tax 475,800 × 22/78 = 134,200.
+    //    Before the fix, ④ was −62,400 + 156,000 = 93,600 and ③ 0, and the
+    //    tax of the bad debt that came back was missing: ⑨ 452,400.
+    const cafe = await shop("standard");
+    await cafe.post(
+      "2026-05-31",
+      "売上 8%",
+      "credit",
+      sale("sales_8_reduced"),
+      5_400_000,
+    );
+    await cafe.post(
+      "2026-05-31",
+      "売上 10%",
+      "credit",
+      sale("sales_10"),
+      3_300_000,
+    );
+    await cafe.post(
+      "2026-05-20",
+      "小麦粉",
+      "debit",
+      purchase("purchase_8_reduced"),
+      1_080_000,
+    );
+    await cafe.post(
+      "2026-06-30",
+      "前期の小麦粉の割戻し",
+      "credit",
+      purchase("purchase_return_8_reduced"),
+      2_160_000,
+    );
+    await cafe.post(
+      "2026-05-20",
+      "消耗品",
+      "debit",
+      purchase("purchase_10"),
+      2_200_000,
+    );
+    await saveFacts(cafe.fixture, cafe.admin, {
+      badDebtRecoveriesStandard: 330_000,
+      smallIssuer: "no",
+    });
+    const adjusted = await readReturn(
+      cafe.fixture,
+      cafe.admin,
+      YEAR,
+      "consumption",
+    );
+    expect(adjusted.state).toBe("ready");
+    // The answer no: the return lists no other way.
+    expect(adjusted.ways).toBeUndefined();
+    expect(returnBoxes(adjusted, "consumption_schedule_2_3")).toMatchObject({
+      "⑩A": -62_400,
+      "⑩B": 156_000,
+      "⑰A": -62_400,
+      "㉖A": 0,
+      "㉖B": 156_000,
+      "㉖C": 156_000,
+      "㉗A": 62_400,
+      "㉗C": 62_400,
+      "㉘B": 23_400,
+      "㉘C": 23_400,
+    });
+    expect(returnBoxes(adjusted, "consumption_schedule_1_3")).toMatchObject({
+      "②C": 546_000,
+      "③A": 62_400,
+      "③B": 23_400,
+      "③C": 85_800,
+      "④A": 0,
+      "④C": 156_000,
+      "⑦C": 156_000,
+      "⑨C": 475_800,
+      "⑬C": 134_200,
+    });
+    expect(returnBoxes(adjusted, "consumption_1")).toMatchObject({
+      "①": 8_000_000,
+      "②": 546_000,
+      "③": 85_800,
+      "④": 156_000,
+      "⑦": 156_000,
+      "⑧": 0,
+      "⑨": 475_800,
+      "⑳": 134_200,
+      "㉖": 610_000,
+    });
+    // No box of 第一表 is below zero.
+    expect(
+      Object.entries(returnBoxes(adjusted, "consumption_1")).filter(
+        ([, amount]) => (amount ?? 0) < 0,
+      ),
+    ).toEqual([]);
+
+    // 2. The 75% rule with no sales in all. A shop on the simplified method
+    //    gives back 1,080,000 at 8% for bread orders of last year (online,
+    //    the third kind, 70%) and sells 1,100,000 at 10% in the café
+    //    (counter, the fourth kind, 60%). The sales of the kinds are
+    //    −1,000,000 and 1,000,000: no kind has a share of a total of zero
+    //    (消費税法施行令 第57条第3項), so only ⑳ counts. By hand:
+    //    - 付表5-3 ④A 0 − 62,400 = −62,400, ④B 78,000, ④C 15,600.
+    //    - ⑳A −62,400 × (−62,400 × 70%) / −62,400 = −43,680; ⑳B 78,000 ×
+    //      (78,000 × 60%) / 78,000 = 46,800; ⑳C 3,120.
+    //    - 付表4-3 ⑦ 3,120 + 62,400 = 65,520; ⑨ 78,000 − 65,520 = 12,480 →
+    //      12,400; the local tax 12,400 × 22/78 → 3,400.
+    //    Before the fix, the 75% rule matched the fourth kind: ㉑ 9,360 and
+    //    ⑨ 6,200.
+    const shrinking = await shop("simplified");
+    await shrinking.post(
+      "2026-06-30",
+      "前期の注文の返品 8%",
+      "debit",
+      sale("sales_return_8_reduced", "online"),
+      1_080_000,
+    );
+    await shrinking.post(
+      "2026-05-31",
+      "カフェ 10%",
+      "credit",
+      sale("sales_10", "counter"),
+      1_100_000,
+    );
+    await saveFacts(shrinking.fixture, shrinking.admin, {
+      smallIssuer: "no",
+      simplifiedClassBySubAccount: [
+        { subAccountCode: "online", businessClass: 3 },
+        { subAccountCode: "counter", businessClass: 4 },
+      ],
+    });
+    const noShare = await readReturn(
+      shrinking.fixture,
+      shrinking.admin,
+      YEAR,
+      "consumption",
+    );
+    const fiveThree = returnBoxes(noShare, "consumption_schedule_5_3");
+    expect(fiveThree).toMatchObject({
+      "④A": -62_400,
+      "④B": 78_000,
+      "④C": 15_600,
+      "⑥C": 0,
+      "⑳A": -43_680,
+      "⑳B": 46_800,
+      "⑳C": 3_120,
+      "㊲C": 3_120,
+    });
+    // Neither the rule of one kind nor the rule of two kinds is there.
+    expect(
+      Object.keys(fiveThree).filter(
+        (id) => id.startsWith("㉑") || id.startsWith("㉛"),
+      ),
+    ).toEqual([]);
+    expect(returnBoxes(noShare, "consumption_1")).toMatchObject({
+      "②": 78_000,
+      "④": 3_120,
+      "⑤": 62_400,
+      "⑦": 65_520,
+      "⑨": 12_400,
+      "⑳": 3_400,
+      "㉖": 15_800,
+    });
+
+    // 3. The 2割特例 of a sole proprietor in 2026: the worked example
+    //    国税太郎 of 「2割特例用 確定申告の手引き」 (sales at 7.8% of
+    //    6,609,330 and returns of 192,900, base period 8,321,760), here a
+    //    shop on the standard method that also bought 1,100,000 at 10%.
+    //    - The standard method: ⑨ 468,624 − (1,100,000 × 7.8/110 + 13,678)
+    //      = 376,946 → 376,900; the local tax → 106,300; 483,200.
+    //    - The rule, from the guide: 付表6 ① 6,008,481, ② 6,008,000, ③
+    //      468,624, ⑤ 13,678, ⑥ 454,946, ⑦ × 80% 363,956; 第一表 ⑦ 377,634,
+    //      ⑨ 90,900, ⑳ 25,600, ㉖ 116,500, G34 「8」, G27 8,321 thousand yen.
+    const sole = await shop("standard", {
+      form: "sole_proprietor",
+      year: "2026-01",
+    });
+    await sole.post(
+      "2026-12-01",
+      "売上 10%",
+      "credit",
+      sale("sales_10"),
+      6_609_330,
+    );
+    await sole.post(
+      "2026-12-01",
+      "値引き 10%",
+      "debit",
+      sale("sales_return_10"),
+      192_900,
+    );
+    await sole.post(
+      "2026-06-10",
+      "パソコン",
+      "debit",
+      purchase("purchase_10"),
+      1_100_000,
+    );
+    // Before the answer, the return keeps the standard method.
+    const asked = await readReturn(
+      sole.fixture,
+      sole.admin,
+      "2026-01",
+      "consumption",
+    );
+    expect(asked).toMatchObject({ state: "ready", dueDate: "2027-03-31" });
+    expect(asked.ways).toEqual([
+      { code: "standard", percent: null, total: 483_200, state: "chosen" },
+      {
+        code: "small_issuer",
+        percent: 20,
+        total: 116_500,
+        state: "unconfirmed",
+      },
+    ]);
+    expect(asked.forms.map((form) => form.code)).toContain(
+      "consumption_schedule_1_3",
+    );
+    await saveFacts(
+      sole.fixture,
+      sole.admin,
+      { smallIssuer: "yes", baseSales: 8_321_760 },
+      "2026-01",
+    );
+    const twenty = await readReturn(
+      sole.fixture,
+      sole.admin,
+      "2026-01",
+      "consumption",
+    );
+    expect(twenty.ways).toEqual([
+      { code: "standard", percent: null, total: 483_200, state: "open" },
+      { code: "small_issuer", percent: 20, total: 116_500, state: "chosen" },
+    ]);
+    expect(twenty.forms.map((form) => form.code)).toEqual([
+      "consumption_1",
+      "consumption_2",
+      "consumption_schedule_6",
+    ]);
+    expect(returnBoxes(twenty, "consumption_schedule_6")).toMatchObject({
+      "①B": 6_008_481,
+      "①C": 6_008_481,
+      "②C": 6_008_000,
+      "③C": 468_624,
+      "⑤C": 13_678,
+      "⑥C": 454_946,
+      "⑦C": 363_956,
+    });
+    expect(returnBoxes(twenty, "consumption_2")).toMatchObject({
+      "①": 6_008_000,
+      "⑦": 6_008_481,
+      "⑪": 468_624,
+      "⑯": 468_624,
+      "⑰": 13_678,
+      "⑳": 90_900,
+      "㉓": 90_900,
+    });
+    const twentyFirst = twenty.forms.find(
+      (form) => form.code === "consumption_1",
+    );
+    expect(twentyFirst?.nameJa).toBe("消費税及び地方消費税の申告書（一般用）");
+    expect(returnBoxes(twenty, "consumption_1")).toEqual({
+      "①": 6_008_000,
+      "②": 468_624,
+      "③": 0,
+      "④": 363_956,
+      "⑤": 13_678,
+      "⑥": 0,
+      "⑦": 377_634,
+      "⑧": 0,
+      "⑨": 90_900,
+      "⑩": 0,
+      "⑪": 90_900,
+      "⑫": 0,
+      "⑰": 0,
+      "⑱": 90_900,
+      "⑲": 0,
+      "⑳": 25_600,
+      "㉑": 0,
+      "㉒": 25_600,
+      "㉓": 0,
+      "㉖": 116_500,
+      G27: 8_321_000,
+    });
+    expect(twentyFirst?.boxes.find((each) => each.box === "G34")?.text).toBe(
+      "8：2割特例",
+    );
+
+    // 4. The 3割特例 of a sole proprietor in 2027 on the simplified method:
+    //    a café that sells 5,500,000 at 10% (the fourth kind, 60%) and
+    //    bread of 2,160,000 at 8% to take away (the third kind, 70%), base
+    //    period 7,000,000 (28年改正法附則51の3, 問114-2). By hand:
+    //    - The simplified method: ② 124,800 + 390,000 = 514,800; ⑳ 87,360 +
+    //      234,000 = 321,360; ⑨ 193,440 → 193,400; the local tax 193,400 ×
+    //      22/78 → 54,500; 247,900.
+    //    - The rule: 付表6 ⑦ 124,800 × 70% = 87,360 and 390,000 × 70% =
+    //      273,000, 360,360; ⑨ 154,440 → 154,400; the local tax 154,400 ×
+    //      22/78 → 43,500; 197,900, which is lower.
+    const later = await shop("simplified", {
+      form: "sole_proprietor",
+      year: "2027-01",
+    });
+    await later.post(
+      "2027-03-31",
+      "カフェ 10%",
+      "credit",
+      sale("sales_10"),
+      5_500_000,
+    );
+    await later.post(
+      "2027-03-31",
+      "パン 8%",
+      "credit",
+      sale("sales_8_reduced"),
+      2_160_000,
+    );
+    await saveFacts(
+      later.fixture,
+      later.admin,
+      { smallIssuer: "yes", baseSales: 7_000_000 },
+      "2027-01",
+    );
+    const thirty = await readReturn(
+      later.fixture,
+      later.admin,
+      "2027-01",
+      "consumption",
+    );
+    expect(thirty).toMatchObject({ state: "ready", dueDate: "2028-03-31" });
+    expect(thirty.ways).toEqual([
+      { code: "simplified", percent: null, total: 247_900, state: "open" },
+      { code: "small_issuer", percent: 30, total: 197_900, state: "chosen" },
+    ]);
+    const schedule = thirty.forms.find(
+      (form) => form.code === "consumption_schedule_6",
+    );
+    expect(schedule?.nameJa).toContain("小規模個人事業者");
+    expect(returnBoxes(thirty, "consumption_schedule_6")).toMatchObject({
+      "③A": 124_800,
+      "③B": 390_000,
+      "⑦A": 87_360,
+      "⑦B": 273_000,
+      "⑦C": 360_360,
+    });
+    const thirtyFirst = thirty.forms.find(
+      (form) => form.code === "consumption_1",
+    );
+    expect(thirtyFirst?.nameJa).toBe(
+      "消費税及び地方消費税の申告書（簡易課税用）",
+    );
+    expect(returnBoxes(thirty, "consumption_1")).toMatchObject({
+      "①": 7_000_000,
+      "②": 514_800,
+      "④": 360_360,
+      "⑦": 360_360,
+      "⑨": 154_400,
+      "⑯": 7_000_000,
+      "⑳": 43_500,
+      "㉖": 197_900,
+    });
+    expect(thirtyFirst?.boxes.find((each) => each.box === "G40")).toMatchObject(
+      {
+        nameJa: "（個人の方）税額控除に係る経過措置の適用（3割特例）",
+        text: "1：適用あり",
+      },
+    );
+
+    await writeArtifact("plan-113/books-consumption-tax-fixes.json", {
+      sources: [
+        "https://www.nta.go.jp/publication/pamph/pdf/0023008-043.pdf",
+        "https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/114.pdf",
+        "https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/114-2.pdf",
+        "https://www.nta.go.jp/law/tsutatsu/kobetsu/kansetsu/951225/01.htm",
+      ],
+      adjusted,
+      noShare,
+      twenty,
+      thirty,
     });
   },
 );

@@ -1063,6 +1063,23 @@ export const BOOKS_MESSAGES = defineMessages({
       toPay: "to pay (納付)",
       refund: "refund (還付)",
       dueDate: "Due date (申告期限)",
+      ways: {
+        title: "Ways of calculation",
+        detail:
+          "The law lets the shop choose the way on the return. The return uses the way with the lowest tax. A negative amount is a refund.",
+        names: {
+          standard: "Standard method (一般課税)",
+          simplified: "Simplified method (簡易課税)",
+        },
+        smallIssuer: (percent: number) =>
+          `${percent}% rule of a small invoice issuer (${percent / 10}割特例)`,
+        states: {
+          chosen: "used in this return",
+          open: "more tax",
+          unconfirmed: "answer the question below to use it",
+        },
+        notCalculated: "Pantry does not calculate it",
+      },
       copy: {
         consumption:
           "Print a form, then copy each number to the form of the tax office, or type it into e-Tax.",
@@ -1143,6 +1160,24 @@ export const BOOKS_MESSAGES = defineMessages({
             "Dining part of the entertainment costs (接待飲食費)",
         },
         badDebts: (rate: string) => `Bad debts at ${rate}, with tax (貸倒れ)`,
+        badDebtRecoveries: (rate: string) =>
+          `Bad debts of earlier years got back at ${rate}, with tax (貸倒回収)`,
+        smallIssuer: {
+          title: "The base period and the special rule (2割特例・3割特例)",
+          baseSales:
+            "Taxable sales of the base period, with no tax (基準期間の課税売上高)",
+          baseSalesDetail:
+            "The base period is the business year two years before. For a sole proprietor, it is the calendar year two years before. If you do not know the amount, leave the field empty.",
+          question:
+            "Is the shop taxable only because it registered as an invoice issuer?",
+          questionDetail: (percent: number, limit: string) =>
+            `Answer yes if the shop would be exempt with no registration. The taxable sales of the base period must be ${limit} or less. No other rule can make the shop taxable: for example, more than ${limit} of both sales and pay in the first six months of the last year, or a new company with a capital of ${limit} or more. Then the tax can be ${percent}% of the output tax, and Pantry takes the lower tax.`,
+          answers: {
+            unknown: "Not answered",
+            yes: "Yes",
+            no: "No",
+          },
+        },
         businessClass: (rate: string) =>
           `Business class of the sales at ${rate} (事業区分)`,
         reducedRate: "the reduced rate",
@@ -2202,6 +2237,22 @@ export const BOOKS_MESSAGES = defineMessages({
       toPay: "納付",
       refund: "還付",
       dueDate: "申告期限",
+      ways: {
+        title: "計算方法の比較",
+        detail:
+          "申告書で選べる計算方法です。申告書は税額が最も少ない方法で作成します。マイナスの金額は還付です。",
+        names: {
+          standard: "一般課税",
+          simplified: "簡易課税",
+        },
+        smallIssuer: (percent: number) => `${percent / 10}割特例`,
+        states: {
+          chosen: "この申告書で使用",
+          open: "税額が多い",
+          unconfirmed: "下の質問に答えると使えます",
+        },
+        notCalculated: "Pantry は計算しません",
+      },
       copy: {
         consumption:
           "様式を印刷し、各金額を税務署の様式に書き写すか、e-Tax に入力してください。",
@@ -2279,6 +2330,23 @@ export const BOOKS_MESSAGES = defineMessages({
           entertainmentDining: "交際費等のうち接待飲食費",
         },
         badDebts: (rate: string) => `貸倒れ（${rate}・税込）`,
+        badDebtRecoveries: (rate: string) =>
+          `前期以前の貸倒れの回収（${rate}・税込）`,
+        smallIssuer: {
+          title: "基準期間と2割特例・3割特例",
+          baseSales: "基準期間の課税売上高（税抜き）",
+          baseSalesDetail:
+            "基準期間は2期前の事業年度です。個人事業者は前々年です。金額がわからない場合は空欄にしてください。",
+          question:
+            "インボイス発行事業者の登録をしたことだけが理由で、課税事業者になっていますか？",
+          questionDetail: (percent: number, limit: string) =>
+            `登録をしなければ免税事業者である場合は「はい」です。基準期間の課税売上高が${limit}以下であることが条件です。ほかの理由で課税事業者になる場合は使えません。たとえば、前年の上半期の課税売上高と給与等の支払額がどちらも${limit}を超える場合や、資本金${limit}以上の新設法人の場合です。条件を満たすと、納付税額を売上税額の${percent}％にでき、Pantry は税額の少ない方を使います。`,
+          answers: {
+            unknown: "未回答",
+            yes: "はい",
+            no: "いいえ",
+          },
+        },
         businessClass: (rate: string) => `${rate}の売上の事業区分`,
         reducedRate: "軽減税率",
         standardRate: "標準税率",

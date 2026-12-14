@@ -1193,9 +1193,12 @@ gives it the tax rules as data and runs the checks.
   on read and sends no message.
 - **The facts of a year** (`server/data/year-facts.ts`, the table `books_year_facts`): what
   the books do not hold and a return needs: the interim tax that the shop declared, a bad
-  debt, the business class of the simplified method, and how the income return of a sole
-  proprietor goes in. A year with no row has the defaults. A request may send one section
-  (`mergeBooksYearFacts`). The same facts again write nothing.
+  debt, a bad debt of an earlier year that came back, the business class of the simplified
+  method, the taxable sales of the base period, the answer to the question of the special
+  rule of a small invoice issuer (`unknown`, `yes`, `no`), and how the income return of a
+  sole proprietor goes in. A year with no row has the defaults. A request may send one
+  section, or some facts of a section (`mergeBooksYearFacts`). The same facts again write
+  nothing.
 - **The entries of a return.** A sum of a return counts each entry that is posted in the
   months of the year, also a reversal and the entry that it reverses
   (`readYearEntries(…, "posted")`). So a return equals the books of each month, also when a
@@ -1210,15 +1213,37 @@ gives it the tax rules as data and runs the checks.
   - A purchase with no qualified invoice counts by the step of the transition rule on its
     date (80%, then 70%). A purchase line with no invoice state gets the state of the one
     rule of `invoice-state.ts`.
+  - Box ③ of 第一表: when the returns of purchases take the input tax of a rate below zero
+    (消費税法 第32条第2項), that rate credits nothing (付表2-3 ㉖) and the part below zero is
+    added (㉗). The tax of a bad debt that came back (第39条第3項, a fact of the year) is
+    added too (㉘, 付表4-3 ③). A box of 第一表 is never below zero.
   - The simplified method takes the business class of each rate from the facts of the
     year, or of a sales sub-account that the facts name. Of the rule of each class and the
-    75% rules, it takes the largest credit.
+    75% rules, it takes the largest credit. A 75% rule needs sales of the kinds above zero
+    in all. When the returns leave nothing of the output tax (付表5-3 ④), nothing is
+    credited and the tax of the returns gives the refund.
+  - **The special rule of a small invoice issuer** (2割特例 and 3割特例, 平成28年改正法 附則
+    第51条の2 and 第51条の3): the input tax is 80% (or 70%) of the output tax with the tax
+    of the bad debts that came back, less the tax of the sales returns; the bad debts of
+    the period still count in full. Its row of the rule table gives the periods: a period
+    that holds a day up to 30 September 2026 (company and sole proprietor), and the years
+    2027 and 2028 of a sole proprietor. In such a period the return also calculates 付表6
+    with 第二表 and 第一表 of the method of the books (with G34 「8」 or G40 「1」), and lists
+    both ways with their totals (`ways` of the return). The shop chooses the rule on the
+    return, with no notice, so Pantry takes it when the person answered yes and its tax is
+    lower; a tie keeps the method of the books. With no answer, the rule shows as
+    `unconfirmed`. Taxable sales of the base period above the exempt limit close the rule.
+    The comparison of the method for the next period (the list of dates) leaves the rule
+    out.
   - An exempt shop has no return. A shop whose taxable sales are under 95% of its sales,
-    or over ¥500,000,000 a year, is outside the scope.
+    or over ¥500,000,000 a year, is outside the scope of the general method; the special
+    rule still gives its return when the person answered yes.
   - The due date is two months after the year end for a company and 31 March of the next
     year for a sole proprietor.
   - Not built: the sum of the tax of each invoice (積上げ計算); the planned food rate of
-    1%, which is not law and has no tax category in the engine.
+    1%, which is not law and has no tax category in the engine; a shop that registered
+    inside a period (the return counts the whole period); the sales of specified small
+    assets, which leave the base of the 3割特例 from 1 April 2028.
 - **The corporate tax return and the Tokyo return** (`contract/ui/company-return.ts`,
   `server/company-returns.ts`), for a company with capital of ¥100M or less and one place
   in the 23 wards. One calculation gives both returns, because the taxes of a year carry
@@ -1314,6 +1339,12 @@ with the amounts that a box comes from and the source of its rule. Under the ret
 the facts of the year, the tax entries of the year end and, for the corporate return, the
 e-Tax files.
 
+- **Ways of calculation.** When the law opens more than one way (`ways`), the consumption
+  tax return lists each way with its total and whether the return uses it. The form "The
+  base period and the special rule" under the facts takes the taxable sales of the base
+  period (empty when the person does not know it) and, in a period of the special rule,
+  the question whether the shop is taxable only because it registered as an invoice
+  issuer, with the limit of the rule table in the words.
 - **Print** gives one form as a plain sheet of its boxes.
 - **Filled PDF** gives the blank form of the tax office with the amounts in its boxes
   (`contract/ui/tax-paper*.ts`, `ui/features/books/paper-pdf.ts`). A layout names the

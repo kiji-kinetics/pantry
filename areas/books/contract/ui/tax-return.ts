@@ -71,10 +71,29 @@ const BOOKS_RETURN_REASONS = [
 ] as const;
 
 /**
+ * One way of calculation that the law opens to the shop for a return, with
+ * its total (`consumption_total`): the method of the books (`standard`,
+ * `simplified`), or the special rule of a small invoice issuer
+ * (`small_issuer`, 2割特例 or 3割特例), whose tax is `percent` of the output
+ * tax. The total is null when Pantry does not calculate that way. The return
+ * takes the way with the lowest tax (`chosen`); `open` is a lawful way with
+ * more tax; `unconfirmed` is a way that is lawful only if the person answers
+ * the question of the facts of the year with yes.
+ */
+const booksReturnWaySchema = StrictObject({
+  code: literalUnion(["standard", "simplified", "small_issuer"] as const),
+  percent: Type.Union([Type.Integer(), Type.Null()]),
+  total: Type.Union([Type.Integer(), Type.Null()]),
+  state: literalUnion(["chosen", "open", "unconfirmed"] as const),
+});
+export type BooksReturnWay = Static<typeof booksReturnWaySchema>;
+
+/**
  * One return of a business year. `totals` are the taxes of the return:
  * positive to pay, negative to get back. `entry` is the year-end entry that
  * the return gives, as a debit amount on the tax expense account; null when
- * the return moves no books.
+ * the return moves no books. `ways` is there when the law opens more than
+ * one way of calculation to the shop.
  */
 const booksReturnViewSchema = StrictObject({
   year: ledgerMonthSchema,
@@ -92,6 +111,7 @@ const booksReturnViewSchema = StrictObject({
     { maxItems: 12 },
   ),
   dueDate: Type.Union([ledgerDateSchema, Type.Null()]),
+  ways: Type.Optional(Type.Array(booksReturnWaySchema, { maxItems: 4 })),
 });
 export type BooksReturnView = Static<typeof booksReturnViewSchema>;
 export const parseBooksReturnView = recordParser(
@@ -104,8 +124,9 @@ const simplifiedClass = Type.Integer({ minimum: 1, maximum: 6 });
 
 /**
  * The facts of a business year that the books do not hold. Each one has a
- * default: a year with no stored facts has no interim tax, no bad debt and
- * the classes of a bakery with a café.
+ * default: a year with no stored facts has no interim tax, no bad debt, the
+ * classes of a bakery with a café and no answer about the base period and
+ * the special rule.
  */
 const booksYearFactsSchema = StrictObject({
   consumption: StrictObject({
@@ -115,6 +136,25 @@ const booksYearFactsSchema = StrictObject({
     /** Taxable sales that became bad debts in the period, with tax, by rate. */
     badDebtsReduced: yen,
     badDebtsStandard: yen,
+    /**
+     * Bad debts of an earlier period that the shop got back in this period,
+     * with tax, by rate: their tax is added (消費税法 第39条第3項).
+     */
+    badDebtRecoveriesReduced: yen,
+    badDebtRecoveriesStandard: yen,
+    /**
+     * The taxable sales of the base period with no tax (基準期間の課税売上高:
+     * the business year two years before, or the calendar year two years
+     * before for a sole proprietor), which 第一表 prints. Null when nobody
+     * typed it.
+     */
+    baseSales: Type.Union([yen, Type.Null()]),
+    /**
+     * The answer to the question of the special rule of a small invoice
+     * issuer (2割特例, 3割特例): is the shop taxable in this period only
+     * because it registered as an invoice issuer?
+     */
+    smallIssuer: literalUnion(["unknown", "yes", "no"] as const),
     /**
      * The business class of the simplified method for the sales at each
      * rate: 3 is a maker that sells its own goods, 4 is a café.
@@ -172,6 +212,10 @@ export const BOOKS_YEAR_FACTS_DEFAULT: BooksYearFacts = {
     interimLocal: 0,
     badDebtsReduced: 0,
     badDebtsStandard: 0,
+    badDebtRecoveriesReduced: 0,
+    badDebtRecoveriesStandard: 0,
+    baseSales: null,
+    smallIssuer: "unknown",
     simplifiedClassReduced: 3,
     simplifiedClassStandard: 4,
     simplifiedClassBySubAccount: [],

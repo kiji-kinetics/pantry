@@ -142,6 +142,7 @@ function consumptionTotals(
 function rateTotals(
   rate: MutableRate,
   badDebts: number,
+  badDebtRecoveries: number,
 ): ConsumptionRateTotals {
   return {
     sales: rate.sales,
@@ -152,6 +153,7 @@ function rateTotals(
       .sort(([left], [right]) => right - left)
       .map(([creditPercent, each]) => ({ creditPercent, ...each })),
     badDebts,
+    badDebtRecoveries,
   };
 }
 
@@ -213,10 +215,13 @@ async function consumptionInputs(
     interimNational: facts.interimNational,
     interimLocal: facts.interimLocal,
     dueDate: consumptionReturnDue(business.lastMonth, books.form),
+    form: books.form,
+    smallIssuer: facts.smallIssuer,
+    baseSales: facts.baseSales,
   };
   // An exempt shop has no return: its entries are not read.
   if (books.taxMethod === "exempt") {
-    const none = rateTotals(emptyRate(), 0);
+    const none = rateTotals(emptyRate(), 0, 0);
     return {
       ok: true,
       value: {
@@ -238,8 +243,16 @@ async function consumptionInputs(
       ...base,
       exportSales: totals.exportSales,
       nonTaxableSales: totals.nonTaxableSales,
-      reduced: rateTotals(totals.reduced, facts.badDebtsReduced),
-      standard: rateTotals(totals.standard, facts.badDebtsStandard),
+      reduced: rateTotals(
+        totals.reduced,
+        facts.badDebtsReduced,
+        facts.badDebtRecoveriesReduced,
+      ),
+      standard: rateTotals(
+        totals.standard,
+        facts.badDebtsStandard,
+        facts.badDebtRecoveriesStandard,
+      ),
       classes: classSales(stored.facts, totals.reduced, totals.standard),
     },
   };
@@ -260,7 +273,9 @@ export async function readConsumptionReturn(
  * The yen that the other method of the consumption tax would move, from the
  * books of a business year so far: the tax of the other method less the tax
  * of the method of the books. A negative number means that the other method
- * is cheaper. Null when a method gives no return for these books.
+ * is cheaper. Null when a method gives no return for these books. The
+ * special rule of a small invoice issuer is not in the comparison: the shop
+ * chooses it on each return, with no notice before the period.
  */
 export async function readConsumptionMethodEffect(
   scope: BooksScope,
@@ -270,9 +285,11 @@ export async function readConsumptionMethodEffect(
   if (!inputs.ok) return inputs;
   if (inputs.value.method === "exempt") return { ok: true, value: null };
   const total = (method: "standard" | "simplified") =>
-    consumptionReturn({ ...inputs.value, method }).totals.find(
-      (each) => each.code === "consumption_total",
-    )?.amount;
+    consumptionReturn({
+      ...inputs.value,
+      method,
+      smallIssuer: "no",
+    }).totals.find((each) => each.code === "consumption_total")?.amount;
   const standard = total("standard");
   const simplified = total("simplified");
   if (standard === undefined || simplified === undefined)

@@ -96,6 +96,12 @@ const CONSUMPTION_FORMS = {
   url: "https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/0026010-002-01.pdf",
   readOn: READ_ON,
 } as const;
+/** The list of the consumption tax forms, with both prints of 付表6, read on 14 December 2026. */
+const SMALL_ISSUER_FORMS = {
+  cite: "国税庁 消費税関係申告書等の様式の制定について（最終改正 令和8年8月31日）、付表6",
+  url: "https://www.nta.go.jp/law/tsutatsu/kobetsu/kansetsu/951225/01.htm",
+  readOn: "2026-12-14",
+} as const;
 const TOKYO_RETURN = {
   cite: "東京都主税局 法人事業税・法人都民税",
   url: "https://www.tax.metro.tokyo.lg.jp/kazei/work/houjinji",
@@ -167,6 +173,7 @@ function consumption(
   nameEn: string,
   need: TaxForm["need"],
   sole: boolean,
+  source: TaxForm["source"] = CONSUMPTION_FORMS,
 ): TaxForm {
   return form({
     code: sole ? `sole_${code}` : code,
@@ -176,7 +183,7 @@ function consumption(
     nameEn,
     need,
     sole,
-    source: CONSUMPTION_FORMS,
+    source,
   });
 }
 
@@ -234,9 +241,10 @@ function consumptionForms(sole: boolean): TaxForm[] {
       "consumption_schedule_6",
       "付表6",
       "税率別消費税額計算表（小規模事業者に係る税額控除に関する経過措置を適用する課税期間用）",
-      "Tax for each rate, for the 20% and the 30% rule of a small invoice issuer",
+      "Tax for each rate, for the 20% and the 30% rule of a small invoice issuer (one print for each rule)",
       "small_issuer_rule",
       sole,
+      SMALL_ISSUER_FORMS,
     ),
   ];
 }

@@ -1,5 +1,9 @@
 import React from "react";
-import { rulesOn as consumptionRulesOn } from "@kiji-kinetics/area-books-contract/ui/consumption-tax";
+import {
+  rulesOn as consumptionRulesOn,
+  smallIssuerRuleOn,
+  type SmallIssuerRule,
+} from "@kiji-kinetics/area-books-contract/ui/consumption-tax";
 import {
   soleBlueDeduction,
   type SoleFilingRoute,
@@ -16,6 +20,7 @@ import type {
   BooksReturnBox,
   BooksReturnForm,
   BooksReturnView,
+  BooksReturnWay,
   BooksYearFacts,
 } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 import {
@@ -81,11 +86,21 @@ type ReturnsChange =
   | Readonly<{ kind: "facts"; part: BooksYearFactsPart }>
   | Readonly<{ kind: "entries" }>;
 
-/** The facts that a person types, by their section. */
+/** The facts that a person types as amounts or classes, by their section. */
 type ConsumptionFact = Exclude<
   keyof BooksYearFacts["consumption"],
-  "simplifiedClassBySubAccount"
+  "simplifiedClassBySubAccount" | "baseSales" | "smallIssuer"
 >;
+/** The facts of the base period and of the special rule of a small invoice issuer. */
+type SmallIssuerFacts = Pick<
+  BooksYearFacts["consumption"],
+  "baseSales" | "smallIssuer"
+>;
+const SMALL_ISSUER_ANSWERS = [
+  "unknown",
+  "yes",
+  "no",
+] as const satisfies readonly SmallIssuerFacts["smallIssuer"][];
 type CorporateFact = keyof BooksYearFacts["corporate"];
 
 /** One field of a facts form: an amount in yen, or a business class. */
@@ -208,10 +223,13 @@ export function ReturnsSheet(
   const company = view.books.form === "company";
 
   const factsForm = (): React.ReactNode => {
-    // The facts change a return that Pantry calculates, and no other one.
+    // The facts change a return that Pantry calculates, and no other one: a
+    // consumption tax return out of scope can still use the special rule.
     // The return of depreciable assets takes no fact.
-    if (shown?.state !== "ready" || facts === null || name === "assets")
-      return null;
+    const calculated =
+      shown?.state === "ready" ||
+      (name === "consumption" && shown?.ways !== undefined);
+    if (!calculated || facts === null || name === "assets") return null;
     const words = text.facts;
     const shared = {
       live: props.live,
@@ -258,6 +276,14 @@ export function ReturnsSheet(
         { key: "interimLocal", label: words.fields.interimLocal },
         { key: "badDebtsReduced", label: words.badDebts(reducedRate) },
         { key: "badDebtsStandard", label: words.badDebts(standardRate) },
+        {
+          key: "badDebtRecoveriesReduced",
+          label: words.badDebtRecoveries(reducedRate),
+        },
+        {
+          key: "badDebtRecoveriesStandard",
+          label: words.badDebtRecoveries(standardRate),
+        },
       ];
       // Only the simplified method reads the business class of the sales.
       if (view.books.taxMethod === "simplified")
@@ -274,14 +300,24 @@ export function ReturnsSheet(
           },
         );
       return (
-        <FactsForm
-          key={`${year}:${name}`}
-          {...shared}
-          title={words.titles.consumption}
-          fields={fields}
-          stored={facts.facts.consumption}
-          save={(consumption) => saveFacts({ consumption })}
-        />
+        <>
+          <FactsForm
+            key={`${year}:${name}`}
+            {...shared}
+            title={words.titles.consumption}
+            fields={fields}
+            stored={facts.facts.consumption}
+            save={(consumption) => saveFacts({ consumption })}
+          />
+          <SmallIssuerForm
+            key={`${year}:small-issuer`}
+            {...shared}
+            view={view}
+            rule={smallIssuerRuleOn(periodStart, view.books.form)}
+            stored={facts.facts.consumption}
+            save={(consumption) => saveFacts({ consumption })}
+          />
+        </>
       );
     }
     return (
@@ -432,7 +468,7 @@ function ReturnBody(
   const [paper, setPaper] = React.useState<PaperState | null>(null);
   React.useEffect(() => setPaper(null), [shown]);
   const fillPaper = (index: number, form: BooksReturnForm) => {
-    const layout = booksPaperLayoutOf(shown, form, props.period);
+    const layout = paperLayoutOf(shown, form, props.period);
     if (layout === undefined) return;
     setPaper({ index, kind: "running" });
     void (async () => {
@@ -476,9 +512,14 @@ function ReturnBody(
         ? "form_not_supported"
         : shown.reason;
     return (
-      <p className="books-return-stop">
-        {text.outOfScope[reason](props.limits[reason] ?? null)}
-      </p>
+      <>
+        <p className="books-return-stop">
+          {text.outOfScope[reason](props.limits[reason] ?? null)}
+        </p>
+        {shown.ways === undefined ? null : (
+          <WaysList view={view} ways={shown.ways} />
+        )}
+      </>
     );
   }
   return (
@@ -505,6 +546,9 @@ function ReturnBody(
           </>
         )}
       </dl>
+      {shown.ways === undefined ? null : (
+        <WaysList view={view} ways={shown.ways} />
+      )}
       <p className="books-muted">{text.copy[props.name]}</p>
       {shown.forms.map((form, index) => (
         <FormGrid
@@ -514,8 +558,7 @@ function ReturnBody(
           ruleDate={props.ruleDate}
           print={() => setPrinting({ form })}
           paper={
-            props.live &&
-            booksPaperLayoutOf(shown, form, props.period) !== undefined
+            props.live && paperLayoutOf(shown, form, props.period) !== undefined
               ? {
                   fill: () => fillPaper(index, form),
                   state: paper?.index === index ? paper : null,
@@ -551,6 +594,21 @@ function ReturnBody(
       )}
     </>
   );
+}
+
+/**
+ * The layout of the filled PDF of a form. A return by the special rule of a
+ * small invoice issuer has none yet: no layout holds 付表6 or the mark of
+ * the rule on 第一表 (G34, G40), so the person prints the plain sheet.
+ */
+function paperLayoutOf(
+  shown: BooksReturnView,
+  form: BooksReturnForm,
+  period: Parameters<typeof booksPaperLayoutOf>[2],
+): ReturnType<typeof booksPaperLayoutOf> {
+  return shown.forms.some((each) => each.code === "consumption_schedule_6")
+    ? undefined
+    : booksPaperLayoutOf(shown, form, period);
 }
 
 /** The number and the name of a form, as the tax office prints them. */
@@ -809,6 +867,158 @@ function FactsForm<Key extends string>(
         )}
       </div>
       <SaveActions {...props} ready={ready && changed && !disabled} />
+    </form>
+  );
+}
+
+/**
+ * The ways of calculation that the law opens to the shop for a return, each
+ * with its total and whether the return uses it.
+ */
+function WaysList(
+  props: Readonly<{ view: SetUpBooks; ways: readonly BooksReturnWay[] }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).returns.ways;
+  return (
+    <section className="books-asset-form" aria-label={text.title}>
+      <h3 className="books-close-title">{text.title}</h3>
+      <p className="books-muted">{text.detail}</p>
+      <dl className="books-return-totals">
+        {props.ways.map((way) => (
+          <React.Fragment key={way.code}>
+            <dt>
+              {way.code === "small_issuer"
+                ? text.smallIssuer(way.percent ?? 0)
+                : text.names[way.code]}
+            </dt>
+            <dd>
+              {way.total === null
+                ? text.notCalculated
+                : money(props.view, way.total)}
+            </dd>
+            <dd className="books-muted">{text.states[way.state]}</dd>
+          </React.Fragment>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/** An amount that may be empty: empty is "not known", other text must be whole yen. */
+function optionalYen(
+  text: string,
+): Readonly<{ ok: true; value: number | null } | { ok: false }> {
+  if (text.trim() === "") return { ok: true, value: null };
+  const amount = wholeYen(text);
+  return amount === null || amount > FACT_LIMIT
+    ? { ok: false }
+    : { ok: true, value: amount };
+}
+
+/**
+ * The taxable sales of the base period, which 第一表 prints, and in a period
+ * of the special rule of a small invoice issuer the question of its
+ * condition. An empty amount means that the person does not know it.
+ */
+function SmallIssuerForm(
+  props: Readonly<{
+    view: SetUpBooks;
+    /** The special rule of the period, or none outside its periods. */
+    rule: SmallIssuerRule | undefined;
+    stored: SmallIssuerFacts;
+    live: boolean;
+    busy: boolean;
+    saving: boolean;
+    error: string | null;
+    notice: string | null;
+    edited: () => void;
+    save: (values: SmallIssuerFacts) => Promise<boolean>;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).returns.facts.smallIssuer;
+  const [typedSales, setTypedSales] = React.useState<string | null>(null);
+  const [typedAnswer, setTypedAnswer] = React.useState<
+    SmallIssuerFacts["smallIssuer"] | null
+  >(null);
+  const { stored, rule } = props;
+  const disabled = props.busy || !props.live;
+  const salesText =
+    typedSales ?? (stored.baseSales === null ? "" : String(stored.baseSales));
+  const sales = optionalYen(salesText);
+  const answer = typedAnswer ?? stored.smallIssuer;
+  const changed =
+    (sales.ok && sales.value !== stored.baseSales) ||
+    answer !== stored.smallIssuer;
+  const items = SMALL_ISSUER_ANSWERS.map((value) => ({
+    value,
+    label: text.answers[value],
+  }));
+  return (
+    <form
+      className="books-asset-form"
+      aria-label={text.title}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (disabled || !sales.ok || !changed) return;
+        void props
+          .save({ baseSales: sales.value, smallIssuer: answer })
+          .then((saved) => {
+            if (!saved) return;
+            setTypedSales(null);
+            setTypedAnswer(null);
+          });
+      }}
+    >
+      <h3 className="books-close-title">{text.title}</h3>
+      <p className="books-muted">{text.baseSalesDetail}</p>
+      <div className="books-fields books-fact-fields">
+        <label className="books-labelled">
+          <span className="books-field-label">{text.baseSales}</span>
+          <input
+            className="books-field books-amount-input"
+            value={salesText}
+            inputMode="numeric"
+            aria-invalid={!sales.ok}
+            disabled={disabled}
+            onChange={(event) => {
+              props.edited();
+              setTypedSales(event.target.value);
+            }}
+          />
+        </label>
+        {rule === undefined ? null : (
+          <div className="books-labelled books-fact-class">
+            <span className="books-field-label">{text.question}</span>
+            <Select.Root
+              items={items}
+              value={answer}
+              disabled={disabled}
+              onValueChange={(next) => {
+                const picked = SMALL_ISSUER_ANSWERS.find(
+                  (each) => each === next,
+                );
+                if (picked === undefined) return;
+                props.edited();
+                setTypedAnswer(picked);
+              }}
+            >
+              <Select.Trigger aria-label={text.question}>
+                <Select.Value />
+              </Select.Trigger>
+              <Select.ItemsPopup items={items} />
+            </Select.Root>
+          </div>
+        )}
+      </div>
+      {rule === undefined ? null : (
+        <p className="books-muted">
+          {text.questionDetail(
+            rule.percent,
+            rule.baseLimit === null ? "" : money(props.view, rule.baseLimit),
+          )}
+        </p>
+      )}
+      <SaveActions {...props} ready={!disabled && sales.ok && changed} />
     </form>
   );
 }
