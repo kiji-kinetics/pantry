@@ -329,7 +329,10 @@ export function ReturnsSheet(
             stored={facts.facts.consumption}
             save={(consumption) => saveFacts({ consumption })}
           />
-          {shown?.purchaseUses === undefined ? null : (
+          {/* The form shows when an account has purchases to give a use. */}
+          {shown === null ||
+          shown.purchaseUses === undefined ||
+          shown.purchaseUses.length === 0 ? null : (
             <PurchaseUsesForm
               key={`${year}:purchase-uses`}
               {...shared}
