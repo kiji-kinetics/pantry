@@ -15,40 +15,23 @@ import { isRecord } from "@kiji-kinetics/std";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
-  placeCafeOrder,
-  publishCafeMenu,
-  required,
-} from "./cafe-order-support";
+  REFUND_STEPS,
+  cookieOrderShop,
+  refundStep,
+  type CookieOrder,
+} from "./approval-wait-support";
 import {
   choosePantryPlatform,
   CONVERSATION_ID,
   preparePortalChatJourney,
 } from "./chat-journey-support";
 import { network } from "./network";
-import {
-  MERCHANT,
-  installEffectAuthority,
-  listingNonce,
-  postControl,
-  providerClient,
-} from "./pi-sdk-effect-support";
-import {
-  ORGANISATION_ID,
-  openRouterText,
-  openRouterToolCall,
-} from "./slack-journey-support";
+import { listingNonce, postControl } from "./pi-sdk-effect-support";
+import { ORGANISATION_ID } from "./slack-journey-support";
 import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
-const TOOLS =
-  "commerce_entity_context commerce_propose_refund commerce_propose_action";
 const WAITING_MESSAGE =
   "This chat waits for a decision on its approval card. Approve or reject the card, then send your message again.";
-
-type Script = {
-  orderId: string;
-  orderRevision: number;
-  cookieLineId: string;
-};
 
 it(
   "refuses a new Portal message while its approval card waits, and runs it again after the card expires",
@@ -60,25 +43,13 @@ async function approvalWaitJourney({ task }: TestContext): Promise<void> {
   const { session, fixture } = await preparePortalChatJourney();
   await choosePantryPlatform();
   const requests: Record<string, unknown>[] = [];
-  const script: Script = { orderId: "", orderRevision: 0, cookieLineId: "" };
+  const order = await cookieOrderShop(fixture.selectedIntegrationAccountId);
   network.use(
     http.post(
       "https://openrouter.ai/api/v1/chat/completions",
-      respond.bind(null, requests, script),
+      respond.bind(null, requests, order),
     ),
   );
-  await installEffectAuthority(fixture.selectedIntegrationAccountId, "plugin");
-  await provisionShop();
-  await publishCafeMenu(MERCHANT);
-  const placed = await placeCafeOrder(MERCHANT);
-  const order = await readOrder(placed);
-  const cookie = order.lineItems.find((line) => line.title === "Taro Cookie");
-  if (cookie === undefined) throw new Error("No cookie line");
-  Object.assign(script, {
-    orderId: order.id,
-    orderRevision: order.revision,
-    cookieLineId: cookie.id,
-  });
 
   // Turn 1: the agent proposes a refund. The chat ends; the card waits.
   expect(
@@ -148,86 +119,22 @@ async function approvalWaitJourney({ task }: TestContext): Promise<void> {
 
 async function respond(
   requests: Record<string, unknown>[],
-  script: Script,
+  order: CookieOrder,
   { request }: Parameters<HttpResponseResolver>[0],
 ): Promise<Response> {
   const body: unknown = await request.json();
   if (!isRecord(body)) throw new Error("Invalid model request");
   requests.push(body);
-  const refund = {
-    orderId: script.orderId,
-    expectedRevision: script.orderRevision,
-    reason: "The cookie was burnt.",
-    refundLines: [{ orderLineId: script.cookieLineId, amountMinor: null }],
-  };
   // Each card turn makes the same five calls; the second turn's calls start
   // after the first turn's.
-  const step = requests.length;
-  const turn = step <= 5 ? "first" : "second";
-  switch ((step - 1) % 5) {
-    case 0:
-      return openRouterToolCall(
-        "tool_search",
-        { query: "commerce_entity_context", limit: 1 },
-        `approval_wait_${turn}_discover_read`,
-      );
-    case 1:
-      return openRouterToolCall(
-        "tool_search",
-        { query: TOOLS, limit: 3 },
-        `approval_wait_${turn}_discover`,
-      );
-    case 2:
-      return readOrderCall(script.orderId, `approval_wait_${turn}_read`);
-    case 3:
-      expect(toolOutput(body)).toContain("entities=1");
-      return openRouterToolCall(
-        "commerce_propose_refund",
-        refund,
-        `approval_wait_${turn}_refund`,
-      );
-    default:
-      expect(toolOutput(body)).toContain("commerce_action_proposed");
-      return openRouterText(
-        JSON.stringify({
-          kind: "reply",
-          text:
-            turn === "first"
-              ? "APPROVAL_WAIT_FIRST_CARD"
-              : "APPROVAL_WAIT_SECOND_CARD",
-        }),
-        `approval_wait_${turn}_reply`,
-      );
-  }
-}
-
-function readOrderCall(orderId: string, callId: string): Response {
-  const read = {
-    selection: {
-      kind: "entity_seeds",
-      seeds: [{ origin: "system", typeId: "order", entityId: orderId }],
-    },
-    traversal: { maxDepth: 0, resultLimit: 1 },
-    allowedSensitivity: "internal",
-    allowedAttributeIds: [],
-    freshnessRequirement: "current_only",
-  };
-  return openRouterToolCall(
-    "codemode",
-    {
-      code: `const graph = await tools.commerce_entity_context({ request: ${JSON.stringify(read)} });\nif (!graph.ok) throw new Error(graph.error.message);\ntext("entities=" + graph.result.entities.length);`,
-    },
-    callId,
+  const first = requests.length <= REFUND_STEPS;
+  return refundStep(
+    (requests.length - 1) % REFUND_STEPS,
+    order,
+    body,
+    `approval_wait_${first ? "first" : "second"}`,
+    first ? "APPROVAL_WAIT_FIRST_CARD" : "APPROVAL_WAIT_SECOND_CARD",
   );
-}
-
-function toolOutput(body: Record<string, unknown>): string {
-  const messages = Array.isArray(body.messages) ? body.messages : [];
-  const tools = messages.filter(
-    (message) => isRecord(message) && message.role === "tool",
-  );
-  const last = tools.at(-1);
-  return isRecord(last) ? JSON.stringify(last.content) : "";
 }
 
 /** Moves the action's expiry into the past, as 15 minutes of waiting does. */
@@ -343,24 +250,4 @@ function headers(session: IssuedControlSession): Record<string, string> {
     cookie: `pantry_session=${session.token}; pantry_csrf=${session.csrfToken}`,
     "x-pantry-csrf": session.csrfToken,
   };
-}
-
-async function provisionShop(): Promise<void> {
-  const shop = await providerClient().provisionDemo({
-    schemaVersion: "commerce.provision-demo.v2",
-    externalReference: ORGANISATION_ID,
-    merchantId: MERCHANT,
-    profile: "cafe_patisserie",
-    createdAt: new Date().toISOString(),
-  });
-  if (!shop.ok) throw new Error(JSON.stringify(shop.error));
-}
-
-async function readOrder(orderId: string) {
-  const snapshot = await required(providerClient().readSnapshot(MERCHANT));
-  const order = snapshot.resources.orders.find(
-    (candidate) => candidate.id === orderId,
-  );
-  if (order === undefined) throw new Error("No order");
-  return order;
 }
