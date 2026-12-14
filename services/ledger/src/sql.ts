@@ -66,3 +66,12 @@ export function sourceTurns(
     `${id}.`,
   ).map((row) => sqlText(row, "entry_id"));
 }
+
+/**
+ * The rows that the connection has inserted, updated or deleted since it
+ * opened (SQLite `total_changes()`, with the rows of triggers). A write
+ * whose count did not move wrote nothing.
+ */
+export function sqlTotalChanges(sql: SqlStorage): number {
+  return sqlNumber(sqlRows(sql, "SELECT total_changes() AS n")[0]!, "n");
+}

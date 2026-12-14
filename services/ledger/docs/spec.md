@@ -286,7 +286,9 @@ across systems is derived by one read each time, and no row stores it.
 sha256("<schema>\n" +` the canonical JSON of the head`)` and `hᵢ = sha256(hᵢ₋₁ +
 "\n" +` the canonical JSON of entry or document `i`). The cursor
   `<phase>.<after>.<revision>.<hash>` carries the chain, so the digest does not depend on the
-  page size. Each change of the books counts in `ledger_life.revision`; a page whose
+  page size. Each change of the books counts in `ledger_life.revision`; a call that writes
+  no row (SQLite `total_changes()` does not move), such as a repeat that answers its first
+  result, does not count and writes nothing. A page whose
   revision differs from the first page's answers `export_stale`, and the export starts
   again. A new entry, link, clearing link, document or month changes the digest. The
   prefix is `ledger.export.v4` since step 6: each entry carries `clearings`, the clearing

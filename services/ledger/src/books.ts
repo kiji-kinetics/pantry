@@ -139,6 +139,7 @@ import {
   sqlNumber,
   sqlOptionalText,
   sourceTurns,
+  sqlTotalChanges,
 } from "./sql.ts";
 import {
   countChange,
@@ -249,8 +250,16 @@ export class LedgerBooksStore {
     return this.#transaction(() => {
       const closed = this.lifeRefusal();
       if (closed !== undefined) return { ok: false, refusal: closed };
+      const before = sqlTotalChanges(this.#sql);
       const outcome = run();
-      if (outcome.ok && changed(outcome.value)) countChange(this.#sql);
+      // A run that wrote no row, such as a repeat that answers its first
+      // result, changed nothing: the revision stays.
+      if (
+        outcome.ok &&
+        changed(outcome.value) &&
+        sqlTotalChanges(this.#sql) > before
+      )
+        countChange(this.#sql);
       return outcome;
     });
   }
