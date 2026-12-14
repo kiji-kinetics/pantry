@@ -12,6 +12,7 @@
 // table, runs one statement and makes them again, inside the transaction of
 // the step. No other code drops a trigger.
 import { LEDGER_CLEARING_TABLE } from "./clearing.ts";
+import { LEDGER_CLOSE_OWNER_COLUMNS } from "./close-owner.ts";
 import { LEDGER_DRAFT_TABLE } from "./drafts.ts";
 import { LEDGER_FIXED_ASSET_TABLE } from "./fixed-assets.ts";
 import { LEDGER_FIXED_ENTRY_TABLES } from "./fixed-entries.ts";
@@ -165,6 +166,17 @@ ALTER TABLE ledger_period ADD COLUMN proof TEXT;`);
       sql.exec(`CREATE TRIGGER ledger_fixed_asset_revised_base_fixed
 BEFORE UPDATE OF opening_revised_base ON ledger_fixed_asset
 BEGIN SELECT RAISE(ABORT, 'ledger_row_immutable'); END;`);
+    },
+  },
+  {
+    // The owner of a month close (Plan 110 phase 7, close-owner.ts): the
+    // key of the attempt that holds a closing month and the time it began.
+    // A month row is not immutable, and a nullable column needs no backfill:
+    // a month that closes from before this step takes the next attempt.
+    version: 12,
+    name: "close_owner",
+    run(sql) {
+      sql.exec(LEDGER_CLOSE_OWNER_COLUMNS);
     },
   },
 ];

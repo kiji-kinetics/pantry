@@ -31,6 +31,8 @@ const RULE_BOOKS = "books_engine_office_rule";
 const OPEN_BOOKS = "books_engine_open_items";
 const FIXED_BOOKS = "books_engine_fixed_entries";
 const CLOSE_BOOKS = "books_engine_month_close";
+/** The key of the close attempts of the month close journey. */
+const CLOSE_KEY = "close-attempt-1";
 const STATEMENT_BOOKS = "books_engine_statements";
 
 let worker: LedgerTestWorker;
@@ -1940,6 +1942,7 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   // today cannot begin at all.
   const february = await app.beginClose(CLOSE_BOOKS, "2027-02", {
     sourceKinds: closeKinds,
+    closeId: CLOSE_KEY,
     actor: OWNER,
   });
   expect(february.ok ? february.value.state : february.code).toBe(
@@ -1947,6 +1950,7 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   );
   const march = await app.beginClose(CLOSE_BOOKS, "2027-03", {
     sourceKinds: closeKinds,
+    closeId: CLOSE_KEY,
     actor: OWNER,
   });
   expect(march.ok ? march.value.state : march.code).toBe("period_not_ended");
@@ -1956,6 +1960,7 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
     (await testSql(CLOSE_BOOKS, "SELECT revision FROM ledger_life")).rows;
   const began = await app.beginClose(CLOSE_BOOKS, "2027-01", {
     sourceKinds: closeKinds,
+    closeId: CLOSE_KEY,
     actor: OWNER,
   });
   if (!began.ok) throw new Error(began.code);
@@ -1967,6 +1972,7 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   const beforeRepeat = await revision();
   const beganAgain = await app.beginClose(CLOSE_BOOKS, "2027-01", {
     sourceKinds: closeKinds,
+    closeId: CLOSE_KEY,
     actor: OWNER,
   });
   expect(beganAgain.ok ? beganAgain.value : beganAgain.code).toEqual(
@@ -2023,6 +2029,7 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   });
   const wrong = await app.finishClose(CLOSE_BOOKS, "2027-01", {
     proof: proof(51_000),
+    closeId: CLOSE_KEY,
     actor: OWNER,
   });
   expect(wrong.ok ? "closed" : wrong.code).toBe("close_proof_mismatch");
@@ -2035,13 +2042,17 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
 
   // The app stops the close: the month opens again and takes each entry.
   // A second stop answers the open month.
-  const stopped = await app.stopClose(CLOSE_BOOKS, "2027-01", { actor: OWNER });
+  const stopped = await app.stopClose(CLOSE_BOOKS, "2027-01", {
+    closeId: CLOSE_KEY,
+    actor: OWNER,
+  });
   expect(stopped.ok ? stopped.value : stopped.code).toMatchObject({
     state: "open",
     closeSourceKinds: [],
     proof: null,
   });
   const stoppedAgain = await app.stopClose(CLOSE_BOOKS, "2027-01", {
+    closeId: CLOSE_KEY,
     actor: OWNER,
   });
   expect(stoppedAgain.ok ? stoppedAgain.value.state : stoppedAgain.code).toBe(
@@ -2049,6 +2060,7 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   );
   const finishOpen = await app.finishClose(CLOSE_BOOKS, "2027-01", {
     proof: proof(52_000),
+    closeId: CLOSE_KEY,
     actor: OWNER,
   });
   expect(finishOpen.ok ? "closed" : finishOpen.code).toBe("period_not_closing");
@@ -2065,6 +2077,7 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   // moves to 雑損失 on 31 January, and the month keeps the proof.
   await app.beginClose(CLOSE_BOOKS, "2027-01", {
     sourceKinds: closeKinds,
+    closeId: CLOSE_KEY,
     actor: OWNER,
   });
   const closedProof = {
@@ -2086,6 +2099,7 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   };
   const finished = await app.finishClose(CLOSE_BOOKS, "2027-01", {
     proof: closedProof,
+    closeId: CLOSE_KEY,
     actor: OWNER,
   });
   if (!finished.ok) throw new Error(`${finished.code}: ${finished.message}`);
@@ -2118,6 +2132,7 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   const afterClose = await revision();
   const finishedAgain = await app.finishClose(CLOSE_BOOKS, "2027-01", {
     proof: closedProof,
+    closeId: CLOSE_KEY,
     actor: OWNER,
   });
   expect(finishedAgain.ok ? finishedAgain.value : finishedAgain.code).toEqual(
@@ -2125,12 +2140,14 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   );
   const beginClosed = await app.beginClose(CLOSE_BOOKS, "2027-01", {
     sourceKinds: closeKinds,
+    closeId: CLOSE_KEY,
     actor: OWNER,
   });
   expect(beginClosed.ok ? beginClosed.value.state : beginClosed.code).toBe(
     "closed",
   );
   const stopClosed = await app.stopClose(CLOSE_BOOKS, "2027-01", {
+    closeId: CLOSE_KEY,
     actor: OWNER,
   });
   expect(stopClosed.ok ? stopClosed.value.state : stopClosed.code).toBe(
@@ -2541,6 +2558,7 @@ test("statement lines are kept once over overlapping files, a file that does not
   await app.closePeriod(STATEMENT_BOOKS, "2027-01", { actor: OWNER });
   const begun = await app.beginClose(STATEMENT_BOOKS, "2027-02", {
     sourceKinds: ["month_close"],
+    closeId: CLOSE_KEY,
     actor: OWNER,
   });
   expect(begun.ok ? begun.value.state : begun.code).toBe("closing");
@@ -2553,6 +2571,7 @@ test("statement lines are kept once over overlapping files, a file that does not
   });
   const wrongCard = await app.finishClose(STATEMENT_BOOKS, "2027-02", {
     proof: { balances: [cardFigure(-13_178)], checks: [] },
+    closeId: CLOSE_KEY,
     actor: OWNER,
   });
   expect(wrongCard.ok ? "closed" : wrongCard.code).toBe("close_proof_mismatch");
@@ -2569,6 +2588,7 @@ test("statement lines are kept once over overlapping files, a file that does not
       ],
       checks: [],
     },
+    closeId: CLOSE_KEY,
     actor: OWNER,
   });
   expect(finished.ok ? finished.value.state : finished.code).toBe("closed");

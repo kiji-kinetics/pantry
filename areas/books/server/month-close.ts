@@ -22,10 +22,13 @@
 //      match them; then finish_close with the proof, where the engine checks
 //      each figure (the statements' too) against its books and empties
 //      現金過不足.
-// A post that fails leaves the month closing, and the next close goes on:
-// each entry has its source, so a repeat posts nothing twice. A finish that
-// the engine refuses stops the close; the entries of the close that posted
-// stay, because an entry never changes, and the next close finds them.
+// Each close is one attempt with its own key, which the closing month holds:
+// a second close at the same time is refused, and only the attempt finishes
+// or stops the close. Each failure after the begin (a post, a read, a
+// refused finish) stops the close, so the month opens again; the entries of
+// the close that posted stay, because an entry never changes, and the next
+// close finds them by their sources, so it posts nothing twice. The engine
+// finishes no close while a row of the month waits.
 // Nothing here writes Pantry D1, and nothing runs by itself: a person or
 // the agent starts each close.
 import type { CommerceShopDayCloseV1 } from "@kiji-kinetics/commerce-contracts/records/api-shop-day";
@@ -162,7 +165,10 @@ export async function readMonthClose(
 /**
  * Closes a month when its checks pass, else answers the checks that fail
  * and changes nothing. A repeat of a finished close answers the closed
- * month.
+ * month. The close is one attempt with its own key: the month holds it
+ * while the attempt runs, and a second close of the month at the same time
+ * is refused (`close_running`). Each way out of the lock but the finish
+ * stops the close, so the month opens again.
  */
 export async function closeMonth(
   scope: CloseScope,
@@ -178,6 +184,7 @@ export async function closeMonth(
   const { ledger, booksId } = bound.value;
   const { month } = input;
   const actor = personActor(input.userId);
+  const closeId = `close_${crypto.randomUUID().replaceAll("-", "")}`;
   const refusedWith = async (): Promise<BooksResult<BooksMonthCloseResult>> => {
     const again = await planClose(scope, bound.value, input, input.request);
     return again.ok
@@ -186,6 +193,7 @@ export async function closeMonth(
   };
   const begun = await ledger.beginClose(booksId, month, {
     sourceKinds: CLOSE_SOURCE_KINDS,
+    closeId,
     actor,
   });
   if (!begun.ok) {
@@ -195,12 +203,55 @@ export async function closeMonth(
       return refusedWith();
     return { ok: false, error: failure(begun) };
   }
-  if (begun.value.state === "closed") {
-    const closed = await planClose(scope, bound.value, input, null);
-    return closed.ok
-      ? { ok: true, value: { outcome: "closed", close: closed.value.view } }
-      : closed;
+  if (begun.value.state !== "closed") {
+    const run = await closeInLock(scope, bound.value, {
+      ...input,
+      closeId,
+    });
+    if (!run.ok || run.value !== "closed") {
+      const stopped = await ledger.stopClose(booksId, month, {
+        closeId,
+        actor,
+      });
+      if (!stopped.ok) return { ok: false, error: failure(stopped) };
+      if (!run.ok) return run;
+      const failed = run.value;
+      return failed === "books_moved" || failed === "closed"
+        ? refusedWith()
+        : {
+            ok: true,
+            value: {
+              outcome: "refused",
+              close: { ...failed, state: stopped.value.state },
+            },
+          };
+    }
   }
+  const closed = await planClose(scope, bound.value, input, null);
+  return closed.ok
+    ? { ok: true, value: { outcome: "closed", close: closed.value.view } }
+    : closed;
+}
+
+/**
+ * The close inside the lock: `closed`, the view of the checks that fail,
+ * `books_moved` when the engine refused the finish because the books moved
+ * since the checks (a figure of the proof, or a row that waits), or a
+ * failure. The caller stops each close that does not answer `closed`.
+ */
+async function closeInLock(
+  scope: CloseScope,
+  bound: Bound,
+  input: Readonly<{
+    month: string;
+    userId: string;
+    now: number;
+    request: BooksMonthCloseRequest;
+    closeId: string;
+  }>,
+): Promise<BooksResult<"closed" | "books_moved" | BooksMonthCloseView>> {
+  const { ledger, booksId } = bound;
+  const { month } = input;
   // A payout of the month whose link call failed once clears its days now:
   // with every link in place, this only reads.
   const cleared = await clearMonthPayouts(
@@ -208,35 +259,29 @@ export async function closeMonth(
     month,
   );
   if (!cleared.ok) return cleared;
-  const plan = await planClose(scope, bound.value, input, input.request);
+  const plan = await planClose(scope, bound, input, input.request);
   if (!plan.ok) return plan;
-  if (plan.value.view.checks.some((check) => check.state === "fail")) {
-    const stopped = await ledger.stopClose(booksId, month, { actor });
-    if (!stopped.ok) return { ok: false, error: failure(stopped) };
-    return { ok: true, value: { outcome: "refused", close: plan.value.view } };
-  }
-  const posted = await postCloseEntries(scope, bound.value, {
+  if (plan.value.view.checks.some((check) => check.state === "fail"))
+    return { ok: true, value: plan.value.view };
+  const posted = await postCloseEntries(scope, bound, {
     ...input,
     plan: plan.value,
   });
   if (!posted.ok) return posted;
   const finished = await ledger.finishClose(booksId, month, {
     proof: plan.value.proof,
-    actor,
+    closeId: input.closeId,
+    actor: personActor(input.userId),
   });
-  if (!finished.ok) {
-    if (finished.code !== "close_proof_mismatch")
-      return { ok: false, error: failure(finished) };
-    // The books moved between the checks and the posts: the close stops,
-    // and the checks show the figure that differs.
-    const stopped = await ledger.stopClose(booksId, month, { actor });
-    if (!stopped.ok) return { ok: false, error: failure(stopped) };
-    return refusedWith();
-  }
-  const closed = await planClose(scope, bound.value, input, null);
-  return closed.ok
-    ? { ok: true, value: { outcome: "closed", close: closed.value.view } }
-    : closed;
+  if (finished.ok) return { ok: true, value: "closed" };
+  // The books moved between the checks and the finish: the checks show the
+  // figure that differs, or the row that waits.
+  if (
+    finished.code === "close_proof_mismatch" ||
+    finished.code === "close_rows_waiting"
+  )
+    return { ok: true, value: "books_moved" };
+  return { ok: false, error: failure(finished) };
 }
 
 /** Posts the entries of the close, each under its own source. */
@@ -248,6 +293,7 @@ async function postCloseEntries(
     userId: string;
     now: number;
     request: BooksMonthCloseRequest;
+    closeId: string;
     plan: ClosePlan;
   }>,
 ): Promise<BooksResult<true>> {
@@ -277,7 +323,9 @@ async function postCloseEntries(
       bookDate: ledgerLastDay(month),
       source: {
         kind: MONTH_CLOSE_SOURCE,
-        id: `${month}.safe.${input.request.safeCount}`,
+        // One key for each attempt: an attempt after a stop posts what the
+        // books lack then, under its own key.
+        id: `${month}.safe.${input.closeId}`,
       },
       memo: `金庫の過不足 ${month}`,
       actor: personActor(userId),

@@ -469,8 +469,11 @@ be replaced.
 - The checks of the close (no draft waits, each closed day has its entry, cash and bank
   agree) run inside `closing`, not as reads of the adapter before a close call.
 - `stop_close` happens when a check fails or an admin stops the close. The close entries that
-  were posted stay; the next close finds them by their source keys. A close that stopped half
-  way stays in `closing` until the next close call goes on or a person stops it.
+  were posted stay; the next close finds them by their source keys. Since the Gemini fixes of
+  2026-12-14, each failure after `begin_close` stops the close, and the month holds the key of
+  the close attempt (`close_id`): a second close at the same time is refused
+  (`close_running`), and a close whose Worker stopped gives the month to the next close after
+  ten minutes. `finish_close` is refused while a draft of the month waits.
 - Phase 1 closes an open month at once, because no close entry exists yet. A repeat of the
   close answers the months. No route sends `begin_close` before phase 7, so no month can be
   in `closing`.
@@ -1480,9 +1483,9 @@ Each phase ships alone and is useful alone.
      workbook), `books_month_close` (effect `receipt`, capability `books.month.close`,
      with its backfill) and the port `booksShopDays` (Commerce's `readMonthShopDays`).
      The checks run inside the lock on the plan of the entries, before any post, so a
-     refused close posts nothing; a post that fails leaves the month closing for the next
-     close, and a finish that the engine refuses stops the close with the posted entries
-     kept. The journey is `workers/platform/tests/e2e/books-month-close.test.ts`; the
+     refused close posts nothing; a post that fails, and a finish that the engine refuses,
+     stop the close with the posted entries kept (until 2026-12-14 a failed post left the
+     month closing). The journey is `workers/platform/tests/e2e/books-month-close.test.ts`; the
      Commerce fixture pins a shop's clock (`pin_clock`) so that a journey can close a day
      of an ended month on the Close the day sheet.
    - Limits: the engine closes a shop day only at the time of its command, so the month

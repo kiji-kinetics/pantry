@@ -587,8 +587,8 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         if (!MONTH.test(month))
           return refusal({ code: "request_invalid", message: "Not a month" });
         return answer(
-          await withBody(request, parseStopLedgerClose, () =>
-            store.stopClose(month),
+          await withBody(request, parseStopLedgerClose, (body) =>
+            store.stopClose(month, body),
           ),
         );
       }

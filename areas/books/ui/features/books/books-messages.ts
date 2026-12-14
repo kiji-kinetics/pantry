@@ -96,6 +96,8 @@ export const BOOKS_MESSAGES = defineMessages({
         "A check of the year end is open. Look at the list again. The year is not closed.",
       close_proof_mismatch:
         "The books changed since the page showed them. Look at the figures again, then close. Nothing is closed.",
+      close_running:
+        "Another close of this month runs now. Wait for it, then look at the month again. Nothing changed.",
       year_closed:
         "This business year is closed. It takes no write-off and no change.",
       year_not_found:
@@ -1337,6 +1339,8 @@ export const BOOKS_MESSAGES = defineMessages({
         "決算の確認に、まだ通っていない項目があります。一覧をもう一度見てください。年度は締められていません。",
       close_proof_mismatch:
         "表示した後に帳簿が変わりました。金額をもう一度見てから締めてください。何も締めていません。",
+      close_running:
+        "この月の締めを、ほかの人がいま実行しています。終わるのを待ってから、もう一度月を見てください。何も変わっていません。",
       year_closed: "この事業年度は締め済みです。減価償却も変更も入りません。",
       year_not_found:
         "その月の事業年度は帳簿にありません。何も変わっていません。",

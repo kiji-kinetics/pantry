@@ -21,8 +21,9 @@
 //   8. else a row waits for a person: Add a receipt or No receipt.
 // An entry that Books posts here has the line as its source, so a second
 // match of the line posts nothing; a match is a link of the engine
-// (`ledger_statement_match`), keyed by the line.
+// (`ledger_statement_match`), keyed by the line and its entries.
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
+import { sha256Hex } from "@kiji-kinetics/std";
 import {
   LEDGER_STATEMENT_LINE_SOURCE,
   ledgerCardClosingDate,
@@ -341,14 +342,21 @@ function* subsets<T>(items: readonly T[], size: number): Generator<T[]> {
   yield* from(0, []);
 }
 
-/** Links a line to the entries that it proves; the line is the key. */
+/**
+ * Links a line to the entries that it proves. The key is the line and its
+ * entries: a repeat links nothing again, and a line whose entry was
+ * corrected since (the reversal ends its match) links to the new entry
+ * under a key of its own.
+ */
 async function linkLine(
   context: MatchContext,
   line: LedgerStatementLineView,
   entries: readonly Readonly<{ entryId: string; amount: number }>[],
 ): Promise<BooksResult<true>> {
+  const ids = entries.map((each) => each.entryId).sort();
+  const digest = await sha256Hex(JSON.stringify(ids));
   const linked = await context.ledger.linkStatementMatch(context.booksId, {
-    requestKey: `statement:${line.lineId}`,
+    requestKey: `statement:${line.lineId}:${digest.slice(0, 40)}`,
     actor: context.actor,
     links: entries.map((each) => ({
       lineId: line.lineId,

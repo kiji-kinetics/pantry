@@ -330,12 +330,20 @@ export const parseCloseLedgerPeriod = recordParser(
 );
 
 /**
+ * The key of one close attempt: the begin, the finish and the stop of the
+ * attempt carry it, and the closing month holds it.
+ */
+const closeIdSchema = requestKeySchema;
+
+/**
  * The start of a month close (Plan 110 phase 7): the month becomes
  * `closing` and takes only the entries of these source kinds until the
- * close finishes or stops. A repeat on a closing month answers the month.
+ * close finishes or stops. A repeat with the same `closeId` answers the
+ * month; another attempt is refused while this one runs.
  */
 const beginLedgerCloseSchema = StrictObject({
   sourceKinds: Type.Array(ledgerCodeSchema, { minItems: 1, maxItems: 20 }),
+  closeId: closeIdSchema,
   actor: ledgerActorSchema,
 });
 export type BeginLedgerClose = Static<typeof beginLedgerCloseSchema>;
@@ -347,6 +355,7 @@ export const parseBeginLedgerClose = recordParser(
 /** The end of a month close, with the proof of the figures that the app checked. */
 const finishLedgerCloseSchema = StrictObject({
   proof: ledgerCloseProofSchema,
+  closeId: closeIdSchema,
   actor: ledgerActorSchema,
 });
 export type FinishLedgerClose = Static<typeof finishLedgerCloseSchema>;
@@ -357,6 +366,7 @@ export const parseFinishLedgerClose = recordParser(
 
 /** A close that a check stopped, or that a person stops: the month opens again. */
 const stopLedgerCloseSchema = StrictObject({
+  closeId: closeIdSchema,
   actor: ledgerActorSchema,
 });
 export type StopLedgerClose = Static<typeof stopLedgerCloseSchema>;

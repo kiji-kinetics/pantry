@@ -62,9 +62,9 @@ across systems is derived by one read each time, and no row stores it.
 | `reverse_entry`            | the `requestKey` of the caller, with the digest       | the reversal                   | `entry_already_reversed`    |
 | `correct_entry`            | the `requestKey` of the caller, with the digest       | the replacement                | `entry_already_reversed`    |
 | `close_period`             | the month                                             | the months                     | none                        |
-| `begin_close`              | the month                                             | the closing or closed month    | none                        |
-| `finish_close`             | the month                                             | the closed month               | none                        |
-| `stop_close`               | the month                                             | the open month                 | `period_closed`             |
+| `begin_close`              | the month, with the `closeId` of the attempt          | the closing or closed month    | `close_running`             |
+| `finish_close`             | the month, with the `closeId` of the attempt          | the closed month               | `close_running`             |
+| `stop_close`               | the month, with the `closeId` of the attempt          | the open month                 | `period_closed`             |
 | `empty_temporary_accounts` | the month, with no balance left                       | the closing month              | none                        |
 | `add_account`              | the code, with its names and its kind                 | the books state                | `account_exists`            |
 | `add_sub_account`          | the account and the code, with its names and its role | the books state                | `sub_account_exists`        |
@@ -114,7 +114,9 @@ across systems is derived by one read each time, and no row stores it.
   their triggers (section 6D), 10 `year_end`: the table `ledger_fixed_asset` with its
   triggers (section 6E) and the append-only table `ledger_year` (section 5A), 11
   `business_start`: the nullable columns `ledger_books.business_start_month` (section 5A)
-  and `ledger_fixed_asset.opening_revised_base` with a trigger that keeps it (section 6E).
+  and `ledger_fixed_asset.opening_revised_base` with a trigger that keeps it (section 6E), 12
+  `close_owner`: the nullable columns `ledger_period.close_id` and
+  `ledger_period.close_began_at` (section 5).
 
 ## 2. Access
 
@@ -233,9 +235,19 @@ across systems is derived by one read each time, and no row stores it.
   `todo`). `stop_close` (closing → open) has no guard: the entries of the close that
   posted stay, and the next close finds them by their sources. `finish_close` or
   `stop_close` on a month that is not closing answers `period_not_closing`; a stop of a
-  closed month answers `period_closed`. A repeat of `begin_close` on a closing or closed
-  month, of `finish_close` on a closed month and of `stop_close` on an open month answers
-  the month and writes nothing.
+  closed month answers `period_closed`. A repeat of `begin_close` on a closed month, of
+  `finish_close` on a closed month and of `stop_close` on an open month answers the month
+  and writes nothing.
+- The owner of a close (`src/close-owner.ts`). Each call of a close carries the key of
+  its attempt (`closeId`), and a closing month holds the key of the attempt that began it
+  and the time of its begin (`close_id`, `close_began_at`; neither is in the month's
+  read or the export). A repeat of `begin_close` with the key answers the closing month
+  and writes nothing; another key is refused with `close_running` (409), unless the
+  attempt began more than ten minutes ago or the month holds no key (a close from before
+  this rule): then the new attempt takes the month over. `finish_close` and `stop_close`
+  with another key are refused with `close_running`. `finish_close` is refused with
+  `close_rows_waiting` (409) while a draft of the month waits, in its transaction: a
+  draft can start while the month is closing, and it blocks the finish.
 - `close` (phase 1) stays for an app that runs no checks: it closes an open month at once.
   Pantry closes its months with `begin_close` and `finish_close`.
 - `read_period` answers one month: its state, `closedAt`, `closedBy`, the source kinds of

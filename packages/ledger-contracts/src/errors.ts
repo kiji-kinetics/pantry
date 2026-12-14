@@ -33,6 +33,10 @@ export const LEDGER_ERROR_STATUS = {
   period_not_closing: 409,
   /** A balance of the proof of a close differs from the books. */
   close_proof_mismatch: 409,
+  /** Another attempt holds the close of the month. */
+  close_running: 409,
+  /** A draft of the month waits: the close does not finish. */
+  close_rows_waiting: 409,
   /** A different request under the source key of a posted entry. */
   source_conflict: 409,
   entry_already_reversed: 409,

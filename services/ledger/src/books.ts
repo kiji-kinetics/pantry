@@ -121,6 +121,7 @@ import {
   postedWriteOffs,
   readFixedAsset,
 } from "./fixed-assets.ts";
+import { beginOnClosing, closeEndRefusal } from "./close-owner.ts";
 import { LEDGER_PERIOD_MACHINE } from "./period.machine.ts";
 import { yearStatements } from "./year-statements.ts";
 import { LEDGER_YEAR_MACHINE } from "./year.machine.ts";
@@ -1878,38 +1879,35 @@ export class LedgerBooksStore {
   /**
    * Starts the close of a month that has ended, after the months before it
    * (`begin_close`): the month is `closing`, and it takes only the entries
-   * of `sourceKinds` and of the engine's own close. A repeat on a closing or
-   * a closed month answers the month and writes nothing, so a close that
-   * stopped half way goes on.
+   * of `sourceKinds` and of the engine's own close. The month holds the
+   * attempt's `closeId` (close-owner.ts): a repeat of the attempt, and a
+   * begin on a closed month, answer the month and write nothing; another
+   * attempt is refused while this one runs.
    */
   beginClose(
     month: string,
     input: BeginLedgerClose,
   ): LedgerOutcome<LedgerPeriodDetail> {
-    let began = false;
-    return this.#change(
-      () => {
-        const books = this.#books();
-        if (books === undefined) return notSetUp();
-        if (month < books.firstMonth)
-          return refused("period_before_books", `${month} is before the books`);
-        const state = this.#periodState(month);
-        if (state !== "open") return done(this.#periodDetail(month));
-        const move = this.#closeMove(books, month, "begin_close");
-        if (!move.ok) return move;
-        this.#sql.exec(
-          "INSERT INTO ledger_period (month, state, closed_at, closed_by_kind, closed_by_id, close_source_kinds, proof) VALUES (?, ?, NULL, ?, ?, ?, NULL) ON CONFLICT (month) DO UPDATE SET state = excluded.state, closed_at = NULL, closed_by_kind = excluded.closed_by_kind, closed_by_id = excluded.closed_by_id, close_source_kinds = excluded.close_source_kinds, proof = NULL",
-          month,
-          move.value,
-          input.actor.kind,
-          input.actor.id,
-          JSON.stringify([...new Set(input.sourceKinds)].sort()),
-        );
-        began = true;
-        return done(this.#periodDetail(month));
-      },
-      () => began,
-    );
+    return this.#closeChange(month, (books, state, wrote) => {
+      const now = this.#clock.now();
+      const move =
+        state === "closing"
+          ? beginOnClosing(this.#sql, month, input.closeId, now)
+          : this.#closeMove(books, month, "begin_close");
+      if (!move.ok) return move;
+      if (move.value === "repeat") return done(this.#periodDetail(month));
+      this.#sql.exec(
+        "INSERT INTO ledger_period (month, state, closed_at, closed_by_kind, closed_by_id, close_source_kinds, proof, close_id, close_began_at) VALUES (?, 'closing', NULL, ?, ?, ?, NULL, ?, ?) ON CONFLICT (month) DO UPDATE SET state = excluded.state, closed_at = NULL, closed_by_kind = excluded.closed_by_kind, closed_by_id = excluded.closed_by_id, close_source_kinds = excluded.close_source_kinds, proof = NULL, close_id = excluded.close_id, close_began_at = excluded.close_began_at",
+        month,
+        input.actor.kind,
+        input.actor.id,
+        JSON.stringify([...new Set(input.sourceKinds)].sort()),
+        input.closeId,
+        now,
+      );
+      wrote();
+      return done(this.#periodDetail(month));
+    });
   }
 
   /**
@@ -1948,15 +1946,68 @@ export class LedgerBooksStore {
    * Finishes the close of a closing month (`finish_close`) when its proof
    * holds (`balance_proved`): each balance of the proof equals the books at
    * the end of the month, and the books balance. In the same transaction the
-   * temporary accounts empty, and the month keeps the proof. A repeat on a
-   * closed month answers it and writes nothing.
+   * temporary accounts empty, and the month keeps the proof. Only the
+   * attempt that holds the month finishes it, and not while a draft of the
+   * month waits. A repeat on a closed month answers it and writes nothing.
    */
   finishClose(
     month: string,
     input: FinishLedgerClose,
     digest: string,
   ): LedgerOutcome<LedgerPeriodDetail> {
-    let finished = false;
+    return this.#closeChange(month, (books, state, wrote) => {
+      const held =
+        state === "closing"
+          ? closeEndRefusal(this.#sql, month, input.closeId, "finish")
+          : undefined;
+      if (held !== undefined) return held;
+      const mismatch = this.#proofMismatch(month, input.proof);
+      const move = machineTransition(
+        LEDGER_PERIOD_MACHINE,
+        state,
+        "finish_close",
+        { balance_proved: () => mismatch === undefined },
+      );
+      if (!move.allowed)
+        return move.refusal.code === "invalid_transition"
+          ? refused("period_not_closing", `${month} is not closing`)
+          : refused("close_proof_mismatch", mismatch ?? "");
+      const emptied = this.#emptyTemporaryAccounts(
+        books,
+        month,
+        input.actor,
+        digest,
+      );
+      if (!emptied.ok) return emptied;
+      this.#sql.exec(
+        "UPDATE ledger_period SET state = ?, closed_at = ?, closed_by_kind = ?, closed_by_id = ?, close_source_kinds = NULL, proof = ?, close_id = NULL, close_began_at = NULL WHERE month = ?",
+        move.to,
+        this.#clock.now(),
+        input.actor.kind,
+        input.actor.id,
+        JSON.stringify(input.proof),
+        month,
+      );
+      wrote();
+      return done(this.#periodDetail(month));
+    });
+  }
+
+  /**
+   * One change of a month close (`begin_close`, `finish_close`): the books
+   * are set up and have the month, and a closed month answers itself and
+   * writes nothing. `run` gets an open or closing month and calls `wrote`
+   * when it writes.
+   */
+  #closeChange(
+    month: string,
+    run: (
+      books: LedgerBooks,
+      state: "open" | "closing",
+      wrote: () => void,
+    ) => LedgerOutcome<LedgerPeriodDetail>,
+  ): LedgerOutcome<LedgerPeriodDetail> {
+    let changed = false;
     return this.#change(
       () => {
         const books = this.#books();
@@ -1965,47 +2016,25 @@ export class LedgerBooksStore {
           return refused("period_before_books", `${month} is before the books`);
         const state = this.#periodState(month);
         if (state === "closed") return done(this.#periodDetail(month));
-        const mismatch = this.#proofMismatch(month, input.proof);
-        const move = machineTransition(
-          LEDGER_PERIOD_MACHINE,
-          state,
-          "finish_close",
-          { balance_proved: () => mismatch === undefined },
-        );
-        if (!move.allowed)
-          return move.refusal.code === "invalid_transition"
-            ? refused("period_not_closing", `${month} is not closing`)
-            : refused("close_proof_mismatch", mismatch ?? "");
-        const emptied = this.#emptyTemporaryAccounts(
-          books,
-          month,
-          input.actor,
-          digest,
-        );
-        if (!emptied.ok) return emptied;
-        this.#sql.exec(
-          "UPDATE ledger_period SET state = ?, closed_at = ?, closed_by_kind = ?, closed_by_id = ?, close_source_kinds = NULL, proof = ? WHERE month = ?",
-          move.to,
-          this.#clock.now(),
-          input.actor.kind,
-          input.actor.id,
-          JSON.stringify(input.proof),
-          month,
-        );
-        finished = true;
-        return done(this.#periodDetail(month));
+        return run(books, state, () => {
+          changed = true;
+        });
       },
-      () => finished,
+      () => changed,
     );
   }
 
   /**
    * Stops the close of a closing month (`stop_close`): it opens again and
    * takes each entry. The entries of the close that posted stay, and the
-   * next close finds them by their sources. A repeat on an open month
-   * answers it and writes nothing; a closed month never opens again.
+   * next close finds them by their sources. Only the attempt that holds the
+   * month stops it. A repeat on an open month answers it and writes
+   * nothing; a closed month never opens again.
    */
-  stopClose(month: string): LedgerOutcome<LedgerPeriodDetail> {
+  stopClose(
+    month: string,
+    input: StopLedgerClose,
+  ): LedgerOutcome<LedgerPeriodDetail> {
     let stopped = false;
     return this.#change(
       () => {
@@ -2015,6 +2044,11 @@ export class LedgerBooksStore {
           return refused("period_before_books", `${month} is before the books`);
         const state = this.#periodState(month);
         if (state === "open") return done(this.#periodDetail(month));
+        const held =
+          state === "closing"
+            ? closeEndRefusal(this.#sql, month, input.closeId, "stop")
+            : undefined;
+        if (held !== undefined) return held;
         const move = machineTransition(
           LEDGER_PERIOD_MACHINE,
           state,
@@ -2023,7 +2057,7 @@ export class LedgerBooksStore {
         if (!move.allowed)
           return refused("period_closed", `${month} is closed`);
         this.#sql.exec(
-          "UPDATE ledger_period SET state = ?, closed_at = NULL, closed_by_kind = NULL, closed_by_id = NULL, close_source_kinds = NULL, proof = NULL WHERE month = ?",
+          "UPDATE ledger_period SET state = ?, closed_at = NULL, closed_by_kind = NULL, closed_by_id = NULL, close_source_kinds = NULL, proof = NULL, close_id = NULL, close_began_at = NULL WHERE month = ?",
           move.to,
           month,
         );

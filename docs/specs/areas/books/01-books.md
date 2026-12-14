@@ -609,8 +609,11 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
 `readMonthClose`. The engine keeps the close as a lock (the ledger spec, section 5).
 
 - **The order.** `begin_close` with the source kinds of the close (`pantry.day_close`,
-  `payout`, `fixed_entry`, `pantry.stock`, `month_close`): from here the month takes no
-  other entry. Then the missing clearing links of the month's payouts
+  `payout`, `fixed_entry`, `pantry.stock`, `month_close`) and the key of the attempt
+  (`closeId`, new for each close): from here the month takes no other entry, and the
+  month holds the key. A second close of the month while the first runs is refused
+  (`close_running`, 409; the page says that another close runs and nothing changed),
+  so two admins never run one close. Then the missing clearing links of the month's payouts
   (`clearMonthPayouts`, section "Payouts"), so that a link call that failed once leaves
   no paid day open. Then the checks, read inside the lock. A check that fails stops the close
   (`stop_close`), and nothing is posted: the checks run on the plan of the entries
@@ -619,11 +622,16 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
   (`postMonthPayouts`), the fixed entries (`postMonthFixedEntries`), the month-end stock
   (`postMonthStock`) and the difference of the safe. Then `finish_close` with the proof,
   where the engine checks each figure against its books and empties 現金過不足.
-- **When a step fails.** A post that the engine or Commerce does not answer leaves the
-  month closing, and the next close goes on: each entry has its source, so nothing posts
-  twice. A finish that the engine refuses (`close_proof_mismatch`: the books moved
-  between the checks and the posts) stops the close; the entries of the close that
-  posted stay, because an entry never changes, and the next close finds them.
+- **When a step fails.** Each failure after `begin_close` stops the close
+  (`stop_close` with the key), so the month opens again and takes each entry: a post
+  or a read that the engine, Commerce or Kitchen does not answer, a refused link, and a
+  refused finish. The entries of the close that posted stay, because an entry never
+  changes, and the next close finds them by their sources, so nothing posts twice. A
+  finish that the engine refuses because the books moved between the checks and the
+  finish (`close_proof_mismatch`, or `close_rows_waiting`: a row of the month started
+  while the month was closing) answers `refused` with the checks again. When the
+  Worker stops between the calls of a close, the month stays closing for at most ten
+  minutes; then the next close takes it over and goes on.
 - **The checks**, each `ok`, `fail` (stops the close) or `todo` (not checked yet, does
   not stop it), with its facts (dates, a month, a count, the books, the figure):
   1. `earlier`: each month before it is closed.
@@ -646,7 +654,8 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
      close of the month; `todo` for a month with no close.
   7. `safe`: 現金 (金庫) after the entries of the close equals the admin's count. With
      a difference, `postSafeDifference` posts it to 現金過不足 (source
-     `month_close`/`<month>.safe.<count>`) in the same close.
+     `month_close`/`<month>.safe.<close key>`) in the same close. A close after a
+     stopped one posts what the books lack then, under the key of its own attempt.
   8. `bank`: one check for each bank account. Its balance in the books at the month end,
      after the entries of the close (the payouts and the fixed entries that the close
      posts), equals the closing balance of its statement of the month (the balance after
@@ -664,6 +673,9 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
   or is not checked yet.
 - **After the posts** of the close, the lines of each statement of the month that an
   entry of the books now proves (the rent of a fixed entry) match it, before the finish.
+  So does a line whose entry was corrected after its match: the reversal ends the
+  match, and the line matches the new entry. The key of a link is the line and its
+  entries (`statement:<line id>:<hash of the entry ids>`).
 - **The Close sheet** is the fourth sheet of the workbook (「月締め」). A month that has not
   ended says from which day it can close. An open month shows the list of checks with a
   mark and a sentence each, the count of the safe in the row of the safe, a switch "Post
@@ -743,7 +755,8 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
      for the fee of the provider's statement;
   8. else a row waits: "The statement line has no entry."
      An entry that a rule posts has the line as its source (`statement_line`/`<line id>`),
-     and each match is a link of the engine that the month close and the agent read.
+     and each match is a link of the engine that the month close and the agent read,
+     keyed by the line and its entries.
 - **A line with no entry** is a row whose source is the line, on top of the journal and
   under the statement on the Close sheet, with **Add a receipt** (the file joins the
   row, `POST …/books/statement-lines/<line id>/receipt`; the person names the expense
