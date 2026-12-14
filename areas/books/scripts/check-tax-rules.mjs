@@ -29,6 +29,7 @@ import {
   JP_TAX_RULES_2026,
 } from "../contract/ui/tax-rules-jp-2026.ts";
 import {
+  TAX_RULE_NO_END,
   taxChoiceSchema,
   taxRuleOn,
   taxRuleSchema,
@@ -134,6 +135,29 @@ for (const each of JP_ASSET_CLASSES)
     problems.push(
       `the asset class ${each.code}: no rate for ${each.years} years`,
     );
+
+// A key has no gap: from its first row to its last, each first day of a
+// calendar year (the year of a sole proprietor, or a company year from
+// January) finds a row. A rule that begins later has no row before its
+// first day, and a rule that ended has none after its last.
+for (const key of byKey.keys()) {
+  const rows = JP_TAX_RULES_2026.filter((rule) => rule.key === key);
+  const first = rows.reduce(
+    (min, rule) => (rule.validFrom < min ? rule.validFrom : min),
+    TAX_RULE_NO_END,
+  );
+  const last = rows.reduce(
+    (max, rule) => (rule.validUntil > max ? rule.validUntil : max),
+    first,
+  );
+  for (const day of ["2025-01-01", "2026-01-01", "2027-01-01", "2028-01-01"])
+    if (
+      day >= first &&
+      day <= last &&
+      rows.every((rule) => rule.validFrom > day || rule.validUntil < day)
+    )
+      problems.push(`${key}: no row on ${day}`);
+}
 
 // The steps of the invoice transition come from the ledger contract; a
 // purchase of the first tax year must find one.

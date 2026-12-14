@@ -61,6 +61,10 @@ export async function bindBooksYear(
 /**
  * The entries of the months from `firstMonth` to `lastMonth`, in book order:
  * each posted entry (`posted`), or each entry that is live now (`live`).
+ * `posted` leaves out an entry and its reversal when both are in the year:
+ * they cancel, so each sum is the sum of the trial balance, and a list shows
+ * no row that a person took back. A reversal in a later year leaves its
+ * entry in this year, as the closed books keep it.
  */
 export async function readYearEntries(
   ledger: LedgerClient,
@@ -87,5 +91,14 @@ export async function readYearEntries(
       cursor = page.value.nextCursor ?? undefined;
     } while (cursor !== undefined);
   }
-  return { ok: true, value: entries };
+  if (which === "live") return { ok: true, value: entries };
+  const ids = new Set(entries.map((entry) => entry.entryId));
+  return {
+    ok: true,
+    value: entries.filter((entry) =>
+      entry.reversesEntryId !== null
+        ? !ids.has(entry.reversesEntryId)
+        : entry.reversedByEntryId === null || !ids.has(entry.reversedByEntryId),
+    ),
+  };
 }

@@ -26,7 +26,15 @@ import { BOOKS_SMALL_AMOUNT_LIMIT } from "./books-view.ts";
 import { TAX_RULE_NO_END, type TaxChoice, type TaxRule } from "./tax-rules.ts";
 
 const READ_ON = "2026-12-13";
-const TABLE_START = "2026-04-01";
+/**
+ * The first day of a row with no date of its own: each such rule has held
+ * since this day at least, so a return of 2020 or later finds it. A rule
+ * that began later, such as the defence special corporate tax, names its
+ * own first day.
+ */
+const TABLE_START = "2020-01-01";
+/** The defence special corporate tax: business years from 1 April 2026. */
+const DEFENCE_TAX_START = "2026-04-01";
 
 type Source = TaxRule["sources"][number];
 
@@ -227,10 +235,28 @@ const corporateTax: readonly TaxRule[] = [
     value: 4,
     unit: "percent",
     dateOf: "business_year_start",
+    validFrom: DEFENCE_TAX_START,
     note: "On the corporate tax of the year less the basic deduction. A new tax of the business years that start from 1 April 2026.",
     sources: [
       law(
         "我が国の防衛力の抜本的な強化等のために必要な財源の確保に関する特別措置法 第11条, 第14条",
+        DEFENCE_FUNDING_ACT,
+      ),
+    ],
+  }),
+  rule({
+    key: "corporate.defence_tax.rate",
+    nameEn: "Defence special corporate tax rate, before the tax began",
+    nameJa:
+      "防衛特別法人税の税率（令和8年4月1日前に開始する事業年度：課税なし）",
+    value: 0,
+    unit: "percent",
+    dateOf: "business_year_start",
+    validUntil: "2026-03-31",
+    note: "A business year that starts before 1 April 2026 pays no defence special corporate tax.",
+    sources: [
+      law(
+        "我が国の防衛力の抜本的な強化等のために必要な財源の確保に関する特別措置法 第11条（課税事業年度）",
         DEFENCE_FUNDING_ACT,
       ),
     ],
@@ -243,10 +269,29 @@ const corporateTax: readonly TaxRule[] = [
     value: 5_000_000,
     unit: "yen",
     dateOf: "business_year_start",
+    validFrom: DEFENCE_TAX_START,
     note: "For a year under 12 months: the amount × months / 12. A company with corporate tax at or under it pays none.",
     sources: [
       law(
         "我が国の防衛力の抜本的な強化等のために必要な財源の確保に関する特別措置法 第13条第3項, 第8項",
+        DEFENCE_FUNDING_ACT,
+      ),
+    ],
+  }),
+  rule({
+    key: "corporate.defence_tax.basic_deduction",
+    nameEn:
+      "Basic deduction of the defence special corporate tax, before the tax began",
+    nameJa:
+      "防衛特別法人税の基礎控除額（令和8年4月1日前に開始する事業年度：課税なし）",
+    value: 0,
+    unit: "yen",
+    dateOf: "business_year_start",
+    validUntil: "2026-03-31",
+    note: "No tax, so no deduction.",
+    sources: [
+      law(
+        "我が国の防衛力の抜本的な強化等のために必要な財源の確保に関する特別措置法 第11条（課税事業年度）",
         DEFENCE_FUNDING_ACT,
       ),
     ],
@@ -278,7 +323,8 @@ const corporateTax: readonly TaxRule[] = [
     value: 100_000_000,
     unit: "yen",
     dateOf: "business_year_start",
-    note: "Capital above this amount at the start of the year: e-Tax only. Each other company may file on paper.",
+    validFrom: "2020-04-01",
+    note: "Capital above this amount at the start of the year: e-Tax only. Each other company may file on paper. The duty began with the business years that start from 1 April 2020.",
     sources: [
       law("法人税法 第75条の4第2項", CORPORATE_TAX_ACT),
       page(
@@ -523,6 +569,19 @@ const assets: readonly TaxRule[] = [
     validFrom: "2026-04-01",
     validUntil: "2029-03-31",
     note: "At most this number; 500 for an asset from before 1 April 2026.",
+    sources: SMALL_ASSET_SOURCES,
+  }),
+  rule({
+    key: "assets.small_company.staff_limit",
+    nameEn:
+      "Regular staff at or under which the small-company asset rule applies, before 1 April 2026",
+    nameJa: "少額減価償却資産の特例の従業員数基準（500人以下）",
+    value: 500,
+    unit: "people",
+    dateOf: "event",
+    validFrom: "2020-04-01",
+    validUntil: "2026-03-31",
+    note: "At most this number, for an asset from 1 April 2020 to 31 March 2026.",
     sources: SMALL_ASSET_SOURCES,
   }),
   rule({

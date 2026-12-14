@@ -260,14 +260,6 @@ async function postCloseEntries(
   if (!payouts.ok) return payouts;
   const fixed = await postMonthFixedEntries(scope, { userId, month });
   if (!fixed.ok) return fixed;
-  const year = ledgerBusinessYear(bound.state.books, month);
-  if (year.lastMonth === month) {
-    const writeOff = await postYearWriteOff(scope, { userId, year: year.year });
-    if (!writeOff.ok) return writeOff;
-    // Then the taxes of the year, which the write-off changes.
-    const taxes = await postYearTaxEntries(scope, { userId, year: year.year });
-    if (!taxes.ok) return taxes;
-  }
   const stock = await postMonthStock(scope, {
     month,
     env: scope.env,
@@ -295,6 +287,17 @@ async function postCloseEntries(
       ],
     });
     if (!safe.ok) return { ok: false, error: failure(safe) };
+  }
+  // The last month of a business year: the write-off, then the taxes of the
+  // year. The taxes come after each entry that changes the profit (the
+  // stock, the safe difference and the write-off), so they are the taxes of
+  // the books that the close keeps.
+  const year = ledgerBusinessYear(bound.state.books, month);
+  if (year.lastMonth === month) {
+    const writeOff = await postYearWriteOff(scope, { userId, year: year.year });
+    if (!writeOff.ok) return writeOff;
+    const taxes = await postYearTaxEntries(scope, { userId, year: year.year });
+    if (!taxes.ok) return taxes;
   }
   return { ok: true, value: true };
 }

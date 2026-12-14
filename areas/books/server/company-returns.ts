@@ -11,6 +11,7 @@ import {
   ledgerEntryStatus,
   ledgerLastDay,
   type LedgerBusinessYear,
+  type LedgerEntry,
   type LedgerLineInput,
   type LedgerStatementLine,
 } from "@kiji-kinetics/ledger-contracts";
@@ -80,9 +81,15 @@ async function companyYearInputs(
   let entertainment = 0;
   for (const entry of entries.value)
     for (const line of entry.lines) {
+      // A provision credits the account and a payment debits it. A reversal
+      // takes back what its entry did, so it counts against the same sum:
+      // the reversal of a provision of an earlier year is no payment.
       if (line.accountCode === INCOME_TAXES_PAYABLE) {
-        if (line.side === "credit") provisionAdded += line.amount;
-        else provisionPaid += line.amount;
+        const back = entry.reversesEntryId !== null;
+        const added = line.side === (back ? "debit" : "credit");
+        const amount = back ? -line.amount : line.amount;
+        if (added) provisionAdded += amount;
+        else provisionPaid += amount;
       }
       if (line.accountCode === ENTERTAINMENT)
         entertainment += line.side === "debit" ? line.amount : -line.amount;
@@ -210,10 +217,18 @@ type TaxEntry = Readonly<{
   lines: LedgerLineInput[];
 }>;
 
+/** The memo of a tax entry that the year end took back: its tax is 0 now. */
+const TAKEN_BACK = "決算整理の再計算（税額なし）";
+/** Each source of one tax entry: the first, then `.2`, `.3` after a take-back. */
+const SOURCE_TURNS = 20;
+
 /**
  * Posts one tax entry of a year end on the last day of the year, or changes
  * the live entry of its source to the new amount. The same amount again
- * writes nothing; an amount of 0 posts nothing.
+ * writes nothing. A tax of 0 takes the live entry back; a tax after that
+ * posts under the next source of the entry (`<year>.<id>.2`), because a
+ * source keeps one first entry. An entry that a person reversed stays
+ * reversed: the person decided.
  */
 async function putTaxEntry(
   bound: Bound,
@@ -225,25 +240,38 @@ async function putTaxEntry(
 ): Promise<BooksResult<boolean>> {
   const { ledger, booksId } = bound;
   const { entry, year } = input;
-  const source = { kind: YEAR_END_SOURCE, id: `${year.year}.${entry.id}` };
   const actor = personActor(input.userId);
   const bookDate = ledgerLastDay(year.lastMonth);
-  const posted = await ledger.listEntries(booksId, {
-    sourceKind: source.kind,
-    sourceId: source.id,
-  });
-  if (!posted.ok) return { ok: false, error: failure(posted) };
-  const live = posted.value.entries.find(
-    (each) => ledgerEntryStatus(each) === "live",
-  );
   const amount = entry.lines[0]?.amount ?? 0;
+  // The newest source of the entry that has entries, and the next one.
+  let turn = 1;
+  let entries: readonly LedgerEntry[] = [];
+  const sourceOf = (each: number) => ({
+    kind: YEAR_END_SOURCE,
+    id: `${year.year}.${entry.id}${each === 1 ? "" : `.${each}`}`,
+  });
+  for (let each = 1; each <= SOURCE_TURNS; each += 1) {
+    const listed = await ledger.listEntries(booksId, {
+      sourceKind: YEAR_END_SOURCE,
+      sourceId: sourceOf(each).id,
+    });
+    if (!listed.ok) return { ok: false, error: failure(listed) };
+    if (listed.value.entries.length === 0) break;
+    turn = each;
+    entries = listed.value.entries;
+  }
+  const live = entries.find((each) => ledgerEntryStatus(each) === "live");
   if (live === undefined) {
-    // An entry that a person reversed stays reversed: the person decided.
-    if (amount === 0 || posted.value.entries.length > 0)
+    if (amount === 0) return { ok: true, value: false };
+    const takenBack = entries.some(
+      (each) => each.reversesEntryId !== null && each.memo === TAKEN_BACK,
+    );
+    if (entries.length > 0 && !takenBack) return { ok: true, value: false };
+    if (entries.length > 0 && turn === SOURCE_TURNS)
       return { ok: true, value: false };
     const added = await ledger.post(booksId, {
       bookDate,
-      source,
+      source: sourceOf(entries.length === 0 ? turn : turn + 1),
       memo: entry.memo,
       actor,
       lines: entry.lines,
@@ -251,6 +279,16 @@ async function putTaxEntry(
     return added.ok
       ? { ok: true, value: true }
       : { ok: false, error: failure(added) };
+  }
+  if (amount === 0) {
+    const reversed = await ledger.reverse(booksId, live.entryId, {
+      requestKey: `year-end:${live.entryId}:back`,
+      memo: TAKEN_BACK,
+      actor,
+    });
+    return reversed.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: failure(reversed) };
   }
   const same =
     live.lines.length === entry.lines.length &&
@@ -262,9 +300,11 @@ async function putTaxEntry(
         before.amount === line.amount
       );
     });
-  if (same || amount === 0) return { ok: true, value: false };
+  if (same) return { ok: true, value: false };
+  // The live entry is the key: each correction replaces it, so the next
+  // correction has a new key, also back to an earlier amount.
   const corrected = await ledger.correct(booksId, live.entryId, {
-    requestKey: `year-end:${source.id}:${amount}`,
+    requestKey: `year-end:${live.entryId}`,
     reason: "決算整理の再計算",
     bookDate,
     memo: entry.memo,
@@ -325,7 +365,8 @@ export async function postYearTaxEntries(
   const due = consumption.value.totals.find(
     (each) => each.code === "consumption_total",
   )?.amount;
-  if (consumption.value.state === "ready" && due !== undefined && due !== 0) {
+  // A due of 0 takes back an entry of an earlier calculation.
+  if (consumption.value.state === "ready" && due !== undefined) {
     const put = await putTaxEntry(bound, {
       userId: input.userId,
       year,
