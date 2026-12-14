@@ -39,10 +39,16 @@ import {
   type CollaborationRoomServerMessage,
 } from "@kiji-kinetics/collaboration/worker/collaboration-room";
 import { OrganisationRooms } from "@kiji-kinetics/collaboration/worker/organisation-rooms";
+import {
+  signalRoomPages,
+  type RoomSignalEnv,
+} from "@kiji-kinetics/collaboration/worker/room-signal";
+import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 
 const COSTS_SHEET_ID = "costs-sheet";
 const COMPACT_STATE_BYTES = 48 * 1024;
 const COMPACT_VECTOR_BYTES = 4 * 1024;
+const CHANGED: string = encodeCostsSheetServerMessage({ kind: "changed" });
 
 type SheetRoom = CollaborationRoom<
   CostsSheetUpdate,
@@ -117,12 +123,11 @@ export type CostsSheetSettleInput = Readonly<{
 }>;
 
 export class CostsSheetRooms extends OrganisationRooms<SheetRoom> {
-  readonly #ctx: DurableObjectState;
   readonly #storage: DurableObjectStorage;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(
-      env,
+      { ctx, env, kind: "costs_sheet" },
       (organisationId, onEmpty) =>
         new CollaborationRoom({
           ctx,
@@ -135,11 +140,19 @@ export class CostsSheetRooms extends OrganisationRooms<SheetRoom> {
           onEmpty,
         }),
     );
-    this.#ctx = ctx;
     this.#storage = ctx.storage;
     ctx.storage.transactionSync(
       createCostsSheetSchema.bind(null, ctx.storage.sql),
     );
+  }
+
+  /**
+   * Kitchen saved a cost that the page shows outside the sheet: each open
+   * Costs page of the Organisation reads its costs again. With no page open,
+   * this builds no room and sends nothing.
+   */
+  async changed(organisationId: OrganisationId): Promise<void> {
+    await this.openRoom(organisationId)?.signal(CHANGED);
   }
 
   snapshot(): Response {
@@ -349,9 +362,7 @@ export class CostsSheetRooms extends OrganisationRooms<SheetRoom> {
     scope: OrganisationExecutionScope,
     input: CostsSheetSettleInput,
   ) {
-    const hasSockets = openRoomSockets(this.#ctx, "costs_sheet").some(
-      (socket) => socket.key === input.organisationId,
-    );
+    const hasSockets = this.isOpen(input.organisationId);
     const stored = readStoredSheetIfAny(this.#storage.sql);
     if (!stored.ok) {
       return stored;
@@ -799,4 +810,29 @@ function readSheet(sql: SqlStorage): SheetResult<StoredSheet> {
 
 function isLabelledCell(cellKey: string): boolean {
   return cellKey !== SCENARIO_PRESET_CELL_KEY;
+}
+
+/** The Organisation actor as Kitchen tells it of a saved cost. */
+type CostsSheetActor = PlacedActorRpc & {
+  costsSheetChanged(
+    input: Readonly<{ organisationId: OrganisationId }>,
+  ): Promise<Result<null, never>>;
+};
+
+/**
+ * Tells the open Costs pages of an Organisation that a request saved a value
+ * that they show outside the sheet: the lot cost of a confirmed bill, a recipe
+ * revision, or a price of Commerce (through the port `costsPagesChanged`).
+ * Call it once after the writes of a request.
+ */
+export function costsSheetChanged(
+  env: RoomSignalEnv,
+  at: OrganisationExecutionScope | OrganisationId,
+): Promise<void> {
+  return signalRoomPages<CostsSheetActor>(
+    env,
+    at,
+    "kitchen.costs_room_signal_failed",
+    (actor, organisationId) => actor.costsSheetChanged({ organisationId }),
+  );
 }

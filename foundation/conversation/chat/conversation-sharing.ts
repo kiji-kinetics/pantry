@@ -1,3 +1,4 @@
+import { ACTIVE_PLACEMENT_SQL } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
@@ -13,7 +14,11 @@ import {
   type ProjectId,
   type ConversationId,
 } from "@kiji-kinetics/control-api";
-import { canonicalJson, isNonNegativeInteger, sha256Hex } from "@kiji-kinetics/std";
+import {
+  canonicalJson,
+  isNonNegativeInteger,
+  sha256Hex,
+} from "@kiji-kinetics/std";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { ConversationScope } from "./store";
 import { readConversation } from "./store";
@@ -345,6 +350,4 @@ function memberUserId(member: {
   return member.userId;
 }
 
-const ACTIVE_PLACEMENT = `EXISTS (SELECT 1 FROM organisation_placement
-  WHERE organisation_id = ? AND placement_epoch = ? AND placement_cell_id = ?
-    AND fence_token = ? AND status = 'active')`;
+const ACTIVE_PLACEMENT = ACTIVE_PLACEMENT_SQL;

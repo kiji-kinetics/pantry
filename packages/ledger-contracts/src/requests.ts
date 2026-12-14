@@ -13,6 +13,7 @@ import {
   ledgerAccountKindSchema,
   ledgerActorSchema,
   ledgerBooksFormSchema,
+  ledgerCloseProofSchema,
   ledgerCodeSchema,
   ledgerCounterpartySchema,
   ledgerCurrencySchema,
@@ -65,6 +66,14 @@ const linesSchema = Type.Array(ledgerLineInputSchema, {
 const documentIdsSchema = Type.Array(
   textLimit(Type.String({ minLength: 1, maxLength: 64 })),
   { maxItems: 20 },
+);
+
+/**
+ * The registration number of a confirm or a correction: absent keeps the
+ * number that the draft or the entry has, null clears it (a misread number).
+ */
+const clearableRegistrationNumberSchema = Type.Optional(
+  Type.Union([ledgerRegistrationNumberSchema, Type.Null()]),
 );
 
 const postLedgerEntrySchema = StrictObject({
@@ -126,8 +135,8 @@ const correctLedgerEntrySchema = StrictObject({
   bookDate: ledgerDateSchema,
   memo: memoSchema,
   counterparty: Type.Optional(ledgerCounterpartySchema),
-  /** The default is the registration number of the entry. */
-  registrationNumber: Type.Optional(ledgerRegistrationNumberSchema),
+  /** The default is the registration number of the entry; null clears it. */
+  registrationNumber: clearableRegistrationNumberSchema,
   lines: linesSchema,
   /** More documents that the corrected entry proves. */
   documentIds: Type.Optional(documentIdsSchema),
@@ -182,6 +191,8 @@ const setUpLedgerBooksSchema = StrictObject({
   form: ledgerBooksFormSchema,
   businessYearStartMonth: Type.Integer({ minimum: 1, maximum: 12 }),
   firstMonth: ledgerMonthSchema,
+  /** The month that the business began, when it is before `firstMonth`. */
+  businessStartMonth: Type.Optional(ledgerMonthSchema),
   currency: ledgerCurrencySchema,
   taxMethod: ledgerTaxMethodSchema,
   pack: ledgerPackSchema,
@@ -267,8 +278,8 @@ const confirmLedgerDraftSchema = StrictObject({
   memo: memoSchema,
   /** The default is the draft's counterparty. */
   counterparty: Type.Optional(ledgerCounterpartySchema),
-  /** The default is the draft's registration number. */
-  registrationNumber: Type.Optional(ledgerRegistrationNumberSchema),
+  /** The default is the draft's registration number; null clears it. */
+  registrationNumber: clearableRegistrationNumberSchema,
   lines: linesSchema,
   /**
    * Who confirms: a person, or the app when its rule posts the draft with no
@@ -296,6 +307,8 @@ const reviseLedgerDraftSchema = StrictObject({
   registrationNumber: Type.Optional(ledgerRegistrationNumberSchema),
   reason: memoSchema,
   lines: draftLinesSchema,
+  /** Documents that the draft gets beside its own, such as a receipt of a bank line. */
+  documentIds: Type.Optional(documentIdsSchema),
   actor: ledgerActorSchema,
 });
 export type ReviseLedgerDraft = Static<typeof reviseLedgerDraftSchema>;
@@ -322,6 +335,52 @@ export type CloseLedgerPeriod = Static<typeof closeLedgerPeriodSchema>;
 export const parseCloseLedgerPeriod = recordParser(
   closeLedgerPeriodSchema,
   "ledger.close_period",
+);
+
+/**
+ * The key of one close attempt: the begin, the finish and the stop of the
+ * attempt carry it, and the closing month holds it.
+ */
+const closeIdSchema = requestKeySchema;
+
+/**
+ * The start of a month close (Plan 110 phase 7): the month becomes
+ * `closing` and takes only the entries of these source kinds until the
+ * close finishes or stops. A repeat with the same `closeId` answers the
+ * month; another attempt is refused while this one runs.
+ */
+const beginLedgerCloseSchema = StrictObject({
+  sourceKinds: Type.Array(ledgerCodeSchema, { minItems: 1, maxItems: 20 }),
+  closeId: closeIdSchema,
+  actor: ledgerActorSchema,
+});
+export type BeginLedgerClose = Static<typeof beginLedgerCloseSchema>;
+export const parseBeginLedgerClose = recordParser(
+  beginLedgerCloseSchema,
+  "ledger.begin_close",
+);
+
+/** The end of a month close, with the proof of the figures that the app checked. */
+const finishLedgerCloseSchema = StrictObject({
+  proof: ledgerCloseProofSchema,
+  closeId: closeIdSchema,
+  actor: ledgerActorSchema,
+});
+export type FinishLedgerClose = Static<typeof finishLedgerCloseSchema>;
+export const parseFinishLedgerClose = recordParser(
+  finishLedgerCloseSchema,
+  "ledger.finish_close",
+);
+
+/** A close that a check stopped, or that a person stops: the month opens again. */
+const stopLedgerCloseSchema = StrictObject({
+  closeId: closeIdSchema,
+  actor: ledgerActorSchema,
+});
+export type StopLedgerClose = Static<typeof stopLedgerCloseSchema>;
+export const parseStopLedgerClose = recordParser(
+  stopLedgerCloseSchema,
+  "ledger.stop_close",
 );
 
 /** The query of the draft list: the waiting drafts, of one month or of all. */

@@ -4,9 +4,11 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { resolveUser } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import type {
-  CollaborationSocketFeatures,
-  CollaborationSocketRoom,
+import {
+  openRoomSockets,
+  type CollaborationRoomKind,
+  type CollaborationSocketFeatures,
+  type CollaborationSocketRoom,
 } from "./room-sockets";
 
 /** A room that a person opens with the name that the others see. */
@@ -27,18 +29,42 @@ type OpenableRoom = CollaborationSocketRoom & {
  */
 export class OrganisationRooms<Room extends OpenableRoom> {
   readonly #rooms = new Map<OrganisationId, Room>();
+  readonly #ctx: DurableObjectState;
   readonly #env: Pick<Env, "DB">;
+  readonly #kind: CollaborationRoomKind;
   readonly #build: (
     organisationId: OrganisationId,
     onEmpty: () => void,
   ) => Room;
 
   constructor(
-    env: Pick<Env, "DB">,
+    input: Readonly<{
+      ctx: DurableObjectState;
+      env: Pick<Env, "DB">;
+      kind: CollaborationRoomKind;
+    }>,
     build: (organisationId: OrganisationId, onEmpty: () => void) => Room,
   ) {
-    this.#env = env;
+    this.#ctx = input.ctx;
+    this.#env = input.env;
+    this.#kind = input.kind;
     this.#build = build;
+  }
+
+  /** True when a page of the Organisation has a socket of this kind open. */
+  isOpen(organisationId: OrganisationId): boolean {
+    return openRoomSockets(this.#ctx, this.#kind).some(
+      (socket) => socket.key === organisationId,
+    );
+  }
+
+  /**
+   * The room of an Organisation with an open page, else null: a change that
+   * only open pages hear builds no room and reads nothing for an idle
+   * Organisation.
+   */
+  openRoom(organisationId: OrganisationId): Room | null {
+    return this.isOpen(organisationId) ? this.room(organisationId) : null;
   }
 
   /** The room of an Organisation, built now if it has none. */

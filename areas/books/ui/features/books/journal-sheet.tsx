@@ -7,7 +7,9 @@ import {
   type LedgerLine,
 } from "@kiji-kinetics/ledger-contracts";
 import {
+  booksBillSubAccount,
   readBooksReason,
+  readUnlinkedSender,
   type BooksMonthView,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
@@ -22,6 +24,7 @@ import {
 import { useMessages } from "@kiji-kinetics/ui/language";
 
 import { BOOKS_MESSAGES, type BooksText } from "./books-messages";
+import { useSupplierCheck } from "./supplier-check";
 import {
   accountLabel,
   dayWords,
@@ -35,6 +38,7 @@ import {
   blankLine,
   draftTotals,
   readyEntry,
+  typedRegistrationNumber,
   type DraftLine,
   type EntryDraft,
 } from "./entry-draft";
@@ -106,7 +110,8 @@ type JournalProps = Readonly<{
   changeReverse: (next: ReverseDraft) => void;
   cancelReverse: () => void;
   confirmReverse: () => void;
-  confirmWaiting: (row: WaitingRow) => void;
+  /** Confirms a waiting row, with the person's check of its supplier. */
+  confirmWaiting: (row: WaitingRow, supplierChecked: boolean) => void;
   dismissWaiting: (row: WaitingRow) => void;
   showDocument: (documentId: string, draftId: string | null) => void;
 }>;
@@ -538,13 +543,21 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
       if (waiting !== undefined)
         return (
           <WaitingBar
+            // The check of the supplier belongs to one row.
+            key={waiting.draft.draftId}
             view={view}
             row={waiting}
             busy={busy}
             error={errorOf(current)}
             addLine={addLine}
             showDocument={props.showDocument}
-            confirm={() => props.confirmWaiting(waiting)}
+            changeRegistration={(registrationNumber) =>
+              props.changeDraft(
+                { ...current, registrationNumber },
+                "registration",
+              )
+            }
+            confirm={(checked) => props.confirmWaiting(waiting, checked)}
             dismiss={() => props.dismissWaiting(waiting)}
           />
         );
@@ -557,6 +570,12 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
           addLine={addLine}
           changeReason={(reason) =>
             props.changeDraft({ ...current, reason }, "reason")
+          }
+          changeRegistration={(registrationNumber) =>
+            props.changeDraft(
+              { ...current, registrationNumber },
+              "registration",
+            )
           }
           discard={props.discard}
           submit={props.submit}
@@ -729,16 +748,50 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
 }
 
 /**
- * Why a row waits, in the person's language: each check of a receipt that
- * Sous Chef read, else the reason that its maker wrote.
+ * Why a row waits, in the person's language: the mail sender that is not
+ * linked to the supplier of a bill, then each check of a receipt that Sous
+ * Chef read (with the T-number of the row), of a closed day or of a payout,
+ * else the reason that its maker wrote.
  */
-function waitingReason(text: BooksText["journal"], reason: string): string {
+function waitingReason(
+  text: BooksText["journal"],
+  draft: Readonly<{ reason: string; registrationNumber: string | null }>,
+): string {
+  const { registrationNumber } = draft;
+  const unlinked = readUnlinkedSender(draft.reason);
+  if (unlinked === null)
+    return reasonSentences(text, draft.reason, registrationNumber);
+  return [
+    text.unlinkedSender(unlinked.sender),
+    reasonSentences(text, unlinked.rest, registrationNumber),
+  ].join(text.sentenceGap);
+}
+
+function reasonSentences(
+  text: BooksText["journal"],
+  reason: string,
+  registrationNumber: string | null,
+): string {
   const read = readBooksReason(reason);
   if (read === null) return reason === "" ? text.fillIn : reason;
+  const number = registrationNumber ?? "";
   const sentences =
     read.kind === "receipt"
-      ? [text.readReceipt, ...read.checks.map((each) => text.readChecks[each])]
-      : [text.closedDay, ...read.checks.map((each) => text.dayChecks[each])];
+      ? [
+          text.readReceipt,
+          ...read.checks.map((each) => text.readChecks[each](number)),
+        ]
+      : read.kind === "payout"
+        ? [text.payout, ...read.checks.map((each) => text.payoutChecks[each])]
+        : read.kind === "statement"
+          ? [
+              text.statementLine,
+              ...read.checks.map((each) => text.statementChecks[each]),
+            ]
+          : [
+              text.closedDay,
+              ...read.checks.map((each) => text.dayChecks[each]),
+            ];
   return sentences.join(text.sentenceGap);
 }
 
@@ -842,6 +895,7 @@ function DraftBar(
     error: string | null;
     addLine: () => void;
     changeReason: (reason: string) => void;
+    changeRegistration: (registrationNumber: string) => void;
     discard: () => void;
     submit: () => void;
   }>,
@@ -863,6 +917,11 @@ function DraftBar(
             onChange={(event) => props.changeReason(event.target.value)}
           />
         ) : null}
+        <RegistrationField
+          draft={draft}
+          busy={busy}
+          change={props.changeRegistration}
+        />
         <LineTotals
           view={props.view}
           lines={draft.lines}
@@ -905,16 +964,28 @@ function WaitingBar(
     error: string | null;
     addLine: () => void;
     showDocument: (documentId: string, draftId: string | null) => void;
-    confirm: () => void;
+    changeRegistration: (registrationNumber: string) => void;
+    confirm: (supplierChecked: boolean) => void;
     dismiss: () => void;
   }>,
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).journal;
   const { row, busy } = props;
   const documentId = row.draft.documentIds[0];
+  // A bill from a mail sender with no link posts after the person's check.
+  const check = useSupplierCheck(row.draft);
+  // A supplier's bill takes the T-number of the Supplier Directory.
+  const bill = booksBillSubAccount(row.draft.lines) !== null;
   return (
     <div className="books-draft is-waiting">
       <div className="books-draft-bar">
+        {bill ? null : (
+          <RegistrationField
+            draft={row.current}
+            busy={busy}
+            change={props.changeRegistration}
+          />
+        )}
         <LineTotals
           view={props.view}
           lines={row.current.lines}
@@ -934,19 +1005,57 @@ function WaitingBar(
         </Button>
         <Button
           variant="primary"
-          disabled={busy || readyEntry(row.current) === null}
-          onClick={props.confirm}
+          disabled={busy || readyEntry(row.current) === null || check.blocks}
+          onClick={() => props.confirm(check.checked)}
         >
           {busy ? text.confirming : text.confirm}
         </Button>
       </div>
-      <p className="books-muted">{waitingReason(text, row.draft.reason)}</p>
+      <p className="books-muted">{waitingReason(text, row.draft)}</p>
+      {check.view(busy)}
       {props.error === null ? null : (
         <p className="error-text" role="alert">
           {props.error}
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * The T-number of the seller of a purchase, from its paper: a person types
+ * it, corrects a misread one or clears it. A value that is not `T` and 13
+ * digits keeps the post or the confirm off and says so.
+ */
+function RegistrationField(
+  props: Readonly<{
+    draft: EntryDraft;
+    busy: boolean;
+    change: (registrationNumber: string) => void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).journal;
+  const invalid = typedRegistrationNumber(props.draft) === undefined;
+  const hintId = React.useId();
+  return (
+    <>
+      <input
+        className="books-field books-registration"
+        aria-label={text.registrationNumber}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? hintId : undefined}
+        placeholder={text.registrationNumber}
+        maxLength={20}
+        value={props.draft.registrationNumber}
+        disabled={props.busy}
+        onChange={(event) => props.change(event.target.value)}
+      />
+      {invalid ? (
+        <span id={hintId} className="error-text">
+          {text.registrationNumberHint}
+        </span>
+      ) : null}
+    </>
   );
 }
 

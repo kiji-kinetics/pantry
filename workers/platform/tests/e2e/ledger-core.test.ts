@@ -734,16 +734,60 @@ it(
       body: { error: "draft_not_waiting" },
     });
 
-    // 15. The owner archives and deletes the Organisation, but the purge
-    //     does not start: its books are set up, and they are legal records
-    //     until the owner answers after the archive. The books and their
-    //     files stay.
+    // 15. The export of the books runs in pages. Between two pages, the
+    //     owner's form sends the rent of step 4 again under its key: the
+    //     repeat changes nothing, so the next page reads on. A new entry
+    //     changes the books, and the next page is stale.
     const booksId = ready.books.booksId;
     const operatorClient = new LedgerClient({
       fetcher: env.LEDGER,
       baseUrl: "https://pantry-ledger",
       token: env.LEDGER_SERVICE_TOKEN ?? "",
     });
+    const firstPage = await operatorClient.exportBooks(booksId);
+    if (!firstPage.ok || firstPage.value.nextCursor === null)
+      throw new Error(`The export has one page: ${JSON.stringify(firstPage)}`);
+    const cursor = firstPage.value.nextCursor;
+    const rentAgain = await books(
+      fixture,
+      owner,
+      "POST",
+      "/entries",
+      RENT,
+      key,
+    );
+    expect(entryId(rentAgain.body)).toBe(rentEntryId);
+    const secondPage = await operatorClient.exportBooks(booksId, cursor);
+    expect(secondPage.ok, JSON.stringify(secondPage)).toBe(true);
+    const newEntry = await books(
+      fixture,
+      owner,
+      "POST",
+      "/entries",
+      { ...RENT, memo: "Rent of the store room" },
+      `books-store-${crypto.randomUUID()}`,
+    );
+    expect(newEntry.status, JSON.stringify(newEntry.body)).toBe(200);
+    const stalePage = await operatorClient.exportBooks(booksId, cursor);
+    expect(stalePage.ok ? null : stalePage.code).toBe("export_stale");
+    // A path segment that does not decode matches no route, on the Books
+    // routes and on the engine: not found, not a server error.
+    const badPath = await books(fixture, owner, "GET", "/entries/%E0%A4%A");
+    expect(badPath.status).toBe(404);
+    const badEnginePath = await env.LEDGER.fetch(
+      `https://pantry-ledger/v1/books/${booksId}/entries/%E0%A4%A`,
+      {
+        headers: {
+          authorization: `Bearer ${env.LEDGER_SERVICE_TOKEN ?? ""}`,
+        },
+      },
+    );
+    expect(badEnginePath.status).toBe(404);
+
+    // 16. The owner archives and deletes the Organisation, but the purge
+    //     does not start: its books are set up, and they are legal records
+    //     until the owner answers after the archive. The books and their
+    //     files stay.
     const subject = {
       organisationId: fixture.organisationId,
       userId: owner.userId,
@@ -756,6 +800,11 @@ it(
 
     await writeArtifact("plan-110/ledger-core.json", {
       booksId,
+      export: {
+        afterRepeat: secondPage.ok ? "next page" : secondPage.code,
+        afterNewEntry: stalePage.ok ? "next page" : stalePage.code,
+      },
+      malformedPath: { books: badPath.status, engine: badEnginePath.status },
       refusals: {
         unbalancedSetup: "entry_unbalanced",
         unbalancedEntry: "entry_unbalanced",

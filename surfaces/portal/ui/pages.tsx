@@ -366,7 +366,7 @@ function renderBooks(page: PageContext): React.ReactNode {
       key={state.organisation.organisation.organisationId}
       organisationId={state.organisation.organisation.organisationId}
       canRead={role === "owner" || role === "admin"}
-      packDownload={!isDemoPage(window.location.pathname)}
+      live={!isDemoPage(window.location.pathname)}
     />
   );
 }

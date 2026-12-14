@@ -91,6 +91,9 @@ export interface OrganisationKitchenRpc {
       | RoomChangeFailure
     >
   >;
+  costsSheetChanged(
+    input: Readonly<{ organisationId: OrganisationId }>,
+  ): Promise<Result<null, never>>;
   readProductionPlanShare(
     input: Readonly<{ organisationId: OrganisationId; locationId: string }>,
   ): Promise<

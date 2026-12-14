@@ -75,10 +75,16 @@ export {
   type WorkListRow,
 } from "./work-list";
 export {
+  browserTimeZone,
+  calendarDay,
+  dayAfter,
+  startOfDay,
+  weekdayAndHour,
+} from "./local-day";
+export {
   duration,
   nowIn,
   periodWords,
-  startOfDay,
   TimeLanes,
   TimeLanesKey,
   timeIn,

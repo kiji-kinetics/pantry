@@ -45,6 +45,7 @@ function openDay(shop: DemoShop): ShopDayView {
       sales: [...byChannel].map(([channel, [amount, tax]]) => ({
         channel,
         ratePercent: RATE,
+        export: false,
         amount: yen(amount),
         tax: yen(tax),
       })),
@@ -73,6 +74,8 @@ function openDay(shop: DemoShop): ShopDayView {
       ],
       refunds: [],
       exceptions: [],
+      disputes: [],
+      unplacedCaptures: [],
       cash: { openingFloat: yen(FLOAT), sales: yen(cash), refunds: yen(0) },
     },
   };

@@ -5,11 +5,16 @@ import {
   parseCommerceEntityPlaneCommand,
   parseEntityPlaneCommand,
   parseListEntryReadRequest,
+  SUPPLIER_DIRECTORY_LIST_REVISION,
+  SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID,
 } from "@kiji-kinetics/commerce-client";
 
 import { BuyerSessionAuthority } from "../src/buyer-session.ts";
 import { CommerceAuthority } from "../src/commerce-authority.ts";
+import { parseCommerceList } from "../src/entity-plane/parsers.ts";
+import { commandJson } from "../src/entity-plane/receipt-outbox-settlement.ts";
 import { EntityPlaneService } from "../src/entity-plane/service.ts";
+import { purchasingExtension } from "../src/plugins/purchasing/index.ts";
 import { CommerceHttpApi } from "../src/http.ts";
 import { createJapanShippingGateway } from "../src/plugins/japan-export/index.ts";
 import { writeCommerceEntityRelationText } from "../src/entity-plane/relation-text.ts";
@@ -142,41 +147,7 @@ it(
   purchasingHttpJourney,
 );
 async function purchasingHttpJourney(): Promise<void> {
-  const database = new NodeCommerceDatabase(":memory:");
-  initializeCommerceSchema(database, NOW);
-  const authority = new CommerceAuthority({
-    database,
-    signer: TEST_SIGNER,
-    paymentGateway: new DeterministicPaymentGateway(),
-    now: currentTime,
-    shippingGateway: createJapanShippingGateway("purchasing-shipping-key"),
-  });
-  authority.provisionMerchant({
-    schemaVersion: "commerce.provision-merchant.v2",
-    externalReference: ORGANISATION_ID,
-    merchantId: MERCHANT_ID,
-    createdAt: NOW,
-  });
-  const service = new EntityPlaneService({
-    database,
-    now: currentTime,
-    signer: TEST_SIGNER,
-  });
-  const api = new CommerceHttpApi({
-    authority,
-    buyerSessions: new BuyerSessionAuthority({
-      secret: "purchasing-buyer-session-secret-0001",
-      now: currentTime,
-    }),
-    serviceToken: SERVICE_TOKEN,
-    entityPlane: service,
-  });
-  const client = new CommerceEntityPlaneClient({
-    baseUrl: "https://commerce.test",
-    serviceToken: SERVICE_TOKEN,
-    fetch: api.fetch,
-  });
-
+  const { database, api, client } = openPurchasingShop();
   const request = { organisationId: ORGANISATION_ID, merchantId: MERCHANT_ID };
   try {
     const inactive = await client.reconcilePurchasing(request);
@@ -285,40 +256,7 @@ it(
   purchaseRequestJourney,
 );
 async function purchaseRequestJourney(): Promise<void> {
-  const database = new NodeCommerceDatabase(":memory:");
-  initializeCommerceSchema(database, NOW);
-  const authority = new CommerceAuthority({
-    database,
-    signer: TEST_SIGNER,
-    paymentGateway: new DeterministicPaymentGateway(),
-    now: currentTime,
-    shippingGateway: createJapanShippingGateway("purchasing-shipping-key"),
-  });
-  authority.provisionMerchant({
-    schemaVersion: "commerce.provision-merchant.v2",
-    externalReference: ORGANISATION_ID,
-    merchantId: MERCHANT_ID,
-    createdAt: NOW,
-  });
-  const service = new EntityPlaneService({
-    database,
-    now: currentTime,
-    signer: TEST_SIGNER,
-  });
-  const api = new CommerceHttpApi({
-    authority,
-    buyerSessions: new BuyerSessionAuthority({
-      secret: "purchasing-buyer-session-secret-0001",
-      now: currentTime,
-    }),
-    serviceToken: SERVICE_TOKEN,
-    entityPlane: service,
-  });
-  const client = new CommerceEntityPlaneClient({
-    baseUrl: "https://commerce.test",
-    serviceToken: SERVICE_TOKEN,
-    fetch: api.fetch,
-  });
+  const { database, authority, client } = openPurchasingShop();
   const request = { organisationId: ORGANISATION_ID, merchantId: MERCHANT_ID };
   try {
     expect(await client.publishPurchasingPreset(request)).toMatchObject({
@@ -439,6 +377,234 @@ async function purchaseRequestJourney(): Promise<void> {
   }
 }
 
+/** A shop with no purchasing yet, behind the authenticated client boundary. */
+function openPurchasingShop() {
+  const database = new NodeCommerceDatabase(":memory:");
+  initializeCommerceSchema(database, NOW);
+  const authority = new CommerceAuthority({
+    database,
+    signer: TEST_SIGNER,
+    paymentGateway: new DeterministicPaymentGateway(),
+    now: currentTime,
+    shippingGateway: createJapanShippingGateway("purchasing-shipping-key"),
+  });
+  authority.provisionMerchant({
+    schemaVersion: "commerce.provision-merchant.v2",
+    externalReference: ORGANISATION_ID,
+    merchantId: MERCHANT_ID,
+    createdAt: NOW,
+  });
+  const service = new EntityPlaneService({
+    database,
+    now: currentTime,
+    signer: TEST_SIGNER,
+  });
+  const api = new CommerceHttpApi({
+    authority,
+    buyerSessions: new BuyerSessionAuthority({
+      secret: "purchasing-buyer-session-secret-0001",
+      now: currentTime,
+    }),
+    serviceToken: SERVICE_TOKEN,
+    entityPlane: service,
+  });
+  const client = new CommerceEntityPlaneClient({
+    baseUrl: "https://commerce.test",
+    serviceToken: SERVICE_TOKEN,
+    fetch: api.fetch,
+  });
+  return { database, authority, api, client };
+}
+
+// Plan 110 phase 3: a shop that published the first Supplier Directory gets
+// the invoice registration number when the preset is published again. Its
+// supplier keeps its terms, and a patch moves it to the new revision.
+it(
+  "upgrades the first Supplier Directory of a shop and keeps its suppliers",
+  supplierDirectoryUpgradeJourney,
+);
+async function supplierDirectoryUpgradeJourney(): Promise<void> {
+  const { database, client } = openPurchasingShop();
+  const request = { organisationId: ORGANISATION_ID, merchantId: MERCHANT_ID };
+  try {
+    insertFirstSupplierDirectory(database);
+    expect(await client.publishPurchasingPreset(request)).toMatchObject({
+      ok: true,
+    });
+    insertSupplierFixture(database, 1);
+    const metadata = await client.publishedResourceMetadata({
+      kind: "enumerate",
+      ...request,
+    });
+    if (!metadata.ok || metadata.value.kind !== "enumerated")
+      throw new Error("Purchasing metadata missing");
+    const directory = metadata.value.lists.find(
+      (list) => list.listId === "supplier_directory",
+    );
+    expect(directory?.publishedRevision).toBe(SUPPLIER_DIRECTORY_LIST_REVISION);
+    expect(
+      directory?.entryAttributeDefinitions.map(
+        (attribute) => attribute.attributeId,
+      ),
+    ).toContain(SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID);
+
+    const entryRead = parseListEntryReadRequest({
+      merchantId: MERCHANT_ID,
+      listId: "supplier_directory",
+      entryId: "supplier_directory_packaging",
+    });
+    const before = await client.readListEntry(entryRead);
+    if (!before.ok || before.value.kind !== "found")
+      throw new Error("The supplier cannot be read");
+    expect(before.value.entry.listRevision).toBe(1);
+    const entry = before.value.entry;
+    const target = {
+      entry: {
+        entryId: entry.entryId,
+        listId: "supplier_directory",
+        revision: entry.revision,
+      },
+      expectedRevision: entry.revision,
+    };
+    const patched = await client.command(
+      parseEntityPlaneCommand({
+        ...request,
+        commandId: "supplier_invoice_registration",
+        expectedMerchantRevision: merchantRevision(database),
+        authority: {
+          kind: "commerce_list_entry_command",
+          context: {
+            ...request,
+            principalId: "admin",
+            sensitivityCeiling: "restricted",
+            expiresAt: "2099-01-01T00:00:00Z",
+            causation: {
+              kind: "command",
+              commandId: "supplier_invoice_registration",
+            },
+          },
+          scope: { kind: "commerce_list_entry", entry: target.entry },
+          target,
+        },
+        command: parseCommerceEntityPlaneCommand({
+          kind: "patch_commerce_list_entry",
+          command: {
+            target,
+            expectedListRevision: before.value.listRevision,
+            attributeValues: [
+              ...entry.attributeValues,
+              {
+                attributeId: SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID,
+                scope: {
+                  kind: "custom",
+                  entityTypeId: "trade_partner",
+                  typeRevision: 1,
+                },
+                definitionRevision: 1,
+                sensitivity: "internal",
+                value: { kind: "short_text", value: "T1234567890123" },
+              },
+            ],
+          },
+        }),
+      }),
+    );
+    expect(patched).toMatchObject({ ok: true, value: { status: "accepted" } });
+    const after = await client.readListEntry(entryRead);
+    if (!after.ok || after.value.kind !== "found")
+      throw new Error("The supplier cannot be read");
+    expect(after.value.entry.listRevision).toBe(
+      SUPPLIER_DIRECTORY_LIST_REVISION,
+    );
+    const values = Object.fromEntries(
+      after.value.entry.attributeValues.map((attribute) => [
+        attribute.attributeId,
+        attribute.value,
+      ]),
+    );
+    expect(values).toMatchObject({
+      lead_time_days: { kind: "integer" },
+      [SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID]: {
+        kind: "short_text",
+        value: "T1234567890123",
+      },
+    });
+
+    // A third publication finds the preset current and writes nothing.
+    const revision = merchantRevision(database);
+    expect(await client.publishPurchasingPreset(request)).toMatchObject({
+      ok: true,
+      value: { merchantRevision: revision },
+    });
+    expect(merchantRevision(database)).toBe(revision);
+    const directoryOut = new URL("../output/plan-110/", import.meta.url);
+    mkdirSync(directoryOut, { recursive: true });
+    writeFileSync(
+      new URL("supplier-directory-upgrade.json", directoryOut),
+      `${JSON.stringify(
+        {
+          status: "passed",
+          publishedRevision: directory?.publishedRevision,
+          entryRevisionBefore: before.value.entry.listRevision,
+          entryRevisionAfter: after.value.entry.listRevision,
+          invoiceRegistrationNumber:
+            values[SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID],
+          republishWroteNothing: true,
+        },
+        (_key, value: unknown) =>
+          typeof value === "bigint" ? Number(value) : value,
+        2,
+      )}\n`,
+    );
+  } finally {
+    database.close();
+  }
+}
+
+/**
+ * The Supplier Directory as the first purchasing preset stored it: revision 1,
+ * without the invoice registration number.
+ */
+function insertFirstSupplierDirectory(database: NodeCommerceDatabase): void {
+  const current = purchasingExtension.preset.lists.find(
+    (list) => list.listId === "supplier_directory",
+  );
+  if (current === undefined) throw new Error("No Supplier Directory");
+  const first = parseCommerceList({
+    ...JSON.parse(commandJson(current)),
+    publishedRevision: 1,
+    entryAttributeDefinitions: JSON.parse(
+      commandJson(current.entryAttributeDefinitions),
+    ).filter(
+      (attribute: { attributeId: string }) =>
+        attribute.attributeId !== SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID,
+    ),
+  });
+  database
+    .prepare(
+      `INSERT INTO commerce_list (
+       merchant_id, list_id, entity_type_id, revision, lifecycle_state,
+       name, definition_json, created_at, updated_at
+     ) VALUES (?, 'supplier_directory', 'trade_partner', 1, 'published', ?, ?, ?, ?)`,
+    )
+    .run(MERCHANT_ID, first.name, commandJson(first), NOW, NOW);
+  database
+    .prepare(
+      `INSERT INTO commerce_list_head (
+       merchant_id, list_id, current_revision, published_revision, lifecycle_state, updated_at
+     ) VALUES (?, 'supplier_directory', 1, 1, 'published', ?)`,
+    )
+    .run(MERCHANT_ID, NOW);
+  for (const attribute of first.entryAttributeDefinitions)
+    database
+      .prepare(
+        `INSERT INTO commerce_list_entry_attribute_definition (
+         merchant_id, list_id, list_revision, attribute_id, definition_json
+       ) VALUES (?, 'supplier_directory', 1, ?, ?)`,
+      )
+      .run(MERCHANT_ID, attribute.attributeId, commandJson(attribute));
+}
+
 function merchantRevision(database: NodeCommerceDatabase): number {
   const row = database
     .prepare("SELECT revision FROM merchant WHERE merchant_id = ?")
@@ -477,7 +643,10 @@ function currentTime(): string {
   return NOW;
 }
 
-function insertSupplierFixture(database: NodeCommerceDatabase): void {
+function insertSupplierFixture(
+  database: NodeCommerceDatabase,
+  listRevision: number = SUPPLIER_DIRECTORY_LIST_REVISION,
+): void {
   database
     .prepare(
       `INSERT INTO custom_entity (
@@ -502,10 +671,10 @@ function insertSupplierFixture(database: NodeCommerceDatabase): void {
        merchant_id, entry_id, list_id, list_revision, entity_origin,
        entity_type_id, entity_id, revision, lifecycle_state,
        created_at, updated_at, updated_at_ms, membership_kind
-       ) VALUES (?, 'supplier_directory_packaging', 'supplier_directory', 1,
+       ) VALUES (?, 'supplier_directory_packaging', 'supplier_directory', ?,
                'custom', 'trade_partner', 'supplier_packaging', 1, 'active', ?, ?, ?, 'unique_entity')`,
     )
-    .run(MERCHANT_ID, NOW, NOW, Date.parse(NOW));
+    .run(MERCHANT_ID, listRevision, NOW, NOW, Date.parse(NOW));
   database
     .prepare(
       `INSERT INTO commerce_list_entry_attribute_value (

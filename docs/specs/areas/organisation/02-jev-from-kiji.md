@@ -148,7 +148,8 @@ The byte and token limits of Related Cases alone stop it at 50 calls.
 ### Paid use
 
 - `jev_paid_use` keeps the paid-use switch and a monthly spending limit in cents. The
-  plan catalog (`foundation/tenancy/plans.ts`) gives the default limit of the `beta` plan,
+  plan catalog (`foundation/tenancy/plans.ts`; `plus`, the plan that keeps each chat, has the
+  same limits, Plan 112) gives the default limit of the `beta` plan,
   500 ($5.00), and its highest limit, 1,000 ($10.00). A higher limit fails with
   `jev_paid_use_invalid`.
 - Paid use is open when the Worker has the two Stripe billing secrets and the price id
@@ -187,9 +188,13 @@ Settings › Billing (`areas/organisation/ui/features/billing/route.tsx`) reads 
 view (`GET …/billing`). Only the owner and an admin read it; another member reads "Only
 the owner or an admin can see billing."
 
-- Rows: the plan, the payment state, the free use of the month against its limit, the
-  date the free use starts again, paid use, the charge of the month and the spending
-  limit. On the Organisation's own key, one row says that TypeSafe bills that key.
+- Rows: the plan, the chat history of the plan, the payment state, the free use of the
+  month against its limit, the date the free use starts again, paid use, the charge of
+  the month and the spending limit. On the Organisation's own key, one row says that
+  TypeSafe bills that key.
+- The chat history is the expiry rule of the plan (Plan 112, FND-03), as `plan.chatHistory`
+  of the view: "A chat with no message for 60 days is deleted. A pinned chat stays.", or
+  "Each chat stays." when the plan has no rule.
 - The payment state is `none`, `active`, `past_due` or `canceled`. `past_due` and
   `canceled` stop paid use, and free use continues.
 - The owner gets one button. "Set up payment" opens Stripe Checkout in subscription mode

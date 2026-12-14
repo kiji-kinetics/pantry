@@ -1,17 +1,26 @@
-import { isNormalizedText, isPositiveInteger, isRecord } from "@kiji-kinetics/std";
+import {
+  isNormalizedText,
+  isPositiveInteger,
+  isRecord,
+} from "@kiji-kinetics/std";
 import {
   commerceCommandInput,
   type CommerceClientResult,
   type CommerceMutationResultV1,
 } from "@kiji-kinetics/commerce-client";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { controlError, controlJson, readJsonRecord } from "@kiji-kinetics/control/worker/http";
+import {
+  controlError,
+  controlJson,
+  readJsonRecord,
+} from "@kiji-kinetics/control/worker/http";
 import {
   finishInventoryOperation,
   resolveInventoryAccess,
   resolveInventoryMutation,
   type InventoryControlMutation,
 } from "@kiji-kinetics/area-kitchen-contract/server/inventory-control";
+import { costsPagesChanged } from "@kiji-kinetics/area-kitchen-contract/server/costs-pages";
 
 export type ProductCatalogAction = "edit" | "status" | "delete";
 
@@ -66,6 +75,13 @@ export async function handleProductCatalogAction(
   if (!mutation.ok) return mutation.response;
   const outcomes = await runProductAction(mutation.value, action, body.value);
   if (outcomes === null) return controlError("product_action_invalid", 422);
+  // The open Costs pages show the products and their prices: one frame for
+  // the request, also when a later command of it was refused.
+  if (outcomes.some(settled))
+    await costsPagesChanged.use()(
+      env,
+      mutation.value.authorized.executionScope,
+    );
   for (const outcome of outcomes) {
     if (!outcome.ok) return controlError("commerce_unavailable", 503);
     if (outcome.value.outcome === "rejected")
@@ -89,9 +105,7 @@ async function runProductAction(
   context: InventoryControlMutation,
   action: ProductCatalogAction,
   body: Readonly<Record<string, unknown>>,
-): Promise<
-  readonly CommerceClientResult<CommerceMutationResultV1>[] | null
-> {
+): Promise<readonly CommerceClientResult<CommerceMutationResultV1>[] | null> {
   const { client, binding, boundary } = context;
   const merchantId = binding.merchantId;
   const key = boundary.idempotencyKey;

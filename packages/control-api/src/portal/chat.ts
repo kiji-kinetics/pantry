@@ -269,7 +269,8 @@ export type ChatPageData = {
     | { readonly kind: "unavailable"; readonly message: string };
   readonly configurationVersion: number;
   readonly unreadCount: number;
-  readonly conversations: readonly (ChatListEntry & ActiveConversationMetadata)[];
+  readonly conversations: readonly (ChatListEntry &
+    ActiveConversationMetadata)[];
   readonly archivedConversations: readonly (ChatListEntry &
     ArchivedConversationMetadata)[];
   /** The old chats that the expiry deletes, soonest first (Plan 112). */
@@ -277,6 +278,12 @@ export type ChatPageData = {
     ActiveConversationMetadata)[];
   /** The expiry rule of the Organisation's plan; null keeps each chat. */
   readonly chatHistory: ChatHistoryRule | null;
+  /**
+   * The delete date of the open chat when it is old, for its notice and
+   * Keep (Plan 112). It does not depend on a list, so a search or an
+   * operator's page shows it too.
+   */
+  readonly conversationDeleteAt: number | null;
   readonly conversation: Chat | null;
   readonly emailReview: EmailReviewQueue;
   readonly slackDrafts: readonly SlackDraftView[];

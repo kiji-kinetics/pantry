@@ -1,12 +1,14 @@
-import type {
-  AddLedgerAccount,
-  LedgerDraft,
-  LedgerEntry,
-  LedgerLine,
-  LedgerLineInput,
+import {
+  ledgerLastDay,
+  type AddLedgerAccount,
+  type LedgerDraft,
+  type LedgerEntry,
+  type LedgerLine,
+  type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { typedCellText } from "@kiji-kinetics/ui/index";
+import { BOOKS_T_NUMBER_PATTERN } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 /*
  * The lines of an entry as a person types them in the Books workbook (Plan
@@ -104,10 +106,17 @@ function draftLineOf(
  * digits and commas of a Japanese input method count (１，２００).
  */
 function amountOf(text: string): number | null {
+  const value = wholeYen(text);
+  return value !== null && value > 0 ? value : null;
+}
+
+/**
+ * The whole yen of a typed figure, 0 too, or null when it is not one, such
+ * as the count of the safe. Full-width digits, commas and a yen sign count.
+ */
+export function wholeYen(text: string): number | null {
   const digits = typedCellText(text).replace(/[,\s¥円]/gu, "");
-  if (!/^[0-9]{1,13}$/u.test(digits)) return null;
-  const value = Number(digits);
-  return value > 0 ? value : null;
+  return /^[0-9]{1,13}$/u.test(digits) ? Number(digits) : null;
 }
 
 export function accountName(
@@ -197,6 +206,11 @@ export type EntryDraft = Readonly<{
   memo: string;
   /** Why the entry changes: asked for a correction only. */
   reason: string;
+  /**
+   * The T-number of the seller as typed, from the paper of a purchase; empty
+   * for none. A person corrects a misread one or clears it.
+   */
+  registrationNumber: string;
   lines: readonly DraftLine[];
 }>;
 
@@ -207,6 +221,7 @@ export function newEntryDraft(bookDate: string): EntryDraft {
     bookDate,
     memo: "",
     reason: "",
+    registrationNumber: "",
     lines: [blankLine(), blankLine()],
   };
 }
@@ -218,6 +233,7 @@ export function correctionDraft(entry: LedgerEntry): EntryDraft {
     bookDate: entry.bookDate,
     memo: entry.memo,
     reason: "",
+    registrationNumber: entry.registrationNumber ?? "",
     lines: entry.lines.map((line: LedgerLine) =>
       draftLineOf(crypto.randomUUID(), line),
     ),
@@ -235,32 +251,56 @@ export function waitingDraft(draft: LedgerDraft): EntryDraft {
     bookDate: draft.bookDate,
     memo: draft.memo === "" ? draft.counterparty : draft.memo,
     reason: "",
+    registrationNumber: draft.registrationNumber ?? "",
     lines: draft.lines.map((line, index) =>
       draftLineOf(`${draft.draftId}:${index}`, line),
     ),
   };
 }
 
-/** A draft that the post or the save can send, or null when it is not one. */
+const T_NUMBER = new RegExp(BOOKS_T_NUMBER_PATTERN, "u");
+
+/**
+ * The T-number of a draft: null for an empty field, undefined while it is not
+ * `T` and 13 digits. Full-width forms, spaces and hyphens do not count.
+ */
+export function typedRegistrationNumber(
+  draft: Pick<EntryDraft, "registrationNumber">,
+): string | null | undefined {
+  const number = typedCellText(draft.registrationNumber)
+    .replace(/[\s-]/gu, "")
+    .toUpperCase();
+  if (number === "") return null;
+  return T_NUMBER.test(number) ? number : undefined;
+}
+
+/**
+ * A draft that the post or the save can send, or null when it is not one.
+ * Its T-number is null when the field is empty.
+ */
 export function readyEntry(draft: EntryDraft): Readonly<{
   bookDate: string;
   memo: string;
+  registrationNumber: string | null;
   lines: LedgerLineInput[];
 }> | null {
   const lines = postableLines(draft.lines);
   const memo = draft.memo.trim();
-  if (lines === null || memo === "") return null;
+  const registrationNumber = typedRegistrationNumber(draft);
+  if (lines === null || memo === "" || registrationNumber === undefined)
+    return null;
   if (draft.entryId !== null && draft.reason.trim() === "") return null;
-  return { bookDate: draft.bookDate, memo, lines };
+  return { bookDate: draft.bookDate, memo, registrationNumber, lines };
 }
 
-/** The date in a month that a new entry takes: today in the month of today. */
-export function defaultBookDate(month: string, today: Date): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  const todayDate = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
-  const todayMonth = todayDate.slice(0, 7);
-  if (month === todayMonth) return todayDate;
+/**
+ * The date in a month that a new entry takes: today (`YYYY-MM-DD` on the
+ * clock of the books) in the month of today, else the month's first or last
+ * day.
+ */
+export function defaultBookDate(month: string, today: string): string {
+  const todayMonth = today.slice(0, 7);
+  if (month === todayMonth) return today;
   if (month > todayMonth) return `${month}-01`;
-  const [year = 0, number = 1] = month.split("-").map(Number);
-  return `${month}-${pad(new Date(year, number, 0).getDate())}`;
+  return ledgerLastDay(month);
 }

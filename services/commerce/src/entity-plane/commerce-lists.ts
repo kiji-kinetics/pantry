@@ -401,13 +401,16 @@ export class CommerceLists {
         nextMerchantRevision(previousRevision),
       ),
       () => {
+        // The patch replaces each value and checks it against the list's
+        // current revision, so the entry moves to that revision.
         const result = this.#database
           .prepare(
-            `UPDATE commerce_list_entry SET revision = ?, updated_at = ?, updated_at_ms = ?
+            `UPDATE commerce_list_entry SET revision = ?, list_revision = ?, updated_at = ?, updated_at_ms = ?
            WHERE merchant_id = ? AND entry_id = ? AND revision = ? AND lifecycle_state = 'active'`,
           )
           .run(
             revision,
+            list.revision,
             updatedAt,
             updatedAtMs,
             request.merchantId,

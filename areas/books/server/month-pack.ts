@@ -1,7 +1,8 @@
 // The month pack (Plan 110 phase 4): one ZIP file for one month of the books,
 // for a shop that still has an accountant and for the archive download. The
 // engine gives the journal, the trial balance and the list of documents;
-// Books adds the waste list of Kitchen and streams the bytes of each
+// Books adds the waste list of Kitchen and the stock list that the stock of
+// the month keeps (`stock-value.csv`), and streams the bytes of each
 // document from the engine, one file at a time, so the memory holds one file
 // and not the month. Each document's bytes are checked against its size and
 // its SHA-256 before they go into the ZIP file: a pack never holds a file
@@ -25,6 +26,8 @@ import {
   type BooksResult,
   type BooksScope,
 } from "./ledger-scope";
+import { keptStockList } from "./month-stock";
+import { PACK_LABELS } from "./pack-labels";
 import { booksWasteList, type BooksWasteRow } from "./waste-list";
 
 /** The ZIP file of a month, as the route sends it. */
@@ -39,8 +42,6 @@ const WASTE_LABELS: Readonly<
     Readonly<{
       header: readonly string[];
       reason: Readonly<Record<BooksWasteRow["reason"], string>>;
-      unit: Readonly<Record<string, string>>;
-      basis: Readonly<Record<NonNullable<BooksWasteRow["costBasis"]>, string>>;
     }>
   >
 > = {
@@ -56,18 +57,6 @@ const WASTE_LABELS: Readonly<
       "備考",
     ],
     reason: { waste: "廃棄", damage: "破損" },
-    unit: {
-      gram: "g",
-      kilogram: "kg",
-      milliliter: "ml",
-      liter: "L",
-      each: "個",
-    },
-    basis: {
-      lot: "仕入ロットの請求額",
-      standing: "標準の仕入単価",
-      recipe: "レシピ原価",
-    },
   },
   en: {
     header: [
@@ -81,18 +70,6 @@ const WASTE_LABELS: Readonly<
       "Note",
     ],
     reason: { waste: "Waste", damage: "Damage" },
-    unit: {
-      gram: "g",
-      kilogram: "kg",
-      milliliter: "ml",
-      liter: "L",
-      each: "each",
-    },
-    basis: {
-      lot: "Lot invoice",
-      standing: "Standing price",
-      recipe: "Recipe cost",
-    },
   },
 };
 
@@ -102,16 +79,17 @@ function wasteCsv(
   rows: readonly BooksWasteRow[],
 ): string {
   const labels = WASTE_LABELS[pack.language];
+  const { unit, basis } = PACK_LABELS[pack.language];
   return csvText(
     labels.header,
     rows.map((row) => [
       ledgerLocalDateTime(row.occurredAt, pack.timeZone).replace("T", " "),
       row.itemName,
       row.quantity,
-      labels.unit[row.unit] ?? row.unit,
+      unit[row.unit] ?? row.unit,
       labels.reason[row.reason],
       row.costMinor,
-      row.costBasis === null ? "" : labels.basis[row.costBasis],
+      row.costBasis === null ? "" : basis[row.costBasis],
       row.note,
     ]),
   );
@@ -143,6 +121,8 @@ export async function readBooksMonthPack(
       ok: false,
       error: { code: "books_waste_unavailable", status: 503 },
     };
+  const stock = await stockListOf(ledger, booksId, pack.value);
+  if (!stock.ok) return stock;
   const built = ledgerLocalDateTime(
     new Date(input.now).toISOString(),
     pack.value.timeZone,
@@ -152,7 +132,11 @@ export async function readBooksMonthPack(
     value: {
       fileName: `books-${input.month}.zip`,
       body: zipStream(
-        packFiles(ledger, booksId, pack.value, waste.value, built),
+        packFiles(ledger, booksId, pack.value, {
+          waste: waste.value,
+          stock: stock.value,
+          built,
+        }),
       ),
     },
   };
@@ -183,9 +167,12 @@ export async function readBooksMonthPackSummary(
 > {
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
-  const pack = await bound.value.ledger.monthPack(bound.value.booksId, month);
+  const { ledger, booksId } = bound.value;
+  const pack = await ledger.monthPack(booksId, month);
   if (!pack.ok) return { ok: false, error: failure(pack) };
   const value = pack.value;
+  const stock = await stockListOf(ledger, booksId, value);
+  if (!stock.ok) return stock;
   return {
     ok: true,
     value: {
@@ -200,9 +187,30 @@ export async function readBooksMonthPackSummary(
       files: [
         ...value.files.map((file) => file.path),
         "waste.csv",
+        ...(stock.value === null ? [] : ["stock-value.csv"]),
         "documents/",
       ],
     },
+  };
+}
+
+/**
+ * The kept stock list of the month (`stock-value.csv`), or null when the
+ * month has no stock entry. Its entries name it, so the pack's documents
+ * hold it with its size and SHA-256.
+ */
+async function stockListOf(
+  ledger: LedgerClient,
+  booksId: string,
+  pack: LedgerMonthPack,
+): Promise<BooksResult<LedgerMonthPack["documents"][number] | null>> {
+  const kept = await keptStockList(ledger, booksId, pack.month);
+  if (!kept.ok) return kept;
+  const documentId = kept.value?.documentId;
+  return {
+    ok: true,
+    value:
+      pack.documents.find((each) => each.documentId === documentId) ?? null,
   };
 }
 
@@ -210,10 +218,14 @@ async function* packFiles(
   ledger: LedgerClient,
   booksId: string,
   pack: LedgerMonthPack,
-  waste: readonly BooksWasteRow[],
-  built: string,
+  added: Readonly<{
+    waste: readonly BooksWasteRow[];
+    stock: LedgerMonthPack["documents"][number] | null;
+    built: string;
+  }>,
 ): AsyncGenerator<ZipFile> {
   const encoder = new TextEncoder();
+  const { built } = added;
   for (const file of pack.files)
     yield {
       path: file.path,
@@ -222,16 +234,34 @@ async function* packFiles(
     };
   yield {
     path: "waste.csv",
-    bytes: encoder.encode(wasteCsv(pack, waste)),
+    bytes: encoder.encode(wasteCsv(pack, added.waste)),
     modified: built,
   };
-  for (const document of pack.documents) {
-    const file = await ledger.readDocumentFile(booksId, document.documentId);
-    if (!file.ok) throw new Error("books_document_unreadable");
-    const bytes = new Uint8Array(await file.value.arrayBuffer());
-    const digest = await sha256Hex(bytes);
-    if (bytes.length !== document.byteSize || digest !== document.sha256)
-      throw new Error("books_document_changed");
-    yield { path: document.path, bytes, modified: document.receivedLocal };
-  }
+  if (added.stock !== null)
+    yield {
+      path: "stock-value.csv",
+      bytes: await documentBytes(ledger, booksId, added.stock),
+      modified: added.stock.receivedLocal,
+    };
+  for (const document of pack.documents)
+    yield {
+      path: document.path,
+      bytes: await documentBytes(ledger, booksId, document),
+      modified: document.receivedLocal,
+    };
+}
+
+/** The bytes of a document, checked against its size and its SHA-256. */
+async function documentBytes(
+  ledger: LedgerClient,
+  booksId: string,
+  document: LedgerMonthPack["documents"][number],
+): Promise<Uint8Array> {
+  const file = await ledger.readDocumentFile(booksId, document.documentId);
+  if (!file.ok) throw new Error("books_document_unreadable");
+  const bytes = new Uint8Array(await file.value.arrayBuffer());
+  const digest = await sha256Hex(bytes);
+  if (bytes.length !== document.byteSize || digest !== document.sha256)
+    throw new Error("books_document_changed");
+  return bytes;
 }

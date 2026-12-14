@@ -4,7 +4,7 @@ import { Button } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import type { DocumentParticipant } from "./document-client";
 import { participantColor } from "./participant-colors";
-import type { SheetSelection } from "./sheet-presence";
+import { selfUserId, type SheetSelection } from "./sheet-presence";
 
 /*
  * Follow a person on a sheet page (Plan 111, phase 4). A person chooses
@@ -29,6 +29,14 @@ const MESSAGES = defineMessages({
 
 /** How long a page waits for the cell of a place to show. */
 const REVEAL_WAIT_MS = 5_000;
+
+/**
+ * How soon after a follow left a sheet the person may come to it. A person
+ * who comes that soon follows this page too: the move came back in the time
+ * of a round trip of the room, not of a hand. Two pages that follow each
+ * other would swap their sheets for ever, so the follow stops.
+ */
+const MUTUAL_FOLLOW_MS = 1_000;
 
 /**
  * Whom a page follows: one for each page. A class page holds one as a
@@ -114,13 +122,24 @@ export function SheetFollowFrame<Selection extends SheetSelection>(
     follower.subscribe,
     () => follower.sessionId,
   );
+  // Another tab of this person is this person: the page never follows it.
+  const self = selfUserId(props.participants);
   const person =
     props.participants.find(
       (participant) =>
-        participant.sessionId === sessionId && !participant.isSelf,
+        participant.sessionId === sessionId && participant.userId !== self,
     ) ?? null;
   const go = React.useRef(props.go);
   go.current = props.go;
+  // The sheet of this page, as the room shows it to the other people.
+  const ownSheet = React.useRef<string | null>(null);
+  ownSheet.current =
+    props.participants.find((participant) => participant.isSelf)?.selection
+      ?.sheet ?? null;
+  // The sheet that the follow left last, and when.
+  const left = React.useRef<Readonly<{ sheet: string; at: number }> | null>(
+    null,
+  );
 
   // The person left the room: the follow ends.
   const present = person !== null;
@@ -134,11 +153,26 @@ export function SheetFollowFrame<Selection extends SheetSelection>(
   React.useEffect(() => {
     const selection = JSON.parse(placeText) as Selection | null;
     if (selection === null) return undefined;
+    const before = left.current;
+    if (
+      before !== null &&
+      before.sheet === selection.sheet &&
+      Date.now() - before.at < MUTUAL_FOLLOW_MS
+    ) {
+      left.current = null;
+      follower.stop();
+      return undefined;
+    }
+    const from = ownSheet.current;
+    left.current =
+      from !== null && from !== selection.sheet
+        ? { sheet: from, at: Date.now() }
+        : null;
     go.current(selection);
     return selection.cellKey === null
       ? undefined
       : revealSheetCell(surface, selection.cellKey);
-  }, [placeText, surface]);
+  }, [follower, placeText, surface]);
 
   // A scroll, a click or a key of the follower ends the follow.
   React.useEffect(() => {

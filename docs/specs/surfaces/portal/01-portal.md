@@ -273,8 +273,25 @@ the Platform; the bank payouts read keeps a payout in the commerce engine only w
 provider changed it.
 
 `GET …/commerce/sales-timeline?from=&to=` gives what the shop sold for each half hour of
-a window of 32 days at most: the orders, the online orders and the sum of their totals.
-It holds no order and no buyer, an operator may read it, and a viewer may not (COM-04).
+a window of 32 days at most: the orders, the online, marketplace and agent orders, and the
+sum of their totals, with `timeZone`, the zone of the shop hours (null when the shop has
+no hours). The counter orders are the rest (`ordersByChannel`), by the one channel rule of
+the day close (Plan 110 phase 2). It holds no order and no buyer, an operator may read it,
+and a viewer may not (COM-04).
+
+Sales today and Busy hours count the shop's day: it starts at midnight in the shop's zone,
+as the day close and the books count it, and the times, weekdays and hours of both cards
+are on that clock. The first read of today takes the browser's day; when its answer names
+another zone, the day moves to that zone and the read runs again, and the read of the 4
+weeks before waits until the day is known. So a shop in another zone than the browser
+costs one more read of today. Sales today names the orders of each channel when an order
+is not at the counter, and the marketplace and agent orders only when there are some. The
+Organisations page reads the same day for the line of each shop. The product mix and the
+Money card read when that day is known: the mix counts the orders from the shop's midnight,
+and the Money card names the payout days on the shop's calendar. Outside the Today page
+they keep the browser's day. The Orders page names the channel of each order, a marketplace
+or an agent order apart from the counter, and its key shows the marketplace and the agent
+only when an order of the period came from one.
 
 The chat agent reads the same records: `bake_read`, `commerce_merchant_report`
 (`open_orders`, `low_stock_exposure`, `payment_failures`), `costs_read`, `sales_read` and

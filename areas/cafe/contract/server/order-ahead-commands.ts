@@ -5,7 +5,10 @@ import type {
 } from "@kiji-kinetics/commerce-client";
 
 import { CAFE_MENU_ID, CAFE_STOREFRONT_ID } from "./menu-publication";
-import { localDate, nextLocalMidnight } from "./shop-clock";
+import {
+  localDate,
+  nextLocalMidnight,
+} from "@kiji-kinetics/contract-schema/time-zone";
 
 /**
  * Order ahead (Plan 104): the rule of the café for a pickup time that the

@@ -1,4 +1,4 @@
-import { isRecord } from "@kiji-kinetics/std";
+import { isBoundedText, isRecord } from "@kiji-kinetics/std";
 
 /**
  * The room of the Books page (Plan 111): the people who have the books open,
@@ -31,18 +31,14 @@ export const BOOKS_NEW_ENTRY = "new";
 
 const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/u;
 
-function isShortText(value: unknown, limit: number): value is string {
-  return typeof value === "string" && value.length > 0 && value.length <= limit;
-}
-
 function isBooksSelection(value: unknown): value is BooksSelection | null {
   return (
     value === null ||
     (isRecord(value) &&
       Object.keys(value).length === 3 &&
-      isShortText(value.sheet, 64) &&
-      (value.cellKey === null || isShortText(value.cellKey, 256)) &&
-      (value.editing === null || isShortText(value.editing, 128)))
+      isBoundedText(value.sheet, 64) &&
+      (value.cellKey === null || isBoundedText(value.cellKey, 256)) &&
+      (value.editing === null || isBoundedText(value.editing, 128)))
   );
 }
 

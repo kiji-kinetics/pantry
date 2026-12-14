@@ -243,7 +243,7 @@ export async function handleServiceRoute(
     case "read_stock_snapshot":
       return readStockSnapshotRoute(ctx, route);
     case "read_pickup_queue":
-      return readPickupQueueRoute(ctx, route);
+      return readPickupQueueRoute(ctx, url, route);
     case "read_sold_out_marks":
       return readSoldOutMarksRoute(ctx, route);
     case "read_sell_out_report":

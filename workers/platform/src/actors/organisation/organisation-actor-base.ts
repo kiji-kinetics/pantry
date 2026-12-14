@@ -38,6 +38,7 @@ import {
   listEvals,
   prepareEvalCommand,
   readEval,
+  readEvalCitedCaseIds,
   readEvalCommandReceipt,
   serializeEval,
   settleEvalRunResult,
@@ -312,7 +313,7 @@ export abstract class OrganisationActorBase extends PlacedActor<OrganisationId> 
     );
   }
 
-  protected async admittedReadMemoryCitedCases(
+  protected async admittedReadBrainCitedCases(
     caseIds: readonly string[],
     scope: OrganisationExecutionScope,
   ) {
@@ -327,11 +328,22 @@ export abstract class OrganisationActorBase extends PlacedActor<OrganisationId> 
       !caseIds.every(identifier)
     )
       return { ok: false as const, error: { code: "memory_invalid" as const } };
-    return readMemoryCitedCaseIds(
+    const memories = readMemoryCitedCaseIds(
       this.ctx.storage.sql,
       scope.organisationId,
       caseIds,
     );
+    if (!memories.ok) return memories;
+    const evals = readEvalCitedCaseIds(
+      this.ctx.storage.sql,
+      scope.organisationId,
+      caseIds,
+    );
+    if (!evals.ok) return evals;
+    return {
+      ok: true as const,
+      value: [...new Set([...memories.value, ...evals.value])],
+    };
   }
 
   protected async admittedReadAcceptedMemoryRevisions(

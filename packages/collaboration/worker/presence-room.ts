@@ -16,7 +16,6 @@ import type { CollaborationRoomRoute } from "./collaboration-room-dispatch";
 import { OrganisationRooms } from "./organisation-rooms";
 import {
   collaborationSocketFeatures,
-  openRoomSockets,
   RoomSockets,
   type CollaborationRoomKind,
   type CollaborationParticipantAccess,
@@ -58,6 +57,7 @@ class PresenceRoom<
       route: CollaborationSocketRoute;
       closeReason: string;
       onEmpty: () => void;
+      role: ControlRole;
       participantAccess?: ParticipantAccess;
     }>,
   ) {
@@ -71,6 +71,7 @@ class PresenceRoom<
       closeReason: input.closeReason,
       onEmpty: input.onEmpty,
       frameLimit: input.frameLimit,
+      role: input.role,
       failureCodes: {
         invalidMessage: "invalid_message",
         accessRevoked: "access_revoked",
@@ -112,29 +113,14 @@ class PresenceRoom<
   }
 
   /**
-   * Sends `event` to each socket of the room whose access holds, checked as
-   * for presence: at most `PRESENCE_ACCESS_REUSE_MS` late.
+   * Sends `events` to each socket of the room whose access holds, checked as
+   * for presence: at most `PRESENCE_ACCESS_REUSE_MS` late. One job checks
+   * the sockets one time for all the events.
    */
-  send(event: Event): Promise<void> {
-    this.#sockets.holdWork();
-    return this.#sockets
-      .enqueue(this.#send.bind(this, event))
-      .finally(this.#sockets.releaseWork.bind(this.#sockets));
-  }
-
-  async #send(event: Event): Promise<void> {
-    if (this.#sockets.dropped) return;
-    const admission = await this.#sockets.presenceScope();
-    if (!admission.ok) {
-      await this.#sockets.closeAll();
-      return;
-    }
-    const frame = this.#protocol.encodeServerMessage(event);
-    for (const peer of await this.#sockets.peers()) {
-      const access = await this.#sockets.presenceAccess(peer, admission.value);
-      if (!access.ok) this.#sockets.refuse(peer.socket, access.error.code);
-      else this.#sockets.send(peer.socket, frame);
-    }
+  send(events: readonly Event[]): Promise<void> {
+    return this.#sockets.signal(
+      events.map((event) => this.#protocol.encodeServerMessage(event)),
+    );
   }
 
   /** A client joins: its access, checked live, and its session. */
@@ -175,8 +161,6 @@ export class PresenceRooms<
   Selection,
   Event extends Readonly<{ kind: string }>,
 > extends OrganisationRooms<PresenceRoom<Selection, Event>> {
-  readonly #ctx: DurableObjectState;
-  readonly #kind: CollaborationRoomKind;
   readonly #path: RegExp;
   readonly #role: ControlRole;
 
@@ -196,9 +180,9 @@ export class PresenceRooms<
       participantAccess?: ParticipantAccess;
     }>,
   ) {
-    const { kind, path, role, participantAccess, ...room } = input;
+    const { kind, path, participantAccess, ...room } = input;
     super(
-      input.env,
+      { ctx: input.ctx, env: input.env, kind },
       (organisationId, onEmpty) =>
         new PresenceRoom({
           ...room,
@@ -208,18 +192,20 @@ export class PresenceRooms<
           ...(participantAccess === undefined ? {} : { participantAccess }),
         }),
     );
-    this.#ctx = input.ctx;
-    this.#kind = kind;
     this.#path = path;
-    this.#role = role;
+    this.#role = input.role;
   }
 
-  /** Sends `event` to the open pages of the Organisation, if any. */
-  async send(organisationId: OrganisationId, event: Event): Promise<void> {
-    const open = openRoomSockets(this.#ctx, this.#kind).some(
-      (socket) => socket.key === organisationId,
-    );
-    if (open) await this.room(organisationId).send(event);
+  /**
+   * Sends `events` to the open pages of the Organisation, if any, in one
+   * job of the room.
+   */
+  async send(
+    organisationId: OrganisationId,
+    ...events: readonly Event[]
+  ): Promise<void> {
+    if (events.length === 0) return;
+    await this.openRoom(organisationId)?.send(events);
   }
 
   /**

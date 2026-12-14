@@ -70,6 +70,18 @@ export type SupplierCreation = Readonly<{
   minimumOrderUnit: string | null;
   purchasingNotes: string | null;
   inventoryItemIds: readonly string[];
+  /**
+   * The qualified-invoice registration number in its plain form, "T" and 13
+   * digits (`normalizeInvoiceRegistrationNumber`), or null. A request may
+   * leave it out.
+   */
+  invoiceRegistrationNumber: string | null;
+}>;
+
+/** The body of a change of a supplier's invoice registration number. */
+export type SupplierInvoiceRegistrationChange = Readonly<{
+  /** Any form that `normalizeInvoiceRegistrationNumber` takes; null clears. */
+  invoiceRegistrationNumber: string | null;
 }>;
 
 export type TrackingBatchAction = Readonly<{

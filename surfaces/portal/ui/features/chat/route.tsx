@@ -81,7 +81,7 @@ import type {
   ChatMessage,
   ChatPageData,
 } from "@kiji-kinetics/control-api/portal/chat";
-import { ChatExpiryNotice, keepChat, openChatDeleteAt } from "./chat-expiry";
+import { ChatExpiryNotice, keepChat } from "./chat-expiry";
 import {
   ChatDelivery,
   type ChatStreamState,
@@ -1243,7 +1243,10 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     data: ChatPageData,
     conversation: Chat,
   ): React.ReactNode {
-    const deleteAt = openChatDeleteAt(data, conversation.id);
+    const deleteAt =
+      data.conversation?.id === conversation.id
+        ? data.conversationDeleteAt
+        : null;
     if (deleteAt === null) return null;
     return (
       <ChatExpiryNotice

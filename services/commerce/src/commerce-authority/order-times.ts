@@ -2,6 +2,7 @@
 // it was placed (`placedAt`); an older order takes that time from its checkout.
 // It scans the orders newest first (`scanNewestFirst`), so the read stays small
 // however many orders the merchant has sold.
+import { readerOrderChannel } from "@kiji-kinetics/commerce-contracts/records/order-channel";
 import {
   parseFulfillment,
   parseOrder,
@@ -42,6 +43,7 @@ export function readOrderTimes(
   merchantId: string,
   merchantRevision: number,
   window: OrderTimesWindow,
+  channels: boolean,
 ): CommerceOrderTimesV1 {
   const scan = scanNewestFirst<
     Readonly<{ orderJson: string; placedAt: string }>
@@ -65,6 +67,7 @@ export function readOrderTimes(
         merchantId,
         parseOrder(JSON.parse(row.orderJson)),
         row.placedAt,
+        channels,
       ),
     );
   return result(
@@ -95,6 +98,7 @@ function orderTime(
   merchantId: string,
   order: Order,
   placedAt: string,
+  channels: boolean,
 ): CommerceOrderTimeV1 {
   const fulfillments = database
     .prepare(
@@ -109,7 +113,7 @@ function orderTime(
   return {
     orderId: order.id,
     code: commercePickupCode(order.id),
-    channel: order.origin.kind === "online" ? "online" : "counter",
+    channel: readerOrderChannel(order.origin.kind, channels),
     amount: {
       amountMinor: order.totals.total.amountMinor,
       currency: order.totals.total.currency,
@@ -167,8 +171,8 @@ function later(first: string | null, second: string): string {
  * The variant of an order line, as one optional field of a line in an answer:
  * an app shows the photo of that variant's product beside the line.
  */
-export function orderLineVariant(
-  line: Order["lineItems"][number],
-): { variantId?: string } {
+export function orderLineVariant(line: Order["lineItems"][number]): {
+  variantId?: string;
+} {
   return "variantId" in line.source ? { variantId: line.source.variantId } : {};
 }

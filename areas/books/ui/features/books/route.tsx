@@ -1,6 +1,8 @@
 import React from "react";
 import {
   jpChartTemplate,
+  ledgerBusinessYear,
+  ledgerPreviousMonth,
   type LedgerBooksForm,
 } from "@kiji-kinetics/ledger-contracts";
 import type { BooksSetupRequest } from "@kiji-kinetics/area-books-contract/ui/books-view";
@@ -58,27 +60,24 @@ export function BooksRoute(props: {
   readonly organisationId: string;
   readonly canRead: boolean;
   /**
-   * Whether the month pack downloads. The download is a link of the browser
-   * to the server, so the demo, whose data live in the tab, has none.
+   * Whether the controls that need the server show: the download of the
+   * month pack (a link of the browser to the server), the post of the
+   * payouts and the post of the month-end stock, which read the shop's
+   * providers and stock. The demo, whose data live in the tab, has none.
    */
-  readonly packDownload: boolean;
+  readonly live: boolean;
 }): React.ReactNode {
   const messages = useMessages(BOOKS_MESSAGES);
   if (!props.canRead)
     return (
       <EmptyState title={messages.page} description={messages.adminOnly} />
     );
-  return (
-    <BooksPage
-      organisationId={props.organisationId}
-      packDownload={props.packDownload}
-    />
-  );
+  return <BooksPage organisationId={props.organisationId} live={props.live} />;
 }
 
 function BooksPage(props: {
   readonly organisationId: string;
-  readonly packDownload: boolean;
+  readonly live: boolean;
 }) {
   const { organisationId } = props;
   const messages = useMessages(BOOKS_MESSAGES);
@@ -103,7 +102,7 @@ function BooksPage(props: {
   ) : (
     <Workbook
       organisationId={organisationId}
-      packDownload={props.packDownload}
+      live={props.live}
       view={read.value}
       reload={books.reload}
     />
@@ -118,6 +117,23 @@ function openingLines(form: LedgerBooksForm): readonly DraftLine[] {
   return [blankLine("ordinary_deposits"), blankLine(capitalOf(form))];
 }
 
+/** The choices of the month that the business began, from the books back. */
+function businessStartChoices(yearStartMonth: number, firstMonth: string) {
+  const { year } = ledgerBusinessYear(
+    { businessYearStartMonth: yearStartMonth, firstMonth },
+    firstMonth,
+  );
+  // The months of the business year before the books, the latest first.
+  const months: string[] = [];
+  for (
+    let month = ledgerPreviousMonth(firstMonth);
+    month >= year;
+    month = ledgerPreviousMonth(month)
+  )
+    months.push(month);
+  return { year, months };
+}
+
 function SetupForm(props: {
   readonly organisationId: string;
   readonly reload: () => Promise<void>;
@@ -127,7 +143,19 @@ function SetupForm(props: {
   const words = messages.journal;
   const [form, setForm] = React.useState<LedgerBooksForm>("company");
   const [yearStart, setYearStart] = React.useState("4");
-  const [firstMonth, setFirstMonth] = React.useState(currentMonth());
+  const [firstMonth, setFirstMonth] = React.useState(currentMonth(null));
+  // Books that start inside a business year ask when the business began:
+  // before the year, in a month of it, or with the books.
+  const [businessStart, setBusinessStart] = React.useState("before");
+  const began = businessStartChoices(Number(yearStart), firstMonth);
+  const businessStartMonth =
+    began.months.length === 0 || businessStart === "books"
+      ? undefined
+      : businessStart === "before"
+        ? ledgerPreviousMonth(began.year)
+        : began.months.includes(businessStart)
+          ? businessStart
+          : ledgerPreviousMonth(began.year);
   const [taxMethod, setTaxMethod] =
     React.useState<BooksSetupRequest["taxMethod"]>("standard");
   const history = useSheetHistory<readonly DraftLine[]>(
@@ -171,6 +199,7 @@ function SetupForm(props: {
       form,
       businessYearStartMonth: Number(yearStart),
       firstMonth,
+      ...(businessStartMonth === undefined ? {} : { businessStartMonth }),
       taxMethod,
       openingMemo: text.openingMemo,
       openingLines: posted,
@@ -283,8 +312,35 @@ function SetupForm(props: {
             label: monthWords(month),
           }))}
           value={firstMonth}
-          onChange={(value) => setFirstMonth(value ?? currentMonth())}
+          onChange={(value) => setFirstMonth(value ?? currentMonth(null))}
         />
+        {began.months.length === 0 ? null : (
+          <SelectField
+            label={text.businessStart}
+            items={[
+              {
+                value: "before",
+                label: text.businessBefore(monthWords(began.year)),
+              },
+              ...[...began.months].reverse().map((month) => ({
+                value: month,
+                label: monthWords(month),
+              })),
+              {
+                value: "books",
+                label: text.businessWithBooks(monthWords(firstMonth)),
+              },
+            ]}
+            value={
+              businessStart === "before" ||
+              businessStart === "books" ||
+              began.months.includes(businessStart)
+                ? businessStart
+                : "before"
+            }
+            onChange={(value) => setBusinessStart(value ?? "before")}
+          />
+        )}
         <SelectField
           label={text.taxMethod}
           items={[

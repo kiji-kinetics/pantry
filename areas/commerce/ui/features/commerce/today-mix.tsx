@@ -1,17 +1,21 @@
 import React from "react";
 
-import { startOfDay, useLatestRead } from "@kiji-kinetics/ui/index";
+import { dayAfter, useLatestRead } from "@kiji-kinetics/ui/index";
 import { ChartCard, MixChart, type MixPart } from "@kiji-kinetics/ui/charts";
 import { useMessages } from "@kiji-kinetics/ui/language";
+import type { OrderTimesWindow } from "@kiji-kinetics/control-api";
 import { readOrderTimes } from "../orders/requests";
+import { waitForDay } from "./shop-today-read";
 import { TODAY_MESSAGES } from "./today-messages";
+import { useTodayShopClock } from "./today-sales";
 
 /**
  * The "What sold today" card of the Today page: the pieces that the shop sold
  * today, as one tile for each product with the size of its pieces. It counts
  * the lines of the orders of the day that are not cancelled, from the read of
  * the Orders page; that read returns the 200 newest orders at most, and the
- * card says so when the day has more.
+ * card says so when the day has more. The day is the shop's, as Sales today
+ * counts it: the card reads when that day is known.
  *
  * The card reads again each five minutes while the page is on screen.
  */
@@ -24,18 +28,20 @@ export function TodayProductMix(
   props: Readonly<{ organisationId: string }>,
 ): React.ReactNode {
   const { organisationId } = props;
-  const dayStart = React.useMemo(() => startOfDay(Date.now()), []);
+  const clock = useTodayShopClock();
   const read = React.useCallback(
-    (signal: AbortSignal) => {
-      const end = new Date(dayStart);
-      end.setDate(end.getDate() + 1);
-      return readOrderTimes(
-        organisationId,
-        { from: dayStart, to: end.getTime() },
-        signal,
-      );
-    },
-    [organisationId, dayStart],
+    (signal: AbortSignal) =>
+      clock === null
+        ? waitForDay<OrderTimesWindow>(signal)
+        : readOrderTimes(
+            organisationId,
+            {
+              from: clock.dayStart,
+              to: dayAfter(clock.dayStart, 1, clock.timeZone),
+            },
+            signal,
+          ),
+    [organisationId, clock],
   );
   const { read: loaded } = useLatestRead(read, {
     everyMs: REFRESH_MS,

@@ -596,6 +596,12 @@ export function compareGmailHistoryIds(left: string, right: string): number {
 export type GmailMessageContent = {
   readonly messageId: string;
   readonly threadId: string;
+  /**
+   * When Gmail received the message (`internalDate`), if Gmail gave it. The
+   * `Date` header is the sender's own text, so a date of the books comes
+   * from this.
+   */
+  readonly receivedAt?: number;
   readonly headers: GmailMessageHeaders;
   readonly bodyText: string;
   readonly decodedBodyBytes: number;
@@ -971,11 +977,18 @@ export async function gmailGetMessageContent(
   const headers = readMessageHeaders(raw.value.payload);
   const body = extractPlainTextBody(raw.value.payload);
   const attachments = collectAttachments(raw.value.payload);
+  const receivedAt =
+    typeof raw.value.internalDate === "string"
+      ? Number(raw.value.internalDate)
+      : Number.NaN;
   return {
     ok: true,
     value: {
       messageId: raw.value.id,
       threadId: raw.value.threadId,
+      ...(Number.isSafeInteger(receivedAt) && receivedAt > 0
+        ? { receivedAt }
+        : {}),
       headers,
       bodyText: body.text,
       decodedBodyBytes: body.decodedBytes,

@@ -49,6 +49,13 @@ export type CollaborationPointer = Readonly<{
  * the anchor only to a socket that opened with this query (Plan 111).
  */
 export const COLLABORATION_POINTER_ANCHOR_QUERY = "pointerAnchor";
+/**
+ * The query of a socket URL whose page reads the signals of its sync
+ * protocol, such as `changed` of the Costs room. A page of an older bundle
+ * refuses a kind that it does not know and reconnects, so a document room
+ * sends a signal only to a socket that opened with this query.
+ */
+export const COLLABORATION_SIGNALS_QUERY = "signals";
 export type CollaborationParticipant<Selection> = Readonly<{
   sessionId: string;
   userId: string;
@@ -80,7 +87,9 @@ export function parseProtocolFrame(
   }
   try {
     const parsed: unknown = JSON.parse(frame);
-    return isRecord(parsed) && parsed.protocolVersion === protocolVersion ? parsed : null;
+    return isRecord(parsed) && parsed.protocolVersion === protocolVersion
+      ? parsed
+      : null;
   } catch {
     return null;
   }
@@ -90,8 +99,10 @@ export function hasExactMessageFields(
   value: Record<string, unknown>,
   ...payloadFields: string[]
 ): boolean {
-  return Object.keys(value).length === payloadFields.length + 2 &&
-    payloadFields.every(Object.hasOwn.bind(null, value));
+  return (
+    Object.keys(value).length === payloadFields.length + 2 &&
+    payloadFields.every(Object.hasOwn.bind(null, value))
+  );
 }
 
 export function encodeProtocolBytes(bytes: Uint8Array): string {
@@ -99,7 +110,10 @@ export function encodeProtocolBytes(bytes: Uint8Array): string {
   for (const byte of bytes) {
     binary += String.fromCharCode(byte);
   }
-  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "");
+  return btoa(binary)
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/u, "");
 }
 
 export function decodeProtocolBytes(value: unknown): Uint8Array | null {
@@ -116,61 +130,89 @@ export function isCollaborationOperationId(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/u.test(value);
 }
 
-export function isCollaborationPresenceState(value: unknown): value is CollaborationPresenceState {
+export function isCollaborationPresenceState(
+  value: unknown,
+): value is CollaborationPresenceState {
   return value === "viewing" || value === "editing";
 }
 
 export function isCollaborationPointerPosition(
   value: unknown,
 ): value is CollaborationPointerPosition | null {
-  return value === null ||
-    isRecord(value) &&
-    Object.keys(value).length === 2 &&
-    isUnitCoordinate(value.x) &&
-    isUnitCoordinate(value.y);
+  return (
+    value === null ||
+    (isRecord(value) &&
+      Object.keys(value).length === 2 &&
+      isUnitCoordinate(value.x) &&
+      isUnitCoordinate(value.y))
+  );
 }
 
 export function isCollaborationPointerAnchor(
   value: unknown,
 ): value is CollaborationPointerAnchor {
-  return typeof value === "string" &&
+  return (
+    typeof value === "string" &&
     value.length > 0 &&
-    value.length <= COLLABORATION_POINTER_ANCHOR_LIMIT;
+    value.length <= COLLABORATION_POINTER_ANCHOR_LIMIT
+  );
 }
 
-export function isCollaborationPointer(value: unknown): value is CollaborationPointer | null {
-  return value === null ||
-    isRecord(value) &&
-    (Object.keys(value).length === 2 ||
+export function isCollaborationPointer(
+  value: unknown,
+): value is CollaborationPointer | null {
+  return (
+    value === null ||
+    (isRecord(value) &&
+      (Object.keys(value).length === 2 ||
+        (Object.keys(value).length === 3 &&
+          isCollaborationPointerAnchor(value.anchor))) &&
+      value.position !== null &&
+      isCollaborationPointerPosition(value.position) &&
+      typeof value.updatedAt === "number" &&
+      Number.isSafeInteger(value.updatedAt) &&
+      value.updatedAt >= 0)
+  );
+}
+
+export function isTextPresenceSelection(
+  value: unknown,
+): value is TextPresenceSelection | null {
+  return (
+    value === null ||
+    (isRecord(value) &&
       Object.keys(value).length === 3 &&
-      isCollaborationPointerAnchor(value.anchor)) &&
-    value.position !== null &&
-    isCollaborationPointerPosition(value.position) &&
-    typeof value.updatedAt === "number" &&
-    Number.isSafeInteger(value.updatedAt) &&
-    value.updatedAt >= 0;
-}
-
-export function isTextPresenceSelection(value: unknown): value is TextPresenceSelection | null {
-  return value === null ||
-    isRecord(value) &&
-    Object.keys(value).length === 3 &&
-    isRelativePositionBytes(value.start) &&
-    isRelativePositionBytes(value.end) &&
-    (value.direction === "forward" || value.direction === "backward" || value.direction === "none");
+      isRelativePositionBytes(value.start) &&
+      isRelativePositionBytes(value.end) &&
+      (value.direction === "forward" ||
+        value.direction === "backward" ||
+        value.direction === "none"))
+  );
 }
 
 function isUnitCoordinate(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= 1
+  );
 }
 
 function isRelativePositionBytes(value: unknown): value is number[] {
-  return Array.isArray(value) &&
+  return (
+    Array.isArray(value) &&
     value.length > 0 &&
     value.length <= 128 &&
-    value.every(isPositionByte);
+    value.every(isPositionByte)
+  );
 }
 
 function isPositionByte(value: unknown): boolean {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 255;
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= 255
+  );
 }

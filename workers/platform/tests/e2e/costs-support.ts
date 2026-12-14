@@ -41,3 +41,31 @@ export async function readPortalCosts(
   expect(response.status, await response.clone().text()).toBe(200);
   return parseCostsOverview(await response.json());
 }
+
+/** A standing pack price of an item on the Costs page, in grams. */
+export async function standingPrice(
+  fixture: Readonly<{ paths: { organisation: string } }>,
+  owner: Member,
+  inventoryItemId: string,
+  packQuantity: number,
+  packPriceMinor: number,
+): Promise<void> {
+  const costs: CostsOverview = await readPortalCosts(
+    owner,
+    fixture.paths.organisation,
+  );
+  const priced = await fetchCosts(owner, fixture.paths.organisation, "POST", {
+    merchantRevision: costs.merchantRevision,
+    requestedAt: new Date().toISOString(),
+    inventoryItemId,
+    expectedEntryRevision: null,
+    currency: "JPY",
+    packQuantity,
+    packUnit: "gram",
+    packPriceMinor,
+    supplierId: null,
+    bulkTier: null,
+    notes: "Standing price",
+  });
+  expect(priced.status, await priced.clone().text()).toBe(200);
+}

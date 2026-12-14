@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowUpRight, ChevronRight, PanelRight, Zap } from "lucide-react";
 import { Link } from "react-router";
+import { ChangedFrames } from "@kiji-kinetics/collaboration/portal/changed-frames";
 import {
   calculateBakery12WeekForecast,
   calculateBakeryCostsAndMargins,
@@ -33,6 +34,7 @@ import {
   productDayCellKey,
   productFormulaCellKey,
   type CostsSheetCellChange,
+  type CostsSheetSelection,
   type CostsSheetTab,
 } from "@kiji-kinetics/costs-sheet-crdt";
 import {
@@ -141,6 +143,8 @@ import {
   SheetFollowFrame,
   SheetPointers,
   buildCostsPresence,
+  costsPlace,
+  revealSheetCell,
   sheetPeerCellStyle,
   type CostsPresenceIndex,
 } from "./costs-presence";
@@ -254,6 +258,17 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
   private activeFocusMergeKey: string | null = null;
   private activeFocusCommittedLive = false;
   private readonly pageView = new CostsPageViewSource(this);
+  /** The `changed` frames of the room: one read after a short wait. */
+  private readonly changedFrames = new ChangedFrames(() =>
+    this.readAfterChange(),
+  );
+  /**
+   * A change of the saved data came while the page saved: the read that
+   * starts next covers it, and a change after that start reads again.
+   */
+  private changedDuringSave = false;
+  /** The number of the newest read: only its answer sets the page's data. */
+  private loadSeq = 0;
 
   private get text(): CostsText {
     return COSTS_MESSAGES[this.props.language];
@@ -296,10 +311,12 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       this.state.tab,
       surface,
       this.handleSheetView,
+      () => this.changedFrames.note(),
     );
   }
 
   private disposeSheetClient(): void {
+    this.changedFrames.settle();
     this.sheetClient?.dispose();
     this.sheetClient = null;
     this.initialSyncSeen = false;
@@ -319,7 +336,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       sheetView.savedAt !== this.lastObservedSavedAt
     ) {
       this.lastObservedSavedAt = sheetView.savedAt;
-      shouldReloadBaseline = this.state.kind === "ready" && !this.state.saving;
+      shouldReloadBaseline = true;
     }
 
     this.setState((prev) =>
@@ -331,11 +348,32 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
           }
         : prev,
     );
-    if (shouldReloadBaseline && this.state.kind === "ready") {
-      forgetControlReads();
-      void this.load(this.state.notice, this.state.noticeIsError);
-    }
+    if (shouldReloadBaseline) this.readAfterChange();
   };
+
+  /**
+   * Someone saved data that the page shows: read it again. During a save,
+   * the read waits until the save ends, so the change is not lost.
+   */
+  private readAfterChange(): void {
+    if (this.state.kind !== "ready") return;
+    if (this.state.saving) {
+      this.changedDuringSave = true;
+      return;
+    }
+    forgetControlReads();
+    void this.load(this.state.notice, this.state.noticeIsError);
+  }
+
+  /**
+   * The save ended: a change that came after the start of the last read
+   * gets its own read, after the page shows the save's end.
+   */
+  private readChangeOfSave(): void {
+    if (!this.changedDuringSave) return;
+    this.changedDuringSave = false;
+    this.changedFrames.note();
+  }
 
   private readonly handleWindowKeyDown = (event: KeyboardEvent): void => {
     const step = event.defaultPrevented ? null : sheetHistoryStep(event);
@@ -422,10 +460,13 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
     if (this.state.kind !== "ready") {
       this.setState({ kind: "loading" });
     }
+    // A newer read replaces this one; this read covers each change before it.
+    const seq = ++this.loadSeq;
+    this.changedDuringSave = false;
     try {
       const path = costsPath(this.props.organisationId);
       const overview = parseCostsOverview(await controlRead(path));
-      if (!this.mounted) return;
+      if (!this.mounted || seq !== this.loadSeq) return;
       const prev = this.state.kind === "ready" ? this.state : null;
       // A link from Stock levels or Recipes names the record of the first view.
       const linked =
@@ -452,8 +493,9 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         notice: preserveNotice,
         noticeIsError,
       });
+      this.readChangeOfSave();
     } catch (error) {
-      if (this.mounted) {
+      if (this.mounted && seq === this.loadSeq) {
         this.setState({ kind: "failed", message: costsError(error) });
       }
     }
@@ -532,6 +574,34 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
       focusedCell: null,
     });
     this.sheetClient?.select(tab, null);
+  }
+
+  /**
+   * Takes the page to a person's place, for a jump and a follow: the tab and
+   * what shows the cell there (`costsPlace`).
+   */
+  private showPlace(selection: CostsSheetSelection): void {
+    const state = this.state;
+    if (state.kind !== "ready") return;
+    const place = costsPlace(state.overview, selection);
+    const moved = place.sheet !== state.tab;
+    if (moved) this.clearFocusSession();
+    this.setState({
+      ...state,
+      tab: place.sheet,
+      ...(moved ? { focusedCell: null } : {}),
+      ...(selection.cellKey === null
+        ? {}
+        : { search: "", sectionFilter: "all" }),
+      ...(place.productId === undefined
+        ? {}
+        : { selectedProductId: place.productId }),
+      ...(place.supplyItemId === undefined
+        ? {}
+        : { selectedSupplyItemId: place.supplyItemId }),
+      ...(place.lotsOpen ? { lotsOpen: true } : {}),
+    });
+    if (moved) this.sheetClient?.select(place.sheet, null);
   }
 
   private inspectSupplyFromBom(inventoryItemId: string): void {
@@ -957,6 +1027,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         notice: costsError(error),
         noticeIsError: true,
       });
+      this.readChangeOfSave();
     }
   }
 
@@ -1251,15 +1322,14 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
         <SheetPointers
           participants={state.sheetView.participants}
           colorBySession={presence.colorBySession}
+          sheet={state.tab}
         />
         <SheetFollowFrame
           follower={this.follower}
           participants={state.sheetView.participants}
           colorBySession={presence.colorBySession}
           surface={this.surfaceRef}
-          go={(selection) => {
-            if (selection.sheet !== state.tab) this.selectTab(selection.sheet);
-          }}
+          go={(selection) => this.showPlace(selection)}
         />
 
         <div className="costs-workspace-split">
@@ -1291,7 +1361,11 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
                 view={state.sheetView}
                 presence={presence}
                 unsavedCount={dirtyInfo.totalDirtyCount + dirtyRecipeKeys.size}
-                onJumpToTab={(sheet) => this.selectTab(sheet)}
+                onJump={(selection) => {
+                  this.showPlace(selection);
+                  if (selection.cellKey !== null)
+                    revealSheetCell(this.surfaceRef, selection.cellKey);
+                }}
                 follower={this.follower}
                 onRetry={() => this.sheetClient?.retry()}
                 actions={headerActions}
@@ -1895,6 +1969,7 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
             projected={projected}
             dirtyLots={dirtyInfo.dirtyLots}
             presence={presence}
+            participants={state.sheetView.participants}
             focusedCell={state.focusedCell}
             canEdit={canEdit}
             currency={currency}

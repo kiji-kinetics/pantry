@@ -940,10 +940,26 @@ expectedRevision, resolution, note?}` records what staff did: `refunded`
   `merchantRevision` of the read. A payout
   has its amount, which is negative when the provider takes money back, its
   status (`on_its_way`, `arrived`, `failed`, `cancelled`), its arrival day, when
-  the provider sent it, and the first and last sale that it pays out. Square's
-  payout entries name those sales, and a refund or a fee does not move them.
-  They are read once, for at most 32 payouts in one read; the next read goes
-  on. `sources`
+  the provider sent it, and the first and last sale that it pays out. Square
+  fixes the entries of a payout when it makes the payout, so the engine reads
+  every entry of a kept payout once (`GET /v2/payouts/{id}/payout-entries`,
+  each page in order, at most 50 pages of 100), for at most 32 payouts in one
+  read; the next read goes on. A payout whose read fails, or that has more
+  pages, stays unread for the next read. The `CHARGE` entries give the first
+  and last sale, so a refund or a fee does not move them. Schema 106 keeps a
+  sum for each entry type in `bank_payout_entry_type` (one writer): the count,
+  the gross, the fee and the net (the gross less the fee) in the minor unit
+  of the payout; `bank_payout.sales_read` says that the entries are read, and
+  the step marks each earlier payout unread, so that its entries are read
+  once. With `entries=1`, each read payout carries `entries`, one sum for
+  each type with its `kind`: `charge` (`CHARGE`), `refund` (`REFUND`), `fee`
+  (`FEE`, `PROCESSING_FEE`, `PROCESSING_FEE_REFUND`,
+  `UNDO_PROCESSING_FEE_REFUND`), `dispute` (`OPEN_DISPUTE`, `DISPUTE`), `hold`
+  (`HOLD_ADJUSTMENT`, `RELEASE_ADJUSTMENT`), or `other` for each other type,
+  which keeps Square's own name in `type` (the ActivityType enum of the
+  Payouts API, version 2026-11-18). The field is optional: a reader that does
+  not ask, and a payout that is not read yet, has none. The read runs only
+  when a reader asks; no cron, alarm or queue reads payouts. `sources`
   says for each provider how the read went: `read`, `needs_permission` when the
   provider refuses the key or the token, or `unavailable`. For Square, a refused
   read names the connection's state instead: `scope_missing`, `refresh_failed`
@@ -1012,7 +1028,10 @@ change of method, KOMOJU disputes; fake KOMOJU),
 `checkout-payment-state-journey.test.ts` and the browser journeys of
 `tests/browser` (Slice 4: the payment frame in Chromium and WebKit, with fake
 KOMOJU Fields),
-`bank-payouts-journey.test.ts` (fake Square), `failed-payments-journey.test.ts`,
+`bank-payouts-journey.test.ts` (fake Square; the second journey reads the
+entries of a payout with charges, refunds, fees, a chargeback held and
+given back, of a payout below zero and of one with an unknown type, page by
+page, once), `failed-payments-journey.test.ts`,
 `online-payment-due-journey.test.ts` (a declined card with no buyer action
 releases its holds after the due time; a capture after the checkout expired
 is a staff item; fake KOMOJU),
@@ -1105,15 +1124,29 @@ rates; food import rules.
   that a fulfillment promised, and its stage: preparing, ready, finished or
   cancelled, with when that stage began. A pickup that is handed over keeps only
   the hand-over time, so a finished pickup does not say when it was ready. It
-  names no buyer.
+  names no buyer. Each order has its `channel`. With `channels=1` (Plan 110
+  phase 2) it is one of `counter`, `online`, `marketplace` and `agent`, by the
+  one channel rule of the shop day (`orderChannelOf` of
+  `@kiji-kinetics/commerce-contracts/records/order-channel`). Without the
+  parameter a marketplace or agent order is `counter`, as a reader before the
+  four parses; an engine before it ignores the parameter. So the engine and its
+  readers release in either order.
 
-- Sales timeline: `GET …/reports/sales-timeline?start=&end=` adds the orders
-  placed in a window for each half hour, in the order of time: how many orders,
-  how many of them online, and the sum of their totals, with one row for each
-  currency. A cancelled order is no sale. An order counts at its `placedAt`, by
-  the rule of the order times. The read takes five values of each order and no
-  fulfillment, and it looks at the 20,000 newest orders at most; `truncated`
-  says when the window held more. It holds no order, no line and no buyer.
+- Sales timeline: `GET …/reports/sales-timeline?start=&end=&channels=` adds
+  the orders placed in a window for each half hour, in the order of time: how
+  many orders, how many of them online, and the sum of their totals, with one
+  row for each currency. With `channels=1` (Plan 110 phase 2) each row also
+  gives `marketplaceOrders` and `agentOrders`, counted by the one channel rule
+  of the shop day (`orderChannelOf`); the counter orders are the rest. Without
+  the parameter a row has no such key, because the objects of the answer are
+  strict and a reader before Plan 110 phase 2 refuses a key that it does not
+  know. An engine before it ignores the parameter and answers without the
+  keys, which the optional fields accept. So the engine and its readers release
+  in either order, by the `productCurves=1` rule of the sell-outs. A cancelled
+  order is no sale. An order counts at its `placedAt`, by the rule of the order
+  times. The read takes five values of each order and no fulfillment, and it
+  looks at the 20,000 newest orders at most; `truncated` says when the window
+  held more. It holds no order, no line and no buyer.
 
 - SKU demand timeline (Plan 107 phase 1A):
   `GET …/reports/sku-demand-timeline?locationId=&timeZone=&start=&end=&mode=&bucketMinutes=`
@@ -1483,7 +1516,9 @@ who paused the plugin ships nothing either.
   modifiers, the revisions and the payment that staff commands need, and the
   state of its preparation ticket. It also has `placedAt`, when the buyer
   placed the order, `expectedBy`, the promise of the fulfillment, and
-  `pickupChosen`, which is true when the buyer chose that time. An order with a
+  `pickupChosen`, which is true when the buyer chose that time. Its `channel`
+  follows the rule of the order times: the four channels with `channels=1`,
+  else `online` and `counter`. An order with a
   chosen time waits: it takes its place 15 minutes before the time, and not
   before it entered the queue. The answer is `commerce.pickup-queue.v2`. Its
   objects are open, and the client still reads version 1. A line can name its
@@ -1562,9 +1597,17 @@ who paused the plugin ships nothing either.
   window. `GET …/food-service/shop-days/open` gives the open day: the sales
   for each channel (`counter`, `online`, `marketplace`, `agent`, from the
   order's origin) and rate (0, 8 or 10 %, from each line's tax and price with
-  the rule of the counter receipt, `lineTaxRateBasisPoints`), with tax
-  included and the sum of the line taxes; the order charges (shipping with
-  the order's tax beyond its lines, duty, service fee, tip, rounding); the
+  the rule of the counter receipt, `lineTaxRateBasisPoints`) and `export`,
+  with tax included and the sum of the line taxes; the order charges
+  (shipping with the order's tax beyond its lines, duty, `foreign_tax`,
+  service fee, tip, rounding), each with `export`. An order whose checkout's
+  shipping quote has a `destinationCountry` that is not `JP` (the
+  `japan_export` plugin) is an export: each line counts at 0 % with
+  `export: true`, its amount after its discounts without the foreign tax and
+  tax 0; its shipping is a charge with `export: true` and no tax; and the
+  order's whole tax (`totals.tax`, the foreign tax of the lines and the
+  shipping) is the charge `foreign_tax`, so the sales and the charges still
+  add up to the total. The
   tenders (`cash` or `bank_transfer` from the manual tender, `stored_value`,
   or `provider` with the `payment_provider` of the captured payment attempt
   of the order's checkout, `square_pos` for a Point of Sale handoff, and the
@@ -1576,7 +1619,17 @@ who paused the plugin ships nothing either.
   refund names apart; a cash refund with no attempt takes the tax in its
   amount at the order's rate, rounded down), so a refund takes back the tax
   of its receipt; the cash (the float that the close before left, the
-  cash sales, the cash refunds); and the exceptions. An order with an
+  cash sales, the cash refunds); the `disputes`, one row for each payment
+  dispute that opened in the window and one for each that was won or lost in
+  it (one dispute can give two rows in one day), with `disputeId`, `orderId`,
+  `change` (`opened`, `won`, `lost`), the `provider` and the `method` of the
+  disputed payment as its tender gives them (null when unknown) and the
+  `amount`; the `unplacedCaptures`, one row for each capture with no order
+  that opened in the window (`opened_at`) and one for each that staff
+  resolved in it (`resolvedAt` of `capture_json`), with `paymentAttemptId`,
+  `change` (`opened`, `refunded`, `placed_by_hand`), the `provider` of the
+  attempt's binding (`square_pos` for a handoff; null when the attempt is
+  not known) and the `amount`; and the exceptions. An order with an
   exception adds no sales and no tenders: `capture_time_unknown`,
   `order_paid_across_days`, `currency_mismatch`, `payment_kind_unknown`,
   `rate_unknown` and `order_totals_unmatched` (its sales and charges do not
@@ -1603,8 +1656,14 @@ who paused the plugin ships nothing either.
   `GET …/food-service/shop-days?from=&to=` lists the closes of those local
   dates, newest first, at most 100. Schema 104 also indexes each payment by
   its `capturedAt` (`payment_captured_at`), so the day reads only its own
-  payments. The reads write nothing; a close writes one row and one event.
-  Proof: `shop-day-close-journey.test.ts`.
+  payments. Schema 105 gives `payment_dispute` the columns `opened_at` (the
+  first observation) and `resolved_at` (set when the dispute is won or lost,
+  and only then), written by its one writer as UTC with milliseconds and
+  backfilled from `dispute_json` (`observedAt`, else `resolvedAt`; and
+  `resolvedAt`), with an index on each, so the day reads only the disputes
+  of its window. The reads write nothing; a close writes one row and one
+  event. Proof: `shop-day-close-journey.test.ts` and
+  `shop-day-payments-journey.test.ts`.
 - Menu hours: a menu's `validity` is `always`, one `window`, or a repeating
   `schedule`: an IANA time zone and 1 to 28 slots. Each slot names its days and
   a start and an end (`HH:MM`, `24:00` for the end of a day) on that day; a slot
@@ -1623,6 +1682,15 @@ who paused the plugin ships nothing either.
   evidence does not allow is refused with `invalid_attribute_value`
   (`status`). A receipt that names a request that receipts already cover is
   refused (`purchase.entryId`), also before the reconciler runs.
+  The `supplier_directory` list is at revision 2
+  (`SUPPLIER_DIRECTORY_LIST_REVISION`): revision 2 adds the optional
+  `invoice_registration_number` (a short text of at most 14 characters, the
+  supplier's T-number). A publication of a preset gives a merchant the next
+  revision of a list when the next revision only adds optional attributes;
+  any other difference is still refused as drift (409). The entries keep
+  their revision. A `patch_commerce_list_entry` replaces each value of an
+  entry and checks it against the current revision of the list, so the
+  patch also moves the entry to that revision.
 - Production demand: the production demand preset of the entity plane.
 - Japan export shipping: section 14.
 

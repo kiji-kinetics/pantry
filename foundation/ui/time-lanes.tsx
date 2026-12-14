@@ -2,6 +2,7 @@ import React from "react";
 import { ChevronLeft, ChevronRight, UserRound } from "lucide-react";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "./language";
+import { dayAfter as shiftDay, startOfDay } from "./local-day";
 import { portalLanguage, portalLocale } from "./language-state";
 import "./time-lanes.css";
 
@@ -459,21 +460,9 @@ export function FitPeriod(props: {
   );
 }
 
-function shiftDay(day: number, by: number): number {
-  const date = new Date(day);
-  date.setDate(date.getDate() + by);
-  return date.getTime();
-}
-
 /** The next local midnight, which a day of daylight saving keeps right. */
 function nextDay(day: number): number {
   return shiftDay(day, 1);
-}
-
-export function startOfDay(at: number): number {
-  const date = new Date(at);
-  date.setHours(0, 0, 0, 0);
-  return date.getTime();
 }
 
 function periodLabel(
@@ -1573,9 +1562,21 @@ function Avatar(props: {
     return (
       <g className="time-lanes-avatar" data-tone={avatar.tone}>
         <clipPath id={clip}>
-          <rect x={x} y={mid - AVATAR / 2} width={AVATAR} height={AVATAR} rx={6} />
+          <rect
+            x={x}
+            y={mid - AVATAR / 2}
+            width={AVATAR}
+            height={AVATAR}
+            rx={6}
+          />
         </clipPath>
-        <rect x={x} y={mid - AVATAR / 2} width={AVATAR} height={AVATAR} rx={6} />
+        <rect
+          x={x}
+          y={mid - AVATAR / 2}
+          width={AVATAR}
+          height={AVATAR}
+          rx={6}
+        />
         <image
           href={avatar.image}
           x={x}

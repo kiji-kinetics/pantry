@@ -51,6 +51,10 @@ const MESSAGES = defineMessages({
       canceled: "Canceled. Paid use is stopped. Free use continues.",
     } satisfies Readonly<Record<BillingView["paymentState"], string>>,
     plan: "Plan",
+    chatHistory: "Chat history",
+    chatHistoryDays: (days: number) =>
+      `A chat with no message for ${days} days is deleted. A pinned chat stays.`,
+    chatHistoryKept: "Each chat stays.",
     ownKeyBills: "Your own TypeSafe key. TypeSafe bills you.",
     payment: "Payment",
     freeJevUse: "Free Jev use",
@@ -91,6 +95,10 @@ const MESSAGES = defineMessages({
       canceled: "解約済みです。有料利用は停止しています。無料利用は続きます。",
     },
     plan: "プラン",
+    chatHistory: "チャット履歴",
+    chatHistoryDays: (days) =>
+      `${days}日間メッセージがないチャットは削除されます。ピン留めしたチャットは残ります。`,
+    chatHistoryKept: "すべてのチャットが残ります。",
     ownKeyBills: "自社の TypeSafe キーです。TypeSafe から請求されます。",
     payment: "支払い",
     freeJevUse: "Jev の無料利用",
@@ -118,8 +126,9 @@ const MESSAGES = defineMessages({
 type BillingMessages = (typeof MESSAGES)["en"];
 
 /**
- * Settings › Billing (Plan 95 step 6): the plan, the payment state, the free
- * and paid Jev use of the month and the spending limit. The owner opens
+ * Settings › Billing (Plan 95 step 6): the plan with its chat history (Plan
+ * 112), the payment state, the free and paid Jev use of the month and the
+ * spending limit. The owner opens
  * Stripe Checkout with "Set up payment" and the Stripe Customer Portal with
  * "Manage payment". Pantry shows no card form and keeps no card data. The
  * owner and an admin read the page.
@@ -280,9 +289,18 @@ function billingRows(
 ): readonly JevFact[] {
   const { freeUse, paidUse } = view;
   const plan: JevFact = [messages.plan, planName(view.plan, language)];
-  if (freeUse === null) return [plan, [jev.whoPays, messages.ownKeyBills]];
+  const history = view.plan.chatHistory;
+  const chatHistory: JevFact = [
+    messages.chatHistory,
+    history === null
+      ? messages.chatHistoryKept
+      : messages.chatHistoryDays(history.listDays + history.oldDays),
+  ];
+  if (freeUse === null)
+    return [plan, chatHistory, [jev.whoPays, messages.ownKeyBills]];
   return [
     plan,
+    chatHistory,
     [
       messages.payment,
       view.paymentState === "past_due" ? (

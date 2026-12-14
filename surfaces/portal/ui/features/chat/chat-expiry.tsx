@@ -1,11 +1,9 @@
 import React from "react";
 import { Pin } from "lucide-react";
 import { toast } from "sonner";
-import type { ConversationId } from "@kiji-kinetics/control-api";
 import type {
   ChatConversationSummary,
   ChatHistoryRule,
-  ChatPageData,
 } from "@kiji-kinetics/control-api/portal/chat";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { errorMessage } from "@kiji-kinetics/std";
@@ -99,17 +97,6 @@ export function KeepChatButton(props: {
       <Pin size={16} aria-hidden="true" />
     </button>
   );
-}
-
-/** The delete date of the open chat, if it is old (Plan 112). */
-export function openChatDeleteAt(
-  data: Pick<ChatPageData, "oldConversations" | "archivedConversations">,
-  id: ConversationId,
-): number | null {
-  const summary =
-    data.oldConversations.find((chat) => chat.id === id) ??
-    data.archivedConversations.find((chat) => chat.id === id);
-  return summary?.deleteAt ?? null;
 }
 
 /** The line above the timeline of an open old chat, with Keep. */

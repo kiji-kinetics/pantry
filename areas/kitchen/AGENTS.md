@@ -20,7 +20,13 @@ particular to this area.
   plan, the workflow canvas and draft (`kitchen-collaboration-rooms.ts`), and the room of
   the Recipes page (`recipe-sheet-rooms.ts`, Plan 111). Each save of a recipe revision
   calls `recipeSheetChanged`: the recipes route, the Costs save and the agent's
-  `recipe_save`. A new path that saves a revision calls it too.
+  `recipe_save`. A new path that saves a revision calls it too. A value that the Costs
+  page shows and that a request saves outside the Costs sheet (the lots of a confirmed
+  bill, a recipe revision from the Recipes page or the agent, a price from Commerce) calls
+  `costsSheetChanged` once after its writes (another area calls the port
+  `costsPagesChanged` of `contract/server/costs-pages.ts`): the Costs room sends
+  `changed`, and each open Costs page reads again. A recipe save outside
+  the sheet calls `recipeRevisionsSaved`, which tells both rooms.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas kitchen`, or
   [the layers page](../../docs/layers.md).
 

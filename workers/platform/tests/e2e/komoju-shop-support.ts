@@ -219,11 +219,14 @@ async function konbiniVoucher(
   };
 }
 
-/** A paid konbini order: the buyer pays at the store, and KOMOJU says so. */
+/**
+ * A paid konbini order: the buyer pays at the store, and KOMOJU says so.
+ * The answer names the order and the voucher that paid it.
+ */
 export async function payKonbini(
   komoju: FakeKomoju,
   name: string,
-): Promise<Readonly<{ orderId: string }>> {
+): Promise<Readonly<{ orderId: string; voucher: Voucher }>> {
   const before = new Set(
     (await snapshot()).resources.orders.map((order) => order.id),
   );
@@ -237,7 +240,7 @@ export async function payKonbini(
     (candidate) => !before.has(candidate.id),
   );
   if (order === undefined) throw new Error("The konbini order was not placed");
-  return { orderId: order.id };
+  return { orderId: order.id, voucher };
 }
 
 /**

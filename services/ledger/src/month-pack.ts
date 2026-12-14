@@ -22,12 +22,8 @@ import {
 } from "@kiji-kinetics/ledger-contracts";
 import { csvText, type CsvCell } from "@kiji-kinetics/std/csv";
 
-import {
-  periodState,
-  refused,
-  type LedgerBooksStore,
-  type LedgerOutcome,
-} from "./books.ts";
+import { refused, type LedgerBooksStore, type LedgerOutcome } from "./books.ts";
+import { periodState } from "./books-rows.ts";
 import { monthDocuments } from "./documents.ts";
 import { PACK_CSV_LABELS } from "./packs/csv-labels.ts";
 import { ledgerPack } from "./packs/index.ts";
@@ -170,12 +166,16 @@ export function monthPack(
   }));
   const documentRows = documents.map(
     ({ document, path, entries: proved }): CsvCell[] => {
-      const first = proved[0];
+      // The facts of the live entry that the document proves (the last one
+      // linked): after a correction, the first entry is the replaced one.
+      const live = proved.findLast(
+        (each) => ledgerEntryStatus(each) === "live",
+      );
       return [
-        first?.bookDate ?? ledgerLocalDate(document.receivedAt, pack.timeZone),
-        first?.counterparty ?? "",
-        first?.registrationNumber ?? "",
-        first === undefined ? null : entryAmount(first),
+        live?.bookDate ?? ledgerLocalDate(document.receivedAt, pack.timeZone),
+        live?.counterparty ?? "",
+        live?.registrationNumber ?? "",
+        live === undefined ? null : entryAmount(live),
         proved.map((each) => each.seq).join(" "),
         labels.documentKind[document.kind],
         path,

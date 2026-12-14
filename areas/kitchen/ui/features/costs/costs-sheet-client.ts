@@ -24,7 +24,7 @@ import {
   type DocumentParticipant,
   type DocumentState,
 } from "@kiji-kinetics/collaboration/portal/document-client";
-import { sheetPointerAnchor } from "@kiji-kinetics/collaboration/portal/sheet-presence";
+import { sheetCellAnchor } from "@kiji-kinetics/collaboration/portal/sheet-presence";
 
 const SYNC_RETRY_LIMIT = 3;
 const HISTORY_LIMIT = 100;
@@ -74,7 +74,8 @@ export class CostsSheetClient {
     CostsSheetStateVector,
     CostsSheetSelection,
     CostsSheetFailureCode,
-    CostsSheetRoomMetadata
+    CostsSheetRoomMetadata,
+    "changed"
   >;
   readonly #notify: (view: CostsSheetView) => void;
   #selection: CostsSheetSelection | null;
@@ -89,6 +90,12 @@ export class CostsSheetClient {
     initialSheet: CostsSheetTab,
     surface: HTMLElement,
     notify: (view: CostsSheetView) => void,
+    /**
+     * Kitchen saved a cost outside the sheet, such as the lot cost of a
+     * confirmed bill, or the socket opened again and a frame may be lost:
+     * the page reads its costs again.
+     */
+    changed: () => void,
   ) {
     this.#selection = { sheet: initialSheet, cellKey: null };
     this.#notify = notify;
@@ -97,7 +104,7 @@ export class CostsSheetClient {
         `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/costs/sheet/socket`,
       ),
       surface,
-      pointerAnchor: sheetPointerAnchor,
+      pointerAnchor: sheetCellAnchor,
       create: () => CostsSheetDoc.create(),
       parse: parseCostsSheetServerMessage,
       encode: encodeCostsSheetClientMessage,
@@ -111,6 +118,7 @@ export class CostsSheetClient {
       presence: this.#presence.bind(this),
       generation: (message) => message.generation,
       synced: (message) => {
+        if (this.#hasSynced) changed();
         if (
           this.#lastGeneration !== null &&
           this.#lastGeneration !== message.generation
@@ -125,6 +133,7 @@ export class CostsSheetClient {
       updated: () => {
         this.#observeRemoteSavedAt();
       },
+      signal: changed,
       emit: this.#emit.bind(this),
     });
     this.#client.connect();

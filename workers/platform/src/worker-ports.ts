@@ -86,7 +86,7 @@ import {
 } from "@kiji-kinetics/area-brain/server/memory/access";
 import { memoryService } from "@kiji-kinetics/area-brain-contract/server/memory/memory-service";
 import { chatCaseCitations } from "@kiji-kinetics/conversation/chat/case-citations";
-import { memoryCitedCases } from "@kiji-kinetics/area-brain/server/memory/cited-cases";
+import { brainCitedCases } from "@kiji-kinetics/area-brain/server/memory/cited-cases";
 import { connectorEvalStore } from "@kiji-kinetics/area-brain-contract/server/evals/connector-eval-store";
 import {
   createConnectorEvalSchema,
@@ -169,21 +169,54 @@ import {
 } from "@kiji-kinetics/area-books-contract/server/books-entries";
 import { booksChanged } from "@kiji-kinetics/area-books/server/actors/books-collaboration-rooms";
 import { booksWasteList } from "@kiji-kinetics/area-books/server/waste-list";
+import { costsPagesChanged } from "@kiji-kinetics/area-kitchen-contract/server/costs-pages";
+import { costsSheetChanged } from "@kiji-kinetics/area-kitchen/server/actors/costs-sheet-draft";
 import { readKitchenWasteList } from "@kiji-kinetics/area-kitchen/server/waste-list";
+import {
+  booksBillLots,
+  booksSuppliers,
+  payBills,
+} from "@kiji-kinetics/area-books/server/bills";
+import {
+  readSupplierInvoiceIdentities,
+  readSupplierInvoiceIdentity,
+} from "@kiji-kinetics/area-kitchen/server/purchasing/supplier-invoice-registration";
+import {
+  readBillLots,
+  writeBillLotCosts,
+} from "@kiji-kinetics/area-kitchen/server/bill-lots";
+import { booksStockValue } from "@kiji-kinetics/area-books/server/month-stock";
+import { readKitchenStockValue } from "@kiji-kinetics/area-kitchen/server/stock-value";
 import { shopDayClose } from "@kiji-kinetics/area-kitchen-contract/server/shop-day-close";
 import { closeShopDayFromSheet } from "@kiji-kinetics/area-kitchen/server/bakes/shop-day";
 import { booksDayCloseIntake } from "@kiji-kinetics/area-books-contract/server/day-close-queue";
 import {
   booksShopDayClose,
+  booksShopDayCloses,
   receiveClosedDay,
 } from "@kiji-kinetics/area-books/server/day-close";
-import { readShopDayClose } from "@kiji-kinetics/area-commerce/server/shop-day-closes";
+import {
+  readBankPayoutEntries,
+  readMonthShopDays,
+  readShopDayClose,
+  readShopDayCloses,
+} from "@kiji-kinetics/area-commerce/server/books-reads";
+import { booksShopDays } from "@kiji-kinetics/area-books/server/month-close";
 import {
   correctLedgerEntry,
   reverseLedgerEntry,
   setReceiptPostLimit,
 } from "@kiji-kinetics/area-books/server/books";
 import { adoptOfficeRule } from "@kiji-kinetics/area-books/server/office-rule";
+import { addFixedEntry } from "@kiji-kinetics/area-books/server/fixed-entries";
+import { addBooksAsset } from "@kiji-kinetics/area-books/server/assets";
+import { closeBooksYear } from "@kiji-kinetics/area-books/server/year-end";
+import { booksInboxBills } from "@kiji-kinetics/area-books-contract/server/inbox-bills";
+import { stageInboxBill } from "@kiji-kinetics/area-books/server/inbox-bills";
+import {
+  booksBankPayouts,
+  postMonthPayouts,
+} from "@kiji-kinetics/area-books/server/payouts";
 import { readShopHoursAt } from "@kiji-kinetics/area-cafe/server/data/shop-hours";
 import { saveShopHoursChange } from "@kiji-kinetics/area-cafe/server/shop-hours-save";
 import { bakeParts } from "@kiji-kinetics/area-kitchen/server/bakes/parts";
@@ -276,6 +309,8 @@ import { agentInstallationPinReads } from "@kiji-kinetics/control/worker/install
 import { AGENT_INSTALLATION_PIN_READS } from "@kiji-kinetics/agent/data/installation-pin-reads";
 import { slackIdentityLinks } from "@kiji-kinetics/conversation/actors/action-mutation-execution";
 import { SLACK_IDENTITY_LINKS } from "@kiji-kinetics/surface-slack/server/data/identity-link-reads";
+import { sendSlackMemberMessage } from "@kiji-kinetics/surface-slack/server/member-message";
+import { memberMessages } from "@kiji-kinetics/conversation/member-message";
 import { chatForkHistoryReads } from "@kiji-kinetics/agent/chat/fork-history";
 import { CHAT_FORK_HISTORY_READS } from "@kiji-kinetics/conversation/chat/fork-history-reads";
 import { organisationSlackChannels } from "@kiji-kinetics/collaboration/worker/collaboration-slack-thread";
@@ -291,7 +326,7 @@ memoryService.register({
 });
 
 chatCaseCitations.register({
-  citedCases: (...input) => memoryCitedCases(...input),
+  citedCases: (...input) => brainCitedCases(...input),
 });
 
 connectorEvalStore.register({
@@ -541,11 +576,60 @@ const booksPortScope = (input: BooksPortScope) => ({
 // The waste list of the month pack (Plan 110 phase 4): Kitchen owns the
 // stock movements and their costs.
 booksWasteList.register(readKitchenWasteList);
+// The stock of a month end (Plan 110 phase 3): Kitchen replays the stock
+// movements and knows the last purchase cost of each item.
+booksStockValue.register(readKitchenStockValue);
+
+// The lots that a supplier's bill pays for (Plan 110 phase 3): Kitchen owns
+// the lots and their invoice costs.
+booksBillLots.register({
+  openLots: readBillLots,
+  writeCosts: writeBillLotCosts,
+});
+
+// A price that Commerce saves (the Products page, an approved price change):
+// the open Costs pages of Kitchen read their costs again.
+costsPagesChanged.register(costsSheetChanged);
+
+// The suppliers of a bill (Plan 110 phase 3): the Supplier Directory with each
+// T-number. A shop with no merchant or no purchasing has no supplier.
+booksSuppliers.register({
+  list: async (input) => {
+    const listed = await readSupplierInvoiceIdentities(input);
+    return listed.ok
+      ? listed
+      : listed.error === "commerce_unavailable"
+        ? { ok: false, error: "commerce_unavailable" }
+        : { ok: true, value: [] };
+  },
+  read: async (input) => {
+    const read = await readSupplierInvoiceIdentity(input);
+    return read.ok
+      ? read
+      : {
+          ok: false,
+          error:
+            read.error === "commerce_unavailable"
+              ? "commerce_unavailable"
+              : "supplier_not_found",
+        };
+  },
+});
 
 // A closed day of the shop (Plan 110 phase 2): the event queue gives the
-// close id to Books, and Books reads the close that the engine keeps.
+// close id to Books, and Books reads the close that the engine keeps, and
+// the closes before it for a day that can be the first in the books.
 booksDayCloseIntake.register({ postClosedDay: receiveClosedDay });
 booksShopDayClose.register(readShopDayClose);
+booksShopDayCloses.register(readShopDayCloses);
+
+// The shop days of a month for its close (Plan 110 phase 7): the closes of
+// the month and the dates with sales that no close has.
+booksShopDays.register(readMonthShopDays);
+
+// The payouts of a month with the sums of their entries (Plan 110 phase 3):
+// the engine reads each entry once, and Books posts each payout.
+booksBankPayouts.register(readBankPayoutEntries);
 
 booksEntries.register({
   reverseEntry: async ({
@@ -599,6 +683,81 @@ booksEntries.register({
     return adopted.ok
       ? { ok: true, value: true }
       : { ok: false, error: adopted.error.code };
+  },
+  postPayouts: async ({ env, db, organisationId, userId, month }) => {
+    const posted = await postMonthPayouts(
+      { ...booksPortScope({ env, db, organisationId }), env },
+      { userId, month },
+    );
+    return posted.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: posted.error.code };
+  },
+  addFixedEntry: async ({
+    env,
+    db,
+    organisationId,
+    userId,
+    requestKey,
+    request,
+  }) => {
+    const added = await addFixedEntry(
+      booksPortScope({ env, db, organisationId }),
+      { userId, requestKey, request, contract: null },
+    );
+    return added.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: added.error.code };
+  },
+  addAsset: async ({ env, db, organisationId, ...input }) => {
+    const added = await addBooksAsset(
+      booksPortScope({ env, db, organisationId }),
+      input,
+    );
+    return added.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: added.error.code };
+  },
+  closeYear: async ({ env, db, organisationId, ...input }) => {
+    const closed = await closeBooksYear(
+      booksPortScope({ env, db, organisationId }),
+      input,
+    );
+    return closed.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: closed.error.code };
+  },
+  payBills: async ({
+    env,
+    db,
+    organisationId,
+    userId,
+    requestKey,
+    request,
+  }) => {
+    const paid = await payBills(booksPortScope({ env, db, organisationId }), {
+      userId,
+      requestKey,
+      request,
+    });
+    return paid.ok
+      ? { ok: true, value: true }
+      : { ok: false, error: paid.error.code };
+  },
+});
+
+// A supplier's bill from the Inbox (Plan 110 phase 3): the mailbox agent
+// stages it in the books as a row that waits for a person.
+booksInboxBills.register({
+  stage: async ({ db, organisationId, ...input }) => {
+    const staged = await stageInboxBill(
+      {
+        ...booksPortScope({ env: input.env, db, organisationId }),
+        env: input.env,
+      },
+      input,
+    );
+    return staged.ok ? staged : { ok: false, error: staged.error.code };
   },
 });
 
@@ -679,6 +838,9 @@ integrationCredentialReads.register(INTEGRATION_CREDENTIAL_READS);
 organisationConnectionReads.register(ORGANISATION_CONNECTION_READS);
 agentInstallationPinReads.register(AGENT_INSTALLATION_PIN_READS);
 slackIdentityLinks.register(SLACK_IDENTITY_LINKS);
+// A message from Sous Chef to members outside a Case, such as the question
+// of Books for a missing receipt (Plan 110 phase 7).
+memberMessages.register(sendSlackMemberMessage);
 chatForkHistoryReads.register(CHAT_FORK_HISTORY_READS);
 organisationSlackChannels.register(ORGANISATION_SLACK_CHANNELS);
 providerWorkReads.register(PROVIDER_WORK_READS);

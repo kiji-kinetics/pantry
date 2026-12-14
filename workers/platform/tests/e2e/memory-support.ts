@@ -23,7 +23,10 @@ import {
   conversationCaseId,
   initialConversationCaseIdentity,
 } from "@kiji-kinetics/conversation/chat/conversation-actor-identity";
-import { readConversation, saveConversation } from "@kiji-kinetics/conversation/chat/store";
+import {
+  readConversation,
+  saveConversation,
+} from "@kiji-kinetics/conversation/chat/store";
 import { readActiveOrganisationMembership } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { entityRefOrNull } from "@kiji-kinetics/area-brain/server/memory/store";
@@ -87,6 +90,17 @@ export function controlPaths(organisationId: OrganisationId) {
 export async function installMemoryFixture(): Promise<MemoryFixture> {
   const owner = await commerceClient("memory-owner");
   const organisationId = await commerceWorkspace(owner, "Memory journeys");
+  return chatFixture(organisationId, owner);
+}
+
+/**
+ * The people, the model route and the activation of the fixture for an
+ * Organisation that a journey made itself, such as a café with Square.
+ */
+export async function chatFixture(
+  organisationId: OrganisationId,
+  owner: Awaited<ReturnType<typeof commerceClient>>,
+): Promise<MemoryFixture> {
   const reviewer = await nativeMember(
     organisationId,
     "memory-reviewer",
@@ -94,7 +108,11 @@ export async function installMemoryFixture(): Promise<MemoryFixture> {
   );
   const viewer = await nativeMember(organisationId, "memory-viewer", "viewer");
   const outsider = await commerceClient("memory-outsider");
-  const route = await selectModelRoute(organisationId, owner, "pantry_platform");
+  const route = await selectModelRoute(
+    organisationId,
+    owner,
+    "pantry_platform",
+  );
   await activateOrganisation(organisationId);
   network.use(
     http.post("https://openrouter.ai/api/v1/chat/completions", () =>
@@ -201,6 +219,7 @@ export async function instruct(
   user: Member,
   conversationId: ConversationId,
   requestId: string,
+  text: string = CUTOFF_INSTRUCTION,
 ): Promise<void> {
   const stored = await storedConversation(user, conversationId);
   if (stored === null) throw new Error("conversation missing");
@@ -209,7 +228,7 @@ export async function instruct(
     conversationId,
     requestId,
     model: stored.conversation.modelRoute.model,
-    text: CUTOFF_INSTRUCTION,
+    text,
     browserContext: { kind: "unavailable" },
   });
   expect(started.status, await started.clone().text()).toBe(200);

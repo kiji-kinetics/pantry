@@ -17,7 +17,11 @@ export { productionPlanEdit, productionPlanRead } from "./production-plan";
 export { recipeWorkflowProposal, recipeWorkflowRead } from "./recipe-workflow";
 export { recipeRead, recipeSave } from "./recipes";
 export { savedBakeryRunRead } from "./saved-runs";
-export { supplierCreate, supplierRead } from "./suppliers";
+export {
+  supplierCreate,
+  supplierInvoiceRegistrationSet,
+  supplierRead,
+} from "./suppliers";
 export { workflowCanvasMove, workflowCanvasRead } from "./workflow-canvas";
 export {
   bakePlanRead,

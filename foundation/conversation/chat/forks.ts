@@ -1,3 +1,4 @@
+import { ACTIVE_PLACEMENT_SQL } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationAccess } from "@kiji-kinetics/tenancy/organisation-access/access";
 import { decideChatFlowDelivery } from "./information-flow";
@@ -55,6 +56,7 @@ import {
   parseChatForkHistory,
   type ChatForkHistory,
   type ChatHistoryBinding,
+  type InheritedChatHistory,
 } from "@kiji-kinetics/agent/chat/fork-history";
 
 export type ChatForkCommand = Readonly<{
@@ -386,7 +388,7 @@ export async function forkChat(
         await conversationCaseIdentity(db, scope, sourceId),
       );
       if (!sourceIdentities.ok) throw new Error(sourceIdentities.error.code);
-      const inherited = await readChatForkHistoryForCase(
+      const inherited = await readInheritedChatHistory(
         env,
         placement,
         sourceIdentities.value.caseId,
@@ -395,7 +397,7 @@ export async function forkChat(
         env,
         scope,
         bindings,
-        inherited,
+        inherited.history,
       );
       await authorizeForkHistoryAccess(placement, history, authority);
       await verifyForkAttachments(env, scope.organisationId, history);
@@ -631,27 +633,74 @@ function turnFlowBindings(turn: ChatForkHistory): ChatForkHistory["bindings"] {
   return turn.bindings;
 }
 
-export async function readChatForkHistoryForCase(
+/**
+ * The history that a Case inherits: the copy of the fork that it continues,
+ * or the earlier turns of its chat after the chat went cold (Plan 112). One
+ * D1 batch, and one archive read for a cold chat. The history of a cold
+ * fork holds the chat that the fork copied, so its source stays `fork`,
+ * and a turn needs the Case context read as before the move.
+ */
+export async function readInheritedChatHistory(
   env: Env,
   placement: OrganisationExecutionScope,
   caseId: string,
-): Promise<ChatForkHistory> {
+): Promise<InheritedChatHistory> {
   const organisationId = placement.organisationId;
-  const raw = await placement.database
-    .prepare(
-      "SELECT * FROM portal_chat_fork WHERE organisation_id = ? AND destination_case_id = ?",
+  const db = placement.database;
+  const [forks, colds] = await db.batch([
+    db
+      .prepare(
+        "SELECT * FROM portal_chat_fork WHERE organisation_id = ? AND destination_case_id = ?",
+      )
+      .bind(organisationId, caseId),
+    db
+      .prepare(
+        `SELECT h.object_key, h.digest, EXISTS (SELECT 1 FROM portal_chat_fork f
+           WHERE f.organisation_id = h.organisation_id
+             AND f.destination_conversation_id = h.conversation_id) AS forked
+         FROM portal_chat_cold_history h
+         WHERE h.organisation_id = ? AND h.case_id = ? AND h.status IN ('erasing', 'cold')`,
+      )
+      .bind(organisationId, caseId),
+  ]);
+  const row = parseForkRow(forks?.results[0] ?? null);
+  if (row !== null) {
+    if (
+      (row.status !== "ready" && row.status !== "prepared") ||
+      row.history_json === null
     )
-    .bind(organisationId, caseId)
-    .first();
-  const row = parseForkRow(raw);
-  if (row === null) return { entries: [], bindings: [] };
-  if (
-    (row.status !== "ready" && row.status !== "prepared") ||
-    row.history_json === null
-  )
-    throw new Error("chat_fork_history_unavailable");
-  const history = await verifiedForkHistory(row);
+      throw new Error("chat_fork_history_unavailable");
+    const history = await verifiedForkHistory(row);
+    await verifyForkAttachments(env, organisationId, history);
+    return { source: "fork", history };
+  }
+  const cold: unknown = colds?.results[0];
+  if (cold === undefined)
+    return { source: "none", history: { entries: [], bindings: [] } };
+  const history = await readColdChatHistoryObject(env, cold);
   await verifyForkAttachments(env, organisationId, history);
+  return {
+    source: isRecord(cold) && cold.forked === 1 ? "fork" : "earlier_turns",
+    history,
+  };
+}
+
+/** The history object of a cold chat, checked against its stored digest. */
+async function readColdChatHistoryObject(
+  env: Pick<Env, "ARCHIVE">,
+  row: unknown,
+): Promise<ChatForkHistory> {
+  if (
+    !isRecord(row) ||
+    typeof row.object_key !== "string" ||
+    typeof row.digest !== "string"
+  )
+    throw new Error("chat_cold_history_invalid");
+  const object = await env.ARCHIVE.get(row.object_key);
+  if (object === null) throw new Error("chat_cold_history_unavailable");
+  const history = await parseChatForkHistory(JSON.parse(await object.text()));
+  if ((await chatForkHistoryDigest(history)) !== row.digest)
+    throw new Error("chat_fork_history_digest_mismatch");
   return history;
 }
 
@@ -762,9 +811,7 @@ async function readForkOperation(
   return parseForkRow(raw);
 }
 
-const ACTIVE_FORK_PLACEMENT = `EXISTS (SELECT 1 FROM organisation_placement
-  WHERE organisation_id = ? AND placement_epoch = ? AND placement_cell_id = ?
-    AND fence_token = ? AND status = 'active')`;
+const ACTIVE_FORK_PLACEMENT = ACTIVE_PLACEMENT_SQL;
 
 function isSelectedResponse(
   id: string,
@@ -858,9 +905,12 @@ export async function authorizeForkHistoryAccess(
    * `own_private_chat`: the history is the person's own private chat, with
    * no inherited history, and its turns read only its own Case, so the
    * person reads it with no grant of the Case context read (Plan 90 D9).
+   * `earlier_turns`: the history is the earlier turns of the chat that the
+   * turn continues, after the chat went cold (Plan 112). A person who may
+   * write in the chat read them while it was warm, with no such grant.
    * Each binding still meets the flow check.
    */
-  caseRead: "grant" | "own_private_chat" = "grant",
+  caseRead: "grant" | "own_private_chat" | "earlier_turns" = "grant",
 ): Promise<readonly string[]> {
   const organisationId = placement.organisationId;
   const policy = await readCurrentOrganisationPolicySnapshot(
@@ -945,10 +995,10 @@ export async function authorizeChatForkRead(
     await conversationCaseIdentity(placement.database, scope, conversation.id),
   );
   if (!identity.ok) throw new Error("chat_fork_history_unavailable");
-  const history = await readChatForkHistoryForCase(
+  const inherited = await readInheritedChatHistory(
     env,
     placement,
     identity.value.caseId,
   );
-  await authorizeForkHistoryAccess(placement, history, authority);
+  await authorizeForkHistoryAccess(placement, inherited.history, authority);
 }

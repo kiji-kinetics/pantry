@@ -7,6 +7,18 @@ import {
   isLedgerErrorCode,
   ledgerRoutePath,
   parseLedgerAccountLedger,
+  parseLedgerClearingResult,
+  parseLedgerDepreciationPost,
+  parseLedgerDepreciationRead,
+  parseLedgerFixedAsset,
+  parseLedgerFixedAssetList,
+  parseLedgerFixedEntry,
+  parseLedgerStatements,
+  parseLedgerYearList,
+  parseLedgerYearRead,
+  parseLedgerFixedEntryList,
+  parseLedgerFixedEntryPost,
+  parseLedgerOpenItemList,
   parseLedgerBooksState,
   parseLedgerDocument,
   parseLedgerDocumentList,
@@ -18,10 +30,18 @@ import {
   parseLedgerExportPage,
   parseLedgerMonthPack,
   parseLedgerPeriodList,
+  parseLedgerPeriodDetail,
+  parseLedgerPeriodRead,
   parseLedgerTrialBalance,
+  parseLedgerStatementAccount,
   type AddLedgerAccount,
   type AddLedgerSubAccount,
+  type BeginLedgerClose,
   type CloseLedgerPeriod,
+  type FinishLedgerClose,
+  type StopLedgerClose,
+  type LedgerPeriodDetail,
+  type LedgerPeriodRead,
   type ConfirmLedgerDraft,
   type CreateLedgerDraft,
   type DismissLedgerDraft,
@@ -45,6 +65,17 @@ import {
   type LedgerRouteKind,
   type LedgerMonthPack,
   type LedgerTrialBalance,
+  type LedgerClearingResult,
+  type LedgerOpenItemList,
+  type LedgerOpenItemQuery,
+  type LinkLedgerClearing,
+  type AddLedgerFixedAsset,
+  type AddLedgerFixedEntry,
+  type CloseLedgerYear,
+  type PostLedgerDepreciation,
+  type RetireLedgerFixedAsset,
+  type EndLedgerFixedEntry,
+  type PostLedgerFixedEntries,
   type LinkLedgerDocument,
   type PostLedgerEntry,
   type ProvisionLedgerBooks,
@@ -52,6 +83,19 @@ import {
   type ReverseLedgerEntry,
   type CorrectLedgerEntry,
   type SetUpLedgerBooks,
+  parseLedgerStatementAccountList,
+  parseLedgerStatementAddResult,
+  parseLedgerStatementList,
+  parseLedgerStatementMatchResult,
+  type AddLedgerStatementLines,
+  type LedgerStatementAccount,
+  type LedgerStatementAccountList,
+  type LedgerStatementAddResult,
+  type LedgerStatementLineQuery,
+  type LedgerStatementList,
+  type LedgerStatementMatchResult,
+  type LinkLedgerStatementMatch,
+  type SetLedgerStatementAccount,
 } from "@kiji-kinetics/ledger-contracts";
 import { errorMessage, isRecord } from "@kiji-kinetics/std";
 
@@ -236,6 +280,8 @@ export class LedgerClient {
       fileName: string;
       kind: LedgerDocumentKind;
       actor: LedgerActor;
+      /** The document that this file replaces, as its new version. */
+      replacesDocumentId?: string;
     }>,
   ): Promise<LedgerResult<LedgerDocument>> {
     const search = new URLSearchParams({
@@ -244,6 +290,8 @@ export class LedgerClient {
       actorKind: file.actor.kind,
       actorId: file.actor.id,
     });
+    if (file.replacesDocumentId !== undefined)
+      search.set("replacesDocumentId", file.replacesDocumentId);
     return this.#send(
       "add_document",
       booksId,
@@ -298,7 +346,268 @@ export class LedgerClient {
     return failure(response.value);
   }
 
+  /** Links clearing lines to the lines that they clear: one call, one key. */
+  linkClearing(
+    booksId: string,
+    body: LinkLedgerClearing,
+  ): Promise<LedgerResult<LedgerClearingResult>> {
+    return this.#call(
+      "link_clearing",
+      booksId,
+      {},
+      body,
+      parseLedgerClearingResult,
+    );
+  }
+
+  /** The lines of an account with an open amount at a date. */
+  listOpenItems(
+    booksId: string,
+    query: LedgerOpenItemQuery,
+  ): Promise<LedgerResult<LedgerOpenItemList>> {
+    const search = new URLSearchParams();
+    for (const [name, value] of Object.entries(query))
+      if (typeof value === "string") search.set(name, value);
+    return this.#call(
+      "list_open_items",
+      booksId,
+      {},
+      undefined,
+      parseLedgerOpenItemList,
+      search,
+    );
+  }
+
   /** Makes a draft that waits for a person. */
+  /** Adds a fixed entry; a repeat of its key answers the first one. */
+  addFixedEntry(booksId: string, body: AddLedgerFixedEntry) {
+    return this.#call(
+      "add_fixed_entry",
+      booksId,
+      {},
+      body,
+      parseLedgerFixedEntry,
+    );
+  }
+
+  listFixedEntries(booksId: string) {
+    return this.#call(
+      "list_fixed_entries",
+      booksId,
+      {},
+      undefined,
+      parseLedgerFixedEntryList,
+    );
+  }
+
+  /** Ends a fixed entry: it posts nothing from `fromMonth` on. */
+  endFixedEntry(
+    booksId: string,
+    fixedEntryId: string,
+    body: EndLedgerFixedEntry,
+  ) {
+    return this.#call(
+      "end_fixed_entry",
+      booksId,
+      { fixedEntryId },
+      body,
+      parseLedgerFixedEntry,
+    );
+  }
+
+  /** Posts the entry of each fixed entry of a month; a repeat posts nothing. */
+  postFixedEntries(
+    booksId: string,
+    month: string,
+    body: PostLedgerFixedEntries,
+  ) {
+    return this.#call(
+      "post_fixed_entries",
+      booksId,
+      { month },
+      body,
+      parseLedgerFixedEntryPost,
+    );
+  }
+
+  /** Adds a fixed asset with the terms of its write-off. */
+  addFixedAsset(booksId: string, body: AddLedgerFixedAsset) {
+    return this.#call(
+      "add_fixed_asset",
+      booksId,
+      {},
+      body,
+      parseLedgerFixedAsset,
+    );
+  }
+
+  listFixedAssets(booksId: string) {
+    return this.#call(
+      "list_fixed_assets",
+      booksId,
+      {},
+      undefined,
+      parseLedgerFixedAssetList,
+    );
+  }
+
+  /** Takes an asset out of use: the rest of its value goes to a loss account. */
+  retireFixedAsset(
+    booksId: string,
+    assetId: string,
+    body: RetireLedgerFixedAsset,
+  ) {
+    return this.#call(
+      "retire_fixed_asset",
+      booksId,
+      { assetId },
+      body,
+      parseLedgerFixedAsset,
+    );
+  }
+
+  /** Each business year of the books, the newest first. */
+  listYears(booksId: string) {
+    return this.#call(
+      "list_years",
+      booksId,
+      {},
+      undefined,
+      parseLedgerYearList,
+    );
+  }
+
+  readYear(booksId: string, year: string) {
+    return this.#call(
+      "read_year",
+      booksId,
+      { year },
+      undefined,
+      parseLedgerYearRead,
+    );
+  }
+
+  /** The write-off of each asset in a business year, with its calculation. */
+  readDepreciation(booksId: string, year: string) {
+    return this.#call(
+      "read_depreciation",
+      booksId,
+      { year },
+      undefined,
+      parseLedgerDepreciationRead,
+    );
+  }
+
+  /** Posts the write-off of a business year; a repeat posts nothing. */
+  postDepreciation(
+    booksId: string,
+    year: string,
+    body: PostLedgerDepreciation,
+  ) {
+    return this.#call(
+      "post_depreciation",
+      booksId,
+      { year },
+      body,
+      parseLedgerDepreciationPost,
+    );
+  }
+
+  /** The balance sheet, the profit and loss and the equity of a business year. */
+  readStatements(booksId: string, year: string) {
+    return this.#call(
+      "read_statements",
+      booksId,
+      { year },
+      undefined,
+      parseLedgerStatements,
+    );
+  }
+
+  /** Closes a business year with the proof that the person saw. */
+  closeYear(booksId: string, year: string, body: CloseLedgerYear) {
+    return this.#call(
+      "close_year",
+      booksId,
+      { year },
+      body,
+      parseLedgerYearRead,
+    );
+  }
+
+  /** Names an account with statements, or changes its column map. */
+  setStatementAccount(
+    booksId: string,
+    body: SetLedgerStatementAccount,
+  ): Promise<LedgerResult<LedgerStatementAccount>> {
+    return this.#call(
+      "set_statement_account",
+      booksId,
+      {},
+      body,
+      parseLedgerStatementAccount,
+    );
+  }
+
+  listStatementAccounts(
+    booksId: string,
+  ): Promise<LedgerResult<LedgerStatementAccountList>> {
+    return this.#call(
+      "list_statement_accounts",
+      booksId,
+      {},
+      undefined,
+      parseLedgerStatementAccountList,
+    );
+  }
+
+  /** Keeps the lines of one statement file, each line one time. */
+  addStatementLines(
+    booksId: string,
+    body: AddLedgerStatementLines,
+  ): Promise<LedgerResult<LedgerStatementAddResult>> {
+    return this.#call(
+      "add_statement_lines",
+      booksId,
+      {},
+      body,
+      parseLedgerStatementAddResult,
+    );
+  }
+
+  /** The statement of an account for a month, or each open line. */
+  listStatementLines(
+    booksId: string,
+    query: LedgerStatementLineQuery,
+  ): Promise<LedgerResult<LedgerStatementList>> {
+    const search = new URLSearchParams();
+    for (const [name, value] of Object.entries(query))
+      if (typeof value === "string") search.set(name, value);
+    if ("unmatched" in query) search.set("unmatched", "1");
+    return this.#call(
+      "list_statement_lines",
+      booksId,
+      {},
+      undefined,
+      parseLedgerStatementList,
+      search,
+    );
+  }
+
+  /** Links statement lines to the entries that they prove: one call, one key. */
+  linkStatementMatch(
+    booksId: string,
+    body: LinkLedgerStatementMatch,
+  ): Promise<LedgerResult<LedgerStatementMatchResult>> {
+    return this.#call(
+      "link_statement_match",
+      booksId,
+      {},
+      body,
+      parseLedgerStatementMatchResult,
+    );
+  }
+
   createDraft(
     booksId: string,
     body: CreateLedgerDraft,
@@ -414,6 +723,84 @@ export class LedgerClient {
     );
   }
 
+  /** One month with its close and the balances at its end. */
+  readPeriod(
+    booksId: string,
+    month: string,
+  ): Promise<LedgerResult<LedgerPeriodRead>> {
+    return this.#call(
+      "read_period",
+      booksId,
+      { month },
+      undefined,
+      parseLedgerPeriodRead,
+    );
+  }
+
+  /** The start of a month close: the month takes only the entries of the close. */
+  beginClose(
+    booksId: string,
+    month: string,
+    body: BeginLedgerClose,
+  ): Promise<LedgerResult<LedgerPeriodDetail>> {
+    return this.#call(
+      "begin_close",
+      booksId,
+      { month },
+      body,
+      parseLedgerPeriodDetail,
+    );
+  }
+
+  /** The end of a month close with its proof; a repeat answers the closed month. */
+  finishClose(
+    booksId: string,
+    month: string,
+    body: FinishLedgerClose,
+  ): Promise<LedgerResult<LedgerPeriodDetail>> {
+    return this.#call(
+      "finish_close",
+      booksId,
+      { month },
+      body,
+      parseLedgerPeriodDetail,
+    );
+  }
+
+  /**
+   * The temporary accounts of a closing month, emptied before the finish
+   * (現金過不足 to 雑収入 or 雑損失), so that the entries of the close after
+   * it see the gain or the loss. The body is that of `stopClose`.
+   */
+  emptyTemporaryAccounts(
+    booksId: string,
+    month: string,
+    body: StopLedgerClose,
+  ): Promise<LedgerResult<LedgerPeriodDetail>> {
+    return this.#call(
+      "empty_temporary_accounts",
+      booksId,
+      { month },
+      body,
+      parseLedgerPeriodDetail,
+    );
+  }
+
+  /** A stopped close: the month opens again. */
+  stopClose(
+    booksId: string,
+    month: string,
+    body: StopLedgerClose,
+  ): Promise<LedgerResult<LedgerPeriodDetail>> {
+    return this.#call(
+      "stop_close",
+      booksId,
+      { month },
+      body,
+      parseLedgerPeriodDetail,
+    );
+  }
+
   /** The ledger part of the pack of one month: its CSV files and its documents. */
   monthPack(
     booksId: string,
@@ -441,10 +828,12 @@ export class LedgerClient {
     );
   }
 
+  /** 総勘定元帳 of an account; with a sub-account, its 補助元帳. */
   accountLedger(
     booksId: string,
     accountCode: string,
     month: string,
+    subAccountCode?: string,
   ): Promise<LedgerResult<LedgerAccountLedger>> {
     return this.#call(
       "read_account_ledger",
@@ -452,6 +841,9 @@ export class LedgerClient {
       { accountCode, month },
       undefined,
       parseLedgerAccountLedger,
+      subAccountCode === undefined
+        ? undefined
+        : new URLSearchParams({ subAccountCode }),
     );
   }
 

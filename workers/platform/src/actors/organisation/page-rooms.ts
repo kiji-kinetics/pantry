@@ -49,13 +49,18 @@ export class OrganisationPageRooms {
     return this.#books.send(organisationId, { kind: "changed", month });
   }
 
-  /** New revisions of recipes: each open Recipes page offers to load them. */
-  async recipesChanged(change: RecipeSheetChange): Promise<void> {
-    for (const recipeId of change.recipeIds)
-      await this.#recipes.send(change.organisationId, {
-        kind: "changed",
+  /**
+   * New revisions of recipes: each open Recipes page offers to load them.
+   * One job of the room sends the signal of each recipe.
+   */
+  recipesChanged(change: RecipeSheetChange): Promise<void> {
+    return this.#recipes.send(
+      change.organisationId,
+      ...change.recipeIds.map((recipeId) => ({
+        kind: "changed" as const,
         recipeId,
         by: change.by,
-      });
+      })),
+    );
   }
 }

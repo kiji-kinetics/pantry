@@ -151,25 +151,36 @@ export function trialBalance(
   return { month, rows, debitTotal, creditTotal };
 }
 
+/**
+ * 総勘定元帳 of one account in one month; with a sub-account, its 補助元帳:
+ * only the lines of that sub-account, from its own balance.
+ */
 export function accountLedger(
   sql: SqlStorage,
   books: LedgerBooks,
   accounts: readonly LedgerAccount[],
   account: LedgerAccount,
   month: string,
+  subAccountCode: string | null = null,
 ): LedgerAccountLedger {
+  // The sub-account filter: a null code matches each line.
+  const sub = `(? IS NULL OR l.sub_account_code = ?)`;
   const before = sqlRows(
     sql,
     `SELECT SUM(CASE WHEN side = 'debit' THEN amount ELSE 0 END) AS debit,
        SUM(CASE WHEN side = 'credit' THEN amount ELSE 0 END) AS credit
-     FROM ledger_line WHERE account_code = ? AND period >= ? AND period < ?`,
+     FROM ledger_line l
+     WHERE l.account_code = ? AND l.period >= ? AND l.period < ? AND ${sub}`,
     account.code,
     balanceFrom(books, account, month),
     month,
+    subAccountCode,
+    subAccountCode,
   )[0]!;
   const opening =
     signed(account, sqlNumber(before, "debit"), sqlNumber(before, "credit")) +
-    (account.code === books.retainedEarningsAccountCode
+    (account.code === books.retainedEarningsAccountCode &&
+    subAccountCode === null
       ? signed(account, 0, earlierProfit(sql, books, accounts, month))
       : 0);
   let balance = opening;
@@ -179,10 +190,12 @@ export function accountLedger(
        (SELECT group_concat(DISTINCT o.account_code) FROM ledger_line o
           WHERE o.entry_id = l.entry_id AND o.account_code != l.account_code) AS counters
      FROM ledger_line l JOIN ledger_entry e ON e.entry_id = l.entry_id
-     WHERE l.account_code = ? AND l.period = ?
+     WHERE l.account_code = ? AND l.period = ? AND ${sub}
      ORDER BY e.book_date, e.seq, l.line_no`,
     account.code,
     month,
+    subAccountCode,
+    subAccountCode,
   ).map((row) => {
     const side =
       sqlText(row, "side") === "credit"

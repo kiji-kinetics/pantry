@@ -103,7 +103,8 @@ table and Close the day; Tomorrow holds the bake plan.
      that the drawer should hold, the difference (short, over or a match) and the cash
      that goes to the safe or comes from it. Full-width digits, commas and a yen sign
      count.
-  3. **Summary.** The sales by channel and rate with their tax, the refunds, how the
+  3. **Summary.** The sales by channel and rate with their tax (an export sale reads
+     "Online, export", 「通販・輸出」, with no rate), the refunds, how the
      customers paid, and the number of orders that are not in the sums (the Books show
      them for a check). **Close the day** closes the day; a closed day shows its time
      and its difference. A shop with no hours gets a link to Hours & roster.
@@ -292,7 +293,9 @@ sell-out.
 - Product names come from people; the tools say so to the agent.
 - No capability of the plan is new: the plan reads with `kitchen.bake.read`, and
   Accept takes the role that sets a level. The day close adds `cafe.shop_day.read`
-  and `cafe.shop_day.close` (Plan 110 phase 2).
+  and `cafe.shop_day.close` (Plan 110 phase 2). The access defaults enable the two and
+  grant them to the owner, admin and operator roles (FND-06), so a shop needs no
+  permission prompt before its first close.
 - A card of the day close writes the rows of a card; its read and its tools add no
   cron, alarm, poll or queue.
 

@@ -1,11 +1,13 @@
 import type { LedgerAccount } from "@kiji-kinetics/ledger-contracts";
 import type { BooksView } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import { BOOKS_STATEMENT_ACCOUNT } from "@kiji-kinetics/area-books-contract/ui/statements";
 import {
   ControlApiError,
   controlRefusalCode,
   refusalMessage,
 } from "@kiji-kinetics/control/portal/control-client";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import { calendarDay } from "@kiji-kinetics/ui/index";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 
 import type { BooksText } from "./books-messages";
@@ -22,22 +24,52 @@ export function monthWords(month: string): string {
   });
 }
 
+function localDay(date: string): Date {
+  const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
 /** A book date as a short day of its month, such as "Dec 3". */
 export function dayWords(bookDate: string): string {
-  const [year = 0, month = 1, day = 1] = bookDate.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString(portalLocale(), {
+  return localDay(bookDate).toLocaleDateString(portalLocale(), {
     month: "short",
     day: "numeric",
   });
 }
 
-export function currentMonth(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+/** A date with its year, such as "Dec 3, 2026": a year end, a first use. */
+export function dateWords(date: string): string {
+  return localDay(date).toLocaleDateString(portalLocale(), {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+/**
+ * Today on the clock of the books (`timeZone` of the view), as the engine
+ * dates a day; null is the browser's clock, for a page before the setup.
+ */
+export function booksToday(timeZone: string | null): string {
+  return calendarDay(Date.now(), timeZone);
+}
+
+/** The month of today on the clock of the books, as `booksToday`. */
+export function currentMonth(timeZone: string | null): string {
+  return booksToday(timeZone).slice(0, 7);
 }
 
 export function money(view: SetUpBooks, amount: number): string {
   return formatMoneyMinor(amount, view.books.currency);
+}
+
+/** The shop's bank accounts: the sub-accounts of 普通預金 that are banks. */
+export function bankAccounts(view: SetUpBooks): LedgerAccount["subAccounts"] {
+  return (
+    view.accounts
+      .find((account) => account.code === BOOKS_STATEMENT_ACCOUNT.bank)
+      ?.subAccounts.filter((sub) => sub.role === "bank_account") ?? []
+  );
 }
 
 export function accountLabel(view: SetUpBooks, code: string): string {
@@ -54,6 +86,17 @@ export function subAccountLabel(
     .find((each) => each.code === accountCode)
     ?.subAccounts.find((each) => each.code === code);
   return sub === undefined ? code : accountName(sub);
+}
+
+/** The name of a bank account or a card with statements, by its sub-account. */
+export function statementAccountLabel(view: SetUpBooks, code: string): string {
+  for (const accountCode of Object.values(BOOKS_STATEMENT_ACCOUNT)) {
+    const sub = view.accounts
+      .find((each) => each.code === accountCode)
+      ?.subAccounts.find((each) => each.code === code);
+    if (sub !== undefined) return accountName(sub);
+  }
+  return code;
 }
 
 /**

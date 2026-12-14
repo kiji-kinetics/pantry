@@ -66,7 +66,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
 - The digest covers the definitions and the pins of the added tools. A turn with
   another digest is refused (`embedded_harness_tool_catalog_digest_mismatch`). A surface
   tool or an added tool with no handler also refuses the catalog.
-- With Code Mode, a catalog of at most 16 tools and 8 KiB is enabled as a whole. A
+- With Code Mode, a catalog of at most 16 tools and 12 KiB is enabled as a whole. A
   larger catalog starts with `tool_search`, `codemode` and `request_permission`.
   `tool_search` enables 8 matches, or at most 20.
 - A Slack thread turn or a Portal chat step that lacks a requestable capability gets
@@ -124,7 +124,7 @@ approval and the receipt of the person's own action on that page.
 
 | Way                    | How it works                                                                                                                                                                                            | Tools                                                                                                                                                                                                                                                                   |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A step of a staff page | The tool reads the role of the person at the call: operator or higher. It writes the receipt of the page, with the route, the operation and a key from the call. A repeated call gets the first receipt | `order_queue_advance`, `sold_out_mark`, `recipe_save`, `supplier_create`, `supply_cost_save`, `lot_cost_save`, `costs_plan_save`                                                                                                                                        |
+| A step of a staff page | The tool reads the role of the person at the call: operator or higher. It writes the receipt of the page, with the route, the operation and a key from the call. A repeated call gets the first receipt | `order_queue_advance`, `sold_out_mark`, `recipe_save`, `supplier_create`, `supplier_invoice_registration_set`, `supply_cost_save`, `lot_cost_save`, `costs_plan_save`                                                                                                   |
 | A read                 | The turn needs the capability and a read grant for the record type. With no grant, a direct call raises the Allow prompt                                                                                | `order_queue_read`, `sold_out_read`, `counter_sale_read`, `payments_read`, `orders_review_read`, `sales_read`, `bank_payouts_read`, `commerce_payment_routes_read`, `recipe_read`, `supplier_read`, `costs_read`, `commerce_entity_context`, `commerce_merchant_report` |
 | A proposal             | The tool stages a governed action or a draft. A person approves or confirms it (FND-06)                                                                                                                 | `commerce_propose_action`, `commerce_propose_refund`, `commerce_propose_capture_resolution`, `commerce_propose_provider_refund`, `commerce_propose_payment_routes`, `commerce_propose_stock_action`, `commerce_propose_menu_publication`, `configuration_propose`       |
 | A shared draft         | The tool edits the draft in the room that people edit (FND-10)                                                                                                                                          | `menu_draft_edit`, `production_plan_edit`, `product_description_draft_edit`, `move_object`, `costs_sheet_edit`                                                                                                                                                          |
@@ -152,9 +152,13 @@ approval and the receipt of the person's own action on that page.
   `commerce.checkout.change_payment_routes`). An owner or admin approves it with a
   step-up; then Pantry creates, publishes and activates a new revision of that profile
   with the routes, with the checks of the Checkout page (COM-04). No new capability.
-- `recipe_save`, `supplier_create` and the three costs saves carry words from the chat
-  into a record that each member reads. So they also pass the content check of a shared
-  draft.
+- `supplier_invoice_registration_set` sets or clears a supplier's T-number (COM-05).
+  It needs an admin or owner at the call, as the route of the page does, and the
+  capability `commerce.supplier.create`. It refuses a number that is not "T" and 13
+  digits before any approval.
+- `recipe_save`, `supplier_create`, `supplier_invoice_registration_set` and the three
+  costs saves carry words from the chat into a record that each member reads. So they
+  also pass the content check of a shared draft.
 - `commerce_propose_stock_action` covers deliveries, counts, production requests and
   purchase requests with one action kind, `stock_operation`.
 - `configuration_propose` works in a Portal chat: the draft shows as a card, and the
@@ -410,7 +414,7 @@ proposal tool only stages its proposal. A person approves or confirms it (FND-06
 | The `output` field of a tool result; the text of a failure                                                                            | 24 KiB                                | `MAX_CODE_MODE_OUTPUT_BYTES`                                                                                      |
 | Script: source, time, calls, calls at one time, output                                                                                | 64 KiB, 30 s, 8, 2, 24 KiB            | `CODE_MODE_PILOT_BUDGET`, `MAX_CODE_MODE_SOURCE_BYTES`                                                            |
 | Script: sandbox memory; interrupt polls                                                                                               | 32 MiB; 50,000                        | `CODE_MODE_SANDBOX_MEMORY_BYTES`, `CODE_MODE_SANDBOX_INTERRUPT_BUDGET`                                            |
-| Catalog with no search                                                                                                                | 16 tools and 8 KiB                    | `WHOLE_CATALOG_TOOLS`, `WHOLE_CATALOG_BYTES`                                                                      |
+| Catalog with no search                                                                                                                | 16 tools and 12 KiB                   | `WHOLE_CATALOG_TOOLS`, `WHOLE_CATALOG_BYTES`                                                                      |
 | Relevance draft; pause; last answer                                                                                                   | 12 to 4,000 characters; 500 ms; 1,000 | `SCREEN_RELEVANCE_MIN_DRAFT`, `SCREEN_RELEVANCE_MAX_DRAFT`, `SCREEN_RELEVANCE_PAUSE_MS`, `LAST_ANSWER_CHARACTERS` |
 | Relevance request; wait; one day                                                                                                      | 8 KiB; 5 s; 500 checks and $0.20      | `SCREEN_RELEVANCE_MAX_REQUEST_BYTES`, `SCREEN_RELEVANCE_LIMITS`                                                   |
 

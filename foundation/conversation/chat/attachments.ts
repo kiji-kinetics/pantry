@@ -1,7 +1,10 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { ConversationId } from "@kiji-kinetics/control-api";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import type { StoredMessageAttachment, UserMessage } from "@kiji-kinetics/contracts";
+import type {
+  StoredMessageAttachment,
+  UserMessage,
+} from "@kiji-kinetics/contracts";
 import { assertNever, sha256Hex } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { readJsonRecord } from "@kiji-kinetics/control/worker/http";
@@ -230,9 +233,7 @@ export async function chatUserMessage(
       kind: "link" as const,
       link: { url, presentation: { kind: "url" as const } },
     };
-    if (
-      deriveUserMessageViews({ firstPart: link, remainingParts: [] }).ok
-    )
+    if (deriveUserMessageViews({ firstPart: link, remainingParts: [] }).ok)
       remainingParts.push(link);
   }
   for (const part of parts)
@@ -248,27 +249,47 @@ export async function chatUserMessage(
   return message.value.message;
 }
 
+/** The chats that one read of the file collection holds in memory. */
+const ATTACHMENT_READ_PAGE = 100;
+
+/**
+ * The files that the chats of an Organisation name, for the file
+ * collection. It reads the chats in pages, so a shop with many chats does
+ * not hold each chat in memory at once.
+ */
 export async function readPortalChatAttachmentKeys(
   db: OrganisationDatabase,
   bucket: R2Bucket,
   organisationId: OrganisationId,
 ): Promise<readonly string[]> {
-  const rows = await db
-    .prepare(
-      "SELECT state_json FROM portal_conversation WHERE organisation_id = ?",
-    )
-    .bind(organisationId)
-    .all<{ state_json: string }>();
   const keys = new Set<string>();
-  for (const row of rows.results) {
-    const conversation = parseConversation(JSON.parse(row.state_json));
-    for (const part of conversationAttachmentParts(conversation)) {
-      const attachment = await readChatAttachment(bucket, organisationId, part);
-      keys.add(chatAttachmentPointerKey(organisationId, part.attachmentId));
-      keys.add(attachment.objectKey);
+  let after = "";
+  for (;;) {
+    const rows = await db
+      .prepare(
+        `SELECT conversation_id, state_json FROM portal_conversation
+         WHERE organisation_id = ? AND conversation_id > ?
+         ORDER BY conversation_id LIMIT ?`,
+      )
+      .bind(organisationId, after, ATTACHMENT_READ_PAGE)
+      .all<{ conversation_id: string; state_json: string }>();
+    for (const row of rows.results) {
+      const conversation = parseConversation(JSON.parse(row.state_json));
+      for (const part of conversationAttachmentParts(conversation)) {
+        const attachment = await readChatAttachment(
+          bucket,
+          organisationId,
+          part,
+        );
+        keys.add(chatAttachmentPointerKey(organisationId, part.attachmentId));
+        keys.add(attachment.objectKey);
+      }
     }
+    const last = rows.results.at(-1);
+    if (last === undefined || rows.results.length < ATTACHMENT_READ_PAGE)
+      return [...keys];
+    after = last.conversation_id;
   }
-  return [...keys];
 }
 
 export function withChatAttachments(

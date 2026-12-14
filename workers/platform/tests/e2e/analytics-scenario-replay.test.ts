@@ -36,7 +36,7 @@ import {
   type KitchenProductWorkflowListResponse,
 } from "@kiji-kinetics/kitchen-control-api";
 import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
-import { localClock } from "@kiji-kinetics/area-cafe-contract/server/shop-clock";
+import { localClock } from "@kiji-kinetics/contract-schema/time-zone";
 import { storePhysicsSummaries } from "@kiji-kinetics/area-kitchen/server/bakery/physics-summaries";
 import { parseOrganisationId } from "@kiji-kinetics/kernel/ids";
 import {
@@ -216,7 +216,9 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     const parsed = parseKitchenProductWorkflowListResponse(res.body);
     if (parsed === null) {
-      throw new Error(`Invalid product-workflows response: ${JSON.stringify(res.body)}`);
+      throw new Error(
+        `Invalid product-workflows response: ${JSON.stringify(res.body)}`,
+      );
     }
     return parsed;
   };
@@ -246,7 +248,8 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   await reconcileFeed();
 
   const hotcakeVariantId = hotcakeItem.variantIds[0];
-  if (hotcakeVariantId === undefined) throw new Error("Missing hotcake variant");
+  if (hotcakeVariantId === undefined)
+    throw new Error("Missing hotcake variant");
   for (const askId of ["ask_plan107_1", "ask_plan107_2"]) {
     const asked = await send(
       `${base}/commerce/sold-out/${encodeURIComponent(hotcakeVariantId)}/asks`,
@@ -333,7 +336,11 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   const runAnalytics = async (
     person: Member,
     payload: Record<string, unknown>,
-  ): Promise<{ status: number; raw: unknown; parsed: AnalyticsScenarioRunResponse | null }> => {
+  ): Promise<{
+    status: number;
+    raw: unknown;
+    parsed: AnalyticsScenarioRunResponse | null;
+  }> => {
     const res = await send(
       `${base}/kitchen/scenarios/from-analytics`,
       person.session,
@@ -344,9 +351,7 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
       status: res.status,
       raw: res.body,
       parsed:
-        res.status === 200
-          ? parseAnalyticsScenarioRunResponse(res.body)
-          : null,
+        res.status === 200 ? parseAnalyticsScenarioRunResponse(res.body) : null,
     };
   };
 
@@ -477,9 +482,9 @@ async function analyticsScenarioReplayJourney(): Promise<void> {
   });
   expect(prodPlan.status, JSON.stringify(prodPlan.raw)).toBe(200);
   expect(prodPlan.parsed?.linkedRuns[0]?.observedUnits).toBe(24);
-  expect(prodPlan.parsed?.linkedRuns[0]?.scheduledBatches).toBeGreaterThanOrEqual(
-    1,
-  );
+  expect(
+    prodPlan.parsed?.linkedRuns[0]?.scheduledBatches,
+  ).toBeGreaterThanOrEqual(1);
 
   // 7. Physics summary provenance: browser upload cannot spoof container_verified;
   //    container_verified upgrades browser_reported in place.

@@ -21,6 +21,10 @@ export class CostsSheetRoomClient {
   readonly doc = CostsSheetDoc.create();
   readonly failures: string[] = [];
   participants: readonly CostsSheetParticipant[] = [];
+  /** The `changed` frames: Kitchen saved a cost outside the sheet. */
+  changes = 0;
+  /** The kind of each frame that came, also of a frame that does not parse. */
+  readonly kinds: string[] = [];
   sessionId: string | null = null;
   private readonly receive = this.onMessage.bind(this);
 
@@ -133,6 +137,7 @@ export class CostsSheetRoomClient {
   }
 
   private onMessage(event: MessageEvent): void {
+    this.kinds.push(frameKind(event.data));
     const parsed = parseCostsSheetServerMessage(event.data);
     if (!parsed.ok) {
       return;
@@ -152,6 +157,9 @@ export class CostsSheetRoomClient {
         this.participants = message.participants;
         return;
       case "update_accepted":
+        return;
+      case "changed":
+        this.changes += 1;
         return;
     }
   }
@@ -175,6 +183,21 @@ export class CostsSheetRoomClient {
         { once: true },
       );
     });
+  }
+}
+
+function frameKind(data: unknown): string {
+  if (typeof data !== "string") return "binary";
+  try {
+    const frame: unknown = JSON.parse(data);
+    return typeof frame === "object" &&
+      frame !== null &&
+      "kind" in frame &&
+      typeof frame.kind === "string"
+      ? frame.kind
+      : "unknown";
+  } catch {
+    return "unknown";
   }
 }
 

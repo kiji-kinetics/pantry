@@ -4,9 +4,13 @@
  * database (`plan_chat_retention`), not code, so a change needs no release.
  * A plan with no row keeps each chat.
  */
-import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type {
+  GlobalDatabase,
+  OrganisationDatabase,
+} from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api";
+import type { ChatHistoryRule } from "@kiji-kinetics/control-api/portal/chat";
 import { isPositiveInteger, isRecord } from "@kiji-kinetics/std";
 import {
   organisationPlans,
@@ -21,11 +25,25 @@ export type ChatRetention = Readonly<{
   /** Days as an old chat, with its delete date, before the delete. */
   oldDays: number;
   /**
-   * The last change. A change gives each chat at least `oldDays` of notice,
-   * so no chat goes in the first `oldDays` after a change.
+   * The last change of the rule, or the last move of the Organisation to
+   * this plan when it is later (Plan 112 phase 4). A change gives each chat
+   * at least `oldDays` of notice, so no chat goes in the first `oldDays`
+   * after a change.
    */
   changedAt: number;
 }>;
+
+/**
+ * The periods of a rule, as the chat list, Settings › Billing, the agent and
+ * the operator route show them; null when the plan keeps each chat.
+ */
+export function chatHistoryRule(
+  retention: ChatRetention | null,
+): ChatHistoryRule | null {
+  return retention === null
+    ? null
+    : { listDays: retention.listDays, oldDays: retention.oldDays };
+}
 
 /** The bounds of a setting: one week of notice at least, ten years at most. */
 const CHAT_RETENTION_BOUNDS = Object.freeze({
@@ -40,20 +58,39 @@ type RetentionRow = {
   changed_at: unknown;
 };
 
-/** The rule of the plan of one Organisation, or null when it keeps each chat. */
+/**
+ * The rule of the plan of one Organisation, or null when it keeps each chat.
+ * The plan comes from the regional row of the Organisation, which is the
+ * record of a plan move; the directory copy can lag behind it. The rule of
+ * the plan comes from the global database.
+ */
 export async function readOrganisationChatRetention(
-  globalDatabase: Pick<GlobalDatabase, "prepare">,
+  databases: Readonly<{
+    directory: Pick<GlobalDatabase, "prepare">;
+    organisation: Pick<OrganisationDatabase, "prepare">;
+  }>,
   organisationId: OrganisationId,
 ): Promise<ChatRetention | null> {
-  const row = await globalDatabase
+  const organisation = await databases.organisation
     .prepare(
-      `SELECT r.list_days, r.old_days, r.changed_at FROM organisation o
-       JOIN plan_chat_retention r ON r.plan_id = o.plan
-       WHERE o.organisation_id = ?`,
+      "SELECT plan, plan_changed_at FROM organisation WHERE organisation_id = ?",
     )
     .bind(organisationId)
+    .first<{ plan: unknown; plan_changed_at: unknown }>();
+  if (organisation === null || typeof organisation.plan !== "string")
+    return null;
+  const row = await databases.directory
+    .prepare(
+      "SELECT list_days, old_days, changed_at FROM plan_chat_retention WHERE plan_id = ?",
+    )
+    .bind(organisation.plan)
     .first<RetentionRow>();
-  return row === null ? null : parseRetentionRow(row);
+  if (row === null) return null;
+  const retention = parseRetentionRow(row);
+  const movedAt = organisation.plan_changed_at;
+  return typeof movedAt === "number" && movedAt > retention.changedAt
+    ? { ...retention, changedAt: movedAt }
+    : retention;
 }
 
 export type PlanChatRetention = Readonly<{
@@ -71,7 +108,8 @@ export async function listPlanChatRetention(
     )
     .all<RetentionRow & { plan_id: unknown }>();
   const byPlan = new Map<unknown, ChatRetention>();
-  for (const row of rows.results) byPlan.set(row.plan_id, parseRetentionRow(row));
+  for (const row of rows.results)
+    byPlan.set(row.plan_id, parseRetentionRow(row));
   return organisationPlans().map((plan) => ({
     plan,
     retention: byPlan.get(plan.id) ?? null,
@@ -81,7 +119,7 @@ export async function listPlanChatRetention(
 type ChatRetentionChange = Readonly<{
   planId: OrganisationPlanId;
   /** Null keeps each chat of the plan. */
-  periods: Readonly<{ listDays: number; oldDays: number }> | null;
+  periods: ChatHistoryRule | null;
 }>;
 
 /** A change from the operator route, or null for a request out of bounds. */

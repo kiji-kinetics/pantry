@@ -1,4 +1,5 @@
 import { isRecord } from "@kiji-kinetics/std";
+import { parseChatHistoryRule, type ChatHistoryRule } from "./chat";
 
 /**
  * Settings › Billing (Plan 95 step 6): the plan, the payment state in
@@ -16,6 +17,11 @@ export type BillingView = Readonly<{
     freeJevUseMicrousd: number;
     /** The highest monthly spending limit, in US cents. */
     highestSpendingLimitMinor: number;
+    /**
+     * How long a Portal chat with no message stays (Plan 112), as Kiji staff
+     * set it for the plan. Null keeps each chat.
+     */
+    chatHistory: ChatHistoryRule | null;
   }>;
   /** Whether this deployment bills through Stripe. When false, payment setup is closed. */
   open: boolean;
@@ -47,6 +53,7 @@ export function parseBillingView(raw: unknown): BillingView {
     typeof raw.plan.name !== "string" ||
     !amount(raw.plan.freeJevUseMicrousd) ||
     !amount(raw.plan.highestSpendingLimitMinor) ||
+    !isChatHistory(raw.plan.chatHistory) ||
     typeof raw.open !== "boolean" ||
     !isBillingPaymentState(raw.paymentState) ||
     !isRecord(raw.paidUse) ||
@@ -71,6 +78,7 @@ export function parseBillingView(raw: unknown): BillingView {
       name: raw.plan.name,
       freeJevUseMicrousd: raw.plan.freeJevUseMicrousd,
       highestSpendingLimitMinor: raw.plan.highestSpendingLimitMinor,
+      chatHistory: parseChatHistoryRule(raw.plan.chatHistory),
     },
     open: raw.open,
     paymentState: raw.paymentState,
@@ -100,6 +108,11 @@ export function isBillingPaymentState(
     value === "past_due" ||
     value === "canceled"
   );
+}
+
+/** A rule, or null for a plan that keeps each chat. */
+function isChatHistory(value: unknown): boolean {
+  return value === null || parseChatHistoryRule(value) !== null;
 }
 
 function amount(value: unknown): value is number {

@@ -8,7 +8,12 @@ import {
   type SheetPresence,
 } from "@kiji-kinetics/collaboration/portal/sheet-presence";
 import type { SheetFollower } from "@kiji-kinetics/collaboration/portal/sheet-follow";
-import type { CostsSheetTab } from "@kiji-kinetics/costs-sheet-crdt";
+import {
+  parseRecipeInputCellKey,
+  type CostsSheetSelection,
+  type CostsSheetTab,
+} from "@kiji-kinetics/costs-sheet-crdt";
+import type { CostsOverview } from "@kiji-kinetics/kitchen-control-api";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { COSTS_CHAIN_MESSAGES } from "./costs-chain-messages";
 import { COSTS_MESSAGES } from "./costs-messages";
@@ -27,6 +32,7 @@ export {
   sheetPeerCellStyle,
 } from "@kiji-kinetics/collaboration/portal/sheet-presence";
 export {
+  revealSheetCell,
   SheetFollower,
   SheetFollowFrame,
 } from "@kiji-kinetics/collaboration/portal/sheet-follow";
@@ -67,6 +73,58 @@ function costsSheetOfCell(cellKey: string): CostsSheetTab | null {
 }
 
 /**
+ * What the page changes to show the cell of a person, for a jump and a
+ * follow: the product of a recipe cell (the view of one recipe shows one
+ * recipe), and the ingredient whose lots drawer holds a lot cell or a field
+ * of the bulk tier. The page also clears a search or a section that would
+ * hide the row.
+ */
+export type CostsPlace = Readonly<{
+  sheet: CostsSheetTab;
+  productId?: string;
+  supplyItemId?: string;
+  lotsOpen: boolean;
+}>;
+
+export function costsPlace(
+  overview: CostsOverview,
+  selection: CostsSheetSelection,
+): CostsPlace {
+  const cellKey = selection.cellKey;
+  const recipe = cellKey === null ? null : parseRecipeInputCellKey(cellKey);
+  if (recipe !== null) {
+    const product = overview.products.find(
+      (each) => each.recipeId === recipe.recipeId,
+    );
+    return {
+      sheet: selection.sheet,
+      lotsOpen: false,
+      ...(product === undefined ? {} : { productId: product.productId }),
+    };
+  }
+  const lotId =
+    cellKey === null ? null : (/^lot:(.+):[^:]+$/u.exec(cellKey)?.[1] ?? null);
+  const lot =
+    lotId === null
+      ? undefined
+      : (overview.lots ?? []).find((each) => each.id === lotId);
+  if (lot !== undefined)
+    return {
+      sheet: "supplies",
+      supplyItemId: lot.inventoryItemId,
+      lotsOpen: true,
+    };
+  // The bulk tier of an ingredient is in its lots drawer.
+  const bulk =
+    /^supply:(.+):(?:bulkMin7dQuantity|bulkPackQuantity|bulkPackPriceMajor)$/u.exec(
+      cellKey ?? "",
+    )?.[1];
+  if (bulk !== undefined)
+    return { sheet: "supplies", supplyItemId: bulk, lotsOpen: true };
+  return { sheet: selection.sheet, lotsOpen: false };
+}
+
+/**
  * The sheet actions in the page heading row: the people in the workbook and
  * the state of its connection, then the actions of the page.
  */
@@ -75,7 +133,8 @@ export function CostsPresenceBar(
     view: CostsSheetView;
     presence: CostsPresenceIndex;
     unsavedCount?: number;
-    onJumpToTab: (sheet: CostsSheetTab) => void;
+    /** Takes the page to a person's place and shows the cell. */
+    onJump: (selection: CostsSheetSelection) => void;
     /** Whom the page follows (Plan 111, phase 4). */
     follower: SheetFollower;
     onRetry: () => void;
@@ -127,7 +186,7 @@ export function CostsPresenceBar(
         }}
         onJump={(participant) => {
           if (participant.selection !== null)
-            props.onJumpToTab(participant.selection.sheet);
+            props.onJump(participant.selection);
         }}
         follower={props.follower}
         onRetry={props.onRetry}

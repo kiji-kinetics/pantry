@@ -32,3 +32,41 @@
   color: var(--ink-2);
   font-size: 13px;
 }
+
+/* A supplier's T-number for an admin: the number and Edit on one line, or the
+   field with Save and Cancel, then the hint and a refusal under them. */
+.supplier-invoice-registration {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.supplier-invoice-registration > [data-absent="true"] {
+  color: var(--ink-3);
+}
+
+.supplier-invoice-registration-form {
+  display: grid;
+  grid-template-columns: minmax(0, 18ch) auto auto;
+  gap: 8px;
+  align-items: center;
+  justify-content: start;
+}
+
+.supplier-invoice-registration-form > small,
+.supplier-invoice-registration-form > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.supplier-invoice-registration-form > small {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .supplier-invoice-registration-form {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+}

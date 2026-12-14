@@ -213,8 +213,8 @@ The link reader (`messages/link-reader.ts`) works as follows:
   the prefix comes first (`hasAttachmentsPastGrace`). If it finds no object older than
   one day and no second page, the outcome is `nothing_old`, and no Actor is asked.
   Otherwise the run asks each Case and Session Actor for its keys
-  (`listReachableAttachmentObjectKeys`) and reads the Portal conversations and the
-  forks. It lists the whole prefix, keeps each reachable object and each object younger
+  (`listReachableAttachmentObjectKeys`) and reads the Portal conversations, the
+  forks and the stored histories of cold chats (Plan 112). It lists the whole prefix, keeps each reachable object and each object younger
   than one day, and deletes the others.
 - It deletes nothing without a complete inventory. A `retired` Actor is left out of the
   inventory and causes no skip. The run skips the Organisation when another Case or
@@ -237,6 +237,12 @@ The link reader (`messages/link-reader.ts`) works as follows:
 - The erasure of an Organisation deletes each R2 prefix of `PURGE_R2_PREFIXES`
   (`data/purge-catalogue.ts`). Two of them are `attachments/<organisationId>/` and
   `attachment-collection/<organisationId>/`.
+- A mail attachment of the Inbox is not stored here: the mailbox agent reads it live
+  from Gmail. One kind of mail file is kept, by the books and not by this store: a
+  supplier's bill that the mailbox agent stages (INB-01). The law asks the shop to
+  keep a bill that arrives as data (電子帳簿保存法, 電子取引), so the ledger engine keeps
+  it as a document in its own R2 bucket (`books/<booksId>/<sha256>`, BKS-01), out of
+  the reach of this collection.
 
 ### The context of a turn
 
@@ -373,7 +379,9 @@ The agent loads more context with its tools, when the task needs it.
   in `case_trigger`. `session_turn_continuation` keeps the browser context of the
   running turn (FND-04).
 - **Regional D1.** `context_projection` and `context_projection_fts` (source kinds
-  `case_entry` and `file_segment`), `portal_conversation` (the file parts of a Portal
+  `case_entry` and `file_segment`). The erase of a Portal chat Case, by a delete, an
+  expiry or a cold move, removes its `case_entry` rows (`prepareCaseProjectionErasure`,
+  FND-03). `portal_conversation` (the file parts of a Portal
   message) and `bakery_surface_effect_delivery` (the page effects, KIT-01).
 - **Global D1.** The Slack rows of `provider_manifest` (version 3) require `files:read`.
 - **Containers.** `MessageLinkFetchContainer` (binding `MESSAGE_LINK_FETCH`, one object

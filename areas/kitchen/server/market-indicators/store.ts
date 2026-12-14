@@ -14,6 +14,7 @@ import {
   type MarketIndicatorQuote,
   type MarketPriceBatchInput,
 } from "@kiji-kinetics/kitchen-control-api";
+import { sha256Hex } from "@kiji-kinetics/std";
 import { ensureJapanMarketIndicatorsSeeded } from "./japan-seed-basket";
 
 export type MarketIndicatorStoreEnv = Pick<Env, "DB" | "POLICY_KV">;
@@ -241,13 +242,9 @@ async function stableObservationId(
   sourceKey: string,
   externalSku: string,
 ): Promise<string> {
-  const bytes = new TextEncoder().encode(
+  const hex = await sha256Hex(
     `${batchId}|${indicatorId}|${sourceKey}|${externalSku}`,
   );
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  const hex = Array.from(new Uint8Array(digest), (b) =>
-    b.toString(16).padStart(2, "0"),
-  ).join("");
   return `mobs_${hex.slice(0, 32)}`;
 }
 

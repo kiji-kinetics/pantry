@@ -392,6 +392,14 @@ export async function dispatchWithOrganisationPlacement(
   return fetcher(request, init);
 }
 
+/**
+ * The SQL condition that the placement of a scope is still the active one.
+ * Its values are the bindings of `organisationPlacementPredicate`.
+ */
+export const ACTIVE_PLACEMENT_SQL = `EXISTS (SELECT 1 FROM organisation_placement WHERE organisation_id = ?
+      AND placement_epoch = ? AND placement_cell_id = ? AND fence_token = ?
+      AND status = 'active')`;
+
 export function organisationPlacementPredicate(
   scope: OrganisationExecutionScope,
 ): Readonly<{
@@ -399,9 +407,7 @@ export function organisationPlacementPredicate(
   bindings: readonly (string | number)[];
 }> {
   return {
-    sql: `EXISTS (SELECT 1 FROM organisation_placement WHERE organisation_id = ?
-      AND placement_epoch = ? AND placement_cell_id = ? AND fence_token = ?
-      AND status = 'active')`,
+    sql: ACTIVE_PLACEMENT_SQL,
     bindings: [
       scope.organisationId,
       scope.placement.placementEpoch,

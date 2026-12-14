@@ -163,7 +163,15 @@ const IMMUTABLE_TABLES = [
   "ledger_entry_document",
 ] as const;
 
-export type LedgerImmutableTable = (typeof IMMUTABLE_TABLES)[number];
+/** The baseline tables, and the tables of later steps that only add rows. */
+export type LedgerImmutableTable =
+  | (typeof IMMUTABLE_TABLES)[number]
+  | "ledger_clearing"
+  | "ledger_fixed_entry_schedule"
+  | "ledger_statement_line"
+  | "ledger_statement_import"
+  | "ledger_statement_match"
+  | "ledger_year";
 
 /** The triggers that refuse each change of a posted row of `table`. */
 export function immutableTriggers(table: LedgerImmutableTable): string {

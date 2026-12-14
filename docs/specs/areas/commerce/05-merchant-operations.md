@@ -293,15 +293,37 @@ an admin. The supplier's name opens its record page. A cell does not change in t
 table: only a status column takes a select, and the directory has none. The supplier's
 record page shows, in this order: Ordering (lead time, minimum order, notes), its open
 queue requests, the items that it supplies (each row opens the item), Company
-(contact, email, phone, legal name and country) and Activity. Each group of facts is
+(contact, email, phone, legal name, country and invoice registration number) and
+Activity. Each group of facts is
 one framed list of label and value rows, and each list is framed too; an empty fact
 shows "—". The Portal reads the directory and the queue for the record page, because
 the record read carries no list entry. Back to Purchasing opens the Supplier Directory
 tab (`?tab=supplier_directory`). The engine
 keeps entity-plane lists in the preset `purchasing`. A supplier is a `trade_partner`
-with a `supplier_directory` entry: contacts, lead time, minimum order and notes.
-`supplier_inventory_item` links it to each item that it supplies. `supply_cost_terms`
-holds its pack prices (KIT-04).
+with a `supplier_directory` entry: contacts, lead time, minimum order, notes and the
+invoice registration number. `supplier_inventory_item` links it to each item that it
+supplies. `supply_cost_terms` holds its pack prices (KIT-04).
+
+The invoice registration number (the "T-number", 適格請求書発行事業者登録番号) is
+the optional attribute `invoice_registration_number` of revision 2 of the
+`supplier_directory` list (Plan 110 phase 3). It is not a SQL column.
+
+- The form is "T" and 13 digits. `normalizeInvoiceRegistrationNumber`
+  (`@kiji-kinetics/control-api`) is the one check. It takes full-width characters,
+  a lower-case "t", spaces and hyphens, and it gives the plain form, such as
+  `T1234567890123`. An empty text or null clears the number. Any other text is
+  refused with `invoice_registration_number_invalid`.
+- Pantry checks the form only. It does not ask the National Tax Agency if the
+  number exists.
+- An admin sets or clears the number in place on the record page (Edit, then Save).
+  The Add supplier dialog also takes it.
+- A shop that published revision 1 of the directory gets revision 2 at the next
+  publication of the preset: on **Activate purchasing**, or before the first write
+  of a T-number. The entries keep revision 1 until a change moves them to
+  revision 2. A read of revision 1 shows no number and writes nothing.
+- The Books read the number of a supplier, or of each supplier for a picker,
+  through `readSupplierInvoiceIdentity` and `readSupplierInvoiceIdentities` of
+  `areas/kitchen/server/purchasing/supplier-invoice-registration.ts`.
 
 1. An admin activates Purchasing. An operator adds a supplier, or an agent uses
    `supplier_create`. A supplier email becomes an operational contact, so Sous Chef
@@ -399,6 +421,7 @@ admits an owner.
 | `GET operations/(definitions\|skills)/:id/revisions`              | Viewer   | At most 50 revisions, newest first                                          |
 | `POST commerce/purchasing/activate`                               | Admin    | Publish the purchasing preset                                               |
 | `POST commerce/purchasing/reconcile`, `POST commerce/suppliers`   | Operator | Recheck stock, add a supplier                                               |
+| `POST commerce/suppliers/:id/invoice-registration-number`         | Admin    | Set or clear the T-number: `{ invoiceRegistrationNumber }`                  |
 | `POST commerce/list-entries/:id/patch`                            | Operator | Change a purchase request (COM-03)                                          |
 
 A mutation route needs an `Idempotency-Key`. A replay gives the stored answer, and the
@@ -408,9 +431,12 @@ commands are in
 
 The proposal tools are in `areas/commerce/server/agent-tools/commerce/proposals.ts`,
 except `menu_board_propose_price` (`agent-tools/drafts/`). `commerce_merchant_report` is
-in `agent-tools/commerce/reports.ts`. `supplier_read` and `supplier_create` are in
-`agent-tools/kitchen/suppliers.ts`. Each proposal tool needs `commerce.action.propose`
-and has the effect `proposal`. `supplier_create` needs `commerce.supplier.create`.
+in `agent-tools/commerce/reports.ts`. `supplier_read`, `supplier_create` and
+`supplier_invoice_registration_set` are in `agent-tools/kitchen/suppliers.ts`. Each
+proposal tool needs `commerce.action.propose` and has the effect `proposal`.
+`supplier_create` and `supplier_invoice_registration_set` need
+`commerce.supplier.create`. `supplier_invoice_registration_set` also needs the admin
+role, as the route does.
 
 ## Rules and limits
 
@@ -422,6 +448,7 @@ and has the effect `proposal`. `supplier_create` needs `commerce.supplier.create
 | Change agents, skills, triggers and limits               | No     | No       | Yes             | `configuration_propose`                       |
 | Activate Purchasing                                      | No     | No       | Yes             | No                                            |
 | Add a supplier, recheck stock, change a purchase request | No     | Yes      | Yes             | `supplier_create`; a proposal for the request |
+| Set or clear a supplier's T-number                       | No     | No       | Yes             | `supplier_invoice_registration_set`           |
 
 | Limit                               | Value                                       | Constant                                                                            |
 | ----------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------- |

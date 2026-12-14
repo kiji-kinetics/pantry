@@ -1,7 +1,10 @@
 // The money that Square sends to the merchant's bank (spec section 12). The providers decide when a payout moves, so each read asks them and
 // keeps what they answer: a provider that does not answer leaves the last record
-// in the view. A paid payout does not change its sales, so those are read once.
+// in the view. Square fixes the entries of a payout when it makes the payout,
+// so each entry is read once: the sales window and a sum for each entry type.
 import type {
+  CommerceBankPayoutEntryKind,
+  CommerceBankPayoutEntrySumV1,
   CommerceBankPayoutsV1,
   CommerceBankPayoutSourceV1,
   CommerceBankPayoutV1,
@@ -41,6 +44,12 @@ type ListAnswer = Readonly<{
 
 type Sales = Readonly<{ from: string; to: string }>;
 
+/** Each entry of one payout: its sales window and a sum for each type. */
+type Entries = Readonly<{
+  sales: Sales | null;
+  sums: readonly CommerceBankPayoutEntrySumV1[];
+}>;
+
 type Row = Readonly<{
   provider: Provider;
   account: string;
@@ -52,6 +61,8 @@ type Row = Readonly<{
   sentAt: string;
   salesFrom: string | null;
   salesTo: string | null;
+  /** 1 when every entry of the payout is read. */
+  salesRead: 0 | 1;
 }>;
 
 const PAGE_SIZE = 100;
@@ -59,14 +70,38 @@ const PAGE_SIZE = 100;
 const LIST_PAGES = 5;
 /** The payouts that one read returns. */
 const PAYOUT_LIMIT = 200;
-/** The payouts whose sales one read looks up; the next read goes on. */
+/** The payouts whose entries one read looks up; the next read goes on. */
 const SALES_READS = 32;
 const SALES_READS_AT_ONCE = 6;
+/**
+ * The pages of entries of one payout (100 each). A payout with more stays
+ * unread, and the next read tries it again.
+ */
+const ENTRY_PAGES = 50;
 /** The longest window that one read takes. */
 const MAX_WINDOW_DAYS = 370;
 /** Square lists by creation time; a payout arrives within these days of it. */
 const SQUARE_ARRIVAL_DAYS = 14;
 const DAY_MS = 86_400_000;
+
+/**
+ * Square's entry types that a reader of the books knows (the ActivityType
+ * enum of the Payouts API, version 2026-11-18). Each other type is `other`.
+ */
+const SQUARE_ENTRY_KINDS: Readonly<
+  Record<string, Exclude<CommerceBankPayoutEntryKind, "other">>
+> = {
+  CHARGE: "charge",
+  REFUND: "refund",
+  FEE: "fee",
+  PROCESSING_FEE: "fee",
+  PROCESSING_FEE_REFUND: "fee",
+  UNDO_PROCESSING_FEE_REFUND: "fee",
+  OPEN_DISPUTE: "dispute",
+  DISPUTE: "dispute",
+  HOLD_ADJUSTMENT: "hold",
+  RELEASE_ADJUSTMENT: "hold",
+};
 
 /** Square's entries that are sales, not refunds or fees. */
 const SQUARE_SALE_TYPE = "CHARGE";
@@ -111,9 +146,14 @@ export class BankPayouts {
     this.#now = options.now;
   }
 
+  /**
+   * The payouts of a window. With `entries`, each payout whose entries are
+   * read carries their sums.
+   */
   async read(
     merchantId: string,
     window: BankPayoutWindow,
+    options: Readonly<{ entries: boolean }> = { entries: false },
   ): Promise<CommerceBankPayoutsV1> {
     const sources = this.#sources(merchantId);
     const answers = await Promise.all(
@@ -127,8 +167,11 @@ export class BankPayouts {
           this.#keep(merchantId, source, payout);
       });
     });
-    await this.#readSales(merchantId, sources, window);
+    await this.#readEntries(merchantId, sources, window);
     const rows = this.#rows(merchantId, window);
+    const sums = options.entries
+      ? this.#sums(merchantId, window)
+      : new Map<string, CommerceBankPayoutEntrySumV1[]>();
     const merchant = this.#database
       .prepare("SELECT revision FROM merchant WHERE merchant_id = ?")
       .get<{ revision: number }>(merchantId);
@@ -141,7 +184,16 @@ export class BankPayouts {
       sources: sourceStates(sources, answers),
       truncated:
         rows.length > PAYOUT_LIMIT || answers.some((answer) => answer.more),
-      payouts: rows.slice(0, PAYOUT_LIMIT).map(toPayout),
+      payouts: rows
+        .slice(0, PAYOUT_LIMIT)
+        .map((row) =>
+          toPayout(
+            row,
+            options.entries && row.salesRead === 1
+              ? (sums.get(payoutKey(row)) ?? [])
+              : undefined,
+          ),
+        ),
     };
   }
 
@@ -244,8 +296,11 @@ export class BankPayouts {
       );
   }
 
-  /** Looks up the sales of the kept payouts that have none yet, newest first. */
-  async #readSales(
+  /**
+   * Reads every entry of the kept payouts that are not read yet, newest
+   * first, and keeps the sales window and the sums in one write.
+   */
+  async #readEntries(
     merchantId: string,
     sources: readonly Source[],
     window: BankPayoutWindow,
@@ -271,39 +326,76 @@ export class BankPayouts {
     for (let index = 0; index < waiting.length; index += SALES_READS_AT_ONCE) {
       await Promise.all(
         waiting.slice(index, index + SALES_READS_AT_ONCE).map(async (row) => {
-          const sales = await this.#squareSales(merchantId, row.payoutId);
-          if (sales === undefined) return;
-          this.#database
-            .prepare(
-              `UPDATE bank_payout SET sales_read = 1, sales_from = ?, sales_to = ?
-               WHERE merchant_id = ? AND provider = ? AND provider_payout_id = ?`,
-            )
-            .run(
-              sales?.from ?? null,
-              sales?.to ?? null,
-              merchantId,
-              row.provider,
-              row.payoutId,
-            );
+          const entries = await this.#squareEntries(merchantId, row.payoutId);
+          if (entries !== undefined)
+            this.#keepEntries(merchantId, row, entries);
         }),
       );
     }
   }
 
-  /** Square sorts entries by time, so each end of the list gives one limit. */
-  async #squareSales(
+  /** The one writer of a payout's entries: its sums and its sales window. */
+  #keepEntries(
+    merchantId: string,
+    row: Pick<Row, "provider" | "payoutId">,
+    entries: Entries,
+  ): void {
+    this.#database.transaction(() => {
+      const insert = this.#database.prepare(
+        `INSERT INTO bank_payout_entry_type (
+           merchant_id, provider, provider_payout_id, entry_type,
+           entry_count, gross_minor, fee_minor, net_minor
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (merchant_id, provider, provider_payout_id, entry_type)
+         DO NOTHING`,
+      );
+      for (const sum of entries.sums)
+        insert.run(
+          merchantId,
+          row.provider,
+          row.payoutId,
+          sum.type,
+          sum.count,
+          sum.grossMinor,
+          sum.feeMinor,
+          sum.netMinor,
+        );
+      this.#database
+        .prepare(
+          `UPDATE bank_payout SET sales_read = 1, sales_from = ?, sales_to = ?
+           WHERE merchant_id = ? AND provider = ? AND provider_payout_id = ?`,
+        )
+        .run(
+          entries.sales?.from ?? null,
+          entries.sales?.to ?? null,
+          merchantId,
+          row.provider,
+          row.payoutId,
+        );
+    });
+  }
+
+  /**
+   * Every entry of one Square payout, page by page: the first and the last
+   * sale, and a sum for each entry type. Undefined when a page fails or the
+   * payout has more pages than one read takes.
+   */
+  async #squareEntries(
     merchantId: string,
     payoutId: string,
-  ): Promise<Sales | null | undefined> {
+  ): Promise<Entries | undefined> {
     const connections = this.#square?.connections;
     if (connections === undefined) return undefined;
-    const end = async (
-      order: "ASC" | "DESC",
-    ): Promise<string | null | undefined> => {
+    const sums = new Map<string, EntrySum>();
+    let from: number | null = null;
+    let to: number | null = null;
+    let cursor: string | undefined;
+    for (let page = 0; page < ENTRY_PAGES; page += 1) {
       const query = new URLSearchParams({
-        sort_order: order,
+        sort_order: "ASC",
         limit: String(PAGE_SIZE),
       });
+      if (cursor !== undefined) query.set("cursor", cursor);
       const answer = await connections.readProvider(
         merchantId,
         `/v2/payouts/${encodeURIComponent(payoutId)}/payout-entries?${query}`,
@@ -314,18 +406,82 @@ export class BankPayouts {
       )
         ? answer.body.payout_entries
         : [];
-      for (const entry of entries)
-        if (
-          isRecord(entry) &&
-          entry.type === SQUARE_SALE_TYPE &&
-          isInstant(entry.effective_at)
-        )
-          return new Date(entry.effective_at).toISOString();
-      return null;
-    };
-    const [from, to] = await Promise.all([end("ASC"), end("DESC")]);
-    if (from === undefined || to === undefined) return undefined;
-    return from === null || to === null ? null : { from, to };
+      for (const raw of entries) {
+        const entry = parseSquareEntry(raw);
+        if (entry === null) return undefined;
+        const sum = sums.get(entry.type) ?? {
+          kind: SQUARE_ENTRY_KINDS[entry.type] ?? "other",
+          type: entry.type,
+          count: 0,
+          grossMinor: 0,
+          feeMinor: 0,
+          netMinor: 0,
+        };
+        sums.set(entry.type, {
+          ...sum,
+          count: sum.count + 1,
+          grossMinor: sum.grossMinor + entry.grossMinor,
+          feeMinor: sum.feeMinor + entry.feeMinor,
+          netMinor: sum.netMinor + entry.netMinor,
+        });
+        if (entry.type === SQUARE_SALE_TYPE && entry.effectiveAt !== null) {
+          if (from === null || entry.effectiveAt < from)
+            from = entry.effectiveAt;
+          if (to === null || entry.effectiveAt > to) to = entry.effectiveAt;
+        }
+      }
+      const next = answer.body.cursor;
+      if (typeof next !== "string" || next === "")
+        return {
+          sales:
+            from === null || to === null
+              ? null
+              : {
+                  from: new Date(from).toISOString(),
+                  to: new Date(to).toISOString(),
+                },
+          sums: [...sums.values()].sort((left, right) =>
+            left.type < right.type ? -1 : left.type > right.type ? 1 : 0,
+          ),
+        };
+      cursor = next;
+    }
+    return undefined;
+  }
+
+  /** The sums of the read payouts of a window, by payout. */
+  #sums(
+    merchantId: string,
+    window: BankPayoutWindow,
+  ): ReadonlyMap<string, CommerceBankPayoutEntrySumV1[]> {
+    const rows = this.#database
+      .prepare(
+        `SELECT entry.provider AS provider,
+           entry.provider_payout_id AS payoutId, entry.entry_type AS type,
+           entry.entry_count AS count, entry.gross_minor AS grossMinor,
+           entry.fee_minor AS feeMinor, entry.net_minor AS netMinor
+         FROM bank_payout_entry_type AS entry
+         JOIN bank_payout AS payout
+           ON payout.merchant_id = entry.merchant_id
+          AND payout.provider = entry.provider
+          AND payout.provider_payout_id = entry.provider_payout_id
+         WHERE payout.merchant_id = ?
+           AND payout.arrival_date >= ? AND payout.arrival_date < ?
+         ORDER BY entry.provider_payout_id, entry.entry_type`,
+      )
+      .all<
+        Pick<Row, "provider" | "payoutId"> &
+          Omit<CommerceBankPayoutEntrySumV1, "kind">
+      >(merchantId, window.start, window.end);
+    const sums = new Map<string, CommerceBankPayoutEntrySumV1[]>();
+    for (const { provider, payoutId, ...sum } of rows) {
+      const key = payoutKey({ provider, payoutId });
+      sums.set(key, [
+        ...(sums.get(key) ?? []),
+        { kind: SQUARE_ENTRY_KINDS[sum.type] ?? "other", ...sum },
+      ]);
+    }
+    return sums;
   }
 
   #rows(merchantId: string, window: BankPayoutWindow): readonly Row[] {
@@ -334,7 +490,8 @@ export class BankPayouts {
         `SELECT provider, provider_account AS account,
            provider_payout_id AS payoutId, amount_minor AS amountMinor, currency,
            status, arrival_date AS arrivalDate, sent_at AS sentAt,
-           sales_from AS salesFrom, sales_to AS salesTo
+           sales_from AS salesFrom, sales_to AS salesTo,
+           sales_read AS salesRead
          FROM bank_payout
          WHERE merchant_id = ? AND arrival_date >= ? AND arrival_date < ?
          ORDER BY arrival_date DESC, provider_payout_id
@@ -401,7 +558,16 @@ function sourceStates(
   return [...states].map(([provider, state]) => ({ provider, state }));
 }
 
-function toPayout(row: Row): CommerceBankPayoutV1 {
+type EntrySum = CommerceBankPayoutEntrySumV1;
+
+function payoutKey(row: Pick<Row, "provider" | "payoutId">): string {
+  return `${row.provider}:${row.payoutId}`;
+}
+
+function toPayout(
+  row: Row,
+  entries: readonly CommerceBankPayoutEntrySumV1[] | undefined,
+): CommerceBankPayoutV1 {
   return {
     provider: row.provider,
     payoutId: row.payoutId,
@@ -413,6 +579,47 @@ function toPayout(row: Row): CommerceBankPayoutV1 {
       row.salesFrom === null || row.salesTo === null
         ? null
         : { from: row.salesFrom, to: row.salesTo },
+    ...(entries === undefined ? {} : { entries }),
+  };
+}
+
+type SquareEntry = Readonly<{
+  type: string;
+  /** Epoch milliseconds; null when Square gives no time. */
+  effectiveAt: number | null;
+  grossMinor: number;
+  feeMinor: number;
+  netMinor: number;
+}>;
+
+/**
+ * One entry of the Payouts API: its type and its gross, fee and net money.
+ * A missing fee is 0, and a missing net is the gross less the fee. Null for
+ * an entry with no type or with an amount that is not an integer.
+ */
+function parseSquareEntry(raw: unknown): SquareEntry | null {
+  if (!isRecord(raw) || typeof raw.type !== "string" || raw.type === "")
+    return null;
+  const amount = (money: unknown): number | null | undefined => {
+    if (money === undefined || money === null) return undefined;
+    return isRecord(money) && Number.isSafeInteger(money.amount)
+      ? (money.amount as number)
+      : null;
+  };
+  const gross = amount(raw.gross_amount_money);
+  const fee = amount(raw.fee_amount_money) ?? 0;
+  const net = amount(raw.net_amount_money);
+  if (gross === null || fee === null || net === null) return null;
+  if (gross === undefined && net === undefined) return null;
+  const grossMinor = gross ?? (net as number) + fee;
+  return {
+    type: raw.type,
+    effectiveAt: isInstant(raw.effective_at)
+      ? Date.parse(raw.effective_at)
+      : null,
+    grossMinor,
+    feeMinor: fee,
+    netMinor: net ?? grossMinor - fee,
   };
 }
 

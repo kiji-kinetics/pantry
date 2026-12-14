@@ -33,7 +33,8 @@ export async function requireLiveMember(
 /**
  * One agent read of an Organisation record that every member may read, such
  * as the Jev settings or the Bakes page, or of a record that only the person
- * who asked reads (`ingress`: the label of the person's own message). The
+ * who asked reads (`ingress`: the label of the person's own message, which a
+ * shared conversation reads too; `asker_private`: that person only). The
  * person who asked must be a member now. The value enters the turn only after
  * the information-flow boundary admits it, under the record's source label.
  */
@@ -51,6 +52,7 @@ export async function readMemberRecord<Value>(
       | "kitchen_floor_layout"
       | "billing_account"
       | "books_ledger"
+      | "asker_private"
       | "ingress";
     recordId: string;
     /**

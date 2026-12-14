@@ -7,6 +7,7 @@ import {
   NonNegativeInteger,
   PositiveInteger,
   StrictObject,
+  literalUnion,
   recordParser,
   textLimit,
 } from "@kiji-kinetics/contract-schema";
@@ -22,12 +23,6 @@ export const ledgerMonthSchema = Type.String({ pattern: LEDGER_MONTH_PATTERN });
 export const ledgerCodeSchema = Type.String({ pattern: LEDGER_CODE_PATTERN });
 const nameSchema = textLimit(Type.String({ minLength: 1, maxLength: 80 }));
 
-/** A union of string literals from a constant list. */
-function literalUnion<const Values extends readonly string[]>(values: Values) {
-  return Type.Unsafe<Values[number]>(
-    Type.Union(values.map((value) => Type.Literal(value))),
-  );
-}
 const memoSchema = textLimit(Type.String({ maxLength: 200 }));
 /** The other party of an entry: the shop, the supplier or the person. */
 export const ledgerCounterpartySchema = textLimit(
@@ -170,6 +165,12 @@ const ledgerBooksSchema = StrictObject({
   businessYearStartMonth: Type.Integer({ minimum: 1, maximum: 12 }),
   /** The first month of the books. */
   firstMonth: ledgerMonthSchema,
+  /**
+   * The month that the business began, when it is before the books: a
+   * business year counts its months from it, not from the first month of
+   * the books. Absent: the business began with the books.
+   */
+  businessStartMonth: Type.Optional(ledgerMonthSchema),
   currency: ledgerCurrencySchema,
   taxMethod: ledgerTaxMethodSchema,
   pack: ledgerPackSchema,
@@ -308,7 +309,6 @@ export const ledgerPeriodSchema = StrictObject({
   entryCount: NonNegativeInteger,
   closedAt: Type.Union([Type.String(), Type.Null()]),
 });
-export type LedgerPeriod = Static<typeof ledgerPeriodSchema>;
 
 const ledgerPeriodListSchema = StrictObject({
   periods: Type.Array(ledgerPeriodSchema),
@@ -317,6 +317,83 @@ export type LedgerPeriodList = Static<typeof ledgerPeriodListSchema>;
 export const parseLedgerPeriodList = recordParser(
   ledgerPeriodListSchema,
   "ledger.periods",
+);
+
+/**
+ * The proof of a month close (Plan 110 phase 7): the figures that the app
+ * checked, such as the cash in the drawer and the count of the safe, and
+ * its checks. `finish_close` posts nothing when a balance differs from the
+ * books, and the month keeps the proof after its close.
+ */
+export const ledgerCloseProofSchema = StrictObject({
+  balances: Type.Array(
+    StrictObject({
+      accountCode: ledgerCodeSchema,
+      /** Null for the whole account, with each of its sub-accounts. */
+      subAccountCode: Type.Union([ledgerCodeSchema, Type.Null()]),
+      /** The signed balance on the debit side at the end of the month. */
+      balance: Type.Integer(),
+      /** Where the figure comes from, such as `next_float` or `counted`. */
+      basis: ledgerCodeSchema,
+      /**
+       * The day of the balance when it is not the end of the month, such as
+       * the closing day of a card's statement (v7).
+       */
+      date: Type.Optional(ledgerDateSchema),
+    }),
+    { maxItems: 50 },
+  ),
+  /** The app's checks: each passed (`ok`) or is not checked yet (`todo`). */
+  checks: Type.Array(
+    StrictObject({
+      code: ledgerCodeSchema,
+      state: literalUnion(["ok", "todo"] as const),
+      detail: textLimit(Type.String({ maxLength: 500 })),
+    }),
+    { maxItems: 50 },
+  ),
+});
+export type LedgerCloseProof = Static<typeof ledgerCloseProofSchema>;
+
+/**
+ * One month with its close: the source kinds that a closing month takes,
+ * and the proof of a closed month. A month with no row is open.
+ */
+const ledgerPeriodDetailSchema = StrictObject({
+  month: ledgerMonthSchema,
+  state: literalUnion(LEDGER_PERIOD_STATES),
+  closedAt: Type.Union([Type.String(), Type.Null()]),
+  closedBy: Type.Union([ledgerActorSchema, Type.Null()]),
+  /** The source kinds of the close while the month is `closing`; else none. */
+  closeSourceKinds: Type.Array(ledgerCodeSchema),
+  proof: Type.Union([ledgerCloseProofSchema, Type.Null()]),
+});
+export type LedgerPeriodDetail = Static<typeof ledgerPeriodDetailSchema>;
+export const parseLedgerPeriodDetail = recordParser(
+  ledgerPeriodDetailSchema,
+  "ledger.period",
+);
+
+/**
+ * The read of one month: its close, and the balance of each account and
+ * sub-account at its end that is not zero, signed on the debit side. An app
+ * checks its counts against them before a close.
+ */
+const ledgerPeriodReadSchema = StrictObject({
+  ...ledgerPeriodDetailSchema.properties,
+  balances: Type.Array(
+    StrictObject({
+      accountCode: ledgerCodeSchema,
+      /** Null for the lines of the account with no sub-account. */
+      subAccountCode: Type.Union([ledgerCodeSchema, Type.Null()]),
+      balance: Type.Integer(),
+    }),
+  ),
+});
+export type LedgerPeriodRead = Static<typeof ledgerPeriodReadSchema>;
+export const parseLedgerPeriodRead = recordParser(
+  ledgerPeriodReadSchema,
+  "ledger.period_read",
 );
 
 const ledgerTrialBalanceRowSchema = StrictObject({
@@ -431,6 +508,8 @@ export const LEDGER_DOCUMENT_KINDS = [
   "bank_file",
   "payroll_file",
   "office_rule",
+  "stock_list",
+  "contract",
   "other",
 ] as const;
 export type LedgerDocumentKind = (typeof LEDGER_DOCUMENT_KINDS)[number];
@@ -460,6 +539,12 @@ export const ledgerDocumentSchema = StrictObject({
   mark: literalUnion(LEDGER_DOCUMENT_MARKS),
   copyReasons: Type.Array(literalUnion(LEDGER_COPY_REASONS)),
   entryIds: Type.Array(Type.String()),
+  /**
+   * The document that this version replaces (a new scan, a copy with a part
+   * hidden), or null (migration step 6). One document has at most one
+   * replacement.
+   */
+  replacesDocumentId: Type.Union([Type.String(), Type.Null()]),
 });
 export type LedgerDocument = Static<typeof ledgerDocumentSchema>;
 export const parseLedgerDocument = recordParser(
@@ -547,6 +632,331 @@ export const parseLedgerErasure = recordParser(
   "ledger.erasure",
 );
 
+/** One line of an entry. */
+export const ledgerLineRefSchema = StrictObject({
+  entryId: textLimit(Type.String({ minLength: 1, maxLength: 64 })),
+  lineNo: PositiveInteger,
+});
+
+/**
+ * One clearing link as the books store it (migration step 6): the line that
+ * clears, the line that it clears, the amount, the date and the actor.
+ */
+export const ledgerClearingSchema = StrictObject({
+  clearingId: Type.String(),
+  clearing: ledgerLineRefSchema,
+  cleared: ledgerLineRefSchema,
+  amount: PositiveInteger,
+  date: ledgerDateSchema,
+  requestKey: Type.String(),
+  actor: ledgerActorSchema,
+  linkedAt: Type.String(),
+});
+
+// The fixed entries of the books (Plan 110 phase 6; migration step 7):
+// fixed-entries.ts gives their requests.
+
+/** One side of the entry of a fixed entry: an account and its sub-account. */
+const ledgerFixedAccountSchema = StrictObject({
+  accountCode: ledgerCodeSchema,
+  subAccountCode: Type.Union([ledgerCodeSchema, Type.Null()]),
+});
+
+/**
+ * The debit of a fixed entry: the expense (地代家賃, 保険料), or the loan
+ * (借入金) for a schedule. A null tax category takes the default of the
+ * sub-account, then of the account; an invoice state goes only on a
+ * purchase line.
+ */
+const ledgerFixedDebitSchema = StrictObject({
+  accountCode: ledgerCodeSchema,
+  subAccountCode: Type.Union([ledgerCodeSchema, Type.Null()]),
+  taxCategory: Type.Union([ledgerCodeSchema, Type.Null()]),
+  invoiceState: Type.Union([ledgerCodeSchema, Type.Null()]),
+});
+
+/** One row of a loan's repayment schedule (返済予定表), in its currency. */
+export const ledgerScheduleRowSchema = StrictObject({
+  date: ledgerDateSchema,
+  principal: NonNegativeInteger,
+  interest: NonNegativeInteger,
+  /** The balance of the loan after this payment. */
+  balance: NonNegativeInteger,
+});
+export type LedgerScheduleRow = Static<typeof ledgerScheduleRowSchema>;
+
+const LEDGER_FIXED_ENTRY_STATES = ["active", "ended"] as const;
+
+/**
+ * A fixed entry as the books store it. It posts in each month from
+ * `firstMonth` to `endMonth` (none: for ever), on `dayOfMonth` (the last day
+ * of a shorter month), or for a schedule on the date of the row of the
+ * month. `ended` means that a person ended it; its end month stays.
+ */
+export const ledgerFixedEntrySchema = StrictObject({
+  fixedEntryId: Type.String(),
+  seq: PositiveInteger,
+  memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
+  counterparty: ledgerCounterpartySchema,
+  registrationNumber: Type.Union([ledgerRegistrationNumberSchema, Type.Null()]),
+  debit: ledgerFixedDebitSchema,
+  credit: ledgerFixedAccountSchema,
+  /** The amount with tax of each month; null for a schedule. */
+  amount: Type.Union([PositiveInteger, Type.Null()]),
+  /** The account of the interest of a schedule (支払利息); null without one. */
+  interest: Type.Union([ledgerFixedAccountSchema, Type.Null()]),
+  schedule: Type.Array(ledgerScheduleRowSchema),
+  dayOfMonth: Type.Integer({ minimum: 1, maximum: 31 }),
+  firstMonth: ledgerMonthSchema,
+  endMonth: Type.Union([ledgerMonthSchema, Type.Null()]),
+  /** The contract file, a document of the books. */
+  documentIds: Type.Array(Type.String()),
+  state: literalUnion(LEDGER_FIXED_ENTRY_STATES),
+  actor: ledgerActorSchema,
+  addedAt: Type.String(),
+  endedAt: Type.Union([Type.String(), Type.Null()]),
+  endedBy: Type.Union([ledgerActorSchema, Type.Null()]),
+  requestKey: Type.String(),
+  requestDigest: Type.String({ pattern: "^[0-9a-f]{64}$" }),
+});
+// The statements of the books (Plan 110 phase 7; migration step 9):
+// statements.ts gives their requests and their reads.
+
+const LEDGER_STATEMENT_KINDS = ["bank", "card"] as const;
+export type LedgerStatementKind = (typeof LEDGER_STATEMENT_KINDS)[number];
+export const ledgerStatementKindSchema = literalUnion(LEDGER_STATEMENT_KINDS);
+
+const columnNameSchema = textLimit(
+  Type.String({ minLength: 1, maxLength: 80 }),
+);
+
+/**
+ * The columns of an account's statement file, by the names of its header:
+ * the date, the text, the money out and in (or one signed amount), and the
+ * balance after each line. A card statement may have no balance: its
+ * balance is the sum of the lines of its cycle.
+ */
+export const ledgerStatementColumnsSchema = StrictObject({
+  date: columnNameSchema,
+  text: columnNameSchema,
+  moneyOut: Type.Union([columnNameSchema, Type.Null()]),
+  moneyIn: Type.Union([columnNameSchema, Type.Null()]),
+  amount: Type.Union([columnNameSchema, Type.Null()]),
+  balance: Type.Union([columnNameSchema, Type.Null()]),
+});
+
+/**
+ * An account with statements: a bank account (a sub-account of a deposit
+ * account) or a card (a sub-account of a payable), with the closing day of
+ * a card's statement and the column map of its file.
+ */
+export const ledgerStatementAccountSchema = StrictObject({
+  accountCode: ledgerCodeSchema,
+  subAccountCode: ledgerCodeSchema,
+  kind: ledgerStatementKindSchema,
+  /** The day that a card's statement closes (31: the last day); null for a bank. */
+  closingDay: Type.Union([
+    Type.Integer({ minimum: 1, maximum: 31 }),
+    Type.Null(),
+  ]),
+  columns: Type.Union([ledgerStatementColumnsSchema, Type.Null()]),
+  actor: ledgerActorSchema,
+  addedAt: Type.String(),
+  changedAt: Type.String(),
+});
+
+/** One file of a statement that the books read for an account and a month. */
+export const ledgerStatementImportSchema = StrictObject({
+  documentId: Type.String(),
+  accountCode: ledgerCodeSchema,
+  subAccountCode: ledgerCodeSchema,
+  month: ledgerMonthSchema,
+  lineCount: NonNegativeInteger,
+  addedCount: NonNegativeInteger,
+  actor: ledgerActorSchema,
+  importedAt: Type.String(),
+});
+
+/**
+ * One link of a statement line to an entry that it proves, with the part of
+ * the line's amount. A link counts while its entry is live.
+ */
+export const ledgerStatementMatchSchema = StrictObject({
+  matchId: Type.String(),
+  lineId: Type.String(),
+  entryId: Type.String(),
+  amount: PositiveInteger,
+  requestKey: Type.String(),
+  actor: ledgerActorSchema,
+  matchedAt: Type.String(),
+});
+
+/**
+ * One line of a statement as the books keep it, one time: the account, the
+ * date, the amount (above 0 when the balance grows: money in for a bank, a
+ * charge for a card), the text, the balance after it and its place among
+ * equal lines.
+ */
+export const ledgerStatementLineSchema = StrictObject({
+  lineId: Type.String(),
+  seq: PositiveInteger,
+  accountCode: ledgerCodeSchema,
+  subAccountCode: ledgerCodeSchema,
+  date: ledgerDateSchema,
+  amount: Type.Integer(),
+  text: textLimit(Type.String({ maxLength: 200 })),
+  balance: Type.Integer(),
+  place: PositiveInteger,
+  documentId: Type.String(),
+  actor: ledgerActorSchema,
+  addedAt: Type.String(),
+});
+
+/** One statement line with each of its matches, live or not, for the export. */
+const ledgerExportStatementLineSchema = StrictObject({
+  ...ledgerStatementLineSchema.properties,
+  matches: Type.Array(ledgerStatementMatchSchema),
+});
+
+// The year end of the books (Plan 113 phase 2; migration step 10):
+// fixed-assets.ts and years.ts give the requests and the calculations.
+
+export const LEDGER_DEPRECIATION_METHODS = [
+  "straight_line",
+  "declining_balance",
+  "equal_months",
+  "immediate",
+] as const;
+
+const LEDGER_FIXED_ASSET_STATES = ["in_use", "retired"] as const;
+
+/**
+ * The terms of the write-off of a fixed asset. The engine knows no tax rule:
+ * the app gives the method and each rate as data.
+ *
+ * - `straight_line`: the cost times `ratePerMille` in each year.
+ * - `declining_balance`: the book value at the start of the year times
+ *   `ratePerMille`. When that amount falls under the cost times
+ *   `guaranteePer100k`, each later year takes the book value of that year
+ *   times `revisedRatePerMille`.
+ * - `equal_months`: the cost in `months` equal months, from the first month
+ *   of the year of use, whatever the day of use.
+ * - `immediate`: the whole book value, in any year.
+ *
+ * `residual` is the book value that stays for ever (a memo value). A
+ * business year under 12 months takes the rate times its months over 12,
+ * rounded up at `shortYearRateDecimals` decimals (null: not rounded).
+ */
+const ledgerDepreciationTermsSchema = StrictObject({
+  method: literalUnion(LEDGER_DEPRECIATION_METHODS),
+  cost: PositiveInteger,
+  /** The first day of use: the write-off starts in its month. */
+  inUseOn: ledgerDateSchema,
+  ratePerMille: Type.Union([
+    Type.Integer({ minimum: 1, maximum: 1000 }),
+    Type.Null(),
+  ]),
+  revisedRatePerMille: Type.Union([
+    Type.Integer({ minimum: 1, maximum: 1000 }),
+    Type.Null(),
+  ]),
+  guaranteePer100k: Type.Union([
+    Type.Integer({ minimum: 0, maximum: 100_000 }),
+    Type.Null(),
+  ]),
+  months: Type.Union([Type.Integer({ minimum: 1, maximum: 600 }), Type.Null()]),
+  residual: NonNegativeInteger,
+  shortYearRateDecimals: Type.Union([
+    Type.Integer({ minimum: 3, maximum: 6 }),
+    Type.Null(),
+  ]),
+  /** The write-off before the books: an asset that the shop brought in. */
+  openingAccumulated: NonNegativeInteger,
+  /**
+   * The 改定取得価額 of a declining balance that took the revised rate
+   * before the books: the later years take the revised rate of it.
+   */
+  openingRevisedBase: Type.Optional(PositiveInteger),
+});
+export type LedgerDepreciationTerms = Static<
+  typeof ledgerDepreciationTermsSchema
+>;
+
+/**
+ * A fixed asset as the books store it. Its terms never change. The
+ * write-off of a year debits `expense` and credits `credit`: the asset
+ * account itself, or an account of accumulated depreciation. `classCode`
+ * and `ruleCode` are codes of the app: the class of the asset and the rule
+ * that the app applied. `retired` means that a person took the asset out of
+ * use; its entry moved the rest of the book value to a loss account.
+ */
+export const ledgerFixedAssetSchema = StrictObject({
+  assetId: Type.String(),
+  seq: PositiveInteger,
+  name: textLimit(Type.String({ minLength: 1, maxLength: 120 })),
+  classCode: Type.Union([ledgerCodeSchema, Type.Null()]),
+  ruleCode: Type.Union([ledgerCodeSchema, Type.Null()]),
+  acquiredOn: ledgerDateSchema,
+  lifeYears: Type.Union([
+    Type.Integer({ minimum: 1, maximum: 100 }),
+    Type.Null(),
+  ]),
+  terms: ledgerDepreciationTermsSchema,
+  asset: ledgerFixedAccountSchema,
+  expense: ledgerFixedAccountSchema,
+  credit: ledgerFixedAccountSchema,
+  /** The entry that bought the asset, or null for an asset from before. */
+  sourceEntryId: Type.Union([Type.String(), Type.Null()]),
+  documentIds: Type.Array(Type.String()),
+  state: literalUnion(LEDGER_FIXED_ASSET_STATES),
+  retiredOn: Type.Union([ledgerDateSchema, Type.Null()]),
+  retireEntryId: Type.Union([Type.String(), Type.Null()]),
+  actor: ledgerActorSchema,
+  addedAt: Type.String(),
+  retiredAt: Type.Union([Type.String(), Type.Null()]),
+  retiredBy: Type.Union([ledgerActorSchema, Type.Null()]),
+  requestKey: Type.String(),
+  requestDigest: Type.String({ pattern: "^[0-9a-f]{64}$" }),
+});
+
+/**
+ * The proof of a year close: the app's checks, and the two figures of the
+ * statements that the person saw. `close_year` closes nothing when a check
+ * is open or a figure differs from the books.
+ */
+export const ledgerYearProofSchema = StrictObject({
+  /** The profit of the year after tax, negative for a loss. */
+  netIncome: Type.Integer(),
+  totalAssets: Type.Integer(),
+  checks: Type.Array(
+    StrictObject({
+      code: ledgerCodeSchema,
+      state: literalUnion(["ok", "todo"] as const),
+      detail: textLimit(Type.String({ maxLength: 500 })),
+    }),
+    { maxItems: 50 },
+  ),
+});
+export type LedgerYearProof = Static<typeof ledgerYearProofSchema>;
+
+const LEDGER_YEAR_STATES = ["open", "closed"] as const;
+
+/**
+ * A business year of the books. `year` is its first month on the calendar
+ * of the business year (`2026-04`); `firstMonth` is later in the first year
+ * of books that start inside it. A year with no row is open.
+ */
+export const ledgerYearSchema = StrictObject({
+  year: ledgerMonthSchema,
+  firstMonth: ledgerMonthSchema,
+  lastMonth: ledgerMonthSchema,
+  months: Type.Integer({ minimum: 1, maximum: 12 }),
+  state: literalUnion(LEDGER_YEAR_STATES),
+  closedAt: Type.Union([Type.String(), Type.Null()]),
+  closedBy: Type.Union([ledgerActorSchema, Type.Null()]),
+  proof: Type.Union([ledgerYearProofSchema, Type.Null()]),
+});
+
 /** One link of an entry to a document, as the export gives it. */
 const ledgerExportLinkSchema = StrictObject({
   documentId: Type.String(),
@@ -564,13 +974,8 @@ const ledgerExportEntrySchema = StrictObject({
   requestKey: Type.Union([Type.String(), Type.Null()]),
   requestDigest: Type.String({ pattern: "^[0-9a-f]{64}$" }),
   links: Type.Array(ledgerExportLinkSchema),
-});
-
-const ledgerExportPeriodSchema = StrictObject({
-  month: ledgerMonthSchema,
-  state: literalUnion(LEDGER_PERIOD_STATES),
-  closedAt: Type.Union([Type.String(), Type.Null()]),
-  closedBy: Type.Union([ledgerActorSchema, Type.Null()]),
+  /** The clearing links whose clearing line is a line of this entry (v4). */
+  clearings: Type.Array(ledgerClearingSchema),
 });
 
 /**
@@ -586,12 +991,24 @@ const ledgerExportPageSchema = StrictObject({
     StrictObject({
       books: ledgerBooksSchema,
       accounts: Type.Array(ledgerAccountSchema),
-      periods: Type.Array(ledgerExportPeriodSchema),
+      /** Each month with a row, with its close and its proof (v6). */
+      periods: Type.Array(ledgerPeriodDetailSchema),
+      /** The fixed entries in the order of `seq`, with their schedules (v5). */
+      fixedEntries: Type.Array(ledgerFixedEntrySchema),
+      /** The accounts with statements and the files that they read (v7). */
+      statementAccounts: Type.Array(ledgerStatementAccountSchema),
+      statementImports: Type.Array(ledgerStatementImportSchema),
+      /** The fixed assets in the order of `seq` (v8). */
+      fixedAssets: Type.Array(ledgerFixedAssetSchema),
+      /** Each closed business year with its proof (v8). */
+      years: Type.Array(ledgerYearSchema),
     }),
     Type.Null(),
   ]),
   entries: Type.Array(ledgerExportEntrySchema),
   documents: Type.Array(ledgerDocumentSchema),
+  /** The statement lines in the order of `seq`, each with its matches (v7). */
+  statementLines: Type.Array(ledgerExportStatementLineSchema),
   nextCursor: Type.Union([
     textLimit(Type.String({ maxLength: 100 })),
     Type.Null(),
@@ -600,9 +1017,11 @@ const ledgerExportPageSchema = StrictObject({
     StrictObject({
       entryCount: NonNegativeInteger,
       documentCount: NonNegativeInteger,
+      statementLineCount: NonNegativeInteger,
       /**
        * SHA-256, chained from the head over the canonical form of each entry
-       * in `seq` order, then of each document in the order of its id.
+       * in `seq` order, then of each document in the order of its id, then
+       * of each statement line in `seq` order.
        */
       digest: Type.String({ pattern: "^[0-9a-f]{64}$" }),
     }),

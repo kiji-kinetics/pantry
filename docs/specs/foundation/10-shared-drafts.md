@@ -126,12 +126,18 @@ to the spec of its area.
 - A text selection is two Yjs relative positions and a direction. The positions move
   with the text when other people or agents change it.
 - A pointer is a position from 0 to 1 on each axis of the draft workspace. The client
-  (`pointer-tracker.ts`) sends it at most every 50 ms, and not for a touch. It clears
+  (`pointer-tracker.ts`) sends it at most every 50 ms, and not for a touch. Alone in
+  the room, the client does not measure the pointer at all. It clears
   the pointer after 5 s with no motion, when the pointer leaves the workspace, when the
   window loses the focus and on a lost socket. A text draft also clears it on a scroll
   and on a resize (`text-client.ts`); the other rooms do not.
 - A client sends pointer frames only while a second participant is in the room. A
   person who works alone sends none.
+- The room stamps a pointer with its own clock (`updatedAt`). The client
+  (`RoomPresence`) replaces that stamp with the time when the page received the
+  pointer, so the 5 s of a pointer count on the browser's own clock: a browser clock
+  that is fast or slow against the room still shows each pointer for 5 s after its
+  last move.
 - A pointer can name what it is over: the optional `anchor`, a text of 1 to 256
   characters that the room keeps and does not read. On a sheet, it is the key of the
   cell, and the position is then a place inside that cell. A page of a bundle from
@@ -139,19 +145,20 @@ to the spec of its area.
   says so in its socket URL (`?pointerAnchor=1`, `collaborationSocketFeatures`), and
   the room sends a pointer with an anchor only to such a socket. To another socket, it
   sends that participant with no pointer. Today the Costs room reads the query.
-- The pages send the anchor only when `SHEET_POINTER_ANCHORS_SENT`
-  (`sheet-pointer-release.ts`) is true. It was false in the first release of Plan 111
-  (12 December 2026), which only taught the pages and the room to read the anchor. It
-  is true from the second release on (13 December 2026). A rollback of `pantry` to a
-  version before the first release makes the Costs room close the socket of a page
-  that sends an anchor, so roll back no further than the first release.
+- The anchor came in two releases: the first (12 December 2026) taught the pages and
+  the room to read it, the second (13 December 2026) made the pages send it. The
+  switch of the second release is gone (14 December 2026): each sheet page sends the
+  anchor. A rollback of `pantry` to a version before the first release makes the
+  Costs room close the socket of a page that sends an anchor, so roll back no further
+  than the first release.
 - The Portal draws a caret, a tinted selection and a name label for each other person.
   The label fades after 5 s with no activity.
 - One rule gives the colours of the people in a room (`participant-colors.ts`): a hash
   of the user id selects one of eight colours, and a person whose colour is taken gets
-  the next free one. The order is by session id, so each client gives the same colours,
-  and two people in one room have different colours. The text drafts and the sheets
-  use this rule. The menu board has its own six colours (`canvas-editor.tsx`).
+  the next free one. The order is by user id, so each client gives the same colours,
+  two people in one room have different colours, and each tab of one person has that
+  person's colour. The text drafts and the sheets use this rule. The menu board has
+  its own six colours (`canvas-editor.tsx`).
 
 ### The presence parts of a sheet
 
@@ -163,8 +170,8 @@ to the spec of its area.
   `data-sheet-key`. A table cell takes it from `sheetKey` of its cell props
   (`CrmCellProps`). The selection of a sheet room is `{ sheet, cellKey }`; a room can
   add fields, as the Books add `editing`.
-- A second tab of the same person shows no mark and no pointer on the page: it is the
-  same person (`selfUserId`). Its chip shows.
+- A second tab of the same person shows no mark, no pointer and no chip on the page:
+  it is the same person (`selfUserId`), and a page cannot follow it.
 - `SheetPeople` shows a chip for each person and each agent in the room, and the words
   of the connection when they say more than "Synced". A click on the chip of a person
   with a selection goes to the place of that person. With a `SheetFollower`, the click
@@ -176,12 +183,23 @@ to the spec of its area.
   surface with "Following Aiko" and **Stop**. A scroll, a click or a key of the
   follower stops it, and so does the leave of the person. A class page holds a
   `SheetFollower` as a field (Costs); `useSheetRoom` holds one for a presence room.
+- Two pages that follow each other would swap their sheets for ever. So when the
+  person comes, within 1 s, to the sheet that the follow just left, the person follows
+  this page too, and the follow stops. A move back by hand takes longer than the round
+  trip of the room.
 - `SheetPointers` shows the pointer of each other person: an arrow and a name label in
   the colour of the person. A pointer with an anchor shows on the cell of that key on
   this page, wherever the cell is here, and stays on it when the page scrolls or when
   the surface changes its size, as when a line shows above the sheet. If the
-  page does not show the cell, or a scrolled container hides it, the pointer does not
-  show. A pointer with no anchor shows at its share of the page surface.
+  page does not show the cell, a scrolled container hides it, or the sticky header,
+  footer or pinned column of its table covers it, the pointer does not show. A
+  pointer with no anchor shows at its share of the page surface.
+- With `sheet`, `SheetPointers` shows only the pointers of the people on that sheet. A
+  person with no place, such as a viewer, shows only a pointer that names a cell: the
+  cell is then on this page. With `anchoredOnly`, it shows only the pointers that name
+  a cell: a modal drawer above the sheet holds its own layer, because the dialog is
+  above the layer of the page (the lots drawer of Costs). The layer looks at the clock
+  each second only while a pointer shows.
 - A pointer glides to each new place in 80 ms. With "reduce motion", it does not glide.
 - `SheetCellPeerTag` and `sheetPeerCellStyle` mark a cell that another person selected:
   a border of 2 px and a light tint in the colour of the person, and a name tag. Two
@@ -189,15 +207,16 @@ to the spec of its area.
   its tag and its cursor. The cell draws them itself: Costs uses these.
 - `SheetCellMarks` draws the same marks over the sheet, in a layer of the surface, so
   that the sheet itself draws no presence: it finds each cell by its key, and a mark
-  whose cell is not on the screen does not show. `sheetCellMarks` makes the marks of
-  the selected cells. A mark of a group covers every cell whose key starts with its
+  whose cell is not on the screen does not show. A mark covers only the part of its
+  cell that the page shows, as for a pointer. `sheetSelectionMarks` makes the marks of
+  the cells that the people on the same sheet selected: a key may repeat on another
+  sheet, as `trial:cash:closing` does in each month. A mark of a group covers every cell whose key starts with its
   key, with a dashed line and its words above: the Books use it for "Aiko edits this
   entry".
-- `sheetCellAnchor` finds the cell under the pointer for the client. It is for a room
-  that pages of the first release of Plan 111 never open, such as the Books room and
-  the recipe room.
-  `sheetPointerAnchor` is the same, but only while `SHEET_POINTER_ANCHORS_SENT` is
-  true: Costs uses it, because an older page can share its room.
+- `sheetCellAnchor` finds the cell under the pointer for the client of each sheet
+  room.
+- A focused cell that leaves the page sends no `focusout`: `useSheetRoom` drops its key
+  when the focus is no longer on the surface.
 - `SheetTabPeers` shows the dots of the people on a tab.
 
 ### A room of presence only
@@ -215,9 +234,20 @@ has no document, no sync and no storage.
   and answers `joined` with the session id and the access. Then the client sends its
   selection and its pointer, as in a document room.
 - An event of the page goes to each socket of the room whose access still holds,
-  checked as for presence: at most 10 s late. An event carries no content: a page reads
-  the content through its checked routes. The Books send `changed` with a month; the
-  recipes send `changed` with a recipe and the person who saved it.
+  checked as for presence: at most 10 s late. After the checks, the room checks that
+  the Organisation still runs on this actor before it sends. One job of the room sends
+  a batch of events, as the recipes of one save. An event carries no content: a page
+  reads the content through its checked routes. The Books send `changed` with a month;
+  the recipes send `changed` with a recipe and the person who saved it. The send is
+  `RoomSockets.signal`, which a document room uses too: `CollaborationRoom.signal` sends
+  a signal of its sync protocol (a server kind with no fields), such as `changed` of
+  the Costs sheet. A page of an older bundle refuses a kind that it does not know and
+  reconnects, so a `DocumentClient` with a `signal` callback says so in its socket URL
+  (`?signals=1`, `collaborationSocketFeatures`), and `CollaborationRoom.signal` sends
+  only to such a socket. The presence rooms' events go to each socket, as every
+  bundle reads them. The `DocumentClient` gives such a frame to its `signal`
+  callback, and a page waits for more frames with `ChangedFrames`
+  (`portal/changed-frames.ts`) before it reads once.
 - A feature names the room's protocol with `createPresenceProtocol`
   (`src/presence-protocol.ts`): its version, its frame limit, its selection check and
   the fields of each event. The presence frames are the same as in the sync protocol
@@ -225,12 +255,18 @@ has no document, no sync and no storage.
 - `OrganisationRooms` (`worker/organisation-rooms.ts`) holds the rooms of one kind with
   one room for each Organisation, such as the Costs sheet and the Books. It builds a
   room at its first use, drops it when its last socket closed, and opens a socket with
-  the person's name from D1.
+  the person's name from D1. `openRoom` gives the room only when a page of the
+  Organisation has a socket open, so a signal to an idle Organisation builds nothing.
 - `PresenceRooms` (in `worker/presence-room.ts`) is the presence rooms of one page in
   the Organisation actor. A feature gives its kind, its protocol, the path of its
   socket and the least role that joins, and an optional check of its own (the Books
-  refuse each role but an admin and the owner). It gives the actor the socket route
-  and `send`, which builds no room when no page is open.
+  refuse each role but an admin and the owner). The live check of each socket checks
+  that least role again. It gives the actor the socket route and `send`, which builds
+  no room when no page is open.
+- Each socket of a room carries the tag of its room and the tag of its kind
+  (`room-kind:<kind>`). `openRoomSockets` finds the sockets of one kind by that tag,
+  not by a read of every socket of the actor. A deploy closes each socket, so each
+  open socket has both tags.
 - On the Worker's side (`worker/room-signal.ts`), `forwardRoomSocket` checks the role
   and the origin of a socket and sends it to the actor, and `signalRoomPages` tells the
   actor of a change: with the admitted scope of the change it reads no D1, and a
@@ -371,8 +407,7 @@ has no document, no sync and no storage.
 - **Portal.** `packages/collaboration/portal/`: `document-client.ts`,
   `presence-client.ts`, `text-client.ts`, `socket-liveness.ts`, `pointer-tracker.ts`,
   `participant-colors.ts`, `draft-presence.tsx`, `sheet-presence.tsx`, `sheet-room.tsx`,
-  `sheet-follow.tsx`,
-  `sheet-pointer-release.ts`, `agent-cursors.tsx` and `draft-leave-dialog.tsx`. The description editor and its Slack thread control
+  `sheet-follow.tsx`, `agent-cursors.tsx` and `draft-leave-dialog.tsx`. The description editor and its Slack thread control
   (`slack-thread-control.tsx`, with its requests in `requests.ts`) are in
   `areas/commerce/ui/features/commerce/description-draft/`.
 - **Layers.** In `scripts/layers.json`, the module is `foundation/collaboration`:

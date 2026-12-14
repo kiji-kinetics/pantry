@@ -1,0 +1,138 @@
+// A Portal chat whose Case waits for an approval card: a demo café with a
+// paid order that has a Taro Cookie line, and the five model steps of a turn
+// in which the agent proposes the cookie's refund. The card then waits for
+// the owner.
+import { expect } from "vitest";
+import { isRecord } from "@kiji-kinetics/std";
+import {
+  placeCafeOrder,
+  publishCafeMenu,
+  required,
+} from "./cafe-order-support";
+import {
+  MERCHANT,
+  installEffectAuthority,
+  providerClient,
+} from "./pi-sdk-effect-support";
+import {
+  ORGANISATION_ID,
+  openRouterText,
+  openRouterToolCall,
+} from "./slack-journey-support";
+
+/** The order of the refund, as the proposal names it. */
+export type CookieOrder = {
+  id: string;
+  revision: number;
+  cookieLineId: string;
+};
+
+/** The model steps of one refund turn. */
+export const REFUND_STEPS = 5;
+
+/**
+ * The demo café of the Slack actor's Organisation, with the agent's effect
+ * authority, a published menu and one placed order with a Taro Cookie.
+ */
+export async function cookieOrderShop(
+  selectedIntegrationAccountId: string,
+): Promise<CookieOrder> {
+  await installEffectAuthority(selectedIntegrationAccountId, "plugin");
+  const shop = await providerClient().provisionDemo({
+    schemaVersion: "commerce.provision-demo.v2",
+    externalReference: ORGANISATION_ID,
+    merchantId: MERCHANT,
+    profile: "cafe_patisserie",
+    createdAt: new Date().toISOString(),
+  });
+  if (!shop.ok) throw new Error(JSON.stringify(shop.error));
+  await publishCafeMenu(MERCHANT);
+  const orderId = await placeCafeOrder(MERCHANT);
+  const snapshot = await required(providerClient().readSnapshot(MERCHANT));
+  const order = snapshot.resources.orders.find((item) => item.id === orderId);
+  const cookie = order?.lineItems.find((line) => line.title === "Taro Cookie");
+  if (order === undefined || cookie === undefined)
+    throw new Error("No cookie line");
+  return { id: order.id, revision: order.revision, cookieLineId: cookie.id };
+}
+
+/**
+ * The model's answer at `step` (0 to 4) of a refund turn: find the tools,
+ * read the order, propose the refund, then answer `card` once the proposal
+ * is made. `id` prefixes the call ids.
+ */
+export function refundStep(
+  step: number,
+  order: CookieOrder,
+  body: Record<string, unknown>,
+  id: string,
+  card: string,
+): Response {
+  switch (step) {
+    case 0:
+      return openRouterToolCall(
+        "tool_search",
+        { query: "commerce_entity_context", limit: 1 },
+        `${id}_discover_read`,
+      );
+    case 1:
+      return openRouterToolCall(
+        "tool_search",
+        {
+          query:
+            "commerce_entity_context commerce_propose_refund commerce_propose_action",
+          limit: 3,
+        },
+        `${id}_discover`,
+      );
+    case 2:
+      return readOrderCall(order.id, `${id}_read`);
+    case 3:
+      expect(toolOutput(body)).toContain("entities=1");
+      return openRouterToolCall(
+        "commerce_propose_refund",
+        {
+          orderId: order.id,
+          expectedRevision: order.revision,
+          reason: "The cookie was burnt.",
+          refundLines: [{ orderLineId: order.cookieLineId, amountMinor: null }],
+        },
+        `${id}_refund`,
+      );
+    default:
+      expect(toolOutput(body)).toContain("commerce_action_proposed");
+      return openRouterText(
+        JSON.stringify({ kind: "reply", text: card }),
+        `${id}_reply`,
+      );
+  }
+}
+
+function readOrderCall(orderId: string, callId: string): Response {
+  const read = {
+    selection: {
+      kind: "entity_seeds",
+      seeds: [{ origin: "system", typeId: "order", entityId: orderId }],
+    },
+    traversal: { maxDepth: 0, resultLimit: 1 },
+    allowedSensitivity: "internal",
+    allowedAttributeIds: [],
+    freshnessRequirement: "current_only",
+  };
+  return openRouterToolCall(
+    "codemode",
+    {
+      code: `const graph = await tools.commerce_entity_context({ request: ${JSON.stringify(read)} });\nif (!graph.ok) throw new Error(graph.error.message);\ntext("entities=" + graph.result.entities.length);`,
+    },
+    callId,
+  );
+}
+
+function toolOutput(body: Record<string, unknown>): string {
+  const messages = Array.isArray(body.messages) ? body.messages : [];
+  const tools = messages.filter(
+    (message) => isRecord(message) && message.role === "tool",
+  );
+  const last = tools.at(-1);
+  return isRecord(last) ? JSON.stringify(last.content) : "";
+}

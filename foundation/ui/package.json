@@ -43,6 +43,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
+    "@kiji-kinetics/contract-schema": "workspace:*",
     "@kiji-kinetics/contracts": "workspace:*",
     "@kiji-kinetics/control": "workspace:*",
     "@kiji-kinetics/control-api": "workspace:*",

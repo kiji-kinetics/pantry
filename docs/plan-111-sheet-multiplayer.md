@@ -10,6 +10,20 @@ the pointer anchor (`SHEET_POINTER_ANCHORS_SENT` set to true) is live too: `pant
 `005c6fa6` (12 December 2026, 16:11 UTC), from the branch `release-pointer-anchors`. The
 owner chose to release it two hours after the first release, not one day after: a rollback
 of `pantry` must stop at the first release (FND-10 says why). Nothing of this plan is open.
+
+Review fixes (14 December 2026, not released): a code review found faults in the parts of
+this plan; each was checked in the code first. The fixes: cell keys on the Assets, Year and
+Returns sheets (Plan 113) and on the read-only cells of the recipe sheets; cell marks only
+of the people on the same sheet (a key such as `trial:cash:closing` repeats in each
+month); the pointer of a viewer, who has no place, when it names a cell; the age of a
+pointer on the browser's own clock; Costs pointers of the shown tab only, pointers in the
+lots drawer, and a jump or a follow that opens the recipe, the drawer or the row of the
+cell; no endless swap of two people who follow each other, one colour and no chip for the
+tabs of one person; reads of the open ledger, of later months and of the old month of a
+moved row; one job for the recipe signals of a save, a placement check before a signal, the
+room's own least role in its live check, and the sockets of a room kind found by their
+tag. The release switch of the anchor is gone. The journeys of `scripts/plan-111/` prove
+each fix with two people.
 Phase 2
 measured three facts that differ from this plan; each line below gives the measured number:
 the `changed` frame carries no sequence number, an open writes two rows, and a check of
@@ -226,7 +240,17 @@ most two times in 10 s, not 40 times a second. Costs gets this too.
   the page.
 - **Undo and redo** stay the person's own, as today.
 - **The sheets that come later** (Documents, Close) get the same parts with no new server
-  code, when each cell has its cell key.
+  code, when each cell has its cell key. Built (13 December 2026): the Documents sheet had
+  its keys from the start. The Accounts and Close sheets got them after the release: the
+  trial balance, the ledger of an account, the fixed entries, the posts of a close and the
+  proof of a closed month. The place of the Accounts sheet names the open ledger
+  (`2026-12/accounts/cash`), so a jump and a follow open that ledger. Built (14 December
+  2026): the grids that Plan 110 added after that got their keys too, the bills to pay
+  of the Accounts sheet and the statement lines of the Close sheet. The place of the
+  Close sheet names the open statement (`2026-12/close/bank-1`). Until then a pointer
+  on these sheets was a share of the window, and a selected cell showed no mark. A key
+  carries no memo, amount or payee: a post of a close is its kind and its place among the
+  posts of that kind.
 
 ### 5. The recipe sheets
 
@@ -347,7 +371,12 @@ screenshot of both pages as its artifact.
    the other.
 7. **Costs is the same.** The journey of the Costs sheet passes on the shared parts.
 8. **Follow.** B follows A. A changes the month. The page of B shows that month and the
-   cell of A. B scrolls, and the follow stops.
+   cell of A. A opens the Accounts sheet: B sees her border and her pointer on the same
+   cells of the trial balance. A opens the ledger of an account: the page of B opens the
+   same ledger with her cell, and B's chip of A names the ledger. A selects a bill to pay
+   and a line of a bank statement on the Close sheet: B sees her border on each, the
+   page of B opens the same statement, and B's chip names it. B scrolls, and the follow
+   stops (`scripts/plan-111/browser-follow.js`).
 
 ## Decisions of the owner
 

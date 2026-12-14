@@ -7,7 +7,7 @@ import type {
 import { assertNever, backoffDelay } from "@kiji-kinetics/std";
 import {
   PointerTracker,
-  withPointerAnchors,
+  withSocketFeatures,
   type PointerAnchorFinder,
   type TrackedPointer,
 } from "./pointer-tracker";
@@ -55,13 +55,16 @@ type SocketEvents = Readonly<{
  * The socket of a room, the tracker of the person's pointer on the surface
  * and the people of the room, for a client of any room. With
  * `pointerAnchor`, the socket tells the room that the page reads a pointer
- * that names an element.
+ * that names an element; with `signals`, that it reads the signals of its
+ * protocol.
  */
 export class RoomPresence<Failure, Selection, Message> {
   readonly socket: DocumentSocket<Failure, Message>;
   readonly pointer: PointerTracker;
-  /** The people of the room, from its last presence frame. */
-  participants: readonly CollaborationParticipant<Selection>[] = [];
+  #participants: readonly CollaborationParticipant<Selection>[] = [];
+  // When this page received the pointer of each session, and the room's
+  // stamp of it: the clock of the room and of this browser can differ.
+  #received = new Map<string, Readonly<{ stamp: number; at: number }>>();
   /** The session of this page in the room, once the room answered. */
   sessionId: string | null = null;
   readonly #live: () => boolean;
@@ -72,6 +75,7 @@ export class RoomPresence<Failure, Selection, Message> {
       url: string;
       surface: HTMLElement;
       pointerAnchor?: PointerAnchorFinder;
+      signals?: boolean;
     }>,
     encode: (message: Message) => string,
     events: SocketEvents,
@@ -84,9 +88,10 @@ export class RoomPresence<Failure, Selection, Message> {
     this.#live = pointer.live;
     this.#frame = pointer.frame;
     this.socket = new DocumentSocket(
-      config.pointerAnchor === undefined
-        ? config.url
-        : withPointerAnchors(config.url),
+      withSocketFeatures(config.url, {
+        pointerAnchors: config.pointerAnchor !== undefined,
+        signals: config.signals === true,
+      }),
       encode,
       events,
     );
@@ -96,6 +101,34 @@ export class RoomPresence<Failure, Selection, Message> {
       hasCompany: this.#hasCompany.bind(this),
       send: this.#sendPointer.bind(this),
     });
+  }
+
+  /** The people of the room, from its last presence frame. */
+  get participants(): readonly CollaborationParticipant<Selection>[] {
+    return this.#participants;
+  }
+
+  /**
+   * A presence frame of the room. A pointer's `updatedAt` becomes the time
+   * when this page received that pointer, so that its age counts on this
+   * browser's clock: a clock that is fast or slow against the room's still
+   * shows a pointer for 5 s after its last move.
+   */
+  set participants(next: readonly CollaborationParticipant<Selection>[]) {
+    const now = Date.now();
+    const received = new Map<string, Readonly<{ stamp: number; at: number }>>();
+    this.#participants = next.map((participant) => {
+      const pointer = participant.pointer;
+      if (pointer === null) return participant;
+      const known = this.#received.get(participant.sessionId);
+      const at =
+        known !== undefined && known.stamp === pointer.updatedAt
+          ? known.at
+          : now;
+      received.set(participant.sessionId, { stamp: pointer.updatedAt, at });
+      return { ...participant, pointer: { ...pointer, updatedAt: at } };
+    });
+    this.#received = received;
   }
 
   /** The people as the page shows them. */
@@ -333,6 +366,24 @@ type ServerMessage<Selection, StateVector, Update, Code extends string, Room> =
     }>
   | Readonly<{ kind: "failure"; code: Code }>;
 
+/** A server kind with no fields that the protocol of a room adds. */
+type SignalMessage<Signal extends string> = Readonly<{ kind: Signal }>;
+
+/** The kinds of the sync itself; a parsed frame of another kind is a signal. */
+const SYNC_KINDS: ReadonlySet<string> = new Set([
+  "sync_response",
+  "update_accepted",
+  "update_broadcast",
+  "presence_changed",
+  "failure",
+]);
+
+function isSignal<Signal extends string>(
+  message: Readonly<{ kind: string }>,
+): message is SignalMessage<Signal> {
+  return !SYNC_KINDS.has(message.kind);
+}
+
 type Pending<StateVector> =
   | Readonly<{ kind: "idle" }>
   | Readonly<{
@@ -364,6 +415,7 @@ type DocumentClientConfig<
   Selection,
   Code extends string,
   Room,
+  Signal extends string,
 > = Readonly<{
   url: string;
   /** Pointer positions go to the room as fractions of this element. */
@@ -382,7 +434,8 @@ type DocumentClientConfig<
   parse(
     frame: unknown,
   ): Result<
-    ServerMessage<Selection, StateVector, Update, Code, NoInfer<Room>>,
+    | ServerMessage<Selection, StateVector, Update, Code, NoInfer<Room>>
+    | SignalMessage<NoInfer<Signal>>,
     Code
   >;
   encode(message: SyncClientMessage<Selection, StateVector, Update>): string;
@@ -415,6 +468,12 @@ type DocumentClientConfig<
   updated?(): void;
   /** The socket closed, or the connection failed. */
   lost?(): void;
+  /**
+   * A signal of the protocol: a frame with no content, such as `changed`.
+   * The page reads its data through its checked routes. A client that takes
+   * it says so in its socket URL, and only then does the room send one.
+   */
+  signal?(kind: Signal): void;
   emit(state: DocumentState<Replica, Selection, Code>): void;
 }>;
 
@@ -425,6 +484,7 @@ export class DocumentClient<
   Selection,
   Code extends string,
   Room = unknown,
+  Signal extends string = never,
 > {
   readonly #config: DocumentClientConfig<
     Replica,
@@ -432,7 +492,8 @@ export class DocumentClient<
     StateVector,
     Selection,
     Code,
-    Room
+    Room,
+    Signal
   >;
   readonly #presence: RoomPresence<
     Code,
@@ -457,7 +518,8 @@ export class DocumentClient<
       StateVector,
       Selection,
       Code,
-      Room
+      Room,
+      Signal
     >,
   ) {
     this.#config = config;
@@ -467,7 +529,7 @@ export class DocumentClient<
       Selection,
       SyncClientMessage<Selection, StateVector, Update>
     >(
-      config,
+      { ...config, signals: config.signal !== undefined },
       config.encode,
       {
         connecting: this.emit.bind(this),
@@ -641,7 +703,12 @@ export class DocumentClient<
     if (!parsed.ok) {
       return this.fail(parsed.error.code);
     }
-    this.#handle(parsed.value);
+    const message = parsed.value;
+    if (isSignal<Signal>(message)) {
+      this.#config.signal?.(message.kind);
+      return;
+    }
+    this.#handle(message);
   }
 
   #handle(

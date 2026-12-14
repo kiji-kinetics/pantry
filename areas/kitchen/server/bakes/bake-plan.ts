@@ -19,7 +19,7 @@ import {
   localDate,
   localMidnight,
   shiftDate,
-} from "@kiji-kinetics/area-cafe-contract/server/shop-clock";
+} from "@kiji-kinetics/contract-schema/time-zone";
 import {
   shopHoursOn,
   type ShopHours,

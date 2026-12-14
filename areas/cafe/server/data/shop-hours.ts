@@ -87,6 +87,21 @@ async function readSpecialDays(
 }
 
 /**
+ * The time zone of the shop hours, whose midnight starts the shop's day.
+ * Null until a person saves the hours.
+ */
+export async function readShopTimeZone(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+): Promise<string | null> {
+  const row = await db
+    .prepare("SELECT time_zone FROM shop_hours WHERE organisation_id = ?")
+    .bind(organisationId)
+    .first<{ time_zone: string }>();
+  return row?.time_zone ?? null;
+}
+
+/**
  * The hours with the special days from a date on. Null until a person saves
  * the hours.
  */

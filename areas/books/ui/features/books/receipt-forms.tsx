@@ -2,19 +2,24 @@ import React from "react";
 import { FileUp } from "lucide-react";
 import {
   BOOKS_RECEIPT_CONTENT_TYPES,
+  type BooksBillLots,
   type BooksNoReceiptRequest,
   type BooksPaidBy,
+  type BooksSupplierList,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   Button,
   DateField,
   SegmentedChoice,
   SelectField,
+  useLatestRead,
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 
 import { BOOKS_MESSAGES } from "./books-messages";
 import { accountLabel, money, type SetUpBooks } from "./books-format";
+import { accountName } from "./entry-draft";
+import { readBillSuppliers } from "./requests";
 
 /*
  * The forms of a receipt (Plan 110, phase 5): who paid, the file of a receipt
@@ -23,12 +28,20 @@ import { accountLabel, money, type SetUpBooks } from "./books-format";
  * credit line of the entry; the server keeps the accounts.
  */
 
-/** Who paid: from the drawer, with a card of the shop, or the person. */
-export function PaidByChoice(
+/** Who paid for an expense with no bill: the drawer, a card or the person. */
+export const PAID_NOW = ["drawer", "card", "me"] as const;
+export type PaidNow = (typeof PAID_NOW)[number];
+
+/**
+ * Who paid: from the drawer, with a card of the shop, or the person; or, in
+ * the band of the Books page, a supplier's bill that the shop pays later.
+ */
+export function PaidByChoice<Value extends BooksPaidBy>(
   props: Readonly<{
-    value: BooksPaidBy | null;
+    options: readonly Value[];
+    value: Value | null;
     disabled: boolean;
-    onChange: (value: BooksPaidBy) => void;
+    onChange: (value: Value) => void;
   }>,
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).receipt;
@@ -37,11 +50,10 @@ export function PaidByChoice(
       <span className="books-field-label">{text.whoPaid}</span>
       <SegmentedChoice
         label={text.whoPaid}
-        options={[
-          { value: "drawer", label: text.paidBy.drawer },
-          { value: "card", label: text.paidBy.card },
-          { value: "me", label: text.paidBy.me },
-        ]}
+        options={props.options.map((value) => ({
+          value,
+          label: text.paidBy[value],
+        }))}
         value={props.value}
         disabled={props.disabled}
         onChange={props.onChange}
@@ -98,19 +110,23 @@ export function ReceiptLimitChoice(
 export function ReceiptPicker(
   props: Readonly<{
     busy: boolean;
+    /** What the person must do before they choose a file, or null. */
+    waitsFor?: string | null;
     hint: string;
     choose: (file: File) => void;
   }>,
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).band;
   const [over, setOver] = React.useState(false);
+  const waitsFor = props.waitsFor ?? null;
+  const closed = props.busy || waitsFor !== null;
   const pick = (files: FileList | null) => {
     const file = files?.[0];
     if (file !== undefined) props.choose(file);
   };
   return (
     <label
-      className={`books-drop${over ? " is-over" : ""}${props.busy ? " is-busy" : ""}`}
+      className={`books-drop${over ? " is-over" : ""}${closed ? " is-busy" : ""}`}
       onDragOver={(event) => {
         event.preventDefault();
         setOver(true);
@@ -119,21 +135,21 @@ export function ReceiptPicker(
       onDrop={(event) => {
         event.preventDefault();
         setOver(false);
-        if (!props.busy) pick(event.dataTransfer.files);
+        if (!closed) pick(event.dataTransfer.files);
       }}
     >
       <input
         type="file"
         className="books-drop-input"
         accept={BOOKS_RECEIPT_CONTENT_TYPES.join(",")}
-        disabled={props.busy}
+        disabled={closed}
         onChange={(event) => {
           pick(event.target.files);
           event.target.value = "";
         }}
       />
       <FileUp size={20} aria-hidden="true" />
-      <b>{props.busy ? text.adding : text.choose}</b>
+      <b>{props.busy ? text.adding : (waitsFor ?? text.choose)}</b>
       <span className="books-muted">{props.hint}</span>
     </label>
   );
@@ -155,10 +171,16 @@ export function NoReceiptForm(
     view: SetUpBooks;
     bookDate: string;
     busy: boolean;
+    /**
+     * A bank or card line that the expense pays (phase 7): its amount and
+     * its date stay, and who paid is the line's account.
+     */
+    line?: Readonly<{ amount: number }>;
     submit: (request: BooksNoReceiptRequest) => void;
     back: () => void;
   }>,
 ): React.ReactNode {
+  const line = props.line;
   const messages = useMessages(BOOKS_MESSAGES);
   const text = messages.receipt;
   const expenses = props.view.accounts
@@ -170,20 +192,24 @@ export function NoReceiptForm(
   const [bookDate, setBookDate] = React.useState(props.bookDate);
   const [payee, setPayee] = React.useState("");
   const [purpose, setPurpose] = React.useState("");
-  const [amount, setAmount] = React.useState("");
+  const [amount, setAmount] = React.useState(
+    line === undefined ? "" : String(line.amount),
+  );
+  const [cardCode, setCardCode] = React.useState<string | null>(null);
   const [accountCode, setAccountCode] = React.useState(
     expenses.find((each) => each.value === "supplies")?.value ??
       expenses[0]?.value ??
       "",
   );
-  const [paidBy, setPaidBy] = React.useState<BooksPaidBy>("drawer");
+  const [paidBy, setPaidBy] = React.useState<PaidNow>("drawer");
   const yen = amountOf(amount);
   const ready =
     bookDate !== "" &&
     payee.trim() !== "" &&
     purpose.trim() !== "" &&
     yen !== null &&
-    accountCode !== "";
+    accountCode !== "" &&
+    (line !== undefined || !cardMissing(props.view, paidBy, cardCode));
   return (
     <form
       className="books-no-receipt"
@@ -197,6 +223,7 @@ export function NoReceiptForm(
           amount: yen,
           accountCode,
           paidBy,
+          ...(paidBy === "card" && cardCode !== null ? { cardCode } : {}),
         });
       }}
     >
@@ -207,7 +234,7 @@ export function NoReceiptForm(
           <DateField
             label={text.date}
             value={bookDate}
-            disabled={props.busy}
+            disabled={props.busy || line !== undefined}
             onChange={setBookDate}
           />
         </div>
@@ -240,7 +267,7 @@ export function NoReceiptForm(
             value={amount}
             inputMode="numeric"
             placeholder="¥"
-            disabled={props.busy}
+            disabled={props.busy || line !== undefined}
             onChange={(event) => setAmount(event.target.value)}
           />
         </label>
@@ -252,7 +279,23 @@ export function NoReceiptForm(
           onChange={(value) => setAccountCode(value ?? accountCode)}
         />
       </div>
-      <PaidByChoice value={paidBy} disabled={props.busy} onChange={setPaidBy} />
+      {line === undefined ? (
+        <>
+          <PaidByChoice
+            options={PAID_NOW}
+            value={paidBy}
+            disabled={props.busy}
+            onChange={setPaidBy}
+          />
+          {paidBy === "card" ? (
+            <CardChoice
+              view={props.view}
+              value={cardCode}
+              onChange={setCardCode}
+            />
+          ) : null}
+        </>
+      ) : null}
       <div className="books-band-actions">
         <Button type="submit" variant="primary" disabled={!ready || props.busy}>
           {props.busy ? text.posting : text.post}
@@ -268,4 +311,178 @@ export function NoReceiptForm(
       </div>
     </form>
   );
+}
+
+/** The cards of the shop: the sub-accounts of 未払金 with the role card. */
+function shopCards(view: SetUpBooks) {
+  return (
+    view.accounts
+      .find((account) => account.code === "other_payables")
+      ?.subAccounts.filter((sub) => sub.role === "card") ?? []
+  );
+}
+
+/**
+ * Whether "card" still needs its card: a shop with two cards or more must
+ * name one, or the books post 未払金 of no card, which no card statement
+ * matches.
+ */
+export function cardMissing(
+  view: SetUpBooks,
+  paidBy: string | null,
+  cardCode: string | null,
+): boolean {
+  return paidBy === "card" && cardCode === null && shopCards(view).length > 1;
+}
+
+/**
+ * The card of the shop that paid, when the shop has more than one card
+ * (sub-accounts of 未払金); with one card, the books take it.
+ */
+export function CardChoice(
+  props: Readonly<{
+    view: SetUpBooks;
+    value: string | null;
+    onChange: (cardCode: string) => void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).receipt;
+  const cards = shopCards(props.view);
+  if (cards.length < 2) return null;
+  return (
+    <SelectField
+      className="books-labelled"
+      label={text.card}
+      items={cards.map((card) => ({
+        value: card.code,
+        label: accountName(card),
+      }))}
+      value={props.value ?? ""}
+      onChange={(value) => {
+        if (value !== null && value !== "") props.onChange(value);
+      }}
+    />
+  );
+}
+
+/** The supplier of a bill on account, from the Supplier Directory. */
+export function SupplierChoice(
+  props: Readonly<{
+    suppliers: BillSuppliers;
+    value: string | null;
+    disabled: boolean;
+    onChange: (supplierId: string) => void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).receipt;
+  const { suppliers } = props;
+  if (suppliers.kind === "loading")
+    return <p className="books-muted">{text.suppliersReading}</p>;
+  if (suppliers.kind === "failed")
+    return (
+      <p className="error-text" role="alert">
+        {text.suppliersFailed}
+      </p>
+    );
+  if (suppliers.list.length === 0)
+    return <p className="books-muted">{text.supplierNone}</p>;
+  return (
+    <SelectField
+      className="books-labelled"
+      label={text.supplier}
+      items={suppliers.list.map((supplier) => ({
+        value: supplier.supplierId,
+        label:
+          supplier.invoiceRegistrationNumber === null
+            ? supplier.displayName
+            : `${supplier.displayName} (${supplier.invoiceRegistrationNumber})`,
+      }))}
+      value={props.value ?? ""}
+      onChange={(value) => {
+        if (value !== null && value !== "") props.onChange(value);
+      }}
+    />
+  );
+}
+
+/**
+ * The lots of a bill's supplier with no invoice cost: the person gives each
+ * lot that the bill pays for its part of the bill, and the confirm writes
+ * the lot's invoice cost in Kitchen.
+ */
+export function BillLotsChoice(
+  props: Readonly<{
+    lots: BooksSupplierList["suppliers"][number]["lots"];
+    parts: Readonly<Record<string, string>>;
+    disabled: boolean;
+    onChange: (lotId: string, part: string) => void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).receipt;
+  if (props.lots.length === 0) return null;
+  return (
+    <fieldset className="books-bill-lots">
+      <legend className="books-field-label">{text.lots}</legend>
+      <p className="books-muted">{text.lotsNote}</p>
+      {props.lots.map((lot) => {
+        const name = `${lot.itemName} · ${lot.lotCode}`;
+        return (
+          <label key={lot.lotId} className="books-labelled">
+            <span className="books-field-label">{name}</span>
+            <input
+              className="books-field books-amount-input"
+              value={props.parts[lot.lotId] ?? ""}
+              inputMode="numeric"
+              placeholder="¥"
+              aria-label={text.lotPart(name)}
+              disabled={props.disabled}
+              onChange={(event) =>
+                props.onChange(lot.lotId, event.target.value)
+              }
+            />
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+/** The lots with a part of the bill, as the confirm sends them; else null. */
+export function billLotsOf(
+  parts: Readonly<Record<string, string>>,
+): BooksBillLots | undefined {
+  const lots = Object.entries(parts).flatMap(([lotId, part]) => {
+    const yen = amountOf(part);
+    return yen === null ? [] : [{ lotId, invoiceTotalMinor: yen }];
+  });
+  return lots.length === 0 ? undefined : (lots as BooksBillLots);
+}
+
+/**
+ * The suppliers of the shop with their open lots, read only while the band
+ * needs them: the read goes to the stock of the shop.
+ */
+export type BillSuppliers =
+  | Readonly<{ kind: "loading" }>
+  | Readonly<{ kind: "failed" }>
+  | Readonly<{ kind: "ready"; list: BooksSupplierList["suppliers"] }>;
+
+export function useBillSuppliers(
+  organisationId: string,
+  enabled: boolean,
+): BillSuppliers {
+  const suppliers = useLatestRead(
+    React.useCallback(
+      async (signal: AbortSignal) =>
+        enabled
+          ? (await readBillSuppliers(organisationId, signal)).suppliers
+          : null,
+      [organisationId, enabled],
+    ),
+  );
+  const read = suppliers.read;
+  if (read.kind === "failed") return { kind: "failed" };
+  return read.kind === "ready" && read.value !== null
+    ? { kind: "ready", list: read.value }
+    : { kind: "loading" };
 }

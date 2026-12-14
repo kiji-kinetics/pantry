@@ -78,7 +78,11 @@ export async function readOrderTimesRoute(
     return jsonResponse(422, {
       message: "A valid half-open UTC start/end window is required",
     });
-  const times = ctx.authority.readOrderTimes(route.merchantId, window);
+  const times = ctx.authority.readOrderTimes(
+    route.merchantId,
+    window,
+    url.searchParams.get("channels") === "1",
+  );
   return times === undefined
     ? jsonResponse(404, { message: "Merchant not found" })
     : jsonResponse(200, times);
@@ -97,7 +101,11 @@ export async function readSalesTimelineRoute(
     return jsonResponse(422, {
       message: "A valid half-open UTC start/end window is required",
     });
-  const timeline = ctx.authority.readSalesTimeline(route.merchantId, window);
+  const timeline = ctx.authority.readSalesTimeline(
+    route.merchantId,
+    window,
+    url.searchParams.get("channels") === "1",
+  );
   return timeline === undefined
     ? jsonResponse(404, { message: "Merchant not found" })
     : jsonResponse(200, timeline);
@@ -146,7 +154,9 @@ export async function readBankPayoutsRoute(
           truncated: false,
           payouts: [],
         }
-      : await ctx.bankPayouts.read(route.merchantId, window),
+      : await ctx.bankPayouts.read(route.merchantId, window, {
+          entries: url.searchParams.get("entries") === "1",
+        }),
   );
 }
 
@@ -220,9 +230,13 @@ export async function readStockSnapshotRoute(
 
 export async function readPickupQueueRoute(
   ctx: HttpRouteContext,
+  url: URL,
   route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_pickup_queue">,
 ): Promise<Response> {
-  const queue = ctx.authority.readPickupQueue(route.merchantId);
+  const queue = ctx.authority.readPickupQueue(
+    route.merchantId,
+    url.searchParams.get("channels") === "1",
+  );
   return queue === undefined
     ? jsonResponse(404, { message: "Merchant not found" })
     : jsonResponse(200, queue);

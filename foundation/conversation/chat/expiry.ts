@@ -1,16 +1,21 @@
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { readOrganisationChatRetention } from "@kiji-kinetics/tenancy/chat-retention";
-import { isConversationId, isUserId } from "@kiji-kinetics/control-api";
-import { assertNever, isPositiveInteger } from "@kiji-kinetics/std";
-import { CHAT_MAY_EXPIRE_SQL, expiredChatCutoff } from "./expiry-rule";
-import { expireChat, type ExpiryCandidate } from "./deletion";
+import { assertNever } from "@kiji-kinetics/std";
+import {
+  CHAT_MAY_EXPIRE_SQL,
+  DAY_MS,
+  dailyChatCandidate,
+  expiredChatCutoff,
+  type DailyChatCandidate,
+} from "./expiry-rule";
+import { expireChat } from "./deletion";
 
 /** The most chats that one daily pass deletes. More wait for the next day. */
 const EXPIRY_PASS_LIMIT = 100;
 
 /** How long the receipt of a finished delete stays. */
-const RECEIPT_RETENTION_MS = 90 * 24 * 60 * 60 * 1_000;
+const RECEIPT_RETENTION_MS = 90 * DAY_MS;
 
 export type ChatExpiryPass = Readonly<{
   deleted: number;
@@ -35,11 +40,10 @@ export async function deleteExpiredChats(
   now: number,
 ): Promise<ChatExpiryPass> {
   const retention = await readOrganisationChatRetention(
-    env.DB,
+    { directory: env.DB, organisation: scope.database },
     scope.organisationId,
   );
-  const cutoff =
-    retention === null ? null : expiredChatCutoff(retention, now);
+  const cutoff = retention === null ? null : expiredChatCutoff(retention, now);
   const pass = { deleted: 0, kept: 0, failed: 0, receiptsRemoved: 0 };
   for (const candidate of await listExpiryCandidates(scope, cutoff)) {
     if (!(await scope.isActive())) return pass;
@@ -76,19 +80,19 @@ export async function deleteExpiredChats(
 async function listExpiryCandidates(
   scope: OrganisationExecutionScope,
   cutoff: number | null,
-): Promise<readonly ExpiryCandidate[]> {
+): Promise<readonly DailyChatCandidate[]> {
   const rows = await scope.database
     .prepare(
-      `SELECT c.conversation_id, c.user_id, c.revision, c.last_activity_at
+      `SELECT c.conversation_id, c.user_id, c.revision, c.case_id, c.last_activity_at
        FROM portal_conversation c
        WHERE c.organisation_id = ? AND c.last_activity_at <= ? AND ${CHAT_MAY_EXPIRE_SQL}
        UNION
-       SELECT c.conversation_id, c.user_id, c.revision, c.last_activity_at
+       SELECT c.conversation_id, c.user_id, c.revision, c.case_id, c.last_activity_at
        FROM portal_chat_deletion d JOIN portal_conversation c
          ON c.organisation_id = d.organisation_id AND c.conversation_id = d.conversation_id
        WHERE d.organisation_id = ? AND d.operation_id LIKE 'expire\\_%' ESCAPE '\\'
          AND d.status IN ('cleaning', 'failed')
-       ORDER BY 4, 1 LIMIT ?`,
+       ORDER BY 5, 1 LIMIT ?`,
     )
     .bind(
       scope.organisationId,
@@ -96,22 +100,6 @@ async function listExpiryCandidates(
       scope.organisationId,
       EXPIRY_PASS_LIMIT,
     )
-    .all<{
-      conversation_id: unknown;
-      user_id: unknown;
-      revision: unknown;
-    }>();
-  return rows.results.map(function candidate(row) {
-    if (
-      !isConversationId(row.conversation_id) ||
-      !isUserId(row.user_id) ||
-      !isPositiveInteger(row.revision)
-    )
-      throw new Error("chat_storage_invalid");
-    return {
-      conversationId: row.conversation_id,
-      userId: row.user_id,
-      revision: row.revision,
-    };
-  });
+    .all<Record<string, unknown>>();
+  return rows.results.map(dailyChatCandidate);
 }

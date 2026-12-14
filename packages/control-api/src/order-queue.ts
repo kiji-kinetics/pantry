@@ -20,11 +20,28 @@ function orderLineImage(value: unknown): OrderLineImage {
     : null;
 }
 
+/**
+ * Where an order was sold (Plan 110 phase 2): a marketplace or an agent order
+ * is not a counter sale. The commerce contract has the same four.
+ */
+type OrderChannel = "counter" | "online" | "marketplace" | "agent";
+
+const ORDER_CHANNELS: readonly unknown[] = [
+  "counter",
+  "online",
+  "marketplace",
+  "agent",
+] satisfies readonly OrderChannel[];
+
+function isOrderChannel(value: unknown): value is OrderChannel {
+  return ORDER_CHANNELS.includes(value);
+}
+
 /** How long one order took. It names no buyer. */
 export type OrderTime = Readonly<{
   orderId: string;
   code: string;
-  channel: "online" | "counter";
+  channel: OrderChannel;
   amount: Readonly<{ amountMinor: number; currency: string }>;
   placedAt: string;
   /** What the shop promised; null for an order with no fulfillment. */
@@ -49,7 +66,7 @@ function isOrderTime(value: unknown): value is OrderTime {
     isRecord(value) &&
     typeof value.orderId === "string" &&
     typeof value.code === "string" &&
-    (value.channel === "online" || value.channel === "counter") &&
+    isOrderChannel(value.channel) &&
     isRecord(value.amount) &&
     isNonNegativeInteger(value.amount.amountMinor) &&
     typeof value.amount.currency === "string" &&
@@ -88,7 +105,7 @@ export type OrderQueueEntry = Readonly<{
   fulfillmentId: string;
   orderId: string;
   code: string;
-  channel: "online" | "counter";
+  channel: OrderChannel;
   stage: "preparing" | "ready";
   /** When the pickup entered its stage. */
   since: string;
@@ -262,7 +279,7 @@ function parseEntry(raw: unknown): OrderQueueEntry | null {
     typeof raw.fulfillmentId !== "string" ||
     typeof raw.orderId !== "string" ||
     typeof raw.code !== "string" ||
-    (raw.channel !== "online" && raw.channel !== "counter") ||
+    !isOrderChannel(raw.channel) ||
     (raw.stage !== "preparing" && raw.stage !== "ready") ||
     typeof raw.since !== "string" ||
     typeof raw.placedAt !== "string" ||

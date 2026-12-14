@@ -94,13 +94,22 @@ import {
   rosterShiftSet,
 } from "@kiji-kinetics/area-cafe/server/agent-tools/roster/roster";
 import {
+  booksBillPay,
+  booksFixedEntryPropose,
+  booksMonthClose,
   booksMonthExport,
+  booksPayoutsPost,
   ledgerDraftPropose,
   ledgerEntryReverse,
   ledgerOfficeRuleAdopt,
   ledgerRead,
   ledgerReceiptLimitSet,
 } from "@kiji-kinetics/area-books/server/agent-tools/books/ledger";
+import {
+  booksAssetPropose,
+  booksYearClose,
+  booksYearRead,
+} from "@kiji-kinetics/area-books/server/agent-tools/books/year-end";
 import { billingAccountRead } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/billing";
 import { organisationLogoChange } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/logo";
 import {
@@ -140,6 +149,7 @@ import {
   shopDayClosePropose,
   shopDayRead,
   supplierCreate,
+  supplierInvoiceRegistrationSet,
   supplierRead,
   supplyCostSave,
   workflowCanvasMove,
@@ -280,6 +290,14 @@ export const TOOLS = [
   ledgerReceiptLimitSet,
   booksMonthExport,
   ledgerOfficeRuleAdopt,
+  booksPayoutsPost,
+  booksFixedEntryPropose,
+  booksMonthClose,
+  booksYearRead,
+  booksAssetPropose,
+  booksYearClose,
+  booksBillPay,
+  supplierInvoiceRegistrationSet,
   marketIndicatorsSearch,
   // The tools that a page command selects (Plan 87): the Kitchen workspace,
   // Costs & margins, the Pastry Bench, Café › Register and the navigation of

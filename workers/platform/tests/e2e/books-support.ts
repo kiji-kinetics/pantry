@@ -1,17 +1,37 @@
 // The requests of the Books journeys (Plan 110): the control routes of the
 // Books page as the Portal sends them, and the answers as the page reads them.
-import { exports } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 import {
   parseBooksDraftView,
   parseBooksMonthView,
+  parseBooksPayoutsResult,
   parseBooksView,
   type BooksMonthView,
+  type BooksPayoutsResult,
   type BooksView,
+  type BooksSetupRequest,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import {
+  parseBooksStatementUploadResult,
+  parseBooksStatementView,
+  type BooksStatementColumns,
+  type BooksStatementUploadResult,
+  type BooksStatementView,
+} from "@kiji-kinetics/area-books-contract/ui/statements";
 
-import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
+import {
+  parseBooksReturnView,
+  type BooksReturnView,
+} from "@kiji-kinetics/area-books-contract/ui/tax-return";
+import {
+  ledgerLocalDate,
+  type AddLedgerFixedAsset,
+  type LedgerEntry,
+  type LedgerFixedAsset,
+} from "@kiji-kinetics/ledger-contracts";
+import { organisationLedger } from "@kiji-kinetics/area-books-contract/server/ledger-access";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 
@@ -40,14 +60,114 @@ export async function addReceipt(
   if (paidBy !== undefined) form.set("paidBy", paidBy);
   const name = type === "image/png" ? "receipt.png" : "receipt.jpg";
   form.set("file", new File([bytes], name, { type }));
+  return postForm(fixture, person, "/receipts", form);
+}
+
+/** A form to a Books route, as the page sends it, with a new key. */
+async function postForm(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  path: string,
+  form: FormData,
+): Promise<Readonly<{ status: number; body: unknown }>> {
   const headers = commerceHeaders(person.session);
   headers.delete("content-type");
   headers.set("idempotency-key", crypto.randomUUID());
   const response = await exports.default.fetch(
-    `${controlBase(fixture.organisationId)}/books/receipts`,
+    `${controlBase(fixture.organisationId)}/books${path}`,
     { method: "POST", headers, body: form },
   );
   return { status: response.status, body: await response.json() };
+}
+
+/** A new fixed entry with its contract file, as the drawer sends it. */
+export function addFixedEntryWithContract(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  request: unknown,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  const form = new FormData();
+  form.set("request", JSON.stringify(request));
+  form.set(
+    "contract",
+    new File([new TextEncoder().encode("%PDF-1.4 lease 2026")], "lease.pdf", {
+      type: "application/pdf",
+    }),
+  );
+  return postForm(fixture, person, "/fixed-entries", form);
+}
+
+/** A CSV file in UTF-8 with a byte order mark, as a card company writes it. */
+export function utf8Csv(rows: readonly (readonly string[])[]): Uint8Array {
+  const line = (row: readonly string[]) =>
+    row.map((cell) => `"${cell}"`).join(",");
+  return new TextEncoder().encode(`\ufeff${rows.map(line).join("\r\n")}\r\n`);
+}
+
+/** A form with a CSV file, as the Close sheet sends it. */
+export function uploadForm(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  path: string,
+  file: Uint8Array,
+  name: string,
+  fields: Readonly<Record<string, unknown>> = {},
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  const form = new FormData();
+  form.set("file", new File([file], name, { type: "text/csv" }));
+  for (const [field, value] of Object.entries(fields))
+    form.set(field, JSON.stringify(value));
+  return postForm(fixture, person, path, form);
+}
+
+/** The upload of a statement file that the books read. */
+export async function uploadStatement(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  path: string,
+  file: Uint8Array,
+  columns?: BooksStatementColumns,
+): Promise<BooksStatementUploadResult> {
+  const sent = await uploadForm(
+    fixture,
+    person,
+    path,
+    file,
+    "statement.csv",
+    columns === undefined ? {} : { columns },
+  );
+  expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+  const parsed = parseBooksStatementUploadResult(sent.body);
+  if (!parsed.ok) throw new Error(JSON.stringify(sent.body));
+  return parsed.value;
+}
+
+/** The statement of an account and a month: `/statements/<sub-account>/<month>`. */
+export async function statement(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  path: string,
+): Promise<BooksStatementView> {
+  const read = await books(fixture, person, "GET", path);
+  expect(read.status, JSON.stringify(read.body)).toBe(200);
+  const parsed = parseBooksStatementView(read.body);
+  if (!parsed.ok) throw new Error(JSON.stringify(read.body));
+  return parsed.value;
+}
+
+/** **Post the payouts** of a month, as the Books page sends it. */
+export async function postPayouts(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  value: string,
+): Promise<BooksPayoutsResult> {
+  const posted = await books(fixture, person, "POST", "/payouts", {
+    month: value,
+  });
+  expect(posted.status, JSON.stringify(posted.body)).toBe(200);
+  const parsed = parseBooksPayoutsResult(posted.body);
+  if (!parsed.ok) throw new Error("The payouts answer is not valid.");
+  return parsed.value;
 }
 
 export function documentFile(
@@ -65,6 +185,37 @@ export function draftOf(body: unknown) {
   const parsed = parseBooksDraftView(body);
   if (!parsed.ok) throw new Error(`No draft: ${JSON.stringify(body)}`);
   return parsed.value;
+}
+
+/** ¥1,000,000 of capital in the bank: the default opening entry. */
+const CAPITAL_IN_THE_BANK: BooksSetupRequest["openingLines"] = [
+  { accountCode: "ordinary_deposits", side: "debit", amount: 1_000_000 },
+  { accountCode: "capital_stock", side: "credit", amount: 1_000_000 },
+];
+
+/**
+ * The setup of a company's books in Tokyo. The first month is this month,
+ * and the opening entry is ¥1,000,000 of capital in the bank, unless the
+ * journey gives others.
+ */
+export async function setUpBooks(
+  shop: BooksOrganisation & Readonly<{ owner: BooksPerson }>,
+  firstMonth = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo").slice(
+    0,
+    7,
+  ),
+  openingLines = CAPITAL_IN_THE_BANK,
+): Promise<void> {
+  const setUp = await books(shop, shop.owner, "POST", "/setup", {
+    form: "company",
+    businessYearStartMonth: 4,
+    firstMonth,
+    taxMethod: "standard",
+    openingMemo: "Opening balances",
+    openingLines,
+  });
+  expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
+  expect((await view(shop, shop.owner)).state).toBe("set_up");
 }
 
 export function books(
@@ -179,4 +330,149 @@ export async function confirm(
   const entry = entries.find((each) => each.entryId === draft.entryId);
   if (entry === undefined) throw new Error(`No entry for ${draftId}`);
   return entry;
+}
+
+/** A tax return of a business year, as the Returns sheet reads it. */
+export async function readReturn(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  year: string,
+  kind: "consumption" | "corporate" | "local" | "income" | "assets",
+): Promise<BooksReturnView> {
+  const read = await books(
+    fixture,
+    person,
+    "GET",
+    `/years/${year}/returns/${kind}`,
+  );
+  expect(read.status, JSON.stringify(read.body)).toBe(200);
+  const parsed = parseBooksReturnView(read.body);
+  if (!parsed.ok) throw new Error(JSON.stringify(read.body));
+  return parsed.value;
+}
+
+/**
+ * A fixed asset added through Pantry's client of the engine, for an asset
+ * that the asset route of the page does not add: one from before the books
+ * with the write-off of the years before them, or one whose life is not in
+ * the table.
+ */
+export async function addEngineAsset(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  asset: Omit<AddLedgerFixedAsset, "requestKey" | "actor">,
+): Promise<LedgerFixedAsset> {
+  const books = await view(fixture, person);
+  if (books.state !== "set_up") throw new Error("The books are not set up");
+  const ledger = await organisationLedger(
+    env,
+    fixture.organisationId,
+    books.books.booksId,
+  );
+  if (ledger === null) throw new Error("No ledger client");
+  const added = await ledger.addFixedAsset(books.books.booksId, {
+    ...asset,
+    requestKey: `journey.${crypto.randomUUID()}`,
+    actor: { kind: "person", id: "journey" },
+  });
+  if (!added.ok) throw new Error(JSON.stringify(added));
+  return added.value;
+}
+
+/** The boxes of one form of a return: the first of its code, or the one of `numberJa`. */
+function formBoxes(view: BooksReturnView, code: string, numberJa?: string) {
+  const form = view.forms.find(
+    (each) =>
+      each.code === code &&
+      (numberJa === undefined || each.numberJa === numberJa),
+  );
+  if (form === undefined) throw new Error(`No form ${code} ${numberJa ?? ""}`);
+  return form.boxes;
+}
+
+/** The text of each box of one form that has no amount, by its number. */
+export function returnTexts(
+  view: BooksReturnView,
+  code: string,
+  numberJa?: string,
+) {
+  return Object.fromEntries(
+    formBoxes(view, code, numberJa)
+      .filter((each) => each.amount === null)
+      .map((each) => [each.box, each.text]),
+  );
+}
+
+/** The amount of each box of one form that has an amount, by its number. */
+export function returnBoxes(
+  view: BooksReturnView,
+  code: string,
+  numberJa?: string,
+) {
+  return Object.fromEntries(
+    formBoxes(view, code, numberJa)
+      .filter((each) => each.amount !== null)
+      .map((each) => [each.box, each.amount]),
+  );
+}
+
+/** The call of a ledger route: its path ends with `path`, and its method. */
+function ledgerCall(
+  request: Request,
+  path: string,
+  method: string | undefined,
+): boolean {
+  return (
+    new URL(request.url).pathname.endsWith(path) &&
+    (method === undefined || request.method === method)
+  );
+}
+
+/** The Worker's bindings with a ledger engine that answers each call through `fetch`. */
+function withLedger(
+  fetch: (request: Request) => Promise<Response>,
+): typeof env {
+  return new Proxy(env, {
+    get(target, key, receiver) {
+      if (key === "LEDGER") return { fetch };
+      return Reflect.get(target, key, receiver) as unknown;
+    },
+  });
+}
+
+/**
+ * A ledger engine that does not answer the calls whose path ends with
+ * `path` (and that have the method, when one is given).
+ */
+export function ledgerFailing(path: string, method?: string): typeof env {
+  return withLedger((request) =>
+    ledgerCall(request, path, method)
+      ? Promise.reject(new Error("The ledger engine is away"))
+      : env.LEDGER.fetch(request),
+  );
+}
+
+/**
+ * A ledger engine that holds the first call whose path ends with `path`
+ * (and that has the method, when one is given) until the journey releases
+ * it; `reached` resolves when the call arrives.
+ */
+export function ledgerHolding(path: string, method?: string) {
+  let reach = () => {};
+  let release = () => {};
+  const reached = new Promise<void>((resolve) => (reach = resolve));
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let held = false;
+  return {
+    reached,
+    release: () => release(),
+    env: withLedger(async (request) => {
+      if (!held && ledgerCall(request, path, method)) {
+        held = true;
+        reach();
+        await released;
+      }
+      return env.LEDGER.fetch(request);
+    }),
+  };
 }

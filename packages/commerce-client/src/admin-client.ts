@@ -2333,23 +2333,37 @@ export class CommerceAdminClient {
     );
   }
 
+  /**
+   * The orders of a window with the channel of each: counter, online,
+   * marketplace or agent (`channels=1`, Plan 110 phase 2). An engine before it
+   * ignores the parameter and names a marketplace or agent order `counter`.
+   */
   async readOrderTimes(
     merchantId: string,
     window: ReportWindowInput,
   ): Promise<CommerceClientResult<CommerceOrderTimesV1>> {
     return this.#read(
-      windowedReportPath(merchantId, "order-times", window),
+      windowedReportPath(merchantId, "order-times", window, {
+        channels: "1",
+      }),
       parseOrderTimes,
     );
   }
 
-  /** The sales of a window as totals for each half hour; it names no buyer. */
+  /**
+   * The sales of a window as totals for each half hour, with the marketplace
+   * and the agent orders apart (`channels=1`, Plan 110 phase 2). An engine
+   * before it ignores the parameter and answers without the two counts. The
+   * read names no buyer.
+   */
   async readSalesTimeline(
     merchantId: string,
     window: ReportWindowInput,
   ): Promise<CommerceClientResult<CommerceSalesTimelineV1>> {
     return this.#read(
-      windowedReportPath(merchantId, "sales-timeline", window),
+      windowedReportPath(merchantId, "sales-timeline", window, {
+        channels: "1",
+      }),
       parseSalesTimeline,
     );
   }
@@ -2366,21 +2380,32 @@ export class CommerceAdminClient {
   }
 
   /** `start` and `end` are calendar days; `end` is not part of the window. */
+  /**
+   * The payouts of a window. With `entries`, each payout whose entries the
+   * engine read carries the sums of each entry type (Plan 110 phase 3).
+   */
   async readBankPayouts(
     merchantId: string,
     window: ReportWindowInput,
+    options: Readonly<{ entries?: boolean }> = {},
   ): Promise<CommerceClientResult<CommerceBankPayoutsV1>> {
     return this.#read(
-      windowedReportPath(merchantId, "bank-payouts", window),
+      windowedReportPath(
+        merchantId,
+        "bank-payouts",
+        window,
+        options.entries === true ? { entries: "1" } : {},
+      ),
       parseBankPayouts,
     );
   }
 
+  /** The pickup queue, with the four channels as `readOrderTimes` gives them. */
   async readPickupQueue(
     merchantId: string,
   ): Promise<CommerceClientResult<CommercePickupQueueV2>> {
     return this.#read(
-      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/food-service/pickup-queue`,
+      `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/food-service/pickup-queue?channels=1`,
       parsePickupQueue,
     );
   }

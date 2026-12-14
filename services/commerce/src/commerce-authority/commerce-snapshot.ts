@@ -256,6 +256,7 @@ export class CommerceSnapshotReader {
   readOrderTimes(
     merchantId: string,
     window: OrderTimesWindow,
+    channels: boolean,
   ): CommerceOrderTimesV1 | undefined {
     const merchant = this.#options.readMerchant(
       requireIdentity(merchantId, "merchantId"),
@@ -266,12 +267,14 @@ export class CommerceSnapshotReader {
       merchant.merchantId,
       merchant.revision,
       window,
+      channels,
     );
   }
 
   readSalesTimeline(
     merchantId: string,
     window: OrderTimesWindow,
+    channels: boolean,
   ): CommerceSalesTimelineV1 | undefined {
     const merchant = this.#options.readMerchant(
       requireIdentity(merchantId, "merchantId"),
@@ -282,6 +285,7 @@ export class CommerceSnapshotReader {
       merchant.merchantId,
       merchant.revision,
       window,
+      channels,
     );
   }
 
@@ -335,7 +339,10 @@ export class CommerceSnapshotReader {
     );
   }
 
-  readPickupQueue(merchantId: string): CommercePickupQueueV2 | undefined {
+  readPickupQueue(
+    merchantId: string,
+    channels: boolean,
+  ): CommercePickupQueueV2 | undefined {
     const merchant = this.#options.readMerchant(
       requireIdentity(merchantId, "merchantId"),
     );
@@ -344,6 +351,7 @@ export class CommerceSnapshotReader {
       this.#options.database,
       merchant.merchantId,
       merchant.revision,
+      channels,
     );
   }
 

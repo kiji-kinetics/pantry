@@ -154,6 +154,8 @@ export {
   parseEntityPlaneObservation,
   parseCommerceQueryPlanOutcome,
   SUPPLIER_DIRECTORY_LIST_ID,
+  SUPPLIER_DIRECTORY_LIST_REVISION,
+  SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID,
   SUPPLIER_ENTITY_TYPE_ID,
   REPLENISHMENT_QUEUE_LIST_ID,
   SUPPLY_COST_TERMS_LIST_ID,
@@ -670,6 +672,8 @@ export {
   type CommerceSellOutReportV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-sell-outs";
 export {
+  type CommerceBankPayoutEntryKind,
+  type CommerceBankPayoutEntrySumV1,
   type CommerceBankPayoutSourceV1,
   type CommerceBankPayoutV1,
   type CommerceBankPayoutsV1,

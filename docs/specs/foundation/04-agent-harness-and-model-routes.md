@@ -49,7 +49,9 @@ OpenRouter route of Kiji AI goes direct.
   turn). The Inbox assistant and the receipt read of the Books run here. A photo of a
   record reaches the model as a `record_image` input, which has no message file and
   no history. A read that the person started sees its own Case only: no Memory and no
-  workspace search.
+  workspace search. A read runs for a member, bound to the member's control session,
+  or for the mailbox agent of a mail turn (a photo bill from the Inbox, BKS-01), with
+  the accepted execution of the read's own assignment and no control session.
 - The adapter writes through two Actor sinks. `appendHarnessHistory` accepts completed
   user, assistant, tool-call and tool-result entries. `acceptCanonicalHarnessEvent`
   accepts progress and terminal events. The Actor refuses a stale lease or cursor.

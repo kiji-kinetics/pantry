@@ -105,6 +105,16 @@ export function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
 }
 
+/** Whether `value` is a string of 1 to `maxLength` characters. */
+export function isBoundedText(
+  value: unknown,
+  maxLength: number,
+): value is string {
+  return (
+    typeof value === "string" && value.length > 0 && value.length <= maxLength
+  );
+}
+
 /** Whether `value` is a string with at least one non-whitespace character. */
 export function isNonBlankString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;

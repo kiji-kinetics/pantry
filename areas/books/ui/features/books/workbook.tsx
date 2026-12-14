@@ -1,17 +1,14 @@
 import React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type {
-  LedgerDraft,
-  LedgerEntry,
-  LedgerPeriod,
-} from "@kiji-kinetics/ledger-contracts";
+import type { LedgerDraft, LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import type {
   BooksCorrectionRequest,
   BooksDraftConfirmRequest,
   BooksManualEntryRequest,
   BooksNoReceiptRequest,
-  BooksPaidBy,
+  BooksPayer,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import { booksBillSubAccount } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   Button,
   ButtonLink,
@@ -31,12 +28,17 @@ import {
 } from "@kiji-kinetics/ui/page-components";
 
 import { AccountsSheet } from "./accounts-sheet";
+import { AssetsSheet } from "./assets-sheet";
+import { CloseSheet } from "./close-sheet";
 import { BOOKS_MESSAGES } from "./books-messages";
 import {
+  accountLabel,
+  booksToday,
   currentMonth,
   failureText,
   isStaleRefusal,
   monthWords,
+  statementAccountLabel,
   type SetUpBooks,
 } from "./books-format";
 import {
@@ -48,6 +50,7 @@ import {
   type EntryDraft,
 } from "./entry-draft";
 import { AddReceiptBand, DocumentBand, type BandState } from "./document-band";
+import { BillLotsChoice, billLotsOf, useBillSuppliers } from "./receipt-forms";
 import { DocumentsSheet } from "./documents-sheet";
 import {
   BooksPeople,
@@ -61,6 +64,9 @@ import {
   type ReverseDraft,
   type WaitingRow,
 } from "./journal-sheet";
+import { ReturnsSheet } from "./returns-sheet";
+import { useSupplierCheck } from "./supplier-check";
+import { YearSheet } from "./year-sheet";
 import {
   addReceipt,
   monthPackPath,
@@ -68,7 +74,10 @@ import {
   correctEntry,
   dismissDraft,
   postManualEntry,
+  postMonthStock,
   postNoReceipt,
+  postFixedEntries,
+  postPayouts,
   readBooksMonth,
   reverseEntry,
   setReceiptPostLimit,
@@ -76,13 +85,29 @@ import {
 
 /*
  * The Books workbook (Plan 110): one full page for a month of the books, with
- * a month switch and three sheets, the Journal, the Accounts and the
- * Documents. A new entry, a correction and the rows that wait for a person
- * are rows of the journal; a document shows in a band above the sheet. Undo, redo and "Back to default" cover
- * the changes that are not saved; a save clears the changes of its row.
+ * a month switch and seven sheets: the Journal, the Accounts, the Documents,
+ * the Close (the month close of phase 7), and the Assets, the Year and the
+ * Returns of the business year of the month (Plan 113). A new entry, a
+ * correction and the rows that wait for a person are rows of the journal; a
+ * document shows in a band above the sheet. Undo, redo and "Back to default"
+ * cover the changes that are not saved; a save clears the changes of its row.
  */
 
-type Sheet = "journal" | "accounts" | "documents";
+/** The sheets in the order of their tabs; each name is a key of the text. */
+const SHEETS = [
+  "journal",
+  "accounts",
+  "documents",
+  "close",
+  "assets",
+  "year",
+  "returns",
+] as const;
+type Sheet = (typeof SHEETS)[number];
+
+function sheetOf(name: string): Sheet | undefined {
+  return SHEETS.find((each) => each === name);
+}
 
 /**
  * The typed changes that are not saved: the new entry or the entry in edit,
@@ -120,13 +145,23 @@ type BooksChange =
       kind: "receipt";
       file: File;
       bookDate: string;
-      paidBy: BooksPaidBy | null;
+      payer: BooksPayer | null;
     }>
   | Readonly<{ kind: "noReceipt"; request: BooksNoReceiptRequest }>
-  | Readonly<{ kind: "limit"; limit: number }>;
+  | Readonly<{ kind: "limit"; limit: number }>
+  | Readonly<{ kind: "payouts"; month: string }>
+  | Readonly<{ kind: "stock"; month: string }>
+  | Readonly<{ kind: "fixed"; month: string }>;
 
-/** What a change answers: the month to show, and a new row that waits. */
-type Changed = Readonly<{ month: string; draft: LedgerDraft | null }>;
+/**
+ * What a change answers: the month to show, a new row that waits, and the
+ * words of the notice when the answer decides them.
+ */
+type Changed = Readonly<{
+  month: string;
+  draft: LedgerDraft | null;
+  notice?: string;
+}>;
 
 const CHANGE = "change";
 
@@ -151,10 +186,10 @@ function without(waiting: Typed["waiting"], draftId: string): Typed["waiting"] {
 }
 
 /** The months of the books, the newest first, with the month of today. */
-function monthsOf(periods: readonly LedgerPeriod[]): string[] {
-  const months = periods.map((period) => period.month);
+function monthsOf(view: SetUpBooks): string[] {
+  const months = view.periods.map((period) => period.month);
   // The month of today, from its first day, when the books have begun.
-  const today = currentMonth();
+  const today = currentMonth(view.timeZone);
   const begun = months.some((month) => month <= today);
   return [...new Set([...months, ...(begun ? [today] : [])])].sort().reverse();
 }
@@ -162,8 +197,12 @@ function monthsOf(periods: readonly LedgerPeriod[]): string[] {
 export function Workbook(
   props: Readonly<{
     organisationId: string;
-    /** Whether the month pack downloads (not in the demo). */
-    packDownload: boolean;
+    /**
+     * Whether the controls that need the server show: the download of the
+     * month pack, the post of the payouts and the post of the month-end
+     * stock (not in the demo).
+     */
+    live: boolean;
     view: SetUpBooks;
     reload: () => Promise<void>;
   }>,
@@ -171,19 +210,25 @@ export function Workbook(
   const { organisationId, view } = props;
   const messages = useMessages(BOOKS_MESSAGES);
   const text = messages.workbook;
-  const months = monthsOf(view.periods);
+  const months = monthsOf(view);
   const [month, setMonth] = React.useState(() =>
-    months.includes(currentMonth())
-      ? currentMonth()
-      : (months[0] ?? currentMonth()),
+    months.includes(currentMonth(view.timeZone))
+      ? currentMonth(view.timeZone)
+      : (months[0] ?? currentMonth(view.timeZone)),
   );
   const [sheet, setSheet] = React.useState<Sheet>("journal");
   const [account, setAccount] = React.useState<string | null>(null);
+  /** The bank account or card whose statement lines show on the Close sheet. */
+  const [statement, setStatement] = React.useState<string | null>(null);
   const history = useSheetHistory<Typed>(NOTHING_TYPED);
   const typed = history.value;
   const draft = typed.entry;
   const [reversing, setReversing] = React.useState<ReverseDraft | null>(null);
   const [band, setBand] = React.useState<BandState | null>(null);
+  /** The part of the shown bill for each lot that it pays for. */
+  const [lotParts, setLotParts] = React.useState<Record<string, string>>({});
+  const bandDraft = band?.kind === "document" ? band.draftId : null;
+  React.useEffect(() => setLotParts({}), [bandDraft]);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [changes, setChanges] = React.useState(0);
   /** The row that the last change was about, for its error. */
@@ -195,21 +240,29 @@ export function Workbook(
   const room = useBooksRoom({
     organisationId,
     surface,
-    place: { month, sheet },
+    place: {
+      month,
+      sheet,
+      account:
+        sheet === "accounts" ? account : sheet === "close" ? statement : null,
+    },
     editing:
       draft === null
         ? null
         : draft.entryId === null
           ? "new"
           : `entry:${draft.entryId}`,
-    go: (nextMonth, nextSheet) => {
-      if (months.includes(nextMonth)) setMonth(nextMonth);
-      if (
-        nextSheet === "journal" ||
-        nextSheet === "accounts" ||
-        nextSheet === "documents"
-      )
-        setSheet(nextSheet);
+    typedRows: new Set(
+      Object.keys(typed.waiting).map((draftId) => `draft:${draftId}`),
+    ),
+    go: (place) => {
+      if (months.includes(place.month)) setMonth(place.month);
+      const next = sheetOf(place.sheet);
+      if (next !== undefined) setSheet(next);
+      // The ledger of an account opens on the Accounts sheet, and the
+      // lines of a statement on the Close sheet.
+      if (place.sheet === "accounts") setAccount(place.account);
+      if (place.sheet === "close") setStatement(place.account);
     },
     read: (shown) => {
       if (shown) setChanges((count) => count + 1);
@@ -277,7 +330,7 @@ export function Workbook(
             organisationId,
             change.file,
             change.bookDate,
-            change.paidBy,
+            change.payer,
             idempotencyKey,
           );
           return { month: added.bookDate.slice(0, 7), draft: added };
@@ -293,6 +346,33 @@ export function Workbook(
             idempotencyKey,
           );
           return { month, draft: null };
+        case "payouts":
+          return {
+            month: change.month,
+            draft: null,
+            notice: text.payoutsPosted(
+              await postPayouts(organisationId, change.month, idempotencyKey),
+            ),
+          };
+        case "stock":
+          return {
+            month: (
+              await postMonthStock(organisationId, change.month, idempotencyKey)
+            ).month,
+            draft: null,
+          };
+        case "fixed":
+          return {
+            month: change.month,
+            draft: null,
+            notice: text.fixedPosted(
+              await postFixedEntries(
+                organisationId,
+                change.month,
+                idempotencyKey,
+              ),
+            ),
+          };
       }
     },
   );
@@ -339,7 +419,7 @@ export function Workbook(
       after?.();
       history.start(keep(history.value));
       setReversing(null);
-      setNotice(done);
+      setNotice(outcome.value.notice ?? done);
       setChanges((count) => count + 1);
       void props.reload();
       if (outcome.value.month !== month) setMonth(outcome.value.month);
@@ -416,9 +496,16 @@ export function Workbook(
     const ready = readyEntry(draft);
     if (ready === null) return;
     const keep = (current: Typed): Typed => ({ ...current, entry: null });
+    const { registrationNumber, ...entry } = ready;
     if (draft.entryId === null)
       send(
-        { kind: "post", request: ready },
+        {
+          kind: "post",
+          request: {
+            ...entry,
+            ...(registrationNumber === null ? {} : { registrationNumber }),
+          },
+        },
         "entry",
         messages.journal.posted,
         keep,
@@ -435,7 +522,11 @@ export function Workbook(
         keep,
       );
   };
-  const decide = (row: WaitingRow, kind: "confirm" | "dismiss") => {
+  const decide = (
+    row: WaitingRow,
+    kind: "confirm" | "dismiss",
+    supplierChecked = false,
+  ) => {
     const { draftId, version } = row.draft;
     const keep = (current: Typed): Typed => ({
       ...current,
@@ -462,8 +553,25 @@ export function Workbook(
     }
     const ready = readyEntry(row.current);
     if (ready === null) return;
+    // A supplier's bill takes the T-number of the Supplier Directory.
+    const { registrationNumber: _typed, ...billEntry } = ready;
+    const entry =
+      booksBillSubAccount(row.draft.lines) === null ? ready : billEntry;
+    const lots =
+      band?.kind === "document" && band.draftId === draftId
+        ? billLotsOf(lotParts)
+        : undefined;
     send(
-      { kind: "confirm", draftId, request: { version, ...ready } },
+      {
+        kind: "confirm",
+        draftId,
+        request: {
+          version,
+          ...entry,
+          ...(lots === undefined ? {} : { lots }),
+          ...(supplierChecked ? { supplierChecked } : {}),
+        },
+      },
       changeTarget(row.current),
       messages.journal.confirmed,
       keep,
@@ -474,20 +582,32 @@ export function Workbook(
     band?.kind === "document" && band.draftId !== null
       ? waiting.find((each) => each.draft.draftId === band.draftId)
       : undefined;
+  // A supplier's bill can name the lots that it pays for.
+  const billAccount =
+    waitingOfBand === undefined
+      ? null
+      : booksBillSubAccount(waitingOfBand.draft.lines);
+  const suppliers = useBillSuppliers(organisationId, billAccount !== null);
+  const billLots =
+    suppliers.kind === "ready"
+      ? (suppliers.list.find((each) => each.subAccountCode === billAccount)
+          ?.lots ?? [])
+      : [];
   const bandNode =
     band === null ? null : band.kind === "add" ? (
       <AddReceiptBand
+        organisationId={organisationId}
         view={view}
-        bookDate={defaultBookDate(month, new Date())}
+        bookDate={defaultBookDate(month, booksToday(view.timeZone))}
         busy={busy}
         error={error?.at === "receipt" ? error.text : null}
-        choose={(file, paidBy) =>
+        choose={(file, payer) =>
           send(
             {
               kind: "receipt",
               file,
-              bookDate: defaultBookDate(month, new Date()),
-              paidBy,
+              bookDate: defaultBookDate(month, booksToday(view.timeZone)),
+              payer,
             },
             "receipt",
             messages.band.added,
@@ -524,13 +644,20 @@ export function Workbook(
         actions={
           waitingOfBand === undefined ? null : (
             <div className="books-band-actions">
-              <Button
-                variant="primary"
-                disabled={busy || readyEntry(waitingOfBand.current) === null}
-                onClick={() => decide(waitingOfBand, "confirm")}
-              >
-                {busy ? messages.journal.confirming : messages.journal.confirm}
-              </Button>
+              <BillLotsChoice
+                lots={billLots}
+                parts={lotParts}
+                disabled={busy}
+                onChange={(lotId, part) =>
+                  setLotParts((parts) => ({ ...parts, [lotId]: part }))
+                }
+              />
+              <BandConfirm
+                key={waitingOfBand.draft.draftId}
+                row={waitingOfBand}
+                busy={busy}
+                confirm={(checked) => decide(waitingOfBand, "confirm", checked)}
+              />
               <Button
                 variant="link"
                 disabled={busy}
@@ -545,16 +672,21 @@ export function Workbook(
       />
     );
 
+  /** A sheet changed the books by itself: each read runs again. */
+  const booksChanged = () => {
+    setChanges((count) => count + 1);
+    void props.reload();
+  };
   const index = months.indexOf(month);
   const period = view.periods.find((each) => each.month === month);
-  const stateWords =
-    period?.state === "closed"
-      ? text.closed
-      : period?.state === "closing"
-        ? text.closing
-        : month < currentMonth()
-          ? text.ended
-          : text.open;
+  const closed = period?.state === "closed";
+  const stateWords = closed
+    ? text.closed
+    : period?.state === "closing"
+      ? text.closing
+      : month < currentMonth(view.timeZone)
+        ? text.ended
+        : text.open;
 
   return (
     <section
@@ -567,13 +699,9 @@ export function Workbook(
       <PageHeadingActions>
         <BooksPeople
           room={room}
-          sheetLabel={(each) =>
-            each === "accounts"
-              ? text.accounts
-              : each === "documents"
-                ? text.documents
-                : text.journal
-          }
+          sheetLabel={(each) => text[sheetOf(each) ?? "journal"]}
+          accountLabel={(code) => accountLabel(view, code)}
+          statementLabel={(code) => statementAccountLabel(view, code)}
         />
         <SheetHistoryButtons
           canUndo={!busy && history.canUndo}
@@ -602,7 +730,9 @@ export function Workbook(
           disabled={busy}
           onClick={() => {
             setSheet("journal");
-            openDraft(newEntryDraft(defaultBookDate(month, new Date())));
+            openDraft(
+              newEntryDraft(defaultBookDate(month, booksToday(view.timeZone))),
+            );
           }}
         >
           {text.newEntry}
@@ -654,49 +784,89 @@ export function Workbook(
           </button>
         </div>
         <span className="books-month-state">{stateWords}</span>
-        {props.packDownload ? (
-          <ButtonLink
-            variant="secondary"
-            className="books-month-download"
-            to={monthPackPath(organisationId, month)}
-            reloadDocument
-            download={`books-${month}.zip`}
-            title={text.downloadTitle}
-          >
-            {text.download}
-          </ButtonLink>
+        {props.live ? (
+          <>
+            <Button
+              variant="secondary"
+              className="books-month-payouts"
+              disabled={busy}
+              title={text.postPayoutsTitle}
+              onClick={() => send({ kind: "payouts", month }, "payouts", null)}
+            >
+              {busy && changeAt === "payouts"
+                ? text.postingPayouts
+                : text.postPayouts}
+            </Button>
+            {month < currentMonth(view.timeZone) && !closed ? (
+              <Button
+                variant="secondary"
+                className="books-month-fixed"
+                disabled={busy}
+                title={text.postFixedTitle}
+                onClick={() => send({ kind: "fixed", month }, "fixed", null)}
+              >
+                {busy && changeAt === "fixed"
+                  ? text.postingPayouts
+                  : text.postFixed}
+              </Button>
+            ) : null}
+            {month < currentMonth(view.timeZone) && !closed ? (
+              <Button
+                variant="secondary"
+                className="books-month-stock"
+                disabled={busy}
+                title={text.postStockTitle}
+                onClick={() =>
+                  send(
+                    { kind: "stock", month },
+                    "stock",
+                    text.stockPosted(monthWords(month)),
+                    (current) => current,
+                    () => setSheet("journal"),
+                  )
+                }
+              >
+                {busy && changeAt === "stock"
+                  ? text.postingStock
+                  : text.postStock}
+              </Button>
+            ) : null}
+            <ButtonLink
+              variant="secondary"
+              className="books-month-download"
+              to={monthPackPath(organisationId, month)}
+              reloadDocument
+              download={`books-${month}.zip`}
+              title={text.downloadTitle}
+            >
+              {text.download}
+            </ButtonLink>
+          </>
+        ) : null}
+        {error?.at === "payouts" ||
+        error?.at === "fixed" ||
+        error?.at === "stock" ? (
+          <p className="error-text books-month-error" role="alert">
+            {error.text}
+          </p>
         ) : null}
       </div>
       <ViewTabs
         label={text.sheets}
-        tabs={[
-          {
-            id: "journal",
-            label: text.journal,
-            selected: sheet === "journal",
-            select: () => setSheet("journal"),
-            ...(waiting.length === 0
-              ? {}
-              : {
-                  attention: {
-                    count: waiting.length,
-                    label: messages.journal.waitingCount(waiting.length),
-                  },
-                }),
-          },
-          {
-            id: "accounts",
-            label: text.accounts,
-            selected: sheet === "accounts",
-            select: () => setSheet("accounts"),
-          },
-          {
-            id: "documents",
-            label: text.documents,
-            selected: sheet === "documents",
-            select: () => setSheet("documents"),
-          },
-        ]}
+        tabs={SHEETS.map((each) => ({
+          id: each,
+          label: text[each],
+          selected: sheet === each,
+          select: () => setSheet(each),
+          ...(each === "journal" && waiting.length > 0
+            ? {
+                attention: {
+                  count: waiting.length,
+                  label: messages.journal.waitingCount(waiting.length),
+                },
+              }
+            : {}),
+        }))}
       />
       {monthRead.read.kind === "loading" ? (
         <PageSkeleton label={messages.loading} />
@@ -747,11 +917,55 @@ export function Workbook(
               (current) => current,
             );
           }}
-          confirmWaiting={(row) => decide(row, "confirm")}
+          confirmWaiting={(row, checked) => decide(row, "confirm", checked)}
           dismissWaiting={(row) => decide(row, "dismiss")}
           showDocument={(documentId, draftId) =>
             setBand({ kind: "document", documentId, draftId })
           }
+        />
+      ) : sheet === "close" ? (
+        <CloseSheet
+          organisationId={organisationId}
+          view={view}
+          month={month}
+          live={props.live}
+          changes={changes}
+          onClosed={booksChanged}
+          showJournal={() => setSheet("journal")}
+          statement={statement}
+          showStatement={setStatement}
+        />
+      ) : sheet === "assets" ? (
+        <AssetsSheet
+          organisationId={organisationId}
+          view={view}
+          month={month}
+          live={props.live}
+          changes={changes}
+          onChanged={booksChanged}
+        />
+      ) : sheet === "year" ? (
+        <YearSheet
+          organisationId={organisationId}
+          view={view}
+          month={month}
+          live={props.live}
+          changes={changes}
+          onClosed={booksChanged}
+          show={(next, nextMonth) => {
+            if (nextMonth !== undefined && months.includes(nextMonth))
+              setMonth(nextMonth);
+            setSheet(next);
+          }}
+        />
+      ) : sheet === "returns" ? (
+        <ReturnsSheet
+          organisationId={organisationId}
+          view={view}
+          month={month}
+          live={props.live}
+          changes={changes}
+          onChanged={booksChanged}
         />
       ) : sheet === "documents" ? (
         <DocumentsSheet
@@ -780,8 +994,40 @@ export function Workbook(
           trialBalance={monthRead.read.value.trialBalance}
           account={account}
           openAccount={setAccount}
+          live={props.live}
+          changes={changes}
         />
       )}
     </section>
+  );
+}
+
+/**
+ * The confirm of a row that waits, in the band of its document: with the
+ * check of the supplier that a bill from a mail sender with no link needs,
+ * as on the row's bar.
+ */
+function BandConfirm(
+  props: Readonly<{
+    row: WaitingRow;
+    busy: boolean;
+    confirm: (supplierChecked: boolean) => void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).journal;
+  const check = useSupplierCheck(props.row.draft);
+  return (
+    <>
+      {check.view(props.busy)}
+      <Button
+        variant="primary"
+        disabled={
+          props.busy || readyEntry(props.row.current) === null || check.blocks
+        }
+        onClick={() => props.confirm(check.checked)}
+      >
+        {props.busy ? text.confirming : text.confirm}
+      </Button>
+    </>
   );
 }

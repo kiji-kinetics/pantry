@@ -1,4 +1,4 @@
-import { isRecord } from "@kiji-kinetics/std";
+import { isBoundedText, isRecord } from "@kiji-kinetics/std";
 
 /**
  * The room of the Recipes page (Plan 111): the people who have the recipes
@@ -29,10 +29,6 @@ export type RecipeSheetEvent = Readonly<{
   by: string | null;
 }>;
 
-function isShortText(value: unknown, limit: number): value is string {
-  return typeof value === "string" && value.length > 0 && value.length <= limit;
-}
-
 function isRecipeSheetSelection(
   value: unknown,
 ): value is RecipeSheetSelection | null {
@@ -40,8 +36,8 @@ function isRecipeSheetSelection(
     value === null ||
     (isRecord(value) &&
       Object.keys(value).length === 2 &&
-      isShortText(value.sheet, 128) &&
-      (value.cellKey === null || isShortText(value.cellKey, 256)))
+      isBoundedText(value.sheet, 128) &&
+      (value.cellKey === null || isBoundedText(value.cellKey, 256)))
   );
 }
 
@@ -59,8 +55,8 @@ export const RECIPE_SHEET_ROOM_SPEC = {
     changed: {
       fields: ["recipeId", "by"],
       isValid: (raw: Readonly<Record<string, unknown>>) =>
-        isShortText(raw.recipeId, 128) &&
-        (raw.by === null || isShortText(raw.by, 128)),
+        isBoundedText(raw.recipeId, 128) &&
+        (raw.by === null || isBoundedText(raw.by, 128)),
     },
   },
 } as const;

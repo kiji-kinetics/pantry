@@ -121,7 +121,7 @@ it("rejects an unverified Commerce delivery before Pantry reads it", async () =>
       delivery: DELIVERY,
       organisationId: "organisation_demo",
       merchantId: "merchant_demo",
-        verifier: new RejectVerifier(),
+      verifier: new RejectVerifier(),
     }),
   ).toEqual({ ok: false, error: "commerce_delivery_signature_invalid" });
 });
@@ -409,7 +409,7 @@ function createCancellationAuthorityClient(
         : jsonResponse(503, { message: snapshot.error.message });
     }
     // The authority asks the pickup queue if staff already made the order.
-    if (url.endsWith("/food-service/pickup-queue")) {
+    if (new URL(url).pathname.endsWith("/food-service/pickup-queue")) {
       return jsonResponse(200, {
         schemaVersion: "commerce.pickup-queue.v2",
         merchantId: "merchant_demo",

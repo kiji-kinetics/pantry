@@ -26,17 +26,43 @@ import {
   monthWords,
   type SetUpBooks,
 } from "./books-format";
+import { FixedEntries } from "./fixed-entries";
+import { OpenBills } from "./open-bills";
 import { readAccountLedger } from "./requests";
+import { amountColumn } from "./sheet-columns";
 
 /*
  * The Accounts sheet of the Books workbook: the trial balance of the month
- * (残高試算表), and the ledger of one account (総勘定元帳) when the person
- * opens an account. Nobody types in it: an entry changes in the journal.
+ * (残高試算表) with the bills to pay and the fixed entries under it, and the
+ * ledger of one account (総勘定元帳) when the person opens an account. Nobody
+ * types in the grids: an entry changes in the journal. Each cell has a key
+ * that is the same on each screen, for the other people (Plan 111): the
+ * account and the column in the trial balance; the account, the entry, the
+ * place of the line among the lines of that entry and the column in a ledger.
  */
 
 type TrialRow = LedgerTrialBalance["rows"][number];
-type LedgerRow = LedgerAccountLedger["rows"][number] & { index: number };
+type LedgerRow = LedgerAccountLedger["rows"][number] &
+  Readonly<{ index: number; key: string }>;
 type Selected = Readonly<{ row: number; column: string }> | null;
+
+function trialKey(row: TrialRow): string {
+  return `trial:${row.accountCode}`;
+}
+
+/** The rows of a ledger, each with the key of its line. */
+function ledgerRows(ledger: LedgerAccountLedger): LedgerRow[] {
+  const seen = new Map<string, number>();
+  return ledger.rows.map((row, index) => {
+    const place = (seen.get(row.entryId) ?? 0) + 1;
+    seen.set(row.entryId, place);
+    return {
+      ...row,
+      index,
+      key: `ledger:${ledger.accountCode}:${row.entryId}:${place}`,
+    };
+  });
+}
 
 /** Reads the selected cell when a cell of the frame takes the focus. */
 function trackSelection(
@@ -54,36 +80,6 @@ function trackSelection(
   };
 }
 
-/**
- * A column of amounts. An empty cell has no amount; a zero shows only in a
- * balance column.
- */
-function amountColumn<Row>(
-  view: SetUpBooks,
-  id: string,
-  label: string,
-  amount: (row: Row) => number | null,
-  balance = false,
-): CrmColumn<Row> {
-  return {
-    id,
-    label,
-    width: 140,
-    kind: "display",
-    align: "end",
-    render: (row, index) => {
-      const value = amount(row);
-      return readonlySheetCell(
-        index,
-        id,
-        label,
-        value === null || (value === 0 && !balance) ? "" : money(view, value),
-        "end",
-      );
-    },
-  };
-}
-
 export function AccountsSheet(
   props: Readonly<{
     organisationId: string;
@@ -92,10 +88,28 @@ export function AccountsSheet(
     trialBalance: LedgerTrialBalance;
     account: string | null;
     openAccount: (code: string | null) => void;
+    /** Whether the controls that write show (not in the demo). */
+    live: boolean;
+    /** A count that grows with each change of the books. */
+    changes: number;
   }>,
 ): React.ReactNode {
   return props.account === null ? (
-    <TrialBalanceSheet {...props} />
+    <>
+      <TrialBalanceSheet {...props} />
+      <OpenBills
+        organisationId={props.organisationId}
+        view={props.view}
+        live={props.live}
+        changes={props.changes}
+      />
+      <FixedEntries
+        organisationId={props.organisationId}
+        view={props.view}
+        live={props.live}
+        changes={props.changes}
+      />
+    </>
   ) : (
     <AccountLedgerSheet
       organisationId={props.organisationId}
@@ -103,6 +117,7 @@ export function AccountsSheet(
       month={props.month}
       accountCode={props.account}
       back={() => props.openAccount(null)}
+      changes={props.changes}
     />
   );
 }
@@ -140,18 +155,30 @@ function TrialBalanceSheet(
           >
             {name}
           </button>,
+          "start",
+          `${trialKey(row)}:account`,
         );
       },
     },
-    amountColumn<TrialRow>(view, "opening", text.opening, (row) => row.opening),
-    amountColumn<TrialRow>(view, "debit", text.debit, (row) => row.debit),
-    amountColumn<TrialRow>(view, "credit", text.credit, (row) => row.credit),
+    amountColumn<TrialRow>(
+      view,
+      "opening",
+      text.opening,
+      (row) => row.opening,
+      { keyOf: trialKey },
+    ),
+    amountColumn<TrialRow>(view, "debit", text.debit, (row) => row.debit, {
+      keyOf: trialKey,
+    }),
+    amountColumn<TrialRow>(view, "credit", text.credit, (row) => row.credit, {
+      keyOf: trialKey,
+    }),
     amountColumn<TrialRow>(
       view,
       "closing",
       text.closing,
       (row) => row.closing,
-      true,
+      { keyOf: trialKey, balance: true },
     ),
   ];
   const chosen =
@@ -244,6 +271,8 @@ function AccountLedgerSheet(
     month: string;
     accountCode: string;
     back: () => void;
+    /** A count that grows with each change of the books: read again. */
+    changes: number;
   }>,
 ): React.ReactNode {
   const messages = useMessages(BOOKS_MESSAGES);
@@ -254,7 +283,7 @@ function AccountLedgerSheet(
       readAccountLedger(organisationId, accountCode, month, signal),
     [organisationId, accountCode, month],
   );
-  const ledger = useLatestRead(reader);
+  const ledger = useLatestRead(reader, { reloadOn: props.changes });
   const read = ledger.read;
   const [selected, setSelected] = React.useState<Selected>(null);
   const name = accountLabel(view, accountCode);
@@ -288,7 +317,8 @@ function AccountLedgerSheet(
         />
       </div>
     );
-  const rows = read.value.rows.map((row, index) => ({ ...row, index }));
+  const rows = ledgerRows(read.value);
+  const keyOf = (row: LedgerRow) => row.key;
   const columns: CrmColumn<LedgerRow>[] = [
     {
       id: "date",
@@ -296,7 +326,14 @@ function AccountLedgerSheet(
       width: 116,
       kind: "display",
       render: (row, index) =>
-        readonlySheetCell(index, "date", text.date, dayWords(row.bookDate)),
+        readonlySheetCell(
+          index,
+          "date",
+          text.date,
+          dayWords(row.bookDate),
+          "start",
+          `${row.key}:date`,
+        ),
     },
     {
       id: "memo",
@@ -317,20 +354,30 @@ function AccountLedgerSheet(
                 .join(", ")}
             </span>
           </span>,
+          "start",
+          `${row.key}:memo`,
         ),
     },
-    amountColumn<LedgerRow>(view, "debit", messages.accounts.debit, (row) =>
-      row.side === "debit" ? row.amount : null,
+    amountColumn<LedgerRow>(
+      view,
+      "debit",
+      messages.accounts.debit,
+      (row) => (row.side === "debit" ? row.amount : null),
+      { keyOf: keyOf },
     ),
-    amountColumn<LedgerRow>(view, "credit", messages.accounts.credit, (row) =>
-      row.side === "credit" ? row.amount : null,
+    amountColumn<LedgerRow>(
+      view,
+      "credit",
+      messages.accounts.credit,
+      (row) => (row.side === "credit" ? row.amount : null),
+      { keyOf: keyOf },
     ),
     amountColumn<LedgerRow>(
       view,
       "balance",
       text.balance,
       (row) => row.balance,
-      true,
+      { keyOf: keyOf, balance: true },
     ),
   ];
   const chosen = selected === null ? undefined : rows[selected.row];
@@ -365,7 +412,7 @@ function AccountLedgerSheet(
           label={title}
           className="books-grid"
           rows={rows}
-          rowId={(row) => `${row.entryId}:${row.index}`}
+          rowId={keyOf}
           rowLabel={(row) => `${row.bookDate} ${row.memo}`}
           columns={columns}
           hideCalculations

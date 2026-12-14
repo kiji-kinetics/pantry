@@ -16,6 +16,8 @@ const ORGANISATION_COLUMNS = [
   "created_at",
   "status",
   "organisation_handle",
+  "plan_changed_at",
+  "plan_changed_by_user_id",
 ] as const;
 
 /** Provision only the target root and fence. This does not certify data transfer. */

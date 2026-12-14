@@ -2,8 +2,9 @@
 // which has no file system; it posts its artifact to the `JOURNEY_ARTIFACTS`
 // service binding, and this function, in the Vitest process, writes it under
 // output/ in the repository. The path names one JSON file, for example
-// `plan-24/bake-proposal.json`, or one ZIP file that a journey downloaded, such
-// as the month pack of Plan 110, which is kept as its bytes.
+// `plan-24/bake-proposal.json`, or one ZIP or PDF file that a journey made,
+// such as the month pack of Plan 110 or a filled tax form of Plan 113, which
+// is kept as its bytes.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,7 +16,7 @@ const OUTPUT = join(
   "output",
 );
 const ARTIFACT_PATH =
-  /^[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*\.(json|zip)$/u;
+  /^[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*\.(json|zip|pdf)$/u;
 
 export async function writeJourneyArtifact(
   request: Request,
@@ -23,14 +24,14 @@ export async function writeJourneyArtifact(
   const path = new URL(request.url).pathname.slice(1);
   const kind = ARTIFACT_PATH.exec(path)?.[1];
   if (request.method !== "PUT" || kind === undefined)
-    return new Response("An artifact is a PUT of one JSON or ZIP file.", {
+    return new Response("An artifact is a PUT of one JSON, ZIP or PDF file.", {
       status: 400,
     });
   const file = normalize(join(OUTPUT, path));
   if (!file.startsWith(`${OUTPUT}/`))
     return new Response("The artifact path leaves output/.", { status: 400 });
   mkdirSync(dirname(file), { recursive: true });
-  if (kind === "zip")
+  if (kind !== "json")
     writeFileSync(file, new Uint8Array(await request.arrayBuffer()));
   else {
     const value: unknown = await request.json();

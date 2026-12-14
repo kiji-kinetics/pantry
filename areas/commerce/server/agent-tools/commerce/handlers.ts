@@ -1,14 +1,12 @@
 import { pantryCommerceAccess } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { isSystemCommerceEntity } from "@kiji-kinetics/commerce-contracts";
-import type {
-  BankPayoutsReadRequest,
-  PaymentsReadRequest,
-} from "./services";
-import type {
-  StaffPageToolReceipt,
-} from "@kiji-kinetics/agent-tools/catalog/types";
+import type { BankPayoutsReadRequest, PaymentsReadRequest } from "./services";
+import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
 import { CommerceEntityPlaneClient } from "@kiji-kinetics/commerce-client";
-import type { CaseAssignment, HarnessTurnLease } from "@kiji-kinetics/contracts";
+import type {
+  CaseAssignment,
+  HarnessTurnLease,
+} from "@kiji-kinetics/contracts";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
@@ -39,16 +37,16 @@ import {
   type SoldOutMarkResult,
   type SoldOutToolRead,
 } from "@kiji-kinetics/area-cafe-contract/server/order-queue-commands";
-import {
-  presentPayments,
-  type PaymentsToolRead,
-} from "../../payments-read";
+import { presentPayments, type PaymentsToolRead } from "../../payments-read";
 import { presentSales, type SalesToolRead } from "../../sales-read";
 import {
   presentBankPayouts,
   type BankPayoutsToolRead,
 } from "../../bank-payouts-read";
-import type { OrderQueueChange } from "@kiji-kinetics/control-api";
+import {
+  parseSalesTimeline,
+  type OrderQueueChange,
+} from "@kiji-kinetics/control-api";
 import { cafeServices } from "@kiji-kinetics/area-cafe-contract/server/cafe-services";
 import {
   recordSellOutAsk,
@@ -241,8 +239,7 @@ function observedCommerceEntities(
   for (const entity of result.entities) {
     // Commerce graph references use provider IDs; actions use canonical IDs.
     const entityId =
-      isSystemCommerceEntity(entity) &&
-      entity.provenance.source === "commerce"
+      isSystemCommerceEntity(entity) && entity.provenance.source === "commerce"
         ? commerceCanonicalResourceId(merchantId, entity.reference.entityId)
         : entity.reference.entityId;
     observed.push({
@@ -265,7 +262,9 @@ function observedCommerceEntities(
 export async function readEntityContextForEmbeddedHarness(
   context: SessionToolContext,
   request: import("@kiji-kinetics/commerce-contracts").CommerceContextRequest,
-): Promise<import("@kiji-kinetics/commerce-contracts").CommerceGraphQueryResult> {
+): Promise<
+  import("@kiji-kinetics/commerce-contracts").CommerceGraphQueryResult
+> {
   const { env, storage, execution, lease, assignment } = context;
   const prepared = await prepareCommerceReadForEmbeddedHarness(
     env,
@@ -396,7 +395,9 @@ export async function readOrderQueueForEmbeddedHarness(
   if (!queue.ok) {
     throw new Error("order queue unavailable");
   }
-  const value = { entries: queue.value.entries.map((entry) => presentOrderQueueEntry(entry)) };
+  const value = {
+    entries: queue.value.entries.map((entry) => presentOrderQueueEntry(entry)),
+  };
   await admitCommerceReadObservation(
     storage,
     lease,
@@ -532,7 +533,7 @@ export async function readSalesForEmbeddedHarness(
   if (!timeline.ok) {
     throw new Error("sales unavailable");
   }
-  const value = presentSales(timeline.value);
+  const value = presentSales(parseSalesTimeline(timeline.value));
   await admitCommerceReadObservation(
     storage,
     lease,
@@ -859,9 +860,7 @@ function soldOutMarkRefusal(marked: SoldOutMarkResult): string | null {
 export async function readMerchantReportForEmbeddedHarness(
   context: SessionToolContext,
   request: import("./services").HarnessMerchantReportRequest,
-): Promise<
-  import("../../entity-plane/merchant-reports").MerchantReportResult
-> {
+): Promise<import("../../entity-plane/merchant-reports").MerchantReportResult> {
   const { env, storage, execution, lease, assignment } = context;
   const organisationId = execution.scope.organisationId;
   if (request.name === "product_sales") {
@@ -946,9 +945,7 @@ async function readProductSalesForEmbeddedHarness(
   execution: SessionExecutionAdmission,
   lease: HarnessTurnLease,
   assignment: CaseAssignment,
-): Promise<
-  import("../../entity-plane/merchant-reports").MerchantReportResult
-> {
+): Promise<import("../../entity-plane/merchant-reports").MerchantReportResult> {
   const organisationId = execution.scope.organisationId;
   await requireSessionExecution(execution, lease);
   const unavailable = {
@@ -1043,9 +1040,7 @@ async function readStockShortagesForEmbeddedHarness(
   execution: SessionExecutionAdmission,
   lease: HarnessTurnLease,
   assignment: CaseAssignment,
-): Promise<
-  import("../../entity-plane/merchant-reports").MerchantReportResult
-> {
+): Promise<import("../../entity-plane/merchant-reports").MerchantReportResult> {
   const organisationId = execution.scope.organisationId;
   await requireSessionExecution(execution, lease);
   const unavailable = {

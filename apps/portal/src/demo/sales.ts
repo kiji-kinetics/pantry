@@ -1,4 +1,4 @@
-import type { SalesTimeline } from "@kiji-kinetics/control-api";
+import type { SalesBucket, SalesTimeline } from "@kiji-kinetics/control-api";
 
 import { HOUR, iso, startOfLocalDay } from "./clock";
 import { salesOfDay, type Sale } from "./generate/orders";
@@ -24,20 +24,26 @@ export function salesBetween(
     .sort((left, right) => left.at - right.at);
 }
 
-/** What the orders took for each half hour, as the engine reports it. */
+/**
+ * What the orders took for each half hour, as the Platform reports it. The
+ * demo has no marketplace and no agent order. Its sales follow the browser's
+ * day, so the answer names the browser's zone as the shop's.
+ */
 export function salesTimeline(
   sales: readonly Pick<Sale, "at" | "online" | "amountMinor">[],
 ): SalesTimeline {
   const half = HOUR / 2;
   const buckets = new Map<
     number,
-    { orders: number; onlineOrders: number; amountMinor: number }
+    { -readonly [Key in keyof Omit<SalesBucket, "start" | "currency">]: number }
   >();
   for (const sale of sales) {
     const start = Math.floor(sale.at / half) * half;
     const bucket = buckets.get(start) ?? {
       orders: 0,
       onlineOrders: 0,
+      marketplaceOrders: 0,
+      agentOrders: 0,
       amountMinor: 0,
     };
     bucket.orders += 1;
@@ -55,5 +61,6 @@ export function salesTimeline(
         currency: "JPY",
         ...bucket,
       })),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
 }

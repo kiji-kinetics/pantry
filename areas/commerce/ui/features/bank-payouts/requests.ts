@@ -13,14 +13,6 @@ export const PAYOUT_PROVIDER_NAMES = {
   square: "Square",
 } as const;
 
-/** A local calendar day: the provider gives the day at the bank, not a time. */
-export function localDay(at: number): string {
-  const date = new Date(at);
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${String(date.getFullYear())}-${month}-${day}`;
-}
-
 /** The bank payouts that arrive from `from` to `to`, two local days. */
 export async function readBankPayouts(
   organisationId: string,

@@ -7,6 +7,7 @@ import {
   REPLENISHMENT_QUEUE_LIST_ID,
   REPLENISHMENT_QUEUE_VIEW_ID,
   SUPPLIER_DIRECTORY_LIST_ID,
+  SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID,
 } from "@kiji-kinetics/commerce-client";
 import { StatusChip } from "@kiji-kinetics/ui/page-components";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -25,8 +26,10 @@ import {
   readPublishedCommerceResources,
   type CommerceCollectionSelection,
   type CommerceGraphFetch,
+  type CommerceMutationTransport,
   type CommercePublishedResourceMetadata,
 } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import { SupplierInvoiceRegistrationEditor } from "./supplier-invoice-registration";
 import { purchaseRequestRowSummary } from "./purchasing-controls";
 import {
   COMMERCE_VALUE_ABSENT,
@@ -236,12 +239,14 @@ function supplierOrderingFacts(
 
 /**
  * Who the supplier is: the contact of its directory entry, then its own
- * record facts (legal name, country). Without an entry, only the record facts.
+ * record facts (legal name, country), then its invoice registration number.
+ * Without an entry, only the record facts.
  */
 function supplierCompanyFacts(
   text: EntityPlaneText,
   entity: CommerceEntity,
   entry: SupplierEntryText | null,
+  invoiceRegistration: CommerceBoardListFact | null,
 ): readonly CommerceBoardListFact[] {
   const facts: CommerceBoardListFact[] =
     entry === null
@@ -265,7 +270,41 @@ function supplierCompanyFacts(
       numeric: false,
     });
   }
+  if (invoiceRegistration !== null) facts.push(invoiceRegistration);
   return facts;
+}
+
+/**
+ * The T-number of a directory entry. An admin edits it in place; another
+ * person reads it. A shop whose directory has no such attribute shows a dash.
+ */
+function invoiceRegistrationFact(
+  text: EntityPlaneText,
+  props: Readonly<{
+    organisationId: string;
+    supplierId: string;
+    mutate: CommerceMutationTransport | undefined;
+    canEdit: boolean;
+  }>,
+  entry: SupplierEntryText,
+): CommerceBoardListFact {
+  const stored = entry.text(SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID);
+  return {
+    id: SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID,
+    label: text.supplier.invoiceRegistrationNumber,
+    value:
+      props.canEdit && props.mutate !== undefined ? (
+        <SupplierInvoiceRegistrationEditor
+          organisationId={props.organisationId}
+          supplierId={props.supplierId}
+          current={stored.length === 0 ? null : stored}
+          mutate={props.mutate}
+        />
+      ) : (
+        stored || COMMERCE_VALUE_ABSENT
+      ),
+    numeric: true,
+  };
 }
 
 /** A titled group of facts: one framed list, a label and a value in each row. */
@@ -366,6 +405,9 @@ export function SupplierRecordDetails(
     items: React.ReactNode;
     /** The sections that close the page, Activity last. */
     history: React.ReactNode;
+    /** The change of the T-number; an admin's page has one. */
+    mutate: CommerceMutationTransport | undefined;
+    canEdit: boolean;
   }>,
 ): React.ReactNode {
   const text = useMessages(ENTITY_PLANE_MESSAGES);
@@ -402,7 +444,23 @@ export function SupplierRecordDetails(
       <SupplierFactGroup
         id="supplier-company-title"
         title={text.supplier.company}
-        facts={supplierCompanyFacts(text, props.entity, entry)}
+        facts={supplierCompanyFacts(
+          text,
+          props.entity,
+          entry,
+          entry === null
+            ? null
+            : invoiceRegistrationFact(
+                text,
+                {
+                  organisationId: props.organisationId,
+                  supplierId,
+                  mutate: props.mutate,
+                  canEdit: props.canEdit,
+                },
+                entry,
+              ),
+        )}
       />
       {props.history}
     </div>

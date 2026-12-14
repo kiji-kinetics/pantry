@@ -345,6 +345,8 @@ export function RecipeSheet(props: Props): React.ReactNode {
                   )}
             </span>
           ),
+          "start",
+          recipeCellKey(props.recipeId, line.itemId, "share"),
         ),
     });
   if (cost !== null)
@@ -375,6 +377,7 @@ export function RecipeSheet(props: Props): React.ReactNode {
             money(value)
           ),
           "end",
+          recipeCellKey(props.recipeId, line.itemId, "cost"),
         );
       },
     });

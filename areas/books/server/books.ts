@@ -6,6 +6,7 @@
 import type {
   LedgerAccountLedger,
   LedgerEntry,
+  LedgerLine,
 } from "@kiji-kinetics/ledger-contracts";
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import {
@@ -25,9 +26,12 @@ import {
   readBooksBinding,
   writeReceiptPostLimit,
 } from "./data/books-binding";
+import { entryHasPaper, purchaseLines } from "./invoice-state";
 import {
   NOT_SET_UP,
   UNAVAILABLE,
+  allEntries,
+  allOpenItems,
   boundLedger,
   failure,
   fromLedger,
@@ -35,6 +39,8 @@ import {
   type BooksResult,
   type BooksScope,
 } from "./ledger-scope";
+import { clearPaidDays } from "./paid-days";
+import { setUpState } from "./receipts";
 
 export type { BooksFailure } from "./ledger-scope";
 
@@ -129,6 +135,9 @@ export async function setUpBooks(
     form: request.form,
     businessYearStartMonth: request.businessYearStartMonth,
     firstMonth: request.firstMonth,
+    ...(request.businessStartMonth === undefined
+      ? {}
+      : { businessStartMonth: request.businessStartMonth }),
     currency: "JPY",
     taxMethod: request.taxMethod,
     pack: "jp",
@@ -149,7 +158,7 @@ export async function readBooksMonth(
   const { ledger, booksId } = bound.value;
   const [trialBalance, entries, drafts] = await Promise.all([
     ledger.trialBalance(booksId, month),
-    allEntries(ledger, booksId, { month }),
+    allEntries(ledger, booksId, { month }, MONTH_PAGE_LIMIT),
     ledger.listDrafts(booksId, { month }),
   ]);
   if (!trialBalance.ok) return { ok: false, error: failure(trialBalance) };
@@ -169,32 +178,6 @@ export async function readBooksMonth(
 
 /** The most pages of a month that the Books page reads: 5,000 entries. */
 const MONTH_PAGE_LIMIT = 10;
-
-/**
- * Each entry of a query, page after page, up to the page limit. `truncated`
- * says that more entries follow the last page that it read.
- */
-async function allEntries(
-  ledger: LedgerClient,
-  booksId: string,
-  query: Readonly<{ month: string }>,
-): Promise<
-  BooksResult<Readonly<{ entries: LedgerEntry[]; truncated: boolean }>>
-> {
-  const entries: LedgerEntry[] = [];
-  let cursor: string | null = null;
-  for (let page = 0; page < MONTH_PAGE_LIMIT; page += 1) {
-    const listed = await ledger.listEntries(booksId, {
-      ...query,
-      ...(cursor === null ? {} : { cursor }),
-    });
-    if (!listed.ok) return { ok: false, error: failure(listed) };
-    entries.push(...listed.value.entries);
-    cursor = listed.value.nextCursor;
-    if (cursor === null) break;
-  }
-  return { ok: true, value: { entries, truncated: cursor !== null } };
-}
 
 export async function readAccountLedger(
   scope: BooksScope,
@@ -249,7 +232,12 @@ export async function readTrialBalance(scope: BooksScope, month: string) {
 /**
  * Posts a manual entry (振替伝票). The key of the request is the source id: the
  * engine answers a repeat of the same request with the first entry, and
- * refuses a different request under the key (`source_conflict`).
+ * refuses a different request under the key (`source_conflict`). An entry
+ * that clears lines (`clears`, a payment of bills) is checked before it
+ * posts: each cleared line exists, the entry has the line that pairs with it
+ * (its account and sub-account, on the other side), and each is open for its
+ * amount today. A refused check posts nothing. A repeat links what the first
+ * call could not.
  */
 export async function postManualEntry(
   scope: BooksScope,
@@ -261,23 +249,145 @@ export async function postManualEntry(
 ): Promise<BooksResult<LedgerEntry>> {
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
-  return fromLedger(
-    await bound.value.ledger.post(bound.value.booksId, {
-      bookDate: input.request.bookDate,
+  const { ledger, booksId } = bound.value;
+  const actor = personActor(input.userId);
+  const { clears, ...request } = input.request;
+  const cleared =
+    clears === undefined
+      ? null
+      : await clearedLines(ledger, booksId, {
+          requestKey: input.requestKey,
+          lines: request.lines,
+          clears,
+        });
+  if (cleared !== null && !cleared.ok) return cleared;
+  const posted = fromLedger(
+    await ledger.post(booksId, {
+      bookDate: request.bookDate,
       source: { kind: "manual", id: input.requestKey },
-      memo: input.request.memo,
-      actor: personActor(input.userId),
-      lines: input.request.lines,
+      memo: request.memo,
+      ...(request.registrationNumber === undefined
+        ? {}
+        : { registrationNumber: request.registrationNumber }),
+      actor,
+      lines: request.lines,
     }),
   );
+  if (!posted.ok || cleared === null) return posted;
+  // Each cleared line pairs with the line of the payment on its account and
+  // sub-account, on the other side. A repeat posts and links nothing new.
+  const links = [];
+  for (const { clear, line } of cleared.value) {
+    const clearing = posted.value.lines[pairOf(posted.value.lines, line)];
+    if (clearing === undefined) return { ok: false, error: LINE_MISSING };
+    links.push({
+      clearing: { entryId: posted.value.entryId, lineNo: clearing.lineNo },
+      cleared: { entryId: clear.entryId, lineNo: clear.lineNo },
+      amount: clear.amount,
+    });
+  }
+  const linked = await ledger.linkClearing(booksId, {
+    requestKey: `entry:${input.requestKey}`,
+    actor,
+    links,
+  });
+  return linked.ok ? posted : fromLedger(linked);
+}
+
+/** A line to clear that the entry has no line to pair with. */
+const LINE_MISSING = { code: "books_clearing_line_missing", status: 422 };
+
+/** A line to clear that is not open, or not for so much. */
+export const BILL_NOT_OPEN = { code: "books_bill_not_open", status: 409 };
+
+type Clear = NonNullable<BooksManualEntryRequest["clears"]>[number];
+type SidedLine = Pick<LedgerLine, "accountCode" | "side"> &
+  Readonly<{ subAccountCode?: string | null }>;
+
+/** The index of the line of `lines` that clears `cleared`, or -1. */
+function pairOf(lines: readonly SidedLine[], cleared: SidedLine): number {
+  return lines.findIndex(
+    (line) =>
+      line.accountCode === cleared.accountCode &&
+      (line.subAccountCode ?? null) === (cleared.subAccountCode ?? null) &&
+      line.side !== cleared.side,
+  );
+}
+
+/**
+ * The line of each clear, with the checks of a first post: the entry has
+ * the line that pairs with it, and the line is open for the amount of its
+ * clears today. A repeat of a posted request checks only the pairs.
+ */
+async function clearedLines(
+  ledger: LedgerClient,
+  booksId: string,
+  input: Readonly<{
+    requestKey: string;
+    lines: readonly SidedLine[];
+    clears: readonly Clear[];
+  }>,
+): Promise<
+  BooksResult<readonly Readonly<{ clear: Clear; line: LedgerLine }>[]>
+> {
+  const found: { clear: Clear; line: LedgerLine }[] = [];
+  for (const clear of input.clears) {
+    const target = await ledger.readEntry(booksId, clear.entryId);
+    if (!target.ok) return fromLedger(target);
+    const line = target.value.lines.find(
+      (each) => each.lineNo === clear.lineNo,
+    );
+    if (line === undefined || pairOf(input.lines, line) < 0)
+      return { ok: false, error: LINE_MISSING };
+    found.push({ clear, line });
+  }
+  const earlier = await ledger.listEntries(booksId, {
+    sourceKind: "manual",
+    sourceId: input.requestKey,
+  });
+  if (!earlier.ok) return fromLedger(earlier);
+  if (earlier.value.entries.length > 0) return { ok: true, value: found };
+  // A first post: each line is open today for what its clears take.
+  const taken = new Map<string, number>();
+  for (const { clear } of found) {
+    const key = `${clear.entryId}:${clear.lineNo}`;
+    taken.set(key, (taken.get(key) ?? 0) + clear.amount);
+  }
+  const accounts = new Map(
+    found.map(({ line }) => [
+      `${line.accountCode}/${line.subAccountCode ?? ""}`,
+      line,
+    ]),
+  );
+  for (const line of accounts.values()) {
+    const open = await allOpenItems(ledger, booksId, {
+      accountCode: line.accountCode,
+      ...(line.subAccountCode === null
+        ? {}
+        : { subAccountCode: line.subAccountCode }),
+    });
+    if (!open.ok) return open;
+    for (const item of open.value) {
+      const key = `${item.entryId}:${item.lineNo}`;
+      const amount = taken.get(key);
+      if (amount !== undefined && amount <= item.openAmount) taken.delete(key);
+    }
+  }
+  return taken.size === 0
+    ? { ok: true, value: found }
+    : { ok: false, error: BILL_NOT_OPEN };
 }
 
 /**
  * Corrects an entry for a member: the reversal of the entry and the corrected
  * entry that replaces it, in one engine transaction. The replacement keeps
- * the source, the counterparty and the documents of the first; a refused
- * replacement leaves the entry as it was. The form's key makes a repeat
- * answer the same replacement.
+ * the source, the counterparty and the documents of the first, and its
+ * T-number unless the person corrects it or clears a misread one (null);
+ * each purchase line gets its invoice state again by that T-number
+ * (`purchaseLines`). A refused replacement leaves the entry as it was. The
+ * form's key makes a repeat answer the same replacement. The replacement of
+ * a payout clears the days that it pays again, as the links of the first
+ * entry stop counting.
  */
 export async function correctLedgerEntry(
   scope: BooksScope,
@@ -290,16 +400,42 @@ export async function correctLedgerEntry(
 ): Promise<BooksResult<LedgerEntry>> {
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
-  return fromLedger(
-    await bound.value.ledger.correct(bound.value.booksId, input.entryId, {
+  const { ledger, booksId } = bound.value;
+  const { request } = input;
+  const [entry, state] = await Promise.all([
+    ledger.readEntry(booksId, input.entryId),
+    setUpState(ledger, booksId),
+  ]);
+  if (!entry.ok) return fromLedger(entry);
+  if (!state.ok) return state;
+  const lines = await purchaseLines(ledger, booksId, state.value, {
+    bookDate: request.bookDate,
+    counterparty: entry.value.counterparty || null,
+    registrationNumber:
+      request.registrationNumber === undefined
+        ? entry.value.registrationNumber
+        : request.registrationNumber,
+    hasPaper: entryHasPaper(entry.value),
+    source: entry.value.source,
+    lines: request.lines,
+  });
+  if (!lines.ok) return lines;
+  const corrected = fromLedger(
+    await ledger.correct(booksId, input.entryId, {
       requestKey: input.requestKey,
-      reason: input.request.reason,
-      bookDate: input.request.bookDate,
-      memo: input.request.memo,
-      lines: input.request.lines,
+      reason: request.reason,
+      bookDate: request.bookDate,
+      memo: request.memo,
+      ...(request.registrationNumber === undefined
+        ? {}
+        : { registrationNumber: request.registrationNumber }),
+      lines: lines.value,
       actor: personActor(input.userId),
     }),
   );
+  if (!corrected.ok) return corrected;
+  const cleared = await clearPaidDays({ ledger, booksId }, [corrected.value]);
+  return cleared.ok ? corrected : cleared;
 }
 
 /**

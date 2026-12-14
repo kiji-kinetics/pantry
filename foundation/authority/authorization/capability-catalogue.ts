@@ -77,6 +77,10 @@ export const CAPABILITY_KEYS = {
   booksEntryReverse: "books.entry.reverse",
   booksEntryPropose: "books.entry.propose",
   booksSettingsChange: "books.settings.change",
+  booksPayoutsPost: "books.payouts.post",
+  booksBillsPay: "books.bills.pay",
+  booksMonthClose: "books.month.close",
+  booksYearClose: "books.year.close",
   rosterRead: "cafe.roster.read",
   rosterSave: "cafe.roster.save",
   shopDayRead: "cafe.shop_day.read",
@@ -371,7 +375,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.commerceSupplierCreate]: {
     label: capabilityText("Add suppliers"),
     description: capabilityText(
-      "Add a supplier to the supplier directory, as staff do on the Suppliers page. It gives no bank details and pays nothing. Only for a person who may do this on the page.",
+      "Add a supplier to the supplier directory, or set a supplier's invoice registration number (T-number), as staff do on the Suppliers page. It gives no bank details and pays nothing. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",
@@ -558,7 +562,7 @@ const CAPABILITY_SEEDS = {
   [CAPABILITY_KEYS.booksLedgerRead]: {
     label: capabilityText("Read the books"),
     description: capabilityText(
-      "Read the books of the shop, as on the Books page: the trial balance of a month, the ledger of an account and the entries of a month or of a source. Only for an admin or the owner.",
+      "Read the books of the shop, as on the Books page: the trial balance of a month, the ledger of an account and the entries of a month or of a source. Only for an admin or the owner; an operator reads only the bank or card lines that Sous Chef asked them about.",
     ),
     category: "agent_operations",
     risk: "read",
@@ -592,6 +596,50 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Propose a change of a setting of the books"),
     description: capabilityText(
       "Propose a change of a setting of the books, as on the Books page, such as the amount under which a receipt posts by itself. An admin or the owner confirms it on a card.",
+    ),
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.booksPayoutsPost]: {
+    label: capabilityText("Propose the post of the payouts of a month"),
+    description: capabilityText(
+      "Propose the post of the payouts that a payment provider sent to the bank in a month, as on the Books page. An admin or the owner confirms it on a card. Each payout becomes one entry: the bank, the fees and the sales that it pays out.",
+    ),
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.booksBillsPay]: {
+    label: capabilityText("Propose the payment of supplier bills"),
+    description: capabilityText(
+      "Propose the payment of open bills of one supplier, as Pay on the Accounts sheet of the Books page: from the drawer, the safe or a bank account, with the date and a transfer fee. An admin or the owner confirms it on a card. One entry posts, and the bills are paid.",
+    ),
+    category: "agent_operations",
+    risk: "propose",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.booksMonthClose]: {
+    label: capabilityText("Close a month of the books"),
+    description: capabilityText(
+      "Close a month of the books that has ended, as on the Close sheet of the Books page, when each check of the close passes: the opening entry, a close of each day, no row that waits, the drawer and the count of the safe. The close posts the entries of the month close, and a closed month never opens again. When a check fails, nothing changes. Only for an admin or the owner.",
+    ),
+    category: "agent_operations",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: NONE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.booksYearClose]: {
+    label: capabilityText("Propose the close of a business year"),
+    description: capabilityText(
+      "Propose the close of a business year of the books that has ended, as on the Year sheet of the Books page, with the net income and the total assets of its statements. An admin or the owner confirms it on a card. The year closes only when each month is closed, no row waits, and the person accepted each item of its checks. Pantry files no return.",
     ),
     category: "agent_operations",
     risk: "propose",

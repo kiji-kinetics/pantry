@@ -4,6 +4,8 @@
 // fills the row that waits, or posts it when the rule of D4 allows. A read
 // that fails leaves the row as it was, for a person.
 import type { RequestAuthority } from "@kiji-kinetics/contracts";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type { Env } from "@kiji-kinetics/kernel/env";
 import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type {
   ControlSessionId,
@@ -41,21 +43,55 @@ const READ_TOKENS = 12_000;
 /** The photos that the model reads; a PDF waits for a person. */
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-/** The read of the photo of one row that waits, for the member who added it. */
+/**
+ * The read of the photo of one row that waits: for the member who added it
+ * (with the control session of the request), or for the mailbox agent that
+ * staged a supplier's bill from the Inbox (no control session).
+ */
 export type BooksReceiptReadInput = Readonly<{
   organisationId: OrganisationId;
   draftId: string;
   documentId: string;
-  authority: Variant<RequestAuthority, "control">;
-  controlSessionId: ControlSessionId;
+  authority: Variant<RequestAuthority, "control" | "agent_mailbox">;
+  controlSessionId: ControlSessionId | null;
 }>;
 
 /** The Organisation actor as the upload route of the Books calls it. */
-export type BooksReceiptReadActor = PlacedActorRpc & {
+type BooksReceiptReadActor = PlacedActorRpc & {
   startBooksReceiptRead(
     input: BooksReceiptReadInput,
   ): Promise<Result<null, never>>;
 };
+
+/**
+ * Asks the Organisation actor to read the photo of a row once, and answers
+ * when the actor took the work. A start that fails leaves the row for a
+ * person: a photo never stops an expense or a bill.
+ */
+export async function requestBooksReceiptRead(
+  env: Env,
+  input: Omit<BooksReceiptReadInput, "documentId"> &
+    Readonly<{ documentIds: readonly string[] }>,
+): Promise<boolean> {
+  const { documentIds, ...read } = input;
+  const documentId = documentIds[0];
+  if (documentId === undefined) return false;
+  try {
+    const organisation =
+      await requireActiveOrganisationActor<BooksReceiptReadActor>({
+        env,
+        organisationId: input.organisationId,
+        now: Date.now(),
+      });
+    const started = await organisation.startBooksReceiptRead({
+      ...read,
+      documentId,
+    });
+    return started.ok;
+  } catch {
+    return false;
+  }
+}
 
 export async function readBooksReceipt(
   context: OneTimeReadContext,
@@ -144,7 +180,13 @@ export async function readBooksReceipt(
   const filled = await fillReceiptRow(books, {
     draftId: input.draftId,
     read: read.value.read,
-    actor: { kind: "agent", id: input.authority.userId },
+    actor: {
+      kind: "agent",
+      id:
+        input.authority.kind === "control"
+          ? input.authority.userId
+          : input.authority.mailboxBindingId,
+    },
     now: new Date().toISOString(),
   });
   return filled.ok

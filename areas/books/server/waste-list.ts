@@ -9,6 +9,8 @@ import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { Result } from "@kiji-kinetics/kernel/result";
 
+import type { BooksCostBasis } from "./pack-labels";
+
 /** One `waste` or `damage` stock movement, with the cost that Pantry knows. */
 export type BooksWasteRow = Readonly<{
   /** The instant of the movement, ISO 8601 in UTC. */
@@ -25,7 +27,7 @@ export type BooksWasteRow = Readonly<{
    * Where the cost comes from: the invoice of the lot, the standing pack
    * price of the item, the recipe cost of a finished good, or none.
    */
-  costBasis: "lot" | "standing" | "recipe" | null;
+  costBasis: BooksCostBasis | null;
   /** The explanation of the movement, or "". */
   note: string;
 }>;

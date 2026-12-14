@@ -1,6 +1,7 @@
 // The pickup queue (Plan 40B phase 3): the open pickups of a merchant, read
 // by state, so that the read stays small however many orders the merchant
 // has sold. A pickup board reads it on each event.
+import { readerOrderChannel } from "@kiji-kinetics/commerce-contracts/records/order-channel";
 import {
   parseFulfillment,
   parseOrder,
@@ -27,6 +28,7 @@ export function readPickupQueue(
   database: CommerceDatabase,
   merchantId: string,
   merchantRevision: number,
+  channels: boolean,
 ): CommercePickupQueueV2 {
   const rows = database
     .prepare(
@@ -65,6 +67,7 @@ export function readPickupQueue(
       parseOrder(JSON.parse(row.orderJson)),
       parseFulfillment(JSON.parse(row.fulfillmentJson)),
       { placedAt: row.placedAt, pickupChosen: row.pickupChosen === 1 },
+      channels,
     );
     if (entry !== null) entries.push(entry);
   }
@@ -101,6 +104,7 @@ function queueEntry(
   order: Order,
   fulfillment: Fulfillment,
   times: Pick<CommercePickupQueueEntryV2, "placedAt" | "pickupChosen">,
+  channels: boolean,
 ): CommercePickupQueueEntryV2 | null {
   if (fulfillment.kind !== "pickup") return null;
   const lifecycle = fulfillment.lifecycle;
@@ -117,7 +121,7 @@ function queueEntry(
     fulfillmentRevision: fulfillment.revision,
     locationId: fulfillment.locationId,
     code: commercePickupCode(order.id),
-    channel: order.origin.kind === "online" ? "online" : "counter",
+    channel: readerOrderChannel(order.origin.kind, channels),
     stage: lifecycle.state === "requested" ? "preparing" : "ready",
     since:
       lifecycle.state === "requested"
@@ -160,10 +164,7 @@ function preparationOf(
       line.source.preparation.kind === "immediate_recipe",
   );
   if (!madeToOrder) return { state: "not_needed" };
-  const ticketId = commercePickupTicketId(
-    pickup.orderId,
-    pickup.fulfillmentId,
-  );
+  const ticketId = commercePickupTicketId(pickup.orderId, pickup.fulfillmentId);
   const ticket = readPreparationTicket(database, merchantId, ticketId);
   if (ticket === undefined)
     return {

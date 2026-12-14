@@ -62,6 +62,7 @@ import {
 import { runCaptureResolution } from "./unplaced-capture-action";
 import { runCheckoutRoutesChange } from "./checkout-routes-action";
 import { stockOperationResourceId } from "@kiji-kinetics/area-kitchen-contract/server/stock-action";
+import { costsPagesChanged } from "@kiji-kinetics/area-kitchen-contract/server/costs-pages";
 import {
   executeStockOperation,
   reconcileStockOperation,
@@ -486,6 +487,7 @@ async function changeApprovedMenuPrice(
   if (updated.value.outcome === "rejected")
     return { ok: true, value: { kind: "absent" } };
   await signalCafeMenuScreens(input.env, input.action);
+  await costsPagesChanged.use()(input.env, input.scope);
   return {
     ok: true,
     value: {
@@ -885,7 +887,7 @@ async function runApprovedGovernedAction(
   const call = await openApprovedEngineCall(input);
   if (!call.ok || call.value === null)
     return call.ok ? { ok: true, value: { kind: "indeterminate" } } : call;
-  return runGovernedEngineAction(
+  const result = await runGovernedEngineAction(
     {
       ...call.value,
       idempotencyKey: input.action.idempotencyKey,
@@ -894,6 +896,14 @@ async function runApprovedGovernedAction(
     },
     path,
   );
+  // The open Costs pages show the price.
+  if (
+    path.kind === "adjust_offer_price" &&
+    result.ok &&
+    result.value.kind === "settled"
+  )
+    await costsPagesChanged.use()(input.env, input.scope);
+  return result;
 }
 
 async function reconcileApprovedOrderRefund(

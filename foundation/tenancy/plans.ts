@@ -1,9 +1,10 @@
 /**
  * The plan catalog (Plan 95, "Plans"). `organisation.plan` names one entry.
- * A new plan needs an entry here and a D1 patch for the plan column, not a
- * table.
+ * A new plan needs an entry here, not a table. Kiji staff move an
+ * Organisation to another plan (`plan-move.ts`) and set the chat rule of
+ * each plan (`chat-retention.ts`, Plan 112).
  */
-export type OrganisationPlanId = "beta";
+export type OrganisationPlanId = "beta" | "plus";
 
 export type OrganisationPlan = Readonly<{
   id: OrganisationPlanId;
@@ -22,6 +23,15 @@ const PLAN_CATALOG: Readonly<Record<OrganisationPlanId, OrganisationPlan>> =
     beta: Object.freeze({
       id: "beta",
       name: "Beta",
+      freeJevUseMicrousd: 1_000_000,
+      defaultSpendingLimitMinor: 500,
+      highestSpendingLimitMinor: 1_000,
+    }),
+    // Plan 112 phase 4: the plan that keeps each chat (D2). It has the Jev
+    // limits of Beta. No Organisation gets it before Pantry billing opens.
+    plus: Object.freeze({
+      id: "plus",
+      name: "Plus",
       freeJevUseMicrousd: 1_000_000,
       defaultSpendingLimitMinor: 500,
       highestSpendingLimitMinor: 1_000,

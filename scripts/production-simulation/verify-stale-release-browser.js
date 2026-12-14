@@ -42,6 +42,77 @@ async function release(page, to) {
     );
 }
 
+/**
+ * Runs in the tab from the first paint, so that a click on the sidebar that
+ * cannot land says why. Between 12 December 2026, 10:00 UTC, and 13
+ * December, 04:00 UTC, four CI runs failed here: the Register link left the
+ * page again and again for 120 s. The same commits passed before and after,
+ * a Mac never failed (also with SwiftShader and a CPU 20 times slower), and
+ * the demo asks no other server. The cause is not known. A failed click
+ * reports each load of the tab, each time that the link left the page (the
+ * element that took it, and the links after it), the changes of the page and
+ * the place of the link in each second, and the first errors of the page.
+ */
+function watchSidebar() {
+  if (window !== window.top) return;
+  const start = performance.now();
+  const loads = JSON.parse(sessionStorage.getItem("__sidebarLoads") ?? "[]");
+  loads.push(Math.round(performance.timeOrigin) % 1_000_000);
+  sessionStorage.setItem("__sidebarLoads", JSON.stringify(loads.slice(-12)));
+  const watch = {
+    loads: loads.length,
+    loadTimes: loads.slice(-12),
+    replaced: 0,
+    roots: [],
+    errors: [],
+    seconds: [],
+  };
+  window.__sidebarWatch = watch;
+  const note = (list, item) => {
+    if (list.length < 8) list.push(item);
+  };
+  let changes = 0;
+  setInterval(() => {
+    const box = findLink()?.getBoundingClientRect();
+    watch.seconds.push({
+      t: Math.round((performance.now() - start) / 1000),
+      changes,
+      link:
+        box === undefined ? null : [box.x, box.y, box.width].map(Math.round),
+    });
+    watch.seconds = watch.seconds.slice(-6);
+    changes = 0;
+  }, 1000);
+  addEventListener("error", (event) => note(watch.errors, event.message));
+  addEventListener("unhandledrejection", (event) =>
+    note(watch.errors, String(event.reason?.message ?? event.reason)),
+  );
+  const name = (node) =>
+    `${node.nodeName.toLowerCase()}.${String(node.className).split(" ")[0]}`;
+  const findLink = () =>
+    document.querySelector('nav a[data-surface-target="nav:register"]');
+  let link = null;
+  new MutationObserver((records) => {
+    changes += records.length;
+    if (link?.isConnected) return;
+    if (link !== null) {
+      watch.replaced += 1;
+      const root = records
+        .flatMap((record) => [...record.removedNodes])
+        .find((node) => node.contains?.(link));
+      note(watch.roots, {
+        t: Math.round(performance.now() - start),
+        root: root === undefined ? null : name(root),
+        parent: link.parentElement === null ? null : name(link.parentElement),
+        links: [...document.querySelectorAll("nav a.console-nav-item")]
+          .map((a) => `${a.dataset.surfaceTarget}:${a.textContent.trim()}`)
+          .join(" "),
+      });
+    }
+    link = findLink();
+  }).observe(document, { childList: true, subtree: true });
+}
+
 /** A tab on the demo's first page, with the count of its page loads. */
 async function demoTab(page) {
   const context = await page.context().browser().newContext();
@@ -51,6 +122,7 @@ async function demoTab(page) {
   // click on the sidebar waited for it (CI run 47851233972).
   context.setDefaultTimeout(120_000);
   const tab = await context.newPage();
+  await tab.addInitScript(watchSidebar);
   const state = { loads: 0 };
   tab.on("load", () => {
     state.loads += 1;
@@ -71,11 +143,24 @@ function entryOf(tab) {
 }
 
 async function openPage(tab, target) {
-  await tab
-    .getByRole("navigation")
-    .getByRole("link", { name: target.link, exact: true })
-    .first()
-    .click();
+  try {
+    await tab
+      .getByRole("navigation")
+      .getByRole("link", { name: target.link, exact: true })
+      .first()
+      .click();
+  } catch (error) {
+    const watch = await tab
+      .evaluate(() => ({
+        ...window.__sidebarWatch,
+        busy: document.querySelector('[aria-busy="true"]') !== null,
+        url: location.pathname,
+      }))
+      .catch((reason) => String(reason));
+    throw new Error(
+      `${error.message}\nThe sidebar while the click waited: ${JSON.stringify(watch)}`,
+    );
+  }
 }
 
 /** What the person sees after the page had time to load. */

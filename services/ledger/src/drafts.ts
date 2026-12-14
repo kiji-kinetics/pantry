@@ -256,7 +256,7 @@ export function writeDraftRevision(
   input: ReviseLedgerDraft,
 ): LedgerDraft {
   sql.exec(
-    "UPDATE ledger_draft SET version = version + 1, book_date = ?, period = ?, memo = ?, counterparty = ?, registration_number = ?, reason = ?, lines = ? WHERE draft_id = ? AND state = 'waiting' AND version = ?",
+    "UPDATE ledger_draft SET version = version + 1, book_date = ?, period = ?, memo = ?, counterparty = ?, registration_number = ?, reason = ?, lines = ?, document_ids = ? WHERE draft_id = ? AND state = 'waiting' AND version = ?",
     input.bookDate,
     input.bookDate.slice(0, 7),
     input.memo,
@@ -264,6 +264,9 @@ export function writeDraftRevision(
     input.registrationNumber ?? null,
     input.reason,
     storedLines(input.lines),
+    JSON.stringify([
+      ...new Set([...draft.documentIds, ...(input.documentIds ?? [])]),
+    ]),
     draft.draftId,
     draft.version,
   );

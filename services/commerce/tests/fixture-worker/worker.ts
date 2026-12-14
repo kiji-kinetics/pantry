@@ -26,6 +26,13 @@ type FixtureEnv = Env &
     COMMERCE_FIXTURE_NOW?: string;
   }>;
 
+/**
+ * The clock that a journey pins for one merchant object (`pin_clock`), by
+ * the id of the object. The module keeps it: the base constructor reads the
+ * clock before the fields of this class exist.
+ */
+const PINNED_CLOCKS = new Map<string, string>();
+
 const FIXTURE_ROUTE =
   /^\/v1\/admin\/merchants\/([^/]+)\/(test-fixture|test-signing-key|test-request-counts)$/u;
 const MERCHANT_ROUTE =
@@ -47,17 +54,25 @@ export class CommerceFixtureMerchantDO extends CommerceMerchantDO {
 
   protected override now(): string {
     // The base constructor reads the clock before this class sets its fields.
+    const pinned = PINNED_CLOCKS.get(this.ctx.id.toString());
+    if (pinned !== undefined) return pinned;
     const fixed = (this.env as FixtureEnv).COMMERCE_FIXTURE_NOW;
     return fixed === undefined || fixed === "" ? super.now() : fixed;
   }
 
   // The suite routes this Worker's outbound requests to its own Worker.
   protected override webhookAddressAllowed(url: string): boolean {
-    return url.startsWith("https://localhost/") || super.webhookAddressAllowed(url);
+    return (
+      url.startsWith("https://localhost/") || super.webhookAddressAllowed(url)
+    );
   }
 
-  protected override paymentGateways(): ReturnType<CommerceMerchantDO["paymentGateways"]> {
-    return { paymentGateway: new DeterministicPaymentGateway(() => this.now()) };
+  protected override paymentGateways(): ReturnType<
+    CommerceMerchantDO["paymentGateways"]
+  > {
+    return {
+      paymentGateway: new DeterministicPaymentGateway(() => this.now()),
+    };
   }
 
   override async fetch(request: Request): Promise<Response> {
@@ -80,15 +95,26 @@ export class CommerceFixtureMerchantDO extends CommerceMerchantDO {
       return Response.json(counts);
     }
     if (match[2] === "test-signing-key") {
-      if (request.method !== "GET") return Response.json({ message: "Method not allowed" }, { status: 405 });
-      return Response.json({ keyId: this.#fixtureEnv.COMMERCE_SIGNING_KEY_ID, publicKeyB64: this.#publicKeyB64() });
+      if (request.method !== "GET")
+        return Response.json(
+          { message: "Method not allowed" },
+          { status: 405 },
+        );
+      return Response.json({
+        keyId: this.#fixtureEnv.COMMERCE_SIGNING_KEY_ID,
+        publicKeyB64: this.#publicKeyB64(),
+      });
     }
-    if (request.method !== "POST") return Response.json({ message: "Method not allowed" }, { status: 405 });
+    if (request.method !== "POST")
+      return Response.json({ message: "Method not allowed" }, { status: 405 });
     let body: unknown;
     try {
       body = await request.json();
     } catch {
-      return Response.json({ message: "Invalid fixture request" }, { status: 400 });
+      return Response.json(
+        { message: "Invalid fixture request" },
+        { status: 400 },
+      );
     }
     const context: FixtureScenarioContext = {
       database: this.#fixtureDatabase,
@@ -99,8 +125,14 @@ export class CommerceFixtureMerchantDO extends CommerceMerchantDO {
       api: (forwarded) => super.fetch(forwarded),
       instance: this.#instance,
       // The answer leaves first; the next request then starts a new object.
-      stopAfterAnswer: () => void setTimeout(() => this.ctx.abort("fixture restart"), 0),
+      stopAfterAnswer: () =>
+        void setTimeout(() => this.ctx.abort("fixture restart"), 0),
       alarm: () => this.alarm(),
+      pinClock: (at) => {
+        const id = this.ctx.id.toString();
+        if (at === null) PINNED_CLOCKS.delete(id);
+        else PINNED_CLOCKS.set(id, at);
+      },
     };
     return runFixtureScenario(context, body);
   }
@@ -111,17 +143,26 @@ export class CommerceFixtureMerchantDO extends CommerceMerchantDO {
     const match = MERCHANT_ROUTE.exec(new URL(request.url).pathname);
     if (match === null) return super.fetch(request);
     const route = match[2] ?? "";
-    const evidence = await this.ctx.storage.get<EffectEvidence>(EFFECT_EVIDENCE_KEY);
+    const evidence =
+      await this.ctx.storage.get<EffectEvidence>(EFFECT_EVIDENCE_KEY);
     if (route === "e2e-evidence" && request.method === "GET")
-      return Response.json(evidence ?? { mutations: 0, receiptReads: 0, committed: null });
+      return Response.json(
+        evidence ?? { mutations: 0, receiptReads: 0, committed: null },
+      );
     if (evidence === undefined) return super.fetch(request);
     if (route.startsWith("command-receipts/") && request.method === "GET") {
       const response = await super.fetch(request);
       if (response.status !== 401)
-        await this.ctx.storage.put(EFFECT_EVIDENCE_KEY, { ...evidence, receiptReads: evidence.receiptReads + 1 });
+        await this.ctx.storage.put(EFFECT_EVIDENCE_KEY, {
+          ...evidence,
+          receiptReads: evidence.receiptReads + 1,
+        });
       return response;
     }
-    if (route === "actions/publish-catalog-listing" && request.method === "POST") {
+    if (
+      route === "actions/publish-catalog-listing" &&
+      request.method === "POST"
+    ) {
       const response = await super.fetch(request);
       const mutations = evidence.mutations + 1;
       const lose = response.ok && mutations === 1;
@@ -130,19 +171,28 @@ export class CommerceFixtureMerchantDO extends CommerceMerchantDO {
         mutations,
         committed: lose ? await response.clone().json() : evidence.committed,
       });
-      return lose ? Response.json({ error: "e2e_committed_response_lost" }, { status: 503 }) : response;
+      return lose
+        ? Response.json(
+            { error: "e2e_committed_response_lost" },
+            { status: 503 },
+          )
+        : response;
     }
     return super.fetch(request);
   }
 
   #publicKeyB64(): string {
     const key = createPrivateKey({
-      key: Buffer.from(this.#fixtureEnv.COMMERCE_SIGNING_PRIVATE_KEY_PKCS8_B64, "base64url"),
+      key: Buffer.from(
+        this.#fixtureEnv.COMMERCE_SIGNING_PRIVATE_KEY_PKCS8_B64,
+        "base64url",
+      ),
       format: "der",
       type: "pkcs8",
     });
     const jwk = createPublicKey(key).export({ format: "jwk" });
-    if (jwk.x === undefined) throw new Error("Commerce signing key must be Ed25519");
+    if (jwk.x === undefined)
+      throw new Error("Commerce signing key must be Ed25519");
     return jwk.x;
   }
 }

@@ -33,12 +33,15 @@ import {
   type CostsCommerce,
 } from "./costs-handlers";
 import {
-  createSupplierForEmbeddedHarness,
   readRecipeWorkflowForEmbeddedHarness,
   readRecipesForEmbeddedHarness,
-  readSuppliersForEmbeddedHarness,
   saveRecipeForEmbeddedHarness,
 } from "./handlers";
+import {
+  createSupplierForEmbeddedHarness,
+  readSuppliersForEmbeddedHarness,
+  setSupplierInvoiceRegistrationForEmbeddedHarness,
+} from "./supplier-handlers";
 import {
   editProductionPlanForEmbeddedHarness,
   readProductionPlanForEmbeddedHarness,
@@ -152,6 +155,9 @@ export function kitchenToolServices(
     ),
     readSuppliers: tool(readSuppliersForEmbeddedHarness),
     createSupplier: tool(createSupplierForEmbeddedHarness),
+    setSupplierInvoiceRegistration: tool(
+      setSupplierInvoiceRegistrationForEmbeddedHarness,
+    ),
     readRecipeWorkflow: tool(readRecipeWorkflowForEmbeddedHarness),
     proposeRecipeWorkflow: proposeRecipeWorkflowForEmbeddedHarness.bind(
       null,

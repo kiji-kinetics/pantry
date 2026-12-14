@@ -12,6 +12,7 @@ import {
 } from "@kiji-kinetics/contract-schema";
 import { shopDateSchema } from "@kiji-kinetics/contract-schema/shop-hours";
 import { wireMoneySchema } from "./api-common.ts";
+import { orderChannelSchema } from "./order-channel.ts";
 import {
   currencyCodeTextSchema,
   normalizedTextSchema,
@@ -30,22 +31,6 @@ const signedMoneySchema = ReadonlyStrictObject({
   amountMinor: SafeInteger,
   currency: currencyCodeTextSchema,
 });
-
-/** Where an order was sold, from the kind of its origin. */
-const shopDayChannelSchema = Type.Union([
-  Type.Literal("counter"),
-  Type.Literal("online"),
-  Type.Literal("marketplace"),
-  Type.Literal("agent"),
-]);
-export type CommerceShopDayChannel = Static<typeof shopDayChannelSchema>;
-
-/** The one channel grouping of an order origin (Plan 110 phase 2). */
-export function shopDayChannelOf(
-  originKind: "point_of_sale" | "online" | "marketplace" | "agent",
-): CommerceShopDayChannel {
-  return originKind === "point_of_sale" ? "counter" : originKind;
-}
 
 /** The consumption tax rates that the day posts; any other rate is an exception. */
 const shopDayRatePercentSchema = Type.Union([
@@ -93,12 +78,24 @@ const tenderFields = {
   method: Type.Union([text, Type.Null()]),
 };
 
+/**
+ * An export sale (輸出免税): an order whose checkout ships it out of Japan
+ * (`destinationCountry` of its shipping quote is not `JP`). Its lines count
+ * at 0% with no consumption tax, and the foreign tax of the order is a
+ * charge of its own (`foreign_tax`).
+ */
+const exportField = Type.Boolean();
+
 const shopDaySalesV1Schema = ReadonlyStrictObject({
-  channel: shopDayChannelSchema,
+  channel: orderChannelSchema,
   ratePercent: shopDayRatePercentSchema,
-  /** The lines after their discounts, tax included. */
+  export: exportField,
+  /**
+   * The lines after their discounts, tax included. An export line has no
+   * consumption tax, and its amount leaves out the foreign tax.
+   */
   amount: wireMoneySchema,
-  /** The tax in `amount`: the sum of the tax of each line. */
+  /** The tax in `amount`: the sum of the tax of each line; 0 for an export. */
   tax: wireMoneySchema,
 });
 export type CommerceShopDaySalesV1 = Static<typeof shopDaySalesV1Schema>;
@@ -107,12 +104,18 @@ const shopDayChargeV1Schema = ReadonlyStrictObject({
   kind: Type.Union([
     Type.Literal("shipping"),
     Type.Literal("duty"),
+    /** The tax of another country on an export order (Singapore GST, …). */
+    Type.Literal("foreign_tax"),
     Type.Literal("service_fee"),
     Type.Literal("tip"),
     Type.Literal("rounding"),
   ]),
-  channel: shopDayChannelSchema,
-  /** Tax included; only shipping can carry tax. */
+  channel: orderChannelSchema,
+  export: exportField,
+  /**
+   * Tax included; only the shipping of a domestic order carries tax. The
+   * shipping of an export order leaves out the foreign tax.
+   */
   amount: wireMoneySchema,
   tax: wireMoneySchema,
 });
@@ -128,7 +131,7 @@ export type CommerceShopDayTenderTotalV1 = Static<
 
 const shopDayRefundV1Schema = ReadonlyStrictObject({
   ...tenderFields,
-  channel: shopDayChannelSchema,
+  channel: orderChannelSchema,
   /** The rate of the order; null when the order has lines at several rates. */
   ratePercent: Type.Union([shopDayRatePercentSchema, Type.Null()]),
   amount: wireMoneySchema,
@@ -176,6 +179,50 @@ export type CommerceShopDayExceptionV1 = Static<
   typeof shopDayExceptionV1Schema
 >;
 
+/**
+ * A change of a payment dispute (chargeback) in the window: it opened (the
+ * first time that the provider reported it), or the shop won or lost it.
+ * One dispute can give two rows in one day.
+ */
+const shopDayDisputeV1Schema = ReadonlyStrictObject({
+  disputeId: text,
+  orderId: text,
+  change: Type.Union([
+    Type.Literal("opened"),
+    Type.Literal("won"),
+    Type.Literal("lost"),
+  ]),
+  /** The provider and the method of the disputed payment; null when unknown. */
+  provider: Type.Union([text, Type.Null()]),
+  method: Type.Union([text, Type.Null()]),
+  /** The disputed amount, in the currency of the dispute. */
+  amount: wireMoneySchema,
+});
+export type CommerceShopDayDisputeV1 = Static<typeof shopDayDisputeV1Schema>;
+
+/**
+ * A change of a capture with no order (`checkout_capture_unplaced`) in the
+ * window: the provider took money that no order holds (`opened`), and staff
+ * gave it back (`refunded`) or made its order by hand (`placed_by_hand`).
+ */
+const shopDayUnplacedCaptureV1Schema = ReadonlyStrictObject({
+  paymentAttemptId: text,
+  change: Type.Union([
+    Type.Literal("opened"),
+    Type.Literal("refunded"),
+    Type.Literal("placed_by_hand"),
+  ]),
+  /**
+   * The `payment_provider` of the attempt's binding (`square_pos` for a
+   * Square Point of Sale handoff); null when the attempt is not known.
+   */
+  provider: Type.Union([text, Type.Null()]),
+  amount: wireMoneySchema,
+});
+export type CommerceShopDayUnplacedCaptureV1 = Static<
+  typeof shopDayUnplacedCaptureV1Schema
+>;
+
 /** The half-open window of the day: from `start`, up to but not at `end`. */
 const shopDayWindowSchema = ReadonlyStrictObject({
   start: utcTimestampSchema,
@@ -196,6 +243,8 @@ export const commerceShopDaySummaryV1Schema = ReadonlyStrictObject({
   tenders: ImmutableArray(shopDayTenderTotalV1Schema),
   refunds: ImmutableArray(shopDayRefundV1Schema),
   exceptions: ImmutableArray(shopDayExceptionV1Schema),
+  disputes: ImmutableArray(shopDayDisputeV1Schema),
+  unplacedCaptures: ImmutableArray(shopDayUnplacedCaptureV1Schema),
   cash: ReadonlyStrictObject({
     /**
      * The `nextFloat` of the close before. Before the first close: 0 on a

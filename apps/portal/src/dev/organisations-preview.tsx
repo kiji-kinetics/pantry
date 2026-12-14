@@ -566,11 +566,14 @@ function previewSales(): ReturnType<typeof salesOfDay> {
         currency: "JPY",
         orders: amountMinor === 0 ? 0 : Math.ceil(amountMinor / 1400),
         onlineOrders: 0,
+        marketplaceOrders: 0,
+        agentOrders: 0,
         amountMinor,
       })),
+      timeZone: null,
     },
     Math.max(Date.now(), dayStart + 12 * 60 * 60_000),
-    dayStart,
+    { dayStart, timeZone: null },
     [],
   );
 }

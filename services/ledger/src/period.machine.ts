@@ -3,11 +3,12 @@ import type { MachineDefinition } from "@kiji-kinetics/std/state-machine";
 /**
  * A month of the books (Plan 110). A month with no row is open. Phase 1
  * closes an open month at once (`close`); a repeat of the close answers the
- * months. The month close of phase 7 is a lock: `begin_close` moves the month
- * to `closing`, where the engine takes only the entries of the close and runs
- * its checks; `finish_close` closes it, and `stop_close` opens it again when
- * a check fails or an admin stops it. No route sends these before phase 7. A
- * closed month never opens again: a later change goes to an open month.
+ * months; it stays for an app that runs no checks. The month close of phase 7
+ * is a lock: `begin_close` moves the month to `closing`, where the engine takes
+ * only the entries of the source kinds of the close; `finish_close` closes it
+ * when the proof of the app holds (`balance_proved`), and `stop_close` opens
+ * it again when a check fails or an admin stops it. A closed month never
+ * opens again: a later change goes to an open month.
  */
 export const LEDGER_PERIOD_MACHINE = {
   name: "ledger_period",

@@ -4,6 +4,10 @@
 // and a new entry that names the entry that it replaces.
 import {
   type AddLedgerAccount,
+  type AddLedgerFixedEntry,
+  type EndLedgerFixedEntry,
+  type LedgerFixedEntry,
+  type LedgerFixedEntryPost,
   type ConfirmLedgerDraft,
   type CreateLedgerDraft,
   type DismissLedgerDraft,
@@ -17,10 +21,20 @@ import {
   type LedgerEntryList,
   type LedgerEntryQuery,
   type LedgerErrorCode,
+  type LedgerClearingResult,
+  type LedgerOpenItemList,
+  type LedgerOpenItemQuery,
+  type LinkLedgerClearing,
   type LedgerLine,
   type LedgerLineInput,
   type LedgerPack,
+  type BeginLedgerClose,
+  type FinishLedgerClose,
+  type StopLedgerClose,
+  type LedgerCloseProof,
+  type LedgerPeriodDetail,
   type LedgerPeriodList,
+  type LedgerPeriodRead,
   type LedgerRefusal,
   type PostLedgerEntry,
   type ProvisionLedgerBooks,
@@ -29,13 +43,48 @@ import {
   type CorrectLedgerEntry,
   type ReviseLedgerDraft,
   type SetUpLedgerBooks,
+  type AddLedgerStatementLines,
+  type LedgerStatementAccount,
+  type LedgerStatementAccountList,
+  type LedgerStatementAddResult,
+  type LedgerStatementLineQuery,
+  type LedgerStatementList,
+  type LedgerStatementMatchResult,
+  type LinkLedgerStatementMatch,
+  type SetLedgerStatementAccount,
   ledgerEntryStatus,
+  ledgerFixedEntryLines,
+  ledgerFixedEntryPlan,
+  ledgerFixedEntrySource,
+  ledgerIsDate,
+  ledgerLastDay,
   ledgerLocalDate,
-  ledgerNextMonth,
+  ledgerScheduleFault,
+  type AddLedgerFixedAsset,
+  type CloseLedgerYear,
+  type LedgerBusinessYear,
+  type LedgerDepreciationPost,
+  type LedgerDepreciationRead,
+  type LedgerFixedAsset,
+  type LedgerStatements,
+  type LedgerYearList,
+  type LedgerYearRead,
+  type PostLedgerDepreciation,
+  type RetireLedgerFixedAsset,
+  LEDGER_FIXED_ASSET_RETIRE_SOURCE,
+  LEDGER_FIXED_ASSET_SOURCE,
+  LEDGER_FIXED_ASSET_TRANSFER_SOURCE,
+  ledgerBusinessYear,
+  ledgerBusinessYears,
+  ledgerDepreciationLines,
+  ledgerDepreciationSource,
+  ledgerDepreciationTermsFault,
+  ledgerDepreciationTermsOf,
 } from "@kiji-kinetics/ledger-contracts";
 import { machineTransition } from "@kiji-kinetics/std/state-machine";
 
 import { LEDGER_BOOKS_LIFE_MACHINE } from "./books-life.machine.ts";
+import { linkClearings, openItems } from "./clearing.ts";
 import {
   draftLineRefusal,
   draftMove,
@@ -45,9 +94,37 @@ import {
   writeDraftDecision,
   writeDraftRevision,
 } from "./drafts.ts";
+import {
+  endFixedEntry,
+  fixedEntryOfKey,
+  insertFixedEntry,
+  listFixedEntries,
+  readFixedEntry,
+} from "./fixed-entries.ts";
 import { ledgerPack, type LedgerPackData } from "./packs/index.ts";
+import {
+  addStatementLines,
+  linkStatementMatches,
+  listStatementAccounts,
+  setStatementAccount,
+  statementLines,
+} from "./statements.ts";
 import type { LocalScannerRule } from "./packs/pack.ts";
+import { LEDGER_FIXED_ASSET_MACHINE } from "./fixed-asset.machine.ts";
+import {
+  assetWriteOffRows,
+  fixedAssetOfKey,
+  insertFixedAsset,
+  listFixedAssets,
+  markFixedAssetRetired,
+  postedWriteOffs,
+  readFixedAsset,
+} from "./fixed-assets.ts";
+import { beginOnClosing, closeEndRefusal } from "./close-owner.ts";
 import { LEDGER_PERIOD_MACHINE } from "./period.machine.ts";
+import { yearStatements } from "./year-statements.ts";
+import { LEDGER_YEAR_MACHINE } from "./year.machine.ts";
+import { insertYearClose, readYear, yearOf } from "./years.ts";
 import {
   createSchema,
   dropBooksTables,
@@ -57,12 +134,29 @@ import {
 } from "./schema.ts";
 import {
   type SqlRow,
-  sqlActor,
   sqlRows,
   sqlText,
   sqlNumber,
   sqlOptionalText,
+  sourceTurns,
+  sqlTotalChanges,
 } from "./sql.ts";
+import {
+  countChange,
+  ENTRY_PAGE_SIZE,
+  ENTRY_SELECT,
+  entryFacts,
+  KIND_STATEMENTS,
+  monthsBetween,
+  normalSideOf,
+  optionalMonth,
+  parseEntryCursor,
+  PERIOD_CLOSE_SOURCE,
+  periodDetail,
+  periodState,
+  registration,
+  reversedLine,
+} from "./books-rows.ts";
 
 export type LedgerOutcome<T> =
   | Readonly<{ ok: true; value: T }>
@@ -145,14 +239,27 @@ export class LedgerBooksStore {
 
   /**
    * A change of live books: the life check is the first step of its
-   * transaction, and a change that passes counts in the revision.
+   * transaction, and a change that passes counts in the revision. With
+   * `changed`, an answer that wrote nothing (a repeat) does not count, so
+   * the call writes no row.
    */
-  #change<T>(run: () => LedgerOutcome<T>): LedgerOutcome<T> {
+  #change<T>(
+    run: () => LedgerOutcome<T>,
+    changed: (value: T) => boolean = () => true,
+  ): LedgerOutcome<T> {
     return this.#transaction(() => {
       const closed = this.lifeRefusal();
       if (closed !== undefined) return { ok: false, refusal: closed };
+      const before = sqlTotalChanges(this.#sql);
       const outcome = run();
-      if (outcome.ok) countChange(this.#sql);
+      // A run that wrote no row, such as a repeat that answers its first
+      // result, changed nothing: the revision stays.
+      if (
+        outcome.ok &&
+        changed(outcome.value) &&
+        sqlTotalChanges(this.#sql) > before
+      )
+        countChange(this.#sql);
       return outcome;
     });
   }
@@ -261,6 +368,14 @@ export class LedgerBooksStore {
         ) === digest
           ? done(this.readState())
           : refused("books_already_set_up", "The books are set up");
+      if (
+        input.businessStartMonth !== undefined &&
+        input.businessStartMonth > input.firstMonth
+      )
+        return refused(
+          "request_invalid",
+          "The business began after the first month of the books",
+        );
       const pack = ledgerPack(input.pack);
       const chart = pack.chart(input.form);
       const accounts = chart?.accounts ?? input.accounts;
@@ -293,11 +408,17 @@ export class LedgerBooksStore {
         if (!added.ok) return added;
       }
       this.#sql.exec(
-        "INSERT INTO ledger_books (books_id, form, business_year_start_month, first_month, currency, tax_method, pack, pack_version, retained_earnings_account_code, setup_digest, set_up_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO ledger_books (books_id, form, business_year_start_month, first_month, business_start_month, currency, tax_method, pack, pack_version, retained_earnings_account_code, setup_digest, set_up_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         this.#booksId,
         input.form,
         input.businessYearStartMonth,
         input.firstMonth,
+        // A month at or after the books says nothing: the business began
+        // with them.
+        input.businessStartMonth !== undefined &&
+          input.businessStartMonth < input.firstMonth
+          ? input.businessStartMonth
+          : null,
         input.currency,
         input.taxMethod,
         input.pack,
@@ -483,10 +604,20 @@ export class LedgerBooksStore {
     });
   }
 
-  /** Posts an entry. A repeat of the same request answers the first entry. */
+  /**
+   * Posts an entry. A repeat of the same request answers the first entry. A
+   * source with a draft posts only through that draft, so a late delivery
+   * does not post a row that waits for a person or that a person dismissed.
+   */
   post(input: PostLedgerEntry, digest: string): LedgerOutcome<LedgerEntry> {
     return this.#change(() => {
       if (this.#books() === undefined) return notSetUp();
+      const draft = draftOfSource(this.#sql, input.source);
+      if (draft !== undefined)
+        return refused(
+          "draft_exists",
+          `The source has the draft ${draft.draft.draftId}, which posts it`,
+        );
       return this.#post(input, this.#clock.newId("ent"), { digest });
     });
   }
@@ -542,7 +673,11 @@ export class LedgerBooksStore {
           source: entry.source,
           memo: input.memo,
           counterparty: input.counterparty ?? entry.counterparty,
-          ...registration(input.registrationNumber ?? entry.registrationNumber),
+          ...registration(
+            input.registrationNumber === undefined
+              ? entry.registrationNumber
+              : input.registrationNumber,
+          ),
           actor: input.actor,
           ...confirmer,
           replacesEntryId: entryId,
@@ -588,9 +723,25 @@ export class LedgerBooksStore {
             `Entry ${entryId} is reversed by ${entry.reversedByEntryId}`,
           );
     }
+    // The write-off of a closed business year stays: the later years count
+    // from it.
+    if (
+      entry.source.kind === LEDGER_FIXED_ASSET_SOURCE &&
+      yearOf(this.#sql, ledgerBusinessYear(this.#books()!, entry.period))
+        .state === "closed"
+    )
+      return refused(
+        "year_closed",
+        `Entry ${entryId} is the write-off of a closed business year`,
+      );
+    // The reversal keeps the date of the entry while its month takes it: an
+    // open month, or a closing month whose close posts the entry's source
+    // (a correction of the close itself). Else it is dated today.
+    const state = this.#periodState(entry.period);
     const bookDate =
       input.bookDate ??
-      (this.#periodState(entry.period) === "open"
+      (state === "open" ||
+      (state === "closing" && this.#closeTakes(entry.period, entry.source.kind))
         ? entry.bookDate
         : this.#today(this.#books()!));
     return this.#post(
@@ -681,7 +832,11 @@ export class LedgerBooksStore {
           source: draft.source,
           memo: input.memo,
           counterparty: input.counterparty ?? draft.counterparty,
-          ...registration(input.registrationNumber ?? draft.registrationNumber),
+          ...registration(
+            input.registrationNumber === undefined
+              ? draft.registrationNumber
+              : input.registrationNumber,
+          ),
           actor: draft.actor,
           confirmer: input.actor,
           lines: input.lines,
@@ -721,6 +876,9 @@ export class LedgerBooksStore {
       if (!move.ok) return move;
       const valuesRefusal = this.#draftValuesRefusal(books, input);
       if (valuesRefusal !== undefined) return valuesRefusal;
+      for (const documentId of input.documentIds ?? [])
+        if (!this.#documentExists(documentId))
+          return refused("document_not_found", `No document ${documentId}`);
       return done(writeDraftRevision(this.#sql, draft, input));
     });
   }
@@ -737,7 +895,7 @@ export class LedgerBooksStore {
       lines: CreateLedgerDraft["lines"];
     }>,
   ): LedgerOutcome<never> | undefined {
-    if (!validDate(input.bookDate))
+    if (!ledgerIsDate(input.bookDate))
       return refused("request_invalid", `${input.bookDate} is not a date`);
     if (input.bookDate.slice(0, 7) < books.firstMonth)
       return refused(
@@ -801,6 +959,798 @@ export class LedgerBooksStore {
       this.#insertLink(entryId, documentId, actor);
       return done(this.readEntry(entryId)!);
     });
+  }
+
+  /**
+   * Links clearing lines to the lines that they clear (clearing.ts), in one
+   * transaction: a refusal of one link adds none.
+   */
+  linkClearing(
+    input: LinkLedgerClearing,
+    digest: string,
+  ): LedgerOutcome<LedgerClearingResult> {
+    return this.#change(() => {
+      if (this.#books() === undefined) return notSetUp();
+      const linked = linkClearings(this.#sql, input, digest, this.#clock);
+      return linked.ok ? done({ links: [...linked.value] }) : linked;
+    });
+  }
+
+  /** The open lines of an account at a date; the default is today. */
+  openItems(query: LedgerOpenItemQuery): LedgerOutcome<LedgerOpenItemList> {
+    const books = this.#books();
+    if (books === undefined) return notSetUp();
+    if (query.date !== undefined && !ledgerIsDate(query.date))
+      return refused("request_invalid", `${query.date} is not a date`);
+    if (!this.#accounts().some((each) => each.code === query.accountCode))
+      return refused("account_unknown", `No account ${query.accountCode}`);
+    const items = openItems(this.#sql, {
+      ...query,
+      date: query.date ?? this.#today(books),
+    });
+    return items === undefined
+      ? refused("request_invalid", `No line ${query.after}`)
+      : done(items);
+  }
+
+  /**
+   * Adds a fixed entry (fixed-entries.ts) after the checks of its terms: an
+   * amount or a schedule with its interest account, a schedule that adds
+   * up, a first month of the books, its documents, and the lines of one
+   * payment as the post function checks them. A repeat of the key answers
+   * the first fixed entry and writes nothing.
+   */
+  addFixedEntry(
+    input: AddLedgerFixedEntry,
+    digest: string,
+  ): LedgerOutcome<LedgerFixedEntry> {
+    let added = false;
+    return this.#change(
+      () => {
+        const books = this.#books();
+        if (books === undefined) return notSetUp();
+        const earlier = fixedEntryOfKey(this.#sql, input.requestKey);
+        if (earlier !== undefined)
+          return earlier.requestDigest === digest
+            ? done(earlier)
+            : refused(
+                "fixed_entry_key_conflict",
+                `The key ${input.requestKey} has the fixed entry ${earlier.fixedEntryId}`,
+              );
+        const schedule = input.schedule;
+        if (
+          (input.amount === undefined) === (schedule === undefined) ||
+          (schedule === undefined) !== (input.interest === undefined)
+        )
+          return refused(
+            "request_invalid",
+            "A fixed entry has an amount, or a schedule with an interest account",
+          );
+        if (schedule !== undefined) {
+          const fault = ledgerScheduleFault(schedule);
+          if (fault !== undefined)
+            return refused("fixed_entry_schedule_invalid", fault);
+          if (schedule[0]!.date.slice(0, 7) < input.firstMonth)
+            return refused(
+              "fixed_entry_schedule_invalid",
+              `The schedule starts before ${input.firstMonth}`,
+            );
+        }
+        if (input.firstMonth < books.firstMonth)
+          return refused(
+            "period_before_books",
+            `${input.firstMonth} is before the books`,
+          );
+        if (input.endMonth !== undefined && input.endMonth < input.firstMonth)
+          return refused(
+            "request_invalid",
+            "The end month comes before the first month",
+          );
+        for (const documentId of input.documentIds ?? [])
+          if (!this.#documentExists(documentId))
+            return refused("document_not_found", `No document ${documentId}`);
+        const terms = {
+          debit: {
+            accountCode: input.debit.accountCode,
+            subAccountCode: input.debit.subAccountCode ?? null,
+            taxCategory: input.debit.taxCategory ?? null,
+            invoiceState: input.debit.invoiceState ?? null,
+          },
+          credit: {
+            accountCode: input.credit.accountCode,
+            subAccountCode: input.credit.subAccountCode ?? null,
+          },
+          interest:
+            input.interest === undefined
+              ? null
+              : {
+                  accountCode: input.interest.accountCode,
+                  subAccountCode: input.interest.subAccountCode ?? null,
+                },
+        };
+        const lines = this.#lines(
+          ledgerPack(books.pack),
+          ledgerFixedEntryLines(terms, {
+            principal: input.amount ?? 1,
+            interest: schedule === undefined ? 0 : 1,
+          }),
+        );
+        if (!lines.ok) return lines;
+        added = true;
+        return done(
+          insertFixedEntry(this.#sql, {
+            fixedEntryId: this.#clock.newId("fix"),
+            input,
+            digest,
+            addedAt: this.#clock.now(),
+          }),
+        );
+      },
+      () => added,
+    );
+  }
+
+  listFixedEntries(): LedgerOutcome<readonly LedgerFixedEntry[]> {
+    if (this.#books() === undefined) return notSetUp();
+    return done(listFixedEntries(this.#sql));
+  }
+
+  /** Ends a fixed entry from a month on; a repeat writes nothing. */
+  endFixedEntry(
+    fixedEntryId: string,
+    input: EndLedgerFixedEntry,
+  ): LedgerOutcome<LedgerFixedEntry> {
+    let changed = false;
+    return this.#change(
+      () => {
+        if (this.#books() === undefined) return notSetUp();
+        const fixed = readFixedEntry(this.#sql, fixedEntryId);
+        if (fixed === undefined)
+          return refused(
+            "fixed_entry_not_found",
+            `No fixed entry ${fixedEntryId}`,
+          );
+        const ended = endFixedEntry(this.#sql, fixed, input, this.#clock.now());
+        if (!ended.ok) return ended;
+        changed = ended.value.changed;
+        return done(ended.value.fixedEntry);
+      },
+      () => changed,
+    );
+  }
+
+  /**
+   * Posts the entry of each fixed entry of a month that has ended, in one
+   * transaction, with the source of the fixed entry and the month. A fixed
+   * entry posted before answers its first entry, also when it was reversed
+   * since, so a second post of the month writes nothing. A closed month
+   * refuses. The month close of the app calls this before it closes.
+   */
+  postFixedEntries(
+    month: string,
+    actor: LedgerActor,
+    digest: string,
+  ): LedgerOutcome<LedgerFixedEntryPost> {
+    return this.#change(
+      () => {
+        const books = this.#books();
+        if (books === undefined) return notSetUp();
+        if (month < books.firstMonth)
+          return refused("period_before_books", `${month} is before the books`);
+        if (this.#periodState(month) === "closed")
+          return refused("period_closed", `${month} is closed`);
+        if (month >= this.#today(books).slice(0, 7))
+          return refused("period_not_ended", `${month} has not ended`);
+        const entries: LedgerFixedEntryPost["entries"][number][] = [];
+        let posted = 0;
+        for (const fixed of listFixedEntries(this.#sql)) {
+          const plan = ledgerFixedEntryPlan(fixed, month);
+          if (plan === undefined) continue;
+          const entryId = this.#clock.newId("ent");
+          const entry = this.#post(
+            {
+              bookDate: plan.bookDate,
+              source: ledgerFixedEntrySource(fixed.fixedEntryId, month),
+              memo: fixed.memo,
+              counterparty: fixed.counterparty,
+              ...registration(fixed.registrationNumber),
+              actor,
+              lines: [...plan.lines],
+              documentIds: fixed.documentIds,
+            },
+            entryId,
+            { digest },
+          );
+          if (!entry.ok) return entry;
+          if (entry.value.entryId === entryId) posted += 1;
+          entries.push({
+            fixedEntryId: fixed.fixedEntryId,
+            entry: entry.value,
+          });
+        }
+        return done({ month, entries, posted });
+      },
+      (value) => value.posted > 0,
+    );
+  }
+
+  /**
+   * Adds a fixed asset (fixed-assets.ts) after the checks of its terms, its
+   * dates, its entry, its documents and its accounts, as the post function
+   * checks them. A repeat of the key answers the first asset and writes
+   * nothing.
+   */
+  addFixedAsset(
+    input: AddLedgerFixedAsset,
+    digest: string,
+  ): LedgerOutcome<LedgerFixedAsset> {
+    let added = false;
+    return this.#change(
+      () => {
+        const books = this.#books();
+        if (books === undefined) return notSetUp();
+        const earlier = fixedAssetOfKey(this.#sql, input.requestKey);
+        if (earlier !== undefined)
+          return earlier.requestDigest === digest
+            ? done(earlier)
+            : refused(
+                "fixed_asset_key_conflict",
+                `The key ${input.requestKey} has the fixed asset ${earlier.assetId}`,
+              );
+        const terms = ledgerDepreciationTermsOf(input.terms);
+        if (!ledgerIsDate(input.acquiredOn) || !ledgerIsDate(terms.inUseOn))
+          return refused("request_invalid", "Not a date");
+        const fault =
+          ledgerDepreciationTermsFault(terms) ??
+          (terms.inUseOn < input.acquiredOn
+            ? "The first use comes before the purchase"
+            : undefined);
+        if (fault !== undefined) return refused("fixed_asset_invalid", fault);
+        // The first year with a write-off in the books keeps its figures
+        // once it is closed: an asset of that year comes too late.
+        const firstYear = ledgerBusinessYear(
+          books,
+          terms.inUseOn.slice(0, 7) < books.firstMonth
+            ? books.firstMonth
+            : terms.inUseOn.slice(0, 7),
+        );
+        if (yearOf(this.#sql, firstYear).state === "closed")
+          return refused(
+            "year_closed",
+            `The year ${firstYear.year} of the first write-off is closed`,
+          );
+        if (
+          input.sourceEntryId !== undefined &&
+          this.readEntry(input.sourceEntryId) === undefined
+        )
+          return refused("entry_not_found", `No entry ${input.sourceEntryId}`);
+        for (const documentId of input.documentIds ?? [])
+          if (!this.#documentExists(documentId))
+            return refused("document_not_found", `No document ${documentId}`);
+        const account = (each: AddLedgerFixedAsset["asset"]) => ({
+          accountCode: each.accountCode,
+          subAccountCode: each.subAccountCode ?? null,
+        });
+        const pack = ledgerPack(books.pack);
+        // The accounts of the write-off, then the asset account, with a
+        // line of 1 each.
+        for (const debit of [input.expense, input.asset]) {
+          const lines = this.#lines(
+            pack,
+            ledgerDepreciationLines(
+              { expense: account(debit), credit: account(input.credit) },
+              1,
+            ),
+          );
+          if (!lines.ok) return lines;
+        }
+        const assetId = this.#clock.newId("ast");
+        if (input.transfer !== undefined) {
+          const taxCategory =
+            input.transfer.taxCategory === undefined
+              ? {}
+              : { taxCategory: input.transfer.taxCategory };
+          const moved = this.#post(
+            {
+              bookDate: input.acquiredOn,
+              source: { kind: LEDGER_FIXED_ASSET_TRANSFER_SOURCE, id: assetId },
+              memo: input.name,
+              actor: input.actor,
+              lines: [
+                {
+                  ...input.asset,
+                  side: "debit",
+                  amount: terms.cost,
+                  ...taxCategory,
+                },
+                {
+                  ...input.transfer.from,
+                  side: "credit",
+                  amount: terms.cost,
+                  ...taxCategory,
+                },
+              ],
+            },
+            this.#clock.newId("ent"),
+            { digest },
+          );
+          if (!moved.ok) return moved;
+        }
+        added = true;
+        return done(
+          insertFixedAsset(this.#sql, {
+            assetId,
+            input,
+            digest,
+            addedAt: this.#clock.now(),
+          }),
+        );
+      },
+      () => added,
+    );
+  }
+
+  listFixedAssets(): LedgerOutcome<readonly LedgerFixedAsset[]> {
+    if (this.#books() === undefined) return notSetUp();
+    return done(listFixedAssets(this.#sql));
+  }
+
+  /**
+   * Takes an asset out of use on a date: one entry moves the rest of its
+   * book value to the loss account, and the cost and its write-off leave
+   * the books. A repeat with the same date answers the asset.
+   */
+  retireFixedAsset(
+    assetId: string,
+    input: RetireLedgerFixedAsset,
+    digest: string,
+  ): LedgerOutcome<LedgerFixedAsset> {
+    let changed = false;
+    return this.#change(
+      () => {
+        const books = this.#books();
+        if (books === undefined) return notSetUp();
+        const asset = readFixedAsset(this.#sql, assetId);
+        if (asset === undefined)
+          return refused("fixed_asset_not_found", `No fixed asset ${assetId}`);
+        if (asset.state === "retired")
+          return asset.retiredOn === input.date
+            ? done(asset)
+            : refused(
+                "fixed_asset_retired",
+                `The asset left the books on ${asset.retiredOn ?? "an earlier day"}`,
+              );
+        if (!ledgerIsDate(input.date) || input.date < asset.terms.inUseOn)
+          return refused(
+            "request_invalid",
+            "The date is not a day from the first use on",
+          );
+        // Also a retirement with no entry changes the month of its date.
+        const month = input.date.slice(0, 7);
+        if (month < books.firstMonth)
+          return refused("period_before_books", `${month} is before the books`);
+        if (this.#periodState(month) === "closed")
+          return refused("period_closed", `${month} is closed`);
+        const posted = postedWriteOffs(this.#sql, assetId);
+        const fromYear = ledgerBusinessYear(books, input.date.slice(0, 7)).year;
+        const later = [...posted.keys()].filter((year) => year >= fromYear);
+        const move = machineTransition(
+          LEDGER_FIXED_ASSET_MACHINE,
+          asset.state,
+          "retire",
+          { no_write_off_from_retirement: () => later.length === 0 },
+        );
+        if (!move.allowed)
+          return refused(
+            "fixed_asset_written_off",
+            `The write-off of ${later[0] ?? fromYear} is posted; reverse it first`,
+          );
+        const accumulated =
+          asset.terms.openingAccumulated +
+          [...posted.values()].reduce((sum, each) => sum + each.amount, 0);
+        const bookValue = Math.max(0, asset.terms.cost - accumulated);
+        // The asset account holds the cost, or the book value when the
+        // write-off credits the asset account itself.
+        const direct =
+          asset.credit.accountCode === asset.asset.accountCode &&
+          asset.credit.subAccountCode === asset.asset.subAccountCode;
+        const line = (
+          each: LedgerFixedAsset["asset"],
+          side: "debit" | "credit",
+          amount: number,
+        ): LedgerLineInput[] =>
+          amount > 0
+            ? [
+                {
+                  accountCode: each.accountCode,
+                  ...(each.subAccountCode === null
+                    ? {}
+                    : { subAccountCode: each.subAccountCode }),
+                  side,
+                  amount,
+                },
+              ]
+            : [];
+        const lines = [
+          ...(direct ? [] : line(asset.credit, "debit", accumulated)),
+          ...line(
+            {
+              accountCode: input.loss.accountCode,
+              subAccountCode: input.loss.subAccountCode ?? null,
+            },
+            "debit",
+            bookValue,
+          ),
+          ...line(asset.asset, "credit", direct ? bookValue : asset.terms.cost),
+        ];
+        let entryId: string | null = null;
+        if (lines.length >= 2) {
+          const entry = this.#post(
+            {
+              bookDate: input.date,
+              source: { kind: LEDGER_FIXED_ASSET_RETIRE_SOURCE, id: assetId },
+              memo: input.memo ?? asset.name,
+              actor: input.actor,
+              lines,
+            },
+            this.#clock.newId("ent"),
+            { digest },
+          );
+          if (!entry.ok) return entry;
+          entryId = entry.value.entryId;
+        }
+        changed = true;
+        return done(
+          markFixedAssetRetired(this.#sql, {
+            assetId,
+            state: move.to,
+            date: input.date,
+            entryId,
+            actor: input.actor,
+            at: this.#clock.now(),
+          }),
+        );
+      },
+      () => changed,
+    );
+  }
+
+  /**
+   * The business year `year` of the books, by its first month on the
+   * calendar of the business year; else the refusal.
+   */
+  #businessYear(
+    books: LedgerBooks,
+    year: string,
+  ): LedgerOutcome<LedgerBusinessYear> {
+    const business = ledgerBusinessYear(books, year);
+    const first = ledgerBusinessYear(books, books.firstMonth).year;
+    return business.year !== year ||
+      year < first ||
+      Number(year.slice(0, 4)) > Number(first.slice(0, 4)) + 100
+      ? refused("year_not_found", `${year} is not a business year of the books`)
+      : done(business);
+  }
+
+  /** The write-off of each asset in a business year; it writes nothing. */
+  readDepreciation(year: string): LedgerOutcome<LedgerDepreciationRead> {
+    const books = this.#books();
+    if (books === undefined) return notSetUp();
+    const business = this.#businessYear(books, year);
+    if (!business.ok) return business;
+    const years = ledgerBusinessYears(books, business.value.lastMonth);
+    return done({
+      year,
+      rows: listFixedAssets(this.#sql).flatMap((asset) => {
+        const row = assetWriteOffRows(this.#sql, asset, years).find(
+          (each) => each.year === year,
+        );
+        return row === undefined ? [] : [{ assetId: asset.assetId, ...row }];
+      }),
+    });
+  }
+
+  /**
+   * Posts the write-off of each asset of a business year that has ended, in
+   * one transaction, on the last day of the year, with the source of the
+   * asset and the year. An asset takes its limit, or the amount of the
+   * request when it is not above the limit. An asset with an entry of the
+   * year answers that entry, so a second post of the year writes nothing.
+   */
+  postDepreciation(
+    year: string,
+    input: PostLedgerDepreciation,
+    digest: string,
+  ): LedgerOutcome<LedgerDepreciationPost> {
+    return this.#change(
+      () => {
+        const books = this.#books();
+        if (books === undefined) return notSetUp();
+        const found = this.#businessYear(books, year);
+        if (!found.ok) return found;
+        const business = found.value;
+        if (yearOf(this.#sql, business).state === "closed")
+          return refused("year_closed", `The year ${year} is closed`);
+        if (business.lastMonth >= this.#today(books).slice(0, 7))
+          return refused("period_not_ended", `The year ${year} has not ended`);
+        const assets = listFixedAssets(this.#sql);
+        const amounts = new Map(
+          (input.amounts ?? []).map((each) => [each.assetId, each.amount]),
+        );
+        for (const assetId of amounts.keys())
+          if (!assets.some((each) => each.assetId === assetId))
+            return refused(
+              "fixed_asset_not_found",
+              `No fixed asset ${assetId}`,
+            );
+        const years = ledgerBusinessYears(books, business.lastMonth);
+        const entries: LedgerDepreciationPost["entries"][number][] = [];
+        let posted = 0;
+        for (const asset of assets) {
+          const row = assetWriteOffRows(this.#sql, asset, years).find(
+            (each) => each.year === year,
+          );
+          if (row === undefined) continue;
+          if (row.entryId !== null) {
+            entries.push({
+              assetId: asset.assetId,
+              entry: this.readEntry(row.entryId)!,
+            });
+            continue;
+          }
+          // A write-off that a person reversed stays reversed, unless the
+          // request names its amount: then it posts under the next turn of
+          // its source.
+          const turns = sourceTurns(
+            this.#sql,
+            LEDGER_FIXED_ASSET_SOURCE,
+            `${asset.assetId}.${year}`,
+          );
+          const last = turns.at(-1);
+          if (last !== undefined && !amounts.has(asset.assetId)) {
+            entries.push({
+              assetId: asset.assetId,
+              entry: this.readEntry(last)!,
+            });
+            continue;
+          }
+          const amount = amounts.get(asset.assetId) ?? row.limit;
+          if (amount > row.limit)
+            return refused(
+              "depreciation_over_limit",
+              `${asset.name}: ${amount} is above the limit ${row.limit} of ${year}`,
+            );
+          if (amount === 0) continue;
+          const entryId = this.#clock.newId("ent");
+          const entry = this.#post(
+            {
+              bookDate: ledgerLastDay(business.lastMonth),
+              source: ledgerDepreciationSource(
+                asset.assetId,
+                year,
+                turns.length + 1,
+              ),
+              memo: asset.name,
+              actor: input.actor,
+              lines: ledgerDepreciationLines(asset, amount),
+              documentIds: asset.documentIds,
+            },
+            entryId,
+            { digest },
+          );
+          if (!entry.ok) return entry;
+          if (entry.value.entryId === entryId) posted += 1;
+          entries.push({ assetId: asset.assetId, entry: entry.value });
+        }
+        return done({ year, entries, posted });
+      },
+      (value) => value.posted > 0,
+    );
+  }
+
+  /** Each business year of the books to the year of today, the newest first. */
+  listYears(): LedgerOutcome<LedgerYearList> {
+    const books = this.#books();
+    if (books === undefined) return notSetUp();
+    const thisMonth = this.#today(books).slice(0, 7);
+    return done({
+      years: ledgerBusinessYears(books, thisMonth)
+        .map((each) => readYear(this.#sql, each, thisMonth))
+        .reverse(),
+    });
+  }
+
+  readYear(year: string): LedgerOutcome<LedgerYearRead> {
+    const books = this.#books();
+    if (books === undefined) return notSetUp();
+    const business = this.#businessYear(books, year);
+    if (!business.ok) return business;
+    return done(
+      readYear(this.#sql, business.value, this.#today(books).slice(0, 7)),
+    );
+  }
+
+  /** The statements of a business year from the books as they are now. */
+  readStatements(year: string): LedgerOutcome<LedgerStatements> {
+    const books = this.#books();
+    if (books === undefined) return notSetUp();
+    const business = this.#businessYear(books, year);
+    if (!business.ok) return business;
+    return done(this.#statements(books, business.value));
+  }
+
+  #statements(
+    books: LedgerBooks,
+    business: LedgerBusinessYear,
+  ): LedgerStatements {
+    return yearStatements(
+      this.#sql,
+      books,
+      this.#accounts(),
+      yearOf(this.#sql, business),
+      ledgerPack(books.pack).statements(books.form) ?? KIND_STATEMENTS,
+    );
+  }
+
+  /**
+   * Closes a business year (LEDGER_YEAR_MACHINE): each of its months and
+   * each earlier year is closed, no draft waits in it, each check of the app
+   * is done, and the two figures of the proof equal the statements. A
+   * repeat on a closed year answers the year and writes nothing.
+   */
+  closeYear(
+    year: string,
+    input: CloseLedgerYear,
+  ): LedgerOutcome<LedgerYearRead> {
+    let changed = false;
+    return this.#change(
+      () => {
+        const books = this.#books();
+        if (books === undefined) return notSetUp();
+        const found = this.#businessYear(books, year);
+        if (!found.ok) return found;
+        const business = found.value;
+        const thisMonth = this.#today(books).slice(0, 7);
+        const before = readYear(this.#sql, business, thisMonth);
+        if (before.state === "closed") return done(before);
+        const earlier = ledgerBusinessYears(books, business.lastMonth)
+          .slice(0, -1)
+          .find((each) => yearOf(this.#sql, each).state !== "closed");
+        const statements = this.#statements(books, business);
+        const openCheck = input.proof.checks.find(
+          (each) => each.state !== "ok",
+        );
+        const move = machineTransition(
+          LEDGER_YEAR_MACHINE,
+          before.state,
+          "close",
+          {
+            months_closed: () =>
+              before.openMonths.length === 0 && earlier === undefined,
+            no_draft_waits: () => before.waitingDrafts === 0,
+            checks_done: () => openCheck === undefined,
+            statements_proved: () =>
+              statements.netIncome === input.proof.netIncome &&
+              statements.totalAssets === input.proof.totalAssets,
+          },
+        );
+        if (!move.allowed)
+          switch (
+            move.refusal.code === "invalid_transition"
+              ? "months_closed"
+              : move.refusal.guard
+          ) {
+            case "no_draft_waits":
+              return refused(
+                "year_drafts_waiting",
+                `${before.waitingDrafts} drafts of the year wait for a person`,
+              );
+            case "checks_done":
+              return refused(
+                "year_checks_open",
+                `The check ${openCheck?.code ?? ""} is not done`,
+              );
+            case "statements_proved":
+              return refused(
+                "close_proof_mismatch",
+                `The books have a profit of ${statements.netIncome} and assets of ${statements.totalAssets}`,
+              );
+            default:
+              return refused(
+                "year_months_open",
+                earlier === undefined
+                  ? `Close ${before.openMonths[0] ?? year} first`
+                  : `Close the year ${earlier.year} first`,
+              );
+          }
+        insertYearClose(this.#sql, {
+          year,
+          state: move.to,
+          proof: input.proof,
+          actor: input.actor,
+          at: this.#clock.now(),
+        });
+        changed = true;
+        return done(readYear(this.#sql, business, thisMonth));
+      },
+      () => changed,
+    );
+  }
+
+  /**
+   * Names an account with statements (statements.ts), or changes its
+   * column map; the same request again writes nothing.
+   */
+  setStatementAccount(
+    input: SetLedgerStatementAccount,
+  ): LedgerOutcome<LedgerStatementAccount> {
+    let changed = false;
+    return this.#change(
+      () => {
+        if (this.#books() === undefined) return notSetUp();
+        const set = setStatementAccount(this.#sql, input, this.#clock.now());
+        if (!set.ok) return set;
+        changed = set.value.changed;
+        return done(set.value.account);
+      },
+      () => changed,
+    );
+  }
+
+  listStatementAccounts(): LedgerOutcome<LedgerStatementAccountList> {
+    if (this.#books() === undefined) return notSetUp();
+    return done({ statementAccounts: listStatementAccounts(this.#sql) });
+  }
+
+  /**
+   * Keeps the lines of one statement file, each line one time, in one
+   * transaction: a refused line adds none. A file that adds nothing writes
+   * nothing.
+   */
+  addStatementLines(
+    input: AddLedgerStatementLines,
+  ): LedgerOutcome<LedgerStatementAddResult> {
+    let wrote = false;
+    return this.#change(
+      () => {
+        if (this.#books() === undefined) return notSetUp();
+        const added = addStatementLines(this.#sql, input, this.#clock);
+        if (!added.ok) return added;
+        wrote = added.value.wrote;
+        return done(added.value.result);
+      },
+      () => wrote,
+    );
+  }
+
+  statementLines(
+    query: LedgerStatementLineQuery,
+  ): LedgerOutcome<LedgerStatementList> {
+    if (this.#books() === undefined) return notSetUp();
+    return statementLines(this.#sql, query);
+  }
+
+  /** Links statement lines to entries (statements.ts), in one transaction. */
+  linkStatementMatch(
+    input: LinkLedgerStatementMatch,
+    digest: string,
+  ): LedgerOutcome<LedgerStatementMatchResult> {
+    let wrote = false;
+    return this.#change(
+      () => {
+        if (this.#books() === undefined) return notSetUp();
+        const linked = linkStatementMatches(
+          this.#sql,
+          input,
+          digest,
+          this.#clock,
+        );
+        if (!linked.ok) return linked;
+        wrote = linked.value.wrote;
+        return done({ matches: [...linked.value.matches] });
+      },
+      () => wrote,
+    );
   }
 
   readEntry(entryId: string): LedgerEntry | undefined {
@@ -921,29 +1871,14 @@ export class LedgerBooksStore {
         return refused("period_before_books", `${month} is before the books`);
       // A repeat of the close answers the months.
       if (this.#periodState(month) === "closed") return this.listPeriods();
-      const earlier = monthsBetween(books.firstMonth, month).slice(0, -1);
-      const open = earlier.find((each) => this.#periodState(each) !== "closed");
-      const move = machineTransition(
-        LEDGER_PERIOD_MACHINE,
-        this.#periodState(month),
-        "close",
-        {
-          month_ended: () => month < this.#today(books).slice(0, 7),
-          earlier_months_closed: () => open === undefined,
-        },
-      );
-      if (!move.allowed)
-        return move.refusal.code === "invalid_transition"
-          ? refused("period_not_open", `${month} is not open`)
-          : move.refusal.guard === "month_ended"
-            ? refused("period_not_ended", `${month} has not ended`)
-            : refused("period_not_open", `Close ${open} first`);
+      const move = this.#closeMove(books, month, "close");
+      if (!move.ok) return move;
       const emptied = this.#emptyTemporaryAccounts(books, month, actor, digest);
       if (!emptied.ok) return emptied;
       this.#sql.exec(
         "INSERT INTO ledger_period (month, state, closed_at, closed_by_kind, closed_by_id) VALUES (?, ?, ?, ?, ?) ON CONFLICT (month) DO UPDATE SET state = excluded.state, closed_at = excluded.closed_at, closed_by_kind = excluded.closed_by_kind, closed_by_id = excluded.closed_by_id",
         month,
-        move.to,
+        move.value,
         this.#clock.now(),
         actor.kind,
         actor.id,
@@ -953,17 +1888,328 @@ export class LedgerBooksStore {
   }
 
   /**
+   * One month with its close, and the balance of each account and
+   * sub-account at its end that is not zero.
+   */
+  readPeriod(month: string): LedgerOutcome<LedgerPeriodRead> {
+    const books = this.#books();
+    if (books === undefined) return notSetUp();
+    if (month < books.firstMonth)
+      return refused("period_before_books", `${month} is before the books`);
+    const balances = sqlRows(
+      this.#sql,
+      "SELECT account_code, sub_account_code, SUM(CASE WHEN side = 'debit' THEN amount ELSE -amount END) AS balance FROM ledger_line WHERE period <= ? GROUP BY account_code, sub_account_code HAVING balance != 0 ORDER BY account_code, sub_account_code",
+      month,
+    ).map((row) => ({
+      accountCode: sqlText(row, "account_code"),
+      subAccountCode: sqlOptionalText(row, "sub_account_code"),
+      balance: sqlNumber(row, "balance"),
+    }));
+    return done({ ...this.#periodDetail(month), balances });
+  }
+
+  /**
+   * Starts the close of a month that has ended, after the months before it
+   * (`begin_close`): the month is `closing`, and it takes only the entries
+   * of `sourceKinds` and of the engine's own close. The month holds the
+   * attempt's `closeId` (close-owner.ts): a repeat of the attempt, and a
+   * begin on a closed month, answer the month and write nothing; another
+   * attempt is refused while this one runs.
+   */
+  beginClose(
+    month: string,
+    input: BeginLedgerClose,
+  ): LedgerOutcome<LedgerPeriodDetail> {
+    return this.#closeChange(month, (books, state, wrote) => {
+      const now = this.#clock.now();
+      const move =
+        state === "closing"
+          ? beginOnClosing(this.#sql, month, input.closeId, now)
+          : this.#closeMove(books, month, "begin_close");
+      if (!move.ok) return move;
+      if (move.value === "repeat") return done(this.#periodDetail(month));
+      this.#sql.exec(
+        "INSERT INTO ledger_period (month, state, closed_at, closed_by_kind, closed_by_id, close_source_kinds, proof, close_id, close_began_at) VALUES (?, 'closing', NULL, ?, ?, ?, NULL, ?, ?) ON CONFLICT (month) DO UPDATE SET state = excluded.state, closed_at = NULL, closed_by_kind = excluded.closed_by_kind, closed_by_id = excluded.closed_by_id, close_source_kinds = excluded.close_source_kinds, proof = NULL, close_id = excluded.close_id, close_began_at = excluded.close_began_at",
+        month,
+        input.actor.kind,
+        input.actor.id,
+        JSON.stringify([...new Set(input.sourceKinds)].sort()),
+        input.closeId,
+        now,
+      );
+      wrote();
+      return done(this.#periodDetail(month));
+    });
+  }
+
+  /**
+   * Empties the temporary accounts of a closing month before its finish
+   * (`empty_temporary_accounts`), so that the entries of the close after it
+   * see the gain or the loss: the year-end taxes of an app. The finish
+   * empties what comes after. A repeat finds no balance and writes nothing.
+   */
+  emptyTemporaryAccounts(
+    month: string,
+    input: StopLedgerClose,
+    digest: string,
+  ): LedgerOutcome<LedgerPeriodDetail> {
+    let posted = false;
+    return this.#change(
+      () => {
+        const books = this.#books();
+        if (books === undefined) return notSetUp();
+        if (this.#periodState(month) !== "closing")
+          return refused("period_not_closing", `${month} is not closing`);
+        // Only the attempt that holds the closing month empties it.
+        const held = closeEndRefusal(this.#sql, month, input.closeId, "stop");
+        if (held !== undefined) return held;
+        const emptied = this.#emptyTemporaryAccounts(
+          books,
+          month,
+          input.actor,
+          digest,
+        );
+        if (!emptied.ok) return emptied;
+        posted = emptied.value > 0;
+        return done(this.#periodDetail(month));
+      },
+      () => posted,
+    );
+  }
+
+  /**
+   * Finishes the close of a closing month (`finish_close`) when its proof
+   * holds (`balance_proved`): each balance of the proof equals the books at
+   * the end of the month, and the books balance. In the same transaction the
+   * temporary accounts empty, and the month keeps the proof. Only the
+   * attempt that holds the month finishes it, and not while a draft of the
+   * month waits. A repeat on a closed month answers it and writes nothing.
+   */
+  finishClose(
+    month: string,
+    input: FinishLedgerClose,
+    digest: string,
+  ): LedgerOutcome<LedgerPeriodDetail> {
+    return this.#closeChange(month, (books, state, wrote) => {
+      const held =
+        state === "closing"
+          ? closeEndRefusal(this.#sql, month, input.closeId, "finish")
+          : undefined;
+      if (held !== undefined) return held;
+      const mismatch = this.#proofMismatch(month, input.proof);
+      const move = machineTransition(
+        LEDGER_PERIOD_MACHINE,
+        state,
+        "finish_close",
+        { balance_proved: () => mismatch === undefined },
+      );
+      if (!move.allowed)
+        return move.refusal.code === "invalid_transition"
+          ? refused("period_not_closing", `${month} is not closing`)
+          : refused("close_proof_mismatch", mismatch ?? "");
+      const emptied = this.#emptyTemporaryAccounts(
+        books,
+        month,
+        input.actor,
+        digest,
+      );
+      if (!emptied.ok) return emptied;
+      this.#sql.exec(
+        "UPDATE ledger_period SET state = ?, closed_at = ?, closed_by_kind = ?, closed_by_id = ?, close_source_kinds = NULL, proof = ?, close_id = NULL, close_began_at = NULL WHERE month = ?",
+        move.to,
+        this.#clock.now(),
+        input.actor.kind,
+        input.actor.id,
+        JSON.stringify(input.proof),
+        month,
+      );
+      wrote();
+      return done(this.#periodDetail(month));
+    });
+  }
+
+  /**
+   * One change of a month close (`begin_close`, `finish_close`): the books
+   * are set up and have the month, and a closed month answers itself and
+   * writes nothing. `run` gets an open or closing month and calls `wrote`
+   * when it writes.
+   */
+  #closeChange(
+    month: string,
+    run: (
+      books: LedgerBooks,
+      state: "open" | "closing",
+      wrote: () => void,
+    ) => LedgerOutcome<LedgerPeriodDetail>,
+  ): LedgerOutcome<LedgerPeriodDetail> {
+    let changed = false;
+    return this.#change(
+      () => {
+        const books = this.#books();
+        if (books === undefined) return notSetUp();
+        if (month < books.firstMonth)
+          return refused("period_before_books", `${month} is before the books`);
+        const state = this.#periodState(month);
+        if (state === "closed") return done(this.#periodDetail(month));
+        return run(books, state, () => {
+          changed = true;
+        });
+      },
+      () => changed,
+    );
+  }
+
+  /**
+   * Stops the close of a closing month (`stop_close`): it opens again and
+   * takes each entry. The entries of the close that posted stay, and the
+   * next close finds them by their sources. Only the attempt that holds the
+   * month stops it. A repeat on an open month answers it and writes
+   * nothing; a closed month never opens again.
+   */
+  stopClose(
+    month: string,
+    input: StopLedgerClose,
+  ): LedgerOutcome<LedgerPeriodDetail> {
+    let stopped = false;
+    return this.#change(
+      () => {
+        const books = this.#books();
+        if (books === undefined) return notSetUp();
+        if (month < books.firstMonth)
+          return refused("period_before_books", `${month} is before the books`);
+        const state = this.#periodState(month);
+        if (state === "open") return done(this.#periodDetail(month));
+        const held =
+          state === "closing"
+            ? closeEndRefusal(this.#sql, month, input.closeId, "stop")
+            : undefined;
+        if (held !== undefined) return held;
+        const move = machineTransition(
+          LEDGER_PERIOD_MACHINE,
+          state,
+          "stop_close",
+        );
+        if (!move.allowed)
+          return refused("period_closed", `${month} is closed`);
+        this.#sql.exec(
+          "UPDATE ledger_period SET state = ?, closed_at = NULL, closed_by_kind = NULL, closed_by_id = NULL, close_source_kinds = NULL, proof = NULL, close_id = NULL, close_began_at = NULL WHERE month = ?",
+          move.to,
+          month,
+        );
+        stopped = true;
+        return done(this.#periodDetail(month));
+      },
+      () => stopped,
+    );
+  }
+
+  /**
+   * The state that `close` or `begin_close` moves an open month to: the
+   * month has ended, and each month before it is closed. Else the refusal.
+   */
+  #closeMove(
+    books: LedgerBooks,
+    month: string,
+    event: "close" | "begin_close",
+  ): LedgerOutcome<"closed" | "closing"> {
+    const open = monthsBetween(books.firstMonth, month)
+      .slice(0, -1)
+      .find((each) => this.#periodState(each) !== "closed");
+    const move = machineTransition(
+      LEDGER_PERIOD_MACHINE,
+      this.#periodState(month),
+      event,
+      {
+        month_ended: () => month < this.#today(books).slice(0, 7),
+        earlier_months_closed: () => open === undefined,
+      },
+    );
+    if (move.allowed) return done(move.to);
+    return move.refusal.code === "invalid_transition"
+      ? refused("period_not_open", `${month} is not open`)
+      : move.refusal.guard === "month_ended"
+        ? refused("period_not_ended", `${month} has not ended`)
+        : refused("period_not_open", `Close ${open} first`);
+  }
+
+  /**
+   * The first balance of a proof that differs from the books at the end of
+   * `month`, or a books that do not balance, in words; else undefined.
+   */
+  #proofMismatch(month: string, proof: LedgerCloseProof): string | undefined {
+    // The balance at the end of the month, or at the end of a day of it.
+    const balance = (
+      accountCode: string | null,
+      sub: string | null,
+      date?: string,
+    ) =>
+      sqlNumber(
+        sqlRows(
+          this.#sql,
+          `SELECT COALESCE(SUM(CASE WHEN l.side = 'debit' THEN l.amount ELSE -l.amount END), 0) AS balance FROM ledger_line l${date === undefined ? " WHERE l.period <= ?" : " JOIN ledger_entry e ON e.entry_id = l.entry_id WHERE e.book_date <= ?"}${accountCode === null ? "" : " AND l.account_code = ?"}${sub === null ? "" : " AND l.sub_account_code = ?"}`,
+          date ?? month,
+          ...(accountCode === null ? [] : [accountCode]),
+          ...(sub === null ? [] : [sub]),
+        )[0]!,
+        "balance",
+      );
+    for (const figure of proof.balances) {
+      if (figure.date !== undefined && figure.date.slice(0, 7) !== month)
+        return `The figure of ${figure.accountCode} is dated ${figure.date}, outside ${month}`;
+      const books = balance(
+        figure.accountCode,
+        figure.subAccountCode,
+        figure.date,
+      );
+      if (books !== figure.balance)
+        return `${figure.accountCode}${figure.subAccountCode === null ? "" : `/${figure.subAccountCode}`} is ${books} in the books and ${figure.balance} in the proof (${figure.basis}${figure.date === undefined ? "" : ` on ${figure.date}`})`;
+    }
+    const total = balance(null, null);
+    return total === 0
+      ? undefined
+      : `The debits and the credits to ${month} differ by ${total}`;
+  }
+
+  /** Whether a closing month takes an entry of this source kind. */
+  #closeTakes(month: string, sourceKind: string): boolean {
+    return (
+      sourceKind === PERIOD_CLOSE_SOURCE ||
+      this.#periodDetail(month).closeSourceKinds.includes(sourceKind)
+    );
+  }
+
+  #periodDetail(month: string): LedgerPeriodDetail {
+    const row = sqlRows(
+      this.#sql,
+      "SELECT * FROM ledger_period WHERE month = ?",
+      month,
+    )[0];
+    return row === undefined
+      ? {
+          month,
+          state: "open",
+          closedAt: null,
+          closedBy: null,
+          closeSourceKinds: [],
+          proof: null,
+        }
+      : periodDetail(row);
+  }
+
+  /**
    * Empties each temporary account of the pack at the close of `month`, in
    * the close's transaction: an entry on the last day of the month moves its
    * balance to the gain or the loss account (現金過不足 to 雑収入 or 雑損失).
    * An account that the chart lacks, or one with no balance, posts nothing.
+   * The answer is the count of the entries that it posted.
    */
   #emptyTemporaryAccounts(
     books: LedgerBooks,
     month: string,
     actor: LedgerActor,
     digest: string,
-  ): LedgerOutcome<null> {
+  ): LedgerOutcome<number> {
+    let count = 0;
     const codes = new Set(this.#accounts().map((account) => account.code));
     for (const temporary of ledgerPack(books.pack).temporaryAccounts) {
       if (
@@ -993,11 +2239,21 @@ export class LedgerBooksStore {
         debitBalance > 0
           ? [line(temporary.lossCode, "debit"), line(temporary.code, "credit")]
           : [line(temporary.code, "debit"), line(temporary.gainCode, "credit")];
-      const sourceId = `${month}.${temporary.code}`;
+      // A month emptied before (`empty_temporary_accounts`) posts under the
+      // next turn of the source: a source keeps one first entry.
+      const turns = sourceTurns(
+        this.#sql,
+        PERIOD_CLOSE_SOURCE,
+        `${month}.${temporary.code}`,
+      ).length;
+      const sourceId =
+        turns === 0
+          ? `${month}.${temporary.code}`
+          : `${month}.${temporary.code}.${turns + 1}`;
       const posted = this.#post(
         {
-          bookDate: lastDayOf(month),
-          source: { kind: "period_close", id: sourceId },
+          bookDate: ledgerLastDay(month),
+          source: { kind: PERIOD_CLOSE_SOURCE, id: sourceId },
           memo: temporary.memo,
           actor,
           lines,
@@ -1006,8 +2262,9 @@ export class LedgerBooksStore {
         { digest },
       );
       if (!posted.ok) return posted;
+      count += 1;
     }
-    return done(null);
+    return done(count);
   }
 
   books(): LedgerBooks | undefined {
@@ -1142,12 +2399,18 @@ export class LedgerBooksStore {
     if (repeated !== undefined) return repeated;
     const books = this.#books()!;
     const period = input.bookDate.slice(0, 7);
-    if (!validDate(input.bookDate))
+    if (!ledgerIsDate(input.bookDate))
       return refused("request_invalid", `${input.bookDate} is not a date`);
     if (period < books.firstMonth)
       return refused("period_before_books", `${period} is before the books`);
-    if (this.#periodState(period) !== "open")
+    const state = this.#periodState(period);
+    if (state === "closed")
       return refused("period_closed", `${period} is closed`);
+    if (state === "closing" && !this.#closeTakes(period, input.source.kind))
+      return refused(
+        "period_closing",
+        `${period} is closing: it takes only the entries of its close`,
+      );
     const lines = this.#lines(ledgerPack(books.pack), input.lines);
     if (!lines.ok) return lines;
     const replaces = input.replacesEntryId;
@@ -1449,6 +2712,7 @@ export class LedgerBooksStore {
       form: sqlText(row, "form") === "company" ? "company" : "sole_proprietor",
       businessYearStartMonth: sqlNumber(row, "business_year_start_month"),
       firstMonth: sqlText(row, "first_month"),
+      ...optionalMonth(sqlOptionalText(row, "business_start_month")),
       currency: sqlText(row, "currency") as LedgerBooks["currency"],
       taxMethod: sqlText(row, "tax_method") as LedgerBooks["taxMethod"],
       pack: sqlText(row, "pack") as LedgerPack,
@@ -1521,143 +2785,6 @@ export class LedgerBooksStore {
   }
 }
 
-/** The registration number of a post input, when there is one. */
-function registration(
-  value: string | null | undefined,
-): Readonly<{ registrationNumber?: string }> {
-  return value == null ? {} : { registrationNumber: value };
-}
-
-/** The stored facts of an entry row with its lines: the read and the export share them. */
-export function entryFacts(sql: SqlStorage, row: SqlRow) {
-  const entryId = sqlText(row, "entry_id");
-  return {
-    entryId,
-    bookDate: sqlText(row, "book_date"),
-    period: sqlText(row, "period"),
-    source: {
-      kind: sqlText(row, "source_kind"),
-      id: sqlText(row, "source_id"),
-    },
-    memo: sqlText(row, "memo"),
-    counterparty: sqlText(row, "counterparty"),
-    registrationNumber: sqlOptionalText(row, "registration_number"),
-    actor: sqlActor(row, "actor")!,
-    confirmer: sqlActor(row, "confirmer"),
-    reversesEntryId: sqlOptionalText(row, "reverses_entry_id"),
-    replacesEntryId: sqlOptionalText(row, "replaces_entry_id"),
-    postedAt: sqlText(row, "posted_at"),
-    lines: entryLines(sql, entryId),
-  };
-}
-
-/** The lines of one entry, in their order. */
-function entryLines(sql: SqlStorage, entryId: string): LedgerLine[] {
-  return sqlRows(
-    sql,
-    "SELECT * FROM ledger_line WHERE entry_id = ? ORDER BY line_no",
-    entryId,
-  ).map((line) => ({
-    lineNo: sqlNumber(line, "line_no"),
-    accountCode: sqlText(line, "account_code"),
-    subAccountCode: sqlOptionalText(line, "sub_account_code"),
-    side: sqlText(line, "side") === "credit" ? "credit" : "debit",
-    amount: sqlNumber(line, "amount"),
-    taxCategory: sqlText(line, "tax_category"),
-    taxAmount: sqlNumber(line, "tax_amount"),
-    invoiceState: sqlOptionalText(line, "invoice_state"),
-    memo: sqlText(line, "memo"),
-  }));
-}
-
-/** The entries of one page of the entry list. */
-const ENTRY_PAGE_SIZE = 500;
-
-/** The book date and the sequence of the last entry of a page. */
-function parseEntryCursor(
-  cursor: string | undefined,
-): Readonly<{ bookDate: string; seq: number }> | undefined {
-  const match =
-    cursor === undefined
-      ? null
-      : /^([0-9]{4}-[0-9]{2}-[0-9]{2})\.([0-9]{1,15})$/u.exec(cursor);
-  return match === null
-    ? undefined
-    : { bookDate: match[1]!, seq: Number(match[2]) };
-}
-
-const ENTRY_SELECT = `SELECT e.*, (SELECT r.entry_id FROM ledger_entry r WHERE r.reverses_entry_id = e.entry_id) AS reversed_by_entry_id, (SELECT n.entry_id FROM ledger_entry n WHERE n.replaces_entry_id = e.entry_id) AS replaced_by_entry_id FROM ledger_entry e`;
-
-function reversedLine(line: LedgerLine): LedgerLineInput {
-  return {
-    accountCode: line.accountCode,
-    ...(line.subAccountCode === null
-      ? {}
-      : { subAccountCode: line.subAccountCode }),
-    side: line.side === "debit" ? "credit" : "debit",
-    amount: line.amount,
-    taxCategory: line.taxCategory,
-    taxAmount: line.taxAmount,
-    ...(line.invoiceState === null ? {} : { invoiceState: line.invoiceState }),
-    memo: line.memo,
-  };
-}
-
 function notSetUp(): LedgerOutcome<never> {
   return refused("books_not_set_up", "Set up the books first");
-}
-
-function normalSideOf(kind: AddLedgerAccount["kind"]): "debit" | "credit" {
-  return kind === "asset" || kind === "expense" ? "debit" : "credit";
-}
-
-export function periodState(value: string): "open" | "closing" | "closed" {
-  return value === "closed"
-    ? "closed"
-    : value === "closing"
-      ? "closing"
-      : "open";
-}
-
-function validDate(value: string): boolean {
-  const instant = Date.parse(`${value}T00:00:00Z`);
-  return (
-    Number.isFinite(instant) &&
-    new Date(instant).toISOString().slice(0, 10) === value
-  );
-}
-
-/** Each month from `first` to `last`, both included. */
-function monthsBetween(first: string, last: string): string[] {
-  const months: string[] = [];
-  for (
-    let month = first, guard = 0;
-    month <= last && guard < 1200;
-    month = ledgerNextMonth(month), guard += 1
-  )
-    months.push(month);
-  return months;
-}
-
-/** The last day of a month (YYYY-MM), as YYYY-MM-DD. */
-function lastDayOf(month: string): string {
-  const [year, number] = month.split("-").map(Number) as [number, number];
-  const day = new Date(Date.UTC(year, number, 0)).getUTCDate();
-  return `${month}-${String(day).padStart(2, "0")}`;
-}
-
-/**
- * Counts one change of live books in their revision, inside the change's
- * transaction. An export reads it to learn that the books changed.
- */
-export function countChange(sql: SqlStorage): void {
-  sql.exec("UPDATE ledger_life SET revision = revision + 1");
-}
-
-/** The count of the changes of the books. */
-export function booksRevision(sql: SqlStorage): number {
-  return sqlNumber(
-    sqlRows(sql, "SELECT revision FROM ledger_life")[0]!,
-    "revision",
-  );
 }

@@ -151,7 +151,8 @@ import each of its files. A module with no line for one of these has none.
 
 ## foundation/conversation
 
-- Folders: 13
+- Folders: 14
+  - `foundation/conversation/`
   - `foundation/conversation/actors/`
   - `foundation/conversation/actors/case/`
   - `foundation/conversation/actors/connector/`
@@ -166,7 +167,7 @@ import each of its files. A module with no line for one of these has none.
   - `foundation/conversation/projects/`
   - `foundation/conversation/slack/`
 - Packages: `foundation/conversation`
-- Tables (16): `case_project`, `organisation_default_project`, `portal_chat_conversation_access_operation`, `portal_chat_deletion`, `portal_chat_directory`, `portal_chat_directory_operation`, `portal_chat_directory_project`, `portal_chat_fork`, `portal_conversation`, `portal_conversation_user`, `project`, `project_access_operation`, `project_member`, `project_operation`, `session_turn_access`, `side_case_proposal`
+- Tables (17): `case_project`, `organisation_default_project`, `portal_chat_cold_history`, `portal_chat_conversation_access_operation`, `portal_chat_deletion`, `portal_chat_directory`, `portal_chat_directory_operation`, `portal_chat_directory_project`, `portal_chat_fork`, `portal_conversation`, `portal_conversation_user`, `project`, `project_access_operation`, `project_member`, `project_operation`, `session_turn_access`, `side_case_proposal`
 
 ## foundation/tool-handlers
 
@@ -196,7 +197,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/books/server/data/`
   - `areas/books/ui/features/books/`
 - Packages: `areas/books`, `packages/ledger-client`, `packages/ledger-contracts`, `services/ledger`
-- Tables (1): `books_binding`
+- Tables (5): `books_binding`, `books_card_holder`, `books_payout_bank`, `books_receipt_ask`, `books_year_facts`
 
 ## areas/books/contract
 
@@ -394,7 +395,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/kitchen
 
-- Folders: 39
+- Folders: 40
   - `apps/portal/src/espresso/`
   - `areas/kitchen/server/`
   - `areas/kitchen/server/actors/`
@@ -407,6 +408,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/kitchen/server/control/routes/`
   - `areas/kitchen/server/costs-google-sheets/`
   - `areas/kitchen/server/data/`
+  - `areas/kitchen/server/market-indicators/`
   - `areas/kitchen/server/purchasing/`
   - `areas/kitchen/server/scenarios/`
   - `areas/kitchen/server/simulation/`

@@ -166,6 +166,18 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.booksSettingsChange)
         ? ` When the work changes a setting of the books, ask for ${CAPABILITY_KEYS.booksSettingsChange}.`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.booksPayoutsPost)
+        ? ` When the work posts the payouts of a month to the books, ask for ${CAPABILITY_KEYS.booksPayoutsPost}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.booksBillsPay)
+        ? ` When the work pays bills of a supplier, ask for ${CAPABILITY_KEYS.booksBillsPay}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.booksMonthClose)
+        ? ` When the work closes a month of the books, ask for ${CAPABILITY_KEYS.booksMonthClose}.`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.booksYearClose)
+        ? ` When the work closes a business year of the books, ask for ${CAPABILITY_KEYS.booksYearClose}.`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.rosterRead)
         ? ` When the work reads who works in a week, or when nobody works, ask for ${CAPABILITY_KEYS.rosterRead}.`
         : "") +

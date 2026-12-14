@@ -297,6 +297,10 @@ function capabilityFromResourceScope(
     case CAPABILITY_KEYS.booksEntryReverse:
     case CAPABILITY_KEYS.booksEntryPropose:
     case CAPABILITY_KEYS.booksSettingsChange:
+    case CAPABILITY_KEYS.booksPayoutsPost:
+    case CAPABILITY_KEYS.booksBillsPay:
+    case CAPABILITY_KEYS.booksMonthClose:
+    case CAPABILITY_KEYS.booksYearClose:
     case CAPABILITY_KEYS.rosterRead:
     case CAPABILITY_KEYS.rosterSave:
     case CAPABILITY_KEYS.shopDayRead:

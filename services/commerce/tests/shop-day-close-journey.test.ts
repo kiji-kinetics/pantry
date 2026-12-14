@@ -119,10 +119,17 @@ async function shopDayCloseJourney(): Promise<void> {
         {
           channel: "counter",
           ratePercent: 10,
+          export: false,
           amount: yen(1_400),
           tax: yen(127),
         },
-        { channel: "online", ratePercent: 10, amount: yen(770), tax: yen(70) },
+        {
+          channel: "online",
+          ratePercent: 10,
+          export: false,
+          amount: yen(770),
+          tax: yen(70),
+        },
       ],
       charges: [],
       tenders: [
@@ -147,6 +154,8 @@ async function shopDayCloseJourney(): Promise<void> {
         },
       ],
       exceptions: [],
+      disputes: [],
+      unplacedCaptures: [],
       cash: { openingFloat: yen(0), sales: yen(1_400), refunds: yen(500) },
     };
     const open = await required(admin.readShopDay(merchantId));
@@ -250,6 +259,7 @@ async function shopDayCloseJourney(): Promise<void> {
           {
             channel: "counter",
             ratePercent: 10,
+            export: false,
             amount: yen(900),
             tax: yen(82),
           },

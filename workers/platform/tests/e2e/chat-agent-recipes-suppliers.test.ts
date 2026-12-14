@@ -122,6 +122,8 @@ function supplier(
     minimumOrderUnit: "bag",
     purchasingNotes: null,
     inventoryItemIds: [itemId],
+    // As on the supplier's invoice: lower case and hyphens.
+    invoiceRegistrationNumber: "t1111-2222-33334",
   };
 }
 
@@ -150,6 +152,22 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
     ADDRECIPE: { tool: "recipe_save", args: save(() => journey.added) },
     NOPURCHASING: create(),
     READSUPPLIERS: { tool: "supplier_read", args: () => ({}) },
+    SETTNUMBER: {
+      tool: "supplier_invoice_registration_set",
+      args: () => ({
+        supplierId: "kyoto-mill",
+        // Full-width, as a Japanese keyboard types it.
+        invoiceRegistrationNumber:
+          "\uff34\uff19\uff18\uff17\uff16\uff0d\uff15\uff14\uff13\uff12\uff0d\uff11\uff10\uff19\uff18\uff17",
+      }),
+    },
+    BADTNUMBER: {
+      tool: "supplier_invoice_registration_set",
+      args: () => ({
+        supplierId: "kyoto-mill",
+        invoiceRegistrationNumber: "1234567890123",
+      }),
+    },
     ADDSUPPLIER: create(),
     SUPPLIERAGAIN: create(),
     STACKEDNAME: {
@@ -436,11 +454,39 @@ it(
       purchasingNotes: null,
       inventoryItemIds: [item.id],
     });
+    // An admin gives the supplier its T-number on the page. A number without
+    // its T is refused; a number with spaces is stored in its plain form.
+    const tNumberPath =
+      "commerce/suppliers/acceptance-mill/invoice-registration-number";
+    expect(
+      await personPosts(
+        fixture,
+        tNumberPath,
+        { invoiceRegistrationNumber: "1234567890123" },
+        422,
+      ),
+    ).toMatchObject({
+      ok: false,
+      error: "invoice_registration_number_invalid",
+    });
+    expect(
+      await personPosts(fixture, tNumberPath, {
+        invoiceRegistrationNumber: "T 1234 5678 90123",
+      }),
+    ).toMatchObject({
+      ok: true,
+      supplier: {
+        supplierId: "acceptance-mill",
+        invoiceRegistrationNumber: "T1234567890123",
+      },
+      changed: true,
+    });
     await chatDirect(fixture, fixture.author, "READSUPPLIERS");
     const suppliers = lastOutput("READSUPPLIERS");
     expect(suppliers).toContain("acceptance-mill");
     expect(suppliers).toContain("Acceptance Mill");
     expect(suppliers).toContain("mill@example.test");
+    expect(suppliers).toContain("T1234567890123");
 
     // 8. The agent adds a supplier. The directory holds it, as the page reads
     //    it, with one receipt of the person's route.
@@ -452,6 +498,7 @@ it(
         (attribute) => attribute.attributeId === "email",
       )?.value,
     ).toMatchObject({ value: "orders@kyoto-mill.example.test" });
+    expect(tNumberOf(entry)).toBe("T1111222233334");
     evidence.supplierReceipts = await agentReceipts(
       fixture,
       `${paths.organisation}/commerce/suppliers`,
@@ -459,6 +506,27 @@ it(
     expect(evidence.supplierReceipts).toEqual([
       { operation: "commerce.supplier.create", n: 1 },
     ]);
+
+    // 8b. The agent changes the supplier's T-number, typed full-width. The
+    //     directory holds the plain form, with one receipt of the admin's
+    //     route. A number without its T is refused before any approval.
+    await chatApproved(fixture, "SETTNUMBER");
+    expect(lastOutput("SETTNUMBER")).toContain("T9876543210987");
+    expect(tNumberOf(await directoryEntry("supplier:kyoto-mill"))).toBe(
+      "T9876543210987",
+    );
+    evidence.tNumberReceipts = await agentReceipts(
+      fixture,
+      `${paths.organisation}/commerce/suppliers/kyoto-mill/invoice-registration-number`,
+    );
+    expect(evidence.tNumberReceipts).toEqual([
+      { operation: "commerce.supplier.invoice_registration.set", n: 1 },
+    ]);
+    await chatDirect(fixture, fixture.author, "BADTNUMBER");
+    expect(lastOutput("BADTNUMBER")).toContain("T and 13 digits");
+    expect(tNumberOf(await directoryEntry("supplier:kyoto-mill"))).toBe(
+      "T9876543210987",
+    );
 
     // 9. The same name again is refused, and the agent sees why.
     await chatApproved(fixture, "SUPPLIERAGAIN");
@@ -543,24 +611,37 @@ it(
       wrongUnitRefusal: lastOutput("WRONGUNIT"),
       duplicateSupplierRefusal: lastOutput("SUPPLIERAGAIN"),
       purchasingOffRefusal: lastOutput("NOPURCHASING"),
+      tNumberRefusal: lastOutput("BADTNUMBER"),
       modelRequests: journey.modelRequests,
     };
   },
 );
 
-/** A person's own click on a page, with the page's key. */
+/** A person's own click on a page, with the page's key, and its answer. */
 async function personPosts(
   fixture: MemoryFixture,
   path: string,
   body: unknown,
-): Promise<void> {
+  status = 200,
+): Promise<unknown> {
   const headers = commerceHeaders(fixture.author.session);
   headers.set("idempotency-key", crypto.randomUUID());
   const response = await exports.default.fetch(
     `https://localhost${fixture.paths.organisation}/${path}`,
     { method: "POST", headers, body: JSON.stringify(body) },
   );
-  expect(response.status, await response.clone().text()).toBe(200);
+  expect(response.status, await response.clone().text()).toBe(status);
+  return response.json();
+}
+
+/** The T-number of a directory entry, or null. */
+function tNumberOf(
+  entry: Awaited<ReturnType<typeof directoryEntry>>,
+): string | null {
+  const value = entry.attributeValues.find(
+    (attribute) => attribute.attributeId === "invoice_registration_number",
+  )?.value;
+  return value?.kind === "short_text" ? String(value.value) : null;
 }
 
 async function directoryEntry(entryId: string) {

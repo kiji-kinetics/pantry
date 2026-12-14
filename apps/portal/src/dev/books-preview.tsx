@@ -9,13 +9,15 @@ import { BooksRoute } from "@kiji-kinetics/surface-portal/ui/page-code";
  * The Books page inside the Portal frame, on the books of a real
  * Organisation: `?organisation=<id>` names an Organisation of the Worker
  * behind this origin, under the browser's own session. A journey with more
- * than one person on the page uses it (Plan 111).
+ * than one person on the page uses it (Plan 111). `&live=1` shows the
+ * controls that need the server, such as the saves of the Returns sheet.
  */
 const root = document.getElementById("root");
 if (root === null || !import.meta.env.DEV)
   throw new Error("Books preview is development-only.");
-const ORGANISATION =
-  new URLSearchParams(window.location.search).get("organisation") ?? "";
+const search = new URLSearchParams(window.location.search);
+const ORGANISATION = search.get("organisation") ?? "";
+const LIVE = search.get("live") === "1";
 
 function BooksPreview(): React.ReactNode {
   return (
@@ -32,11 +34,7 @@ function BooksPreview(): React.ReactNode {
             chatOpen={false}
           />
           <React.Suspense fallback={null}>
-            <BooksRoute
-              organisationId={ORGANISATION}
-              canRead
-              packDownload={false}
-            />
+            <BooksRoute organisationId={ORGANISATION} canRead live={LIVE} />
           </React.Suspense>
         </div>
       </main>

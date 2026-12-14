@@ -2,6 +2,7 @@ import {
   parseOrganisationId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
+import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { JsonObject } from "@kiji-kinetics/kernel/http";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type {
@@ -1171,6 +1172,33 @@ function nonEmptyString(value: string): boolean {
 
 function visibilityKey(visibility: ContextVisibility): string {
   return encodeContextVisibility(visibility);
+}
+
+/**
+ * Removes the projection of each entry of one Case, for each visibility.
+ * The erase of a Portal chat runs it (Plan 112), so that the text of a
+ * deleted chat leaves the search of later turns. The rows of one Case are
+ * one range of the primary key. `guard` is the placement condition of the
+ * caller.
+ */
+export function prepareCaseProjectionErasure(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  caseId: string,
+  guard: Readonly<{ sql: string; bindings: readonly (string | number)[] }>,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `DELETE FROM context_projection
+        WHERE organisation_id = ? AND source_kind = 'case_entry'
+          AND source_key > ? AND source_key < ? AND ${guard.sql}`,
+    )
+    .bind(
+      organisationId,
+      `${caseId}\u0000`,
+      `${caseId}\u0001`,
+      ...guard.bindings,
+    );
 }
 
 function sourceIdentityKey(source: CanonicalContextSourceRef): string {

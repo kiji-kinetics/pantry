@@ -13,10 +13,10 @@ import {
 import {
   buildSheetPresence,
   sheetCellAnchor,
-  sheetCellMarks,
   SheetCellMarks,
   SheetPeople,
   SheetPointers,
+  sheetSelectionMarks,
   type SheetCellMark,
   type SheetPresence,
   type SheetSelection,
@@ -121,8 +121,16 @@ export function useSheetRoom<
   }, [path, protocol, surface]);
 
   // The room hears of each change of the person's place; the client sends
-  // only a change.
+  // only a change. A focused cell that left the page sends no `focusout`:
+  // its key goes when the focus is no longer on the surface.
   React.useEffect(() => {
+    if (
+      cellKey !== null &&
+      !(surface.current?.contains(document.activeElement) ?? false)
+    ) {
+      setCellKey(null);
+      return;
+    }
     client.current?.select(latest.current.selection(cellKey));
   });
 
@@ -192,7 +200,7 @@ export function SheetRoomPeople<Selection extends SheetSelection>(
 
 /**
  * The pointers of the other people on `sheet` and the marks of the cells
- * that they selected, with the page's own `marks`, and the line of a
+ * that they selected there, with the page's own `marks`, and the line of a
  * follow. Its parent is the surface of the room.
  */
 export function SheetRoomLayer<Selection extends SheetSelection>(
@@ -208,15 +216,18 @@ export function SheetRoomLayer<Selection extends SheetSelection>(
     <>
       <SheetCellMarks
         marks={[
-          ...sheetCellMarks(presence.peersByCell),
+          ...sheetSelectionMarks(
+            room.state.participants,
+            presence.colorBySession,
+            sheet,
+          ),
           ...(props.marks ?? []),
         ]}
       />
       <SheetPointers
-        participants={room.state.participants.filter(
-          (participant) => participant.selection?.sheet === sheet,
-        )}
+        participants={room.state.participants}
         colorBySession={presence.colorBySession}
+        sheet={sheet}
       />
       <SheetFollowFrame
         follower={room.follower}

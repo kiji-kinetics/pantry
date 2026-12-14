@@ -202,6 +202,7 @@ async function previewFetch(
     nextArchivedCursor: null,
     nextOldCursor: null,
     chatHistory: { listDays: 30, oldDays: 30 },
+    conversationDeleteAt: null,
     configurationVersion: 1,
     unreadCount: 1,
     emailReviews: [],

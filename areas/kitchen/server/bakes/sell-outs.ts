@@ -16,7 +16,7 @@ import {
 } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
 import { readCafeSellOuts } from "@kiji-kinetics/area-cafe-contract/server/sell-outs";
-import { localClock } from "@kiji-kinetics/area-cafe-contract/server/shop-clock";
+import { localClock } from "@kiji-kinetics/contract-schema/time-zone";
 import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";

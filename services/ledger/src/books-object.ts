@@ -10,12 +10,23 @@ import {
   LEDGER_ERROR_STATUS,
   LEDGER_ROUTES,
   parseAddLedgerAccount,
+  parseAddLedgerFixedAsset,
+  parseAddLedgerFixedEntry,
+  parseCloseLedgerYear,
+  parsePostLedgerDepreciation,
+  parseRetireLedgerFixedAsset,
+  parseEndLedgerFixedEntry,
+  parsePostLedgerFixedEntries,
   parseAddLedgerSubAccount,
   parseCloseLedgerPeriod,
+  parseBeginLedgerClose,
+  parseFinishLedgerClose,
+  parseStopLedgerClose,
   parseConfirmLedgerDraft,
   parseCreateLedgerDraft,
   parseDismissLedgerDraft,
   parseLedgerRoute,
+  parseLinkLedgerClearing,
   parseLinkLedgerDocument,
   parsePostLedgerEntry,
   parseProvisionLedgerBooks,
@@ -24,6 +35,9 @@ import {
   parseCorrectLedgerEntry,
   parseReviseLedgerDraft,
   parseSetUpLedgerBooks,
+  parseSetLedgerStatementAccount,
+  parseAddLedgerStatementLines,
+  parseLinkLedgerStatementMatch,
   type LedgerActor,
   type LedgerDocumentKind,
   type LedgerDocumentQuery,
@@ -35,16 +49,13 @@ import type { ContractDecodeResult } from "@kiji-kinetics/contract-schema";
 import { sha256Hex } from "@kiji-kinetics/std";
 
 import { authorize, bearerToken } from "./access.ts";
-import {
-  LedgerBooksStore,
-  countChange,
-  refused,
-  type LedgerOutcome,
-} from "./books.ts";
+import { LedgerBooksStore, refused, type LedgerOutcome } from "./books.ts";
+import { countChange } from "./books-rows.ts";
 import { requestDigest } from "./digest.ts";
 import { listWaitingDrafts, readDraft } from "./drafts.ts";
 import {
   documentPrefix,
+  documentVersionRefusal,
   eraseDocumentFiles,
   insertDocument,
   readDocument,
@@ -71,6 +82,11 @@ export type LedgerEnv = Readonly<{
 const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/u;
 const DATE = /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/u;
 const AMOUNT = /^(0|[1-9][0-9]{0,14})$/u;
+const CODE = /^[a-z0-9][a-z0-9_.-]{0,63}$/u;
+/** The id of a statement line. */
+const LINE_ID = /^[A-Za-z0-9_-]{1,64}$/u;
+/** The line after which a page of open items starts: `<entry id>:<line no>`. */
+const OPEN_ITEM_CURSOR = /^[A-Za-z0-9_-]{1,64}:[1-9][0-9]{0,5}$/u;
 
 export class LedgerBooksDO extends DurableObject<LedgerEnv> {
   async fetch(request: Request): Promise<Response> {
@@ -297,6 +313,182 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
               headers: { "content-type": key.contentType },
             });
       }
+      case "link_clearing":
+        return answer(
+          await withBody(request, parseLinkLedgerClearing, (body, digest) =>
+            store.linkClearing(body, digest),
+          ),
+        );
+      case "list_open_items": {
+        const accountCode = url.searchParams.get("accountCode");
+        const subAccountCode = url.searchParams.get("subAccountCode");
+        const date = url.searchParams.get("date");
+        const after = url.searchParams.get("after");
+        if (
+          accountCode === null ||
+          !CODE.test(accountCode) ||
+          (subAccountCode !== null && !CODE.test(subAccountCode)) ||
+          (date !== null && !DATE.test(date)) ||
+          (after !== null && !OPEN_ITEM_CURSOR.test(after))
+        )
+          return refusal({
+            code: "request_invalid",
+            message:
+              "The open items take an account code, a sub-account, a date and the line after which a page starts",
+          });
+        return answer(
+          store.openItems({
+            accountCode,
+            ...(subAccountCode === null ? {} : { subAccountCode }),
+            ...(date === null ? {} : { date }),
+            ...(after === null ? {} : { after }),
+          }),
+        );
+      }
+      case "add_fixed_entry":
+        return answer(
+          await withBody(request, parseAddLedgerFixedEntry, (body, digest) =>
+            store.addFixedEntry(body, digest),
+          ),
+        );
+      case "list_fixed_entries": {
+        const listed = store.listFixedEntries();
+        return listed.ok
+          ? json(200, { fixedEntries: listed.value })
+          : refusal(listed.refusal);
+      }
+      case "end_fixed_entry":
+        return answer(
+          await withBody(request, parseEndLedgerFixedEntry, (body) =>
+            store.endFixedEntry(route.params.fixedEntryId!, body),
+          ),
+        );
+      case "post_fixed_entries": {
+        const month = route.params.month!;
+        if (!MONTH.test(month))
+          return refusal({ code: "request_invalid", message: "Not a month" });
+        // One digest for the entries of the month: each has its own source.
+        const postDigest = await sha256Hex(`ledger.fixed_entries\n${month}`);
+        return answer(
+          await withBody(request, parsePostLedgerFixedEntries, (body) =>
+            store.postFixedEntries(month, body.actor, postDigest),
+          ),
+        );
+      }
+      case "add_fixed_asset":
+        return answer(
+          await withBody(request, parseAddLedgerFixedAsset, (body, digest) =>
+            store.addFixedAsset(body, digest),
+          ),
+        );
+      case "list_fixed_assets": {
+        const listed = store.listFixedAssets();
+        return listed.ok
+          ? json(200, { fixedAssets: listed.value })
+          : refusal(listed.refusal);
+      }
+      case "retire_fixed_asset":
+        return answer(
+          await withBody(request, parseRetireLedgerFixedAsset, (body, digest) =>
+            store.retireFixedAsset(route.params.assetId!, body, digest),
+          ),
+        );
+      case "list_years":
+        return answer(store.listYears());
+      case "read_year":
+      case "read_depreciation":
+      case "read_statements": {
+        const year = route.params.year!;
+        if (!MONTH.test(year))
+          return refusal({ code: "request_invalid", message: "Not a year" });
+        if (route.kind === "read_year") return answer(store.readYear(year));
+        return route.kind === "read_depreciation"
+          ? answer(store.readDepreciation(year))
+          : answer(store.readStatements(year));
+      }
+      case "post_depreciation": {
+        const year = route.params.year!;
+        if (!MONTH.test(year))
+          return refusal({ code: "request_invalid", message: "Not a year" });
+        // One digest for the entries of the year: each has its own source.
+        const postDigest = await sha256Hex(`ledger.depreciation\n${year}`);
+        return answer(
+          await withBody(request, parsePostLedgerDepreciation, (body) =>
+            store.postDepreciation(year, body, postDigest),
+          ),
+        );
+      }
+      case "close_year": {
+        const year = route.params.year!;
+        if (!MONTH.test(year))
+          return refusal({ code: "request_invalid", message: "Not a year" });
+        return answer(
+          await withBody(request, parseCloseLedgerYear, (body) =>
+            store.closeYear(year, body),
+          ),
+        );
+      }
+      case "set_statement_account":
+        return answer(
+          await withBody(request, parseSetLedgerStatementAccount, (body) =>
+            store.setStatementAccount(body),
+          ),
+        );
+      case "list_statement_accounts":
+        return answer(store.listStatementAccounts());
+      case "add_statement_lines":
+        return answer(
+          await withBody(request, parseAddLedgerStatementLines, (body) =>
+            store.addStatementLines(body),
+          ),
+        );
+      case "list_statement_lines": {
+        const accountCode = url.searchParams.get("accountCode");
+        const subAccountCode = url.searchParams.get("subAccountCode");
+        const month = url.searchParams.get("month");
+        const unmatched = url.searchParams.get("unmatched") === "1";
+        const lineId = url.searchParams.get("lineId");
+        if (
+          (accountCode !== null && !CODE.test(accountCode)) ||
+          (subAccountCode !== null && !CODE.test(subAccountCode)) ||
+          (month !== null && !MONTH.test(month)) ||
+          (lineId !== null && !LINE_ID.test(lineId)) ||
+          unmatched === (month !== null) ||
+          (month !== null &&
+            (accountCode === null ||
+              subAccountCode === null ||
+              lineId !== null))
+        )
+          return refusal({
+            code: "request_invalid",
+            message:
+              "The statement lines take an account, a sub-account and a month, or unmatched=1 with an account or a line",
+          });
+        return answer(
+          store.statementLines(
+            month === null
+              ? {
+                  unmatched: true,
+                  ...(accountCode === null ? {} : { accountCode }),
+                  ...(subAccountCode === null ? {} : { subAccountCode }),
+                  ...(lineId === null ? {} : { lineId }),
+                }
+              : {
+                  accountCode: accountCode!,
+                  subAccountCode: subAccountCode!,
+                  month,
+                },
+          ),
+        );
+      }
+      case "link_statement_match":
+        return answer(
+          await withBody(
+            request,
+            parseLinkLedgerStatementMatch,
+            (body, digest) => store.linkStatementMatch(body, digest),
+          ),
+        );
       case "create_draft":
         return answer(
           await withBody(request, parseCreateLedgerDraft, (body, digest) =>
@@ -359,6 +551,56 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
           ),
         );
       }
+      case "read_period": {
+        const month = route.params.month!;
+        if (!MONTH.test(month))
+          return refusal({ code: "request_invalid", message: "Not a month" });
+        return answer(store.readPeriod(month));
+      }
+      case "begin_close": {
+        const month = route.params.month!;
+        if (!MONTH.test(month))
+          return refusal({ code: "request_invalid", message: "Not a month" });
+        return answer(
+          await withBody(request, parseBeginLedgerClose, (body) =>
+            store.beginClose(month, body),
+          ),
+        );
+      }
+      case "finish_close": {
+        const month = route.params.month!;
+        if (!MONTH.test(month))
+          return refusal({ code: "request_invalid", message: "Not a month" });
+        // The entries that the finish posts (現金過不足) are those of `close`.
+        const closeDigest = await sha256Hex(`ledger.period_close\n${month}`);
+        return answer(
+          await withBody(request, parseFinishLedgerClose, (body) =>
+            store.finishClose(month, body, closeDigest),
+          ),
+        );
+      }
+      case "empty_temporary_accounts": {
+        const month = route.params.month!;
+        if (!MONTH.test(month))
+          return refusal({ code: "request_invalid", message: "Not a month" });
+        // The same entries as the finish posts: the digest of `close`.
+        const closeDigest = await sha256Hex(`ledger.period_close\n${month}`);
+        return answer(
+          await withBody(request, parseStopLedgerClose, (body) =>
+            store.emptyTemporaryAccounts(month, body, closeDigest),
+          ),
+        );
+      }
+      case "stop_close": {
+        const month = route.params.month!;
+        if (!MONTH.test(month))
+          return refusal({ code: "request_invalid", message: "Not a month" });
+        return answer(
+          await withBody(request, parseStopLedgerClose, (body) =>
+            store.stopClose(month, body),
+          ),
+        );
+      }
       case "read_trial_balance": {
         const month = route.params.month!;
         const books = store.books();
@@ -373,9 +615,15 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
       }
       case "read_account_ledger": {
         const month = route.params.month!;
+        const subAccountCode = url.searchParams.get("subAccountCode");
         const books = store.books();
         if (!MONTH.test(month))
           return refusal({ code: "request_invalid", message: "Not a month" });
+        if (subAccountCode !== null && !CODE.test(subAccountCode))
+          return refusal({
+            code: "request_invalid",
+            message: "Not a sub-account code",
+          });
         if (books === undefined)
           return refusal({
             code: "books_not_set_up",
@@ -390,7 +638,10 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
             code: "account_unknown",
             message: "No such account",
           });
-        return json(200, accountLedger(sql, books, accounts, account, month));
+        return json(
+          200,
+          accountLedger(sql, books, accounts, account, month, subAccountCode),
+        );
       }
       case "provision_books":
       case "erase_books":
@@ -413,6 +664,7 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     const actorKind = url.searchParams.get("actorKind");
     const actorId = url.searchParams.get("actorId") ?? "";
     const fileName = url.searchParams.get("fileName") ?? "";
+    const replacesDocumentId = url.searchParams.get("replacesDocumentId");
     const contentType =
       request.headers.get("content-type") ?? "application/octet-stream";
     if (
@@ -422,7 +674,8 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         actorKind !== "app") ||
       actorId.length === 0 ||
       actorId.length > 128 ||
-      fileName.length > 200
+      fileName.length > 200 ||
+      (replacesDocumentId !== null && !CODE.test(replacesDocumentId))
     )
       return refusal({
         code: "request_invalid",
@@ -439,6 +692,13 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
     const rule = store.scannerRule();
     const existing = readDocument(sql, rule, { sha256 });
     if (existing !== undefined) return json(200, existing);
+    // A new version names the document that it replaces, one time.
+    const versionRefusal = () =>
+      replacesDocumentId === null
+        ? undefined
+        : documentVersionRefusal(sql, replacesDocumentId);
+    const before = versionRefusal();
+    if (before !== undefined) return refusal(before);
     const r2Key = `${documentPrefix(route.booksId)}${sha256}`;
     // The safe form of outside I/O with no intent state: put the file, then
     // insert the row with a second check. The books may have begun their
@@ -450,6 +710,8 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
       const closed = store.lifeRefusal();
       if (closed !== undefined) return closed;
       if (readDocument(sql, rule, { sha256 }) !== undefined) return undefined;
+      const version = versionRefusal();
+      if (version !== undefined) return version;
       countChange(sql);
       insertDocument(sql, {
         documentId,
@@ -462,6 +724,7 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         receivedAt: this.now(),
         actor,
         pixelCount: imagePixelCount(new Uint8Array(bytes)),
+        replacesDocumentId,
       });
       return undefined;
     });

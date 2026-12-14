@@ -12,7 +12,7 @@ import type {
   BakePlanPriceStepInput,
 } from "@kiji-kinetics/kitchen-control-api";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import { localDate } from "@kiji-kinetics/area-cafe-contract/server/shop-clock";
+import { localDate } from "@kiji-kinetics/contract-schema/time-zone";
 import { bakePlanOf } from "./bake-plan";
 import { readOvenProfiles } from "./oven-time";
 import { setWeekdayLevel } from "./levels";

@@ -5,7 +5,10 @@ import type {
 } from "@kiji-kinetics/contracts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-import type { ChatForkHistory } from "../../chat/fork-history";
+import type {
+  ChatForkHistory,
+  InheritedChatHistory,
+} from "../../chat/fork-history";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationAccess } from "@kiji-kinetics/tenancy/organisation-access/access";
@@ -45,20 +48,23 @@ export type SessionSideCaseSource = (
 
 /**
  * The conversation records that a Session turn reads: the inherited history
- * of a fork, the side Case, and the flow checks of the conversation that the
+ * of a fork or of a cold chat, the side Case, and the flow checks of the conversation that the
  * turn answers. The conversation module gives this value through the Worker.
  */
 export interface SessionConversation {
-  /** The inherited history of the fork that this Case continues. */
-  readForkHistory(
+  /**
+   * The history that this Case inherits: of the fork that it continues, or
+   * the earlier turns of its chat after the chat went cold (Plan 112).
+   */
+  readInheritedHistory(
     env: Env,
     scope: OrganisationExecutionScope,
     caseId: string,
-  ): Promise<ChatForkHistory>;
-  /** Refuses a fork history that the person may no longer read. */
-  authorizeForkHistoryAccess(
+  ): Promise<InheritedChatHistory>;
+  /** Refuses an inherited history that the person may no longer read. */
+  authorizeInheritedHistoryAccess(
     scope: OrganisationExecutionScope,
-    history: ChatForkHistory,
+    inherited: InheritedChatHistory,
     authority: Variant<RequestAuthority, "control">,
   ): Promise<unknown>;
   /** Joins the labels of the inherited history into the turn. */

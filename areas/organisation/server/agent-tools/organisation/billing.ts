@@ -12,8 +12,8 @@ import { defineOrganisationTool } from "./services";
 export const billingAccountRead = defineOrganisationTool({
   name: "billing_account_read",
   description:
-    "Read the billing state of this organisation, as Settings › Billing shows it: plan is the plan with its free Jev use of each month; open says if payment setup is available; paymentState is none (no payment set up), active, past_due (a payment failed, so paid use is stopped and free use continues) or canceled; freeUse is the free Jev use of this month in millionths of a US dollar, or null when the organisation's own TypeSafe key pays; paidUse says if paid use is on, the charge of this month and the monthly spending limit in US cents, and if the limit is reached. " +
-    "Only the owner or an admin can read it. You cannot change billing: the owner sets up payment, turns paid use on and changes the limit on Settings › Billing and Settings › Jev.",
+    "Read the billing state of this organisation, as Settings › Billing shows it: plan is the plan with its free Jev use of each month and its chatHistory: a Portal chat with no message for listDays leaves the chat list and is deleted oldDays later, unless a person keeps or pins it, or null when the plan keeps each chat; open says if payment setup is available; paymentState is none (no payment set up), active, past_due (a payment failed, so paid use is stopped and free use continues) or canceled; freeUse is the free Jev use of this month in millionths of a US dollar, or null when the organisation's own TypeSafe key pays; paidUse says if paid use is on, the charge of this month and the monthly spending limit in US cents, and if the limit is reached. " +
+    "Only the owner or an admin can read it. You cannot change billing: the owner sets up payment, turns paid use on and changes the limit on Settings › Billing and Settings › Jev. Kiji staff set the chat history of a plan.",
   input: jsonSchema({
     type: "object",
     properties: {},

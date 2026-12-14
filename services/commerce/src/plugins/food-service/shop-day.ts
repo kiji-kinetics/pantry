@@ -1,14 +1,19 @@
 // The summary of one shop day (Plan 110 phase 2): the sales of each channel
-// and tax rate, the charges, the tenders, the refunds, the cash and the
-// records that the day cannot post by itself. A sale belongs to the day of
-// its capture. An order counts when every captured payment of it falls in
-// the window; any other order is an exception and adds nothing. Every sum is
-// an integer in minor units. The read writes nothing.
+// and tax rate, the charges, the tenders, the refunds, the cash, the
+// disputes and the captures with no order of the window, and the records
+// that the day cannot post by itself. A sale belongs to the day of its
+// capture. An order counts when every captured payment of it falls in the
+// window; any other order is an exception and adds nothing. An order that
+// ships out of Japan is an export sale (輸出免税). Every sum is an integer in
+// minor units. The read writes nothing.
 import {
-  shopDayChannelOf,
+  orderChannelOf,
+  type CommerceOrderChannel,
+} from "@kiji-kinetics/commerce-contracts/records/order-channel";
+import {
   shopDayRatePercent,
-  type CommerceShopDayChannel,
   type CommerceShopDayChargeV1,
+  type CommerceShopDayDisputeV1,
   type CommerceShopDayExceptionCode,
   type CommerceShopDayExceptionV1,
   type CommerceShopDayRatePercent,
@@ -17,13 +22,18 @@ import {
   type CommerceShopDaySummaryV1,
   type CommerceShopDayTender,
   type CommerceShopDayTenderTotalV1,
+  type CommerceShopDayUnplacedCaptureV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-shop-day";
 import { lineTaxRateBasisPoints } from "@kiji-kinetics/commerce-contracts/percentage-tax";
-import type {
-  CommerceOrderV1,
-  CommercePaymentV1,
+import {
+  orderOriginCheckoutId,
+  type CommerceOrderV1,
+  type CommercePaymentV1,
 } from "@kiji-kinetics/commerce-client";
-import type { RefundAttempt } from "@kiji-kinetics/commerce-contracts";
+import type {
+  CheckoutPaymentAttempt,
+  RefundAttempt,
+} from "@kiji-kinetics/commerce-contracts";
 
 import type { CommerceDatabase } from "../../database.ts";
 import {
@@ -31,16 +41,22 @@ import {
   listRefundedPaymentsWithoutCaptureTime,
   readHistoryRecords,
 } from "../../commerce-persistence.ts";
-import { listCapturedPaymentAttemptsForCheckout } from "../../checkout-persistence.ts";
+import {
+  listCapturedPaymentAttemptsForCheckout,
+  readCheckout,
+  readCheckoutPaymentAttempt,
+} from "../../checkout-persistence.ts";
 import {
   isManualCashRefund,
   listManualCashRefundsIn,
   readManualTender,
 } from "../../payments/manual-tender.ts";
 import {
+  listPaymentDisputesChangedIn,
   listRefundAttemptsSucceededIn,
   readRefundAttempt,
 } from "../../payments/payment-records.ts";
+import { listUnplacedCapturesChangedIn } from "../../payments/unplaced-captures.ts";
 import { refundAttemptMoney, safeMoneySum } from "../../payments/position.ts";
 import { holdsTimestamp, type InstantWindow } from "../../instant-window.ts";
 import { storedValueRedemption } from "../stored-value/index.ts";
@@ -61,18 +77,20 @@ type TenderKey = Readonly<{
 }>;
 
 type SalesKey = Readonly<{
-  channel: CommerceShopDayChannel;
+  channel: CommerceOrderChannel;
   ratePercent: CommerceShopDayRatePercent;
+  export: boolean;
 }>;
 
 type ChargeKey = Readonly<{
   kind: CommerceShopDayChargeV1["kind"];
-  channel: CommerceShopDayChannel;
+  channel: CommerceOrderChannel;
+  export: boolean;
 }>;
 
 type RefundKey = TenderKey &
   Readonly<{
-    channel: CommerceShopDayChannel;
+    channel: CommerceOrderChannel;
     ratePercent: CommerceShopDayRatePercent | null;
   }>;
 
@@ -186,7 +204,7 @@ export function shopDaySummary(
     refunds.add(
       {
         ...tender,
-        channel: shopDayChannelOf(order.origin.kind),
+        channel: orderChannelOf(order.origin.kind),
         ratePercent,
       },
       refund.amountMinor,
@@ -231,6 +249,8 @@ export function shopDaySummary(
     tenders: tenderRows,
     refunds: refundRows,
     exceptions: exceptions.sort(compareExceptions),
+    disputes: disputesOfTheDay(database, merchantId, window),
+    unplacedCaptures: unplacedCapturesOfTheDay(database, merchantId, window),
     cash: {
       openingFloat: money(input.openingFloatMinor),
       sales: money(cashOf(tenderRows)),
@@ -304,20 +324,32 @@ function orderDay(
       return { kind: "exception", code: "payment_kind_unknown" };
     tenders.push({ key, amount: payment.amount.amountMinor });
   }
-  const channel = shopDayChannelOf(order.origin.kind);
+  const channel = orderChannelOf(order.origin.kind);
   const taxIncluded = order.totals.taxIncluded === true;
+  // An export line has no consumption tax: its tax is the foreign tax, which
+  // the order gives back apart as `foreign_tax`.
+  const exported = shipsAbroad(database, merchantId, order);
   const sales: { key: SalesKey; amount: number; tax: number }[] = [];
   let total = 0;
   let lineTax = 0;
   for (const line of order.lineItems) {
-    const ratePercent = lineRatePercent(line, taxIncluded);
+    const tax = line.tax.amountMinor;
+    const lineTotal = line.lineTotal.amountMinor;
+    const ratePercent = exported ? 0 : lineRatePercent(line, taxIncluded);
     if (ratePercent === null)
       return { kind: "exception", code: "rate_unknown" };
-    const tax = line.tax.amountMinor;
-    const amount = taxIncluded
-      ? line.lineTotal.amountMinor
-      : safeMoneySum(line.lineTotal.amountMinor, tax);
-    sales.push({ key: { channel, ratePercent }, amount, tax });
+    const amount = exported
+      ? taxIncluded
+        ? lineTotal - tax
+        : lineTotal
+      : taxIncluded
+        ? lineTotal
+        : safeMoneySum(lineTotal, tax);
+    sales.push({
+      key: { channel, ratePercent, export: exported },
+      amount,
+      tax: exported ? 0 : tax,
+    });
     total = safeMoneySum(total, amount);
     lineTax = safeMoneySum(lineTax, tax);
   }
@@ -325,30 +357,54 @@ function orderDay(
   const { totals } = order;
   // The totals give no tax of each charge. Only shipping is taxed, so the
   // order's tax beyond its lines is the tax of its shipping.
+  const shipping = totals.shipping.amountMinor;
   const shippingTax =
-    totals.shipping.amountMinor > 0
-      ? Math.max(0, totals.tax.amountMinor - lineTax)
-      : 0;
+    shipping > 0 ? Math.max(0, totals.tax.amountMinor - lineTax) : 0;
+  const shippingCharge = exported
+    ? [taxIncluded ? shipping - shippingTax : shipping, 0]
+    : [
+        taxIncluded ? shipping : safeMoneySum(shipping, shippingTax),
+        shippingTax,
+      ];
   for (const [kind, amountMinor, tax] of [
-    [
-      "shipping",
-      taxIncluded
-        ? totals.shipping.amountMinor
-        : safeMoneySum(totals.shipping.amountMinor, shippingTax),
-      shippingTax,
-    ],
+    ["shipping", ...shippingCharge],
+    ["foreign_tax", exported ? totals.tax.amountMinor : 0, 0],
     ["duty", totals.duty.amountMinor, 0],
     ["service_fee", totals.serviceFee.amountMinor, 0],
     ["tip", totals.tip.amountMinor, 0],
     ["rounding", totals.rounding.amountMinor, 0],
   ] as const) {
     if (amountMinor === 0) continue;
-    charges.push({ key: { kind, channel }, amount: amountMinor, tax });
+    charges.push({
+      key: { kind, channel, export: exported },
+      amount: amountMinor,
+      tax,
+    });
     total = safeMoneySum(total, amountMinor);
   }
   if (total !== totals.total.amountMinor)
     return { kind: "exception", code: "order_totals_unmatched" };
   return { kind: "counted", sales, charges, tenders };
+}
+
+/**
+ * Whether the order ships out of Japan: the shipping quote of its checkout
+ * (the `japan_export` plugin) has a destination that is not `JP`.
+ */
+function shipsAbroad(
+  database: CommerceDatabase,
+  merchantId: string,
+  order: CommerceOrderV1,
+): boolean {
+  const checkoutId = orderOriginCheckoutId(order.origin);
+  if (checkoutId === undefined) return false;
+  const lifecycle = readCheckout(database, merchantId, checkoutId)?.lifecycle;
+  if (lifecycle === undefined || !("quote" in lifecycle)) return false;
+  const { fulfillment } = lifecycle.quote;
+  return (
+    fulfillment.kind === "shipping" &&
+    fulfillment.quote.address.destinationCountry !== "JP"
+  );
 }
 
 function lineRatePercent(
@@ -412,19 +468,98 @@ function paymentTender(
     ) ?? attempts[0];
   if (attempt === undefined || attempt.lifecycle.state !== "captured")
     return undefined;
-  const binding = attempt.binding.paymentBinding;
   return {
     tender: "provider",
-    provider:
-      "transport" in binding && binding.transport === "client_app_handoff"
-        ? "square_pos"
-        : binding.provider,
+    provider: attemptProvider(attempt),
     method:
       attempt.lifecycle.paymentMethod ??
       attempt.binding.method ??
       payment.method ??
       null,
   };
+}
+
+/** The provider of an attempt's binding: `square_pos` for a Square Point of Sale handoff. */
+function attemptProvider(attempt: CheckoutPaymentAttempt): string {
+  const binding = attempt.binding.paymentBinding;
+  return "transport" in binding && binding.transport === "client_app_handoff"
+    ? "square_pos"
+    : binding.provider;
+}
+
+/**
+ * A row for each dispute that opened in the window and one for each that
+ * was won or lost in it, with the tender of the disputed payment.
+ */
+function disputesOfTheDay(
+  database: CommerceDatabase,
+  merchantId: string,
+  window: InstantWindow,
+): readonly CommerceShopDayDisputeV1[] {
+  const rows: CommerceShopDayDisputeV1[] = [];
+  for (const { dispute, openedAt, resolvedAt } of listPaymentDisputesChangedIn(
+    database,
+    merchantId,
+    window,
+  )) {
+    const order = readOrder(database, merchantId, dispute.orderId);
+    const payment = readPayment(database, merchantId, dispute.paymentId);
+    const tender = paymentTender(database, merchantId, order, payment);
+    const row = (change: CommerceShopDayDisputeV1["change"]) => ({
+      disputeId: dispute.disputeId,
+      orderId: dispute.orderId,
+      change,
+      provider: tender?.provider ?? null,
+      method: tender?.method ?? null,
+      amount: dispute.amount,
+    });
+    if (holdsTimestamp(window, openedAt)) rows.push(row("opened"));
+    const { state } = dispute.lifecycle;
+    if (
+      (state === "won" || state === "lost") &&
+      resolvedAt !== null &&
+      holdsTimestamp(window, resolvedAt)
+    )
+      rows.push(row(state));
+  }
+  return rows;
+}
+
+/**
+ * A row for each capture with no order that opened in the window and one
+ * for each that staff resolved in it, with the provider of its attempt.
+ */
+function unplacedCapturesOfTheDay(
+  database: CommerceDatabase,
+  merchantId: string,
+  window: InstantWindow,
+): readonly CommerceShopDayUnplacedCaptureV1[] {
+  const rows: CommerceShopDayUnplacedCaptureV1[] = [];
+  for (const capture of listUnplacedCapturesChangedIn(
+    database,
+    merchantId,
+    window,
+  )) {
+    const attempt = readCheckoutPaymentAttempt(
+      database,
+      merchantId,
+      capture.paymentAttemptId,
+    );
+    const row = (change: CommerceShopDayUnplacedCaptureV1["change"]) => ({
+      paymentAttemptId: capture.paymentAttemptId,
+      change,
+      provider: attempt === undefined ? null : attemptProvider(attempt),
+      amount: capture.amount,
+    });
+    if (holdsTimestamp(window, capture.openedAt)) rows.push(row("opened"));
+    const { lifecycle } = capture;
+    if (
+      lifecycle.state === "resolved" &&
+      holdsTimestamp(window, lifecycle.resolvedAt)
+    )
+      rows.push(row(lifecycle.resolution));
+  }
+  return rows;
 }
 
 function isCaptured(payment: CommercePaymentV1): boolean {

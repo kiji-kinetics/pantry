@@ -289,8 +289,9 @@ export function reservePaymentDispute(
     .prepare(
       `INSERT INTO payment_dispute (
        merchant_id, dispute_id, order_id, payment_id, revision,
-       provider_dispute_reference, amount_minor, currency, lifecycle_state, dispute_json
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       provider_dispute_reference, amount_minor, currency, lifecycle_state, dispute_json,
+       opened_at, resolved_at
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       merchantId,
@@ -303,6 +304,10 @@ export function reservePaymentDispute(
       dispute.amount.currency,
       dispute.lifecycle.state,
       JSON.stringify(dispute),
+      // The first observation opens the dispute, also one that the provider
+      // reports as won or lost at once.
+      utcMilliseconds(paymentDisputeLifecycleTimestamp(dispute.lifecycle)),
+      disputeResolvedAt(dispute.lifecycle),
     );
 }
 
@@ -338,13 +343,14 @@ export function advancePaymentDispute(
   const result = database
     .prepare(
       `UPDATE payment_dispute
-     SET revision = ?, lifecycle_state = ?, dispute_json = ?
+     SET revision = ?, lifecycle_state = ?, dispute_json = ?, resolved_at = ?
      WHERE merchant_id = ? AND dispute_id = ? AND revision = ?`,
     )
     .run(
       dispute.revision,
       dispute.lifecycle.state,
       JSON.stringify(dispute),
+      disputeResolvedAt(dispute.lifecycle),
       merchantId,
       dispute.disputeId,
       expectedRevision,
@@ -384,6 +390,53 @@ export function listPaymentDisputes(
     truncated: rows.length > DISPUTE_LIST_LIMIT,
     disputes: rows.slice(0, DISPUTE_LIST_LIMIT).map(parsePaymentDisputeRow),
   };
+}
+
+/** A dispute and the day-close times that its row keeps (schema 105). */
+export type DatedPaymentDispute = Readonly<{
+  dispute: PaymentDispute;
+  openedAt: string;
+  resolvedAt: string | null;
+}>;
+
+/**
+ * The disputes that opened, or that were won or lost, in a window (Plan 110
+ * phase 2), each one time, by dispute id. The indexes on `opened_at` and
+ * `resolved_at` find them.
+ */
+export function listPaymentDisputesChangedIn(
+  database: CommerceDatabase,
+  merchantId: string,
+  window: InstantWindow,
+): readonly DatedPaymentDispute[] {
+  const { low, high } = textKeyRange(window);
+  const rows = database
+    .prepare(
+      `SELECT dispute_id AS disputeId, order_id AS orderId,
+         payment_id AS paymentId, revision,
+         provider_dispute_reference AS providerDisputeReference,
+         amount_minor AS amountMinor, currency,
+         lifecycle_state AS lifecycleState, dispute_json AS disputeJson,
+         opened_at AS openedAt, resolved_at AS resolvedAt
+       FROM payment_dispute
+       WHERE merchant_id = ? AND opened_at >= ? AND opened_at < ?
+       UNION
+       SELECT dispute_id, order_id, payment_id, revision,
+         provider_dispute_reference, amount_minor, currency,
+         lifecycle_state, dispute_json, opened_at, resolved_at
+       FROM payment_dispute
+       WHERE merchant_id = ? AND resolved_at >= ? AND resolved_at < ?
+       ORDER BY disputeId`,
+    )
+    .all<
+      PaymentDisputeRow &
+        Readonly<{ openedAt: string; resolvedAt: string | null }>
+    >(merchantId, low, high, merchantId, low, high);
+  return rows.map((row) => ({
+    dispute: parsePaymentDisputeRow(row),
+    openedAt: row.openedAt,
+    resolvedAt: row.resolvedAt,
+  }));
 }
 
 export function readPaymentDispute(
@@ -531,6 +584,20 @@ export function validatePaymentDisputeLifecycleAdvance(
     return { kind: "timestamp_not_forward" };
   }
   return { kind: "accepted" };
+}
+
+/** The time that a won or lost dispute ended, else null. */
+function disputeResolvedAt(lifecycle: PaymentDisputeLifecycle): string | null {
+  return lifecycle.state === "won" || lifecycle.state === "lost"
+    ? utcMilliseconds(lifecycle.resolvedAt)
+    : null;
+}
+
+/** A timestamp as UTC with milliseconds, so that the text sorts as the time. */
+function utcMilliseconds(timestamp: string): string {
+  return new Date(
+    Number(paymentDisputeTimestampNanoseconds(timestamp) / 1_000_000n),
+  ).toISOString();
 }
 
 function paymentDisputeLifecycleTimestamp(

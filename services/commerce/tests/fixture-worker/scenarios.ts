@@ -13,7 +13,11 @@ import {
   parseShipment,
 } from "@kiji-kinetics/commerce-client";
 import { isRecord } from "@kiji-kinetics/std";
-import { createPrivateKey, createPublicKey, sign as signPayload } from "node:crypto";
+import {
+  createPrivateKey,
+  createPublicKey,
+  sign as signPayload,
+} from "node:crypto";
 
 import {
   writeFulfillment,
@@ -35,8 +39,15 @@ import { configurePhase4Shipping } from "../../scripts/configure-plan22-phase4-s
 import { rebuildPhase3Cafe } from "../../scripts/rebuild-plan22-phase3-cafe.ts";
 import { seedEntityPlaneParityCorpus } from "./entity-plane-parity-corpus.ts";
 import { verifyInventoryOutboxMigration } from "./journeys/inventory-outbox-signing-fixture.ts";
-import { makeMailSupplierAmbiguous, seedMailOrder, seedMailPurchasing } from "./journeys/mail-purchasing-fixture.ts";
-import { resolveAttentionPayment, seedOrderAttention } from "./journeys/order-attention-fixture.ts";
+import {
+  makeMailSupplierAmbiguous,
+  seedMailOrder,
+  seedMailPurchasing,
+} from "./journeys/mail-purchasing-fixture.ts";
+import {
+  resolveAttentionPayment,
+  seedOrderAttention,
+} from "./journeys/order-attention-fixture.ts";
 import { seedOrderCapacity } from "./journeys/order-capacity-fixture.ts";
 import { copyPastSales } from "./journeys/past-sales-fixture.ts";
 import {
@@ -60,15 +71,34 @@ export type FixtureScenarioContext = Readonly<{
   stopAfterAnswer: () => void;
   /** Runs the object's alarm handler, as the runtime does when it is due. */
   alarm: () => Promise<void>;
+  /** Pins the clock of this merchant's object to an instant, or frees it (null). */
+  pinClock: (at: string | null) => void;
 }>;
 
-type Scenario = (context: FixtureScenarioContext, input: Record<string, unknown>) => unknown | Promise<unknown>;
+type Scenario = (
+  context: FixtureScenarioContext,
+  input: Record<string, unknown>,
+) => unknown | Promise<unknown>;
 
 const SCENARIOS: Readonly<Record<string, Scenario>> = {
+  /**
+   * { at: ISO instant | null }: the clock of this merchant's object stops at
+   * `at` until a call with null, so a journey can close a shop day of an
+   * ended month through the production routes (Plan 110 phase 7).
+   */
+  pin_clock: ({ pinClock }, input) => {
+    const at = input.at;
+    if (at !== null && (typeof at !== "string" || Number.isNaN(Date.parse(at))))
+      throw new Error("pin_clock needs at: an ISO instant or null");
+    pinClock(at);
+    return { ok: true, at };
+  },
   /** Moves the merchant watermark, as an outside write would. */
   advance_merchant_revision: ({ database, merchantId, now }) => {
     database
-      .prepare("UPDATE merchant SET revision = revision + 1, updated_at = ? WHERE merchant_id = ?")
+      .prepare(
+        "UPDATE merchant SET revision = revision + 1, updated_at = ? WHERE merchant_id = ?",
+      )
       .run(now(), merchantId);
     return readMerchantRevision(database, merchantId);
   },
@@ -105,12 +135,18 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
    * Each record is parsed by the client contract first.
    */
   write_commerce_records: ({ database, merchantId }, input) => {
-    if (!Array.isArray(input.records)) throw new Error("Fixture input records must be a list");
+    if (!Array.isArray(input.records))
+      throw new Error("Fixture input records must be a list");
     database.transaction(() => {
-      for (const entry of input.records as unknown[]) writeCommerceRecord(database, merchantId, entry);
+      for (const entry of input.records as unknown[])
+        writeCommerceRecord(database, merchantId, entry);
       refreshCommerceAttributeRelation(database, merchantId);
       if (input.advanceRevision === true)
-        database.prepare("UPDATE merchant SET revision = revision + 1 WHERE merchant_id = ?").run(merchantId);
+        database
+          .prepare(
+            "UPDATE merchant SET revision = revision + 1 WHERE merchant_id = ?",
+          )
+          .run(merchantId);
     });
     return readMerchantRevision(database, merchantId);
   },
@@ -127,9 +163,12 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
       merchantId: context.merchantId,
     }),
   // Seeds of Pantry Platform's E2E journeys (formerly an in-process fixture).
-  order_capacity: ({ database, merchantId }) => seedOrderCapacity(database, merchantId),
-  order_attention: ({ database, merchantId }) => seedOrderAttention(database, merchantId),
-  order_attention_resolve: ({ database, merchantId }) => resolveAttentionPayment(database, merchantId),
+  order_capacity: ({ database, merchantId }) =>
+    seedOrderCapacity(database, merchantId),
+  order_attention: ({ database, merchantId }) =>
+    seedOrderAttention(database, merchantId),
+  order_attention_resolve: ({ database, merchantId }) =>
+    resolveAttentionPayment(database, merchantId),
   mail_purchasing: ({ database, merchantId, now, env }, input) =>
     seedMailPurchasing(
       database,
@@ -137,7 +176,8 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
       merchantId,
       requireText(input.organisationId, "organisationId"),
     ),
-  mail_supplier_ambiguous: ({ database, merchantId }) => makeMailSupplierAmbiguous(database, merchantId),
+  mail_supplier_ambiguous: ({ database, merchantId }) =>
+    makeMailSupplierAmbiguous(database, merchantId),
   mail_order: ({ database, merchantId }) => seedMailOrder(database, merchantId),
   /**
    * { orderId, count }: copies of one sale, one minute apart before now, as
@@ -165,7 +205,12 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
   past_sales_at: ({ database, merchantId, now }, input) => {
     const times = pastInstants(input.times, now());
     database.transaction(() => {
-      copyPastSales(database, merchantId, requireText(input.orderId, "orderId"), times);
+      copyPastSales(
+        database,
+        merchantId,
+        requireText(input.orderId, "orderId"),
+        times,
+      );
       keepTimeOrder(database, merchantId, "commerce_order");
     });
     return { pastSales: times.length };
@@ -186,7 +231,11 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
         "UPDATE inventory_position SET balance_kind = 'available_only', on_hand_amount = NULL, allocated_amount = NULL, revision = revision + 1 WHERE merchant_id = ? AND inventory_position_id = ? AND allocated_amount = 0",
       )
       .run(merchantId, requireText(input.positionId, "positionId"));
-    database.prepare("UPDATE merchant SET revision = revision + 1 WHERE merchant_id = ?").run(merchantId);
+    database
+      .prepare(
+        "UPDATE merchant SET revision = revision + 1 WHERE merchant_id = ?",
+      )
+      .run(merchantId);
   },
   outbox_status: ({ database, merchantId }) =>
     database
@@ -201,7 +250,10 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
    */
   storage_row_changes: ({ database, instance }) => ({
     instance,
-    changes: database.prepare("SELECT total_changes() AS changes").get<{ changes: number }>()?.changes ?? 0,
+    changes:
+      database
+        .prepare("SELECT total_changes() AS changes")
+        .get<{ changes: number }>()?.changes ?? 0,
   }),
   /** Stops the object, so that the next request starts it again. */
   stop_object: ({ stopAfterAnswer }) => stopAfterAnswer(),
@@ -223,8 +275,12 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
    */
   lose_first_committed_publish: async ({ storage }) => {
     const current = await storage.get<EffectEvidence>(EFFECT_EVIDENCE_KEY);
-    if (current === undefined) await storage.put(EFFECT_EVIDENCE_KEY, EMPTY_EFFECT_EVIDENCE);
-    return (await storage.get<EffectEvidence>(EFFECT_EVIDENCE_KEY)) ?? EMPTY_EFFECT_EVIDENCE;
+    if (current === undefined)
+      await storage.put(EFFECT_EVIDENCE_KEY, EMPTY_EFFECT_EVIDENCE);
+    return (
+      (await storage.get<EffectEvidence>(EFFECT_EVIDENCE_KEY)) ??
+      EMPTY_EFFECT_EVIDENCE
+    );
   },
   /**
    * Every row of the named tables for this merchant, in a fixed order:
@@ -232,22 +288,27 @@ const SCENARIOS: Readonly<Record<string, Scenario>> = {
    * Commerce's records before and after a fault with these reads.
    */
   merchant_records: ({ database, merchantId }, input) => {
-    if (!Array.isArray(input.tables)) throw new Error("Fixture input tables must be a list");
+    if (!Array.isArray(input.tables))
+      throw new Error("Fixture input tables must be a list");
     const records: Record<string, readonly unknown[]> = {};
     for (const table of input.tables as unknown[]) {
-      const order = typeof table === "string" ? MERCHANT_RECORD_ORDER[table] : undefined;
-      if (order === undefined) throw new Error(`Fixture cannot read table ${String(table)}`);
+      const order =
+        typeof table === "string" ? MERCHANT_RECORD_ORDER[table] : undefined;
+      if (order === undefined)
+        throw new Error(`Fixture cannot read table ${String(table)}`);
       records[table as string] = database
-        .prepare(`SELECT * FROM ${table as string} WHERE merchant_id = ? ORDER BY ${order}`)
+        .prepare(
+          `SELECT * FROM ${table as string} WHERE merchant_id = ? ORDER BY ${order}`,
+        )
         .all(merchantId);
     }
     return records;
   },
   /** The carrier's signature on a tracking event for the shipment's route. */
   sign_tracking_event: ({ env }, input) => ({
-    signature: createJapanShippingGateway(env.JAPAN_CARRIER_SIGNING_KEY).signTrackingEvent(
-      input.event as ShippingTrackingEventInput,
-    ),
+    signature: createJapanShippingGateway(
+      env.JAPAN_CARRIER_SIGNING_KEY,
+    ).signTrackingEvent(input.event as ShippingTrackingEventInput),
   }),
 };
 
@@ -261,23 +322,40 @@ const MERCHANT_RECORD_ORDER: Readonly<Record<string, string>> = {
   commerce_relationship: "relationship_id",
 };
 
-export async function runFixtureScenario(context: FixtureScenarioContext, body: unknown): Promise<Response> {
+export async function runFixtureScenario(
+  context: FixtureScenarioContext,
+  body: unknown,
+): Promise<Response> {
   if (!isRecord(body) || typeof body.kind !== "string")
-    return Response.json({ message: "Fixture request needs a kind" }, { status: 400 });
+    return Response.json(
+      { message: "Fixture request needs a kind" },
+      { status: 400 },
+    );
   const scenario = SCENARIOS[body.kind];
-  if (scenario === undefined) return Response.json({ message: `Unknown fixture scenario ${body.kind}` }, { status: 404 });
+  if (scenario === undefined)
+    return Response.json(
+      { message: `Unknown fixture scenario ${body.kind}` },
+      { status: 404 },
+    );
   try {
     return Response.json((await scenario(context, body)) ?? { ok: true });
   } catch (error) {
-    return Response.json({ message: error instanceof Error ? error.message : String(error) }, { status: 500 });
+    return Response.json(
+      { message: error instanceof Error ? error.message : String(error) },
+      { status: 500 },
+    );
   }
 }
 
-function readMerchantRevision(database: CommerceDatabase, merchantId: string): { merchantRevision: number } {
+function readMerchantRevision(
+  database: CommerceDatabase,
+  merchantId: string,
+): { merchantRevision: number } {
   const row = database
     .prepare("SELECT revision FROM merchant WHERE merchant_id = ?")
     .get<{ revision: number }>(merchantId);
-  if (row === undefined) throw new Error(`Merchant ${merchantId} is not provisioned`);
+  if (row === undefined)
+    throw new Error(`Merchant ${merchantId} is not provisioned`);
   return { merchantRevision: row.revision };
 }
 
@@ -292,15 +370,24 @@ function selfClient(context: FixtureScenarioContext): CommerceAdminClient {
 }
 
 function requireText(value: unknown, field: string): string {
-  if (typeof value !== "string" || value === "") throw new Error(`Fixture input ${field} must be text`);
+  if (typeof value !== "string" || value === "")
+    throw new Error(`Fixture input ${field} must be text`);
   return value;
 }
 
-function writeCommerceRecord(database: CommerceDatabase, merchantId: string, entry: unknown): void {
+function writeCommerceRecord(
+  database: CommerceDatabase,
+  merchantId: string,
+  entry: unknown,
+): void {
   if (!isRecord(entry)) throw new Error("Fixture record must be an object");
   switch (entry.kind) {
     case "sales_channel":
-      return writeSalesChannel(database, merchantId, parseSalesChannel(entry.record));
+      return writeSalesChannel(
+        database,
+        merchantId,
+        parseSalesChannel(entry.record),
+      );
     case "location":
       return writeLocation(database, merchantId, parseLocation(entry.record));
     case "product":
@@ -310,7 +397,11 @@ function writeCommerceRecord(database: CommerceDatabase, merchantId: string, ent
     case "payment":
       return writePayment(database, merchantId, parsePayment(entry.record));
     case "fulfillment":
-      return writeFulfillment(database, merchantId, parseFulfillment(entry.record));
+      return writeFulfillment(
+        database,
+        merchantId,
+        parseFulfillment(entry.record),
+      );
     case "shipment":
       return writeShipment(database, merchantId, parseShipment(entry.record));
     default:
@@ -320,9 +411,17 @@ function writeCommerceRecord(database: CommerceDatabase, merchantId: string, ent
 
 export const EFFECT_EVIDENCE_KEY = "fixture:effect_evidence";
 
-export type EffectEvidence = Readonly<{ mutations: number; receiptReads: number; committed: unknown }>;
+export type EffectEvidence = Readonly<{
+  mutations: number;
+  receiptReads: number;
+  committed: unknown;
+}>;
 
-const EMPTY_EFFECT_EVIDENCE: EffectEvidence = { mutations: 0, receiptReads: 0, committed: null };
+const EMPTY_EFFECT_EVIDENCE: EffectEvidence = {
+  mutations: 0,
+  receiptReads: 0,
+  committed: null,
+};
 
 // The Worker's own signing key, for seeds that sign as Commerce does.
 function fixtureSigner(env: Env): CommerceSigner {
@@ -332,10 +431,12 @@ function fixtureSigner(env: Env): CommerceSigner {
     type: "pkcs8",
   });
   const jwk = createPublicKey(privateKey).export({ format: "jwk" });
-  if (jwk.x === undefined) throw new Error("Commerce signing key must be Ed25519");
+  if (jwk.x === undefined)
+    throw new Error("Commerce signing key must be Ed25519");
   return {
     keyId: env.COMMERCE_SIGNING_KEY_ID,
     publicKeyB64: jwk.x,
-    sign: (payload) => signPayload(null, payload, privateKey).toString("base64url"),
+    sign: (payload) =>
+      signPayload(null, payload, privateKey).toString("base64url"),
   };
 }

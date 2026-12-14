@@ -399,23 +399,47 @@ export type FakeGmailMail = Readonly<{
   text: string;
 }>;
 
+/** A file of an arriving mail, as Gmail serves it by its attachment id. */
+type FakeGmailAttachment = Readonly<{
+  attachmentId: string;
+  filename: string;
+  mimeType: string;
+  bytes: Uint8Array;
+}>;
+
+/** What one arriving mail has of its own: another sender, or files. */
+export type FakeGmailArrival = Readonly<{
+  sender?: string;
+  attachments?: readonly FakeGmailAttachment[];
+  /** The sender's Date header; Gmail's own time of receipt stays now. */
+  date?: string;
+}>;
+
 /**
  * Gmail for one mailbox: its Inbox history, its messages and its drafts.
- * Each arriving mail comes from the same sender with the same text. A call
- * that the fake does not serve is recorded in `unexpected`.
+ * Each arriving mail comes from the same sender with the same text, unless
+ * the arrival names another sender or carries files. A call that the fake
+ * does not serve is recorded in `unexpected`; each read of a file is
+ * recorded in `attachmentReads`.
  */
 export class FakeGmailMailbox {
   historyId = 1000;
-  arrivals: { id: string; threadId: string; historyId: number }[] = [];
+  arrivals: {
+    id: string;
+    threadId: string;
+    historyId: number;
+    mail: FakeGmailArrival;
+  }[] = [];
   drafts = new Map<string, { raw: string; threadId: string }>();
   sent = 0;
   unexpected: string[] = [];
+  attachmentReads: string[] = [];
 
   constructor(private readonly mail: FakeGmailMail) {}
 
-  arrive(id: string, threadId: string): void {
+  arrive(id: string, threadId: string, mail: FakeGmailArrival = {}): void {
     this.historyId += 5;
-    this.arrivals.push({ id, threadId, historyId: this.historyId });
+    this.arrivals.push({ id, threadId, historyId: this.historyId, mail });
   }
 
   serve(): void {
@@ -463,26 +487,62 @@ export class FakeGmailMailbox {
         );
         if (arrival === undefined)
           return HttpResponse.json({ error: { code: 404 } }, { status: 404 });
+        const headers = [
+          { name: "From", value: arrival.mail.sender ?? this.mail.sender },
+          { name: "To", value: this.mail.address },
+          { name: "Subject", value: this.mail.subject },
+          { name: "Message-ID", value: `<${arrival.id}@example.test>` },
+          ...(arrival.mail.date === undefined
+            ? []
+            : [{ name: "Date", value: arrival.mail.date }]),
+        ];
+        const body = {
+          data: encodeBase64Url(new TextEncoder().encode(this.mail.text)),
+        };
+        const files = arrival.mail.attachments ?? [];
         return HttpResponse.json({
           id: arrival.id,
           threadId: arrival.threadId,
           labelIds: ["INBOX", "UNREAD"],
           sizeEstimate: 2_048,
           internalDate: String(Date.now() - 60_000),
-          payload: {
-            mimeType: "text/plain",
-            headers: [
-              { name: "From", value: this.mail.sender },
-              { name: "To", value: this.mail.address },
-              { name: "Subject", value: this.mail.subject },
-              { name: "Message-ID", value: `<${arrival.id}@example.test>` },
-            ],
-            body: {
-              data: encodeBase64Url(new TextEncoder().encode(this.mail.text)),
-            },
-          },
+          payload:
+            files.length === 0
+              ? { mimeType: "text/plain", headers, body }
+              : {
+                  mimeType: "multipart/mixed",
+                  headers,
+                  parts: [
+                    { mimeType: "text/plain", body },
+                    ...files.map((file) => ({
+                      mimeType: file.mimeType,
+                      filename: file.filename,
+                      body: {
+                        attachmentId: file.attachmentId,
+                        size: file.bytes.length,
+                      },
+                    })),
+                  ],
+                },
         });
       }),
+      http.get(
+        `${GMAIL}/messages/:messageId/attachments/:attachmentId`,
+        ({ params }) => {
+          const file = this.arrivals
+            .find((candidate) => candidate.id === params.messageId)
+            ?.mail.attachments?.find(
+              (each) => each.attachmentId === params.attachmentId,
+            );
+          if (file === undefined)
+            return HttpResponse.json({ error: { code: 404 } }, { status: 404 });
+          this.attachmentReads.push(file.attachmentId);
+          return HttpResponse.json({
+            size: file.bytes.length,
+            data: encodeBase64Url(file.bytes),
+          });
+        },
+      ),
       http.get(`${GMAIL}/drafts`, ({ request }) => {
         const query = new URL(request.url).searchParams.get("q");
         const drafts: { id: string }[] = [];

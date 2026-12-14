@@ -5,6 +5,7 @@ import type {
   CommerceSalesBucketV1,
   CommerceSalesTimelineV1,
 } from "@kiji-kinetics/commerce-client";
+import { orderChannelOf } from "@kiji-kinetics/commerce-contracts/records/order-channel";
 import type { CommerceDatabase } from "../database.ts";
 import { scanNewestFirst } from "./newest-first-scan.ts";
 import { ORDER_PLACED_AT_SQL, type OrderTimesWindow } from "./order-times.ts";
@@ -19,21 +20,31 @@ type Row = Readonly<{
   amountMinor: number;
   currency: string;
   state: string;
-  origin: string;
+  origin: "point_of_sale" | "online" | "marketplace" | "agent";
 }>;
 
-type Bucket = { orders: number; onlineOrders: number; amountMinor: number };
+type Bucket = {
+  orders: number;
+  onlineOrders: number;
+  marketplaceOrders: number;
+  agentOrders: number;
+  amountMinor: number;
+};
 
 /**
  * The orders of the window that are not cancelled, added for each half hour
  * and each currency. An order counts at the time the buyer placed it, by the
- * rule of the order times (`ORDER_PLACED_AT_SQL`).
+ * rule of the order times (`ORDER_PLACED_AT_SQL`). With `channels` each
+ * bucket also counts the marketplace and the agent orders, by the one channel
+ * rule of the shop day (`orderChannelOf`); without it the bucket has only
+ * the fields of a reader before Plan 110 phase 2, whose objects are strict.
  */
 export function readSalesTimeline(
   database: CommerceDatabase,
   merchantId: string,
   merchantRevision: number,
   window: OrderTimesWindow,
+  channels: boolean,
 ): CommerceSalesTimelineV1 {
   const scan = scanNewestFirst<Row>(
     database,
@@ -60,10 +71,13 @@ export function readSalesTimeline(
     const bucket = buckets.get(key) ?? {
       orders: 0,
       onlineOrders: 0,
+      marketplaceOrders: 0,
+      agentOrders: 0,
       amountMinor: 0,
     };
     bucket.orders += 1;
-    if (row.origin === "online") bucket.onlineOrders += 1;
+    const channel = orderChannelOf(row.origin);
+    if (channel !== "counter") bucket[`${channel}Orders`] += 1;
     bucket.amountMinor += row.amountMinor;
     buckets.set(key, bucket);
   }
@@ -76,10 +90,12 @@ export function readSalesTimeline(
     buckets: [...buckets]
       .map(([key, bucket]): CommerceSalesBucketV1 => {
         const [bucketStart = "0", currency = ""] = key.split(":");
+        const { marketplaceOrders, agentOrders, ...counts } = bucket;
         return {
           start: new Date(Number(bucketStart)).toISOString(),
           currency,
-          ...bucket,
+          ...counts,
+          ...(channels ? { marketplaceOrders, agentOrders } : {}),
         };
       })
       .sort(

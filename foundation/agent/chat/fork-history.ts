@@ -39,6 +39,16 @@ export type ChatForkHistory = Readonly<{
   bindings: readonly SerializedFlowBinding[];
 }>;
 
+/**
+ * The history that a Case inherits, and where it comes from: the chat that
+ * a fork copied, or the earlier turns of the same chat after it went cold
+ * (Plan 112). A Case with neither inherits nothing.
+ */
+export type InheritedChatHistory = Readonly<{
+  source: "none" | "fork" | "earlier_turns";
+  history: ChatForkHistory;
+}>;
+
 export function parseChatThreadLineage(raw: unknown): ChatThreadLineage {
   const lineage = parseLineage(raw === undefined ? { kind: "original" } : raw);
   if (lineage === null) throw new Error("chat_lineage_invalid");
@@ -168,8 +178,9 @@ export async function parseChatHistorySnapshot(
 
 /**
  * The stored histories of the chat forks of an Organisation that are
- * prepared or ready (Refactor 17). The conversation module owns the forks,
- * and the Worker registers its read (`worker-ports.ts`).
+ * prepared or ready (Refactor 17), and the files that the histories of cold
+ * chats name (Plan 112). The conversation module owns both, and the Worker
+ * registers its read (`worker-ports.ts`).
  */
 export type ChatForkHistoryReads = Readonly<{
   /** The history and its digest of each prepared or ready fork. One D1 read. */
@@ -177,20 +188,36 @@ export type ChatForkHistoryReads = Readonly<{
     db: OrganisationDatabase,
     organisationId: OrganisationId,
   ): Promise<readonly Readonly<{ historyJson: string; digest: string }>[]>;
+  /** The file keys of each stored cold chat history. One D1 read. */
+  listColdChatAttachmentKeys(
+    db: OrganisationDatabase,
+    organisationId: OrganisationId,
+  ): Promise<readonly string[]>;
 }>;
 
 export const chatForkHistoryReads = definePort<ChatForkHistoryReads>(
   "chat_fork_history_reads",
 );
 
+/**
+ * The files that the stored chat histories name, which the file collection
+ * keeps: the history of each open fork and of each cold chat.
+ */
 export async function readChatForkAttachmentKeys(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
 ): Promise<readonly string[]> {
-  const rows = await chatForkHistoryReads
-    .use()
-    .listOpenChatForkHistories(db, organisationId);
+  const reads = chatForkHistoryReads.use();
+  const [rows, coldKeys] = await Promise.all([
+    reads.listOpenChatForkHistories(db, organisationId),
+    reads.listColdChatAttachmentKeys(db, organisationId),
+  ]);
   const keys = new Set<string>();
+  for (const key of coldKeys) {
+    if (!key.startsWith(`attachments/${organisationId}/`))
+      throw new Error("chat_fork_attachment_forbidden");
+    keys.add(key);
+  }
   for (const row of rows) {
     const history = await parseChatForkHistory(JSON.parse(row.historyJson));
     if ((await chatForkHistoryDigest(history)) !== row.digest)

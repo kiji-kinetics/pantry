@@ -156,7 +156,7 @@ function inventoryItem(
   };
 }
 
-function shippingStorefront(
+export function shippingStorefront(
   identity: SetupIdentity,
   expectedMerchantRevision: number,
 ): CommerceCommandInput<ConfigureCommerceShippingStorefrontV1> {

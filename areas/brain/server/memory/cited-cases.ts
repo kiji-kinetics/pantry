@@ -4,10 +4,11 @@ import { requireActiveOrganisationActorAtScope } from "@kiji-kinetics/actor-runt
 import type { BrainOrganisationActor } from "../actors/organisation-brain-rpc";
 
 /**
- * The Cases of `caseIds` that a Memory in use cites (Plan 112). The erase of
- * a chat keeps them, so that each Memory still opens its evidence.
+ * The Cases of `caseIds` that a revision of a Memory or an Eval cites
+ * (Plan 112). The erase of a chat keeps them, so that each Memory and Eval
+ * still opens what it cites.
  */
-export async function memoryCitedCases(
+export async function brainCitedCases(
   env: Env,
   execution: OrganisationExecutionScope,
   caseIds: readonly string[],
@@ -19,7 +20,7 @@ export async function memoryCitedCases(
       scope: execution,
       now: Date.now(),
     });
-  const cited = await organisation.readMemoryCitedCases({
+  const cited = await organisation.readBrainCitedCases({
     organisationId: execution.organisationId,
     caseIds,
   });

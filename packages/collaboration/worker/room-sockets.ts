@@ -6,6 +6,7 @@ import {
 import { createContinueSerialQueue } from "@kiji-kinetics/async-control/serial-queue";
 import {
   COLLABORATION_POINTER_ANCHOR_QUERY,
+  COLLABORATION_SIGNALS_QUERY,
   COLLABORATION_SOCKET_LIMIT,
   isCollaborationPointer,
   isCollaborationPresenceState,
@@ -15,7 +16,10 @@ import {
   type PresenceClientMessage,
 } from "@kiji-kinetics/collaboration";
 import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
-import type { ActiveOrganisationMembership } from "@kiji-kinetics/tenancy/data/control-plane";
+import type {
+  ActiveOrganisationMembership,
+  ControlRole,
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   newRequestId,
@@ -89,22 +93,24 @@ type RoomSocketAttachment<Selection> = Readonly<{
   lastMessageAt: number;
   /** The page of this socket reads a pointer with an anchor. */
   pointerAnchors: boolean;
+  /** The page of this socket reads the signals of its sync protocol. */
+  signals: boolean;
 }>;
 
 /** What the page of a socket said at the open that it can read. */
 export type CollaborationSocketFeatures = Readonly<{
   pointerAnchors: boolean;
+  signals: boolean;
 }>;
 
 /** The features that the query of a socket request names. */
 export function collaborationSocketFeatures(
   request: Request,
 ): CollaborationSocketFeatures {
+  const query = new URL(request.url).searchParams;
   return {
-    pointerAnchors:
-      new URL(request.url).searchParams.get(
-        COLLABORATION_POINTER_ANCHOR_QUERY,
-      ) === "1",
+    pointerAnchors: query.get(COLLABORATION_POINTER_ANCHOR_QUERY) === "1",
+    signals: query.get(COLLABORATION_SIGNALS_QUERY) === "1",
   };
 }
 
@@ -175,6 +181,11 @@ type RoomSocketsInput<
   onEmpty: () => void;
   frameLimit: number;
   failureCodes: RoomFailureCodes<FailureCode>;
+  /**
+   * The least role that the room admits, checked again with each live
+   * check of a socket, as at its open. Default: `viewer`.
+   */
+  role?: ControlRole;
   parse(
     frame: string,
   ): Result<
@@ -417,6 +428,46 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     this.#cleanup((await this.peers()).length);
   }
 
+  /**
+   * Sends frames that carry no content, such as `changed`, to each socket
+   * of the room whose access holds, checked as for presence: at most
+   * `PRESENCE_ACCESS_REUSE_MS` late. One job checks the sockets one time for
+   * all the frames. With `announced`, only a socket whose page said at the
+   * open that it reads signals gets them: a page of an older bundle refuses a
+   * kind that it does not know. It runs after the work that the queue already
+   * holds, and the room stays until the frames are sent.
+   */
+  signal(frames: readonly string[], announced = false): Promise<void> {
+    this.holdWork();
+    return this.enqueue(this.#signal.bind(this, frames, announced)).finally(
+      this.releaseWork.bind(this),
+    );
+  }
+
+  async #signal(frames: readonly string[], announced: boolean): Promise<void> {
+    if (this.#dropped) return;
+    const admission = await this.presenceScope();
+    if (!admission.ok) {
+      await this.closeAll();
+      return;
+    }
+    const allowed: WebSocket[] = [];
+    for (const peer of await this.peers()) {
+      if (announced && !peer.attachment.signals) continue;
+      const access = await this.presenceAccess(peer, admission.value);
+      if (!access.ok) this.refuse(peer.socket, access.error.code);
+      else allowed.push(peer.socket);
+    }
+    // The checks waited: a move of the Organisation that started meanwhile
+    // sends nothing more from here.
+    if (!(await this.placementActive(admission.value))) {
+      await this.closeAll();
+      return;
+    }
+    for (const socket of allowed)
+      for (const frame of frames) this.send(socket, frame);
+  }
+
   async #open(
     authorized: AuthorizedOrganisationRequest,
     displayName: string,
@@ -468,10 +519,14 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
       pointer: null,
       lastMessageAt: Date.now(),
       pointerAnchors: features.pointerAnchors,
+      signals: features.signals,
     };
     return (
-      acceptSocket(this.#ctx, tag, attachment) ??
-      this.rejectedSocket(codes.invalidMessage)
+      acceptSocket(
+        this.#ctx,
+        [tag, roomKindTag(this.#route.kind)],
+        attachment,
+      ) ?? this.rejectedSocket(codes.invalidMessage)
     );
   }
 
@@ -538,7 +593,7 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
       controlSessionId: attachment.controlSessionId,
       userId: attachment.userId,
       action: "disclose",
-      requiredRole: "viewer",
+      requiredRole: this.#input.role ?? "viewer",
     });
     if (checked.kind === "unavailable")
       return { ok: false, error: { code: "access_unavailable" } };
@@ -717,6 +772,14 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
       organisationExecutionAdmissionOpen(this.#storage.sql)
       ? checked.scope
       : null;
+  }
+
+  /**
+   * Whether the Organisation still runs on this Actor at `scope`, after
+   * the room waited for something. A frame goes out only when it does.
+   */
+  placementActive(scope: OrganisationExecutionScope): Promise<boolean> {
+    return isOrganisationExecutionActive(this.#storage.sql, scope);
   }
 
   /** The recent scope of a presence refresh, or a live admission. */
@@ -923,15 +986,24 @@ export type CollaborationRoomSocket = Readonly<{
 }>;
 
 /**
- * The open sockets of every room of `kind`. The host sends a frame on them
- * without the room, such as a signal that carries no content.
+ * The tag of each socket of the rooms of one kind, beside the tag of its
+ * room. A deploy closes every socket of the Actor, so each open socket has it.
+ */
+function roomKindTag(kind: CollaborationRoomKind): string {
+  return `room-kind:${kind}`;
+}
+
+/**
+ * The open sockets of every room of `kind`, found by their tag: the Actor
+ * holds the sockets of every page of the Organisation. The host sends a
+ * frame on them without the room, such as a signal that carries no content.
  */
 export function openRoomSockets(
   ctx: DurableObjectState,
   kind: CollaborationRoomKind,
 ): CollaborationRoomSocket[] {
   const sockets: CollaborationRoomSocket[] = [];
-  for (const socket of openSockets(ctx)) {
+  for (const socket of openSockets(ctx, roomKindTag(kind))) {
     const attachment = parseSocketAttachment(socket.deserializeAttachment());
     if (attachment?.route.kind === kind)
       sockets.push({
@@ -983,6 +1055,8 @@ function parseSocketAttachment<Selection>(
     lastMessageAt: value.lastMessageAt,
     // A socket from before Plan 111 has no such field.
     pointerAnchors: value.pointerAnchors === true,
+    // A socket from before the Costs `changed` frame has no such field.
+    signals: value.signals === true,
   };
 }
 

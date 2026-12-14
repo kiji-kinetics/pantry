@@ -1,3 +1,4 @@
+import { ACTIVE_PLACEMENT_SQL } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { chatOriginField, conversationOrigin } from "./origin";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { ConversationExecution } from "./execution";
@@ -236,8 +237,11 @@ export async function readConversation(
   scope: ConversationScope,
   id: string,
 ): Promise<StoredConversation | null> {
-  const row = await prepareConversationRead(db, scope, id)
-    .first<StoredConversationRow>();
+  const row = await prepareConversationRead(
+    db,
+    scope,
+    id,
+  ).first<StoredConversationRow>();
   return parseStoredConversationRow(scope, row);
 }
 
@@ -771,6 +775,37 @@ export async function listConversationDirectory(
 }
 
 /**
+ * The move of a chat to its new Case when it goes cold (Plan 112): the chat
+ * presents the Case that inherits its history. The revision changes, so a
+ * request that read the old Case fails; the time of the last message stays.
+ * Applies only when the statement before it in the batch changed one row.
+ */
+export function prepareColdChatCaseSwitch(
+  db: OrganisationDatabase,
+  input: Readonly<{
+    organisationId: OrganisationId;
+    conversationId: ConversationId;
+    expectedRevision: number;
+    caseId: string;
+    actorIdentity: string;
+  }>,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE portal_conversation SET case_id = ?, revision = revision + 1,
+         state_json = json_set(state_json, '$.actorIdentity', ?)
+       WHERE organisation_id = ? AND conversation_id = ? AND revision = ? AND changes() = 1`,
+    )
+    .bind(
+      input.caseId,
+      input.actorIdentity,
+      input.organisationId,
+      input.conversationId,
+      input.expectedRevision,
+    );
+}
+
+/**
  * When the expiry deletes this chat, or null when the chat is not old: it
  * is recent, kept or busy, or no rule applies (Plan 112).
  */
@@ -1149,7 +1184,10 @@ async function listConversationRows(
           order: "v.last_activity_at DESC, v.conversation_id ASC",
           bindings: [
             oldCutoff,
-            ...cursorBindings(cursors.active?.lastActivityAt, cursors.active?.id),
+            ...cursorBindings(
+              cursors.active?.lastActivityAt,
+              cursors.active?.id,
+            ),
           ],
         }
       : list === "archived"
@@ -1256,14 +1294,22 @@ async function executeMetadataUpdate(
   ]);
   if (mutation?.meta.changes !== 1)
     return { ok: false, code: "chat_metadata_conflict" };
-  // A pin or an archive is the user's own state: only their pages hear it.
+  // A pin or an archive is the user's own state: their pages hear it.
   signalChat(execution, { kind: "user", userId });
+  // A pin of any member keeps a shared chat for each member (Plan 112), so
+  // the pages of the chat read its delete date again.
+  if (
+    stored.sharing.visibility === "shared" &&
+    (action.kind === "pin" || action.kind === "unpin" || action.kind === "keep")
+  )
+    signalChat(execution, {
+      kind: "conversation",
+      conversationId: stored.conversation.id,
+    });
   return { ok: true };
 }
 
-const ACTIVE_CONVERSATION_PLACEMENT = `EXISTS (SELECT 1 FROM organisation_placement
-  WHERE organisation_id = ? AND placement_epoch = ? AND placement_cell_id = ?
-    AND fence_token = ? AND status = 'active')`;
+const ACTIVE_CONVERSATION_PLACEMENT = ACTIVE_PLACEMENT_SQL;
 
 function prepareConversationUser(
   execution: OrganisationExecutionScope,

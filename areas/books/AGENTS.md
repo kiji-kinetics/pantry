@@ -19,31 +19,95 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   capability). A card's change reaches
   Books through the port `booksEntries` of the contract, which the Worker wires. A new capability needs
   `node scripts/capability-policy-backfill-sql.mjs` on each regional database before the release.
-  With `correction`, the reversal card also posts the corrected entry, as an edit on the page does.
-  `ledger_read` view `drafts` lists the rows that wait; a person confirms them on the page. View
+  With `correction`, the reversal card also posts the corrected entry, as an edit on the page does;
+  each line keeps the tax category and the invoice state of the entry's line in the same place.
+  `ledger_read` view `drafts` lists the rows that wait; a person confirms them on the page.
+  View `open_lines` lists the bank and card lines with no entry; an operator (granted
+  `books.ledger.read`) reads only the lines that Sous Chef asked them about, and stages
+  only on those. View
   `documents` searches the receipts and bills by date, amount and counterparty.
   `books_month_export` (phase 4) answers what the pack of a month holds, with the capability of
   `ledger_read`; it sends no file, and the pack downloads on the Books page only.
+  `books_payouts_post` (phase 3) stages the post of a month's payouts on a card
+  (capability `books.payouts.post`, admin and owner), through `booksEntries.postPayouts`.
+  `books_fixed_entry_propose` (phase 6) stages a new fixed entry on a card (capability
+  `books.settings.change`), through `booksEntries.addFixedEntry`; `ledger_read` view
+  `fixed_entries` lists them. `books_bill_pay` (phase 3) stages **Pay** of open bills
+  of one supplier on a card (capability `books.bills.pay`, admin and owner), through
+  `booksEntries.payBills`. `books_month_close` (phase 7, effect `receipt`, capability
+  `books.month.close`, admin and owner) runs the month close with the person's count of
+  the safe; its answer names the checks and no amount.
 - **Server modules:** `server/books.ts` (setup, months, manual entries, reversals, corrections),
   `server/receipts.ts` (Add a receipt with who paid, the rows that wait, "No receipt", the
   document search), `server/receipt-read.ts` (the one-time read of a receipt photo: its
   instructions, its answer, the fill of the row and the rule of D4 that posts it, under the
   limit that `books_binding` keeps; see "The checks of a read" below) and
   `server/ledger-scope.ts` (the client of the books, the refusals and `ensureSubAccount`).
+  `server/bills.ts` keeps the suppliers' bills on account (phase 3): 買掛金 of
+  `supplier-<id>`, the bill with no file, the lots through the port `booksBillLots`
+  (Kitchen's `writeBillLotCosts`), the suppliers through the port `booksSuppliers`, and
+  the open items, and **Pay** (`payBills`, `POST …/books/bills/pay`), whose 買掛金 line
+  clears each bill. `server/inbox-bills.ts` stages a supplier's bill from the Inbox
+  (電子取引) as a row that waits: the Inbox reaches it only through the port
+  `booksInboxBills` of `contract/server/inbox-bills.ts`, which the Worker wires. A
+  bill of a supplier that the mail names from a sender with no link has the reason
+  `unlinkedSenderReason`; its confirm needs `supplierChecked`.
+  `server/invoice-state.ts` is the one rule of the invoice state of a purchase
+  (`purchaseLines`, for each path that posts one), with the dates of the pack, and the
+  yearly limit of 経過措置 for one seller (the row of the rule table).
+  `allEntries` of `ledger-scope.ts` reads a list of entries to its last page.
   `server/office-rule.ts` keeps the office rule (事務処理規程) as a text document of the
   kind `office_rule`; `contract/ui/office-rule.ts` writes its text for the server and the
   drawer of the Documents sheet, so both show the same words.
   `server/day-close.ts` posts a day that the shop closed (phase 2): the event queue gives
   the close id (`books.day_close.v1` of `contract/server/day-close-queue.ts`, through the
   port `booksDayCloseIntake`), Books reads the close through the port `booksShopDayClose`
-  (Commerce's `readShopDayClose`), and posts one entry with the source
+  (Commerce's `readShopDayClose`), and the closes before the first day in the books
+  through `booksShopDayCloses` (`readShopDayCloses`), and posts one entry with the source
   `pantry.day_close`, or a row that waits with the codes of `booksReason("day_close", …)`. `server/actors/` holds
   the two actor parts of the read: the Organisation actor starts it after **Add a receipt**
   (`receipt-read.ts`), and the Session runs the turn (`receipt-read-turn.ts`).
+  `server/payouts.ts` posts the Square payouts of a month (phase 3): the port
+  `booksBankPayouts` (Commerce's `readBankPayoutEntries`) gives each payout with the sums
+  of its entries, and each payout is one entry with the source `payout`, or a row that
+  waits with the codes of `booksReason("payout", …)`. `server/paid-days.ts` clears the
+  売掛金 of the closed days that a payout pays (`clearPaidDays`): each post of a Square
+  payout or of a KOMOJU or GMO bank line runs it, and **Post the payouts** and the month
+  close run it for the month's payouts (`clearMonthPayouts`) to add a missing link. `server/fixed-entries.ts` keeps the fixed entries (phase 6): rent,
+  insurance, a subscription or a loan with its schedule CSV (`contract/ui/fixed-entries.ts`
+  reads the CSV and names the account of each kind); the engine posts one entry for each
+  contract of a month, and the month close calls `postMonthFixedEntries`.
+  `server/month-close.ts` closes a month (phase 7): `begin_close`, the checks on the plan
+  of the entries (the shop days through the port `booksShopDays`, Commerce's
+  `readMonthShopDays`), `stop_close` when one fails, else the entries of the close (the
+  days with no entry, the payouts, the fixed entries, the stock, the safe) and
+  `finish_close` with the proof. The Close sheet is `ui/features/books/close-sheet.tsx`.
+  `server/statements.ts` keeps the bank accounts and cards with statements and their
+  files (phase 7, part 2): `server/statement-files.ts` reads a CSV file (UTF-8 or
+  Shift_JIS) and the payroll file, `server/statement-match.ts` matches each new line by
+  its rules (an entry in the books, a fixed entry at the close, a supplier payment with
+  its fee, a card bill, cash between the safe and the bank, a KOMOJU or GMO payout),
+  and a line with no entry is a row whose source is the line (`statement_line`).
+  `server/receipt-ask.ts` asks for the receipt of each such line one time after an
+  upload: the holder of a card (`books_card_holder`) in the app's Slack direct message,
+  else the operations channel; the admins for a bank line. The send is the port
+  `memberMessages` (`foundation/conversation/member-message.ts`), and a mark in
+  `books_receipt_ask` after the send stops a second question.
+  `server/payroll.ts` posts one entry for each pay run of a payroll file. The month
+  close checks each account against its statement and matches the lines again after
+  its posts.
+  `server/providers.ts` names a
+  provider's sub-accounts of 売掛金 and 支払手数料 for the day close and the payouts.
   `server/month-pack.ts` streams the ZIP file of a month (phase 4): the engine's CSV files
   (`read_month_pack`), `waste.csv` through the port `booksWasteList` (Kitchen's
-  `readKitchenWasteList`, which the Worker wires) and each document, checked against its size
-  and SHA-256. `server/archive.ts` is the archive for the owner of an archived Organisation
+  `readKitchenWasteList`, which the Worker wires), `stock-value.csv` (the kept stock list)
+  and each document, checked against its size and SHA-256. `server/month-stock.ts` posts
+  the stock of a month that has ended (phase 3): the port `booksStockValue` (Kitchen's
+  `readKitchenStockValue`) gives the stock at the month end, Books keeps it as a document
+  of the kind `stock_list` and posts the steps `opening`, `take_out` and `closing` with the
+  source `pantry.stock` (`POST …/books/months/<month>/stock`, the button of the month on
+  the page, `ledger_read` view `stock`). `server/pack-labels.ts` holds the words that the
+  waste list and the stock list share. `server/archive.ts` is the archive for the owner of an archived Organisation
   and the owner's answer (`books_binding.archive_release`), which releases the purge and the
   delete (`organisationBooksHoldPurge` of the contract).
 - **Portal feature** (`ui/features/books/`): the Books page, a workbook of one month on the shared
@@ -73,6 +137,40 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   month again and names that person; the typed row stays.
 - **The Register** shows **Add a receipt** (`register-receipt.tsx`) for an operator. Café imports
   no Books file: the Portal surface gives the part to the Register's `headingActions` slot.
+- **The rule table** (Plan 113, phase 1): `contract/ui/tax-rules.ts` (the shape and
+  `taxRuleOn`), `tax-rules-jp-2026.ts` (the rows and the choices of Japan),
+  `tax-depreciation-jp.ts` and `tax-forms-jp.ts`. A rate, a limit or a date of a tax rule is
+  a row there with its source, never a number in the code. Read a new row at the law
+  (e-Gov) or at the tax office, not at a secondary page, and run `pnpm lint:books-tax-rules`.
+- **The year end** (Plan 113, phase 2): `server/assets.ts` (the fixed assets, the choice of
+  the write-off rule from `contract/ui/assets.ts`, the write-off of a year),
+  `server/year-end.ts` (the Year sheet and the year close), `server/year-checks.ts` (the
+  checks) and `server/control/routes/books-year.ts` (the routes under `…/books/years` and
+  `…/books/assets`). The engine keeps the assets, the years and the statements; Books
+  holds each tax rule as a row of the rule table and gives the engine terms, never a rule.
+  The close of the last month of a business year posts the write-off of the year.
+  The tax checks, the list of dates (`contract/ui/tax-dates.ts`) and the consumption tax
+  return (`contract/ui/consumption-tax.ts`, `server/returns.ts`, the facts in the table
+  `books_year_facts`) are phases 3 and 4. A return is a calculation on read: forms with
+  boxes (`contract/ui/tax-return.ts`), each with its number on the form of the tax office.
+  The expected numbers of a return journey come from a worked example of the tax agency.
+  The agent tools of the year end are in `server/agent-tools/books/year-end.ts`
+  (`books_year_read`, `books_asset_propose`, `books_year_close`), with their handlers in
+  `year-end-turn-services.ts`; the capability `books.year.close` needs the backfill.
+  The Portal sheets are `ui/features/books/assets-sheet.tsx` and `year-sheet.tsx`.
+- **The returns** (Plan 113, phases 5 to 9): the corporate and Tokyo returns
+  (`contract/ui/company-return.ts`, `server/company-returns.ts`, with the tax entries of the
+  year end), the return of a sole proprietor (`contract/ui/sole-return.ts`,
+  `server/sole-returns.ts`) and the return of depreciable assets (`contract/ui/asset-return.ts`,
+  `server/asset-returns.ts`). A sum of a return reads `readYearEntries(…, "posted")`: each
+  entry posted in the months, also a reversal; a check lists the `live` entries.
+  `bindBooksYear` (`server/year-books.ts`) reads the books, their state and one business year.
+  The Returns sheet is `ui/features/books/returns-sheet.tsx`. The paper route: the layouts
+  of the blank forms (`contract/ui/tax-paper*.ts`, the place of each box, measured on the
+  scan), the blank route `GET …/books/paper/<key>` (`server/paper-forms.ts`, only the
+  `pdfUrl` of a layout) and the fill in the browser (`ui/features/books/paper-pdf.ts`, with
+  pdf-lib). The e-Tax CSV files are `contract/ui/etax-csv.ts` and `server/year-files.ts`.
+  The agent reads each return with `books_year_read` view `return_*`.
 - **Files, tables and public files:** `node scripts/check-layers.mjs --areas books`, or
   [the layers page](../../docs/layers.md).
 
@@ -83,8 +181,11 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   crossing.
 - Another area or a surface reaches this area through `contract/`. The confirmation of an agent's
   reversal reaches Books through the port `booksEntries`, which the Worker wires.
-- Books owns one D1 table, `books_binding`: the books id of an Organisation. The books
-  themselves are in the engine; Books keeps no copy of an entry.
+- Books owns five D1 tables: `books_binding` (the books id of an Organisation),
+  `books_card_holder`, `books_receipt_ask` (the receipt ask), `books_payout_bank` (the
+  bank account of each provider's payouts) and `books_year_facts` (the
+  facts of a business year that a person types for the tax returns). The books themselves
+  are in the engine; Books keeps no copy of an entry.
 
 ## Particular to this area
 
@@ -120,20 +221,26 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   operator may only add a receipt (`POST …/books/receipts`, the Register route); the answer is
   the row of their own file.
 - **Who paid** names the credit line: the drawer is 仮払金 (the day close clears it), a card of
-  the shop is 未払金 (its one card sub-account, else none), and a member's own money is 未払金 of
+  the shop is 未払金 (the card that the person names, else its one card sub-account, else
+  none), and a member's own money is 未払金 of
   a person sub-account `member-<user id>` that the first payment adds, or 役員借入金 (company)
   or 事業主借 (sole proprietor) for the owner.
 - **The checks of a read.** A receipt that Sous Chef read posts with no person only when each
   field is read, the member said who paid, the total is under the limit, and four checks
   hold. The shop is known: an earlier live entry found by the T-number that the model read,
-  then by the exact name, gives the account. The tax that the receipt prints for each rate
+  then by the exact name, gives the account; the entries of the T-number must name the
+  same shop (`registration_shop`). The tax that the receipt prints for each rate
   fits the amount within 1 yen, and the lines sum to the total. The date is not after today
   and not more than 60 days before it, on the clock of the books (`timeZone` of the books
   state, `ledgerLocalDate`). No other live entry or waiting row has the same shop, date and
   total. A row that waits names the failed checks in its reason
-  (`booksReason("receipt", …)` of the contract: `tax`, `amounts`, `date`, `duplicate`), and the page
-  shows a sentence for each in English or Japanese. The entry and the row keep the
-  T-number (`registrationNumber`). A failed read leaves the row as it was.
+  (`booksReason("receipt", …)` of the contract: `tax`, `amounts`, `date`, `before_books`,
+  `duplicate`, `lookup` and the `registration_*` checks), and the page shows a sentence
+  for each in English or Japanese. A failed read of the engine fails its check, and a
+  field that the engine would refuse drops while the rest of the read stays. The entry
+  and the row keep the T-number (`registrationNumber`); a person corrects or clears it
+  on the confirm, on an edit and on a manual entry. A supplier's bill keeps the
+  T-number of the Supplier Directory. A failed read leaves the row as it was.
 - **A large month.** The Books page reads at most 5,000 entries of a month;
   `entriesTruncated` of the month view says that more exist, and the journal says so.
 - **"No receipt"** posts an expense with no document, keyed by the request: the payee is the

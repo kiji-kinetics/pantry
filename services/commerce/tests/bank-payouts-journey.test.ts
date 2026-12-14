@@ -5,8 +5,11 @@
 // by its arrival. A second read asks for the sales no more, and shows that the
 // bank returned a payout. Square goes down: the kept payouts stay and the page
 // can say so. Square refuses a connection without the permission, and a sales
-// read that fails is read on the next read. Set BANK_PAYOUTS_ARTIFACT_DIR to
-// keep the evidence; it repeats byte for byte.
+// read that fails is read on the next read. The second journey reads every
+// entry of a payout once, page by page, and keeps a sum for each type (Plan
+// 110 phase 3): charges, refunds, fees, a chargeback held and given back, a
+// payout below zero and a type that the books do not know. Set
+// BANK_PAYOUTS_ARTIFACT_DIR to keep the evidence; it repeats byte for byte.
 import { expect, it } from "vitest";
 
 import {
@@ -178,6 +181,7 @@ it(
 
 type Payout = Readonly<{
   payoutId: string;
+  entries?: readonly Readonly<{ netMinor: number }>[];
   [key: string]: unknown;
 }>;
 type Read = Readonly<{
@@ -188,6 +192,145 @@ type Read = Readonly<{
     payouts: readonly Payout[];
   }>;
 }>;
+
+it(
+  "reads every entry of a payout once and keeps a sum for each entry type",
+  { timeout: 60_000 },
+  async () => {
+    const square = new SquareBank([
+      {
+        id: "sq_mixed",
+        // 9,675 + 4,837 − 1,935 − 100 − 5,000 + 5,000
+        amount: 12_477,
+        status: "PAID",
+        arrivalDay: -2,
+        createdDay: -3,
+        entries: [
+          { type: "CHARGE", day: -5, gross: 10_000, fee: 325 },
+          { type: "OPEN_DISPUTE", day: -4.9, gross: -5_000, fee: 0 },
+          { type: "CHARGE", day: -4.5, gross: 5_000, fee: 163 },
+          { type: "REFUND", day: -4.2, gross: -2_000, fee: -65 },
+          { type: "FEE", day: -4.1, gross: -100, fee: 0 },
+          { type: "DISPUTE", day: -4, gross: 5_000, fee: 0 },
+        ],
+      },
+      {
+        id: "sq_below_zero",
+        // 967 − 2,903: Square takes money back from the bank.
+        amount: -1_936,
+        status: "PAID",
+        arrivalDay: -3,
+        createdDay: -4,
+        entries: [
+          { type: "REFUND", day: -6, gross: -3_000, fee: -97 },
+          { type: "CHARGE", day: -5.5, gross: 1_000, fee: 33 },
+        ],
+      },
+      {
+        id: "sq_unknown_type",
+        amount: 1_435,
+        status: "PAID",
+        arrivalDay: -1,
+        createdDay: -2,
+        entries: [
+          { type: "CHARGE", day: -3, gross: 2_000, fee: 65 },
+          { type: "SQUARE_CAPITAL_PAYMENT", day: -2.5, gross: -500, fee: 0 },
+        ],
+      },
+    ]);
+    const backend = await startBackend({
+      now: () => NOW,
+      square: { fetch: square.fetch, oauth: OAUTH },
+    });
+    try {
+      await connect(backend);
+      const window = `start=${date(-10)}&end=${date(1)}`;
+      const first = await readPayouts(
+        backend,
+        SERVICE_TOKEN,
+        `${window}&entries=1`,
+      );
+      expect(first.status).toBe(200);
+      // Six entries in pages of two: three calls for the first payout.
+      expect(square.salesReads).toBe(3 + 1 + 1);
+      const byId = (id: string) =>
+        first.body.payouts.find((payout) => payout.payoutId === id);
+      expect(byId("sq_mixed")).toMatchObject({
+        amount: { amountMinor: 12_477, currency: "JPY" },
+        sales: { from: iso(-5), to: iso(-4.5) },
+        entries: [
+          sum("charge", "CHARGE", 2, 15_000, 488),
+          sum("dispute", "DISPUTE", 1, 5_000, 0),
+          sum("fee", "FEE", 1, -100, 0),
+          sum("dispute", "OPEN_DISPUTE", 1, -5_000, 0),
+          sum("refund", "REFUND", 1, -2_000, -65),
+        ],
+      });
+      expect(byId("sq_below_zero")).toMatchObject({
+        amount: { amountMinor: -1_936, currency: "JPY" },
+        entries: [
+          sum("charge", "CHARGE", 1, 1_000, 33),
+          sum("refund", "REFUND", 1, -3_000, -97),
+        ],
+      });
+      expect(byId("sq_unknown_type")).toMatchObject({
+        entries: [
+          sum("charge", "CHARGE", 1, 2_000, 65),
+          sum("other", "SQUARE_CAPITAL_PAYMENT", 1, -500, 0),
+        ],
+      });
+      // The nets of each payout add up to its amount.
+      for (const payout of first.body.payouts)
+        expect(
+          (payout.entries ?? []).reduce(
+            (total, each) => total + each.netMinor,
+            0,
+          ),
+        ).toBe((payout.amount as { amountMinor: number }).amountMinor);
+
+      // A second read reads no entry again, and a reader that does not ask
+      // for the entries gets none.
+      const reads = square.salesReads;
+      const again = await readPayouts(
+        backend,
+        SERVICE_TOKEN,
+        `${window}&entries=1`,
+      );
+      const plain = await readPayouts(backend, SERVICE_TOKEN, window);
+      expect(square.salesReads - reads).toBe(0);
+      expect(again.body.payouts).toEqual(first.body.payouts);
+      expect(plain.body.payouts.some((payout) => "entries" in payout)).toBe(
+        false,
+      );
+
+      writeEvidence("BANK_PAYOUTS_ARTIFACT_DIR", "bank-payout-entries", {
+        clock: NOW,
+        merchantId,
+        payouts: first.body.payouts,
+        entryCallsOnSecondRead: 0,
+      });
+    } finally {
+      backend.close();
+    }
+  },
+);
+
+function sum(
+  kind: string,
+  type: string,
+  count: number,
+  grossMinor: number,
+  feeMinor: number,
+) {
+  return {
+    kind,
+    type,
+    count,
+    grossMinor,
+    feeMinor,
+    netMinor: grossMinor - feeMinor,
+  };
+}
 
 async function readPayouts(
   backend: Backend,
@@ -238,61 +381,26 @@ type SquarePayout = {
   status: string;
   readonly arrivalDay: number;
   readonly createdDay: number;
-  readonly entries: readonly Readonly<{ type: string; day: number }>[];
+  readonly entries: readonly Readonly<{
+    type: string;
+    day: number;
+    /** The gross and the fee in yen; 1,000 and 0 when not given. */
+    gross?: number;
+    fee?: number;
+  }>[];
 };
+
+/** Square answers this many entries in a page, fewer than the limit asked. */
+const ENTRY_PAGE = 2;
 
 /** Square's payouts of one location, listed as Square lists them. */
 class SquareBank {
-  readonly #payouts: SquarePayout[] = [
-    {
-      id: "sq_week",
-      amount: 45_000,
-      status: "PAID",
-      arrivalDay: -8,
-      createdDay: -9,
-      entries: [
-        { type: "FEE", day: -10.5 },
-        { type: "CHARGE", day: -10 },
-        { type: "CHARGE", day: -9.5 },
-        { type: "REFUND", day: -9.2 },
-      ],
-    },
-    {
-      id: "sq_before_the_window",
-      amount: 12_000,
-      status: "PAID",
-      arrivalDay: -19,
-      createdDay: -21,
-      entries: [
-        { type: "CHARGE", day: -23 },
-        { type: "CHARGE", day: -22 },
-      ],
-    },
-    {
-      id: "sq_taken_back",
-      amount: -1_030,
-      status: "PAID",
-      arrivalDay: -7,
-      createdDay: -8,
-      entries: [{ type: "DEPOSIT_FEE", day: -8 }],
-    },
-    {
-      id: "sq_after_the_window",
-      amount: 20_000,
-      status: "SENT",
-      arrivalDay: 1,
-      createdDay: -1,
-      entries: [],
-    },
-    {
-      id: "sq_long_ago",
-      amount: 30_000,
-      status: "PAID",
-      arrivalDay: -40,
-      createdDay: -41,
-      entries: [],
-    },
-  ];
+  readonly #payouts: SquarePayout[];
+
+  constructor(payouts: readonly SquarePayout[] = FIRST_PAYOUTS) {
+    this.#payouts = payouts.map((payout) => ({ ...payout }));
+  }
+
   payoutReads = 0;
   salesReads = 0;
   scope = true;
@@ -395,13 +503,78 @@ class SquareBank {
       (left, right) => left.day - right.day,
     );
     if (url.searchParams.get("sort_order") === "DESC") rows.reverse();
+    const first = Number(url.searchParams.get("cursor") ?? "0");
+    const page = rows.slice(first, first + ENTRY_PAGE);
+    const money = (amount: number) => ({ amount, currency_code: "JPY" });
     return Response.json({
-      payout_entries: rows.map((entry, index) => ({
-        id: `entry_${String(index)}`,
-        payout_id: id,
-        type: entry.type,
-        effective_at: iso(entry.day),
-      })),
+      payout_entries: page.map((entry, index) => {
+        const gross = entry.gross ?? 1_000;
+        const fee = entry.fee ?? 0;
+        return {
+          id: `entry_${String(first + index)}`,
+          payout_id: id,
+          type: entry.type,
+          effective_at: iso(entry.day),
+          gross_amount_money: money(gross),
+          fee_amount_money: money(fee),
+          net_amount_money: money(gross - fee),
+        };
+      }),
+      ...(first + ENTRY_PAGE < rows.length
+        ? { cursor: String(first + ENTRY_PAGE) }
+        : {}),
     });
   }
 }
+
+/** The payouts of the first journey. */
+const FIRST_PAYOUTS: readonly SquarePayout[] = [
+  {
+    id: "sq_week",
+    amount: 45_000,
+    status: "PAID",
+    arrivalDay: -8,
+    createdDay: -9,
+    entries: [
+      { type: "FEE", day: -10.5 },
+      { type: "CHARGE", day: -10 },
+      { type: "CHARGE", day: -9.5 },
+      { type: "REFUND", day: -9.2 },
+    ],
+  },
+  {
+    id: "sq_before_the_window",
+    amount: 12_000,
+    status: "PAID",
+    arrivalDay: -19,
+    createdDay: -21,
+    entries: [
+      { type: "CHARGE", day: -23 },
+      { type: "CHARGE", day: -22 },
+    ],
+  },
+  {
+    id: "sq_taken_back",
+    amount: -1_030,
+    status: "PAID",
+    arrivalDay: -7,
+    createdDay: -8,
+    entries: [{ type: "DEPOSIT_FEE", day: -8 }],
+  },
+  {
+    id: "sq_after_the_window",
+    amount: 20_000,
+    status: "SENT",
+    arrivalDay: 1,
+    createdDay: -1,
+    entries: [],
+  },
+  {
+    id: "sq_long_ago",
+    amount: 30_000,
+    status: "PAID",
+    arrivalDay: -40,
+    createdDay: -41,
+    entries: [],
+  },
+];

@@ -348,7 +348,9 @@ last try named: `indeterminate`, `failed` or `unavailable`.
 
 - **Withheld means absent.** A Memory or an Eval with any hidden revision or cited
   record is absent from the list. A hidden record and a missing record give the same
-  answer. Labels are never returned. A denied Brain summary equals the summary of an
+  answer. So the erase of a Portal chat keeps each Case that any revision of a Memory
+  or an Eval cites, also a superseded, rejected or withdrawn one
+  (`readMemoryCitedCaseIds`, `readEvalCitedCaseIds`, FND-03). Labels are never returned. A denied Brain summary equals the summary of an
   empty Organisation.
 - **The Portal rule.** Each read decides a label with `viewerMayRead`, which applies
   `memberMaySee` (`chat/member-view.ts`). A policy is private only when each of its

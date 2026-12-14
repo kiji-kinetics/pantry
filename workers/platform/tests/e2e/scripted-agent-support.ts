@@ -32,11 +32,15 @@ import {
   requireLastToolOutput,
 } from "./slack-journey-support";
 
-/** The tool call of one scripted word, and the capabilities that it asks for. */
+/**
+ * The tool call of one scripted word, the capabilities that it asks for, and
+ * the entity types that it asks to read (none when `reads` is absent).
+ */
 type ScriptedTool = Readonly<{
   tool: string;
   args: Record<string, unknown>;
   ask: readonly string[];
+  reads?: readonly string[];
 }>;
 
 /** A message that holds the word makes the model call the word's tool. */
@@ -179,7 +183,7 @@ async function replyToModel(
       if (offeredToolNames(body).includes(script.tool)) return callTool();
       return openRouterToolCall(
         "request_permission",
-        { capabilityIds: script.ask, entityTypeReads: [] },
+        { capabilityIds: script.ask, entityTypeReads: script.reads ?? [] },
         `call_${id}`,
       );
     case "request_permission":

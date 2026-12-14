@@ -15,7 +15,7 @@ import {
   createCommerceEntityPlaneClient,
 } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { commerceCanonicalResourceId } from "@kiji-kinetics/area-commerce-contract/server/resource-ids";
-import { localClock } from "@kiji-kinetics/area-cafe-contract/server/shop-clock";
+import { localClock } from "@kiji-kinetics/contract-schema/time-zone";
 import type { CommerceSkuDemandTimelineV1 } from "@kiji-kinetics/commerce-client";
 import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import { isIanaTimezone } from "@kiji-kinetics/control-api";

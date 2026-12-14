@@ -1444,6 +1444,17 @@ export class OrganisationDO
     );
   }
 
+  /**
+   * A value that the Costs page shows was saved outside the sheet: the lot
+   * cost of a confirmed bill, a recipe revision or a price. Each open Costs
+   * page reads its costs again.
+   */
+  costsSheetChanged(input: Readonly<{ organisationId: OrganisationId }>) {
+    return this.#pageChange(() =>
+      this.#costsSheets.changed(input.organisationId),
+    );
+  }
+
   /** Plan 111: new revisions of recipes; each open Recipes page offers them. */
   recipeSheetChanged(input: RecipeSheetChange) {
     return this.#pageChange(() => this.#pageRooms.recipesChanged(input));
@@ -1912,9 +1923,8 @@ export class OrganisationDO
     );
   }
 
-  /** The accepted revision of each named Memory that has one. */
-  /** The Cases of `caseIds` that a Memory in use cites (Plan 112). */
-  async readMemoryCitedCases(
+  /** The Cases of `caseIds` that a Memory or an Eval cites (Plan 112). */
+  async readBrainCitedCases(
     input: Readonly<{
       organisationId: OrganisationId;
       caseIds: readonly string[];
@@ -1922,10 +1932,11 @@ export class OrganisationDO
   ) {
     return this.command(
       input.organisationId,
-      this.admittedReadMemoryCitedCases.bind(this, input.caseIds),
+      this.admittedReadBrainCitedCases.bind(this, input.caseIds),
     );
   }
 
+  /** The accepted revision of each named Memory that has one. */
   async readAcceptedMemoryRevisions(
     input: Readonly<{
       organisationId: OrganisationId;

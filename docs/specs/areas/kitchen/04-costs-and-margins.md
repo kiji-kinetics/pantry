@@ -256,6 +256,26 @@ undone bake counts as nothing.
   `useMarketIndicators`) and searches the curated basket through
   `market_indicators_search`.
 
+### The costs of the books
+
+Kitchen gives the books (BKS-01) two reads, which the Worker wires to the ports of
+Books. Both write nothing and use one rule of the cost of one base unit
+(`server/stock-costs.ts`): the invoice of a lot, else the standing pack price, else the
+recipe cost of an item that a recipe makes, at the standing prices with no bulk tier.
+Kitchen keeps no cost history, so a rate is the one that it knows at the read.
+
+- **The waste list** (`readKitchenWasteList`, `server/waste-list.ts`): each `waste` and
+  `damage` movement of a window, at the rate of its lots, else of its item.
+- **The stock of a month end** (`readKitchenStockValue`, `server/stock-value.ts`), for
+  an instant. One read of the stock snapshot gives each position and each movement. The
+  quantity of an item at the instant is its stock on hand now less each movement at or
+  after the instant. The unit cost is the last purchase cost (最終仕入原価法): the newest
+  invoiced lot of the item that arrived before the instant, else the standing or the
+  recipe rate, so a finished good takes its recipe cost. An item with no cost has a
+  unit cost of null and a value of 0. The kind is `ingredient`, `finished` or `supplies`
+  (packaging and operating supplies). Only an item with stock at the instant is a row;
+  each row also names the last stock count before the instant.
+
 ### Plan versus actuals
 
 - `readCostsOverview` gives `actuals` for 7 and 30 days, with no extra table. It counts
@@ -335,6 +355,28 @@ The columns that take a formula are `COST_FORMULA_COLUMNS`: `units`, `spoil`, `p
 - A save removes the cells that it committed. It keeps the other draft cells, such as a
   scenario cell, and stamps `meta:savedAt`. Each open tab then reads the saved baseline
   again. A save whose price writes all saved also removes every draft price cell.
+- **A cost saved outside the sheet.** Three kinds of save change what the page shows
+  with no draft cell to settle: a confirmed bill of Books writes the invoice cost of its
+  lots (`writeBillLotCosts`, the port `booksBillLots`); a recipe revision from the
+  Recipes page or the agent's `recipe_save` (`recipeRevisionsSaved`, which also tells
+  the Recipes room); and a price or a product from the Products page, an approved menu
+  price change or an approved `adjust_offer_price` of Commerce. After the writes of one
+  request, also after a refusal between two lots or two product commands, the saver
+  calls `costsSheetChanged` once (Commerce through the port `costsPagesChanged` of
+  `@kiji-kinetics/area-kitchen-contract/server/costs-pages`): the Organisation actor's
+  `costsSheetChanged` sends the signal `changed` of `costs_sheet_sync.v1` (a frame
+  with no content) to each socket of the room whose access holds and whose page said
+  at the open that it reads signals (`?signals=1`): a Costs page of an older bundle
+  gets no such frame, as it would refuse it and reconnect. With no open
+  socket, the actor builds no room, reads nothing and writes nothing. The page waits
+  300 ms for more frames (`ChangedFrames` of the multiplayer module, as the Books page
+  does), then reads its costs once; it also reads once after each sync of a socket
+  that opened again, as a frame can be lost while it was closed. A frame or a new
+  `meta:savedAt` that comes while the page saves waits for the end of the save: the
+  read that starts next covers it, and when it came after that read started, the page
+  reads once more, also after a refused save. Only the newest read sets the page's
+  data: the answer of an older read is dropped. A new path that saves a cost outside
+  the sheet calls `costsSheetChanged` too.
 - A refused **Save changes** can name the prices and supplier packs that saved before
   the refusal (`saved` in the answer). The page then reads the saved baseline again and
   says what saved. The other changes stay in the draft, so the next save sends only
@@ -414,7 +456,7 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
   (`singleton_id = 'costs-sheet'`), schema `costs_sheet_crdt.v1`, and a state of at
   most 262,144 bytes. `CostsSheetRooms` holds the `CollaborationRoom` of route kind
   `costs_sheet` (FND-10). The RPC methods are `readCostsSheetDraft`,
-  `editCostsSheetDraft` and `settleCostsSheetDraft`.
+  `editCostsSheetDraft`, `settleCostsSheetDraft` and `costsSheetChanged`.
 - `@kiji-kinetics/costs-sheet-crdt` (`packages/costs-sheet-crdt`) defines the cell keys,
   the value checks and the sync protocol `costs_sheet_sync.v1`.
 - `@kiji-kinetics/kitchen-control-api` holds the TypeBox contracts and the engines:
@@ -597,4 +639,12 @@ saved rows.
   sync and its two agent tools, `workers/platform/tests/e2e/pi-menu-option-stock.test.ts`
   for the cost of an option, and
   `services/commerce/tests/purchasing-replenishment.test.ts` for the
-  `supply_cost_terms` list.
+  `supply_cost_terms` list. `workers/platform/tests/e2e/books-supplier-bills.test.ts`
+  proves one `changed` frame for each request of another person to an open Costs page:
+  a recipe save, a price change on the Products page and a confirmed bill, each with the
+  new value in the next read.
+  The demo run of the browser journeys also runs
+  `scripts/frontend-foundation/costs-changes-journey.js`: it drives the demo's Costs
+  page and plays a second person. A change during a save that is then refused shows
+  after the refusal, and when the read of an older change answers last, the page keeps
+  the newest prices.

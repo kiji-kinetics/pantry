@@ -33,7 +33,10 @@ import {
   buildCommerceEntityDossierModel,
   type CommerceEntityDossierModel,
 } from "./models";
-import type { CommerceGraphFetch } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
+import type {
+  CommerceGraphFetch,
+  CommerceMutationTransport,
+} from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/entity-plane/api";
 import { SupplierRecordDetails } from "./supplier-directory";
 import type { CommerceOperationsTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/operations";
 import type { CommerceActionRecord } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
@@ -118,6 +121,7 @@ export function CommerceEntityDossier(
       fetcher={props.props.fetcher}
       canPropose={props.props.canManage === true}
       canOperate={props.props.canOperate === true}
+      mutate={props.props.mutate}
       commerceOperations={props.props.commerceOperations}
       descriptionDraftActions={props.props.descriptionDraftActions}
       onActionProposed={props.props.onActionProposed}
@@ -138,6 +142,7 @@ function CommerceEntityDossierView(
     canPropose: boolean;
     /** Staff who work the orders read an order's payments. */
     canOperate: boolean;
+    mutate: CommerceMutationTransport | undefined;
     commerceOperations: CommerceOperationsTransport | undefined;
     descriptionDraftActions: ProductDescriptionActionTransport | undefined;
     onActionProposed: ((action: CommerceActionRecord) => void) | undefined;
@@ -231,6 +236,8 @@ function CommerceEntityDossierView(
           entity={props.model.entity}
           items={items}
           history={history}
+          mutate={props.mutate}
+          canEdit={props.canPropose}
         />
       ) : (
         <>

@@ -196,6 +196,16 @@ then reports its usage (`actors/session-goal-usage.ts`).
   with the support role `support_admin` set or remove the row through
   `PUT /v1/control/operator/chat-retention`; each support role reads it with `GET`. The
   same values again write nothing.
+- The rule follows the plan of the Organisation. Settings › Billing and the agent's
+  `billing_account_read` show it as `plan.chatHistory` (ORG-02). Kiji staff move an
+  Organisation to another plan with `PUT /v1/control/operator/organisations/{id}/plan`
+  (`support_admin`, `tenancy/plan-move.ts`). The regional row of the Organisation is
+  the record, and the rule reads the plan from it; the request also copies the plan and
+  the time of the move to the directory row. The notice counts from the later of the
+  last change of the rule and the last move, so a move to a plan with a shorter history
+  gives the whole old period too. A move to the plan that the Organisation has writes
+  nothing. A move that the placement guard stops, because the Organisation moved during
+  the request, answers `409 organisation_placement_conflict`.
 - A chat may expire when no member pinned it, it is not a workspace canvas chat, its
   work is `ready` or `failed` with no queued message, no delete of it is under way, and
   no fork of it exists (`CHAT_MAY_EXPIRE_SQL`, `chat/expiry-rule.ts`). Such a chat is
@@ -206,23 +216,75 @@ then reports its usage (`actors/session-goal-usage.ts`).
   delete first, cursor `oldAfter`), the `deleteAt` of each old chat and `chatHistory`
   (the two periods). The archived view shows the rule in one line, then the old chats
   with "Deleted on …" and **Keep**, then the archived chats. An open old chat shows the
-  same line and **Keep** above its timeline.
+  same line and **Keep** above its timeline. The page gives that date as
+  `conversationDeleteAt`, so a search and an operator's page show it too.
 - **Keep** (the action `keep`) restores the chat for the person and sets their pin in one
   change. The agent tool `keep_chat` does the same in a chat turn that a person's
-  message started.
+  message started. A pin, an unpin or a Keep in a shared chat signals the pages of the
+  chat, because a pin of any member keeps it for each member.
 - The daily step `deleteOldChats` (`chat/expiry.ts`) deletes at most 100 chats that are
   past their date, oldest first. It shares the erase of a person's delete
   (`chat/deletion.ts`): the receipt uses the operation id `expire_<digest>` and the user
-  id of the chat's owner. A receipt is removed 90 days after its `deleted_at`.
+  id of the chat's owner. A receipt is removed 90 days after its `deleted_at`. The step
+  keeps a chat whose Case waits for an approval that a person can still decide, as the
+  cold move does: the person decides it in the chat.
+- A writer that raises the revision of a chat, such as the move of a Project, leaves a
+  chat with a receipt as it is (`noChatDeletionSql`), so that an admitted delete,
+  which expects the revision, finishes.
 - Each erase, by a person or by the expiry, retires the Sessions of the chat and its
   Case and removes their databases (FND-02). It keeps the Case of a chat when a Memory
   cites it, a started side Case names it, or it waits for an approval that a person
-  can still decide; such a Case keeps its journal.
+  can still decide; such a Case keeps its journal. A Memory or an Eval cites a Case with
+  any revision, also a superseded, rejected or withdrawn one (BRN-01).
+- The erase removes the search rows of the chat's Case (`context_projection`, FND-05)
+  first, and again in the batch that deletes the chat row, also when a record keeps
+  the Case. The text of an erased chat then leaves the context of later turns. The
+  delete of a chat and of each fork of it share one erase (`eraseChatParts`).
 - The erase deletes the R2 objects of the Sessions, such as their checkpoints, but not
   the files of the chat. A file is stored once for each content, so another chat can
   name the same file. The next daily file collection deletes each file that no chat
   names (FND-05).
 - A pin of any member keeps a shared chat for each member.
+
+### Cold chats (Plan 112)
+
+- A chat that stays, pinned or on a plan with no rule, goes cold after 60 days with no
+  message. The daily step `moveOldChatsCold` (`chat/cold-chats.ts`) moves at most 100
+  chats in one pass, oldest first, after the expiry step. A chat moves when its work is
+  `ready` or `failed` with no queued message and no active member, it is not a
+  workspace canvas chat, a side Case or the source of one, no fork of it is in
+  preparation, no delete of it is under way, and its Case does not wait for an approval.
+- The move reads the history that the agent of the chat knows, as a fork does
+  (`materializeForkHistory`), and writes it to the archive as
+  `chat-history/<organisationId>/<conversationId>/<digest>.json`. One batch then gives
+  the chat a new Case (`…:cold:<revision>`): `case_id`, `$.actorIdentity` and the
+  revision change, the Project row moves, and the row of `portal_chat_cold_history`
+  names the history. `last_activity_at` stays. The move then erases and retires the
+  Sessions and the Case of the old Case, as a delete does (`chat/chat-actor-erasure.ts`),
+  and removes the history that the new one replaces. The search rows of the old Case go
+  too: the earlier turns of a cold chat stay in its stored history, not in the search
+  of other chats. Each statement of the batch repeats the condition of the switch, so
+  a chat that changed or went keeps its Project rows; when a delete removed the row of
+  the move, the move removes the object that it wrote.
+- The timeline stays in the chat row, so a person reads a cold chat as before. The
+  disclosure check of the chat page reads the stored history from the archive.
+- The next turn creates the new Case. Its Session inherits the stored history
+  (`readInheritedChatHistory`, source `earlier_turns`), as the Session of a fork
+  inherits its source, but with no grant of the Case context read: the person may
+  write in the chat. The chat page reads it the same way, so a person whose role has
+  no such grant still opens their own cold chat. Each flow binding still meets the flow
+  check, and the instructions say that earlier approvals and effects authorize nothing
+  new. The stored history of a cold fork holds the chat that the fork copied, so its
+  source stays `fork`, and its turns need the grant, as before the move.
+- A fork of a cold chat reads the stored history, so each old answer stays forkable.
+- The file collection keeps each file that a stored history names
+  (`attachment_keys_json`, FND-05). The delete of a chat finishes a move under way and
+  removes each stored history of the chat.
+- A move whose history read fails is `failed`: the chat stays warm until its next
+  message, or for 7 days (`COLD_RETRY_DAYS`); the next move removes the failed row and
+  its object. The Activity graph of a cold chat starts again with its next turn, as the
+  journal of the old Case goes unless a record cites it.
+- Proof: `tests/e2e/chat-cold-history.test.ts`.
 
 ### Thread forks
 

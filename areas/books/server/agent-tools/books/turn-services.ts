@@ -20,7 +20,6 @@ import {
   requireLiveMember,
 } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
 import type { ToolEffect } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
-import type { Result } from "@kiji-kinetics/kernel/result";
 import {
   LEDGER_DOCUMENT_BYTE_LIMIT,
   ledgerEntryStatus,
@@ -28,9 +27,14 @@ import {
   type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
 import {
+  BOOKS_BILL_PAY_LIMIT,
   BOOKS_RECEIPT_CONTENT_TYPES,
-  type BooksView,
+  BOOKS_SMALL_AMOUNT_LIMIT,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import type {
+  BooksMonthCloseCheck,
+  BooksMonthCloseResult,
+} from "@kiji-kinetics/area-books-contract/ui/month-close";
 
 import {
   listLedgerEntries,
@@ -38,9 +42,18 @@ import {
   readBooksView,
   readLedgerEntry,
   readTrialBalance,
-  type BooksFailure,
 } from "../../books";
+import { readOpenItems } from "../../bills";
+import { listFixedEntries } from "../../fixed-entries";
+import { parseScheduleCsv } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 import { readBooksMonthPackSummary } from "../../month-pack";
+import { readMonthStock } from "../../month-stock";
+import { closeMonth } from "../../month-close";
+import {
+  readOpenStatementLines,
+  readStatement,
+  stageLineExpense,
+} from "../../statements";
 import {
   listWaitingDrafts,
   searchBooksDocuments,
@@ -52,13 +65,27 @@ import {
   type BooksToolServices,
   type LedgerDraftProposeRequest,
   type LedgerEntryReverseRequest,
+  type LedgerBillPayRequest,
+  type LedgerFixedEntryRequest,
+  type LedgerMonthCloseRequest,
   type LedgerReadRequest,
   type LedgerOfficeRuleRequest,
+  type LedgerPayoutsPostRequest,
   type LedgerReceiptLimitRequest,
 } from "./services";
 import { parseBooksOfficeRuleRequest } from "@kiji-kinetics/area-books-contract/ui/office-rule";
-import { booksChanged } from "../../actors/books-collaboration-rooms";
+import { readLinesAskedOf, readReceiptAsks } from "../../data/receipt-asks";
+import { cardHolderCandidates } from "../../receipt-ask";
 import type { BooksScope } from "../../ledger-scope";
+import {
+  adminOnly,
+  readBooksAsAdmin,
+  scopeOf,
+  settingsView,
+  valueOf,
+  yen,
+} from "./turn-support";
+import { booksYearToolServices } from "./year-end-turn-services";
 
 /** What a turn gets for the Books tools (Plan 110). */
 export function booksToolServices(
@@ -91,32 +118,34 @@ export function booksToolServices(
           request,
         ),
     ),
+    proposePayoutsPost: withToolContext(turn)(
+      (context: SessionToolContext, request: LedgerPayoutsPostRequest) =>
+        proposePayoutsPostForEmbeddedHarness(
+          context,
+          stageConfigurationDraft,
+          request,
+        ),
+    ),
+    proposeBillPay: withToolContext(turn)(
+      (context: SessionToolContext, request: LedgerBillPayRequest) =>
+        proposeBillPayForEmbeddedHarness(
+          context,
+          stageConfigurationDraft,
+          request,
+        ),
+    ),
+    proposeFixedEntry: withToolContext(turn)(
+      (context: SessionToolContext, request: LedgerFixedEntryRequest) =>
+        proposeFixedEntryForEmbeddedHarness(
+          context,
+          stageConfigurationDraft,
+          request,
+        ),
+    ),
     proposeDraft: withToolContext(turn)(proposeDraftForEmbeddedHarness),
+    closeMonth: withToolContext(turn)(closeMonthForEmbeddedHarness),
+    ...booksYearToolServices(turn, stageConfigurationDraft),
   };
-}
-
-const ADMIN_ONLY =
-  "Only an admin or the owner can read the books, and the person who asked cannot. Nothing was read. Tell the person; do not ask for a permission or retry.";
-
-function scopeOf(context: SessionToolContext): BooksScope {
-  const scope = context.execution.scope;
-  return {
-    env: context.env,
-    db: scope.database,
-    organisationId: scope.organisationId,
-    changed: (month) => booksChanged(context.env, scope, month),
-  };
-}
-
-function valueOf<T>(result: Result<T, BooksFailure>): T {
-  if (result.ok) return result.value;
-  throw new BooksRequestError(
-    result.error.code === "books_not_set_up"
-      ? "The books are not set up. An admin sets them up on the Books page. Tell the person."
-      : result.error.code === "books_unavailable"
-        ? "The books do not answer now. Nothing changed. Tell the person to try again later."
-        : `The books refused the read: ${result.error.code}. Tell the person.`,
-  );
 }
 
 /** The books for the agent, under the admin-only label of the books. */
@@ -124,75 +153,188 @@ function readLedgerForEmbeddedHarness(
   context: SessionToolContext,
   request: LedgerReadRequest,
 ): Promise<unknown> {
-  const scope = scopeOf(context);
+  if (request.view === "open_lines")
+    return readOpenLines(context, scopeOf(context));
+  return readBooksAsAdmin(
+    context,
+    "read the books",
+    (scope) => readLedgerView(scope, request),
+    "Nothing was read",
+  );
+}
+
+/** One view of the books with the fields that the agent needs. */
+async function readLedgerView(
+  scope: BooksScope,
+  request: LedgerReadRequest,
+): Promise<unknown> {
+  switch (request.view) {
+    case "overview": {
+      const view = valueOf(await readBooksView(scope));
+      if (view.state === "not_set_up") return { setUp: false };
+      return {
+        setUp: true,
+        books: view.books,
+        accounts: view.accounts.map((account) => ({
+          code: account.code,
+          name: `${account.nameJa} (${account.nameEn})`,
+          kind: account.kind,
+          subAccounts: account.subAccounts.map((sub) => sub.code),
+        })),
+        months: view.periods,
+        receiptPostLimit: view.receiptPostLimit,
+        officeRule: view.officeRule,
+      };
+    }
+    case "trial_balance":
+      return valueOf(await readTrialBalance(scope, request.month));
+    case "account_ledger":
+      return valueOf(
+        await readAccountLedger(scope, request.accountCode, request.month),
+      );
+    case "entries":
+      return {
+        entries: valueOf(
+          await listLedgerEntries(scope, { month: request.month }),
+        ).map(entryText),
+      };
+    case "source":
+      return {
+        entries: valueOf(
+          await listLedgerEntries(scope, {
+            sourceKind: request.sourceKind,
+            sourceId: request.sourceId,
+          }),
+        ).map(entryText),
+      };
+    case "documents":
+      return valueOf(await searchBooksDocuments(scope, request.query));
+    case "open_items":
+      return valueOf(
+        await readOpenItems(scope, {
+          ...(request.accountCode === null
+            ? {}
+            : { accountCode: request.accountCode }),
+          ...(request.subAccountCode === null
+            ? {}
+            : { subAccountCode: request.subAccountCode }),
+        }),
+      );
+    case "pack":
+      return {
+        ...valueOf(await readBooksMonthPackSummary(scope, request.month)),
+        download:
+          "An admin or the owner downloads the pack on the Books page: open the month and choose Download the month. The file opens in the Portal only, not in a chat.",
+      };
+    case "stock": {
+      const stock = valueOf(await readMonthStock(scope, request.month));
+      return { ...stock, entries: stock.entries.map(entryText) };
+    }
+    case "fixed_entries":
+      return {
+        fixedEntries: valueOf(await listFixedEntries(scope)).fixedEntries.map(
+          (fixed) => ({
+            fixedEntryId: fixed.fixedEntryId,
+            memo: fixed.memo,
+            counterparty: fixed.counterparty,
+            registrationNumber: fixed.registrationNumber,
+            account: fixed.debit.accountCode,
+            paidFrom: fixed.credit.accountCode,
+            amount: fixed.amount,
+            schedule: fixed.schedule,
+            dayOfMonth: fixed.dayOfMonth,
+            firstMonth: fixed.firstMonth,
+            endMonth: fixed.endMonth,
+            state: fixed.state,
+            hasContract: fixed.documentIds.length > 0,
+          }),
+        ),
+      };
+    case "statement":
+      return valueOf(
+        await readStatement(scope, {
+          subAccountCode: request.subAccountCode,
+          month: request.month,
+        }),
+      );
+    case "drafts":
+      return {
+        drafts: valueOf(await listWaitingDrafts(scope)).map((draft) => ({
+          draftId: draft.draftId,
+          bookDate: draft.bookDate,
+          source: draft.source,
+          memo: draft.memo,
+          counterparty: draft.counterparty,
+          reason: draft.reason,
+          lines: draft.lines,
+          documentCount: draft.documentIds.length,
+          addedBy: draft.actor.kind,
+        })),
+      };
+  }
+}
+
+/**
+ * The bank and card lines with no entry. An admin and the owner read each
+ * one, under the label of the books, with whom Sous Chef asked for its
+ * receipt. An operator reads only the lines that Sous Chef asked them
+ * about, under a label with that person as its one reader: Sous Chef told
+ * them these lines already, but nobody else in a shared channel.
+ */
+async function readOpenLines(
+  context: SessionToolContext,
+  scope: BooksScope,
+): Promise<unknown> {
+  const refused = () =>
+    new BooksRequestError(adminOnly("read the books", "Nothing was read"));
+  const asker = await requireLiveMember(
+    context,
+    (each) => roleMayOperate(each.role),
+    refused,
+  );
+  const admin = roleMayConfigure(asker.role);
   return readMemberRecord(context, {
-    source: "books_ledger",
+    source: admin ? "books_ledger" : "asker_private",
     recordId: "books",
-    mayRead: (member) => roleMayConfigure(member.role),
-    refusal: () => new BooksRequestError(ADMIN_ONLY),
-    read: async () => {
-      switch (request.view) {
-        case "overview": {
-          const view = valueOf(await readBooksView(scope));
-          if (view.state === "not_set_up") return { setUp: false };
-          return {
-            setUp: true,
-            books: view.books,
-            accounts: view.accounts.map((account) => ({
-              code: account.code,
-              name: `${account.nameJa} (${account.nameEn})`,
-              kind: account.kind,
-              subAccounts: account.subAccounts.map((sub) => sub.code),
-            })),
-            months: view.periods,
-            receiptPostLimit: view.receiptPostLimit,
-            officeRule: view.officeRule,
-          };
-        }
-        case "trial_balance":
-          return valueOf(await readTrialBalance(scope, request.month));
-        case "account_ledger":
-          return valueOf(
-            await readAccountLedger(scope, request.accountCode, request.month),
+    mayRead: (member) =>
+      admin ? roleMayConfigure(member.role) : roleMayOperate(member.role),
+    refusal: refused,
+    read: async (member) => {
+      const open = valueOf(await readOpenStatementLines(scope));
+      const [asks, members] = await Promise.all([
+        readReceiptAsks(
+          scope.db,
+          scope.organisationId,
+          open.map((line) => line.lineId),
+        ),
+        cardHolderCandidates(scope),
+      ]);
+      const lines = admin
+        ? open
+        : open.filter(
+            (line) => asks.get(line.lineId)?.askedUserId === member.userId,
           );
-        case "entries":
+      return {
+        lines: lines.map((line) => {
+          const ask = asks.get(line.lineId);
           return {
-            entries: valueOf(
-              await listLedgerEntries(scope, { month: request.month }),
-            ).map(entryText),
+            lineId: line.lineId,
+            account: `${line.accountCode}/${line.subAccountCode}`,
+            date: line.date,
+            text: line.text,
+            amount: line.amount,
+            matchedAmount: line.matchedAmount,
+            draftId: line.draftId,
+            askedOf:
+              ask === undefined
+                ? null
+                : ask.askedUserId === null
+                  ? "the admins and the owner"
+                  : (members.find((each) => each.userId === ask.askedUserId)
+                      ?.displayName ?? "a member"),
           };
-        case "source":
-          return {
-            entries: valueOf(
-              await listLedgerEntries(scope, {
-                sourceKind: request.sourceKind,
-                sourceId: request.sourceId,
-              }),
-            ).map(entryText),
-          };
-        case "documents":
-          return valueOf(await searchBooksDocuments(scope, request.query));
-        case "pack":
-          return {
-            ...valueOf(await readBooksMonthPackSummary(scope, request.month)),
-            download:
-              "An admin or the owner downloads the pack on the Books page: open the month and choose Download the month. The file opens in the Portal only, not in a chat.",
-          };
-        case "drafts":
-          return {
-            drafts: valueOf(await listWaitingDrafts(scope)).map((draft) => ({
-              draftId: draft.draftId,
-              bookDate: draft.bookDate,
-              source: draft.source,
-              memo: draft.memo,
-              counterparty: draft.counterparty,
-              reason: draft.reason,
-              lines: draft.lines,
-              documentCount: draft.documentIds.length,
-              addedBy: draft.actor.kind,
-            })),
-          };
-      }
+        }),
+      };
     },
   });
 }
@@ -230,16 +372,11 @@ async function proposeEntryReverseForEmbeddedHarness(
   request: LedgerEntryReverseRequest,
 ): Promise<unknown> {
   const scope = scopeOf(context);
-  const entry = await readMemberRecord(context, {
-    source: "books_ledger",
-    recordId: "books",
-    mayRead: (member) => roleMayConfigure(member.role),
-    refusal: () =>
-      new BooksRequestError(
-        "Only an admin or the owner can reverse an entry of the books, and the person who asked cannot. Nothing changed. Tell the person; do not ask for a permission or retry.",
-      ),
-    read: async () => valueOf(await readLedgerEntry(scope, request.entryId)),
-  });
+  const entry = await readBooksAsAdmin(
+    context,
+    "reverse an entry of the books",
+    async (books) => valueOf(await readLedgerEntry(books, request.entryId)),
+  );
   const status = ledgerEntryStatus(entry);
   if (status === "reversal")
     throw new BooksRequestError(
@@ -252,13 +389,17 @@ async function proposeEntryReverseForEmbeddedHarness(
   const total = entry.lines
     .filter((line) => line.side === "debit")
     .reduce((sum, line) => sum + line.amount, 0);
+  const lines =
+    request.correction === null
+      ? []
+      : withEntryTax(entry, request.correction.lines);
   const correction =
     request.correction === null
       ? undefined
       : {
           ...request.correction,
-          lines: [...request.correction.lines],
-          linesText: await linesInWords(scope, request.correction.lines),
+          lines,
+          linesText: await linesInWords(scope, lines),
         };
   const staging = await beginProposalStaging(
     context,
@@ -282,31 +423,6 @@ async function proposeEntryReverseForEmbeddedHarness(
     },
     {},
   );
-}
-
-/**
- * The books before a card changes one of their settings: only an admin or
- * the owner who asked reads them, and the books must be set up.
- */
-async function settingsView(
-  context: SessionToolContext,
-): Promise<Extract<BooksView, { state: "set_up" }>> {
-  const scope = scopeOf(context);
-  const view = await readMemberRecord(context, {
-    source: "books_ledger",
-    recordId: "books",
-    mayRead: (member) => roleMayConfigure(member.role),
-    refusal: () =>
-      new BooksRequestError(
-        "Only an admin or the owner can change a setting of the books, and the person who asked cannot. Nothing changed. Tell the person; do not ask for a permission or retry.",
-      ),
-    read: async () => valueOf(await readBooksView(scope)),
-  });
-  if (view.state !== "set_up")
-    throw new BooksRequestError(
-      "The books are not set up. An admin sets them up on the Books page. Tell the person.",
-    );
-  return view;
 }
 
 /** A new limit of D4 on a card, for an admin or the owner who asked. */
@@ -363,14 +479,154 @@ async function proposeOfficeRuleForEmbeddedHarness(
   );
 }
 
-function yen(amount: number): string {
-  return `¥${amount.toLocaleString("en")}`;
+/** The post of a month's payouts on a card, for an admin or the owner who asked. */
+async function proposePayoutsPostForEmbeddedHarness(
+  context: SessionToolContext,
+  stageConfigurationDraft: StageConfigurationDraft,
+  request: LedgerPayoutsPostRequest,
+): Promise<unknown> {
+  await settingsView(context, "post the payouts to the books");
+  const staging = await beginProposalStaging(context, "Books payouts post", {
+    portalChat: true,
+  });
+  return stageConfigurationDraft(
+    staging,
+    { family: "books_payouts_post", payouts: { month: request.month } },
+    {},
+  );
+}
+
+/**
+ * The payment of open bills of one supplier on a card, for an admin or the
+ * owner who asked: the bills must be open now, and the card shows the
+ * supplier and the total.
+ */
+async function proposeBillPayForEmbeddedHarness(
+  context: SessionToolContext,
+  stageConfigurationDraft: StageConfigurationDraft,
+  request: LedgerBillPayRequest,
+): Promise<unknown> {
+  await settingsView(context, "pay bills of a supplier");
+  const open = valueOf(
+    await readOpenItems(scopeOf(context), {
+      subAccountCode: request.subAccountCode,
+      date: request.bookDate,
+    }),
+  );
+  const bills = open.items.filter(
+    (item) =>
+      item.side === "credit" &&
+      item.subAccountCode === request.subAccountCode &&
+      (request.bills === null ||
+        request.bills.some(
+          (bill) =>
+            bill.entryId === item.entryId && bill.lineNo === item.lineNo,
+        )),
+  );
+  if (
+    bills.length === 0 ||
+    (request.bills !== null && bills.length !== request.bills.length)
+  )
+    throw new BooksRequestError(
+      "The supplier has no such open bill on that date: a bill is paid already, or the books do not have it. Nothing changed. Read ledger_read view open_items for the open bills.",
+    );
+  if (bills.length > BOOKS_BILL_PAY_LIMIT)
+    throw new BooksRequestError(
+      `One payment pays at most ${BOOKS_BILL_PAY_LIMIT} bills. Nothing changed. Name the bills of this payment.`,
+    );
+  const staging = await beginProposalStaging(context, "Books bill payment", {
+    portalChat: true,
+  });
+  return stageConfigurationDraft(
+    staging,
+    {
+      family: "books_bill_pay",
+      payment: {
+        ...request,
+        bills: bills.map((bill) => ({
+          entryId: bill.entryId,
+          lineNo: bill.lineNo,
+        })),
+        supplierName:
+          bills[0]!.counterparty.slice(0, 120) || request.subAccountCode,
+        total: bills.reduce((sum, bill) => sum + bill.openAmount, 0),
+      },
+    },
+    {},
+  );
+}
+
+/** A new fixed entry on a card, for an admin or the owner who asked. */
+async function proposeFixedEntryForEmbeddedHarness(
+  context: SessionToolContext,
+  stageConfigurationDraft: StageConfigurationDraft,
+  request: LedgerFixedEntryRequest,
+): Promise<unknown> {
+  if (request.scheduleCsv !== undefined) {
+    const schedule = parseScheduleCsv(request.scheduleCsv);
+    if (!schedule.ok)
+      throw new BooksRequestError(
+        `The repayment schedule does not add up: ${schedule.fault}. Nothing changed. Ask the person for the schedule of the bank.`,
+      );
+  }
+  await settingsView(context, "add a fixed entry to the books");
+  const staging = await beginProposalStaging(context, "Books fixed entry", {
+    portalChat: true,
+  });
+  return stageConfigurationDraft(
+    staging,
+    { family: "books_fixed_entry", entry: request },
+    {},
+  );
 }
 
 /**
  * The lines of a corrected entry in words for the card, such as "Utilities
  * debit ¥8,250". A code that the chart of the books lacks is refused.
  */
+/**
+ * The lines of a correction with the tax of the entry that it replaces. The
+ * agent names the accounts and the amounts only: the n-th line on an
+ * account, sub-account and side takes the tax category and the invoice
+ * state of the entry's n-th line there, and its tax amount when the amount
+ * is the same. Else the defaults of the account would turn 8% into 10% and
+ * drop 適格 or 経過措置. The counterparty and the T-number stay by the engine.
+ */
+function withEntryTax(
+  entry: LedgerEntry,
+  lines: readonly LedgerLineInput[],
+): LedgerLineInput[] {
+  const place = (
+    line: Readonly<{
+      accountCode: string;
+      subAccountCode?: string | null;
+      side: string;
+    }>,
+  ) => `${line.accountCode}/${line.subAccountCode ?? ""}/${line.side}`;
+  const seen = new Map<string, number>();
+  return lines.map((line) => {
+    const key = place(line);
+    const index = seen.get(key) ?? 0;
+    seen.set(key, index + 1);
+    const first = entry.lines.filter((each) => place(each) === key)[index];
+    if (
+      first === undefined ||
+      (line.taxCategory !== undefined && line.taxCategory !== first.taxCategory)
+    )
+      return line;
+    return {
+      ...line,
+      taxCategory: first.taxCategory,
+      ...(line.invoiceState !== undefined || first.invoiceState === null
+        ? {}
+        : { invoiceState: first.invoiceState }),
+      ...(line.taxAmount !== undefined || first.amount !== line.amount
+        ? {}
+        : { taxAmount: first.taxAmount }),
+    };
+  });
+}
+
 async function linesInWords(
   scope: ReturnType<typeof scopeOf>,
   lines: readonly LedgerLineInput[],
@@ -451,13 +707,50 @@ async function proposeDraftForEmbeddedHarness(
         bookDate: request.bookDate,
         memo: request.memo,
         amount: total,
-        paidBy: request.paidBy ?? "unknown",
+        paidBy: request.payer?.paidBy ?? "unknown",
         receiptSha256: file?.sha256 ?? null,
       },
     },
     refusal: (decision) =>
       `The expense may not go into the books: ${decision}. Nothing changed. Tell the person.`,
     run: async () => {
+      if (request.statementLineId !== null) {
+        const scope = scopeOf(context);
+        // An operator stages only a line that Sous Chef asked them about.
+        if (
+          !roleMayConfigure(member.role) &&
+          !(
+            await readLinesAskedOf(
+              scope.db,
+              scope.organisationId,
+              member.userId,
+            )
+          ).has(request.statementLineId)
+        )
+          throw new BooksRequestError(
+            "Sous Chef did not ask the person who asked about this bank or card line, so the expense cannot go on it. Nothing changed. Read ledger_read view open_lines for the lines that the person was asked about.",
+          );
+        const onLine = await stageLineExpense(scope, {
+          agentFor: member.userId,
+          lineId: request.statementLineId,
+          memo: request.memo,
+          counterparty: request.counterparty,
+          lines: request.lines,
+          file,
+        });
+        if (!onLine.ok)
+          throw new BooksRequestError(
+            onLine.error.code === "statement_amount_differs"
+              ? "The lines of the expense do not add up to the amount of the bank or card line. Nothing changed. Give lines whose amounts add up to the line's amount."
+              : onLine.error.code === "statement_line_not_waiting"
+                ? "The bank or card line has no row that waits: an entry proves it already, or a person decided its row. Nothing changed. Tell the person."
+                : `The books refused the expense: ${onLine.error.code}. Nothing changed. Tell the person.`,
+          );
+        return {
+          receiptId: `books_${request.statementLineId}`,
+          result: `The expense of ${yen(total)} waits on the Books page on the row of the bank or card line (row ${onLine.value.draftId})${file === null ? ` with no receipt: when an admin confirms it, its input tax is not deducted (控除不可), except 少額特例 under ${yen(BOOKS_SMALL_AMOUNT_LIMIT)}` : ", with its receipt"}. An admin or the owner checks it and confirms it; then the line matches its entry. Tell the person.`,
+        };
+      }
       const staged = await stageMessageDraft(scopeOf(context), {
         member: {
           userId: member.userId,
@@ -467,6 +760,7 @@ async function proposeDraftForEmbeddedHarness(
         sourceId,
         draft: request,
         file,
+        env: context.env,
       });
       if (!staged.ok)
         throw new BooksRequestError(
@@ -486,6 +780,104 @@ async function proposeDraftForEmbeddedHarness(
       };
     },
   };
+}
+
+/**
+ * Closes a month of the books for the person who asked, as the Close sheet
+ * does, when the person is an admin or the owner now. The answer names the
+ * checks and the dates, and no amount: the Close sheet shows the amounts.
+ */
+async function closeMonthForEmbeddedHarness(
+  context: ToolTurnContext,
+  request: LedgerMonthCloseRequest,
+): Promise<ToolEffect<StaffPageToolReceipt>> {
+  const { lease } = context;
+  const member = await requireLiveMember(
+    context,
+    (each) => roleMayConfigure(each.role),
+    () =>
+      new BooksRequestError(
+        "Only an admin or the owner closes a month of the books, and the person who asked does not have that role now. Nothing changed. Tell the person; do not ask for a permission or retry.",
+      ),
+  );
+  return {
+    kind: "effect",
+    label: {
+      source: "turn",
+      unavailable: "books month close information-flow authority unavailable",
+    },
+    sink: {
+      kind: "tool_effect" as const,
+      destinationAuthority: lease.requestAuthority,
+      capabilityId: CAPABILITY_KEYS.booksMonthClose,
+      integrationAccountId: "platform",
+      resourceScope: "books:ledger",
+      approvalSatisfied: false,
+    },
+    action: {
+      operation: "books.month_close",
+      arguments: { ...request },
+    },
+    refusal: (decision) =>
+      `The month may not close: ${decision}. Nothing changed. Tell the person.`,
+    run: async () => {
+      const closed = valueOf(
+        await closeMonth(
+          { ...scopeOf(context), env: context.env },
+          {
+            month: request.month,
+            userId: member.userId,
+            now: Date.now(),
+            request: {
+              safeCount: request.safeCount,
+              postSafeDifference: request.postSafeDifference,
+            },
+          },
+        ),
+      );
+      return {
+        receiptId: `books_month_close_${request.month}`,
+        result: monthCloseAnswer(closed),
+      };
+    },
+  };
+}
+
+/** The answer of a month close in words, with no amount. */
+function monthCloseAnswer(closed: BooksMonthCloseResult): string {
+  const { close } = closed;
+  if (close.state === "not_ended")
+    return `${close.month} has not ended: it can close from ${close.closesFrom}. Nothing changed. Tell the person.`;
+  if (closed.outcome === "closed")
+    return `${close.month} is closed. The month takes no new entry, and a later change goes into the first open month. The proof of the close and the month pack are on the Close sheet of the Books page. Tell the person.`;
+  const failed = close.checks.filter((check) => check.state === "fail");
+  return `${close.month} is not closed: ${failed.length} check(s) fail, and nothing changed in the books. ${failed.map(checkWords).join(" ")} Tell the person what to fix; the Close sheet of the Books page shows the amounts.`;
+}
+
+/** One failed check of the month close in words. */
+function checkWords(check: BooksMonthCloseCheck): string {
+  const dates = check.dates.join(", ");
+  switch (check.code) {
+    case "earlier":
+      return `Close ${check.month ?? "the month before"} first.`;
+    case "opening":
+      return "The books have no opening entry.";
+    case "days":
+      return `Days with sales have no close: ${dates}. The shop closes them on the Close the day sheet.`;
+    case "day_entries":
+      return `Closed days cannot post by themselves and wait for a person: ${dates}.`;
+    case "nothing_waits":
+      return `${check.count ?? 0} row(s) wait on the Books page; a person confirms each one or sets it aside.`;
+    case "drawer":
+      return "現金 (レジ) in the books is not the next float of the last close of the month.";
+    case "safe":
+      return "現金 (金庫) in the books is not the count of the safe. The person counts again, or posts the difference to 現金過不足 (postSafeDifference true).";
+    case "bank":
+    case "cards":
+      return check.expected === null
+        ? `${check.account?.nameEn ?? "A bank account or a card"} has no statement for the month: an admin uploads it on the Close sheet.`
+        : `${check.account?.nameEn ?? "An account"} in the books is not the balance of its statement on ${dates}.`;
+  }
 }
 
 /**

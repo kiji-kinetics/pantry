@@ -235,6 +235,13 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   `e2e/chat-agent-order-queue-recovery.test.ts` loses the Session Actor after a
   hand-over: the receipt answers the repeated call. A person who loses the staff
   role during a turn moves nothing.
+- `e2e/commerce-sales-shop-day.test.ts` is the journey of Plan 110 phase 2, slice 1:
+  a café whose hours are in `Pacific/Auckland` sells at the Register and through its
+  QR page, and a marketplace sends two orders and cancels a third. The sales timeline
+  names the shop's zone; the day from midnight in Auckland holds the sale just after
+  midnight and not the one just before, the marketplace orders count apart, and
+  `sales_read` of the same day gives the same counts. The artifact is
+  `output/plan-110/commerce-sales-shop-day.json`.
 - `e2e/order-ahead.test.ts` follows order ahead (Plan 104): an owner turns it
   on from the Menu items sheet, and the buyer API takes two orders for one slot
   of tomorrow and refuses the third. An operator pauses and cannot change a

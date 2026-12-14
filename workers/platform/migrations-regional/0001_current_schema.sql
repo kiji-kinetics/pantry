@@ -9,7 +9,7 @@ CREATE TABLE organisation (
   name TEXT NOT NULL,
   plan TEXT NOT NULL DEFAULT 'beta',
   created_at INTEGER NOT NULL
-, organisation_handle TEXT, status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'deleted', 'purged')));
+, organisation_handle TEXT, status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'deleted', 'purged')), plan_changed_at INTEGER, plan_changed_by_user_id TEXT);
 CREATE TABLE workspace_ai_budget (
   organisation_id TEXT PRIMARY KEY REFERENCES organisation(organisation_id),
   max_tokens INTEGER NOT NULL DEFAULT 500000 CHECK (max_tokens BETWEEN 1 AND 1000000),
@@ -1395,6 +1395,55 @@ CREATE TABLE books_binding (
     CHECK (archive_release IN ('downloaded', 'kept_elsewhere')),
   archive_released_at INTEGER,
   archive_released_by_user_id TEXT
+) STRICT;
+-- Plan 110 phase 7: the member who holds a card of the shop, which an admin
+-- sets on the Close sheet. Sous Chef asks the holder for the receipt of a
+-- card line with no entry. No row: the card has no holder, and Sous Chef
+-- asks the admins and the owner. Books (areas/books) owns it.
+CREATE TABLE books_card_holder (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  sub_account_code TEXT NOT NULL CHECK (length(sub_account_code) > 0),
+  user_id TEXT NOT NULL CHECK (length(user_id) > 0),
+  set_at INTEGER NOT NULL,
+  set_by_user_id TEXT NOT NULL CHECK (length(set_by_user_id) > 0),
+  PRIMARY KEY (organisation_id, sub_account_code)
+) STRICT;
+-- Plan 110 (Gemini fix): the bank account that a payment provider pays into,
+-- by its sub-account of 普通預金, for a shop with two or more bank accounts.
+-- With none, a payout of that provider waits for a person. Books
+-- (areas/books) owns it.
+CREATE TABLE books_payout_bank (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  provider TEXT NOT NULL CHECK (length(provider) > 0),
+  sub_account_code TEXT NOT NULL CHECK (length(sub_account_code) > 0),
+  set_at INTEGER NOT NULL,
+  set_by_user_id TEXT NOT NULL CHECK (length(set_by_user_id) > 0),
+  PRIMARY KEY (organisation_id, provider)
+) STRICT;
+-- Plan 110 phase 7: Sous Chef asked for the receipt of a bank or card line
+-- with no entry, one time. The row is written once, after the message went
+-- out, so a second upload, a retry or a second worker asks nothing more.
+-- `asked_user_id` is the holder of the card; null asked the admins and the
+-- owner. Books (areas/books) owns it.
+CREATE TABLE books_receipt_ask (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  line_id TEXT NOT NULL CHECK (length(line_id) > 0),
+  asked_user_id TEXT CHECK (asked_user_id IS NULL OR length(asked_user_id) > 0),
+  channel TEXT NOT NULL CHECK (channel IN ('direct_message', 'operations')),
+  asked_at INTEGER NOT NULL,
+  PRIMARY KEY (organisation_id, line_id)
+) STRICT;
+-- Plan 113: the facts of a business year that the books do not hold and a
+-- person types for the tax returns of the shop, as JSON of the schema
+-- `booksYearFactsSchema`. Books (areas/books) owns it.
+CREATE TABLE books_year_facts (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  -- The first month of the business year on its calendar, as YYYY-MM.
+  year TEXT NOT NULL CHECK (length(year) = 7),
+  facts TEXT NOT NULL CHECK (json_valid(facts)),
+  updated_at INTEGER NOT NULL,
+  updated_by_user_id TEXT NOT NULL CHECK (length(updated_by_user_id) > 0),
+  PRIMARY KEY (organisation_id, year)
 ) STRICT;
 CREATE TABLE organisation_communication_destination (
   organisation_id TEXT PRIMARY KEY REFERENCES organisation (organisation_id),
@@ -3814,6 +3863,35 @@ CREATE TABLE portal_chat_fork (
   CHECK (status <> 'failed' OR failure_code IS NOT NULL)
 );
 CREATE INDEX portal_chat_fork_source ON portal_chat_fork (organisation_id, user_id, source_conversation_id);
+
+-- Plan 112, cold chats: the history that the agent of a Portal chat knows,
+-- after the daily pass removed the Actors of the chat. The history is one
+-- object in the archive bucket. The chat presents a new Case, and the next
+-- turn of that Case inherits this history. One row for each Case that
+-- inherits; a later move replaces it. A failed move keeps the chat warm
+-- until its next message.
+CREATE TABLE portal_chat_cold_history (
+  organisation_id TEXT NOT NULL,
+  conversation_id TEXT NOT NULL,
+  -- The Case that inherits the history, and its Actor address.
+  case_id TEXT NOT NULL,
+  actor_identity TEXT NOT NULL,
+  -- The Case whose Actors the move removes.
+  source_case_id TEXT NOT NULL,
+  expected_revision INTEGER NOT NULL CHECK (expected_revision >= 1),
+  status TEXT NOT NULL CHECK (status IN ('preparing', 'erasing', 'cold', 'failed')),
+  object_key TEXT,
+  digest TEXT,
+  -- The files that the history names, which the file collection keeps.
+  attachment_keys_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(attachment_keys_json)),
+  -- The Sessions of the old Case and their archive objects, while they go.
+  cleanup_json TEXT NOT NULL DEFAULT 'null' CHECK (json_valid(cleanup_json)),
+  created_at INTEGER NOT NULL CHECK (created_at > 0),
+  CHECK (status NOT IN ('erasing', 'cold') OR (object_key IS NOT NULL AND digest IS NOT NULL)),
+  PRIMARY KEY (organisation_id, case_id),
+  FOREIGN KEY (organisation_id, conversation_id) REFERENCES portal_conversation (organisation_id, conversation_id) ON DELETE CASCADE
+);
+CREATE INDEX idx_portal_chat_cold_history_conversation ON portal_chat_cold_history (organisation_id, conversation_id);
 
 -- A side Case that an agent proposed (Plan 74): in a Portal chat or in a
 -- Slack thread. A started proposal is the evidence of its side Case: its

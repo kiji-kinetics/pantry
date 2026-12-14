@@ -68,6 +68,57 @@ export const LEDGER_ROUTES = {
     path: "/documents/:documentId/file",
     access: "books:read",
   },
+  link_clearing: { method: "POST", path: "/clearings", access: "books:write" },
+  list_open_items: {
+    method: "GET",
+    path: "/open-items",
+    access: "books:read",
+  },
+  add_fixed_entry: {
+    method: "POST",
+    path: "/fixed-entries",
+    access: "books:write",
+  },
+  list_fixed_entries: {
+    method: "GET",
+    path: "/fixed-entries",
+    access: "books:read",
+  },
+  end_fixed_entry: {
+    method: "POST",
+    path: "/fixed-entries/:fixedEntryId/end",
+    access: "books:write",
+  },
+  post_fixed_entries: {
+    method: "POST",
+    path: "/periods/:month/fixed-entries",
+    access: "books:write",
+  },
+  set_statement_account: {
+    method: "POST",
+    path: "/statement-accounts",
+    access: "books:write",
+  },
+  list_statement_accounts: {
+    method: "GET",
+    path: "/statement-accounts",
+    access: "books:read",
+  },
+  add_statement_lines: {
+    method: "POST",
+    path: "/statement-lines",
+    access: "books:write",
+  },
+  list_statement_lines: {
+    method: "GET",
+    path: "/statement-lines",
+    access: "books:read",
+  },
+  link_statement_match: {
+    method: "POST",
+    path: "/statement-matches",
+    access: "books:write",
+  },
   create_draft: { method: "POST", path: "/drafts", access: "books:write" },
   list_drafts: { method: "GET", path: "/drafts", access: "books:read" },
   read_draft: {
@@ -100,6 +151,68 @@ export const LEDGER_ROUTES = {
   close_period: {
     method: "POST",
     path: "/periods/:month/close",
+    access: "books:write",
+  },
+  read_period: {
+    method: "GET",
+    path: "/periods/:month",
+    access: "books:read",
+  },
+  begin_close: {
+    method: "POST",
+    path: "/periods/:month/close/begin",
+    access: "books:write",
+  },
+  finish_close: {
+    method: "POST",
+    path: "/periods/:month/close/finish",
+    access: "books:write",
+  },
+  stop_close: {
+    method: "POST",
+    path: "/periods/:month/close/stop",
+    access: "books:write",
+  },
+  empty_temporary_accounts: {
+    method: "POST",
+    path: "/periods/:month/close/temporary-accounts",
+    access: "books:write",
+  },
+  add_fixed_asset: {
+    method: "POST",
+    path: "/fixed-assets",
+    access: "books:write",
+  },
+  list_fixed_assets: {
+    method: "GET",
+    path: "/fixed-assets",
+    access: "books:read",
+  },
+  retire_fixed_asset: {
+    method: "POST",
+    path: "/fixed-assets/:assetId/retire",
+    access: "books:write",
+  },
+  list_years: { method: "GET", path: "/years", access: "books:read" },
+  read_year: { method: "GET", path: "/years/:year", access: "books:read" },
+  read_depreciation: {
+    method: "GET",
+    path: "/years/:year/depreciation",
+    access: "books:read",
+  },
+  post_depreciation: {
+    method: "POST",
+    path: "/years/:year/depreciation",
+    access: "books:write",
+  },
+  read_statements: {
+    method: "GET",
+    path: "/years/:year/statements",
+    access: "books:read",
+  },
+  close_year: {
+    method: "POST",
+    path: "/years/:year/close",
     access: "books:write",
   },
   read_trial_balance: {
@@ -144,7 +257,9 @@ export function parseLedgerRoute(
     const matches = pattern.every((part, index) => {
       const segment = rest[index]!;
       if (part.startsWith(":")) {
-        params[part.slice(1)] = decodeURIComponent(segment);
+        const value = decodedSegment(segment);
+        if (value === null) return false;
+        params[part.slice(1)] = value;
         return true;
       }
       return part === segment;
@@ -152,6 +267,15 @@ export function parseLedgerRoute(
     if (matches) return { kind, booksId, params };
   }
   return undefined;
+}
+
+/** A decoded path segment, or null for one that does not decode ("%E0"). */
+function decodedSegment(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
 }
 
 /** The path of a route with its parameters. */

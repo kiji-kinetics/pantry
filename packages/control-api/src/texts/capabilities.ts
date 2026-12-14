@@ -80,8 +80,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Save a stock item's supplier pack price, unit or 7-day bulk tier, or save fixed daily labor, rent and Mon-Sun product unit plans, as staff do on the Costs & margins page. Push the saved model to the Google Sheet that a person linked there, and pull the Sheet's edits into the draft. It moves no stock, changes no menu prices and pays nothing. Only for a person who may do this on the page.":
     "スタッフが「原価と利益率」のページで行うように、在庫品目の仕入れ先のパック価格、単位、7日間のまとめ買い価格を保存するか、1日の固定の人件費、家賃、月曜から日曜の商品の数量の計画を保存します。保存したモデルを、人がそのページでリンクした Google スプレッドシートに送り、スプレッドシートでの編集を下書きに取り込みます。在庫は動かさず、メニューの価格は変えず、支払いもしません。このページでこの操作ができる人だけが使えます。",
   "Add suppliers": "仕入れ先を追加する",
-  "Add a supplier to the supplier directory, as staff do on the Suppliers page. It gives no bank details and pays nothing. Only for a person who may do this on the page.":
-    "スタッフが「仕入れ先」のページで行うように、仕入れ先の一覧に仕入れ先を追加します。口座情報は渡さず、支払いもしません。このページでこの操作ができる人だけが使えます。",
+  "Add a supplier to the supplier directory, or set a supplier's invoice registration number (T-number), as staff do on the Suppliers page. It gives no bank details and pays nothing. Only for a person who may do this on the page.":
+    "スタッフが「仕入れ先」のページで行うように、仕入れ先の一覧に仕入れ先を追加するか、仕入れ先の適格請求書発行事業者登録番号（T番号）を設定します。口座情報は渡さず、支払いもしません。このページでこの操作ができる人だけが使えます。",
   "Read shop devices": "ショップのデバイスを読む",
   "Read the shop's gateways and kitchen devices: if each one can take the next task, its connection, its health and its current work. An agent can also propose a restriction or a resume, which a person confirms.":
     "ショップのゲートウェイとキッチンのデバイスを読みます。それぞれが次のタスクを受けられるか、接続、状態、現在の作業がわかります。エージェントは制限または再開を提案することもでき、人がそれを確定します。",
@@ -134,8 +134,8 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Propose new hours for one date, such as a holiday, or for one weekday. The person who asked confirms the exact hours on a card. The QR order page and the device alerts then use them.":
     "祝日などの1日、または1つの曜日の新しい営業時間を提案します。依頼した人が、カードで正確な時間を確定します。その後、QR の注文ページとデバイスの通知がその時間を使います。",
   "Read the books": "帳簿を読む",
-  "Read the books of the shop, as on the Books page: the trial balance of a month, the ledger of an account and the entries of a month or of a source. Only for an admin or the owner.":
-    "「帳簿」のページと同じように、ショップの帳簿を読みます。月の残高試算表、勘定科目の元帳、月または取引元の仕訳が対象です。管理者とオーナーだけが使えます。",
+  "Read the books of the shop, as on the Books page: the trial balance of a month, the ledger of an account and the entries of a month or of a source. Only for an admin or the owner; an operator reads only the bank or card lines that Sous Chef asked them about.":
+    "「帳簿」のページと同じように、ショップの帳簿を読みます。月の残高試算表、勘定科目の元帳、月または取引元の仕訳が対象です。管理者とオーナーだけが使えます。オペレーターは、Sous Chef が領収書をお願いした銀行またはカードの明細だけを読めます。",
   "Propose the reversal of an entry of the books": "帳簿の仕訳の取消を提案する",
   "Put an expense in the books for a check": "経費を確認待ちで帳簿に入れる",
   "Put an expense of the shop in the books from the words of the person who asked, as a row that waits on the Books page. It posts nothing: an admin or the owner checks the row and confirms it. For an operator, an admin or the owner.":
@@ -145,6 +145,18 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Propose a change of a setting of the books": "帳簿の設定の変更を提案する",
   "Propose a change of a setting of the books, as on the Books page, such as the amount under which a receipt posts by itself. An admin or the owner confirms it on a card.":
     "「帳簿」のページと同じように、帳簿の設定の変更を提案します。たとえば、領収書が自動で記帳される金額の上限です。管理者またはオーナーがカードで確定します。",
+  "Propose the post of the payouts of a month": "1か月分の入金の記帳を提案する",
+  "Propose the post of the payouts that a payment provider sent to the bank in a month, as on the Books page. An admin or the owner confirms it on a card. Each payout becomes one entry: the bank, the fees and the sales that it pays out.":
+    "「帳簿」のページと同じように、決済サービスがその月に銀行へ送った入金の記帳を提案します。管理者またはオーナーがカードで確定します。1回の入金が1つの仕訳になります。銀行、手数料、そして入金の対象の売上です。",
+  "Propose the payment of supplier bills": "仕入先の請求書の支払を提案する",
+  "Propose the payment of open bills of one supplier, as Pay on the Accounts sheet of the Books page: from the drawer, the safe or a bank account, with the date and a transfer fee. An admin or the owner confirms it on a card. One entry posts, and the bills are paid.":
+    "「帳簿」のページの「勘定科目」のシートの「支払う」と同じように、1つの仕入先の未払の請求書の支払を提案します。支払元はレジ、金庫または銀行口座で、日付と振込手数料を付けます。管理者またはオーナーがカードで確定します。1つの仕訳を記帳し、請求書は支払済みになります。",
+  "Close a month of the books": "帳簿の月を締める",
+  "Close a month of the books that has ended, as on the Close sheet of the Books page, when each check of the close passes: the opening entry, a close of each day, no row that waits, the drawer and the count of the safe. The close posts the entries of the month close, and a closed month never opens again. When a check fails, nothing changes. Only for an admin or the owner.":
+    "「帳簿」のページの「月締め」のシートと同じように、終わった月の帳簿を締めます。締めのすべての確認が通ったときだけです。開始仕訳、各日の閉店処理、確認待ちの行がないこと、レジと金庫の現金の数です。締めで月締めの仕訳を記帳し、締めた月は二度と開きません。確認が1つでも通らないときは、何も変わりません。管理者またはオーナーだけが使えます。",
+  "Propose the close of a business year": "事業年度の締めを提案する",
+  "Propose the close of a business year of the books that has ended, as on the Year sheet of the Books page, with the net income and the total assets of its statements. An admin or the owner confirms it on a card. The year closes only when each month is closed, no row waits, and the person accepted each item of its checks. Pantry files no return.":
+    "「帳簿」のページの「決算」のシートと同じように、終わった事業年度の帳簿の締めを、決算書の当期純利益と資産合計とともに提案します。管理者またはオーナーがカードで確定します。すべての月が締まっていて、確認待ちの行がなく、確認の各項目を本人が了承したときだけ、年度が締まります。Pantry は申告書を提出しません。",
   "Read the shop's day": "ショップの1日を読む",
   "Read the day of the shop that is open now, as on the Close the day sheet: the sales by channel and tax rate, the refunds, the payments, the cash that the drawer should hold, and the close when the shop closed the day. Only for an operator, an admin or the owner.":
     "「閉店処理」のシートと同じように、いま開いているショップの1日を読みます。チャネルと税率ごとの売上、返金、支払い方法、レジにあるはずの現金、そしてショップがその日を閉めたときはその閉店処理です。オペレーター、管理者、オーナーだけが使えます。",
