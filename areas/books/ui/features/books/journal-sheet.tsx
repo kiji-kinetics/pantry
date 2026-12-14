@@ -24,6 +24,7 @@ import {
 import { useMessages } from "@kiji-kinetics/ui/language";
 
 import { BOOKS_MESSAGES, type BooksText } from "./books-messages";
+import { useSupplierCheck } from "./supplier-check";
 import {
   accountLabel,
   dayWords,
@@ -972,10 +973,9 @@ function WaitingBar(
   const { row, busy } = props;
   const documentId = row.draft.documentIds[0];
   // A bill from a mail sender with no link posts after the person's check.
-  const unlinked = readUnlinkedSender(row.draft.reason) !== null;
+  const check = useSupplierCheck(row.draft);
   // A supplier's bill takes the T-number of the Supplier Directory.
   const bill = booksBillSubAccount(row.draft.lines) !== null;
-  const [checked, setChecked] = React.useState(false);
   return (
     <div className="books-draft is-waiting">
       <div className="books-draft-bar">
@@ -1005,26 +1005,14 @@ function WaitingBar(
         </Button>
         <Button
           variant="primary"
-          disabled={
-            busy || readyEntry(row.current) === null || (unlinked && !checked)
-          }
-          onClick={() => props.confirm(checked)}
+          disabled={busy || readyEntry(row.current) === null || check.blocks}
+          onClick={() => props.confirm(check.checked)}
         >
           {busy ? text.confirming : text.confirm}
         </Button>
       </div>
       <p className="books-muted">{waitingReason(text, row.draft)}</p>
-      {unlinked ? (
-        <label className="books-supplier-check">
-          <input
-            type="checkbox"
-            checked={checked}
-            disabled={busy}
-            onChange={(event) => setChecked(event.currentTarget.checked)}
-          />
-          {text.supplierCheck(row.draft.counterparty)}
-        </label>
-      ) : null}
+      {check.view(busy)}
       {props.error === null ? null : (
         <p className="error-text" role="alert">
           {props.error}

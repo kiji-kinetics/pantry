@@ -14,6 +14,7 @@ import { BOOKS_MESSAGES } from "./books-messages";
 import { failureText, type SetUpBooks } from "./books-format";
 import {
   CardChoice,
+  cardMissing,
   NoReceiptForm,
   PaidByChoice,
   ReceiptLimitChoice,
@@ -232,7 +233,7 @@ export function AddReceiptBand(
   const bill = paidBy === "on_account";
   const suppliers = useBillSuppliers(props.organisationId, bill);
   const payer: BooksPayer | null =
-    paidBy === null
+    paidBy === null || cardMissing(props.view, paidBy, cardCode)
       ? null
       : paidBy === "card"
         ? cardCode === null
@@ -283,7 +284,13 @@ export function AddReceiptBand(
           ) : null}
           <ReceiptPicker
             busy={props.busy}
-            waitsFor={bill && payer === null ? text.chooseSupplier : null}
+            waitsFor={
+              bill && payer === null
+                ? text.chooseSupplier
+                : cardMissing(props.view, paidBy, cardCode)
+                  ? text.chooseCard
+                  : null
+            }
             hint={text.addHint}
             choose={(file) => props.choose(file, payer)}
           />

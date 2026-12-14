@@ -628,6 +628,8 @@ export const BOOKS_MESSAGES = defineMessages({
       drawerTitle: "Pay bills",
       paying: (count: number, amount: string) =>
         count === 1 ? `1 bill, ${amount}` : `${count} bills, ${amount}`,
+      payingOldest: (count: number, rest: number) =>
+        `One payment pays at most ${count} bills: these are the oldest. ${rest === 1 ? "1 bill stays" : `${rest} bills stay`} open for the next payment.`,
       paidOn: "Paid on",
       paidFrom: "Paid from",
       from: { drawer: "The drawer", safe: "The safe", bank: "A bank account" },
@@ -702,6 +704,7 @@ export const BOOKS_MESSAGES = defineMessages({
       addDetail: "A photo or a PDF, at most 10 MB.",
       choose: "Take a photo or choose a file",
       chooseSupplier: "Choose the supplier first.",
+      chooseCard: "Choose the card first.",
       addHint:
         "Lay the receipt flat and take all of it. Sous Chef reads a photo and fills in its row in this journal.",
       adding: "Adding the receipt…",
@@ -1853,6 +1856,8 @@ export const BOOKS_MESSAGES = defineMessages({
       payOf: (supplier: string) => `${supplier}の請求書を支払う`,
       drawerTitle: "請求書の支払",
       paying: (count: number, amount: string) => `${count}件・${amount}`,
+      payingOldest: (count: number, rest: number) =>
+        `1回の支払は最大${count}件で、古い請求書から支払います。残りの${rest}件は次の支払まで未払のままです。`,
       paidOn: "支払日",
       paidFrom: "支払元",
       from: { drawer: "レジ", safe: "金庫", bank: "銀行口座" },
@@ -1922,6 +1927,7 @@ export const BOOKS_MESSAGES = defineMessages({
       addDetail: "写真または PDF、10 MB まで。",
       choose: "写真を撮るか、ファイルを選ぶ",
       chooseSupplier: "先に仕入先を選んでください。",
+      chooseCard: "先にカードを選んでください。",
       addHint:
         "領収書を平らに置き、全体を写してください。写真は Sous Chef が読み、この仕訳帳の行に入力します。",
       adding: "領収書を追加しています…",

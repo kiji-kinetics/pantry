@@ -208,7 +208,8 @@ export function NoReceiptForm(
     payee.trim() !== "" &&
     purpose.trim() !== "" &&
     yen !== null &&
-    accountCode !== "";
+    accountCode !== "" &&
+    (line !== undefined || !cardMissing(props.view, paidBy, cardCode));
   return (
     <form
       className="books-no-receipt"
@@ -312,6 +313,28 @@ export function NoReceiptForm(
   );
 }
 
+/** The cards of the shop: the sub-accounts of 未払金 with the role card. */
+function shopCards(view: SetUpBooks) {
+  return (
+    view.accounts
+      .find((account) => account.code === "other_payables")
+      ?.subAccounts.filter((sub) => sub.role === "card") ?? []
+  );
+}
+
+/**
+ * Whether "card" still needs its card: a shop with two cards or more must
+ * name one, or the books post 未払金 of no card, which no card statement
+ * matches.
+ */
+export function cardMissing(
+  view: SetUpBooks,
+  paidBy: string | null,
+  cardCode: string | null,
+): boolean {
+  return paidBy === "card" && cardCode === null && shopCards(view).length > 1;
+}
+
 /**
  * The card of the shop that paid, when the shop has more than one card
  * (sub-accounts of 未払金); with one card, the books take it.
@@ -324,10 +347,7 @@ export function CardChoice(
   }>,
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).receipt;
-  const cards =
-    props.view.accounts
-      .find((account) => account.code === "other_payables")
-      ?.subAccounts.filter((sub) => sub.role === "card") ?? [];
+  const cards = shopCards(props.view);
   if (cards.length < 2) return null;
   return (
     <SelectField

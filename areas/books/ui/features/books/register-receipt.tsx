@@ -3,7 +3,7 @@ import { Button, SideDrawer, useMutation } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 
 import { BOOKS_MESSAGES } from "./books-messages";
-import { failureText } from "./books-format";
+import { booksToday, failureText } from "./books-format";
 import {
   PAID_NOW,
   PaidByChoice,
@@ -22,11 +22,6 @@ import "./books.css";
 
 const ADD = "add";
 
-function today(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-}
-
 export function RegisterReceipt(
   props: Readonly<{ organisationId: string }>,
 ): React.ReactNode {
@@ -41,7 +36,8 @@ export function RegisterReceipt(
       addReceipt(
         props.organisationId,
         change.file,
-        today(),
+        // The Register's device is in the shop: its clock is the shop's.
+        booksToday(null),
         { paidBy: change.paidBy },
         key,
       ),

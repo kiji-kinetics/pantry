@@ -12,6 +12,7 @@ import type {
 } from "@kiji-kinetics/area-books-contract/ui/statements";
 import {
   Button,
+  calendarDay,
   type CrmColumn,
   readonlySheetCell,
   SelectField,
@@ -927,13 +928,10 @@ function WaitingLine(
 /** Whom Sous Chef asked for the receipt of a line, or why nobody. */
 function askWords(ask: BooksReceiptAsk, text: Text): string {
   if (ask.kind === "not_asked") return text.notAsked(ask.reason, ask.name);
-  const at = new Date(ask.askedAt);
-  const day = [
-    at.getFullYear(),
-    String(at.getMonth() + 1).padStart(2, "0"),
-    String(at.getDate()).padStart(2, "0"),
-  ].join("-");
-  return text.asked(ask.name, dayWords(day));
+  return text.asked(
+    ask.name,
+    dayWords(calendarDay(new Date(ask.askedAt).getTime())),
+  );
 }
 
 /** The payroll upload: the account of the net pay and the file. */

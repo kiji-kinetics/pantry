@@ -1,10 +1,6 @@
 import React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type {
-  LedgerDraft,
-  LedgerEntry,
-  LedgerPeriod,
-} from "@kiji-kinetics/ledger-contracts";
+import type { LedgerDraft, LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import type {
   BooksCorrectionRequest,
   BooksDraftConfirmRequest,
@@ -37,6 +33,7 @@ import { CloseSheet } from "./close-sheet";
 import { BOOKS_MESSAGES } from "./books-messages";
 import {
   accountLabel,
+  booksToday,
   currentMonth,
   failureText,
   isStaleRefusal,
@@ -68,6 +65,7 @@ import {
   type WaitingRow,
 } from "./journal-sheet";
 import { ReturnsSheet } from "./returns-sheet";
+import { useSupplierCheck } from "./supplier-check";
 import { YearSheet } from "./year-sheet";
 import {
   addReceipt,
@@ -188,10 +186,10 @@ function without(waiting: Typed["waiting"], draftId: string): Typed["waiting"] {
 }
 
 /** The months of the books, the newest first, with the month of today. */
-function monthsOf(periods: readonly LedgerPeriod[]): string[] {
-  const months = periods.map((period) => period.month);
+function monthsOf(view: SetUpBooks): string[] {
+  const months = view.periods.map((period) => period.month);
   // The month of today, from its first day, when the books have begun.
-  const today = currentMonth();
+  const today = currentMonth(view.timeZone);
   const begun = months.some((month) => month <= today);
   return [...new Set([...months, ...(begun ? [today] : [])])].sort().reverse();
 }
@@ -212,11 +210,11 @@ export function Workbook(
   const { organisationId, view } = props;
   const messages = useMessages(BOOKS_MESSAGES);
   const text = messages.workbook;
-  const months = monthsOf(view.periods);
+  const months = monthsOf(view);
   const [month, setMonth] = React.useState(() =>
-    months.includes(currentMonth())
-      ? currentMonth()
-      : (months[0] ?? currentMonth()),
+    months.includes(currentMonth(view.timeZone))
+      ? currentMonth(view.timeZone)
+      : (months[0] ?? currentMonth(view.timeZone)),
   );
   const [sheet, setSheet] = React.useState<Sheet>("journal");
   const [account, setAccount] = React.useState<string | null>(null);
@@ -600,7 +598,7 @@ export function Workbook(
       <AddReceiptBand
         organisationId={organisationId}
         view={view}
-        bookDate={defaultBookDate(month, new Date())}
+        bookDate={defaultBookDate(month, booksToday(view.timeZone))}
         busy={busy}
         error={error?.at === "receipt" ? error.text : null}
         choose={(file, payer) =>
@@ -608,7 +606,7 @@ export function Workbook(
             {
               kind: "receipt",
               file,
-              bookDate: defaultBookDate(month, new Date()),
+              bookDate: defaultBookDate(month, booksToday(view.timeZone)),
               payer,
             },
             "receipt",
@@ -654,13 +652,12 @@ export function Workbook(
                   setLotParts((parts) => ({ ...parts, [lotId]: part }))
                 }
               />
-              <Button
-                variant="primary"
-                disabled={busy || readyEntry(waitingOfBand.current) === null}
-                onClick={() => decide(waitingOfBand, "confirm")}
-              >
-                {busy ? messages.journal.confirming : messages.journal.confirm}
-              </Button>
+              <BandConfirm
+                key={waitingOfBand.draft.draftId}
+                row={waitingOfBand}
+                busy={busy}
+                confirm={(checked) => decide(waitingOfBand, "confirm", checked)}
+              />
               <Button
                 variant="link"
                 disabled={busy}
@@ -687,7 +684,7 @@ export function Workbook(
     ? text.closed
     : period?.state === "closing"
       ? text.closing
-      : month < currentMonth()
+      : month < currentMonth(view.timeZone)
         ? text.ended
         : text.open;
 
@@ -733,7 +730,9 @@ export function Workbook(
           disabled={busy}
           onClick={() => {
             setSheet("journal");
-            openDraft(newEntryDraft(defaultBookDate(month, new Date())));
+            openDraft(
+              newEntryDraft(defaultBookDate(month, booksToday(view.timeZone))),
+            );
           }}
         >
           {text.newEntry}
@@ -798,7 +797,7 @@ export function Workbook(
                 ? text.postingPayouts
                 : text.postPayouts}
             </Button>
-            {month < currentMonth() && !closed ? (
+            {month < currentMonth(view.timeZone) && !closed ? (
               <Button
                 variant="secondary"
                 className="books-month-fixed"
@@ -811,7 +810,7 @@ export function Workbook(
                   : text.postFixed}
               </Button>
             ) : null}
-            {month < currentMonth() && !closed ? (
+            {month < currentMonth(view.timeZone) && !closed ? (
               <Button
                 variant="secondary"
                 className="books-month-stock"
@@ -1000,5 +999,35 @@ export function Workbook(
         />
       )}
     </section>
+  );
+}
+
+/**
+ * The confirm of a row that waits, in the band of its document: with the
+ * check of the supplier that a bill from a mail sender with no link needs,
+ * as on the row's bar.
+ */
+function BandConfirm(
+  props: Readonly<{
+    row: WaitingRow;
+    busy: boolean;
+    confirm: (supplierChecked: boolean) => void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).journal;
+  const check = useSupplierCheck(props.row.draft);
+  return (
+    <>
+      {check.view(props.busy)}
+      <Button
+        variant="primary"
+        disabled={
+          props.busy || readyEntry(props.row.current) === null || check.blocks
+        }
+        onClick={() => props.confirm(check.checked)}
+      >
+        {props.busy ? text.confirming : text.confirm}
+      </Button>
+    </>
   );
 }

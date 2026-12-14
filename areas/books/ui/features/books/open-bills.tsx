@@ -22,6 +22,7 @@ import { Select } from "@kiji-kinetics/ui/select";
 import { BOOKS_MESSAGES } from "./books-messages";
 import {
   bankAccounts,
+  booksToday,
   dayWords,
   failureText,
   money,
@@ -100,12 +101,6 @@ type Form = Readonly<{
 
 const WHOLE = /^[0-9]{1,5}$/u;
 
-function today(): string {
-  const now = new Date();
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 /** The open bills of each supplier, the oldest first; a supplier by name. */
 function suppliersOf(
   view: SetUpBooks,
@@ -150,9 +145,10 @@ function requestOf(
   return {
     bookDate: form.bookDate,
     subAccountCode: paying.supplier.subAccountCode,
-    bills: paying.bills
-      .slice(0, BOOKS_BILL_PAY_LIMIT)
-      .map((bill) => ({ entryId: bill.entryId, lineNo: bill.lineNo })),
+    bills: paying.bills.map((bill) => ({
+      entryId: bill.entryId,
+      lineNo: bill.lineNo,
+    })),
     paidFrom,
     fee: Number(fee),
   };
@@ -179,7 +175,7 @@ export function OpenBills(
   const list = useLatestRead(reader, { reloadOn: props.changes + paidCount });
   const [paying, setPaying] = React.useState<Paying | null>(null);
   const [form, setForm] = React.useState<Form>({
-    bookDate: today(),
+    bookDate: booksToday(view.timeZone),
     source: "bank",
     bankCode: null,
     fee: "",
@@ -212,7 +208,7 @@ export function OpenBills(
     write.reset(PAY);
     setNotice(null);
     setForm({
-      bookDate: today(),
+      bookDate: booksToday(view.timeZone),
       source: banks.length > 0 ? "bank" : "drawer",
       bankCode: banks.length === 1 ? banks[0]!.code : null,
       fee: "",
@@ -290,10 +286,12 @@ export function OpenBills(
           "end",
         ),
     },
+    // One payment pays at most BOOKS_BILL_PAY_LIMIT bills, the oldest; the
+    // drawer counts and sums only those.
     ...payColumn<Supplier>(supplierCell, 130, text.payAll, (row) =>
       payButton(text.payAll, text.payOf(row.name), {
         supplier: row,
-        bills: row.bills,
+        bills: row.bills.slice(0, BOOKS_BILL_PAY_LIMIT),
       }),
     ),
   ];
@@ -445,6 +443,15 @@ export function OpenBills(
               <b>{paying.supplier.name}</b> ·{" "}
               {text.paying(paying.bills.length, money(view, total))}
             </p>
+            {paying.supplier.bills.length > paying.bills.length &&
+            paying.bills.length === BOOKS_BILL_PAY_LIMIT ? (
+              <p className="books-muted">
+                {text.payingOldest(
+                  BOOKS_BILL_PAY_LIMIT,
+                  paying.supplier.bills.length - paying.bills.length,
+                )}
+              </p>
+            ) : null}
             <label className="books-labelled">
               <span className="books-field-label">{text.paidOn}</span>
               <input

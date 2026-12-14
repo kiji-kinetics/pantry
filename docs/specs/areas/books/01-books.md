@@ -153,7 +153,9 @@ as JSON (`server/data/year-facts.ts`; see "The year end").
   and a corrected entry. It hides the reversed and replaced entries until the person
   turns on **Show reversed entries**.
 - **The months.** The month switch lists the months of the engine (`list_periods`) and
-  the month of today, once the books have begun. The page reads at most 5,000 entries
+  the month of today, once the books have begun. Today on the page is today on the clock
+  of the books (`timeZone` of the view), not of the browser, as the engine dates a day.
+  The page reads at most 5,000 entries
   of a month (10 pages of 500); `entriesTruncated` says that more exist, and the
   journal says so.
 - **The month close.** An admin closes a month on the Close sheet or through
@@ -190,7 +192,9 @@ is not an admin or the owner sees only "Only an admin or the owner can see the b
   Under the trial balance, **Bills to pay** (支払う請求書) lists each supplier with its
   count of open bills and the open amount of 買掛金 (from the open items, `GET
 …/books/open-items`), and each open bill with its date, memo, amount and open amount.
-  **Pay** on a bill and **Pay all** on a supplier open a `SideDrawer`: the date, where
+  **Pay** on a bill and **Pay all** on a supplier open a `SideDrawer`. **Pay all** takes
+  the 20 oldest bills of the supplier (one payment's limit), counts and sums only those,
+  and says how many stay open. The drawer has the date, where
   the money came from (the drawer, the safe or a bank account, with a `Select` when the
   shop has several) and a transfer fee from a bank (at most ¥1,000). **Record the
   payment** posts it (below). The demo shows the lists with no Pay.
@@ -279,14 +283,14 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   by default) and the file, dated today. The receipt waits in the Books for an admin.
 - **Who paid** names the credit line of the row:
 
-| Who paid               | Credit line                                                                                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The drawer             | 仮払金 (`suspense_payments`)                                                                                                                           |
-| A card of the shop     | 未払金 (`other_payables`), with the card that the person names (`cardCode`), else its card sub-account when exactly one has the role `card`, else none |
-| I paid: the owner      | 役員借入金 (`officer_loans`) for a company, 事業主借 (`owner_contributions`) for a sole proprietor                                                     |
-| I paid: another member | 未払金 with the sub-account `member-<user id>` (role `person`), which the member's first payment adds                                                  |
-| Bill, pay later        | 買掛金 (`accounts_payable`) with the sub-account `supplier-<supplier id>` (role `supplier`), which the first bill adds                                 |
-| Not given              | No account on the credit line; the person fills it in                                                                                                  |
+| Who paid               | Credit line                                                                                                                                                                                                      |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The drawer             | 仮払金 (`suspense_payments`)                                                                                                                                                                                     |
+| A card of the shop     | 未払金 (`other_payables`), with the card that the person names (`cardCode`), else its card sub-account when exactly one has the role `card`, else none. The page asks for the card when the shop has two or more |
+| I paid: the owner      | 役員借入金 (`officer_loans`) for a company, 事業主借 (`owner_contributions`) for a sole proprietor                                                                                                               |
+| I paid: another member | 未払金 with the sub-account `member-<user id>` (role `person`), which the member's first payment adds                                                                                                            |
+| Bill, pay later        | 買掛金 (`accounts_payable`) with the sub-account `supplier-<supplier id>` (role `supplier`), which the first bill adds                                                                                           |
+| Not given              | No account on the credit line; the person fills it in                                                                                                                                                            |
 
 - A missing account of the chart gets `books_account_missing` (409). An admin adds a
   card on the Close sheet (section "Bank and card statements"); a card that the shop
@@ -333,8 +337,8 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   supplier's, and its reason starts with "The sender <address> is not linked to the
   supplier." (`unlinkedSenderReason` of `contract/ui/books-view.ts`); the read keeps
   this clause, and the page shows it in English or Japanese. The confirm of such a row
-  needs the person's check of the supplier (a box on the row, `supplierChecked` of the
-  confirm); without it, the answer is `books_supplier_unchecked` (409) and nothing
+  needs the person's check of the supplier (a box on the row and in the band of its
+  document, `supplierChecked` of the confirm); without it, the answer is `books_supplier_unchecked` (409) and nothing
   posts. A bill that names no known supplier, or a name that two suppliers share,
   stages nothing, and the agent hears that a person can add the bill or link the
   sender. A photo gets the

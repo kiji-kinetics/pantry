@@ -143,7 +143,7 @@ function SetupForm(props: {
   const words = messages.journal;
   const [form, setForm] = React.useState<LedgerBooksForm>("company");
   const [yearStart, setYearStart] = React.useState("4");
-  const [firstMonth, setFirstMonth] = React.useState(currentMonth());
+  const [firstMonth, setFirstMonth] = React.useState(currentMonth(null));
   // Books that start inside a business year ask when the business began:
   // before the year, in a month of it, or with the books.
   const [businessStart, setBusinessStart] = React.useState("before");
@@ -312,7 +312,7 @@ function SetupForm(props: {
             label: monthWords(month),
           }))}
           value={firstMonth}
-          onChange={(value) => setFirstMonth(value ?? currentMonth())}
+          onChange={(value) => setFirstMonth(value ?? currentMonth(null))}
         />
         {began.months.length === 0 ? null : (
           <SelectField

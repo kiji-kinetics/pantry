@@ -7,6 +7,7 @@ import {
   refusalMessage,
 } from "@kiji-kinetics/control/portal/control-client";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import { calendarDay } from "@kiji-kinetics/ui/index";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 
 import type { BooksText } from "./books-messages";
@@ -45,9 +46,17 @@ export function dateWords(date: string): string {
   });
 }
 
-export function currentMonth(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+/**
+ * Today on the clock of the books (`timeZone` of the view), as the engine
+ * dates a day; null is the browser's clock, for a page before the setup.
+ */
+export function booksToday(timeZone: string | null): string {
+  return calendarDay(Date.now(), timeZone);
+}
+
+/** The month of today on the clock of the books, as `booksToday`. */
+export function currentMonth(timeZone: string | null): string {
+  return booksToday(timeZone).slice(0, 7);
 }
 
 export function money(view: SetUpBooks, amount: number): string {

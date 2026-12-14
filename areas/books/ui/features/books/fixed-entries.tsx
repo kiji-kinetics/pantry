@@ -61,7 +61,7 @@ type Form = Readonly<{
   bank: string;
 }>;
 
-function emptyForm(): Form {
+function emptyForm(timeZone: string): Form {
   return {
     kind: "rent",
     memo: "",
@@ -69,7 +69,7 @@ function emptyForm(): Form {
     registrationNumber: "",
     amount: "",
     day: "25",
-    firstMonth: currentMonth(),
+    firstMonth: currentMonth(timeZone),
     endMonth: "",
     contract: null,
     scheduleCsv: null,
@@ -134,7 +134,7 @@ export function FixedEntries(
   );
   const list = useLatestRead(reader, { reloadOn: props.changes + added });
   const [open, setOpen] = React.useState(false);
-  const [form, setForm] = React.useState<Form>(emptyForm);
+  const [form, setForm] = React.useState<Form>(() => emptyForm(view.timeZone));
   const [ending, setEnding] = React.useState<Readonly<{
     fixedEntryId: string;
     fromMonth: string;
@@ -292,7 +292,7 @@ export function FixedEntries(
                   setNotice(null);
                   setEnding({
                     fixedEntryId: row.fixedEntryId,
-                    fromMonth: currentMonth(),
+                    fromMonth: currentMonth(view.timeZone),
                   });
                 }}
               >
@@ -318,7 +318,7 @@ export function FixedEntries(
             disabled={busy}
             onClick={() => {
               write.reset(ADD);
-              setForm(emptyForm());
+              setForm(emptyForm(view.timeZone));
               setOpen(true);
             }}
           >
