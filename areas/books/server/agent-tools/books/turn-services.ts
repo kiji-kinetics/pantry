@@ -278,8 +278,8 @@ async function readLedgerView(
  * The bank and card lines with no entry. An admin and the owner read each
  * one, under the label of the books, with whom Sous Chef asked for its
  * receipt. An operator reads only the lines that Sous Chef asked them
- * about, under the label of their own conversation: Sous Chef told them
- * these lines already.
+ * about, under a label with that person as its one reader: Sous Chef told
+ * them these lines already, but nobody else in a shared channel.
  */
 async function readOpenLines(
   context: SessionToolContext,
@@ -294,7 +294,7 @@ async function readOpenLines(
   );
   const admin = roleMayConfigure(asker.role);
   return readMemberRecord(context, {
-    source: admin ? "books_ledger" : "ingress",
+    source: admin ? "books_ledger" : "asker_private",
     recordId: "books",
     mayRead: (member) =>
       admin ? roleMayConfigure(member.role) : roleMayOperate(member.role),

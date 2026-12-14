@@ -9,10 +9,12 @@
 // chat journeys) reads the lines that it asked the holder about, and stages
 // the expense on the line's row. The owner confirms the row on the Books
 // page: the line matches its entry, which takes 少額特例 with no receipt.
+// When the holder asks the same in the public operations channel, the
+// answer that names their card line waits: only the holder reads it.
 // Slack is a fake that only records and answers. The artifact is
 // `output/plan-110/receipt-ask.json`.
 import { env, exports } from "cloudflare:workers";
-import { http, type HttpResponseResolver } from "msw";
+import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { expect, it } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
@@ -44,6 +46,7 @@ import {
   USER_ID,
   WORKSPACE_ID,
   createRequiredGrant,
+  discoverSlackChannel,
   installSlackActorFixture,
   offeredToolNames,
   openRouterText,
@@ -56,6 +59,8 @@ import {
 
 const DM_CHANNEL_ID = "D0E2EACTOR";
 const MARKER = "RECEIPTASK";
+const CHANNEL_MARKER = "RECEIPTCHANNEL";
+const CHANNEL_TS = "1787900100.000001";
 const PAYEE = "Hanaya Sakura";
 const PURPOSE = "flowers for the counter";
 
@@ -97,7 +102,16 @@ it(
 
     const slack = slackSimulator();
     const model = askModel();
-    network.use(slack.handler, model.handler);
+    network.use(
+      slack.handler,
+      model.handler,
+      http.get("https://slack.com/api/conversations.info", () =>
+        HttpResponse.json({
+          ok: true,
+          channel: { is_private: false, is_ext_shared: false },
+        }),
+      ),
+    );
 
     // 1. The admin names the bank account and the card, and makes the
     //    Slack-linked operator the holder of the card.
@@ -248,7 +262,43 @@ it(
       documentIds: [],
     });
 
-    // 6. The owner confirms the row: the line matches its entry, and the
+    // 6. The holder asks for the same lines in the public operations
+    //    channel. Sous Chef reads them, but its answer names the holder's
+    //    card line, so it waits: the channel gets a notice with no word of
+    //    the line.
+    await discoverSlackChannel("public_channel", Date.now() - 60_000);
+    const inChannel = await exports.default.fetch(
+      await signedSlackRequest(
+        slackEnvelopeFor({
+          workspaceId: WORKSPACE_ID,
+          channelId: CHANNEL_ID,
+          userId: USER_ID,
+          eventType: "app_mention",
+          eventId: "Ev_RECEIPT_ASK_CHANNEL",
+          messageTs: CHANNEL_TS,
+          threadTs: CHANNEL_TS,
+          text: `<@U0PANTRY> ${CHANNEL_MARKER} which card lines did you ask me about?`,
+        }),
+      ),
+    );
+    expect(inChannel.status).toBe(200);
+    const channelPosts = () =>
+      posts().filter(
+        (each) => each.channel === CHANNEL_ID && each.text !== channelAsk.text,
+      );
+    await expect
+      .poll(() => channelPosts().length, { timeout: 90_000 })
+      .toBeGreaterThan(0);
+    expect(model.outputs.channelRead).toContain(cardLine.lineId);
+    expect(model.outputs.channelRead).toContain("ハナヤ サクラ");
+    const channelNotice = channelPosts()
+      .map((each) => each.text)
+      .join("\n");
+    expect(channelNotice).toContain("private content");
+    expect(channelNotice).not.toContain("ハナヤ");
+    expect(channelNotice).not.toContain("3,300");
+
+    // 7. The owner confirms the row: the line matches its entry, and the
     //    expense with no receipt takes 少額特例 (under ¥10,000).
     const confirmed = await books(
       shop,
@@ -310,6 +360,7 @@ it(
         },
       },
       sousChef: model.outputs,
+      channelAnswer: channelPosts().map((each) => each.text),
       stagedRow: row,
       entry,
       lineAfterConfirm: matched,
@@ -398,11 +449,12 @@ async function upload(
 /**
  * A model that answers the holder's reply: it reads view open_lines, then
  * stages the expense with no receipt on the line that the read names, and
- * finds each tool first when the turn does not offer it. It keeps the two
+ * finds each tool first when the turn does not offer it. In the channel
+ * thread it reads the lines and answers with the card line. It keeps the
  * tool outputs.
  */
 function askModel() {
-  const outputs: { read?: string; propose?: string } = {};
+  const outputs: { read?: string; propose?: string; channelRead?: string } = {};
   const recorded = { requests: 0 };
   const reply = async ({
     request,
@@ -411,46 +463,28 @@ function askModel() {
     if (!isRecord(body)) throw new Error("Invalid model request");
     recorded.requests += 1;
     const id = `receipt_ask_${String(recorded.requests)}`;
-    if (!JSON.stringify(body.messages).includes(MARKER))
-      return openRouterText("Noted.", id);
-    const called = calledTools(body);
+    const said = JSON.stringify(body.messages);
     const last = lastCalledTool(body);
+    if (said.includes(CHANNEL_MARKER)) {
+      if (last === "ledger_read") {
+        outputs.channelRead = requireLastToolOutput(body);
+        return openRouterText(
+          `I asked you about ハナヤ サクラ, ¥3,300: ${CHANNEL_MARKER}`,
+          id,
+        );
+      }
+      return readLinesOr(body, last, id);
+    }
+    if (!said.includes(MARKER)) return openRouterText("Noted.", id);
+    const called = calledTools(body);
     if (last === "ledger_read") outputs.read = requireLastToolOutput(body);
     if (last === "ledger_draft_propose") {
       outputs.propose = requireLastToolOutput(body);
       return openRouterText(`Done: ${MARKER}`, id);
     }
-    const wanted = called.includes("ledger_read")
-      ? "ledger_draft_propose"
-      : "ledger_read";
-    if (!offeredToolNames(body).includes(wanted)) {
-      if (last === "tool_search")
-        throw new Error(
-          `${wanted} is not offered after the search: ${requireLastToolOutput(body)}`,
-        );
-      return openRouterToolCall(
-        "tool_search",
-        { query: wanted, limit: 1 },
-        `call_${id}`,
-      );
-    }
-    if (wanted === "ledger_read")
-      return openRouterToolCall(
-        "ledger_read",
-        {
-          view: "open_lines",
-          month: null,
-          accountCode: null,
-          sourceKind: null,
-          sourceId: null,
-          from: null,
-          to: null,
-          minAmount: null,
-          maxAmount: null,
-          counterparty: null,
-        },
-        `call_${id}`,
-      );
+    if (!called.includes("ledger_read")) return readLinesOr(body, last, id);
+    if (!offeredToolNames(body).includes("ledger_draft_propose"))
+      return searchTool(body, last, "ledger_draft_propose", id);
     const lineId = /stl_[0-9a-f]{32}/u.exec(outputs.read ?? "")?.[0];
     const date = /20[0-9]{2}-[0-9]{2}-[0-9]{2}/u.exec(outputs.read ?? "")?.[0];
     if (lineId === undefined || date === undefined)
@@ -473,6 +507,50 @@ function askModel() {
     outputs,
     handler: http.post("https://openrouter.ai/api/v1/chat/completions", reply),
   });
+}
+
+/** Reads view open_lines, or finds the read first when the turn lacks it. */
+function readLinesOr(
+  body: Record<string, unknown>,
+  last: string | null,
+  id: string,
+): Response {
+  if (!offeredToolNames(body).includes("ledger_read"))
+    return searchTool(body, last, "ledger_read", id);
+  return openRouterToolCall(
+    "ledger_read",
+    {
+      view: "open_lines",
+      month: null,
+      accountCode: null,
+      sourceKind: null,
+      sourceId: null,
+      from: null,
+      to: null,
+      minAmount: null,
+      maxAmount: null,
+      counterparty: null,
+    },
+    `call_${id}`,
+  );
+}
+
+/** Finds a tool that the turn does not offer yet. */
+function searchTool(
+  body: Record<string, unknown>,
+  last: string | null,
+  wanted: string,
+  id: string,
+): Response {
+  if (last === "tool_search")
+    throw new Error(
+      `${wanted} is not offered after the search: ${requireLastToolOutput(body)}`,
+    );
+  return openRouterToolCall(
+    "tool_search",
+    { query: wanted, limit: 1 },
+    `call_${id}`,
+  );
 }
 
 /** The names of the tools that the turn called, in order. */

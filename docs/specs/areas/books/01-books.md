@@ -889,7 +889,9 @@ two or more that names none gets `books_bank_needed` (422):
   the line says why on the Close sheet.
 - **The answer** is an ordinary Sous Chef turn. `ledger_read` view `open_lines` names
   the lines with no entry and whom Sous Chef asked; an operator reads only the lines
-  that Sous Chef asked them about, under the label of their own conversation.
+  that Sous Chef asked them about, under a label with that person as its one reader
+  (`asker_private`). In a DM the answer goes back; in a shared channel it waits for the
+  holder, so the card line does not reach the other members.
   `ledger_draft_propose` with `statementLineId` stages the expense on the line's row:
   with `receiptFile` the photo becomes the row's document; with none, the row is an
   expense with no receipt. An operator stages only on a line that Sous Chef asked them

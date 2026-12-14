@@ -131,6 +131,16 @@ type CurrentSourceFlowLabelInput =
       authority: RequestAuthority;
     }>
   | Readonly<{
+      /**
+       * A record that only the person who asked may read, such as the card
+       * lines that Sous Chef asked them about (Plan 110). That person is its
+       * one reader, also in a shared conversation, so the exit holds it there.
+       */
+      kind: "asker_private";
+      db: OrganisationDatabase;
+      authority: RequestAuthority;
+    }>
+  | Readonly<{
       /** The billing state of Settings › Billing, which the owner and an admin may read. */
       kind: "billing_account";
       db: OrganisationDatabase;
@@ -198,6 +208,11 @@ export async function createCurrentSourceFlowLabel(
       return createOrganisationRecordLabel(input, organisationAdminPolicy);
     case "staff_roster":
       return createOrganisationRecordLabel(input, organisationOperatorPolicy);
+    case "asker_private":
+      return createOrganisationRecordLabel(
+        input,
+        askerOnlyPolicy(input.authority),
+      );
     case "ingress":
       return createCurrentIngressFlowLabel(input);
     case "integration_resource":
@@ -934,6 +949,7 @@ type OrganisationRecordInput = Variant<
   | "staff_roster"
   | "billing_account"
   | "books_ledger"
+  | "asker_private"
 >;
 
 /** Saved bakery runs are readable by every active member of their organisation. */
@@ -996,3 +1012,23 @@ const organisationOperatorPolicy = organisationRolePolicy([
 ]);
 /** A record of the owner and the admins, such as the billing state. */
 const organisationAdminPolicy = organisationRolePolicy(["owner", "admin"]);
+
+/**
+ * The policy of a record of the person who asked only. The reader of the
+ * ingress label is the conversation in a shared conversation, so the policy
+ * names the person instead: their answer stays out of that conversation.
+ */
+function askerOnlyPolicy(
+  authority: RequestAuthority,
+): (policy: FlowPolicyInput) => FlowPolicyInput {
+  return (policy) => ({
+    owner: policy.owner,
+    readers:
+      authority.kind === "control" ||
+      authority.kind === "direct_conversation" ||
+      authority.kind === "shared_conversation"
+        ? [{ kind: "person", personId: authority.requesterPersonId }]
+        : policy.readers,
+    level: "private",
+  });
+}

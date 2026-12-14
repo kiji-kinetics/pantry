@@ -271,7 +271,10 @@ The kernel is `foundation/authority/policy/information-flow/`, in the module
 - **Source label kinds** (`createCurrentSourceFlowLabel`): `ingress`, `native_chat`,
   `integration_resource`, `integration_metadata`, `supplier_payouts`,
   `saved_bakery_run`, `device_fleet`, `recipe_workflow`, `bake_board`, `jev_settings`,
-  `shop_hours` and `staff_roster`.
+  `shop_hours`, `staff_roster`, `kitchen_scenario`, `kitchen_floor_layout`,
+  `billing_account`, `books_ledger` and `asker_private`. An `asker_private` record
+  has the person who asked as its one reader, also in a shared conversation, where
+  `ingress` names the conversation.
 - **Evidence source kinds** (`FlowSource`): `case_entry`, `integration_resource`,
   `organisation_record`, `case_context_collection_evidence`, `project` and
   `chat_conversation`.
