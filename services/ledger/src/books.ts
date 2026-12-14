@@ -72,6 +72,7 @@ import {
   type PostLedgerDepreciation,
   type RetireLedgerFixedAsset,
   LEDGER_FIXED_ASSET_RETIRE_SOURCE,
+  LEDGER_FIXED_ASSET_SOURCE,
   ledgerBusinessYear,
   ledgerBusinessYears,
   ledgerDepreciationLines,
@@ -117,6 +118,7 @@ import {
   markFixedAssetRetired,
   postedWriteOffs,
   readFixedAsset,
+  writeOffTurns,
 } from "./fixed-assets.ts";
 import { LEDGER_PERIOD_MACHINE } from "./period.machine.ts";
 import { yearStatements } from "./year-statements.ts";
@@ -677,6 +679,17 @@ export class LedgerBooksStore {
             `Entry ${entryId} is reversed by ${entry.reversedByEntryId}`,
           );
     }
+    // The write-off of a closed business year stays: the later years count
+    // from it.
+    if (
+      entry.source.kind === LEDGER_FIXED_ASSET_SOURCE &&
+      yearOf(this.#sql, ledgerBusinessYear(this.#books()!, entry.period))
+        .state === "closed"
+    )
+      return refused(
+        "year_closed",
+        `Entry ${entryId} is the write-off of a closed business year`,
+      );
     const bookDate =
       input.bookDate ??
       (this.#periodState(entry.period) === "open"
@@ -1139,6 +1152,19 @@ export class LedgerBooksStore {
             ? "The first use comes before the purchase"
             : undefined);
         if (fault !== undefined) return refused("fixed_asset_invalid", fault);
+        // The first year with a write-off in the books keeps its figures
+        // once it is closed: an asset of that year comes too late.
+        const firstYear = ledgerBusinessYear(
+          books,
+          terms.inUseOn.slice(0, 7) < books.firstMonth
+            ? books.firstMonth
+            : terms.inUseOn.slice(0, 7),
+        );
+        if (yearOf(this.#sql, firstYear).state === "closed")
+          return refused(
+            "year_closed",
+            `The year ${firstYear.year} of the first write-off is closed`,
+          );
         if (
           input.sourceEntryId !== undefined &&
           this.readEntry(input.sourceEntryId) === undefined
@@ -1213,6 +1239,12 @@ export class LedgerBooksStore {
             "request_invalid",
             "The date is not a day from the first use on",
           );
+        // Also a retirement with no entry changes the month of its date.
+        const month = input.date.slice(0, 7);
+        if (month < books.firstMonth)
+          return refused("period_before_books", `${month} is before the books`);
+        if (this.#periodState(month) === "closed")
+          return refused("period_closed", `${month} is closed`);
         const posted = postedWriteOffs(this.#sql, assetId);
         const fromYear = ledgerBusinessYear(books, input.date.slice(0, 7)).year;
         const later = [...posted.keys()].filter((year) => year >= fromYear);
@@ -1380,6 +1412,18 @@ export class LedgerBooksStore {
             });
             continue;
           }
+          // A write-off that a person reversed stays reversed, unless the
+          // request names its amount: then it posts under the next turn of
+          // its source.
+          const turns = writeOffTurns(this.#sql, asset.assetId, year);
+          const last = turns.at(-1);
+          if (last !== undefined && !amounts.has(asset.assetId)) {
+            entries.push({
+              assetId: asset.assetId,
+              entry: this.readEntry(last)!,
+            });
+            continue;
+          }
           const amount = amounts.get(asset.assetId) ?? row.limit;
           if (amount > row.limit)
             return refused(
@@ -1391,7 +1435,11 @@ export class LedgerBooksStore {
           const entry = this.#post(
             {
               bookDate: ledgerLastDay(business.lastMonth),
-              source: ledgerDepreciationSource(asset.assetId, year),
+              source: ledgerDepreciationSource(
+                asset.assetId,
+                year,
+                turns.length + 1,
+              ),
               memo: asset.name,
               actor: input.actor,
               lines: ledgerDepreciationLines(asset, amount),

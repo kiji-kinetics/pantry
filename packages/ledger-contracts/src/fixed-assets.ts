@@ -257,9 +257,21 @@ export const parseLedgerDepreciationRead = recordParser(
   "ledger.depreciation",
 );
 
-/** The source of the write-off entry of an asset in a business year. */
-export function ledgerDepreciationSource(assetId: string, year: string) {
-  return { kind: LEDGER_FIXED_ASSET_SOURCE, id: `${assetId}.${year}` };
+/**
+ * The source of the write-off of an asset in a business year. The first post
+ * of the year is `<asset>.<year>`; after a person reversed it, a post with
+ * its amount is `<asset>.<year>.<turn>` (2, 3 …), because a source keeps one
+ * first entry. The year is the 7 characters after the asset id.
+ */
+export function ledgerDepreciationSource(
+  assetId: string,
+  year: string,
+  turn = 1,
+) {
+  return {
+    kind: LEDGER_FIXED_ASSET_SOURCE,
+    id: turn === 1 ? `${assetId}.${year}` : `${assetId}.${year}.${turn}`,
+  };
 }
 
 /** The lines of a write-off: the expense against the credit account. */
@@ -336,7 +348,10 @@ export function ledgerDepreciationRows(
       inUseMonth > year.firstMonth
         ? ledgerMonthCount(inUseMonth, year.lastMonth)
         : year.months;
-    const room = Math.max(0, bookValue - terms.residual);
+    // A person can post more than the book value (a correction); the
+    // figures of the year then start from 0.
+    const value = Math.max(0, bookValue);
+    const room = Math.max(0, value - terms.residual);
     let rate: [number, number] | null = null;
     let adjustedAmount: number | null = null;
     let guaranteeAmount: number | null = null;
@@ -366,14 +381,12 @@ export function ledgerDepreciationRows(
         break;
       case "declining_balance": {
         // The test uses the rate of a whole year, also in a short year.
-        adjustedAmount = Math.floor(
-          (bookValue * (terms.ratePerMille ?? 0)) / 1000,
-        );
+        adjustedAmount = Math.floor((value * (terms.ratePerMille ?? 0)) / 1000);
         guaranteeAmount = Math.floor(
           (terms.cost * (terms.guaranteePer100k ?? 0)) / 100_000,
         );
         if (revisedBase === null && adjustedAmount < guaranteeAmount)
-          revisedBase = bookValue;
+          revisedBase = value;
         rate = yearRate(
           (revisedBase === null
             ? terms.ratePerMille
@@ -382,7 +395,7 @@ export function ledgerDepreciationRows(
           terms.shortYearRateDecimals,
         );
         amount = prorated(
-          Math.floor(((revisedBase ?? bookValue) * rate[0]) / rate[1]),
+          Math.floor(((revisedBase ?? value) * rate[0]) / rate[1]),
           useMonths,
           year.months,
         );
@@ -394,7 +407,7 @@ export function ledgerDepreciationRows(
       year: year.year,
       yearMonths: year.months,
       useMonths,
-      openingBookValue: Math.max(0, bookValue),
+      openingBookValue: value,
       rateNumerator: rate === null ? null : rate[0],
       rateDenominator: rate === null ? null : rate[1],
       adjustedAmount,

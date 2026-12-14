@@ -1,14 +1,20 @@
 // The random-command journey of the ledger engine (Plan 113, proof 8): a
-// company with two business years takes about 10,000 commands in a random
-// order: posts, reversals, corrections, exact repeats, repeats of a key with
-// another body, month closes and year closes, also into closed months. A
-// model in the journey says what each command must answer. The journey
-// checks that:
+// company and a sole proprietor, each with two business years, take
+// thousands of commands in a random order: posts, reversals, corrections,
+// exact repeats, repeats of a key with another body, month closes and year
+// closes, also into closed months, and the fixed assets: an asset added, the
+// write-off of a year (the limit, or an amount for an asset whose write-off
+// a person reversed), and a retirement. A model in the journey says what
+// each command must answer. The journey checks that:
 // - each entry balances, and each reversal is the exact opposite of its entry;
 // - a closed month has no change: its trial balance stays as at its close;
 // - a refusal writes nothing, also a correction whose new date is closed;
 // - an exact repeat answers the first entry and writes nothing;
-// - the statements of a year equal the model when the year closes.
+// - the write-off of a closed year cannot be reversed or corrected, an asset
+//   cannot start in a closed year, and a retirement cannot fall in a closed
+//   month;
+// - in each year, the assets equal the liabilities and the net assets, and
+//   the statements equal the model when the year closes.
 //
 // LEDGER_RANDOM_SEED and LEDGER_RANDOM_COMMANDS change the run; the artifact
 // output/plan-113/ledger-random-commands.json names both, so a failure
@@ -17,13 +23,15 @@ import {
   LedgerClient,
   ledgerAppInstallationToken,
 } from "@kiji-kinetics/ledger-client";
-import type {
-  LedgerAccount,
-  LedgerActor,
-  LedgerEntry,
-  LedgerLine,
-  LedgerLineInput,
-  LedgerTrialBalance,
+import {
+  LEDGER_FIXED_ASSET_SOURCE,
+  type AddLedgerFixedAsset,
+  type LedgerAccount,
+  type LedgerActor,
+  type LedgerEntry,
+  type LedgerLine,
+  type LedgerLineInput,
+  type LedgerTrialBalance,
 } from "@kiji-kinetics/ledger-contracts";
 import { afterAll, beforeAll, expect, test } from "vitest";
 
@@ -35,18 +43,9 @@ import {
 
 const BASE = "https://ledger.test";
 const OWNER: LedgerActor = { kind: "person", id: "person_owner" };
-const BOOKS = "books_random_commands";
 const SEED = Number(process.env.LEDGER_RANDOM_SEED ?? 113);
 const COMMANDS = Number(process.env.LEDGER_RANDOM_COMMANDS ?? 10_000);
-/** Two business years from April 2026. */
-const MONTHS = Array.from({ length: 24 }, (_, index) => {
-  const month = 3 + index;
-  return `${2026 + Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, "0")}`;
-});
-const YEARS = ["2026-04", "2027-04"] as const;
-/** Today of the books: each month of the two years has ended. */
-const TODAY = "2028-06-10";
-const ACCOUNTS = [
+const SHARED_ACCOUNTS = [
   "cash",
   "ordinary_deposits",
   "accounts_receivable",
@@ -54,7 +53,6 @@ const ACCOUNTS = [
   "accounts_payable",
   "accrued_expenses",
   "loans_payable",
-  "officer_loans",
   "sales",
   "miscellaneous_income",
   "purchases",
@@ -62,6 +60,54 @@ const ACCOUNTS = [
   "utilities",
   "supplies",
 ] as const;
+
+/** One set of books of the journey: its form, its two years and its accounts. */
+type Run = Readonly<{
+  booksId: string;
+  form: "company" | "sole_proprietor";
+  startMonth: number;
+  /** The 24 months of the two business years. */
+  months: readonly string[];
+  years: readonly [string, string];
+  /** Today of the books: each month of the two years has ended. */
+  today: string;
+  equity: string;
+  accounts: readonly string[];
+  commands: number;
+}>;
+
+function monthsFrom(first: string): string[] {
+  const [year, month] = first.split("-").map(Number) as [number, number];
+  return Array.from({ length: 24 }, (_, index) => {
+    const at = month - 1 + index;
+    return `${year + Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, "0")}`;
+  });
+}
+
+const RUNS: readonly Run[] = [
+  {
+    booksId: "books_random_company",
+    form: "company",
+    startMonth: 4,
+    months: monthsFrom("2026-04"),
+    years: ["2026-04", "2027-04"],
+    today: "2028-06-10",
+    equity: "capital_stock",
+    accounts: [...SHARED_ACCOUNTS, "officer_loans"],
+    commands: COMMANDS,
+  },
+  {
+    booksId: "books_random_sole",
+    form: "sole_proprietor",
+    startMonth: 1,
+    months: monthsFrom("2026-01"),
+    years: ["2026-01", "2027-01"],
+    today: "2028-03-10",
+    equity: "owner_capital",
+    accounts: [...SHARED_ACCOUNTS, "owner_contributions", "owner_drawings"],
+    commands: Math.ceil(COMMANDS / 2),
+  },
+];
 
 let worker: LedgerTestWorker;
 
@@ -152,7 +198,8 @@ function shape(lines: readonly LedgerLine[]) {
   );
 }
 
-test("a company takes thousands of random commands, and the books stay balanced, closed months stay fixed and repeats write nothing", async () => {
+async function journey(run: Run) {
+  const { booksId: BOOKS, months: MONTHS, years: YEARS, today: TODAY } = run;
   const operator = new LedgerClient({
     fetcher: worker,
     baseUrl: BASE,
@@ -160,7 +207,7 @@ test("a company takes thousands of random commands, and the books stay balanced,
   });
   await operator.provision(BOOKS, {
     appId: "pantry",
-    externalReference: "shop-random",
+    externalReference: `shop-${run.form}`,
   });
   const app = new LedgerClient({
     fetcher: worker,
@@ -168,13 +215,13 @@ test("a company takes thousands of random commands, and the books stay balanced,
     token: await ledgerAppInstallationToken(worker.operatorToken, {
       appId: "pantry",
       booksId: BOOKS,
-      externalReference: "shop-random",
+      externalReference: `shop-${run.form}`,
     }),
   });
   await worker.setClock(BOOKS, `${TODAY}T01:00:00.000Z`);
   const setUp = await app.setUp(BOOKS, {
-    form: "company",
-    businessYearStartMonth: 4,
+    form: run.form,
+    businessYearStartMonth: run.startMonth,
     firstMonth: MONTHS[0]!,
     currency: "JPY",
     taxMethod: "exempt",
@@ -183,7 +230,7 @@ test("a company takes thousands of random commands, and the books stay balanced,
       memo: "開始残高",
       lines: [
         { accountCode: "ordinary_deposits", side: "debit", amount: 3_000_000 },
-        { accountCode: "capital_stock", side: "credit", amount: 3_000_000 },
+        { accountCode: run.equity, side: "credit", amount: 3_000_000 },
       ],
     },
     actor: OWNER,
@@ -196,7 +243,7 @@ test("a company takes thousands of random commands, and the books stay balanced,
   const kinds = new Map<string, LedgerAccount["kind"]>(
     (first.value.head?.accounts ?? []).map((each) => [each.code, each.kind]),
   );
-  for (const code of ACCOUNTS) expect(kinds.has(code)).toBe(true);
+  for (const code of run.accounts) expect(kinds.has(code)).toBe(true);
   const model = new Map<string, ModelEntry>();
   for (const each of first.value.entries) {
     const read = await app.readEntry(BOOKS, each.entryId);
@@ -219,11 +266,13 @@ test("a company takes thousands of random commands, and the books stay balanced,
     const total = 2 + random.below(1_999_998);
     const split = (side: "debit" | "credit", parts: number) => {
       if (parts === 1)
-        return [{ accountCode: random.pick(ACCOUNTS), side, amount: total }];
+        return [
+          { accountCode: random.pick(run.accounts), side, amount: total },
+        ];
       const cut = 1 + random.below(total - 1);
       return [
-        { accountCode: random.pick(ACCOUNTS), side, amount: cut },
-        { accountCode: random.pick(ACCOUNTS), side, amount: total - cut },
+        { accountCode: random.pick(run.accounts), side, amount: cut },
+        { accountCode: random.pick(run.accounts), side, amount: total - cut },
       ];
     };
     return [
@@ -238,6 +287,15 @@ test("a company takes thousands of random commands, and the books stay balanced,
   /** The period of a reversal: the entry's own, or today when it is closed. */
   const reversalPeriod = (entry: LedgerEntry) =>
     isClosed(entry.period) ? TODAY.slice(0, 7) : entry.period;
+  /** The business year of a month, by its place: 0, 1, or 2 after the years. */
+  const yearIndexOf = (month: string) => {
+    const at = MONTHS.indexOf(month);
+    return at < 0 ? YEARS.length : Math.floor(at / 12);
+  };
+  const yearClosed = (month: string) => yearIndexOf(month) < closedYears;
+  /** The write-off of a closed year: it cannot be reversed or corrected. */
+  const lockedWriteOff = (entry: LedgerEntry) =>
+    entry.source.kind === LEDGER_FIXED_ASSET_SOURCE && yearClosed(entry.period);
 
   const expectBalanced = (entry: Pick<LedgerEntry, "lines">) => {
     const { debit, credit } = sums(entry.lines);
@@ -267,7 +325,7 @@ test("a company takes thousands of random commands, and the books stay balanced,
     }
     return totals;
   };
-  const yearFigures = (year: (typeof YEARS)[number]) => {
+  const yearFigures = (year: string) => {
     const months = MONTHS.slice(
       YEARS.indexOf(year) * 12,
       YEARS.indexOf(year) * 12 + 12,
@@ -318,6 +376,21 @@ test("a company takes thousands of random commands, and the books stay balanced,
     expect(
       periods.value.periods.reduce((sum, each) => sum + each.entryCount, 0),
     ).toBe(model.size);
+    // In each year the assets equal the liabilities and the net assets, and
+    // the statements agree with the model.
+    for (const year of YEARS) {
+      const statements = await app.readStatements(BOOKS, year);
+      if (!statements.ok) throw new Error(statements.code);
+      expect(
+        statements.value.balanceSheet.find(
+          (line) => line.code === "total_liabilities_and_net_assets",
+        )?.amount,
+      ).toBe(statements.value.totalAssets);
+      expect({
+        netIncome: statements.value.netIncome,
+        totalAssets: statements.value.totalAssets,
+      }).toEqual(yearFigures(year));
+    }
   };
 
   const post = async (index: number) => {
@@ -344,8 +417,11 @@ test("a company takes thousands of random commands, and the books stay balanced,
   const refusalOf = (status: Status) =>
     status === "reversal" ? "entry_is_reversal" : "entry_already_reversed";
 
-  const reverse = async (index: number) => {
-    const target = random.pick([...model.values()]);
+  const reverse = async (
+    index: number,
+    pickTarget = () => random.pick([...model.values()]),
+  ) => {
+    const target = pickTarget();
     const body = { requestKey: `reverse-${index}`, actor: OWNER };
     const answer = await app.reverse(BOOKS, target.entry.entryId, body);
     if (target.status !== "live") {
@@ -353,6 +429,11 @@ test("a company takes thousands of random commands, and the books stay balanced,
         refusalOf(target.status),
       );
       count(`reverse refused: ${target.status}`);
+      return;
+    }
+    if (lockedWriteOff(target.entry)) {
+      expect(answer.ok ? "reversed" : answer.code).toBe("year_closed");
+      count("reverse refused: write-off of a closed year");
       return;
     }
     if (!answer.ok) throw new Error(`reverse ${index}: ${answer.code}`);
@@ -372,8 +453,11 @@ test("a company takes thousands of random commands, and the books stay balanced,
     count("reverse");
   };
 
-  const correct = async (index: number) => {
-    const target = random.pick([...model.values()]);
+  const correct = async (
+    index: number,
+    pickTarget = () => random.pick([...model.values()]),
+  ) => {
+    const target = pickTarget();
     const body = {
       requestKey: `correct-${index}`,
       reason: "訂正",
@@ -388,6 +472,11 @@ test("a company takes thousands of random commands, and the books stay balanced,
         refusalOf(target.status),
       );
       count(`correct refused: ${target.status}`);
+      return;
+    }
+    if (lockedWriteOff(target.entry)) {
+      expect(answer.ok ? "corrected" : answer.code).toBe("year_closed");
+      count("correct refused: write-off of a closed year");
       return;
     }
     if (isClosed(body.bookDate.slice(0, 7))) {
@@ -450,6 +539,196 @@ test("a company takes thousands of random commands, and the books stay balanced,
       command.kind === "post" ? "source_conflict" : "entry_already_reversed",
     );
     count(`conflict: ${command.kind}`);
+  };
+
+  type ModelAsset = {
+    assetId: string;
+    inUseOn: string;
+    retiredOn: string | null;
+  };
+  const assets: ModelAsset[] = [];
+  /** The first entries of the write-off of an asset in a year, each turn. */
+  const writeOffTurns = (assetId: string, year: string) =>
+    [...model.values()].filter(
+      ({ entry }) =>
+        entry.source.kind === LEDGER_FIXED_ASSET_SOURCE &&
+        entry.reversesEntryId === null &&
+        entry.replacesEntryId === null &&
+        (entry.source.id === `${assetId}.${year}` ||
+          entry.source.id.startsWith(`${assetId}.${year}.`)),
+    );
+
+  const addAsset = async (index: number) => {
+    const inUseOn = randomDate();
+    const cost = 100_000 + random.below(4_900_000);
+    const method = random.pick([
+      "straight_line",
+      "declining_balance",
+      "equal_months",
+      "immediate",
+    ] as const);
+    const terms: AddLedgerFixedAsset["terms"] =
+      method === "straight_line"
+        ? { method, cost, inUseOn, ratePerMille: 100, residual: 1 }
+        : method === "declining_balance"
+          ? {
+              method,
+              cost,
+              inUseOn,
+              ratePerMille: 200,
+              revisedRatePerMille: 250,
+              guaranteePer100k: 6_552,
+              residual: 1,
+              shortYearRateDecimals: 3,
+            }
+          : method === "equal_months"
+            ? { method, cost, inUseOn, months: 36 }
+            : { method, cost, inUseOn };
+    const answer = await app.addFixedAsset(BOOKS, {
+      requestKey: `asset-${index}`,
+      actor: OWNER,
+      name: `設備 ${index}`,
+      acquiredOn: inUseOn,
+      terms,
+      asset: { accountCode: "machinery" },
+      expense: { accountCode: "depreciation" },
+      credit: {
+        accountCode:
+          random.next() < 0.5 ? "machinery" : "accumulated_depreciation",
+      },
+    });
+    if (yearClosed(inUseOn.slice(0, 7))) {
+      expect(answer.ok ? "added" : answer.code).toBe("year_closed");
+      count("asset refused: closed year");
+      return;
+    }
+    if (!answer.ok) throw new Error(`asset ${index}: ${answer.code}`);
+    assets.push({ assetId: answer.value.assetId, inUseOn, retiredOn: null });
+    count("asset");
+  };
+
+  /**
+   * The write-off of a year: each asset at its limit, or, for an asset whose
+   * write-off a person reversed, an amount under its limit.
+   */
+  const writeOff = async () => {
+    const at = random.below(YEARS.length);
+    const year = YEARS[at]!;
+    const read = await app.readDepreciation(BOOKS, year);
+    if (!read.ok) throw new Error(read.code);
+    const again = read.value.rows.filter(
+      (row) =>
+        row.entryId === null &&
+        row.limit > 0 &&
+        writeOffTurns(row.assetId, year).length > 0,
+    );
+    const chosen =
+      again.length > 0 && random.next() < 0.7 ? random.pick(again) : undefined;
+    const amount = chosen === undefined ? 0 : 1 + random.below(chosen.limit);
+    const answer = await app.postDepreciation(BOOKS, year, {
+      actor: OWNER,
+      ...(chosen === undefined
+        ? {}
+        : { amounts: [{ assetId: chosen.assetId, amount }] }),
+    });
+    if (at < closedYears) {
+      expect(answer.ok ? "posted" : answer.code).toBe("year_closed");
+      count("write-off refused: closed year");
+      return;
+    }
+    const lastMonth = MONTHS[at * 12 + 11]!;
+    const posts = read.value.rows.some(
+      (row) =>
+        row.entryId === null &&
+        row.limit > 0 &&
+        (writeOffTurns(row.assetId, year).length === 0 ||
+          row.assetId === chosen?.assetId),
+    );
+    if (posts && isClosed(lastMonth)) {
+      expect(answer.ok ? "posted" : answer.code).toBe("period_closed");
+      count("write-off refused: closed month");
+      return;
+    }
+    if (!answer.ok) throw new Error(`write-off ${year}: ${answer.code}`);
+    let fresh = 0;
+    for (const { assetId, entry } of answer.value.entries) {
+      if (model.has(entry.entryId)) continue;
+      expectBalanced(entry);
+      expect(entry.source.kind).toBe(LEDGER_FIXED_ASSET_SOURCE);
+      expect(entry.period).toBe(lastMonth);
+      if (assetId === chosen?.assetId) {
+        // A new turn of the source, with the amount of the request.
+        expect(entry.source.id).toBe(
+          `${assetId}.${year}.${writeOffTurns(assetId, year).length + 1}`,
+        );
+        expect(sums(entry.lines).debit).toBe(amount);
+        count("write-off: posted again");
+      }
+      model.set(entry.entryId, { entry, status: "live" });
+      fresh += 1;
+    }
+    expect(fresh).toBe(answer.value.posted);
+    count(posts ? "write-off" : "write-off: nothing to post");
+  };
+
+  /** The end of the use of an asset, or the same end again. */
+  const retire = async () => {
+    if (assets.length === 0) return;
+    const asset = random.pick(assets);
+    let date = asset.retiredOn;
+    if (date === null || random.next() < 0.5) {
+      const from = MONTHS.indexOf(asset.inUseOn.slice(0, 7));
+      const month = MONTHS[from + random.below(MONTHS.length - from)]!;
+      const low =
+        month === asset.inUseOn.slice(0, 7)
+          ? Number(asset.inUseOn.slice(8))
+          : 1;
+      date = `${month}-${String(low + random.below(29 - low)).padStart(2, "0")}`;
+    }
+    const answer = await app.retireFixedAsset(BOOKS, asset.assetId, {
+      date,
+      loss: { accountCode: "asset_retirement_loss" },
+      actor: OWNER,
+    });
+    if (asset.retiredOn !== null) {
+      expect(answer.ok ? "retired" : answer.code).toBe(
+        asset.retiredOn === date ? "retired" : "fixed_asset_retired",
+      );
+      count("retire repeated");
+      return;
+    }
+    if (isClosed(date.slice(0, 7))) {
+      expect(answer.ok ? "retired" : answer.code).toBe("period_closed");
+      count("retire refused: closed month");
+      return;
+    }
+    const fromYear = YEARS[yearIndexOf(date.slice(0, 7))] ?? "9999-12";
+    const later = [...model.values()].some(
+      ({ entry, status }) =>
+        status === "live" &&
+        entry.source.kind === LEDGER_FIXED_ASSET_SOURCE &&
+        entry.source.id.startsWith(`${asset.assetId}.`) &&
+        entry.source.id.slice(
+          asset.assetId.length + 1,
+          asset.assetId.length + 8,
+        ) >= fromYear,
+    );
+    if (later) {
+      expect(answer.ok ? "retired" : answer.code).toBe(
+        "fixed_asset_written_off",
+      );
+      count("retire refused: write-off posted");
+      return;
+    }
+    if (!answer.ok) throw new Error(`retire: ${answer.code}`);
+    asset.retiredOn = date;
+    if (answer.value.retireEntryId !== null) {
+      const entry = await readEntry(answer.value.retireEntryId);
+      expectBalanced(entry);
+      expect(entry.period).toBe(date.slice(0, 7));
+      model.set(entry.entryId, { entry, status: "live" });
+    }
+    count("retire");
   };
 
   const closeNextMonth = async () => {
@@ -515,11 +794,14 @@ test("a company takes thousands of random commands, and the books stay balanced,
   };
 
   const started = Date.now();
-  for (let index = 0; index < COMMANDS; index += 1) {
+  for (let index = 0; index < run.commands; index += 1) {
     const roll = random.next();
     if (roll < 1 / 500) await closeNextMonth();
     else if (roll < 0.008) await closeOutOfTurn();
     else if (roll < 0.012) await closeYear();
+    else if (roll < 0.022) await addAsset(index);
+    else if (roll < 0.03) await writeOff();
+    else if (roll < 0.035) await retire();
     else if (roll < 0.5 || taken.length === 0) await post(index);
     else if (roll < 0.62) await reverse(index);
     else if (roll < 0.74) await correct(index);
@@ -531,6 +813,24 @@ test("a company takes thousands of random commands, and the books stay balanced,
   while (closedMonths < MONTHS.length) await closeNextMonth();
   while (closedYears < YEARS.length) await closeYear();
   await closeYear();
+  // After the close: no asset, write-off or retirement reaches a closed year,
+  // and the write-off of a closed year cannot be reversed or corrected.
+  const writeOffEntries = () =>
+    [...model.values()].filter(
+      ({ entry, status }) =>
+        status === "live" && entry.source.kind === LEDGER_FIXED_ASSET_SOURCE,
+    );
+  for (let index = 0; index < 60; index += 1) {
+    const tail = run.commands + index;
+    const roll = random.next();
+    if (roll < 0.25) await addAsset(tail);
+    else if (roll < 0.45) await writeOff();
+    else if (roll < 0.65) await retire();
+    else if (writeOffEntries().length === 0) continue;
+    else if (roll < 0.85)
+      await reverse(tail, () => random.pick(writeOffEntries()));
+    else await correct(tail, () => random.pick(writeOffEntries()));
+  }
   await checkpoint();
 
   // The export: each entry once, balanced, and each reversal opposite.
@@ -557,12 +857,25 @@ test("a company takes thousands of random commands, and the books stay balanced,
       );
   }
 
-  writeLedgerArtifact("plan-113/ledger-random-commands.json", {
-    seed: SEED,
-    commands: COMMANDS,
+  return {
+    form: run.form,
+    commands: run.commands,
     seconds: Math.round((Date.now() - started) / 1000),
     entries: model.size,
+    assets: assets.length,
     outcomes: Object.fromEntries(Object.entries(counts).sort()),
     years: YEARS.map((year) => ({ year, ...yearFigures(year) })),
-  });
-}, 1_800_000);
+  };
+}
+
+const results: Awaited<ReturnType<typeof journey>>[] = [];
+
+for (const run of RUNS)
+  test(`a ${run.form === "company" ? "company" : "sole proprietor"} takes thousands of random commands, and the books stay balanced, closed months and years stay fixed and repeats write nothing`, async () => {
+    results.push(await journey(run));
+    if (results.length === RUNS.length)
+      writeLedgerArtifact("plan-113/ledger-random-commands.json", {
+        seed: SEED,
+        runs: results,
+      });
+  }, 1_800_000);

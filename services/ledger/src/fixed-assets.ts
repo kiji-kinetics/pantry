@@ -255,11 +255,37 @@ export function postedWriteOffs(
     prefix.length,
     prefix,
   ))
-    posted.set(sqlText(row, "source_id").slice(prefix.length), {
-      entryId: sqlText(row, "entry_id"),
-      amount: sqlNumber(row, "amount"),
-    });
+    posted.set(
+      sqlText(row, "source_id").slice(prefix.length, prefix.length + 7),
+      {
+        entryId: sqlText(row, "entry_id"),
+        amount: sqlNumber(row, "amount"),
+      },
+    );
   return posted;
+}
+
+/**
+ * The first entries of the write-off of an asset in a business year, each
+ * turn of its source (live or reversed), the newest last.
+ */
+export function writeOffTurns(
+  sql: SqlStorage,
+  assetId: string,
+  year: string,
+): readonly string[] {
+  const id = `${assetId}.${year}`;
+  return sqlRows(
+    sql,
+    `SELECT entry_id FROM ledger_entry
+      WHERE source_kind = ? AND (source_id = ? OR substr(source_id, 1, ?) = ?)
+        AND reverses_entry_id IS NULL AND replaces_entry_id IS NULL
+      ORDER BY seq`,
+    LEDGER_FIXED_ASSET_SOURCE,
+    id,
+    id.length + 1,
+    `${id}.`,
+  ).map((row) => sqlText(row, "entry_id"));
 }
 
 /**

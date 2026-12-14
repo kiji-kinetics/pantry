@@ -564,7 +564,10 @@ rate of the write-off are data of the asset, which the app gives.
   the engine stores them and reads none. The add checks the terms (`fixed_asset_invalid`),
   the entry (`entry_not_found`), the documents and the accounts, as the post function
   checks them. The key is `requestKey`: a repeat answers the first asset and writes
-  nothing, and a different request under the key answers `fixed_asset_key_conflict`.
+  nothing, and a different request under the key answers `fixed_asset_key_conflict`. An
+  asset whose first business year with a write-off in the books (the year of its first use,
+  or the first year of the books for an asset from before them) is closed answers
+  `year_closed`: a closed year keeps its figures.
 - The terms: `method`, `cost`, `inUseOn` (the first day of use), `ratePerMille`,
   `revisedRatePerMille`, `guaranteePer100k`, `months`, `residual` (the value that stays for
   ever), `shortYearRateDecimals` and `openingAccumulated` (the write-off before the books).
@@ -596,18 +599,24 @@ rate of the write-off are data of the asset, which the app gives.
   documents. An asset takes its limit, or the amount of the request (`amounts`): an amount
   under the limit posts less and leaves more for the later years, 0 posts nothing, and an
   amount above the limit answers `depreciation_over_limit` and nothing posts. An asset
-  with an entry of the year answers that entry, also when it was reversed since (section
-  4), so a second post of the year writes nothing. A person changes a posted write-off
-  with `correct_entry`.
+  with an entry of the year answers that entry, so a second post of the year writes
+  nothing. An asset whose write-off of the year a person reversed (section 4) answers that
+  entry too, unless the request names its amount: then it posts under the next turn of its
+  source, `<asset id>.<year>.2` (3, 4 …), because a source keeps one first entry. A person
+  changes a posted write-off with `correct_entry`. The write-off of a closed business year
+  can be neither reversed nor corrected (`year_closed`): the later years count from it.
 - No row stores a book value. What a year posted is the sum of the debit lines of its live
-  write-off entry; a correction keeps the source, so its replacement counts.
+  write-off entry, by the year in its source; a correction keeps the source, so its
+  replacement counts.
 - A fixed asset is the machine `ledger_fixed_asset` (`src/fixed-asset.machine.ts`), owned
   by `src/fixed-assets.ts`: `in_use`, then `retired` (`retire`). `retire_fixed_asset` takes
   the date and the loss account. One entry of that date (source
   `fixed_asset_retire`/`<asset id>`) takes the asset out of the books: the write-off so
   far on the debit of the credit account, the rest of the book value on the loss account,
   and the cost on the credit of the asset account; when the write-off credits the asset
-  account itself, only the book value moves. The guard `no_write_off_from_retirement`
+  account itself, only the book value moves. The month of the date is in the books and not
+  closed (`period_before_books`, `period_closed`), also when no entry posts. The guard
+  `no_write_off_from_retirement`
   refuses a retirement that leaves a live write-off entry in the business year of the date
   or a later one (`fixed_asset_written_off`): reverse it first. A retired asset takes no
   write-off from that year on. A repeat with the same date answers the asset; another
