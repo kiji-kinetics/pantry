@@ -23,6 +23,7 @@ import {
   type ActorRegistryEntry,
 } from "@kiji-kinetics/actor-runtime/actors/actor-registry";
 import { actorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
+import { prepareCaseProjectionErasure } from "@kiji-kinetics/agent/context/projection/index";
 import { deriveDirectCaseIdentities } from "../actors/case-direct-processing";
 import { chatCaseCitations } from "./case-citations";
 import { sideCaseCitesCase } from "./side-cases";
@@ -164,6 +165,25 @@ async function eraseSessionContent(
 }
 
 /**
+ * The search rows of a chat Case go when its Actors go: by the delete of
+ * the chat, by its expiry and by its cold move (Plan 112). The text of an
+ * erased Case then leaves the search of later turns, also when a record
+ * cites the Case and keeps its journal. A cold chat keeps its earlier turns
+ * in its history object, which its next turn inherits.
+ */
+export function prepareChatCaseProjectionErasure(
+  execution: OrganisationExecutionScope,
+  caseId: string,
+): D1PreparedStatement {
+  return prepareCaseProjectionErasure(
+    execution.database,
+    execution.organisationId,
+    caseId,
+    organisationPlacementPredicate(execution),
+  );
+}
+
+/**
  * Empties the Case of an erased chat and removes its database, unless a
  * record cites the Case (Plan 112): a Memory, a started side Case or an
  * approval that waits. A cited Case keeps its journal, so that a Memory
@@ -277,8 +297,14 @@ async function retireErasedActor(
       registryId: current.registryId,
       expectedFenceToken: current.fenceToken,
       now: Date.now(),
+      placementGuard: organisationPlacementPredicate(execution),
     });
-    if (!retired.ok) throw new Error(retired.error.code);
+    if (!retired.ok) {
+      // A placement that changed wrote nothing: a later attempt finishes.
+      if (!(await execution.isActive()))
+        return { ok: false, error: { code: "chat_delete_conflict" } };
+      throw new Error(retired.error.code);
+    }
     current = retired.value;
   }
   if (current.lifecycleStatus !== "retired")

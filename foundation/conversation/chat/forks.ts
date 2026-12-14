@@ -1,3 +1,4 @@
+import { ACTIVE_PLACEMENT_SQL } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationAccess } from "@kiji-kinetics/tenancy/organisation-access/access";
 import { decideChatFlowDelivery } from "./information-flow";
@@ -635,7 +636,9 @@ function turnFlowBindings(turn: ChatForkHistory): ChatForkHistory["bindings"] {
 /**
  * The history that a Case inherits: the copy of the fork that it continues,
  * or the earlier turns of its chat after the chat went cold (Plan 112). One
- * D1 batch, and one archive read for a cold chat.
+ * D1 batch, and one archive read for a cold chat. The history of a cold
+ * fork holds the chat that the fork copied, so its source stays `fork`,
+ * and a turn needs the Case context read as before the move.
  */
 export async function readInheritedChatHistory(
   env: Env,
@@ -652,7 +655,11 @@ export async function readInheritedChatHistory(
       .bind(organisationId, caseId),
     db
       .prepare(
-        "SELECT object_key, digest FROM portal_chat_cold_history WHERE organisation_id = ? AND case_id = ? AND status IN ('erasing', 'cold')",
+        `SELECT h.object_key, h.digest, EXISTS (SELECT 1 FROM portal_chat_fork f
+           WHERE f.organisation_id = h.organisation_id
+             AND f.destination_conversation_id = h.conversation_id) AS forked
+         FROM portal_chat_cold_history h
+         WHERE h.organisation_id = ? AND h.case_id = ? AND h.status IN ('erasing', 'cold')`,
       )
       .bind(organisationId, caseId),
   ]);
@@ -672,7 +679,10 @@ export async function readInheritedChatHistory(
     return { source: "none", history: { entries: [], bindings: [] } };
   const history = await readColdChatHistoryObject(env, cold);
   await verifyForkAttachments(env, organisationId, history);
-  return { source: "earlier_turns", history };
+  return {
+    source: isRecord(cold) && cold.forked === 1 ? "fork" : "earlier_turns",
+    history,
+  };
 }
 
 /** The history object of a cold chat, checked against its stored digest. */
@@ -801,9 +811,7 @@ async function readForkOperation(
   return parseForkRow(raw);
 }
 
-const ACTIVE_FORK_PLACEMENT = `EXISTS (SELECT 1 FROM organisation_placement
-  WHERE organisation_id = ? AND placement_epoch = ? AND placement_cell_id = ?
-    AND fence_token = ? AND status = 'active')`;
+const ACTIVE_FORK_PLACEMENT = ACTIVE_PLACEMENT_SQL;
 
 function isSelectedResponse(
   id: string,

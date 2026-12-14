@@ -1,3 +1,5 @@
+import { ACTIVE_PLACEMENT_SQL } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { noChatDeletionSql } from "../chat/expiry-rule";
 import { isProjectId, type ProjectId } from "@kiji-kinetics/control-api";
 import { isPositiveInteger } from "@kiji-kinetics/std";
 import type { OrganisationQuerySource } from "@kiji-kinetics/tenancy/data/query-source";
@@ -29,9 +31,7 @@ type CaseProjectError = Readonly<{
   code: "default_project_unavailable" | "organisation_placement_conflict";
 }>;
 
-const ACTIVE_PLACEMENT = `EXISTS (SELECT 1 FROM organisation_placement
-  WHERE organisation_id = ? AND placement_epoch = ? AND placement_cell_id = ?
-    AND fence_token = ? AND status = 'active')`;
+const ACTIVE_PLACEMENT = ACTIVE_PLACEMENT_SQL;
 
 // A Case admitted without a destination joins the Organisation's default
 // Project. The first accepted admission decides: a retry reads the same
@@ -192,6 +192,7 @@ export function prepareReturnPrivateChatsToDefault(
       .prepare(
         `UPDATE portal_conversation SET revision = revision + 1
          WHERE organisation_id = ? AND access_kind = 'private' AND (? IS NULL OR user_id = ?)
+           AND ${noChatDeletionSql("portal_conversation")}
            AND case_id IN (SELECT cp.case_id FROM case_project cp
              WHERE cp.organisation_id = portal_conversation.organisation_id
                AND (? IS NULL OR cp.project_id = ?)

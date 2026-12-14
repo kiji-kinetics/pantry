@@ -108,6 +108,9 @@ async function chatHistoryOfAPlanJourney({ task }: TestContext): Promise<void> {
   //    the shop cannot, and an unknown plan fails. Billing shows Plus and
   //    that each chat stays. The recent chat then has no message for 200
   //    days: the daily pass keeps it (it goes cold), and the owner reads it.
+  //    The directory copy of the plan lags behind the move here, as after a
+  //    failed copy: the pass and Billing read the shop's own row, which is
+  //    the record, so the Beta rule of the stale copy deletes nothing.
   expect((await movePlan(fixture, reviewer, "plus")).status).toBe(403);
   expect((await movePlan(fixture, author, "gold")).status).toBe(422);
   const movedToPlus = await movedAt(await movePlan(fixture, author, "plus"));
@@ -117,9 +120,16 @@ async function chatHistoryOfAPlanJourney({ task }: TestContext): Promise<void> {
     chatHistory: null,
   });
   await backdate(organisationId, [recent], 200 * DAY);
-  const plusPassAt = movedToPlus + DAY;
+  await env.DB.prepare(
+    "UPDATE organisation SET plan = 'beta' WHERE organisation_id = ?",
+  )
+    .bind(organisationId)
+    .run();
+  // After the 7 days of notice of the stale Beta rule.
+  const plusPassAt = movedToPlus + 8 * DAY;
   await dailyPass(organisationId, plusPassAt);
   expect(await chatIds(organisationId)).toEqual([recent]);
+  expect((await billingPlan(fixture, reviewer)).chatHistory).toBeNull();
   expect(await chatPageAnswers(fixture, author, recent)).toEqual([ANSWER]);
 
   // 6. Staff move the shop back to Beta, whose rule is 7 + 7 days. The chat
@@ -167,6 +177,7 @@ async function chatHistoryOfAPlanJourney({ task }: TestContext): Promise<void> {
       movedAt: movedToPlus,
       billing: { plan: "Plus", chatHistory: null },
       chatWithNoMessageFor200Days: "kept",
+      directoryCopyStillBeta: "kept",
     },
     moveBackToBeta: {
       movedAt: movedBack,

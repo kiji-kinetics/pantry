@@ -31,7 +31,10 @@ export async function readBillingView(
   const [profile, account, retention] = await Promise.all([
     readOrganisationBillingProfile(scope.database, scope.organisationId),
     readBillingAccount(scope.database, scope.organisationId),
-    readOrganisationChatRetention(input.env.DB, scope.organisationId),
+    readOrganisationChatRetention(
+      { directory: input.env.DB, organisation: scope.database },
+      scope.organisationId,
+    ),
   ]);
   if (profile === null)
     return { ok: false, error: { code: "billing_organisation_not_found" } };

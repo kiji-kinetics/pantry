@@ -9,7 +9,7 @@ export const ACCOUNT_MESSAGES = defineMessages({
     signInAgain: "Sign in again",
     signInWithAnother: "Sign in with another account",
     organisationName: "Organisation name",
-    plans: { beta: "Beta" } as Readonly<Record<string, string>>,
+    plans: { beta: "Beta", plus: "Plus" } as Readonly<Record<string, string>>,
     organisationPlan: "Organisation plan",
     /** The setup of a person with no organisation yet. */
     setUpPantry: "Set up Kiji Pantry",
@@ -20,7 +20,7 @@ export const ACCOUNT_MESSAGES = defineMessages({
     signInAgain: "もう一度ログイン",
     signInWithAnother: "別のアカウントでログイン",
     organisationName: "組織の名前",
-    plans: { beta: "ベータ" },
+    plans: { beta: "ベータ", plus: "プラス" },
     organisationPlan: "組織プラン",
     setUpPantry: "Kiji Pantry を設定",
     addOrganisation: "組織を追加",

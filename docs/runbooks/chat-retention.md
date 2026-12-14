@@ -59,7 +59,10 @@ PUT /v1/control/operator/organisations/{organisationId}/plan
 Only `support_admin` moves a shop. The answer is `{ kind: "success", plan: { planId,
 name, changedAt } }`. A move to the plan that the shop has writes nothing and keeps the
 time of the last move. `422 plan_invalid` names an unknown plan or other keys; `404
-organisation_not_found` an Organisation that is not active.
+organisation_not_found` an Organisation that is not active; `409
+organisation_placement_conflict` a move that wrote nothing because the Organisation moved
+to another placement during the request: try again. The daily pass reads the plan from
+the regional row of the shop, so a directory copy that lags deletes nothing.
 
 ## The release that removes the hidden period
 

@@ -286,6 +286,7 @@
         "sign-in-retention",
         "user-preferences",
         "purged-organisation-*",
+        "purge-after-move",
         "model-key-removal",
         "gemini-key-portal",
         "chatgpt-subscription-*",

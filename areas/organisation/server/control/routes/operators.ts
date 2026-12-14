@@ -349,7 +349,10 @@ async function handleOperatorChatRetention(
     });
     if (role === null) return controlError("support_role_required", 403);
     const plans = await listPlanChatRetention(env.DB);
-    return controlJson({ kind: "success", plans: plans.map(chatRetentionWire) });
+    return controlJson({
+      kind: "success",
+      plans: plans.map(chatRetentionWire),
+    });
   }
   if (request.method !== "PUT") return controlError("method_not_allowed", 405);
   const authorized = await authorizeSupportAdmin(request, env, true);
@@ -395,13 +398,16 @@ async function handleOperatorPlan(
     userId: authorized.userId,
     now: Date.now(),
   });
-  if (moved === null) return controlError("organisation_not_found", 404);
+  if (!moved.ok)
+    return moved.error.code === "organisation_not_found"
+      ? controlError(moved.error.code, 404)
+      : controlError(moved.error.code, 409);
   return controlJson({
     kind: "success",
     plan: {
-      planId: moved.plan.id,
-      name: moved.plan.name,
-      changedAt: moved.changedAt,
+      planId: moved.value.plan.id,
+      name: moved.value.plan.name,
+      changedAt: moved.value.changedAt,
     },
   });
 }

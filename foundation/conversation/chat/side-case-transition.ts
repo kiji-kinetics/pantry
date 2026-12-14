@@ -13,6 +13,7 @@
  * until another claim replaces it. No alarm writes the release; the next
  * claim or dismissal writes over the lapsed start.
  */
+import { ACTIVE_PLACEMENT_SQL } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   machineTransition,
   type MachineState,
@@ -177,9 +178,7 @@ function startLeaseEnded(record: SideCaseRecord, now: number): boolean {
   );
 }
 
-export const ACTIVE_PLACEMENT = `EXISTS (SELECT 1 FROM organisation_placement
-  WHERE organisation_id = ? AND placement_epoch = ? AND placement_cell_id = ?
-    AND fence_token = ? AND status = 'active')`;
+export const ACTIVE_PLACEMENT = ACTIVE_PLACEMENT_SQL;
 
 export function placementBindings(execution: OrganisationExecutionScope) {
   return [

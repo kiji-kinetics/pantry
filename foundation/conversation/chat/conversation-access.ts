@@ -1,3 +1,4 @@
+import { noChatDeletionSql } from "./expiry-rule";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   isProjectId,
@@ -69,7 +70,7 @@ export function visibleConversationsSql(
   LEFT JOIN portal_conversation_user u ON u.organisation_id = c.organisation_id AND u.user_id = r.user_id AND u.conversation_id = c.conversation_id
   WHERE ((c.access_kind = 'workspace_canvas') OR (c.access_kind = 'private' AND c.user_id = r.user_id)
     OR (c.access_kind = 'shared' AND p.access_kind = 'shared' AND pm.user_id IS NOT NULL))
-    AND NOT EXISTS (SELECT 1 FROM portal_chat_deletion d WHERE d.organisation_id = c.organisation_id AND d.conversation_id = c.conversation_id)
+    AND ${noChatDeletionSql("c")}
 )`;
 }
 

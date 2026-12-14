@@ -1003,3 +1003,35 @@ function receipt(
 function failure(code: EvalCommandErrorCode): Result<never, EvalCommandError> {
   return { ok: false, error: { code } };
 }
+
+/**
+ * The Cases of `caseIds` that a revision of an Eval cites, as evidence or
+ * as its source (Plan 112). Each revision counts: a reader sees the Eval
+ * only while each Case that a revision cites opens. The erase of a chat
+ * keeps such a Case.
+ */
+export function readEvalCitedCaseIds(
+  sql: SqlStorage,
+  organisationId: OrganisationId,
+  caseIds: readonly string[],
+): Result<readonly string[], EvalReadError> {
+  const wanted = new Set(caseIds);
+  const cited = new Set<string>();
+  if (wanted.size === 0) return { ok: true, value: [] };
+  const rows = sql
+    .exec<{ content_json: string }>(
+      "SELECT content_json FROM eval_revision WHERE organisation_id = ?",
+      organisationId,
+    )
+    .toArray();
+  for (const row of rows) {
+    const content = parseEvalContent(parseJsonOrNull(row.content_json));
+    if (content === null)
+      return { ok: false, error: { code: "eval_persisted_state_invalid" } };
+    for (const evidence of content.evidence)
+      if (evidence.caseId !== undefined && wanted.has(evidence.caseId))
+        cited.add(evidence.caseId);
+    if (wanted.has(content.sourceCaseId)) cited.add(content.sourceCaseId);
+  }
+  return { ok: true, value: [...cited] };
+}

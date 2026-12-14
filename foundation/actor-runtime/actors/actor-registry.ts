@@ -1009,15 +1009,27 @@ export async function retireErasedActorRegistryEntry(input: {
   readonly registryId: ActorRegistryId;
   readonly expectedFenceToken: ActorFenceToken;
   readonly now: number;
+  /** The placement of the caller must still be active (Plan 112). */
+  readonly placementGuard: Readonly<{
+    sql: string;
+    bindings: readonly (string | number)[];
+  }>;
 }): Promise<Result<ActorRegistryEntry, ActorRegistryError>> {
   const session = input.db.withSession("first-primary");
   await session
     .prepare(
       `UPDATE durable_object_registry
        SET lifecycle_status = 'retired', exporting_at = ?, retired_at = ?
-       WHERE registry_id = ? AND fence_token = ? AND lifecycle_status = 'active'`,
+       WHERE registry_id = ? AND fence_token = ? AND lifecycle_status = 'active'
+         AND ${input.placementGuard.sql}`,
     )
-    .bind(input.now, input.now, input.registryId, input.expectedFenceToken)
+    .bind(
+      input.now,
+      input.now,
+      input.registryId,
+      input.expectedFenceToken,
+      ...input.placementGuard.bindings,
+    )
     .run();
   const current = await readRegistryEntryById(session, input.registryId);
   if (!current.ok) return current;

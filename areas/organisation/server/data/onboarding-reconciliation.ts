@@ -294,10 +294,17 @@ export async function inspectOrganisationHarnessHistory(input: {
     }
     const registryInventory =
       await buildOrganisationHarnessErasureRegistryInventory(entries.value);
+    const activations = await readPlacementActivations(
+      input.db,
+      input.organisationId,
+    );
     const sessions: OrganisationHarnessHistoryInventory["sessions"][number][] =
       [];
     const allReferences: string[] = [];
-    for (const entry of sessionRowsWithStorage(registryInventory.entries)) {
+    for (const entry of sessionRowsWithStorage(
+      registryInventory.entries,
+      activations,
+    )) {
       const actor = actorStub(
         input.sessionNamespace,
         entry.physicalObjectName,
@@ -1520,6 +1527,10 @@ async function reconcileOrganisationHarnessErasure(input: {
     const entriesByRegistryId = new Map<ActorRegistryId, ActorRegistryEntry>(
       sessionEntries.map((entry) => [entry.registryId, entry] as const),
     );
+    const activations = await readPlacementActivations(
+      input.db,
+      input.organisationId,
+    );
     for (const session of sessionRows) {
       if (session.status === "erased") {
         await insertOrganisationHarnessErasureObjects(
@@ -1534,7 +1545,7 @@ async function reconcileOrganisationHarnessErasure(input: {
       if (entry === undefined) {
         throw new Error("organisation_harness_erasure_registry_entry_missing");
       }
-      if (isRetiredCopy(entry, sessionEntries)) {
+      if (isRetiredCopy(entry, sessionEntries, activations)) {
         // Its object is new and empty: nothing to ask, nothing to erase.
         await persistSessionHarnessInventory({
           db: input.db,
@@ -2434,25 +2445,57 @@ function isErasableSessionRegistryEntry(entry: ActorRegistryEntry): boolean {
 /** The Session rows whose objects hold storage. */
 function sessionRowsWithStorage(
   entries: readonly ActorRegistryEntry[],
+  activations: PlacementActivations,
 ): readonly ActorRegistryEntry[] {
   return entries.filter(
     (entry) =>
-      isErasableSessionRegistryEntry(entry) && !isRetiredCopy(entry, entries),
+      isErasableSessionRegistryEntry(entry) &&
+      !isRetiredCopy(entry, entries, activations),
   );
+}
+
+/** The time at which each placement epoch of the Organisation became active. */
+type PlacementActivations = ReadonlyMap<number, number>;
+
+async function readPlacementActivations(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+): Promise<PlacementActivations> {
+  const rows = await db
+    .prepare(
+      "SELECT placement_epoch, activated_at FROM organisation_placement WHERE organisation_id = ? AND activated_at IS NOT NULL",
+    )
+    .bind(organisationId)
+    .all<{ placement_epoch: unknown; activated_at: unknown }>();
+  const activations = new Map<number, number>();
+  for (const row of rows.results)
+    if (
+      typeof row.placement_epoch === "number" &&
+      typeof row.activated_at === "number"
+    )
+      activations.set(row.placement_epoch, row.activated_at);
+  return activations;
 }
 
 /**
  * A placement move copies a retired row into the new epoch with a new,
  * empty object and the same retire time, so only the first row of one
  * retirement holds the Session's storage. Plan 112 retires the Session of an
- * erased chat, and a later move copies that row.
+ * erased chat, and a later move copies that row. A move or a restore into
+ * another regional database does not bring the earlier row, so a retired row
+ * is also a copy when it was retired before its own epoch became active: a
+ * retirement needs an active placement, and the copy comes before the
+ * activation.
  */
 function isRetiredCopy(
   entry: ActorRegistryEntry,
   entries: readonly ActorRegistryEntry[],
+  activations: PlacementActivations,
 ): boolean {
+  if (entry.lifecycleStatus !== "retired") return false;
+  const activatedAt = activations.get(entry.placement.placementEpoch);
   return (
-    entry.lifecycleStatus === "retired" &&
+    (activatedAt !== undefined && entry.retiredAt < activatedAt) ||
     entries.some(
       (earlier) =>
         earlier.lifecycleStatus === "retired" &&

@@ -432,9 +432,11 @@ export function readAcceptedMemoryRevisions(
 }
 
 /**
- * The Cases of `caseIds` that a Memory in use cites: as evidence, as a
- * dependency or as its source (Plan 112). The delete of a chat keeps such a
- * Case, so that the Memory still opens what it cites.
+ * The Cases of `caseIds` that a revision of a Memory cites: as evidence, as
+ * a dependency or as its source (Plan 112). Each revision counts, also a
+ * superseded, rejected or withdrawn one: the Memory page shows each
+ * revision, and a reader sees the Memory only while each Case that a
+ * revision cites opens. The erase of a chat keeps such a Case.
  */
 export function readMemoryCitedCaseIds(
   sql: SqlStorage,
@@ -446,8 +448,7 @@ export function readMemoryCitedCaseIds(
   if (wanted.size === 0) return { ok: true, value: [] };
   const rows = sql
     .exec<Pick<RevisionRow, "content_json">>(
-      `SELECT content_json FROM memory_revision
-       WHERE organisation_id = ? AND state IN ('candidate', 'accepted')`,
+      "SELECT content_json FROM memory_revision WHERE organisation_id = ?",
       organisationId,
     )
     .toArray();
@@ -458,10 +459,7 @@ export function readMemoryCitedCaseIds(
     );
     if (content === null)
       return { ok: false, error: { code: "memory_persisted_state_invalid" } };
-    for (const evidence of [
-      ...content.evidence,
-      ...content.validity.dependsOn,
-    ])
+    for (const evidence of [...content.evidence, ...content.validity.dependsOn])
       if (evidence.caseId !== undefined && wanted.has(evidence.caseId))
         cited.add(evidence.caseId);
     if (wanted.has(content.sourceCaseId)) cited.add(content.sourceCaseId);

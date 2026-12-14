@@ -408,7 +408,13 @@ export async function listConversationSideCases(
 ): Promise<readonly ChatSideCaseView[]> {
   const rows = await placement.database
     .prepare(
-      `SELECT p.*, (d.conversation_id IS NOT NULL) AS destination_deleted
+      // A started side Case whose chat went is deleted: its receipt says so for
+      // 90 days, and the missing chat row after that (Plan 112).
+      `SELECT p.*, (d.conversation_id IS NOT NULL OR (p.status = 'started'
+          AND p.destination_conversation_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM portal_conversation c
+            WHERE c.organisation_id = p.organisation_id
+              AND c.conversation_id = p.destination_conversation_id))) AS destination_deleted
       FROM side_case_proposal p
       LEFT JOIN portal_chat_deletion d ON d.organisation_id = p.organisation_id
         AND d.conversation_id = p.destination_conversation_id

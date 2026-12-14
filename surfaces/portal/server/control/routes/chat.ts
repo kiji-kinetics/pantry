@@ -254,9 +254,11 @@ async function handlePortalChatRequest(
         stored,
       );
     // The expiry rule of the plan decides which chats are old (Plan 112).
-    const readExpiry = operatorOnly
-      ? Promise.resolve(null)
-      : chatListExpiry(env, scope.organisationId);
+    const readExpiry = chatListExpiry(
+      env,
+      placement.database,
+      scope.organisationId,
+    );
     // Nothing below depends on another read, so they all share one wait.
     const readActiveRevision = readActiveOrganisationMembershipRevision({
       db: placement.database,
@@ -279,11 +281,13 @@ async function handlePortalChatRequest(
     ] = await Promise.all([
       stored === null
         ? { ok: true as const, value: [] }
-        : inboxServices.use().readConversationEmailReviews(
-            readPlacement,
-            scope,
-            stored.conversation,
-          ),
+        : inboxServices
+            .use()
+            .readConversationEmailReviews(
+              readPlacement,
+              scope,
+              stored.conversation,
+            ),
       stored === null
         ? []
         : readConversationSlackDrafts(
@@ -390,11 +394,7 @@ async function handlePortalChatRequest(
         (configuration?.configurationVersion as number | undefined) ?? 0,
       model:
         model.ok && selectedModel.ok && activeRevision !== null
-          ? publicChatModel(
-              selectedModel.value,
-              model.value,
-              chatGptAllowance,
-            )
+          ? publicChatModel(selectedModel.value, model.value, chatGptAllowance)
           : {
               kind: "unavailable",
               message:
@@ -413,6 +413,7 @@ async function handlePortalChatRequest(
       archivedConversations: archived,
       oldConversations: old,
       chatHistory: chatHistoryRule(expiry?.retention ?? null),
+      conversationDeleteAt: selectedDeleteAt,
       pendingDeletions,
       pinnedConversations,
       conversation:
@@ -968,9 +969,13 @@ const OPERATOR_DIRECTORY = {
 /** The expiry rule of the Organisation's plan, at this read (Plan 112). */
 async function chatListExpiry(
   env: Pick<Env, "DB">,
+  organisation: OrganisationDatabase,
   organisationId: ConversationScope["organisationId"],
 ): Promise<ChatListExpiry> {
-  const retention = await readOrganisationChatRetention(env.DB, organisationId);
+  const retention = await readOrganisationChatRetention(
+    { directory: env.DB, organisation },
+    organisationId,
+  );
   return retention === null ? null : { retention, now: Date.now() };
 }
 
@@ -1054,7 +1059,8 @@ function validateChatEffort(
 
 function chatDirectoryCursors(
   url: URL,
-): import("@kiji-kinetics/conversation/chat/store").ChatDirectoryCursors | null {
+):
+  import("@kiji-kinetics/conversation/chat/store").ChatDirectoryCursors | null {
   const activeRaw = url.searchParams.get("activeAfter");
   const archivedRaw = url.searchParams.get("archivedAfter");
   const oldRaw = url.searchParams.get("oldAfter");

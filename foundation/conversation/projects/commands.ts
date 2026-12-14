@@ -1,3 +1,4 @@
+import { ACTIVE_PLACEMENT_SQL } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   isProjectId,
@@ -28,9 +29,7 @@ import { VISIBLE_PROJECTS, parseProjectRecord, readProject } from "./records";
 import { observeProjectReference } from "./references";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-const ACTIVE_PLACEMENT = `EXISTS (SELECT 1 FROM organisation_placement
-  WHERE organisation_id = ? AND placement_epoch = ? AND placement_cell_id = ?
-    AND fence_token = ? AND status = 'active')`;
+const ACTIVE_PLACEMENT = ACTIVE_PLACEMENT_SQL;
 
 // True from the statement that accepts a command until the one that closes its
 // receipt, in the same batch. A replayed command finds the receipt closed.

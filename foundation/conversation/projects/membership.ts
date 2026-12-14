@@ -1,3 +1,4 @@
+import { ACTIVE_PLACEMENT_SQL } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
@@ -52,9 +53,7 @@ type ProjectAccessResult =
 
 type Member = Readonly<{ userId: UserId; role: ProjectRole }>;
 
-const ACTIVE_PLACEMENT = `EXISTS (SELECT 1 FROM organisation_placement
-  WHERE organisation_id = ? AND placement_epoch = ? AND placement_cell_id = ?
-    AND fence_token = ? AND status = 'active')`;
+const ACTIVE_PLACEMENT = ACTIVE_PLACEMENT_SQL;
 
 const ACCESS_OPERATION_GUARD = `EXISTS (
   SELECT 1 FROM project_access_operation o

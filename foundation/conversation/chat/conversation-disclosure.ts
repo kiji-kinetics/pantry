@@ -53,6 +53,7 @@ import {
 } from "./side-cases";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { TurnDestination } from "@kiji-kinetics/agent/context/assembly/index";
+import type { InheritedChatHistory } from "@kiji-kinetics/agent/chat/fork-history";
 
 /**
  * Whether every source that the chat's turns read is the chat itself: its
@@ -307,12 +308,13 @@ export async function checkConversationDisclosure(
         code: "chat_history_unavailable",
         reason: "evidence_unavailable",
       };
-    const [{ history: inherited }, sideCase] = await Promise.all([
-      readInheritedChatHistory(env, placement, identity.value.caseId),
-      conversation.lineage.kind === "side_case"
-        ? readSideCaseOriginForCase(placement, identity.value.caseId)
-        : null,
-    ]);
+    const [{ history: inherited, source: inheritedSource }, sideCase] =
+      await Promise.all([
+        readInheritedChatHistory(env, placement, identity.value.caseId),
+        conversation.lineage.kind === "side_case"
+          ? readSideCaseOriginForCase(placement, identity.value.caseId)
+          : null,
+      ]);
     // A side Case's brief carries its proposing turn's restrictions (Plan 74).
     if (
       conversation.lineage.kind === "side_case" &&
@@ -450,9 +452,10 @@ export async function checkConversationDisclosure(
             history,
             authority,
             destination,
-            ownPrivateChat && userId === scope.userId
-              ? "own_private_chat"
-              : "grant",
+            historyCaseRead(
+              inheritedSource,
+              ownPrivateChat && userId === scope.userId,
+            ),
           )),
         );
       if (sideCase !== null)
@@ -610,4 +613,18 @@ export function workspaceCanvasLabelAllowsReaders(
       return false;
   }
   return true;
+}
+
+/**
+ * How a reader may read the history of a chat without a grant of the Case
+ * context read. The earlier turns of a cold chat are the chat itself, which
+ * each reader read while it was warm (Plan 112): a reader needs no more
+ * grant than before the move. A fork reads another chat and needs the grant.
+ */
+function historyCaseRead(
+  source: InheritedChatHistory["source"],
+  ownPrivateChat: boolean,
+): "grant" | "own_private_chat" | "earlier_turns" {
+  if (source === "earlier_turns") return "earlier_turns";
+  return ownPrivateChat ? "own_private_chat" : "grant";
 }

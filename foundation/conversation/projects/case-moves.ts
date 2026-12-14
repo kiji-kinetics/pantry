@@ -1,3 +1,5 @@
+import { ACTIVE_PLACEMENT_SQL } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { noChatDeletionSql } from "../chat/expiry-rule";
 import {
   isCaseOriginKind,
   isConversationId,
@@ -27,9 +29,7 @@ import { authorizeProject, type ProjectAccessScope } from "./access";
 import { readDefaultProjectId } from "./case-project";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-const ACTIVE_PLACEMENT = `EXISTS (SELECT 1 FROM organisation_placement
-  WHERE organisation_id = ? AND placement_epoch = ? AND placement_cell_id = ?
-    AND fence_token = ? AND status = 'active')`;
+const ACTIVE_PLACEMENT = ACTIVE_PLACEMENT_SQL;
 
 const RECEIPT_OPEN = `EXISTS (SELECT 1 FROM project_operation o
   WHERE o.organisation_id = ? AND o.actor_user_id = ? AND o.operation_id = ?
@@ -209,7 +209,8 @@ export async function moveCase(
     db
       .prepare(
         `UPDATE portal_conversation SET revision = revision + 1
-         WHERE organisation_id = ? AND case_id = ? AND ${RECEIPT_OPEN}`,
+         WHERE organisation_id = ? AND case_id = ? AND ${RECEIPT_OPEN}
+           AND ${noChatDeletionSql("portal_conversation")}`,
       )
       .bind(scope.organisationId, caseId, ...open),
     db

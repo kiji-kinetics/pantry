@@ -379,7 +379,9 @@ The agent loads more context with its tools, when the task needs it.
   in `case_trigger`. `session_turn_continuation` keeps the browser context of the
   running turn (FND-04).
 - **Regional D1.** `context_projection` and `context_projection_fts` (source kinds
-  `case_entry` and `file_segment`), `portal_conversation` (the file parts of a Portal
+  `case_entry` and `file_segment`). The erase of a Portal chat Case, by a delete, an
+  expiry or a cold move, removes its `case_entry` rows (`prepareCaseProjectionErasure`,
+  FND-03). `portal_conversation` (the file parts of a Portal
   message) and `bakery_surface_effect_delivery` (the page effects, KIT-01).
 - **Global D1.** The Slack rows of `provider_manifest` (version 3) require `files:read`.
 - **Containers.** `MessageLinkFetchContainer` (binding `MESSAGE_LINK_FETCH`, one object

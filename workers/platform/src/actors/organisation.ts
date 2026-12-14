@@ -1923,9 +1923,8 @@ export class OrganisationDO
     );
   }
 
-  /** The accepted revision of each named Memory that has one. */
-  /** The Cases of `caseIds` that a Memory in use cites (Plan 112). */
-  async readMemoryCitedCases(
+  /** The Cases of `caseIds` that a Memory or an Eval cites (Plan 112). */
+  async readBrainCitedCases(
     input: Readonly<{
       organisationId: OrganisationId;
       caseIds: readonly string[];
@@ -1933,10 +1932,11 @@ export class OrganisationDO
   ) {
     return this.command(
       input.organisationId,
-      this.admittedReadMemoryCitedCases.bind(this, input.caseIds),
+      this.admittedReadBrainCitedCases.bind(this, input.caseIds),
     );
   }
 
+  /** The accepted revision of each named Memory that has one. */
   async readAcceptedMemoryRevisions(
     input: Readonly<{
       organisationId: OrganisationId;

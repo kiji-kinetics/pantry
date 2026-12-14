@@ -1,9 +1,15 @@
+import {
+  CHAT_AT_REST_SQL,
+  DAY_MS,
+  dailyChatCandidate,
+  noChatDeletionSql,
+  type DailyChatCandidate,
+} from "./expiry-rule";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   isConversationId,
-  isUserId,
   type ConversationId,
   type UserId,
 } from "@kiji-kinetics/control-api";
@@ -19,6 +25,7 @@ import {
   eraseChatSession,
   parseCleanupInventory,
   placementBindings,
+  prepareChatCaseProjectionErasure,
   releaseChatCase,
   type ChatErasureStep,
   type SessionCleanup,
@@ -44,7 +51,8 @@ const COLD_CHAT_DAYS = 60;
 /** The most chats that one daily pass moves. More wait for the next day. */
 const COLD_PASS_LIMIT = 100;
 
-const DAY_MS = 24 * 60 * 60 * 1_000;
+/** Days after a failed move before a pass tries the chat again. */
+const COLD_RETRY_DAYS = 7;
 
 /**
  * The chat is idle and its Actors are its own: no work runs or waits, no
@@ -53,14 +61,10 @@ const DAY_MS = 24 * 60 * 60 * 1_000;
  * stays warm. Names the chat `c`.
  */
 const CHAT_IDLE_FOR_COLD_SQL = `c.access_kind <> 'workspace_canvas'
-  AND c.active_user_id IS NULL
+  AND ${CHAT_AT_REST_SQL}
   AND c.latest_sequence > 0
-  AND json_extract(c.state_json, '$.work.kind') IN ('ready', 'failed')
-  AND json_array_length(json_extract(c.state_json, '$.pendingInputs')) = 0
   AND COALESCE(json_extract(c.state_json, '$.lineage.kind'), 'original') <> 'side_case'
-  AND NOT EXISTS (SELECT 1 FROM portal_chat_deletion receipt
-    WHERE receipt.organisation_id = c.organisation_id
-      AND receipt.conversation_id = c.conversation_id)
+  AND ${noChatDeletionSql("c")}
   AND NOT EXISTS (SELECT 1 FROM side_case_proposal proposal
     WHERE proposal.organisation_id = c.organisation_id
       AND (proposal.source_case_id = c.case_id OR proposal.destination_case_id = c.case_id))
@@ -69,13 +73,15 @@ const CHAT_IDLE_FOR_COLD_SQL = `c.access_kind <> 'workspace_canvas'
       AND fork.source_conversation_id = c.conversation_id AND fork.status = 'preparing')`;
 
 /**
- * The chat has no move under way, and it had a message since its last move
- * or since a move failed. Names the chat `c`.
+ * The chat has no move under way, and it had a message since its last move.
+ * A move that failed waits `COLD_RETRY_DAYS` before a pass tries it again,
+ * unless the chat had a message since. Names the chat `c`; its one value is
+ * the time before which a failed move is tried again.
  */
 const CHAT_NOT_COLD_SQL = `NOT EXISTS (SELECT 1 FROM portal_chat_cold_history h
   WHERE h.organisation_id = c.organisation_id AND h.conversation_id = c.conversation_id
     AND (h.status IN ('preparing', 'erasing')
-      OR (h.status = 'failed' AND h.created_at >= c.last_activity_at)
+      OR (h.status = 'failed' AND h.created_at >= c.last_activity_at AND h.created_at >= ?)
       OR (h.status = 'cold' AND h.case_id = c.case_id AND h.created_at >= c.last_activity_at)))`;
 
 export type ColdChatPass = Readonly<{
@@ -99,7 +105,7 @@ export async function moveIdleChatsCold(
 ): Promise<ColdChatPass> {
   const cutoff = now - COLD_CHAT_DAYS * DAY_MS;
   const pass = { moved: 0, kept: 0, failed: 0 };
-  for (const candidate of await listColdCandidates(scope, cutoff)) {
+  for (const candidate of await listDailyChatCandidates(scope, cutoff, now)) {
     if (!(await scope.isActive())) return pass;
     const result = await moveChatCold(env, scope, candidate, cutoff, now);
     pass[result] += 1;
@@ -107,18 +113,11 @@ export async function moveIdleChatsCold(
   return pass;
 }
 
-type ColdCandidate = Readonly<{
-  conversationId: ConversationId;
-  /** The owner of the chat. */
-  userId: UserId;
-  revision: number;
-  caseId: string;
-}>;
-
-async function listColdCandidates(
+async function listDailyChatCandidates(
   scope: OrganisationExecutionScope,
   cutoff: number,
-): Promise<readonly ColdCandidate[]> {
+  now: number,
+): Promise<readonly DailyChatCandidate[]> {
   const rows = await scope.database
     .prepare(
       `SELECT c.conversation_id, c.user_id, c.revision, c.case_id, c.last_activity_at
@@ -131,23 +130,15 @@ async function listColdCandidates(
        WHERE h.organisation_id = ? AND h.status IN ('preparing', 'erasing')
        ORDER BY 5, 1 LIMIT ?`,
     )
-    .bind(scope.organisationId, cutoff, scope.organisationId, COLD_PASS_LIMIT)
-    .all<Record<string, unknown>>();
-  return rows.results.map(function coldCandidate(row) {
-    if (
-      !isConversationId(row.conversation_id) ||
-      !isUserId(row.user_id) ||
-      !isPositiveInteger(row.revision) ||
-      typeof row.case_id !== "string"
+    .bind(
+      scope.organisationId,
+      cutoff,
+      retryBefore(now),
+      scope.organisationId,
+      COLD_PASS_LIMIT,
     )
-      throw new Error("chat_storage_invalid");
-    return {
-      conversationId: row.conversation_id,
-      userId: row.user_id,
-      revision: row.revision,
-      caseId: row.case_id,
-    };
-  });
+    .all<Record<string, unknown>>();
+  return rows.results.map(dailyChatCandidate);
 }
 
 type ColdMove = Readonly<{
@@ -170,7 +161,7 @@ type ColdMove = Readonly<{
 async function moveChatCold(
   env: Env,
   execution: OrganisationExecutionScope,
-  candidate: ColdCandidate,
+  candidate: DailyChatCandidate,
   cutoff: number,
   now: number,
 ): Promise<keyof ColdChatPass> {
@@ -186,7 +177,7 @@ async function moveChatCold(
       candidate.caseId,
     );
     if (!waits.ok || waits.value) return "kept";
-    move = await admitColdMove(execution, candidate, cutoff, now);
+    move = await admitColdMove(env, execution, candidate, cutoff, now);
     if (move === null) return "kept";
   }
   if (move.status === "preparing") {
@@ -211,22 +202,43 @@ async function moveChatCold(
 }
 
 async function admitColdMove(
+  env: Env,
   execution: OrganisationExecutionScope,
-  candidate: ColdCandidate,
+  candidate: DailyChatCandidate,
   cutoff: number,
   now: number,
 ): Promise<ColdMove | null> {
   const db = execution.database;
   const actorIdentity = `${execution.organisationId}:portal-chat:${candidate.userId}:${candidate.conversationId}:cold:${candidate.revision}`;
   const caseId = await conversationCaseId(actorIdentity);
+  // A failed move of this chat ends with the next one, and its archive
+  // object goes with it.
+  const failed = await db
+    .prepare(
+      "SELECT case_id, object_key FROM portal_chat_cold_history WHERE organisation_id = ? AND conversation_id = ? AND status = 'failed'",
+    )
+    .bind(execution.organisationId, candidate.conversationId)
+    .all<{ case_id: unknown; object_key: unknown }>();
+  for (const row of failed.results)
+    if (typeof row.object_key === "string" && typeof row.case_id === "string")
+      await deleteUnnamedObject(
+        env,
+        db,
+        execution,
+        row.object_key,
+        row.case_id,
+      );
   const [, admitted] = await db.batch([
-    // A failed move of this chat ends with the next one.
     db
       .prepare(
         `DELETE FROM portal_chat_cold_history WHERE organisation_id = ? AND conversation_id = ?
-         AND status = 'failed' AND object_key IS NULL`,
+         AND status = 'failed' AND ${ACTIVE_PLACEMENT}`,
       )
-      .bind(execution.organisationId, candidate.conversationId),
+      .bind(
+        execution.organisationId,
+        candidate.conversationId,
+        ...placementBindings(execution),
+      ),
     db
       .prepare(
         `INSERT OR IGNORE INTO portal_chat_cold_history
@@ -246,6 +258,7 @@ async function admitColdMove(
         candidate.revision,
         candidate.caseId,
         cutoff,
+        retryBefore(now),
         ...placementBindings(execution),
       ),
   ]);
@@ -273,7 +286,7 @@ async function prepareColdMove(
   const scope = { organisationId, userId: ownerId };
   const stored = await readConversation(db, scope, move.conversationId);
   if (stored === null || stored.revision !== move.expectedRevision) {
-    await abandonColdMove(env, execution, move);
+    await abandonColdMove(env, execution, move, null);
     return { ok: true, value: null };
   }
   const inventory = await chatSessionInventory(
@@ -325,14 +338,29 @@ async function prepareColdMove(
     httpMetadata: { contentType: "application/json" },
   });
   const now = Date.now();
+  // Each statement repeats the condition of the switch, so that a chat that
+  // changed or went keeps its Project rows as they are.
   const [, switched, ,] = await db.batch([
     db
       .prepare(
         `INSERT OR IGNORE INTO case_project (organisation_id, case_id, project_id, revision, updated_at, origin_kind)
-         SELECT organisation_id, ?, project_id, 1, ?, origin_kind FROM case_project
-         WHERE organisation_id = ? AND case_id = ?`,
+         SELECT cp.organisation_id, ?, cp.project_id, 1, ?, cp.origin_kind FROM case_project cp
+         WHERE cp.organisation_id = ? AND cp.case_id = ?
+           AND EXISTS (SELECT 1 FROM portal_chat_cold_history h JOIN portal_conversation c
+               ON c.organisation_id = h.organisation_id AND c.conversation_id = h.conversation_id
+             WHERE h.organisation_id = cp.organisation_id AND h.case_id = ? AND h.status = 'preparing'
+               AND c.case_id = h.source_case_id AND c.revision = h.expected_revision
+               AND ${CHAT_IDLE_FOR_COLD_SQL})
+           AND ${ACTIVE_PLACEMENT}`,
       )
-      .bind(move.caseId, now, organisationId, move.sourceCaseId),
+      .bind(
+        move.caseId,
+        now,
+        organisationId,
+        move.sourceCaseId,
+        move.caseId,
+        ...placementBindings(execution),
+      ),
     db
       .prepare(
         `UPDATE portal_chat_cold_history SET status = 'erasing'
@@ -356,13 +384,21 @@ async function prepareColdMove(
     db
       .prepare(
         `DELETE FROM case_project WHERE organisation_id = ? AND case_id = ?
+         AND EXISTS (SELECT 1 FROM portal_chat_cold_history h
+           WHERE h.organisation_id = case_project.organisation_id AND h.case_id = ? AND h.status = 'erasing')
          AND NOT EXISTS (SELECT 1 FROM portal_conversation c
-           WHERE c.organisation_id = case_project.organisation_id AND c.case_id = case_project.case_id)`,
+           WHERE c.organisation_id = case_project.organisation_id AND c.case_id = case_project.case_id)
+         AND ${ACTIVE_PLACEMENT}`,
       )
-      .bind(organisationId, move.sourceCaseId),
+      .bind(
+        organisationId,
+        move.sourceCaseId,
+        move.caseId,
+        ...placementBindings(execution),
+      ),
   ]);
   if (switched?.meta.changes !== 1) {
-    await abandonColdMove(env, execution, move);
+    await abandonColdMove(env, execution, move, objectKey);
     return { ok: true, value: null };
   }
   return {
@@ -430,6 +466,7 @@ async function eraseColdMoveSource(
   execution: OrganisationExecutionScope,
   move: ColdMove,
 ): Promise<ChatErasureStep<void>> {
+  await prepareChatCaseProjectionErasure(execution, move.sourceCaseId).run();
   for (const session of move.cleanup ?? []) {
     const erased = await eraseChatSession(env, execution, session);
     if (!erased.ok) return erased;
@@ -439,23 +476,26 @@ async function eraseColdMoveSource(
 
 /**
  * A move whose chat changed ends: its archive object goes, and the Project
- * row that it gave the new Case.
+ * row that it gave the new Case. When a delete of the chat removed the row
+ * of the move, `objectKey` names the object that this pass wrote.
  */
 async function abandonColdMove(
   env: Env,
   execution: OrganisationExecutionScope,
   move: ColdMove,
+  objectKey: string | null,
 ): Promise<void> {
   const db = execution.database;
   const row = await db
     .prepare(
-      "SELECT object_key FROM portal_chat_cold_history WHERE organisation_id = ? AND case_id = ? AND status = 'preparing'",
+      "SELECT object_key, status FROM portal_chat_cold_history WHERE organisation_id = ? AND case_id = ?",
     )
     .bind(execution.organisationId, move.caseId)
-    .first<{ object_key: unknown }>();
-  if (row === null) return;
-  if (typeof row.object_key === "string")
-    await deleteUnnamedObject(env, db, execution, row.object_key, move.caseId);
+    .first<{ object_key: unknown; status: unknown }>();
+  if (row !== null && row.status !== "preparing") return;
+  const key = row === null ? objectKey : row.object_key;
+  if (typeof key === "string")
+    await deleteUnnamedObject(env, db, execution, key, move.caseId);
   await db.batch([
     db
       .prepare(
@@ -470,15 +510,26 @@ async function abandonColdMove(
       .prepare(
         `DELETE FROM case_project WHERE organisation_id = ? AND case_id = ?
          AND NOT EXISTS (SELECT 1 FROM portal_conversation c
-           WHERE c.organisation_id = case_project.organisation_id AND c.case_id = case_project.case_id)`,
+           WHERE c.organisation_id = case_project.organisation_id AND c.case_id = case_project.case_id)
+         AND ${ACTIVE_PLACEMENT}`,
       )
-      .bind(execution.organisationId, move.caseId),
+      .bind(
+        execution.organisationId,
+        move.caseId,
+        ...placementBindings(execution),
+      ),
   ]);
+}
+
+/** The time before which a failed move is tried again. */
+function retryBefore(now: number): number {
+  return now - COLD_RETRY_DAYS * DAY_MS;
 }
 
 /**
  * A move whose history read failed. The chat stays warm, and the row keeps
- * it from the next passes until the chat has a new message.
+ * it from the next passes for `COLD_RETRY_DAYS`, or until the chat has a
+ * new message.
  */
 async function failColdMove(
   execution: OrganisationExecutionScope,
