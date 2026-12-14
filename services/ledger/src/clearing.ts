@@ -41,7 +41,7 @@ CREATE INDEX ledger_clearing_cleared_line ON ledger_clearing (cleared_entry_id, 
 CREATE INDEX ledger_clearing_request ON ledger_clearing (request_key);
 `;
 
-/** At most this many open lines in one answer, the oldest first. */
+/** At most this many open lines in one page, the oldest first. */
 const OPEN_ITEM_LIMIT = 500;
 
 /** A link counts while neither of its two entries is reversed. */
@@ -198,18 +198,31 @@ export function entryClearings(
 /**
  * Each line of an account (and a sub-account) of a live entry on or before
  * the date, with its open amount above 0: its amount less its live links of
- * that date or before. The oldest come first.
+ * that date or before. The oldest come first; `after` (`<entry id>:<line
+ * no>`) starts the page after that line. Undefined when `after` names no
+ * line.
  */
 export function openItems(
   sql: SqlStorage,
   query: LedgerOpenItemQuery & Readonly<{ date: string }>,
-): LedgerOpenItemList {
+): LedgerOpenItemList | undefined {
   const linked = (end: "clearing" | "cleared") =>
     `COALESCE((SELECT SUM(c.amount) FROM ledger_clearing c
       WHERE c.${end}_entry_id = l.entry_id AND c.${end}_line_no = l.line_no
         AND c.cleared_on <= ? AND ${LIVE_LINK}), 0)`;
   const sub =
     query.subAccountCode === undefined ? "" : "AND l.sub_account_code = ?";
+  let start: readonly [string, number, number] | undefined;
+  if (query.after !== undefined) {
+    const [entryId, lineNo] = query.after.split(":");
+    const row = sqlRows(
+      sql,
+      "SELECT book_date, seq FROM ledger_entry WHERE entry_id = ?",
+      entryId!,
+    )[0];
+    if (row === undefined) return undefined;
+    start = [sqlText(row, "book_date"), sqlNumber(row, "seq"), Number(lineNo)];
+  }
   const rows = sqlRows(
     sql,
     `SELECT * FROM (
@@ -222,12 +235,14 @@ export function openItems(
         AND e.reverses_entry_id IS NULL
         AND NOT EXISTS (SELECT 1 FROM ledger_entry r WHERE r.reverses_entry_id = e.entry_id)
     ) WHERE open_amount > 0
+      ${start === undefined ? "" : "AND (book_date, seq, line_no) > (?, ?, ?)"}
     ORDER BY book_date, seq, line_no LIMIT ?`,
     query.date,
     query.date,
     query.accountCode,
     ...(query.subAccountCode === undefined ? [] : [query.subAccountCode]),
     query.date,
+    ...(start ?? []),
     OPEN_ITEM_LIMIT + 1,
   );
   return {

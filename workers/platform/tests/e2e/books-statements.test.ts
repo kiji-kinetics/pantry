@@ -4,13 +4,15 @@
 // card closes on the 15th). In the month: Square pays a card charge, the
 // rent is a fixed entry, the dairy sends two bills that one transfer pays
 // with its fee, a receipt is paid by card, cash goes from the safe to the
-// bank, KOMOJU pays its sales, a pay run is in the payroll file, and one
-// bank line has no entry.
+// bank and back by ATM (the amount of a bill), KOMOJU pays its sales with
+// the text ご入金, a pay run is in the payroll file, and one bank line has no
+// entry.
 //
 // The payroll file posts one entry for the run; the same file again posts
 // nothing. The bank file comes from the bank in Shift_JIS, with a line of
 // the account above its header: the payout, the run and the cash match, the
-// transfer posts the payment of the two bills with its fee and clears them,
+// ATM withdrawal posts as cash and pays no bill, the transfer posts the
+// payment of the two bills with its fee and clears them,
 // the rent waits for the month close, the KOMOJU line waits for its fee and
 // the line with no entry waits for a person. A second upload adds no line;
 // a file with no balance column and a file that does not continue from the
@@ -22,6 +24,18 @@
 // rent line to the rent that it posts, and keeps the statement figures in
 // its proof. Square is a fake that only answers. The artifact is
 // `output/plan-110/statements.json`.
+//
+// A second shop, with no Square, has a card that closes on the 15th and
+// pays on the 27th of the next month. The bank pays the first cycle on the
+// 27th of the month after it, in a file of one day that lists the newest
+// line first, with amounts such as `4,000.00`: the payment posts for the
+// cycle before (not the one that closed on the 15th of the same month) and
+// clears its line, and both months close with their card check. A file
+// whose match stopped (the engine did not answer the row of a line) gives
+// each line its row when the same file comes again, and the fee of the
+// KOMOJU line after 500 open lines posts. Amounts with `+` and `.00` read; a
+// lone parenthesis is refused. The artifact is
+// `output/plan-110/statements-cycles.json`.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
 import { expect, it } from "vitest";
@@ -38,8 +52,10 @@ import {
   type BooksStatementColumns,
   type BooksStatementView,
 } from "@kiji-kinetics/area-books-contract/ui/statements";
+import { uploadStatement as uploadStatementWith } from "@kiji-kinetics/area-books/server/statements";
 import {
   ledgerLocalDate,
+  ledgerPreviousMonth,
   type LedgerEntry,
 } from "@kiji-kinetics/ledger-contracts";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -50,6 +66,7 @@ import {
   addReceipt,
   books,
   draftOf,
+  ledgerFailing,
   month,
   photo,
   statement,
@@ -64,8 +81,15 @@ import {
   connectCommerceFixture,
 } from "./commerce-support";
 import { controlBase, send } from "./device-fleet-support";
-import { chatFixture, type Member } from "./memory-support";
+import {
+  chatFixture,
+  installMemoryFixture,
+  joinMember,
+  type Member,
+} from "./memory-support";
 import { network } from "./network";
+import { organisationDatabase } from "./organisation-database";
+import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import {
   FakeSquare,
   SQUARE,
@@ -94,10 +118,11 @@ const SHIFT_JIS: Readonly<Record<string, string>> = {
   口座: "8cfb8dc0",
   "みずほ銀行 普通 1234567": "82dd82b882d98be28d7320958192ca2031323334353637",
   "ATM ご入金": "41544d2082b293fc8be0",
+  ATMお引出し: "41544d82a888f88f6f82b5",
   "振込 ヒナタデイリー": "90558d9e2083718369835e83668343838a815b",
   "ｶﾌﾞｼｷｶﾞｲｼｬ ﾅｿﾞﾉｼｭｯｷﾝ": "b6ccdebcb7b6deb2bcac20c5bfdec9bcadafb7dd",
   給与振込: "8b8b975e90558d9e",
-  "振込 ｺﾓｼﾞｭ": "90558d9e20bad3bcdead",
+  "ｺﾓｼﾞｭ ご入金": "bad3bcdead2082b293fc8be0",
   "振込 スクエア": "90558d9e208358834e83478341",
   "振込 キヨスミビル": "90558d9e20834c83888358837e8372838b",
 };
@@ -400,35 +425,37 @@ it(
         ["口座", "みずほ銀行 普通 1234567"],
         ["日付", "摘要", "お引出し", "お預入れ", "残高"],
         [slash(5), "ATM ご入金", "", "50,000", "1,050,000"],
-        [slash(10), "振込 ヒナタデイリー", "33,220", "", "1,016,780"],
-        [slash(12), "ｶﾌﾞｼｷｶﾞｲｼｬ ﾅｿﾞﾉｼｭｯｷﾝ", "4,400", "", "1,012,380"],
-        [slash(20), "給与振込", "185,000", "", "827,380"],
-        [slash(24), "振込 ｺﾓｼﾞｭ", "", "9,700", "837,080"],
-        [slash(25), "振込 スクエア", "", "2,902", "839,982"],
-        [slash(25), "振込 キヨスミビル", "110,000", "", "729,982"],
+        [slash(6), "ATMお引出し", "11,000", "", "1,039,000"],
+        [slash(10), "振込 ヒナタデイリー", "33,220", "", "1,005,780"],
+        [slash(12), "ｶﾌﾞｼｷｶﾞｲｼｬ ﾅｿﾞﾉｼｭｯｷﾝ", "4,400", "", "1,001,380"],
+        [slash(20), "給与振込", "185,000", "", "816,380"],
+        [slash(24), "ｺﾓｼﾞｭ ご入金", "", "9,700", "826,080"],
+        [slash(25), "振込 スクエア", "", "2,902", "828,982"],
+        [slash(25), "振込 キヨスミビル", "110,000", "", "718,982"],
       ];
       const bankFile = shiftJisCsv(bankRows);
       const statementPath = `/statements/bank-1/${closing}`;
       const first = await uploadStatement(shop, admin, statementPath, bankFile);
       if (first.outcome !== "read") throw new Error("The bank file waits");
       expect(first).toMatchObject({
-        added: 7,
+        added: 8,
         known: 0,
-        matched: 4,
+        matched: 5,
         waiting: 2,
       });
       const states = (statement: BooksStatementView) =>
         statement.lines.map((line) => [line.text, line.state]);
       expect(states(first.statement)).toEqual([
         ["ATM ご入金", "matched"],
+        ["ATMお引出し", "matched"],
         ["振込 ヒナタデイリー", "matched"],
         ["ｶﾌﾞｼｷｶﾞｲｼｬ ﾅｿﾞﾉｼｭｯｷﾝ", "waiting"],
         ["給与振込", "matched"],
-        ["振込 ｺﾓｼﾞｭ", "fee"],
+        ["ｺﾓｼﾞｭ ご入金", "fee"],
         ["振込 スクエア", "matched"],
         ["振込 キヨスミビル", "at_close"],
       ]);
-      expect(first.statement.closingBalance).toBe(729_982);
+      expect(first.statement.closingBalance).toBe(718_982);
       const line = (statement: BooksStatementView, text: string) =>
         statement.lines.find((each) => each.text === text)!;
       // The transfer posted the payment of both bills with its fee, and
@@ -459,6 +486,17 @@ it(
         ["cash", "safe", "credit", 50_000],
         ["ordinary_deposits", "bank-1", "debit", 50_000],
       ]);
+      // The ATM withdrawal has the amount of the dairy's bill of the 3rd,
+      // but its text is cash: it moves money to the safe and pays no bill.
+      const withdrawal = await entryOf(
+        shop,
+        owner,
+        line(first.statement, "ATMお引出し").entries[0]!.entryId,
+      );
+      expect(linesOf(withdrawal)).toEqual([
+        ["cash", "safe", "debit", 11_000],
+        ["ordinary_deposits", "bank-1", "credit", 11_000],
+      ]);
       expect(line(first.statement, "振込 スクエア").entries[0]!.memo).toBe(
         `Square 入金 ${on(25)}`,
       );
@@ -469,7 +507,7 @@ it(
       // 6. A second upload adds no line; a file with no balance column and
       //    a file that does not continue from the last balance are refused.
       const again = await uploadStatement(shop, admin, statementPath, bankFile);
-      expect(again).toMatchObject({ outcome: "read", added: 0, known: 7 });
+      expect(again).toMatchObject({ outcome: "read", added: 0, known: 8 });
       const noBalance = await uploadForm(
         shop,
         admin,
@@ -591,7 +629,7 @@ it(
       expect(sales.status, JSON.stringify(sales.body)).toBe(200);
       const komoju = line(
         await statement(shop, admin, statementPath),
-        "振込 ｺﾓｼﾞｭ",
+        "ｺﾓｼﾞｭ ご入金",
       );
       const fee = await books(
         shop,
@@ -606,7 +644,7 @@ it(
       const payout = await entryOf(
         shop,
         owner,
-        line(afterFee, "振込 ｺﾓｼﾞｭ").entries[0]!.entryId,
+        line(afterFee, "ｺﾓｼﾞｭ ご入金").entries[0]!.entryId,
       );
       expect(linesOf(payout)).toEqual([
         ["ordinary_deposits", "bank-1", "debit", 9_700],
@@ -619,10 +657,11 @@ it(
       );
       expect(states(afterFee)).toEqual([
         ["ATM ご入金", "matched"],
+        ["ATMお引出し", "matched"],
         ["振込 ヒナタデイリー", "matched"],
         ["ｶﾌﾞｼｷｶﾞｲｼｬ ﾅｿﾞﾉｼｭｯｷﾝ", "matched"],
         ["給与振込", "matched"],
-        ["振込 ｺﾓｼﾞｭ", "matched"],
+        ["ｺﾓｼﾞｭ ご入金", "matched"],
         ["振込 スクエア", "matched"],
         ["振込 キヨスミビル", "at_close"],
       ]);
@@ -644,8 +683,8 @@ it(
           code: "bank",
           account: "bank-1",
           state: "ok",
-          books: 729_982,
-          expected: 729_982,
+          books: 718_982,
+          expected: 718_982,
         },
         {
           code: "cards",
@@ -667,7 +706,7 @@ it(
         "POST",
         `/months/${closing}/close`,
         {
-          safeCount: 50_000,
+          safeCount: 61_000,
           postSafeDifference: false,
         },
       );
@@ -683,13 +722,13 @@ it(
         {
           accountCode: "cash",
           subAccountCode: "safe",
-          balance: 50_000,
+          balance: 61_000,
           basis: "counted",
         },
         {
           accountCode: "ordinary_deposits",
           subAccountCode: null,
-          balance: 729_982,
+          balance: 718_982,
           basis: "statement",
         },
         {
@@ -715,7 +754,7 @@ it(
             matched: first.matched,
             waiting: first.waiting,
           },
-          again: { added: 0, known: 7 },
+          again: { added: 0, known: 8 },
           refused: [
             (noBalance.body as { code?: string }).code,
             (gap.body as { code?: string }).code,
@@ -740,6 +779,354 @@ it(
     } finally {
       sandboxApplication();
     }
+  },
+);
+
+it(
+  "pays a card's cycle in the month after it and closes two months with each card check, gives each line its row after a match that stopped, posts the fee of a line after 500 open lines, and reads a one-day file that lists the newest first",
+  { timeout: 600_000 },
+  async (): Promise<void> => {
+    const fixture = await installMemoryFixture();
+    const owner = fixture.author;
+    const admin = await joinMember(
+      fixture.organisationId,
+      "cycles-admin",
+      "admin",
+    );
+    const shop = { organisationId: fixture.organisationId, owner };
+    const thisMonth = ledgerLocalDate(
+      new Date().toISOString(),
+      "Asia/Tokyo",
+    ).slice(0, 7);
+    const closing = ledgerPreviousMonth(thisMonth);
+    const earlier = ledgerPreviousMonth(closing);
+    const on = (value: string, day: number) =>
+      `${value}-${String(day).padStart(2, "0")}`;
+    const slash = (value: string, day: number) =>
+      on(value, day).replaceAll("-", "/");
+
+    // 1. Books from two months ago, a bank account and a card that closes
+    //    on the 15th. The card pays three purchases: one in the cycle that
+    //    closes on the 15th of the first month, two in the next cycle.
+    const setUp = await books(shop, owner, "POST", "/setup", {
+      form: "company",
+      businessYearStartMonth: 4,
+      firstMonth: earlier,
+      taxMethod: "standard",
+      openingMemo: "Opening balances",
+      openingLines: [
+        { accountCode: "ordinary_deposits", side: "debit", amount: 1_000_000 },
+        { accountCode: "capital_stock", side: "credit", amount: 1_000_000 },
+      ],
+    });
+    expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
+    for (const body of [
+      { kind: "bank", name: "りそな銀行 普通" },
+      { kind: "card", name: "楽天カード", closingDay: 15 },
+    ]) {
+      const named = await books(
+        shop,
+        admin,
+        "POST",
+        "/statement-accounts",
+        body,
+      );
+      expect(named.status, JSON.stringify(named.body)).toBe(200);
+    }
+    const purchases: [string, number][] = [
+      [on(earlier, 10), 4_000],
+      [on(earlier, 20), 3_000],
+      [on(closing, 5), 2_500],
+    ];
+    for (const [bookDate, amount] of purchases) {
+      const posted = await books(
+        shop,
+        admin,
+        "POST",
+        "/entries",
+        {
+          bookDate,
+          memo: "Flour by card",
+          lines: [
+            { accountCode: "supplies", side: "debit", amount },
+            {
+              accountCode: "other_payables",
+              subAccountCode: "card-1",
+              side: "credit",
+              amount,
+            },
+          ],
+        },
+        `cycles-purchase-${bookDate}`,
+      );
+      expect(posted.status, JSON.stringify(posted.body)).toBe(200);
+    }
+    const cardColumns: BooksStatementColumns = {
+      date: "利用日",
+      text: "利用店名",
+      moneyOut: null,
+      moneyIn: null,
+      amount: "利用金額",
+      balance: null,
+    };
+    const bankHeader = ["日付", "摘要", "お引出し", "お預入れ", "残高"];
+
+    // 2. The first month: the card's cycle and an ATM withdrawal. The month
+    //    closes with the card at ¥4,000 against its statement.
+    const firstCard = await uploadStatement(
+      shop,
+      admin,
+      `/statements/card-1/${earlier}`,
+      utf8Csv([
+        ["利用日", "利用店名", "利用金額"],
+        [slash(earlier, 10), "ﾄﾐｻﾞﾜｼｮｳﾃﾝ", "4,000"],
+      ]),
+      cardColumns,
+    );
+    expect(firstCard).toMatchObject({ outcome: "read", matched: 1 });
+    const firstBank = await uploadStatement(
+      shop,
+      admin,
+      `/statements/bank-1/${earlier}`,
+      utf8Csv([
+        bankHeader,
+        [slash(earlier, 5), "ATM引出", "20,000", "", "980,000"],
+      ]),
+    );
+    expect(firstBank).toMatchObject({ outcome: "read", matched: 1 });
+    const cardChecks = async (value: string) =>
+      (await closeView(shop, admin, value)).checks
+        .filter((each) => each.code === "cards" || each.code === "bank")
+        .map((each) => [each.code, each.state, each.books, each.expected]);
+    expect(await cardChecks(earlier)).toEqual([
+      ["bank", "ok", 980_000, 980_000],
+      ["cards", "ok", 4_000, 4_000],
+    ]);
+    const closeOf = async (value: string, safeCount: number) => {
+      const closed = await books(
+        shop,
+        admin,
+        "POST",
+        `/months/${value}/close`,
+        { safeCount, postSafeDifference: false },
+      );
+      expect(closed.status, JSON.stringify(closed.body)).toBe(200);
+      const result = parseBooksMonthCloseResult(closed.body);
+      if (!result.ok) throw new Error(JSON.stringify(closed.body));
+      expect(
+        result.value.outcome,
+        JSON.stringify(result.value.close.checks),
+      ).toBe("closed");
+      return result.value.close.proof!;
+    };
+    const firstProof = await closeOf(earlier, 20_000);
+
+    // 3. The second month: the card's next cycle, and a bank file of one
+    //    day, the newest line first, with amounts such as `4,000.00`. The
+    //    payment of the 27th pays the cycle that closed on the 15th of the
+    //    month before, and clears its purchase.
+    const secondCard = await uploadStatement(
+      shop,
+      admin,
+      `/statements/card-1/${closing}`,
+      utf8Csv([
+        ["利用日", "利用店名", "利用金額"],
+        [slash(earlier, 20), "ｶﾌﾞｼｷｶﾞｲｼｬ ｺﾅﾔ", "3,000"],
+        [slash(closing, 5), "ﾄﾐｻﾞﾜｼｮｳﾃﾝ", "2,500"],
+      ]),
+    );
+    expect(secondCard).toMatchObject({ outcome: "read", matched: 2 });
+    const secondBank = await uploadStatement(
+      shop,
+      admin,
+      `/statements/bank-1/${closing}`,
+      utf8Csv([
+        bankHeader,
+        [slash(closing, 27), "ATM引出", "10,000.00", "", "966,000.00"],
+        [slash(closing, 27), "ﾗｸﾃﾝｶｰﾄﾞｻｰﾋﾞｽ", "4,000.00", "", "976,000.00"],
+      ]),
+    );
+    if (secondBank.outcome !== "read") throw new Error("The bank file waits");
+    expect(
+      secondBank.statement.lines.map((each) => [
+        each.date,
+        each.text,
+        each.amount,
+        each.balance,
+        each.state,
+      ]),
+    ).toEqual([
+      [on(closing, 27), "ﾗｸﾃﾝｶｰﾄﾞｻｰﾋﾞｽ", -4_000, 976_000, "matched"],
+      [on(closing, 27), "ATM引出", -10_000, 966_000, "matched"],
+    ]);
+    const payment = secondBank.statement.lines[0]!.entries[0]!;
+    expect(payment.memo).toBe(`楽天カード 引落 ${on(earlier, 15)}`);
+    const cardOpen = await books(
+      shop,
+      owner,
+      "GET",
+      "/open-items?accountCode=other_payables&subAccountCode=card-1",
+    );
+    expect(cardOpen.status, JSON.stringify(cardOpen.body)).toBe(200);
+    expect(
+      (
+        cardOpen.body as { items: { bookDate: string; openAmount: number }[] }
+      ).items.map((each) => [each.bookDate, each.openAmount]),
+    ).toEqual([
+      [on(earlier, 20), 3_000],
+      [on(closing, 5), 2_500],
+    ]);
+    // The card owes ¥9,500 on the 15th (the first cycle is paid on the
+    // 27th), but its statement bills the cycle: ¥5,500. The check compares
+    // the cycle.
+    expect(await cardChecks(closing)).toEqual([
+      ["bank", "ok", 966_000, 966_000],
+      ["cards", "ok", 5_500, 5_500],
+    ]);
+    const secondProof = await closeOf(closing, 30_000);
+    expect(
+      secondProof.balances.find(
+        (each) => each.accountCode === "other_payables",
+      ),
+    ).toEqual({
+      accountCode: "other_payables",
+      subAccountCode: "card-1",
+      balance: -9_500,
+      basis: "statement",
+      date: on(closing, 15),
+    });
+
+    // 4. The amounts: `+1,000` and `1,000.00` read; a lone parenthesis is
+    //    refused, and so is a part of a yen.
+    for (const cell of ["(1000", "1000)", "1000.50"]) {
+      const refused = await uploadForm(
+        shop,
+        admin,
+        `/statements/bank-1/${thisMonth}`,
+        utf8Csv([
+          bankHeader,
+          [slash(thisMonth, 1), "振込 ﾃｽﾄ", "", cell, "967,000"],
+        ]),
+        "amount.csv",
+      );
+      expect(refused.status, cell).toBe(422);
+      expect(refused.body).toMatchObject({ error: "statement_amount_invalid" });
+    }
+
+    // 5. A file of 500 transfers in and a KOMOJU payout. The first upload
+    //    stops when the engine does not answer the first row; the same file
+    //    again gives each line its row, and the fee of the KOMOJU line, the
+    //    501st open line, posts.
+    const deposits = Array.from({ length: 500 }, (_, index) => [
+      slash(thisMonth, 1),
+      `振込 ｻｸﾗﾏﾙｼｪ ${String(index + 1).padStart(3, "0")}`,
+      "",
+      "+1,000",
+      String(966_000 + 1_000 * (index + 1)),
+    ]);
+    const bigFile = utf8Csv([
+      bankHeader,
+      ...deposits,
+      [slash(thisMonth, 1), "ｺﾓｼﾞｭ ご入金", "", "9,700", "1,475,700"],
+    ]);
+    const stopped = await uploadStatementWith(
+      {
+        env: ledgerFailing("/drafts", "POST"),
+        db: organisationDatabase(fixture.organisationId),
+        organisationId: fixture.organisationId,
+        execution: await requireOrganisationExecutionScope(
+          env,
+          fixture.organisationId,
+        ),
+      },
+      {
+        userId: admin.userId,
+        subAccountCode: "bank-1",
+        month: thisMonth,
+        file: {
+          bytes: bigFile,
+          contentType: "text/csv",
+          fileName: "sakura.csv",
+        },
+        columns: null,
+        now: Date.now(),
+      },
+    );
+    expect(stopped.ok).toBe(false);
+    const bigPath = `/statements/bank-1/${thisMonth}`;
+    const counts = (view: BooksStatementView) =>
+      Object.fromEntries(
+        ["open", "waiting", "fee", "matched"].map((state) => [
+          state,
+          view.lines.filter((each) => each.state === state).length,
+        ]),
+      );
+    expect(counts(await statement(shop, admin, bigPath))).toEqual({
+      open: 501,
+      waiting: 0,
+      fee: 0,
+      matched: 0,
+    });
+    const again = await uploadStatement(shop, admin, bigPath, bigFile);
+    if (again.outcome !== "read") throw new Error("The big file waits");
+    expect(again).toMatchObject({ added: 0, known: 501, waiting: 501 });
+    expect(counts(again.statement)).toEqual({
+      open: 0,
+      waiting: 500,
+      fee: 1,
+      matched: 0,
+    });
+    const komoju = again.statement.lines.find(
+      (each) => each.text === "ｺﾓｼﾞｭ ご入金",
+    )!;
+    const fee = await books(
+      shop,
+      admin,
+      "POST",
+      `/statement-lines/${komoju.lineId}/fee`,
+      { fee: 300, version: komoju.draftVersion },
+      "cycles-komoju-fee",
+    );
+    expect(fee.status, JSON.stringify(fee.body)).toBe(200);
+    const after = await statement(shop, admin, bigPath);
+    const paid = after.lines.find((each) => each.lineId === komoju.lineId)!;
+    expect(paid.state).toBe("matched");
+    // A line of a transfer in is no KOMOJU row: the fee route refuses it.
+    const notFee = after.lines.find((each) => each.state === "waiting")!;
+    const refusedFee = await books(
+      shop,
+      admin,
+      "POST",
+      `/statement-lines/${notFee.lineId}/fee`,
+      { fee: 10, version: notFee.draftVersion },
+      "cycles-transfer-fee",
+    );
+    expect(refusedFee.status).toBe(409);
+
+    writeArtifact("plan-110/statements-cycles.json", {
+      status: "passed",
+      months: [earlier, closing],
+      card: {
+        closingDay: 15,
+        payment: { date: on(closing, 27), memo: payment.memo },
+        checks: {
+          [earlier]: await cardChecks(earlier),
+          [closing]: await cardChecks(closing),
+        },
+        proofs: [firstProof.balances, secondProof.balances],
+        openAfterPayment: cardOpen.body,
+      },
+      oneDayNewestFirst: secondBank.statement.lines.map((each) => [
+        each.text,
+        each.balance,
+      ]),
+      retry: {
+        firstUpload: stopped.ok ? "read" : stopped.error.code,
+        again: { added: again.added, known: again.known, rows: again.waiting },
+      },
+      line501: { lineId: komoju.lineId, state: paid.state },
+      refusedFee: refusedFee.body,
+    });
   },
 );
 

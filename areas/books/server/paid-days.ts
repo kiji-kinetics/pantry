@@ -27,7 +27,7 @@ import { sha256Hex } from "@kiji-kinetics/std";
 
 import { DAY_CLOSE_SOURCE } from "./day-close";
 import {
-  entriesOfMonth,
+  allEntries,
   failure,
   personActor,
   type BooksResult,
@@ -144,7 +144,7 @@ export async function clearMonthPayouts(
 ): Promise<BooksResult<null>> {
   const entries: LedgerEntry[] = [];
   for (const sourceKind of [PAYOUT_SOURCE, LEDGER_STATEMENT_LINE_SOURCE]) {
-    const listed = await entriesOfMonth(books.ledger, books.booksId, {
+    const listed = await allEntries(books.ledger, books.booksId, {
       month,
       sourceKind,
     });

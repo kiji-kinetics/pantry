@@ -161,10 +161,18 @@ export const parseLedgerStatementAddResult = recordParser(
   "ledger.statement_lines_added",
 );
 
-/** The query of the statement lines: one account and month, or each open line. */
+/**
+ * The query of the statement lines: one account and month, or each open
+ * line (of an account, or the one line `lineId` when it is open).
+ */
 export type LedgerStatementLineQuery = Readonly<
   | { accountCode: string; subAccountCode: string; month: string }
-  | { accountCode?: string; subAccountCode?: string; unmatched: true }
+  | {
+      accountCode?: string;
+      subAccountCode?: string;
+      lineId?: string;
+      unmatched: true;
+    }
 >;
 
 /**

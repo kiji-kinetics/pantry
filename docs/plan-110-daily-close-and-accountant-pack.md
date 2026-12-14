@@ -927,7 +927,9 @@ the month. The contract file is a `ledger_document`.
 - 現金 (レジ) equals the next float of the last close of the month,
 - 現金 (金庫) equals the cash in the safe, which the admin counts and enters,
 - the balance of each bank account equals the closing balance of its statement, and
-- 未払金 of each card equals its statement on the closing day in that month.
+- what each card charged in the cycle that ends on its closing day in that month equals
+  its statement of that cycle (a card that pays a cycle in the next month still owes the
+  cycle before on its closing day; the check does not count it).
 
 A closed month refuses new entries. A later change goes into the first open month. The
 proof (the balances and the statement figures) stays in `ledger_period`.
@@ -1555,6 +1557,18 @@ Each phase ships alone and is useful alone.
      (`output/plan-110/receipt-ask.json`).
    - The journey is `workers/platform/tests/e2e/books-statements.test.ts`
      (`output/plan-110/statements.json`).
+   - Gemini fixes (14 December 2026, branch `plan-110-fix-bank-payouts`): the fee and
+     the cash rules come before the payment rules, and a payment needs a transfer or
+     debit text or the payee's name, so an ATM withdrawal of a bill's amount is cash; a
+     KOMOJU or GMO line with ご入金 waits for its fee. A card payment pays the cycle of the
+     closing day of the month before it first (締め日, 支払日 in the next month), and the
+     card check compares the cycle's charges. The same file again gives each line its
+     row when an earlier match stopped. A line past 500 open lines takes its fee, its
+     receipt and "No receipt" (the engine reads one open line by `lineId`), and the
+     statement view reads a row past 500 by its id. The open items read page by page
+     (`after`). A one-day file that lists the newest first is read oldest first, and an
+     amount takes `+` and `.00` and refuses a lone parenthesis. The second journey of
+     `books-statements.test.ts` writes `output/plan-110/statements-cycles.json`.
    - Limits: with two or more bank accounts, a payout and a fixed entry post with no
      sub-account, so their lines wait for a person and the bank check reads the
      sub-account only. The payouts post during a bank upload; a Commerce that does not

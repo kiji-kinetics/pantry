@@ -485,7 +485,9 @@ give it.
   today on the clock of the books), each line of a live entry on or before the date with
   an open amount above 0: its amount less its links of that date or before whose two
   entries are both live. So the reversal of a payment opens its bills again. No row
-  stores an open amount. It gives at most 500 lines, the oldest first, and `truncated`.
+  stores an open amount. It gives at most 500 lines, the oldest first, and `truncated`
+  when more follow: `after=<entry id>:<line no>` (the last line of a page) gives the next
+  page.
 - The export carries the links with the entry of each clearing line (section 5).
 
 ## 6C. Fixed entries
@@ -574,7 +576,8 @@ the app reads the file and sends its lines.
   card's period with no line owes 0) and each line with its live matches, `matchedAmount`
   and the waiting draft whose source is the line (`statement_line`/`<line id>`). With
   `unmatched=1` (and an optional account), it answers each line whose live matches do not
-  cover its amount, at most 500, the oldest first.
+  cover its amount, at most 500, the oldest first; with `unmatched=1&lineId=<line id>`, that
+  one line when it is open.
 - Triggers refuse a change and a delete of a line, an import and a match, and the delete
   of an account (`ledger_row_immutable`).
 

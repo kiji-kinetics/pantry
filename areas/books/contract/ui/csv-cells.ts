@@ -33,16 +33,22 @@ export function csvDate(cell: string): string | null {
     : null;
 }
 
+/** A whole amount: a sign or a pair of parentheses, and `.00` at most. */
+const AMOUNT =
+  /^(?:([-+△▲])?([0-9]{1,15})(?:\.0{1,2})?|\(([0-9]{1,15})(?:\.0{1,2})?\))$/u;
+
 /**
  * The whole amount of a cell, with its sign: commas, `¥`, `円` and spaces
- * go; `-`, `△`, `▲` or parentheses make it negative. Zero for an empty
- * cell; null for a cell that is not a whole amount.
+ * go; `+` keeps it; `-`, `△`, `▲` or a pair of parentheses make it
+ * negative; `.0` and `.00` go. Zero for an empty cell; null for a cell that
+ * is not a whole amount, such as `1000.50`, `(1000` or `1000)`.
  */
 export function csvAmount(cell: string): number | null {
   const text = halfWidth(cell).replace(/[¥￥,\s円]/gu, "");
   if (text === "") return 0;
-  const match = /^([-△▲]|\()?([0-9]{1,15})\)?$/u.exec(text);
+  const match = AMOUNT.exec(text);
   if (match === null) return null;
-  const amount = Number(match[2]);
-  return match[1] === undefined ? amount : -amount;
+  const [, sign, digits, bracketed] = match;
+  if (bracketed !== undefined) return -Number(bracketed);
+  return sign === undefined || sign === "+" ? Number(digits) : -Number(digits);
 }

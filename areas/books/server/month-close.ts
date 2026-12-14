@@ -68,6 +68,7 @@ import { DAY_CLOSE_SOURCE, closedDayLines, postMissingDay } from "./day-close";
 import { postMonthFixedEntries } from "./fixed-entries";
 import {
   UNAVAILABLE,
+  allEntries,
   failure,
   personActor,
   postableLines,
@@ -792,13 +793,28 @@ async function statementChecks(
       account.kind === "bank" && input.single("bank")
         ? null
         : account.subAccountCode;
-    // A card owes on the credit side; its books figure is what it owes.
+    // A card's books figure is what the cycle charged: its statement bills
+    // the cycle only, while 未払金 still owes the cycle before until its
+    // payment day in the next month.
+    const card =
+      account.kind === "card"
+        ? await cardCycle(bound, {
+            ...account,
+            from: statement.value.from!,
+            to,
+            payers: new Set([
+              "cash",
+              ...input.accounts
+                .filter((each) => each.kind === "bank")
+                .map((each) => each.accountCode),
+            ]),
+          })
+        : null;
+    if (card !== null && !card.ok) return card;
     const books =
-      account.kind === "bank"
+      card === null
         ? input.after(account.accountCode, sub)
-        : -(await balanceOn(bound, { ...account, date: to }));
-    if (Number.isNaN(books))
-      return { ok: false, error: { code: "books_unavailable", status: 503 } };
+        : card.value.charged;
     const expected =
       statement.value.imports.length === 0
         ? null
@@ -832,7 +848,7 @@ async function statementChecks(
           : {
               accountCode: account.accountCode,
               subAccountCode: account.subAccountCode,
-              balance: -expected,
+              balance: card!.value.balance,
               basis: "statement",
               date: to,
             },
@@ -842,46 +858,56 @@ async function statementChecks(
 }
 
 /**
- * The balance of a sub-account on the debit side at the end of a day of a
- * month: its balance at the end of the month before, and its lines of the
- * month to that day. NaN when the engine does not answer.
+ * The figures of a card for the cycle of its statement: what the cycle
+ * charged (its credit lines less its refunds between `from` and `to`, not
+ * the payments of a bank account or of cash), and its balance on the debit
+ * side at the end of `to`, which the proof keeps.
  */
-async function balanceOn(
+async function cardCycle(
   bound: Bound,
   input: Readonly<{
     accountCode: string;
     subAccountCode: string;
-    date: string;
+    from: string;
+    to: string;
+    payers: ReadonlySet<string>;
   }>,
-): Promise<number> {
+): Promise<BooksResult<Readonly<{ charged: number; balance: number }>>> {
   const { ledger, booksId, state } = bound;
-  const month = input.date.slice(0, 7);
+  const month = input.to.slice(0, 7);
   const before = ledgerPreviousMonth(month);
   let balance = 0;
   if (before >= state.books.firstMonth) {
     const period = await ledger.readPeriod(booksId, before);
-    if (!period.ok) return Number.NaN;
+    if (!period.ok) return { ok: false, error: failure(period) };
     balance = balances(period.value)(input.accountCode, input.subAccountCode);
   }
-  let cursor: string | undefined;
-  do {
-    const page = await ledger.listEntries(booksId, {
-      month,
+  let charged = 0;
+  for (const each of new Set([input.from.slice(0, 7), month])) {
+    const entries = await allEntries(ledger, booksId, {
+      month: each,
       accountCode: input.accountCode,
-      ...(cursor === undefined ? {} : { cursor }),
     });
-    if (!page.ok) return Number.NaN;
-    for (const entry of page.value.entries)
-      if (entry.bookDate <= input.date)
-        for (const line of entry.lines)
-          if (
-            line.accountCode === input.accountCode &&
-            line.subAccountCode === input.subAccountCode
-          )
-            balance += line.side === "debit" ? line.amount : -line.amount;
-    cursor = page.value.nextCursor ?? undefined;
-  } while (cursor !== undefined);
-  return balance;
+    if (!entries.ok) return entries;
+    for (const entry of entries.value) {
+      const paid = entry.lines.some(
+        (line) => line.side === "credit" && input.payers.has(line.accountCode),
+      );
+      for (const line of entry.lines) {
+        if (
+          line.accountCode !== input.accountCode ||
+          line.subAccountCode !== input.subAccountCode
+        )
+          continue;
+        const debit = line.side === "debit" ? line.amount : -line.amount;
+        if (each === month && entry.bookDate <= input.to) balance += debit;
+        const inCycle =
+          entry.bookDate >= input.from && entry.bookDate <= input.to;
+        if (inCycle && !(paid && line.side === "debit")) charged -= debit;
+      }
+    }
+  }
+  return { ok: true, value: { charged, balance } };
 }
 
 /** The facts of a check in a few words, for the proof that the month keeps. */

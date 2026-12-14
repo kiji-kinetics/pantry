@@ -75,6 +75,11 @@ export type LedgerOpenItemQuery = Readonly<{
   subAccountCode?: string;
   /** The default is today on the clock of the books. */
   date?: string;
+  /**
+   * The next page: the lines after this one (`<entry id>:<line no>`, the
+   * last item of the page before).
+   */
+  after?: string;
 }>;
 
 /** One line with an open amount above 0. */
@@ -99,7 +104,10 @@ const ledgerOpenItemListSchema = StrictObject({
   subAccountCode: Type.Union([ledgerCodeSchema, Type.Null()]),
   date: ledgerDateSchema,
   items: Type.Array(ledgerOpenItemSchema),
-  /** True when more than 500 lines are open; the oldest come first. */
+  /**
+   * True when more lines follow this page of at most 500, the oldest first:
+   * `after` with the last item reads the next page.
+   */
   truncated: Type.Boolean(),
 });
 export type LedgerOpenItemList = Static<typeof ledgerOpenItemListSchema>;

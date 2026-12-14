@@ -52,6 +52,7 @@ import {
 } from "./ledger-scope";
 import { PAYOUT_SOURCE, clearPostedPayout } from "./paid-days";
 import { postMonthPayouts } from "./payouts";
+import { BANK_LINE_RECEIVABLES } from "./providers";
 import {
   bindSetUpBooks,
   keepReceiptFile,
@@ -306,8 +307,8 @@ async function statementView(
     month,
   });
   if (!listed.ok) return { ok: false, error: failure(listed) };
-  const drafts = await ledger.listDrafts(booksId);
-  if (!drafts.ok) return { ok: false, error: failure(drafts) };
+  const drafts = await lineDrafts(ledger, booksId, listed.value);
+  if (!drafts.ok) return drafts;
   const memos = await entryMemos(ledger, booksId, listed.value);
   if (!memos.ok) return memos;
   const atClose = await plannedLines(bound, account, listed.value);
@@ -336,7 +337,7 @@ async function statementView(
         balance: line.balance,
         state: lineState(
           line,
-          drafts.value.drafts.find((each) => each.draftId === line.draftId),
+          drafts.value.get(line.draftId ?? ""),
           atClose.value,
         ),
         entries: line.matches.map((match) => ({
@@ -344,9 +345,7 @@ async function statementView(
           memo: memos.value.get(match.entryId) ?? "",
         })),
         draftId: line.draftId,
-        draftVersion:
-          drafts.value.drafts.find((each) => each.draftId === line.draftId)
-            ?.version ?? null,
+        draftVersion: drafts.value.get(line.draftId ?? "")?.version ?? null,
         ask: null,
       })),
     },
@@ -366,6 +365,33 @@ function lineState(
       ? "fee"
       : "waiting";
   return atClose.has(line.lineId) ? "at_close" : "open";
+}
+
+/**
+ * The row of each line that waits, by its id: the list of the rows that
+ * wait (at most 500), and a read of each row past it.
+ */
+async function lineDrafts(
+  ledger: LedgerClient,
+  booksId: string,
+  statement: LedgerStatementList,
+): Promise<BooksResult<ReadonlyMap<string, LedgerDraft>>> {
+  const ids = statement.lines.flatMap((line) =>
+    line.draftId === null ? [] : [line.draftId],
+  );
+  if (ids.length === 0) return { ok: true, value: new Map() };
+  const listed = await ledger.listDrafts(booksId);
+  if (!listed.ok) return { ok: false, error: failure(listed) };
+  const drafts = new Map(
+    listed.value.drafts.map((draft) => [draft.draftId, draft]),
+  );
+  for (const draftId of ids) {
+    if (drafts.has(draftId)) continue;
+    const read = await ledger.readDraft(booksId, draftId);
+    if (!read.ok) return { ok: false, error: failure(read) };
+    drafts.set(draftId, read.value);
+  }
+  return { ok: true, value: drafts };
 }
 
 /** The memo of each entry that a line of the statement matches. */
@@ -524,14 +550,15 @@ export async function uploadStatement(
   // finds it. A Commerce that does not answer leaves the line to wait.
   if (account.kind === "bank")
     await postMonthPayouts(scope, { userId: input.userId, month: input.month });
-  const fresh = added.value.lines.filter((line) => line.added);
+  // Each line of the file that has no entry and no row: the new lines, and
+  // the lines of an earlier upload whose match stopped before their row.
   const outcomes = await matchStatementLines(
     {
       ...matchContext(bound.value, input.userId),
       statementAccounts: accounts.value,
     },
     account,
-    fresh,
+    added.value.lines,
     "post",
   );
   if (!outcomes.ok) return outcomes;
@@ -604,7 +631,10 @@ export async function matchMonthStatements(
   return { ok: true, value: true };
 }
 
-/** A statement line that no entry covers yet, with its account. */
+/**
+ * A statement line that no entry covers yet and whose row waits, with its
+ * account and its row: any open line, also past the first 500.
+ */
 async function openLine(
   bound: Bound,
   lineId: string,
@@ -619,6 +649,7 @@ async function openLine(
 > {
   const open = await bound.ledger.listStatementLines(bound.booksId, {
     unmatched: true,
+    lineId,
   });
   if (!open.ok) return { ok: false, error: failure(open) };
   const line = open.value.lines.find((each) => each.lineId === lineId);
@@ -658,7 +689,17 @@ export async function postProviderFee(
   if (!open.ok) return open;
   const { line, draft } = open.value;
   const [own, feeLine, receivable] = draft.lines;
+  // Only the row of a KOMOJU or GMO payout takes a fee: 支払手数料 and 売掛金
+  // of the provider after the bank line.
+  const reason = readBooksReason(draft.reason);
   if (
+    reason?.kind !== "statement" ||
+    !reason.checks.includes("provider_fee") ||
+    draft.lines.length !== 3 ||
+    feeLine?.accountCode !== "fees" ||
+    receivable?.accountCode !== "accounts_receivable" ||
+    receivable.subAccountCode === null ||
+    !BANK_LINE_RECEIVABLES.has(receivable.subAccountCode) ||
     own === undefined ||
     feeLine === undefined ||
     receivable === undefined ||

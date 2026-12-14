@@ -14,6 +14,8 @@ import {
   type LedgerEntry,
   type LedgerEntryQuery,
   type LedgerLineInput,
+  type LedgerOpenItem,
+  type LedgerOpenItemQuery,
 } from "@kiji-kinetics/ledger-contracts";
 import { isRecord } from "@kiji-kinetics/std";
 import {
@@ -305,18 +307,18 @@ export async function sourceIdsOfMonth(
   booksId: string,
   query: MonthSourceQuery,
 ): Promise<Set<string> | Extract<BooksResult<never>, { ok: false }>> {
-  const entries = await entriesOfMonth(ledger, booksId, query);
+  const entries = await allEntries(ledger, booksId, query);
   if (!entries.ok) return entries;
   return new Set(entries.value.map((entry) => entry.source.id));
 }
 
 type MonthSourceQuery = Readonly<{ month: string; sourceKind: string }>;
 
-/** Each entry of one source kind in a month, page by page. */
-export async function entriesOfMonth(
+/** Each entry of a query, page by page. */
+export async function allEntries(
   ledger: LedgerClient,
   booksId: string,
-  query: MonthSourceQuery,
+  query: Omit<LedgerEntryQuery, "cursor">,
 ): Promise<BooksResult<LedgerEntry[]>> {
   const listed = await allEntries(ledger, booksId, query);
   return listed.ok ? { ok: true, value: listed.value.entries } : listed;
@@ -349,3 +351,70 @@ export async function allEntries(
   }
   return { ok: true, value: { entries, truncated: cursor !== null } };
 }
+
+/** The most pages of open items that one read follows: 20,000 lines. */
+const OPEN_ITEM_PAGES = 40;
+
+/**
+ * Each open line of an account (and a sub-account) at a date, the default
+ * today, page by page: the oldest first. A page that does not move on (an
+ * engine before the paging) ends the read.
+ */
+export async function allOpenItems(
+  ledger: LedgerClient,
+  booksId: string,
+  query: Omit<LedgerOpenItemQuery, "after">,
+): Promise<BooksResult<LedgerOpenItem[]>> {
+  const items: LedgerOpenItem[] = [];
+  const seen = new Set<string>();
+  let after: string | undefined;
+  for (let page = 0; page < OPEN_ITEM_PAGES; page += 1) {
+    const listed = await ledger.listOpenItems(booksId, {
+      ...query,
+      ...(after === undefined ? {} : { after }),
+    });
+    if (!listed.ok) return { ok: false, error: failure(listed) };
+    const first = listed.value.items[0];
+    if (first !== undefined && seen.has(itemKey(first))) break;
+    for (const item of listed.value.items) seen.add(itemKey(item));
+    items.push(...listed.value.items);
+    const last = listed.value.items.at(-1);
+    if (!listed.value.truncated || last === undefined) break;
+    after = itemKey(last);
+  }
+  return { ok: true, value: items };
+}
+
+function itemKey(item: Pick<LedgerOpenItem, "entryId" | "lineNo">): string {
+  return `${item.entryId}:${item.lineNo}`;
+}
+
+/**
+ * The 普通預金 line of a bank account: the named sub-account, else the
+ * shop's one bank account, else the account with no sub-account when the
+ * shop names none. Null for a name that is not a bank account, and for no
+ * name when the shop has two or more: then a person chooses.
+ */
+export function bankLine(
+  accounts: readonly LedgerAccount[],
+  subAccountCode: string | null | undefined,
+): Readonly<{ accountCode: string; subAccountCode?: string }> | null {
+  const deposits = accounts.find((each) => each.code === BANK_ACCOUNT);
+  if (deposits === undefined) return null;
+  const banks = deposits.subAccounts.filter(
+    (sub) => sub.role === "bank_account",
+  );
+  if (subAccountCode !== null && subAccountCode !== undefined) {
+    const named = banks.find((sub) => sub.code === subAccountCode);
+    return named === undefined
+      ? null
+      : { accountCode: deposits.code, subAccountCode: named.code };
+  }
+  if (banks.length > 1) return null;
+  return banks[0] === undefined
+    ? { accountCode: deposits.code }
+    : { accountCode: deposits.code, subAccountCode: banks[0].code };
+}
+
+/** The account of the shop's bank accounts: 普通預金. */
+export const BANK_ACCOUNT = "ordinary_deposits";

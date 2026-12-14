@@ -173,9 +173,32 @@ export function readStatementFile(
   }
   if (lines.length === 0)
     return { kind: "fault", code: "statement_file_empty" };
-  const ordered =
-    lines[0]!.date > lines.at(-1)!.date ? lines.toReversed() : lines;
-  return { kind: "lines", lines: ordered };
+  return {
+    kind: "lines",
+    lines: newestFirst(lines) ? lines.toReversed() : lines,
+  };
+}
+
+/**
+ * Whether a file lists the newest line first: its first date is after its
+ * last; with one date only, its balances run the other way (each line's
+ * balance is the one below it and its own amount).
+ */
+function newestFirst(lines: readonly StatementFileLine[]): boolean {
+  const first = lines[0]!;
+  const last = lines.at(-1)!;
+  if (first.date !== last.date) return first.date > last.date;
+  const runs = (ordered: readonly StatementFileLine[]) =>
+    ordered.every((line, index) => {
+      const before = ordered[index - 1];
+      return (
+        before === undefined ||
+        line.balance === null ||
+        before.balance === null ||
+        before.balance + line.amount === line.balance
+      );
+    });
+  return lines.length > 1 && !runs(lines) && runs(lines.toReversed());
 }
 
 /** The names of a column map, for the search of its header row. */

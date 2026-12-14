@@ -415,3 +415,64 @@ export function returnBoxes(
       .map((each) => [each.box, each.amount]),
   );
 }
+
+/** The call of a ledger route: its path ends with `path`, and its method. */
+function ledgerCall(
+  request: Request,
+  path: string,
+  method: string | undefined,
+): boolean {
+  return (
+    new URL(request.url).pathname.endsWith(path) &&
+    (method === undefined || request.method === method)
+  );
+}
+
+/** The Worker's bindings with a ledger engine that answers each call through `fetch`. */
+function withLedger(
+  fetch: (request: Request) => Promise<Response>,
+): typeof env {
+  return new Proxy(env, {
+    get(target, key, receiver) {
+      if (key === "LEDGER") return { fetch };
+      return Reflect.get(target, key, receiver) as unknown;
+    },
+  });
+}
+
+/**
+ * A ledger engine that does not answer the calls whose path ends with
+ * `path` (and that have the method, when one is given).
+ */
+export function ledgerFailing(path: string, method?: string): typeof env {
+  return withLedger((request) =>
+    ledgerCall(request, path, method)
+      ? Promise.reject(new Error("The ledger engine is away"))
+      : env.LEDGER.fetch(request),
+  );
+}
+
+/**
+ * A ledger engine that holds the first call whose path ends with `path`
+ * (and that has the method, when one is given) until the journey releases
+ * it; `reached` resolves when the call arrives.
+ */
+export function ledgerHolding(path: string, method?: string) {
+  let reach = () => {};
+  let release = () => {};
+  const reached = new Promise<void>((resolve) => (reach = resolve));
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let held = false;
+  return {
+    reached,
+    release: () => release(),
+    env: withLedger(async (request) => {
+      if (!held && ledgerCall(request, path, method)) {
+        held = true;
+        reach();
+        await released;
+      }
+      return env.LEDGER.fetch(request);
+    }),
+  };
+}

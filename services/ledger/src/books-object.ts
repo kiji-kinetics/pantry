@@ -83,6 +83,10 @@ const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/u;
 const DATE = /^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/u;
 const AMOUNT = /^(0|[1-9][0-9]{0,14})$/u;
 const CODE = /^[a-z0-9][a-z0-9_.-]{0,63}$/u;
+/** The id of a statement line. */
+const LINE_ID = /^[A-Za-z0-9_-]{1,64}$/u;
+/** The line after which a page of open items starts: `<entry id>:<line no>`. */
+const OPEN_ITEM_CURSOR = /^[A-Za-z0-9_-]{1,64}:[1-9][0-9]{0,5}$/u;
 
 export class LedgerBooksDO extends DurableObject<LedgerEnv> {
   async fetch(request: Request): Promise<Response> {
@@ -319,22 +323,25 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         const accountCode = url.searchParams.get("accountCode");
         const subAccountCode = url.searchParams.get("subAccountCode");
         const date = url.searchParams.get("date");
+        const after = url.searchParams.get("after");
         if (
           accountCode === null ||
           !CODE.test(accountCode) ||
           (subAccountCode !== null && !CODE.test(subAccountCode)) ||
-          (date !== null && !DATE.test(date))
+          (date !== null && !DATE.test(date)) ||
+          (after !== null && !OPEN_ITEM_CURSOR.test(after))
         )
           return refusal({
             code: "request_invalid",
             message:
-              "The open items take an account code, a sub-account and a date",
+              "The open items take an account code, a sub-account, a date and the line after which a page starts",
           });
         return answer(
           store.openItems({
             accountCode,
             ...(subAccountCode === null ? {} : { subAccountCode }),
             ...(date === null ? {} : { date }),
+            ...(after === null ? {} : { after }),
           }),
         );
       }
@@ -440,17 +447,22 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
         const subAccountCode = url.searchParams.get("subAccountCode");
         const month = url.searchParams.get("month");
         const unmatched = url.searchParams.get("unmatched") === "1";
+        const lineId = url.searchParams.get("lineId");
         if (
           (accountCode !== null && !CODE.test(accountCode)) ||
           (subAccountCode !== null && !CODE.test(subAccountCode)) ||
           (month !== null && !MONTH.test(month)) ||
+          (lineId !== null && !LINE_ID.test(lineId)) ||
           unmatched === (month !== null) ||
-          (month !== null && (accountCode === null || subAccountCode === null))
+          (month !== null &&
+            (accountCode === null ||
+              subAccountCode === null ||
+              lineId !== null))
         )
           return refusal({
             code: "request_invalid",
             message:
-              "The statement lines take an account, a sub-account and a month, or unmatched=1",
+              "The statement lines take an account, a sub-account and a month, or unmatched=1 with an account or a line",
           });
         return answer(
           store.statementLines(
@@ -459,6 +471,7 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
                   unmatched: true,
                   ...(accountCode === null ? {} : { accountCode }),
                   ...(subAccountCode === null ? {} : { subAccountCode }),
+                  ...(lineId === null ? {} : { lineId }),
                 }
               : {
                   accountCode: accountCode!,

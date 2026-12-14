@@ -975,12 +975,13 @@ export class LedgerBooksStore {
       return refused("request_invalid", `${query.date} is not a date`);
     if (!this.#accounts().some((each) => each.code === query.accountCode))
       return refused("account_unknown", `No account ${query.accountCode}`);
-    return done(
-      openItems(this.#sql, {
-        ...query,
-        date: query.date ?? this.#today(books),
-      }),
-    );
+    const items = openItems(this.#sql, {
+      ...query,
+      date: query.date ?? this.#today(books),
+    });
+    return items === undefined
+      ? refused("request_invalid", `No line ${query.after}`)
+      : done(items);
   }
 
   /**

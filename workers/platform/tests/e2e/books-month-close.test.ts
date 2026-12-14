@@ -59,6 +59,8 @@ import {
   addReceipt,
   books,
   draftOf,
+  ledgerFailing,
+  ledgerHolding,
   month,
   photo,
   row,
@@ -742,27 +744,6 @@ const CLOSE_KINDS = new Set([
   "period_close",
 ]);
 
-/** The Worker's bindings with a ledger engine that answers each call through `fetch`. */
-function withLedger(
-  fetch: (request: Request) => Promise<Response>,
-): typeof env {
-  return new Proxy(env, {
-    get(target, key, receiver) {
-      if (key === "LEDGER") return { fetch };
-      return Reflect.get(target, key, receiver) as unknown;
-    },
-  });
-}
-
-/** A ledger engine that does not answer the calls whose path ends with `path`. */
-function ledgerFailing(path: string): typeof env {
-  return withLedger((request) =>
-    new URL(request.url).pathname.endsWith(path)
-      ? Promise.reject(new Error("The ledger engine is away"))
-      : env.LEDGER.fetch(request),
-  );
-}
-
 /** Waits until a close reaches its held finish; a close that ends before it fails the journey. */
 async function atFinish(
   reached: Promise<void>,
@@ -776,30 +757,6 @@ async function atFinish(
       );
     }),
   ]);
-}
-
-/**
- * A ledger engine that holds the first call whose path ends with `path`
- * until the journey releases it; `reached` resolves when the call arrives.
- */
-function ledgerHolding(path: string) {
-  let reach = () => {};
-  let release = () => {};
-  const reached = new Promise<void>((resolve) => (reach = resolve));
-  const released = new Promise<void>((resolve) => (release = resolve));
-  let held = false;
-  return {
-    reached,
-    release: () => release(),
-    env: withLedger(async (request) => {
-      if (!held && new URL(request.url).pathname.endsWith(path)) {
-        held = true;
-        reach();
-        await released;
-      }
-      return env.LEDGER.fetch(request);
-    }),
-  };
 }
 
 /**

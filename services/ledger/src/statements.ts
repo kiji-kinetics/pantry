@@ -471,6 +471,7 @@ export function statementLines(
     const filters = [
       ...(query.accountCode === undefined ? [] : ["l.account_code = ?"]),
       ...(query.subAccountCode === undefined ? [] : ["l.sub_account_code = ?"]),
+      ...(query.lineId === undefined ? [] : ["l.line_id = ?"]),
     ];
     const rows = sqlRows(
       sql,
@@ -481,6 +482,7 @@ export function statementLines(
         ORDER BY l.line_date, l.seq LIMIT ?`,
       ...(query.accountCode === undefined ? [] : [query.accountCode]),
       ...(query.subAccountCode === undefined ? [] : [query.subAccountCode]),
+      ...(query.lineId === undefined ? [] : [query.lineId]),
       OPEN_LINE_LIMIT + 1,
     );
     return {

@@ -697,8 +697,12 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
      普通預金, so a payout or a fixed entry with no sub-account counts; with more, the
      sub-account. No file of the month: `todo` with the upload; a difference: `fail` with
      both figures.
-  9. `cards`: one check for each card. What 未払金 of the card owes at the end of its
-     closing day in the month equals its statement of the cycle that ends that day.
+  9. `cards`: one check for each card. What the card charged in the cycle that ends on
+     its closing day in the month (its lines of 未払金 from the day after the closing day
+     before, less its refunds, not a payment from a bank account or cash) equals its
+     statement of that cycle. A card that pays a cycle in the next month (締め日, then
+     支払日) still owes the cycle before on its closing day; the check does not count it.
+     The proof keeps what 未払金 of the card owes at the end of the closing day.
      With no bank account or no card, one check of each kind says "not checked yet",
      with **Add a bank account** or **Add a card**.
 - **The proof** that the month keeps: the drawer at the next float (`next_float`), the
@@ -752,9 +756,11 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
   `windows-31j`) with `fatal`. Another file gets `statement_encoding_unknown`. The header
   is the first of the first 15 rows with the named columns, so a line of the account
   above it is fine; a row with no date (a total) is no line; a file that lists the
-  newest first is read oldest first. A date may be `2026/11/04`, `2026-11-04`,
+  newest first is read oldest first: a later first date, or, in a file of one day, the
+  balances that run from the bottom up. A date may be `2026/11/04`, `2026-11-04`,
   `2026.11.04`, `2026年11月4日` or `20261104`; an amount may have commas, `¥`, `円`,
-  full-width digits and `-`, `△`, `▲` or parentheses for a negative.
+  full-width digits, `+`, `.0` or `.00`, and `-`, `△`, `▲` or a pair of parentheses for a
+  negative. `1000.50`, `(1000` and `1000)` are refused (`statement_amount_invalid`).
 - **The column map.** Books knows the header names of the files of several Japanese
   banks and cards (`BOOKS_STATEMENT_HEADERS` of `contract/ui/statements.ts`: 日付, 摘要,
   お引出し, お預入れ, 残高, 利用日, 利用店名, 利用金額, and more). Else the answer is
@@ -768,7 +774,11 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
   second file over the same dates adds only its new lines; the page says "No new line"
   when there is none. The file is a document of the kind `bank_file`.
 - **Matching.** A bank file first posts the payouts of the month (as the month close
-  does), then each new line is matched by fixed rules, in this order:
+  does), then each line of the file that has no entry and no row is matched: the new
+  lines, and the lines of an earlier upload of the file whose match stopped (the engine
+  did not answer), so the same file again gives each line its row. A line whose row a
+  person set aside stays as it is. The rules read the text in one form (NFKC, so
+  half-width kana are full width, upper case, no spaces), in this order:
   1. an entry in the books of the account (its sub-account, or none when the shop has
      one bank account or one card) on the line's side, with the line's amount and
      within 7 days, that no line matches yet, the nearest first; else two or three
@@ -776,18 +786,28 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
      receipt paid by card;
   2. a fixed entry of the month that is not posted: the line is "at the close", and the
      month close matches it after it posts the fixed entry;
-  3. a bank line out that pays open bills of one supplier (買掛金, oldest first, or one
-     set of at most 12) with a transfer fee of at most ¥1,000 in it: Books posts the
-     payment (買掛金 of the supplier, 支払手数料 for the fee, 普通預金) and clears the bills;
-  4. a bank line out that pays a card: its statement balance of the last closing day
-     before the line, or its open lines to that day: Books posts 未払金 of the card
-     against 普通預金 and clears its lines;
-  5. a bank line out with 手数料 in its text, at most ¥1,000: 支払手数料;
-  6. cash between the safe and the bank (ATM, 現金, 預入, 引出 in the text, not 振込):
-     普通預金 against 現金 (金庫);
-  7. a payout of KOMOJU or GMO (KOMOJU, DEGICA, GMO, stera in the text): a row waits
-     for the fee of the provider's statement;
-  8. else a row waits: "The statement line has no entry."
+  3. a bank line out with 手数料 in its text, at most ¥1,000: 支払手数料;
+  4. cash between the safe and the bank (ATM, 現金, 預入, 引出 in the text, not 振込 or
+     振替): 普通預金 against 現金 (金庫). A cash text never pays a bill or a card, also
+     when its amount is the amount of a bill;
+  5. a bank line out that pays open bills of one supplier (買掛金, oldest first, or one
+     set of at most 12) with a transfer fee of at most ¥1,000 in it, when its text is a
+     transfer or a debit (振込, 振替, 引落 and their kana) or names the supplier: Books
+     posts the payment (買掛金 of the supplier, 支払手数料 for the fee, 普通預金) and
+     clears the bills. A bill is open today (a later payment counts) and booked on or
+     before the line;
+  6. a bank line out that pays a card, when its text is a transfer, a debit, カード or
+     CARD, or names the card: its statement balance of a closing day, or its lines open
+     today up to that day. The closing day of the month before the line comes first
+     (締め日, then 支払日 in the next month: a card that closes on the 15th and pays on
+     the 27th pays on Nov 27 the cycle of Oct 15), then the one of the line's month on or
+     before it, then the one two months before. Books posts 未払金 of the card against
+     普通預金 and clears its lines;
+  7. a payout of KOMOJU or GMO (KOMOJU, DEGICA, GMO, stera in the text), also with ご入金
+     in it: a row waits for the fee of the provider's statement;
+  8. cash into the bank (ATM, 現金, 預入, ご入金 in the text, not 振込 or 振替): 普通預金
+     against 現金 (金庫);
+  9. else a row waits: "The statement line has no entry."
      An entry that a rule posts has the line as its source (`statement_line`/`<line id>`),
      and each match is a link of the engine that the month close and the agent read,
      keyed by the line and its entries.
@@ -801,7 +821,10 @@ Books chooses its accounts from its kind, and each is paid from 普通預金:
   as an expense that Sous Chef staged from "No receipt") gives its purchase lines the
   invoice state of "No receipt": 少額特例 under ¥10,000, else 控除不可.
 - **KOMOJU and GMO.** The admin enters the fee of the provider's statement
-  (`POST …/books/statement-lines/<line id>/fee` with `fee` and the row's `version`);
+  (`POST …/books/statement-lines/<line id>/fee` with `fee` and the row's `version`; only
+  the row of a KOMOJU or GMO payout takes it, else `statement_line_not_waiting`). A line
+  past the first 500 open lines takes its fee, its receipt and "No receipt" too: Books
+  reads the one line by its id;
   the row posts the net (普通預金), the fee (支払手数料 of the provider) and the gross
   (売掛金 of the provider), so 売掛金 of the provider returns to zero. The admin can also
   type the three lines in the journal and confirm the row. Either way, the step after
