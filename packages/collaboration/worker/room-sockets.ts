@@ -6,6 +6,7 @@ import {
 import { createContinueSerialQueue } from "@kiji-kinetics/async-control/serial-queue";
 import {
   COLLABORATION_POINTER_ANCHOR_QUERY,
+  COLLABORATION_SIGNALS_QUERY,
   COLLABORATION_SOCKET_LIMIT,
   isCollaborationPointer,
   isCollaborationPresenceState,
@@ -92,22 +93,24 @@ type RoomSocketAttachment<Selection> = Readonly<{
   lastMessageAt: number;
   /** The page of this socket reads a pointer with an anchor. */
   pointerAnchors: boolean;
+  /** The page of this socket reads the signals of its sync protocol. */
+  signals: boolean;
 }>;
 
 /** What the page of a socket said at the open that it can read. */
 export type CollaborationSocketFeatures = Readonly<{
   pointerAnchors: boolean;
+  signals: boolean;
 }>;
 
 /** The features that the query of a socket request names. */
 export function collaborationSocketFeatures(
   request: Request,
 ): CollaborationSocketFeatures {
+  const query = new URL(request.url).searchParams;
   return {
-    pointerAnchors:
-      new URL(request.url).searchParams.get(
-        COLLABORATION_POINTER_ANCHOR_QUERY,
-      ) === "1",
+    pointerAnchors: query.get(COLLABORATION_POINTER_ANCHOR_QUERY) === "1",
+    signals: query.get(COLLABORATION_SIGNALS_QUERY) === "1",
   };
 }
 
@@ -429,17 +432,19 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
    * Sends frames that carry no content, such as `changed`, to each socket
    * of the room whose access holds, checked as for presence: at most
    * `PRESENCE_ACCESS_REUSE_MS` late. One job checks the sockets one time for
-   * all the frames. It runs after the work that the queue already holds, and
-   * the room stays until the frames are sent.
+   * all the frames. With `announced`, only a socket whose page said at the
+   * open that it reads signals gets them: a page of an older bundle refuses a
+   * kind that it does not know. It runs after the work that the queue already
+   * holds, and the room stays until the frames are sent.
    */
-  signal(frames: readonly string[]): Promise<void> {
+  signal(frames: readonly string[], announced = false): Promise<void> {
     this.holdWork();
-    return this.enqueue(this.#signal.bind(this, frames)).finally(
+    return this.enqueue(this.#signal.bind(this, frames, announced)).finally(
       this.releaseWork.bind(this),
     );
   }
 
-  async #signal(frames: readonly string[]): Promise<void> {
+  async #signal(frames: readonly string[], announced: boolean): Promise<void> {
     if (this.#dropped) return;
     const admission = await this.presenceScope();
     if (!admission.ok) {
@@ -448,6 +453,7 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
     }
     const allowed: WebSocket[] = [];
     for (const peer of await this.peers()) {
+      if (announced && !peer.attachment.signals) continue;
       const access = await this.presenceAccess(peer, admission.value);
       if (!access.ok) this.refuse(peer.socket, access.error.code);
       else allowed.push(peer.socket);
@@ -513,6 +519,7 @@ export class RoomSockets<Selection, FailureCode extends string, Message> {
       pointer: null,
       lastMessageAt: Date.now(),
       pointerAnchors: features.pointerAnchors,
+      signals: features.signals,
     };
     return (
       acceptSocket(
@@ -1048,6 +1055,8 @@ function parseSocketAttachment<Selection>(
     lastMessageAt: value.lastMessageAt,
     // A socket from before Plan 111 has no such field.
     pointerAnchors: value.pointerAnchors === true,
+    // A socket from before the Costs `changed` frame has no such field.
+    signals: value.signals === true,
   };
 }
 

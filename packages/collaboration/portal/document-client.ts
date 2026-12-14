@@ -7,7 +7,7 @@ import type {
 import { assertNever, backoffDelay } from "@kiji-kinetics/std";
 import {
   PointerTracker,
-  withPointerAnchors,
+  withSocketFeatures,
   type PointerAnchorFinder,
   type TrackedPointer,
 } from "./pointer-tracker";
@@ -55,7 +55,8 @@ type SocketEvents = Readonly<{
  * The socket of a room, the tracker of the person's pointer on the surface
  * and the people of the room, for a client of any room. With
  * `pointerAnchor`, the socket tells the room that the page reads a pointer
- * that names an element.
+ * that names an element; with `signals`, that it reads the signals of its
+ * protocol.
  */
 export class RoomPresence<Failure, Selection, Message> {
   readonly socket: DocumentSocket<Failure, Message>;
@@ -74,6 +75,7 @@ export class RoomPresence<Failure, Selection, Message> {
       url: string;
       surface: HTMLElement;
       pointerAnchor?: PointerAnchorFinder;
+      signals?: boolean;
     }>,
     encode: (message: Message) => string,
     events: SocketEvents,
@@ -86,9 +88,10 @@ export class RoomPresence<Failure, Selection, Message> {
     this.#live = pointer.live;
     this.#frame = pointer.frame;
     this.socket = new DocumentSocket(
-      config.pointerAnchor === undefined
-        ? config.url
-        : withPointerAnchors(config.url),
+      withSocketFeatures(config.url, {
+        pointerAnchors: config.pointerAnchor !== undefined,
+        signals: config.signals === true,
+      }),
       encode,
       events,
     );
@@ -467,7 +470,8 @@ type DocumentClientConfig<
   lost?(): void;
   /**
    * A signal of the protocol: a frame with no content, such as `changed`.
-   * The page reads its data through its checked routes.
+   * The page reads its data through its checked routes. A client that takes
+   * it says so in its socket URL, and only then does the room send one.
    */
   signal?(kind: Signal): void;
   emit(state: DocumentState<Replica, Selection, Code>): void;
@@ -525,7 +529,7 @@ export class DocumentClient<
       Selection,
       SyncClientMessage<Selection, StateVector, Update>
     >(
-      config,
+      { ...config, signals: config.signal !== undefined },
       config.encode,
       {
         connecting: this.emit.bind(this),

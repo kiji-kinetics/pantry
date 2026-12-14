@@ -3,13 +3,16 @@
 // bill of that supplier with a file posts 仕入高 at 8% and 10% as 適格, with
 // 買掛金 of the supplier, its name and its T-number, and it writes the invoice
 // cost of the ingredient lot that it names: an open Costs & margins page hears
-// one `changed` frame, and its read shows the cost. A bill of a supplier with
+// one `changed` frame, and its read shows the cost. A Costs page of an older
+// bundle, which does not say in its socket URL that it reads signals, gets
+// no such frame and stays open. A bill of a supplier with
 // no T-number at ¥12,000 posts with 経過措置, and one under ¥10,000 with
 // 少額特例. The agent lists the unpaid bills; a payment that clears one bill
 // leaves the other open, and its reversal opens the bill again. The agent
 // stages a bill on account as a row that waits.
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
+import { COLLABORATION_SIGNALS_QUERY } from "@kiji-kinetics/collaboration";
 import { isRecord } from "@kiji-kinetics/std";
 import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import { parseBooksSupplierList } from "@kiji-kinetics/area-books-contract/ui/books-view";
@@ -198,14 +201,20 @@ it(
     // 3. A bill of the mill with its file: it waits with 買掛金 of the mill,
     //    the mill's name and T-number. Confirmed with 8% flour and 10%
     //    packing, each line is 適格; the bill pays for the new lot. A second
-    //    admin has Costs & margins open while the owner confirms.
+    //    admin has Costs & margins open while the owner confirms, and also a
+    //    tab of the bundle from before the `changed` frame.
+    const costsSocket = `https://localhost${fixture.paths.organisation}/commerce/costs/sheet/socket`;
     const costsPage = new CostsSheetRoomClient(
       await openSocket(
-        `https://localhost${fixture.paths.organisation}/commerce/costs/sheet/socket`,
+        `${costsSocket}?${COLLABORATION_SIGNALS_QUERY}=1`,
         fixture.reviewer.session,
       ),
     );
     await costsPage.sync();
+    const oldCostsPage = new CostsSheetRoomClient(
+      await openSocket(costsSocket, fixture.reviewer.session),
+    );
+    await oldCostsPage.sync();
     const added = await addBill(fixture, photo(2_400, 1_800, 31), today, MILL);
     expect(added.status, JSON.stringify(added.body)).toBe(200);
     const millRow = draftOf(added.body);
@@ -285,6 +294,14 @@ it(
     });
     expect(costsPage.failures).toEqual([]);
     const costsPageFrames = costsPage.changes;
+    // The tab of the older bundle got no `changed` frame, and its socket
+    // still answers a sync.
+    await oldCostsPage.sync();
+    expect(oldCostsPage.kinds).not.toContain("changed");
+    expect(oldCostsPage.failures).toEqual([]);
+    expect(oldCostsPage.socket.readyState).toBe(WebSocket.OPEN);
+    const oldCostsPageKinds = [...new Set(oldCostsPage.kinds)].sort();
+    await oldCostsPage.close();
     await costsPage.close();
 
     // 4. Bills of the dairy, which has no T-number, with no file (the paper
@@ -462,6 +479,7 @@ it(
       },
       lotCost: pricedLot?.invoiceCost ?? null,
       costsPageChangedFrames: costsPageFrames,
+      olderCostsTabFrameKinds: oldCostsPageKinds,
       dairyBills: {
         transitional: lineFacts(large),
         smallAmount: lineFacts(small),

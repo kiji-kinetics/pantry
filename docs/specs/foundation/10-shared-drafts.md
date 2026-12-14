@@ -241,7 +241,11 @@ has no document, no sync and no storage.
   the recipes send `changed` with a recipe and the person who saved it. The send is
   `RoomSockets.signal`, which a document room uses too: `CollaborationRoom.signal` sends
   a signal of its sync protocol (a server kind with no fields), such as `changed` of
-  the Costs sheet. The Portal's `DocumentClient` gives such a frame to its `signal`
+  the Costs sheet. A page of an older bundle refuses a kind that it does not know and
+  reconnects, so a `DocumentClient` with a `signal` callback says so in its socket URL
+  (`?signals=1`, `collaborationSocketFeatures`), and `CollaborationRoom.signal` sends
+  only to such a socket. The presence rooms' events go to each socket, as every
+  bundle reads them. The `DocumentClient` gives such a frame to its `signal`
   callback, and a page waits for more frames with `ChangedFrames`
   (`portal/changed-frames.ts`) before it reads once.
 - A feature names the room's protocol with `createPresenceProtocol`

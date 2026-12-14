@@ -290,7 +290,10 @@ export class CollaborationRoom<
     authorized: AuthorizedOrganisationRequest,
     displayName: string,
     scope: OrganisationExecutionScope,
-    features: CollaborationSocketFeatures = { pointerAnchors: false },
+    features: CollaborationSocketFeatures = {
+      pointerAnchors: false,
+      signals: false,
+    },
   ): Promise<Response> {
     return this.#sockets.open(authorized, displayName, scope, features, () =>
       this.#backing.initialize(authorized.authenticated.session.userId, scope),
@@ -325,11 +328,13 @@ export class CollaborationRoom<
 
   /**
    * Sends a signal of the protocol, a frame with no content such as
-   * `changed`, to each socket whose access holds. The page reads the data
-   * through its checked routes.
+   * `changed`, to each socket whose access holds and whose page said at the
+   * open that it reads signals (`?signals=1`). A page of an older bundle
+   * refuses a kind that it does not know. The page reads the data through
+   * its checked routes.
    */
   signal(frame: string): Promise<void> {
-    return this.#sockets.signal([frame]);
+    return this.#sockets.signal([frame], true);
   }
 
   /**

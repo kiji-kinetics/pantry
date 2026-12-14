@@ -334,7 +334,9 @@ The columns that take a formula are `COST_FORMULA_COLUMNS`: `units`, `spoil`, `p
   settle. After the writes of one request, also after a refusal between two lots,
   Kitchen calls `costsSheetChanged` once: the Organisation actor's
   `costsSheetChanged` sends the signal `changed` of `costs_sheet_sync.v1` (a frame
-  with no content) to each socket of the room whose access holds. With no open
+  with no content) to each socket of the room whose access holds and whose page said
+  at the open that it reads signals (`?signals=1`): a Costs page of an older bundle
+  gets no such frame, as it would refuse it and reconnect. With no open
   socket, the actor builds no room, reads nothing and writes nothing. The page waits
   300 ms for more frames (`ChangedFrames` of the multiplayer module, as the Books page
   does), then reads its costs once; it also reads once after each sync of a socket

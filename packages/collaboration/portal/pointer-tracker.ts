@@ -1,6 +1,7 @@
 import {
   COLLABORATION_POINTER_ANCHOR_QUERY,
   COLLABORATION_POINTER_IDLE_MS,
+  COLLABORATION_SIGNALS_QUERY,
   type CollaborationPointerAnchor,
   type CollaborationPointerPosition,
 } from "@kiji-kinetics/collaboration";
@@ -147,12 +148,20 @@ export class PointerTracker {
 }
 
 /**
- * The socket URL of a page that reads a pointer with an anchor. The room
- * sends the anchor only to such a socket.
+ * The socket URL of a page that says what it reads: a pointer with an
+ * anchor, or the signals of its protocol. The room sends each only to such a
+ * socket.
  */
-export function withPointerAnchors(url: string): string {
+export function withSocketFeatures(
+  url: string,
+  features: Readonly<{ pointerAnchors: boolean; signals: boolean }>,
+): string {
+  if (!features.pointerAnchors && !features.signals) return url;
   const parsed = new URL(url);
-  parsed.searchParams.set(COLLABORATION_POINTER_ANCHOR_QUERY, "1");
+  if (features.pointerAnchors)
+    parsed.searchParams.set(COLLABORATION_POINTER_ANCHOR_QUERY, "1");
+  if (features.signals)
+    parsed.searchParams.set(COLLABORATION_SIGNALS_QUERY, "1");
   return parsed.href;
 }
 
