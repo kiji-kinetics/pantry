@@ -4,7 +4,10 @@ import {
   soleBlueDeduction,
   type SoleFilingRoute,
 } from "@kiji-kinetics/area-books-contract/ui/sole-return";
-import { booksPaperLayoutOf } from "@kiji-kinetics/area-books-contract/ui/tax-paper";
+import {
+  booksPaperLayoutOf,
+  type BooksPaperPeriod,
+} from "@kiji-kinetics/area-books-contract/ui/tax-paper";
 import {
   JP_COMPANY_TAX_FORMS,
   JP_SOLE_PROPRIETOR_TAX_FORMS,
@@ -318,6 +321,10 @@ export function ReturnsSheet(
           shown={shown}
           yearLabel={yearLabel}
           ruleDate={periodStart}
+          period={{
+            firstDay: periodStart,
+            lastDay: ledgerLastDay(business.lastMonth),
+          }}
           limits={{
             taxable_sales_ratio_under_limit:
               rules === undefined ? null : `${rules.fullCreditRatio}%`,
@@ -410,6 +417,8 @@ function ReturnBody(
     yearLabel: string;
     /** The first day of the tax period: the date of the rule rows. */
     ruleDate: string;
+    /** The tax period: a form of the tax office is for some periods only. */
+    period: BooksPaperPeriod;
     /** The limit of the rule table that a stop names, in words. */
     limits: Readonly<Partial<Record<StopReason, string | null>>>;
   }>,
@@ -423,7 +432,7 @@ function ReturnBody(
   const [paper, setPaper] = React.useState<PaperState | null>(null);
   React.useEffect(() => setPaper(null), [shown]);
   const fillPaper = (index: number, form: BooksReturnForm) => {
-    const layout = booksPaperLayoutOf(shown, form);
+    const layout = booksPaperLayoutOf(shown, form, props.period);
     if (layout === undefined) return;
     setPaper({ index, kind: "running" });
     void (async () => {
@@ -505,7 +514,8 @@ function ReturnBody(
           ruleDate={props.ruleDate}
           print={() => setPrinting({ form })}
           paper={
-            props.live && booksPaperLayoutOf(shown, form) !== undefined
+            props.live &&
+            booksPaperLayoutOf(shown, form, props.period) !== undefined
               ? {
                   fill: () => fillPaper(index, form),
                   state: paper?.index === index ? paper : null,

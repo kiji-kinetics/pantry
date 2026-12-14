@@ -1,11 +1,14 @@
 // The places of the boxes of the consumption tax return (Plan 113 phase 7):
 // 第一表 and 第二表 of each method, and the schedules 付表1-3, 2-3, 4-3 and
-// 5-3, on the blank forms of the tax office for a tax period that ends from
-// 1 October 2023 and starts before 1 October 2026 (the page
-// 「消費税及び地方消費税の申告書・添付書類等」 of the tax office, read on 14
-// December 2026). A period from 1 October 2026 has a new print of 第一表 and
-// 第二表 (with the 3割特例 line); it has no layout yet. See tax-paper.ts for
-// the units.
+// 5-3, on the blank forms of the tax office. The page
+// 「消費税及び地方消費税の申告書・添付書類等」 of the tax office
+// (https://www.nta.go.jp/taxes/tetsuzuki/shinsei/shinkoku/shohi/06.htm,
+// read on 14 December 2026) holds the forms of a tax period that ends from
+// 1 October 2023. It gives 第一表 and 第二表 「令和８年９月30日以前に開始した
+// 課税期間用」, which these layouts measure, and a new print 「令和８年10月１日
+// 以後に開始する課税期間用」 (with the 3割特例 line), which has no layout yet;
+// it gives one print of each schedule for both. See tax-paper.ts for the
+// units.
 //
 // Each number below is a pixel of the page rendered at 300 dpi (`pdftoppm
 // -r 300`), from the top left; `amount` turns it into points. Each box of
@@ -21,6 +24,13 @@ import { circled } from "./tax-return.ts";
 
 const FORMS = "https://www.nta.go.jp/law/tsutatsu/kobetsu/kansetsu/951225/pdf";
 const READ_ON = "2026-12-14";
+/** The schedules: one print for each period on the page. */
+const SCHEDULE_PERIODS = { endsFrom: "2023-10-01" } as const;
+/** 第一表 and 第二表: the print of a period that starts before 1 October 2026. */
+const SHEET_PERIODS = {
+  endsFrom: "2023-10-01",
+  startsBefore: "2026-10-01",
+} as const;
 /** The pages are A4: 595.22 × 842 points. */
 const PAGE_HEIGHT = 842;
 const PX = 72 / 300;
@@ -91,17 +101,38 @@ function total(id: string, middle: number, right: number, more: More = {}) {
   return { [`${id}C`]: amount(right, middle, SCHEDULE_SIZE, more) };
 }
 
-function layout(
+/** The PDF of a print: its file and its SHA-256. */
+type Blank = readonly [file: string, sha256: string];
+
+/** 第一表 and 第二表, with a print for each method. */
+function sheet(
   code: string,
-  file: string,
+  [file, sha256]: Blank,
   boxes: Boxes,
-  method?: BooksPaperMethod,
+  method: BooksPaperMethod,
 ): BooksPaperLayout {
   return {
     code,
-    ...(method === undefined ? {} : { method }),
+    method,
     pdfUrl: `${FORMS}/${file}`,
+    pdfSha256: sha256,
     readOn: READ_ON,
+    forPeriods: SHEET_PERIODS,
+    boxes,
+  };
+}
+
+function schedule(
+  code: string,
+  [file, sha256]: Blank,
+  boxes: Boxes,
+): BooksPaperLayout {
+  return {
+    code,
+    pdfUrl: `${FORMS}/${file}`,
+    pdfSha256: sha256,
+    readOn: READ_ON,
+    forPeriods: SCHEDULE_PERIODS,
     boxes,
   };
 }
@@ -334,12 +365,72 @@ function scheduleFiveThree(): Boxes {
 }
 
 export const CONSUMPTION_PAPER: readonly BooksPaperLayout[] = [
-  layout("consumption_1", "youshiki_003.pdf", firstSheet(), "standard"),
-  layout("consumption_1", "youshiki_008.pdf", firstSheet(), "simplified"),
-  layout("consumption_2", "youshiki_005.pdf", secondSheet(), "standard"),
-  layout("consumption_2", "youshiki_010.pdf", secondSheet(), "simplified"),
-  layout("consumption_schedule_1_3", "youshiki_024.pdf", scheduleOneThree()),
-  layout("consumption_schedule_2_3", "youshiki_026.pdf", scheduleTwoThree()),
-  layout("consumption_schedule_4_3", "youshiki_027.pdf", scheduleFourThree()),
-  layout("consumption_schedule_5_3", "youshiki_028.pdf", scheduleFiveThree()),
+  sheet(
+    "consumption_1",
+    [
+      "youshiki_003.pdf",
+      "b511f580f2ca618f19342f680ffde4416ad74568ffab8e9ba6b26624e3df81a0",
+    ],
+    firstSheet(),
+    "standard",
+  ),
+  sheet(
+    "consumption_1",
+    [
+      "youshiki_008.pdf",
+      "92c4b9425e1118b279d42dd25930db3061121173180924bdc31370ab0145ac63",
+    ],
+    firstSheet(),
+    "simplified",
+  ),
+  sheet(
+    "consumption_2",
+    [
+      "youshiki_005.pdf",
+      "08c8f8ee83e781b3e8e7a649a3109d5041e256e80fbe02f79755c79f960bd766",
+    ],
+    secondSheet(),
+    "standard",
+  ),
+  sheet(
+    "consumption_2",
+    [
+      "youshiki_010.pdf",
+      "b4e106b17b53e75a065bd5db905907a0ba3c42d54f5f8959ca0f75ac2284acd3",
+    ],
+    secondSheet(),
+    "simplified",
+  ),
+  schedule(
+    "consumption_schedule_1_3",
+    [
+      "youshiki_024.pdf",
+      "07c048e127e8a9d92f01e8adda77f27785e5aa76d576fbfc116288c21affaa20",
+    ],
+    scheduleOneThree(),
+  ),
+  schedule(
+    "consumption_schedule_2_3",
+    [
+      "youshiki_026.pdf",
+      "e042d265d387ed1c307ac85efc194439862298716b94d9ab5a1edade88080095",
+    ],
+    scheduleTwoThree(),
+  ),
+  schedule(
+    "consumption_schedule_4_3",
+    [
+      "youshiki_027.pdf",
+      "c95cb1f00aa26d549045ef379b5cd8a69f659e47e66a5a2925841e3f05d9f20b",
+    ],
+    scheduleFourThree(),
+  ),
+  schedule(
+    "consumption_schedule_5_3",
+    [
+      "youshiki_028.pdf",
+      "97ffba792382e908bb983f586276c956fc7ce120744525fe4aedd04a54c19e09",
+    ],
+    scheduleFiveThree(),
+  ),
 ];

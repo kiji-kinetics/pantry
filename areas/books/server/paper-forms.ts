@@ -5,32 +5,54 @@
 // so no request can make the Worker fetch another address. The Cache API
 // keeps each PDF for a day, so the Worker asks the tax office at most once a
 // day for a form in each data centre.
+//
+// Each layout pins the SHA-256 of the PDF that its positions were measured
+// on. A blank with another hash is a new print of the office: the Worker
+// refuses it and keeps nothing, so the page draws no box on a form whose
+// boxes may have moved. The person prints the plain sheet of the boxes.
+import type { Result } from "@kiji-kinetics/kernel/result";
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
+import { sha256Hex } from "@kiji-kinetics/std";
 import { booksPaperLayout } from "@kiji-kinetics/area-books-contract/ui/tax-paper";
 
-import type { BooksResult } from "./ledger-scope";
+import type { BooksFailure } from "./ledger-scope";
 
 const DAY_SECONDS = 86_400;
 /** The largest blank form: the scans of the tax office are under 2 MB. */
 const BLANK_BYTE_LIMIT = 8 * 1024 * 1024;
 const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d] as const; // "%PDF-"
 
-/** The blank PDF of the layout with this key. */
+/** A refusal of the paper route; `form` names the form of a changed blank. */
+type BooksPaperFailure = BooksFailure & Readonly<{ form?: string }>;
+
+/** The blank PDF of the layout with this key, as it was measured. */
 export async function readBooksPaperBlank(
   key: string,
-): Promise<BooksResult<ArrayBuffer>> {
+): Promise<Result<ArrayBuffer, BooksPaperFailure>> {
   const layout = booksPaperLayout(key);
   if (layout === undefined)
     return { ok: false, error: { code: "not_found", status: 404 } };
   const url = layout.pdfUrl;
+  const measured = async (bytes: ArrayBuffer) =>
+    (await sha256Hex(bytes)) === layout.pdfSha256;
   const cache = caches.default;
   const kept = await cache.match(url);
-  if (kept !== undefined) return { ok: true, value: await kept.arrayBuffer() };
+  if (kept !== undefined) {
+    const bytes = await kept.arrayBuffer();
+    if (await measured(bytes)) return { ok: true, value: bytes };
+    // A copy from before the pin: the tax office answers again.
+    await cache.delete(url);
+  }
   const bytes = await fetchBlank(url);
   if (bytes === null)
     return {
       ok: false,
       error: { code: "books_paper_unavailable", status: 503 },
+    };
+  if (!(await measured(bytes)))
+    return {
+      ok: false,
+      error: { code: "books_paper_changed", status: 502, form: layout.code },
     };
   await cache.put(
     url,

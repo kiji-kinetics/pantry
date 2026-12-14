@@ -23,6 +23,8 @@ const READ_ON = "2026-12-14";
 const PAGE = 0;
 const NTA_2026 =
   "https://www.nta.go.jp/taxes/tetsuzuki/shinsei/annai/hojin/shinkoku/itiran2026/pdf";
+/** The page of these forms: 「令和８年４月１日以後終了事業年度分」. */
+const NTA_2026_PERIODS = { endsFrom: "2026-04-01" } as const;
 
 type Fields = readonly BooksPaperField[];
 
@@ -168,7 +170,9 @@ function entertainmentRow(row: string, baseline: number) {
 const ENTERTAINMENT: BooksPaperLayout = {
   code: "corporate_15",
   pdfUrl: `${NTA_2026}/15.pdf`,
+  pdfSha256: "aa7b1f747e2efe0462d314a69468d238fce669952b577ddf0da5544df9b91665",
   readOn: READ_ON,
+  forPeriods: NTA_2026_PERIODS,
   boxes: {
     ...rows({ "1": 3072.5, "2": 2905, "3": 2688.5 }, (baseline) =>
       amount(line(1187, baseline, LARGE_SIZE)),
@@ -185,7 +189,9 @@ const ENTERTAINMENT: BooksPaperLayout = {
 const STRAIGHT_LINE: BooksPaperLayout = {
   code: "corporate_16_1",
   pdfUrl: `${NTA_2026}/16(1).pdf`,
+  pdfSha256: "230d0672428fefbe54e6956322cea912a8d4a8812395cf567fa020a2fbee7af7",
   readOn: READ_ON,
+  forPeriods: NTA_2026_PERIODS,
   boxes: assetSheet({
     columns: FIVE_COLUMNS,
     right: 1078,
@@ -215,7 +221,9 @@ const STRAIGHT_LINE: BooksPaperLayout = {
 const DECLINING_BALANCE: BooksPaperLayout = {
   code: "corporate_16_2",
   pdfUrl: `${NTA_2026}/16(2).pdf`,
+  pdfSha256: "730c0d082d994cbbafb26135c77ee43de324b83d426ba9db19b62ef72d834df4",
   readOn: READ_ON,
+  forPeriods: NTA_2026_PERIODS,
   boxes: assetSheet({
     columns: [0, 334, 666, 999, 1331],
     right: 1026,
@@ -249,7 +257,9 @@ const DECLINING_BALANCE: BooksPaperLayout = {
 const DEFERRED: BooksPaperLayout = {
   code: "corporate_16_6",
   pdfUrl: `${NTA_2026}/16(6).pdf`,
+  pdfSha256: "bde055c9896ea02bd7e62724688aa0e436dcc45a457c753e945e5ea25055fd94",
   readOn: READ_ON,
+  forPeriods: NTA_2026_PERIODS,
   boxes: byColumn(FIVE_COLUMNS.length, (index) => {
     const right = 1072 + FIVE_COLUMNS[index]!;
     return {
@@ -272,7 +282,9 @@ const SMALL_ASSET_BLOCKS = [
 const SMALL_ASSETS: BooksPaperLayout = {
   code: "corporate_16_7",
   pdfUrl: `${NTA_2026}/16(7).pdf`,
+  pdfSha256: "9621725713546e40b8e0040362892017b1465c7f7759dde31cb1641fd580b045",
   readOn: READ_ON,
+  forPeriods: NTA_2026_PERIODS,
   boxes: {
     ...byColumn(15, (index) => {
       const block = SMALL_ASSET_BLOCKS[Math.floor(index / 5)]!;
@@ -305,7 +317,9 @@ const THREE_YEAR_COLUMNS = [...FIVE_COLUMNS, 1594];
 const THREE_YEAR: BooksPaperLayout = {
   code: "corporate_16_8",
   pdfUrl: `${NTA_2026}/16(8).pdf`,
+  pdfSha256: "c1973ba95b1daff63d010c31d89a9557879f3d7f85ac51729811b999763eba03",
   readOn: READ_ON,
+  forPeriods: NTA_2026_PERIODS,
   boxes: byColumn(THREE_YEAR_COLUMNS.length, (index) => {
     const offset = THREE_YEAR_COLUMNS[index]!;
     const right = 806 + offset;
@@ -336,6 +350,7 @@ const SPECIAL_MEASURES: BooksPaperLayout = {
   code: "corporate_special_measures",
   pdfUrl:
     "https://www.nta.go.jp/law/tsutatsu/kobetsu/hojin/010705/pdf/248-1-1.pdf",
+  pdfSha256: "cfeda75c3614092e75f1bad5d7506985c262432ea6f4aed91ba7833812c90150",
   readOn: READ_ON,
   boxes: {
     第42条の3の2第1項第1号: [...amount(line(2341, 2421, LARGE_SIZE)), ...HAND],
@@ -376,6 +391,7 @@ const taxLeft = tokyoCells(190.75);
 const TOKYO: BooksPaperLayout = {
   code: "local_tokyo_6",
   pdfUrl: "https://www.tax.metro.tokyo.lg.jp/documents/d/tax/04_6_1a",
+  pdfSha256: "2df835ad919ff9c69fbd49af8454ab00b1ac6e1445963d899c9e5d69508821cd",
   readOn: READ_ON,
   boxes: {
     事業年度: dateCells(

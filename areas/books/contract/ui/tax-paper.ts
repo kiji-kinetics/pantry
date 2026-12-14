@@ -6,8 +6,11 @@
 // return has its place (proof 6). This file knows no PDF library.
 //
 // The blank forms are scans with no text layer and no form fields, so each
-// position was measured on the page. A layout names the exact PDF and the
-// day it was read; a new form of the tax office needs a new layout.
+// position was measured on the page. A layout names the exact PDF, its
+// SHA-256 and the day it was read, and the tax periods of the form; a new
+// form of the tax office needs a new layout. A form never shows a part of a
+// value: a value that its place cannot hold goes to the boxes that the
+// person writes by hand, with no mark.
 import type {
   BooksReturnBox,
   BooksReturnForm,
@@ -23,7 +26,8 @@ import { SCHEDULE_PAPER } from "./tax-paper-schedules.ts";
  * in the PDF, from 0.
  * - `cells`: the form prints one cell for each digit. `right` is the right
  *   edge of the last cell, `pitch` the width of one cell and `count` the
- *   number of cells. The digits fill the cells from the right.
+ *   number of cells. The digits fill the cells from the right; a value with
+ *   more characters than cells is not drawn.
  * - `line`: a free field. The text ends at `right`.
  */
 export type BooksPaperPlace = Readonly<
@@ -49,23 +53,29 @@ export type BooksPaperPlace = Readonly<
  * Where the value of one box goes.
  * - `amount`: the amount of the box. A negative amount gets the triangle (△)
  *   of the tax office before its digits, or a minus sign when the form asks
- *   for one (`negative: "minus"`, as the consumption tax return does).
+ *   for one (`negative: "minus"`, as the consumption tax return does). With
+ *   `negative: "printed"` the form prints the triangle itself: the box holds
+ *   a negative amount or zero, as its digits with no sign, and a positive
+ *   amount goes to the boxes that the person writes by hand, because the
+ *   printed triangle would make it negative.
  *   `zeros` is the count of the last digits that the form prints, such as
  *   the "000" of a base in thousands: those zeros are not drawn, so `place`
  *   ends before the printed digits. An amount that does not end with them
  *   goes to the boxes that the person writes by hand.
  * - `digits`: the `run`-th group of digits of the text of the box, from 0,
- *   such as the year, the month and the day of "令和8年4月1日".
+ *   such as the year, the month and the day of "令和8年4月1日". A box with
+ *   such fields draws each group of its text, or goes to the hand list.
  * - `text`: the text of the box when it is plain ASCII, such as "95.00".
  * - `hand`: the person writes the box by hand, for example a name in kanji.
  *   The page lists these boxes next to the button.
+ * An empty list of fields means that the form prints the value itself.
  */
 export type BooksPaperField = Readonly<
   | {
       value: "amount";
       place: BooksPaperPlace;
       zeros?: number;
-      negative?: "triangle" | "minus";
+      negative?: "triangle" | "minus" | "printed";
     }
   | { value: "digits"; run: number; place: BooksPaperPlace }
   | { value: "text"; place: BooksPaperPlace }
@@ -74,6 +84,16 @@ export type BooksPaperField = Readonly<
 
 /** The method of a consumption tax return, for a form with a print for each. */
 export type BooksPaperMethod = "standard" | "simplified";
+
+/**
+ * The tax periods that the office gives a print of a form for: a period
+ * that ends on or after `endsFrom` and, when the office has a new print for
+ * later periods, starts before `startsBefore`. Dates are YYYY-MM-DD.
+ */
+type BooksPaperPeriods = Readonly<{ endsFrom: string; startsBefore?: string }>;
+
+/** The tax period of a return: its first and its last day, YYYY-MM-DD. */
+export type BooksPaperPeriod = Readonly<{ firstDay: string; lastDay: string }>;
 
 export type BooksPaperLayout = Readonly<{
   /** The code of the form in the return view and the form list. */
@@ -85,8 +105,19 @@ export type BooksPaperLayout = Readonly<{
   method?: BooksPaperMethod;
   /** The blank form of the tax office: one PDF for one sheet of the form. */
   pdfUrl: string;
+  /**
+   * The SHA-256 of that PDF in hex, as it was measured. The Worker refuses a
+   * blank with another hash: the positions fit only the measured file.
+   */
+  pdfSha256: string;
   /** The day the positions were measured on that PDF. */
   readOn: string;
+  /**
+   * The tax periods of the print, as the office names them. Absent when the
+   * office names none (第六号様式 of Tokyo, 適用額明細書): the hash keeps the
+   * layout to the measured file.
+   */
+  forPeriods?: BooksPaperPeriods;
   /** Each box of the form by its number in the return view. */
   boxes: Readonly<Record<string, readonly BooksPaperField[]>>;
 }>;
@@ -142,13 +173,16 @@ export function booksPaperLayout(key: string): BooksPaperLayout | undefined {
 }
 
 /**
- * The layout of a form of a return. A form with a print for each method
- * takes the print of the return's method: a consumption tax return of the
- * simplified method is the one that holds 付表4-3.
+ * The layout of a form of a return of the tax period `period`. A form with a
+ * print for each method takes the print of the return's method: a
+ * consumption tax return of the simplified method is the one that holds
+ * 付表4-3. A period outside the periods of each print gets no layout, so the
+ * page fills no form of another period.
  */
 export function booksPaperLayoutOf(
   view: Pick<BooksReturnView, "forms">,
   form: Pick<BooksReturnForm, "code">,
+  period: BooksPaperPeriod,
 ): BooksPaperLayout | undefined {
   const method: BooksPaperMethod = view.forms.some(
     (each) => each.code === "consumption_schedule_4_3",
@@ -158,13 +192,30 @@ export function booksPaperLayoutOf(
   return LAYOUTS.find(
     (each) =>
       each.code === form.code &&
-      (each.method === undefined || each.method === method),
+      (each.method === undefined || each.method === method) &&
+      forPeriod(each, period),
   );
 }
 
-/** Each blank PDF that a layout names: the Worker fetches only these. */
-export function booksPaperPdfUrls(): readonly string[] {
-  return [...new Set(LAYOUTS.map((each) => each.pdfUrl))];
+function forPeriod(layout: BooksPaperLayout, period: BooksPaperPeriod) {
+  const periods = layout.forPeriods;
+  return (
+    periods === undefined ||
+    (period.lastDay >= periods.endsFrom &&
+      (periods.startsBefore === undefined ||
+        period.firstDay < periods.startsBefore))
+  );
+}
+
+/**
+ * Each blank PDF that a layout names, with its SHA-256: the Worker fetches
+ * only these, and answers only these files.
+ */
+export function booksPaperBlanks(): readonly Readonly<{
+  url: string;
+  sha256: string;
+}>[] {
+  return LAYOUTS.map((each) => ({ url: each.pdfUrl, sha256: each.pdfSha256 }));
 }
 
 /** The widths of the Helvetica characters of a value, in ems, for text that ends at a point. */
@@ -184,15 +235,21 @@ function textWidth(text: string, size: number): number {
   );
 }
 
+/**
+ * The marks of a text at its place, or null when its cells cannot hold it
+ * whole: the triangle of a negative amount takes the cell before the digits.
+ */
 function place(
   where: BooksPaperPlace,
   text: string,
   negative: "triangle" | "minus" | null,
-): BooksPaperMark[] {
+): BooksPaperMark[] | null {
   const marks: BooksPaperMark[] = [];
   const signed = negative === "minus" ? `-${text}` : text;
   if (where.kind === "cells") {
-    const characters = [...signed].slice(-where.count);
+    const characters = [...signed];
+    const triangleCells = negative === "triangle" ? 1 : 0;
+    if (characters.length + triangleCells > where.count) return null;
     characters.forEach((character, index) => {
       const cell = characters.length - 1 - index;
       marks.push({
@@ -250,9 +307,76 @@ function amountDigits(amount: number, zeros: number): string | null {
 
 const ASCII = /^[\x20-\x7e]*$/u;
 
+/** The text of a box: its text, or its amount; "" for a box with no value. */
+function boxText(box: BooksReturnBox): string {
+  return box.text ?? (box.amount === null ? "" : String(box.amount));
+}
+
+/**
+ * The marks of one field of a box: "hand" when the person writes it, null
+ * when the field cannot hold the value as it is.
+ */
+function fieldMarks(
+  field: BooksPaperField,
+  box: BooksReturnBox,
+): BooksPaperMark[] | "hand" | null {
+  const text = boxText(box);
+  switch (field.value) {
+    case "hand":
+      return text === "" ? [] : "hand";
+    case "amount": {
+      if (box.amount === null) return [];
+      // The printed triangle makes each amount of the box negative.
+      const sign =
+        field.negative === "printed" ? null : (field.negative ?? "triangle");
+      if (sign === null && box.amount > 0) return null;
+      const digits = amountDigits(box.amount, field.zeros ?? 0);
+      if (digits === null) return null;
+      if (digits === "") return [];
+      return place(field.place, digits, box.amount < 0 ? sign : null);
+    }
+    case "digits": {
+      if (text === "") return [];
+      const run = text.match(/[0-9]+/gu)?.[field.run];
+      return run === undefined ? null : place(field.place, run, null);
+    }
+    case "text":
+      if (text === "") return [];
+      return ASCII.test(text) ? place(field.place, text, null) : "hand";
+  }
+}
+
+/**
+ * The marks of one box, and whether the person also writes a part of it
+ * (the era of a date); null when the form cannot hold its value as it is.
+ * Then no field of the box draws, so the form shows no part of a value: a
+ * value too long for its cells, a positive amount in a box that prints the
+ * triangle, or a group of digits of its text that no field draws.
+ */
+function boxMarks(
+  fields: readonly BooksPaperField[],
+  box: BooksReturnBox,
+): Readonly<{ marks: BooksPaperMark[]; byHand: boolean }> | null {
+  const marks: BooksPaperMark[] = [];
+  let byHand = false;
+  for (const field of fields) {
+    const drawn = fieldMarks(field, box);
+    if (drawn === null) return null;
+    if (drawn === "hand") byHand = true;
+    else marks.push(...drawn);
+  }
+  const runs = fields.flatMap((field) =>
+    field.value === "digits" ? [field.run] : [],
+  );
+  const groups = boxText(box).match(/[0-9]+/gu)?.length ?? 0;
+  const lost = runs.length > 0 && !byHand && groups > new Set(runs).size;
+  return lost ? null : { marks, byHand };
+}
+
 /**
  * The marks of one form of a return on its blank PDF. A box with no value
- * draws nothing; a box with no place is `missing`.
+ * draws nothing; a box with no place is `missing`; a box that the form
+ * cannot hold whole draws nothing and is in `hand`.
  */
 export function booksPaperMarks(
   layout: BooksPaperLayout,
@@ -267,35 +391,9 @@ export function booksPaperMarks(
       missing.push(box.box);
       continue;
     }
-    for (const field of fields) {
-      if (field.value === "hand") {
-        if (box.amount !== null || (box.text ?? "") !== "") hand.push(box);
-        continue;
-      }
-      if (field.value === "amount") {
-        if (box.amount === null) continue;
-        const digits = amountDigits(box.amount, field.zeros ?? 0);
-        if (digits === null) hand.push(box);
-        else if (digits !== "")
-          marks.push(
-            ...place(
-              field.place,
-              digits,
-              box.amount < 0 ? (field.negative ?? "triangle") : null,
-            ),
-          );
-        continue;
-      }
-      const text = box.text ?? (box.amount === null ? "" : String(box.amount));
-      if (field.value === "digits") {
-        const run = text.match(/[0-9]+/gu)?.[field.run];
-        if (run !== undefined) marks.push(...place(field.place, run, null));
-        continue;
-      }
-      if (text !== "" && ASCII.test(text))
-        marks.push(...place(field.place, text, null));
-      else if (text !== "") hand.push(box);
-    }
+    const drawn = boxMarks(fields, box);
+    if (drawn !== null) marks.push(...drawn.marks);
+    if (drawn === null || drawn.byHand) hand.push(box);
   }
   return { marks, hand, missing };
 }

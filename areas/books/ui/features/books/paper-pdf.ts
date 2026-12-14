@@ -66,8 +66,30 @@ export async function fillBooksPaper(
   }
   await seal();
   // An object stream would hold the fill's objects with no encryption.
-  const bytes = await pdf.save({ useObjectStreams: false });
-  return { bytes: new Uint8Array(bytes), hand, missing };
+  const bytes = new Uint8Array(await pdf.save({ useObjectStreams: false }));
+  // The person gets no form that a reader cannot open.
+  const again = await reopenBooksPaper(bytes);
+  if (again.pages !== pages.length)
+    throw new Error(`The filled ${layout.code} lost a page`);
+  return { bytes, hand, missing };
+}
+
+/**
+ * Reads a filled form again as a reader opens it: each object parses, and
+ * the key of an encrypted form still opens a stream that the handler
+ * encrypted. It throws for a file that does not open.
+ */
+export async function reopenBooksPaper(
+  bytes: Uint8Array,
+): Promise<Readonly<{ pages: number; encrypted: boolean }>> {
+  const lib = await import("pdf-lib");
+  const read = await lib.PDFDocument.load(bytes, {
+    ignoreEncryption: true,
+    updateMetadata: false,
+    throwOnInvalidObject: true,
+  });
+  if (read.isEncrypted) await openBlank(bytes, lib);
+  return { pages: read.getPageCount(), encrypted: read.isEncrypted };
 }
 
 function onPage(page: PDFPage, mark: BooksPaperMark): boolean {

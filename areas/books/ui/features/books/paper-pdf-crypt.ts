@@ -169,9 +169,30 @@ function fileKey(pdf: PDFDocument, lib: PdfLib): Uint8Array | null {
 }
 
 /**
- * The key of an encrypted blank, checked on one of its own streams: a wrong
- * key fails the padding of AES. It throws for a blank that the fill cannot
- * write: a new print of the tax office needs a new check.
+ * Whether the standard handler encrypted a stream, so that it can check the
+ * key: not a cross-reference stream, which is never encrypted (ISO 32000-1,
+ * 7.5.8.2), not the metadata, which a file may keep plain
+ * (`/EncryptMetadata false`, 7.6.3.1), not a stream with a crypt filter of
+ * its own (7.6.5), and with the length of AES-CBC: the IV and whole blocks.
+ */
+function handlerEncrypted(stream: PDFRawStream, lib: PdfLib): boolean {
+  const { dict, contents } = stream;
+  const type = dict.lookupMaybe(lib.PDFName.of("Type"), lib.PDFName);
+  const filter = dict.get(lib.PDFName.of("Filter"))?.toString() ?? "";
+  return (
+    type?.asString() !== "/XRef" &&
+    type?.asString() !== "/Metadata" &&
+    !/\/Crypt\b/u.test(filter) &&
+    contents.length >= 32 &&
+    contents.length % 16 === 0
+  );
+}
+
+/**
+ * The key of an encrypted blank, checked on the smallest stream that the
+ * handler encrypted: a wrong key fails the padding of AES. It throws for a
+ * blank that the fill cannot write: a new print of the tax office needs a
+ * new check.
  */
 async function blankKey(pdf: PDFDocument, lib: PdfLib): Promise<Uint8Array> {
   const key = fileKey(pdf, lib);
@@ -179,10 +200,10 @@ async function blankKey(pdf: PDFDocument, lib: PdfLib): Promise<Uint8Array> {
     .enumerateIndirectObjects()
     .filter(
       (entry): entry is [PDFRef, PDFRawStream] =>
-        entry[1] instanceof lib.PDFRawStream,
+        entry[1] instanceof lib.PDFRawStream && handlerEncrypted(entry[1], lib),
     )
     .sort(([, left], [, right]) => left.contents.length - right.contents.length)
-    .find(([, stream]) => stream.contents.length >= 32);
+    .at(0);
   if (key === null || own === undefined)
     throw new Error(
       "The blank PDF has an encryption that the fill cannot write",
@@ -238,10 +259,19 @@ async function inflate(data: Uint8Array<ArrayBuffer>): Promise<string> {
 
 const OBJECT_STREAM =
   /(\d+)\s+(\d+)\s+obj\s*<<((?:(?!endobj)[\s\S])*?)>>\s*stream(?:\r\n|\n)/gu;
+/** A direct length: "/Length 1234", not "/Length 12 0 R". */
+const DIRECT_LENGTH = /\/Length\s+(\d+)(?!\d|\s+\d+\s+R)/u;
+const SPACE = 0x20;
 
 /**
  * The blank with each object stream decrypted, which pdf-lib cannot do, and
  * the numbers of the objects in them; null for a blank with none.
+ *
+ * Each plain stream keeps the place of its cipher text: its length keeps the
+ * width of the old one with leading zeros, and spaces before `endstream`
+ * take the bytes of the IV and the padding. So every byte offset of the
+ * blank stays, and its cross-reference table and `startxref` stay true. The
+ * save of the fill writes a new table for the filled form in any case.
  */
 async function openObjectStreams(
   blank: Uint8Array,
@@ -255,10 +285,10 @@ async function openObjectStreams(
   for (const match of text.matchAll(OBJECT_STREAM)) {
     const [header, number, generation, dict] = match;
     if (!/\/Type\s*\/ObjStm\b/u.test(dict!)) continue;
-    const length = /\/Length\s+(\d+)(?!\s+\d+\s+R)/u.exec(dict!)?.[1];
+    const length = DIRECT_LENGTH.exec(dict!);
     // Only a plain Flate stream with its length in the dictionary.
     if (
-      length === undefined ||
+      length === null ||
       !/\/Filter\s*\/FlateDecode\b/u.test(dict!) ||
       /\/DecodeParms|\/Filter\s*\[/u.test(dict!)
     )
@@ -266,26 +296,34 @@ async function openObjectStreams(
         "The blank PDF has an object stream that the fill cannot read",
       );
     const start = match.index + header.length;
+    const sealed = Number(length[1]);
     const ref = lib.PDFRef.of(Number(number), Number(generation));
     const plain = await aes(
       "decrypt",
       key,
       ref,
-      blank.subarray(start, start + Number(length)),
+      blank.subarray(start, start + sealed),
     );
     const first = Number(/\/First\s+(\d+)/u.exec(dict!)?.[1] ?? "0");
     const pairs = (await inflate(plain)).slice(0, first).trim().split(/\s+/u);
     for (let at = 0; at + 1 < pairs.length; at += 2)
       inner.push(Number(pairs[at]));
+    // AES-CBC adds the IV and at least one byte of padding, so the plain
+    // stream is shorter and its length has no more digits.
+    const width = length[0].length - "/Length ".length;
     parts.push(
       blank.subarray(done, match.index),
       Uint8Array.from(
-        header.replace(/\/Length\s+\d+/u, `/Length ${plain.length}`),
+        header.replace(
+          DIRECT_LENGTH,
+          `/Length ${String(plain.length).padStart(width, "0")}`,
+        ),
         (character) => character.charCodeAt(0),
       ),
       plain,
+      new Uint8Array(sealed - plain.length).fill(SPACE),
     );
-    done = start + Number(length);
+    done = start + sealed;
   }
   if (parts.length === 0) return null;
   parts.push(blank.subarray(done));

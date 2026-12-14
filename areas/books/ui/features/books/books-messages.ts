@@ -106,6 +106,8 @@ export const BOOKS_MESSAGES = defineMessages({
         "This bill is paid already, or the books do not have it. Nothing was posted.",
       books_supplier_unchecked:
         "The sender of this bill is not linked to the supplier. Check the supplier in the document, tick the box, then confirm. Nothing was posted.",
+      books_paper_changed:
+        "The tax office changed the blank PDF of this form, so Pantry filled nothing: the boxes can be in other places now. Use Print, and copy the boxes onto the form by hand.",
     },
     setUp: {
       title: "Set up the books",
@@ -1304,6 +1306,8 @@ export const BOOKS_MESSAGES = defineMessages({
         "この請求書は支払済みか、帳簿にありません。記帳されていません。",
       books_supplier_unchecked:
         "この請求書の送信者は仕入先に紐付いていません。書類で仕入先を確認し、チェックを入れてから確認してください。記帳されていません。",
+      books_paper_changed:
+        "この様式のPDFが差し替えられたため、Pantryは記入していません。欄の位置が変わっている可能性があります。「印刷」で各欄を出力し、様式に手書きで写してください。",
     },
     setUp: {
       title: "帳簿を始める",

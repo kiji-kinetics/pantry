@@ -1321,25 +1321,47 @@ e-Tax files.
   `booksPaperMarks` turns a form of the return into the text to draw. The digits are
   Helvetica; a box that the form prints with its last zeros (千円, 百円) takes the digits
   before them, and a negative amount gets the triangle or the minus that the form asks
-  for. A box of kanji text, a date of the era and an amount that the form cannot hold are
-  in the list of the boxes that the person writes by hand, next to the button.
+  for. A box whose triangle (△) the form prints (別表四 44, 別表五(一) 27 and 29) takes
+  the digits of a negative amount or zero.
+- **No part of a value.** A form never shows a cut value. The page draws no field of a
+  box when the form cannot hold its value whole: more characters than its cells (with
+  one cell for the triangle of a negative amount), a group of digits of its text that no
+  field takes, a positive amount in a box that prints the triangle, or an amount that
+  does not end with the zeros that the form prints. Such a box, a box of kanji text and
+  the era of a date are in the list of the boxes that the person writes by hand, next to
+  the button.
 - **The blank form.** `GET …/books/paper/<key>` (admin and owner;
   `server/paper-forms.ts`, `control/routes/books-paper.ts`) answers the PDF of the `pdfUrl`
   of one layout, and of no other address: an unknown key or a URL in the key answers 404.
-  The Worker keeps each blank for a day in the Cache API, follows no redirect, and refuses
-  an answer that is not a PDF or is over 8 MB. The fill runs in the browser with pdf-lib,
-  which loads only when a person asks for a form.
+  Each layout pins the SHA-256 of the PDF that its places were measured on (`pdfSha256`).
+  The Worker answers only that file: a PDF with another hash is a new print of the office,
+  and the route answers 502 `books_paper_changed` with the code of the form (`form`) and
+  keeps nothing. The page then says that the office changed the form, and the person
+  uses **Print**. The Worker keeps each measured blank for a day in the Cache API, drops a
+  kept copy with another hash, follows no redirect, and answers 503 for an answer that is
+  not a PDF or is over 8 MB. The fill runs in the browser with pdf-lib, which loads only
+  when a person asks for a form, and reads its own output again before the download: a
+  file that does not open, or that lost a page, is an error and no download.
 - **The encryption of the blanks.** Each blank of the tax office opens with no password
   but is encrypted with AES-128 (the standard security handler of PDF). The fill adds its
   content with the key of the file, so a reader shows it, and keeps the protection of the
-  blank (`paper-pdf-crypt.ts`). The blank's flags allow print and copy; the fill does not
-  follow its flag against change, because the forms are public and the file is for print.
+  blank (`paper-pdf-crypt.ts`). The key is checked on the smallest stream that the handler
+  encrypted: not a cross-reference stream, not the metadata and not a stream with a crypt
+  filter of its own. pdf-lib reads no encrypted object stream, so the fill decrypts each
+  one in place: the plain stream keeps the bytes of the cipher text, and each offset of
+  the blank stays true. The save writes a new cross-reference table. The blank's flags
+  allow print and copy; the fill does not follow its flag against change, because the
+  forms are public and the file is for print.
 - **The layouts** are for the forms of a business year that ends from 1 April 2026 (the
-  corporate forms), the consumption tax forms of a period that ends from 1 October 2023
-  and starts before 1 October 2026 (第一表 and 第二表 of each method, 付表1-3, 2-3, 4-3 and
-  5-3), and 第6号様式 of Tokyo. A new print of the tax office needs a new layout.
-  `scripts/books-paper-preview.mjs` downloads the blanks and renders the filled forms of
-  the journey as pictures.
+  corporate forms of 「令和８年４月１日以後終了事業年度分」), the consumption tax forms of
+  a period that ends from 1 October 2023 (第一表 and 第二表 of each method for a period
+  that starts before 1 October 2026, 「令和８年９月30日以前に開始した課税期間用」; 付表1-3,
+  2-3, 4-3 and 5-3, one print for each period), and 第6号様式 of Tokyo and the
+  適用額明細書, whose pages name no period. Each layout names its periods (`forPeriods`),
+  and a return of another period gets no **Filled PDF** for that form. A new print of the
+  tax office needs a new layout. `scripts/books-paper-preview.mjs` downloads the blanks
+  and names a blank whose hash changed, checks the text of the filled forms with poppler
+  (`--read`), and renders them as pictures.
 - **Not built:** the filled PDF of 青色申告決算書 (a sole proprietor enters the values on
   the free return page of the tax office), of the consumption tax forms of a period from
   1 October 2026, and of the return of depreciable assets.
@@ -1482,8 +1504,10 @@ each return and the files.
     second post, the refusals, `stock-value.csv` and the agent's view
     (`output/plan-110/month-stock.json`).
   - `books-paper-forms.test.ts`: each form of the worked returns on its blank, with no
-    box missing, the cache of the blank route and the refused keys
-    (`output/plan-113/paper/`).
+    box missing, the forms of each tax period, a value too long for its cells and a
+    refund in a box with a printed triangle in the hand list, a changed blank refused,
+    the cache of the blank route, the refused keys, and each filled form read again with
+    its cross-reference offsets checked byte by byte (`output/plan-113/paper/`).
   - `books-sole-return.test.ts`: the blue return statements of a sole proprietor, the
     blue deduction of e-Tax and of paper, and the balance sheet that balances
     (`output/plan-113/books-sole-return.json`).

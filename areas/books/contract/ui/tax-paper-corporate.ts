@@ -8,7 +8,7 @@
 // of a rounded amount ("000" or "00") at their right end: the text of such a
 // field ends on them, in their size and pitch, so that the same digits of the
 // amount cover them. Some fields print the triangle (△) of a negative amount:
-// they take the digits of the amount with no sign.
+// they take the digits of the amount with no sign, and refuse a positive one.
 import type {
   BooksPaperField,
   BooksPaperLayout,
@@ -18,6 +18,8 @@ import type {
 const FORMS =
   "https://www.nta.go.jp/taxes/tetsuzuki/shinsei/annai/hojin/shinkoku/itiran2026/pdf";
 const READ_ON = "2026-12-14";
+/** The page of these forms: 「令和８年４月１日以後終了事業年度分」. */
+const FOR_PERIODS = { endsFrom: "2026-04-01" } as const;
 
 type Fields = Record<string, readonly BooksPaperField[]>;
 
@@ -36,8 +38,8 @@ function line(
 /**
  * Amounts in free fields. With the sign `drawn`, a negative amount gets the
  * triangle. With the sign `printed`, the field prints the triangle (△)
- * itself and takes the digits of the amount with no sign: each such box of
- * the view is zero or negative.
+ * itself: it takes the digits of a negative amount or zero, and a positive
+ * amount goes to the boxes that the person writes by hand.
  */
 function amounts(
   page: number,
@@ -51,7 +53,7 @@ function amounts(
       const field: BooksPaperField =
         sign === "drawn"
           ? { value: "amount", place }
-          : { value: "digits", run: 0, place };
+          : { value: "amount", place, negative: "printed" };
       return [box, [field]];
     }),
   );
@@ -104,7 +106,9 @@ function headYear(
 const CORPORATE_1: BooksPaperLayout = {
   code: "corporate_1",
   pdfUrl: `${FORMS}/01-01-a.pdf`,
+  pdfSha256: "f72212f6ea52b81566a81cc5af510897e38d5a45002d26ff539aaef7ad3b8b63",
   readOn: READ_ON,
+  forPeriods: FOR_PERIODS,
   boxes: {
     事業年度: [
       ...yearDigits(0, 41.4, 23, [2357, 2259], [445.5, 625.5, 789.5]),
@@ -166,7 +170,9 @@ const CORPORATE_1: BooksPaperLayout = {
 const CORPORATE_4: BooksPaperLayout = {
   code: "corporate_4",
   pdfUrl: `${FORMS}/04-k.pdf`,
+  pdfSha256: "86eaee4558de5c6c0ef06ad98e7d74ddd504ab7c4bd771c1a0c5dcb1c94fb9aa",
   readOn: READ_ON,
+  forPeriods: FOR_PERIODS,
   boxes: {
     事業年度: headYear(0, [3401, 3367], [1495, 1587.5, 1680]),
     ...amounts(0, 36, [
@@ -198,7 +204,9 @@ const CORPORATE_4: BooksPaperLayout = {
 const CORPORATE_5_1: BooksPaperLayout = {
   code: "corporate_5_1",
   pdfUrl: `${FORMS}/05(01).pdf`,
+  pdfSha256: "7f96a954dafbf1b2a372fded679dde7247ce05f2856ac35e1177ef14f9d3620b",
   readOn: READ_ON,
+  forPeriods: FOR_PERIODS,
   boxes: {
     事業年度: headYear(0, [3299, 3265], [1449.5, 1532.5, 1616]),
     ...amounts(0, 36, [
@@ -241,7 +249,9 @@ const CORPORATE_5_1: BooksPaperLayout = {
 const CORPORATE_5_2: BooksPaperLayout = {
   code: "corporate_5_2",
   pdfUrl: `${FORMS}/05(02).pdf`,
+  pdfSha256: "f4d58b753fd91d945b82bcf6fa5bf7798ffc1bceccf099cdc07c6a2992552f60",
   readOn: READ_ON,
+  forPeriods: FOR_PERIODS,
   boxes: {
     事業年度: headYear(0, [3385, 3351], [1388, 1476.5, 1565]),
     ...amounts(0, 36, [
@@ -314,7 +324,9 @@ function lossRows(): Fields {
 const CORPORATE_7_1: BooksPaperLayout = {
   code: "corporate_7_1",
   pdfUrl: `${FORMS}/07(01).pdf`,
+  pdfSha256: "350a72884421d284e2e4134b033fe6c3a295f968a0d1d4bba6d84d90a7901679",
   readOn: READ_ON,
+  forPeriods: FOR_PERIODS,
   boxes: {
     事業年度: headYear(0, [3298, 3247], [1552.5, 1623.5, 1695]),
     ...lossRows(),
