@@ -1,11 +1,14 @@
 import {
   parseKitchenScenarioListResponse,
+  parseMarketIndicatorCatalogResponse,
   type CostUnit,
   type CostsSheetSaved,
   type KitchenScenarioListResponse,
+  type MarketIndicatorCatalogResponse,
   type SimulationCostProjection,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
+  controlMutation,
   controlRead,
   type ControlMutationIntent,
 } from "@kiji-kinetics/control/portal/control-client";
@@ -195,4 +198,47 @@ export async function readScenarioCostsProjection(
     return raw.projection as SimulationCostProjection;
   }
   return null;
+}
+
+/** Plan 140: read compatible Japan market indicator entries for an item unit. */
+export async function readJapanMarketIndicatorsCatalog(
+  organisationId: string,
+  unit: CostUnit,
+  signal?: AbortSignal,
+): Promise<MarketIndicatorCatalogResponse | null> {
+  const path = `${costsPath(organisationId)}/market-indicators?unit=${encodeURIComponent(unit)}`;
+  const raw = await controlRead(path, signal);
+  if (!isRecord(raw) || raw.ok !== true) return null;
+  return parseMarketIndicatorCatalogResponse({
+    market: raw.market,
+    currency: raw.currency,
+    items: raw.items,
+  });
+}
+
+/** Plan 140: link a stock item to a curated Japan market indicator. */
+export async function linkSupplyMarketIndicator(
+  organisationId: string,
+  inventoryItemId: string,
+  indicatorId: string,
+  idempotencyKey: string,
+): Promise<void> {
+  const path = `${costsPath(organisationId)}/market-indicators/links/${encodeURIComponent(inventoryItemId)}`;
+  await controlMutation(path, "PUT", { indicatorId }, undefined, {
+    kind: "prepared",
+    idempotencyKey,
+  });
+}
+
+/** Plan 140: remove a stock item's Japan market indicator link. */
+export async function unlinkSupplyMarketIndicator(
+  organisationId: string,
+  inventoryItemId: string,
+  idempotencyKey: string,
+): Promise<void> {
+  const path = `${costsPath(organisationId)}/market-indicators/links/${encodeURIComponent(inventoryItemId)}`;
+  await controlMutation(path, "DELETE", undefined, undefined, {
+    kind: "prepared",
+    idempotencyKey,
+  });
 }

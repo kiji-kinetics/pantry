@@ -102,6 +102,7 @@ sequence. Their existence creates no implementation requirement.
 | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
 | [Plan 29G: Outlook](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-29G-outlook-mail-integration.md)                | The typed Gmail facet exists. Outlook adapter and acceptance remain deferred; resume for a selected customer or supplier workflow. |
 | [Plan 29H: Apple Mail](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-29H-apple-mail-integration.md)               | Retain as a proposed provider extension. Resume only with an accepted operational need and verified provider boundary.             |
+| [Plan 130: Review and reputation signals](plan-130-review-and-reputation-signals.md) | Deferred on 2026-12-14. Not needed immediately; resume only after completing a prompt-injection threat model for public Google Maps / Tabelog review ingestion (classifier isolation, reply-draft checks, no raw text in Slack, Plan 89 enforcement). |
 
 [Plan 48](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-48-ecommerce-agent-semantic-verification-and-case-routing.md)
 records withdrawn features. Its scope stays closed. Any future proposal needs

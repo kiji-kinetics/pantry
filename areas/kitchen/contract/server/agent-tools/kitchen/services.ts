@@ -48,6 +48,7 @@ import type {
   CostsReadTool,
   CostsSheetEditTool,
   LotCostSaveTool,
+  MarketIndicatorsSearchTool,
   SupplyCostSaveTool,
 } from "../../costs-tools";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
@@ -512,6 +513,7 @@ export type KitchenToolServices = {
   readonly readRecipes: RecipeReadTool;
   readonly saveRecipe: RecipeSaveTool;
   readonly readCosts: CostsReadTool;
+  readonly searchMarketIndicators?: MarketIndicatorsSearchTool;
   readonly saveSupplyCost: SupplyCostSaveTool;
   readonly saveLotCost?: LotCostSaveTool;
   readonly saveCostsPlan: CostsPlanSaveTool;

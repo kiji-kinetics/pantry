@@ -14,7 +14,13 @@ import {
   isValidCostFormulaString,
 } from "./costs-formulas.ts";
 import { costForecastPlanSchema } from "./costs-forecast.ts";
+import {
+  indicatorRatePerBaseUnitMinor,
+  marketIndicatorQuoteSchema,
+  type MarketIndicatorQuote,
+} from "./costs-market-indicators.ts";
 import { costProductOptionsSchema } from "./costs-options.ts";
+import { resolveSupplyActivePack } from "./costs-pack.ts";
 import {
   channelFeeOfGrossMinor,
   currencyMinorDigits,
@@ -350,6 +356,10 @@ const costsOverviewSchema = Type.Object({
   googleSheet: Type.Optional(costsGoogleSheetStatusSchema),
   /** Plan 108 phase 3: the options of each product that a café menu sells. */
   options: Type.Optional(Type.Array(costProductOptionsSchema)),
+  /** Plan 140: linked Japan market indicator quotes by inventoryItemId. */
+  marketIndicators: Type.Optional(
+    Type.Record(text, marketIndicatorQuoteSchema),
+  ),
 });
 
 export type CostsOverview = Static<typeof costsOverviewSchema>;
@@ -890,6 +900,8 @@ export type CostScenarioAssumptions = Readonly<{
   applyBulkTiers: boolean;
   lotCostBasis: CostValuationBasis;
   operatingDaysPerMonth: number;
+  /** Plan 140: use linked Japan market indicators for unpriced items (default true for JPY). */
+  useMarketIndicators?: boolean;
 }>;
 
 type SupplyCostSourceKind =
@@ -899,6 +911,8 @@ type SupplyCostSourceKind =
   | "weighted_lot"
   /** A part: the cost comes from the recipe that makes the item. */
   | "recipe"
+  /** Plan 140: fallback estimate from the shared Japan indicator catalogue. */
+  | "market_indicator"
   | "unpriced";
 
 type CalculatedSupplySkuImpact = Readonly<{
@@ -974,6 +988,8 @@ export type CalculatedSupplyUsage = Readonly<{
   weightedEquivalentPackPriceMinor: number | null;
   lotCostVariancePct: number | null;
   costSource: SupplyCostSourceKind;
+  /** Plan 140: linked Japan market indicator (used as fallback or benchmark). */
+  marketIndicator?: MarketIndicatorQuote | null;
   dailySpendMinor: number;
   dailyTierSavingsMinor: number;
   usedInProductCount: number;
@@ -1075,6 +1091,8 @@ type BakeryCostSummary = Readonly<{
   dailyTierSavingsMinor: number;
   unlockedBulkTierCount: number;
   missingSupplyCostCount: number;
+  /** Plan 140: active supplies currently priced by a Japan market indicator. */
+  indicatorSupplyCostCount: number;
   dailyNetContributionMinor: number;
   netMarginPct: number;
   netMarginExTaxPct: number;
@@ -1108,7 +1126,8 @@ export type BakeryCostCalculation = Readonly<{
 }>;
 
 export function defaultCostAssumptions(
-  overview: Pick<CostsOverview, "defaultIncludedTaxBps" | "measuredWaste">,
+  overview: Pick<CostsOverview, "defaultIncludedTaxBps" | "measuredWaste"> &
+    Readonly<{ currency?: string }>,
 ): CostScenarioAssumptions {
   const shelfWaste =
     overview.measuredWaste.measuredShelfWastePct !== null
@@ -1134,6 +1153,10 @@ export function defaultCostAssumptions(
     applyBulkTiers: true,
     lotCostBasis: "standing",
     operatingDaysPerMonth: 26,
+    useMarketIndicators:
+      overview.currency === undefined
+        ? true
+        : overview.currency.toUpperCase() === "JPY",
   };
 }
 
@@ -1150,6 +1173,7 @@ export function calculateBakeryCostsAndMargins(
     > & {
       readonly costPlan?: OrganisationCostPlan;
       readonly lots?: readonly SupplyLotCost[];
+      readonly marketIndicators?: Readonly<Record<string, MarketIndicatorQuote>>;
     };
     dailyTargets?: Readonly<Record<string, number>>;
     weeklyTargets?: Readonly<Record<string, readonly number[]>>;
@@ -1204,6 +1228,8 @@ export function calculateBakeryCostsAndMargins(
       1,
       31,
     ),
+    useMarketIndicators:
+      input.assumptions?.useMarketIndicators ?? defaults.useMarketIndicators,
   };
 
   const demandMode = input.demandMode ?? "daily";
@@ -1654,6 +1680,8 @@ export function calculateBakeryCostsAndMargins(
   let dailyTierSavingsMinor = 0;
   let unlockedBulkTierCount = 0;
   let missingSupplyCostCount = 0;
+  let indicatorSupplyCostCount = 0;
+  const marketIndicators = input.overview.marketIndicators ?? {};
 
   for (const item of input.overview.items) {
     if (item.category === "finished_good") {
@@ -1816,6 +1844,14 @@ export function calculateBakeryCostsAndMargins(
           100
         : null;
 
+    const linkedIndicator = marketIndicators[item.id] ?? null;
+    const indicatorRateMinor =
+      assumptions.useMarketIndicators !== false &&
+      linkedIndicator !== null &&
+      !made.has(item.id)
+        ? indicatorRatePerBaseUnitMinor(linkedIndicator, item.baseUnit)
+        : null;
+
     let effectiveCostPerBaseUnitMinor: number | null = null;
     let costSource: SupplyCostSourceKind = "unpriced";
 
@@ -1834,6 +1870,12 @@ export function calculateBakeryCostsAndMargins(
     } else if (standingOrBulkRateMinor !== null) {
       effectiveCostPerBaseUnitMinor = standingOrBulkRateMinor;
       costSource = bulkUnlocked ? "bulk_tier" : "standing_pack";
+    } else if (indicatorRateMinor !== null) {
+      effectiveCostPerBaseUnitMinor = indicatorRateMinor;
+      costSource = "market_indicator";
+      if (item.lifecycle === "active") {
+        indicatorSupplyCostCount += 1;
+      }
     }
 
     const dailySpendMinor =
@@ -1892,6 +1934,7 @@ export function calculateBakeryCostsAndMargins(
       weightedEquivalentPackPriceMinor,
       lotCostVariancePct,
       costSource,
+      marketIndicator: linkedIndicator,
       dailySpendMinor,
       dailyTierSavingsMinor: itemSavingsMinor,
       usedInProductCount: 0,
@@ -2868,6 +2911,7 @@ export function calculateBakeryCostsAndMargins(
       dailyTierSavingsMinor,
       unlockedBulkTierCount,
       missingSupplyCostCount,
+      indicatorSupplyCostCount,
       dailyNetContributionMinor,
       netMarginPct,
       netMarginExTaxPct,
@@ -2891,82 +2935,6 @@ export function calculateBakeryCostsAndMargins(
 
 /** The depth of parts in parts that the usage follows: a guard for a cycle. */
 const PART_DEPTH_LIMIT = 8;
-
-function resolveSupplyActivePack(
-  item: SupplyCostItem | undefined,
-  supplyRate: CalculatedSupplyUsage | undefined,
-): Readonly<{
-  activePackQuantity: number | null;
-  activePackUnit: CostUnit | null;
-  activePackPriceMinor: number | null;
-}> {
-  if (
-    supplyRate === undefined ||
-    supplyRate.effectiveCostPerBaseUnitMinor === null
-  ) {
-    return {
-      activePackQuantity: null,
-      activePackUnit: null,
-      activePackPriceMinor: null,
-    };
-  }
-  const terms = item?.costTerms ?? null;
-  if (
-    supplyRate.costSource === "fifo_lot" &&
-    supplyRate.fifoEquivalentPackPriceMinor !== null
-  ) {
-    return terms !== null
-      ? {
-          activePackQuantity: terms.packQuantity,
-          activePackUnit: terms.packUnit,
-          activePackPriceMinor: supplyRate.fifoEquivalentPackPriceMinor,
-        }
-      : {
-          activePackQuantity: 1,
-          activePackUnit: supplyRate.baseUnit,
-          activePackPriceMinor: Math.round(
-            supplyRate.effectiveCostPerBaseUnitMinor,
-          ),
-        };
-  }
-  if (
-    supplyRate.costSource === "weighted_lot" &&
-    supplyRate.weightedEquivalentPackPriceMinor !== null
-  ) {
-    return terms !== null
-      ? {
-          activePackQuantity: terms.packQuantity,
-          activePackUnit: terms.packUnit,
-          activePackPriceMinor: supplyRate.weightedEquivalentPackPriceMinor,
-        }
-      : {
-          activePackQuantity: 1,
-          activePackUnit: supplyRate.baseUnit,
-          activePackPriceMinor: Math.round(
-            supplyRate.effectiveCostPerBaseUnitMinor,
-          ),
-        };
-  }
-  if (supplyRate.costSource === "bulk_tier" && terms?.bulkTier != null) {
-    return {
-      activePackQuantity: terms.bulkTier.packQuantity,
-      activePackUnit: terms.packUnit,
-      activePackPriceMinor: terms.bulkTier.packPriceMinor,
-    };
-  }
-  if (terms !== null) {
-    return {
-      activePackQuantity: terms.packQuantity,
-      activePackUnit: terms.packUnit,
-      activePackPriceMinor: terms.packPriceMinor,
-    };
-  }
-  return {
-    activePackQuantity: null,
-    activePackUnit: null,
-    activePackPriceMinor: null,
-  };
-}
 
 function clampNumber(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) {

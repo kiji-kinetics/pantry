@@ -2010,3 +2010,41 @@ button:where(.pantry-select-trigger).costs-forecast-select {
     flex-wrap: wrap;
   }
 }
+
+.costs-market-indicator-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.costs-market-indicator-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--costs-surface-soft, var(--surface-subtle));
+  font-size: 12px;
+}
+
+.costs-market-indicator-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.costs-market-indicator-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.costs-market-indicator-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}

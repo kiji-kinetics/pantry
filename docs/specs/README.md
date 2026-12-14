@@ -205,6 +205,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 111    | A plan      | [plan-111-sheet-multiplayer.md](../plan-111-sheet-multiplayer.md)                                                         |        0 |
 | Plan 112    | A plan      | [plan-112-chat-expiry-and-history-plans.md](../plan-112-chat-expiry-and-history-plans.md)                                 |       49 |
 | Plan 113    | A plan      | [plan-113-year-end-and-self-filing.md](../plan-113-year-end-and-self-filing.md)                                           |        0 |
+| Plan 140    | KIT-04      | [plan-140-japan-indicator-ingredient-catalogue.md](../plan-140-japan-indicator-ingredient-catalogue.md)                   |        0 |
 | Refactor 1  | The archive | —                                                                                                                         |        6 |
 | Refactor 2  | The archive | —                                                                                                                         |        5 |
 | Refactor 3  | The archive | —                                                                                                                         |       11 |

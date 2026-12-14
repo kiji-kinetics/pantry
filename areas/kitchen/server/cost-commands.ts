@@ -39,6 +39,10 @@ import {
   readOrganisationLotInvoiceCosts,
 } from "./cost-plan-store";
 import {
+  resolveOrganisationMarketIndicatorQuotes,
+  type MarketIndicatorStoreEnv,
+} from "./market-indicators/store";
+import {
   readReplenishmentSupplierPayables,
   type ReplenishmentPayableSummary,
 } from "@kiji-kinetics/area-commerce-contract/server/supplier-payables";
@@ -85,6 +89,7 @@ type CostsOverviewInput = Readonly<{
   merchantId: string;
   nowMs: number;
   db?: OrganisationDatabase;
+  marketIndicatorEnv?: MarketIndicatorStoreEnv;
   canEditPrices?: boolean;
   commerceBaseUrl?: string | undefined;
 }>;
@@ -125,6 +130,7 @@ export async function readCostsOverviewAndSnapshot(
     replenishmentPayables,
     photos,
     handBakes,
+    marketIndicators,
   ] = await Promise.all([
     input.adminClient.readStockSnapshot(input.merchantId),
     input.entityPlaneClient.publishedResourceMetadata({
@@ -160,6 +166,14 @@ export async function readCostsOverviewAndSnapshot(
           input.nowMs,
         )
       : Promise.resolve([]),
+    input.db !== undefined && input.marketIndicatorEnv !== undefined
+      ? resolveOrganisationMarketIndicatorQuotes(
+          input.marketIndicatorEnv,
+          input.db,
+          input.organisationId,
+          input.nowMs,
+        )
+      : Promise.resolve({}),
   ]);
 
   if (!snapshotResult.ok)
@@ -251,6 +265,7 @@ export async function readCostsOverviewAndSnapshot(
     lots,
     actuals,
     ...(options.length > 0 ? { options } : {}),
+    ...(Object.keys(marketIndicators).length > 0 ? { marketIndicators } : {}),
   };
   return { ok: true, value: { overview, snapshot } };
 }

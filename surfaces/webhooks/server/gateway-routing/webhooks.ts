@@ -8,6 +8,9 @@ export function matchWebhookRoute(
   if (pathname === "/webhooks/stripe-billing") {
     return { kind: "stripeBillingWebhook" };
   }
+  if (pathname === "/v1/internal/market-indicators/observations") {
+    return { kind: "marketIndicatorObservations" };
+  }
 
   const segments = pathname.split("/");
   if (segments[0] !== "" || segments[1] !== "hook") {

@@ -3,6 +3,10 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { assertNever } from "@kiji-kinetics/std";
 import { handleBakeryControl, type BakeryAction } from "./bakery";
 import { handleCosts } from "./costs";
+import {
+  handleMarketIndicatorLink,
+  handleMarketIndicatorsList,
+} from "./market-indicators";
 import { handleInventoryProduction } from "./inventory-production";
 import {
   handleInventoryDeliveries,
@@ -32,6 +36,12 @@ export type KitchenCommerceRoute =
   | Readonly<{ kind: "recipes"; organisationIdRaw: string }>
   | Readonly<{ kind: "recipeSheetSocket"; organisationIdRaw: string }>
   | Readonly<{ kind: "costs"; organisationIdRaw: string }>
+  | Readonly<{ kind: "costsMarketIndicators"; organisationIdRaw: string }>
+  | Readonly<{
+      kind: "costsMarketIndicatorLink";
+      organisationIdRaw: string;
+      inventoryItemIdRaw: string;
+    }>
   | Readonly<{ kind: "inventoryProduction"; organisationIdRaw: string }>
   | Readonly<{
       kind: "inventoryReceipt";
@@ -111,6 +121,27 @@ export function matchKitchenCommerceRoute(
   if (recipes !== null) return { kind: "recipes", organisationIdRaw: recipes };
   const costs = organisationPath(pathname, "commerce/costs");
   if (costs !== null) return { kind: "costs", organisationIdRaw: costs };
+  const costsIndicators = organisationPath(
+    pathname,
+    "commerce/costs/market-indicators",
+  );
+  if (costsIndicators !== null) {
+    return {
+      kind: "costsMarketIndicators",
+      organisationIdRaw: costsIndicators,
+    };
+  }
+  const costsIndicatorLink =
+    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/costs\/market-indicators\/links\/([^/]+)$/u.exec(
+      pathname,
+    );
+  if (costsIndicatorLink !== null) {
+    return {
+      kind: "costsMarketIndicatorLink",
+      organisationIdRaw: costsIndicatorLink[1]!,
+      inventoryItemIdRaw: costsIndicatorLink[2]!,
+    };
+  }
   const production = organisationPath(
     pathname,
     "commerce/inventory/production-requests",
@@ -172,6 +203,15 @@ export function handleKitchenCommerceRoute(
       return openRecipeSheetSocket(request, env, route.organisationIdRaw);
     case "costs":
       return handleCosts(request, env, route.organisationIdRaw);
+    case "costsMarketIndicators":
+      return handleMarketIndicatorsList(request, env, route.organisationIdRaw);
+    case "costsMarketIndicatorLink":
+      return handleMarketIndicatorLink(
+        request,
+        env,
+        route.organisationIdRaw,
+        route.inventoryItemIdRaw,
+      );
     case "inventoryDeliveries":
       return handleInventoryDeliveries(request, env, route.organisationIdRaw);
     case "inventoryProduction":

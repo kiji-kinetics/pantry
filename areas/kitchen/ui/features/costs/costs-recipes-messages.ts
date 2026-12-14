@@ -54,6 +54,7 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
       fifo_lot: "Lot price, FIFO",
       weighted_lot: "Lot price, average",
       recipe: "Cost from its recipe",
+      market_indicator: "Japan market estimate",
       unpriced: "No price yet",
     },
     /** The source in one word, before the price in its cell. */
@@ -63,6 +64,7 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
       fifo_lot: "lot",
       weighted_lot: "lot avg",
       recipe: "recipe",
+      market_indicator: "est.",
       unpriced: "",
       packaging: "packaging",
     },
@@ -156,6 +158,7 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
       fifo_lot: "ロット価格、先入れ先出し",
       weighted_lot: "ロット価格、平均",
       recipe: "レシピからの原価",
+      market_indicator: "日本の市場目安",
       unpriced: "価格がまだありません",
     },
     sourceShort: {
@@ -164,6 +167,7 @@ export const COSTS_RECIPES_MESSAGES = defineMessages({
       fifo_lot: "ロット",
       weighted_lot: "ロット平均",
       recipe: "レシピ",
+      market_indicator: "目安",
       unpriced: "",
       packaging: "包装",
     },

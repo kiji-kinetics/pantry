@@ -9,6 +9,7 @@ import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import {
   COST_SCENARIO_LIMITS,
+  MARKET_INDICATOR_CATEGORIES,
   isPriceSensitivity,
   LOT_INVOICE_LIMITS,
   lotCostLineProblem,
@@ -18,6 +19,7 @@ import {
   type CostValuationBasis,
   type ForecastDemandCurve,
   type ForecastSupplierTerms,
+  type MarketIndicatorCategory,
   type ProductCostPlanEntry,
   type SupplyCostBulkTier,
   type WeekUnits,
@@ -32,6 +34,7 @@ import type {
   CostsReadRequest,
   CostsSheetEditRequest,
   LotCostSaveRequest,
+  MarketIndicatorsSearchRequest,
   SupplyCostSaveRequest,
 } from "@kiji-kinetics/area-kitchen-contract/server/costs-tools";
 
@@ -113,6 +116,9 @@ export const costsRead = defineKitchenTool({
       priceTest: {
         type: ["boolean", "null"],
       },
+      useMarketIndicators: {
+        type: ["boolean", "null"],
+      },
       forecast: {
         type: ["object", "null"],
         properties: {
@@ -176,6 +182,96 @@ export const costsRead = defineKitchenTool({
   unavailable: "costs read is unavailable",
   handler: ({ readCosts }) =>
     readCosts === undefined ? undefined : (request) => readCosts(request),
+});
+
+const MARKET_INDICATOR_CATEGORY_SET: ReadonlySet<string> = new Set(
+  MARKET_INDICATOR_CATEGORIES,
+);
+
+function parseMarketIndicatorsSearchArgs(
+  input: unknown,
+): MarketIndicatorsSearchRequest {
+  if (!isRecord(input)) {
+    throw new TypeError("market_indicators_search arguments are invalid");
+  }
+  const allowed = new Set(["query", "category", "unit"]);
+  if (!Object.keys(input).every((key) => allowed.has(key))) {
+    throw new TypeError("market_indicators_search arguments are invalid");
+  }
+  const rawQuery = input.query;
+  if (
+    rawQuery !== undefined &&
+    rawQuery !== null &&
+    (typeof rawQuery !== "string" || rawQuery.length > 120)
+  ) {
+    throw new TypeError("market_indicators_search query is invalid");
+  }
+  const rawCategory = input.category;
+  if (
+    rawCategory !== undefined &&
+    rawCategory !== null &&
+    (typeof rawCategory !== "string" ||
+      !MARKET_INDICATOR_CATEGORY_SET.has(rawCategory))
+  ) {
+    throw new TypeError("market_indicators_search category is invalid");
+  }
+  const rawUnit = input.unit;
+  if (
+    rawUnit !== undefined &&
+    rawUnit !== null &&
+    (typeof rawUnit !== "string" || !COST_UNITS.has(rawUnit))
+  ) {
+    throw new TypeError("market_indicators_search unit is invalid");
+  }
+  return {
+    query:
+      typeof rawQuery === "string" && rawQuery.trim().length > 0
+        ? rawQuery.trim()
+        : null,
+    category:
+      typeof rawCategory === "string"
+        ? (rawCategory as MarketIndicatorCategory)
+        : null,
+    unit: typeof rawUnit === "string" ? (rawUnit as CostUnit) : null,
+  };
+}
+
+export const marketIndicatorsSearch = defineKitchenTool({
+  name: "market_indicators_search",
+  description:
+    "Search Kiji Pantry's curated Japan indicator ingredient price catalogue (tax-excluded JPY median and P25-P75 band per kg, L, or each) for ballpark recipe costing and market benchmarks. " +
+    "Always state clearly when a recipe or supply cost relies on a market indicator estimate rather than an invoiced lot or saved supplier pack price.",
+  input: jsonSchema({
+    type: "object",
+    properties: {
+      query: textLimit({
+        type: ["string", "null"],
+        maxLength: 120,
+      }),
+      category: {
+        type: ["string", "null"],
+        enum: [...MARKET_INDICATOR_CATEGORIES, null],
+      },
+      unit: {
+        type: ["string", "null"],
+        enum: ["each", "gram", "kilogram", "milliliter", "liter", null],
+      },
+    },
+    additionalProperties: false,
+  }),
+  decodeOnly: true,
+  decode: parseMarketIndicatorsSearchArgs,
+  effect: "read",
+  rerun: { kind: "any_caller", reason: "A read changes nothing." },
+  selection: {
+    kind: "capability",
+    capability: CAPABILITY_KEYS.commerceEntityPlaneContext,
+  },
+  unavailable: "market indicators search is unavailable",
+  handler: ({ searchMarketIndicators }) =>
+    searchMarketIndicators === undefined
+      ? undefined
+      : (request) => searchMarketIndicators(request),
 });
 
 export const supplyCostSave = defineKitchenTool({
@@ -631,6 +727,7 @@ const ALLOWED_COSTS_READ_KEYS: ReadonlySet<string> = new Set([
   "actualsWindowDays",
   "forecast",
   "priceTest",
+  "useMarketIndicators",
 ]);
 
 const FORECAST_DEMAND_CURVES: ReadonlySet<string> = new Set([
@@ -754,6 +851,13 @@ function parseCostsReadArgs(input: unknown): CostsReadRequest {
   ) {
     throw new TypeError("costs_read priceTest is invalid");
   }
+  if (
+    input.useMarketIndicators !== undefined &&
+    input.useMarketIndicators !== null &&
+    typeof input.useMarketIndicators !== "boolean"
+  ) {
+    throw new TypeError("costs_read useMarketIndicators is invalid");
+  }
   let forecast: CostsReadForecastScenario | null = null;
   if (input.forecast !== undefined && input.forecast !== null) {
     if (
@@ -850,6 +954,9 @@ function parseCostsReadArgs(input: unknown): CostsReadRequest {
     ...(actualsWindowDays !== null ? { actualsWindowDays } : {}),
     ...(forecast !== null ? { forecast } : {}),
     ...(input.priceTest === true ? { priceTest: true } : {}),
+    ...(typeof input.useMarketIndicators === "boolean"
+      ? { useMarketIndicators: input.useMarketIndicators }
+      : {}),
   };
 }
 

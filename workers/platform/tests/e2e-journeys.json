@@ -160,6 +160,7 @@
         "hand-bake",
         "cobot-gateway",
         "costs-and-margins",
+        "market-indicator-costs",
         "chat-costs-commands",
         "costs-google-sheets-sync",
         "recipes",

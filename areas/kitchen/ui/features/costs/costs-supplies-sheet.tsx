@@ -483,6 +483,9 @@ export function CostsSuppliesSheet(
         if (usage.costSource === "fifo_lot") return words.tiers.fifo;
         if (usage.costSource === "weighted_lot") return words.tiers.weighted;
         if (usage.costSource === "recipe") return words.tiers.recipe;
+        if (usage.costSource === "market_indicator") {
+          return words.tiers.marketIndicator;
+        }
         return usage.bulkUnlocked ? words.tiers.bulk : words.tiers.standard;
       },
       render: (item, rowIndex) => {
@@ -496,6 +499,8 @@ export function CostsSuppliesSheet(
             <CrmTag tone="positive">{words.tiers.weighted}</CrmTag>
           ) : usage.costSource === "recipe" ? (
             <CrmTag>{words.tiers.recipe}</CrmTag>
+          ) : usage.costSource === "market_indicator" ? (
+            <CrmTag>{words.tiers.marketIndicator}</CrmTag>
           ) : usage.bulkUnlocked ? (
             <CrmTag tone="positive">{words.tiers.bulk}</CrmTag>
           ) : (

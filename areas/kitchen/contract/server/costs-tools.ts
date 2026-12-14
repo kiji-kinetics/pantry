@@ -13,6 +13,9 @@ import type {
   ForecastDemandCurve,
   ForecastSummary,
   ForecastSupplierTerms,
+  MarketIndicatorCatalogResponse,
+  MarketIndicatorCategory,
+  MarketIndicatorQuote,
   OrganisationCostPlan,
   PlanVsActualStatusTone,
   PlanVsActualSummary,
@@ -56,6 +59,8 @@ export type CostsReadRequest = Readonly<{
   forecast?: CostsReadForecastScenario | null;
   /** Plan 109: add the price test of each product. */
   priceTest?: boolean;
+  /** Plan 140: include linked Japan market indicator fallbacks (default true for JPY). */
+  useMarketIndicators?: boolean | null;
 }>;
 
 /** The price test of one product as costs_read gives it (Plan 109). */
@@ -119,6 +124,7 @@ export type CostsToolRead = Readonly<{
     usedInProductCount?: number;
     bulkUnlocked?: true;
     costSource?: CalculatedSupplyUsage["costSource"];
+    marketIndicator?: MarketIndicatorQuote | null;
     activeLotCount?: number;
     pricedLotCount?: number;
     fifoEquivalentPackPriceMinor?: number | null;
@@ -221,6 +227,16 @@ export type CostsToolRead = Readonly<{
 export type CostsReadTool = (
   request: CostsReadRequest,
 ) => Promise<CostsToolRead>;
+
+export type MarketIndicatorsSearchRequest = Readonly<{
+  query: string | null;
+  category: MarketIndicatorCategory | null;
+  unit: CostUnit | null;
+}>;
+
+export type MarketIndicatorsSearchTool = (
+  request: MarketIndicatorsSearchRequest,
+) => Promise<MarketIndicatorCatalogResponse>;
 
 export type SupplyCostSaveRequest = Readonly<{
   inventoryItemId: string;

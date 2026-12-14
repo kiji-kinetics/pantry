@@ -126,6 +126,7 @@ import {
   kitchenPhysicsVerify,
   kitchenScheduleRun,
   lotCostSave,
+  marketIndicatorsSearch,
   sellOutReportRead,
   bakePlanRead,
   PASTRY_BENCH_VIEW_TOOLS,
@@ -279,6 +280,7 @@ export const TOOLS = [
   ledgerReceiptLimitSet,
   booksMonthExport,
   ledgerOfficeRuleAdopt,
+  marketIndicatorsSearch,
   // The tools that a page command selects (Plan 87): the Kitchen workspace,
   // Costs & margins, the Pastry Bench, Café › Register and the navigation of
   // the Portal frame.

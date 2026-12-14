@@ -1044,8 +1044,18 @@ export function buildCostsGoogleSheetWorkbook(
         ? `=SUMIFS(BOM!$L$${bStart}:$L$${bEnd},BOM!$C$${bStart}:$C$${bEnd},A${r})`
         : 0;
     const usagePackFormula = `=IF(I${r}>0,N${r}/I${r},0)`;
-    const bulkStatusFormula = `=IF(AND(Assumptions!$B$13=TRUE,ISNUMBER(K${r}),K${r}>0,ISNUMBER(L${r}),L${r}>0,ISNUMBER(M${r}),O${r}>=K${r}),"UNLOCKED",IF(ISNUMBER(K${r}),"LOCKED","—"))`;
-    const effRateFormula = `=IF(P${r}="UNLOCKED",M${r}/(L${r}*I${r}),J${r})`;
+    const indicatorFallbackRate =
+      sup.costSource === "market_indicator" &&
+      sup.effectiveCostPerBaseUnitMinor !== null
+        ? round4(sup.effectiveCostPerBaseUnitMinor / 10 ** digits)
+        : 0;
+    const bulkFallbackLabel =
+      sup.costSource === "market_indicator" ? "Market est." : "—";
+    const bulkStatusFormula = `=IF(AND(Assumptions!$B$13=TRUE,ISNUMBER(K${r}),K${r}>0,ISNUMBER(L${r}),L${r}>0,ISNUMBER(M${r}),O${r}>=K${r}),"UNLOCKED",IF(ISNUMBER(K${r}),"LOCKED","${bulkFallbackLabel}"))`;
+    const effRateFormula =
+      indicatorFallbackRate > 0
+        ? `=IF(P${r}="UNLOCKED",M${r}/(L${r}*I${r}),IF(J${r}>0,J${r},${indicatorFallbackRate}))`
+        : `=IF(P${r}="UNLOCKED",M${r}/(L${r}*I${r}),J${r})`;
     const spendFormula = `=N${r}*Q${r}`;
     const savingsFormula = `=IF(P${r}="UNLOCKED",MAX(0,N${r}*(J${r}-Q${r})),0)`;
 

@@ -36,6 +36,7 @@ import type {
   CostsToolRead,
   LotCostSaveRequest,
   LotCostSaveTool,
+  MarketIndicatorsSearchTool,
   SupplyCostSaveRequest,
   SupplyCostSaveTool,
 } from "@kiji-kinetics/area-kitchen-contract/server/costs-tools";
@@ -54,6 +55,8 @@ import {
   saveSupplyCostTerms,
   type SupplyCostSaveResult,
 } from "../../cost-commands";
+import { queryJapanMarketIndicators } from "../../market-indicators/domain";
+import type { MarketIndicatorStoreEnv } from "../../market-indicators/store";
 import {
   knownLotsOfSnapshot,
   saveOrganisationCostPlan,
@@ -127,6 +130,7 @@ export type CostsCommerce = CommerceToolReads &
 
 type SessionCostsHost = Readonly<{
   database: OrganisationDatabase;
+  marketIndicatorEnv: MarketIndicatorStoreEnv;
   organisationId: string;
   commerce: CostsCommerce;
   requireExecution: () => Promise<void>;
@@ -198,6 +202,7 @@ export function embeddedHarnessCostsTools(
   commerce: CostsCommerce,
 ): Readonly<{
   readCosts: CostsReadTool;
+  searchMarketIndicators: MarketIndicatorsSearchTool;
   saveSupplyCost: SupplyCostSaveTool;
   saveLotCost: LotCostSaveTool;
   saveCostsPlan: CostsPlanSaveTool;
@@ -219,6 +224,7 @@ export function embeddedHarnessCostsTools(
   });
   return createEmbeddedHarnessCostsTools({
     database: execution.scope.database,
+    marketIndicatorEnv: env,
     organisationId: String(organisationId),
     commerce,
     requireExecution: requireSessionExecution.bind(null, execution, lease),
@@ -493,6 +499,7 @@ function createEmbeddedHarnessCostsTools(
   host: SessionCostsHost,
 ): Readonly<{
   readCosts: CostsReadTool;
+  searchMarketIndicators: MarketIndicatorsSearchTool;
   saveSupplyCost: SupplyCostSaveTool;
   saveLotCost: LotCostSaveTool;
   saveCostsPlan: CostsPlanSaveTool;
@@ -502,6 +509,13 @@ function createEmbeddedHarnessCostsTools(
 }> {
   return {
     readCosts: (request) => readCostsForSession(host, request),
+    searchMarketIndicators: (request) =>
+      queryJapanMarketIndicators(host.marketIndicatorEnv, {
+        query: request.query,
+        category: request.category,
+        compatibleBaseUnit: request.unit,
+        nowMs: Date.now(),
+      }),
     saveSupplyCost: (request, operationId) =>
       saveSupplyCostForSession(host, request, operationId),
     saveLotCost: (request, operationId) =>
@@ -544,6 +558,7 @@ async function readCostsForSession(
       merchantId: prepared.merchantId,
       nowMs: Date.now(),
       db: host.database,
+      marketIndicatorEnv: host.marketIndicatorEnv,
     }),
     host.readSheetDraftCells(),
   ]);
@@ -571,6 +586,8 @@ async function readCostsForSession(
       includedTaxBps: request.includedTaxBps ?? defaults.includedTaxBps,
       applyBulkTiers: request.applyBulkTiers ?? defaults.applyBulkTiers,
       lotCostBasis: request.lotCostBasis ?? defaults.lotCostBasis,
+      useMarketIndicators:
+        request.useMarketIndicators ?? defaults.useMarketIndicators,
     },
   };
   const calculation = calculateBakeryCostsAndMargins(engineInput);
@@ -821,6 +838,14 @@ async function readCostsForSession(
             ? { usedInProductCount: usage.usedInProductCount }
             : {}),
           ...(usage?.bulkUnlocked === true ? { bulkUnlocked: true as const } : {}),
+          ...(usage !== undefined &&
+          (usage.costSource === "market_indicator" ||
+            usage.marketIndicator != null)
+            ? {
+                costSource: usage.costSource,
+                marketIndicator: usage.marketIndicator ?? null,
+              }
+            : {}),
           ...(usage !== undefined && usage.pricedLotCount > 0
             ? {
                 costSource: usage.costSource,

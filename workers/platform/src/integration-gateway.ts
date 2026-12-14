@@ -55,6 +55,7 @@ import {
 } from "@kiji-kinetics/surface-webhooks/server/gateway/cue-delivery";
 import { handleCueStatus } from "@kiji-kinetics/surface-webhooks/server/gateway/cue-status";
 import { handleStripeBillingWebhook } from "@kiji-kinetics/area-organisation/server/gateway/stripe-billing-webhook";
+import { handleMarketIndicatorObservations } from "@kiji-kinetics/area-kitchen/server/control/routes/market-indicators";
 import { handleEventQueueMessage } from "@kiji-kinetics/surface-webhooks/server/gateway/event-queue";
 import {
   handleCompleteIdentityLink,
@@ -225,6 +226,8 @@ async function handleRequest(
         return handleCommerceWebhook(request, env, route.organisationIdRaw);
       case "stripeBillingWebhook":
         return handleStripeBillingWebhook(request, env);
+      case "marketIndicatorObservations":
+        return handleMarketIndicatorObservations(request, env);
       case "emailGoogleWebhook":
         return handleEmailGoogleWebhook(request, env);
       case "whatsappWebhook":

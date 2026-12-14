@@ -228,7 +228,33 @@ undone bake counts as nothing.
   usage. A part that no lot covers uses the standing or bulk rate. `weighted_lot`
   averages the active priced lots by remaining quantity.
 - The cost source of each item is `standing_pack`, `bulk_tier`, `fifo_lot`,
-  `weighted_lot` or `unpriced`.
+  `weighted_lot`, `recipe`, `market_indicator` or `unpriced`.
+
+### Japan indicator ingredient price catalogue (Plan 140)
+
+- Global D1 (`DB`) holds one shared Japan reference basket (`market_indicator_item`,
+  `market_indicator_observation`, `market_indicator_history`), cached in `POLICY_KV`
+  under `market-indicators:jp:v1`.
+- An external scraper pushes strictly typed numeric price observations to
+  `POST /v1/internal/market-indicators/observations` using `MARKET_SCRAPER_TOKEN`.
+  Pantry strips consumption tax when `taxIncluded` is true, normalizes to tax-excluded
+  `JPY` per display unit (`kilogram`, `liter`, `each`), quarantines single-observation
+  outliers outside `0.4×..2.0×` of the rolling 90-day median, and recomputes the
+  30-day deduplicated median and P25–P75 band.
+- Each Organisation links its stock items to compatible indicators in regional D1
+  (`bakery_item_market_indicator`) through
+  `GET /v1/control/organisations/:id/commerce/costs/market-indicators` and
+  `PUT|DELETE /v1/control/organisations/:id/commerce/costs/market-indicators/links/:inventoryItemId`
+  (operator or higher).
+- In `calculateBakeryCostsAndMargins`, real shop costs (`fifo_lot`, `weighted_lot`,
+  `bulk_tier`, `standing_pack`, `recipe`) always win. When an active item has none and
+  `useMarketIndicators` is enabled (default `true` for `JPY` shops), its linked
+  indicator fills the rate with `costSource: "market_indicator"` and increments
+  `indicatorSupplyCostCount`. Indicator estimates never write to `supply_cost_terms`,
+  lot costs or the Books ledger.
+- Sous Chef reads indicator-backed rates through `costs_read` (with optional
+  `useMarketIndicators`) and searches the curated basket through
+  `market_indicators_search`.
 
 ### Plan versus actuals
 

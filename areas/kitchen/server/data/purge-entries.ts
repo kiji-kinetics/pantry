@@ -129,6 +129,12 @@ export const KITCHEN_PURGE_ENTRIES = [
     statement: "DELETE FROM bakery_lot_invoice_cost",
   },
   {
+    order: 305,
+    table: "bakery_item_market_indicator",
+    action: "erase",
+    statement: "DELETE FROM bakery_item_market_indicator",
+  },
+  {
     order: 310,
     table: "bakery_surface_timeline_event",
     action: "erase",

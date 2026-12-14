@@ -1904,6 +1904,8 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
               "inventoryItem",
               selectedSupplyItem?.id,
             )}
+            organisationId={this.props.organisationId}
+            onMarketIndicatorChanged={() => this.load()}
             onClose={() => this.setState({ ...state, lotsOpen: false })}
             onFocusCell={(key, raw, input) => this.focusCell(key, raw, input)}
             onBlurCell={(key) => this.blurCell(key)}

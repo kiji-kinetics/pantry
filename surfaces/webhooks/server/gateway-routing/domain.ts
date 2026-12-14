@@ -24,6 +24,8 @@ export type GatewayAdminRoute =
 export type GatewayWebhookRoute =
   /** The webhook of Pantry's own Stripe account (Plan 95 step 6). */
   | Readonly<{ kind: "stripeBillingWebhook" }>
+  /** External industrial scraper push for Japan indicator prices (Plan 140). */
+  | Readonly<{ kind: "marketIndicatorObservations" }>
   | Readonly<{ kind: "emailGoogleWebhook" }>
   | Readonly<{ kind: "whatsappWebhook" }>
   | Readonly<{ kind: "commerceWebhook"; organisationIdRaw: string }>;

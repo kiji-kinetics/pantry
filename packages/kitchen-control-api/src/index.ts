@@ -104,6 +104,22 @@ export {
   type CostProductOptions,
 } from "./costs-options.ts";
 export {
+  MARKET_INDICATOR_CATEGORIES,
+  filterMarketIndicators,
+  isMarketIndicatorUnitCompatible,
+  parseMarketIndicatorCatalogResponse,
+  parseMarketIndicatorLinkWrite,
+  parseMarketPriceBatch,
+  suggestMarketIndicatorsForItem,
+  toMarketIndicatorQuote,
+  type MarketIndicatorCatalogResponse,
+  type MarketIndicatorCategory,
+  type MarketIndicatorDisplayUnit,
+  type MarketIndicatorItem,
+  type MarketIndicatorQuote,
+  type MarketPriceBatchInput,
+} from "./costs-market-indicators.ts";
+export {
   parseInventoryDeliveries,
   parseInventoryQuantityText,
   parseInventoryReceiptContext,

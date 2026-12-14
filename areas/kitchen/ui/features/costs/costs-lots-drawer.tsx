@@ -25,6 +25,7 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { formatCostQuantity } from "./api";
 import { COSTS_MESSAGES, COST_UNIT_NAMES } from "./costs-messages";
+import { CostsMarketIndicatorPanel } from "./costs-market-indicator-panel";
 import {
   currencyDigits,
   lotDraftFromLot,
@@ -269,6 +270,8 @@ export function CostsLotsDrawer(
     currencySymbol: string;
     /** Stock levels with this ingredient open. */
     stockHref: string;
+    organisationId?: string;
+    onMarketIndicatorChanged?: () => Promise<void> | void;
     onClose: () => void;
     onFocusCell: (
       cellKey: string,
@@ -430,6 +433,18 @@ export function CostsLotsDrawer(
             </div>
           ) : null}
         </div>
+
+        {props.organisationId !== undefined ? (
+          <CostsMarketIndicatorPanel
+            organisationId={props.organisationId}
+            open={props.open}
+            item={item}
+            usage={usage}
+            canEdit={props.canEdit}
+            currency={currency}
+            onChanged={() => props.onMarketIndicatorChanged?.()}
+          />
+        ) : null}
 
         {props.onUpdateSupplyField !== undefined ? (
           <div className="costs-bom-section">

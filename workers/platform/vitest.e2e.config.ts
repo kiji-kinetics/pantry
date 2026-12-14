@@ -35,6 +35,7 @@ const TEST_SECRET_BINDINGS = {
   ORGANISATION_ADMIN_TOKEN: "organisation-admin-e2e-token-000000000000",
   COMMERCE_SERVICE_TOKEN: "commerce-e2e-token",
   LEDGER_SERVICE_TOKEN: "ledger-e2e-operator-token",
+  MARKET_SCRAPER_TOKEN: "market-scraper-e2e-token-0000000000000",
   PANTRY_FAULT_INJECTION_TOKEN: "fault-injection-e2e-token-0000000000000",
   WHATSAPP_APP_SECRET: "whatsapp-e2e-app-secret",
 } as const;

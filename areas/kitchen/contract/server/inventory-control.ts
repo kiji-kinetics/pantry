@@ -55,7 +55,7 @@ export async function resolveInventoryAccess(
     env,
     organisationIdRaw,
     role,
-    request.method === "POST",
+    request.method !== "GET" && request.method !== "HEAD",
   );
   if (!authorized.ok) return authorized;
   const merchant = await resolveMerchantControlContext(env, authorized);

@@ -226,9 +226,11 @@ export function CostsBomDrawer(
                         ? words.source.weighted
                         : line.costSource === "recipe"
                           ? words.source.recipe
-                          : line.bulkUnlocked
-                          ? words.source.bulk
-                          : words.source.standard;
+                          : line.costSource === "market_indicator"
+                            ? words.source.marketIndicator
+                            : line.bulkUnlocked
+                              ? words.source.bulk
+                              : words.source.standard;
                   const varianceText =
                     line.lotCostVariancePct !== null &&
                     Math.abs(line.lotCostVariancePct) >= 0.5

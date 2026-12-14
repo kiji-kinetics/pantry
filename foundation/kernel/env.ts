@@ -137,6 +137,8 @@ export interface Env {
   COMMERCE_SERVICE_TOKEN?: string;
   /** The operator token of the ledger engine (Plan 110). */
   LEDGER_SERVICE_TOKEN?: string;
+  /** Bearer token for the external scraper pushing Japan indicator batches (Plan 140). */
+  MARKET_SCRAPER_TOKEN?: string;
   /**
    * The origin of a shop's QR order page, with `{name}` for its shop name,
    * such as `https://{name}.menu.example.com` (Plan 40B phase 2). Without
