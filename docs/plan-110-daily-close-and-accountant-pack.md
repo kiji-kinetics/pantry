@@ -1297,9 +1297,10 @@ Each phase ships alone and is useful alone.
      through the port `booksInboxBills` (`areas/books/contract/server/inbox-bills.ts`),
      which the Worker wires. Books keeps the file as a document of the kind `bill` and
      stages one row that waits, on account with the supplier; the source of the row is
-     `inbox_bill` with the SHA-256 of the mailbox, the message and the attachment, so a
-     second delivery or turn adds no row, and the same file in another mail is the same
-     document and adds no row either. A file over 10 MB, or one that is not a PDF or an
+     `inbox_bill` with the SHA-256 of the file (the place of the file until the fix of
+     14 December 2026, when a set-aside bill came back in a new mail), so a second
+     delivery or turn and the same file in another mail add no row. The row's date is
+     Gmail's time of receipt, not the sender's `Date` header. A file over 10 MB, or one that is not a PDF or an
      image, stays out with the reason. The
      mailbox's content reaches the books only when the label of the mailbox lets the
      owner and the admins read it. A bill never posts by itself. The stage runs inside

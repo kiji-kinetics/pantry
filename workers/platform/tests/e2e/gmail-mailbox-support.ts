@@ -411,6 +411,8 @@ type FakeGmailAttachment = Readonly<{
 export type FakeGmailArrival = Readonly<{
   sender?: string;
   attachments?: readonly FakeGmailAttachment[];
+  /** The sender's Date header; Gmail's own time of receipt stays now. */
+  date?: string;
 }>;
 
 /**
@@ -490,6 +492,9 @@ export class FakeGmailMailbox {
           { name: "To", value: this.mail.address },
           { name: "Subject", value: this.mail.subject },
           { name: "Message-ID", value: `<${arrival.id}@example.test>` },
+          ...(arrival.mail.date === undefined
+            ? []
+            : [{ name: "Date", value: arrival.mail.date }]),
         ];
         const body = {
           data: encodeBase64Url(new TextEncoder().encode(this.mail.text)),

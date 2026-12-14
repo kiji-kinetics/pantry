@@ -22,13 +22,6 @@ export const BOOKS_INBOX_BILL_TYPES: readonly string[] =
 /** The largest bill that the books keep: 10 MB. */
 export const BOOKS_INBOX_BILL_BYTE_LIMIT = LEDGER_DOCUMENT_BYTE_LIMIT;
 
-/** The place of a bill: the mailbox, the message and the attachment. */
-type BooksInboxBillPlace = Readonly<{
-  integrationAccountId: string;
-  messageId: string;
-  attachmentId: string;
-}>;
-
 /**
  * The supplier of a bill: the one that the Inbox binds the sender of the
  * mail to, or, for a sender with no link, the one that the bill names (its
@@ -46,8 +39,10 @@ export type BooksInboxBillStage = Readonly<{
   db: OrganisationDatabase;
   organisationId: OrganisationId;
   supplier: BooksInboxBillSupplier;
-  place: BooksInboxBillPlace;
-  /** When the mail arrived: the date of the row, on the clock of the books. */
+  /**
+   * When Gmail received the mail, not the sender's Date header: the date of
+   * the row, on the clock of the books.
+   */
   receivedAt: number;
   /** A PDF or a photo of at most 10 MB, as the mail carries it. */
   file: Readonly<{ bytes: Uint8Array; contentType: string; fileName: string }>;
@@ -69,9 +64,9 @@ export type BooksInboxBillOutcome =
 export type BooksInboxBillsPort = Readonly<{
   /**
    * Stages one bill as a row that waits, on account with the supplier. The
-   * place of the file is the source of the row, so a second delivery or a
-   * second turn adds no row: it answers the row, or that a person already
-   * confirmed it or set it aside. The error is the code of the refusal:
+   * SHA-256 of the file is the source of the row, so a second delivery, a
+   * second turn or the same file in another mail adds no row: it answers the
+   * row, or that a person already confirmed it or set it aside. The error is the code of the refusal:
    * `books_supplier_not_found` when no one supplier of the Supplier
    * Directory has the named T-number or name.
    */

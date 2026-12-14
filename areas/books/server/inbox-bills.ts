@@ -5,11 +5,12 @@
 // person checks the supplier before the confirm). The bill becomes a row
 // that waits, on account with
 // the supplier (買掛金 of `supplier-<id>`), and its file the row's document
-// of the kind `bill`. The place of the file (the mailbox, the message and the
-// attachment) is the source of the row, so a second delivery or a second
-// turn adds no row; the same file in another mail is the same document, so
-// it adds no row either. A bill from the Inbox never posts by itself: a person
-// confirms it on the Books page. A photo gets the one-time read when the
+// of the kind `bill`. The SHA-256 of the file is the source of the row, so a
+// second delivery, a second turn and the same file in another mail add no
+// row, also after a person set the row aside; a file that an entry of
+// another source proves adds none either. The date of the row is the day
+// that Gmail received the mail. A bill from the Inbox never posts by itself:
+// a person confirms it on the Books page. A photo gets the one-time read when the
 // Inbox gives a reader; a PDF waits for a person.
 import { sha256Hex } from "@kiji-kinetics/std";
 import { ledgerLocalDate } from "@kiji-kinetics/ledger-contracts";
@@ -48,12 +49,11 @@ export async function stageInboxBill(
   const { ledger, booksId } = bound.value;
   const state = await setUpState(ledger, booksId);
   if (!state.ok) return state;
-  const { place } = input;
+  // The file, not its place: a supplier that sends the same bill again in
+  // a new mail finds the row of the first one, also one set aside.
   const source = {
     kind: INBOX_BILL_SOURCE,
-    id: await sha256Hex(
-      `${place.integrationAccountId}\u0000${place.messageId}\u0000${place.attachmentId}`,
-    ),
+    id: await sha256Hex(input.file.bytes),
   };
   const supplier = await billSupplier(
     { env: input.env, db: scope.db, organisationId: scope.organisationId },

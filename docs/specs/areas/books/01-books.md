@@ -319,12 +319,13 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   bill or invoice. The Inbox reads the file live from Gmail and gives it to Books
   through the port `booksInboxBills` of the contract (`contract/server/inbox-bills.ts`),
   which the Worker wires. Books keeps the file as a document of the kind `bill` and
-  stages one row that waits, on account with the supplier, dated on the day that the
-  mail was sent (the clock of the books). The source of the row is `inbox_bill` with
-  the SHA-256 of the mailbox, the message and the attachment, so a second delivery or
-  a second turn adds no row: the answer is that the row waits, or that the bill is in
-  the books, or that a person set it aside. The same file in another mail is the same
-  document, and it adds no row either. A file over 10 MB, or one that is not a PDF or a
+  stages one row that waits, on account with the supplier, dated on the day that Gmail
+  received the mail (`internalDate`, on the clock of the books; the sender's `Date`
+  header does not count). The source of the row is `inbox_bill` with the SHA-256 of the
+  file, so a second delivery, a second turn and the same file in another mail add no
+  row: the answer is that the row waits, or that the bill is in the books, or that a
+  person set it aside. A file that an entry of another source proves adds no row
+  either. A file over 10 MB, or one that is not a PDF or a
   JPEG, PNG or WebP image, stays out, and the agent hears why. For a sender with no
   link, the agent gives the supplier that the bill names (its T-number or its name),
   and Books finds the one supplier of the Supplier Directory with that T-number, else

@@ -108,18 +108,13 @@ export async function stageMailSupplierBill(
     return refused(`The attachment is unavailable: ${bytes.error}.`);
   if (bytes.value.length > BOOKS_INBOX_BILL_BYTE_LIMIT)
     return refused(tooLarge(attachment.filename));
-  const sent = Date.parse(input.content.headers.date ?? "");
   const staged = await booksInboxBills.use().stage({
     env: input.env,
     db,
     organisationId: organisationId.value,
     supplier: supplier.value,
-    place: {
-      integrationAccountId: integrationAccountId.value,
-      messageId: input.messageId,
-      attachmentId: input.attachmentId,
-    },
-    receivedAt: Number.isFinite(sent) ? sent : input.now,
+    // Gmail's time of receipt, not the sender's Date header.
+    receivedAt: Math.min(input.content.receivedAt ?? input.now, input.now),
     file: {
       bytes: bytes.value,
       contentType,

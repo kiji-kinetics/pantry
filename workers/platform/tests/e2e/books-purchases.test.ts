@@ -22,7 +22,9 @@
 // request names twice is paid once), and the bank line of that payment
 // matches the entry and posts nothing. A back-dated second payment of a paid
 // bill and a manual entry whose clear has no line to pair with are refused
-// and post nothing. After a run of the
+// and post nothing. A bill in a mail whose Date header says a year ago
+// waits with the day that Gmail received it; a person sets it aside, and the
+// same file in a new mail adds no row. After a run of the
 // attachment collection (FND-05) past its grace period, each bill file still
 // reads with the same SHA-256. Fake Gmail and a fake model provider only
 // answer calls.
@@ -353,6 +355,12 @@ it(
         filename: "scan-0412.jpg",
         mimeType: "image/jpeg",
         bytes: scan(7),
+      },
+      cups: {
+        attachmentId: "att_cups_pdf",
+        filename: "invoice-1301.pdf",
+        mimeType: "application/pdf",
+        bytes: pdf("Hinata Dairy invoice 1301, paper cups 2,200 yen (10%)"),
       },
       stranger: {
         attachmentId: "att_stranger_pdf",
@@ -762,6 +770,38 @@ it(
     );
     expect(await inboxRows()).toHaveLength(0);
 
+    // 10b. The dairy sends a bill for cups in a mail whose Date header says
+    //      a year ago: the row takes the day that Gmail received the mail.
+    //      A person sets it aside. The dairy sends the same file again in a
+    //      new mail: no row comes back.
+    gmail.arrive("cups_message", "cups_thread", {
+      attachments: [files.cups],
+      date: new Date(now.getTime() - 365 * 86_400_000).toUTCString(),
+    });
+    await deliver();
+    await turnsOf(connector, agent, ["cups_thread"]);
+    const cupsRows = await inboxRows();
+    expect(cupsRows).toHaveLength(1);
+    expect(cupsRows[0]).toMatchObject({ state: "waiting", bookDate: today });
+    const setAside = await books(
+      fixture,
+      owner,
+      "POST",
+      `/drafts/${cupsRows[0]!.draftId}/dismiss`,
+      { version: cupsRows[0]!.version, reason: "Not ours: the café next door" },
+      crypto.randomUUID(),
+    );
+    expect(setAside.status, JSON.stringify(setAside.body)).toBe(200);
+    gmail.arrive("cups_again", "cups_thread_again", {
+      attachments: [files.cups],
+    });
+    await deliver();
+    await turnsOf(connector, agent, ["cups_thread_again"]);
+    expect(agent.stageResults().get("att_cups_pdf")).toContain(
+      "set this bill aside",
+    );
+    expect(await inboxRows()).toHaveLength(0);
+
     // 11. The Accounts sheet reads the open bills of the dairy.
     const openBefore = await openBills(fixture);
     expect(openBefore.map(openFacts)).toEqual([
@@ -1036,6 +1076,7 @@ it(
         otherSender: staged.get("att_stranger_pdf"),
         repeatInTurn,
         afterConfirm: agent.stageResults().get("att_dairy_pdf"),
+        sameFileAfterSetAside: agent.stageResults().get("att_cups_pdf"),
         storedFiles: stored,
         attachmentReads: gmail.attachmentReads.length,
       },
