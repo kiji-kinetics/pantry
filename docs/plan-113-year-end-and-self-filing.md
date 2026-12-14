@@ -1,9 +1,9 @@
 # Plan 113 — The year end and the tax return that the shop files itself
 
 Status: in work. Proposed on 12 December 2026. Phase 1 is on `dev` (13 December 2026).
-Phases 2 to 7 and 9 and proof 8 are built on the branch `plan-113` (14 December 2026); see
-"Phases" for what each one holds and what is left. Phase 8 waits for a test request to the
-tax office, and phase 10 for decision D5. The facts
+Phases 2 to 7 and 9 are on `dev` (14 December 2026, `df470f8a9`), not released; "Proof"
+gives the state of each proof; see "Phases" for what each one holds and what is left. Phase 8 waits for a test
+request to the tax office, and phase 10 for decision D5. The facts
 of the code are from `origin/dev` `c55386fe0`. Each tax fact was read at its source on 13
 December 2026: the law at e-Gov, the National Tax Agency, e-Tax, the local tax body (eLTAX)
 and the Tokyo tax office. A fact that was not read says so.
