@@ -11,7 +11,6 @@
 // the chat agent for the shop's insurance: the card adds nothing until the
 // admin confirms it, and an operator cannot confirm it. The engine journey
 // proves the end, the closed month and the export (ledger-engine.test.ts).
-import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
   ledgerLocalDate,
@@ -23,10 +22,8 @@ import {
 import { parseBooksFixedEntriesPostResult } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 
 import { writeArtifact } from "./bake-support";
-import { books, month, row } from "./books-support";
+import { addFixedEntryWithContract, books, month, row } from "./books-support";
 import { draftAction, onlyDraft } from "./chat-journey-support";
-import { commerceHeaders } from "./commerce-support";
-import { controlBase } from "./device-fleet-support";
 import {
   installMemoryFixture,
   joinMember,
@@ -76,7 +73,7 @@ it(
     expect(setUp.status, JSON.stringify(setUp.body)).toBe(200);
 
     // 1. The rent, with its contract as a PDF in the form.
-    const rent = await addWithContract(fixture, admin, {
+    const rent = await addFixedEntryWithContract(fixture, admin, {
       kind: "rent",
       memo: "Rent of the shop",
       counterparty: "清澄ビル",
@@ -353,30 +350,6 @@ it(
     });
   },
 );
-
-/** A new fixed entry with its contract file, as the drawer sends it. */
-async function addWithContract(
-  fixture: MemoryFixture,
-  person: Member,
-  request: unknown,
-): Promise<Readonly<{ status: number; body: unknown }>> {
-  const form = new FormData();
-  form.set("request", JSON.stringify(request));
-  form.set(
-    "contract",
-    new File([new TextEncoder().encode("%PDF-1.4 lease 2026")], "lease.pdf", {
-      type: "application/pdf",
-    }),
-  );
-  const headers = commerceHeaders(person.session);
-  headers.delete("content-type");
-  headers.set("idempotency-key", crypto.randomUUID());
-  const response = await exports.default.fetch(
-    `${controlBase(fixture.organisationId)}/books/fixed-entries`,
-    { method: "POST", headers, body: form },
-  );
-  return { status: response.status, body: await response.json() };
-}
 
 async function postMonth(
   fixture: MemoryFixture,

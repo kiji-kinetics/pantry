@@ -27,7 +27,12 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/tax-return";
 
 import { writeArtifact } from "./bake-support";
-import { books, readReturn, returnBoxes } from "./books-support";
+import {
+  addFixedEntryWithContract,
+  books,
+  readReturn,
+  returnBoxes,
+} from "./books-support";
 import {
   installMemoryFixture,
   joinMember,
@@ -974,6 +979,68 @@ it(
       noShare,
       twenty,
       thirty,
+    });
+  },
+);
+
+it(
+  "counts the purchases of 経過措置 from one seller up to the yearly limit in the return, also a fixed rent that no post limited",
+  { timeout: 300_000 },
+  async (): Promise<void> => {
+    // The landlord has no T-number; the lease is the paper, so each month of
+    // rent is 経過措置. Two months of ¥600M from one seller pass the limit of
+    // ¥1B of a tax period that starts before 1 October 2026.
+    const tenant = await shop("standard");
+    // The sales of the year, all taxable, so the whole input tax counts.
+    await tenant.post(
+      "2026-05-31",
+      "課税売上 10%",
+      "credit",
+      { accountCode: "sales", taxCategory: "sales_10" },
+      400_000_000,
+    );
+    const lease = await addFixedEntryWithContract(
+      tenant.fixture,
+      tenant.admin,
+      {
+        kind: "rent",
+        memo: "Rent of the central kitchen",
+        counterparty: "Hayashi Estate",
+        amount: 600_000_000,
+        dayOfMonth: 25,
+        firstMonth: YEAR,
+        endMonth: "2026-05",
+      },
+    );
+    expect(lease.status, JSON.stringify(lease.body)).toBe(200);
+    expect(lease.body).toMatchObject({
+      debit: { accountCode: "rent", invoiceState: "transitional" },
+    });
+    for (const month of [YEAR, "2026-05"]) {
+      const posted = await books(
+        tenant.fixture,
+        tenant.admin,
+        "POST",
+        `/months/${month}/fixed-entries`,
+        {},
+      );
+      expect(posted.status, JSON.stringify(posted.body)).toBe(200);
+      expect(posted.body).toMatchObject({ posted: 1 });
+    }
+    const capped = await readReturn(
+      tenant.fixture,
+      tenant.admin,
+      YEAR,
+      "consumption",
+    );
+    // ⑪B is the purchases at 7.8% with no qualified invoice that count: ¥1B,
+    // not the ¥1.2B of the books.
+    expect(returnBoxes(capped, "consumption_schedule_2_3")).toMatchObject({
+      "⑪B": 1_000_000_000,
+    });
+    writeArtifact("plan-110/books-transition-limit-return.json", {
+      rentOfOneSeller: 1_200_000_000,
+      countedInReturn: returnBoxes(capped, "consumption_schedule_2_3")["⑪B"],
     });
   },
 );

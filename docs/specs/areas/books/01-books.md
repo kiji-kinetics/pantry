@@ -372,8 +372,10 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   `no_credit`, so a debit line that crosses the limit becomes two lines with the same
   account and tax category. Each path above reads the count when a line takes 経過措置;
   a purchase with no line of 経過措置 reads nothing. A fixed entry keeps the state of its
-  contract (the engine posts it each month), and the consumption tax return derives a
-  state for a line with none, without the limit.
+  contract (the engine posts it each month), and a line can have no state (an older
+  entry): so the consumption tax return applies the same limit again, by seller, in
+  book order, with the returns of the seller giving their yen back first. A bill that
+  its post split already stays within it.
 - **The lots.** A confirm of a bill (and a bill with no file) can name the lots of the
   supplier's items with no invoice cost, each with its part of the bill (`lots`). After
   the entry posts, Books writes each lot's invoice cost through the port `booksBillLots`
@@ -1295,7 +1297,8 @@ gives it the tax rules as data and runs the checks.
   2026 and drops a yen fraction at each step.
   - A purchase with no qualified invoice counts by the step of the transition rule on its
     date (80%, then 70%). A purchase line with no invoice state gets the state of the one
-    rule of `invoice-state.ts`.
+    rule of `invoice-state.ts`. The purchases of 経過措置 from one seller count up to the
+    yearly limit of the year (see "The yearly limit of 経過措置").
   - Box ③ of 第一表: when the returns of purchases take the input tax of a rate below zero
     (消費税法 第32条第2項), that rate credits nothing (付表2-3 ㉖) and the part below zero is
     added (㉗). The tax of a bad debt that came back (第39条第3項, a fact of the year) is
@@ -1651,6 +1654,8 @@ each return and the files.
     proves the sums of each entry type.
   - `books-month-pack.test.ts`: the pack of a closed month, the waste list, the
     refusals, the agent, the archive, the delete and the purge (with the ZIP file).
+  - `books-consumption-tax.test.ts` (second case): two months of a fixed rent of ¥600M
+    from one landlord with no T-number count ¥1B, the limit, in box ⑪B of the return.
   - `books-purchases.test.ts`: bills from the Inbox of a linked sender and none of
     another sender, the stored bytes, the read of a bill photo (a printed T-number that
     the directory lacks, a long reason), the lot cost, the ¥100M limit of 経過措置 with a

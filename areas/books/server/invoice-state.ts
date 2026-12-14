@@ -195,20 +195,30 @@ async function withTransitionLimit(
     purchase.bookDate,
     state.books.businessYearStartMonth,
   );
-  const limit = taxRuleOn(
-    JP_TAX_RULES_2026,
-    SUPPLIER_YEARLY_LIMIT,
-    period.from,
-  );
-  if (limit === undefined || !limit.forms.includes(state.books.form))
-    return { ok: true, value: lines };
+  const limit = transitionYearlyLimit(state, period.from);
+  if (limit === null) return { ok: true, value: lines };
   const counted = await transitionalPurchases(ledger, booksId, state, {
     counterparty: purchase.counterparty,
     source: purchase.source,
     ...period,
   });
   if (!counted.ok) return counted;
-  return { ok: true, value: splitAtLimit(lines, limit.value - counted.value) };
+  return { ok: true, value: splitAtLimit(lines, limit - counted.value) };
+}
+
+/**
+ * The yearly limit of 経過措置 for one seller, with tax, in the tax period
+ * that starts on `periodFrom` (the row of the rule table), or null when no
+ * row covers the period or the form of the books.
+ */
+export function transitionYearlyLimit(
+  state: Pick<SetUpState, "books">,
+  periodFrom: string,
+): number | null {
+  const limit = taxRuleOn(JP_TAX_RULES_2026, SUPPLIER_YEARLY_LIMIT, periodFrom);
+  return limit === undefined || !limit.forms.includes(state.books.form)
+    ? null
+    : limit.value;
 }
 
 /**

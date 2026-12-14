@@ -80,6 +80,23 @@ async function postForm(
   return { status: response.status, body: await response.json() };
 }
 
+/** A new fixed entry with its contract file, as the drawer sends it. */
+export function addFixedEntryWithContract(
+  fixture: BooksOrganisation,
+  person: BooksPerson,
+  request: unknown,
+): Promise<Readonly<{ status: number; body: unknown }>> {
+  const form = new FormData();
+  form.set("request", JSON.stringify(request));
+  form.set(
+    "contract",
+    new File([new TextEncoder().encode("%PDF-1.4 lease 2026")], "lease.pdf", {
+      type: "application/pdf",
+    }),
+  );
+  return postForm(fixture, person, "/fixed-entries", form);
+}
+
 /** A CSV file in UTF-8 with a byte order mark, as a card company writes it. */
 export function utf8Csv(rows: readonly (readonly string[])[]): Uint8Array {
   const line = (row: readonly string[]) =>

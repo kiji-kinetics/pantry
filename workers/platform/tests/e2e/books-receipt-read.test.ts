@@ -11,12 +11,14 @@
 // waits and does not take the Corner shop's account. The owner clears a
 // misread T-number on a confirm and corrects one on a live entry, and the
 // invoice state follows. A duplicate behind 500 earlier entries of a shop is
-// found; a date that the calendar lacks and a date before the books keep the
+// found, and a duplicate check that the engine does not answer makes the row
+// wait; a date that the calendar lacks and a date before the books keep the
 // rest of the read. An admin sets the limit of D4 on the Books page, and the
 // chat agent proposes a new limit on a card that only an admin or the owner
 // confirms.
 import { http, type HttpResponseResolver } from "msw";
-import { expect, it } from "vitest";
+import { env } from "cloudflare:test";
+import { expect, it, vi } from "vitest";
 import { encodeBase64, isRecord } from "@kiji-kinetics/std";
 import type { LedgerDraft } from "@kiji-kinetics/ledger-contracts";
 
@@ -130,6 +132,7 @@ it(
       bulk: photo(2_480, 3_508, 27),
       noSuchDay: photo(2_480, 3_508, 28),
       beforeBooks: photo(2_480, 3_508, 29),
+      engineDown: photo(2_480, 3_508, 30),
     };
     const year = Number(today.slice(0, 4));
     const model = readingModel([
@@ -319,6 +322,19 @@ it(
           registrationNumber: CORNER,
           lines: [{ ratePercent: 8, amount: 270, tax: 20 }],
           total: 270,
+          accountCode: null,
+        },
+      ],
+      // A known small receipt of the Corner shop that would post, read while
+      // the engine does not answer the list of the duplicate check.
+      [
+        photos.engineDown,
+        {
+          bookDate: today,
+          counterparty: "Corner shop",
+          registrationNumber: CORNER,
+          lines: [{ ratePercent: 8, amount: 1_188, tax: 88 }],
+          total: 1_188,
           accountCode: null,
         },
       ],
@@ -858,6 +874,58 @@ it(
       ],
     });
 
+    // 8e. The engine does not answer the duplicate check (a list of a month
+    //     by T-number or name): the known small receipt that would post
+    //     waits, and its reason says that the earlier entries were not read.
+    //     The fake engine answers only that list with 503; each other call
+    //     reaches the real engine.
+    const ledger = env.LEDGER;
+    const realFetch = ledger.fetch.bind(ledger);
+    const refusedLists: string[] = [];
+    const engineDown = vi
+      .spyOn(ledger, "fetch")
+      .mockImplementation(async (input, init) => {
+        const request = new Request(input, init);
+        const url = new URL(request.url);
+        if (
+          request.method === "GET" &&
+          url.pathname.endsWith("/entries") &&
+          url.searchParams.has("month") &&
+          (url.searchParams.has("registrationNumber") ||
+            url.searchParams.has("counterparty"))
+        ) {
+          refusedLists.push(url.search);
+          return Response.json(
+            { error: { code: "unavailable", message: "Down" } },
+            { status: 503 },
+          );
+        }
+        return realFetch(request);
+      });
+    let engineDownRow: LedgerDraft | undefined;
+    try {
+      engineDownRow = await readRow(
+        fixture,
+        operator,
+        photos.engineDown,
+        today,
+        "drawer",
+        owner,
+      );
+    } finally {
+      engineDown.mockRestore();
+    }
+    expect(refusedLists.length).toBeGreaterThan(0);
+    expect(engineDownRow).toMatchObject({
+      state: "waiting",
+      counterparty: "Corner shop",
+      reason: booksReason("receipt", ["lookup"]),
+      lines: [
+        { accountCode: "supplies", amount: 1_188 },
+        { side: "credit", accountCode: "suspense_payments", amount: 1_188 },
+      ],
+    });
+
     // 9. The limit of D4 on the Books page: an operator cannot change it.
     //    An admin sets "Never", and the same known small receipt with who
     //    paid then fills and waits for a person.
@@ -888,7 +956,7 @@ it(
     });
 
     // Each read was one model call with the photo and no tools.
-    expect(model.reads).toHaveLength(19);
+    expect(model.reads).toHaveLength(20);
     for (const read of model.reads) {
       expect(read.tools).toBe(0);
       expect(read.sawPhoto).toBe(true);
@@ -966,6 +1034,7 @@ it(
         correctedEntry,
       },
       duplicateAfter500Entries: bulkRow,
+      duplicateCheckWithEngineDown: engineDownRow,
       keptReads: { noSuchDay: noSuchDayRow, beforeBooks: beforeBooksRow },
       unread: unreadRow,
       heldUnderNever: heldRow,

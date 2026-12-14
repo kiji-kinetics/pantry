@@ -561,6 +561,70 @@ async function demoJourney(page) {
     `voice: no answer for ${voiceMisses.join(", ")}`,
   );
 
+  // Books: a waiting row has a T-number field (not a supplier's bill, which
+  // takes the Supplier Directory's). A value that is not T and 13 digits
+  // keeps the confirm off and says so; a corrected T-number goes with the
+  // confirm. The demo saves nothing, so the journey reads what the page sent.
+  await tab.goto(`${origin}${home}/books`);
+  await tab.waitForTimeout(2_500);
+  await tab.evaluate(() => {
+    const demoFetch = window.fetch;
+    globalThis.booksSent = [];
+    window.fetch = async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (
+        (init?.method ?? "GET").toUpperCase() === "POST" &&
+        url.includes("/books/")
+      )
+        globalThis.booksSent.push({
+          path: new URL(url, window.location.origin).pathname,
+          body: typeof init?.body === "string" ? JSON.parse(init.body) : null,
+        });
+      return demoFetch(input, init);
+    };
+  });
+  const waitingBars = tab.locator(".books-draft.is-waiting");
+  const tNumberFields = waitingBars.getByRole("textbox", {
+    name: "T-number",
+    exact: true,
+  });
+  expect(
+    (await waitingBars.count()) === 3 && (await tNumberFields.count()) === 2,
+    "Books: the two rows that are not a supplier's bill do not each show a T-number field.",
+  );
+  const dairyBar = waitingBars.filter({
+    hasText: "A bill by email. Check the account and the tax, then confirm.",
+  });
+  const dairyField = dairyBar.getByRole("textbox", {
+    name: "T-number",
+    exact: true,
+  });
+  const dairyConfirm = dairyBar.getByRole("button", {
+    name: "Confirm",
+    exact: true,
+  });
+  await dairyField.fill("T12");
+  expect(
+    (await dairyBar.getByText("A T-number is T and 13 digits.").count()) ===
+      1 && (await dairyConfirm.isDisabled()),
+    "Books: a T-number that is not T and 13 digits does not keep the confirm off.",
+  );
+  // Full-width digits of a Japanese input method count.
+  await dairyField.fill("T９２３４５６７８９０１２３");
+  expect(
+    await dairyConfirm.isEnabled(),
+    "Books: a T-number of T and 13 digits keeps the confirm off.",
+  );
+  await dairyConfirm.click();
+  await tab.waitForTimeout(1_000);
+  await tab.screenshot({ path: `${artifacts}/books-t-number.png` });
+  const booksSent = await tab.evaluate(() => globalThis.booksSent);
+  const confirmSent = booksSent.find((each) => each.path.endsWith("/confirm"));
+  expect(
+    confirmSent?.body?.registrationNumber === "T9234567890123",
+    `Books: the confirm did not send the typed T-number (${JSON.stringify(booksSent)}).`,
+  );
+
   await tab
     .getByRole("button", { name: /^Switch workspace: Demo Pâtisserie/u })
     .click();
@@ -592,6 +656,7 @@ async function demoJourney(page) {
     status: problems.length === 0 ? "passed" : "failed",
     problems,
     pages,
+    booksTNumberConfirm: confirmSent ?? null,
     artifacts,
   };
 }
