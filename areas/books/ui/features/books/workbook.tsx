@@ -498,9 +498,16 @@ export function Workbook(
     const ready = readyEntry(draft);
     if (ready === null) return;
     const keep = (current: Typed): Typed => ({ ...current, entry: null });
+    const { registrationNumber, ...entry } = ready;
     if (draft.entryId === null)
       send(
-        { kind: "post", request: ready },
+        {
+          kind: "post",
+          request: {
+            ...entry,
+            ...(registrationNumber === null ? {} : { registrationNumber }),
+          },
+        },
         "entry",
         messages.journal.posted,
         keep,
@@ -548,6 +555,10 @@ export function Workbook(
     }
     const ready = readyEntry(row.current);
     if (ready === null) return;
+    // A supplier's bill takes the T-number of the Supplier Directory.
+    const { registrationNumber: _typed, ...billEntry } = ready;
+    const entry =
+      booksBillSubAccount(row.draft.lines) === null ? ready : billEntry;
     const lots =
       band?.kind === "document" && band.draftId === draftId
         ? billLotsOf(lotParts)
@@ -558,7 +569,7 @@ export function Workbook(
         draftId,
         request: {
           version,
-          ...ready,
+          ...entry,
           ...(lots === undefined ? {} : { lots }),
           ...(supplierChecked ? { supplierChecked } : {}),
         },

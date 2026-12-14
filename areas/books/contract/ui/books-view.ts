@@ -34,6 +34,16 @@ import {
  */
 export const BOOKS_SMALL_AMOUNT_LIMIT = 10_000;
 
+/** A T-number of Japan: `T` and the 13 digits of the registration. */
+export const BOOKS_T_NUMBER_PATTERN = "^T[0-9]{13}$";
+export const booksRegistrationNumberSchema = Type.String({
+  pattern: BOOKS_T_NUMBER_PATTERN,
+});
+/** Absent keeps the T-number of the row or the entry; null clears it. */
+const clearableRegistrationNumberSchema = Type.Optional(
+  Type.Union([booksRegistrationNumberSchema, Type.Null()]),
+);
+
 /**
  * The reason of a row that Pantry made and a person checks: a lead sentence
  * and the codes of the checks that failed. It is English for the agent and
@@ -42,14 +52,19 @@ export const BOOKS_SMALL_AMOUNT_LIMIT = 10_000;
  * - `receipt`, a receipt that Sous Chef read (phase 5): `tax`, a rate whose
  *   printed tax was not read; `amounts`, a printed tax that does not fit the
  *   amount of its rate, or lines that do not sum to the total; `date`, a date
- *   after today or more than 60 days before it; `duplicate`, another live
- *   entry or row that waits with the same shop, date and total;
- *   `registration_digit`, a T-number that no earlier entry has and that
- *   fails the check digit of a corporate number; `registration_new`, a
- *   T-number that no earlier entry of the shop has; `registration_changed`,
- *   a T-number of a shop whose earlier entries have another one;
- *   `registration_missing`, no T-number for a shop whose earlier entries
- *   have one.
+ *   after today or more than 60 days before it; `before_books`, a date
+ *   before the first month of the books (the row keeps its own date);
+ *   `duplicate`, another live entry or row that waits with the same shop,
+ *   date and total; `lookup`, the earlier entries could not be read, so the
+ *   shop and the duplicate are not checked; `registration_digit`, a T-number
+ *   that no earlier entry has and that fails the check digit of a corporate
+ *   number; `registration_new`, a T-number that no earlier entry of the shop
+ *   has; `registration_changed`, a T-number of a shop whose earlier entries
+ *   have another one; `registration_missing`, no T-number for a shop whose
+ *   earlier entries have one; `registration_shop`, a T-number whose earlier
+ *   entries name another shop; `registration_supplier`, a supplier's bill
+ *   that prints another T-number than the Supplier Directory (the bill keeps
+ *   the directory's).
  * - `day_close`, a closed day of the shop that Books does not post by itself
  *   (phase 2): `rate`, a sale that is not at 8% or 10%; `refund_rate`, a
  *   refund of an order with several rates; `charge`, a service fee, a tip or
@@ -79,11 +94,15 @@ const BOOKS_REASONS = {
       "tax",
       "amounts",
       "date",
+      "before_books",
       "duplicate",
+      "lookup",
       "registration_digit",
       "registration_new",
       "registration_changed",
       "registration_missing",
+      "registration_shop",
+      "registration_supplier",
     ],
   },
   day_close: {
@@ -169,15 +188,28 @@ const UNLINKED_SENDER =
   /^The sender (\S{1,80}) is not linked to the supplier\.(?: (.*))?$/su;
 /** The longest address that the clause keeps; a longer one ends in "…". */
 const UNLINKED_SENDER_ADDRESS_LIMIT = 80;
+/** The longest reason of a row: the memo limit of the engine. */
+const BOOKS_REASON_LIMIT = 200;
 
-/** The reason of a row whose mail sender is not linked to its supplier. */
+/**
+ * The reason of a row whose mail sender is not linked to its supplier. The
+ * address gets shorter, down to one character and "…", so that the clause
+ * and the later reason fit in the engine's limit of a reason.
+ */
 export function unlinkedSenderReason(address: string, reason = ""): string {
+  const clause = (shown: string) =>
+    `The sender ${shown} is not linked to the supplier.`;
+  const rest = reason === "" ? "" : ` ${reason}`;
+  const room = Math.max(
+    1,
+    Math.min(
+      UNLINKED_SENDER_ADDRESS_LIMIT,
+      BOOKS_REASON_LIMIT - clause("").length - rest.length,
+    ),
+  );
   const shown =
-    address.length > UNLINKED_SENDER_ADDRESS_LIMIT
-      ? `${address.slice(0, UNLINKED_SENDER_ADDRESS_LIMIT - 1)}…`
-      : address;
-  const clause = `The sender ${shown} is not linked to the supplier.`;
-  return reason === "" ? clause : `${clause} ${reason}`;
+    address.length > room ? `${address.slice(0, room - 1)}…` : address;
+  return `${clause(shown)}${rest}`;
 }
 
 /** The unlinked sender of a reason and the rest of the reason, or null. */
@@ -383,6 +415,8 @@ export const parseBooksPayoutsResult = recordParser(
 const booksManualEntryRequestSchema = StrictObject({
   bookDate: ledgerDateSchema,
   memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
+  /** The T-number of the seller of a purchase, from its paper. */
+  registrationNumber: Type.Optional(booksRegistrationNumberSchema),
   lines: linesSchema,
   clears: Type.Optional(
     Type.Array(
@@ -465,6 +499,8 @@ const booksCorrectionRequestSchema = StrictObject({
   reason: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
   bookDate: ledgerDateSchema,
   memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
+  /** A corrected T-number, or null for a misread one; absent keeps it. */
+  registrationNumber: clearableRegistrationNumberSchema,
   lines: linesSchema,
 });
 export type BooksCorrectionRequest = Static<
@@ -524,6 +560,12 @@ const booksDraftConfirmRequestSchema = StrictObject({
   memo: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
   /** The draft's counterparty when the page sends none. */
   counterparty: Type.Optional(ledgerCounterpartySchema),
+  /**
+   * A corrected T-number, or null for a misread one; absent keeps the row's.
+   * A supplier's bill takes the T-number of the Supplier Directory, so its
+   * confirm sends none.
+   */
+  registrationNumber: clearableRegistrationNumberSchema,
   lines: linesSchema,
   lots: Type.Optional(booksBillLotsSchema),
   /**
@@ -632,7 +674,7 @@ const booksSupplierSchema = StrictObject({
   supplierId: supplierIdSchema,
   displayName: textLimit(Type.String({ maxLength: 200 })),
   invoiceRegistrationNumber: Type.Union([
-    Type.String({ pattern: "^T[0-9]{13}$" }),
+    booksRegistrationNumberSchema,
     Type.Null(),
   ]),
 });

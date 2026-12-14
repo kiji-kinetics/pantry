@@ -127,10 +127,11 @@ as JSON (`server/data/year-facts.ts`; see "The year end").
 
 ### Entries and months
 
-- **A manual entry** (振替伝票) is a new row of the journal: a date, a memo and two to 40
-  lines. `POST …/books/entries` needs the header `idempotency-key`. The key is the source
-  (`manual`), so a second send posts nothing, and a different request under the key gets
-  `source_conflict`.
+- **A manual entry** (振替伝票) is a new row of the journal: a date, a memo, the T-number
+  of the seller of a purchase when its paper has one (`registrationNumber`, `T` and 13
+  digits), and two to 40 lines. `POST …/books/entries` needs the header
+  `idempotency-key`. The key is the source (`manual`), so a second send posts nothing,
+  and a different request under the key gets `source_conflict`.
 - **A reversal.** An admin selects a live entry, chooses **Reverse…** and gives a reason.
   The engine posts a new entry with each line on the other side. The key is
   `form:<request key>`. A reversal cannot be reversed, and an entry has one reversal.
@@ -138,7 +139,13 @@ as JSON (`server/data/year-facts.ts`; see "The year end").
   **Edit**) and chooses **Save changes** with a reason. Books sends one engine call,
   `correct_entry`: the reversal and the corrected entry that replaces it, in one
   transaction. A refused replacement (a closed month, unequal sides) leaves the entry
-  live. The replacement keeps the source, the counterparty and the documents.
+  live. The replacement keeps the source, the counterparty and the documents, and the
+  T-number unless the person types another or clears a misread one (`registrationNumber`
+  null). Each purchase line gets its invoice state again by the one rule
+  (`purchaseLines`, below) with that T-number; the entry's own source does not count to
+  the limit of 経過措置. The T-number field is beside the reason of the edit, and on a new
+  entry and on a row that waits (not on a supplier's bill, which takes the Supplier
+  Directory's); the page keeps the post off until the field is empty or `T` and 13 digits.
 - **Status.** `ledgerEntryStatus` of the contract derives `live`, `reversal`, `reversed`
   or `replaced`. Books stores no status. The journal tags a reversal, a reversed entry
   and a corrected entry. It hides the reversed and replaced entries until the person
@@ -295,7 +302,12 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   supplier, and the row keeps the supplier's name as its counterparty and the T-number as
   its `registrationNumber`. A photo of a bill gets the one-time read (below), which fills
   the date and a line for each tax rate; the supplier and its T-number stay those of
-  the Supplier Directory, and a bill never posts by itself. A PDF waits for a person,
+  the Supplier Directory, and a bill never posts by itself. A T-number that the bill
+  prints never gives the bill its credit: the confirm reads the supplier of the bill's
+  credit line from the Supplier Directory again and posts with its T-number, or with
+  none (a confirm that sends a T-number for a bill gets `books_request_invalid`). A
+  printed T-number that the directory does not have shows the person
+  `registration_supplier`; the person changes the supplier in the directory. A PDF waits for a person,
   who fills in a line for each tax rate (仕入高, or 貯蔵品 or 消耗品費) and confirms it.
   A bill with no file (the paper is the original) posts at once (`POST …/books/bills`,
   admin, `idempotency-key`, source `bill`).
@@ -327,25 +339,41 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   `GMAIL_MODEL_REVIEWS`, as the mailbox agent of the mailbox; else the row waits with
   no read. A PDF always waits for a person: the read of PDF pages waits for Pi. A
   person confirms each bill on the Books page.
-- **The invoice state** of each purchase line comes from one rule
-  (`server/invoice-state.ts`), on the bill's date, with the dates of the pack
-  (`creditSteps`): `qualified` (適格) with a T-number; else `small_amount` (少額特例)
-  under ¥10,000 with tax for the whole bill, while the pack's date lasts (30 September
-  2029); else `transitional` (経過措置: 80% to 30 September 2026, 70% to 30 September
-  2028, 50% to 30 September 2030, 30% to 30 September 2031); else `no_credit`. "No
-  receipt" and the read of a receipt use the same rule; "No receipt" has no paper, so
-  it never takes 経過措置.
-- **The yearly limit of 経過措置** (`withTransitionLimit` of `invoice-state.ts`). In a
+- **The invoice state** of each taxable purchase line and each return of one comes
+  from one rule (`purchaseLines` of `server/invoice-state.ts`), on the purchase's date,
+  with the dates of the pack (`creditSteps`): `qualified` (適格) with a T-number; else
+  `small_amount` (少額特例) under ¥10,000 with tax for the taxable purchases of the whole
+  bill or receipt, while the pack's date lasts (30 September 2029); else `transitional`
+  (経過措置: 80% to 30 September 2026, 70% to 30 September 2028, 50% to 30 September
+  2030, 30% to 30 September 2031); else `no_credit`. A non-taxable purchase
+  (`purchase_non_taxable`, 0%) has no input tax, so it gets no state. Each path that
+  posts a purchase uses the rule: a bill, its confirm, a receipt that the read posts or
+  a person confirms, an expense that Sous Chef staged from a message, the row of a bank
+  or card line, "No receipt" and a correction. "No receipt" has no paper, so it never
+  takes 経過措置. A row of a closed day or a payout keeps its lines.
+- **少額特例 and the sales of the base period.** The law opens 少額特例 to a shop whose
+  taxable sales of the base period (two years before) are ¥100M or less, or of the
+  specified period ¥50M or less (rows `consumption.invoice.small_amount.*`). Books gives
+  it to each shop: the books often start after the base period, the shops that use
+  Pantry sell far less, and the rule ends on 30 September 2029. This is the owner's tax
+  rule (the best outcome that can be checked); the accountant changes a line when a
+  shop is over.
+- **The yearly limit of 経過措置** (inside `purchaseLines` of `invoice-state.ts`). In a
   tax period that the rule table covers, the purchases with 経過措置 from one seller
   count up to a limit with tax: ¥1,000,000,000 for the periods that start from 1
   October 2024, ¥100,000,000 for the periods that start from 1 October 2026 (the
   rows `consumption.invoice.transition.supplier_yearly_limit` of
   `tax-rules-jp-2026.ts`). The tax period is the business year of the books
   (`businessYearStartMonth`); the seller is the counterparty of the entries; only live
-  entries count. The part of a bill over the limit gets `no_credit`, so a line that
-  crosses the limit becomes two lines with the same account and tax category. A bill,
-  its confirm and a bill with no file read the count; a purchase with no line of
-  経過措置 reads nothing.
+  entries count, each list to its last page, debits less returns. The entries of the
+  purchase's own source do not count, so a repeat of a bill or of its confirm, and a
+  correction, give the same lines. A return of the purchase (a credit line of 経過措置)
+  gives its yen back to the limit first. The part of a purchase over the limit gets
+  `no_credit`, so a debit line that crosses the limit becomes two lines with the same
+  account and tax category. Each path above reads the count when a line takes 経過措置;
+  a purchase with no line of 経過措置 reads nothing. A fixed entry keeps the state of its
+  contract (the engine posts it each month), and the consumption tax return derives a
+  state for a line with none, without the limit.
 - **The lots.** A confirm of a bill (and a bill with no file) can name the lots of the
   supplier's items with no invoice cost, each with its part of the bill (`lots`). After
   the entry posts, Books writes each lot's invoice cost through the port `booksBillLots`
@@ -858,11 +886,21 @@ stay those of the row, and a bill never posts by itself.
   the account of the known shop, else the model's choice when it is an expense account
   of the chart.
 - **The known shop.** The newest live entry with an expense debit, found by the T-number
-  first, then by the exact name, gives the account.
+  first, then by the exact name, gives the account. Each list is read to its last page.
+  The earlier entries of the T-number must name the same shop: full-width forms, case,
+  spaces, punctuation and the words of a company form do not count, and one name may
+  hold the other (a branch). Else the T-number is another shop's: the row waits as
+  `registration_shop` and does not take that shop's account.
 - **The checks.** `tax`: a rate has no printed tax. `amounts`: a printed tax is more than
   1 yen from the tax of its amount, or the lines do not sum to the total. `date`: the
   date is after today or more than 60 days before it, on the clock of the books.
-  `duplicate`: another live entry or row that waits has the same shop, date and total.
+  `before_books`: the date is before the first month of the books; the row keeps its
+  own date. A date that the calendar lacks (`2026-02-30`) reads as no date.
+  `duplicate`: another live entry or row that waits has the same shop, date and total,
+  each list read to its last page. `lookup`: the engine did not answer a read of the
+  earlier entries, so the row waits. A field that the engine would refuse drops, and
+  the rest of the read stays; a long reason of a row from an unlinked sender shortens
+  the address so that the reason fits in 200 characters.
 - **The T-number check.** A read T-number passes when an earlier live entry has it: a
   person confirmed it once, or a supplier gave it. Otherwise the row waits with one
   reason: `registration_digit` when the 13 digits fail the check digit of a corporate
@@ -1589,8 +1627,10 @@ each return and the files.
   - `books-office-rule.test.ts`: 7 business days with no rule, the rule on the agent's
     card, its text, its first day and a new version.
   - `books-receipt-read.test.ts`: the read, the rule of D4, each check, the known shop by
-    T-number, a first, a changed, a badly checked and a missing T-number, and the limit on the page
-    and on a card.
+    T-number, a first, a changed, a badly checked and a missing T-number, another shop's
+    T-number, a T-number cleared on a confirm and corrected on a live entry, a duplicate
+    after 500 entries, a date that the calendar lacks and one before the books, and the
+    limit on the page and on a card.
   - `books-receipt-read-real.test.ts`: recorded answers of a real model; it runs only
     with `output/plan-110/receipt-read-real/bundle.json`.
   - `books-slack-receipt.test.ts`: a photo in Slack becomes the document of one row.
@@ -1612,9 +1652,10 @@ each return and the files.
   - `books-month-pack.test.ts`: the pack of a closed month, the waste list, the
     refusals, the agent, the archive, the delete and the purge (with the ZIP file).
   - `books-purchases.test.ts`: bills from the Inbox of a linked sender and none of
-    another sender, the stored bytes, the read of a bill photo, the lot cost, the ¥100M
-    limit of 経過措置, Pay with a transfer fee and the bank line that matches it
-    (`output/plan-110/purchases.json`).
+    another sender, the stored bytes, the read of a bill photo (a printed T-number that
+    the directory lacks, a long reason), the lot cost, the ¥100M limit of 経過措置 with a
+    return line, a repeated bill and a repeated confirm, a non-taxable line, Pay with a
+    transfer fee and the bank line that matches it (`output/plan-110/purchases.json`).
   - `books-supplier-bills.test.ts`: the T-number of a supplier, bills with each invoice
     state, the lot cost and the `changed` frame of an open Costs page, the open items,
     a payment and its reversal (`output/plan-110/supplier-bills.json`).

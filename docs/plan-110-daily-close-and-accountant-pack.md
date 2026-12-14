@@ -1317,11 +1317,19 @@ Each phase ships alone and is useful alone.
      match) and posts nothing; the journey proves it. The agent proposes the same
      payment on a card (`books_bill_pay`, new capability `books.bills.pay`, with its
      backfill).
-   - **The ¥100M limit of 経過措置** (`withTransitionLimit` of `invoice-state.ts`): the
+   - **The ¥100M limit of 経過措置** (`purchaseLines` of `invoice-state.ts`): the
      purchases with 経過措置 from one seller (the counterparty) in the business year of
      the books count up to the row of the rule table for the tax period (¥1B from
      October 2024, ¥100M from October 2026); the part of a bill over it is 控除不可, and a
-     line that crosses it splits.
+     line that crosses it splits. Fixes of the Gemini review (14 December 2026): the
+     purchase's own source does not count (a repeat gave `source_conflict`), a return
+     gives its yen back first, a non-taxable line gets no state, and each purchase path
+     uses the same rule (the read, a confirmed receipt, "No receipt", a correction). A
+     bill keeps the T-number of the Supplier Directory, never the one that it prints. A
+     person corrects or clears a T-number on a confirm, an edit and a manual entry; the
+     read checks that a T-number's earlier entries name the same shop, reads each list to
+     its last page, waits when the engine fails, and keeps the rest of a read with a bad
+     date or a long reason.
    - **A known supplier from an unknown sender** (14 December 2026, the second commit
      of the branch). For a sender with no link, the agent gives the supplier that the
      bill names (its T-number or its name; the agent sees no supplier id), and Books

@@ -16,7 +16,6 @@ import type { Result } from "@kiji-kinetics/kernel/result";
 import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import type {
   LedgerBooksState,
-  LedgerDraft,
   LedgerEntry,
   LedgerLineInput,
   LedgerOpenItem,
@@ -26,7 +25,6 @@ import {
   BOOKS_PAYABLES_ACCOUNT,
   BOOKS_SUPPLIER_PREFIX,
   BOOKS_TRANSFER_FEE_LIMIT,
-  booksBillSubAccount,
   type BooksBillLot,
   type BooksBillLots,
   type BooksBillPayRequest,
@@ -36,10 +34,7 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 import { postManualEntry } from "./books";
-import {
-  withPurchaseInvoiceStates,
-  withTransitionLimit,
-} from "./invoice-state";
+import { purchaseLines } from "./invoice-state";
 import {
   boundLedger,
   ensureSubAccount,
@@ -196,36 +191,6 @@ export async function supplierPayable(
 }
 
 /**
-/**
- * The lines of a bill with the invoice state of each purchase line on the
- * bill's date (`withPurchaseInvoiceStates`, with its paper), up to the yearly
- * limit of 経過措置 for the supplier (`withTransitionLimit`). A line that
- * already names a state keeps it.
- */
-export async function billLinesWithInvoiceStates(
-  ledger: LedgerClient,
-  booksId: string,
-  state: SetUpState,
-  bill: Readonly<{
-    bookDate: string;
-    counterparty: string | null;
-    registrationNumber: string | null;
-    lines: readonly LedgerLineInput[];
-  }>,
-): Promise<BooksResult<LedgerLineInput[]>> {
-  return withTransitionLimit(ledger, booksId, state, {
-    bookDate: bill.bookDate,
-    counterparty: bill.counterparty,
-    lines: withPurchaseInvoiceStates(state, {
-      bookDate: bill.bookDate,
-      registrationNumber: bill.registrationNumber,
-      hasPaper: true,
-      lines: bill.lines,
-    }),
-  });
-}
-
-/**
  * A bill with no file: it posts at once, keyed by the request, so a second
  * send posts nothing. Then it writes the cost of the lots that it names.
  */
@@ -252,10 +217,13 @@ export async function postBill(
   const payable = await supplierPayable(ledger, booksId, state, supplier.value);
   if (!payable.ok) return payable;
   const total = request.lines.reduce((sum, line) => sum + line.amount, 0);
-  const lines = await billLinesWithInvoiceStates(ledger, booksId, state, {
+  const source = { kind: "bill", id: input.requestKey };
+  const lines = await purchaseLines(ledger, booksId, state, {
     bookDate: request.bookDate,
     counterparty: payable.value.counterparty,
     registrationNumber: payable.value.registrationNumber,
+    hasPaper: true,
+    source,
     lines: [
       ...request.lines.map((line) => ({ ...line, side: "debit" as const })),
       { ...payable.value.line, side: "credit", amount: total },
@@ -265,7 +233,7 @@ export async function postBill(
   const posted = fromLedger(
     await ledger.post(booksId, {
       bookDate: request.bookDate,
-      source: { kind: "bill", id: input.requestKey },
+      source,
       memo: request.memo || payable.value.counterparty,
       counterparty: payable.value.counterparty,
       ...(payable.value.registrationNumber === null
@@ -320,14 +288,13 @@ export async function writeBillLots(
 }
 
 /**
- * The supplier of a bill row, from the sub-account of its credit line: the
- * supplier whose sub-account code it is.
+ * The supplier of a bill, from the sub-account of 買掛金 of its credit line
+ * (`booksBillSubAccount`): the supplier whose sub-account code it is.
  */
 export async function supplierOfBill(
   reach: KitchenReach,
-  draft: LedgerDraft,
+  code: string,
 ): Promise<BooksResult<BooksSupplier>> {
-  const code = booksBillSubAccount(draft.lines);
   const listed = await booksSuppliers.use().list(reach);
   if (!listed.ok)
     return { ok: false, error: { code: "commerce_unavailable", status: 503 } };

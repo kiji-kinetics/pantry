@@ -11,7 +11,13 @@
 // linked to the supplier, and its confirm needs the person's check of the
 // supplier; it posts with 経過措置 at the credit rate of its date. The image
 // bill writes the lot cost that Kitchen reads, and the PDF bill crosses the
-// yearly limit of 経過措置 of the dairy, so one line splits. Pay from a bank
+// yearly limit of 経過措置 of the dairy, so one line splits; its return line
+// gives its yen back to the limit first. A repeat of a posted bill answers
+// the same entry, as the limit does not count the bill itself. The scan
+// prints a T-number that the Supplier Directory does not have: the bill keeps
+// none and stays 経過措置, and the read of its long sender, its misread tax and
+// a date before the books keeps the rest of the read. A non-taxable line of a
+// bill gets no invoice state and does not count to the limit. Pay from a bank
 // account with a transfer fee clears the dairy's bills, and the bank line of
 // that payment matches the entry and posts nothing. After a run of the
 // attachment collection (FND-05) past its grace period, each bill file still
@@ -36,6 +42,11 @@ import {
   ATTACHMENT_COLLECTION_GRACE_MS,
   collectOrganisationAttachments,
 } from "@kiji-kinetics/conversation/messages/attachment-collection";
+
+import {
+  booksReason,
+  readUnlinkedSender,
+} from "@kiji-kinetics/area-books-contract/ui/books-view";
 
 import { writeArtifact } from "./bake-support";
 import {
@@ -78,7 +89,11 @@ const STRANGER = "accounts@unknown-mill.test";
 /** A supplier with no T-number whose sender nobody linked. */
 const MILL = "kobayashi-mill";
 const MILL_NAME = "Kobayashi Mill";
-const MILL_SENDER = "office@kobayashi-mill.test";
+/** A long address: the reason of the row shortens it to fit. */
+const MILL_SENDER =
+  "accounts-payable-and-invoices-department@kobayashi-mill-and-flour-trading.test";
+/** The T-number that the mill's scan prints; the directory has none. */
+const MILL_PRINTED = "T5010001000012";
 /** The earlier purchases of the year from the dairy: ¥10,000 under the limit. */
 const EARLIER = 99_990_000;
 const READ_INSTRUCTIONS = "You read one photo of a receipt";
@@ -245,6 +260,29 @@ it(
       "purchase_8_reduced",
       "transitional",
     ]);
+    // A repeat of the same bill (a lost answer) answers the same entry: the
+    // limit does not count the bill that the first send posted.
+    const earlierAgain = await books(
+      fixture,
+      owner,
+      "POST",
+      "/bills",
+      {
+        bookDate: periodStart,
+        supplierId: SUPPLIER,
+        memo: "Milk of the year so far",
+        lines: [
+          {
+            accountCode: "purchases",
+            taxCategory: "purchase_8_reduced",
+            amount: EARLIER,
+          },
+        ],
+      },
+      "bill-dairy-earlier-0001",
+    );
+    expect(earlierAgain.status, JSON.stringify(earlierAgain.body)).toBe(200);
+    expect(entryId(earlierAgain.body)).toBe(earlierEntry.entryId);
 
     // 3. The mailbox with its agent; an admin links the dairy's sender to
     //    the dairy. The other sender has no link.
@@ -324,12 +362,15 @@ it(
     // names.
     agent.names("mill_message", MILL_NAME);
     agent.names("stranger_message", "Unknown Mill");
+    // The scan is hard to read: a T-number that the directory does not
+    // have, no tax, a total that is not the sum of the lines, and a year
+    // before the books.
     agent.readAnswer(files.scan.bytes, {
-      bookDate: today,
+      bookDate: `${Number(periodStart.slice(0, 4)) - 3}-04-12`,
       counterparty: "小林製粉",
-      registrationNumber: null,
-      lines: [{ ratePercent: 8, amount: 32_400, tax: 2_400 }],
-      total: 32_400,
+      registrationNumber: MILL_PRINTED,
+      lines: [{ ratePercent: 8, amount: 32_400, tax: null }],
+      total: 32_500,
       accountCode: "purchases",
     });
     agent.readAnswer(files.photo.bytes, {
@@ -456,12 +497,22 @@ it(
     });
     expect(agent.reads).toBe(2);
     // The scan's row is the mill's, and says that its sender is not linked.
+    // The read filled it although its reason is long: the address gets
+    // shorter, and the checks stay whole. The printed T-number is not the
+    // directory's, so the row keeps none; the date before the books leaves
+    // the row's own date.
     const scanRow = (await rowOf(files.scan.filename))!;
+    const scanChecks = booksReason("receipt", [
+      "tax",
+      "amounts",
+      "before_books",
+      "registration_supplier",
+    ]);
     expect(scanRow).toMatchObject({
       state: "waiting",
+      version: 2,
       counterparty: MILL_NAME,
       registrationNumber: null,
-      reason: `The sender ${MILL_SENDER} is not linked to the supplier. Sous Chef read the receipt.`,
       lines: [
         {
           side: "debit",
@@ -473,10 +524,16 @@ it(
           side: "credit",
           accountCode: "accounts_payable",
           subAccountCode: `supplier-${MILL}`,
-          amount: 32_400,
+          amount: 32_500,
         },
       ],
     });
+    expect(scanRow.bookDate >= periodStart).toBe(true);
+    expect(scanRow.reason.length).toBeLessThanOrEqual(200);
+    expect(scanRow.reason.endsWith(` ${scanChecks}`)).toBe(true);
+    expect(readUnlinkedSender(scanRow.reason)?.sender).toMatch(
+      /^accounts-payable-.+…$/u,
+    );
 
     // 8. A second delivery of the same mail adds no row.
     gmail.arrive("dairy_message", "dairy_thread", {
@@ -535,33 +592,42 @@ it(
       invoiceReference: photoEntry.entryId,
     });
 
-    // 10. A person confirms the PDF bill at 10%. The dairy's purchases with
-    //     経過措置 reach ¥100M in this bill: ¥10,000 keeps 経過措置, and the
+    // 10. A person confirms the PDF bill at 10%, with a return of ¥3,000 of
+    //     packaging. The dairy's purchases with 経過措置 reach ¥100M in this
+    //     bill: the return gives its ¥3,000 back first, so ¥13,000 of the
+    //     purchase keeps 経過措置 and the net of the bill is ¥10,000 of it; the
     //     rest gets no credit (控除不可).
+    const pdfConfirmRequest = {
+      version: pdfRow.version,
+      bookDate: today,
+      memo: "Packaging",
+      lines: [
+        {
+          accountCode: "purchases",
+          side: "debit",
+          amount: 36_000,
+          taxCategory: "purchase_10",
+        },
+        {
+          accountCode: "purchases",
+          side: "credit",
+          amount: 3_000,
+          taxCategory: "purchase_return_10",
+        },
+        {
+          accountCode: "accounts_payable",
+          subAccountCode: SUB,
+          side: "credit",
+          amount: 33_000,
+        },
+      ],
+    };
     const pdfConfirmed = await books(
       fixture,
       owner,
       "POST",
       `/drafts/${pdfRow.draftId}/confirm`,
-      {
-        version: pdfRow.version,
-        bookDate: today,
-        memo: "Packaging",
-        lines: [
-          {
-            accountCode: "purchases",
-            side: "debit",
-            amount: 33_000,
-            taxCategory: "purchase_10",
-          },
-          {
-            accountCode: "accounts_payable",
-            subAccountCode: SUB,
-            side: "credit",
-            amount: 33_000,
-          },
-        ],
-      },
+      pdfConfirmRequest,
     );
     expect(pdfConfirmed.status, JSON.stringify(pdfConfirmed.body)).toBe(200);
     const pdfEntry = await entryIn(
@@ -574,10 +640,28 @@ it(
       ["accounts_payable", SUB, "credit", 5_400, "outside_scope", null],
     ]);
     expect(lineFacts(pdfEntry)).toEqual([
-      ["purchases", null, "debit", 10_000, "purchase_10", "transitional"],
+      ["purchases", null, "debit", 13_000, "purchase_10", "transitional"],
       ["purchases", null, "debit", 23_000, "purchase_10", "no_credit"],
+      [
+        "purchases",
+        null,
+        "credit",
+        3_000,
+        "purchase_return_10",
+        "transitional",
+      ],
       ["accounts_payable", SUB, "credit", 33_000, "outside_scope", null],
     ]);
+    // A repeat of the confirm answers the posted row.
+    const pdfAgain = await books(
+      fixture,
+      owner,
+      "POST",
+      `/drafts/${pdfRow.draftId}/confirm`,
+      pdfConfirmRequest,
+    );
+    expect(pdfAgain.status, JSON.stringify(pdfAgain.body)).toBe(200);
+    expect(draftEntryId(pdfAgain.body)).toBe(pdfEntry.entryId);
     expect(pdfEntry.documentIds).toEqual(pdfRow.documentIds);
 
     // 10b. The scan of the mill: a confirm with no check of the supplier
@@ -646,6 +730,7 @@ it(
       ],
     ]);
     expect(scanEntry.documentIds).toEqual(scanRow.documentIds);
+    expect(scanEntry.registrationNumber).toBeNull();
     // The credit of 経過措置 on the bill's date, by the steps of the law (the
     // 令和8年度 reform): 80% to 30 September 2026, 70% to 30 September 2028,
     // 50% to 30 September 2030, 30% to 30 September 2031, then none.
@@ -795,6 +880,59 @@ it(
       ),
     );
 
+    // 15. A bill of the mill with a non-taxable line (the insurance of the
+    //     delivery): that line gets no invoice state, so it neither takes
+    //     経過措置 nor counts to its limit; the flour keeps 経過措置.
+    const insured = await books(
+      fixture,
+      owner,
+      "POST",
+      "/bills",
+      {
+        bookDate: today,
+        supplierId: MILL,
+        memo: "Flour with delivery insurance",
+        lines: [
+          {
+            accountCode: "purchases",
+            taxCategory: "purchase_non_taxable",
+            amount: 4_000,
+          },
+          {
+            accountCode: "purchases",
+            taxCategory: "purchase_8_reduced",
+            amount: 54_000,
+          },
+        ],
+      },
+      "bill-mill-insured-0001",
+    );
+    expect(insured.status, JSON.stringify(insured.body)).toBe(200);
+    const insuredEntry = await entryIn(
+      fixture,
+      thisMonth,
+      entryId(insured.body),
+    );
+    expect(lineFacts(insuredEntry)).toEqual([
+      ["purchases", null, "debit", 4_000, "purchase_non_taxable", null],
+      [
+        "purchases",
+        null,
+        "debit",
+        54_000,
+        "purchase_8_reduced",
+        "transitional",
+      ],
+      [
+        "accounts_payable",
+        `supplier-${MILL}`,
+        "credit",
+        58_000,
+        "outside_scope",
+        null,
+      ],
+    ]);
+
     await writeArtifact("plan-110/purchases.json", {
       substituted: ["Gmail", "the model provider (OpenRouter)"],
       real: [
@@ -835,7 +973,17 @@ it(
       limit: {
         periodStart,
         earlierTransitional: EARLIER,
-        split: lineFacts(pdfEntry).slice(0, 2),
+        repeatOfEarlierBill: "same entry",
+        splitWithReturn: lineFacts(pdfEntry).slice(0, 3),
+        repeatOfConfirm: "same entry",
+        nonTaxableLine: lineFacts(insuredEntry),
+      },
+      printedTNumberOfBill: {
+        printed: MILL_PRINTED,
+        directory: null,
+        row: scanRow.registrationNumber,
+        entry: scanEntry.registrationNumber,
+        reason: scanRow.reason,
       },
       lotCost: lotCost ?? null,
       openBills: {

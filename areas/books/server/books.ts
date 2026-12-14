@@ -25,9 +25,11 @@ import {
   readBooksBinding,
   writeReceiptPostLimit,
 } from "./data/books-binding";
+import { entryHasPaper, purchaseLines } from "./invoice-state";
 import {
   NOT_SET_UP,
   UNAVAILABLE,
+  allEntries,
   boundLedger,
   failure,
   fromLedger,
@@ -36,6 +38,7 @@ import {
   type BooksScope,
 } from "./ledger-scope";
 import { clearPaidDays } from "./paid-days";
+import { setUpState } from "./receipts";
 
 export type { BooksFailure } from "./ledger-scope";
 
@@ -153,7 +156,7 @@ export async function readBooksMonth(
   const { ledger, booksId } = bound.value;
   const [trialBalance, entries, drafts] = await Promise.all([
     ledger.trialBalance(booksId, month),
-    allEntries(ledger, booksId, { month }),
+    allEntries(ledger, booksId, { month }, MONTH_PAGE_LIMIT),
     ledger.listDrafts(booksId, { month }),
   ]);
   if (!trialBalance.ok) return { ok: false, error: failure(trialBalance) };
@@ -173,32 +176,6 @@ export async function readBooksMonth(
 
 /** The most pages of a month that the Books page reads: 5,000 entries. */
 const MONTH_PAGE_LIMIT = 10;
-
-/**
- * Each entry of a query, page after page, up to the page limit. `truncated`
- * says that more entries follow the last page that it read.
- */
-async function allEntries(
-  ledger: LedgerClient,
-  booksId: string,
-  query: Readonly<{ month: string }>,
-): Promise<
-  BooksResult<Readonly<{ entries: LedgerEntry[]; truncated: boolean }>>
-> {
-  const entries: LedgerEntry[] = [];
-  let cursor: string | null = null;
-  for (let page = 0; page < MONTH_PAGE_LIMIT; page += 1) {
-    const listed = await ledger.listEntries(booksId, {
-      ...query,
-      ...(cursor === null ? {} : { cursor }),
-    });
-    if (!listed.ok) return { ok: false, error: failure(listed) };
-    entries.push(...listed.value.entries);
-    cursor = listed.value.nextCursor;
-    if (cursor === null) break;
-  }
-  return { ok: true, value: { entries, truncated: cursor !== null } };
-}
 
 export async function readAccountLedger(
   scope: BooksScope,
@@ -273,6 +250,9 @@ export async function postManualEntry(
       bookDate: request.bookDate,
       source: { kind: "manual", id: input.requestKey },
       memo: request.memo,
+      ...(request.registrationNumber === undefined
+        ? {}
+        : { registrationNumber: request.registrationNumber }),
       actor,
       lines: request.lines,
     }),
@@ -316,10 +296,13 @@ export async function postManualEntry(
 /**
  * Corrects an entry for a member: the reversal of the entry and the corrected
  * entry that replaces it, in one engine transaction. The replacement keeps
- * the source, the counterparty and the documents of the first; a refused
- * replacement leaves the entry as it was. The form's key makes a repeat
- * answer the same replacement. The replacement of a payout clears the days
- * that it pays again, as the links of the first entry stop counting.
+ * the source, the counterparty and the documents of the first, and its
+ * T-number unless the person corrects it or clears a misread one (null);
+ * each purchase line gets its invoice state again by that T-number
+ * (`purchaseLines`). A refused replacement leaves the entry as it was. The
+ * form's key makes a repeat answer the same replacement. The replacement of
+ * a payout clears the days that it pays again, as the links of the first
+ * entry stop counting.
  */
 export async function correctLedgerEntry(
   scope: BooksScope,
@@ -333,13 +316,35 @@ export async function correctLedgerEntry(
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
   const { ledger, booksId } = bound.value;
+  const { request } = input;
+  const [entry, state] = await Promise.all([
+    ledger.readEntry(booksId, input.entryId),
+    setUpState(ledger, booksId),
+  ]);
+  if (!entry.ok) return fromLedger(entry);
+  if (!state.ok) return state;
+  const lines = await purchaseLines(ledger, booksId, state.value, {
+    bookDate: request.bookDate,
+    counterparty: entry.value.counterparty || null,
+    registrationNumber:
+      request.registrationNumber === undefined
+        ? entry.value.registrationNumber
+        : request.registrationNumber,
+    hasPaper: entryHasPaper(entry.value),
+    source: entry.value.source,
+    lines: request.lines,
+  });
+  if (!lines.ok) return lines;
   const corrected = fromLedger(
     await ledger.correct(booksId, input.entryId, {
       requestKey: input.requestKey,
-      reason: input.request.reason,
-      bookDate: input.request.bookDate,
-      memo: input.request.memo,
-      lines: input.request.lines,
+      reason: request.reason,
+      bookDate: request.bookDate,
+      memo: request.memo,
+      ...(request.registrationNumber === undefined
+        ? {}
+        : { registrationNumber: request.registrationNumber }),
+      lines: lines.value,
       actor: personActor(input.userId),
     }),
   );

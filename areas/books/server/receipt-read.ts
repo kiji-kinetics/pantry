@@ -5,13 +5,16 @@
 // account, the printed tax of each rate fits its amount and the lines sum to
 // the total, the date is in the last 60 days, no other entry or row has the
 // same shop, date and total, a T-number that was read is one that an earlier
-// entry of the shop has, a receipt with no T-number is of a shop whose
-// earlier entries have none, the total is under the limit (D4), and the
-// member said who paid. Otherwise the filled row waits for a person, and its
-// reason names each check that failed. A person who confirms a row with a
-// new T-number makes it known for the shop's later receipts. A supplier's
-// bill on account (from Add a receipt or from the Inbox) only gets its
-// lines: a person confirms it.
+// entry of the shop has and whose earlier entries name the same shop, a
+// receipt with no T-number is of a shop whose earlier entries have none, the
+// total is under the limit (D4), and the member said who paid. Otherwise the
+// filled row waits for a person, and its reason names each check that
+// failed; a check that cannot read the earlier entries fails too. A person
+// who confirms a row with a new T-number makes it known for the shop's later
+// receipts. A supplier's bill on account (from Add a receipt or from the
+// Inbox) only gets its lines and keeps the T-number of the Supplier
+// Directory: a person confirms it. A field that the engine would refuse (a
+// date before the books) drops, and the rest of the read stays.
 import { Type, type Static } from "typebox";
 
 import {
@@ -21,9 +24,11 @@ import {
   recordParser,
   textLimit,
 } from "@kiji-kinetics/contract-schema";
+import { isShopDate } from "@kiji-kinetics/contract-schema/shop-hours";
 import {
   booksBillSubAccount,
   booksReason,
+  booksRegistrationNumberSchema,
   keepUnlinkedSender,
   type BooksReceiptCheck,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
@@ -41,12 +46,13 @@ import {
 } from "@kiji-kinetics/ledger-contracts";
 
 import {
+  allEntries,
   boundLedger,
   failure,
   type BooksResult,
   type BooksScope,
 } from "./ledger-scope";
-import { purchaseInvoiceState } from "./invoice-state";
+import { purchaseLines } from "./invoice-state";
 import { setUpState } from "./receipts";
 
 /** The confirmer of a row that the rule of D4 posts. */
@@ -66,10 +72,7 @@ const receiptReadSchema = StrictObject({
     textLimit(Type.String({ minLength: 1, maxLength: 120 })),
     Type.Null(),
   ]),
-  registrationNumber: Type.Union([
-    Type.String({ pattern: "^T[0-9]{13}$" }),
-    Type.Null(),
-  ]),
+  registrationNumber: Type.Union([booksRegistrationNumberSchema, Type.Null()]),
   lines: Type.Array(
     StrictObject({
       ratePercent: Type.Union([
@@ -96,7 +99,11 @@ const parseReceiptReadRecord = recordParser(
   "books.receipt_read",
 );
 
-/** The model's answer as a read, or null when it is not one. */
+/**
+ * The model's answer as a read, or null when it is not one. A date that the
+ * calendar lacks (2026-02-30) is a misread: it reads as no date, and the
+ * other fields stay.
+ */
 export function parseReceiptRead(body: string): BooksReceiptRead | null {
   let raw: unknown;
   try {
@@ -105,7 +112,11 @@ export function parseReceiptRead(body: string): BooksReceiptRead | null {
     return null;
   }
   const parsed = parseReceiptReadRecord(raw);
-  return parsed.ok ? parsed.value : null;
+  if (!parsed.ok) return null;
+  const read = parsed.value;
+  return read.bookDate !== null && !isShopDate(read.bookDate)
+    ? { ...read, bookDate: null }
+    : read;
 }
 
 export const RECEIPT_READ_INSTRUCTIONS =
@@ -178,49 +189,61 @@ export async function fillReceiptRow(
         category.group === "purchase" && category.ratePercent === ratePercent,
     )?.code;
   // A supplier's bill on account names its supplier already, with the
-  // supplier's T-number: the read fills its lines, and a person confirms it
-  // (a bill never posts by itself).
+  // T-number of the Supplier Directory: the read fills its lines, and a
+  // person confirms it (a bill never posts by itself). A T-number that the
+  // bill prints never replaces the directory's; a different one only shows
+  // the person the difference.
   const bill = booksBillSubAccount(draft.value.lines) !== null;
   const shop: ReceiptShop = bill
     ? {
         name: draft.value.counterparty,
-        registrationNumber:
-          draft.value.registrationNumber ?? read.registrationNumber,
+        registrationNumber: draft.value.registrationNumber,
       }
     : {
         name: read.counterparty,
         registrationNumber: read.registrationNumber,
       };
-  const { account: known, registration } = await shopHistory(
-    ledger,
-    booksId,
-    shop,
-    isExpense,
-  );
+  const history = await shopHistory(ledger, booksId, shop, isExpense, !bill);
+  const known = history.ok ? history.value.account : null;
   const accountCode =
     known ?? (isExpense(read.accountCode) ? read.accountCode : null);
   const sum = read.lines.reduce((total, line) => total + line.amount, 0);
   const total = read.total ?? (read.lines.length > 0 ? sum : null);
-  const bookDate = read.bookDate ?? draft.value.bookDate;
+  // A date before the first month of the books cannot be a row's date: the
+  // row keeps its own date and waits.
+  const beforeBooks =
+    read.bookDate !== null &&
+    read.bookDate.slice(0, 7) < state.value.books.firstMonth;
+  const readDate = beforeBooks ? null : read.bookDate;
+  const bookDate = readDate ?? draft.value.bookDate;
   const today = ledgerLocalDate(input.now, state.value.timeZone);
+  const duplicate =
+    readDate !== null && read.total !== null
+      ? await hasDuplicate(ledger, booksId, {
+          draftId: input.draftId,
+          shop,
+          bookDate: readDate,
+          total: read.total,
+        })
+      : ({ ok: true, value: false } as const);
+  const registration = history.ok ? history.value.registration : null;
   const failed: BooksReceiptCheck[] = [
     ...amountChecks(read),
-    ...(read.bookDate !== null &&
-    (read.bookDate > today ||
-      read.bookDate < ledgerDateBefore(today, RECEIPT_POST_DAYS))
-      ? (["date"] as const)
-      : []),
-    ...(read.bookDate !== null &&
-    read.total !== null &&
-    (await hasDuplicate(ledger, booksId, {
-      draftId: input.draftId,
-      shop,
-      bookDate: read.bookDate,
-      total: read.total,
-    }))
-      ? (["duplicate"] as const)
-      : []),
+    ...(beforeBooks
+      ? (["before_books"] as const)
+      : readDate !== null &&
+          (readDate > today ||
+            readDate < ledgerDateBefore(today, RECEIPT_POST_DAYS))
+        ? (["date"] as const)
+        : []),
+    ...(duplicate.ok && duplicate.value ? (["duplicate"] as const) : []),
+    ...(!history.ok || !duplicate.ok ? (["lookup"] as const) : []),
     ...(registration === null ? [] : [registration]),
+    ...(bill &&
+    read.registrationNumber !== null &&
+    read.registrationNumber !== draft.value.registrationNumber
+      ? (["registration_supplier"] as const)
+      : []),
   ];
   const credit = draft.value.lines.find((line) => line.side === "credit");
   const debits =
@@ -272,7 +295,7 @@ export async function fillReceiptRow(
   const creditAccount = credit?.accountCode ?? null;
   if (
     bill ||
-    read.bookDate === null ||
+    readDate === null ||
     read.counterparty === null ||
     read.total === null ||
     read.lines.length === 0 ||
@@ -284,19 +307,12 @@ export async function fillReceiptRow(
   )
     return { ok: true, value: filled };
   const postAccount = known;
-  const invoiceState = purchaseInvoiceState(state.value.invoiceStates, {
-    bookDate,
-    total: read.total,
-    registrationNumber,
-    hasPaper: true,
-  });
   const lines: LedgerLineInput[] = [
     ...read.lines.map((line) => ({
       accountCode: postAccount,
       side: "debit" as const,
       amount: line.amount,
       taxCategory: purchaseCategory(line.ratePercent)!,
-      ...(invoiceState === null ? {} : { invoiceState }),
     })),
     {
       accountCode: creditAccount,
@@ -307,12 +323,21 @@ export async function fillReceiptRow(
       amount: read.total,
     },
   ];
+  const stated = await purchaseLines(ledger, booksId, state.value, {
+    bookDate,
+    counterparty,
+    registrationNumber,
+    hasPaper: true,
+    source: draft.value.source,
+    lines,
+  });
+  if (!stated.ok) return { ok: true, value: filled };
   const posted = await ledger.confirmDraft(booksId, input.draftId, {
     version: revised.value.version,
     bookDate,
     memo,
     counterparty,
-    lines,
+    lines: stated.value,
     actor: RECEIPT_RULE,
   });
   // A refusal, such as a closed month, leaves the filled row for a person.
@@ -350,23 +375,6 @@ function amountChecks(read: BooksReceiptRead): BooksReceiptCheck[] {
   return failed;
 }
 
-/**
- * The queries of the entries of a shop: its T-number first, then its exact
- * name. A known shop keeps its account when a receipt spells its name
- * another way.
- */
-function shopQueries(
-  shop: ReceiptShop,
-  query: Omit<LedgerEntryQuery, "counterparty" | "registrationNumber">,
-): LedgerEntryQuery[] {
-  return [
-    ...(shop.registrationNumber === null
-      ? []
-      : [{ ...query, registrationNumber: shop.registrationNumber }]),
-    ...(shop.name === null ? [] : [{ ...query, counterparty: shop.name }]),
-  ];
-}
-
 /** What the earlier entries of a shop say about a receipt of it. */
 type ShopHistory = Readonly<{
   /** The account of the shop's newest live entry with an expense debit. */
@@ -377,41 +385,95 @@ type ShopHistory = Readonly<{
 
 /**
  * The earlier live entries of the shop, by its T-number first, then by its
- * exact name: the account of the newest with an expense debit, and the
- * check of the read T-number.
+ * exact name, each read to its last page: the account of the newest with an
+ * expense debit, and the check of the read T-number. With `checkName`, the
+ * earlier entries of the T-number must name the same shop as the receipt
+ * (`sameShopName`); else the T-number is another shop's, the receipt does not
+ * take that shop's account, and it waits. A failed read of the engine is a
+ * failure, never "no earlier entry".
  */
 async function shopHistory(
   ledger: LedgerClient,
   booksId: string,
   shop: ReceiptShop,
   isExpense: (code: string) => boolean,
-): Promise<ShopHistory> {
-  let account: string | null = null;
-  let byNumber = 0;
-  let numberedByName = false;
-  for (const query of shopQueries(shop, {})) {
-    const byName = query.counterparty !== undefined;
-    // The name tells nothing more when the T-number gave both answers.
-    if (byName && account !== null && byNumber > 0) break;
-    const earlier = await ledger.listEntries(booksId, query);
-    const live = earlier.ok
-      ? earlier.value.entries
-          .filter((entry) => ledgerEntryStatus(entry) === "live")
-          .sort((a, b) => b.bookDate.localeCompare(a.bookDate))
-      : [];
-    if (byName)
-      numberedByName = live.some((entry) => entry.registrationNumber !== null);
-    else byNumber = live.length;
-    account ??= expenseAccount(live, isExpense);
-  }
+  checkName: boolean,
+): Promise<BooksResult<ShopHistory>> {
+  const byNumber =
+    shop.registrationNumber === null
+      ? ({ ok: true, value: [] } as const)
+      : await liveEntries(ledger, booksId, {
+          registrationNumber: shop.registrationNumber,
+        });
+  if (!byNumber.ok) return byNumber;
+  const name = shop.name;
+  const otherShop =
+    checkName &&
+    name !== null &&
+    byNumber.value.length > 0 &&
+    !byNumber.value.some((entry) => sameShopName(entry.counterparty, name));
+  const numberAccount = otherShop
+    ? null
+    : expenseAccount(byNumber.value, isExpense);
+  // The name tells nothing more when the T-number gave the shop's account.
+  const byName =
+    name === null || numberAccount !== null
+      ? ({ ok: true, value: [] } as const)
+      : await liveEntries(ledger, booksId, { counterparty: name });
+  if (!byName.ok) return byName;
   return {
-    account,
-    registration: registrationCheck(
-      shop.registrationNumber,
-      byNumber,
-      numberedByName,
-    ),
+    ok: true,
+    value: {
+      account: numberAccount ?? expenseAccount(byName.value, isExpense),
+      registration: otherShop
+        ? "registration_shop"
+        : registrationCheck(
+            shop.registrationNumber,
+            byNumber.value.length,
+            byName.value.some((entry) => entry.registrationNumber !== null),
+          ),
+    },
   };
+}
+
+/** The live entries of a query, newest first, from each page. */
+async function liveEntries(
+  ledger: LedgerClient,
+  booksId: string,
+  query: Omit<LedgerEntryQuery, "cursor">,
+): Promise<BooksResult<LedgerEntry[]>> {
+  const listed = await allEntries(ledger, booksId, query);
+  if (!listed.ok) return listed;
+  return {
+    ok: true,
+    value: listed.value.entries
+      .filter((entry) => ledgerEntryStatus(entry) === "live")
+      .sort((a, b) => b.bookDate.localeCompare(a.bookDate)),
+  };
+}
+
+/**
+ * A name for comparison: full-width forms, case, spaces, punctuation and
+ * the words of a company form (株式会社, Inc.) do not count.
+ */
+function plainShopName(name: string): string {
+  return name
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/株式会社|有限会社|合同会社|\((?:株|有|同)\)/gu, "")
+    .replace(/\b(?:inc|ltd|llc|corp|co|kk)\b/gu, "")
+    .replace(/[\s\p{P}\p{S}]/gu, "");
+}
+
+/**
+ * Whether two names can be of one shop: one holds the other after
+ * `plainShopName`, such as a shop and one of its branches ("Corner shop" and
+ * "CORNER SHOP 駅前店").
+ */
+function sameShopName(first: string, second: string): boolean {
+  const a = plainShopName(first);
+  const b = plainShopName(second);
+  return a !== "" && b !== "" && (a.includes(b) || b.includes(a));
 }
 
 /**
@@ -450,6 +512,8 @@ function expenseAccount(
  * Whether another live entry or another row that waits has the same shop
  * (its T-number or its name), the same date and the same total: the same
  * receipt added twice, or a "No receipt" expense that the receipt proves.
+ * Each list is read to its last page; a failed read is a failure, so the row
+ * waits.
  */
 async function hasDuplicate(
   ledger: LedgerClient,
@@ -460,12 +524,20 @@ async function hasDuplicate(
     bookDate: string;
     total: number;
   }>,
-): Promise<boolean> {
+): Promise<BooksResult<boolean>> {
   const month = input.bookDate.slice(0, 7);
-  for (const query of shopQueries(input.shop, { month })) {
-    const listed = await ledger.listEntries(booksId, query);
+  const queries = [
+    ...(input.shop.registrationNumber === null
+      ? []
+      : [{ month, registrationNumber: input.shop.registrationNumber }]),
+    ...(input.shop.name === null
+      ? []
+      : [{ month, counterparty: input.shop.name }]),
+  ];
+  for (const query of queries) {
+    const listed = await allEntries(ledger, booksId, query);
+    if (!listed.ok) return listed;
     if (
-      listed.ok &&
       listed.value.entries.some(
         (entry) =>
           ledgerEntryStatus(entry) === "live" &&
@@ -473,23 +545,26 @@ async function hasDuplicate(
           sideTotal(entry.lines, "debit") === input.total,
       )
     )
-      return true;
+      return { ok: true, value: true };
   }
   const waiting = await ledger.listDrafts(booksId, { month });
-  if (!waiting.ok) return false;
+  if (!waiting.ok) return { ok: false, error: failure(waiting) };
   const sameShop = (draft: LedgerDraft) =>
     (input.shop.registrationNumber !== null &&
       draft.registrationNumber === input.shop.registrationNumber) ||
     (input.shop.name !== null && draft.counterparty === input.shop.name);
-  return waiting.value.drafts.some(
-    (draft) =>
-      draft.draftId !== input.draftId &&
-      draft.state === "waiting" &&
-      draft.bookDate === input.bookDate &&
-      sameShop(draft) &&
-      (sideTotal(draft.lines, "credit") || sideTotal(draft.lines, "debit")) ===
-        input.total,
-  );
+  return {
+    ok: true,
+    value: waiting.value.drafts.some(
+      (draft) =>
+        draft.draftId !== input.draftId &&
+        draft.state === "waiting" &&
+        draft.bookDate === input.bookDate &&
+        sameShop(draft) &&
+        (sideTotal(draft.lines, "credit") ||
+          sideTotal(draft.lines, "debit")) === input.total,
+    ),
+  };
 }
 
 /** The sum of the amounts on one side of the lines; a missing amount is 0. */

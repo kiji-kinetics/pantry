@@ -51,9 +51,10 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
   `booksInboxBills` of `contract/server/inbox-bills.ts`, which the Worker wires. A
   bill of a supplier that the mail names from a sender with no link has the reason
   `unlinkedSenderReason`; its confirm needs `supplierChecked`.
-  `server/invoice-state.ts` is the one rule of the invoice state of a purchase, with
-  the dates of the pack, and the yearly limit of 経過措置 for one seller
-  (`withTransitionLimit`, the row of the rule table).
+  `server/invoice-state.ts` is the one rule of the invoice state of a purchase
+  (`purchaseLines`, for each path that posts one), with the dates of the pack, and the
+  yearly limit of 経過措置 for one seller (the row of the rule table).
+  `allEntries` of `ledger-scope.ts` reads a list of entries to its last page.
   `server/office-rule.ts` keeps the office rule (事務処理規程) as a text document of the
   kind `office_rule`; `contract/ui/office-rule.ts` writes its text for the server and the
   drawer of the Documents sheet, so both show the same words.
@@ -225,14 +226,19 @@ guide](../../AGENTS.md) first; this file adds only what is particular to this ar
 - **The checks of a read.** A receipt that Sous Chef read posts with no person only when each
   field is read, the member said who paid, the total is under the limit, and four checks
   hold. The shop is known: an earlier live entry found by the T-number that the model read,
-  then by the exact name, gives the account. The tax that the receipt prints for each rate
+  then by the exact name, gives the account; the entries of the T-number must name the
+  same shop (`registration_shop`). The tax that the receipt prints for each rate
   fits the amount within 1 yen, and the lines sum to the total. The date is not after today
   and not more than 60 days before it, on the clock of the books (`timeZone` of the books
   state, `ledgerLocalDate`). No other live entry or waiting row has the same shop, date and
   total. A row that waits names the failed checks in its reason
-  (`booksReason("receipt", …)` of the contract: `tax`, `amounts`, `date`, `duplicate`), and the page
-  shows a sentence for each in English or Japanese. The entry and the row keep the
-  T-number (`registrationNumber`). A failed read leaves the row as it was.
+  (`booksReason("receipt", …)` of the contract: `tax`, `amounts`, `date`, `before_books`,
+  `duplicate`, `lookup` and the `registration_*` checks), and the page shows a sentence
+  for each in English or Japanese. A failed read of the engine fails its check, and a
+  field that the engine would refuse drops while the rest of the read stays. The entry
+  and the row keep the T-number (`registrationNumber`); a person corrects or clears it
+  on the confirm, on an edit and on a manual entry. A supplier's bill keeps the
+  T-number of the Supplier Directory. A failed read leaves the row as it was.
 - **A large month.** The Books page reads at most 5,000 entries of a month;
   `entriesTruncated` of the month view says that more exist, and the journal says so.
 - **"No receipt"** posts an expense with no document, keyed by the request: the payee is the

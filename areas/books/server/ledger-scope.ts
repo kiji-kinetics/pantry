@@ -12,6 +12,7 @@ import {
   type LedgerActor,
   type LedgerBooksForm,
   type LedgerEntry,
+  type LedgerEntryQuery,
   type LedgerLineInput,
 } from "@kiji-kinetics/ledger-contracts";
 import { isRecord } from "@kiji-kinetics/std";
@@ -317,16 +318,34 @@ export async function entriesOfMonth(
   booksId: string,
   query: MonthSourceQuery,
 ): Promise<BooksResult<LedgerEntry[]>> {
+  const listed = await allEntries(ledger, booksId, query);
+  return listed.ok ? { ok: true, value: listed.value.entries } : listed;
+}
+
+/**
+ * Each entry of a query, page after page to the last page, or to
+ * `pageLimit` pages: the engine gives at most 500 entries a page, oldest
+ * first. `truncated` says that more entries follow the last page read.
+ */
+export async function allEntries(
+  ledger: LedgerClient,
+  booksId: string,
+  query: Omit<LedgerEntryQuery, "cursor">,
+  pageLimit = Number.POSITIVE_INFINITY,
+): Promise<
+  BooksResult<Readonly<{ entries: LedgerEntry[]; truncated: boolean }>>
+> {
   const entries: LedgerEntry[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await ledger.listEntries(booksId, {
+  let cursor: string | null = null;
+  for (let page = 0; page < pageLimit; page += 1) {
+    const listed = await ledger.listEntries(booksId, {
       ...query,
-      ...(cursor === undefined ? {} : { cursor }),
+      ...(cursor === null ? {} : { cursor }),
     });
-    if (!page.ok) return { ok: false, error: failure(page) };
-    entries.push(...page.value.entries);
-    cursor = page.value.nextCursor ?? undefined;
-  } while (cursor !== undefined);
-  return { ok: true, value: entries };
+    if (!listed.ok) return { ok: false, error: failure(listed) };
+    entries.push(...listed.value.entries);
+    cursor = listed.value.nextCursor;
+    if (cursor === null) break;
+  }
+  return { ok: true, value: { entries, truncated: cursor !== null } };
 }

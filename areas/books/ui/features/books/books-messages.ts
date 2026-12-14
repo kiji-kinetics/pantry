@@ -490,6 +490,8 @@ export const BOOKS_MESSAGES = defineMessages({
       post: "Post the entry",
       posting: "Posting…",
       correctionReason: "Why does the entry change?",
+      registrationNumber: "T-number",
+      registrationNumberHint: "A T-number is T and 13 digits.",
       save: "Save changes",
       saving: "Saving…",
       correctionNote:
@@ -525,8 +527,12 @@ export const BOOKS_MESSAGES = defineMessages({
         amounts: () =>
           "The tax on the receipt does not fit the amount, or the lines do not add up to the total.",
         date: () => "The date is after today or more than 60 days ago.",
+        before_books: () =>
+          "The date on the receipt is before the first month of the books. The row keeps the date when it was added.",
         duplicate: () =>
           "Another entry or row has the same shop, date and total.",
+        lookup: () =>
+          "Pantry could not read the earlier entries. Check the shop and look for the same receipt in the books.",
         registration_digit: (number: string) =>
           `The T-number ${number} fails the check digit of a corporate number. Compare it with the receipt.`,
         registration_new: (number: string) =>
@@ -535,6 +541,10 @@ export const BOOKS_MESSAGES = defineMessages({
           `The earlier entries of this shop have another T-number than ${number}. Compare it with the receipt.`,
         registration_missing: () =>
           "No T-number was read, but the earlier entries of this shop have one. Look for it on the receipt.",
+        registration_shop: (number: string) =>
+          `The earlier entries with the T-number ${number} name another shop. Compare it with the receipt.`,
+        registration_supplier: () =>
+          "The bill prints another T-number than the Supplier Directory has for this supplier. The entry takes the T-number of the Supplier Directory. If the bill is right, change the supplier there.",
       } satisfies Readonly<
         Record<BooksReceiptCheck, (registrationNumber: string) => string>
       >,
@@ -1701,6 +1711,8 @@ export const BOOKS_MESSAGES = defineMessages({
       post: "仕訳を記帳する",
       posting: "記帳しています…",
       correctionReason: "変更する理由",
+      registrationNumber: "登録番号（T番号）",
+      registrationNumberHint: "登録番号は T と13桁の数字です。",
       save: "変更を保存",
       saving: "保存しています…",
       correctionNote:
@@ -1733,8 +1745,12 @@ export const BOOKS_MESSAGES = defineMessages({
         amounts: () =>
           "レシートの消費税額が金額と合わないか、明細の合計が総額と合いません。",
         date: () => "日付が今日より後か、60日より前です。",
+        before_books: () =>
+          "レシートの日付が帳簿の最初の月より前です。行は追加した日の日付のままです。",
         duplicate: () =>
           "取引先・日付・総額が同じ仕訳または確認待ちの行がほかにあります。",
+        lookup: () =>
+          "Pantry は以前の仕訳を読み取れませんでした。取引先を確認し、同じレシートが帳簿にないか確かめてください。",
         registration_digit: (number: string) =>
           `登録番号 ${number} は法人番号の検査用数字と合いません。レシートと照らし合わせてください。`,
         registration_new: (number: string) =>
@@ -1743,6 +1759,10 @@ export const BOOKS_MESSAGES = defineMessages({
           `この取引先の以前の仕訳には ${number} と違う登録番号があります。レシートと照らし合わせてください。`,
         registration_missing: () =>
           "登録番号を読み取れませんでしたが、この取引先の以前の仕訳には登録番号があります。レシートで確認してください。",
+        registration_shop: (number: string) =>
+          `登録番号 ${number} の以前の仕訳には別の取引先の名前があります。レシートと照らし合わせてください。`,
+        registration_supplier: () =>
+          "請求書の登録番号が仕入先リストの登録番号と違います。仕訳には仕入先リストの登録番号を使います。請求書が正しい場合は、仕入先リストを変更してください。",
       } satisfies Readonly<
         Record<BooksReceiptCheck, (registrationNumber: string) => string>
       >,

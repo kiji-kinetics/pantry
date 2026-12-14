@@ -7,6 +7,7 @@ import {
   type LedgerLine,
 } from "@kiji-kinetics/ledger-contracts";
 import {
+  booksBillSubAccount,
   readBooksReason,
   readUnlinkedSender,
   type BooksMonthView,
@@ -36,6 +37,7 @@ import {
   blankLine,
   draftTotals,
   readyEntry,
+  typedRegistrationNumber,
   type DraftLine,
   type EntryDraft,
 } from "./entry-draft";
@@ -548,6 +550,12 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
             error={errorOf(current)}
             addLine={addLine}
             showDocument={props.showDocument}
+            changeRegistration={(registrationNumber) =>
+              props.changeDraft(
+                { ...current, registrationNumber },
+                "registration",
+              )
+            }
             confirm={(checked) => props.confirmWaiting(waiting, checked)}
             dismiss={() => props.dismissWaiting(waiting)}
           />
@@ -561,6 +569,12 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
           addLine={addLine}
           changeReason={(reason) =>
             props.changeDraft({ ...current, reason }, "reason")
+          }
+          changeRegistration={(registrationNumber) =>
+            props.changeDraft(
+              { ...current, registrationNumber },
+              "registration",
+            )
           }
           discard={props.discard}
           submit={props.submit}
@@ -880,6 +894,7 @@ function DraftBar(
     error: string | null;
     addLine: () => void;
     changeReason: (reason: string) => void;
+    changeRegistration: (registrationNumber: string) => void;
     discard: () => void;
     submit: () => void;
   }>,
@@ -901,6 +916,11 @@ function DraftBar(
             onChange={(event) => props.changeReason(event.target.value)}
           />
         ) : null}
+        <RegistrationField
+          draft={draft}
+          busy={busy}
+          change={props.changeRegistration}
+        />
         <LineTotals
           view={props.view}
           lines={draft.lines}
@@ -943,6 +963,7 @@ function WaitingBar(
     error: string | null;
     addLine: () => void;
     showDocument: (documentId: string, draftId: string | null) => void;
+    changeRegistration: (registrationNumber: string) => void;
     confirm: (supplierChecked: boolean) => void;
     dismiss: () => void;
   }>,
@@ -952,10 +973,19 @@ function WaitingBar(
   const documentId = row.draft.documentIds[0];
   // A bill from a mail sender with no link posts after the person's check.
   const unlinked = readUnlinkedSender(row.draft.reason) !== null;
+  // A supplier's bill takes the T-number of the Supplier Directory.
+  const bill = booksBillSubAccount(row.draft.lines) !== null;
   const [checked, setChecked] = React.useState(false);
   return (
     <div className="books-draft is-waiting">
       <div className="books-draft-bar">
+        {bill ? null : (
+          <RegistrationField
+            draft={row.current}
+            busy={busy}
+            change={props.changeRegistration}
+          />
+        )}
         <LineTotals
           view={props.view}
           lines={row.current.lines}
@@ -1001,6 +1031,43 @@ function WaitingBar(
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * The T-number of the seller of a purchase, from its paper: a person types
+ * it, corrects a misread one or clears it. A value that is not `T` and 13
+ * digits keeps the post or the confirm off and says so.
+ */
+function RegistrationField(
+  props: Readonly<{
+    draft: EntryDraft;
+    busy: boolean;
+    change: (registrationNumber: string) => void;
+  }>,
+): React.ReactNode {
+  const text = useMessages(BOOKS_MESSAGES).journal;
+  const invalid = typedRegistrationNumber(props.draft) === undefined;
+  const hintId = React.useId();
+  return (
+    <>
+      <input
+        className="books-field books-registration"
+        aria-label={text.registrationNumber}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? hintId : undefined}
+        placeholder={text.registrationNumber}
+        maxLength={20}
+        value={props.draft.registrationNumber}
+        disabled={props.busy}
+        onChange={(event) => props.change(event.target.value)}
+      />
+      {invalid ? (
+        <span id={hintId} className="error-text">
+          {text.registrationNumberHint}
+        </span>
+      ) : null}
+    </>
   );
 }
 

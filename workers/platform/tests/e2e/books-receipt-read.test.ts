@@ -7,7 +7,12 @@
 // spells its name another way. A T-number that no earlier entry of the shop
 // has waits: the first one of the Corner shop until the owner confirms it,
 // another T-number of the same shop, and one that fails the check digit of a
-// corporate number. An admin sets the limit of D4 on the Books page, and the
+// corporate number; another shop's receipt with the Corner shop's T-number
+// waits and does not take the Corner shop's account. The owner clears a
+// misread T-number on a confirm and corrects one on a live entry, and the
+// invoice state follows. A duplicate behind 500 earlier entries of a shop is
+// found; a date that the calendar lacks and a date before the books keep the
+// rest of the read. An admin sets the limit of D4 on the Books page, and the
 // chat agent proposes a new limit on a card that only an admin or the owner
 // confirms.
 import { http, type HttpResponseResolver } from "msw";
@@ -121,7 +126,12 @@ it(
       otherNumber: photo(2_480, 3_508, 23),
       badDigit: photo(2_480, 3_508, 24),
       noNumber: photo(2_480, 3_508, 25),
+      otherShop: photo(2_480, 3_508, 26),
+      bulk: photo(2_480, 3_508, 27),
+      noSuchDay: photo(2_480, 3_508, 28),
+      beforeBooks: photo(2_480, 3_508, 29),
     };
+    const year = Number(today.slice(0, 4));
     const model = readingModel([
       [
         photos.firstNumber,
@@ -264,12 +274,61 @@ it(
           accountCode: null,
         },
       ],
-      // The Corner shop under another name, with its T-number.
+      // Another shop whose receipt the model read with the Corner shop's
+      // T-number.
+      [
+        photos.otherShop,
+        {
+          bookDate: today,
+          counterparty: "Asakusa Paper",
+          registrationNumber: CORNER,
+          lines: [{ ratePercent: 10, amount: 1_650, tax: 150 }],
+          total: 1_650,
+          accountCode: "advertising",
+        },
+      ],
+      // The receipt of the 501st "No receipt" expense of the Bulk Flour shop.
+      [
+        photos.bulk,
+        {
+          bookDate: today,
+          counterparty: "Bulk Flour",
+          registrationNumber: null,
+          lines: [{ ratePercent: 8, amount: 777, tax: 58 }],
+          total: 777,
+          accountCode: null,
+        },
+      ],
+      // A day that the calendar lacks, and a date two years before the books.
+      [
+        photos.noSuchDay,
+        {
+          bookDate: `${String(year)}-02-30`,
+          counterparty: "Corner shop",
+          registrationNumber: CORNER,
+          lines: [{ ratePercent: 8, amount: 594, tax: 44 }],
+          total: 594,
+          accountCode: null,
+        },
+      ],
+      [
+        photos.beforeBooks,
+        {
+          bookDate: `${String(year - 2)}-01-15`,
+          counterparty: "Corner shop",
+          registrationNumber: CORNER,
+          lines: [{ ratePercent: 8, amount: 270, tax: 20 }],
+          total: 270,
+          accountCode: null,
+        },
+      ],
+      // The Corner shop under another spelling of its name, a branch, with
+      // its T-number.
       [
         photos.byNumber,
         {
           bookDate: today,
-          counterparty: "ｺｰﾅｰｼｮｯﾌﾟ 駅前店",
+          counterparty: "CORNER SHOP 駅前店",
           registrationNumber: CORNER,
           lines: [
             { ratePercent: 8, amount: 1_620, tax: 120 },
@@ -550,8 +609,117 @@ it(
       ],
     });
 
-    // 8. The Corner shop with another spelling of its name: its T-number
-    //    finds the shop, so the receipt of two rates posts with the
+    // 7b. The owner corrects the T-numbers. The receipt with another
+    //     T-number of the Corner shop was a misread: the owner clears it on
+    //     the confirm, and the entry has no T-number, so its purchase is
+    //     少額特例 (under ¥10,000), not 適格.
+    const otherConfirmed = await books(
+      fixture,
+      owner,
+      "POST",
+      `/drafts/${otherRow!.draftId}/confirm`,
+      {
+        version: otherRow!.version,
+        bookDate: today,
+        memo: otherRow!.memo,
+        registrationNumber: null,
+        lines: [
+          {
+            accountCode: "supplies",
+            side: "debit",
+            amount: 432,
+            taxCategory: "purchase_8_reduced",
+          },
+          { accountCode: "suspense_payments", side: "credit", amount: 432 },
+        ],
+      },
+    );
+    expect(otherConfirmed.status, JSON.stringify(otherConfirmed.body)).toBe(
+      200,
+    );
+    const clearedEntry = await entryOfSource(
+      fixture,
+      owner,
+      thisMonth,
+      otherRow!,
+    );
+    expect(clearedEntry).toMatchObject({
+      registrationNumber: null,
+      lines: [
+        { amount: 432, invoiceState: "small_amount" },
+        { side: "credit", amount: 432 },
+      ],
+    });
+    // The owner confirms the receipt with the T-number that fails the check
+    // digit as it was read, then sees the mistake and corrects the live
+    // entry: the replacement has the Corner shop's T-number.
+    const digitConfirmed = await books(
+      fixture,
+      owner,
+      "POST",
+      `/drafts/${badDigitRow!.draftId}/confirm`,
+      {
+        version: badDigitRow!.version,
+        bookDate: today,
+        memo: badDigitRow!.memo,
+        lines: [
+          {
+            accountCode: "supplies",
+            side: "debit",
+            amount: 216,
+            taxCategory: "purchase_8_reduced",
+          },
+          { accountCode: "suspense_payments", side: "credit", amount: 216 },
+        ],
+      },
+    );
+    expect(digitConfirmed.status, JSON.stringify(digitConfirmed.body)).toBe(
+      200,
+    );
+    const misreadEntry = await entryOfSource(
+      fixture,
+      owner,
+      thisMonth,
+      badDigitRow!,
+    );
+    expect(misreadEntry).toMatchObject({
+      registrationNumber: BAD_DIGIT,
+      lines: [{ amount: 216, invoiceState: "qualified" }, { amount: 216 }],
+    });
+    const corrected = await books(
+      fixture,
+      owner,
+      "POST",
+      `/entries/${misreadEntry!.entryId}/correct`,
+      {
+        reason: "The T-number was misread",
+        bookDate: today,
+        memo: misreadEntry!.memo,
+        registrationNumber: CORNER,
+        lines: [
+          {
+            accountCode: "supplies",
+            side: "debit",
+            amount: 216,
+            taxCategory: "purchase_8_reduced",
+          },
+          { accountCode: "suspense_payments", side: "credit", amount: 216 },
+        ],
+      },
+      "correct-misread-t-number",
+    );
+    expect(corrected.status, JSON.stringify(corrected.body)).toBe(200);
+    const correctedEntry = (
+      await month(fixture, owner, thisMonth)
+    ).entries.find((entry) => entry.replacesEntryId === misreadEntry!.entryId);
+    expect(correctedEntry).toMatchObject({
+      counterparty: "Corner shop",
+      registrationNumber: CORNER,
+      lines: [{ amount: 216, invoiceState: "qualified" }, { amount: 216 }],
+    });
+
+    // 8. The Corner shop with another spelling of its name (a branch): its
+    //    T-number finds the shop, so the receipt of two rates posts with the
     //    account of the shop's earlier entry, not the model's choice.
     const byNumberAdded = draftOf(
       (await addReceipt(fixture, operator, photos.byNumber, today, "drawer"))
@@ -569,7 +737,7 @@ it(
       byNumberAdded,
     );
     expect(byNumberEntry).toMatchObject({
-      counterparty: "ｺｰﾅｰｼｮｯﾌﾟ 駅前店",
+      counterparty: "CORNER SHOP 駅前店",
       registrationNumber: CORNER,
       confirmer: { kind: "app", id: "books.receipt_rule" },
       lines: [
@@ -586,6 +754,107 @@ it(
           invoiceState: "qualified",
         },
         { accountCode: "suspense_payments", side: "credit", amount: 1_840 },
+      ],
+    });
+
+    // 8b. Another shop's receipt with the Corner shop's T-number: the
+    //     earlier entries of the T-number name another shop, so the row
+    //     waits and keeps the model's account, not the Corner shop's.
+    const otherShopRow = await readRow(
+      fixture,
+      operator,
+      photos.otherShop,
+      today,
+      "drawer",
+      owner,
+    );
+    expect(otherShopRow).toMatchObject({
+      state: "waiting",
+      counterparty: "Asakusa Paper",
+      registrationNumber: CORNER,
+      reason: booksReason("receipt", ["registration_shop"]),
+      lines: [
+        { accountCode: "advertising", amount: 1_650 },
+        { side: "credit", accountCode: "suspense_payments", amount: 1_650 },
+      ],
+    });
+
+    // 8c. The Bulk Flour shop has 500 "No receipt" expenses today and one of
+    //     ¥777. The receipt of that ¥777 is the 501st entry of the shop: the
+    //     duplicate check reads each page and finds it, so the row waits.
+    for (let batch = 0; batch < 20; batch += 1)
+      await Promise.all(
+        Array.from({ length: 25 }, async () => {
+          const bulk = await books(fixture, owner, "POST", "/no-receipt", {
+            bookDate: today,
+            payee: "Bulk Flour",
+            purpose: "Flour",
+            amount: 100,
+            accountCode: "supplies",
+            paidBy: "drawer",
+          });
+          expect(bulk.status, JSON.stringify(bulk.body)).toBe(200);
+        }),
+      );
+    const lastBulk = await books(fixture, owner, "POST", "/no-receipt", {
+      bookDate: today,
+      payee: "Bulk Flour",
+      purpose: "Flour, the big sack",
+      amount: 777,
+      accountCode: "supplies",
+      paidBy: "drawer",
+    });
+    expect(lastBulk.status, JSON.stringify(lastBulk.body)).toBe(200);
+    const bulkRow = await readRow(
+      fixture,
+      operator,
+      photos.bulk,
+      today,
+      "drawer",
+      owner,
+    );
+    expect(bulkRow).toMatchObject({
+      state: "waiting",
+      counterparty: "Bulk Flour",
+      reason: booksReason("receipt", ["duplicate"]),
+    });
+
+    // 8d. A date that the calendar lacks reads as no date, and a date
+    //     before the books drops: each row keeps its own date and the rest
+    //     of the read, and waits.
+    const noSuchDayRow = await readRow(
+      fixture,
+      owner,
+      photos.noSuchDay,
+      today,
+      "drawer",
+    );
+    expect(noSuchDayRow).toMatchObject({
+      state: "waiting",
+      bookDate: today,
+      counterparty: "Corner shop",
+      registrationNumber: CORNER,
+      reason: booksReason("receipt", []),
+      lines: [
+        { accountCode: "supplies", amount: 594 },
+        { side: "credit", accountCode: "suspense_payments", amount: 594 },
+      ],
+    });
+    const beforeBooksRow = await readRow(
+      fixture,
+      owner,
+      photos.beforeBooks,
+      today,
+      "drawer",
+    );
+    expect(beforeBooksRow).toMatchObject({
+      state: "waiting",
+      bookDate: today,
+      counterparty: "Corner shop",
+      reason: booksReason("receipt", ["before_books"]),
+      lines: [
+        { accountCode: "supplies", amount: 270 },
+        { side: "credit", accountCode: "suspense_payments", amount: 270 },
       ],
     });
 
@@ -619,7 +888,7 @@ it(
     });
 
     // Each read was one model call with the photo and no tools.
-    expect(model.reads).toHaveLength(15);
+    expect(model.reads).toHaveLength(19);
     for (const read of model.reads) {
       expect(read.tools).toBe(0);
       expect(read.sawPhoto).toBe(true);
@@ -689,7 +958,15 @@ it(
         changed: otherRow,
         badDigit: badDigitRow,
         missing: noNumberRow,
+        otherShop: otherShopRow,
       },
+      registrationCorrections: {
+        clearedOnConfirm: clearedEntry,
+        misreadEntry,
+        correctedEntry,
+      },
+      duplicateAfter500Entries: bulkRow,
+      keptReads: { noSuchDay: noSuchDayRow, beforeBooks: beforeBooksRow },
       unread: unreadRow,
       heldUnderNever: heldRow,
       limitCard: { summary: card.summary, actionLabel: card.actionLabel },

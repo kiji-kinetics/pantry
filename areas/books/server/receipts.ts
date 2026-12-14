@@ -33,10 +33,9 @@ import {
   readBillSupplier,
   supplierOfBill,
   supplierPayable,
-  billLinesWithInvoiceStates,
   writeBillLots,
 } from "./bills";
-import { withPurchaseInvoiceStates } from "./invoice-state";
+import { purchaseLines } from "./invoice-state";
 import { afterRowPost, waitingLineRow } from "./statements";
 
 import {
@@ -160,10 +159,13 @@ export async function postNoReceipt(
   const state = await setUpState(ledger, booksId);
   if (!state.ok) return state;
   // With no receipt, a purchase takes 少額特例 under ¥10,000, else 控除不可.
-  const [expense] = withPurchaseInvoiceStates(state.value, {
+  const source = { kind: "no_receipt", id: input.requestKey };
+  const stated = await purchaseLines(ledger, booksId, state.value, {
     bookDate: request.bookDate,
+    counterparty: request.payee,
     registrationNumber: null,
     hasPaper: false,
+    source,
     lines: [
       {
         accountCode: request.accountCode,
@@ -176,6 +178,8 @@ export async function postNoReceipt(
       },
     ],
   });
+  if (!stated.ok) return stated;
+  const [expense] = stated.value;
   if (expense === undefined)
     return { ok: false, error: { code: "books_request_invalid", status: 422 } };
   if (request.statementLineId !== undefined)
@@ -197,7 +201,7 @@ export async function postNoReceipt(
   return fromLedger(
     await ledger.post(booksId, {
       bookDate: request.bookDate,
-      source: { kind: "no_receipt", id: input.requestKey },
+      source,
       memo: request.purpose,
       counterparty: request.payee,
       actor: personActor(input.member.userId),
@@ -370,12 +374,16 @@ export async function stageMessageDraft(
 
 /**
  * Posts a waiting row as the member confirms it. The engine refuses a row
- * that changed since the page showed it (`decision_stale`). A supplier's
- * bill gets the invoice state of each purchase line on its date, and then
- * writes the invoice cost of the lots that the person named; a repeat of
- * the same confirm finishes the lots of a confirm that stopped there. A bill
- * from a mail sender that is not linked to its supplier needs the person's
- * check of the supplier (`books_supplier_unchecked`).
+ * that changed since the page showed it (`decision_stale`). The person can
+ * correct a misread T-number, or clear it with null. A purchase row gets the
+ * invoice state of each purchase line on its date (`purchaseLines`). A
+ * supplier's bill takes the T-number of the Supplier Directory: a T-number
+ * that the bill prints or that a person types never gives its credit, so its
+ * confirm sends none. The bill then writes the invoice cost of the lots that
+ * the person named; a repeat of the same confirm finishes the lots of a
+ * confirm that stopped there. A bill from a mail sender that is not linked to
+ * its supplier needs the person's check of the supplier
+ * (`books_supplier_unchecked`).
  */
 export async function confirmBooksDraft(
   scope: BooksScope,
@@ -389,7 +397,8 @@ export async function confirmBooksDraft(
   const bound = await boundLedger(scope);
   if (!bound.ok) return bound;
   const { ledger, booksId } = bound.value;
-  const { lots, supplierChecked, ...request } = input.request;
+  const { lots, supplierChecked, registrationNumber, ...request } =
+    input.request;
   const actor = personActor(input.userId);
   const draft = await ledger.readDraft(booksId, input.draftId);
   if (!draft.ok) return fromLedger(draft);
@@ -403,21 +412,30 @@ export async function confirmBooksDraft(
       ok: false,
       error: { code: "books_supplier_unchecked", status: 409 },
     };
-  if (booksBillSubAccount(request.lines) === null) {
-    if (lots !== undefined)
-      return {
-        ok: false,
-        error: { code: "books_request_invalid", status: 422 },
-      };
-    const lines = await lineRowInvoiceStates(ledger, booksId, {
-      draftId: input.draftId,
+  const invalid = {
+    ok: false as const,
+    error: { code: "books_request_invalid", status: 422 },
+  };
+  const state = await setUpState(ledger, booksId);
+  if (!state.ok) return state;
+  const counterparty = request.counterparty ?? draft.value.counterparty;
+  const billCode = booksBillSubAccount(request.lines);
+  if (billCode === null) {
+    if (lots !== undefined) return invalid;
+    const lines = await rowLines(ledger, booksId, state.value, draft.value, {
       bookDate: request.bookDate,
+      counterparty,
+      registrationNumber:
+        registrationNumber === undefined
+          ? draft.value.registrationNumber
+          : registrationNumber,
       lines: request.lines,
     });
     if (!lines.ok) return lines;
     const confirmed = fromLedger(
       await ledger.confirmDraft(booksId, input.draftId, {
         ...request,
+        ...(registrationNumber === undefined ? {} : { registrationNumber }),
         lines: [...lines.value],
         actor,
       }),
@@ -431,30 +449,33 @@ export async function confirmBooksDraft(
         })
       : confirmed;
   }
-  const state = await setUpState(ledger, booksId);
-  if (!state.ok) return state;
-  const lines = await billLinesWithInvoiceStates(ledger, booksId, state.value, {
+  if (registrationNumber !== undefined) return invalid;
+  const reach = {
+    env: input.env,
+    db: scope.db,
+    organisationId: scope.organisationId,
+  };
+  const supplier = await supplierOfBill(reach, billCode);
+  if (!supplier.ok) return supplier;
+  const supplierNumber = supplier.value.invoiceRegistrationNumber;
+  const lines = await purchaseLines(ledger, booksId, state.value, {
     bookDate: request.bookDate,
-    counterparty: request.counterparty ?? draft.value.counterparty,
-    registrationNumber: draft.value.registrationNumber,
+    counterparty,
+    registrationNumber: supplierNumber,
+    hasPaper: true,
+    source: draft.value.source,
     lines: request.lines,
   });
   if (!lines.ok) return lines;
   const confirmed = fromLedger(
     await ledger.confirmDraft(booksId, input.draftId, {
       ...request,
+      registrationNumber: supplierNumber,
       lines: lines.value,
       actor,
     }),
   );
   if (!confirmed.ok || lots === undefined) return confirmed;
-  const reach = {
-    env: input.env,
-    db: scope.db,
-    organisationId: scope.organisationId,
-  };
-  const supplier = await supplierOfBill(reach, draft.value);
-  if (!supplier.ok) return supplier;
   const written = await writeBillLots(reach, {
     userId: input.userId,
     supplierId: supplier.value.supplierId,
@@ -465,39 +486,43 @@ export async function confirmBooksDraft(
   return written.ok ? confirmed : written;
 }
 
+/** The rows that are a purchase of the shop: their lines get invoice states. */
+const PURCHASE_ROWS: ReadonlySet<string> = new Set([
+  "receipt",
+  "message",
+  LEDGER_STATEMENT_LINE_SOURCE,
+]);
+
 /**
- * The row of a bank or card line with no document is an expense with no
- * receipt, such as one that Sous Chef staged from "No receipt": its
- * purchase lines take 少額特例 under ¥10,000, else 控除不可. Another row
- * keeps the lines as the person sent them.
+ * The lines of a row that is not a bill, as the person confirms it. A
+ * purchase row (a receipt, an expense that Sous Chef staged from a message,
+ * the row of a bank or card line) gets the invoice state of each purchase
+ * line, with its paper when it has a document; with none it is an expense
+ * with no receipt (少額特例 under ¥10,000, else 控除不可). Another row, such
+ * as a closed day or a payout, keeps the lines as the person sent them.
  */
-async function lineRowInvoiceStates(
+async function rowLines(
   ledger: LedgerClient,
   booksId: string,
+  state: SetUpState,
+  draft: LedgerDraft,
   input: Readonly<{
-    draftId: string;
     bookDate: string;
+    counterparty: string;
+    registrationNumber: string | null;
     lines: readonly LedgerLineInput[];
   }>,
 ): Promise<BooksResult<readonly LedgerLineInput[]>> {
-  const draft = await ledger.readDraft(booksId, input.draftId);
-  if (!draft.ok) return fromLedger(draft);
-  if (
-    draft.value.source.kind !== LEDGER_STATEMENT_LINE_SOURCE ||
-    draft.value.documentIds.length > 0
-  )
+  if (!PURCHASE_ROWS.has(draft.source.kind))
     return { ok: true, value: input.lines };
-  const state = await setUpState(ledger, booksId);
-  if (!state.ok) return state;
-  return {
-    ok: true,
-    value: withPurchaseInvoiceStates(state.value, {
-      bookDate: input.bookDate,
-      registrationNumber: null,
-      hasPaper: false,
-      lines: input.lines,
-    }),
-  };
+  return purchaseLines(ledger, booksId, state, {
+    bookDate: input.bookDate,
+    counterparty: input.counterparty === "" ? null : input.counterparty,
+    registrationNumber: input.registrationNumber,
+    hasPaper: draft.documentIds.length > 0,
+    source: draft.source,
+    lines: input.lines,
+  });
 }
 
 /** Sets a waiting row aside for a member. Its file stays in the books. */
