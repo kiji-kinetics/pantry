@@ -18,14 +18,8 @@ import type {
   LedgerExportPage,
 } from "@kiji-kinetics/ledger-contracts";
 
-import {
-  booksRevision,
-  entryFacts,
-  periodDetail,
-  refused,
-  type LedgerBooksStore,
-  type LedgerOutcome,
-} from "./books.ts";
+import { refused, type LedgerBooksStore, type LedgerOutcome } from "./books.ts";
+import { booksRevision, entryFacts, periodDetail } from "./books-rows.ts";
 import { canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 import { entryClearings } from "./clearing.ts";
 import { listDocumentsAfter } from "./documents.ts";

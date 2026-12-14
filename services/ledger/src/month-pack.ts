@@ -22,12 +22,8 @@ import {
 } from "@kiji-kinetics/ledger-contracts";
 import { csvText, type CsvCell } from "@kiji-kinetics/std/csv";
 
-import {
-  periodState,
-  refused,
-  type LedgerBooksStore,
-  type LedgerOutcome,
-} from "./books.ts";
+import { refused, type LedgerBooksStore, type LedgerOutcome } from "./books.ts";
+import { periodState } from "./books-rows.ts";
 import { monthDocuments } from "./documents.ts";
 import { PACK_CSV_LABELS } from "./packs/csv-labels.ts";
 import { ledgerPack } from "./packs/index.ts";

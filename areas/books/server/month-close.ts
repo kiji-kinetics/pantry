@@ -346,7 +346,7 @@ async function postCloseEntries(
     const emptied = await bound.ledger.emptyTemporaryAccounts(
       bound.booksId,
       month,
-      { actor: personActor(userId) },
+      { closeId: input.closeId, actor: personActor(userId) },
     );
     if (!emptied.ok) return { ok: false, error: failure(emptied) };
     const writeOff = await postYearWriteOff(scope, { userId, year: year.year });

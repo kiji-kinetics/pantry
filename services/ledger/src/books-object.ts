@@ -49,12 +49,8 @@ import type { ContractDecodeResult } from "@kiji-kinetics/contract-schema";
 import { sha256Hex } from "@kiji-kinetics/std";
 
 import { authorize, bearerToken } from "./access.ts";
-import {
-  LedgerBooksStore,
-  countChange,
-  refused,
-  type LedgerOutcome,
-} from "./books.ts";
+import { LedgerBooksStore, refused, type LedgerOutcome } from "./books.ts";
+import { countChange } from "./books-rows.ts";
 import { requestDigest } from "./digest.ts";
 import { listWaitingDrafts, readDraft } from "./drafts.ts";
 import {
