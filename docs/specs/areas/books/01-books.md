@@ -532,8 +532,9 @@ closed day. Check: <codes>.` The codes: `rate` (a sale that is not at 8% or 10%)
   category; an edit of a posted line keeps its tax the same way.
 - **A retry.** A call that the ledger engine or the commerce engine does not answer
   retries the queue message (5 times, 30 seconds apart), then the message goes to the
-  dead-letter queue `pantry-event-dlq`. A shop with no books, and a close that the engine
-  does not have, post nothing. A day with a row posts only through the row: the ledger
+  dead-letter queue `pantry-event-dlq`. A shop with no books, a close that the engine
+  does not have, and a day before the first month of the books (the opening balances
+  hold it) post nothing and are done, not retried. A day with a row posts only through the row: the ledger
   answers `draft_exists` to a post of its source, so a late delivery does not post a day
   that waits for a person or that a person dismissed.
 

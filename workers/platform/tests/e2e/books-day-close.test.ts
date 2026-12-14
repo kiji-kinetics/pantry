@@ -17,7 +17,9 @@
 // must start from their 現金 (レジ): the day waits as a row with both
 // reasons and a line of the float. The owner confirms it with the accounts
 // they choose, the float from the bank, and the books' drawer then holds the
-// next float. The artifact is `output/plan-110/books-day-close.json`.
+// next float. A third shop closes today but starts its books next month: the
+// day is before the books, so its delivery is done with nothing to post and
+// is not retried. The artifact is `output/plan-110/books-day-close.json`.
 //
 // The second journey closes a day through the chat agent (slice 3b). The
 // owner asks: the agent reads the day and stages a card with the owner's
@@ -70,6 +72,7 @@ import { postProviderFee } from "@kiji-kinetics/area-books/server/statements";
 import { parseOrganisationId, parseRequestId } from "@kiji-kinetics/kernel/ids";
 import {
   ledgerLocalDate,
+  ledgerNextMonth,
   parseLedgerOpenItemList,
 } from "@kiji-kinetics/ledger-contracts";
 import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
@@ -473,6 +476,27 @@ it(
       }),
     ).toEqual({ kind: "done", outcome: "posted" });
 
+    // 8. A third shop closes today, but its books start next month. The
+    //    day is before the books: its delivery is done with nothing to
+    //    post, so the queue does not retry it into the dead letters, and no
+    //    row waits.
+    const early = await setupRegisterShop("dayclose-early");
+    await required(admin.setShopHours(early.merchantId, { hours: HOURS }));
+    const earlyClose = await closeDay(admin, early, {
+      openingFloat: 0,
+      countedCash: 0,
+      cashPaidOut: 0,
+      nextFloat: 0,
+    });
+    const booksMonth = ledgerNextMonth(earlyClose.businessDate.slice(0, 7));
+    await setUpBooks(early, booksMonth);
+    const beforeBooks = await receiveClosedDay({
+      env,
+      message: dayCloseMessage(early.organisationId, earlyClose.closeId),
+    });
+    expect(beforeBooks).toEqual({ kind: "done", outcome: "skipped" });
+    expect((await month(early, early.owner, booksMonth)).drafts).toEqual([]);
+
     await writeArtifact("plan-110/books-day-close.json", {
       journey: "books-day-close",
       day: {
@@ -522,6 +546,11 @@ it(
           memo: each.memo,
         })),
         confirmed: confirmed.status,
+      },
+      dayBeforeBooks: {
+        businessDate: earlyClose.businessDate,
+        firstMonth: booksMonth,
+        delivery: beforeBooks,
       },
     });
   },

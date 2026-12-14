@@ -117,7 +117,10 @@ type DayCloseOutcome =
   | "posted"
   /** The day waits for a person: a row with the checks that failed. */
   | "waiting"
-  /** The shop has no books, or the engine has no such close. */
+  /**
+   * The shop has no books, the engine has no such close, or the day is
+   * before the first month of the books: the opening balances hold it.
+   */
   | "skipped";
 
 /**
@@ -200,6 +203,10 @@ async function postClosedDay(
   if (!read.ok) return { ok: false, error: read.error };
   const close = read.value;
   if (close === null) return { ok: true, value: "skipped" };
+  // The engine refuses a day before the books, also as a row: a retry would
+  // never post it.
+  if (close.businessDate < `${state.value.books.firstMonth}-01`)
+    return { ok: true, value: "skipped" };
   const place = await placeInTheBooks(scope, {
     ledger,
     booksId,
@@ -323,7 +330,6 @@ async function placeInTheBooks(
   )
     return { ok: true, value: null };
   const booksStart = `${input.firstMonth}-01`;
-  if (close.businessDate < booksStart) return { ok: true, value: null };
   const closes = await booksShopDayCloses.use()({
     env: scope.env,
     db: scope.db,
