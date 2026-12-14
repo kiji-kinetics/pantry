@@ -173,6 +173,11 @@ export const LEDGER_ROUTES = {
     path: "/periods/:month/close/stop",
     access: "books:write",
   },
+  empty_temporary_accounts: {
+    method: "POST",
+    path: "/periods/:month/close/temporary-accounts",
+    access: "books:write",
+  },
   add_fixed_asset: {
     method: "POST",
     path: "/fixed-assets",

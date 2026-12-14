@@ -767,6 +767,25 @@ export class LedgerClient {
     );
   }
 
+  /**
+   * The temporary accounts of a closing month, emptied before the finish
+   * (現金過不足 to 雑収入 or 雑損失), so that the entries of the close after
+   * it see the gain or the loss. The body is that of `stopClose`.
+   */
+  emptyTemporaryAccounts(
+    booksId: string,
+    month: string,
+    body: StopLedgerClose,
+  ): Promise<LedgerResult<LedgerPeriodDetail>> {
+    return this.#call(
+      "empty_temporary_accounts",
+      booksId,
+      { month },
+      body,
+      parseLedgerPeriodDetail,
+    );
+  }
+
   /** A stopped close: the month opens again. */
   stopClose(
     booksId: string,

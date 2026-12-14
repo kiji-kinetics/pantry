@@ -42,3 +42,27 @@ export function sqlActor(row: SqlRow, prefix: string): LedgerActor | null {
     id: sqlText(row, `${prefix}_id`),
   };
 }
+
+/**
+ * The first entries of a source and of its later turns (`<id>.2`, `<id>.3`
+ * …), the oldest first: a source keeps one first entry, so a post after a
+ * person reversed the first one, or a second post of the same step, goes
+ * under the next turn.
+ */
+export function sourceTurns(
+  sql: SqlStorage,
+  kind: string,
+  id: string,
+): readonly string[] {
+  return sqlRows(
+    sql,
+    `SELECT entry_id FROM ledger_entry
+      WHERE source_kind = ? AND (source_id = ? OR substr(source_id, 1, ?) = ?)
+        AND reverses_entry_id IS NULL AND replaces_entry_id IS NULL
+      ORDER BY seq`,
+    kind,
+    id,
+    id.length + 1,
+    `${id}.`,
+  ).map((row) => sqlText(row, "entry_id"));
+}

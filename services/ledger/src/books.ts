@@ -30,6 +30,7 @@ import {
   type LedgerPack,
   type BeginLedgerClose,
   type FinishLedgerClose,
+  type StopLedgerClose,
   type LedgerCloseProof,
   type LedgerPeriodDetail,
   type LedgerPeriodList,
@@ -118,7 +119,6 @@ import {
   markFixedAssetRetired,
   postedWriteOffs,
   readFixedAsset,
-  writeOffTurns,
 } from "./fixed-assets.ts";
 import { LEDGER_PERIOD_MACHINE } from "./period.machine.ts";
 import { yearStatements } from "./year-statements.ts";
@@ -138,6 +138,7 @@ import {
   sqlText,
   sqlNumber,
   sqlOptionalText,
+  sourceTurns,
 } from "./sql.ts";
 
 export type LedgerOutcome<T> =
@@ -690,9 +691,14 @@ export class LedgerBooksStore {
         "year_closed",
         `Entry ${entryId} is the write-off of a closed business year`,
       );
+    // The reversal keeps the date of the entry while its month takes it: an
+    // open month, or a closing month whose close posts the entry's source
+    // (a correction of the close itself). Else it is dated today.
+    const state = this.#periodState(entry.period);
     const bookDate =
       input.bookDate ??
-      (this.#periodState(entry.period) === "open"
+      (state === "open" ||
+      (state === "closing" && this.#closeTakes(entry.period, entry.source.kind))
         ? entry.bookDate
         : this.#today(this.#books()!));
     return this.#post(
@@ -1415,7 +1421,11 @@ export class LedgerBooksStore {
           // A write-off that a person reversed stays reversed, unless the
           // request names its amount: then it posts under the next turn of
           // its source.
-          const turns = writeOffTurns(this.#sql, asset.assetId, year);
+          const turns = sourceTurns(
+            this.#sql,
+            LEDGER_FIXED_ASSET_SOURCE,
+            `${asset.assetId}.${year}`,
+          );
           const last = turns.at(-1);
           if (last !== undefined && !amounts.has(asset.assetId)) {
             entries.push({
@@ -1856,6 +1866,38 @@ export class LedgerBooksStore {
   }
 
   /**
+   * Empties the temporary accounts of a closing month before its finish
+   * (`empty_temporary_accounts`), so that the entries of the close after it
+   * see the gain or the loss: the year-end taxes of an app. The finish
+   * empties what comes after. A repeat finds no balance and writes nothing.
+   */
+  emptyTemporaryAccounts(
+    month: string,
+    input: StopLedgerClose,
+    digest: string,
+  ): LedgerOutcome<LedgerPeriodDetail> {
+    let posted = false;
+    return this.#change(
+      () => {
+        const books = this.#books();
+        if (books === undefined) return notSetUp();
+        if (this.#periodState(month) !== "closing")
+          return refused("period_not_closing", `${month} is not closing`);
+        const emptied = this.#emptyTemporaryAccounts(
+          books,
+          month,
+          input.actor,
+          digest,
+        );
+        if (!emptied.ok) return emptied;
+        posted = emptied.value > 0;
+        return done(this.#periodDetail(month));
+      },
+      () => posted,
+    );
+  }
+
+  /**
    * Finishes the close of a closing month (`finish_close`) when its proof
    * holds (`balance_proved`): each balance of the proof equals the books at
    * the end of the month, and the books balance. In the same transaction the
@@ -2043,13 +2085,15 @@ export class LedgerBooksStore {
    * the close's transaction: an entry on the last day of the month moves its
    * balance to the gain or the loss account (現金過不足 to 雑収入 or 雑損失).
    * An account that the chart lacks, or one with no balance, posts nothing.
+   * The answer is the count of the entries that it posted.
    */
   #emptyTemporaryAccounts(
     books: LedgerBooks,
     month: string,
     actor: LedgerActor,
     digest: string,
-  ): LedgerOutcome<null> {
+  ): LedgerOutcome<number> {
+    let count = 0;
     const codes = new Set(this.#accounts().map((account) => account.code));
     for (const temporary of ledgerPack(books.pack).temporaryAccounts) {
       if (
@@ -2079,7 +2123,17 @@ export class LedgerBooksStore {
         debitBalance > 0
           ? [line(temporary.lossCode, "debit"), line(temporary.code, "credit")]
           : [line(temporary.code, "debit"), line(temporary.gainCode, "credit")];
-      const sourceId = `${month}.${temporary.code}`;
+      // A month emptied before (`empty_temporary_accounts`) posts under the
+      // next turn of the source: a source keeps one first entry.
+      const turns = sourceTurns(
+        this.#sql,
+        PERIOD_CLOSE_SOURCE,
+        `${month}.${temporary.code}`,
+      ).length;
+      const sourceId =
+        turns === 0
+          ? `${month}.${temporary.code}`
+          : `${month}.${temporary.code}.${turns + 1}`;
       const posted = this.#post(
         {
           bookDate: ledgerLastDay(month),
@@ -2092,8 +2146,9 @@ export class LedgerBooksStore {
         { digest },
       );
       if (!posted.ok) return posted;
+      count += 1;
     }
-    return done(null);
+    return done(count);
   }
 
   books(): LedgerBooks | undefined {

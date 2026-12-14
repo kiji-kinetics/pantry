@@ -1278,8 +1278,18 @@ gives it the tax rules as data and runs the checks.
   corporate and local taxes of the year (法人税、住民税及び事業税 against 未払法人税等).
   Each entry has the source `books.year_end` and is on the last day of the year. A second
   call writes nothing when the amount is the same, and corrects the entry when the books
-  changed. An entry that a person reversed stays reversed. The close of the last month of
-  a business year posts them after the write-off (the post `year_tax`).
+  changed; the key of a correction is the live entry, so a tax that goes back to an
+  earlier amount corrects too. A tax of 0 takes the live entry back (memo
+  決算整理の再計算（税額なし）), and a later tax posts under the next source of the entry
+  (`<year>.<tax>.2`). An entry that a person reversed stays reversed. A sum of a return
+  leaves out an entry and its reversal when both are in the year, so a corrected or taken
+  back provision is no payment in 別表五(一) 26② and 別表五(二) 40.
+- The close of the last month of a business year posts the year-end entries last: after
+  the days, the payouts, the fixed entries, the stock, the statement match and the safe
+  difference, it empties 現金過不足 into 雑収入 or 雑損失 (`empty_temporary_accounts` of
+  the engine), then posts the write-off and the tax entries (the post `year_tax`). So the
+  taxes are those of the books that the close keeps. A correction of a tax entry in the
+  close keeps its reversal in the closing month.
 - Only an admin and the owner reach these routes (`control/routes/books-year.ts`).
 
 ## The Returns sheet and the paper forms

@@ -130,6 +130,7 @@ const CHANGES: Readonly<
   beginClose: periodOf,
   finishClose: periodOf,
   stopClose: periodOf,
+  emptyTemporaryAccounts: periodOf,
   postFixedEntries: (value) =>
     isRecord(value) &&
     typeof value.month === "string" &&

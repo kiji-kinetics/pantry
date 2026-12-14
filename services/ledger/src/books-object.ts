@@ -570,6 +570,18 @@ export class LedgerBooksDO extends DurableObject<LedgerEnv> {
           ),
         );
       }
+      case "empty_temporary_accounts": {
+        const month = route.params.month!;
+        if (!MONTH.test(month))
+          return refusal({ code: "request_invalid", message: "Not a month" });
+        // The same entries as the finish posts: the digest of `close`.
+        const closeDigest = await sha256Hex(`ledger.period_close\n${month}`);
+        return answer(
+          await withBody(request, parseStopLedgerClose, (body) =>
+            store.emptyTemporaryAccounts(month, body, closeDigest),
+          ),
+        );
+      }
       case "stop_close": {
         const month = route.params.month!;
         if (!MONTH.test(month))

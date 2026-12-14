@@ -288,12 +288,19 @@ async function postCloseEntries(
     });
     if (!safe.ok) return { ok: false, error: failure(safe) };
   }
-  // The last month of a business year: the write-off, then the taxes of the
-  // year. The taxes come after each entry that changes the profit (the
-  // stock, the safe difference and the write-off), so they are the taxes of
-  // the books that the close keeps.
+  // The last month of a business year: 現金過不足 to 雑収入 or 雑損失 (the
+  // finish of the close empties it, but after the taxes), the write-off,
+  // then the taxes of the year. The taxes come after each entry that
+  // changes the profit (the stock, the safe and drawer differences and the
+  // write-off), so they are the taxes of the books that the close keeps.
   const year = ledgerBusinessYear(bound.state.books, month);
   if (year.lastMonth === month) {
+    const emptied = await bound.ledger.emptyTemporaryAccounts(
+      bound.booksId,
+      month,
+      { actor: personActor(userId) },
+    );
+    if (!emptied.ok) return { ok: false, error: failure(emptied) };
     const writeOff = await postYearWriteOff(scope, { userId, year: year.year });
     if (!writeOff.ok) return writeOff;
     const taxes = await postYearTaxEntries(scope, { userId, year: year.year });
