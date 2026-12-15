@@ -95,11 +95,11 @@ gateway is its broker: it listens on port 1883 of the LAN and decodes each
 uplink itself. Supported models: SenseCAP S2101 and S2107, Milesight EM300-TH
 and EM300-MCS.
 
-The LoRaWAN work is a library of its own, `crates/iot-gateway`: the broker,
+The LoRaWAN work is a library of its own, `crates/iot-sensors`: the broker,
 the decoders and the health rules, with no knowledge of Pantry. The gateway's
 `src/lorawan.rs` only maps its readings and health changes to Pantry's
 messages. The network-server stand-in of the demo and the journey is the
-workspace package `@kiji-kinetics/iot-gateway-simulator`.
+workspace package `@kiji-kinetics/iot-sensors-simulator`.
 
 1. Write `lorawan.json` in the gateway's folder (`~/.pantry-gateway`), readable
    only by you (`chmod 600`):
@@ -146,7 +146,7 @@ workspace package `@kiji-kinetics/iot-gateway-simulator`.
 
 ### The demo, with no LoRaWAN gateway
 
-The demo of `@kiji-kinetics/iot-gateway-simulator` plays the M2's network server on
+The demo of `@kiji-kinetics/iot-sensors-simulator` plays the M2's network server on
 this computer. It sends the bytes of three demo sensors, in a four-minute
 round: the fridge door opens, the fridge warms past its limit, and both
 recover. The demo limits are 30 seconds, so each round shows the faults.
@@ -155,7 +155,7 @@ recover. The demo limits are 30 seconds, so each round shows the faults.
    command (**Devices > Add gateway**), or with a local build:
    `cargo build -p shop-gateway`, then
    `target/debug/shop-gateway enroll --url <Pantry URL> --organisation <id> --gateway <id> --code <code>`.
-2. Run `pnpm --filter @kiji-kinetics/iot-gateway-simulator demo`. With no `lorawan.json`,
+2. Run `pnpm --filter @kiji-kinetics/iot-sensors-simulator demo`. With no `lorawan.json`,
    it writes the demo sensors there (on `127.0.0.1`), then waits.
 3. Start the gateway (`shop-gateway run`, or `target/debug/shop-gateway run`).
    The demo connects and prints each reading.

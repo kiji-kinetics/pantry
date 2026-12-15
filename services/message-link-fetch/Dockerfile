@@ -9,6 +9,7 @@ COPY crates/media-inspect /src/crates/media-inspect
 COPY crates/message-link-fetch /src/crates/message-link-fetch
 COPY crates/shop-gateway /src/crates/shop-gateway
 COPY crates/cobot-protocol /src/crates/cobot-protocol
+COPY crates/iot-sensors /src/crates/iot-sensors
 
 RUN cargo build --locked --release -p message-link-fetch
 

@@ -11,9 +11,9 @@
 // relay`, whose standard input and output carry the Platform's messages, and
 // the device beside it. A cobot session (Plan 24 S3) runs the controller
 // simulator (`cobot-controller`, crates/bakery-native/controller). In a
-// LoRaWAN session the relay's own broker (crates/iot-gateway) listens, and this
+// LoRaWAN session the relay's own broker (crates/iot-sensors) listens, and this
 // process plays the LoRaWAN gateway's network server
-// (@kiji-kinetics/iot-gateway-simulator):
+// (@kiji-kinetics/iot-sensors-simulator):
 // it publishes the uplink events that the journey gives it. The journey's
 // socket only carries the relay's messages.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -38,7 +38,7 @@ import { Response, type Request } from "miniflare";
 import {
   connectNetworkServer,
   type NetworkServer,
-} from "@kiji-kinetics/iot-gateway-simulator";
+} from "@kiji-kinetics/iot-sensors-simulator";
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const OUTPUT = join(repository, "output/e2e/shop-gateway");

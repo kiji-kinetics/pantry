@@ -2,7 +2,7 @@
 // The LoRaWAN demo: three sensors on this computer, with no LoRaWAN radio.
 //
 // It plays the network server of a LoRaWAN gateway (index.ts): it connects
-// to the gateway's broker (crates/iot-gateway) and sends the uplinks of a fridge
+// to the gateway's broker (crates/iot-sensors) and sends the uplinks of a fridge
 // probe (SenseCAP S2107), a door contact (Milesight EM300-MCS) and a room
 // sensor (SenseCAP S2101), with the bytes that each model sends. In each
 // four-minute round the fridge door opens, the fridge warms past its limit
@@ -10,7 +10,7 @@
 // their end. The limits of the demo are 30 seconds, so that each round at the
 // default 10-second interval shows them.
 //
-//   pnpm --filter @kiji-kinetics/iot-gateway-simulator demo [--config FILE] [--every SECONDS]
+//   pnpm --filter @kiji-kinetics/iot-sensors-simulator demo [--config FILE] [--every SECONDS]
 //
 // --config is the gateway's lorawan.json (default ~/.pantry-gateway or
 // PANTRY_GATEWAY_HOME). A missing file gets the demo sensors; start the

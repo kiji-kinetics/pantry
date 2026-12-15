@@ -39,8 +39,8 @@ the Portal. `AGENTS.md` (Deployment) gives the order of the six Workers.
 ## Portal-only fast deploy
 
 When a release changes only the Portal UI or the `pantry` Worker, and does not
-change Cloudflare Containers, side Workers or `crates/shop-gateway`, skip
-Docker container builds with `deploy:portal`:
+change Cloudflare Containers, side Workers, `crates/shop-gateway` or its
+library `crates/iot-sensors`, skip Docker container builds with `deploy:portal`:
 
 ```bash
 pnpm portal:deploy
@@ -65,8 +65,8 @@ pnpm --filter @kiji-kinetics/platform run deploy:portal -- --dry-run
   `--containers-rollout=none`, so Cloudflare keeps all existing Container
   applications unchanged without invoking Docker.
 
-If a release changes any container Dockerfile or service, any side Worker, or
-`crates/shop-gateway`, run the full `pnpm --filter @kiji-kinetics/platform run deploy`.
+If a release changes any container Dockerfile or service, any side Worker,
+`crates/shop-gateway` or `crates/iot-sensors`, run the full `pnpm --filter @kiji-kinetics/platform run deploy`.
 
 ## The commerce engine and the payment frame
 

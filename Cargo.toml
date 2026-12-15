@@ -6,7 +6,7 @@ members = [
     "crates/workspace-executor",
     "crates/media-inspect",
     "crates/shop-gateway",
-    "crates/iot-gateway",
+    "crates/iot-sensors",
     "crates/cobot-protocol",
 ]
 [workspace.package]

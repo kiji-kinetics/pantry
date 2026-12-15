@@ -12,7 +12,7 @@
 //! printer with its cash drawer (`printer`). Plan 24 adds the cobot task
 //! adapter (`cobot`) for the cobot and oven controllers. The LoRaWAN adapter
 //! (`lorawan`) reports the readings and the health of fridge probes, door
-//! contacts and room sensors, through the `iot-gateway` library.
+//! contacts and room sensors, through the `iot-sensors` library.
 //!
 //! `relay` runs the same session as `run` with standard input and output in
 //! place of the socket, so that a journey can carry the messages.

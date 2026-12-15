@@ -1,5 +1,5 @@
 {
-  "name": "@kiji-kinetics/iot-gateway-simulator",
+  "name": "@kiji-kinetics/iot-sensors-simulator",
   "version": "0.1.0",
   "private": true,
   "type": "module",

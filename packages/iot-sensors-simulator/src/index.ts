@@ -1,6 +1,6 @@
 // A stand-in for the network server of the shop's LoRaWAN gateway, for the
-// LoRaWAN demo and the LoRaWAN journey of the `iot-gateway` library
-// (crates/iot-gateway).
+// LoRaWAN demo and the LoRaWAN journey of the `iot-sensors` library
+// (crates/iot-sensors).
 //
 // The real network server (ChirpStack on a SenseCAP M2, for example) connects
 // to the gateway's MQTT broker and publishes one ChirpStack v4 uplink event

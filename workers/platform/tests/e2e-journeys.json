@@ -265,9 +265,9 @@
         "areas/devices/",
         "services/shop-gateway/",
         "crates/shop-gateway/",
-        "crates/iot-gateway/",
+        "crates/iot-sensors/",
         "crates/cobot-protocol/",
-        "packages/iot-gateway-simulator/"
+        "packages/iot-sensors-simulator/"
       ],
       "journeys": [
         "device-*",

@@ -520,7 +520,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "iot-gateway"
+name = "iot-sensors"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -1181,7 +1181,7 @@ name = "shop-gateway"
 version = "0.1.0"
 dependencies = [
  "cobot-protocol",
- "iot-gateway",
+ "iot-sensors",
  "serde",
  "serde_json",
  "tungstenite",

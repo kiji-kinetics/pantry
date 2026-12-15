@@ -105,7 +105,7 @@ async function main(argv) {
     "Skipping unchanged Docker container builds (--containers-rollout=none) and side Workers.",
   );
   console.log(
-    "If containers, side Workers or crates/shop-gateway changed, run `pnpm --filter @kiji-kinetics/platform run deploy`.",
+    "If containers, side Workers, crates/shop-gateway or crates/iot-sensors changed, run `pnpm --filter @kiji-kinetics/platform run deploy`.",
   );
 
   const [buildAsync, buildContracts, buildPortal, checkSchema, deployPlatform] =

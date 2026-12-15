@@ -1,7 +1,7 @@
-//! The LoRaWAN sensor adapter: the `iot-gateway` library behind Pantry's
+//! The LoRaWAN sensor adapter: the `iot-sensors` library behind Pantry's
 //! protocol.
 //!
-//! The library (`crates/iot-gateway`) runs the broker that the shop's LoRaWAN
+//! The library (`crates/iot-sensors`) runs the broker that the shop's LoRaWAN
 //! network server publishes to, decodes each sensor's uplinks and judges its
 //! health from `lorawan.json` in the gateway's folder. This adapter only maps
 //! its sensors to devices of the hello (kind `other`, source key
@@ -10,7 +10,7 @@
 
 use std::path::Path;
 
-use iot_gateway::{Event, Health, SensorInfo};
+use iot_sensors::{Event, Health, SensorInfo};
 use serde_json::{Value, json};
 
 /// The protocol takes at most this many samples in one message.
@@ -18,7 +18,7 @@ const SAMPLES_PER_MESSAGE: usize = 256;
 
 #[derive(Default)]
 pub struct Sensors {
-    sensors: Option<iot_gateway::Sensors>,
+    sensors: Option<iot_sensors::Sensors>,
 }
 
 fn source_key(dev_eui: &str) -> String {
@@ -50,7 +50,7 @@ impl Sensors {
     /// The sensors of `lorawan.json` in the gateway's folder; none without it.
     pub fn load(folder: &Path) -> Result<Self, String> {
         Ok(Self {
-            sensors: iot_gateway::Sensors::from_folder(folder)?,
+            sensors: iot_sensors::Sensors::from_folder(folder)?,
         })
     }
 
