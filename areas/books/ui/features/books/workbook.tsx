@@ -1,6 +1,10 @@
 import React from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { LedgerDraft, LedgerEntry } from "@kiji-kinetics/ledger-contracts";
+import { ChevronLeft, ChevronRight, Settings } from "lucide-react";
+import {
+  ledgerBusinessYear,
+  type LedgerDraft,
+  type LedgerEntry,
+} from "@kiji-kinetics/ledger-contracts";
 import type {
   BooksCorrectionRequest,
   BooksDraftConfirmRequest,
@@ -49,7 +53,11 @@ import {
   waitingDraft,
   type EntryDraft,
 } from "./entry-draft";
-import { AddReceiptBand, DocumentBand, type BandState } from "./document-band";
+import {
+  AddReceiptDialog,
+  DocumentBand,
+  type BandState,
+} from "./document-band";
 import { BillLotsChoice, billLotsOf, useBillSuppliers } from "./receipt-forms";
 import { DocumentsSheet } from "./documents-sheet";
 import {
@@ -65,7 +73,11 @@ import {
   type WaitingRow,
 } from "./journal-sheet";
 import { ReturnsSheet } from "./returns-sheet";
+import { SettingsSheet } from "./settings-sheet";
+import { SheetToolsSlot } from "./sheet-tools";
 import { useSupplierCheck } from "./supplier-check";
+import { NextTaxDate } from "./tax-dates";
+import { YearClose } from "./year-close";
 import { YearSheet } from "./year-sheet";
 import {
   addReceipt,
@@ -86,14 +98,26 @@ import {
 /*
  * The Books workbook (Plan 110): one full page for a month of the books, with
  * a month switch and seven sheets: the Journal, the Accounts, the Documents,
- * the Close (the month close of phase 7), and the Assets, the Year and the
- * Returns of the business year of the month (Plan 113). A new entry, a
- * correction and the rows that wait for a person are rows of the journal; a
- * document shows in a band above the sheet. Undo, redo and "Back to default"
- * cover the changes that are not saved; a save clears the changes of its row.
+ * the Close (the close of the month of phase 7, then the close of its
+ * business year), the Assets, and the Year and the Returns of the business
+ * year (Plan 113). A gear beside the actions opens the Settings. A new
+ * entry, a correction and the rows that wait for a person are rows of the
+ * journal; a document shows in a band above the sheet, and a new receipt is
+ * a dialog. Undo, redo and "Back to default" cover the changes that are not
+ * saved; a save clears the changes of its row.
+ *
+ * The sheet tabs, the gear and the two actions of every day (Add a receipt,
+ * New entry) share the row of the page heading. One toolbar follows: the
+ * month switch (a year switch on the Year and the Returns), the tools of
+ * the sheet, the next tax date, and the people and the undo of the page.
+ * The work of the month end (the payouts, the fixed entries, the stock and
+ * the download of the month) is in the toolbar of the Close sheet.
  */
 
-/** The sheets in the order of their tabs; each name is a key of the text. */
+/**
+ * The sheets in the order of their tabs; each name is a key of the text. The
+ * Settings have no tab: the gear of the heading opens them.
+ */
 const SHEETS = [
   "journal",
   "accounts",
@@ -102,8 +126,11 @@ const SHEETS = [
   "assets",
   "year",
   "returns",
+  "settings",
 ] as const;
 type Sheet = (typeof SHEETS)[number];
+
+const TABS = SHEETS.filter((each) => each !== "settings");
 
 function sheetOf(name: string): Sheet | undefined {
   return SHEETS.find((each) => each === name);
@@ -230,6 +257,8 @@ export function Workbook(
   const bandDraft = band?.kind === "document" ? band.draftId : null;
   React.useEffect(() => setLotParts({}), [bandDraft]);
   const [notice, setNotice] = React.useState<string | null>(null);
+  /** The middle of the toolbar, where the shown sheet puts its tools. */
+  const [toolsSlot, setToolsSlot] = React.useState<HTMLElement | null>(null);
   const [changes, setChanges] = React.useState(0);
   /** The row that the last change was about, for its error. */
   const [changeAt, setChangeAt] = React.useState("entry");
@@ -594,41 +623,7 @@ export function Workbook(
           ?.lots ?? [])
       : [];
   const bandNode =
-    band === null ? null : band.kind === "add" ? (
-      <AddReceiptBand
-        organisationId={organisationId}
-        view={view}
-        bookDate={defaultBookDate(month, booksToday(view.timeZone))}
-        busy={busy}
-        error={error?.at === "receipt" ? error.text : null}
-        choose={(file, payer) =>
-          send(
-            {
-              kind: "receipt",
-              file,
-              bookDate: defaultBookDate(month, booksToday(view.timeZone)),
-              payer,
-            },
-            "receipt",
-            messages.band.added,
-            (current) => current,
-          )
-        }
-        changeLimit={(limit) =>
-          send({ kind: "limit", limit }, "receipt", null, (current) => current)
-        }
-        postNoReceipt={(request) =>
-          send(
-            { kind: "noReceipt", request },
-            "receipt",
-            messages.receipt.posted,
-            (current) => current,
-            () => setBand(null),
-          )
-        }
-        onClose={() => setBand(null)}
-      />
-    ) : (
+    band === null || band.kind === "add" ? null : (
       <DocumentBand
         key={band.documentId}
         organisationId={organisationId}
@@ -672,12 +667,57 @@ export function Workbook(
       />
     );
 
+  const receiptDialog = (
+    <AddReceiptDialog
+      open={band?.kind === "add"}
+      organisationId={organisationId}
+      view={view}
+      bookDate={defaultBookDate(month, booksToday(view.timeZone))}
+      busy={busy}
+      error={error?.at === "receipt" ? error.text : null}
+      choose={(file, payer) =>
+        send(
+          {
+            kind: "receipt",
+            file,
+            bookDate: defaultBookDate(month, booksToday(view.timeZone)),
+            payer,
+          },
+          "receipt",
+          messages.band.added,
+          (current) => current,
+        )
+      }
+      postNoReceipt={(request) =>
+        send(
+          { kind: "noReceipt", request },
+          "receipt",
+          messages.receipt.posted,
+          (current) => current,
+          () => setBand(null),
+        )
+      }
+      onClose={() => setBand(null)}
+    />
+  );
+
+  /** Shows a document in the band, with the row that waits for it. */
+  const showDocument = (documentId: string) =>
+    setBand({
+      kind: "document",
+      documentId,
+      draftId:
+        waiting.find((row) => row.draft.documentIds.includes(documentId))?.draft
+          .draftId ?? null,
+    });
+
   /** A sheet changed the books by itself: each read runs again. */
   const booksChanged = () => {
     setChanges((count) => count + 1);
     void props.reload();
   };
   const index = months.indexOf(month);
+  const today = currentMonth(view.timeZone);
   const period = view.periods.find((each) => each.month === month);
   const closed = period?.state === "closed";
   const stateWords = closed
@@ -687,6 +727,33 @@ export function Workbook(
       : month < currentMonth(view.timeZone)
         ? text.ended
         : text.open;
+  // The Year and the Returns are of a business year: their switch steps a
+  // year, to the newest month of the books in it.
+  const byYear = sheet === "year" || sheet === "returns";
+  const business = ledgerBusinessYear(view.books, month);
+  const yearOf = (each: string) => ledgerBusinessYear(view.books, each).year;
+  const years = [...new Set(months.map(yearOf))].sort();
+  const newestMonthOf = (year: string | undefined): string | undefined =>
+    year === undefined
+      ? undefined
+      : months.find((each) => yearOf(each) === year);
+  const yearAt = years.indexOf(business.year);
+  const yearBefore = newestMonthOf(years[yearAt - 1]);
+  const yearAfter = newestMonthOf(years[yearAt + 1]);
+  /**
+   * Shows a sheet. The Close opens at the first month that can close, when
+   * the shown month has not ended: its close is the next work there.
+   */
+  const showSheet = (next: Sheet) => {
+    if (next === "close" && sheet !== "close" && month >= today) {
+      const first = view.periods
+        .filter((each) => each.state !== "closed" && each.month < today)
+        .map((each) => each.month)
+        .sort()[0];
+      if (first !== undefined && months.includes(first)) setMonth(first);
+    }
+    setSheet(next);
+  };
 
   return (
     <section
@@ -697,29 +764,43 @@ export function Workbook(
     >
       <BooksPresenceLayer room={room} />
       <PageHeadingActions>
-        <BooksPeople
-          room={room}
-          sheetLabel={(each) => text[sheetOf(each) ?? "journal"]}
-          accountLabel={(code) => accountLabel(view, code)}
-          statementLabel={(code) => statementAccountLabel(view, code)}
-        />
-        <SheetHistoryButtons
-          canUndo={!busy && history.canUndo}
-          canRedo={!busy && history.canRedo}
-          onUndo={history.undo}
-          onRedo={history.redo}
-          canReset={
-            !busy && (draft !== null || Object.keys(typed.waiting).length > 0)
+        <div className="books-heading-tabs">
+          <ViewTabs
+            label={text.sheets}
+            tabs={TABS.map((each) => ({
+              id: each,
+              label: text[each],
+              selected: sheet === each,
+              select: () => showSheet(each),
+              ...(each === "journal" && waiting.length > 0
+                ? {
+                    attention: {
+                      count: waiting.length,
+                      label: messages.journal.waitingCount(waiting.length),
+                    },
+                  }
+                : {}),
+            }))}
+          />
+        </div>
+        <button
+          type="button"
+          className="icon-button books-settings-gear"
+          aria-label={text.settings}
+          title={text.settings}
+          aria-pressed={sheet === "settings"}
+          onClick={() =>
+            setSheet(sheet === "settings" ? "journal" : "settings")
           }
-          onReset={backToDefault}
-        />
+        >
+          <Settings size={18} aria-hidden="true" />
+        </button>
         <Button
           variant="secondary"
           disabled={busy}
           onClick={() => {
             write.reset(CHANGE);
             setNotice(null);
-            setSheet("journal");
             setBand({ kind: "add" });
           }}
         >
@@ -738,266 +819,345 @@ export function Workbook(
           {text.newEntry}
         </Button>
       </PageHeadingActions>
-      <div className="books-head">
-        <div className="books-month">
-          <button
-            type="button"
-            className="books-month-step"
-            aria-label={text.before}
-            disabled={index < 0 || index >= months.length - 1}
-            onClick={() => setMonth(months[index + 1] ?? month)}
-          >
-            <ChevronLeft size={16} aria-hidden="true" />
-          </button>
-          <Select.Root
-            items={months.map((each) => ({
-              value: each,
-              label: monthWords(each),
-            }))}
-            value={month}
-            onValueChange={(next) => {
-              if (typeof next === "string") setMonth(next);
-            }}
-          >
-            <Select.Trigger
-              variant="ghost"
-              className="books-month-select"
-              aria-label={text.month}
-            >
-              <Select.Value />
-            </Select.Trigger>
-            <Select.ItemsPopup
-              items={months.map((each) => ({
-                value: each,
-                label: monthWords(each),
-              }))}
-            />
-          </Select.Root>
-          <button
-            type="button"
-            className="books-month-step"
-            aria-label={text.after}
-            disabled={index <= 0}
-            onClick={() => setMonth(months[index - 1] ?? month)}
-          >
-            <ChevronRight size={16} aria-hidden="true" />
-          </button>
-        </div>
-        <span className="books-month-state">{stateWords}</span>
-        {props.live ? (
-          <>
-            <Button
-              variant="secondary"
-              className="books-month-payouts"
-              disabled={busy}
-              title={text.postPayoutsTitle}
-              onClick={() => send({ kind: "payouts", month }, "payouts", null)}
-            >
-              {busy && changeAt === "payouts"
-                ? text.postingPayouts
-                : text.postPayouts}
-            </Button>
-            {month < currentMonth(view.timeZone) && !closed ? (
+      {/* The settings are of no month and have no tools: no toolbar. */}
+      {sheet === "settings" ? null : (
+        <div className="books-toolbar">
+          {/* The documents are not of one month. */}
+          {sheet === "documents" ? null : byYear ? (
+            <div className="books-head">
+              <div className="books-month">
+                <button
+                  type="button"
+                  className="books-month-step"
+                  aria-label={text.yearBefore}
+                  disabled={yearBefore === undefined}
+                  onClick={() => setMonth(yearBefore ?? month)}
+                >
+                  <ChevronLeft size={16} aria-hidden="true" />
+                </button>
+                <b className="books-year-label">
+                  {messages.year.label(
+                    monthWords(business.firstMonth),
+                    monthWords(business.lastMonth),
+                  )}
+                </b>
+                <button
+                  type="button"
+                  className="books-month-step"
+                  aria-label={text.yearAfter}
+                  disabled={yearAfter === undefined}
+                  onClick={() => setMonth(yearAfter ?? month)}
+                >
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="books-head">
+              <div className="books-month">
+                <button
+                  type="button"
+                  className="books-month-step"
+                  aria-label={text.before}
+                  disabled={index < 0 || index >= months.length - 1}
+                  onClick={() => setMonth(months[index + 1] ?? month)}
+                >
+                  <ChevronLeft size={16} aria-hidden="true" />
+                </button>
+                <Select.Root
+                  items={months.map((each) => ({
+                    value: each,
+                    label: monthWords(each),
+                  }))}
+                  value={month}
+                  onValueChange={(next) => {
+                    if (typeof next === "string") setMonth(next);
+                  }}
+                >
+                  <Select.Trigger
+                    variant="ghost"
+                    className="books-month-select"
+                    aria-label={text.month}
+                  >
+                    <Select.Value />
+                  </Select.Trigger>
+                  <Select.ItemsPopup
+                    items={months.map((each) => ({
+                      value: each,
+                      label: monthWords(each),
+                    }))}
+                  />
+                </Select.Root>
+                <button
+                  type="button"
+                  className="books-month-step"
+                  aria-label={text.after}
+                  disabled={index <= 0}
+                  onClick={() => setMonth(months[index - 1] ?? month)}
+                >
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              </div>
+              <span className="books-month-state">{stateWords}</span>
+            </div>
+          )}
+          {sheet === "close" && props.live ? (
+            <>
               <Button
                 variant="secondary"
-                className="books-month-fixed"
+                className="books-month-payouts"
                 disabled={busy}
-                title={text.postFixedTitle}
-                onClick={() => send({ kind: "fixed", month }, "fixed", null)}
-              >
-                {busy && changeAt === "fixed"
-                  ? text.postingPayouts
-                  : text.postFixed}
-              </Button>
-            ) : null}
-            {month < currentMonth(view.timeZone) && !closed ? (
-              <Button
-                variant="secondary"
-                className="books-month-stock"
-                disabled={busy}
-                title={text.postStockTitle}
+                title={text.postPayoutsTitle}
                 onClick={() =>
-                  send(
-                    { kind: "stock", month },
-                    "stock",
-                    text.stockPosted(monthWords(month)),
-                    (current) => current,
-                    () => setSheet("journal"),
-                  )
+                  send({ kind: "payouts", month }, "payouts", null)
                 }
               >
-                {busy && changeAt === "stock"
-                  ? text.postingStock
-                  : text.postStock}
+                {busy && changeAt === "payouts"
+                  ? text.postingPayouts
+                  : text.postPayouts}
               </Button>
-            ) : null}
-            <ButtonLink
-              variant="secondary"
-              className="books-month-download"
-              to={monthPackPath(organisationId, month)}
-              reloadDocument
-              download={`books-${month}.zip`}
-              title={text.downloadTitle}
-            >
-              {text.download}
-            </ButtonLink>
-          </>
-        ) : null}
-        {error?.at === "payouts" ||
-        error?.at === "fixed" ||
-        error?.at === "stock" ? (
-          <p className="error-text books-month-error" role="alert">
-            {error.text}
-          </p>
-        ) : null}
-      </div>
-      <ViewTabs
-        label={text.sheets}
-        tabs={SHEETS.map((each) => ({
-          id: each,
-          label: text[each],
-          selected: sheet === each,
-          select: () => setSheet(each),
-          ...(each === "journal" && waiting.length > 0
-            ? {
-                attention: {
-                  count: waiting.length,
-                  label: messages.journal.waitingCount(waiting.length),
-                },
+              {month < currentMonth(view.timeZone) && !closed ? (
+                <Button
+                  variant="secondary"
+                  className="books-month-fixed"
+                  disabled={busy}
+                  title={text.postFixedTitle}
+                  onClick={() => send({ kind: "fixed", month }, "fixed", null)}
+                >
+                  {busy && changeAt === "fixed"
+                    ? text.postingPayouts
+                    : text.postFixed}
+                </Button>
+              ) : null}
+              {month < currentMonth(view.timeZone) && !closed ? (
+                <Button
+                  variant="secondary"
+                  className="books-month-stock"
+                  disabled={busy}
+                  title={text.postStockTitle}
+                  onClick={() =>
+                    send(
+                      { kind: "stock", month },
+                      "stock",
+                      text.stockPosted(monthWords(month)),
+                      (current) => current,
+                      () => setSheet("journal"),
+                    )
+                  }
+                >
+                  {busy && changeAt === "stock"
+                    ? text.postingStock
+                    : text.postStock}
+                </Button>
+              ) : null}
+              {closed ? null : (
+                <ButtonLink
+                  variant="secondary"
+                  className="books-month-download"
+                  to={monthPackPath(organisationId, month)}
+                  reloadDocument
+                  download={`books-${month}.zip`}
+                  title={text.downloadTitle}
+                >
+                  {text.download}
+                </ButtonLink>
+              )}
+            </>
+          ) : null}
+          <span className="books-toolbar-sheet" ref={setToolsSlot} />
+          <span className="books-toolbar-end">
+            <NextTaxDate
+              organisationId={organisationId}
+              view={view}
+              short={sheet === "close"}
+            />
+            <BooksPeople
+              room={room}
+              sheetLabel={(each) => text[sheetOf(each) ?? "journal"]}
+              accountLabel={(code) => accountLabel(view, code)}
+              statementLabel={(code) => statementAccountLabel(view, code)}
+            />
+            <SheetHistoryButtons
+              canUndo={!busy && history.canUndo}
+              canRedo={!busy && history.canRedo}
+              onUndo={history.undo}
+              onRedo={history.redo}
+              canReset={
+                !busy &&
+                (draft !== null || Object.keys(typed.waiting).length > 0)
               }
-            : {}),
-        }))}
-      />
-      {monthRead.read.kind === "loading" ? (
-        <PageSkeleton label={messages.loading} />
-      ) : monthRead.read.kind === "failed" ? (
-        <RecoverableError
-          message={failureText(monthRead.read.error, messages)}
-          action={
-            <Button onClick={() => void monthRead.retry()}>
-              {messages.retry}
-            </Button>
-          }
-        />
-      ) : sheet === "journal" ? (
-        <JournalSheet
-          view={view}
-          month={month}
-          read={monthRead.read.value}
-          draft={draft}
-          waiting={waiting}
-          reversing={reversing}
-          band={bandNode}
-          busy={busy}
-          error={error}
-          notice={notice}
-          changeDraft={changeTyped}
-          edit={(entry) => openDraft(correctionDraft(entry))}
-          discard={() => openDraft(null)}
-          submit={submit}
-          startReverse={(entry) => {
-            openDraft(null);
-            setReversing({ entryId: entry.entryId, reason: "" });
-          }}
-          changeReverse={setReversing}
-          cancelReverse={() => {
-            write.reset(CHANGE);
-            setReversing(null);
-          }}
-          confirmReverse={() => {
-            if (reversing === null || reversing.reason.trim() === "") return;
-            send(
-              {
-                kind: "reverse",
-                entryId: reversing.entryId,
-                memo: reversing.reason.trim(),
-              },
-              reversing.entryId,
-              messages.journal.reversedNotice,
-              (current) => current,
-            );
-          }}
-          confirmWaiting={(row, checked) => decide(row, "confirm", checked)}
-          dismissWaiting={(row) => decide(row, "dismiss")}
-          showDocument={(documentId, draftId) =>
-            setBand({ kind: "document", documentId, draftId })
-          }
-        />
-      ) : sheet === "close" ? (
-        <CloseSheet
-          organisationId={organisationId}
-          view={view}
-          month={month}
-          live={props.live}
-          changes={changes}
-          onClosed={booksChanged}
-          showJournal={() => setSheet("journal")}
-          statement={statement}
-          showStatement={setStatement}
-        />
-      ) : sheet === "assets" ? (
-        <AssetsSheet
-          organisationId={organisationId}
-          view={view}
-          month={month}
-          live={props.live}
-          changes={changes}
-          onChanged={booksChanged}
-        />
-      ) : sheet === "year" ? (
-        <YearSheet
-          organisationId={organisationId}
-          view={view}
-          month={month}
-          live={props.live}
-          changes={changes}
-          onClosed={booksChanged}
-          show={(next, nextMonth) => {
-            if (nextMonth !== undefined && months.includes(nextMonth))
-              setMonth(nextMonth);
-            setSheet(next);
-          }}
-        />
-      ) : sheet === "returns" ? (
-        <ReturnsSheet
-          organisationId={organisationId}
-          view={view}
-          month={month}
-          live={props.live}
-          changes={changes}
-          onChanged={booksChanged}
-        />
-      ) : sheet === "documents" ? (
-        <DocumentsSheet
-          organisationId={organisationId}
-          view={view}
-          changes={changes}
-          band={band?.kind === "document" ? bandNode : null}
-          shownDocumentId={band?.kind === "document" ? band.documentId : null}
-          reload={props.reload}
-          showDocument={(documentId) =>
-            setBand({
-              kind: "document",
-              documentId,
-              draftId:
-                waiting.find((row) =>
-                  row.draft.documentIds.includes(documentId),
-                )?.draft.draftId ?? null,
-            })
-          }
-        />
-      ) : (
-        <AccountsSheet
-          organisationId={organisationId}
-          view={view}
-          month={month}
-          trialBalance={monthRead.read.value.trialBalance}
-          account={account}
-          openAccount={setAccount}
-          live={props.live}
-          changes={changes}
-        />
+              onReset={backToDefault}
+            />
+          </span>
+          {error?.at === "payouts" ||
+          error?.at === "fixed" ||
+          error?.at === "stock" ? (
+            <p className="error-text books-month-error" role="alert">
+              {error.text}
+            </p>
+          ) : null}
+        </div>
       )}
+      {/* The words of a month-end action, on the sheet where it ran. */}
+      {sheet === "journal" ||
+      notice === null ||
+      (changeAt !== "payouts" && changeAt !== "fixed") ? null : (
+        <p className="books-notice" role="status">
+          {notice}
+        </p>
+      )}
+      <SheetToolsSlot value={toolsSlot}>
+        {monthRead.read.kind === "loading" ? (
+          <PageSkeleton label={messages.loading} />
+        ) : monthRead.read.kind === "failed" ? (
+          <RecoverableError
+            message={failureText(monthRead.read.error, messages)}
+            action={
+              <Button onClick={() => void monthRead.retry()}>
+                {messages.retry}
+              </Button>
+            }
+          />
+        ) : sheet === "journal" ? (
+          <JournalSheet
+            view={view}
+            month={month}
+            read={monthRead.read.value}
+            draft={draft}
+            waiting={waiting}
+            reversing={reversing}
+            band={bandNode}
+            busy={busy}
+            error={error}
+            notice={notice}
+            changeDraft={changeTyped}
+            edit={(entry) => openDraft(correctionDraft(entry))}
+            discard={() => openDraft(null)}
+            submit={submit}
+            startReverse={(entry) => {
+              openDraft(null);
+              setReversing({ entryId: entry.entryId, reason: "" });
+            }}
+            changeReverse={setReversing}
+            cancelReverse={() => {
+              write.reset(CHANGE);
+              setReversing(null);
+            }}
+            confirmReverse={() => {
+              if (reversing === null || reversing.reason.trim() === "") return;
+              send(
+                {
+                  kind: "reverse",
+                  entryId: reversing.entryId,
+                  memo: reversing.reason.trim(),
+                },
+                reversing.entryId,
+                messages.journal.reversedNotice,
+                (current) => current,
+              );
+            }}
+            confirmWaiting={(row, checked) => decide(row, "confirm", checked)}
+            dismissWaiting={(row) => decide(row, "dismiss")}
+            showDocument={(documentId, draftId) =>
+              setBand({ kind: "document", documentId, draftId })
+            }
+          />
+        ) : sheet === "close" ? (
+          <>
+            <CloseSheet
+              organisationId={organisationId}
+              view={view}
+              month={month}
+              live={props.live}
+              changes={changes}
+              onClosed={booksChanged}
+              showJournal={() => setSheet("journal")}
+              statement={statement}
+              showStatement={setStatement}
+            />
+            <YearClose
+              organisationId={organisationId}
+              view={view}
+              month={month}
+              live={props.live}
+              changes={changes}
+              onClosed={booksChanged}
+              show={(next, nextMonth) => {
+                if (nextMonth !== undefined && months.includes(nextMonth))
+                  setMonth(nextMonth);
+                setSheet(next);
+              }}
+            />
+          </>
+        ) : sheet === "assets" ? (
+          <AssetsSheet
+            organisationId={organisationId}
+            view={view}
+            month={month}
+            live={props.live}
+            changes={changes}
+            onChanged={booksChanged}
+          />
+        ) : sheet === "year" ? (
+          <YearSheet
+            organisationId={organisationId}
+            view={view}
+            month={month}
+            changes={changes}
+          />
+        ) : sheet === "returns" ? (
+          <ReturnsSheet
+            organisationId={organisationId}
+            view={view}
+            month={month}
+            live={props.live}
+            changes={changes}
+            onChanged={booksChanged}
+          />
+        ) : sheet === "documents" ? (
+          <DocumentsSheet
+            organisationId={organisationId}
+            view={view}
+            changes={changes}
+            band={band?.kind === "document" ? bandNode : null}
+            shownDocumentId={band?.kind === "document" ? band.documentId : null}
+            showDocument={showDocument}
+            openSettings={() => setSheet("settings")}
+          />
+        ) : sheet === "settings" ? (
+          <SettingsSheet
+            organisationId={organisationId}
+            view={view}
+            busy={busy}
+            error={error?.at === "settings" ? error.text : null}
+            changeLimit={(limit) =>
+              send(
+                { kind: "limit", limit },
+                "settings",
+                null,
+                (current) => current,
+              )
+            }
+            showDocument={(documentId) => {
+              setSheet("documents");
+              showDocument(documentId);
+            }}
+            reload={props.reload}
+          />
+        ) : (
+          <AccountsSheet
+            organisationId={organisationId}
+            view={view}
+            month={month}
+            trialBalance={monthRead.read.value.trialBalance}
+            account={account}
+            openAccount={setAccount}
+            live={props.live}
+            changes={changes}
+          />
+        )}
+      </SheetToolsSlot>
+      {receiptDialog}
     </section>
   );
 }

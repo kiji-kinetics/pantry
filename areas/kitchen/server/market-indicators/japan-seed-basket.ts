@@ -816,22 +816,22 @@ let seededDatabase: WeakSet<object> = new WeakSet();
  * Uses `INSERT OR IGNORE` so existing price rollups are never overwritten.
  */
 export async function ensureJapanMarketIndicatorsSeeded(
-  db: GlobalDatabase,
+  globalDatabase: GlobalDatabase,
   nowMs: number,
 ): Promise<void> {
-  if (seededDatabase.has(db as unknown as object)) return;
-  const existing = await db
+  if (seededDatabase.has(globalDatabase as unknown as object)) return;
+  const existing = await globalDatabase
     .prepare("SELECT COUNT(*) AS count FROM market_indicator_item")
     .first<{ count: number }>();
   if (
     existing !== null &&
     Number(existing.count) >= JAPAN_INDICATOR_SEED_BASKET.length
   ) {
-    seededDatabase.add(db as unknown as object);
+    seededDatabase.add(globalDatabase as unknown as object);
     return;
   }
   const statements = JAPAN_INDICATOR_SEED_BASKET.map((item) =>
-    db
+    globalDatabase
       .prepare(
         `INSERT OR IGNORE INTO market_indicator_item (
            indicator_id, market, currency, category,
@@ -857,6 +857,6 @@ export async function ensureJapanMarketIndicatorsSeeded(
         nowMs,
       ),
   );
-  await db.batch(statements);
-  seededDatabase.add(db as unknown as object);
+  await globalDatabase.batch(statements);
+  seededDatabase.add(globalDatabase as unknown as object);
 }

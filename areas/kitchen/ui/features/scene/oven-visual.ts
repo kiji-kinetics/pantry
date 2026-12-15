@@ -86,6 +86,18 @@ export function updateSteamPlumeGroup(
   }
 }
 
+/**
+ * Takes the 400 × 300 mm tray out of a loaded Maruzen MBCO-4ME model, which
+ * holds one on rail 2. A scene that moves its own trays clones it or disposes it.
+ */
+export function takeOvenTray(root: THREE.Object3D): THREE.Object3D | null {
+  const tray = root.getObjectByName("mbco4_tray");
+  if (tray === undefined) return null;
+  tray.removeFromParent();
+  tray.position.set(0, 0, 0);
+  return tray;
+}
+
 export function bindOvenVisual(root: THREE.Object3D): OvenVisual {
   const door =
     root.getObjectByName("mbco4_door") ?? root.getObjectByName("mbco_door");

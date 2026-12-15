@@ -31,8 +31,9 @@ grants no hardware authority, and its coefficients are uncalibrated.
   `packages/bakery-model/src/bakery-robots.ts`): `fairino-fr10`, `fairino-fr5`,
   `fanuc-crx10ial`, `universal-robots-ur5e` and `dobot-cr10`.
   `prepare` selects `fairino-fr10` when a request names no arm.
-- Three tasks (`BakeryTask` in `artifact.rs`) move one 600 × 400 mm cold tray with a
-  hypothetical parallel-jaw clamp:
+- Three tasks (`BakeryTask` in `artifact.rs`) move one cold tray with a hypothetical
+  parallel-jaw clamp: 600 × 400 mm, or 400 × 300 mm in the MBCO-4ME `spanner-oven`
+  cells:
 
 | Task            | Source support | Destination site                                                 |
 | --------------- | -------------- | ---------------------------------------------------------------- |
@@ -344,6 +345,17 @@ generates the TypeScript `ApplianceName` union and updates the appliance entries
 - A new appliance that matches an existing family needs only a descriptor entry in
   `appliances.json` and its model folder (plus an asset hash rebuild), with no new Rust
   `match` arm.
+- The café's main oven is the Maruzen MBCO-4ME: four 400 × 300 mm trays at an 80 mm
+  rail pitch, single-phase 200 V, 3.1 kW. The financier bake station
+  (`recipes/financier-bake/model.ts`) puts one Matsunaga 8-cavity mould on each tray.
+  One mould bakes on shelf 2, two on shelves 1 and 3, and three on shelves 1 to 3
+  (`financierTrayShelves`). No tray goes on shelf 4, 65 mm under the roof. A tray rack
+  beside the oven has a tier at the height of each of shelves 1 to 3. The MuJoCo proof of
+  the station moves one tray through the `spanner-oven` cell and bakes the whole batch
+  in `maruzen-mbco-4me`. The pies bake in the MBCO-5E.
+- `ovenPreheatActions` and `ovenBakeActions` (`appliance-execution.ts`) take the
+  oven. A preheat allows 18 s and then, for each kelvin of rise, 4.5 s on the MBCO-4ME
+  and 2.2 s on the MBCO-5E. The thermal model holds 55 °C after about 138 s and 73 s.
 
 ### Ceiling gantry workcell
 

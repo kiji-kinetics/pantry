@@ -1,6 +1,7 @@
 export { ActionMenu, type ActionMenuSection } from "./action-menu";
 export { Attachment } from "./attachment";
 export { Button, ButtonLink } from "./button";
+export { ConfirmDialog } from "./confirm-dialog";
 export { ConfirmInPlace, type ConfirmInPlaceProps } from "./confirm-in-place";
 export { DetailLinks, type DetailLink } from "./detail-links";
 export { EmptyState } from "./empty-state";
@@ -65,7 +66,7 @@ export { SelectField } from "./select-field";
 export { GrainField } from "./grain-field";
 export { type GrainFieldName } from "./grain-field-data";
 export { GrainFieldSelect } from "./grain-field-select";
-export { SideDrawer } from "./side-drawer";
+export { CenterDialog, SideDrawer } from "./side-drawer";
 export { Switch } from "./switch";
 export {
   WorkList,

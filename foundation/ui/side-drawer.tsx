@@ -33,6 +33,22 @@ export type SideDrawerProps = {
  * slides out with what it showed when it closes.
  */
 export function SideDrawer(props: SideDrawerProps): React.ReactNode {
+  return <ModalPanel {...props} placement="side" />;
+}
+
+/**
+ * The same panel in the middle of the window, for a short task with a clear
+ * end: a form of a few fields, or a question before an action that has no
+ * way back. It fades with the other modals and follows the size of its
+ * content. On a phone it takes the width of the screen.
+ */
+export function CenterDialog(props: SideDrawerProps): React.ReactNode {
+  return <ModalPanel {...props} placement="center" />;
+}
+
+function ModalPanel(
+  props: SideDrawerProps & { readonly placement: "side" | "center" },
+): React.ReactNode {
   const ownRef = React.useRef<HTMLDialogElement>(null);
   const dialog = props.dialogRef ?? ownRef;
   const backdropPress = React.useRef(false);
@@ -43,9 +59,9 @@ export function SideDrawer(props: SideDrawerProps): React.ReactNode {
   return (
     <dialog
       ref={dialog}
-      className={`side-drawer ${props.className ?? ""}`}
+      className={`${props.placement === "side" ? "side-drawer" : "center-dialog"} ${props.className ?? ""}`}
       // A drawer slides in from its edge instead of the modal fade.
-      data-own-motion=""
+      data-own-motion={props.placement === "side" ? "" : undefined}
       aria-labelledby={headingId}
       onPointerDown={(event) => {
         backdropPress.current = isBackdropClick(event);

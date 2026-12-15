@@ -136,11 +136,11 @@ function rowToItem(row: IndicatorRow, nowMs: number): MarketIndicatorItem {
 }
 
 async function loadCatalogueFromGlobalDb(
-  db: GlobalDatabase,
+  globalDatabase: GlobalDatabase,
   nowMs: number,
 ): Promise<readonly MarketIndicatorItem[]> {
-  await ensureJapanMarketIndicatorsSeeded(db, nowMs);
-  const rows = await db
+  await ensureJapanMarketIndicatorsSeeded(globalDatabase, nowMs);
+  const rows = await globalDatabase
     .prepare(
       `SELECT indicator_id, market, currency, category,
               name_ja, name_en, aliases_json,

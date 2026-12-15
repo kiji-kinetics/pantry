@@ -20,7 +20,8 @@ import {
 } from "@kiji-kinetics/ui/page-components";
 
 import { BOOKS_MESSAGES } from "./books-messages";
-import { OfficeRuleLine } from "./office-rule";
+import { OfficeRuleNote } from "./office-rule";
+import { SheetTools } from "./sheet-tools";
 import { dayWords, failureText, money, type SetUpBooks } from "./books-format";
 import { searchDocuments } from "./requests";
 
@@ -82,8 +83,8 @@ export function DocumentsSheet(
     band: React.ReactNode;
     shownDocumentId: string | null;
     showDocument: (documentId: string) => void;
-    /** Reads the books again, after a new office rule. */
-    reload: () => Promise<void>;
+    /** Opens the Settings sheet, where the office rule is adopted. */
+    openSettings: () => void;
   }>,
 ): React.ReactNode {
   const messages = useMessages(BOOKS_MESSAGES);
@@ -221,65 +222,66 @@ export function DocumentsSheet(
   return (
     <div className="books-sheet">
       {props.band}
-      <OfficeRuleLine
-        organisationId={organisationId}
+      <SheetTools>
+        <div
+          className="books-doc-search"
+          role="search"
+          aria-label={text.search}
+        >
+          <span className="books-pair">
+            <DateField
+              label={text.from}
+              value={search.from}
+              placeholder={text.from}
+              onChange={(from) => change({ from })}
+            />
+            <span className="books-muted">{text.to}</span>
+            <DateField
+              label={text.toDate}
+              value={search.to}
+              placeholder={text.toDate}
+              onChange={(to) => change({ to })}
+            />
+          </span>
+          <span className="books-pair">
+            <input
+              className="books-field books-amount-input"
+              inputMode="numeric"
+              aria-label={text.minAmount}
+              placeholder={text.minAmount}
+              value={search.minAmount}
+              onChange={(event) => change({ minAmount: event.target.value })}
+            />
+            <span className="books-muted">{text.to}</span>
+            <input
+              className="books-field books-amount-input"
+              inputMode="numeric"
+              aria-label={text.maxAmount}
+              placeholder={text.maxAmount}
+              value={search.maxAmount}
+              onChange={(event) => change({ maxAmount: event.target.value })}
+            />
+          </span>
+          <SearchField
+            className="books-search"
+            label={text.counterparty}
+            placeholder={text.counterpartyHint}
+            maxLength={120}
+            value={search.counterparty}
+            onChange={(event) => change({ counterparty: event.target.value })}
+          />
+          {searching ? (
+            <Button variant="link" onClick={() => setSearch(NO_SEARCH)}>
+              {text.clear}
+            </Button>
+          ) : null}
+        </div>
+      </SheetTools>
+      <OfficeRuleNote
         view={view}
         showDocument={props.showDocument}
-        reload={props.reload}
+        openSettings={props.openSettings}
       />
-      <div
-        className="books-sheet-tools books-doc-search"
-        role="search"
-        aria-label={text.search}
-      >
-        <span className="books-pair">
-          <DateField
-            label={text.from}
-            value={search.from}
-            placeholder={text.from}
-            onChange={(from) => change({ from })}
-          />
-          <span className="books-muted">{text.to}</span>
-          <DateField
-            label={text.toDate}
-            value={search.to}
-            placeholder={text.toDate}
-            onChange={(to) => change({ to })}
-          />
-        </span>
-        <span className="books-pair">
-          <input
-            className="books-field books-amount-input"
-            inputMode="numeric"
-            aria-label={text.minAmount}
-            placeholder={text.minAmount}
-            value={search.minAmount}
-            onChange={(event) => change({ minAmount: event.target.value })}
-          />
-          <span className="books-muted">{text.to}</span>
-          <input
-            className="books-field books-amount-input"
-            inputMode="numeric"
-            aria-label={text.maxAmount}
-            placeholder={text.maxAmount}
-            value={search.maxAmount}
-            onChange={(event) => change({ maxAmount: event.target.value })}
-          />
-        </span>
-        <SearchField
-          className="books-search"
-          label={text.counterparty}
-          placeholder={text.counterpartyHint}
-          maxLength={120}
-          value={search.counterparty}
-          onChange={(event) => change({ counterparty: event.target.value })}
-        />
-        {searching ? (
-          <Button variant="link" onClick={() => setSearch(NO_SEARCH)}>
-            {text.clear}
-          </Button>
-        ) : null}
-      </div>
       {read.kind === "loading" ? (
         <PageSkeleton label={text.loading} />
       ) : read.kind === "failed" ? (

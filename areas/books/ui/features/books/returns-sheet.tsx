@@ -317,6 +317,7 @@ export function ReturnsSheet(
             key={`${year}:${name}`}
             {...shared}
             title={words.titles.consumption}
+            question={words.question}
             fields={fields}
             stored={facts.facts.consumption}
             save={(consumption) => saveFacts({ consumption })}
@@ -362,56 +363,10 @@ export function ReturnsSheet(
     );
   };
 
-  return (
-    <div className="books-sheet books-returns">
-      <div className="books-year-head books-returns-head">
-        <b>{yearLabel}</b>
-        <SegmentedChoice
-          label={text.choice}
-          options={BOOKS_RETURNS[view.books.form].map((each) => ({
-            value: each,
-            label: text.kinds[each],
-          }))}
-          value={name}
-          onChange={setName}
-        />
-      </div>
-      {shown !== null ? (
-        <ReturnBody
-          organisationId={organisationId}
-          live={props.live}
-          view={view}
-          name={name}
-          shown={shown}
-          yearLabel={yearLabel}
-          ruleDate={periodStart}
-          period={{
-            firstDay: periodStart,
-            lastDay: ledgerLastDay(business.lastMonth),
-          }}
-        />
-      ) : returnRead.read.kind === "failed" ? (
-        <p className="error-text" role="alert">
-          {failureText(returnRead.read.error, messages)}
-        </p>
-      ) : (
-        <PageSkeleton label={messages.loading} />
-      )}
+  // What the person types or posts for the year comes before the forms.
+  const inputs = (
+    <>
       {factsForm()}
-      {name === "corporate" && shown?.state === "ready" ? (
-        props.live ? (
-          <EtaxFiles
-            organisationId={organisationId}
-            year={year}
-            changes={props.changes}
-          />
-        ) : (
-          <section className="books-asset-form" aria-label={text.files.title}>
-            <h3 className="books-close-title">{text.files.title}</h3>
-            <p className="books-muted">{text.files.demo}</p>
-          </section>
-        )
-      ) : null}
       <section className="books-asset-form" aria-label={text.entries.title}>
         <h3 className="books-close-title">{text.entries.title}</h3>
         <p className="books-muted">
@@ -451,6 +406,64 @@ export function ReturnsSheet(
           ) : null}
         </div>
       </section>
+    </>
+  );
+
+  return (
+    <div className="books-sheet books-returns">
+      <div className="books-returns-kinds">
+        <SegmentedChoice
+          label={text.choice}
+          options={BOOKS_RETURNS[view.books.form].map((each) => ({
+            value: each,
+            label: text.kinds[each],
+          }))}
+          value={name}
+          onChange={setName}
+        />
+      </div>
+      {shown !== null ? (
+        <ReturnBody
+          key={name}
+          organisationId={organisationId}
+          live={props.live}
+          view={view}
+          name={name}
+          shown={shown}
+          yearLabel={yearLabel}
+          ruleDate={periodStart}
+          period={{
+            firstDay: periodStart,
+            lastDay: ledgerLastDay(business.lastMonth),
+          }}
+          inputs={inputs}
+        />
+      ) : (
+        <>
+          {returnRead.read.kind === "failed" ? (
+            <p className="error-text" role="alert">
+              {failureText(returnRead.read.error, messages)}
+            </p>
+          ) : (
+            <PageSkeleton label={messages.loading} />
+          )}
+          {inputs}
+        </>
+      )}
+      {name === "corporate" && shown?.state === "ready" ? (
+        props.live ? (
+          <EtaxFiles
+            organisationId={organisationId}
+            year={year}
+            changes={props.changes}
+          />
+        ) : (
+          <section className="books-asset-form" aria-label={text.files.title}>
+            <h3 className="books-close-title">{text.files.title}</h3>
+            <p className="books-muted">{text.files.demo}</p>
+          </section>
+        )
+      ) : null}
     </div>
   );
 }
@@ -458,9 +471,10 @@ export function ReturnsSheet(
 type StopReason = keyof (typeof BOOKS_MESSAGES)["en"]["returns"]["outOfScope"];
 
 /**
- * One return: the sentence of a return with no forms, else its totals, its
- * due date and its forms. The form that a person prints is a plain sheet
- * beside them, which only the print shows.
+ * One return: the sentence of a return with no forms, else its totals and
+ * its due date, then the inputs of the year (the facts and the year-end
+ * entries), then its forms, one at a time with a switch. The form that a
+ * person prints is a plain sheet beside them, which only the print shows.
  */
 function ReturnBody(
   props: Readonly<{
@@ -475,10 +489,14 @@ function ReturnBody(
     ruleDate: string;
     /** The tax period: a form of the tax office is for some periods only. */
     period: BooksPaperPeriod;
+    /** The facts and the year-end entries, after the totals. */
+    inputs: React.ReactNode;
   }>,
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).returns;
   const { view, shown } = props;
+  /** The form that shows, by its place in the return. */
+  const [formAt, setFormAt] = React.useState(0);
   const [printing, setPrinting] = React.useState<Readonly<{
     form: BooksReturnForm;
   }> | null>(null);
@@ -520,9 +538,12 @@ function ReturnBody(
 
   if (shown.state === "not_needed")
     return (
-      <p className="books-return-stop">
-        {props.name === "assets" ? text.noAssets : text.notNeeded}
-      </p>
+      <>
+        <p className="books-return-stop">
+          {props.name === "assets" ? text.noAssets : text.notNeeded}
+        </p>
+        {props.inputs}
+      </>
     );
   if (shown.state === "out_of_scope") {
     const reason: StopReason =
@@ -532,12 +553,16 @@ function ReturnBody(
     return (
       <>
         <p className="books-return-stop">{text.outOfScope[reason]}</p>
+        {props.inputs}
         {shown.ways === undefined ? null : (
           <WaysList view={view} ways={shown.ways} />
         )}
       </>
     );
   }
+  // A return of another year can have fewer forms: the last one shows.
+  const at = Math.min(formAt, shown.forms.length - 1);
+  const form = shown.forms[at];
   return (
     <>
       <dl className="books-return-totals">
@@ -562,13 +587,27 @@ function ReturnBody(
           </>
         )}
       </dl>
+      {props.inputs}
       {shown.ways === undefined ? null : (
         <WaysList view={view} ways={shown.ways} />
       )}
-      <p className="books-muted">{text.copy[props.name]}</p>
-      {shown.forms.map((form, index) => (
+      <div className="books-return-forms">
+        {shown.forms.length < 2 ? null : (
+          <SegmentedChoice
+            label={text.forms}
+            options={shown.forms.map((each, index) => ({
+              value: String(index),
+              label: each.numberJa,
+            }))}
+            value={String(at)}
+            onChange={(value) => setFormAt(Number(value))}
+          />
+        )}
+        <p className="books-muted">{text.copy[props.name]}</p>
+      </div>
+      {form === undefined ? null : (
         <FormGrid
-          key={`${form.code}:${index}`}
+          key={`${form.code}:${at}`}
           view={view}
           form={form}
           ruleDate={props.ruleDate}
@@ -576,14 +615,14 @@ function ReturnBody(
           paper={
             props.live && paperLayoutOf(shown, form, props.period) !== undefined
               ? {
-                  fill: () => fillPaper(index, form),
-                  state: paper?.index === index ? paper : null,
+                  fill: () => fillPaper(at, form),
+                  state: paper?.index === at ? paper : null,
                   busy: paper?.kind === "running",
                 }
               : null
           }
         />
-      ))}
+      )}
       {printing === null ? null : (
         <section className="books-return-print">
           <h2 lang="ja">{formTitle(printing.form)}</h2>
@@ -799,6 +838,11 @@ function FormGrid(
 function FactsForm<Key extends string>(
   props: Readonly<{
     title: string;
+    /**
+     * A yes or no question before the amounts: they show after a yes, or
+     * when one of them is stored. A no saves each amount as zero.
+     */
+    question?: string;
     fields: readonly FactField<Key>[];
     stored: Readonly<Record<Key, number>>;
     /** The six business classes of the simplified method. */
@@ -816,8 +860,17 @@ function FactsForm<Key extends string>(
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).returns.facts;
   const [typed, setTyped] = React.useState<Partial<Record<Key, string>>>({});
-  const { fields, stored } = props;
+  const { stored } = props;
   const disabled = props.busy || !props.live;
+  const amounts = props.fields.filter((field) => field.businessClass !== true);
+  const stores = amounts.some((field) => stored[field.key] !== 0);
+  /** The answer to the question, until the stored facts give it. */
+  const [answer, setAnswer] = React.useState<boolean | null>(null);
+  const asks = props.question !== undefined;
+  const yes = answer ?? stores;
+  const fields = props.fields.filter(
+    (field) => !asks || yes || field.businessClass === true,
+  );
   const shown = (key: Key): string => typed[key] ?? String(stored[key]);
   const amountOf = (field: FactField<Key>): number | null => {
     const amount =
@@ -849,42 +902,80 @@ function FactsForm<Key extends string>(
       }}
     >
       <h3 className="books-close-title">{props.title}</h3>
-      <p className="books-muted">{text.detail}</p>
-      <div className="books-fields books-fact-fields">
-        {fields.map((field) =>
-          field.businessClass === true ? (
-            <div key={field.key} className="books-labelled books-fact-class">
-              <span className="books-field-label">{field.label}</span>
-              <Select.Root
-                items={props.classes}
-                value={shown(field.key)}
-                disabled={disabled}
-                onValueChange={(next) => {
-                  if (typeof next === "string") change(field.key, next);
-                }}
-              >
-                <Select.Trigger aria-label={field.label}>
-                  <Select.Value />
-                </Select.Trigger>
-                <Select.ItemsPopup items={props.classes} />
-              </Select.Root>
-            </div>
-          ) : (
-            <label key={field.key} className="books-labelled">
-              <span className="books-field-label">{field.label}</span>
-              <input
-                className="books-field books-amount-input"
-                value={shown(field.key)}
-                inputMode="numeric"
-                aria-invalid={amountOf(field) === null}
-                disabled={disabled}
-                onChange={(event) => change(field.key, event.target.value)}
-              />
-            </label>
-          ),
-        )}
-      </div>
-      <SaveActions {...props} ready={ready && changed && !disabled} />
+      {props.question === undefined ? (
+        <p className="books-muted">{text.detail}</p>
+      ) : (
+        <div className="books-fact-question">
+          <span>{props.question}</span>
+          <SegmentedChoice
+            label={props.question}
+            options={[
+              { value: "no", label: text.answerNo },
+              { value: "yes", label: text.answerYes },
+            ]}
+            value={yes ? "yes" : "no"}
+            disabled={disabled}
+            onChange={(next) => {
+              props.edited();
+              setAnswer(next === "yes");
+              if (next === "yes") return;
+              // A no: no typed amount stays, and each stored amount is zero.
+              setTyped((current) => {
+                const kept = { ...current };
+                for (const field of amounts) delete kept[field.key];
+                return kept;
+              });
+              if (!stores) return;
+              const zero: Partial<Record<Key, number>> = {};
+              for (const field of amounts) zero[field.key] = 0;
+              void props.save(zero);
+            }}
+          />
+        </div>
+      )}
+      {fields.length === 0 ? null : (
+        <div className="books-fields books-fact-fields">
+          {fields.map((field) =>
+            field.businessClass === true ? (
+              <div key={field.key} className="books-labelled books-fact-class">
+                <span className="books-field-label">{field.label}</span>
+                <Select.Root
+                  items={props.classes}
+                  value={shown(field.key)}
+                  disabled={disabled}
+                  onValueChange={(next) => {
+                    if (typeof next === "string") change(field.key, next);
+                  }}
+                >
+                  <Select.Trigger aria-label={field.label}>
+                    <Select.Value />
+                  </Select.Trigger>
+                  <Select.ItemsPopup items={props.classes} />
+                </Select.Root>
+              </div>
+            ) : (
+              <label key={field.key} className="books-labelled">
+                <span className="books-field-label">{field.label}</span>
+                <input
+                  className="books-field books-amount-input"
+                  value={shown(field.key)}
+                  inputMode="numeric"
+                  aria-invalid={amountOf(field) === null}
+                  disabled={disabled}
+                  onChange={(event) => change(field.key, event.target.value)}
+                />
+              </label>
+            ),
+          )}
+        </div>
+      )}
+      {fields.length > 0 ? (
+        <SaveActions {...props} ready={ready && changed && !disabled} />
+      ) : props.error === null ? null : (
+        <p className="error-text" role="alert">
+          {props.error}
+        </p>
+      )}
     </form>
   );
 }

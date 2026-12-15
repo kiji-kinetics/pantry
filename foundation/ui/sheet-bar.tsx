@@ -137,8 +137,9 @@ export function sheetHistoryStep(
 
 /**
  * The undo and redo buttons of a sheet, beside its other actions. With
- * `onReset`, "Back to default" follows them: it removes the changes that are
- * not saved, as one more step that undo takes back.
+ * `onReset`, "Back to default" follows them while `canReset`: it removes the
+ * changes that are not saved, as one more step that undo takes back. With no
+ * such change it does not show.
  */
 export function SheetHistoryButtons(
   props: Readonly<{
@@ -178,13 +179,8 @@ export function SheetHistoryButtons(
       >
         <Redo2 size={15} aria-hidden="true" />
       </button>
-      {props.onReset === undefined ? null : (
-        <Button
-          variant="link"
-          title={words.resetTitle}
-          disabled={props.canReset !== true}
-          onClick={props.onReset}
-        >
+      {props.onReset === undefined || props.canReset !== true ? null : (
+        <Button variant="link" title={words.resetTitle} onClick={props.onReset}>
           {words.reset}
         </Button>
       )}

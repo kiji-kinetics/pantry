@@ -14,6 +14,7 @@ import {
   heatedFrotherActions,
   hobPowerActions,
   hobTemperatureActions,
+  ovenAppliance,
   ovenBakeActions,
   ovenPreheatActions,
   pastryDrapeActions,
@@ -479,6 +480,7 @@ function buildBatchFromSpec(
 }
 
 function buildActionCallback(
+  appliance: ApplianceName,
   action: ApplianceActionRowSpec,
   batch: ApplianceBatch | null,
   matchedKey: string,
@@ -542,10 +544,12 @@ function buildActionCallback(
     case "espresso":
       return () => espressoActions(batch!, action.durationSeconds);
     case "oven-preheat":
-      return (context) => ovenPreheatActions(action.targetC, context);
+      return (context) =>
+        ovenPreheatActions(ovenAppliance(appliance), action.targetC, context);
     case "oven-bake":
       return (context) =>
         ovenBakeActions(
+          ovenAppliance(appliance),
           batch!,
           action.targetC,
           action.durationSeconds,
@@ -679,7 +683,7 @@ export function recipeApplianceTask(
     appliance,
     label: formatLabel(row, task, matchedKey),
     batch,
-    buildActions: buildActionCallback(row.action, batch, matchedKey),
+    buildActions: buildActionCallback(appliance, row.action, batch, matchedKey),
   };
 }
 

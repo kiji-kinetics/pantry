@@ -14,7 +14,7 @@ import {
   SegmentedChoice,
   SelectField,
   SheetGrid,
-  SideDrawer,
+  CenterDialog,
   useLatestRead,
   useMutation,
 } from "@kiji-kinetics/ui/index";
@@ -37,7 +37,7 @@ import { SectionBody } from "./section-body";
 /*
  * The fixed entries of the books (Plan 110 phase 6), under the trial balance
  * of the Accounts sheet: the contracts that the books post each month. An
- * admin adds one in a drawer (rent, insurance, a subscription, or a loan with
+ * admin adds one in a dialog (rent, insurance, a subscription, or a loan with
  * the CSV of its repayment schedule) and ends one from a month on. "Post the
  * fixed entries" in the month view puts a month that has ended in the books.
  * The demo shows the list with no control that writes.
@@ -392,7 +392,7 @@ export function FixedEntries(
           ) : null}
         </div>
       )}
-      <SideDrawer
+      <CenterDialog
         open={open}
         title={text.drawerTitle}
         close={() => setOpen(false)}
@@ -582,7 +582,7 @@ export function FixedEntries(
             </p>
           ) : null}
         </div>
-      </SideDrawer>
+      </CenterDialog>
     </section>
   );
 }

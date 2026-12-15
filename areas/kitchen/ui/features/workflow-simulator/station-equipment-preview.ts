@@ -2,10 +2,10 @@ import type * as THREE from "three";
 import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
 import type { EspressoMachine } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 import type { CafeShiftGrinder } from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
-import type {
-  FinancierBakeMode,
-  FinancierMouldCount,
-  FinancierRackSlot,
+import {
+  DEFAULT_FINANCIER_BAKE_RECIPE,
+  type FinancierBakeMode,
+  type FinancierMouldCount,
 } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
 import type { FinancierMixerTool } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
 import type {
@@ -48,11 +48,9 @@ export class StationEquipmentPreviewState {
   bake: {
     mode: FinancierBakeMode;
     mouldCount: FinancierMouldCount;
-    rackSlot: FinancierRackSlot;
   } = {
-    mode: "convection",
-    mouldCount: 1,
-    rackSlot: 3,
+    mode: DEFAULT_FINANCIER_BAKE_RECIPE.mode,
+    mouldCount: DEFAULT_FINANCIER_BAKE_RECIPE.mouldCount,
   };
   pack: {
     loadPreset: FinancierPackLoadPreset;
@@ -179,7 +177,6 @@ export class StationEquipmentPreviewState {
       this.bake = {
         mode: preview.mode ?? this.bake.mode,
         mouldCount: preview.mouldCount ?? this.bake.mouldCount,
-        rackSlot: preview.rackSlot ?? this.bake.rackSlot,
       };
       this.setStageInspection(false, host);
       this.setEspressoBarInspection(false, host);

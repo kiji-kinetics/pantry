@@ -6,6 +6,7 @@ import { RECIPE_VIEW_WORDS } from "../recipe-view-words";
 import { namedStages, type StageNames } from "../stage-names";
 import {
   FinancierBakeSimulationEngine,
+  MBCO4_SHELF_HEIGHT_M,
   financierBakeTimelineStages,
   type FinancierBakeCheck,
   type FinancierBakeMode,
@@ -14,8 +15,15 @@ import {
   type FinancierBakeRecipeConfig,
   type FinancierBakeSample,
   type FinancierMouldCount,
-  type FinancierRackSlot,
+  type FinancierOvenShelf,
 } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
+import {
+  FINANCIER_BAKE_CHOICES,
+  bakeCheckItems,
+  bakeModeItems,
+  mouldCountFrom,
+  mouldCountItems,
+} from "./financier-bake-choices";
 import {
   FinancierBakeScene,
   type FinancierBakeCameraPreset,
@@ -51,22 +59,22 @@ type RecipeViewWords = (typeof RECIPE_VIEW_WORDS)["en"];
 const MESSAGES = defineMessages({
   en: {
     name: "Financier bake",
-    title: "Financier Bake · Mould Depositing & Maruzen MBCO-5E",
+    title: "Financier Bake · Mould Depositing & Maruzen MBCO-4ME",
     steps: {
       deposit: { label: "1 · Deposit 8P", detail: "25 g × 8 · 78%" },
-      load: { label: "2 · Rack Load", detail: "600 × 400 mm" },
-      bake: { label: "3 · MBCO-5E Bake", detail: "Bosse & Crust" },
-      cool: { label: "4 · Grid Cool", detail: "23.5 g / pc" },
+      load: { label: "2 · Tray Load", detail: "400 × 300 mm" },
+      bake: { label: "3 · MBCO-4ME Bake", detail: "Bosse & Crust" },
+      cool: { label: "4 · Rack Cool", detail: "23.5 g / pc" },
     },
     cameras: {
       depositor: "Ohaus & 8P mould dosing",
-      oven: "Maruzen MBCO-5E chamber",
-      cooling: "In-mould wire grid",
+      oven: "Maruzen MBCO-4ME chamber",
+      cooling: "Tray rack",
     },
     unavailable: "The Financier bake workcell visual is unavailable.",
     label: "Accepted financier bake station state",
     canvasLabel:
-      "3D Financier bake workcell with FAIRINO FR10 Cobot, Ohaus Ranger 3000 scale, Matsunaga 8-cavity silicone-coated financier mould, 600 by 400 mm carrier tray, and Maruzen MBCO-5E 5-tray convection oven",
+      "3D Financier bake workcell with FAIRINO FR10 Cobot, Ohaus Ranger 3000 scale, Matsunaga 8-cavity silicone-coated financier moulds, 400 by 300 mm oven trays with one mould each in a tray rack, and Maruzen MBCO-4ME 4-tray convection oven",
     progress: "Financier bake cycle progress",
     mould: "Matsunaga 8P mould",
     mouldText: (count: number, filled: number, massG: string, steamG: string) =>
@@ -77,22 +85,27 @@ const MESSAGES = defineMessages({
     scale: "Ohaus scale",
     scaleText: (g: string, dosing: boolean) =>
       `${g} g ${dosing ? "(dosing)" : "(tared · unloaded)"}`,
-    ovenText: (tempC: string, mode: string, slot: number, mm: string) =>
-      `${tempC} °C · ${mode} · Slot ${slot} (${mm} mm)`,
+    ovenText: (
+      tempC: string,
+      mode: string,
+      shelves: readonly number[],
+      mm: string,
+    ) =>
+      `${tempC} °C · ${mode} · ${shelves.length === 1 ? "Shelf" : "Shelves"} ${shelves.join(", ")} (${mm} mm)`,
     convection: (rpm: number) => `Convection (${rpm} RPM fan)`,
     conventional: "Conventional (0 RPM fan)",
     completed:
-      "Financiers baked, inspected, and staged on wire grid for 2–3 min in-mould cooling.",
+      "Financiers baked, inspected, and back in the tray rack for 2–3 min in-mould cooling.",
     recovery:
-      "Fault-recovery calibration preset loaded (14 mm carrier slip + FR10 cell 1 re-seat). Running recovery cycle.",
+      "Fault-recovery calibration preset loaded (14 mm tray slip + FR10 cell 1 re-seat). Running recovery cycle.",
     summary: (pieces: number, pieceG: string, steamG: string) =>
       ` (${pieces} financiers @ ${pieceG} g · ${steamG} g steam loss)`,
-    ledger: "Financier Dosing & Maruzen MBCO-5E Bake Ledger",
+    ledger: "Financier Dosing & Maruzen MBCO-4ME Bake Ledger",
     cavities: "Matsunaga 8P cavities filled",
     cavitiesText: (filled: number, depositedG: string, portionG: string) =>
       `${filled} cavities (${depositedG} g @ ${portionG} g)`,
     funnel: "Retained batter in funnel",
-    evaporation: "Maruzen MBCO-5E evaporation",
+    evaporation: "Maruzen MBCO-4ME evaporation",
     evaporationText: (g: string) => `${g} g (6.0% loss)`,
     output: "Accepted baked output",
     outputText: (massG: string, coreC: string) =>
@@ -115,47 +128,25 @@ const MESSAGES = defineMessages({
     ) => `Bundle ${bundle}… · FR10 ${transferDigest}… · Oven ${ovenDigest}…`,
     handoff: "Tier 2 → Tier 3 cell handoff calibration",
     calibrate: "Calibrate fault-recovery handoff",
-    modeLabel: "Maruzen MBCO-5E oven mode",
-    modes: {
-      convection: "170 °C Convection (1450 RPM fan)",
-      conventional: "180 °C Conventional",
-    },
-    mouldLabel: "Matsunaga 8P mould load",
-    moulds: [
-      "1 × Matsunaga 8P (8 pcs · 200 g → 188 g)",
-      "2 × Matsunaga 8P (16 pcs · 400 g → 376 g)",
-      "3 × Matsunaga 8P (24 pcs · 600 g → 564 g)",
-    ],
-    slotLabel: "Maruzen MBCO-5E rack rail slot",
-    slots: [
-      "Slot 2 (Z = 269 mm lower-mid rail)",
-      "Slot 3 (Z = 357 mm centre rail)",
-      "Slot 4 (Z = 445 mm upper-mid rail)",
-    ],
-    checks: {
-      none: "Normal bake & accepted inspection",
-      underPreheated: "Delayed oven preheat (< 155 °C admission block)",
-      overBaked: "Scorched crust inspection rejection (> 200 °C)",
-    },
   },
   ja: {
     name: "フィナンシェの焼成",
-    title: "フィナンシェの焼成・型への充填と Maruzen MBCO-5E",
+    title: "フィナンシェの焼成・型への充填と Maruzen MBCO-4ME",
     steps: {
       deposit: { label: "1 · 8P に充填", detail: "25 g × 8 · 78%" },
-      load: { label: "2 · ラックに入れる", detail: "600 × 400 mm" },
-      bake: { label: "3 · MBCO-5E で焼成", detail: "膨らみと焼き色" },
-      cool: { label: "4 · 網で冷却", detail: "1個 23.5 g" },
+      load: { label: "2 · 天板を入れる", detail: "400 × 300 mm" },
+      bake: { label: "3 · MBCO-4ME で焼成", detail: "膨らみと焼き色" },
+      cool: { label: "4 · ラックで冷却", detail: "1個 23.5 g" },
     },
     cameras: {
       depositor: "Ohaus と 8P 型への充填",
-      oven: "Maruzen MBCO-5E の庫内",
-      cooling: "型のまま網の上",
+      oven: "Maruzen MBCO-4ME の庫内",
+      cooling: "天板ラック",
     },
     unavailable: "フィナンシェの焼成ワークセルを表示できません。",
     label: "フィナンシェの焼成ステーションの確定状態",
     canvasLabel:
-      "フィナンシェの焼成ワークセルの3D表示: FAIRINO FR10 協働ロボット、Ohaus Ranger 3000 はかり、Matsunaga 8連シリコン加工フィナンシェ型、600 × 400 mm のキャリア天板、Maruzen MBCO-5E 5段コンベクションオーブン",
+      "フィナンシェの焼成ワークセルの3D表示: FAIRINO FR10 協働ロボット、Ohaus Ranger 3000 はかり、Matsunaga 8連シリコン加工フィナンシェ型、型を1つずつのせた 400 × 300 mm の天板と天板ラック、Maruzen MBCO-4ME 4段コンベクションオーブン",
     progress: "フィナンシェの焼成の進み具合",
     mould: "Matsunaga 8P 型",
     mouldText: (count, filled, massG, steamG) =>
@@ -166,22 +157,22 @@ const MESSAGES = defineMessages({
     scale: "Ohaus はかり",
     scaleText: (g, dosing) =>
       `${g} g ${dosing ? "（充填中）" : "（風袋引き済み・空）"}`,
-    ovenText: (tempC, mode, slot, mm) =>
-      `${tempC} °C · ${mode} · ${slot}段目（${mm} mm）`,
+    ovenText: (tempC, mode, shelves, mm) =>
+      `${tempC} °C · ${mode} · ${shelves.join("・")}段目（${mm} mm）`,
     convection: (rpm) => `コンベクション（ファン ${rpm} RPM）`,
     conventional: "通常加熱（ファン 0 RPM）",
     completed:
-      "フィナンシェを焼成・検査し、型のまま網の上で 2〜3 分冷ます位置に置きました。",
+      "フィナンシェを焼成・検査し、型のまま天板ラックに戻して 2〜3 分冷まします。",
     recovery:
-      "障害復旧のキャリブレーションを読み込みました（キャリア 14 mm のずれと FR10 セル1 の再設置）。復旧の工程を実行します。",
+      "障害復旧のキャリブレーションを読み込みました（天板 14 mm のずれと FR10 セル1 の再設置）。復旧の工程を実行します。",
     summary: (pieces, pieceG, steamG) =>
       `（${pieces}個 × ${pieceG} g · 蒸発 ${steamG} g）`,
-    ledger: "フィナンシェの充填と Maruzen MBCO-5E 焼成の記録",
+    ledger: "フィナンシェの充填と Maruzen MBCO-4ME 焼成の記録",
     cavities: "Matsunaga 8P の充填済みの穴",
     cavitiesText: (filled, depositedG, portionG) =>
       `${filled}個（${depositedG} g、1個 ${portionG} g）`,
     funnel: "じょうごに残った生地",
-    evaporation: "Maruzen MBCO-5E での蒸発",
+    evaporation: "Maruzen MBCO-4ME での蒸発",
     evaporationText: (g) => `${g} g（6.0% の減少）`,
     output: "合格した焼き上がり",
     outputText: (massG, coreC) => `${massG} g · 中心 ${coreC} °C`,
@@ -195,28 +186,6 @@ const MESSAGES = defineMessages({
       `バンドル ${bundle}… · FR10 ${transferDigest}… · オーブン ${ovenDigest}…`,
     handoff: "Tier 2 → Tier 3 のセル受け渡しのキャリブレーション",
     calibrate: "障害復旧の受け渡しをキャリブレーション",
-    modeLabel: "Maruzen MBCO-5E の加熱方式",
-    modes: {
-      convection: "170 °C コンベクション（ファン 1450 RPM）",
-      conventional: "180 °C 通常加熱",
-    },
-    mouldLabel: "Matsunaga 8P 型の数",
-    moulds: [
-      "1 × Matsunaga 8P（8個 · 200 g → 188 g）",
-      "2 × Matsunaga 8P（16個 · 400 g → 376 g）",
-      "3 × Matsunaga 8P（24個 · 600 g → 564 g）",
-    ],
-    slotLabel: "Maruzen MBCO-5E のラックの段",
-    slots: [
-      "2段目（Z = 269 mm、中段の下）",
-      "3段目（Z = 357 mm、中央）",
-      "4段目（Z = 445 mm、中段の上）",
-    ],
-    checks: {
-      none: "通常の焼成と検査合格",
-      underPreheated: "オーブンの予熱の遅れ（155 °C 未満で投入を止める）",
-      overBaked: "焦げた焼き色で検査不合格（200 °C 超）",
-    },
   },
 });
 
@@ -225,9 +194,9 @@ type Messages = (typeof MESSAGES)["en"];
 /** The Japanese names of the stages of the run bar, by stage id. */
 const STAGE_NAMES: StageNames = {
   "deposit-moulds": "Ohaus で風袋引きし Matsunaga 8P に充填",
-  "load-oven": "キャリアで運び Maruzen MBCO-5E のラックに入れる",
-  "convection-bake": "MBCO-5E で焼成・膨らみと焼き色",
-  "unload-cool": "検査、取り出し、型のまま網で冷却",
+  "load-oven": "天板を Maruzen MBCO-4ME の段に入れる",
+  "convection-bake": "MBCO-4ME で焼成・膨らみと焼き色",
+  "unload-cool": "検査、取り出し、型のまま天板ラックで冷却",
 };
 
 function bakeSteps(m: Messages): readonly RecipeStep[] {
@@ -348,22 +317,21 @@ function FinancierBakePhysicsView(
             )
           }
         />
-        <dt>Maruzen MBCO-5E</dt>
+        <dt>Maruzen MBCO-4ME</dt>
         <LiveText
           as="dd"
           source={frames}
           text={({ sample }) => {
-            const bakeU = Math.max(0, Math.min(1, (sample.timeS - 32) / 16));
             const mujocoTempC =
               proof !== null && sample.phase === "convection-bake"
-                ? sampleMuJoCoOvenC(proof, bakeU)
+                ? sampleMuJoCoOvenC(proof, sample.oven.bakeProgress)
                 : null;
             const displayC = mujocoTempC ?? sample.oven.chamberTempC;
             return m.ovenText(
               displayC.toFixed(1),
               ovenModeLabel(m, sample),
-              sample.oven.rackSlot,
-              (sample.oven.rackHeightM * 1000).toFixed(0),
+              sample.oven.shelves,
+              shelfHeightsMm(sample.oven.shelves),
             );
           }}
         />
@@ -397,6 +365,12 @@ function FinancierBakePhysicsView(
   );
 }
 
+function shelfHeightsMm(shelves: readonly FinancierOvenShelf[]): string {
+  return shelves
+    .map((shelf) => (MBCO4_SHELF_HEIGHT_M[shelf] * 1000).toFixed(0))
+    .join(", ");
+}
+
 function ovenModeLabel(m: Messages, sample: FinancierBakeSample): string {
   return sample.oven.mode === "convection"
     ? m.convection(sample.oven.fanRpm)
@@ -408,7 +382,10 @@ const FINANCIER_BAKE_RUN: RecipeRun<
   FinancierBakeRecipeConfig
 > = {
   model: (recipe) => new FinancierBakeSimulationEngine(recipe),
-  stages: () => namedStages(financierBakeTimelineStages(), STAGE_NAMES),
+  stages: (recipe) =>
+    namedStages(financierBakeTimelineStages(recipe.mouldCount), STAGE_NAMES),
+  endS: (recipe) =>
+    financierBakeTimelineStages(recipe.mouldCount).at(-1)?.endS ?? 0,
   outcomeNotice: (outcome) =>
     outcome.kind === "failed"
       ? outcome.reason
@@ -419,7 +396,6 @@ const FINANCIER_BAKE_RUN: RecipeRun<
   get notice() {
     return RECIPE_VIEW_WORDS[portalLanguage()].workcellPrepared;
   },
-  endS: 60,
 };
 
 type CompletedBake = Variant<FinancierBakeOutcome, "completed">;
@@ -465,7 +441,6 @@ export function FinancierBakeWorkspace(
   }, [
     activeRecipe.mode,
     activeRecipe.mouldCount,
-    activeRecipe.rackSlot,
     activeRecipe.targetOvenTempC,
     activeRecipe.portionG,
   ]);
@@ -624,32 +599,16 @@ function financierBakeContent(
   };
 }
 
-function checkItems(
-  m: Messages,
-  words: RecipeViewWords,
-): readonly Readonly<{ value: FinancierBakeCheck; label: string }>[] {
-  return [
-    { value: "none", label: m.checks.none },
-    { value: "carrier-handoff-recovery", label: words.carrierSlipRecovery },
-    { value: "cell-2-restage-recovery", label: words.cellTwoRestage },
-    { value: "under-preheated", label: m.checks.underPreheated },
-    { value: "over-baked", label: m.checks.overBaked },
-  ];
-}
-
 function FinancierBakeScenarioForm(props: {
   readonly recipe: FinancierBakeRecipeConfig;
   readonly notice: string;
   readonly apply: (next: FinancierBakeRecipeConfig) => void;
 }): React.ReactNode {
-  const m = useMessages(MESSAGES);
+  const m = useMessages(FINANCIER_BAKE_CHOICES);
   const words = useMessages(RECIPE_VIEW_WORDS);
   const [mode, setMode] = React.useState<FinancierBakeMode>(props.recipe.mode);
   const [mouldCount, setMouldCount] = React.useState<FinancierMouldCount>(
     props.recipe.mouldCount,
-  );
-  const [rackSlot, setRackSlot] = React.useState<FinancierRackSlot>(
-    props.recipe.rackSlot,
   );
   const [check, setCheck] = React.useState<FinancierBakeCheck>(
     props.recipe.check,
@@ -662,7 +621,6 @@ function FinancierBakeScenarioForm(props: {
           ...props.recipe,
           mode,
           mouldCount,
-          rackSlot,
           targetOvenTempC: mode === "convection" ? 170 : 180,
           check,
         })
@@ -670,53 +628,21 @@ function FinancierBakeScenarioForm(props: {
     >
       <RecipeChoice
         label={m.modeLabel}
-        items={[
-          { value: "convection", label: m.modes.convection },
-          { value: "conventional", label: m.modes.conventional },
-        ]}
+        items={bakeModeItems(m)}
         value={mode}
-        choose={(value) =>
-          setMode(value === "conventional" ? "conventional" : "convection")
-        }
+        choose={(value) => setMode(value)}
       />
       <RecipeChoice
         label={m.mouldLabel}
-        items={m.moulds.map((label, index) => ({
-          value: String(index + 1),
-          label,
-        }))}
+        items={mouldCountItems(m)}
         value={String(mouldCount)}
-        choose={(value) => {
-          const v = Number(value);
-          setMouldCount(v === 2 ? 2 : v === 3 ? 3 : 1);
-        }}
-      />
-      <RecipeChoice
-        label={m.slotLabel}
-        items={m.slots.map((label, index) => ({
-          value: String(index + 2),
-          label,
-        }))}
-        value={String(rackSlot)}
-        choose={(value) => {
-          const v = Number(value);
-          setRackSlot(v === 2 ? 2 : v === 4 ? 4 : 3);
-        }}
+        choose={(value) => setMouldCount(mouldCountFrom(value))}
       />
       <RecipeChoice
         label={words.processCheck}
-        items={checkItems(m, words)}
+        items={bakeCheckItems(m, words)}
         value={check}
-        choose={(value) =>
-          setCheck(
-            value === "carrier-handoff-recovery" ||
-              value === "cell-2-restage-recovery" ||
-              value === "under-preheated" ||
-              value === "over-baked"
-              ? value
-              : "none",
-          )
-        }
+        choose={(value) => setCheck(value)}
       />
     </RecipeScenarioForm>
   );

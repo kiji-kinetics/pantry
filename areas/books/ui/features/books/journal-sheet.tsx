@@ -1,5 +1,5 @@
 import React from "react";
-import { FileText } from "lucide-react";
+import { FileText, ListFilter } from "lucide-react";
 import {
   ledgerEntryStatus,
   type LedgerDraft,
@@ -19,11 +19,11 @@ import {
   readonlySheetCell,
   SheetBar,
   SheetGrid,
-  Switch,
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 
 import { BOOKS_MESSAGES, type BooksText } from "./books-messages";
+import { SheetTools } from "./sheet-tools";
 import { useSupplierCheck } from "./supplier-check";
 import {
   accountLabel,
@@ -286,7 +286,7 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
 
   const cellClass = (row: JournalRow): string =>
     row.kind === "draft"
-      ? `books-cell ${row.waiting === null ? "is-draft" : "is-waiting"}${row.index === 0 ? " is-first" : ""}`
+      ? `books-cell${row.waiting === null ? " is-draft" : ""}${row.index === 0 ? " is-first" : ""}`
       : `books-cell${row.first ? " is-first" : ""}${row.status === "live" ? "" : " is-dim"}`;
   const column = (
     id: string,
@@ -550,7 +550,6 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
             busy={busy}
             error={errorOf(current)}
             addLine={addLine}
-            showDocument={props.showDocument}
             changeRegistration={(registrationNumber) =>
               props.changeDraft(
                 { ...current, registrationNumber },
@@ -616,22 +615,26 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
   const live = chosen?.kind === "line" && chosen.status === "live";
 
   return (
-    <div className="books-sheet">
-      <div className="books-sheet-tools">
+    <div className="books-sheet books-journal">
+      <SheetTools>
         <SearchField
           className="books-search"
           label={text.search}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <label className="books-switch">
-          <Switch checked={showAll} onCheckedChange={setShowAll} />
-          {text.showReversed}
-        </label>
-        <span className="books-sheet-name">
-          {text.label(monthWords(props.month))}
-        </span>
-      </div>
+        {/* One filter: an icon that stays pressed while it is on. */}
+        <button
+          type="button"
+          className="icon-button books-filter"
+          aria-pressed={showAll}
+          aria-label={text.showReversed}
+          title={text.showReversed}
+          onClick={() => setShowAll(!showAll)}
+        >
+          <ListFilter size={16} aria-hidden="true" />
+        </button>
+      </SheetTools>
       <div
         className="books-grid-frame"
         onFocus={(event) => {
@@ -657,59 +660,6 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
         }}
       >
         {props.band}
-        <SheetBar
-          label={messages.workbook.bar}
-          row={bar.row}
-          column={chosenColumn?.label ?? ""}
-          fieldLabel={chosenColumn?.label ?? messages.workbook.bar}
-          value={bar.value}
-          canEdit={false}
-          {...(bar.note === undefined ? {} : { note: bar.note })}
-          actions={
-            chosen?.kind === "draft" && chosenDocument !== undefined ? (
-              <button
-                type="button"
-                className="sheet-bar-button"
-                onClick={() =>
-                  props.showDocument(
-                    chosenDocument,
-                    chosen.waiting?.draftId ?? null,
-                  )
-                }
-              >
-                {text.showDocument}
-              </button>
-            ) : chosen?.kind === "line" && live && draft === null ? (
-              <>
-                {chosenDocument === undefined ? null : (
-                  <button
-                    type="button"
-                    className="sheet-bar-button"
-                    onClick={() => props.showDocument(chosenDocument, null)}
-                  >
-                    {text.showDocument}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="sheet-bar-button"
-                  disabled={busy}
-                  onClick={() => props.edit(chosen.entry)}
-                >
-                  {text.edit}
-                </button>
-                <button
-                  type="button"
-                  className="sheet-bar-button"
-                  disabled={busy}
-                  onClick={() => props.startReverse(chosen.entry)}
-                >
-                  {text.reverse}
-                </button>
-              </>
-            ) : undefined
-          }
-        />
         <SheetGrid
           label={text.label(monthWords(props.month))}
           className="books-grid"
@@ -727,6 +677,63 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
           hideCalculations
           emptyTitle={needle === "" ? text.empty : text.noMatch}
         />
+        {/* The bar of the selected cell, with the actions of its entry. It
+            shows under the grid, so no row moves when a cell is selected. */}
+        {chosen === undefined ? null : (
+          <SheetBar
+            label={messages.workbook.bar}
+            row={bar.row}
+            column={chosenColumn?.label ?? ""}
+            fieldLabel={chosenColumn?.label ?? messages.workbook.bar}
+            value={bar.value}
+            canEdit={false}
+            {...(bar.note === undefined ? {} : { note: bar.note })}
+            actions={
+              chosen?.kind === "draft" && chosenDocument !== undefined ? (
+                <button
+                  type="button"
+                  className="sheet-bar-button"
+                  onClick={() =>
+                    props.showDocument(
+                      chosenDocument,
+                      chosen.waiting?.draftId ?? null,
+                    )
+                  }
+                >
+                  {text.showDocument}
+                </button>
+              ) : chosen?.kind === "line" && live && draft === null ? (
+                <>
+                  {chosenDocument === undefined ? null : (
+                    <button
+                      type="button"
+                      className="sheet-bar-button"
+                      onClick={() => props.showDocument(chosenDocument, null)}
+                    >
+                      {text.showDocument}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="sheet-bar-button"
+                    disabled={busy}
+                    onClick={() => props.edit(chosen.entry)}
+                  >
+                    {text.edit}
+                  </button>
+                  <button
+                    type="button"
+                    className="sheet-bar-button"
+                    disabled={busy}
+                    onClick={() => props.startReverse(chosen.entry)}
+                  >
+                    {text.reverse}
+                  </button>
+                </>
+              ) : undefined
+            }
+          />
+        )}
       </div>
       <p className="books-sheet-status">
         <span>
@@ -955,7 +962,11 @@ function DraftBar(
   );
 }
 
-/** The bar under a row that waits: confirm it, or set it aside. */
+/**
+ * The bar under a row that waits: what to check first, then the checks at
+ * the start of one line and the two decisions at its end. The document opens
+ * from the clip of the row's memo.
+ */
 function WaitingBar(
   props: Readonly<{
     view: SetUpBooks;
@@ -963,7 +974,6 @@ function WaitingBar(
     busy: boolean;
     error: string | null;
     addLine: () => void;
-    showDocument: (documentId: string, draftId: string | null) => void;
     changeRegistration: (registrationNumber: string) => void;
     confirm: (supplierChecked: boolean) => void;
     dismiss: () => void;
@@ -971,13 +981,13 @@ function WaitingBar(
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).journal;
   const { row, busy } = props;
-  const documentId = row.draft.documentIds[0];
   // A bill from a mail sender with no link posts after the person's check.
   const check = useSupplierCheck(row.draft);
   // A supplier's bill takes the T-number of the Supplier Directory.
   const bill = booksBillSubAccount(row.draft.lines) !== null;
   return (
-    <div className="books-draft is-waiting">
+    <div className="books-draft books-waiting-bar">
+      <p className="books-waiting-reason">{waitingReason(text, row.draft)}</p>
       <div className="books-draft-bar">
         {bill ? null : (
           <RegistrationField
@@ -992,26 +1002,19 @@ function WaitingBar(
           busy={busy}
           addLine={props.addLine}
         />
-        {documentId === undefined ? null : (
-          <Button
-            variant="link"
-            onClick={() => props.showDocument(documentId, row.draft.draftId)}
-          >
-            {text.showDocument}
+        <span className="books-decisions">
+          <Button variant="secondary" disabled={busy} onClick={props.dismiss}>
+            {text.notForShop}
           </Button>
-        )}
-        <Button variant="secondary" disabled={busy} onClick={props.dismiss}>
-          {text.notForShop}
-        </Button>
-        <Button
-          variant="primary"
-          disabled={busy || readyEntry(row.current) === null || check.blocks}
-          onClick={() => props.confirm(check.checked)}
-        >
-          {busy ? text.confirming : text.confirm}
-        </Button>
+          <Button
+            variant="primary"
+            disabled={busy || readyEntry(row.current) === null || check.blocks}
+            onClick={() => props.confirm(check.checked)}
+          >
+            {busy ? text.confirming : text.confirm}
+          </Button>
+        </span>
       </div>
-      <p className="books-muted">{waitingReason(text, row.draft)}</p>
       {check.view(busy)}
       {props.error === null ? null : (
         <p className="error-text" role="alert">

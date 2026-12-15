@@ -211,6 +211,7 @@ export function ovenMuJoCoStage(
     label: "MBCO-5E",
     appliance: "maruzen-mbco-5e",
     actions: ovenBakeActions(
+      "maruzen-mbco-5e",
       batchSpec(batchId, massKg, 20, 2600, 0.88),
       55,
       durationSeconds,

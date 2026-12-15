@@ -119,3 +119,56 @@
   border-block-start: 1px solid var(--hairline);
   background: var(--ground);
 }
+
+/* The centred dialog: the same header, body and footer in the middle of the
+   window. It fades and resizes with the other modals (dialog.css). */
+.center-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  inline-size: min(560px, calc(100vw - 24px));
+  max-inline-size: calc(100vw - 24px);
+  max-block-size: min(760px, calc(100dvh - 48px));
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  color: var(--ink);
+  background: var(--ground);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 18%);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.center-dialog .side-drawer-header {
+  padding-block: 16px 10px;
+}
+
+.center-dialog .side-drawer-header h2 {
+  font-size: 20px;
+}
+
+.center-dialog .side-drawer-body {
+  padding-block-end: 24px;
+}
+
+/* The question before an action with no way back (confirm-dialog.tsx). */
+.confirm-dialog-consequence {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.confirm-dialog-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 24px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: color-mix(in oklch, var(--ink) 5%, transparent);
+}
+
+.confirm-dialog-facts dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}

@@ -612,7 +612,7 @@ export async function executePastryBenchRecipeInWorker(
         runId,
         "attempt-oven-bake",
         { kind: "empty" },
-        ovenBakeActions(pieOvenBatch, 55, 14, {
+        ovenBakeActions("maruzen-mbco-5e", pieOvenBatch, 55, 14, {
           continuation: null,
           checkpoint: null,
           previousInstanceBatchTemperatureC: null,
@@ -731,7 +731,7 @@ export async function executePastryBenchRecipeInWorker(
       runId,
       "attempt-oven-bake",
       { kind: "empty" },
-      ovenBakeActions(pieOvenBatch, 55, 14, {
+      ovenBakeActions("maruzen-mbco-5e", pieOvenBatch, 55, 14, {
         continuation: null,
         checkpoint: null,
         previousInstanceBatchTemperatureC: null,

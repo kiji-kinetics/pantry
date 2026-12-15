@@ -326,7 +326,7 @@ const LATTE_RUN: RecipeRun<LatteSample, LatteRecipeConfig> = {
   get notice() {
     return messages().prepared;
   },
-  endS: 56,
+  endS: () => 56,
 };
 
 /** The latte recipe has no scenario form: the recipe author sets it. */

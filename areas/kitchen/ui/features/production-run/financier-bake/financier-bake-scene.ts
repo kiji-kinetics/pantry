@@ -4,6 +4,7 @@ import { StationScene, type StationPlayback } from "../../scene/station-scene";
 import { loadRobotVisual } from "../../scene/robot-visual";
 import {
   bindOvenVisual,
+  takeOvenTray,
   updateOvenVisual,
   type OvenVisual,
 } from "../../scene/oven-visual";
@@ -11,7 +12,9 @@ import maruzenOvenUrl from "../../../../../../assets/bakery-mujoco/maruzen-mbco-
 import ohausScaleUrl from "../../../../../../assets/bakery-mujoco/ohaus-ranger-3000/ohaus-r31pe6.glb?url";
 import {
   FINANCIER_BAKE_GEOMETRY,
+  MBCO4_SHELF_HEIGHT_M,
   type FinancierBakeSample,
+  type FinancierTraySample,
 } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
 import {
   addPatisserieBench,
@@ -60,10 +63,22 @@ const CAMERA_PRESETS: Readonly<
     target: [0.36, 0.34, 0.08],
   },
   cooling: {
-    position: [-0.2, 0.58, 0.72],
-    target: [-0.2, 0.08, 0.18],
+    position: [-0.84, 0.58, 0.5],
+    target: [-0.2, 0.24, 0.18],
   },
 };
+
+/** The trays of the largest batch: one tray for each of 3 moulds. */
+const MAX_TRAYS = 3;
+
+type MouldMeshes = Readonly<{
+  group: THREE.Group;
+  batter: readonly THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>[];
+  bosse: readonly THREE.Mesh<
+    THREE.SphereGeometry,
+    THREE.MeshStandardMaterial
+  >[];
+}>;
 
 const ROBOT_BASE_ZUP: Vec3 = FINANCIER_BAKE_GEOMETRY.robotBaseZUp;
 const INTERPOLATION_MS = 55;
@@ -125,15 +140,25 @@ function interpolateSample(
         b.depositor.pouringRateGS,
         u,
       ),
-      cavityFillFractions: b.depositor.cavityFillFractions.map((val, idx) =>
-        lerp(a.depositor.cavityFillFractions[idx] ?? val, val, u),
-      ),
     },
     mouldTray: {
       ...b.mouldTray,
-      trayPosZUp: lv3(a.mouldTray.trayPosZUp, b.mouldTray.trayPosZUp),
-      mouldPosZUp: lv3(a.mouldTray.mouldPosZUp, b.mouldTray.mouldPosZUp),
-      trayYawRad: lerp(a.mouldTray.trayYawRad, b.mouldTray.trayYawRad, u),
+      trays:
+        a.mouldTray.trays.length === b.mouldTray.trays.length
+          ? b.mouldTray.trays.map((tb, i): FinancierTraySample => {
+              const ta = a.mouldTray.trays[i]!;
+              return {
+                ...tb,
+                trayPosZUp: lv3(ta.trayPosZUp, tb.trayPosZUp),
+                trayYawRad: lerp(ta.trayYawRad, tb.trayYawRad, u),
+                mouldPosZUp: lv3(ta.mouldPosZUp, tb.mouldPosZUp),
+                mouldYawRad: lerp(ta.mouldYawRad, tb.mouldYawRad, u),
+                cavityFillFractions: tb.cavityFillFractions.map((val, idx) =>
+                  lerp(ta.cavityFillFractions[idx] ?? val, val, u),
+                ),
+              };
+            })
+          : b.mouldTray.trays,
       depositedG: lerp(a.mouldTray.depositedG, b.mouldTray.depositedG, u),
       currentMassG: lerp(a.mouldTray.currentMassG, b.mouldTray.currentMassG, u),
       evaporatedG: lerp(a.mouldTray.evaporatedG, b.mouldTray.evaporatedG, u),
@@ -240,6 +265,145 @@ function drawFinancierCrustCanvas(
   }
 }
 
+/**
+ * The stainless tray rack beside the oven. Its 3 tiers are at the rail heights
+ * of MBCO-4ME shelves 1 to 3, so that a tray moves level from a tier to its
+ * shelf. Rack-local Y-up: X is the 400 mm width, +Z the open front.
+ */
+function buildTrayRack(): THREE.Group {
+  const rack = new THREE.Group();
+  const [rackX, rackY] = FINANCIER_BAKE_GEOMETRY.trayRackZUp;
+  rack.position.set(rackX, 0, -rackY);
+  rack.rotation.y = -FINANCIER_BAKE_GEOMETRY.trayRackYawRad;
+  const steel = new THREE.MeshStandardMaterial({
+    color: 0xc8d0d8,
+    roughness: 0.24,
+    metalness: 0.86,
+  });
+  const height = MBCO4_SHELF_HEIGHT_M[3] + 0.04;
+  const bar = (
+    size: readonly [number, number, number],
+    at: readonly [number, number, number],
+  ) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), steel);
+    mesh.position.set(...at);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    rack.add(mesh);
+  };
+  for (const x of [-0.214, 0.214]) {
+    for (const z of [-0.16, 0.16])
+      bar([0.012, height, 0.012], [x, height / 2, z]);
+    // A side frame at the foot and at the top
+    bar([0.012, 0.012, 0.332], [x, 0.012, 0]);
+    bar([0.012, 0.012, 0.332], [x, height, 0]);
+    // The ledges under each tier: a tray rests on them by its side rims
+    for (const shelf of [1, 2, 3] as const) {
+      bar(
+        [0.016, 0.003, 0.32],
+        [x * 0.953, MBCO4_SHELF_HEIGHT_M[shelf] - 0.0015, 0],
+      );
+    }
+  }
+  bar([0.44, 0.012, 0.012], [0, height, -0.16]);
+  bar([0.44, 0.012, 0.012], [0, 0.012, -0.16]);
+  return rack;
+}
+
+type MouldMaterials = Readonly<{
+  plate: THREE.MeshStandardMaterial;
+  well: THREE.MeshStandardMaterial;
+  financier: THREE.MeshStandardMaterial;
+}>;
+
+/** Matsunaga M-size 220 × 300 mm 8-cavity silicone-coated silver financier mould. */
+function buildMatsunagaMould(materials: MouldMaterials): MouldMeshes {
+  const group = new THREE.Group();
+  const plate = new THREE.Mesh(
+    new THREE.BoxGeometry(0.22, 0.008, 0.3),
+    materials.plate,
+  );
+  plate.position.y = 0.004;
+  plate.castShadow = true;
+  plate.receiveShadow = true;
+  group.add(plate);
+
+  // 8 rectangular financier cavities (2 cols x 4 rows; each 85 x 43 x 11.5 mm)
+  const cavityOffsets: readonly (readonly [number, number])[] = [
+    [-0.048, 0.096],
+    [0.048, 0.096],
+    [-0.048, 0.032],
+    [0.048, 0.032],
+    [-0.048, -0.032],
+    [0.048, -0.032],
+    [-0.048, -0.096],
+    [0.048, -0.096],
+  ];
+  const batter: THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>[] =
+    [];
+  const bosse: THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>[] =
+    [];
+  for (const [cx, cz] of cavityOffsets) {
+    // Recessed dark-silver cavity frame
+    const wellRim = new THREE.Mesh(
+      new THREE.BoxGeometry(0.084, 0.009, 0.044),
+      materials.well,
+    );
+    wellRim.position.set(cx, 0.0055, cz);
+    group.add(wellRim);
+
+    // Financier rectangular ingot inside cavity (80 x 40 mm)
+    const ingot = new THREE.Mesh(
+      new THREE.BoxGeometry(0.078, 0.011, 0.039),
+      materials.financier,
+    );
+    ingot.position.set(cx, 0.006, cz);
+    ingot.visible = false;
+    ingot.castShadow = true;
+    group.add(ingot);
+    batter.push(ingot);
+
+    // Characteristic financier central bosse hump dome
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.022, 24, 16),
+      materials.financier,
+    );
+    dome.scale.set(1.55, 0.01, 0.72);
+    dome.position.set(cx, 0.0115, cz);
+    dome.visible = false;
+    group.add(dome);
+    bosse.push(dome);
+  }
+  return { group, batter, bosse };
+}
+
+function showCavities(
+  mould: MouldMeshes,
+  fills: readonly number[],
+  bosseRise: number,
+): void {
+  for (let i = 0; i < 8; i++) {
+    const fill = fills[i] ?? 0;
+    const ingot = mould.batter[i];
+    const bosse = mould.bosse[i];
+    if (ingot) {
+      ingot.visible = fill > 0.02;
+      if (ingot.visible) {
+        const hScale = THREE.MathUtils.lerp(0.15, 1.0, fill) + bosseRise * 0.22;
+        ingot.scale.set(1, hScale, 1);
+        ingot.position.y = 0.004 + 0.0055 * hScale;
+      }
+    }
+    if (bosse) {
+      bosse.visible = bosseRise > 0.04 && fill > 0.5;
+      if (bosse.visible) {
+        bosse.scale.set(1.55, 0.04 + bosseRise * 0.28, 0.72);
+        bosse.position.y = 0.011 + bosseRise * 0.0025;
+      }
+    }
+  }
+}
+
 const PLAYBACK: StationPlayback<FinancierBakeSample> = {
   durationMs: INTERPOLATION_MS,
   interpolate: interpolateSample,
@@ -272,7 +436,8 @@ export class FinancierBakeScene extends StationScene<
   private ovenVisual: OvenVisual | null = null;
   private readonly chamberPointLight: THREE.PointLight;
 
-  // Custom 3D patisserie tooling: Confectionery piston funnel, Matsunaga 8P mould, 600x400 carrier tray
+  // Custom 3D patisserie tooling: confectionery piston funnel, Matsunaga 8P moulds, and the
+  // 400 × 300 mm MBCO-4ME trays (clones of the tray of the oven model) in their tray rack
   private readonly depositorGroup = new THREE.Group();
   private readonly funnelBatterMesh: THREE.Mesh<
     THREE.CylinderGeometry,
@@ -283,16 +448,8 @@ export class FinancierBakeScene extends StationScene<
     THREE.MeshPhysicalMaterial
   >;
 
-  private readonly carrierTrayGroup = new THREE.Group();
-  private readonly mouldGroup = new THREE.Group();
-  private readonly cavityBatterMeshes: readonly THREE.Mesh<
-    THREE.BoxGeometry,
-    THREE.MeshStandardMaterial
-  >[];
-  private readonly cavityBosseMeshes: readonly THREE.Mesh<
-    THREE.SphereGeometry,
-    THREE.MeshStandardMaterial
-  >[];
+  private readonly trayGroups: readonly THREE.Group[];
+  private readonly moulds: readonly MouldMeshes[];
   private readonly crustCanvas = document.createElement("canvas");
   private readonly crustTexture: THREE.CanvasTexture;
   private lastCrustBucket = -1;
@@ -311,9 +468,9 @@ export class FinancierBakeScene extends StationScene<
       rimAt: [-1.5, 1.8, -1.2],
     });
 
-    // Warm interior halogen chamber lamp inside the angled Maruzen MBCO-5E
+    // Warm halogen lamp at the chamber centre of the angled Maruzen MBCO-4ME
     this.chamberPointLight = new THREE.PointLight(0xffb454, 1.8, 0.95);
-    this.chamberPointLight.position.set(0.51, 0.44, 0.04);
+    this.chamberPointLight.position.set(0.4, 0.33, 0.03);
 
     this.zUpRoot.rotation.x = -Math.PI / 2;
     this.robot.position.set(...ROBOT_BASE_ZUP);
@@ -356,20 +513,29 @@ export class FinancierBakeScene extends StationScene<
       barX: 0.074,
       padY: 0.006,
     });
-    this.buildCoolingWireGrid();
-    this.buildCarrierTray();
+    this.model.add(buildTrayRack());
 
     const builtDepositor = this.buildPistonDepositor();
     this.funnelBatterMesh = builtDepositor.funnelBatterMesh;
     this.dosingStreamMesh = builtDepositor.dosingStreamMesh;
     this.model.add(this.depositorGroup, this.dosingStreamMesh);
 
-    const builtMould = this.buildMatsunagaMould();
-    this.cavityBatterMeshes = builtMould.cavityBatterMeshes;
-    this.cavityBosseMeshes = builtMould.cavityBosseMeshes;
-    this.model.add(this.carrierTrayGroup, this.mouldGroup);
+    const mouldMaterials = this.mouldMaterials();
+    const trayGroups: THREE.Group[] = [];
+    const moulds: MouldMeshes[] = [];
+    for (let i = 0; i < MAX_TRAYS; i++) {
+      const tray = new THREE.Group();
+      tray.visible = false;
+      const mould = buildMatsunagaMould(mouldMaterials);
+      mould.group.visible = false;
+      this.model.add(tray, mould.group);
+      trayGroups.push(tray);
+      moulds.push(mould);
+    }
+    this.trayGroups = trayGroups;
+    this.moulds = moulds;
 
-    // Appliance root placements (Three.js Y-up); oven angled -60 deg toward cobot for collision-free loading
+    // Appliance root placements (Three.js Y-up); oven angled toward the cobot for collision-free loading
     this.scaleRoot.position.set(-0.58, 0, 0.18);
     this.ovenRoot.position.set(...FINANCIER_BAKE_GEOMETRY.ovenRootYup);
     this.ovenRoot.rotation.y = -FINANCIER_BAKE_GEOMETRY.ovenYawRad;
@@ -378,111 +544,24 @@ export class FinancierBakeScene extends StationScene<
     this.host.requestFrame();
   }
 
-  private buildCoolingWireGrid(): void {
-    const wireGroup = new THREE.Group();
-    wireGroup.position.set(
-      FINANCIER_BAKE_GEOMETRY.stagingTrayZUp[0],
-      0.0,
-      -FINANCIER_BAKE_GEOMETRY.stagingTrayZUp[1],
-    );
-    wireGroup.rotation.y = -FINANCIER_BAKE_GEOMETRY.trayGridYawRad;
-    const wireMat = new THREE.MeshStandardMaterial({
-      color: 0xc8d0d8,
-      roughness: 0.24,
-      metalness: 0.86,
-    });
-
-    // Outer frame (360 x 480 mm raised 28 mm above table for airflow under carrier tray)
-    const frameW = 0.36;
-    const frameD = 0.46;
-    const frameY = 0.026;
-    const railGeoX = new THREE.CylinderGeometry(
-      0.0035,
-      0.0035,
-      frameW,
-      12,
-    ).rotateZ(Math.PI / 2);
-    const railGeoZ = new THREE.CylinderGeometry(
-      0.0035,
-      0.0035,
-      frameD,
-      12,
-    ).rotateX(Math.PI / 2);
-
-    for (const zOff of [-frameD / 2, frameD / 2]) {
-      const bar = new THREE.Mesh(railGeoX, wireMat);
-      bar.position.set(0, frameY, zOff);
-      wireGroup.add(bar);
-    }
-    for (const xOff of [-frameW / 2, frameW / 2]) {
-      const bar = new THREE.Mesh(railGeoZ, wireMat);
-      bar.position.set(xOff, frameY, 0);
-      wireGroup.add(bar);
-    }
-    for (let i = -5; i <= 5; i++) {
-      const wire = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.002, 0.002, frameW - 0.006, 8).rotateZ(
-          Math.PI / 2,
-        ),
-        wireMat,
-      );
-      wire.position.set(0, frameY, i * 0.038);
-      wireGroup.add(wire);
-    }
-    for (const [fx, fz] of [
-      [-frameW / 2 + 0.02, -frameD / 2 + 0.02],
-      [frameW / 2 - 0.02, -frameD / 2 + 0.02],
-      [-frameW / 2 + 0.02, frameD / 2 - 0.02],
-      [frameW / 2 - 0.02, frameD / 2 - 0.02],
-    ] as const) {
-      const foot = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.0035, 0.0035, frameY, 10),
-        wireMat,
-      );
-      foot.position.set(fx, frameY / 2, fz);
-      wireGroup.add(foot);
-    }
-    this.model.add(wireGroup);
-  }
-
-  private buildCarrierTray(): void {
-    // 400 x 600 mm Maruzen oven carrier tray (scaled to 380 x 480 mm visual carrier for clean framing)
-    const trayMat = new THREE.MeshStandardMaterial({
-      color: 0xcfd6de,
-      roughness: 0.32,
-      metalness: 0.82,
-    });
-    const floor = new THREE.Mesh(
-      new THREE.BoxGeometry(0.376, 0.003, 0.46),
-      trayMat,
-    );
-    floor.position.y = 0.0015;
-    floor.castShadow = true;
-    floor.receiveShadow = true;
-
-    const rimH = 0.016;
-    const leftRim = new THREE.Mesh(
-      new THREE.BoxGeometry(0.004, rimH, 0.46),
-      trayMat,
-    );
-    leftRim.position.set(-0.186, rimH / 2, 0);
-    const rightRim = new THREE.Mesh(
-      new THREE.BoxGeometry(0.004, rimH, 0.46),
-      trayMat,
-    );
-    rightRim.position.set(0.186, rimH / 2, 0);
-    const frontRim = new THREE.Mesh(
-      new THREE.BoxGeometry(0.376, rimH, 0.004),
-      trayMat,
-    );
-    frontRim.position.set(0, rimH / 2, 0.228);
-    const backRim = new THREE.Mesh(
-      new THREE.BoxGeometry(0.376, rimH, 0.004),
-      trayMat,
-    );
-    backRim.position.set(0, rimH / 2, -0.228);
-
-    this.carrierTrayGroup.add(floor, leftRim, rightRim, frontRim, backRim);
+  private mouldMaterials(): MouldMaterials {
+    return {
+      plate: new THREE.MeshStandardMaterial({
+        color: 0x9aa3ad,
+        roughness: 0.34,
+        metalness: 0.76,
+      }),
+      well: new THREE.MeshStandardMaterial({
+        color: 0x677079,
+        roughness: 0.42,
+        metalness: 0.68,
+      }),
+      financier: new THREE.MeshStandardMaterial({
+        map: this.crustTexture,
+        roughness: 0.38,
+        metalness: 0.02,
+      }),
+    };
   }
 
   private buildPistonDepositor(): Readonly<{
@@ -550,98 +629,6 @@ export class FinancierBakeScene extends StationScene<
     return { funnelBatterMesh, dosingStreamMesh };
   }
 
-  private buildMatsunagaMould(): Readonly<{
-    cavityBatterMeshes: readonly THREE.Mesh<
-      THREE.BoxGeometry,
-      THREE.MeshStandardMaterial
-    >[];
-    cavityBosseMeshes: readonly THREE.Mesh<
-      THREE.SphereGeometry,
-      THREE.MeshStandardMaterial
-    >[];
-  }> {
-    // Matsunaga M-size 220 x 300 mm 8-cavity silicone-coated silver financier tray
-    const silverCoatedMat = new THREE.MeshStandardMaterial({
-      color: 0x9aa3ad,
-      roughness: 0.34,
-      metalness: 0.76,
-    });
-    const cavityWellMat = new THREE.MeshStandardMaterial({
-      color: 0x677079,
-      roughness: 0.42,
-      metalness: 0.68,
-    });
-    const financierMat = new THREE.MeshStandardMaterial({
-      map: this.crustTexture,
-      roughness: 0.38,
-      metalness: 0.02,
-    });
-
-    const trayPlate = new THREE.Mesh(
-      new THREE.BoxGeometry(0.22, 0.008, 0.3),
-      silverCoatedMat,
-    );
-    trayPlate.position.y = 0.004;
-    trayPlate.castShadow = true;
-    trayPlate.receiveShadow = true;
-    this.mouldGroup.add(trayPlate);
-
-    // 8 rectangular financier cavities (2 cols x 4 rows; each 85 x 43 x 11.5 mm)
-    const cavityOffsets: readonly (readonly [number, number])[] = [
-      [-0.048, 0.096],
-      [0.048, 0.096],
-      [-0.048, 0.032],
-      [0.048, 0.032],
-      [-0.048, -0.032],
-      [0.048, -0.032],
-      [-0.048, -0.096],
-      [0.048, -0.096],
-    ];
-
-    const cavityBatterMeshes: THREE.Mesh<
-      THREE.BoxGeometry,
-      THREE.MeshStandardMaterial
-    >[] = [];
-    const cavityBosseMeshes: THREE.Mesh<
-      THREE.SphereGeometry,
-      THREE.MeshStandardMaterial
-    >[] = [];
-
-    for (const [cx, cz] of cavityOffsets) {
-      // Recessed dark-silver cavity frame
-      const wellRim = new THREE.Mesh(
-        new THREE.BoxGeometry(0.084, 0.009, 0.044),
-        cavityWellMat,
-      );
-      wellRim.position.set(cx, 0.0055, cz);
-      this.mouldGroup.add(wellRim);
-
-      // Financier rectangular ingot inside cavity (80 x 40 mm)
-      const batterIngot = new THREE.Mesh(
-        new THREE.BoxGeometry(0.078, 0.011, 0.039),
-        financierMat,
-      );
-      batterIngot.position.set(cx, 0.006, cz);
-      batterIngot.visible = false;
-      batterIngot.castShadow = true;
-      this.mouldGroup.add(batterIngot);
-      cavityBatterMeshes.push(batterIngot);
-
-      // Characteristic financier central bosse hump dome
-      const bosseDome = new THREE.Mesh(
-        new THREE.SphereGeometry(0.022, 24, 16),
-        financierMat,
-      );
-      bosseDome.scale.set(1.55, 0.01, 0.72);
-      bosseDome.position.set(cx, 0.0115, cz);
-      bosseDome.visible = false;
-      this.mouldGroup.add(bosseDome);
-      cavityBosseMeshes.push(bosseDome);
-    }
-
-    return { cavityBatterMeshes, cavityBosseMeshes };
-  }
-
   protected async loadParts(signal: AbortSignal): Promise<FinancierBakeParts> {
     const loader = new GLTFLoader();
     const [scaleGltf, ovenGltf, loadedRobot] = await Promise.all([
@@ -661,6 +648,13 @@ export class FinancierBakeScene extends StationScene<
     this.scalePan.bind(parts.scale);
     this.scaleRoot.add(parts.scale);
 
+    // The oven model holds one tray on rail 2; each tray of the batch is a clone of it.
+    const tray = takeOvenTray(parts.oven);
+    if (tray === null) {
+      throw new Error("The Maruzen MBCO-4ME asset is missing its tray.");
+    }
+    enableShadows(tray);
+    for (const group of this.trayGroups) group.add(tray.clone());
     enableShadows(parts.oven);
     this.ovenVisual = bindOvenVisual(parts.oven);
     this.ovenRoot.add(parts.oven);
@@ -705,22 +699,7 @@ export class FinancierBakeScene extends StationScene<
       );
     }
 
-    // 3. 600x400 mm Carrier Tray & Matsunaga 8P Mould + 8 Financier Cavities
-    this.carrierTrayGroup.position.set(
-      mouldTray.trayPosZUp[0],
-      mouldTray.trayPosZUp[2],
-      -mouldTray.trayPosZUp[1],
-    );
-    this.carrierTrayGroup.rotation.y = -mouldTray.trayYawRad;
-    this.mouldGroup.position.set(
-      mouldTray.mouldPosZUp[0],
-      mouldTray.mouldPosZUp[2],
-      -mouldTray.mouldPosZUp[1],
-    );
-    this.mouldGroup.rotation.y = -(
-      mouldTray.trayYawRad - FINANCIER_BAKE_GEOMETRY.trayGridYawRad
-    );
-
+    // 3. One 400 × 300 mm tray and one Matsunaga 8P mould for each mould of the batch
     const crustBucket =
       Math.round(mouldTray.crustBrowning * 50) * 100 +
       Math.round(mouldTray.bosseRise * 30);
@@ -736,30 +715,29 @@ export class FinancierBakeScene extends StationScene<
         this.crustTexture.needsUpdate = true;
       }
     }
-
-    for (let i = 0; i < 8; i++) {
-      const fill = depositor.cavityFillFractions[i] ?? 0;
-      const ingot = this.cavityBatterMeshes[i];
-      const bosse = this.cavityBosseMeshes[i];
-      if (ingot) {
-        ingot.visible = fill > 0.02;
-        if (ingot.visible) {
-          const hScale =
-            THREE.MathUtils.lerp(0.15, 1.0, fill) + mouldTray.bosseRise * 0.22;
-          ingot.scale.set(1, hScale, 1);
-          ingot.position.y = 0.004 + 0.0055 * hScale;
-        }
-      }
-      if (bosse) {
-        bosse.visible = mouldTray.bosseRise > 0.04 && fill > 0.5;
-        if (bosse.visible) {
-          bosse.scale.set(1.55, 0.04 + mouldTray.bosseRise * 0.28, 0.72);
-          bosse.position.y = 0.011 + mouldTray.bosseRise * 0.0025;
-        }
-      }
+    for (let i = 0; i < MAX_TRAYS; i++) {
+      const tray = mouldTray.trays[i];
+      const group = this.trayGroups[i]!;
+      const mould = this.moulds[i]!;
+      group.visible = tray !== undefined;
+      mould.group.visible = tray !== undefined;
+      if (tray === undefined) continue;
+      group.position.set(
+        tray.trayPosZUp[0],
+        tray.trayPosZUp[2],
+        -tray.trayPosZUp[1],
+      );
+      group.rotation.y = -tray.trayYawRad;
+      mould.group.position.set(
+        tray.mouldPosZUp[0],
+        tray.mouldPosZUp[2],
+        -tray.mouldPosZUp[1],
+      );
+      mould.group.rotation.y = -tray.mouldYawRad;
+      showCavities(mould, tray.cavityFillFractions, mouldTray.bosseRise);
     }
 
-    // 4. Maruzen MBCO-5E Oven Door, Handle, Readouts & Chamber Lamp
+    // 4. Maruzen MBCO-4ME Oven Door, Handle, Readouts & Chamber Lamp
     if (this.ovenVisual) {
       const openingFrac = THREE.MathUtils.clamp(
         oven.doorAngleRad / THREE.MathUtils.degToRad(100),

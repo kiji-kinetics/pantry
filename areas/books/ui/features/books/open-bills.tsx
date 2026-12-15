@@ -12,7 +12,7 @@ import {
   readonlySheetCell,
   SegmentedChoice,
   SheetGrid,
-  SideDrawer,
+  CenterDialog,
   useLatestRead,
   useMutation,
 } from "@kiji-kinetics/ui/index";
@@ -37,7 +37,7 @@ import { SectionBody } from "./section-body";
  * The bills to pay (Plan 110 phase 3), under the trial balance of the
  * Accounts sheet: the open amount of 買掛金 of each supplier, from the open
  * items of the books, and each open bill with its date and amount. **Pay**
- * on a bill, or **Pay all** on a supplier, opens a drawer with the date,
+ * on a bill, or **Pay all** on a supplier, opens a dialog with the date,
  * where the money came from and a transfer fee from a bank; it posts one
  * entry that clears each bill. The demo shows the lists with no control
  * that writes.
@@ -287,7 +287,7 @@ export function OpenBills(
         ),
     },
     // One payment pays at most BOOKS_BILL_PAY_LIMIT bills, the oldest; the
-    // drawer counts and sums only those.
+    // dialog counts and sums only those.
     ...payColumn<Supplier>(supplierCell, 130, text.payAll, (row) =>
       payButton(text.payAll, text.payOf(row.name), {
         supplier: row,
@@ -410,7 +410,7 @@ export function OpenBills(
           <p className="books-muted">{text.truncated}</p>
         ) : null}
       </SectionBody>
-      <SideDrawer
+      <CenterDialog
         open={paying !== null}
         title={text.drawerTitle}
         close={() => setPaying(null)}
@@ -516,7 +516,7 @@ export function OpenBills(
             ) : null}
           </div>
         )}
-      </SideDrawer>
+      </CenterDialog>
     </section>
   );
 }

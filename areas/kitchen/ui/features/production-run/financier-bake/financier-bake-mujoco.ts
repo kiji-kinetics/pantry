@@ -16,7 +16,7 @@ import { openExecutionWorker, type ExecutionWorker } from "../execution-client";
 
 export type FinancierBakeMuJoCoProof = Readonly<{
   executionBundleId: string;
-  /** Real MuJoCo 4.0.0 FR10 + Maruzen MBCO-4ME spanner-oven joint samples (6-DOF rad). */
+  /** Real MuJoCo 4.0.0 FR10 + Maruzen MBCO-4ME spanner-oven joint samples (6-DOF rad) of one tray. */
   fr10JointSamples: readonly JointVector[];
   transferDurationS: number;
   positionErrorMm: number;
@@ -128,13 +128,13 @@ async function runMaruzenOvenBake(
     density_kg_l: 0.88,
     resistance: 0,
   };
-  const actions = ovenBakeActions(batch, 55, 16, {
+  const actions = ovenBakeActions("maruzen-mbco-4me", batch, 55, 16, {
     continuation: null,
     checkpoint: null,
     previousInstanceBatchTemperatureC: null,
   });
   const request = freshApplianceRequest(
-    "maruzen-mbco-5e",
+    "maruzen-mbco-4me",
     `financier-bake-oven-${crypto.randomUUID().slice(0, 8)}`,
     `bake-${crypto.randomUUID().slice(0, 8)}`,
     { kind: "empty" },
@@ -149,7 +149,7 @@ async function runMaruzenOvenBake(
     reply.kind !== "appliance-result" ||
     typeof reply.file !== "string"
   ) {
-    throw new Error("MuJoCo Maruzen MBCO-5E oven bake did not complete.");
+    throw new Error("MuJoCo Maruzen MBCO-4ME oven bake did not complete.");
   }
   const result = parseApplianceResult(reply.file, request);
   const raw: unknown = JSON.parse(reply.file);
@@ -186,8 +186,9 @@ async function runMaruzenOvenBake(
 
 /**
  * Executes real MuJoCo 4.0.0 physics in the browser WASM worker for Financier Bake:
- * 1) FAIRINO FR10 + Maruzen MBCO-4ME spanner-oven rigid-body transfer (`transfer.rs`),
- * 2) Maruzen MBCO-4ME oven thermal bake (`appliance_thermal.rs`).
+ * 1) FAIRINO FR10 + Maruzen MBCO-4ME spanner-oven rigid-body transfer of one
+ *    tray with one mould (`transfer.rs`),
+ * 2) Maruzen MBCO-4ME oven thermal bake of the whole batch (`appliance_thermal.rs`).
  */
 export async function executeFinancierBakeMuJoCo(
   recipe: FinancierBakeRecipeConfig,
@@ -199,8 +200,9 @@ export async function executeFinancierBakeMuJoCo(
   }
   const worker = opened.value;
   try {
-    const batterMassKg = (recipe.mouldCount * 8 * recipe.portionG) / 1000;
-    const transfer = await runFr10TransferJob(worker, batterMassKg);
+    const trayBatterKg = (8 * recipe.portionG) / 1000;
+    const batterMassKg = recipe.mouldCount * trayBatterKg;
+    const transfer = await runFr10TransferJob(worker, trayBatterKg);
     const oven = await runMaruzenOvenBake(worker, recipe, batterMassKg);
     const rec = transfer.recording;
     const fr10JointSamples: JointVector[] = rec.samples.map((s) => [

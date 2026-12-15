@@ -489,8 +489,8 @@ export type RecipeRun<Sample extends RecipeRunSample, Recipe> = Readonly<{
   resetNotice: string;
   /** The notice before the first start. */
   notice: string;
-  /** The model's end of the original run, in seconds. */
-  endS: number;
+  /** The model's end of the original run of a recipe, in seconds. */
+  endS(recipe: Recipe): number;
 }>;
 
 /** What a recipe's content reads of its run. */
@@ -614,7 +614,7 @@ export class RecipePlaybackWorkspace<
         prepared={status === "review"}
         outcome={outcome?.kind ?? null}
         footer={{
-          horizonS: runEnd(animation, run.endS),
+          horizonS: runEnd(animation, run.endS(recipe)),
           control: (
             <RecipeRunControl
               status={status}

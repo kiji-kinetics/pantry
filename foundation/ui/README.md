@@ -430,6 +430,14 @@ open; wrap plain content in `.side-drawer-body`. `footer` holds the main action
 and stays at the bottom edge. Do not add Vaul or a second drawer. If a drawer
 needs a swipe or drag gesture, add it to `SideDrawer`.
 
+`CenterDialog` (the same file and props) is the same panel in the middle of the
+window, for a short task with a clear end: a form of a few fields. It fades and
+resizes with the other modals. `ConfirmDialog` (`confirm-dialog.tsx`) is the
+question before an action that has no way back, such as the close of a month:
+the question, the consequence, the last numbers of what the action settles, and
+Cancel beside the action. Use `ConfirmInPlace` for an action that a person can
+undo.
+
 ### Detail links
 
 `DetailLinks` (`detail-links.tsx` + `detail-links.css`) is the list of links at
@@ -1202,7 +1210,7 @@ the key handler), so that the keys reach it.
 `SheetBar` is the bar above a grid: the address, the row and the column of the
 selected cell, a field with its value, a note, and the actions of the row.
 `SheetHistoryButtons` are undo and redo beside the actions of the page, with
-an optional "Back to default". `useSheetHistory(initial)` keeps a draft with
+an optional "Back to default" that shows while a change is not saved. `useSheetHistory(initial)` keeps a draft with
 its history: `change(next, group)` adds a step, and changes of one `group`
 after each other, such as the keys typed in one field, are one step.
 `sheetHistoryKeys(history, enabled)` is the key handler of the frame (⌘Z,

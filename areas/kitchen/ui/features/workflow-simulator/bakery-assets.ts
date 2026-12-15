@@ -22,10 +22,11 @@ import type { InductionHob } from "../production-run/shared/induction-hob";
 import type { EspressoMachine } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 import type { CafeShiftGrinder } from "@kiji-kinetics/production-simulation/recipes/cafe-shift/model";
 import type { FinancierMixerTool } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
-import type {
-  FinancierBakeMode,
-  FinancierMouldCount,
-  FinancierRackSlot,
+import {
+  MBCO4_SHELF_HEIGHT_M,
+  financierTrayShelves,
+  type FinancierBakeMode,
+  type FinancierMouldCount,
 } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
 import type {
   FinancierBoxStyle,
@@ -65,7 +66,6 @@ type StageEquipmentPreview = Readonly<{
 type BakeEquipmentPreview = Readonly<{
   mode?: FinancierBakeMode;
   mouldCount?: FinancierMouldCount;
-  rackSlot?: FinancierRackSlot;
 }>;
 
 /** Live packaging choices shown on the Packaging & dispatch bench. */
@@ -331,19 +331,15 @@ function buildPistonDepositorProp(): THREE.Group {
   return group;
 }
 
-function bakeRailHeightM(rackSlot: FinancierRackSlot): number {
-  if (rackSlot === 2) return 0.265;
-  if (rackSlot === 4) return 0.425;
-  return 0.345;
-}
-
-/** Updates the live 3D Matsunaga mould tray inside the Maruzen oven chamber. */
+/**
+ * Updates the live 3D trays inside the Maruzen MBCO-4ME chamber: one
+ * 400 × 300 mm tray and one Matsunaga mould on each shelf of the batch.
+ */
 export function applyBakeEquipmentPreview(
   bakeRoot: THREE.Group,
   preview: Readonly<{
     mode: FinancierBakeMode;
     mouldCount: FinancierMouldCount;
-    rackSlot: FinancierRackSlot;
   }>,
   inspecting: boolean,
 ): void {
@@ -354,41 +350,33 @@ export function applyBakeEquipmentPreview(
   }
   if (!inspecting) return;
 
-  const trayGroup = new THREE.Group();
-  trayGroup.name = BAKE_PREVIEW_TRAY;
+  const trays = new THREE.Group();
+  trays.name = BAKE_PREVIEW_TRAY;
   const sheetMat = new THREE.MeshStandardMaterial({
     color: 0xbcc4cc,
     roughness: 0.28,
     metalness: 0.82,
   });
-  const sheet = new THREE.Mesh(
-    new RoundedBoxGeometry(0.39, 0.008, 0.28, 2, 0.002),
-    sheetMat,
-  );
-  sheet.position.y = 0.004;
-  trayGroup.add(sheet);
-
-  const count = preview.mouldCount;
-  const mouldScale = count === 3 ? 0.56 : count === 2 ? 0.78 : 0.86;
-  const spacing = count === 3 ? 0.128 : count === 2 ? 0.182 : 0;
-  const startX = -((count - 1) * spacing) / 2;
   const bakedTint = preview.mode === "conventional";
-  for (let i = 0; i < count; i++) {
+  for (const shelf of financierTrayShelves(preview.mouldCount)) {
+    const tray = new THREE.Group();
+    const sheet = new THREE.Mesh(
+      new RoundedBoxGeometry(0.39, 0.008, 0.28, 2, 0.002),
+      sheetMat,
+    );
+    sheet.position.y = 0.004;
     const mould = buildMatsunagaMouldProp(true, bakedTint);
-    mould.scale.setScalar(mouldScale);
-    mould.position.set(startX + i * spacing, 0.008, 0);
-    trayGroup.add(mould);
+    // The 300 mm side of the mould lies across the 400 mm of the tray.
+    mould.rotation.y = Math.PI / 2;
+    mould.position.y = 0.008;
+    tray.add(sheet, mould);
+    // Pull each tray slightly forward toward the open oven door so the
+    // Matsunaga moulds and rail levels stay clearly legible in chamber lighting.
+    tray.position.set(-0.09, COUNTER_Y + MBCO4_SHELF_HEIGHT_M[shelf], 0.2);
+    trays.add(tray);
   }
-
-  // Pull the preview tray slightly forward toward the open oven door so the
-  // Matsunaga moulds and rail level stay clearly legible in chamber lighting.
-  trayGroup.position.set(
-    -0.09,
-    COUNTER_Y + bakeRailHeightM(preview.rackSlot),
-    0.2,
-  );
-  enableStationShadows(trayGroup);
-  bakeRoot.add(trayGroup);
+  enableStationShadows(trays);
+  bakeRoot.add(trays);
   bakeRoot.updateMatrixWorld(true);
 }
 

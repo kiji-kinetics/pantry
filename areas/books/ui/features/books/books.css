@@ -44,6 +44,79 @@
   box-shadow: none;
 }
 
+/* The sheet tabs lead the row of the page actions in the page heading:
+   Add a receipt and New entry end it. */
+.portal-heading-actions:has(> .books-heading-tabs) {
+  flex-wrap: wrap;
+  align-self: stretch;
+  margin-inline-start: 0;
+}
+
+.books-heading-tabs {
+  margin-inline-end: auto;
+}
+
+/* The toolbar of the workbook: the month switch, the tools of the sheet (the
+   slot has no box of its own), then the people and the undo at the end. */
+.books-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: center;
+  margin-block-end: 10px;
+}
+
+.books-toolbar-sheet {
+  display: contents;
+}
+
+.books-toolbar-end {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.books-toolbar .books-sheet-name {
+  margin-inline-start: 0;
+}
+
+.books-doc-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+
+/* The grid of the journal takes the height of the window, as a spreadsheet
+   does; the heading, the toolbar and the bar above it take the rest. */
+.books-journal .crm-scroll {
+  max-block-size: max(320px, calc(100dvh - 350px));
+}
+
+/* The Settings sheet: the rules of the books, one group each. */
+.books-settings {
+  max-inline-size: 900px;
+}
+
+.books-settings-group {
+  display: grid;
+  gap: 12px;
+}
+
+.books-settings-group + .books-settings-group {
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--hairline);
+}
+
+.books-settings-group p {
+  margin: 0;
+}
+
+.books-settings .books-muted {
+  font-size: 13px;
+}
+
 /* The head of the workbook: the month switch and the state of the month. */
 .books-head {
   display: flex;
@@ -90,11 +163,6 @@
 
 .books-month-state {
   color: var(--pantry-ink-muted);
-}
-
-/* The controls of the month that need the server sit at the end. */
-.books-month-payouts {
-  margin-inline-start: auto;
 }
 
 .books-month-error {
@@ -144,13 +212,6 @@
 
 .books-field:focus-visible {
   border-color: var(--pantry-focus);
-}
-
-.books-switch {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--pantry-ink-muted);
 }
 
 .books-sheet-name {
@@ -304,15 +365,21 @@
   flex: 1 1 auto;
 }
 
-/* A row that waits for a person (a receipt that somebody added): a warm tint,
-   its tag, and its bar of decisions. */
-.books-grid td.books-cell.is-waiting,
-.books-draft.is-waiting {
-  background: color-mix(
-    in oklch,
-    var(--pantry-warning-surface) 60%,
-    transparent
-  );
+/* A row that waits for a person (a receipt that somebody added) keeps the
+   paper of the table: its Waits tag, the count on the Journal tab and its bar
+   of decisions say that it waits. The bar says first what to check; the two
+   decisions stay together at its end, also when the bar wraps. */
+.books-waiting-reason {
+  margin: 0;
+  color: var(--pantry-ink-strong);
+  font-size: 13.5px;
+}
+
+.books-decisions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-inline-start: auto;
 }
 
 .books-tag.is-waiting {
@@ -667,19 +734,11 @@
   min-inline-size: 0;
 }
 
-/* The office rule of the receipt photos, above the search of the Documents sheet. */
-.books-office-rule p {
-  flex: 1 1 320px;
+/* The office rule of the receipt photos: one line on the Documents sheet,
+   and its form on the Settings sheet. */
+.books-office-rule {
   margin: 0;
-}
-
-.books-office-rule-form {
-  display: grid;
-  gap: 12px;
-}
-
-.books-office-rule-form p {
-  margin: 0;
+  font-size: 13px;
 }
 
 .books-office-rule-text {
@@ -939,18 +998,9 @@
   block-size: 40px;
 }
 
-/* The Year sheet (Plan 113 phase 2): the business year, the items of its
-   checks, its statements and the next dates. It takes the measure and the
-   check rows of the Close sheet. */
-.books-year-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: baseline;
-  margin: 0;
-  color: var(--pantry-ink-strong);
-}
-
+/* The Year sheet (Plan 113 phase 2): the items of the checks of the
+   business year, its close, the next dates, then its statements. It takes
+   the measure and the check rows of the Close sheet. */
 .books-year > .books-muted {
   font-size: 13px;
 }
@@ -969,7 +1019,9 @@
   min-height: 35px;
 }
 
-.books-year-head b {
+/* The business year of the Year and Returns sheets, in the toolbar. */
+.books-year-label {
+  color: var(--pantry-ink-strong);
   font-size: 15px;
   font-weight: 600;
 }
@@ -1004,30 +1056,30 @@
   cursor: pointer;
 }
 
-/* A line of a statement: a total is bold, a heading is quiet, and a line
-   sits at its depth. */
-.books-statement-line[data-kind="total"] {
+/* A line of a year statement: a total is bold, a heading is quiet, and a
+   line sits at its depth. The rows of the grid carry the lines. */
+.books-year-line[data-kind="total"] {
   color: var(--pantry-ink-strong);
   font-weight: 600;
 }
 
-.books-statement-line[data-kind="heading"] {
+.books-year-line[data-kind="heading"] {
   color: var(--pantry-ink-muted);
 }
 
-.books-statement-line[data-depth="1"] {
+.books-year-line[data-depth="1"] {
   padding-inline-start: 16px;
 }
 
-.books-statement-line[data-depth="2"] {
+.books-year-line[data-depth="2"] {
   padding-inline-start: 32px;
 }
 
-.books-statement-line[data-depth="3"] {
+.books-year-line[data-depth="3"] {
   padding-inline-start: 48px;
 }
 
-.books-statement-line[data-depth="4"] {
+.books-year-line[data-depth="4"] {
   padding-inline-start: 64px;
 }
 
@@ -1072,9 +1124,23 @@
   max-inline-size: none;
 }
 
-.books-returns-head {
+/* The switch of the returns, then under the totals and the inputs of the
+   year the switch of the forms, one form at a time. */
+.books-returns-kinds {
+  display: flex;
+}
+
+.books-return-forms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
   align-items: center;
   justify-content: space-between;
+}
+
+.books-return-forms .books-muted {
+  max-inline-size: 60ch;
+  margin: 0;
 }
 
 .books-return-stop {
@@ -1278,4 +1344,79 @@
 .books-file-typed {
   margin: 0;
   padding-left: 20px;
+}
+
+/* The gear of the settings and the filter of the journal stay pressed while
+   they are on. */
+.books-settings-gear[aria-pressed="true"],
+.books-filter[aria-pressed="true"] {
+  color: var(--pantry-ink-strong);
+  background: color-mix(in oklch, var(--ink) 10%, transparent);
+}
+
+/* The next tax date in the toolbar: the day, then what is due in the room
+   that is left. */
+.books-next-date {
+  display: inline-flex;
+  gap: 6px;
+  align-items: baseline;
+  max-inline-size: 300px;
+  color: var(--pantry-ink-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.books-next-date-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.books-next-date-name::before {
+  content: "· ";
+}
+
+.books-dates-dialog[open] {
+  inline-size: min(680px, calc(100vw - 24px));
+}
+
+/* The close of the year, under the close of the month. */
+.books-year-close {
+  margin-block-start: 28px;
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--hairline);
+}
+
+.books-year-close-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+
+.books-year-close-title .books-muted {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* The yes or no question before the facts of a return. */
+.books-fact-question {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+}
+
+button.books-next-date {
+  text-decoration: none;
+}
+
+button.books-next-date:hover {
+  color: var(--pantry-ink-strong);
+}
+
+/* The bar of the selected cell sits under the grid of the journal. */
+.books-journal .sheet-bar {
+  margin-block-start: 8px;
+  border-bottom: 1px solid var(--sheet-border);
+  border-radius: 12px;
 }
