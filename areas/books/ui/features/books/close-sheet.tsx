@@ -188,9 +188,8 @@ export function CloseSheet(
                     setAnswer(null);
                   }}
                 />
-              ) : (check.code === "nothing_waits" ||
-                  check.code === "sub_accounts") &&
-                check.state === "fail" ? (
+              ) : (check.code === "nothing_waits" && check.state === "fail") ||
+                check.accountCode !== null ? (
                 <Button variant="link" onClick={props.showJournal}>
                   {text.showJournal}
                 </Button>
@@ -373,7 +372,9 @@ function checkDetail(
     case "sub_accounts":
       return check.state === "fail"
         ? text.subAccountsFail(yen(check.books ?? 0))
-        : text.subAccountsOk;
+        : check.state === "todo"
+          ? text.subAccountsTodo(yen(check.books ?? 0))
+          : text.subAccountsOk;
     case "drawer":
       return first === undefined || check.expected === null
         ? text.drawerTodo(yen(check.books ?? 0))

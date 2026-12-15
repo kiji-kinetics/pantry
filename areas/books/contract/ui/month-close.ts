@@ -28,14 +28,16 @@ import {
  *   nothing_waits  no row waits in the month, and no entry of the close would wait
  *   sub_accounts   an asset or a liability with two or more sub-accounts
  *                  (現金, the bank accounts, 買掛金 …) holds no balance that
- *                  names none of them, so its sub-accounts add up to it
+ *                  names none of them, so its sub-accounts add up to it;
+ *                  only 現金 fails, another account is `todo`
  *   drawer         現金 (レジ) equals the next float of the last close of the month
  *   safe           現金 (金庫) equals the cash that the admin counts
  *   bank           each bank account equals the closing balance of its statement
  *   cards          each card equals its statement on its closing day in the month
  * The bank and the cards have one check for each account (`account`); with
  * no account named, one check that is not checked yet. The sub-accounts have
- * one check for each account that fails (`accountCode`), else one check.
+ * one check for each account with such a balance (`accountCode`), else one
+ * check.
  */
 const BOOKS_MONTH_CLOSE_CHECKS = [
   "earlier",

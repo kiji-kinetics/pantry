@@ -160,13 +160,7 @@ it(
       const lastMonth = ledgerPreviousMonth(today.slice(0, 7));
       const last = (day: number) =>
         `${lastMonth}-${String(day).padStart(2, "0")}`;
-      // The opening names no bank account: the setup has no sub-account.
-      // Step 1b moves all of it to the first bank account, because the
-      // month close refuses a balance of 普通預金 that names neither bank.
-      await setUpBooks(shop, lastMonth, [
-        { accountCode: "ordinary_deposits", side: "debit", amount: 300_000 },
-        { accountCode: "capital_stock", side: "credit", amount: 300_000 },
-      ]);
+      await setUpBooks(shop, lastMonth);
 
       // 1b. Two bank accounts. Square pays into the second, which the
       //     admin chooses; the rent is paid from the first, and a fixed
@@ -602,6 +596,14 @@ it(
       expect(bankChecks).toEqual([
         ["bank-1", "ok", 190_000, 190_000],
         ["bank-2", "ok", 2_902, 2_902],
+      ]);
+      // Lines of 普通預金 that name no bank (the opening balance among
+      // them) leave ¥700,000 outside the two bank accounts: the check shows
+      // it, and the close goes on.
+      expect(
+        closeView.value.checks.filter((each) => each.code === "sub_accounts"),
+      ).toMatchObject([
+        { state: "todo", accountCode: "ordinary_deposits", books: 700_000 },
       ]);
       const closed = await books(
         shop,

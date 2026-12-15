@@ -257,7 +257,9 @@ export const BOOKS_MESSAGES = defineMessages({
       subAccountsOk: "Each account with sub-accounts equals their total.",
       subAccountTitle: (name: string) => `${name} is in its sub-accounts`,
       subAccountsFail: (amount: string) =>
-        `${amount} names no sub-account, such as a bank or a supplier. Correct those entries in the journal so that each names one.`,
+        `${amount} names no place. Correct those entries in the journal so that each names the drawer or the safe.`,
+      subAccountsTodo: (amount: string) =>
+        `${amount} names no sub-account, such as a bank. The close goes on. To show each bank's own total, correct those entries in the journal so that each names one.`,
       drawerOk: (amount: string, date: string) =>
         `${amount}, the next float of the close of ${date}.`,
       drawerFail: (books: string, float: string, date: string) =>
@@ -1545,7 +1547,9 @@ export const BOOKS_MESSAGES = defineMessages({
       subAccountsOk: "補助科目のある勘定は、補助科目の合計と同じです。",
       subAccountTitle: (name: string) => `${name}が補助科目に分かれている`,
       subAccountsFail: (amount: string) =>
-        `${amount}に補助科目（銀行口座や仕入先など）がありません。仕訳帳でその仕訳を訂正し、補助科目を付けてください。`,
+        `${amount}に保管場所がありません。仕訳帳でその仕訳を訂正し、レジか金庫を付けてください。`,
+      subAccountsTodo: (amount: string) =>
+        `${amount}に補助科目（銀行口座など）がありません。締めは続けられます。口座ごとの残高を正しく出すには、仕訳帳でその仕訳を訂正し、補助科目を付けてください。`,
       drawerOk: (amount: string, date: string) =>
         `${amount}。${date}の閉店処理の翌日のつり銭です。`,
       drawerFail: (books: string, float: string, date: string) =>

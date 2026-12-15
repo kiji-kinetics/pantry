@@ -595,8 +595,12 @@ async function planClose(
 
   // Each asset and liability with two or more sub-accounts holds no balance
   // outside them: else its sub-accounts do not add up to it, and a check by
-  // sub-account (the drawer, a bank, a supplier) misses that balance. With
-  // one sub-account, the account and it are one place.
+  // sub-account (the drawer, a bank) misses that balance. With one
+  // sub-account, the account and it are one place. Only cash in no place
+  // stops the close: the drawer and the safe count each yen. Elsewhere a
+  // balance outside the sub-accounts can be right (未払金 of a bill with no
+  // card), or the setup made it (the opening balance of 普通預金 comes before
+  // its bank accounts), so the check shows it and the close goes on.
   const outside = state.accounts.flatMap((account) => {
     if (
       (account.kind !== "asset" && account.kind !== "liability") ||
@@ -605,11 +609,14 @@ async function planClose(
       return [];
     const debit = after(account.code, NO_SUB_ACCOUNT);
     const balance = account.normalSide === "debit" ? debit : -debit;
-    return balance === 0 ? [] : [{ accountCode: account.code, balance }];
+    const places = account.subAccounts.some((sub) => sub.role === "cash_place");
+    return balance === 0
+      ? []
+      : [{ accountCode: account.code, balance, stops: places }];
   });
   if (outside.length === 0) check("sub_accounts", "ok");
   for (const each of outside)
-    check("sub_accounts", "fail", {
+    check("sub_accounts", each.stops ? "fail" : "todo", {
       accountCode: each.accountCode,
       books: each.balance,
     });

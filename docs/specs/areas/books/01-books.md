@@ -742,10 +742,14 @@ two or more that names none gets `books_bank_needed` (422):
      the drawer and the safe, 普通預金 with two banks, 買掛金 with its suppliers) holds
      no balance at the month end, after the entries of the close, in lines that name
      none of them. Else its sub-accounts do not add up to it, and a check by
-     sub-account misses that balance. One check for each account that fails, with the
-     balance on its normal side and **Show** for the journal, where a person corrects
-     those entries; else one check. With one sub-account, the account and it are one
-     place, and nothing fails. A month close never moves such a balance by itself.
+     sub-account misses that balance. One check for each account with such a balance,
+     with the balance on its normal side and **Show** for the journal, where a person
+     corrects those entries; else one check. Only 現金 fails, because the drawer and the
+     safe count each yen. Another account is `todo` and the close goes on: such a
+     balance can be right (未払金 of a bill with no card), or the setup made it (the
+     opening balance of 普通預金 comes before its bank accounts). With one sub-account,
+     the account and it are one place, and nothing shows. A month close never moves
+     such a balance by itself.
   7. `drawer`: 現金 (レジ) after the entries of the close equals the next float of the last
      close of the month; `todo` for a month with no close.
   8. `safe`: 現金 (金庫) after the entries of the close equals the admin's count. With
