@@ -282,6 +282,15 @@ ROBOT_DEFS: dict[str, RobotDef] = {
 
 # Curated Filament PBR finish palettes: role -> (rgba, metallic, roughness)
 FINISH_PALETTES: dict[str, dict[str, tuple[tuple[float, float, float, float], float, float]]] = {
+    'silicone_cream': {
+        'body': ((0.76, 0.65, 0.49, 1.0), 0.0, 0.64),
+        'cap': ((0.76, 0.65, 0.49, 1.0), 0.0, 0.62),
+        'joint': ((0.042, 0.019, 0.012, 1.0), 0.0, 0.50),
+        'trim': ((0.032, 0.015, 0.010, 1.0), 0.0, 0.56),
+        'accent': ((0.18, 0.048, 0.021, 1.0), 0.0, 0.48),
+        'gripper_body': ((0.048, 0.023, 0.015, 1.0), 0.14, 0.44),
+        'gripper_fork': ((0.82, 0.84, 0.87, 1.0), 0.92, 0.22),
+    },
     'white': {
         'body': ((0.95, 0.95, 0.94, 1.0), 0.04, 0.25),
         'cap': ((0.89, 0.90, 0.91, 1.0), 0.16, 0.22),
@@ -411,6 +420,35 @@ def _prepare_styled_robot(
     elif '__collision' in g.name:
       g.group = 3
       g.rgba = [0.25, 0.55, 0.90, 0.40]
+
+  if finish_key == 'silicone_cream' and rdef.slug == 'fairino-fr10':
+    # Purely visual (group=2, contype=0, mass=0) food-grade silicone rotary joint
+    # seals (terracotta) and warm-amber halo LED collars measured against FR10 STLs.
+    robot_spec.add_material(
+        name=f'{mat_prefix}_seal',
+        rgba=[0.18, 0.048, 0.021, 1.0],
+        metallic=0.0,
+        roughness=0.48,
+    )
+    robot_spec.add_material(
+        name=f'{mat_prefix}_halo_led',
+        rgba=[1.0, 0.80, 0.42, 1.0],
+        metallic=0.0,
+        roughness=0.18,
+        emission=2.6,
+    )
+    silicone_collars: tuple[tuple[str, str, tuple[float, float, float], tuple[float, float], str], ...] = (
+        ('fairino-fr10__base_link', 'base_halo_led', (0.0, 0.0, 0.0750), (0.0772, 0.0040), f'{mat_prefix}_halo_led'),
+        ('fairino-fr10__shoulder_link', 'j1_seal_ring', (0.0, 0.0, 0.0865), (0.0776, 0.0072), f'{mat_prefix}_seal'),
+        ('fairino-fr10__upperarm_link', 'j2_seal_ring', (0.0, 0.0, 0.0920), (0.0782, 0.0080), f'{mat_prefix}_seal'),
+        ('fairino-fr10__forearm_link', 'j3_seal_ring', (0.0, 0.0, 0.1070), (0.0608, 0.0072), f'{mat_prefix}_seal'),
+        ('fairino-fr10__wrist1_link', 'j4_seal_ring', (0.0, 0.0, 0.1095), (0.0472, 0.0058), f'{mat_prefix}_seal'),
+        ('fairino-fr10__wrist2_link', 'j5_seal_ring', (0.0, 0.0, 0.0645), (0.0472, 0.0058), f'{mat_prefix}_seal'),
+        ('fairino-fr10__wrist3_link', 'j6_seal_ring', (0.0, 0.0, 0.0640), (0.0472, 0.0052), f'{mat_prefix}_seal'),
+        ('fairino-fr10__wrist3_link', 'wrist_halo_led', (0.0, 0.0, 0.0732), (0.0462, 0.0038), f'{mat_prefix}_halo_led'),
+    )
+    for bname, gname, pos, size, mname in silicone_collars:
+      _add_visual_cyl(robot_spec.body(bname), f'fairino-fr10__{gname}', pos, size, mname)
 
   for j in robot_spec.joints:
     j.damping = [6.0, 0.0, 0.0] if use_spanner else [4.0, 0.0, 0.0]
@@ -677,7 +715,7 @@ class GantrySceneConfig:
 
   scene_mode: str = 'workcell'
   robot_model: str = 'fairino-fr10'
-  cobot_finish: str = 'anodized_black'
+  cobot_finish: str = 'silicone_cream'
   gantry_finish: str = 'white'
   mount_mode: str = 'ceiling_rail'
   ceiling_enclosure: str = 'direct_ceiling'

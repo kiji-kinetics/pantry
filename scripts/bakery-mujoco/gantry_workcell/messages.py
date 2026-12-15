@@ -40,7 +40,7 @@ class GantryConfig(messages.Snapshot):
 
   scene_mode: str = 'workcell'  # 'finish_lineup' or 'workcell'
   robot_model: str = 'fairino-fr10'  # 'mixed_fleet', 'universal-robots-ur5e', 'fanuc-crx10ial', 'fairino-fr10', 'dobot-cr10'
-  cobot_finish: str = 'anodized_black'  # 'white', 'steel', 'anodized_black', 'factory'
+  cobot_finish: str = 'silicone_cream'  # 'silicone_cream', 'white', 'steel', 'anodized_black', 'factory'
   gantry_finish: str = 'white'  # 'white', 'steel', 'anodized_black'
   mount_mode: str = 'ceiling_rail'  # 'ceiling_rail' or 'floor_pedestal'
   # 'direct_ceiling' (Option A1 default), 'rear_cframe' (Option A2 lease fallback), 'open_gantry' (Option D ref), 'bay_doors'/'flush_doors'/'shadow_slot' (Option E)

@@ -546,6 +546,16 @@ class GltfBuilder:
             'clearcoatRoughnessFactor': 0.12,
         }
         self.extensions_used.add('KHR_materials_clearcoat')
+      if (
+          ('cobot_body' in mname or 'cobot_cap' in mname or 'cobot_seal' in mname)
+          and met < 0.05
+          and rough > 0.45
+      ):
+        extensions['KHR_materials_sheen'] = {
+            'sheenColorFactor': [0.98, 0.94, 0.86] if 'seal' not in mname else [0.58, 0.34, 0.24],
+            'sheenRoughnessFactor': 0.68,
+        }
+        self.extensions_used.add('KHR_materials_sheen')
       if extensions:
         mat['extensions'] = extensions
       if rgba[3] < 0.98:
@@ -713,11 +723,12 @@ def _add_geom_node(
 
   if gtype == mujoco.mjtGeom.mjGEOM_CYLINDER:
     rad, hlen = float(size[0]), float(size[1])
-    cache_key = ('cyl', round(rad, 5), round(hlen, 5), mat_idx)
+    segs = 48 if ('seal_ring' in gname or 'halo_led' in gname) else 24
+    cache_key = ('cyl', round(rad, 5), round(hlen, 5), segs, mat_idx)
     if cache_key in builder._mesh_cache:
       mesh_idx = builder._mesh_cache[cache_key]
     else:
-      verts, norms, uvs, indices = _build_cylinder_geometry(rad, hlen)
+      verts, norms, uvs, indices = _build_cylinder_geometry(rad, hlen, segs=segs)
       mesh_idx = builder.add_mesh(gname, verts, norms, uvs, indices, mat_idx, cache_key=cache_key)
     return builder.add_node(gname, translation=pos, rotation=quat, mesh=mesh_idx)
 
@@ -780,7 +791,7 @@ def export_replay(out_dir: pathlib.Path, fps: int = 30) -> dict[str, Any]:
   cfg_a1 = gs.GantrySceneConfig(
       scene_mode='workcell',
       robot_model='fairino-fr10',
-      cobot_finish='anodized_black',
+      cobot_finish='silicone_cream',
       gantry_finish='white',
       mount_mode='ceiling_rail',
       ceiling_enclosure='direct_ceiling',
@@ -788,7 +799,7 @@ def export_replay(out_dir: pathlib.Path, fps: int = 30) -> dict[str, Any]:
   cfg_a2 = gs.GantrySceneConfig(
       scene_mode='workcell',
       robot_model='fairino-fr10',
-      cobot_finish='anodized_black',
+      cobot_finish='silicone_cream',
       gantry_finish='white',
       mount_mode='ceiling_rail',
       ceiling_enclosure='rear_cframe',
@@ -800,7 +811,7 @@ def export_replay(out_dir: pathlib.Path, fps: int = 30) -> dict[str, Any]:
   plugin._handle = _DummyHandle()
   plugin.scene_mode = 'workcell'
   plugin.robot_model = 'fairino-fr10'
-  plugin.cobot_finish = 'anodized_black'
+  plugin.cobot_finish = 'silicone_cream'
   plugin.gantry_finish = 'white'
   plugin.ceiling_enclosure = 'direct_ceiling'
   plugin.robot_mode = 'bakery_orchestrator'

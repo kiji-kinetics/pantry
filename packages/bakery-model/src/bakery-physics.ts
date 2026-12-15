@@ -42,7 +42,7 @@ const validatedPersistentScene: unique symbol = Symbol(
 export const LINEA_GLB_SHA256 =
   "142fac26dd1feca6c21395415d0453e9f2c88e7a2c0a05ec35073365b11456f3";
 export const GANTRY_GLB_SHA256 =
-  "92e922a9eefc5f40fe2d393a08f6ed8ed67d178e79cf7706b45e701f01802ce8";
+  "753e1737af01503d49ba33276c25c7089f8cf8d6dc2e263bcb6d93088dbd92d7";
 export const MAX_RECORDING_BYTES = 16 * 1024 * 1024;
 export const MAX_REQUEST_BYTES = 4096;
 const MARUZEN_GLB_SHA256 =
