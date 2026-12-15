@@ -1,7 +1,9 @@
 # Plan 160 — A real FAIRINO FR5 behind the shop gateway
 
-Status: proposed on 15 December 2026. Nothing is built and no arm is bought. The
-decisions `D1–D6` wait for the owner; each has a default.
+Status: proposed on 15 December 2026. Phase 1 is done (15 December 2026): the FR5
+desk cell completes each move in simulation
+([evidence](../evidence/plan-160-desk-cell.md)). No arm is bought; the owner buys it
+in a few months. The decisions `D1–D6` wait for the owner; each has a default.
 
 Connects to: [DEV-01 — Devices](../specs/areas/devices/01-devices.md),
 [KIT-02 — Physics and equipment models](../specs/areas/kitchen/02-physics-and-equipment-models.md),
@@ -178,10 +180,15 @@ Pantry ──socket── shop gateway ──cobots.json──┬── fairino-
    defaults. Set the collision level and a reduced speed for the desk. Print the mock
    fixtures from Phase 1 (a cold rack, an oven box with a door, a cooling rack) at full
    size, with light mould groups.
-1. **The desk cell in simulation.** Make an FR5 layout of the cold rack, the oven and
-   the cooling rack that completes the load and the unload in MuJoCo, with the gripper
-   of `D2`. Record its nominal move times and the fixture positions to copy to the desk.
-   This needs no arm.
+1. **The desk cell in simulation. Done on 15 December 2026.** Make an FR5 layout of
+   the cold rack, the oven and the cooling rack that completes the load and the
+   unload in MuJoCo. Record its nominal move times and the fixture positions to copy
+   to the desk. This needs no arm. Result: a composed workcell with the cold table
+   and the oven 1.15 m in front of the arm and a low cooling rack (rails at 0.50 m)
+   before the oven mouth. Each of the four shelves completes both moves; the slowest
+   load takes 53.7 s and the slowest unload 29.5 s. Each fixture can move 20 mm. The
+   journey is `scripts/production-simulation/verify-fr5-desk-cell-journey.mjs`. The
+   simulated tool is the fork clamp, not a model of a real gripper.
 2. **The client library.** `crates/fairino` with the program calls, the system
    variables, the errors and the CNDE stream. First install SimMachine on a Linux
    computer and check that it answers the SDK calls. Prove the library against
@@ -208,6 +215,27 @@ Pantry ──socket── shop gateway ──cobots.json──┬── fairino-
 Phases 1 and 2 need no Pantry release. Phase 3 is the first phase that a person sees in
 the Portal.
 
+## Before the arm arrives
+
+The owner buys the arm in a few months. Most of the work needs no arm:
+
+| Phase | Without the arm                                                           | Waits for the arm                                                |
+| ----- | ------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 0     | The quote and the delivery time; the mock fixtures from Phase 1           | The stand, the passwords, the safety values                      |
+| 1     | All of it: done                                                           | Nothing                                                          |
+| 2     | `crates/fairino`, proven against SimMachine                               | The same script on the arm                                       |
+| 3     | `fairino-controller` and a shadow run against SimMachine                  | The shadow run on the arm                                        |
+| 4     | `--external` in the simulator, dispatch and the fault paths on SimMachine | The physical faults: the button, a block, a pulled tray or cable |
+| 5     | Nothing                                                                   | All of it                                                        |
+| 6     | The specs of the code that exists                                         | The limits that the arm shows                                    |
+
+SimMachine needs an x86-64 Ubuntu computer: a VirtualBox VM, or the privileged
+Docker image on an Ubuntu host. The owner's Mac is arm64: an x86-64 VM does not run
+on it, and the Docker image under emulation is not tested. A small
+x86-64 computer that later becomes the shop computer, or a rented x86-64 cloud
+machine, can run it; neither price is checked. Without SimMachine, Phases 2 to 4
+can only run against a fake controller, which proves little.
+
 ## Proof
 
 - Phase 1: the MuJoCo recording of the FR5 desk cell, with the load and the unload
@@ -230,10 +258,13 @@ the Portal.
 - **D1. Buy the FR5 now?** Recommended: yes, after a quote that includes the gripper
   and the stand. The cost is about ¥825,000 with tax plus those parts. Default: wait for
   the quote, then buy.
-- **D2. Which gripper?** Recommended: the DH Robotics PGI-140, if Phase 1 shows that
-  its stroke holds a mould group. The controller supports it natively, and it is the
-  usual low-cost choice. The Robotiq 2F-85 is the alternative with the most users. No
-  price is checked. Default: the gripper that Phase 1 proves.
+- **D2. Which gripper?** Recommended: the DH Robotics PGI-140 with custom fingers
+  that carry the forks, if its datasheet gives at least the stroke and the force of
+  the simulated tool (a 40 mm clamp stroke and up to 100 N). The controller supports
+  it natively, and it is the usual low-cost choice. The Robotiq 2F-85 is the
+  alternative with the most users. No price is checked. Tool and load must stay
+  under the FR5's 5 kg: the simulated tool, tray and ingredients are 4.5 kg.
+  Default: the PGI-140, after a check of its datasheet with the quote.
 - **D3. The bridge as its own program, or inside the gateway?** Recommended: its own
   program, as the simulator is. The gateway stays unchanged, and a crash of the bridge
   does not stop the printer or the sensors. The cost is one more service on the shop

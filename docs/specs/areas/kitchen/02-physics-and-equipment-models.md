@@ -673,7 +673,9 @@ needs new native requests and recordings; an old recording is never reinterprete
   (a searched path with many parts can slip the tray past its bound), and a
   carry from the oven to the table is out of reach in the journey's custom
   layout, so the reach check carries each tray from the table. A composed cell
-  has one rack level and the fork gripper. The FANUC CRX-10iA/L sags under the
+  has one rack level and the fork gripper. In the FR5 desk cell of Plan 160 a low
+  rack (rails at 0.50 m) stands before the oven mouth, and the carry from each of
+  four oven shelves to the rack completes. The FANUC CRX-10iA/L sags under the
   present servo gains and cannot load an oven in a composed cell. The derivation
   from a floor does not check the rotation of the oven, the rack or the table.
 - **Depth.** Depth recordings with observed frames are not built.
@@ -722,7 +724,8 @@ needs new native requests and recordings; an old recording is never reinterprete
   reach check) and `verify-server-mujoco-job-browser.js` (the Portal player). For
   the composed workcells: `verify-runtime-mjspec-workcell-journey.mjs` (native
   and Wasm) and `verify-runtime-mjspec-workcell-browser.js` (the Portal scene
-  against the poses of MuJoCo). Also `bakery-robots/verify-timeout-recovery.mjs`
+  against the poses of MuJoCo), and the FR5 desk cell of Plan 160:
+  `verify-fr5-desk-cell-journey.mjs`. Also `bakery-robots/verify-timeout-recovery.mjs`
   and `production-simulation/verify-persistent-oven-cell.mjs`. The appliance labs are in
   `scripts/bakery-mujoco/` (`verify_rust_appliances.py` and the other `verify_rust_*`
   files). The CI job `bakery-physics` in `.github/workflows/pantry.yml` runs the

@@ -66,7 +66,7 @@ import {
 } from "../../packages/bakery-model/src/bakery-workcell-layout.ts";
 import { BAKERY_BROWSER_BUNDLE } from "../../packages/production-simulation/src/simulator/browser-physics-asset.ts";
 import { runtimeModule } from "./build-execution-bundle.mjs";
-import { NativeHost, WasmHost } from "./engine-hosts.mjs";
+import { NativeHost, WasmHost, expectReply } from "./engine-hosts.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const binary = resolve(
@@ -203,19 +203,13 @@ function customLayout(withColumn) {
   return withColumn ? derived.value : { ...derived.value, obstacles: [] };
 }
 
-async function reply(host, command, kind) {
-  const answer = await host.send(command);
-  assert.equal(answer.kind, kind, `${command.op}: ${JSON.stringify(answer)}`);
-  return answer;
-}
-
 async function defineCell(host, definition) {
-  return reply(host, { op: "define", definition }, "defined");
+  return expectReply(host, { op: "define", definition }, "defined");
 }
 
 async function openCell(host, defined) {
   const cell = defined.definition.cellId;
-  await reply(
+  await expectReply(
     host,
     {
       op: "open",
@@ -229,19 +223,19 @@ async function openCell(host, defined) {
 
 async function admit(host, cell, carrier) {
   const boundary = `admit-${carrier}`;
-  const prepared = await reply(
+  const prepared = await expectReply(
     host,
     { op: "prepare", cell, boundary, change: { kind: "admission", carrier } },
     "prepared",
   );
-  await reply(host, { op: "commit", cell, boundary }, "committed");
+  await expectReply(host, { op: "commit", cell, boundary }, "committed");
   return prepared;
 }
 
 /** Runs a started operation to its end. Gives its segments and outcome. */
 async function finish(host, cell, segments = []) {
   for (;;) {
-    const advanced = await reply(
+    const advanced = await expectReply(
       host,
       { op: "advance", cell, steps: 2000 },
       "advanced",
@@ -259,7 +253,8 @@ async function operate(host, cell, attemptId, start) {
 }
 
 async function observe(host, cell) {
-  return (await reply(host, { op: "observe", cell }, "observed")).observation;
+  return (await expectReply(host, { op: "observe", cell }, "observed"))
+    .observation;
 }
 
 function distance(first, second) {
@@ -336,7 +331,7 @@ async function runBackend(name, makeHost) {
           const seen = await observe(host, cell);
           runs.push({ ...run, tray: seen.tray, arm: seen.arm });
         }
-        await reply(host, { op: "dispose", cell }, "disposed");
+        await expectReply(host, { op: "dispose", cell }, "disposed");
         return { defined, runs };
       };
       const layout = defaultLayout();
@@ -459,7 +454,7 @@ async function runBackend(name, makeHost) {
       });
       assert.equal(direct.outcome.kind, "completed");
       assert.deepEqual(direct.started.planning.searches, []);
-      await reply(host, { op: "dispose", cell: twinCell }, "disposed");
+      await expectReply(host, { op: "dispose", cell: twinCell }, "disposed");
 
       // The fixture of the Portal journey: the cell, what it shows and the
       // samples of its three operations, as the bakery model reads them.
@@ -510,8 +505,12 @@ async function runBackend(name, makeHost) {
 
       // A person takes carrier 2 from the rack, and the arm returns to its
       // ready pose: the recovery of a composed cell plans with its probe.
-      const sealed = await reply(host, { op: "export", cell }, "exported");
-      await reply(
+      const sealed = await expectReply(
+        host,
+        { op: "export", cell },
+        "exported",
+      );
+      await expectReply(
         host,
         {
           op: "recover",
@@ -623,7 +622,7 @@ async function runBackend(name, makeHost) {
       const stored = storedCellConfiguration(custom.definition);
       assert.ok(stored.ok, JSON.stringify(stored));
       assert.deepEqual(stored.value.layout, layout);
-      await reply(host, { op: "dispose", cell }, "disposed");
+      await expectReply(host, { op: "dispose", cell }, "disposed");
     }
 
     // c. Refusals that change nothing.
@@ -652,7 +651,11 @@ async function runBackend(name, makeHost) {
         },
       };
       const cell = await openCell(host, custom);
-      const before = await reply(host, { op: "export", cell }, "exported");
+      const before = await expectReply(
+        host,
+        { op: "export", cell },
+        "exported",
+      );
       discrete.refusals = {};
       for (const [name, change] of Object.entries(refusals)) {
         const bad = structuredClone(layout);
@@ -671,7 +674,7 @@ async function runBackend(name, makeHost) {
             name === "wrongDigest",
           "The cell configuration takes what the layout contract takes",
         );
-        const answer = await reply(
+        const answer = await expectReply(
           host,
           {
             op: "define",
@@ -695,14 +698,14 @@ async function runBackend(name, makeHost) {
         { intents: [{ kind: "open_door", angleDeg: 20 }] },
         { task: "table-to-rack" },
       ])
-        await reply(
+        await expectReply(
           host,
           { op: "start", cell, attemptId: "refused", ...start },
           "failed",
         );
-      const after = await reply(host, { op: "export", cell }, "exported");
+      const after = await expectReply(host, { op: "export", cell }, "exported");
       assert.equal(after.checkpoint.digest, before.checkpoint.digest);
-      await reply(host, { op: "dispose", cell }, "disposed");
+      await expectReply(host, { op: "dispose", cell }, "disposed");
 
       // A rack behind obstacles: the arm has no clear pose at it.
       const enclosed = customLayout(false);
@@ -717,7 +720,7 @@ async function runBackend(name, makeHost) {
       });
       const cagedCell = await openCell(host, caged);
       await admit(host, cagedCell, "tray-1");
-      const stuck = await reply(
+      const stuck = await expectReply(
         host,
         {
           op: "start",
@@ -731,7 +734,7 @@ async function runBackend(name, makeHost) {
       const still = await observe(host, cagedCell);
       assert.equal(still.carriers[0].slot.location, "site:table");
       discrete.enclosed = stuck.outcome.reason;
-      await reply(host, { op: "dispose", cell: cagedCell }, "disposed");
+      await expectReply(host, { op: "dispose", cell: cagedCell }, "disposed");
     }
 
     // d. Export inside an operation, dispose, restore in a new process.
@@ -747,7 +750,7 @@ async function runBackend(name, makeHost) {
         await operate(target, cell, "door-1", {
           intents: layout.skills["open-oven-door"],
         });
-        const started = await reply(
+        const started = await expectReply(
           target,
           {
             op: "start",
@@ -761,7 +764,7 @@ async function runBackend(name, makeHost) {
       };
       const whole = await prelude(host);
       const reference = await finish(host, whole.cell);
-      await reply(host, { op: "dispose", cell: whole.cell }, "disposed");
+      await expectReply(host, { op: "dispose", cell: whole.cell }, "disposed");
 
       const first = await makeHost();
       hosts.push(first);
@@ -769,24 +772,28 @@ async function runBackend(name, makeHost) {
       const parts = [];
       // Stop inside the operation, between two phase boundaries.
       for (const steps of [2000, 2000, 2000, 337]) {
-        const advanced = await reply(
+        const advanced = await expectReply(
           first,
           { op: "advance", cell: paused.cell, steps },
           "advanced",
         );
         parts.push(advanced.segment);
       }
-      const exported = await reply(
+      const exported = await expectReply(
         first,
         { op: "export", cell: paused.cell },
         "exported",
       );
-      await reply(first, { op: "dispose", cell: paused.cell }, "disposed");
+      await expectReply(
+        first,
+        { op: "dispose", cell: paused.cell },
+        "disposed",
+      );
       hosts.splice(hosts.indexOf(first), 1);
       await first.close();
       const second = await makeHost();
       hosts.push(second);
-      const restored = await reply(
+      const restored = await expectReply(
         second,
         {
           op: "open",
@@ -866,7 +873,7 @@ async function runBackend(name, makeHost) {
       const native = parseNativeCell(defined.definition);
       assert.ok(native.ok, JSON.stringify(native));
       const send = async (command, kind) => {
-        const answer = await reply(
+        const answer = await expectReply(
           host,
           { op: "pour-over", command },
           "pour-over",
@@ -884,7 +891,7 @@ async function runBackend(name, makeHost) {
         "opened",
       );
       // A baked station's task name is no start of a composed station.
-      await reply(
+      await expectReply(
         host,
         {
           op: "pour-over",

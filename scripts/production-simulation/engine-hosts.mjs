@@ -111,7 +111,8 @@ export function checkpointFields(stored) {
   return { ...JSON.parse(stored.content).payload, digest: stored.digest };
 }
 
-async function expectReply(host, command, kind) {
+/** The host's reply to `command`, which must be of `kind`. */
+export async function expectReply(host, command, kind) {
   const reply = await host.send(command);
   if (reply.kind !== kind)
     throw new Error(`${command.op}: ${JSON.stringify(reply).slice(0, 400)}`);
@@ -126,9 +127,11 @@ async function expectReply(host, command, kind) {
  * refused, advanced, terminal), `checkpoint` (its fields, see
  * `checkpointFields`), `stored`, `sequence`, `observation`, and `hold`, the
  * hold that the last advance offered. A refused change or start throws, as
- * the command line fails the whole request.
+ * the command line fails the whole request. A `start` names a `task` of a
+ * baked cell or the `intents` of a skill of a composed cell. With `record`,
+ * each terminal result also holds the `segments` of its operation.
  */
-export async function cellRequest(host, { initial, actions }) {
+export async function cellRequest(host, { initial, actions, record = false }) {
   const opened =
     initial.kind === "create"
       ? { cell: initial.definition.cellId, opening: initial }
@@ -149,6 +152,7 @@ export async function cellRequest(host, { initial, actions }) {
   );
   let running = open.operation ?? null;
   let hold = null;
+  let segments = [];
   const results = [];
   const boundary = async (change, kind) => {
     const name = `${change.kind}-${results.length}`;
@@ -176,6 +180,7 @@ export async function cellRequest(host, { initial, actions }) {
         "advanced",
       );
       hold = reply.hold ?? null;
+      if (record && running !== null) segments.push(reply.segment);
       if (reply.stop === "terminal") {
         const { observation } = await expectReply(
           host,
@@ -188,7 +193,9 @@ export async function cellRequest(host, { initial, actions }) {
           outcome: reply.outcome,
           steps: reply.outcome.step,
           observation,
+          ...(record ? { segments } : {}),
         });
+        segments = [];
         running = null;
         return true;
       }
@@ -216,6 +223,7 @@ export async function cellRequest(host, { initial, actions }) {
           cell,
           attemptId: action.attemptId,
           task: action.task,
+          intents: action.intents,
         });
         if (reply.kind === "started") {
           running = { attemptId: reply.attemptId };

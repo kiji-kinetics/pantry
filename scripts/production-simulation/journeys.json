@@ -103,6 +103,7 @@
     "ci-8": [
       "native-cli",
       "gantry-cell",
+      "fr5-desk-cell",
       "browser-linkage",
       "cell-robot-bindings",
       "one-shot-results",
@@ -2134,6 +2135,24 @@
         "seconds": 29.3,
         "date": "2026-12-06",
         "commit": "907a4a122"
+      }
+    },
+    {
+      "id": "fr5-desk-cell",
+      "file": "scripts/production-simulation/verify-fr5-desk-cell-journey.mjs",
+      "tier": "fast",
+      "backend": "native",
+      "owner": "Plan 160",
+      "run": {
+        "tool": "node",
+        "args": ["{out}"]
+      },
+      "status": "passes",
+      "notes": "Phase 1: the FR5 desk cell composed at runtime; a bake cycle on each of the four oven shelves and a 20 mm placement tolerance of each fixture. fr5-desk-cell.json holds the places to copy to the desk.",
+      "lastRun": {
+        "seconds": 25,
+        "date": "2026-12-15",
+        "commit": "43889b5b4"
       }
     },
     {
