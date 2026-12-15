@@ -1,0 +1,21 @@
+{
+  "name": "@kiji-kinetics/iot-gateway-simulator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "check:types": "tsrs --noEmit",
+    "demo": "node src/demo.ts"
+  },
+  "devDependencies": {
+    "@types/node": "25.9.3",
+    "tsrs": "0.18.0-ts7.1.0-dev.20260929"
+  }
+}

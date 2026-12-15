@@ -93,14 +93,14 @@ a Square problem.
 
 ### Observability and alerts
 
-| Signal                    | From                        | Stored in                                                                         | Kept for     |
-| ------------------------- | --------------------------- | --------------------------------------------------------------------------------- | ------------ |
-| Heartbeat                 | Gateway, every 30 s         | The socket attachment, and `device_gateway.last_heard_at` at most every 5 minutes | Latest value |
-| Connection change         | `DeviceFleetActor`          | `gateway_presence` (Actor SQLite) and a `device_event` row                        | 90 days      |
-| Health change, fault      | Device, through its gateway | `device_enrollment` and a `device_event` row, only on a change                    | 90 days      |
-| Samples                   | Gateway, every 60 s         | `device_sample` (Actor SQLite), one value per measure per minute                  | 7 days       |
-| Person and agent commands | Platform                    | A `device_event` row; its `event_id` is the receipt id                            | 90 days      |
-| Snapshot images           | Camera, through its gateway | R2 `ARCHIVE` and `device_snapshot`                                                | 7 days       |
+| Signal                    | From                                           | Stored in                                                                         | Kept for     |
+| ------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------- | ------------ |
+| Heartbeat                 | Gateway, every 30 s                            | The socket attachment, and `device_gateway.last_heard_at` at most every 5 minutes | Latest value |
+| Connection change         | `DeviceFleetActor`                             | `gateway_presence` (Actor SQLite) and a `device_event` row                        | 90 days      |
+| Health change, fault      | Device, through its gateway                    | `device_enrollment` and a `device_event` row, only on a change                    | 90 days      |
+| Samples                   | Gateway, every 60 s, or at each LoRaWAN uplink | `device_sample` (Actor SQLite), one value per measure per minute                  | 7 days       |
+| Person and agent commands | Platform                                       | A `device_event` row; its `event_id` is the receipt id                            | 90 days      |
+| Snapshot images           | Camera, through its gateway                    | R2 `ARCHIVE` and `device_snapshot`                                                | 7 days       |
 
 | Alert kind             | Opens when                                                                                         | Slack card                                                                                                                    |
 | ---------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -122,6 +122,32 @@ a Square problem.
   & roster page (`shop_hours` and `shop_special_day`, Plan 102): a closed day or a special
   day counts too. With no saved shop hours, all hours are shop hours. Platform errors go
   to `traceWarn`.
+
+### LoRaWAN sensors
+
+- LoRaWAN sensors (fridge probes, door contacts, room sensors) send by radio to the shop's
+  LoRaWAN gateway. Its network server (ChirpStack, for example on a SenseCAP M2) is an MQTT
+  client: its MQTT settings name the shop gateway's computer as the broker host. The shop
+  gateway listens on port 1883 of the LAN, with the user name and password of
+  `lorawan.json` in its folder, and keeps only the uplink events
+  (`application/+/device/+/event/up`). It decodes each uplink's bytes itself, so the
+  network server needs no codec. The broker, the decoders and the health rules are the
+  library `crates/iot-gateway`, which knows nothing of Pantry; the gateway's
+  `src/lorawan.rs` maps its events to the protocol. It decodes the SenseCAP S2101 and S2107 and the Milesight EM300-TH and EM300-MCS, as the
+  makers' own decoders do.
+- Each sensor of `lorawan.json` is a device of kind `other`, with its model and its DevEUI
+  as the serial (`lorawan:<deveui>` as its source key). A person confirms it as any other
+  device. Each reading becomes a sample: `temperature` and `humidity`, or the probe names
+  of `lorawan.json` for the S2107 (`°C`, `%`).
+- The gateway judges the health, and sends a report only when it changes. A reading past
+  a limit of `lorawan.json` for its minutes is a fault (`ABOVE_LIMIT`, `BELOW_LIMIT`), and
+  a door open for its minutes is a fault (`DOOR_OPEN`). The minutes count between the
+  sensor's own uplink times. A sensor silent for 35 minutes (or its own `silentMinutes`)
+  is a warning (`SILENT`), and a battery under 20 % is a warning (`BATTERY_LOW`).
+- A fault shows on the Devices page as **Needs attention**. A sensor has no task, so its
+  fault opens no alert and sends no Slack card.
+- `pnpm --filter @kiji-kinetics/iot-gateway-simulator demo` plays the network server on the gateway's
+  computer, with no radio (the gateway README).
 
 ### Cameras
 
@@ -265,7 +291,11 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
 - The gateway has no camera adapter: only a `--simulate` file sends an image. It has
   adapters for cobots, the oven and the receipt printer. Its LAN payment terminal
   adapter is a simulation. For another device, it answers a pause with `done` only.
-- Only a `--simulate` file sends samples. No real adapter reports them.
+- Only the LoRaWAN adapter reports real samples. A sample has no time of its own, so
+  Pantry records it at its arrival: the readings that a sensor stores while it is offline
+  are skipped, and the readings that arrive during a lost socket wait and land in one
+  minute.
+- A sensor fault sends no Slack card (`device_alert` has no sensor kind).
 - Only `station_bakery` and `station_bar` exist. A location is a name of at most 64
   letters, digits, spaces, `_` and `-`, with no location table.
 - The drawer names the run with no link, and the `task_result_unknown` card links only
@@ -287,4 +317,5 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
   [Plan 90](../../../plan-90-cafe-pos-checkout.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `devices-page.test.ts`,
   `device-fleet.test.ts`, `device-agent.test.ts`, `device-fleet-camera.test.ts`,
-  `device-commands.test.ts` and `device-fleet-end.test.ts`.
+  `device-commands.test.ts`, `device-fleet-end.test.ts` and
+  `device-lorawan-sensors.test.ts`.

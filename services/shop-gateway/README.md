@@ -25,7 +25,11 @@ connection for each device. Pantry sends named tasks (`cobot_task`,
 controller. Write `cobots.json` in the gateway's folder:
 
 ```json
-{ "controllers": [{ "sourceKey": "cobot-1", "host": "127.0.0.1", "port": 47110 }] }
+{
+  "controllers": [
+    { "sourceKey": "cobot-1", "host": "127.0.0.1", "port": 47110 }
+  ]
+}
 ```
 
 A `--simulate` file takes the same list as `cobots`. The adapter adds each
@@ -56,7 +60,15 @@ the gateway encodes StarPRNT. Pantry never learns the printer's address.
 2. Write `printers.json` in the gateway's folder (`~/.pantry-gateway`):
 
    ```json
-   [{ "sourceKey": "printer-1", "host": "192.168.1.50", "port": 9100, "drawer": true, "name": "Counter printer" }]
+   [
+     {
+       "sourceKey": "printer-1",
+       "host": "192.168.1.50",
+       "port": 9100,
+       "drawer": true,
+       "name": "Counter printer"
+     }
+   ]
    ```
 
 3. Restart the gateway. It reports the printer in its hello.
@@ -73,3 +85,82 @@ For a run with no printer, add `printers` to the simulation file:
 The status can be `ready`, `offline`, `paper_out` or `cover_open`. A simulated
 printer appends the StarPRNT bytes to `<sourceKey>.starprnt` and a plain-text
 rendering to `<sourceKey>.txt` in `outputDir`.
+
+## LoRaWAN sensors
+
+The `lorawan` adapter reports fridge probes, door contacts and room sensors.
+The sensors send by radio to the shop's LoRaWAN gateway (a SenseCAP M2 AS923
+Japan, for example). Its network server is an MQTT client, and the shop
+gateway is its broker: it listens on port 1883 of the LAN and decodes each
+uplink itself. Supported models: SenseCAP S2101 and S2107, Milesight EM300-TH
+and EM300-MCS.
+
+The LoRaWAN work is a library of its own, `crates/iot-gateway`: the broker,
+the decoders and the health rules, with no knowledge of Pantry. The gateway's
+`src/lorawan.rs` only maps its readings and health changes to Pantry's
+messages. The network-server stand-in of the demo and the journey is the
+workspace package `@kiji-kinetics/iot-gateway-simulator`.
+
+1. Write `lorawan.json` in the gateway's folder (`~/.pantry-gateway`), readable
+   only by you (`chmod 600`):
+
+   ```json
+   {
+     "listen": { "username": "pantry", "password": "a long random text" },
+     "sensors": [
+       {
+         "devEui": "2CF7F1C0610000A1",
+         "model": "sensecap-s2107",
+         "name": "Cold units",
+         "probes": ["fridge", "freezer"],
+         "limits": [
+           { "measure": "fridge", "above": 10, "minutes": 15 },
+           { "measure": "freezer", "above": -15, "minutes": 15 }
+         ]
+       },
+       {
+         "devEui": "24E124136B000001",
+         "model": "milesight-em300-mcs",
+         "name": "Fridge door",
+         "doorOpenMinutes": 5
+       }
+     ]
+   }
+   ```
+
+   A model is `sensecap-s2101`, `sensecap-s2107`, `milesight-em300-th` or
+   `milesight-em300-mcs`. A limit has `above` or `below` and the minutes that
+   a reading must stay past it. A sensor that sends nothing for 35 minutes
+   (or its own `silentMinutes`) is a warning, and so is a battery under 20 %.
+   `listen` may also set `host`, `port` and `topic`.
+
+2. Give this computer a fixed address on the shop network. Restart the
+   gateway. If macOS asks, allow incoming connections for `shop-gateway`.
+3. In the M2's settings (LoRa > LoRa Network), choose **Local Network
+   Server**. Set the MQTT broker host to this computer's address, the port to
+   1883, and the user name and password of `lorawan.json`. Add each sensor in
+   the ChirpStack page of the M2 (`http://<M2 address>:8080`); it needs no
+   codec.
+4. On the Devices page, an admin confirms each sensor. Its serial is its
+   DevEUI.
+
+### The demo, with no LoRaWAN gateway
+
+The demo of `@kiji-kinetics/iot-gateway-simulator` plays the M2's network server on
+this computer. It sends the bytes of three demo sensors, in a four-minute
+round: the fridge door opens, the fridge warms past its limit, and both
+recover. The demo limits are 30 seconds, so each round shows the faults.
+
+1. Enroll a gateway on this computer with the values of the Portal's install
+   command (**Devices > Add gateway**), or with a local build:
+   `cargo build -p shop-gateway`, then
+   `target/debug/shop-gateway enroll --url <Pantry URL> --organisation <id> --gateway <id> --code <code>`.
+2. Run `pnpm --filter @kiji-kinetics/iot-gateway-simulator demo`. With no `lorawan.json`,
+   it writes the demo sensors there (on `127.0.0.1`), then waits.
+3. Start the gateway (`shop-gateway run`, or `target/debug/shop-gateway run`).
+   The demo connects and prints each reading.
+4. Confirm the three demo sensors on the Devices page. Their charts and faults
+   follow the demo.
+
+Remove the demo sensors from `lorawan.json` before the real sensors arrive,
+and revoke them on the Devices page.

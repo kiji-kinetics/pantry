@@ -520,6 +520,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "iot-gateway"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ipnet"
 version = "2.12.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1173,6 +1181,7 @@ name = "shop-gateway"
 version = "0.1.0"
 dependencies = [
  "cobot-protocol",
+ "iot-gateway",
  "serde",
  "serde_json",
  "tungstenite",

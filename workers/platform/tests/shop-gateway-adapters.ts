@@ -7,10 +7,15 @@
 // The printer's files stay in output/e2e/shop-gateway/<home>/printer: the
 // StarPRNT bytes and the plain-text rendering of each receipt and drawer task.
 //
-// A cobot session (Plan 24 S3) lives across requests: the controller
-// simulator (`cobot-controller`, crates/bakery-native/controller) and the
-// real gateway's `shop-gateway relay`, whose standard input and output carry
-// the Platform's messages. The journey's socket only carries them.
+// A relay session lives across requests: the real gateway's `shop-gateway
+// relay`, whose standard input and output carry the Platform's messages, and
+// the device beside it. A cobot session (Plan 24 S3) runs the controller
+// simulator (`cobot-controller`, crates/bakery-native/controller). In a
+// LoRaWAN session the relay's own broker (crates/iot-gateway) listens, and this
+// process plays the LoRaWAN gateway's network server
+// (@kiji-kinetics/iot-gateway-simulator):
+// it publishes the uplink events that the journey gives it. The journey's
+// socket only carries the relay's messages.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import {
@@ -21,13 +26,19 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { connect } from "node:net";
+import { randomUUID } from "node:crypto";
+import { connect, createServer, type AddressInfo } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { Response, type Request } from "miniflare";
+
+import {
+  connectNetworkServer,
+  type NetworkServer,
+} from "@kiji-kinetics/iot-gateway-simulator";
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const OUTPUT = join(repository, "output/e2e/shop-gateway");
@@ -97,30 +108,33 @@ function controllerBinary(): string {
   return controller;
 }
 
-type CobotSession = {
+type RelaySession = {
   home: string;
-  controller: ChildProcess;
   relay: ChildProcess;
-  ports: Record<string, number>;
-  ready: unknown;
   /** The relay's messages that no drain has taken yet. */
   messages: unknown[];
+  /** The cobot controller simulator of a cobot session. */
+  controller: ChildProcess | null;
+  ports: Record<string, number>;
+  ready: unknown;
+  /** The network-server stand-in of a LoRaWAN session. */
+  networkServer: NetworkServer | null;
 };
 
-const cobotSessions = new Map<string, CobotSession>();
+const relaySessions = new Map<string, RelaySession>();
 
 process.once("exit", () => {
-  for (const session of cobotSessions.values()) {
+  for (const session of relaySessions.values()) {
     session.relay.kill("SIGKILL");
-    session.controller.kill("SIGKILL");
+    session.controller?.kill("SIGKILL");
   }
 });
 
 async function startCobotSession(
   home: string,
   timeScale: number,
-): Promise<CobotSession> {
-  await stopCobotSession(home);
+): Promise<RelaySession> {
+  await stopRelaySession(home);
   rmSync(home, { recursive: true, force: true });
   const gatewayHome = join(home, "gateway");
   mkdirSync(gatewayHome, { recursive: true });
@@ -165,43 +179,89 @@ async function startCobotSession(
       })),
     }),
   );
-  const session: CobotSession = {
+  const messages: unknown[] = [];
+  const session: RelaySession = {
     home,
     controller: simulator,
-    relay: simulator,
+    relay: startRelay(home, messages),
     ports: ready.ports,
     ready,
-    messages: [],
+    messages,
+    networkServer: null,
   };
-  session.relay = startRelay(session);
-  cobotSessions.set(home, session);
+  relaySessions.set(home, session);
+  return session;
+}
+
+/** A free TCP port of this computer for the relay's broker. */
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as AddressInfo;
+  await new Promise((done) => server.close(done));
+  return port;
+}
+
+/**
+ * A LoRaWAN session: the journey's `lorawan.json` with a broker port on this
+ * computer, the relay, and the network-server stand-in, connected with the
+ * file's user name and password. It answers when the relay's broker took the
+ * connection.
+ */
+async function startLorawanSession(
+  home: string,
+  lorawan: Record<string, unknown>,
+): Promise<RelaySession> {
+  await stopRelaySession(home);
+  rmSync(home, { recursive: true, force: true });
+  const gatewayHome = join(home, "gateway");
+  mkdirSync(gatewayHome, { recursive: true });
+  const port = await freePort();
+  const listen = { username: "pantry", password: randomUUID(), port };
+  writeFileSync(
+    join(gatewayHome, "lorawan.json"),
+    JSON.stringify({ ...lorawan, listen: { host: "127.0.0.1", ...listen } }),
+  );
+  const messages: unknown[] = [];
+  const session: RelaySession = {
+    home,
+    controller: null,
+    relay: startRelay(home, messages),
+    ports: { broker: port },
+    ready: null,
+    messages,
+    networkServer: null,
+  };
+  relaySessions.set(home, session);
+  session.networkServer = await connectNetworkServer(listen);
   return session;
 }
 
 /** `shop-gateway relay` on the session's gateway folder. Its journal stays. */
-function startRelay(session: CobotSession): ChildProcess {
+function startRelay(home: string, messages: unknown[]): ChildProcess {
   const relay = spawn(gatewayBinary(), ["relay"], {
-    env: { ...process.env, PANTRY_GATEWAY_HOME: join(session.home, "gateway") },
+    env: { ...process.env, PANTRY_GATEWAY_HOME: join(home, "gateway") },
     stdio: ["pipe", "pipe", "pipe"],
   });
   relay.stderr?.pipe(
-    createWriteStream(join(session.home, "relay.log"), { flags: "a" }),
+    createWriteStream(join(home, "relay.log"), { flags: "a" }),
   );
   createInterface({ input: relay.stdout! }).on("line", (line) =>
-    session.messages.push(JSON.parse(line) as unknown),
+    messages.push(JSON.parse(line) as unknown),
   );
   return relay;
 }
 
-async function stopCobotSession(home: string): Promise<void> {
-  const session = cobotSessions.get(home);
+async function stopRelaySession(home: string): Promise<void> {
+  const session = relaySessions.get(home);
   if (session === undefined) return;
-  cobotSessions.delete(home);
+  relaySessions.delete(home);
   for (const child of [session.relay, session.controller])
-    if (child.exitCode === null) {
+    if (child !== null && child.exitCode === null) {
       child.kill("SIGKILL");
       await once(child, "exit");
     }
+  session.networkServer?.close();
 }
 
 /** One line to the controller's control port, and its one-line answer. */
@@ -214,14 +274,21 @@ async function controlLine(port: number, line: unknown): Promise<unknown> {
   return JSON.parse(String(answer)) as unknown;
 }
 
-function cobotSession(home: string): CobotSession {
-  const session = cobotSessions.get(home);
-  if (session === undefined) throw new Error(`No cobot session in ${home}`);
+function relaySession(home: string): RelaySession {
+  const session = relaySessions.get(home);
+  if (session === undefined) throw new Error(`No relay session in ${home}`);
   return session;
 }
 
-/** `POST /cobot/...`: the long-lived cobot session of one home. */
-async function cobotRequest(
+function shortName(raw: unknown, what: string): string {
+  const name = String(raw);
+  if (!/^[a-z0-9-]{1,64}$/u.test(name))
+    throw new Error(`${what} is a short lower-case name.`);
+  return name;
+}
+
+/** `POST /cobot/...`, `/lorawan/...` and `/relay/...`: relay sessions. */
+async function sessionRequest(
   path: string,
   home: string,
   body: Record<string, unknown>,
@@ -238,44 +305,68 @@ async function cobotRequest(
         ready: session.ready,
       });
     }
-    case "/cobot/send": {
-      cobotSession(home).relay.stdin?.write(
-        `${JSON.stringify(body.message)}\n`,
-      );
-      return Response.json({ ok: true });
-    }
-    case "/cobot/drain": {
-      await delay(Math.min(Number(body.waitMs ?? 0), 2_000));
-      const session = cobotSession(home);
-      const messages = session.messages.splice(0);
-      return Response.json({ ok: true, messages });
-    }
     case "/cobot/control": {
       const answer = await controlLine(
-        cobotSession(home).ports.control!,
+        relaySession(home).ports.control!,
         body.line,
       );
       return Response.json({ ok: true, answer });
     }
-    case "/cobot/restart-relay": {
-      const session = cobotSession(home);
-      session.relay.kill("SIGKILL");
-      if (session.relay.exitCode === null) await once(session.relay, "exit");
-      session.relay = startRelay(session);
+    case "/lorawan/start": {
+      const lorawan = body.lorawan;
+      if (typeof lorawan !== "object" || lorawan === null)
+        throw new Error("A LoRaWAN session needs its lorawan.json.");
+      const session = await startLorawanSession(
+        home,
+        lorawan as Record<string, unknown>,
+      );
+      return Response.json({ ok: true, ports: session.ports });
+    }
+    case "/lorawan/uplink": {
+      const server = relaySession(home).networkServer;
+      if (server === null) throw new Error(`No LoRaWAN session in ${home}`);
+      const event = await server.publishUplink({
+        devEui: String(body.devEui),
+        deviceName: String(body.deviceName),
+        bytes: Buffer.from(String(body.hex), "hex"),
+        time:
+          body.time === undefined ? new Date() : new Date(Number(body.time)),
+      });
+      return Response.json({ ok: true, event });
+    }
+    case "/relay/send": {
+      relaySession(home).relay.stdin?.write(
+        `${JSON.stringify(body.message)}\n`,
+      );
       return Response.json({ ok: true });
     }
-    case "/cobot/artifact": {
-      const name = String(body.name);
-      if (!/^[a-z0-9-]{1,64}$/u.test(name))
-        throw new Error("An artifact name is a short lower-case name.");
-      const folder = join(repository, "output/plan-24");
+    case "/relay/drain": {
+      await delay(Math.min(Number(body.waitMs ?? 0), 2_000));
+      const session = relaySession(home);
+      const messages = session.messages.splice(0);
+      return Response.json({ ok: true, messages });
+    }
+    case "/relay/restart": {
+      const session = relaySession(home);
+      session.relay.kill("SIGKILL");
+      if (session.relay.exitCode === null) await once(session.relay, "exit");
+      session.relay = startRelay(session.home, session.messages);
+      return Response.json({ ok: true });
+    }
+    case "/relay/artifact": {
+      const name = shortName(body.name, "An artifact name");
+      const folder = join(
+        repository,
+        "output",
+        shortName(body.folder, "An artifact folder"),
+      );
       mkdirSync(folder, { recursive: true });
       const file = join(folder, `${name}.json`);
       writeFileSync(file, `${JSON.stringify(body.artifact, null, 2)}\n`);
       return Response.json({ ok: true, file });
     }
-    case "/cobot/stop":
-      await stopCobotSession(home);
+    case "/relay/stop":
+      await stopRelaySession(home);
       return Response.json({ ok: true });
     default:
       return new Response(null, { status: 404 });
@@ -286,17 +377,22 @@ async function cobotRequest(
  * `POST /reset {home}` starts an empty gateway folder. `POST /answer {home,
  * printers, message}` answers one task message and returns the gateway's
  * messages. `POST /printed {home, sourceKey}` returns what the printer wrote.
- * `POST /cobot/start {home, timeScale}` starts a cobot session; `/cobot/send
- * {home, message}` gives the relay one Platform message; `/cobot/drain {home,
- * waitMs}` takes the relay's messages; `/cobot/control {home, line}` asks the
- * controller's control port; `/cobot/restart-relay`, `/cobot/artifact {name,
- * artifact}` and `/cobot/stop` end the list.
+ * `POST /cobot/start {home, timeScale}` starts a cobot session, and
+ * `/cobot/control {home, line}` asks the controller's control port.
+ * `POST /lorawan/start {home, lorawan}` starts a LoRaWAN session with that
+ * `lorawan.json` (its broker port and user are added), and `/lorawan/uplink
+ * {home, devEui, deviceName, hex, time}` publishes one uplink event. For either session,
+ * `/relay/send {home, message}` gives the relay one Platform message,
+ * `/relay/drain {home, waitMs}` takes the relay's messages, and
+ * `/relay/restart`, `/relay/artifact {folder, name, artifact}` and
+ * `/relay/stop` end the list.
  */
 export async function shopGatewayAdapters(request: Request): Promise<Response> {
   const body = (await request.json()) as Record<string, unknown>;
   const home = homeOf(body.home);
   const path = new URL(request.url).pathname;
-  if (path.startsWith("/cobot/")) return cobotRequest(path, home, body);
+  if (/^\/(cobot|lorawan|relay)\//u.test(path))
+    return sessionRequest(path, home, body);
   switch (path) {
     case "/reset":
       rmSync(home, { recursive: true, force: true });

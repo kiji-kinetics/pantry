@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 cobot-protocol = { path = "../cobot-protocol" }
+iot-gateway = { path = "../iot-gateway" }
 serde.workspace = true
 serde_json.workspace = true
 tungstenite = { version = "0.26", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }

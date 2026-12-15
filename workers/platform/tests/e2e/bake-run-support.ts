@@ -31,6 +31,7 @@ import {
   cobotSession,
   controllerControl,
 } from "./cobot-gateway-support";
+import { shopGatewayAdapter } from "./gateway-relay-support";
 import {
   connectGateway,
   controlBase,
@@ -177,7 +178,7 @@ export async function reconnectGateway(kitchen: CobotKitchen): Promise<void> {
 export async function closeCobotKitchen(kitchen: CobotKitchen): Promise<void> {
   await kitchen.pump.stop();
   await kitchen.gateway.close();
-  await cobotSession("stop", kitchen.home);
+  await shopGatewayAdapter("relay/stop", kitchen.home);
 }
 
 /** The id string of the run's Durable Object, from its summary row. */

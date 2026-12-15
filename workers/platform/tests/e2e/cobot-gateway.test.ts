@@ -10,6 +10,7 @@ import {
   cobotSession,
   controllerControl,
 } from "./cobot-gateway-support";
+import { shopGatewayAdapter } from "./gateway-relay-support";
 import {
   connectGateway,
   controlBase,
@@ -261,7 +262,7 @@ async function cobotGatewayJourney(): Promise<void> {
   await pump.stop();
   const firstRelay = pump;
   await gateway.close();
-  await cobotSession("restart-relay", HOME);
+  await shopGatewayAdapter("relay/restart", HOME);
   const duringRestart = (await controllerState()).state
     .tasks as readonly Readonly<{
     taskId: string;
@@ -373,11 +374,12 @@ async function cobotGatewayJourney(): Promise<void> {
   evidence.acks = acks();
   evidence.clock = clock;
   evidence.controller = (await controllerState()).state;
-  const artifact = await cobotSession("artifact", HOME, {
+  const artifact = await shopGatewayAdapter("relay/artifact", HOME, {
+    folder: "plan-24",
     name: "cobot-gateway-journey",
     artifact: evidence,
   });
-  await cobotSession("stop", HOME);
+  await shopGatewayAdapter("relay/stop", HOME);
   console.log(
     "COBOT_GATEWAY_EVIDENCE",
     JSON.stringify({ file: artifact.file }),

@@ -1,0 +1,10 @@
+[package]
+name = "iot-gateway"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "LoRaWAN sensors on a shop LAN: a receive-only MQTT broker for the network server, the sensor payload decoders, and the limit and health rules."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

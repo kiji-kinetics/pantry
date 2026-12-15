@@ -56,9 +56,10 @@ const MAX_SHARDS = 8;
 const MAX_ROBOT_SHARDS = 3;
 /**
  * A file of tests/e2e that starts a MuJoCo program: the cobot session of the
- * shop gateway adapters, or the simulation container adapters.
+ * shop gateway adapters (`cobot/...` of cobot-gateway-support.ts), or the
+ * simulation container adapters.
  */
-const MUJOCO_MARKER = /SIMULATION_CONTAINER_ADAPTERS|adapters\/cobot\//u;
+const MUJOCO_MARKER = /SIMULATION_CONTAINER_ADAPTERS|adapters\/cobot\/|`cobot\//u;
 /** As in tests/e2e-shards.ts: the start of a file, and a file with no time. */
 const FILE_START_SECONDS = 5;
 const OTHER_FILE_SECONDS = 4;

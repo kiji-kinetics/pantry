@@ -32,7 +32,7 @@ import {
   readBoard,
   reconcileFeed,
 } from "./bake-support";
-import { cobotSession } from "./cobot-gateway-support";
+import { shopGatewayAdapter } from "./gateway-relay-support";
 import {
   controlBase,
   deviceShop,
@@ -340,10 +340,11 @@ async function bakeRunJourney(): Promise<void> {
   };
   evidence.controller = controllerAtEnd;
   evidence.day = day.level;
-  const artifact = await cobotSession("artifact", HOME, {
+  const artifact = await shopGatewayAdapter("relay/artifact", HOME, {
+    folder: "plan-24",
     name: "bake-run-journey",
     artifact: evidence,
   });
-  await cobotSession("stop", HOME);
+  await shopGatewayAdapter("relay/stop", HOME);
   console.log("BAKE_RUN_EVIDENCE", JSON.stringify({ file: artifact.file }));
 }

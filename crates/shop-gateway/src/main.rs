@@ -10,13 +10,16 @@
 //! `--simulate` reads devices from a file, so that the whole path runs before
 //! any hardware. Plan 90 adds a LAN payment terminal (`terminal`) and a receipt
 //! printer with its cash drawer (`printer`). Plan 24 adds the cobot task
-//! adapter (`cobot`) for the cobot and oven controllers.
+//! adapter (`cobot`) for the cobot and oven controllers. The LoRaWAN adapter
+//! (`lorawan`) reports the readings and the health of fridge probes, door
+//! contacts and room sensors, through the `iot-gateway` library.
 //!
 //! `relay` runs the same session as `run` with standard input and output in
 //! place of the socket, so that a journey can carry the messages.
 
 mod cobot;
 mod journal;
+mod lorawan;
 mod printer;
 mod terminal;
 
@@ -75,11 +78,12 @@ struct Simulation {
     cobots: Vec<cobot::ControllerAddress>,
 }
 
-/// The adapters whose tasks keep a local journal across socket drops.
+/// The device adapters of this computer.
 struct Adapters {
     terminals: terminal::TerminalJournal,
     printers: printer::Printers,
     cobots: cobot::Cobots,
+    sensors: lorawan::Sensors,
 }
 
 impl Adapters {
@@ -88,6 +92,7 @@ impl Adapters {
             terminals: terminal::TerminalJournal::load(folder)?,
             printers: printer::Printers::load(folder, simulation.printers.clone())?,
             cobots: cobot::Cobots::load(folder, simulation.cobots.clone())?,
+            sensors: lorawan::Sensors::load(folder)?,
         })
     }
 }
@@ -510,14 +515,16 @@ fn set_read_tick(socket: &WebSocket<MaybeTlsStream<TcpStream>>) -> Result<(), St
         .map_err(|error| error.to_string())
 }
 
-/// The hello: the simulated devices and each device that an adapter found.
-fn hello(simulation: &Simulation, adapters: &Adapters) -> Value {
+/// The hello: the simulated devices and each device that an adapter found,
+/// with the health of each sensor now.
+fn hello(simulation: &Simulation, adapters: &mut Adapters) -> Value {
     let mut devices = simulation.devices.clone();
     let found = adapters
         .printers
         .found_devices()
         .into_iter()
-        .chain(adapters.cobots.found_devices());
+        .chain(adapters.cobots.found_devices())
+        .chain(adapters.sensors.found_devices());
     for device in found {
         if !devices
             .iter()
@@ -526,11 +533,13 @@ fn hello(simulation: &Simulation, adapters: &Adapters) -> Value {
             devices.push(device);
         }
     }
+    let mut health = simulation.health.clone();
+    health.extend(adapters.sensors.health_reports());
     json!({
         "type": "hello",
         "serviceVersion": VERSION,
         "devices": devices,
-        "health": simulation.health,
+        "health": health,
     })
 }
 
@@ -586,6 +595,7 @@ fn serve(platform: &mut dyn Platform, simulation: &Simulation, adapters: &mut Ad
             if adapters.cobots.take_devices_changed() {
                 messages.insert(0, hello(simulation, adapters));
             }
+            messages.extend(adapters.sensors.tick());
             for message in &messages {
                 if let Err(error) = platform.send(message) {
                     return RunEnd::Dropped(error);

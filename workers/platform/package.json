@@ -105,6 +105,7 @@
     "@kiji-kinetics/ledger-contracts": "workspace:*"
   },
   "devDependencies": {
+    "@kiji-kinetics/iot-gateway-simulator": "workspace:*",
     "yjs": "13.6.32",
     "@cloudflare/vitest-plugin": "1.0.0",
     "@cloudflare/workers-types": "5.20260707.1",
