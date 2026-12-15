@@ -127,6 +127,15 @@ const BANK_TEXT: Readonly<Record<string, string>> = {
   "manual:wages": "給与振込 3件",
   "manual:safe": "ATM ご入金",
   "bill_pay:milk": "振込 ヒナタニユウギヨウ（カ",
+  "manual:boxes": "振込 オリヅルホウソウ（カ",
+  "manual:coffee": "振込 ミナトコーヒー（カ",
+  "manual:tea": "振込 アサギリセイチヤ（カ",
+  "manual:fruit": "振込 ツバメセイカ（カ",
+  "manual:power": "口座振替 ミナトデンリヨク",
+  "manual:gas": "口座振替 サクラガス",
+  "manual:water": "口座振替 シスイドウキヨク",
+  "manual:resident": "住民税 特別徴収",
+  "manual:insurance": "口座振替 ネンキンジムシヨ",
 };
 
 /** A line of the month close that a fixed entry posts. */

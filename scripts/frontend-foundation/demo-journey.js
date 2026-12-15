@@ -583,7 +583,7 @@ async function demoJourney(page) {
       return demoFetch(input, init);
     };
   });
-  const waitingBars = tab.locator(".books-draft.is-waiting");
+  const waitingBars = tab.locator(".books-waiting-bar");
   const tNumberFields = waitingBars.getByRole("textbox", {
     name: "T-number",
     exact: true,
