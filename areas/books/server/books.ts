@@ -41,6 +41,7 @@ import {
 } from "./ledger-scope";
 import { clearPaidDays } from "./paid-days";
 import { setUpState } from "./receipts";
+import { nameSetupBanks, setupBanks } from "./statements";
 
 export type { BooksFailure } from "./ledger-scope";
 
@@ -108,13 +109,17 @@ async function neverMade(scope: BooksScope, booksId: string): Promise<boolean> {
 
 /**
  * Sets up the books one time: the binding, the books in the engine, and the
- * chart and the opening entry in one engine call. A second setup is refused,
- * and a setup that stopped half way goes on from where it stopped.
+ * chart, the banks and the opening entry in one engine call; then each bank
+ * becomes a bank account with statements. A second setup is refused, and a
+ * setup that stopped half way goes on from where it stopped.
  */
 export async function setUpBooks(
   scope: BooksScope,
   input: Readonly<{ userId: string; request: BooksSetupRequest; now: number }>,
 ): Promise<BooksResult<BooksView>> {
+  const banks = setupBanks(input.request.banks ?? []);
+  if (banks === null)
+    return { ok: false, error: { code: "books_request_invalid", status: 422 } };
   const operator = ledgerOperator(scope.env);
   if (operator === null) return { ok: false, error: UNAVAILABLE };
   const binding = await bindBooks(scope.db, {
@@ -141,10 +146,18 @@ export async function setUpBooks(
     currency: "JPY",
     taxMethod: request.taxMethod,
     pack: "jp",
+    ...(banks.length === 0 ? {} : { subAccounts: banks }),
     opening: { memo: request.openingMemo, lines: request.openingLines },
     actor: personActor(input.userId),
   });
   if (!setUp.ok) return { ok: false, error: failure(setUp) };
+  const named = await nameSetupBanks(
+    bound.value.ledger,
+    binding.booksId,
+    banks,
+    input.userId,
+  );
+  if (!named.ok) return named;
   return readBooksView(scope);
 }
 

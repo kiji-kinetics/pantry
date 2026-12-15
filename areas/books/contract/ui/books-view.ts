@@ -327,6 +327,17 @@ const booksSetupRequestSchema = StrictObject({
     Type.Literal("exempt"),
   ]),
   openingMemo: textLimit(Type.String({ maxLength: 200 })),
+  /**
+   * The shop's bank accounts on the first day. Each name becomes a
+   * sub-account of 普通預金, `bank-1`, `bank-2`, … in this order, and a bank
+   * account of the Close sheet. An opening line of 普通預金 names its bank
+   * by that code. Two banks with one name are refused.
+   */
+  banks: Type.Optional(
+    Type.Array(textLimit(Type.String({ minLength: 1, maxLength: 80 })), {
+      maxItems: 10,
+    }),
+  ),
   openingLines: linesSchema,
 });
 export type BooksSetupRequest = Static<typeof booksSetupRequestSchema>;

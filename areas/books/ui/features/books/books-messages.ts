@@ -118,7 +118,7 @@ export const BOOKS_MESSAGES = defineMessages({
     setUp: {
       title: "Set up the books",
       detail:
-        "Pantry keeps the books of the shop: each sale, purchase and payment becomes an entry, and your accountant gets each month in the format of their software. Start with the balances on the first day of the books, from your accountant's last trial balance. A new company enters its capital.",
+        "Pantry keeps the books of the shop: each sale, purchase and payment becomes an entry. Start with the balances on the first day of the books, from the last trial balance or the bank books. A new company enters its capital. Name the bank of each bank balance: each bank becomes a bank account of the books, and the month close checks it against its statement.",
       form: "Business form",
       company: "Company",
       soleProprietor: "Sole proprietor",
@@ -133,6 +133,8 @@ export const BOOKS_MESSAGES = defineMessages({
       exempt: "Exempt (免税事業者)",
       openingMemo: "Opening balances",
       opening: "Balances on the first day",
+      bank: "Bank",
+      bankPlaceholder: "Name of the bank",
       submit: "Set up the books",
       submitting: "Setting up…",
     },
@@ -1423,7 +1425,7 @@ export const BOOKS_MESSAGES = defineMessages({
     setUp: {
       title: "帳簿を始める",
       detail:
-        "Pantry がお店の帳簿をつけます。売上、仕入、支払いがそれぞれ仕訳になり、税理士には毎月、その会計ソフトの形式で渡します。まず、帳簿の初日の残高を入力します。税理士の最新の残高試算表から写してください。新しい会社は資本金を入力します。",
+        "Pantry がお店の帳簿をつけます。売上、仕入、支払いがそれぞれ仕訳になります。まず、帳簿の初日の残高を入力します。最新の残高試算表か通帳から写してください。新しい会社は資本金を入力します。預金の残高には銀行名を入れてください。銀行ごとに帳簿の口座になり、月の締めで明細と照らし合わせます。",
       form: "事業の形態",
       company: "法人",
       soleProprietor: "個人事業主",
@@ -1438,6 +1440,8 @@ export const BOOKS_MESSAGES = defineMessages({
       exempt: "免税事業者",
       openingMemo: "開始残高",
       opening: "初日の残高",
+      bank: "銀行",
+      bankPlaceholder: "銀行名",
       submit: "帳簿を始める",
       submitting: "準備しています…",
     },

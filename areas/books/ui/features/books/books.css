@@ -298,6 +298,11 @@
   color: var(--sheet-ink-muted);
 }
 
+.books-account-cell .books-sub-name {
+  flex: 1 1 50%;
+  padding-inline: 6px;
+}
+
 .books-remove-line {
   display: inline-flex;
   align-items: center;

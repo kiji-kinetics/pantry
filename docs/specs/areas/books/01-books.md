@@ -104,10 +104,19 @@ as JSON (`server/data/year-facts.ts`; see "The year end").
   普通預金 and the capital account of the form: 資本金 for a company, 元入金 for a sole
   proprietor. It offers the asset, liability and equity accounts. The debits and the
   credits must be equal.
+- A line of 普通預金 asks for the name of its bank. Each name becomes a bank of the
+  books: the request lists the names in `banks`, in the order of the lines, and each
+  line names its bank by the code `bank-1`, `bank-2`, … (`booksStatementSubAccountCode`).
+  A line with no name names no bank. Two banks with one name are refused
+  (`books_request_invalid`) before anything is written.
 - `setUpBooks` (`server/books.ts`) writes the binding and provisions the books with the
-  operator token. Then it sets them up with the app token: the `jp` pack, `JPY` and the
-  opening entry (開始残高). The engine adds the chart and posts the opening entry in one
-  transaction, so a refused opening keeps nothing in the engine.
+  operator token. Then it sets them up with the app token: the `jp` pack, `JPY`, the
+  banks as sub-accounts of 普通預金 (role `bank_account`) and the opening entry (開始残高).
+  The engine adds the chart and the banks and posts the opening entry in one
+  transaction, so a refused opening keeps nothing in the engine; a line that names a
+  bank that the setup does not name is refused so. Then each bank becomes a bank
+  account with statements (`setStatementAccount`), as a bank that an admin names later
+  on the Close sheet, and the next bank that an admin names takes the next code.
 - A setup that stopped after the binding and before the engine shows the setup form
   again: the app token opens nothing, and the operator token finds no books. The next
   setup goes on with the same books id. A second setup of books that are set up gets
@@ -746,8 +755,8 @@ two or more that names none gets `books_bank_needed` (422):
      with the balance on its normal side and **Show** for the journal, where a person
      corrects those entries; else one check. Only 現金 fails, because the drawer and the
      safe count each yen. Another account is `todo` and the close goes on: such a
-     balance can be right (未払金 of a bill with no card), or the setup made it (the
-     opening balance of 普通預金 comes before its bank accounts). With one sub-account,
+     balance can be right (未払金 of a bill with no card), or the setup made it (an
+     opening balance of 普通預金 with no bank name). With one sub-account,
      the account and it are one place, and nothing shows. A month close never moves
      such a balance by itself.
   7. `drawer`: 現金 (レジ) after the entries of the close equals the next float of the last
@@ -1189,7 +1198,7 @@ calls one function of `server/books.ts`, `receipts.ts`, `bills.ts`, `payouts.ts`
 | Route                                                                        | Role     | Purpose                                                 |
 | ---------------------------------------------------------------------------- | -------- | ------------------------------------------------------- |
 | `GET`                                                                        | Admin    | The state, the chart, the months and the limit          |
-| `POST /setup`                                                                | Admin    | The setup and the opening entry                         |
+| `POST /setup`                                                                | Admin    | The setup, its banks and the opening entry              |
 | `GET /months/:month`                                                         | Admin    | The trial balance, the entries and the rows that wait   |
 | `GET /months/:month/pack`                                                    | Admin    | The month pack                                          |
 | `POST /months/:month/stock`                                                  | Admin    | The month-end stock: its list and its entries           |

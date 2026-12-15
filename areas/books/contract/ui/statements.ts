@@ -30,6 +30,17 @@ export const BOOKS_STATEMENT_ACCOUNT = {
 
 const kindSchema = literalUnion(["bank", "card"] as const);
 
+/**
+ * The sub-account of the shop's `number`th bank account or card, from 1:
+ * `bank-1`, `card-2`. The setup names its banks in this order.
+ */
+export function booksStatementSubAccountCode(
+  kind: Static<typeof kindSchema>,
+  number: number,
+): string {
+  return `${kind}-${number}`;
+}
+
 /** A bank account or a card of the shop, with its sub-account. */
 const booksStatementAccountSchema = StrictObject({
   accountCode: ledgerCodeSchema,

@@ -19,6 +19,7 @@ import type { LedgerClient } from "@kiji-kinetics/ledger-client";
 import {
   LEDGER_STATEMENT_LINE_SOURCE,
   ledgerStatementMonthOf,
+  type AddLedgerSubAccount,
   type LedgerActor,
   type LedgerDraft,
   type ReviseLedgerDraft,
@@ -30,6 +31,7 @@ import { readBooksReason } from "@kiji-kinetics/area-books-contract/ui/books-vie
 import {
   BOOKS_PAYOUT_PROVIDERS,
   BOOKS_STATEMENT_ACCOUNT,
+  booksStatementSubAccountCode,
   type BooksCardHolderRequest,
   type BooksPayoutBankRequest,
   type BooksPayoutProvider,
@@ -242,6 +244,51 @@ export async function setCardHolder(
   return listStatementAccounts(scope);
 }
 
+/** The role of the sub-account of a bank account and of a card. */
+const STATEMENT_ROLE = { bank: "bank_account", card: "card" } as const;
+
+/**
+ * The sub-accounts of the banks that the setup names, `bank-1`, `bank-2`, …
+ * in their order, so that the opening entry can name them. Null when two
+ * banks have one name.
+ */
+export function setupBanks(
+  names: readonly string[],
+): AddLedgerSubAccount[] | null {
+  const trimmed = names.map((name) => name.trim());
+  if (new Set(trimmed).size !== trimmed.length || trimmed.includes(""))
+    return null;
+  return trimmed.map((name, index) => ({
+    accountCode: BOOKS_STATEMENT_ACCOUNT.bank,
+    code: booksStatementSubAccountCode("bank", index + 1),
+    nameJa: name,
+    nameEn: name,
+    role: STATEMENT_ROLE.bank,
+  }));
+}
+
+/**
+ * Makes each bank of the setup a bank account with statements, as a bank
+ * that an admin names later. A repeat writes nothing.
+ */
+export async function nameSetupBanks(
+  ledger: LedgerClient,
+  booksId: string,
+  banks: readonly AddLedgerSubAccount[],
+  userId: string,
+): Promise<BooksResult<null>> {
+  for (const bank of banks) {
+    const set = await ledger.setStatementAccount(booksId, {
+      accountCode: bank.accountCode,
+      subAccountCode: bank.code,
+      kind: "bank",
+      actor: personActor(userId),
+    });
+    if (!set.ok) return { ok: false, error: failure(set) };
+  }
+  return { ok: true, value: null };
+}
+
 /**
  * Names a bank account or a card of the shop: a sub-account of 普通預金 or
  * 未払金 (`bank-1`, `card-1`, …) and its account with statements. The same
@@ -261,14 +308,14 @@ export async function addStatementAccount(
   const parent = state.accounts.find((each) => each.code === accountCode);
   if (parent === undefined)
     return { ok: false, error: { code: "books_account_missing", status: 409 } };
-  const role = kind === "bank" ? "bank_account" : "card";
+  const role = STATEMENT_ROLE[kind];
   const named = parent.subAccounts.find(
     (sub) => sub.role === role && sub.nameJa === name.trim(),
   );
   const taken = new Set(parent.subAccounts.map((sub) => sub.code));
   let number = 1;
-  while (taken.has(`${kind}-${number}`)) number += 1;
-  const code = named?.code ?? `${kind}-${number}`;
+  while (taken.has(booksStatementSubAccountCode(kind, number))) number += 1;
+  const code = named?.code ?? booksStatementSubAccountCode(kind, number);
   const added = await ensureSubAccount(ledger, booksId, parent, {
     code,
     nameJa: named?.nameJa ?? name.trim(),

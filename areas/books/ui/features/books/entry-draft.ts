@@ -9,6 +9,10 @@ import {
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { typedCellText } from "@kiji-kinetics/ui/index";
 import { BOOKS_T_NUMBER_PATTERN } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import {
+  BOOKS_STATEMENT_ACCOUNT,
+  booksStatementSubAccountCode,
+} from "@kiji-kinetics/area-books-contract/ui/statements";
 
 /*
  * The lines of an entry as a person types them in the Books workbook (Plan
@@ -188,6 +192,34 @@ export function postableLines(
     totals.debit === totals.credit
     ? posted
     : null;
+}
+
+/**
+ * The banks of the setup and the opening lines that name them. In the setup,
+ * a line of 普通預金 holds the typed name of its bank in `subAccountCode`.
+ * Each name becomes a bank, `bank-1`, `bank-2`, … in the order of the lines,
+ * and the lines name its code; a line with no name names no bank.
+ */
+export function openingBanks(lines: readonly LedgerLineInput[]): Readonly<{
+  banks: string[];
+  lines: LedgerLineInput[];
+}> {
+  const banks: string[] = [];
+  const named = lines.map((line): LedgerLineInput => {
+    if (line.accountCode !== BOOKS_STATEMENT_ACCOUNT.bank) return line;
+    const { subAccountCode, ...rest } = line;
+    const name = subAccountCode?.trim() ?? "";
+    if (name === "") return rest;
+    if (!banks.includes(name)) banks.push(name);
+    return {
+      ...rest,
+      subAccountCode: booksStatementSubAccountCode(
+        "bank",
+        banks.indexOf(name) + 1,
+      ),
+    };
+  });
+  return { banks, lines: named };
 }
 
 /** A row that waits in the journal, as the page read it. */

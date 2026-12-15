@@ -88,18 +88,15 @@ async function recipeChanged(
   return new Response(null, { status: 204 });
 }
 
-/**
- * One active Organisation with an owner ("Owner"), a second administrator
- * ("Other") and a viewer ("Member"), who reads a sheet and edits nothing.
- */
-async function seed(env: Env) {
+/** An active Organisation of the fixture people, with its policy published. */
+async function activeOrganisation(
+  env: Env,
+  name: string,
+  member?: Parameters<typeof admittedOrganisation>[2],
+) {
   const now = Date.now();
-  const { organisationId, owner, other, member } = await admittedOrganisation(
-    env,
-    "Sheet acceptance",
-    { name: "Member", role: "viewer" },
-  );
-  if (member === undefined) throw new Error("The fixture has no member");
+  const admitted = await admittedOrganisation(env, name, member);
+  const { organisationId } = admitted;
   const organisation = await requireActiveOrganisationActor({
     env,
     organisationId,
@@ -107,7 +104,7 @@ async function seed(env: Env) {
   });
   await organisation.ensureOrganisation({
     organisationId,
-    name: "Sheet acceptance",
+    name,
     plan: "beta",
     status: "active",
     createdAt: now,
@@ -119,6 +116,24 @@ async function seed(env: Env) {
     now,
   });
   if (!published.ok) throw new Error(published.error.code);
+  return admitted;
+}
+
+/**
+ * One active Organisation with an owner ("Owner"), a second administrator
+ * ("Other") and a viewer ("Member"), who reads a sheet and edits nothing;
+ * and a second one of the same owner whose books are not set up, for the
+ * setup form.
+ */
+async function seed(env: Env) {
+  const now = Date.now();
+  const { organisationId, owner, other, member } = await activeOrganisation(
+    env,
+    "Sheet acceptance",
+    { name: "Member", role: "viewer" },
+  );
+  if (member === undefined) throw new Error("The fixture has no member");
+  const fresh = await activeOrganisation(env, "Books setup");
   const books = await booksScope(env, organisationId);
   const setUp = await setUpBooks(books, {
     userId: owner.userId,
@@ -140,6 +155,7 @@ async function seed(env: Env) {
   await seedBillAndStatement(books, owner.userId);
   return {
     organisationId,
+    freshOrganisationId: fresh.organisationId,
     users: {
       Owner: owner.userId,
       Other: other.userId,

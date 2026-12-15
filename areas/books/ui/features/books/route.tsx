@@ -6,6 +6,7 @@ import {
   type LedgerBooksForm,
 } from "@kiji-kinetics/ledger-contracts";
 import type { BooksSetupRequest } from "@kiji-kinetics/area-books-contract/ui/books-view";
+import { BOOKS_STATEMENT_ACCOUNT } from "@kiji-kinetics/area-books-contract/ui/statements";
 import {
   Button,
   type CrmColumn,
@@ -33,6 +34,7 @@ import { currentMonth, failureText, monthWords } from "./books-format";
 import {
   blankLine,
   draftTotals,
+  openingBanks,
   postableLines,
   type DraftLine,
   type LineAccount,
@@ -114,7 +116,7 @@ function capitalOf(form: LedgerBooksForm): string {
 }
 
 function openingLines(form: LedgerBooksForm): readonly DraftLine[] {
-  return [blankLine("ordinary_deposits"), blankLine(capitalOf(form))];
+  return [blankLine(BOOKS_STATEMENT_ACCOUNT.bank), blankLine(capitalOf(form))];
 }
 
 /** The choices of the month that the business began, from the books back. */
@@ -195,6 +197,7 @@ function SetupForm(props: {
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (posted === null) return;
+    const opening = openingBanks(posted);
     void setup.run("setup", {
       form,
       businessYearStartMonth: Number(yearStart),
@@ -202,14 +205,16 @@ function SetupForm(props: {
       ...(businessStartMonth === undefined ? {} : { businessStartMonth }),
       taxMethod,
       openingMemo: text.openingMemo,
-      openingLines: posted,
+      ...(opening.banks.length === 0 ? {} : { banks: opening.banks }),
+      openingLines: opening.lines,
     });
   };
   const columns: CrmColumn<DraftLine>[] = [
     {
       id: "account",
       label: messages.lines.account,
-      minWidth: 260,
+      // The account and the name of its bank share the cell.
+      minWidth: 400,
       kind: "display",
       render: (line, index) => (
         <LineAccountCell
@@ -217,6 +222,15 @@ function SetupForm(props: {
           accounts={accounts}
           line={line}
           disabled={busy}
+          // A bank balance names its bank, which becomes a bank account.
+          {...(line.accountCode === BOOKS_STATEMENT_ACCOUNT.bank
+            ? {
+                subAccountName: {
+                  label: text.bank,
+                  placeholder: text.bankPlaceholder,
+                },
+              }
+            : {})}
           onChange={(patch) => change(line.key, patch)}
         />
       ),

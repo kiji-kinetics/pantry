@@ -125,13 +125,19 @@ export function SheetDateCell(
   );
 }
 
-/** The account of a line and, when the account has them, its sub-account. */
+/**
+ * The account of a line and, when the account has them, its sub-account.
+ * `subAccountName` asks for the name of a sub-account that does not exist
+ * yet, such as the bank of an opening balance: the line keeps the typed name
+ * in `subAccountCode` until its form turns it into a code.
+ */
 export function LineAccountCell(
   props: Readonly<{
     row: number;
     accounts: readonly LineAccount[];
     line: DraftLine;
     disabled: boolean;
+    subAccountName?: Readonly<{ label: string; placeholder: string }>;
     onChange: (patch: Partial<DraftLine>) => void;
   }>,
 ): React.ReactNode {
@@ -177,7 +183,23 @@ export function LineAccountCell(
           },
         }}
       />
-      {subAccounts.length === 0 ? null : (
+      {props.subAccountName !== undefined ? (
+        <input
+          className="sheet-cell-field books-sub-name"
+          type="text"
+          data-sheet-row={row}
+          data-sheet-col="sub"
+          aria-label={props.subAccountName.label}
+          placeholder={props.subAccountName.placeholder}
+          maxLength={80}
+          value={line.subAccountCode}
+          disabled={props.disabled}
+          onChange={(event) =>
+            props.onChange({ subAccountCode: event.target.value })
+          }
+          onKeyDown={(event) => handleSheetKeyDown(event, row, "sub")}
+        />
+      ) : subAccounts.length === 0 ? null : (
         <Select.Root
           items={subItems}
           value={line.subAccountCode}
