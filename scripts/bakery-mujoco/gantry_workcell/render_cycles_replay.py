@@ -39,7 +39,7 @@ REPO_ROOT = SCRIPT_DIR.parents[2]
 DEFAULT_GLB = (
     REPO_ROOT
     / "apps/portal/public/bakery-physics/visuals"
-    / "92e922a9eefc5f40fe2d393a08f6ed8ed67d178e79cf7706b45e701f01802ce8.glb"
+    / "753e1737af01503d49ba33276c25c7089f8cf8d6dc2e263bcb6d93088dbd92d7.glb"
 )
 HERO_OBJ_DIR = REPO_ROOT / "assets/bakery-mujoco/gantry-workcell/hero_meshes"
 
@@ -145,6 +145,30 @@ def _find_principled(mat: bpy.types.Material) -> bpy.types.Node | None:
     return None
 
 
+def _add_silicone_micrograin(
+    mat: bpy.types.Material,
+    bsdf: bpy.types.Node,
+    *,
+    scale: float = 650.0,
+    strength: float = 0.032,
+) -> None:
+    """Attach UV-free 3D object-space fine micro-pebble grain for molded LSR silicone."""
+    nt = mat.node_tree
+    if nt is None or "Normal" not in bsdf.inputs or bsdf.inputs["Normal"].is_linked:
+        return
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = scale
+    noise.inputs["Detail"].default_value = 4.0
+    noise.inputs["Roughness"].default_value = 0.55
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = strength
+    bump.inputs["Distance"].default_value = 0.0004
+    nt.links.new(coord.outputs["Object"], noise.inputs["Vector"])
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+
 def _upgrade_materials() -> dict[str, bpy.types.Material]:
     """Elevates imported glTF materials to Cycles physical shaders."""
     special: dict[str, bpy.types.Material] = {}
@@ -199,6 +223,51 @@ def _upgrade_materials() -> dict[str, bpy.types.Material]:
             _set_input(bsdf, ("Emission Color",), (0.18, 0.88, 0.52, 1.0))
             _set_input(bsdf, ("Emission Strength",), 8.0)
             special["status_led"] = mat
+        elif "halo_led" in lname:
+            # Warm cream-amber cobot collar LED ring (base + wrist3)
+            _set_input(bsdf, ("Base Color",), (1.0, 0.90, 0.66, 1.0))
+            _set_input(bsdf, ("Metallic",), 0.0)
+            _set_input(bsdf, ("Roughness",), 0.16)
+            _set_input(bsdf, ("Coat Weight",), 0.55)
+            _set_input(bsdf, ("Coat Roughness",), 0.06)
+            _set_input(bsdf, ("Emission Color",), (1.0, 0.78, 0.38, 1.0))
+            _set_input(bsdf, ("Emission Strength",), 14.0)
+            special["cobot_halo_led"] = mat
+        elif "cobot_seal" in lname:
+            # Terracotta / chestnut food-grade silicone rotary joint seal rings
+            _set_input(bsdf, ("Base Color",), (0.175, 0.046, 0.020, 1.0))
+            _set_input(bsdf, ("Metallic",), 0.0)
+            _set_input(bsdf, ("Roughness",), 0.46)
+            _set_input(bsdf, ("Subsurface Weight",), 0.06)
+            _set_input(bsdf, ("Subsurface Scale",), 0.004)
+            _set_input(bsdf, ("Sheen Weight",), 0.14)
+            _set_input(bsdf, ("Sheen Roughness",), 0.58)
+            _add_silicone_micrograin(mat, bsdf, scale=750.0, strength=0.028)
+        elif "cobot_body" in lname or "cobot_cap" in lname:
+            # Warm buttercream ivory soft-touch food-grade silicone cobot skin
+            _set_input(bsdf, ("Base Color",), (0.76, 0.65, 0.49, 1.0))
+            _set_input(bsdf, ("Metallic",), 0.0)
+            _set_input(bsdf, ("Roughness",), 0.62)
+            _set_input(bsdf, ("Subsurface Weight",), 0.15)
+            _set_input(bsdf, ("Subsurface Scale",), 0.008)
+            _set_input(bsdf, ("Sheen Weight",), 0.28)
+            _set_input(bsdf, ("Sheen Roughness",), 0.68)
+            _set_input(bsdf, ("Sheen Tint",), (1.0, 0.95, 0.86, 1.0))
+            _add_silicone_micrograin(mat, bsdf, scale=650.0, strength=0.032)
+        elif "cobot_joint" in lname:
+            # Deep matte roasted espresso base pedestal & wrist3 collar housing
+            _set_input(bsdf, ("Base Color",), (0.040, 0.018, 0.012, 1.0))
+            _set_input(bsdf, ("Metallic",), 0.0)
+            _set_input(bsdf, ("Roughness",), 0.48)
+            _set_input(bsdf, ("Sheen Weight",), 0.06)
+            _set_input(bsdf, ("Sheen Roughness",), 0.60)
+            _add_silicone_micrograin(mat, bsdf, scale=700.0, strength=0.024)
+        elif "grip_body" in lname:
+            # Deep matte espresso gripper actuator housing matching wrist3
+            _set_input(bsdf, ("Base Color",), (0.046, 0.022, 0.014, 1.0))
+            _set_input(bsdf, ("Metallic",), 0.12)
+            _set_input(bsdf, ("Roughness",), 0.42)
+            _set_input(bsdf, ("Coat Weight",), 0.08)
         elif "grip_pad" in lname or "elastomer" in lname:
             _set_input(bsdf, ("Roughness",), 0.72)
             _set_input(bsdf, ("Metallic",), 0.0)

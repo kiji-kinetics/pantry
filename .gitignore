@@ -110,6 +110,7 @@ services/shop-gateway/dist/
 /docs/brand/kiji/appliances-images/
 
 # Large files in R2 (written by scripts/repo-binaries.mjs; fetch them with its fetch command)
+/apps/portal/public/bakery-physics/visuals/753e1737af01503d49ba33276c25c7089f8cf8d6dc2e263bcb6d93088dbd92d7.glb
 /assets/bakery-living/human-patissier-female.glb
 /assets/bakery-living/human-patissier-male.glb
 /docs/evidence/experiment-1/sdk-adoption/actor-recovery-results.json
@@ -140,9 +141,9 @@ services/shop-gateway/dist/
 /docs/evidence/plan-55d/preparation-w4-control-native.json
 /docs/evidence/plan-55e/worker-ingress/w4-control-native.json
 /apps/portal/public/bakery-physics/bundles/605c6ba70ef3d25abd5c3298365b0baff297ce8718cd23e5b97607545a7c433f/
-/apps/portal/public/bakery-physics/bundles/6ba2a320464fad3730818540216d292d5dd211053815b4b3100e5e15234e9703/
-/apps/portal/public/bakery-physics/executions/74ef3efd973797456e9d1cea2bf6d8fb126e08eab2a7d4c4fac6f0d651052295/
+/apps/portal/public/bakery-physics/bundles/8811b604f9065674b9f5f149cfff0200db8d3fb258fe293348e28ed9f3bbbda6/
 /apps/portal/public/bakery-physics/executions/a98eff7cd172205f056c4e919028a231783c0d623b8ff8a6b590a2fea4403317/
+/apps/portal/public/bakery-physics/executions/b10be125cfd0878c3f86bba7eec3fec70ecee531efd80c1da09b38dc97118a59/
 /assets/bakery-living/
 /assets/bakery-mujoco/
 /assets/bakery-robots/

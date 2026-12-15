@@ -44,6 +44,7 @@ ROBOT_MODELS = (
     ('dobot-cr10', 'DOBOT CR10'),
 )
 COBOT_FINISHES = (
+    ('silicone_cream', 'Silicone Skin (Cream)'),
     ('white', 'Matte White (Food Epoxy)'),
     ('steel', 'Brushed Steel (Unpainted)'),
     ('anodized_black', 'Anodized Black Metal'),

@@ -35,7 +35,7 @@ import gantry_scene as gs  # noqa: E402
 
 OUTPUT_DIR = REPO_ROOT / "assets/bakery-mujoco/gantry-workcell"
 VISUAL_GLB_SHA256 = (
-    "92e922a9eefc5f40fe2d393a08f6ed8ed67d178e79cf7706b45e701f01802ce8"
+    "753e1737af01503d49ba33276c25c7089f8cf8d6dc2e263bcb6d93088dbd92d7"
 )
 # Joint-scaled FAIRINO FR10 harmonic-drive parameters (uncalibrated-assumed):
 # (damping N·m·s/rad, armature kg·m^2, frictionloss N·m) for J1..J6.

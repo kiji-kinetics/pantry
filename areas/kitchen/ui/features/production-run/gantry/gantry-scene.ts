@@ -572,7 +572,14 @@ export class GantryScene extends StationScene<
       return;
     }
 
-    if (name.includes("chamber_lamp")) {
+    if (name.includes("halo_led")) {
+      const cloned = mat.clone();
+      cloned.emissive.setHex(0xffc96b);
+      cloned.emissiveIntensity = 2.0;
+      mesh.material = cloned;
+      mesh.castShadow = false;
+      mesh.userData.excludeFromAo = true;
+    } else if (name.includes("chamber_lamp")) {
       const cloned = mat.clone();
       cloned.emissive.setHex(0xffd28a);
       cloned.emissiveIntensity = 1.6;

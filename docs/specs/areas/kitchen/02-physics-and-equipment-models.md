@@ -375,7 +375,9 @@ generates the TypeScript `ApplianceName` union and updates the appliance entries
   `peakTorqueRatio`.
 - The Portal renders the pinned beveled visual GLB (`apps/portal/public/bakery-physics/visuals/<sha>.glb`,
   built from Blender hero assemblies in `scripts/bakery-mujoco/gantry_workcell/build_gantry_hero_visuals.py`
-  and exported with normal maps and `KHR_materials_clearcoat`/`KHR_materials_emissive_strength`)
+  with a purely visual `silicone_cream` food-grade ivory silicone cobot skin, 6 terracotta rotary
+  joint seals, espresso base/wrist3 housings, warm-amber collar LED halos, normal maps, and
+  `KHR_materials_clearcoat`/`KHR_materials_emissive_strength`/`KHR_materials_sheen`)
   via `GantryScene` (`gantry-scene.ts`) using shared warm bakery PMREM lighting and post-processing
   (`scene/bakery-post.ts`: `Inspection` default with GTAO + ACES, `Showcase` adding selective bloom
   and oven steam plumes, and `Low GPU` direct fallback), live 3D backsplash telemetry

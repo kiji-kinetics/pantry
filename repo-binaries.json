@@ -1,6 +1,10 @@
 {
   "bucket": "pantry-repo-binaries-apac",
   "files": {
+    "apps/portal/public/bakery-physics/visuals/753e1737af01503d49ba33276c25c7089f8cf8d6dc2e263bcb6d93088dbd92d7.glb": {
+      "sha256": "753e1737af01503d49ba33276c25c7089f8cf8d6dc2e263bcb6d93088dbd92d7",
+      "bytes": 5311088
+    },
     "assets/bakery-living/human-patissier-female.glb": {
       "sha256": "4f9fa81126f43bb2279160beee150bfb841ffc001ffca394dfeb9c83e0672832",
       "bytes": 969700
@@ -195,35 +199,35 @@
         }
       }
     },
-    "apps/portal/public/bakery-physics/bundles/6ba2a320464fad3730818540216d292d5dd211053815b4b3100e5e15234e9703/": {
+    "apps/portal/public/bakery-physics/bundles/8811b604f9065674b9f5f149cfff0200db8d3fb258fe293348e28ed9f3bbbda6/": {
       "files": {
         "LICENSE": {
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
           "bytes": 11358
         },
         "THIRD_PARTY_NOTICES": {
-          "sha256": "bfba9f39509a35989d07bd073b3e56585e3f16a37fb15cc7007da993943f6724",
-          "bytes": 233779
+          "sha256": "40279fe9ca235d7448aafc47deb0f3d6b7ac423176847356686eff3b02d9404e",
+          "bytes": 232233
         },
         "bakery-native.js": {
           "sha256": "1a1d72dc999626d2be2da9e8651b8fd66c7595b6f486fd3d0bd69e559d05cdb4",
           "bytes": 65863
         },
         "bakery_native.wasm": {
-          "sha256": "744cc83700c1c55e91ebb32cd42fa076b9f90840ece5e702da0457fb0927b512",
-          "bytes": 7662288
+          "sha256": "63885a2a011595d55d412390d9704139e27dc8902a8ea77ce106bce26b31a12d",
+          "bytes": 7660058
         },
         "bundle.json": {
-          "sha256": "3378b0679251ac2a0bed3790c193bf4f90f74aad9e45cfcdf6699af3982865db",
-          "bytes": 2893
+          "sha256": "157d43b9a06bec80de7970b9b747aa05d610a7c4e6b9948e2256351c627efba5",
+          "bytes": 2701
         },
         "models-aicoh-ms-30.pack": {
           "sha256": "a288e7bdd6a7a66e5d06996a0054b59b1550fc8e558e7882be76944e2baa4486",
           "bytes": 4901622
         },
         "models-core.pack": {
-          "sha256": "155dab44c7b9419eda31732e0ab4c45729a2773f79ee3c6e11678d263c4ba153",
-          "bytes": 1227085
+          "sha256": "ad338248a80a2ebabc2837063ba60abc0903487d62379f4d8b1fe5f64eb9c88f",
+          "bytes": 1207527
         },
         "models-dobot-cr10.pack": {
           "sha256": "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
@@ -242,8 +246,8 @@
           "bytes": 1808930
         },
         "models-gantry-workcell.pack": {
-          "sha256": "7731d40afd3f0d1977af4582561305f01720f829843a28752d9282485db1ef54",
-          "bytes": 67848
+          "sha256": "fa45bdba74a85387478f7c8df2aaa880faf025660b68643e7c76b9edf390d8f7",
+          "bytes": 67860
         },
         "models-hobart-hl200.pack": {
           "sha256": "150349381de20e78fc56e379cc2ecc8f6ccaf4a3cf6bda388c5a977c2a752436",
@@ -252,10 +256,6 @@
         "models-two-arm-workcell.pack": {
           "sha256": "60b5e159bbb5aaa94e8bc4299b72ddd36abacacb982c77ba2500af6afec4681c",
           "bytes": 93036
-        },
-        "models-ufactory-xarm6.pack": {
-          "sha256": "eb488ecace876c6885e2cf51d7919f0b6f78f49e98d6d7e1ea87b8021af5398b",
-          "bytes": 1901149
         },
         "models-universal-robots-ur5e.pack": {
           "sha256": "1fe57f57dececca83b4c1149f57d6569db00953e3a0078f694cac1f38fdf4d14",
@@ -266,8 +266,8 @@
           "bytes": 205158
         },
         "models.json": {
-          "sha256": "e81b73f379f154e8f6252ddc6f34d35f9b600d25fe8c6f3edf04378075410093",
-          "bytes": 33300
+          "sha256": "053362acc150130f2399dbdcc574e4de27f40875328cb42263af8d8f9690e088",
+          "bytes": 29224
         },
         "package.json": {
           "sha256": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
@@ -275,22 +275,22 @@
         }
       }
     },
-    "apps/portal/public/bakery-physics/executions/74ef3efd973797456e9d1cea2bf6d8fb126e08eab2a7d4c4fac6f0d651052295/": {
-      "files": {
-        "execution.json": {
-          "sha256": "fbba0a9cb3679c04ba8a48c3349dea9c48ad72757723e7918516aed34cd918fd",
-          "bytes": 3479
-        },
-        "production-engine.mjs": {
-          "sha256": "b313a8977c63a5aae805091a7d05c36e0ce8060db2ed7e72f32ef1041879bb65",
-          "bytes": 873114
-        }
-      }
-    },
     "apps/portal/public/bakery-physics/executions/a98eff7cd172205f056c4e919028a231783c0d623b8ff8a6b590a2fea4403317/": {
       "files": {
         "execution.json": {
           "sha256": "e07c2b750a32baa7ebe9f8eaa89f8001df5fdae279308db282f200f1447c0cc9",
+          "bytes": 3300
+        },
+        "production-engine.mjs": {
+          "sha256": "07a841691e2a344f564e4bb0c09d209071619e0693b206c2a144a6652e89c235",
+          "bytes": 872554
+        }
+      }
+    },
+    "apps/portal/public/bakery-physics/executions/b10be125cfd0878c3f86bba7eec3fec70ecee531efd80c1da09b38dc97118a59/": {
+      "files": {
+        "execution.json": {
+          "sha256": "204815c5703ab16724129587f380afff4fbf37a0dba0830c46349e26f99aaeea",
           "bytes": 3300
         },
         "production-engine.mjs": {
@@ -3566,15 +3566,15 @@
           "bytes": 98169
         },
         "gantry-workcell/manifest.json": {
-          "sha256": "62e8911aa05fced3c6b03a3d249e92647d049272db0a0665c23b297ca41f7982",
+          "sha256": "4a1f0f0a5c5246d8f11958416ff4e306de0270bf635d584aeded133abe33ee02",
           "bytes": 1447
         },
         "gantry-workcell/native.xml": {
-          "sha256": "49e7b1c45981d4fabe0a16cb70eac9066bc9b34df73a0060a79dae57244854ba",
-          "bytes": 60829
+          "sha256": "6d39e7f1348652a687609c20c4542f014d73c4d4ec8d652940b1ea49473e05ad",
+          "bytes": 60841
         },
         "gantry-workcell/setup.json": {
-          "sha256": "945f1a51caeb69d550349f7715565e88a7448709d6a720186b8746b81a257f3d",
+          "sha256": "b42634cb0350b74f24c8e930197fff36fac172a2e32dacfd5055e86d26a6df4a",
           "bytes": 5294
         },
         "hario-tca-3/README.md": {

@@ -73,7 +73,7 @@ class SimPlugin(plugin.SimPlugin):
   # Structural robot, finish & zero-pillar Option A1/A2 retail ceiling gantry configuration.
   scene_mode: str = 'workcell'  # 'finish_lineup' or 'workcell'
   robot_model: str = 'fairino-fr10'
-  cobot_finish: str = 'anodized_black'
+  cobot_finish: str = 'silicone_cream'
   gantry_finish: str = 'white'
   mount_mode: str = 'ceiling_rail'
   ceiling_enclosure: str = 'direct_ceiling'  # 'direct_ceiling' (Option A1 default), 'rear_cframe' (Option A2), 'open_gantry' (Option D ref), 'bay_doors'/'flush_doors'/'shadow_slot' (Option E)
