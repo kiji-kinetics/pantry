@@ -160,7 +160,13 @@ it(
       const lastMonth = ledgerPreviousMonth(today.slice(0, 7));
       const last = (day: number) =>
         `${lastMonth}-${String(day).padStart(2, "0")}`;
-      await setUpBooks(shop, lastMonth);
+      // The opening names no bank account: the setup has no sub-account.
+      // Step 1b moves all of it to the first bank account, because the
+      // month close refuses a balance of 普通預金 that names neither bank.
+      await setUpBooks(shop, lastMonth, [
+        { accountCode: "ordinary_deposits", side: "debit", amount: 300_000 },
+        { accountCode: "capital_stock", side: "credit", amount: 300_000 },
+      ]);
 
       // 1b. Two bank accounts. Square pays into the second, which the
       //     admin chooses; the rent is paid from the first, and a fixed

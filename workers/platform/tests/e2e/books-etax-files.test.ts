@@ -163,16 +163,18 @@ it(
       accountCode: "ordinary_deposits",
       subAccountCode: "bank-smbc",
     };
-    // 4,500,000 of the opening goes to the two banks; 1,500,000 names none.
+    // The opening names no bank (the setup has no sub-account), and the
+    // month close refuses a balance of 普通預金 that names neither bank:
+    // all 6,000,000 goes to the two banks.
     await entry(`${first}-01`, "口座へ振替", [
-      { ...smbc, side: "debit", amount: 3_500_000 },
+      { ...smbc, side: "debit", amount: 5_000_000 },
       {
         accountCode: "ordinary_deposits",
         subAccountCode: "bank-mizuho",
         side: "debit",
         amount: 1_000_000,
       },
-      { accountCode: "ordinary_deposits", side: "credit", amount: 4_500_000 },
+      { accountCode: "ordinary_deposits", side: "credit", amount: 6_000_000 },
     ]);
     for (const month of months) {
       await entry(`${month}-24`, "役員報酬", [
@@ -415,7 +417,8 @@ it(
         "deposits",
         "HOI010_4.0.csv",
         "預貯金等の内訳書",
-        ["金融機関名", "支店名", "口座番号"],
+        // Each deposit names its bank, so the person types no column.
+        [],
       ],
       [
         "payables",
@@ -671,8 +674,8 @@ it(
       lineAmount(statements, "selling_and_administrative"),
     );
 
-    // HOI010: eight fields; each bank account with its parts, the deposits
-    // that name no bank, and the total of the page, which is 普通預金.
+    // HOI010: eight fields; each bank account with its parts, and the total
+    // of the page, which is 普通預金.
     const deposits = rows(texts.get("deposits")!);
     for (const record of deposits) expect(record).toHaveLength(8);
     const depositsBalance = accountPart(
@@ -681,12 +684,11 @@ it(
       "ordinary_deposits",
     );
     expect(deposits).toEqual([
-      ["1", "0", "三井住友銀行", "渋谷支店", "普通", "1234567", "4050000", ""],
+      ["1", "0", "三井住友銀行", "渋谷支店", "普通", "1234567", "5550000", ""],
       ["1", "0", "みずほ銀行", "新宿支店", "当座預金", "7654321", "340000", ""],
-      ["1", "0", "", "", "普通預金", "", "1500000", ""],
       ["1", "1", "", "", "", "", String(depositsBalance), ""],
     ]);
-    expect(4_050_000 + 340_000 + 1_500_000).toBe(depositsBalance);
+    expect(5_550_000 + 340_000).toBe(depositsBalance);
 
     // HOI090 (9-1): nine fields; the mill with its T-number, the dairy, the
     // card's charges and the money of the member; the total is 買掛金 and
