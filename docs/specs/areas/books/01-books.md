@@ -169,15 +169,22 @@ as JSON (`server/data/year-facts.ts`; see "The year end").
 The page `books` is in the Commerce part of the sidebar, as "Books" (帳簿). A person who
 is not an admin or the owner sees only "Only an admin or the owner can see the books."
 
-- **The workbook.** One month on the shared `SheetGrid`, with eight sheets: Journal,
-  Accounts, Documents, Close, Assets, Year, Returns and Settings. The row of the page
-  heading has the sheet tabs and the two actions of every day, **Add a receipt** and
-  **New entry**. One toolbar follows (`ui/features/books/sheet-tools.tsx`): the month
-  switch (before, after, a `Select`) and the state of the month, then the tools of the
-  sheet (the search of the journal, the business year of the Year and Returns sheets),
-  then the people of the room, undo, redo and back to default. The Documents sheet is
-  not of one month and has no month switch; the Settings sheet has no toolbar; the Year
-  and Returns sheets say the state of the business year, not of the month. Undo, redo
+- **The workbook.** One month on the shared `SheetGrid`, with seven sheets: Journal,
+  Accounts, Documents, Close, Assets, Year and Returns. The row of the page
+  heading has the sheet tabs, a gear that opens the Settings, and the two actions of
+  every day, **Add a receipt** and **New entry**. One toolbar follows
+  (`ui/features/books/sheet-tools.tsx`): the month switch (before, after, a `Select`)
+  and the state of the month, then the tools of the sheet (the search of the journal
+  with the filter of the reversed entries), then the next tax date
+  (`ui/features/books/tax-dates.tsx`; a press shows each date in a dialog), the people
+  of the room, undo, redo and back to default. The Year and Returns sheets are of a
+  business year: a year switch replaces the month switch. The Documents sheet is
+  not of one month and has no month switch; the Settings have no toolbar. The bar of a
+  selected cell of the journal, with the actions of its entry, shows under the grid, so
+  no row moves when a cell is selected. The Close sheet opens at the first month that
+  can close, when the shown month has not ended. A short task with a clear end is a
+  dialog in the middle of the window (`CenterDialog`): a new receipt, a payment of
+  bills, a fixed entry and the next dates. The Books have no drawer. Undo, redo
   and back to default cover the typed changes that are not saved; back to default shows
   only while there is such a change. The work of the month end, **Post the payouts**, **Post the
   fixed entries**, **Post the month-end stock** and **Download the month**, is in the
@@ -204,9 +211,9 @@ is not an admin or the owner sees only "Only an admin or the owner can see the b
   Under the trial balance, **Bills to pay** (支払う請求書) lists each supplier with its
   count of open bills and the open amount of 買掛金 (from the open items, `GET
 …/books/open-items`), and each open bill with its date, memo, amount and open amount.
-  **Pay** on a bill and **Pay all** on a supplier open a `SideDrawer`. **Pay all** takes
+  **Pay** on a bill and **Pay all** on a supplier open a `CenterDialog`. **Pay all** takes
   the 20 oldest bills of the supplier (one payment's limit), counts and sums only those,
-  and says how many stay open. The drawer has the date, where
+  and says how many stay open. The dialog has the date, where
   the money came from (the drawer, the safe or a bank account, with a `Select` when the
   shop has several) and a transfer fee from a bank (at most ¥1,000). **Record the
   payment** posts it (below). The demo shows the lists with no Pay.
@@ -221,14 +228,15 @@ is not an admin or the owner sees only "Only an admin or the owner can see the b
   that waits, the band has **Confirm** and **Not for the shop**. For a supplier's bill,
   the band also lists the supplier's lots with no invoice cost: the person gives each
   lot that the bill pays for its part of the bill, and **Confirm** writes it.
-- **Add a receipt** opens the band: who paid (**From the drawer**, **Shop card**, **I
-  paid**, **Bill, pay later** with the choice of the supplier, optional), one file (a JPEG, PNG or WebP photo or a PDF, at most 10 MB, chosen
-  or dropped), **I have no receipt** and one line that says the limit of D4, with
-  **Change in Settings**. The receipt takes a date in the month on the screen: today in
+- **Add a receipt** opens a dialog on each sheet: one file (a JPEG, PNG or WebP photo
+  or a PDF, at most 10 MB, chosen or dropped), then who paid (**From the drawer**,
+  **Shop card**, **I paid**, **Bill, pay later** with the choice of the supplier,
+  optional), with the answer of the last receipt chosen (kept in the browser), and
+  **I have no receipt**. The receipt takes a date in the month on the screen: today in
   the month of today, the last day of an earlier month, or the first day of a later
   month.
-- **Settings** has the rules of the books that stay until a person changes them, in
-  place and with no drawer. **Receipts**: the limit of D4, the choice **Posts by
+- **Settings**, behind the gear of the heading, has the rules of the books that stay
+  until a person changes them, in place and with no drawer. **Receipts**: the limit of D4, the choice **Posts by
   itself**: **Never**, under ¥5,000 or under ¥10,000. A limit of another amount, which
   the agent set, shows as a fourth choice. Then the office rule of the receipt photos
   (below).
@@ -296,7 +304,7 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
   request answers the same row; with another request it gets `receipt_already_added`
   (409). A file over 10 MB or of another type gets `books_receipt_invalid` (422).
 - **The Register** shows **Add a receipt** in its heading
-  (`ui/features/books/register-receipt.tsx`): a `SideDrawer` with who paid (the drawer
+  (`ui/features/books/register-receipt.tsx`): a `CenterDialog` with who paid (the drawer
   by default) and the file, dated today. The receipt waits in the Books for an admin.
 - **Who paid** names the credit line of the row:
 
@@ -763,7 +771,8 @@ two or more that names none gets `books_bank_needed` (422):
   mark and a sentence each, the count of the safe in the row of the safe, a switch "Post
   the difference to 現金過不足" when the count differs, "The close posts N entries" as a
   small grid (date, entry, amount; the stock says "At the close"), and **Close
-  <month>…** with its question in place ("A closed month never opens again."). A refused
+  <month>…** with its question in a dialog (`ConfirmDialog`: "A closed month never
+  opens again.", the counted cash of the safe and the count of the entries). A refused
   close says how many checks fail and that nothing changed. A closed month shows the day
   of its close, the proof as a grid and **Download the month**. The demo answers the
   sheet with example data and shows no control that writes. Its shop has a bank
@@ -1307,8 +1316,12 @@ gives it the tax rules as data and runs the checks.
   `write_off` of the month close), so a closed year always has its write-off.
 - **The Year sheet** (`server/year-end.ts`): the year with what keeps it open, the
   statements of the engine, and the items of the checks (`server/year-checks.ts`). The
-  page shows the items, then **Close the year…** and the next dates, then the
-  statements. An item
+  Year sheet shows the statements. The Close sheet shows the items under the close
+  of the month (`ui/features/books/year-close.tsx`), then **Close the year…** when the
+  year has ended and each item passes or is accepted; before that it says how many
+  things are left, or the day after which the year can close. The question is a dialog
+  with the profit of the year and the total assets, the two figures that the close
+  proves. An item
   names its check, a key, the account, the amounts and the row of the rule table. A
   blocking item is a step that the close needs or books that are wrong: an open month, a
   draft that waits, a balance on 仮払金 or 現金過不足. A person can accept each other item.
@@ -1563,7 +1576,9 @@ Plan 113 phase 7, route 1 of design 5. The Returns sheet of the workbook
 month in the order that the shop fills them: for a company the consumption tax, the
 corporate tax and the Tokyo return; for a sole proprietor the consumption tax and the
 income tax. A return shows its totals and its due date, then the facts of the year and
-the tax entries of the year end, then its forms: one at a time, with a switch of the
+the tax entries of the year end (the six amounts of the consumption tax return show
+after a yes to one question, or when one of them is stored; a no saves each as zero),
+then its forms: one at a time, with a switch of the
 forms, each as a grid of its boxes with the amounts that a box comes from and the source
 of its rule. Under the return are, for the corporate return, the e-Tax files.
 

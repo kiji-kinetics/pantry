@@ -1,6 +1,10 @@
 import React from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { LedgerDraft, LedgerEntry } from "@kiji-kinetics/ledger-contracts";
+import { ChevronLeft, ChevronRight, Settings } from "lucide-react";
+import {
+  ledgerBusinessYear,
+  type LedgerDraft,
+  type LedgerEntry,
+} from "@kiji-kinetics/ledger-contracts";
 import type {
   BooksCorrectionRequest,
   BooksDraftConfirmRequest,
@@ -49,7 +53,11 @@ import {
   waitingDraft,
   type EntryDraft,
 } from "./entry-draft";
-import { AddReceiptBand, DocumentBand, type BandState } from "./document-band";
+import {
+  AddReceiptDialog,
+  DocumentBand,
+  type BandState,
+} from "./document-band";
 import { BillLotsChoice, billLotsOf, useBillSuppliers } from "./receipt-forms";
 import { DocumentsSheet } from "./documents-sheet";
 import {
@@ -68,6 +76,8 @@ import { ReturnsSheet } from "./returns-sheet";
 import { SettingsSheet } from "./settings-sheet";
 import { SheetToolsSlot } from "./sheet-tools";
 import { useSupplierCheck } from "./supplier-check";
+import { NextTaxDate } from "./tax-dates";
+import { YearClose } from "./year-close";
 import { YearSheet } from "./year-sheet";
 import {
   addReceipt,
@@ -87,22 +97,27 @@ import {
 
 /*
  * The Books workbook (Plan 110): one full page for a month of the books, with
- * a month switch and eight sheets: the Journal, the Accounts, the Documents,
- * the Close (the month close of phase 7), the Assets, the Year and the
- * Returns of the business year of the month (Plan 113), and the Settings. A
- * new entry, a correction and the rows that wait for a person are rows of
- * the journal; a document shows in a band above the sheet. Undo, redo and
- * "Back to default" cover the changes that are not saved; a save clears the
- * changes of its row.
+ * a month switch and seven sheets: the Journal, the Accounts, the Documents,
+ * the Close (the close of the month of phase 7, then the close of its
+ * business year), the Assets, and the Year and the Returns of the business
+ * year (Plan 113). A gear beside the actions opens the Settings. A new
+ * entry, a correction and the rows that wait for a person are rows of the
+ * journal; a document shows in a band above the sheet, and a new receipt is
+ * a dialog. Undo, redo and "Back to default" cover the changes that are not
+ * saved; a save clears the changes of its row.
  *
- * The sheet tabs and the two actions of every day (Add a receipt, New entry)
- * share the row of the page heading. One toolbar follows: the month switch,
- * the tools of the sheet, and the people and the undo of the page. The work
- * of the month end (the payouts, the fixed entries, the stock and the
- * download of the month) is in the toolbar of the Close sheet.
+ * The sheet tabs, the gear and the two actions of every day (Add a receipt,
+ * New entry) share the row of the page heading. One toolbar follows: the
+ * month switch (a year switch on the Year and the Returns), the tools of
+ * the sheet, the next tax date, and the people and the undo of the page.
+ * The work of the month end (the payouts, the fixed entries, the stock and
+ * the download of the month) is in the toolbar of the Close sheet.
  */
 
-/** The sheets in the order of their tabs; each name is a key of the text. */
+/**
+ * The sheets in the order of their tabs; each name is a key of the text. The
+ * Settings have no tab: the gear of the heading opens them.
+ */
 const SHEETS = [
   "journal",
   "accounts",
@@ -114,6 +129,8 @@ const SHEETS = [
   "settings",
 ] as const;
 type Sheet = (typeof SHEETS)[number];
+
+const TABS = SHEETS.filter((each) => each !== "settings");
 
 function sheetOf(name: string): Sheet | undefined {
   return SHEETS.find((each) => each === name);
@@ -606,42 +623,7 @@ export function Workbook(
           ?.lots ?? [])
       : [];
   const bandNode =
-    band === null ? null : band.kind === "add" ? (
-      <AddReceiptBand
-        organisationId={organisationId}
-        view={view}
-        bookDate={defaultBookDate(month, booksToday(view.timeZone))}
-        busy={busy}
-        error={error?.at === "receipt" ? error.text : null}
-        choose={(file, payer) =>
-          send(
-            {
-              kind: "receipt",
-              file,
-              bookDate: defaultBookDate(month, booksToday(view.timeZone)),
-              payer,
-            },
-            "receipt",
-            messages.band.added,
-            (current) => current,
-          )
-        }
-        openSettings={() => {
-          setBand(null);
-          setSheet("settings");
-        }}
-        postNoReceipt={(request) =>
-          send(
-            { kind: "noReceipt", request },
-            "receipt",
-            messages.receipt.posted,
-            (current) => current,
-            () => setBand(null),
-          )
-        }
-        onClose={() => setBand(null)}
-      />
-    ) : (
+    band === null || band.kind === "add" ? null : (
       <DocumentBand
         key={band.documentId}
         organisationId={organisationId}
@@ -685,6 +667,40 @@ export function Workbook(
       />
     );
 
+  const receiptDialog = (
+    <AddReceiptDialog
+      open={band?.kind === "add"}
+      organisationId={organisationId}
+      view={view}
+      bookDate={defaultBookDate(month, booksToday(view.timeZone))}
+      busy={busy}
+      error={error?.at === "receipt" ? error.text : null}
+      choose={(file, payer) =>
+        send(
+          {
+            kind: "receipt",
+            file,
+            bookDate: defaultBookDate(month, booksToday(view.timeZone)),
+            payer,
+          },
+          "receipt",
+          messages.band.added,
+          (current) => current,
+        )
+      }
+      postNoReceipt={(request) =>
+        send(
+          { kind: "noReceipt", request },
+          "receipt",
+          messages.receipt.posted,
+          (current) => current,
+          () => setBand(null),
+        )
+      }
+      onClose={() => setBand(null)}
+    />
+  );
+
   /** Shows a document in the band, with the row that waits for it. */
   const showDocument = (documentId: string) =>
     setBand({
@@ -701,6 +717,7 @@ export function Workbook(
     void props.reload();
   };
   const index = months.indexOf(month);
+  const today = currentMonth(view.timeZone);
   const period = view.periods.find((each) => each.month === month);
   const closed = period?.state === "closed";
   const stateWords = closed
@@ -710,6 +727,33 @@ export function Workbook(
       : month < currentMonth(view.timeZone)
         ? text.ended
         : text.open;
+  // The Year and the Returns are of a business year: their switch steps a
+  // year, to the newest month of the books in it.
+  const byYear = sheet === "year" || sheet === "returns";
+  const business = ledgerBusinessYear(view.books, month);
+  const yearOf = (each: string) => ledgerBusinessYear(view.books, each).year;
+  const years = [...new Set(months.map(yearOf))].sort();
+  const newestMonthOf = (year: string | undefined): string | undefined =>
+    year === undefined
+      ? undefined
+      : months.find((each) => yearOf(each) === year);
+  const yearAt = years.indexOf(business.year);
+  const yearBefore = newestMonthOf(years[yearAt - 1]);
+  const yearAfter = newestMonthOf(years[yearAt + 1]);
+  /**
+   * Shows a sheet. The Close opens at the first month that can close, when
+   * the shown month has not ended: its close is the next work there.
+   */
+  const showSheet = (next: Sheet) => {
+    if (next === "close" && sheet !== "close" && month >= today) {
+      const first = view.periods
+        .filter((each) => each.state !== "closed" && each.month < today)
+        .map((each) => each.month)
+        .sort()[0];
+      if (first !== undefined && months.includes(first)) setMonth(first);
+    }
+    setSheet(next);
+  };
 
   return (
     <section
@@ -723,11 +767,11 @@ export function Workbook(
         <div className="books-heading-tabs">
           <ViewTabs
             label={text.sheets}
-            tabs={SHEETS.map((each) => ({
+            tabs={TABS.map((each) => ({
               id: each,
               label: text[each],
               selected: sheet === each,
-              select: () => setSheet(each),
+              select: () => showSheet(each),
               ...(each === "journal" && waiting.length > 0
                 ? {
                     attention: {
@@ -739,13 +783,24 @@ export function Workbook(
             }))}
           />
         </div>
+        <button
+          type="button"
+          className="icon-button books-settings-gear"
+          aria-label={text.settings}
+          title={text.settings}
+          aria-pressed={sheet === "settings"}
+          onClick={() =>
+            setSheet(sheet === "settings" ? "journal" : "settings")
+          }
+        >
+          <Settings size={18} aria-hidden="true" />
+        </button>
         <Button
           variant="secondary"
           disabled={busy}
           onClick={() => {
             write.reset(CHANGE);
             setNotice(null);
-            setSheet("journal");
             setBand({ kind: "add" });
           }}
         >
@@ -768,7 +823,36 @@ export function Workbook(
       {sheet === "settings" ? null : (
         <div className="books-toolbar">
           {/* The documents are not of one month. */}
-          {sheet === "documents" ? null : (
+          {sheet === "documents" ? null : byYear ? (
+            <div className="books-head">
+              <div className="books-month">
+                <button
+                  type="button"
+                  className="books-month-step"
+                  aria-label={text.yearBefore}
+                  disabled={yearBefore === undefined}
+                  onClick={() => setMonth(yearBefore ?? month)}
+                >
+                  <ChevronLeft size={16} aria-hidden="true" />
+                </button>
+                <b className="books-year-label">
+                  {messages.year.label(
+                    monthWords(business.firstMonth),
+                    monthWords(business.lastMonth),
+                  )}
+                </b>
+                <button
+                  type="button"
+                  className="books-month-step"
+                  aria-label={text.yearAfter}
+                  disabled={yearAfter === undefined}
+                  onClick={() => setMonth(yearAfter ?? month)}
+                >
+                  <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          ) : (
             <div className="books-head">
               <div className="books-month">
                 <button
@@ -814,10 +898,7 @@ export function Workbook(
                   <ChevronRight size={16} aria-hidden="true" />
                 </button>
               </div>
-              {/* The Year and the Returns say the state of their year. */}
-              {sheet === "year" || sheet === "returns" ? null : (
-                <span className="books-month-state">{stateWords}</span>
-              )}
+              <span className="books-month-state">{stateWords}</span>
             </div>
           )}
           {sheet === "close" && props.live ? (
@@ -885,6 +966,11 @@ export function Workbook(
           ) : null}
           <span className="books-toolbar-sheet" ref={setToolsSlot} />
           <span className="books-toolbar-end">
+            <NextTaxDate
+              organisationId={organisationId}
+              view={view}
+              short={sheet === "close"}
+            />
             <BooksPeople
               room={room}
               sheetLabel={(each) => text[sheetOf(each) ?? "journal"]}
@@ -977,17 +1063,32 @@ export function Workbook(
             }
           />
         ) : sheet === "close" ? (
-          <CloseSheet
-            organisationId={organisationId}
-            view={view}
-            month={month}
-            live={props.live}
-            changes={changes}
-            onClosed={booksChanged}
-            showJournal={() => setSheet("journal")}
-            statement={statement}
-            showStatement={setStatement}
-          />
+          <>
+            <CloseSheet
+              organisationId={organisationId}
+              view={view}
+              month={month}
+              live={props.live}
+              changes={changes}
+              onClosed={booksChanged}
+              showJournal={() => setSheet("journal")}
+              statement={statement}
+              showStatement={setStatement}
+            />
+            <YearClose
+              organisationId={organisationId}
+              view={view}
+              month={month}
+              live={props.live}
+              changes={changes}
+              onClosed={booksChanged}
+              show={(next, nextMonth) => {
+                if (nextMonth !== undefined && months.includes(nextMonth))
+                  setMonth(nextMonth);
+                setSheet(next);
+              }}
+            />
+          </>
         ) : sheet === "assets" ? (
           <AssetsSheet
             organisationId={organisationId}
@@ -1002,14 +1103,7 @@ export function Workbook(
             organisationId={organisationId}
             view={view}
             month={month}
-            live={props.live}
             changes={changes}
-            onClosed={booksChanged}
-            show={(next, nextMonth) => {
-              if (nextMonth !== undefined && months.includes(nextMonth))
-                setMonth(nextMonth);
-              setSheet(next);
-            }}
           />
         ) : sheet === "returns" ? (
           <ReturnsSheet
@@ -1063,6 +1157,7 @@ export function Workbook(
           />
         )}
       </SheetToolsSlot>
+      {receiptDialog}
     </section>
   );
 }

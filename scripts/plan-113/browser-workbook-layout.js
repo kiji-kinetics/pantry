@@ -7,20 +7,24 @@ async (page) => {
   //
   // The fixture's company books (from April 2026) hold entries, a bill and
   // purchases, and no row that waits.
-  // 1. The sheet tabs share the heading row with Add a receipt and New entry;
-  //    the month switch and the search of the journal share the toolbar.
-  // 2. A receipt that the person adds waits in the journal: its bar says what
-  //    to check first, keeps Not for the shop and Confirm together at its
-  //    end, and has no second way to the document; the clip of the memo
-  //    opens it. Back to default shows only while a change is not saved.
-  // 3. The receipt panel says the rule of the receipts that post by
-  //    themselves in one line; the Settings sheet changes it, with no
-  //    drawer, and the panel then says the new rule.
-  // 4. The office rule is adopted on the Settings sheet in place; the
-  //    Documents sheet then says it and shows it.
-  // 5. The work of the month end is in the toolbar of the Close sheet only.
-  // 6. The Year sheet has its close before the statements; the Returns sheet
-  //    has the facts and the year-end entries before one form at a time.
+  // 1. The sheet tabs share the heading row with the gear of the settings,
+  //    Add a receipt and New entry; the month switch and the search of the
+  //    journal share the toolbar. The bar of a cell shows under the grid
+  //    when a cell is selected, so no row moves.
+  // 2. Add a receipt is a dialog: the file first, then who paid, with the
+  //    last answer chosen at the next receipt. The receipt waits in the
+  //    journal: its bar says what to check first and keeps the two
+  //    decisions together.
+  // 3. The gear opens the Settings, which change the rule of the receipts
+  //    and adopt the office rule in place.
+  // 4. Pay bills is a dialog in the middle of the window, not a drawer.
+  // 5. The Close sheet opens at the first month that can close, with the
+  //    work of the month end. Its close asks in a dialog; a refused close
+  //    names its checks on the sheet. The close of the year follows, with
+  //    no button while a check is open.
+  // 6. The Year sheet shows the statements with a year switch; the next tax
+  //    date of the toolbar opens each date.
+  // 7. The Returns sheet asks one question before the six amounts.
   const WORKER = "http://127.0.0.1:8811";
   const PORTAL = "http://127.0.0.1:3111";
   const fixtures = JOURNEY_FIXTURES;
@@ -45,7 +49,9 @@ async (page) => {
   const sheet = (name) =>
     sheets.getByRole("button", { name: new RegExp(`^${name}`, "u") });
   const noDrawer = async () =>
-    page.evaluate(() => document.querySelector("dialog[open]") === null);
+    page.evaluate(() => document.querySelector("dialog.side-drawer") === null);
+  const dialog = (name) => page.getByRole("dialog", { name });
+  const gear = page.getByRole("button", { name: "Settings", exact: true });
   const reset = page.getByRole("button", { name: "Back to default" });
 
   const session = await page.request.post(`${WORKER}/test/session?user=Owner`);
@@ -88,33 +94,70 @@ async (page) => {
     gridHeight,
   );
 
-  // 2. A receipt that waits, and its bar.
-  await page.getByRole("button", { name: "Add a receipt" }).click();
-  const panel = page.locator(".books-band-body");
-  await panel.waitFor({ state: "visible" });
-  const note = await panel.locator(".books-limit-note").innerText();
+  // The bar of a cell shows under the grid, and no row moves.
   check(
-    "the panel says the rule in one line",
-    /posts by itself under/u.test(note) && /Change in Settings/u.test(note),
-    note,
+    "no cell bar before a cell is selected",
+    (await page.locator(".books-journal .sheet-bar").count()) === 0,
   );
+  const cell = page
+    .locator(".books-journal [data-sheet-row='0'][data-sheet-col]")
+    .first();
+  const before = await box(cell);
+  await cell.click();
+  const cellBar = await box(page.locator(".books-journal .sheet-bar"));
+  const after = await box(cell);
+  const grid = await box(page.locator(".books-journal .crm-table"));
   check(
-    "the panel has no choice of the rule",
-    (await panel.getByText("Posts by itself", { exact: true }).count()) === 0,
+    "the cell bar shows under the grid and the row stays",
+    Math.abs(before.y - after.y) < 1 && cellBar.y >= grid.y + grid.height - 1,
+    { before, after, cellBar, grid },
   );
-  await capture("receipt-panel");
-  await panel.getByText("From the drawer", { exact: true }).click();
-  // A 1×1 PNG: the receipt waits, because nothing reads it here.
-  await panel.locator(".books-drop-input").setInputFiles({
+  const filter = page.getByRole("button", { name: "Show reversed entries" });
+  await filter.click();
+  check(
+    "the filter of the reversed entries stays pressed",
+    (await filter.getAttribute("aria-pressed")) === "true",
+  );
+  await filter.click();
+  await capture("journal-cell-bar");
+
+  // 2. A receipt in a dialog, and the row that waits.
+  const png = {
     name: "receipt.png",
     mimeType: "image/png",
+    // A 1×1 PNG: the receipt waits, because nothing reads it here.
     buffer: Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
       "base64",
     ),
+  };
+  await sheet("Accounts").click();
+  await page.getByRole("button", { name: "Add a receipt" }).click();
+  const receipt = dialog("Add a receipt");
+  await receipt.waitFor({ state: "visible" });
+  const drop = await box(receipt.locator(".books-drop"));
+  const paid = await box(receipt.getByRole("group", { name: "Who paid" }));
+  check("the file comes before who paid", drop.y + drop.height <= paid.y, {
+    drop,
+    paid,
   });
+  check(
+    "the dialog has no rule of the receipts",
+    (await receipt.getByText(/posts by itself/u).count()) === 0,
+  );
+  check(
+    "the page stays under the dialog",
+    (await sheet("Accounts").getAttribute("aria-pressed")) === "true",
+  );
+  await receipt.getByText("From the drawer", { exact: true }).click();
+  await capture("receipt-dialog");
+  await receipt.locator(".books-drop-input").setInputFiles(png);
   const bar = page.locator(".books-waiting-bar").first();
   await bar.waitFor({ state: "visible", timeout: 20000 });
+  check(
+    "the dialog closed and the journal shows the row",
+    (await receipt.count()) === 0 || !(await receipt.isVisible()),
+  );
   const barBox = await box(bar);
   const reason = await box(bar.locator(".books-waiting-reason"));
   const confirm = await box(bar.getByRole("button", { name: "Confirm" }));
@@ -133,15 +176,7 @@ async (page) => {
       barBox.x + barBox.width - (confirm.x + confirm.width) < 32,
     { barBox, confirm, aside },
   );
-  check(
-    "the bar has no second way to the document",
-    (await bar.getByRole("button", { name: "Show the document" }).count()) ===
-      0,
-  );
   await capture("journal-waiting-row");
-  await page.locator(".books-clip").first().click();
-  await page.locator(".books-band-body").waitFor({ state: "visible" });
-  check("the clip of the memo opens the document", true);
   await page.getByRole("button", { name: "Close the document" }).click();
   // A typed change brings Back to default, and Back to default removes it.
   const number = bar.getByLabel("T-number");
@@ -154,44 +189,45 @@ async (page) => {
     (await number.inputValue()) === "",
     await number.inputValue(),
   );
-
-  // 3. The rule of the receipts, on the Settings sheet.
   await page.getByRole("button", { name: "Add a receipt" }).click();
-  await panel.getByRole("button", { name: "Change in Settings" }).click();
+  await receipt.waitFor({ state: "visible" });
+  check(
+    "the next receipt starts with the last answer",
+    await receipt.getByRole("radio", { name: "From the drawer" }).isChecked(),
+  );
+  await page.keyboard.press("Escape");
+  await receipt.waitFor({ state: "hidden" });
+
+  // 3. The Settings behind the gear.
+  check("the Settings have no tab", (await sheet("Settings").count()) === 0);
+  const gearBox = await box(gear);
+  check(
+    "the gear is in the heading row",
+    Math.abs(middle(gearBox) - middle(newEntry)) < 12,
+    gearBox,
+  );
+  await gear.click();
   await page
     .getByRole("heading", { name: "Receipts" })
     .waitFor({ state: "visible" });
   check(
-    "the link opens the Settings sheet",
-    (await sheet("Settings").getAttribute("aria-pressed")) === "true",
+    "the gear stays pressed on the Settings",
+    (await gear.getAttribute("aria-pressed")) === "true",
   );
   await page.getByText("Never", { exact: true }).click();
   await page
     .getByRole("radio", { name: "Never" })
     .and(page.locator(":checked"))
     .waitFor({ state: "attached" });
-  check("the settings open no drawer", await noDrawer());
-  await sheet("Journal").click();
-  await page.getByRole("button", { name: "Add a receipt" }).click();
-  await panel.waitFor({ state: "visible" });
-  await page
-    .locator(".books-limit-note", { hasText: "never posts by itself" })
-    .waitFor({ state: "visible" });
-  check("the panel says the new rule", true);
-  await page.getByRole("button", { name: "Close the document" }).click();
-
-  // 4. The office rule, adopted in place.
-  await sheet("Settings").click();
   await page.getByLabel("Business name").fill("Sheet acceptance");
   await page.getByLabel("Checks each photo (管理責任者)").fill("Owner");
   await page.getByLabel("Takes the photos (作業担当者)").fill("Other");
-  await capture("settings");
   await page.getByRole("button", { name: "Adopt the rule" }).click();
   await page
     .locator(".books-settings-group", { hasText: "Office rule from" })
     .waitFor({ state: "visible" });
-  check("the rule is adopted with no drawer", await noDrawer());
-  await capture("settings-rule-adopted");
+  check("the settings open no drawer", await noDrawer());
+  await capture("settings");
   await sheet("Documents").click();
   const ruleLine = page.locator("p.books-office-rule");
   await ruleLine.waitFor({ state: "visible" });
@@ -200,68 +236,185 @@ async (page) => {
     /Office rule from/u.test(await ruleLine.innerText()),
     await ruleLine.innerText(),
   );
-  check(
-    "the Documents sheet has no month switch",
-    (await page.getByRole("combobox", { name: "Month" }).count()) === 0,
-  );
-  await ruleLine.getByRole("button", { name: "Show the rule" }).click();
-  await page.locator(".books-band-body").waitFor({ state: "visible" });
-  check("the rule shows as a document", true);
-  await capture("documents-rule");
 
-  // 5. The work of the month end.
+  // 4. Pay bills in a dialog.
+  await sheet("Accounts").click();
+  await page.getByRole("button", { name: /^Pay /u }).first().click();
+  const pay = dialog("Pay bills");
+  const payBox = await box(pay);
+  check(
+    "Pay bills is a dialog in the middle of the window",
+    (await noDrawer()) &&
+      payBox.x > 200 &&
+      payBox.x + payBox.width < 1240 &&
+      payBox.y > 20,
+    payBox,
+  );
+  await capture("pay-bills-dialog");
+  await page.keyboard.press("Escape");
+  await pay.waitFor({ state: "hidden" });
+
+  // 5. The Close sheet: the first month that can close, then the year.
   await sheet("Journal").click();
   check(
     "the journal has no month-end work",
     (await page.getByRole("button", { name: "Post the payouts" }).count()) ===
       0,
   );
+  const monthSwitch = page.getByRole("combobox", { name: "Month" });
+  check(
+    "the journal shows the month of today",
+    /December 2026/u.test(await monthSwitch.innerText()),
+    await monthSwitch.innerText(),
+  );
   await sheet("Close").click();
+  await page
+    .getByRole("button", { name: "Close April 2026…" })
+    .waitFor({ state: "visible" });
+  check(
+    "the Close sheet opens at the first month that can close",
+    /April 2026/u.test(await monthSwitch.innerText()),
+    await monthSwitch.innerText(),
+  );
   const payouts = await box(
     page.getByRole("button", { name: "Post the payouts" }),
   );
-  const closeMonth = await box(page.getByRole("combobox", { name: "Month" }));
+  const closeMonth = await box(monthSwitch);
   check(
     "the Close sheet has the month-end work beside the month",
     Math.abs(middle(payouts) - middle(closeMonth)) < 12,
     { payouts, closeMonth },
   );
-  await capture("close-toolbar");
-
-  // 6. The Year and the Returns.
-  await sheet("Year").click();
-  const close = await box(
-    page.getByRole("button", { name: "Close the year…" }),
+  await capture("close-month");
+  const yearClose = page.getByRole("region", {
+    name: /^The close of the Business year/u,
+  });
+  await yearClose.waitFor({ state: "visible" });
+  const monthButton = await box(
+    page.getByRole("button", { name: "Close April 2026…" }),
   );
-  const dates = await box(page.getByRole("heading", { name: "Next dates" }));
-  const balance = await box(
-    page.getByRole("heading", { name: "Balance sheet (貸借対照表)" }),
+  const yearBox = await box(yearClose);
+  check(
+    "the close of the year follows the close of the month",
+    yearBox.y > monthButton.y,
+    { yearBox, monthButton },
   );
   check(
-    "the close and the dates come before the statements",
-    close.y < dates.y && dates.y < balance.y,
-    { close, dates, balance },
+    "the year has no close button before its end",
+    (await page.getByRole("button", { name: "Close the year…" }).count()) ===
+      0 &&
+      /The year can close after Mar 31, 2027/u.test(
+        await yearClose.innerText(),
+      ),
+    await yearClose.innerText(),
+  );
+  await yearClose.scrollIntoViewIfNeeded();
+  await capture("close-year");
+  await page.locator(".books-close-count").fill("0");
+  await page.getByRole("button", { name: "Close April 2026…" }).click();
+  const ask = dialog("Close April 2026?");
+  await ask.waitFor({ state: "visible" });
+  check(
+    "the close asks in a dialog with its last numbers",
+    /never opens again/u.test(await ask.innerText()) &&
+      /Cash in the safe, counted/u.test(await ask.innerText()),
+    await ask.innerText(),
+  );
+  await capture("close-month-dialog");
+  await ask.getByRole("button", { name: "Close the month" }).click();
+  await page.locator(".books-close-refused").waitFor({ state: "visible" });
+  await ask.waitFor({ state: "hidden" });
+  check("a refused close names its checks on the sheet, with no dialog", true);
+
+  // 6. The Year sheet and the next tax date.
+  await sheet("Year").click();
+  await page
+    .getByRole("heading", { name: "Balance sheet (貸借対照表)" })
+    .waitFor({ state: "visible" });
+  check(
+    "the Year sheet has the statements and no close",
+    (await page.getByRole("button", { name: "Close the year…" }).count()) ===
+      0 &&
+      (await page
+        .getByRole("heading", { name: "Before the close" })
+        .count()) === 0 &&
+      (await page.getByRole("heading", { name: "Next dates" }).count()) === 0,
+  );
+  check(
+    "the Year sheet has a year switch and no month switch",
+    (await monthSwitch.count()) === 0 &&
+      (await page.getByRole("button", { name: "The year before" }).count()) ===
+        1 &&
+      (await page.getByRole("button", { name: "The year after" }).count()) ===
+        1,
+  );
+  const lines = await page
+    .locator(".books-year-line")
+    .evaluateAll((each) =>
+      each.map((line) => getComputedStyle(line).borderBottomWidth),
+    );
+  check(
+    "a line of a statement has no line of its own",
+    lines.length > 5 && lines.every((width) => width === "0px"),
+    lines.slice(0, 4),
   );
   await capture("year");
+  const next = page.getByRole("button", { name: /^Next date:/u });
+  await next.click();
+  const datesDialog = dialog("Next dates");
+  await datesDialog.waitFor({ state: "visible" });
+  const dateRows = await datesDialog.locator(".books-date-row").count();
+  check("the next date opens each date", dateRows >= 1, dateRows);
+  await capture("next-dates");
+  await page.keyboard.press("Escape");
+  await datesDialog.waitFor({ state: "hidden" });
+
+  // 7. The Returns sheet.
   await sheet("Returns").click();
-  const totals = await box(page.locator(".books-return-totals").first());
-  const facts = await box(
-    page.getByRole("form", {
-      name: "Facts of the year for the consumption tax return",
-    }),
+  const facts = page.getByRole("form", {
+    name: "Facts of the year for the consumption tax return",
+  });
+  await facts.waitFor({ state: "visible" });
+  const amounts = facts.locator("input.books-amount-input");
+  check(
+    "the facts ask one question, with no amount",
+    (await amounts.count()) === 0 &&
+      (await facts.getByRole("radio", { name: "No" }).isChecked()),
+    await amounts.count(),
   );
-  const entries = await box(
-    page.getByRole("region", {
-      name: "Tax entries of the year end (決算整理)",
-    }),
+  check(
+    "the base period stays on the Returns sheet",
+    (await page.getByLabel(/^Taxable sales of the base period/u).count()) === 1,
+  );
+  await capture("returns");
+  await facts.getByText("Yes", { exact: true }).click();
+  check(
+    "a yes shows the six amounts",
+    (await amounts.count()) === 6,
+    await amounts.count(),
+  );
+  await amounts.first().fill("1200");
+  await facts.getByRole("button", { name: "Save" }).click();
+  await facts
+    .getByText("The facts are saved. The return shows them.")
+    .waitFor({ state: "visible" });
+  await capture("returns-amounts");
+  await facts.getByText("No", { exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll(
+        "form[aria-label^='Facts of the year'] input.books-amount-input",
+      ).length === 0,
+  );
+  await sheet("Year").click();
+  await sheet("Returns").click();
+  await facts.waitFor({ state: "visible" });
+  check(
+    "a no saved each amount as zero",
+    (await amounts.count()) === 0 &&
+      (await facts.getByRole("radio", { name: "No" }).isChecked()),
   );
   const forms = page.getByRole("group", { name: "Forms of the return" });
-  const switcher = await box(forms);
-  check(
-    "the totals, the facts and the year-end entries come before the forms",
-    totals.y < facts.y && facts.y < entries.y && entries.y < switcher.y,
-    { totals, facts, entries, switcher },
-  );
   const shownForms = () =>
     page
       .locator(".books-returns > section.books-close-posts")
@@ -270,7 +423,6 @@ async (page) => {
       );
   const first = await shownForms();
   check("one form shows", first.length === 1, first);
-  await capture("returns");
   await forms.getByText("付表2-3", { exact: true }).click();
   await page
     .locator(
@@ -283,6 +435,5 @@ async (page) => {
     second.length === 1 && second[0].startsWith("付表2-3"),
     second,
   );
-  await capture("returns-form-switch");
   return { result: "passed", checks, captures };
 };

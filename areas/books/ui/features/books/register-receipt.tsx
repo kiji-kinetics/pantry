@@ -1,5 +1,5 @@
 import React from "react";
-import { Button, SideDrawer, useMutation } from "@kiji-kinetics/ui/index";
+import { Button, CenterDialog, useMutation } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 
 import { BOOKS_MESSAGES } from "./books-messages";
@@ -60,7 +60,7 @@ export function RegisterReceipt(
       >
         {text.button}
       </Button>
-      <SideDrawer
+      <CenterDialog
         open={open}
         title={text.title}
         close={() => setOpen(false)}
@@ -107,7 +107,7 @@ export function RegisterReceipt(
             </>
           )}
         </div>
-      </SideDrawer>
+      </CenterDialog>
     </>
   );
 }

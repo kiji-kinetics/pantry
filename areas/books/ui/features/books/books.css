@@ -214,13 +214,6 @@
   border-color: var(--pantry-focus);
 }
 
-.books-switch {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--pantry-ink-muted);
-}
-
 .books-sheet-name {
   margin-inline-start: auto;
   color: var(--pantry-ink-muted);
@@ -1063,30 +1056,30 @@
   cursor: pointer;
 }
 
-/* A line of a statement: a total is bold, a heading is quiet, and a line
-   sits at its depth. */
-.books-statement-line[data-kind="total"] {
+/* A line of a year statement: a total is bold, a heading is quiet, and a
+   line sits at its depth. The rows of the grid carry the lines. */
+.books-year-line[data-kind="total"] {
   color: var(--pantry-ink-strong);
   font-weight: 600;
 }
 
-.books-statement-line[data-kind="heading"] {
+.books-year-line[data-kind="heading"] {
   color: var(--pantry-ink-muted);
 }
 
-.books-statement-line[data-depth="1"] {
+.books-year-line[data-depth="1"] {
   padding-inline-start: 16px;
 }
 
-.books-statement-line[data-depth="2"] {
+.books-year-line[data-depth="2"] {
   padding-inline-start: 32px;
 }
 
-.books-statement-line[data-depth="3"] {
+.books-year-line[data-depth="3"] {
   padding-inline-start: 48px;
 }
 
-.books-statement-line[data-depth="4"] {
+.books-year-line[data-depth="4"] {
   padding-inline-start: 64px;
 }
 
@@ -1351,4 +1344,79 @@
 .books-file-typed {
   margin: 0;
   padding-left: 20px;
+}
+
+/* The gear of the settings and the filter of the journal stay pressed while
+   they are on. */
+.books-settings-gear[aria-pressed="true"],
+.books-filter[aria-pressed="true"] {
+  color: var(--pantry-ink-strong);
+  background: color-mix(in oklch, var(--ink) 10%, transparent);
+}
+
+/* The next tax date in the toolbar: the day, then what is due in the room
+   that is left. */
+.books-next-date {
+  display: inline-flex;
+  gap: 6px;
+  align-items: baseline;
+  max-inline-size: 300px;
+  color: var(--pantry-ink-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.books-next-date-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.books-next-date-name::before {
+  content: "· ";
+}
+
+.books-dates-dialog[open] {
+  inline-size: min(680px, calc(100vw - 24px));
+}
+
+/* The close of the year, under the close of the month. */
+.books-year-close {
+  margin-block-start: 28px;
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--hairline);
+}
+
+.books-year-close-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+
+.books-year-close-title .books-muted {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+/* The yes or no question before the facts of a return. */
+.books-fact-question {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+}
+
+button.books-next-date {
+  text-decoration: none;
+}
+
+button.books-next-date:hover {
+  color: var(--pantry-ink-strong);
+}
+
+/* The bar of the selected cell sits under the grid of the journal. */
+.books-journal .sheet-bar {
+  margin-block-start: 8px;
+  border-bottom: 1px solid var(--sheet-border);
+  border-radius: 12px;
 }

@@ -430,6 +430,14 @@ open; wrap plain content in `.side-drawer-body`. `footer` holds the main action
 and stays at the bottom edge. Do not add Vaul or a second drawer. If a drawer
 needs a swipe or drag gesture, add it to `SideDrawer`.
 
+`CenterDialog` (the same file and props) is the same panel in the middle of the
+window, for a short task with a clear end: a form of a few fields. It fades and
+resizes with the other modals. `ConfirmDialog` (`confirm-dialog.tsx`) is the
+question before an action that has no way back, such as the close of a month:
+the question, the consequence, the last numbers of what the action settles, and
+Cancel beside the action. Use `ConfirmInPlace` for an action that a person can
+undo.
+
 ### Detail links
 
 `DetailLinks` (`detail-links.tsx` + `detail-links.css`) is the list of links at

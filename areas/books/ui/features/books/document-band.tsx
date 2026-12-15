@@ -6,7 +6,7 @@ import {
   type BooksPaidBy,
   type BooksPayer,
 } from "@kiji-kinetics/area-books-contract/ui/books-view";
-import { Button, useLatestRead } from "@kiji-kinetics/ui/index";
+import { Button, CenterDialog, useLatestRead } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 
@@ -17,7 +17,6 @@ import {
   cardMissing,
   NoReceiptForm,
   PaidByChoice,
-  ReceiptLimitNote,
   ReceiptPicker,
   SupplierChoice,
   useBillSuppliers,
@@ -26,11 +25,12 @@ import { readBooksDocument, readDocumentFile } from "./requests";
 
 /*
  * The band above the journal (Plan 110): the picture of a document with its
- * facts and the actions of its row, or Add a receipt. It is a band and not a
- * floating card, so it covers no row of the sheet.
+ * facts and the actions of its row. It is a band and not a floating card, so
+ * it covers no row of the sheet. Add a receipt is a dialog: a short task
+ * that a person starts from each sheet.
  */
 
-/** What the band shows: a document, or the choice of a receipt file. */
+/** What shows: a document in the band, or the dialog of a new receipt. */
 export type BandState =
   | Readonly<{ kind: "add" }>
   | Readonly<{
@@ -205,13 +205,35 @@ export function DocumentBand(
   );
 }
 
+/** The answer to "Who paid" of the last receipt, kept in this browser. */
+const LAST_PAID_BY = "books.receipt.paid-by";
+
+function lastPaidBy(): BooksPaidBy | null {
+  try {
+    const kept = window.localStorage.getItem(LAST_PAID_BY);
+    return BOOKS_PAID_BY.find((each) => each === kept) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function keepPaidBy(paidBy: BooksPaidBy): void {
+  try {
+    window.localStorage.setItem(LAST_PAID_BY, paidBy);
+  } catch {
+    // A browser with no storage starts each receipt with no answer.
+  }
+}
+
 /**
- * Add a receipt: who paid and one file, which then waits as a row of the
- * journal; or "No receipt", which posts the expense with no file. A
- * supplier's bill on account names its supplier.
+ * Add a receipt, in a dialog: one file, which then waits as a row of the
+ * journal, and who paid, with the answer of the last receipt chosen; or "No
+ * receipt", which posts the expense with no file. A supplier's bill on
+ * account names its supplier.
  */
-export function AddReceiptBand(
+export function AddReceiptDialog(
   props: Readonly<{
+    open: boolean;
     organisationId: string;
     view: SetUpBooks;
     bookDate: string;
@@ -219,19 +241,21 @@ export function AddReceiptBand(
     error: string | null;
     choose: (file: File, payer: BooksPayer | null) => void;
     postNoReceipt: (request: BooksNoReceiptRequest) => void;
-    /** Opens the Settings sheet, where the limit of D4 changes. */
-    openSettings: () => void;
     onClose: () => void;
   }>,
 ): React.ReactNode {
   const messages = useMessages(BOOKS_MESSAGES);
   const text = messages.band;
   const [noReceipt, setNoReceipt] = React.useState(false);
-  const [paidBy, setPaidBy] = React.useState<BooksPaidBy | null>(null);
+  const [paidBy, setPaidBy] = React.useState<BooksPaidBy | null>(lastPaidBy);
   const [supplierId, setSupplierId] = React.useState<string | null>(null);
   const [cardCode, setCardCode] = React.useState<string | null>(null);
+  // Each open starts from the file choice.
+  React.useEffect(() => {
+    if (props.open) setNoReceipt(false);
+  }, [props.open]);
   const bill = paidBy === "on_account";
-  const suppliers = useBillSuppliers(props.organisationId, bill);
+  const suppliers = useBillSuppliers(props.organisationId, props.open && bill);
   const payer: BooksPayer | null =
     paidBy === null || cardMissing(props.view, paidBy, cardCode)
       ? null
@@ -245,75 +269,77 @@ export function AddReceiptBand(
             ? null
             : { paidBy, supplierId };
   return (
-    <Band
+    <CenterDialog
+      open={props.open}
       title={noReceipt ? messages.receipt.noReceiptTitle : text.addTitle}
-      detail={noReceipt ? "" : text.addDetail}
-      picture={null}
-      onClose={props.onClose}
+      close={props.onClose}
+      className="books-receipt-dialog"
     >
-      {noReceipt ? (
-        <NoReceiptForm
-          view={props.view}
-          bookDate={props.bookDate}
-          busy={props.busy}
-          submit={props.postNoReceipt}
-          back={() => setNoReceipt(false)}
-        />
-      ) : (
-        <>
-          <PaidByChoice
-            options={BOOKS_PAID_BY}
-            value={paidBy}
-            disabled={props.busy}
-            onChange={setPaidBy}
-          />
-          {paidBy === "card" ? (
-            <CardChoice
-              view={props.view}
-              value={cardCode}
-              onChange={setCardCode}
-            />
-          ) : null}
-          {bill ? (
-            <SupplierChoice
-              suppliers={suppliers}
-              value={supplierId}
-              disabled={props.busy}
-              onChange={setSupplierId}
-            />
-          ) : null}
-          <ReceiptPicker
-            busy={props.busy}
-            waitsFor={
-              bill && payer === null
-                ? text.chooseSupplier
-                : cardMissing(props.view, paidBy, cardCode)
-                  ? text.chooseCard
-                  : null
-            }
-            hint={text.addHint}
-            choose={(file) => props.choose(file, payer)}
-          />
-          <div>
-            <Button
-              variant="link"
-              disabled={props.busy}
-              onClick={() => setNoReceipt(true)}
-            >
-              {messages.receipt.noReceipt}
-            </Button>
-          </div>
-          <ReceiptLimitNote
+      <div className="side-drawer-body">
+        {noReceipt ? (
+          <NoReceiptForm
             view={props.view}
-            openSettings={props.openSettings}
+            bookDate={props.bookDate}
+            busy={props.busy}
+            submit={props.postNoReceipt}
+            back={() => setNoReceipt(false)}
           />
-        </>
-      )}
-      {props.error === null ? null : (
-        <p className="error-text" role="alert">
-          {props.error}
-        </p>
-      )}
-    </Band>
+        ) : (
+          <>
+            <p className="books-muted">{text.addDetail}</p>
+            <ReceiptPicker
+              busy={props.busy}
+              waitsFor={
+                bill && payer === null
+                  ? text.chooseSupplier
+                  : cardMissing(props.view, paidBy, cardCode)
+                    ? text.chooseCard
+                    : null
+              }
+              hint={text.addHint}
+              choose={(file) => props.choose(file, payer)}
+            />
+            <PaidByChoice
+              options={BOOKS_PAID_BY}
+              value={paidBy}
+              disabled={props.busy}
+              onChange={(next) => {
+                setPaidBy(next);
+                keepPaidBy(next);
+              }}
+            />
+            {paidBy === "card" ? (
+              <CardChoice
+                view={props.view}
+                value={cardCode}
+                onChange={setCardCode}
+              />
+            ) : null}
+            {bill ? (
+              <SupplierChoice
+                suppliers={suppliers}
+                value={supplierId}
+                disabled={props.busy}
+                onChange={setSupplierId}
+              />
+            ) : null}
+            <div>
+              <Button
+                variant="link"
+                disabled={props.busy}
+                onClick={() => setNoReceipt(true)}
+              >
+                {messages.receipt.noReceipt}
+              </Button>
+            </div>
+          </>
+        )}
+        {props.error === null ? null : (
+          <p className="error-text" role="alert">
+            {props.error}
+          </p>
+        )}
+      </div>
+    </CenterDialog>
   );
 }

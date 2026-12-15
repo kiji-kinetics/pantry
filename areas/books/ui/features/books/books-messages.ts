@@ -147,6 +147,8 @@ export const BOOKS_MESSAGES = defineMessages({
       month: "Month",
       before: "The month before",
       after: "The month after",
+      yearBefore: "The year before",
+      yearAfter: "The year after",
       open: "Open",
       ended: "Open · the month has ended",
       closing: "Closing",
@@ -298,6 +300,11 @@ export const BOOKS_MESSAGES = defineMessages({
       closing: "Closing…",
       refused: (month: string, count: number) =>
         `${month} is not closed. ${count === 1 ? "1 check fails" : `${count} checks fail`}. Nothing changed in the books.`,
+      closeFacts: {
+        safe: "Cash in the safe, counted",
+        posts: "Entries that the close posts",
+        entries: (count: number) => String(count),
+      },
       closedNotice: (month: string) => `${month} is closed. The pack is ready.`,
       closedOn: (date: string) =>
         `Closed on ${date}. This month takes no new entry. A later change goes into the first open month.`,
@@ -718,10 +725,6 @@ export const BOOKS_MESSAGES = defineMessages({
       limitUnder: (amount: string) => `Under ${amount}`,
       limitNote:
         "A receipt from a shop of earlier entries, when you say who paid.",
-      limitNow: (amount: string) =>
-        `A receipt from a shop of earlier entries posts by itself under ${amount}, when you say who paid.`,
-      limitNoneNow: "A receipt never posts by itself.",
-      changeInSettings: "Change in Settings",
       inBooks: "This file is already in the books.",
     },
     receipt: {
@@ -1038,6 +1041,17 @@ export const BOOKS_MESSAGES = defineMessages({
       closedNotice: "The business year is closed.",
       demo: "The demo shows the year. It closes nothing.",
       datesTitle: "Next dates",
+      nextDate: (day: string) => `Next date: ${day}`,
+      closeTitle: (year: string) => `The close of the ${year}`,
+      left: (count: number) =>
+        count === 1
+          ? "1 thing is left before the year can close."
+          : `${count} things are left before the year can close.`,
+      afterEnd: (day: string) => `The year can close after ${day}.`,
+      closeFacts: {
+        netIncome: "Profit of the year",
+        totalAssets: "Total assets",
+      },
       dates: {
         blue_return_application:
           "Blue return (青色申告): the application for approval reaches the tax office",
@@ -1238,6 +1252,10 @@ export const BOOKS_MESSAGES = defineMessages({
         save: "Save",
         saving: "Saving…",
         saved: "The facts are saved. The return shows them.",
+        question:
+          "Did the shop pay interim tax or have a bad debt in this year?",
+        answerNo: "No",
+        answerYes: "Yes",
         demo: "The demo shows the facts. It saves nothing.",
       },
       entries: {
@@ -1425,6 +1443,8 @@ export const BOOKS_MESSAGES = defineMessages({
       month: "月",
       before: "前の月",
       after: "次の月",
+      yearBefore: "前の年度",
+      yearAfter: "次の年度",
       open: "記帳中",
       ended: "記帳中・月は終わりました",
       closing: "締め処理中",
@@ -1557,6 +1577,11 @@ export const BOOKS_MESSAGES = defineMessages({
       closing: "締めています…",
       refused: (month: string, count: number) =>
         `${month}は締められていません。${count}件の確認が通りません。帳簿は何も変わっていません。`,
+      closeFacts: {
+        safe: "金庫の現金（数えた額）",
+        posts: "締めで記帳する仕訳",
+        entries: (count: number) => `${count}件`,
+      },
       closedNotice: (month: string) =>
         `${month}を締めました。会計パックが用意できています。`,
       closedOn: (date: string) =>
@@ -1955,10 +1980,6 @@ export const BOOKS_MESSAGES = defineMessages({
       limitNever: "しない",
       limitUnder: (amount: string) => `${amount}未満`,
       limitNote: "以前の仕訳にある店の領収書で、支払った人を選んだとき。",
-      limitNow: (amount: string) =>
-        `以前の仕訳にある店の${amount}未満の領収書は、支払った人を選ぶと自動で記帳されます。`,
-      limitNoneNow: "領収書は自動で記帳されません。",
-      changeInSettings: "設定で変更",
       inBooks: "このファイルはすでに帳簿にあります。",
     },
     receipt: {
@@ -2262,6 +2283,12 @@ export const BOOKS_MESSAGES = defineMessages({
       closedNotice: "事業年度を締めました。",
       demo: "デモでは決算の内容を表示します。締めは行いません。",
       datesTitle: "これからの期限",
+      nextDate: (day: string) => `次の期限：${day}`,
+      closeTitle: (year: string) => `${year}の締め`,
+      left: (count: number) =>
+        `年度を締める前に、あと${count}件の確認があります。`,
+      afterEnd: (day: string) => `${day}を過ぎると年度を締められます。`,
+      closeFacts: { netIncome: "当期純利益", totalAssets: "資産合計" },
       dates: {
         blue_return_application: "青色申告の承認申請書の提出期限",
         director_pay_change: "定期同額給与の改定期限",
@@ -2449,6 +2476,9 @@ export const BOOKS_MESSAGES = defineMessages({
         save: "保存",
         saving: "保存しています…",
         saved: "保存しました。申告書に反映されています。",
+        question: "この年度に中間納付または貸倒れはありましたか。",
+        answerNo: "いいえ",
+        answerYes: "はい",
         demo: "デモでは金額を表示します。保存は行いません。",
       },
       entries: {

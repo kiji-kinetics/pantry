@@ -45,7 +45,6 @@ import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { PageSkeleton } from "@kiji-kinetics/ui/page-components";
 
 import { BOOKS_MESSAGES } from "./books-messages";
-import { SheetTools } from "./sheet-tools";
 import {
   accountLabel,
   dateWords,
@@ -318,6 +317,7 @@ export function ReturnsSheet(
             key={`${year}:${name}`}
             {...shared}
             title={words.titles.consumption}
+            question={words.question}
             fields={fields}
             stored={facts.facts.consumption}
             save={(consumption) => saveFacts({ consumption })}
@@ -411,9 +411,6 @@ export function ReturnsSheet(
 
   return (
     <div className="books-sheet books-returns">
-      <SheetTools>
-        <b className="books-year-label">{yearLabel}</b>
-      </SheetTools>
       <div className="books-returns-kinds">
         <SegmentedChoice
           label={text.choice}
@@ -841,6 +838,11 @@ function FormGrid(
 function FactsForm<Key extends string>(
   props: Readonly<{
     title: string;
+    /**
+     * A yes or no question before the amounts: they show after a yes, or
+     * when one of them is stored. A no saves each amount as zero.
+     */
+    question?: string;
     fields: readonly FactField<Key>[];
     stored: Readonly<Record<Key, number>>;
     /** The six business classes of the simplified method. */
@@ -858,8 +860,17 @@ function FactsForm<Key extends string>(
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).returns.facts;
   const [typed, setTyped] = React.useState<Partial<Record<Key, string>>>({});
-  const { fields, stored } = props;
+  const { stored } = props;
   const disabled = props.busy || !props.live;
+  const amounts = props.fields.filter((field) => field.businessClass !== true);
+  const stores = amounts.some((field) => stored[field.key] !== 0);
+  /** The answer to the question, until the stored facts give it. */
+  const [answer, setAnswer] = React.useState<boolean | null>(null);
+  const asks = props.question !== undefined;
+  const yes = answer ?? stores;
+  const fields = props.fields.filter(
+    (field) => !asks || yes || field.businessClass === true,
+  );
   const shown = (key: Key): string => typed[key] ?? String(stored[key]);
   const amountOf = (field: FactField<Key>): number | null => {
     const amount =
@@ -891,42 +902,80 @@ function FactsForm<Key extends string>(
       }}
     >
       <h3 className="books-close-title">{props.title}</h3>
-      <p className="books-muted">{text.detail}</p>
-      <div className="books-fields books-fact-fields">
-        {fields.map((field) =>
-          field.businessClass === true ? (
-            <div key={field.key} className="books-labelled books-fact-class">
-              <span className="books-field-label">{field.label}</span>
-              <Select.Root
-                items={props.classes}
-                value={shown(field.key)}
-                disabled={disabled}
-                onValueChange={(next) => {
-                  if (typeof next === "string") change(field.key, next);
-                }}
-              >
-                <Select.Trigger aria-label={field.label}>
-                  <Select.Value />
-                </Select.Trigger>
-                <Select.ItemsPopup items={props.classes} />
-              </Select.Root>
-            </div>
-          ) : (
-            <label key={field.key} className="books-labelled">
-              <span className="books-field-label">{field.label}</span>
-              <input
-                className="books-field books-amount-input"
-                value={shown(field.key)}
-                inputMode="numeric"
-                aria-invalid={amountOf(field) === null}
-                disabled={disabled}
-                onChange={(event) => change(field.key, event.target.value)}
-              />
-            </label>
-          ),
-        )}
-      </div>
-      <SaveActions {...props} ready={ready && changed && !disabled} />
+      {props.question === undefined ? (
+        <p className="books-muted">{text.detail}</p>
+      ) : (
+        <div className="books-fact-question">
+          <span>{props.question}</span>
+          <SegmentedChoice
+            label={props.question}
+            options={[
+              { value: "no", label: text.answerNo },
+              { value: "yes", label: text.answerYes },
+            ]}
+            value={yes ? "yes" : "no"}
+            disabled={disabled}
+            onChange={(next) => {
+              props.edited();
+              setAnswer(next === "yes");
+              if (next === "yes") return;
+              // A no: no typed amount stays, and each stored amount is zero.
+              setTyped((current) => {
+                const kept = { ...current };
+                for (const field of amounts) delete kept[field.key];
+                return kept;
+              });
+              if (!stores) return;
+              const zero: Partial<Record<Key, number>> = {};
+              for (const field of amounts) zero[field.key] = 0;
+              void props.save(zero);
+            }}
+          />
+        </div>
+      )}
+      {fields.length === 0 ? null : (
+        <div className="books-fields books-fact-fields">
+          {fields.map((field) =>
+            field.businessClass === true ? (
+              <div key={field.key} className="books-labelled books-fact-class">
+                <span className="books-field-label">{field.label}</span>
+                <Select.Root
+                  items={props.classes}
+                  value={shown(field.key)}
+                  disabled={disabled}
+                  onValueChange={(next) => {
+                    if (typeof next === "string") change(field.key, next);
+                  }}
+                >
+                  <Select.Trigger aria-label={field.label}>
+                    <Select.Value />
+                  </Select.Trigger>
+                  <Select.ItemsPopup items={props.classes} />
+                </Select.Root>
+              </div>
+            ) : (
+              <label key={field.key} className="books-labelled">
+                <span className="books-field-label">{field.label}</span>
+                <input
+                  className="books-field books-amount-input"
+                  value={shown(field.key)}
+                  inputMode="numeric"
+                  aria-invalid={amountOf(field) === null}
+                  disabled={disabled}
+                  onChange={(event) => change(field.key, event.target.value)}
+                />
+              </label>
+            ),
+          )}
+        </div>
+      )}
+      {fields.length > 0 ? (
+        <SaveActions {...props} ready={ready && changed && !disabled} />
+      ) : props.error === null ? null : (
+        <p className="error-text" role="alert">
+          {props.error}
+        </p>
+      )}
     </form>
   );
 }

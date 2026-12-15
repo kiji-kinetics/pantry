@@ -106,27 +106,6 @@ export function ReceiptLimitChoice(
   );
 }
 
-/**
- * The limit of D4 in one line of the receipt panel, with the way to change
- * it on the Settings sheet: the rule stays in view where it acts.
- */
-export function ReceiptLimitNote(
-  props: Readonly<{ view: SetUpBooks; openSettings: () => void }>,
-): React.ReactNode {
-  const text = useMessages(BOOKS_MESSAGES).band;
-  const limit = props.view.receiptPostLimit;
-  return (
-    <p className="books-muted books-limit-note">
-      {limit === 0
-        ? text.limitNoneNow
-        : text.limitNow(money(props.view, limit))}{" "}
-      <Button variant="link" onClick={props.openSettings}>
-        {text.changeInSettings}
-      </Button>
-    </p>
-  );
-}
-
 /** One file of a receipt: a photo or a PDF, chosen or dropped. */
 export function ReceiptPicker(
   props: Readonly<{

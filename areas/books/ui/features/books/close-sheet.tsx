@@ -9,7 +9,7 @@ import type { LedgerCloseProof } from "@kiji-kinetics/ledger-contracts";
 import {
   Button,
   ButtonLink,
-  ConfirmInPlace,
+  ConfirmDialog,
   type CrmColumn,
   EmptyState,
   readonlySheetCell,
@@ -41,7 +41,7 @@ import { closeMonth, monthPackPath, readMonthClose } from "./requests";
 /*
  * The Close sheet of the Books workbook (Plan 110 phase 7): the checks of
  * the month close, the count of the safe, the entries that the close posts,
- * and **Close <month>…** with its question in place. A refused close names
+ * and **Close <month>…** with its question in a dialog. A refused close names
  * the checks that fail and changed nothing. A closed month shows its proof
  * and the pack. The demo shows the checks with no control that writes.
  */
@@ -86,6 +86,7 @@ export function CloseSheet(
   });
   const [count, setCount] = React.useState("");
   const [postDifference, setPostDifference] = React.useState(false);
+  const [asking, setAsking] = React.useState(false);
   const [answer, setAnswer] = React.useState<Readonly<{
     outcome: "closed" | "refused";
     close: BooksMonthCloseView;
@@ -100,6 +101,7 @@ export function CloseSheet(
     setAnswer(null);
     setCount("");
     setPostDifference(false);
+    setAsking(false);
   }, [month]);
   const state = write.state(CLOSE);
   const busy = state.kind === "running";
@@ -242,35 +244,49 @@ export function CloseSheet(
       <div className="books-closebar">
         <span className="books-muted">{text.never}</span>
         {props.live ? (
-          <ConfirmInPlace
-            label={text.closeLabel(name)}
-            question={text.question(name)}
-            consequence={text.consequence}
-            confirmLabel={busy ? text.closing : text.confirm}
+          <Button
             variant="primary"
-            busy={busy || counted === null}
-            onConfirm={() =>
-              void write
-                .run(CLOSE, {
-                  safeCount: counted ?? 0,
-                  postSafeDifference: postDifference && differs,
-                })
-                .then((outcome) => {
-                  if (outcome.kind !== "done") return;
-                  setAnswer(outcome.value);
-                  if (outcome.value.outcome === "closed") props.onClosed();
-                })
-            }
-          />
+            disabled={busy || counted === null}
+            onClick={() => setAsking(true)}
+          >
+            {text.closeLabel(name)}
+          </Button>
         ) : (
           <span className="books-muted">{text.demo}</span>
         )}
       </div>
-      {state.kind === "failed" ? (
-        <p className="error-text" role="alert">
-          {failureText(state.error, messages)}
-        </p>
-      ) : null}
+      <ConfirmDialog
+        open={asking}
+        question={text.question(name)}
+        consequence={text.consequence}
+        facts={[
+          [text.closeFacts.safe, yen(counted ?? 0)],
+          [text.closeFacts.posts, text.closeFacts.entries(close.posts.length)],
+        ]}
+        confirmLabel={busy ? text.closing : text.confirm}
+        busy={busy}
+        error={
+          state.kind === "failed" ? failureText(state.error, messages) : null
+        }
+        onConfirm={() =>
+          void write
+            .run(CLOSE, {
+              safeCount: counted ?? 0,
+              postSafeDifference: postDifference && differs,
+            })
+            .then((outcome) => {
+              if (outcome.kind !== "done") return;
+              // A refused close shows its checks on the sheet.
+              setAsking(false);
+              setAnswer(outcome.value);
+              if (outcome.value.outcome === "closed") props.onClosed();
+            })
+        }
+        close={() => {
+          write.reset(CLOSE);
+          setAsking(false);
+        }}
+      />
     </div>
   );
 }
