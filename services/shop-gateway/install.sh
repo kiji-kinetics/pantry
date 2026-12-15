@@ -3,7 +3,9 @@
 #   curl -fsSL <origin>/shop-gateway/install.sh | sh -s -- --url <origin> \
 #     --organisation <id> --gateway <id> --code <one-time code>
 # It needs no administrator on a Mac. On Linux, run it as root to install a system service.
-# `--no-service` installs and enrolls only, for a run by hand. `pack.mjs` fills in the digests.
+# `--no-service` installs and enrolls only, for a run by hand. `pack.mjs` fills in the digests
+# and the hash of the gateway source of these builds (`gateway-set.mjs`):
+# Gateway source: __GATEWAY_SOURCE__
 set -eu
 
 URL=""

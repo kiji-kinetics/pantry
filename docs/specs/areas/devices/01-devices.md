@@ -187,7 +187,8 @@ it holds the capability. No image reaches a model.
   `device-gateway.ts` (the protocol), `device-cobot.ts` (Plan 24), `device-shapes.ts`.
 - The gateway: `crates/shop-gateway` (Rust, for macOS on Apple silicon and ARM and x86
   Linux) and `services/shop-gateway/README.md`. A production Platform upload refuses a
-  Portal build without the three builds (`check-pack.mjs`).
+  Portal build without the three builds, or with builds of another gateway source than
+  the checkout (`check-pack.mjs`, `gateway-set.mjs`).
 - The gateway protocol (`device-gateway.ts`) has no shell, no file transfer and no raw
   motion command. This area owns `hello`, `heartbeat`, `health`, `samples` and `ack`
   from the gateway, and `welcome`, `pause`, `resume`, `snapshot` and `refused` to it.

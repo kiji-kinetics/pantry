@@ -15,6 +15,7 @@ import {
   wranglerEnvironment,
 } from "./worker-environment.mjs";
 import { requireGatewayBuilds } from "../services/shop-gateway/check-pack.mjs";
+import { gatewaySourceHash } from "../services/shop-gateway/gateway-set.mjs";
 import { requirePhysicsBundles } from "./check-physics-dist.mjs";
 import { stageSimulationImage } from "./production-simulation/build-simulation-server.mjs";
 
@@ -60,7 +61,10 @@ if (
   environment === "production" &&
   !extra.includes("--dry-run")
 ) {
-  requireGatewayBuilds(resolve(root, "apps/portal/dist/shop-gateway"));
+  requireGatewayBuilds(
+    resolve(root, "apps/portal/dist/shop-gateway"),
+    gatewaySourceHash(root),
+  );
   await requirePhysicsBundles(resolve(root, "apps/portal/dist"));
 }
 // The image of the Kitchen simulation container (Plan 107, Phase 4) takes the

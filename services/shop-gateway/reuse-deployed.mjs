@@ -1,16 +1,22 @@
-// Populates services/shop-gateway/dist without Docker when the gateway crate is
-// unchanged, so a Portal-only deploy can pack apps/portal/dist/shop-gateway and
-// pass requireGatewayBuilds.
-import { createHash } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  renameSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+// Fills services/shop-gateway/dist for a Portal-only deploy without Docker, so that the
+// deploy can pack apps/portal/dist/shop-gateway and pass requireGatewayBuilds. It takes
+// a set only when the set comes from the gateway source of this checkout: first the
+// local builds, then the builds that production serves. Else the person must build.
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { GATEWAY_TARGETS } from "./check-pack.mjs";
+
+import {
+  GATEWAY_TARGETS,
+  gatewayBinary,
+  installSource,
+  readGatewaySet,
+  removeGatewayStamp,
+  sha256,
+  shortSource,
+  writeGatewayStamp,
+} from "./gateway-set.mjs";
+
+const BUILD = "Run `bash services/shop-gateway/build.sh`, then deploy again.";
 
 /**
  * Extracts the expected SHA-256 digest of each gateway target from a deployed
@@ -26,7 +32,7 @@ export function parseGatewayDigests(installScript) {
     const match = installScript.match(pattern);
     if (match === null) {
       throw new Error(
-        `The live shop-gateway install script lacks a valid SHA-256 digest for ${target}. Run \`bash services/shop-gateway/build.sh\` instead.`,
+        `The live shop-gateway install script lacks a valid SHA-256 digest for ${target}. ${BUILD}`,
       );
     }
     digests[target] = match[1];
@@ -35,60 +41,69 @@ export function parseGatewayDigests(installScript) {
 }
 
 /**
- * Ensures all three shop-gateway targets exist in `distDirectory`.
- * Reuses a complete local set as-is; if any target is missing, downloads the
- * matching set from the production origin and verifies every SHA-256 digest.
+ * Ensures that `distDirectory` holds the three gateway builds of `source`.
+ * Reuses the local set when its stamp names `source`. Else it downloads the
+ * set that `origin` serves, when that install script names `source`, checks
+ * each SHA-256 digest and replaces the local set. Else it refuses.
+ * `local` says why the local set was not used, or is null.
  */
 export async function ensureShopGatewayBinaries({
   distDirectory,
   origin,
+  source,
   fetchImpl = fetch,
 }) {
-  const hasAllLocal = GATEWAY_TARGETS.every((target) => {
-    const file = join(distDirectory, target, "shop-gateway");
-    return existsSync(file) && statSync(file).size > 0;
-  });
-  if (hasAllLocal) {
-    return { source: "local", targets: [...GATEWAY_TARGETS], digests: {} };
-  }
+  const local = readGatewaySet(distDirectory);
+  if (local.source === source) return { from: "local", local: null };
+  const localProblem =
+    local.problem ??
+    `the local builds come from gateway source ${shortSource(local.source)}`;
 
   const base = requireHttpsOrigin(origin);
   const installUrl = `${base}/shop-gateway/install.sh`;
   const installResponse = await fetchImpl(installUrl);
   if (!installResponse.ok) {
     throw new Error(
-      `Failed to fetch ${installUrl} (HTTP ${installResponse.status}). Run \`bash services/shop-gateway/build.sh\` instead.`,
+      `Failed to fetch ${installUrl} (HTTP ${installResponse.status}). ${BUILD}`,
     );
   }
-  const digests = parseGatewayDigests(await installResponse.text());
+  const script = await installResponse.text();
+  const digests = parseGatewayDigests(script);
+  const live = installSource(script);
+  if (live !== source) {
+    throw new Error(
+      `No shop-gateway builds come from this gateway source (${shortSource(source)}): ${localProblem}, and ${base} serves builds of gateway source ${shortSource(live)}. ${BUILD}`,
+    );
+  }
 
+  const downloads = [];
   for (const target of GATEWAY_TARGETS) {
     const binaryUrl = `${base}/shop-gateway/${target}/shop-gateway`;
     const response = await fetchImpl(binaryUrl);
     if (!response.ok) {
       throw new Error(
-        `Failed to fetch ${binaryUrl} (HTTP ${response.status}). Run \`bash services/shop-gateway/build.sh\` instead.`,
+        `Failed to fetch ${binaryUrl} (HTTP ${response.status}). ${BUILD}`,
       );
     }
     const bytes = Buffer.from(await response.arrayBuffer());
-    const actual = createHash("sha256").update(bytes).digest("hex");
+    const actual = sha256(bytes);
     if (actual !== digests[target]) {
       throw new Error(
-        `SHA-256 mismatch for ${binaryUrl}: expected ${digests[target]}, got ${actual}. Run \`bash services/shop-gateway/build.sh\` instead.`,
+        `SHA-256 mismatch for ${binaryUrl}: expected ${digests[target]}, got ${actual}. ${BUILD}`,
       );
     }
+    downloads.push([target, bytes]);
+  }
+  removeGatewayStamp(distDirectory);
+  for (const [target, bytes] of downloads) {
     const targetDirectory = join(distDirectory, target);
     mkdirSync(targetDirectory, { recursive: true });
     const staged = join(targetDirectory, `.shop-gateway.${process.pid}.tmp`);
     writeFileSync(staged, bytes, { mode: 0o755 });
-    renameSync(staged, join(targetDirectory, "shop-gateway"));
+    renameSync(staged, gatewayBinary(distDirectory, target));
   }
-  return {
-    source: "production",
-    origin: base,
-    targets: [...GATEWAY_TARGETS],
-    digests,
-  };
+  writeGatewayStamp(distDirectory, source);
+  return { from: "production", origin: base, local: localProblem };
 }
 
 function requireHttpsOrigin(origin) {

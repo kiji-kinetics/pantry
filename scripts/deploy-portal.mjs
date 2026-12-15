@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // Fast production deploy for Portal UI and Platform Worker changes when
-// Cloudflare Containers, side Workers and shop-gateway binaries did not change.
-// Keeps every production release guard (target identity, origin checks, shop
-// gateway pack check, Kitchen physics bundle check, remote D1 schema check and
-// no automatic resource creation) and skips Docker container builds via
-// Wrangler's `--containers-rollout=none`.
+// Cloudflare Containers and side Workers did not change. Keeps every production
+// release guard (target identity, origin checks, shop gateway pack and source
+// check, Kitchen physics bundle check, remote D1 schema check and no automatic
+// resource creation) and skips Docker container builds via Wrangler's
+// `--containers-rollout=none`. It ships shop-gateway builds only of the gateway
+// source of this checkout: after a gateway change, run
+// `bash services/shop-gateway/build.sh` first.
 //
 // Usage: node scripts/deploy-portal.mjs [--dry-run]
 import { spawnSync } from "node:child_process";
@@ -16,6 +18,10 @@ import {
   validateWorkerOrigins,
 } from "./worker-environment.mjs";
 import { requireGatewayBuilds } from "../services/shop-gateway/check-pack.mjs";
+import {
+  gatewaySourceHash,
+  shortSource,
+} from "../services/shop-gateway/gateway-set.mjs";
 import { ensureShopGatewayBinaries } from "../services/shop-gateway/reuse-deployed.mjs";
 import { requirePhysicsBundles } from "./check-physics-dist.mjs";
 
@@ -105,7 +111,7 @@ async function main(argv) {
     "Skipping unchanged Docker container builds (--containers-rollout=none) and side Workers.",
   );
   console.log(
-    "If containers, side Workers, crates/shop-gateway or crates/iot-sensors changed, run `pnpm --filter @kiji-kinetics/platform run deploy`.",
+    "If containers or side Workers changed, run `pnpm --filter @kiji-kinetics/platform run deploy`.",
   );
 
   const [buildAsync, buildContracts, buildPortal, checkSchema, deployPlatform] =
@@ -115,21 +121,23 @@ async function main(argv) {
   runStep(buildContracts);
 
   console.log("\n==> prepare shop-gateway binaries");
+  const source = gatewaySourceHash(root);
   const gateway = await ensureShopGatewayBinaries({
     distDirectory: resolve(root, "services/shop-gateway/dist"),
     origin,
+    source,
   });
   console.log(
-    gateway.source === "local"
-      ? `Reusing local shop-gateway binaries (${gateway.targets.join(", ")}).`
-      : `Reusing verified production shop-gateway binaries from ${gateway.origin} (${gateway.targets.join(", ")}).`,
+    gateway.from === "local"
+      ? `Reusing the local shop-gateway builds of this gateway source (${shortSource(source)}).`
+      : `Using the verified production shop-gateway builds of ${gateway.origin}, which come from this gateway source (${shortSource(source)}); not the local set: ${gateway.local}.`,
   );
 
   runStep(buildPortal);
 
   console.log("\n==> verify Portal upload guards");
   const portalDist = resolve(root, "apps/portal/dist");
-  requireGatewayBuilds(resolve(portalDist, "shop-gateway"));
+  requireGatewayBuilds(resolve(portalDist, "shop-gateway"), source);
   await requirePhysicsBundles(portalDist);
   console.log("ok      shop-gateway pack and Kitchen physics bundles verified");
 

@@ -38,9 +38,9 @@ the Portal. `AGENTS.md` (Deployment) gives the order of the six Workers.
 
 ## Portal-only fast deploy
 
-When a release changes only the Portal UI or the `pantry` Worker, and does not
-change Cloudflare Containers, side Workers, `crates/shop-gateway` or its
-library `crates/iot-sensors`, skip Docker container builds with `deploy:portal`:
+When a release changes only the Portal UI, the `pantry` Worker or the shop
+gateway, and does not change Cloudflare Containers or side Workers, skip Docker
+container builds with `deploy:portal`:
 
 ```bash
 pnpm portal:deploy
@@ -55,9 +55,17 @@ pnpm --filter @kiji-kinetics/platform run deploy:portal -- --dry-run
 `deploy:portal` runs these steps and keeps every production release guard:
 
 - Builds `@kiji-kinetics/async-control`, media contracts and `@kiji-kinetics/portal`.
-- Reuses a complete local `services/shop-gateway/dist` set, or downloads the
-  live `shop-gateway` binaries from `https://pantry.kiji.sh` and verifies each
-  SHA-256 digest against the live `install.sh`.
+- Takes the shop-gateway builds of the gateway source of the checkout only.
+  The gateway source is a hash of `crates/shop-gateway`, each crate that it
+  names by path (`crates/iot-sensors`, `crates/cobot-protocol`), `Cargo.toml`,
+  `Cargo.lock` and `rust-toolchain.toml` (`services/shop-gateway/gateway-set.mjs`).
+  `build.sh` stamps its builds with it, and the packed `install.sh` names it
+  in its line `# Gateway source:`. The deploy reuses the local
+  `services/shop-gateway/dist` set when its stamp names this source. Else it
+  downloads the set of `https://pantry.kiji.sh` when the live `install.sh`
+  names this source, checks each SHA-256 digest and replaces the local set.
+  Else it refuses: run `bash services/shop-gateway/build.sh` (Docker), then
+  deploy again. One line says which set the deploy takes and why.
 - Verifies `apps/portal/dist/shop-gateway` and `apps/portal/dist/bakery-physics`
   (even during `--dry-run`).
 - Runs `d1:schema:remote:check` against production D1 databases.
@@ -65,8 +73,8 @@ pnpm --filter @kiji-kinetics/platform run deploy:portal -- --dry-run
   `--containers-rollout=none`, so Cloudflare keeps all existing Container
   applications unchanged without invoking Docker.
 
-If a release changes any container Dockerfile or service, any side Worker,
-`crates/shop-gateway` or `crates/iot-sensors`, run the full `pnpm --filter @kiji-kinetics/platform run deploy`.
+If a release changes any container Dockerfile or service, or any side Worker,
+run the full `pnpm --filter @kiji-kinetics/platform run deploy`.
 
 ## The commerce engine and the payment frame
 
@@ -130,8 +138,9 @@ the tier ([ENG-04](../specs/engineering/04-testing.md) gives what each tier test
 `scripts/run-worker.mjs` refuses a production upload of the Platform in two
 cases:
 
-- `apps/portal/dist/shop-gateway` lacks a shop gateway build (Plan 85). Run
-  `bash services/shop-gateway/build.sh`, then `pnpm portal:build`.
+- `apps/portal/dist/shop-gateway` lacks a shop gateway build (Plan 85), or
+  its `install.sh` names another gateway source than the checkout, or none.
+  Run `bash services/shop-gateway/build.sh`, then `pnpm portal:build`.
 - `apps/portal/dist/bakery-physics` lacks a Kitchen physics bundle that a
   manifest names, or a file differs from its SHA-256 (Refactor 16, step 9B).
   The manifests are the pins in `packages/production-simulation`, the bundle

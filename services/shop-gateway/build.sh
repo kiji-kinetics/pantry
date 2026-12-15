@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Builds the shop gateway for each computer that the install script supports. A release runs
-# this before the Portal build. It needs a Mac with Apple silicon and Docker.
+# this before the Portal build. It needs a Mac with Apple silicon and Docker. At the end it
+# stamps the builds with the hash of the gateway source (gateway-set.mjs), so that a deploy
+# refuses builds of another source.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 dist="$root/services/shop-gateway/dist"
 target_dir="${CARGO_TARGET_DIR:-$root/target}"
+source_hash="$(node "$root/services/shop-gateway/gateway-set.mjs" source)"
+rm -f "$dist/source.json"
 
 cargo build --manifest-path "$root/Cargo.toml" --release -p shop-gateway --target aarch64-apple-darwin
 mkdir -p "$dist/aarch64-apple-darwin"
@@ -22,3 +26,4 @@ build_linux() {
 }
 build_linux linux/arm64 aarch64-unknown-linux-musl
 build_linux linux/amd64 x86_64-unknown-linux-musl
+node "$root/services/shop-gateway/gateway-set.mjs" stamp "$source_hash"

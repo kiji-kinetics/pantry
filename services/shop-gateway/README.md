@@ -4,8 +4,12 @@ A small program on a computer in the shop (Plan 85). It enrolls once, dials out 
 socket to the Platform. The shop opens no port.
 
 - Source: `crates/shop-gateway`. Protocol: `packages/control-api/src/device-gateway.ts`.
-- `build.sh` builds a binary for a Mac with Apple silicon and for ARM and x86 Linux.
-- `pack.mjs` places the install script and the binaries in the Portal's assets.
+- `build.sh` builds a binary for a Mac with Apple silicon and for ARM and x86 Linux. It
+  stamps the builds with the hash of the gateway source (`gateway-set.mjs`, `dist/source.json`).
+- `pack.mjs` places the install script and the binaries in the Portal's assets. The script
+  names the gateway source of the builds. A production upload refuses builds of another
+  source (`check-pack.mjs`), and `deploy:portal` reuses or downloads only builds of the
+  source of its checkout (`reuse-deployed.mjs`).
 - `install.sh` checks the download's SHA-256, enrolls and installs a service.
 
 Run with no hardware: `shop-gateway run --simulate scripts/shop-gateway/simulation.json`.
