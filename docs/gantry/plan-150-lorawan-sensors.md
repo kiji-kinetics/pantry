@@ -1,0 +1,151 @@
+# Plan 150 — LoRaWAN sensors
+
+Status: proposed on 15 December 2026. Phase 0 is built and proven on local `dev`
+(`e4d86014c`, with the Dockerfile fix after it), not pushed and not released. Phases 1 to
+6 are open. The decisions `D1–D5` wait for the owner; each has a default.
+
+Connects to: [DEV-01 — Devices](../specs/areas/devices/01-devices.md) (the section
+"LoRaWAN sensors" and its open work), the gateway README
+(`services/shop-gateway/README.md`), and the sensor list with its Japan radio approvals
+(`docs/equipment/sensors-and-robots.md`, kept on the owner's machine only).
+
+Owner: Devices (`areas/devices`, `crates/shop-gateway`). The library `crates/iot-sensors`
+and the package `@kiji-kinetics/iot-sensors-simulator` belong to Devices too, but they
+know nothing of Pantry.
+
+## Goal
+
+The café must know at all times that its fridges and freezers are cold, and it must
+keep a record of their temperatures. Japanese hygiene rules ask for 10 °C or less in a
+fridge and −15 °C or less in a freezer. Today a person reads a dial thermometer and
+writes the value on paper.
+
+With this plan:
+
+- Each cold unit has a probe. Its reading shows on the Devices page every 10 minutes.
+- A fridge that stays too warm, or a door that stays open, reaches a person at once,
+  also at night.
+- The readings stay as a record, also through an internet outage.
+- A shop installs the kit in about one hour, with no cables and no Wi-Fi setup.
+
+## Economics
+
+- **Shop value.** No lost stock from a failed fridge (butter, cream, laminated dough),
+  and a hygiene record with no paper.
+- **Hardware for one shop.** About ¥75,000 plus the probes: one SenseCAP M2 Japan
+  gateway (about ¥25,000), one SenseCAP S2107 for up to three cold units, one Milesight
+  EM300-MCS door contact, one or two SenseCAP S2101 room sensors. Prices seen on 15
+  December 2026 on the makers' and the Japanese sellers' pages; the EM300-MCS and probe
+  prices are not checked.
+- **Platform cost.** No cron, alarm, poll or queue. An Organisation with no sensors
+  writes nothing. A shop with 6 sensors at 10-minute uplinks writes about 1,700 sample
+  rows a day in its fleet Actor, about 52,000 a month: about $0.05 a month.
+- **Model cost.** None. All decoding and every rule is plain code.
+
+## Rules
+
+- `crates/iot-sensors` imports no Pantry code and names no Pantry message. It takes
+  `lorawan.json` and uplinks, and it gives typed events. Only
+  `crates/shop-gateway/src/lorawan.rs` maps them to the protocol.
+- A new sensor model needs the maker's published example payload in the journey, with
+  the maker's decoded values. A decoder follows the maker's own decoder.
+- The gateway sends a health report only when the health changes. A run with no
+  change writes nothing.
+- Each radio device that the plan names must have Japanese radio approval (技適) for
+  its 920 MHz part. The Milesight TS301 has none: do not use it in Japan.
+- The adapter only reads. No message of this plan reaches a sensor.
+
+## Facts from the code (`e4d86014c`)
+
+- The SenseCAP M2's network server (ChirpStack) is an MQTT client. The shop gateway is
+  its broker: `crates/iot-sensors/src/broker.rs` listens on port 1883 of the LAN with
+  the user name and password of `lorawan.json`, and keeps only
+  `application/+/device/+/event/up`.
+- `crates/iot-sensors/src/payload.rs` decodes the SenseCAP S2101 (S210x frames with a
+  CRC-16/KERMIT) and S2107 (packet `0x47`), and the Milesight EM300-TH and EM300-MCS.
+  It skips the stored offline readings (S2107 `0x46`, EM300 `20 CE`).
+- `crates/iot-sensors/src/sensors.rs` judges the health: `ABOVE_LIMIT`, `BELOW_LIMIT`
+  and `DOOR_OPEN` are faults, `SILENT` and `BATTERY_LOW` are warnings. A limit's minutes
+  count between the sensor's own uplink times.
+- A sensor is a device of kind `other` (`lorawan:<deveui>`). The D1 column
+  `device_kind` has a CHECK with no `sensor`.
+- A fault makes the device **Needs attention**, but it opens no alert:
+  `syncDeviceFaultAlert` in `areas/devices/server/alerts.ts` opens `task_device_fault`
+  only for a device with a task, and `device_alert.kind` has a CHECK with four kinds.
+- A sample has no time (`sampleSchema` in `packages/control-api/src/device-gateway.ts`).
+  The fleet Actor files it at its arrival minute (`#applySamples`), and keeps one value
+  for each measure and minute for 7 days.
+- The limits live only in `lorawan.json` on the shop's computer. The Portal cannot show
+  or change them.
+- The journey `workers/platform/tests/e2e/device-lorawan-sensors.test.ts` proves Phase 0.
+  `pnpm --filter @kiji-kinetics/iot-sensors-simulator demo` plays the network server
+  with no radio.
+
+## Phases
+
+0. **Built: the adapter, the library and the demo.** The library, the thin adapter,
+   the simulator package, the journey, DEV-01 and the README. Commit `e4d86014c`.
+1. **Release.** Push `dev` and run the full platform deploy, because the gateway binary
+   changes (`docs/runbooks/platform-production-deploy.md`). Then run the demo on the
+   owner's Mac against production: the three demo sensors show on the Devices page.
+   Revoke them after the check.
+2. **Sensor alerts.** A fault of a device that takes no task opens an alert kind
+   `device_fault` and sends one Slack card; the end of the fault updates that card.
+   This needs a regional D1 patch for the CHECK of `device_alert.kind`, and a step in
+   the LoRaWAN journey. See `D1` for the hours.
+3. **A `sensor` device kind.** The gateway sends `sensor`, not `other`. The Devices page
+   names it in English and Japanese and groups the sensors. This needs a regional D1
+   patch for the CHECK of `device_kind` (a table rebuild in SQLite), the protocol
+   union, and the Portal labels. Pantry must accept `sensor` before a gateway sends it;
+   one release ships both, because the Portal serves the gateway binary.
+4. **The record keeps its times.** A sample gets an optional time (`at`). The fleet
+   Actor files a sample at its own minute, inside the 7 days that it keeps and not in
+   the future. The library then reports the stored offline readings with their times.
+   An older gateway sends no `at` and keeps working. The journey proves that readings
+   sent during a lost socket land at their own minutes.
+5. **Limits on the Devices page, and for the agent.** An admin sets each sensor's
+   limits in its drawer. Pantry sends them to the gateway (a new protocol message), and
+   the gateway keeps them in its folder. `lorawan.json` keeps only the broker and the
+   sensor list. A Sous Chef tool reads the latest readings and the limits, and a second
+   tool proposes a limit change for a person's approval (FND-09). See `D2`.
+6. **Field test in the café.** Install the M2, the S2107 with its probes, the EM300-MCS
+   and one S2101. Check the radio in the cold room, compare each probe with a reference
+   thermometer for one week, and record the battery level. Write the evidence in
+   `docs/evidence/plan-150-field-test.md`.
+
+Each phase delivers value alone. Phases 2 and 4 matter most for food safety.
+
+## Proof
+
+- Phase 1: a screenshot of the production Devices page with the demo sensors and a
+  fault.
+- Phases 2 to 5: the journey `device-lorawan-sensors` grows one step for each phase,
+  with an outcome that a person sees: a Slack card, a sensor label, a reading at its
+  own minute, a limit saved in the drawer.
+- Phase 6: the field-test evidence file, with the probe and reference values.
+
+## Not in this plan
+
+- A Kiji-branded (white-label) sensor or gateway, and the vendor quotes for it. This is
+  a business decision; its notes stay outside this public repository.
+- Bluetooth or Wi-Fi sensors, cameras, and an oven probe (the oven has its own sensor).
+- One box for the LoRaWAN radio and the shop gateway. No gateway with Japanese approval
+  runs our ARM binary today.
+- A daily hygiene report or PDF. It can follow Phase 4, when the record has its times.
+
+## Decisions for the owner
+
+- **D1. When does a sensor fault reach Slack?** Recommended: at once, at any hour,
+  because a fridge that fails at night is the case that costs the most stock. The cost
+  is a possible card at night. Default: at once.
+- **D2. Where do the limits live?** Recommended: on the Devices page (Phase 5), because
+  a shop owner should not edit a JSON file. The cost is one protocol message and one
+  drawer form. Default: in `lorawan.json` until Phase 5.
+- **D3. Add a `sensor` device kind?** Recommended: yes. The cost is one regional D1
+  patch with a table rebuild. Default: yes, in Phase 3.
+- **D4. Keep the stored offline readings?** Recommended: yes, so that the record has
+  no gap after an outage. The cost is an optional field in the protocol and one change
+  in the fleet Actor. Default: yes, in Phase 4.
+- **D5. Buy the café hardware now?** Recommended: yes, after Seeed sends the Japan
+  certificate of the S2107, which its page lists with no file. The cost is about
+  ¥75,000 plus the probes. Default: wait for the certificate, then buy.

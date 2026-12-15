@@ -132,7 +132,7 @@ a Square problem.
   `lorawan.json` in its folder, and keeps only the uplink events
   (`application/+/device/+/event/up`). It decodes each uplink's bytes itself, so the
   network server needs no codec. The broker, the decoders and the health rules are the
-  library `crates/iot-gateway`, which knows nothing of Pantry; the gateway's
+  library `crates/iot-sensors`, which knows nothing of Pantry; the gateway's
   `src/lorawan.rs` maps its events to the protocol. It decodes the SenseCAP S2101 and S2107 and the Milesight EM300-TH and EM300-MCS, as the
   makers' own decoders do.
 - Each sensor of `lorawan.json` is a device of kind `other`, with its model and its DevEUI
@@ -146,7 +146,7 @@ a Square problem.
   is a warning (`SILENT`), and a battery under 20 % is a warning (`BATTERY_LOW`).
 - A fault shows on the Devices page as **Needs attention**. A sensor has no task, so its
   fault opens no alert and sends no Slack card.
-- `pnpm --filter @kiji-kinetics/iot-gateway-simulator demo` plays the network server on the gateway's
+- `pnpm --filter @kiji-kinetics/iot-sensors-simulator demo` plays the network server on the gateway's
   computer, with no radio (the gateway README).
 
 ### Cameras
@@ -296,6 +296,8 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
   are skipped, and the readings that arrive during a lost socket wait and land in one
   minute.
 - A sensor fault sends no Slack card (`device_alert` has no sensor kind).
+- [Plan 150](../../../gantry/plan-150-lorawan-sensors.md) plans the release, sensor alerts, a
+  `sensor` kind, sample times, limits on the Devices page and a field test.
 - Only `station_bakery` and `station_bar` exist. A location is a name of at most 64
   letters, digits, spaces, `_` and `-`, with no location table.
 - The drawer names the run with no link, and the `task_result_unknown` card links only
