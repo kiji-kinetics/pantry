@@ -136,6 +136,7 @@ export const BOOKS_MESSAGES = defineMessages({
     },
     workbook: {
       sheets: "Sheets of the books",
+      settings: "Settings",
       journal: "Journal",
       accounts: "Accounts",
       documents: "Documents",
@@ -717,6 +718,10 @@ export const BOOKS_MESSAGES = defineMessages({
       limitUnder: (amount: string) => `Under ${amount}`,
       limitNote:
         "A receipt from a shop of earlier entries, when you say who paid.",
+      limitNow: (amount: string) =>
+        `A receipt from a shop of earlier entries posts by itself under ${amount}, when you say who paid.`,
+      limitNoneNow: "A receipt never posts by itself.",
+      changeInSettings: "Change in Settings",
       inBooks: "This file is already in the books.",
     },
     receipt: {
@@ -1057,8 +1062,12 @@ export const BOOKS_MESSAGES = defineMessages({
       taxEffect: (amount: string, less: boolean) =>
         less ? `${amount} less tax` : `${amount} more tax`,
     },
+    settings: {
+      receipts: "Receipts",
+    },
     returns: {
       choice: "Tax return",
+      forms: "Forms of the return",
       kinds: {
         consumption: "Consumption tax",
         corporate: "Corporate tax",
@@ -1258,7 +1267,7 @@ export const BOOKS_MESSAGES = defineMessages({
       with: (day: string) =>
         `Office rule from ${day}: a receipt photo stays the original when you add it within about 2 months and then 7 business days of its date.`,
       show: "Show the rule",
-      adopt: "Adopt an office rule",
+      adoptInSettings: "Adopt a rule in Settings",
       revise: "Change the names",
       title: "Office rule for receipt photos",
       detail:
@@ -1405,6 +1414,7 @@ export const BOOKS_MESSAGES = defineMessages({
     },
     workbook: {
       sheets: "帳簿のシート",
+      settings: "設定",
       journal: "仕訳帳",
       accounts: "勘定科目",
       documents: "書類",
@@ -1945,6 +1955,10 @@ export const BOOKS_MESSAGES = defineMessages({
       limitNever: "しない",
       limitUnder: (amount: string) => `${amount}未満`,
       limitNote: "以前の仕訳にある店の領収書で、支払った人を選んだとき。",
+      limitNow: (amount: string) =>
+        `以前の仕訳にある店の${amount}未満の領収書は、支払った人を選ぶと自動で記帳されます。`,
+      limitNoneNow: "領収書は自動で記帳されません。",
+      changeInSettings: "設定で変更",
       inBooks: "このファイルはすでに帳簿にあります。",
     },
     receipt: {
@@ -2268,8 +2282,12 @@ export const BOOKS_MESSAGES = defineMessages({
       taxEffect: (amount: string, less: boolean) =>
         less ? `税額が${amount}減ります` : `税額が${amount}増えます`,
     },
+    settings: {
+      receipts: "領収書",
+    },
     returns: {
       choice: "申告書",
+      forms: "申告書の様式",
       kinds: {
         consumption: "消費税",
         corporate: "法人税",
@@ -2457,7 +2475,7 @@ export const BOOKS_MESSAGES = defineMessages({
       with: (day: string) =>
         `事務処理規程（${day}から）: 領収書の写真は、日付から約2か月とその後おおむね7営業日以内に追加すると原本になります。`,
       show: "規程を表示",
-      adopt: "事務処理規程を定める",
+      adoptInSettings: "設定で規程を定める",
       revise: "名前を変更",
       title: "スキャナ保存の事務処理規程",
       detail:

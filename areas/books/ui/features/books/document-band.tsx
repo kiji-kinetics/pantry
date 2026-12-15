@@ -17,7 +17,7 @@ import {
   cardMissing,
   NoReceiptForm,
   PaidByChoice,
-  ReceiptLimitChoice,
+  ReceiptLimitNote,
   ReceiptPicker,
   SupplierChoice,
   useBillSuppliers,
@@ -219,8 +219,8 @@ export function AddReceiptBand(
     error: string | null;
     choose: (file: File, payer: BooksPayer | null) => void;
     postNoReceipt: (request: BooksNoReceiptRequest) => void;
-    /** A new limit under which a receipt posts by itself (D4). */
-    changeLimit: (limit: number) => void;
+    /** Opens the Settings sheet, where the limit of D4 changes. */
+    openSettings: () => void;
     onClose: () => void;
   }>,
 ): React.ReactNode {
@@ -303,10 +303,9 @@ export function AddReceiptBand(
               {messages.receipt.noReceipt}
             </Button>
           </div>
-          <ReceiptLimitChoice
+          <ReceiptLimitNote
             view={props.view}
-            disabled={props.busy}
-            onChange={props.changeLimit}
+            openSettings={props.openSettings}
           />
         </>
       )}

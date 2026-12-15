@@ -45,6 +45,7 @@ import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { PageSkeleton } from "@kiji-kinetics/ui/page-components";
 
 import { BOOKS_MESSAGES } from "./books-messages";
+import { SheetTools } from "./sheet-tools";
 import {
   accountLabel,
   dateWords,
@@ -362,56 +363,10 @@ export function ReturnsSheet(
     );
   };
 
-  return (
-    <div className="books-sheet books-returns">
-      <div className="books-year-head books-returns-head">
-        <b>{yearLabel}</b>
-        <SegmentedChoice
-          label={text.choice}
-          options={BOOKS_RETURNS[view.books.form].map((each) => ({
-            value: each,
-            label: text.kinds[each],
-          }))}
-          value={name}
-          onChange={setName}
-        />
-      </div>
-      {shown !== null ? (
-        <ReturnBody
-          organisationId={organisationId}
-          live={props.live}
-          view={view}
-          name={name}
-          shown={shown}
-          yearLabel={yearLabel}
-          ruleDate={periodStart}
-          period={{
-            firstDay: periodStart,
-            lastDay: ledgerLastDay(business.lastMonth),
-          }}
-        />
-      ) : returnRead.read.kind === "failed" ? (
-        <p className="error-text" role="alert">
-          {failureText(returnRead.read.error, messages)}
-        </p>
-      ) : (
-        <PageSkeleton label={messages.loading} />
-      )}
+  // What the person types or posts for the year comes before the forms.
+  const inputs = (
+    <>
       {factsForm()}
-      {name === "corporate" && shown?.state === "ready" ? (
-        props.live ? (
-          <EtaxFiles
-            organisationId={organisationId}
-            year={year}
-            changes={props.changes}
-          />
-        ) : (
-          <section className="books-asset-form" aria-label={text.files.title}>
-            <h3 className="books-close-title">{text.files.title}</h3>
-            <p className="books-muted">{text.files.demo}</p>
-          </section>
-        )
-      ) : null}
       <section className="books-asset-form" aria-label={text.entries.title}>
         <h3 className="books-close-title">{text.entries.title}</h3>
         <p className="books-muted">
@@ -451,6 +406,67 @@ export function ReturnsSheet(
           ) : null}
         </div>
       </section>
+    </>
+  );
+
+  return (
+    <div className="books-sheet books-returns">
+      <SheetTools>
+        <b className="books-year-label">{yearLabel}</b>
+      </SheetTools>
+      <div className="books-returns-kinds">
+        <SegmentedChoice
+          label={text.choice}
+          options={BOOKS_RETURNS[view.books.form].map((each) => ({
+            value: each,
+            label: text.kinds[each],
+          }))}
+          value={name}
+          onChange={setName}
+        />
+      </div>
+      {shown !== null ? (
+        <ReturnBody
+          key={name}
+          organisationId={organisationId}
+          live={props.live}
+          view={view}
+          name={name}
+          shown={shown}
+          yearLabel={yearLabel}
+          ruleDate={periodStart}
+          period={{
+            firstDay: periodStart,
+            lastDay: ledgerLastDay(business.lastMonth),
+          }}
+          inputs={inputs}
+        />
+      ) : (
+        <>
+          {returnRead.read.kind === "failed" ? (
+            <p className="error-text" role="alert">
+              {failureText(returnRead.read.error, messages)}
+            </p>
+          ) : (
+            <PageSkeleton label={messages.loading} />
+          )}
+          {inputs}
+        </>
+      )}
+      {name === "corporate" && shown?.state === "ready" ? (
+        props.live ? (
+          <EtaxFiles
+            organisationId={organisationId}
+            year={year}
+            changes={props.changes}
+          />
+        ) : (
+          <section className="books-asset-form" aria-label={text.files.title}>
+            <h3 className="books-close-title">{text.files.title}</h3>
+            <p className="books-muted">{text.files.demo}</p>
+          </section>
+        )
+      ) : null}
     </div>
   );
 }
@@ -458,9 +474,10 @@ export function ReturnsSheet(
 type StopReason = keyof (typeof BOOKS_MESSAGES)["en"]["returns"]["outOfScope"];
 
 /**
- * One return: the sentence of a return with no forms, else its totals, its
- * due date and its forms. The form that a person prints is a plain sheet
- * beside them, which only the print shows.
+ * One return: the sentence of a return with no forms, else its totals and
+ * its due date, then the inputs of the year (the facts and the year-end
+ * entries), then its forms, one at a time with a switch. The form that a
+ * person prints is a plain sheet beside them, which only the print shows.
  */
 function ReturnBody(
   props: Readonly<{
@@ -475,10 +492,14 @@ function ReturnBody(
     ruleDate: string;
     /** The tax period: a form of the tax office is for some periods only. */
     period: BooksPaperPeriod;
+    /** The facts and the year-end entries, after the totals. */
+    inputs: React.ReactNode;
   }>,
 ): React.ReactNode {
   const text = useMessages(BOOKS_MESSAGES).returns;
   const { view, shown } = props;
+  /** The form that shows, by its place in the return. */
+  const [formAt, setFormAt] = React.useState(0);
   const [printing, setPrinting] = React.useState<Readonly<{
     form: BooksReturnForm;
   }> | null>(null);
@@ -520,9 +541,12 @@ function ReturnBody(
 
   if (shown.state === "not_needed")
     return (
-      <p className="books-return-stop">
-        {props.name === "assets" ? text.noAssets : text.notNeeded}
-      </p>
+      <>
+        <p className="books-return-stop">
+          {props.name === "assets" ? text.noAssets : text.notNeeded}
+        </p>
+        {props.inputs}
+      </>
     );
   if (shown.state === "out_of_scope") {
     const reason: StopReason =
@@ -532,12 +556,16 @@ function ReturnBody(
     return (
       <>
         <p className="books-return-stop">{text.outOfScope[reason]}</p>
+        {props.inputs}
         {shown.ways === undefined ? null : (
           <WaysList view={view} ways={shown.ways} />
         )}
       </>
     );
   }
+  // A return of another year can have fewer forms: the last one shows.
+  const at = Math.min(formAt, shown.forms.length - 1);
+  const form = shown.forms[at];
   return (
     <>
       <dl className="books-return-totals">
@@ -562,13 +590,27 @@ function ReturnBody(
           </>
         )}
       </dl>
+      {props.inputs}
       {shown.ways === undefined ? null : (
         <WaysList view={view} ways={shown.ways} />
       )}
-      <p className="books-muted">{text.copy[props.name]}</p>
-      {shown.forms.map((form, index) => (
+      <div className="books-return-forms">
+        {shown.forms.length < 2 ? null : (
+          <SegmentedChoice
+            label={text.forms}
+            options={shown.forms.map((each, index) => ({
+              value: String(index),
+              label: each.numberJa,
+            }))}
+            value={String(at)}
+            onChange={(value) => setFormAt(Number(value))}
+          />
+        )}
+        <p className="books-muted">{text.copy[props.name]}</p>
+      </div>
+      {form === undefined ? null : (
         <FormGrid
-          key={`${form.code}:${index}`}
+          key={`${form.code}:${at}`}
           view={view}
           form={form}
           ruleDate={props.ruleDate}
@@ -576,14 +618,14 @@ function ReturnBody(
           paper={
             props.live && paperLayoutOf(shown, form, props.period) !== undefined
               ? {
-                  fill: () => fillPaper(index, form),
-                  state: paper?.index === index ? paper : null,
+                  fill: () => fillPaper(at, form),
+                  state: paper?.index === at ? paper : null,
                   busy: paper?.kind === "running",
                 }
               : null
           }
         />
-      ))}
+      )}
       {printing === null ? null : (
         <section className="books-return-print">
           <h2 lang="ja">{formTitle(printing.form)}</h2>

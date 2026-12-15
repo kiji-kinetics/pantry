@@ -26,6 +26,7 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import { PageSkeleton } from "@kiji-kinetics/ui/page-components";
 
 import { BOOKS_MESSAGES } from "./books-messages";
+import { SheetTools } from "./sheet-tools";
 import {
   accountLabel,
   dateWords,
@@ -201,8 +202,8 @@ export function YearSheet(
 
   return (
     <div className="books-sheet books-close books-year">
-      <p className="books-year-head">
-        <b>{label}</b>
+      <SheetTools>
+        <b className="books-year-label">{label}</b>
         <span className="books-muted">
           {shown.year.state === "closed"
             ? shown.year.closedAt === null || shown.year.closedBy === null
@@ -215,7 +216,7 @@ export function YearSheet(
               ? text.state.open
               : `${text.state.open} · ${text.notEnded}`}
         </span>
-      </p>
+      </SheetTools>
       {closed === null ? null : (
         <p className="books-notice" role="status">
           {text.closedNotice}
@@ -318,24 +319,6 @@ export function YearSheet(
         </section>
       )}
       {shown.year.state === "open" ? (
-        <p className="books-muted">{text.asOfNow}</p>
-      ) : null}
-      <StatementGrid
-        view={view}
-        statement="balance-sheet"
-        title={text.balanceSheet}
-        lines={statements.balanceSheet}
-      />
-      <StatementGrid
-        view={view}
-        statement="income-statement"
-        title={text.incomeStatement}
-        lines={statements.incomeStatement}
-      />
-      {view.books.form === "company" ? (
-        <EquityGrid view={view} rows={statements.equity} />
-      ) : null}
-      {shown.year.state === "open" ? (
         <div className="books-closebar">
           <span className="books-muted">{text.never}</span>
           {props.live ? (
@@ -380,6 +363,24 @@ export function YearSheet(
         </p>
       ) : null}
       <TaxDates organisationId={organisationId} view={view} />
+      {shown.year.state === "open" ? (
+        <p className="books-muted">{text.asOfNow}</p>
+      ) : null}
+      <StatementGrid
+        view={view}
+        statement="balance-sheet"
+        title={text.balanceSheet}
+        lines={statements.balanceSheet}
+      />
+      <StatementGrid
+        view={view}
+        statement="income-statement"
+        title={text.incomeStatement}
+        lines={statements.incomeStatement}
+      />
+      {view.books.form === "company" ? (
+        <EquityGrid view={view} rows={statements.equity} />
+      ) : null}
     </div>
   );
 }

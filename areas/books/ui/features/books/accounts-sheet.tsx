@@ -18,6 +18,7 @@ import {
 } from "@kiji-kinetics/ui/page-components";
 
 import { BOOKS_MESSAGES } from "./books-messages";
+import { SheetTools } from "./sheet-tools";
 import {
   accountLabel,
   dayWords,
@@ -202,11 +203,11 @@ function TrialBalanceSheet(
   const agree = trialBalance.debitTotal === trialBalance.creditTotal;
   return (
     <div className="books-sheet">
-      <div className="books-sheet-tools">
+      <SheetTools>
         <span className="books-sheet-name">
           {text.label(monthWords(props.month))}
         </span>
-      </div>
+      </SheetTools>
       <div className="books-grid-frame" onFocus={trackSelection(setSelected)}>
         <SheetBar
           label={messages.workbook.bar}
@@ -289,12 +290,12 @@ function AccountLedgerSheet(
   const name = accountLabel(view, accountCode);
   const title = text.title(name, monthWords(month));
   const head = (
-    <div className="books-sheet-tools">
+    <SheetTools>
       <Button variant="link" onClick={props.back}>
         {text.back}
       </Button>
       <span className="books-sheet-name">{title}</span>
-    </div>
+    </SheetTools>
   );
   if (read.kind === "loading")
     return (

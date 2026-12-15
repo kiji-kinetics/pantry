@@ -1202,7 +1202,7 @@ the key handler), so that the keys reach it.
 `SheetBar` is the bar above a grid: the address, the row and the column of the
 selected cell, a field with its value, a note, and the actions of the row.
 `SheetHistoryButtons` are undo and redo beside the actions of the page, with
-an optional "Back to default". `useSheetHistory(initial)` keeps a draft with
+an optional "Back to default" that shows while a change is not saved. `useSheetHistory(initial)` keeps a draft with
 its history: `change(next, group)` adds a step, and changes of one `group`
 after each other, such as the keys typed in one field, are one step.
 `sheetHistoryKeys(history, enabled)` is the key handler of the frame (⌘Z,
