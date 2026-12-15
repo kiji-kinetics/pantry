@@ -16,7 +16,7 @@ export function summarizeShiftBreakAndHandoffTelemetry(
     {
       handoffId: "handoff-01",
       stationId: "station-oven",
-      stationLabel: "Convection Oven Deck · MBCO-5E",
+      stationLabel: "Convection Oven Deck · MBCO-4ME",
       outgoingOperator: "Baker 1 (tea-worker)",
       incomingOperator: "Relief Baker 2 (tea-worker-2)",
       windowStartSeconds: 1620,

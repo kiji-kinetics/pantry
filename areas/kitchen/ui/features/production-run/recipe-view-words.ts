@@ -23,16 +23,6 @@ export const RECIPE_VIEW_WORDS = defineMessages({
     inductionHob: "Induction hob",
     inductionHobModel: "Induction hob model",
     espressoMachine: "Espresso machine",
-    sesameRoastMode: "Sesame roast mode",
-    roastRefresh: "160 °C Maruzen oven aroma refresh before grinding",
-    teaLeaf: "Tea leaf selection",
-    panStagingCheck: "Process & pan-staging check",
-    assamLeaf: "Assam leaf",
-    ctcTea: "Fine CTC tea",
-    droppedPanRecovery:
-      "D5 Dropped/displaced pan recovery (wash & re-stage in insert)",
-    lateStrainingHold:
-      "90 s worker delay across extraction deadline (hold for review)",
     carrierSlipRecovery:
       "Fault-recovery calibration · 14 mm carrier slip & FR10 cell 1 re-seat",
     cellTwoRestage:
@@ -61,15 +51,6 @@ export const RECIPE_VIEW_WORDS = defineMessages({
     inductionHob: "IH コンロ",
     inductionHobModel: "IH コンロの機種",
     espressoMachine: "エスプレッソマシン",
-    sesameRoastMode: "ごまの焙煎",
-    roastRefresh: "挽く前に Maruzen オーブン 160 °C で香りを戻す",
-    teaLeaf: "茶葉",
-    panStagingCheck: "工程と鍋の受け渡しのチェック",
-    assamLeaf: "アッサムの茶葉",
-    ctcTea: "細かい CTC 茶葉",
-    droppedPanRecovery: "D5 鍋の落下・ずれからの復旧（洗ってインサートに戻す）",
-    lateStrainingHold:
-      "作業者が 90 秒遅れて抽出の期限を過ぎる（確認のため保留）",
     carrierSlipRecovery:
       "障害復旧のキャリブレーション・キャリア 14 mm のずれと FR10 セル1 の再設置",
     cellTwoRestage:

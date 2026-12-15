@@ -2477,7 +2477,7 @@ export function simulatorPlaybackSnapshot(
     const session = state.workspace.production;
     return {
       ...session.cursor,
-      speed: 120,
+      speed: session.procedure === "rehearsal" ? 1 : 120,
       end: session.data.kind === "ready" ? session.data.run.end : 0,
     };
   }

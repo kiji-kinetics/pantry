@@ -182,38 +182,6 @@ export function openFr10Fingers(
   rightFinger.position.set(0, -0.014 - openingM, 0);
 }
 
-/** The plain parallel gripper of a dark FR10 workcell: a flush palm and two finger meshes (pad center x = 0.082 m). */
-export function buildWorkcellGripper(
-  gripper: THREE.Object3D,
-  leftFinger: THREE.Mesh,
-  rightFinger: THREE.Mesh,
-): void {
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: 0x2a2e33,
-    metalness: 0.65,
-    roughness: 0.32,
-  });
-  const palm = new THREE.Mesh(
-    new THREE.BoxGeometry(0.048, 0.082, 0.036),
-    bodyMat,
-  );
-  palm.position.set(0.024, 0, 0);
-  gripper.add(palm);
-
-  const fingerGeom = new THREE.BoxGeometry(0.062, 0.01, 0.022);
-  fingerGeom.translate(0.078, 0, 0);
-  const fingerMat = new THREE.MeshStandardMaterial({
-    color: 0x565d66,
-    metalness: 0.75,
-    roughness: 0.25,
-  });
-  leftFinger.geometry = fingerGeom;
-  leftFinger.material = fingerMat;
-  rightFinger.geometry = fingerGeom;
-  rightFinger.material = fingerMat;
-  gripper.add(leftFinger, rightFinger);
-}
-
 /**
  * The padded parallel gripper of the patisserie scenes: a palm, two finger
  * bars at `barX` and two teal pads `padY` inside them.

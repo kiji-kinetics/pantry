@@ -5,8 +5,6 @@ import type { OvenRunSource } from "@kiji-kinetics/production-simulation/runs/ov
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { BakeryShiftAuthor } from "../production-run/bakery-shift-author";
-import { BlackSesameCobotRecipeAuthor } from "../production-run/black-sesame/black-sesame-cobot-recipe-author";
-import { BlackSesameRecipeAuthor } from "../production-run/black-sesame-recipe-author";
 import { CafeShiftRecipeAuthor } from "../production-run/cafe-shift/cafe-shift-recipe-author";
 import { ColdCellRouteAuthor } from "../production-run/cold-cell-route-author";
 import { FinancierBakeRecipeAuthor } from "../production-run/financier-bake/financier-bake-recipe-author";
@@ -15,17 +13,13 @@ import { FinancierPackRecipeAuthor } from "../production-run/financier-pack/fina
 import { GantryRecipeAuthor } from "../production-run/gantry/gantry-recipe-author";
 import { LooseTinRecipeAuthor } from "../production-run/loose-tin/loose-tin-recipe-author";
 import { TwoArmRecipeAuthor } from "../production-run/two-arm/two-arm-recipe-author";
-import { GingerMilkTeaRecipeAuthor } from "../production-run/ginger-milk-tea-recipe-author";
-import { GingerTeaCobotRecipeAuthor } from "../production-run/ginger-tea/ginger-tea-cobot-recipe-author";
 import { LatteRecipeAuthor } from "../production-run/latte/latte-recipe-author";
 import type { FactoryResult } from "../production-run/factory-comparison";
 import { EspressoRecipeAuthor } from "../production-run/linea/espresso-recipe-author";
 import { FruitPastryRecipeAuthor } from "../production-run/fruit-pastry-recipe-author";
 import { PastryBenchRecipeAuthor } from "../production-run/pastry-bench/pastry-bench-recipe-author";
 import { PourOverRecipeAuthor } from "../production-run/pour-over/pour-over-recipe-author";
-import { TeaLatteRecipeAuthor } from "../production-run/tea-latte-recipe-author";
 import { RecipeSetupForms } from "../production-run/shared/recipe-form";
-import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
 import { SpannerOvenCobotAuthor } from "../production-run/spanner-oven-cobot-author";
 import type { StationEquipmentPreview } from "./bakery-assets";
 import type {
@@ -40,32 +34,12 @@ import {
 
 const MESSAGES = defineMessages({
   en: {
-    cafeRehearsals: "Café appliance rehearsals",
-    lineaHeading: "Linea Classic S · two groups",
-    lineaNote:
-      "Rehearse doses, cup handling and recovery with the shared Rust/MuJoCo runner. Physical values remain uncalibrated.",
-    openLinea: "Open Linea rehearsal",
-    eagleRehearsal: "Eagle One appliance rehearsal",
-    eagleHeading: "Eagle One · two groups",
-    eagleNote:
-      "Rehearse heating, extraction, guided portafilter handling and water-loss recovery. Save locally or to the current workspace.",
-    openEagle: "Open Eagle One rehearsal",
     openFile: "Open recipe, oven route or saved production run",
     openFileHint: "Import a .json definition or recorded run file",
     scheduleAndPhysics: "Schedule & MuJoCo physics",
     workcellPhysics: "3D workcell · MuJoCo physics",
   },
   ja: {
-    cafeRehearsals: "カフェ機器のリハーサル",
-    lineaHeading: "Linea Classic S · 2グループ",
-    lineaNote:
-      "共有の Rust/MuJoCo ランナーで、粉量、カップの扱い、復旧をリハーサルします。物理値は未校正です。",
-    openLinea: "Linea のリハーサルを開く",
-    eagleRehearsal: "Eagle One のリハーサル",
-    eagleHeading: "Eagle One · 2グループ",
-    eagleNote:
-      "加熱、抽出、ガイド付きのポルタフィルター操作、水の損失からの復旧をリハーサルします。この端末か現在のワークスペースに保存します。",
-    openEagle: "Eagle One のリハーサルを開く",
     openFile: "レシピ、オーブンのルート、保存した製造の実行を開く",
     openFileHint: ".json の定義か、記録した実行のファイルを読み込みます",
     scheduleAndPhysics: "スケジュールと MuJoCo 物理",
@@ -94,7 +68,6 @@ type SetupProps = Readonly<{
   persistentSaveStatus: WorkspaceRunSaveStatus;
   saveChanged: WorkspaceRunSaveChanged;
   prepared(recipe: PreparedRecipe): void;
-  runSpanner(launch: SpannerLaunchRequest): void;
   openSharedRun(id: string): Promise<void>;
   previewEquipment?: (preview: StationEquipmentPreview) => void;
 }>;
@@ -128,7 +101,7 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
         <SpannerOvenCobotAuthor
           settings={props.settings}
           procedure={props.procedure}
-          runInViewer={props.runSpanner}
+          runInViewer={(value) => prepared({ kind: "spanner", value })}
           preparedOven={oven}
         />
       );
@@ -153,62 +126,6 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
             props.previewEquipment?.({ kind: "espresso-bar", ...preview })
           }
         />
-      );
-    case "matcha-latte":
-      return (
-        <TeaLatteRecipeAuthor
-          key="matcha-latte"
-          variety="matcha"
-          prepared={oven}
-        />
-      );
-    case "houjicha-latte":
-      return (
-        <TeaLatteRecipeAuthor
-          key="houjicha-latte"
-          variety="houjicha"
-          prepared={oven}
-        />
-      );
-    case "black-sesame":
-      return (
-        <div className="production-subview-stack">
-          <div className="recipe-setup-group">
-            <p className="recipe-setup-group-label">
-              {text.scheduleAndPhysics}
-            </p>
-            <BlackSesameRecipeAuthor prepared={oven} />
-          </div>
-          <div className="recipe-setup-group">
-            <p className="recipe-setup-group-label">{text.workcellPhysics}</p>
-            <BlackSesameCobotRecipeAuthor
-              prepared={(value) => prepared({ kind: "blackSesame", value })}
-              previewChanged={(preview) =>
-                props.previewEquipment?.({ kind: "stage", ...preview })
-              }
-            />
-          </div>
-        </div>
-      );
-    case "ginger-tea":
-      return (
-        <div className="production-subview-stack">
-          <div className="recipe-setup-group">
-            <p className="recipe-setup-group-label">
-              {text.scheduleAndPhysics}
-            </p>
-            <GingerMilkTeaRecipeAuthor prepared={oven} />
-          </div>
-          <div className="recipe-setup-group">
-            <p className="recipe-setup-group-label">{text.workcellPhysics}</p>
-            <GingerTeaCobotRecipeAuthor
-              prepared={(value) => prepared({ kind: "gingerTea", value })}
-              previewChanged={(preview) =>
-                props.previewEquipment?.({ kind: "stage", ...preview })
-              }
-            />
-          </div>
-        </div>
       );
     case "financier-batter":
       return (
@@ -290,38 +207,6 @@ function SetupOfSection(props: SetupProps): React.ReactNode {
       );
     case "pour-over":
       return <PourOverRecipeAuthor prepared={oven} />;
-    case "appliance-rehearsals": {
-      const query =
-        props.connection.kind === "workspace"
-          ? `?organisation=${encodeURIComponent(props.connection.organisationId)}`
-          : "";
-      return (
-        <div className="production-subview-stack">
-          <section aria-label={text.cafeRehearsals}>
-            <h3>{text.lineaHeading}</h3>
-            <p>{text.lineaNote}</p>
-            <a
-              href={`/linea-rehearsal.html${query}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {text.openLinea}
-            </a>
-          </section>
-          <section aria-label={text.eagleRehearsal}>
-            <h3>{text.eagleHeading}</h3>
-            <p>{text.eagleNote}</p>
-            <a
-              href={`/eagle-rehearsal.html${query}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {text.openEagle}
-            </a>
-          </section>
-        </div>
-      );
-    }
     case "shared-runs":
       return props.connection.kind === "workspace" ? (
         <WorkspaceRunsPanel

@@ -15,6 +15,7 @@ import {
   addPatisserieBench,
   enableSceneShadows as enableShadows,
   inductionHobUrl,
+  lerpScale,
   lerpVec3,
   ScalePan,
   studioLights,
@@ -94,11 +95,7 @@ function interpolateSample(
   return {
     ...b,
     timeS: lerp(a.timeS, b.timeS, u),
-    scale: {
-      ...b.scale,
-      displayedG: lerp(a.scale.displayedG, b.scale.displayedG, u),
-      panDeflectionM: lerp(a.scale.panDeflectionM, b.scale.panDeflectionM, u),
-    },
+    scale: lerpScale(a.scale, b.scale, u),
     induction: {
       ...b.induction,
       panPosZUp: lv3(a.induction.panPosZUp, b.induction.panPosZUp),

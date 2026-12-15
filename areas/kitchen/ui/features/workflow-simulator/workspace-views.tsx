@@ -33,16 +33,6 @@ export const LatteWorkspace = lazyView(
   async () =>
     (await import("../production-run/latte/latte-physics-view")).LatteWorkspace,
 );
-export const BlackSesameWorkspace = lazyView(
-  async () =>
-    (await import("../production-run/black-sesame/black-sesame-physics-view"))
-      .BlackSesameWorkspace,
-);
-export const GingerTeaWorkspace = lazyView(
-  async () =>
-    (await import("../production-run/ginger-tea/ginger-tea-physics-view"))
-      .GingerTeaWorkspace,
-);
 export const FinancierBatterWorkspace = lazyView(
   async () =>
     (
@@ -73,6 +63,11 @@ export const CafeShiftWorkspace = lazyView(
 );
 export const OvenWorkspace = lazyView(
   async () => (await import("../production-run/oven-workspace")).OvenWorkspace,
+);
+export const SpannerWorkspace = lazyView(
+  async () =>
+    (await import("../production-run/spanner-oven-cobot-workspace"))
+      .SpannerWorkspace,
 );
 export const ProductionNativeScene = lazyView(
   async () => (await import("./production-native-scene")).ProductionNativeScene,

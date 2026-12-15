@@ -121,6 +121,17 @@ export function lerpVec3(a: Vec3, b: Vec3, u: number): Vec3 {
   return [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)];
 }
 
+export function lerpScale<
+  T extends Readonly<{ displayedG: number; panDeflectionM: number }>,
+>(a: T, b: T, u: number): T {
+  const lerp = THREE.MathUtils.lerp;
+  return {
+    ...b,
+    displayedG: lerp(a.displayedG, b.displayedG, u),
+    panDeflectionM: lerp(a.panDeflectionM, b.panDeflectionM, u),
+  };
+}
+
 /** The renderer, the look and the camera of the Financier bake and batter stations. */
 export function financierStationHost(
   view: HTMLElement,
@@ -131,25 +142,6 @@ export function financierStationHost(
     renderer: { antialias: true, powerPreference: "high-performance" },
     look: { exposure: 0.94, background: 0xded9d0, environmentIntensity: 0.5 },
     pointer: "pan",
-    size: { minHeight: 560 },
-  };
-}
-
-/** The renderer, look, and camera of dark FR10 workcell stations (Black Sesame, Ginger Tea). */
-export function workcellStationHost(
-  view: HTMLElement,
-): Omit<SceneHostOptions, "step"> {
-  return {
-    view,
-    camera: new THREE.PerspectiveCamera(34, 1, 0.04, 18),
-    renderer: { antialias: true, powerPreference: "high-performance" },
-    look: {
-      exposure: 1.12,
-      background: 0x161412,
-      environmentIntensity: null,
-      outputColorSpace: THREE.SRGBColorSpace,
-    },
-    attach: "replace",
     size: { minHeight: 560 },
   };
 }
@@ -213,80 +205,6 @@ export function studioLights(
   );
   rim.position.set(...options.rimAt);
   return [hemi, key, rim];
-}
-
-/** The lights of a dark FR10 workcell scene, added to the scene. */
-export function addWorkcellLights(
-  scene: THREE.Scene,
-  shadowExtent: number,
-): void {
-  scene.add(
-    ...studioLights({
-      sky: 0xfff6ea,
-      ground: 0x26221e,
-      hemi: 0.68,
-      key: 0xfff3e2,
-      keyIntensity: 2.2,
-      keyAt: [0.95, 1.85, 1.35],
-      shadow: [0.2, 4.5],
-      shadowExtent: [shadowExtent, shadowExtent],
-      rim: 0xdce8f8,
-      rimIntensity: 0.78,
-      rimAt: [-1.1, 1.1, 0.9],
-    }),
-  );
-}
-
-/** The steel bench, dark floor, and optional FR10 pedestal of a dark workcell scene. */
-export function addWorkcellBench(
-  scene: THREE.Scene,
-  bench: Readonly<{
-    width: number;
-    x: number;
-    floor: number;
-    depth?: number;
-    z?: number;
-    robotBase?: readonly [number, number, number];
-  }>,
-): void {
-  const benchTop = new THREE.Mesh(
-    new THREE.BoxGeometry(bench.width, 0.036, bench.depth ?? 0.96),
-    new THREE.MeshStandardMaterial({
-      color: 0xc8cfd6,
-      metalness: 0.78,
-      roughness: 0.26,
-    }),
-  );
-  benchTop.position.set(bench.x, -0.018, bench.z ?? 0.04);
-  benchTop.receiveShadow = true;
-  scene.add(benchTop);
-
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(bench.floor, bench.floor),
-    new THREE.MeshStandardMaterial({
-      color: 0x1c1a18,
-      roughness: 0.85,
-    }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.82;
-  floor.receiveShadow = true;
-  scene.add(floor);
-
-  if (bench.robotBase) {
-    const pedestal = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.82, 0.28),
-      new THREE.MeshStandardMaterial({
-        color: 0x343b42,
-        roughness: 0.45,
-        metalness: 0.55,
-      }),
-    );
-    pedestal.position.set(bench.robotBase[0], -0.41, -bench.robotBase[1]);
-    pedestal.castShadow = true;
-    pedestal.receiveShadow = true;
-    scene.add(pedestal);
-  }
 }
 
 /** The floor and its grid under a light Z-up recipe scene. */
@@ -462,35 +380,6 @@ export function inductionHobUrl(hob: InductionHob): string {
       : hob === "rinnai-rsb-150pj"
         ? rinnaiHobUrl
         : panasonicHobUrl;
-}
-
-/** The glow of the induction coil, on the hob top at `x`. */
-export function inductionCoilGlow(
-  x: number,
-  hob: InductionHob,
-): THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> {
-  const glow = new THREE.Mesh(
-    new THREE.RingGeometry(0.036, 0.082, 48),
-    new THREE.MeshBasicMaterial({
-      color: 0xff5a1f,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.0,
-    }),
-  );
-  glow.rotation.x = -Math.PI / 2;
-  glow.position.set(
-    hob === "rinnai-rsb-150pj" ? x - 0.012 : x,
-    hob === "maruzen"
-      ? 0.1058
-      : hob === "vollrath"
-        ? 0.0768
-        : hob === "rinnai-rsb-150pj"
-          ? 0.076
-          : 0.0548,
-    hob === "vollrath" ? 0.16 : hob === "panasonic-kz-ck1402" ? 0.1555 : 0.18,
-  );
-  return glow;
 }
 
 /** The weighing pan of the Ohaus Ranger 3000 visual: it sinks under its load. */

@@ -760,7 +760,7 @@ function ovenVentingRadiantSection(
       data-oven-min-aw={ov.minSurfaceWaterActivityAw}
     >
       <h4>
-        Maruzen MBCO-5E · Steam-damper venting, deck radiant flux & crust
+        Maruzen MBCO-4ME · Steam-damper venting, deck radiant flux & crust
         diffusivity
       </h4>
       <p>

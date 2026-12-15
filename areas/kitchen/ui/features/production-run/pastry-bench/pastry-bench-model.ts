@@ -104,17 +104,24 @@ export type PastryBenchCompletedRun = Readonly<{
 }>;
 
 // Relative Three.js Y-up offset from marble bench tin `(0, 0.062, 0)` to the
-// Maruzen MBCO-5E/4ME middle chamber rail `(0.74, 0.265, -0.067)`.
+// Maruzen MBCO-4ME middle chamber rail `(0.94, 0.265, -0.067)`.
+// Oven root sits at `(1.04, 0, -0.04)`, placing the door hinge at `(0.700, 0.316, 0.298)`
+// (well clear of the marble slab) with a 0.54 m leaf (+handle). At 96° open (`0.96`),
+// the door extends forward to `(0.644, 0.87)`. Waypoints clear the front of the open
+// door (`z = 1.06`, tray back edge 0.91) before gliding straight along `x = 0.94`
+// into the middle rack (tray left edge 0.74 > 0.714 door inner face).
 const BENCH_CARRIER_OFFSET: readonly [number, number, number] = [0, 0, 0];
-const OVEN_ARC_OFFSET: readonly [number, number, number] = [0.38, 0.235, 0.44];
+const OVEN_FRONT_CLEAR_OFFSET: readonly [number, number, number] = [
+  0.1, 0.203, 1.06,
+];
 const OVEN_DOOR_ENTRY_OFFSET: readonly [number, number, number] = [
-  0.74, 0.203, 0.4,
+  0.94, 0.203, 1.06,
 ];
 const OVEN_RACK_CHAMBER_OFFSET: readonly [number, number, number] = [
-  0.74, 0.203, -0.067,
+  0.94, 0.203, -0.067,
 ];
 const OVEN_RACK_PRESENT_OFFSET: readonly [number, number, number] = [
-  0.74, 0.203, 0.16,
+  0.94, 0.203, 0.16,
 ];
 
 function clamp01(v: number): number {
@@ -169,14 +176,14 @@ function puffLidBatchFor(pieType: PieType): ApplianceBatch {
 }
 
 /**
- * Assembled 3-pie tray batch (`330 g` shortcrust + `240 g` puff lid + braised
- * filling = `1.80 kg`, `1.875 L <= 2.0 L` `mbco_tray` port capacity) executed
- * on the verified `maruzen-mbco-5e` MuJoCo 4.0.0 appliance.
+ * Assembled 3-pie tray batch (`330 g` shortcrust + `240 g` puff lid + `780 g`
+ * braised filling = `1.35 kg`, `1.41 L <= 1.6 L` `mbco4_tray` port capacity)
+ * executed on the verified `maruzen-mbco-4me` MuJoCo 4.0.0 appliance.
  */
 function assembledPieOvenBatchFor(pieType: PieType): ApplianceBatch {
   return {
     identity: `${pieType}-assembled-pie-tray-a`,
-    mass_kg: 1.8,
+    mass_kg: 1.35,
     temperature_c: 8,
     specific_heat: 2900,
     density_kg_l: 0.96,
@@ -213,7 +220,7 @@ function parseOvenControllerRecord(
 }
 
 function scalePatisserieOvenChamberC(solverChamberC: number): number {
-  // `pie.ts` runs `maruzen-mbco-5e` on the scaled 22 -> 55 °C thermal programme
+  // `pie.ts` runs `maruzen-mbco-4me` on the scaled 22 -> 55 °C thermal programme
   // representing a 200 °C convection patisserie pie bake.
   const normalized = clamp01((solverChamberC - 22) / (55 - 22));
   return 22 + normalized * (200 - 22);
@@ -281,28 +288,33 @@ function ovenTrajectoryAtProgress(uRaw: number): {
   bakeProgress: number;
 } {
   const u = clamp01(uRaw);
-  if (u < 0.08) {
-    const t = smoothstep01(u / 0.08);
+  const openRatio = 0.96;
+  if (u < 0.06) {
+    const t = smoothstep01(u / 0.06);
     return {
-      doorOpenRatio: 0.92 * t,
+      doorOpenRatio: openRatio * t,
       ovenState: "ready",
-      carrierOffset: lerpVec3(BENCH_CARRIER_OFFSET, OVEN_ARC_OFFSET, t),
+      carrierOffset: lerpVec3(BENCH_CARRIER_OFFSET, OVEN_FRONT_CLEAR_OFFSET, t),
       bakeProgress: 0,
     };
   }
-  if (u < 0.14) {
-    const t = smoothstep01((u - 0.08) / 0.06);
+  if (u < 0.13) {
+    const t = smoothstep01((u - 0.06) / 0.07);
     return {
-      doorOpenRatio: 0.92,
+      doorOpenRatio: openRatio,
       ovenState: "ready",
-      carrierOffset: lerpVec3(OVEN_ARC_OFFSET, OVEN_DOOR_ENTRY_OFFSET, t),
+      carrierOffset: lerpVec3(
+        OVEN_FRONT_CLEAR_OFFSET,
+        OVEN_DOOR_ENTRY_OFFSET,
+        t,
+      ),
       bakeProgress: 0,
     };
   }
-  if (u < 0.2) {
-    const t = smoothstep01((u - 0.14) / 0.06);
+  if (u < 0.21) {
+    const t = smoothstep01((u - 0.13) / 0.08);
     return {
-      doorOpenRatio: 0.92,
+      doorOpenRatio: openRatio,
       ovenState: "ready",
       carrierOffset: lerpVec3(
         OVEN_DOOR_ENTRY_OFFSET,
@@ -312,17 +324,17 @@ function ovenTrajectoryAtProgress(uRaw: number): {
       bakeProgress: 0,
     };
   }
-  if (u < 0.25) {
-    const t = smoothstep01((u - 0.2) / 0.05);
+  if (u < 0.26) {
+    const t = smoothstep01((u - 0.21) / 0.05);
     return {
-      doorOpenRatio: 0.92 * (1 - t),
+      doorOpenRatio: openRatio * (1 - t),
       ovenState: "running",
       carrierOffset: OVEN_RACK_CHAMBER_OFFSET,
       bakeProgress: 0,
     };
   }
   if (u < 0.82) {
-    const bakeProgress = clamp01((u - 0.25) / 0.57);
+    const bakeProgress = clamp01((u - 0.26) / 0.56);
     return {
       doorOpenRatio: 0,
       ovenState: "running",
@@ -333,7 +345,7 @@ function ovenTrajectoryAtProgress(uRaw: number): {
   if (u < 0.9) {
     const t = smoothstep01((u - 0.82) / 0.08);
     return {
-      doorOpenRatio: 0.88 * t,
+      doorOpenRatio: openRatio * t,
       ovenState: "ready",
       carrierOffset: OVEN_RACK_CHAMBER_OFFSET,
       bakeProgress: 1,
@@ -341,7 +353,7 @@ function ovenTrajectoryAtProgress(uRaw: number): {
   }
   const t = smoothstep01((u - 0.9) / 0.1);
   return {
-    doorOpenRatio: 0.88,
+    doorOpenRatio: openRatio,
     ovenState: "ready",
     carrierOffset: lerpVec3(
       OVEN_RACK_CHAMBER_OFFSET,
@@ -425,7 +437,7 @@ function buildOvenStageFrames(
       benchSample: finalBenchFrame.benchSample,
       flexMesh: finalBenchFrame.flexMesh,
       doughTempC: lerpScalar(8, 94, smoothstep01(thermalDrive)),
-      doughMassG: Math.max(1758, 1800 - steamLossG),
+      doughMassG: Math.max(1308, 1350 - steamLossG),
       ovenChamberC: patisserieC,
       ovenDoorOpenRatio: kin.doorOpenRatio,
       ovenState: kin.ovenState,
@@ -486,11 +498,11 @@ async function runJobOnWorker(
 }
 
 /**
- * Executes the Savoury Pie deformable pastry-bench & Maruzen MBCO-5E oven bake
+ * Executes the Savoury Pie deformable pastry-bench & Maruzen MBCO-4ME oven bake
  * sequence in the verified MuJoCo 4.0.0 Wasm execution worker:
  * 1. `pastry-bench`: `sheet-shortcrust` + checkpoint continuation into `drape-puff-lid`
  *    (plus optional unfloured-bench fault rejection and 14 g T55 flour recovery).
- * 2. `maruzen-mbco-5e`: convection preheat + pie tray bake (`ovenBakeActions`)
+ * 2. `maruzen-mbco-4me`: convection preheat + pie tray bake (`ovenBakeActions`)
  *    driving puff-lamination lift and Maillard crust browning on the deformed
  *    81-vertex / 128-triangle `flexcomp` shell.
  */
@@ -527,7 +539,7 @@ export async function executePastryBenchRecipeInWorker(
     if (config.faultCheck === "unfloured-bench") {
       const ovenStage: PastryBenchStage = {
         id: "bake-oven",
-        label: "Bake in Maruzen MBCO-5E oven",
+        label: "Bake in Maruzen MBCO-4ME oven",
         target: "200 °C · golden puff",
         startS: 8.4,
         endS: 12.0,
@@ -608,11 +620,11 @@ export async function executePastryBenchRecipeInWorker(
       );
 
       const ovenReq = freshApplianceRequest(
-        "maruzen-mbco-5e",
+        "maruzen-mbco-4me",
         runId,
         "attempt-oven-bake",
         { kind: "empty" },
-        ovenBakeActions("maruzen-mbco-5e", pieOvenBatch, 55, 14, {
+        ovenBakeActions("maruzen-mbco-4me", pieOvenBatch, 55, 14, {
           continuation: null,
           checkpoint: null,
           previousInstanceBatchTemperatureC: null,
@@ -667,7 +679,7 @@ export async function executePastryBenchRecipeInWorker(
 
     const ovenStage: PastryBenchStage = {
       id: "bake-oven",
-      label: "Bake in Maruzen MBCO-5E oven",
+      label: "Bake in Maruzen MBCO-4ME oven",
       target: "200 °C · golden puff",
       startS: 7.6,
       endS: 11.2,
@@ -727,11 +739,11 @@ export async function executePastryBenchRecipeInWorker(
     );
 
     const ovenReq = freshApplianceRequest(
-      "maruzen-mbco-5e",
+      "maruzen-mbco-4me",
       runId,
       "attempt-oven-bake",
       { kind: "empty" },
-      ovenBakeActions("maruzen-mbco-5e", pieOvenBatch, 55, 14, {
+      ovenBakeActions("maruzen-mbco-4me", pieOvenBatch, 55, 14, {
         continuation: null,
         checkpoint: null,
         previousInstanceBatchTemperatureC: null,
@@ -783,7 +795,7 @@ export async function executePastryBenchRecipeInWorker(
 /**
  * Evaluates an interpolated `PastryBenchFrame` at arbitrary playback time `timeS`,
  * smoothly interpolating rigid tool poses, all 81 deformable `flexcomp` pastry
- * vertices, and the Maruzen MBCO-5E oven carrier transfer + Maillard bake curve.
+ * vertices, and the Maruzen MBCO-4ME oven carrier transfer + Maillard bake curve.
  */
 export function samplePastryBenchRunAtTime(
   run: PastryBenchCompletedRun,

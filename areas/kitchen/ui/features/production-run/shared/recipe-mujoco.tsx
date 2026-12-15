@@ -8,7 +8,6 @@ import {
 } from "@kiji-kinetics/bakery-model/bakery-appliance-protocol";
 import {
   batchSpec,
-  blendActions,
   espressoActions,
   grindActions,
   hobPowerActions,
@@ -166,24 +165,6 @@ export function grinderMuJoCoStage(
   };
 }
 
-export function blenderMuJoCoStage(
-  batchId: string,
-  massKg: number,
-  percent = 45,
-  durationSeconds = 3,
-): RecipeApplianceStage {
-  return {
-    id: "blender",
-    label: "Vitamix",
-    appliance: "vitamix-quiet-one",
-    actions: blendActions(
-      batchSpec(batchId, massKg, 48, 3600, 1.06, 2.5),
-      percent,
-      durationSeconds,
-    ),
-  };
-}
-
 export function espressoMuJoCoStage(
   appliance: "linea" | "eagle-one",
   batchId: string,
@@ -208,10 +189,10 @@ export function ovenMuJoCoStage(
 ): RecipeApplianceStage {
   return {
     id: "oven",
-    label: "MBCO-5E",
-    appliance: "maruzen-mbco-5e",
+    label: "MBCO-4ME",
+    appliance: "maruzen-mbco-4me",
     actions: ovenBakeActions(
-      "maruzen-mbco-5e",
+      "maruzen-mbco-4me",
       batchSpec(batchId, massKg, 20, 2600, 0.88),
       55,
       durationSeconds,

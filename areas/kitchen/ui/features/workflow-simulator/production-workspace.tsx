@@ -29,7 +29,7 @@ import {
   RecipeWorkspaceContext,
   type RecipeWorkspace,
 } from "../production-run/recipe-workspace";
-import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
+import type { EngineJobs } from "../production-run/engine-jobs";
 import {
   prepareProductionFile,
   exportProductionFile,
@@ -262,7 +262,7 @@ type Props = Readonly<{
   browserNotice: string;
   runInBrowser(): void;
   stopSimulation(): void;
-  runSpanner(launch: SpannerLaunchRequest): void;
+  robotRunner: EngineJobs;
   close(): void;
   /** The floor's comparisons and its rows of the Recipes list. */
   floor: FloorRecipes;
@@ -1220,12 +1220,6 @@ export class ProductionWorkspace extends React.Component<
     switch (recipe.kind) {
       case "latte":
         return <Views.LatteWorkspace recipe={recipe.value} close={close} />;
-      case "blackSesame":
-        return (
-          <Views.BlackSesameWorkspace recipe={recipe.value} close={close} />
-        );
-      case "gingerTea":
-        return <Views.GingerTeaWorkspace recipe={recipe.value} close={close} />;
       case "financierBatter":
         return (
           <Views.FinancierBatterWorkspace
@@ -1280,6 +1274,14 @@ export class ProductionWorkspace extends React.Component<
               null,
               this,
             )}
+          />
+        );
+      case "spanner":
+        return (
+          <Views.SpannerWorkspace
+            launch={recipe.value}
+            robotRunner={this.props.robotRunner}
+            close={close}
           />
         );
       case "oven":

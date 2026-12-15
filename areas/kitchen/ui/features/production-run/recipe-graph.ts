@@ -13,9 +13,7 @@ import {
   type DraftSnapshot,
 } from "@kiji-kinetics/workflow-canvas-crdt/draft";
 import { err, ok, type Result } from "@kiji-kinetics/production-simulation";
-import { blackSesameRecipeInput } from "@kiji-kinetics/production-simulation/recipes/bakery/black-sesame";
 import { financierRecipeInput } from "@kiji-kinetics/production-simulation/recipes/bakery/financier";
-import { gingerMilkTeaRecipeInput } from "@kiji-kinetics/production-simulation/recipes/bakery/ginger-milk-tea";
 import { compileLatte } from "@kiji-kinetics/production-simulation/recipes/bakery/latte";
 import {
   compilePieRecipe,
@@ -26,13 +24,13 @@ import {
 import { assertNever } from "@kiji-kinetics/std";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import { prepareNativeRecipe } from "./oven-recipe-file";
+import type { SpannerRunMode } from "./spanner-oven-cobot";
 
 /** Which recipe a recipe simulation shows. */
 export type RecipeGraphSource = StrictUnion<
   | Readonly<{ kind: "latte"; milkG: number }>
-  | Readonly<{ kind: "black-sesame" }>
-  | Readonly<{ kind: "ginger-tea"; mode: "two-pan-milk-tea" }>
   | Readonly<{ kind: "financier"; part: "batter" | "bake" | "pack" }>
+  | Readonly<{ kind: "spanner"; mode: SpannerRunMode }>
   | Readonly<{ kind: "savoury-pies"; pie: PieType }>
   | Readonly<{
       kind: "cafe-shift";
@@ -113,78 +111,6 @@ const LATTE: StageBinding = {
   pour: ["pour-latte"],
   serve: ["return-pitcher"],
 };
-const BLACK_SESAME: StageBinding = {
-  "grind-sesame": [
-    "weigh-sesame",
-    "weigh-sugar",
-    "weigh-rice-flour",
-    "weigh-water",
-    "weigh-salt",
-    "grind-1",
-    "grind-2",
-    "grind-3",
-    "grind-4",
-  ],
-  "cook-slurry": ["cook-slurry-continuous-stir", "dissolve-sugar-and-salt"],
-  "blend-standardize": ["blend", "scrape-and-weigh", "standardize-mass"],
-  "cold-carrier-transfer": [
-    "cool-in-bath",
-    "assumed-cooling-release",
-    "stage-cold-carrier",
-    "transfer-cold-carrier",
-    "handoff-cold-carrier",
-    "wash-and-fill-bottle-a",
-    "wash-and-fill-bottle-b",
-    "clean-batch-vessels",
-    "return-batch-vessels",
-  ],
-  "heated-mixer-service": [
-    "dose",
-    "prepare-cup",
-    "heat-and-mix",
-    "pour-and-serve",
-    "wash-jug",
-    "return-jug",
-  ],
-};
-const GINGER_MILK_TEA: StageBinding = {
-  "stage-clean-pans": [
-    "wash-initial-pan",
-    "return-initial-pan",
-    "stage-both-pans",
-    "stage-pan-b",
-    "handoff-staged-pan-b",
-  ],
-  "weigh-and-simmer-ginger": [
-    "prepare-ginger-and-water",
-    "place-pan-a-on-hob",
-    "heat-to-simmer",
-    "simmer-ginger",
-  ],
-  "extract-tea": ["add-tea", "simmer-tea"],
-  "strain-and-inspect": [
-    "strain-into-pan-b",
-    "clear-dirty-pan-a",
-    "wash-pan-a",
-    "place-clean-pan-a-on-hob",
-    "return-clean-pan-a",
-    "place-pan-b-on-hob",
-    "inspect-strained-tea",
-    "discard-extract",
-  ],
-  "finish-and-serve": [
-    "fill-cup-preheat-water",
-    "heat-cup-preheat-water",
-    "warm-cups-and-drain-water",
-    "add-milk-and-sugar-at-55c",
-    "heat-and-stir-to-68c",
-    "heat-and-stir-to-78c",
-    "serve-milk-tea",
-    "clear-pan-b-and-strainer",
-    "wash-pan-b-and-strainer",
-    "return-clean-pan-b-and-strainer",
-  ],
-};
 /** One recipe `mix` task covers three stages of the batter animation. */
 const FINANCIER_BATTER: StageBinding = {
   "brown-butter": WEIGH_AND_BROWN,
@@ -260,16 +186,27 @@ const SAVOURY_PIES_BENCH: StageBinding = {
   "drape-puff-lid": ["lid-pies-a"],
 };
 
+const SPANNER_MODES: Readonly<Record<SpannerRunMode, StageBinding>> = {
+  transfer: { "load-oven": ["load-oven"] },
+  "oven-cycle": {
+    "load-oven": ["load-oven"],
+    "unload-oven": ["unload-oven"],
+  },
+  "rack-cycle": {
+    "load-oven": ["load-oven"],
+    "unload-oven": ["unload-oven"],
+    "table-to-rack": ["cool-in-mould"],
+  },
+};
+
 function bindingOf(source: RecipeGraphSource): StageBinding | null {
   switch (source.kind) {
     case "latte":
       return LATTE;
-    case "black-sesame":
-      return BLACK_SESAME;
-    case "ginger-tea":
-      return GINGER_MILK_TEA;
     case "financier":
       return FINANCIER_PARTS[source.part];
+    case "spanner":
+      return SPANNER_MODES[source.mode];
     case "savoury-pies":
       return SAVOURY_PIES_BENCH;
     case "cafe-shift":
@@ -307,18 +244,13 @@ async function readDocument(source: RecipeGraphSource): Promise<
         ),
         cells: [],
       });
-    case "black-sesame":
-      return nativeDocument("Black sesame milk", {
-        kind: "black-sesame",
-        input: blackSesameRecipeInput(),
-      });
-    case "ginger-tea":
-      return nativeDocument("Ginger milk tea", {
-        kind: "ginger-milk-tea",
-        input: gingerMilkTeaRecipeInput(),
-      });
     case "financier":
       return nativeDocument("Hazelnut financier", {
+        kind: "financier",
+        input: financierRecipeInput(1, 2, 900),
+      });
+    case "spanner":
+      return nativeDocument("MBCO-4ME spanner oven", {
         kind: "financier",
         input: financierRecipeInput(1, 2, 900),
       });

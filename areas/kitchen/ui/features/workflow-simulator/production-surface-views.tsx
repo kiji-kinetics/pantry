@@ -117,7 +117,7 @@ const SURFACE_TEXT = defineMessages({
       `${grams} g (${cavities} cavities @ 25 g · ${percent}% homogenized)`,
     bake: "Financier Bake",
     bakeValue: (grams: string, pieces: number, piece: string, peak: string) =>
-      `${grams} g (${pieces} pcs @ ${piece} g · ${peak} °C MBCO-5E)`,
+      `${grams} g (${pieces} pcs @ ${piece} g · ${peak} °C MBCO-4ME)`,
     pack: "Financier Pack",
     packValue: (grams: string, packed: number, crumb: string) =>
       `${grams} g net (${packed} packed + ${crumb} g crumb check)`,
@@ -196,7 +196,7 @@ const SURFACE_TEXT = defineMessages({
       `${grams} g (型${cavities}個 @ 25 g · 乳化 ${percent}%)`,
     bake: "フィナンシェの焼成",
     bakeValue: (grams, pieces, piece, peak) =>
-      `${grams} g (${pieces}個 @ ${piece} g · ${peak} °C MBCO-5E)`,
+      `${grams} g (${pieces}個 @ ${piece} g · ${peak} °C MBCO-4ME)`,
     pack: "フィナンシェの包装",
     packValue: (grams, packed, crumb) =>
       `正味 ${grams} g (包装${packed}個 + くずの確認 ${crumb} g)`,
@@ -356,7 +356,6 @@ function catalogSectionContent(
           persistentSaveStatus={workspace.props.persistentSaveStatus}
           saveChanged={workspace.props.saveChanged}
           prepared={RecipeFiles.showRecipe.bind(null, workspace)}
-          runSpanner={workspace.props.runSpanner}
           openSharedRun={RecipeFiles.openSharedProduction.bind(null, workspace)}
         />
       </div>

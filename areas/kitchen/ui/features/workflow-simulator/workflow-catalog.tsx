@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  Blend,
   Bot,
   Coffee,
   CookingPot,
@@ -10,7 +9,6 @@ import {
   FolderOpen,
   Gauge,
   Gift,
-  Leaf,
   Milk,
   Repeat,
   Search,
@@ -91,26 +89,6 @@ const MESSAGES = defineMessages({
         does: "Steam the milk and pour a latte",
         kit: "FR10 · steam wand",
       },
-      "matcha-latte": {
-        name: "Matcha latte",
-        does: "Whisk ceremonial matcha and pour with steamed milk",
-        kit: "Chasen · kettle · steam wand",
-      },
-      "houjicha-latte": {
-        name: "Houjicha latte",
-        does: "Whisk roasted green tea and pour with steamed milk",
-        kit: "Chasen · kettle · steam wand",
-      },
-      "black-sesame": {
-        name: "Black sesame milk",
-        does: "Grind, blend and serve twelve drinks",
-        kit: "WSG60 · Vitamix",
-      },
-      "ginger-tea": {
-        name: "Ginger tea and milk tea",
-        does: "Make ginger tea and milk tea in two pans",
-        kit: "FR10 · two pans",
-      },
       "financier-batter": {
         name: "Financier batter",
         does: "Weigh and mix the batter",
@@ -169,11 +147,6 @@ const MESSAGES = defineMessages({
         does: "Eight free tins test sliding and tipping limits",
         kit: "FR10 · UR5e · CRX-10iA/L",
       },
-      "appliance-rehearsals": {
-        name: "Appliance rehearsals",
-        does: "Practise doses and cup handling",
-        kit: "Linea · Eagle One",
-      },
       "financier-morning": {
         tag: "Shift",
         name: "Financier morning",
@@ -226,26 +199,6 @@ const MESSAGES = defineMessages({
         name: "カフェラテ",
         does: "ミルクをスチームしてラテを注ぎます",
         kit: "FR10 · スチームノズル",
-      },
-      "matcha-latte": {
-        name: "抹茶ラテ",
-        does: "抹茶を点ててスチームミルクを注ぎます",
-        kit: "茶筅 · ケトル · スチームノズル",
-      },
-      "houjicha-latte": {
-        name: "ほうじ茶ラテ",
-        does: "ほうじ茶を溶いてスチームミルクを合わせます",
-        kit: "茶筅 · ケトル · スチームノズル",
-      },
-      "black-sesame": {
-        name: "黒ごまミルク",
-        does: "挽いて混ぜ、12杯を提供します",
-        kit: "WSG60 · Vitamix",
-      },
-      "ginger-tea": {
-        name: "ジンジャーティーとミルクティー",
-        does: "2つの鍋でジンジャーティーとミルクティーを作ります",
-        kit: "FR10 · 鍋2つ",
       },
       "financier-batter": {
         name: "フィナンシェ生地",
@@ -305,11 +258,6 @@ const MESSAGES = defineMessages({
         does: "8個の自由焼き型で滑りと転倒の限界を検証します",
         kit: "FR10 · UR5e · CRX-10iA/L",
       },
-      "appliance-rehearsals": {
-        name: "機器のリハーサル",
-        does: "抽出量とカップの扱いを練習します",
-        kit: "Linea · Eagle One",
-      },
       "financier-morning": {
         tag: "シフト",
         name: "フィナンシェの朝シフト",
@@ -359,26 +307,6 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
     kind: "drink",
     icon: Milk,
     product: ["caffe latte", "latte"],
-  },
-  "matcha-latte": {
-    kind: "drink",
-    icon: Leaf,
-    product: ["matcha latte"],
-  },
-  "houjicha-latte": {
-    kind: "drink",
-    icon: Leaf,
-    product: ["houjicha latte"],
-  },
-  "black-sesame": {
-    kind: "drink",
-    icon: Blend,
-    product: ["black sesame latte", "black sesame milk", "sesame latte"],
-  },
-  "ginger-tea": {
-    kind: "drink",
-    icon: Leaf,
-    product: ["ginger tea", "ginger latte", "milk tea"],
   },
   "financier-batter": {
     kind: "bake",
@@ -435,10 +363,6 @@ const CATALOG: Readonly<Record<CatalogEntryId, CatalogEntry>> = {
     kind: "robot",
     icon: Gauge,
   },
-  "appliance-rehearsals": {
-    kind: "robot",
-    icon: Gauge,
-  },
   "financier-morning": {
     kind: "shift",
     icon: Sunrise,
@@ -462,10 +386,6 @@ const RECIPE_TASKS = [
   "pour-over",
   "espresso",
   "latte",
-  "matcha-latte",
-  "houjicha-latte",
-  "black-sesame",
-  "ginger-tea",
   "financier-batter",
   "financier-bake",
   "financier-pack",
@@ -518,12 +438,10 @@ export function catalogRows(
   }>,
 ): readonly CatalogRow[] {
   const ids: readonly CatalogEntryId[] = [
-    "rehearsal-production",
     "ceiling-gantry",
     "spanner-oven-cobot",
     "two-arm-bake",
     "loose-tin",
-    "appliance-rehearsals",
     ...RECIPE_TASKS,
     "financier-morning",
     "active-production",

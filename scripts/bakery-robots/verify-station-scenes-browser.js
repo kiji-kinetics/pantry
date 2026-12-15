@@ -18,7 +18,7 @@ async function verifyStationScenes(page) {
     // The loader must be the module that the stations import: the dev
     // server gives another address to the same file by another path.
     const transformed = await (
-      await fetch(station("ginger-tea/ginger-tea-scene.ts"))
+      await fetch(station("financier-batter/financier-batter-scene.ts"))
     ).text();
     const loaderUrl = /from "([^"]*GLTFLoader[^"]*)"/u.exec(transformed);
     if (loaderUrl === null) throw new Error("The station imports no loader.");
@@ -46,7 +46,6 @@ async function verifyStationScenes(page) {
       await import("/@id/@kiji-kinetics/bakery-model/bakery-physics");
     const pourOver = await import(station("pour-over/pour-over-scene.ts"));
     const stations = [
-      ["black-sesame/black-sesame-scene.ts", "BlackSesameScene", ["maruzen"]],
       ["cafe-shift/cafe-shift-scene.ts", "CafeShiftScene", []],
       ["financier-bake/financier-bake-scene.ts", "FinancierBakeScene", []],
       [
@@ -68,7 +67,6 @@ async function verifyStationScenes(page) {
           },
         ],
       ],
-      ["ginger-tea/ginger-tea-scene.ts", "GingerTeaScene", ["maruzen"]],
       ["latte/latte-scene.ts", "LatteScene", ["linea"]],
       ["linea/espresso-scene.ts", "EspressoScene", ["linea"]],
       ["pastry-bench/pastry-bench-scene.ts", "PastryBenchScene", []],

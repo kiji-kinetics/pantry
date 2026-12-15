@@ -8,7 +8,6 @@ import {
   SPANNER_ROBOT_ITEMS,
   isSpannerRobot,
   spannerRobotShortLabel,
-  type SpannerLaunchRequest,
   type SpannerRobotModel,
   type SpannerRunMode,
   type SpannerScenario,
@@ -589,22 +588,10 @@ export class PhysicsReplay extends React.Component<Props, State> {
     if (isSpannerRobot(value)) this.setState({ spannerRobot: value });
   }
 
-  /** Runs the oven and cobot rehearsal in the recording viewer. */
-  launchSpanner(launch: SpannerLaunchRequest): void {
-    this.setState({
-      spannerRobot: launch.robot,
-      setupOpen: true,
-      setupTab: "examples",
-    });
-    this.closeProduction();
-    void this.runSpanner(launch.mode, launch.robot, launch.scenario, true);
-  }
-
   private async runSpanner(
     mode: SpannerRunMode,
     robot: SpannerRobotModel = this.state.spannerRobot,
     scenario: SpannerScenario = "nominal",
-    fromCatalog = false,
   ): Promise<void> {
     if (this.props.robotRunner.running) return;
     this.props.actions.pause();
@@ -662,11 +649,10 @@ export class PhysicsReplay extends React.Component<Props, State> {
         return;
       this.pendingFocusCell = true;
       this.props.actions.loaded(result.recording);
-      this.setState((state) => ({
+      this.setState({
         importing: { kind: "idle" },
-        setupOpen: fromCatalog === true ? false : state.setupOpen,
         notice: replayText().spannerFinished(shortName),
-      }));
+      });
     } catch (error) {
       if (
         !this.mounted ||
@@ -923,7 +909,7 @@ export class PhysicsReplay extends React.Component<Props, State> {
           browserNotice={this.props.browserNotice}
           runInBrowser={this.props.browser.runProductionInBrowser}
           stopSimulation={this.props.browser.stopSimulation}
-          runSpanner={this.launchSpanner.bind(this)}
+          robotRunner={this.props.robotRunner}
           close={this.leaveProduction.bind(this)}
           floor={this.props.floor}
           recipe={this.props.recipe}
@@ -1167,7 +1153,6 @@ export class PhysicsReplay extends React.Component<Props, State> {
                     mode,
                     this.state.spannerRobot,
                     "nominal",
-                    false,
                   )}
                 >
                   <Box size={20} aria-hidden="true" />

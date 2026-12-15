@@ -216,7 +216,7 @@ export const MORNING_SHIFT_APPLIANCE_SPECS: readonly ApplianceSpec[] = [
   },
   {
     appliance: "maruzen-mbco-5e",
-    displayName: "Maruzen MBCO-5E",
+    displayName: "Maruzen MBCO-4ME",
     category: "oven",
     stationId: "station-oven",
     idleTemperatureC: 24,

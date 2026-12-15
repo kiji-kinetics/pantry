@@ -90,7 +90,7 @@ const MESSAGES = defineMessages({
     stages: "Pastry bench stages",
     solving: {
       before: "Running MuJoCo 4.0.0 ",
-      after: " & Maruzen MBCO-5E solver in browser worker…",
+      after: " & Maruzen MBCO-4ME solver in browser worker…",
     },
     activeStage: "Active stage",
     doughBlock: "3D dough block",
@@ -115,7 +115,7 @@ const MESSAGES = defineMessages({
       `${vertices} vertices · ${triangles} elastic2d triangles`,
     rigid: "Rigid bodies",
     noteTail:
-      " deformable butter shortcrust & puff-pastry lid over a 12 cm fluted tin into the Maruzen MBCO-5E convection oven.",
+      " deformable butter shortcrust & puff-pastry lid over a 12 cm fluted tin into the Maruzen MBCO-4ME convection oven.",
     executing: "Executing MuJoCo 4.0.0 deformable flexcomp solver…",
     verified: (samples: number, bundle: string) =>
       `Verified ${samples} MuJoCo 4.0.0 flexcomp samples (bundle ${bundle}…).`,
@@ -150,7 +150,7 @@ const MESSAGES = defineMessages({
     meshTopology: "Flexcomp mesh topology",
     meshTriangles: (vertices: number, triangles: number) =>
       `${vertices} vertices · ${triangles} triangles`,
-    bake: "Maruzen MBCO-5E convection bake (200 °C · middle rack)",
+    bake: "Maruzen MBCO-4ME convection bake (200 °C · middle rack)",
     peakChamber: "Peak convection chamber",
     domeLift: "Puff-lamination dome lift",
     eggWash: "Maillard egg-wash crust",
@@ -185,7 +185,7 @@ const MESSAGES = defineMessages({
     stages: "パイの作業台の工程",
     solving: {
       before: "ブラウザのワーカーで MuJoCo 4.0.0 ",
-      after: " と Maruzen MBCO-5E のソルバーを実行しています…",
+      after: " と Maruzen MBCO-4ME のソルバーを実行しています…",
     },
     activeStage: "現在の工程",
     doughBlock: "3D の生地の塊",
@@ -204,7 +204,7 @@ const MESSAGES = defineMessages({
       `頂点 ${vertices} · elastic2d の三角形 ${triangles}`,
     rigid: "剛体",
     noteTail:
-      " で、バターのショートクラストとパイ生地のふたを 12 cm の菊型に合わせて変形させ、Maruzen MBCO-5E コンベクションオーブンに入れます。",
+      " で、バターのショートクラストとパイ生地のふたを 12 cm の菊型に合わせて変形させ、Maruzen MBCO-4ME コンベクションオーブンに入れます。",
     executing: "MuJoCo 4.0.0 の変形 flexcomp ソルバーを実行しています…",
     verified: (samples, bundle) =>
       `MuJoCo 4.0.0 flexcomp のサンプル ${samples}件を確認しました（バンドル ${bundle}…）。`,
@@ -238,7 +238,7 @@ const MESSAGES = defineMessages({
     meshTopology: "flexcomp のメッシュの構成",
     meshTriangles: (vertices, triangles) =>
       `頂点 ${vertices} · 三角形 ${triangles}`,
-    bake: "Maruzen MBCO-5E のコンベクション焼成（200 °C · 中段）",
+    bake: "Maruzen MBCO-4ME のコンベクション焼成（200 °C · 中段）",
     peakChamber: "庫内の最高温度",
     domeLift: "パイ生地の層の膨らみ",
     eggWash: "卵を塗った表面の焼き色",
@@ -263,7 +263,7 @@ const STAGE_NAMES: StageNames = {
   "sheet-shortcrust": "ショートクラスト 330 g をのばして型に敷く",
   "fill-shells": "冷たい煮込みのフィリングを入れる",
   "drape-puff-lid": "パイ生地のふた 240 g をかぶせて圧着",
-  "bake-oven": "Maruzen MBCO-5E オーブンで焼成",
+  "bake-oven": "Maruzen MBCO-4ME オーブンで焼成",
 };
 const FAULT_STAGE_NAMES: StageNames = {
   ...STAGE_NAMES,
@@ -516,7 +516,7 @@ class PastryBenchPhysicsView extends React.Component<ViewProps, ViewState> {
                     )
                   }
                 />
-                <dt>Maruzen MBCO-5E</dt>
+                <dt>Maruzen MBCO-4ME</dt>
                 <LiveText
                   as="dd"
                   source={frames}
@@ -748,7 +748,7 @@ export class PastryBenchWorkspace extends React.Component<
           table: null,
         },
         {
-          title: "Maruzen MBCO-5E oven bake",
+          title: "Maruzen MBCO-4ME oven bake",
           facts: [
             {
               label: "Peak convection chamber",

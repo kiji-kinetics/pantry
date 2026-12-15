@@ -1,15 +1,11 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { DEFAULT_BLACK_SESAME_COBOT_RECIPE } from "@kiji-kinetics/production-simulation/recipes/black-sesame/model";
 import { DEFAULT_FINANCIER_BAKE_RECIPE } from "@kiji-kinetics/production-simulation/recipes/financier-bake/model";
 import { DEFAULT_FINANCIER_BATTER_RECIPE } from "@kiji-kinetics/production-simulation/recipes/financier-batter/model";
 import { DEFAULT_FINANCIER_PACK_RECIPE } from "@kiji-kinetics/production-simulation/recipes/financier-pack/model";
-import { DEFAULT_GINGER_TEA_COBOT_RECIPE } from "@kiji-kinetics/production-simulation/recipes/ginger-tea/model";
-import { BlackSesameWorkspace } from "@kiji-kinetics/area-kitchen/ui/features/production-run/black-sesame/black-sesame-physics-view";
 import { FinancierBakeWorkspace } from "@kiji-kinetics/area-kitchen/ui/features/production-run/financier-bake/financier-bake-physics-view";
 import { FinancierBatterWorkspace } from "@kiji-kinetics/area-kitchen/ui/features/production-run/financier-batter/financier-batter-physics-view";
 import { FinancierPackWorkspace } from "@kiji-kinetics/area-kitchen/ui/features/production-run/financier-pack/financier-pack-physics-view";
-import { GingerTeaWorkspace } from "@kiji-kinetics/area-kitchen/ui/features/production-run/ginger-tea/ginger-tea-physics-view";
 import { LatteWorkspace } from "@kiji-kinetics/area-kitchen/ui/features/production-run/latte/latte-physics-view";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 
@@ -20,12 +16,6 @@ const root = document.getElementById("root");
 if (root === null) throw new Error("The page has no root.");
 function ignore(): void {}
 const VIEWS: Readonly<Record<string, () => React.ReactNode>> = {
-  "black-sesame": () => (
-    <BlackSesameWorkspace
-      recipe={DEFAULT_BLACK_SESAME_COBOT_RECIPE}
-      close={ignore}
-    />
-  ),
   "financier-bake": () => (
     <FinancierBakeWorkspace
       recipe={DEFAULT_FINANCIER_BAKE_RECIPE}
@@ -41,12 +31,6 @@ const VIEWS: Readonly<Record<string, () => React.ReactNode>> = {
   "financier-pack": () => (
     <FinancierPackWorkspace
       recipe={DEFAULT_FINANCIER_PACK_RECIPE}
-      close={ignore}
-    />
-  ),
-  "ginger-tea": () => (
-    <GingerTeaWorkspace
-      recipe={DEFAULT_GINGER_TEA_COBOT_RECIPE}
       close={ignore}
     />
   ),

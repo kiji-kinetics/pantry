@@ -75,7 +75,7 @@ const MESSAGES = defineMessages({
     unavailable: "The combined café shift workcell visual is unavailable.",
     stationLabel: "Accepted combined café shift state",
     canvasLabel: (machine: string) =>
-      `3D combined café shift workspace with Head Baker #1, Hobart HL200 mixer, Maruzen MIH-02C hob, Maruzen MBCO-5E oven, 16-level cooling rack, Ohaus Ranger 3000 scale, gold-ribbon gift box, Lead Barista #2, Hoshizaki IM-35P undercounter ice maker, and ${machine}`,
+      `3D combined café shift workspace with Head Baker #1, Hobart HL200 mixer, Maruzen MIH-02C hob, Maruzen MBCO-4ME oven, 16-level cooling rack, Ohaus Ranger 3000 scale, gold-ribbon gift box, Lead Barista #2, Hoshizaki IM-35P undercounter ice maker, and ${machine}`,
     stepsLabel: "Café shift stages",
     patisserieBaker: "Patisserie baker",
     espressoBarista: "Espresso barista",
@@ -241,7 +241,7 @@ const MESSAGES = defineMessages({
     unavailable: "カフェの合同シフトのワークセル表示は利用できません。",
     stationLabel: "カフェの合同シフトの確定した状態",
     canvasLabel: (machine) =>
-      `カフェの合同シフトの3Dワークスペース: ヘッドベーカー #1、Hobart HL200 ミキサー、Maruzen MIH-02C IH コンロ、Maruzen MBCO-5E オーブン、16段の冷却ラック、Ohaus Ranger 3000 はかり、金リボンのギフトボックス、リードバリスタ #2、Hoshizaki IM-35P アンダーカウンター製氷機、${machine}`,
+      `カフェの合同シフトの3Dワークスペース: ヘッドベーカー #1、Hobart HL200 ミキサー、Maruzen MIH-02C IH コンロ、Maruzen MBCO-4ME オーブン、16段の冷却ラック、Ohaus Ranger 3000 はかり、金リボンのギフトボックス、リードバリスタ #2、Hoshizaki IM-35P アンダーカウンター製氷機、${machine}`,
     stepsLabel: "カフェのシフトの工程",
     patisserieBaker: "製菓担当",
     espressoBarista: "エスプレッソのバリスタ",
@@ -374,7 +374,7 @@ function stageNames(cavities: number): StageNames {
       "焦がしバター・HL200 で混合・エスプレッソ注文1 (36.0 g)",
     "deposit-and-order-2": `Matsunaga 8P に充填 (${cavities}個)・エスプレッソ注文2`,
     "bake-and-bar-service":
-      "Maruzen MBCO-5E で 170 °C 焼成・バーでコースターを提供",
+      "Maruzen MBCO-4ME で 170 °C 焼成・バーでコースターを提供",
     "bake-review-and-demould":
       "焼き上がりの品質確認・16段ラックで冷却・網の上で型抜き",
     "crumb-check-and-pack":

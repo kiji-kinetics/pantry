@@ -1,7 +1,7 @@
 /**
- * Browser verification for real MuJoCo 4.0.0 WASM execution across all seven
+ * Browser verification for real MuJoCo 4.0.0 WASM execution across all five
  * recipe workcells (financier-batter, financier-bake, financier-pack, latte,
- * ginger-tea, black-sesame, and cafe-shift). Proves zero Preview catalog tags,
+ * and cafe-shift). Proves zero Preview catalog tags,
  * zero kinematic-preview badges, and verified MuJoCo 4.0.0 solver telemetry
  * plus WASM bundle/checkpoint digests for every recipe.
  *
@@ -39,25 +39,11 @@ async function verifyMuJoCoRecipesBrowser(page) {
       expectTokens: ["DF64", "Linea"],
     },
     {
-      id: "ginger-tea",
-      card: /^Ginger tea and milk tea/,
-      form: "Ginger tea Cobot recipe",
-      prepare: "Prepare Ginger Tea 3D station",
-      expectTokens: ["Ohaus", "Maruzen"],
-    },
-    {
-      id: "black-sesame",
-      card: /^Black sesame milk/,
-      form: "Black sesame milk Cobot recipe",
-      prepare: "Prepare Black Sesame Milk 3D station",
-      expectTokens: ["WSG60", "Maruzen", "Vitamix"],
-    },
-    {
       id: "cafe-shift",
       card: /^Café shift/,
       form: "Combined café shift recipe",
       prepare: "Prepare combined café shift",
-      expectTokens: ["MiiCoffee", "Linea", "MBCO-5E"],
+      expectTokens: ["MiiCoffee", "Linea", "MBCO-4ME"],
     },
   ];
 

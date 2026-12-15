@@ -26,7 +26,7 @@ export type PastryBenchCameraPreset =
 
 type Vec3 = readonly [number, number, number];
 
-const OVEN_ROOT_POSITION: Vec3 = [0.84, 0.0, -0.04];
+const OVEN_ROOT_POSITION: Vec3 = [1.04, 0.0, -0.04];
 
 const CAMERA_PRESETS: Readonly<
   Record<
@@ -38,8 +38,8 @@ const CAMERA_PRESETS: Readonly<
   >
 > = {
   bench: {
-    position: [0.42, 0.44, 0.94],
-    target: [0.34, 0.16, 0.0],
+    position: [0.56, 0.62, 1.72],
+    target: [0.52, 0.22, 0.04],
   },
   "dough-block": {
     position: [-0.46, 0.24, 0.36],
@@ -58,14 +58,14 @@ const CAMERA_PRESETS: Readonly<
     target: [0.0, 0.082, 0.0],
   },
   oven: {
-    position: [1.08, 0.46, 0.68],
-    target: [0.75, 0.265, 0.05],
+    position: [1.34, 0.54, 1.38],
+    target: [0.96, 0.27, 0.08],
   },
 };
 
 /**
  * Interactive Three.js WebGL view of the MuJoCo 4.0.0 deformable pastry bench
- * connected directly to the articulated Maruzen MBCO-5E/4ME convection oven:
+ * connected directly to the articulated Maruzen MBCO-4ME convection oven:
  * - Rigid bench bodies (`pb_bench`, `pb_pie_tray`, `pb_roller`, `pb_crimper`,
  *   `pb_flour_duster`, `pb_dough_carrier`) driven by MuJoCo body poses.
  * - Live 81-vertex / 128-triangle `flexcomp` finite-element shell mesh updated
@@ -204,14 +204,14 @@ export class PastryBenchScene extends StationScene<
 
     // Brushed JIS stainless patisserie counter supporting both the marble slab and Maruzen oven
     const counterDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(1.88, 0.026, 0.86),
+      new THREE.BoxGeometry(2.24, 0.026, 0.86),
       new THREE.MeshStandardMaterial({
         color: 0xd2d9df,
         roughness: 0.28,
         metalness: 0.76,
       }),
     );
-    counterDeck.position.set(0.42, -0.0135, -0.02);
+    counterDeck.position.set(0.56, -0.0135, -0.02);
     counterDeck.castShadow = true;
     counterDeck.receiveShadow = true;
 

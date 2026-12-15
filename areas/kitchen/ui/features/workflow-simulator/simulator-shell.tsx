@@ -36,7 +36,6 @@ import { releasePhysicsResultCache } from "../production-run/physics-result-dire
 import { floorPlanWorkspace } from "./floor-plan-workspace";
 import type { FactoryResult } from "../production-run/factory-comparison";
 import { readOvenRunFile } from "../production-run/oven-recipe-file";
-import type { SpannerLaunchRequest } from "../production-run/spanner-oven-cobot";
 import { filesText } from "./production-recipe-files";
 import { message } from "./production-workspace-queries";
 import type { FloorRecipes } from "./recipe-setup";
@@ -202,8 +201,6 @@ const SETUP_STATIONS: Partial<Record<CatalogSection, StationId>> = {
   "financier-batter": "stage",
   "financier-bake": "bake",
   "financier-pack": "pack",
-  "ginger-tea": "stage",
-  "black-sesame": "stage",
 };
 
 export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
@@ -481,10 +478,6 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
     );
     if (this.mounted) this.prepareRecipe({ kind: "oven", value: source });
   }
-  private runSpanner(launch: SpannerLaunchRequest): void {
-    this.openRecording();
-    this.recording.current?.launchSpanner(launch);
-  }
   private openRecording(): void {
     this.props.actions.shell.page({ kind: "recordingOpened" });
   }
@@ -655,7 +648,6 @@ export class WorkflowSimulatorShell extends React.Component<Props, ShellState> {
                   this.props.view.workspace.runSaves["persistent-production"],
                 saveChanged: this.props.actions.workspace,
                 prepared: this.prepareRecipe.bind(this),
-                runSpanner: this.runSpanner.bind(this),
                 openSharedRun: this.openSharedRun.bind(this),
                 previewEquipment: this.props.actions.sceneView.previewEquipment,
               }}

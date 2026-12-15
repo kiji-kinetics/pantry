@@ -522,7 +522,7 @@ export class CafeShiftScene extends StationScene<
     enableShadows(boxGroup);
     this.stationGroup.add(boxGroup);
 
-    // Oven interior warm glow light (at Maruzen MBCO-5E position)
+    // Oven interior warm glow light (at Maruzen MBCO-4ME position)
     this.ovenGlowLight = new THREE.PointLight(0xff8c24, 0, 0.85);
     this.ovenGlowLight.position.set(-0.22, 0.42, -0.35);
     this.stationGroup.add(this.ovenGlowLight);
