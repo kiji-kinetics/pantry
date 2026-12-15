@@ -61,14 +61,20 @@ import { SUPPLIERS, supplierName } from "./catalogue";
 import { DEMO_LOCALE, demoText } from "./language";
 import { presenceRoom, type Room } from "./rooms";
 import { DEMO_PERSON } from "./shop";
+import { numbers } from "./generate/random";
 
 /*
  * The Books page of the demo (Plan 110): a café company whose business year
  * starts in April. The books start three months before this one, from the
- * accountant's last balances. Each week has the sales of the counter in cash
- * and by card, and each month the rent, the flour and the wages. One wrong
- * rent was reversed and posted again. Each rent and each flour purchase has
- * its bill in the Documents sheet. Two rows wait in the month of today: a
+ * accountant's last balances. Each open day (the shop closes on Tuesdays)
+ * has the close of its counter: cash and card, the takeaway at 8% and the
+ * café seats at 10%. Each month has the rent, the flour, the milk, the
+ * coffee, the tea and the boxes, the power, the gas and the water, the
+ * wages with the tax and the insurance that they withhold, the payment of
+ * that insurance and of the resident tax, the card company's payout with its
+ * fee, and the cash of the safe into the bank. One wrong rent was reversed
+ * and posted again. Each bill of a supplier has its file in the Documents
+ * sheet. Two rows wait in the month of today: a
  * receipt photo and a bill, each with its picture. The shop bought its
  * machines in these months: the Assets sheet and the Year sheet are in
  * `books-year.ts`, and the tax returns of the year in `books-returns.ts`. A
@@ -79,7 +85,21 @@ import { DEMO_PERSON } from "./shop";
 const TEXT = demoText(
   defineMessages({
     en: {
-      counterSales: (date: string) => `Counter sales to ${date}`,
+      dayClose: (date: string) => `Close of the counter, ${date}`,
+      coffee: "Coffee beans",
+      fruit: "Fruit, eggs and chocolate",
+      tea: "Tea leaves",
+      boxes: "Cake boxes and bags",
+      power: "Electricity",
+      gas: "Gas",
+      water: "Water",
+      socialInsurance: "Social insurance of the month before",
+      residentTax: "Resident tax withheld, the payment",
+      powerCompany: "Minato Power",
+      gasCompany: "Sakura Gas",
+      waterBureau: "City Water Bureau",
+      pensionOffice: "Pension Office",
+      city: "City Tax Office",
       rent: "Rent",
       rentContract: "Rent of the shop",
       phoneLine: "Phone and internet line",
@@ -106,7 +126,21 @@ const TEXT = demoText(
       produce: "Fruit for the tarts",
     },
     ja: {
-      counterSales: (date: string) => `${date} までの店頭売上`,
+      dayClose: (date: string) => `${date} のレジ締め`,
+      coffee: "コーヒー豆",
+      fruit: "果物・卵・チョコレート",
+      tea: "茶葉",
+      boxes: "ケーキ箱と袋",
+      power: "電気料金",
+      gas: "ガス料金",
+      water: "水道料金",
+      socialInsurance: "前月分の社会保険料",
+      residentTax: "住民税（特別徴収）の納付",
+      powerCompany: "みなと電力",
+      gasCompany: "さくらガス",
+      waterBureau: "市水道局",
+      pensionOffice: "年金事務所",
+      city: "市税事務所",
       rent: "家賃",
       rentContract: "店舗の家賃",
       phoneLine: "電話とインターネット回線",
@@ -142,6 +176,21 @@ const COUNTERPARTY_OF: Readonly<
   [TEXT.rent]: { name: TEXT.landlord, file: "sakura-estate" },
   [TEXT.flour]: { name: TEXT.mill, file: "kotobuki-flour" },
   [TEXT.milk]: { name: TEXT.dairy, file: "hinata-dairy" },
+  [TEXT.coffee]: {
+    name: supplierName("minato_roasters"),
+    file: "minato-roasters",
+  },
+  [TEXT.fruit]: {
+    name: supplierName("tsubame_produce"),
+    file: "tsubame-produce",
+  },
+  [TEXT.tea]: { name: supplierName("asagiri_tea"), file: "asagiri-tea" },
+  [TEXT.boxes]: {
+    name: supplierName("orizuru_packaging"),
+    file: "orizuru-packaging",
+  },
+  [TEXT.power]: { name: TEXT.powerCompany, file: "minato-power" },
+  [TEXT.gas]: { name: TEXT.gasCompany, file: "sakura-gas" },
 };
 
 /** The supplier's sub-account of 買掛金 of the demo's bills on account. */
@@ -234,6 +283,8 @@ type Line = readonly [
   side: LedgerSide,
   amount: number,
   sub?: string,
+  /** The tax category, when it is not the default of the account. */
+  tax?: string,
 ];
 
 /** The day of `now` on the clock of the tab, as `YYYY-MM-DD`. */
@@ -253,10 +304,11 @@ function rateOf(category: string): number {
 }
 
 function lineOf(line: Line, index: number): LedgerLine {
-  const [accountCode, side, amount, sub] = line;
+  const [accountCode, side, amount, sub, explicit] = line;
   const account = ACCOUNTS.find((each) => each.code === accountCode);
   const subAccount = account?.subAccounts.find((each) => each.code === sub);
   const taxCategory =
+    explicit ??
     subAccount?.defaultTaxCategory ??
     account?.defaultTaxCategory ??
     "outside_scope";
@@ -272,6 +324,44 @@ function lineOf(line: Line, index: number): LedgerLine {
     invoiceState: null,
     memo: "",
   };
+}
+
+/** The wages of a month and what the shop withholds from them. */
+const WAGES = (() => {
+  const gross = 420_000;
+  const incomeTax = 9_860;
+  const residentTax = 12_400;
+  const insurance = 61_800;
+  return {
+    gross,
+    incomeTax,
+    residentTax,
+    insurance,
+    net: gross - incomeTax - residentTax - insurance,
+  };
+})();
+
+/** The open days of `month`: each day but Tuesday, the closed day. */
+function demoOpenDays(month: string): string[] {
+  const days = Number(ledgerLastDay(month).slice(8));
+  return Array.from({ length: days }, (_, index) => {
+    const date = `${month}-${String(index + 1).padStart(2, "0")}`;
+    return date;
+  }).filter((date) => new Date(`${date}T12:00:00`).getDay() !== 2);
+}
+
+/**
+ * The sales of one open day: a weekend sells more. The cash and the card
+ * pay for the takeaway (8%) and the café seats (10%).
+ */
+function demoDaySales(date: string) {
+  const random = numbers("books-day", date);
+  const weekday = new Date(`${date}T12:00:00`).getDay();
+  const level = weekday === 0 || weekday === 6 ? 1.45 : 1;
+  const total = Math.round((random.whole(44, 58) * 1_000 * level) / 10) * 10;
+  const seats = Math.round((total * random.whole(24, 34)) / 1_000) * 10;
+  const cash = Math.round((total * random.whole(28, 38)) / 1_000) * 10;
+  return { cash, card: total - cash, takeaway: total - seats, seats };
 }
 
 /** The entries of the demo books, oldest first. */
@@ -315,19 +405,61 @@ function demoEntries(now: number): LedgerEntry[] {
     ["capital_stock", "credit", 2_000_000],
     ["retained_earnings", "credit", 500_000],
   ]);
+  /**
+   * The card sales of each half of a month (`2026-11a`, `2026-11b`), which
+   * the card company pays later.
+   */
+  const cardSales = new Map<string, number>();
   for (let back = 3; back >= 0; back -= 1) {
     const month = monthOf(now, back);
-    for (const [week, day] of [7, 14, 21, 28].entries()) {
-      const date = `${month}-${String(day).padStart(2, "0")}`;
-      if (date > todayText) continue;
-      const cash = 84_000 + week * 6_300;
-      const card = 212_000 + week * 9_100;
-      add(date, TEXT.counterSales(date), `pantry.sales_week:${date}`, [
-        ["cash", "debit", cash, "drawer"],
-        ["accounts_receivable", "debit", card],
-        ["sales", "credit", cash + card, "counter"],
-      ]);
-    }
+    const on = (day: number) => `${month}-${String(day).padStart(2, "0")}`;
+    const due = (day: number) => on(day) <= todayText;
+    // The close of the counter of each open day, today's when it is done.
+    for (const date of demoOpenDays(month))
+      if (date < todayText) {
+        const day = demoDaySales(date);
+        const half = `${month}${date.slice(8) <= "15" ? "a" : "b"}`;
+        cardSales.set(half, (cardSales.get(half) ?? 0) + day.card);
+        add(date, TEXT.dayClose(date), `pantry.day_close:${date}`, [
+          ["cash", "debit", day.cash, "drawer"],
+          ["accounts_receivable", "debit", day.card],
+          ["sales", "credit", day.takeaway, "counter"],
+          ["sales", "credit", day.seats, "counter", "sales_10"],
+        ]);
+      }
+    // The bills of the suppliers, paid from the bank with their file.
+    const random = numbers("books-bills", month);
+    const bill = (
+      key: string,
+      day: number,
+      memo: string,
+      accountCode: string,
+      amount: number,
+    ) => {
+      if (due(day))
+        add(on(day), memo, `manual:${key}-${month}`, [
+          [accountCode, "debit", amount],
+          ["ordinary_deposits", "credit", amount],
+        ]);
+    };
+    bill("boxes", 3, TEXT.boxes, "packing", random.whole(26, 34) * 1_100);
+    bill("coffee", 8, TEXT.coffee, "purchases", random.whole(36, 44) * 1_080);
+    bill("power", 12, TEXT.power, "utilities", random.whole(41, 55) * 1_000);
+    bill("tea", 14, TEXT.tea, "purchases", random.whole(11, 15) * 1_080);
+    bill("gas", 16, TEXT.gas, "utilities", random.whole(17, 25) * 1_000);
+    bill("fruit", 18, TEXT.fruit, "purchases", random.whole(150, 185) * 1_080);
+    // The water is billed every two months.
+    if (back % 2 === 0 && due(22))
+      add(
+        on(22),
+        TEXT.water,
+        `manual:water-${month}`,
+        [
+          ["utilities", "debit", 18_700],
+          ["ordinary_deposits", "credit", 18_700],
+        ],
+        { counterparty: TEXT.waterBureau },
+      );
     const rentDate = `${month}-01`;
     if (rentDate > todayText) continue;
     const rent: Line[] = [
@@ -359,13 +491,22 @@ function demoEntries(now: number): LedgerEntry[] {
         ["purchases", "debit", 146_880],
         ["ordinary_deposits", "credit", 146_880],
       ]);
-    // The card company pays the card sales of the month into the bank.
-    const cardDate = `${month}-20`;
-    if (cardDate <= todayText)
-      add(cardDate, TEXT.cardPaid, `manual:card-${month}`, [
-        ["ordinary_deposits", "debit", 880_000],
-        ["accounts_receivable", "credit", 880_000],
+    // The card company pays twice a month, less its fee of 3.25%: on the
+    // 5th the sales from the 16th of the month before, on the 20th the sales
+    // to the 15th.
+    for (const [day, half] of [
+      [5, `${monthOf(now, back + 1)}b`],
+      [20, `${month}a`],
+    ] as const) {
+      const paid = cardSales.get(half) ?? 0;
+      if (paid === 0 || !due(day)) continue;
+      const fee = Math.round(paid * 0.0325);
+      add(on(day), TEXT.cardPaid, `manual:card-${month}-${day}`, [
+        ["ordinary_deposits", "debit", paid - fee],
+        ["fees", "debit", fee],
+        ["accounts_receivable", "credit", paid],
       ]);
+    }
     // The dairy bills the shop on account. Last month the bank paid the
     // bill of the month before, with the transfer fee (振込手数料); the
     // bills of last month and of this month wait on the Accounts sheet.
@@ -387,18 +528,49 @@ function demoEntries(now: number): LedgerEntry[] {
         ],
         { counterparty: TEXT.dairy },
       );
-      // The cash of the safe above its float goes to the bank.
-      add(`${month}-26`, TEXT.safeToBank, `manual:safe-${month}`, [
-        ["ordinary_deposits", "debit", 300_000],
-        ["cash", "credit", 300_000, "safe"],
-      ]);
     }
-    const payDate = `${month}-25`;
-    if (payDate <= todayText)
-      add(payDate, TEXT.wages, `manual:wages-${month}`, [
-        ["salaries", "debit", 420_000],
-        ["ordinary_deposits", "credit", 420_000],
+    // The cash of the safe above its float goes to the bank each month.
+    if (due(26))
+      add(on(26), TEXT.safeToBank, `manual:safe-${month}`, [
+        ["ordinary_deposits", "debit", 450_000],
+        ["cash", "credit", 450_000, "safe"],
       ]);
+    // The wages of three people. The shop withholds the income tax (paid
+    // twice a year, 納期の特例), the resident tax and their part of the
+    // social insurance (預り金).
+    if (due(25))
+      add(on(25), TEXT.wages, `manual:wages-${month}`, [
+        ["salaries", "debit", WAGES.gross],
+        ["deposits_received", "credit", WAGES.incomeTax],
+        ["deposits_received", "credit", WAGES.residentTax],
+        ["deposits_received", "credit", WAGES.insurance],
+        ["ordinary_deposits", "credit", WAGES.net],
+      ]);
+    // From the second month: the social insurance of the month before, both
+    // parts, and the resident tax that the shop withheld.
+    if (back < 3 && due(10))
+      add(
+        on(10),
+        TEXT.residentTax,
+        `manual:resident-${month}`,
+        [
+          ["deposits_received", "debit", WAGES.residentTax],
+          ["ordinary_deposits", "credit", WAGES.residentTax],
+        ],
+        { counterparty: TEXT.city },
+      );
+    if (back < 3 && on(28) <= todayText)
+      add(
+        on(28),
+        TEXT.socialInsurance,
+        `manual:insurance-${month}`,
+        [
+          ["deposits_received", "debit", WAGES.insurance],
+          ["statutory_welfare", "debit", WAGES.insurance],
+          ["ordinary_deposits", "credit", WAGES.insurance * 2],
+        ],
+        { counterparty: TEXT.pensionOffice },
+      );
   }
   // The purchases on the shop card, each with its receipt.
   for (const purchase of demoCardPurchases(monthOf(now, 1)))
@@ -1151,7 +1323,6 @@ function demoMonthClose(
     ...facts,
   });
   const opening = entries[0]!;
-  const days = Number(lastDay.slice(8));
   const fixed = closeFixedPosts(entries, month, now);
   const waiting = monthDrafts([], month, now).length;
   return {
@@ -1165,7 +1336,7 @@ function demoMonthClose(
           .filter((line) => line.side === "debit")
           .reduce((sum, line) => sum + line.amount, 0),
       }),
-      check("days", "ok", { count: days }),
+      check("days", "ok", { count: demoOpenDays(month).length }),
       check("day_entries", "ok", { count: 0 }),
       check("nothing_waits", waiting === 0 ? "ok" : "fail", {
         count: waiting,
