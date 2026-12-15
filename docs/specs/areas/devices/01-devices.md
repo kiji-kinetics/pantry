@@ -288,6 +288,9 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
 
 ## Open work
 
+- No controller of a real arm exists: the `cobot` adapter talks only to the simulator.
+  [Plan 160](../../../gantry/plan-160-fairino-fr5-bridge.md) plans a bridge to a
+  FAIRINO FR5.
 - The gateway has no camera adapter: only a `--simulate` file sends an image. It has
   adapters for cobots, the oven and the receipt printer. Its LAN payment terminal
   adapter is a simulation. For another device, it answers a pause with `done` only.
