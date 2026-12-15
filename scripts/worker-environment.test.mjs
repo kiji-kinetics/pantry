@@ -24,11 +24,12 @@ import {
   parseDeployPortalArgs,
   portalDeployCommands,
 } from "./deploy-portal.mjs";
-import { GATEWAY_TARGETS } from "../services/shop-gateway/gateway-set.mjs";
 import {
-  ensureShopGatewayBinaries,
-  parseGatewayDigests,
-} from "../services/shop-gateway/reuse-deployed.mjs";
+  GATEWAY_TARGETS,
+  RECORD_FILE,
+  parseBuildRecord,
+} from "../services/shop-gateway/builds.mjs";
+import { ensureShopGatewayBinaries } from "../services/shop-gateway/reuse-deployed.mjs";
 
 test("local startup requires its own secrets file; unavailable targets fail", function explicitTargets() {
   const directory = mkdtempSync(resolve(tmpdir(), "pantry-startup-"));
@@ -187,65 +188,59 @@ test("deploy:portal CLI parsing and command plan enforce container-skip and sche
   assert.ok(dry[4].args.includes("--dry-run"));
 });
 
-test("shop-gateway reuse takes only builds of this gateway source and verifies each SHA-256 digest", async function shopGatewayReuse() {
-  const source = "a".repeat(64);
+test("shop-gateway reuse takes only builds of this gateway source and verifies SHA-256 digests", async function shopGatewayReuse() {
+  const sourceDigest = "a".repeat(64);
   const payloads = new Map(
     GATEWAY_TARGETS.map((target) => [
       target,
       Buffer.from(`binary-for-${target}`),
     ]),
   );
-  const digests = Object.fromEntries(
-    GATEWAY_TARGETS.map((target) => [
-      target,
-      createHash("sha256").update(payloads.get(target)).digest("hex"),
-    ]),
-  );
-  const installScript = [
-    `# Gateway source: ${source}`,
-    ...GATEWAY_TARGETS.map(
-      (target) => `  *) TARGET=${target}; WANT='${digests[target]}' ;;`,
-    ),
-  ].join("\n");
-
-  assert.deepEqual(parseGatewayDigests(installScript), digests);
-  assert.throws(
-    parseGatewayDigests.bind(
-      null,
-      `TARGET=${GATEWAY_TARGETS[0]}; WANT='__DIGEST_${GATEWAY_TARGETS[0]}__'`,
-    ),
-    /lacks a valid SHA-256 digest/u,
-  );
+  const record = (source) =>
+    JSON.stringify({
+      source,
+      builds: Object.fromEntries(
+        GATEWAY_TARGETS.map((target) => [
+          target,
+          createHash("sha256").update(payloads.get(target)).digest("hex"),
+        ]),
+      ),
+    });
+  // The live Portal answers a file that it does not have with its own page.
+  assert.equal(parseBuildRecord("<!doctype html><html></html>"), null);
 
   const directory = mkdtempSync(resolve(tmpdir(), "pantry-gateway-reuse-"));
   try {
-    // A single old target makes the whole set come from production.
+    // Seed a single stale target to ensure partial local state triggers a full coherent fetch.
     const partialTarget = GATEWAY_TARGETS[0];
     mkdirSync(join(directory, partialTarget), { recursive: true });
     writeFileSync(join(directory, partialTarget, "shop-gateway"), "stale");
 
-    const requested = [];
-    const mockFetch = async (url) => {
-      requested.push(url);
-      if (url.endsWith("/shop-gateway/install.sh")) {
-        return new Response(installScript, { status: 200 });
-      }
-      const target = GATEWAY_TARGETS.find((item) =>
-        url.endsWith(`/shop-gateway/${item}/shop-gateway`),
-      );
-      if (target) return new Response(payloads.get(target), { status: 200 });
-      return new Response("not found", { status: 404 });
+    const liveFetch = (liveSource) => {
+      const requested = [];
+      const fetchImpl = async (url) => {
+        requested.push(url);
+        if (url.endsWith(`/shop-gateway/${RECORD_FILE}`)) {
+          return new Response(record(liveSource), { status: 200 });
+        }
+        const target = GATEWAY_TARGETS.find((item) =>
+          url.endsWith(`/shop-gateway/${item}/shop-gateway`),
+        );
+        if (target) return new Response(payloads.get(target), { status: 200 });
+        return new Response("not found", { status: 404 });
+      };
+      return { requested, fetchImpl };
     };
 
+    const live = liveFetch(sourceDigest);
     const fetched = await ensureShopGatewayBinaries({
       distDirectory: directory,
       origin: "https://pantry.example",
-      source,
-      fetchImpl: mockFetch,
+      fetchImpl: live.fetchImpl,
+      sourceDigest,
     });
-    assert.equal(fetched.from, "production");
-    assert.match(fetched.local, /no local build for/u);
-    assert.equal(requested.length, 4);
+    assert.equal(fetched.source, "production");
+    assert.equal(live.requested.length, 4);
     for (const target of GATEWAY_TARGETS) {
       assert.deepEqual(
         readFileSync(join(directory, target, "shop-gateway")),
@@ -253,46 +248,26 @@ test("shop-gateway reuse takes only builds of this gateway source and verifies e
       );
     }
 
-    // The set now carries the stamp of its source, so it is reused offline.
+    // A complete local set of this source skips the network.
     const reused = await ensureShopGatewayBinaries({
       distDirectory: directory,
       origin: "https://pantry.example",
-      source,
       fetchImpl: async () => {
-        throw new Error("should not fetch when the local set is current");
+        throw new Error("should not fetch when the local builds match");
       },
+      sourceDigest,
     });
-    assert.equal(reused.from, "local");
+    assert.equal(reused.source, "local");
 
-    // A checkout of another gateway source refuses both the local set and
-    // the production set, and leaves the local set as it was.
+    // After a change of the gateway source, neither the local nor the live builds qualify.
     await assert.rejects(
       ensureShopGatewayBinaries({
         distDirectory: directory,
         origin: "https://pantry.example",
-        source: "b".repeat(64),
-        fetchImpl: mockFetch,
+        fetchImpl: liveFetch(sourceDigest).fetchImpl,
+        sourceDigest: "b".repeat(64),
       }),
-      /No shop-gateway builds come from this gateway source \(bbbbbbbbbbbb\): the local builds come from gateway source aaaaaaaaaaaa, and https:\/\/pantry\.example serves builds of gateway source aaaaaaaaaaaa/u,
-    );
-    assert.deepEqual(
-      readFileSync(join(directory, GATEWAY_TARGETS[1], "shop-gateway")),
-      payloads.get(GATEWAY_TARGETS[1]),
-    );
-
-    // A binary that is not the one of its stamp is replaced.
-    writeFileSync(join(directory, GATEWAY_TARGETS[2], "shop-gateway"), "old");
-    const replaced = await ensureShopGatewayBinaries({
-      distDirectory: directory,
-      origin: "https://pantry.example",
-      source,
-      fetchImpl: mockFetch,
-    });
-    assert.equal(replaced.from, "production");
-    assert.match(replaced.local, /is not the build that its stamp names/u);
-    assert.deepEqual(
-      readFileSync(join(directory, GATEWAY_TARGETS[2], "shop-gateway")),
-      payloads.get(GATEWAY_TARGETS[2]),
+      /No shop gateway builds of this gateway source .* Run `bash services\/shop-gateway\/build.sh`/u,
     );
 
     // Corrupted download is refused without writing the target binary.
@@ -301,12 +276,12 @@ test("shop-gateway reuse takes only builds of this gateway source and verifies e
       ensureShopGatewayBinaries({
         distDirectory: corruptDir,
         origin: "https://pantry.example",
-        source,
         fetchImpl: async (url) => {
-          if (url.endsWith("/install.sh"))
-            return new Response(installScript, { status: 200 });
+          if (url.endsWith(`/${RECORD_FILE}`))
+            return new Response(record(sourceDigest), { status: 200 });
           return new Response("tampered-bytes", { status: 200 });
         },
+        sourceDigest,
       }),
       /SHA-256 mismatch/u,
     );
@@ -319,8 +294,8 @@ test("shop-gateway reuse takes only builds of this gateway source and verifies e
       ensureShopGatewayBinaries({
         distDirectory: corruptDir,
         origin: "http://pantry.example",
-        source,
-        fetchImpl: mockFetch,
+        fetchImpl: live.fetchImpl,
+        sourceDigest,
       }),
       /requires an HTTPS origin/u,
     );

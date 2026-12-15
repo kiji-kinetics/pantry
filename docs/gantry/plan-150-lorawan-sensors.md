@@ -85,10 +85,11 @@ With this plan:
 
 0. **Built: the adapter, the library and the demo.** The library, the thin adapter,
    the simulator package, the journey, DEV-01 and the README. Commit `e4d86014c`.
-1. **Release.** Push `dev` and run the full platform deploy, because the gateway binary
-   changes (`docs/runbooks/platform-production-deploy.md`). Then run the demo on the
-   owner's Mac against production: the three demo sensors show on the Devices page.
-   Revoke them after the check.
+1. **Release.** Done on 2026-12-15: the gateway builds with the adapter are live. A later
+   gateway change needs `bash services/shop-gateway/build.sh`, then `deploy:portal`
+   (`docs/runbooks/platform-production-deploy.md`). Then run the demo on the owner's Mac
+   against production: the three demo sensors show on the Devices page. Revoke them
+   after the check.
 2. **Sensor alerts.** A fault of a device that takes no task opens an alert kind
    `device_fault` and sends one Slack card; the end of the fault updates that card.
    This needs a regional D1 patch for the CHECK of `device_alert.kind`, and a step in

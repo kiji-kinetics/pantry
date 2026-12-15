@@ -15,7 +15,6 @@ import {
   wranglerEnvironment,
 } from "./worker-environment.mjs";
 import { requireGatewayBuilds } from "../services/shop-gateway/check-pack.mjs";
-import { gatewaySourceHash } from "../services/shop-gateway/gateway-set.mjs";
 import { requirePhysicsBundles } from "./check-physics-dist.mjs";
 import { stageSimulationImage } from "./production-simulation/build-simulation-server.mjs";
 
@@ -51,7 +50,9 @@ if (extra.some(isTargetOverride)) {
 }
 const root = resolve(import.meta.dirname, "..");
 // A Portal build without the shop gateway builds ships an installer that fails
-// on every shop computer, so a production upload refuses it (Plan 85). A
+// on every shop computer, so a production upload refuses it (Plan 85). It also
+// refuses gateway builds whose record names other gateway source than the
+// release, because they would ship an old gateway. A
 // Portal build without a Kitchen physics bundle of a manifest, or with a
 // changed file, cannot resume a saved run, so the upload refuses it too
 // (Refactor 16, step 9B).
@@ -61,10 +62,7 @@ if (
   environment === "production" &&
   !extra.includes("--dry-run")
 ) {
-  requireGatewayBuilds(
-    resolve(root, "apps/portal/dist/shop-gateway"),
-    gatewaySourceHash(root),
-  );
+  requireGatewayBuilds(resolve(root, "apps/portal/dist/shop-gateway"));
   await requirePhysicsBundles(resolve(root, "apps/portal/dist"));
 }
 // The image of the Kitchen simulation container (Plan 107, Phase 4) takes the
