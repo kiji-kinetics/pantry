@@ -102,14 +102,14 @@ const SHIFT_WORDS = defineMessages({
       },
       "deposit-batter": {
         label: "生地 25 g を 24 個の型に入れる (型 1枚あたり 200 g)",
-        shortLabel: "24 × 25 g を充填 (天板 600 g)",
+        shortLabel: "24 × 25 g を充填 (1回分 600 g)",
         equipment: "ステンレスのピストン式デポジター + Ohaus はかり",
-        massNote: "型 3枚に 600 g を充填、次の天板用に 126 g を残す",
+        massNote: "型 3枚に 600 g を充填、次の1回分に 126 g を残す",
       },
       "convection-bake": {
         label: "170 °C のコンベクションで、中央がふくらみ色づくまで焼く",
         shortLabel: "170 °C で焼成 · 24 個",
-        equipment: "UNOX Bakerlux SHOP.Pro LED 4段コンベクションオーブン",
+        equipment: "マルゼン MBCO-4ME 4段コンベクションオーブン (1段に型 1枚)",
         massNote: "生地 600 g → 焼き上がり 564 g (焼成で 36 g 蒸発)",
       },
       "mould-set-cool": {
