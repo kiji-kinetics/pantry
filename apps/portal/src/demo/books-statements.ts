@@ -497,6 +497,7 @@ export function demoStatementChecks(
         nameJa: statement.account.nameJa,
         nameEn: statement.account.nameEn,
       },
+      accountCode: null,
     };
   });
 }

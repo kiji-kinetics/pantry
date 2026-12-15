@@ -154,16 +154,18 @@ export function CloseSheet(
       <ul className="books-checks">
         {close.checks.map((check) => (
           <CheckRow
-            key={`${check.code}:${check.account?.subAccountCode ?? ""}`}
+            key={`${check.code}:${check.account?.subAccountCode ?? check.accountCode ?? ""}`}
             state={
               check.code === "safe"
                 ? safeState(counted, close.safeBalance, postDifference)
                 : check.state
             }
             title={
-              check.account === null
-                ? text.titles[check.code]
-                : text.statementTitle(accountName(check.account))
+              check.account !== null
+                ? text.statementTitle(accountName(check.account))
+                : check.accountCode !== null
+                  ? text.subAccountTitle(accountLabel(view, check.accountCode))
+                  : text.titles[check.code]
             }
             detail={checkDetail(check, {
               text,
@@ -186,7 +188,9 @@ export function CloseSheet(
                     setAnswer(null);
                   }}
                 />
-              ) : check.code === "nothing_waits" && check.state === "fail" ? (
+              ) : (check.code === "nothing_waits" ||
+                  check.code === "sub_accounts") &&
+                check.state === "fail" ? (
                 <Button variant="link" onClick={props.showJournal}>
                   {text.showJournal}
                 </Button>
@@ -366,6 +370,10 @@ function checkDetail(
       return check.state === "fail"
         ? text.waitingFail(check.count ?? 0)
         : text.waitingOk;
+    case "sub_accounts":
+      return check.state === "fail"
+        ? text.subAccountsFail(yen(check.books ?? 0))
+        : text.subAccountsOk;
     case "drawer":
       return first === undefined || check.expected === null
         ? text.drawerTodo(yen(check.books ?? 0))

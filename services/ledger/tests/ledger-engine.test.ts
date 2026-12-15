@@ -2172,6 +2172,45 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
   expect(replayed).toBe(end?.digest);
   expect((await exportAll(app, CLOSE_BOOKS)).at(-1)?.end).toEqual(end);
 
+  // February: an attempt begins its close, and its Worker stops before its
+  // next call. While the attempt is live, a manual entry of February is
+  // refused. Three minutes later the same entry stops the abandoned close
+  // and posts; the attempt's finish then answers a month that is open.
+  const abandoned = await app.beginClose(CLOSE_BOOKS, "2027-02", {
+    sourceKinds: closeKinds,
+    closeId: "close-attempt-abandoned",
+    actor: OWNER,
+  });
+  expect(abandoned.ok ? abandoned.value.state : abandoned.code).toBe("closing");
+  const flour = () =>
+    app.post(CLOSE_BOOKS, {
+      bookDate: "2027-02-25",
+      source: { kind: "manual", id: "flour-0225" },
+      memo: "Flour",
+      actor: OWNER,
+      lines: [
+        line("supplies", "debit", 1_000),
+        cash("drawer", "credit", 1_000),
+      ],
+    });
+  const whileLive = await flour();
+  expect(whileLive.ok ? "posted" : whileLive.code).toBe("period_closing");
+  // The attempt began at 01:00:00; 01:03:01 is past its three minutes.
+  await worker.setClock(CLOSE_BOOKS, "2027-03-05T01:03:01.000Z");
+  const afterStale = await flour();
+  if (!afterStale.ok) throw new Error(afterStale.code);
+  expect(afterStale.value.bookDate).toBe("2027-02-25");
+  const reopened = await app.readPeriod(CLOSE_BOOKS, "2027-02");
+  expect(reopened.ok ? reopened.value.state : reopened.code).toBe("open");
+  const lateFinish = await app.finishClose(CLOSE_BOOKS, "2027-02", {
+    proof: { balances: [], checks: [] },
+    closeId: "close-attempt-abandoned",
+    actor: OWNER,
+  });
+  expect(lateFinish.ok ? lateFinish.value.state : lateFinish.code).toBe(
+    "period_not_closing",
+  );
+
   writeLedgerArtifact("plan-110/ledger-month-close.json", {
     status: "passed",
     refusals: {
@@ -2184,6 +2223,12 @@ test("the month close is a lock: a failed proof posts nothing and leaves the mon
       entryAfterClose: late.ok ? null : late.code,
     },
     stoppedClosePostedNothing: true,
+    abandonedClose: {
+      entryWhileLive: whileLive.ok ? null : whileLive.code,
+      entryAfterThreeMinutes: afterStale.value.entryId,
+      monthAfter: reopened.ok ? reopened.value.state : null,
+      finishOfAbandoned: lateFinish.ok ? null : lateFinish.code,
+    },
     closed: finished.value,
     trialBalance: {
       cashOverShort: closing("cash_over_short"),

@@ -120,7 +120,11 @@ import {
   postedWriteOffs,
   readFixedAsset,
 } from "./fixed-assets.ts";
-import { beginOnClosing, closeEndRefusal } from "./close-owner.ts";
+import {
+  beginOnClosing,
+  closeEndRefusal,
+  closeIsStale,
+} from "./close-owner.ts";
 import { LEDGER_PERIOD_MACHINE } from "./period.machine.ts";
 import { yearStatements } from "./year-statements.ts";
 import { LEDGER_YEAR_MACHINE } from "./year.machine.ts";
@@ -741,7 +745,8 @@ export class LedgerBooksStore {
     const bookDate =
       input.bookDate ??
       (state === "open" ||
-      (state === "closing" && this.#closeTakes(entry.period, entry.source.kind))
+      (state === "closing" &&
+        this.#closingTakes(entry.period, entry.source.kind))
         ? entry.bookDate
         : this.#today(this.#books()!));
     return this.#post(
@@ -2084,18 +2089,9 @@ export class LedgerBooksStore {
             ? closeEndRefusal(this.#sql, month, input.closeId, "stop")
             : undefined;
         if (held !== undefined) return held;
-        const move = machineTransition(
-          LEDGER_PERIOD_MACHINE,
-          state,
-          "stop_close",
-        );
-        if (!move.allowed)
+        if (state === "closed")
           return refused("period_closed", `${month} is closed`);
-        this.#sql.exec(
-          "UPDATE ledger_period SET state = ?, closed_at = NULL, closed_by_kind = NULL, closed_by_id = NULL, close_source_kinds = NULL, proof = NULL, close_id = NULL, close_began_at = NULL WHERE month = ?",
-          move.to,
-          month,
-        );
+        this.#stopClose(month);
         stopped = true;
         return done(this.#periodDetail(month));
       },
@@ -2171,6 +2167,34 @@ export class LedgerBooksStore {
   }
 
   /** Whether a closing month takes an entry of this source kind. */
+  /** `stop_close`: the closing month is open again, with no attempt. */
+  #stopClose(month: string): void {
+    const move = machineTransition(
+      LEDGER_PERIOD_MACHINE,
+      "closing",
+      "stop_close",
+    );
+    // A programmer error: the machine always stops a closing month.
+    if (!move.allowed) throw new Error("A closing month cannot stop");
+    this.#sql.exec(
+      "UPDATE ledger_period SET state = ?, closed_at = NULL, closed_by_kind = NULL, closed_by_id = NULL, close_source_kinds = NULL, proof = NULL, close_id = NULL, close_began_at = NULL WHERE month = ?",
+      move.to,
+      month,
+    );
+  }
+
+  /**
+   * Whether a closing month takes an entry of `sourceKind` now: an entry of
+   * its close, or any entry when no live attempt holds the close. A post of
+   * the second kind stops the stale close first (#post).
+   */
+  #closingTakes(month: string, sourceKind: string): boolean {
+    return (
+      this.#closeTakes(month, sourceKind) ||
+      closeIsStale(this.#sql, month, this.#clock.now())
+    );
+  }
+
   #closeTakes(month: string, sourceKind: string): boolean {
     return (
       sourceKind === PERIOD_CLOSE_SOURCE ||
@@ -2406,11 +2430,16 @@ export class LedgerBooksStore {
     const state = this.#periodState(period);
     if (state === "closed")
       return refused("period_closed", `${period} is closed`);
-    if (state === "closing" && !this.#closeTakes(period, input.source.kind))
-      return refused(
-        "period_closing",
-        `${period} is closing: it takes only the entries of its close`,
-      );
+    if (state === "closing" && !this.#closeTakes(period, input.source.kind)) {
+      if (!closeIsStale(this.#sql, period, this.#clock.now()))
+        return refused(
+          "period_closing",
+          `${period} is closing: it takes only the entries of its close`,
+        );
+      // The attempt that holds the close stopped: the month opens again,
+      // and the next close goes on from the entries that posted.
+      this.#stopClose(period);
+    }
     const lines = this.#lines(ledgerPack(books.pack), input.lines);
     if (!lines.ok) return lines;
     const replaces = input.replacesEntryId;

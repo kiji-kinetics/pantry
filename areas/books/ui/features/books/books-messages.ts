@@ -49,6 +49,8 @@ export const BOOKS_MESSAGES = defineMessages({
       entry_unbalanced:
         "The debits and the credits differ. Nothing was posted.",
       period_closed: "That month is closed. Use a date in an open month.",
+      period_closing:
+        "That month is closing now. Wait a few minutes, then try again. Nothing was posted.",
       period_before_books:
         "The date is before the first month of the books. Nothing was posted.",
       entry_already_reversed:
@@ -221,6 +223,7 @@ export const BOOKS_MESSAGES = defineMessages({
         days: "Each day with sales has a close",
         day_entries: "Each closed day is in the books",
         nothing_waits: "Nothing waits in the journal",
+        sub_accounts: "Each balance is in a sub-account",
         drawer: "現金 (レジ) equals the float",
         safe: "現金 (金庫) equals the cash in the safe",
         bank: "Each bank account equals its statement",
@@ -251,6 +254,10 @@ export const BOOKS_MESSAGES = defineMessages({
           ? "1 row waits. Confirm it or set it aside in the journal."
           : `${count} rows wait. Confirm each one or set it aside in the journal.`,
       showJournal: "Show",
+      subAccountsOk: "Each account with sub-accounts equals their total.",
+      subAccountTitle: (name: string) => `${name} is in its sub-accounts`,
+      subAccountsFail: (amount: string) =>
+        `${amount} names no sub-account, such as a bank or a supplier. Correct those entries in the journal so that each names one.`,
       drawerOk: (amount: string, date: string) =>
         `${amount}, the next float of the close of ${date}.`,
       drawerFail: (books: string, float: string, date: string) =>
@@ -1344,6 +1351,8 @@ export const BOOKS_MESSAGES = defineMessages({
       entry_unbalanced: "借方と貸方が一致しません。仕訳は記帳されていません。",
       period_closed:
         "その月は締められています。開いている月の日付にしてください。",
+      period_closing:
+        "その月は締め処理中です。数分待ってから、もう一度してください。仕訳は記帳されていません。",
       period_before_books:
         "日付が帳簿の最初の月より前です。仕訳は記帳されていません。",
       entry_already_reversed:
@@ -1506,6 +1515,7 @@ export const BOOKS_MESSAGES = defineMessages({
         days: "売上のある日に閉店処理がある",
         day_entries: "閉店処理をした日が帳簿にある",
         nothing_waits: "仕訳帳に確認待ちがない",
+        sub_accounts: "残高が補助科目に分かれている",
         drawer: "現金（レジ）がつり銭と同じ",
         safe: "現金（金庫）が金庫の現金と同じ",
         bank: "各銀行口座が明細と同じ",
@@ -1532,6 +1542,10 @@ export const BOOKS_MESSAGES = defineMessages({
       waitingFail: (count: number) =>
         `確認待ちが${count}行あります。仕訳帳で確定するか、対象外にしてください。`,
       showJournal: "表示",
+      subAccountsOk: "補助科目のある勘定は、補助科目の合計と同じです。",
+      subAccountTitle: (name: string) => `${name}が補助科目に分かれている`,
+      subAccountsFail: (amount: string) =>
+        `${amount}に補助科目（銀行口座や仕入先など）がありません。仕訳帳でその仕訳を訂正し、補助科目を付けてください。`,
       drawerOk: (amount: string, date: string) =>
         `${amount}。${date}の閉店処理の翌日のつり銭です。`,
       drawerFail: (books: string, float: string, date: string) =>

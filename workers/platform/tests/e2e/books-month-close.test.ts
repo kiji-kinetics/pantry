@@ -8,9 +8,12 @@
 // fixed entry, butter has a standing price, so the stock has a value at the
 // month end, and a receipt waits in the journal.
 //
-// The first close of the admin is refused: a row waits and the count of the
-// safe is ¥300 short. It posts nothing, and the month stays open. The admin
-// sets the row aside and counts ¥100 short. The next close posts the
+// The admin posts a loan of ¥2,000 from the owner to 現金 with no place, so
+// 現金 holds more than its drawer and its safe. The first close of the admin
+// is refused: a row waits, 現金 is ¥2,000 outside its sub-accounts, and the
+// count of the safe is ¥300 short. It posts nothing, and the month stays
+// open. The owner paid the packing with that money, so the admin corrects
+// the entry to 消耗品費, sets the row aside and counts ¥100 short. The next close posts the
 // missing day, the payout, the rent, the stock and the difference of the
 // safe, but the ledger engine fails its finish: the close stops, and the
 // month is open, not stuck in `closing`. The admin then finds the receipt
@@ -257,6 +260,25 @@ it(
       expect(added.status, JSON.stringify(added.body)).toBe(200);
       const receiptRow = draftOf(added.body);
 
+      // 6b. The admin posts a loan of ¥2,000 from the owner to 現金 with no
+      //     place: neither the drawer nor the safe holds it.
+      const loan = await books(
+        shop,
+        admin,
+        "POST",
+        "/entries",
+        {
+          bookDate: `${closing}-16`,
+          memo: "Loan of the owner",
+          lines: [
+            { accountCode: "cash", side: "debit", amount: 2_000 },
+            { accountCode: "officer_loans", side: "credit", amount: 2_000 },
+          ],
+        },
+        "close-journey-owner-loan",
+      );
+      expect(loan.status, JSON.stringify(loan.body)).toBe(200);
+
       // 7. An operator reads no close and closes nothing.
       const byOperator = await books(
         shop,
@@ -275,7 +297,8 @@ it(
       expect(closeByOperator.status).not.toBe(200);
 
       // 8. The checks before the close: the day with no entry posts at the
-      //    close, a row waits, and the safe waits for its count.
+      //    close, a row waits, 現金 holds ¥2,000 outside its drawer and
+      //    its safe, and the safe waits for its count.
       const checks = await closeView(shop, admin, closing);
       expect(checks.state).toBe("open");
       expect(stateOf(checks)).toEqual({
@@ -284,10 +307,15 @@ it(
         days: "ok",
         day_entries: "ok",
         nothing_waits: "fail",
+        sub_accounts: "fail",
         drawer: "ok",
         safe: "todo",
         bank: "todo",
         cards: "todo",
+      });
+      expect(check(checks, "sub_accounts")).toMatchObject({
+        accountCode: "cash",
+        books: 2_000,
       });
       expect(check(checks, "day_entries").dates).toEqual([dayA.businessDate]);
       expect(check(checks, "drawer")).toMatchObject({
@@ -303,8 +331,9 @@ it(
         "stock",
       ]);
 
-      // 9. The first close: a row waits and the count is ¥300 short. It is
-      //    refused, posts nothing, and the month stays open.
+      // 9. The first close: a row waits, 現金 is outside its sub-accounts
+      //    and the count is ¥300 short. It is refused, posts nothing, and
+      //    the month stays open.
       const before = (await entriesOf(shop, owner, closing)).map(
         (entry) => entry.entryId,
       );
@@ -313,14 +342,40 @@ it(
         postSafeDifference: false,
       });
       expect(refused.outcome).toBe("refused");
-      expect(failed(refused.close)).toEqual(["nothing_waits", "safe"]);
+      expect(failed(refused.close)).toEqual([
+        "nothing_waits",
+        "sub_accounts",
+        "safe",
+      ]);
       expect(
         (await entriesOf(shop, owner, closing)).map((entry) => entry.entryId),
       ).toEqual(before);
       expect(await stateOfMonth(shop, owner, closing)).toBe("open");
 
-      // 10. The admin sets the row aside and counts again: ¥100 short,
-      //     which the close posts to 現金過不足.
+      // 10. The owner paid the packing with the loan, and no cash came to
+      //     the shop: the admin corrects the entry to 消耗品費, and 現金 is
+      //     its drawer and its safe again. The admin sets the row aside
+      //     and counts again: ¥100 short, which the close posts to 現金過不足.
+      const loanFixed = await books(
+        shop,
+        admin,
+        "POST",
+        `/entries/${String((loan.body as { entryId: string }).entryId)}/correct`,
+        {
+          reason: "The owner paid the packing",
+          bookDate: `${closing}-16`,
+          memo: "Loan of the owner",
+          lines: [
+            { accountCode: "supplies", side: "debit", amount: 2_000 },
+            { accountCode: "officer_loans", side: "credit", amount: 2_000 },
+          ],
+        },
+        "close-journey-owner-loan-fix",
+      );
+      expect(loanFixed.status, JSON.stringify(loanFixed.body)).toBe(200);
+      expect(stateOf(await closeView(shop, admin, closing)).sub_accounts).toBe(
+        "ok",
+      );
       const waiting = (await month(shop, owner, closing)).drafts.find(
         (each) => each.draftId === receiptRow.draftId,
       );
@@ -680,6 +735,7 @@ it(
           nextFloat: day.nextFloat.amountMinor,
         })),
         checksBefore: stateOf(checks),
+        outsideSubAccounts: check(checks, "sub_accounts"),
         refused: {
           failed: failed(refused.close),
           entriesUnchanged: true,

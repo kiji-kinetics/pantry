@@ -5,22 +5,20 @@
 // (繰越利益剰余金, or 元入金 for a sole proprietor). The pack names the equity
 // accounts that close the same way (事業主借 and 事業主貸 into 元入金). No
 // entry moves them, so the balances agree in each year with no year-end entry.
-import type {
-  LedgerAccount,
-  LedgerAccountLedger,
-  LedgerBooks,
-  LedgerTrialBalance,
+import {
+  ledgerBusinessYear,
+  type LedgerAccount,
+  type LedgerAccountLedger,
+  type LedgerBooks,
+  type LedgerTrialBalance,
 } from "@kiji-kinetics/ledger-contracts";
 
 import { ledgerPack } from "./packs/index.ts";
 import { sqlNumber, sqlOptionalText, sqlRows, sqlText } from "./sql.ts";
 
-/** The first month of the business year that holds `month`. */
+/** The first month of the business year that holds `month`, on its calendar. */
 function businessYearStart(books: LedgerBooks, month: string): string {
-  const [year, monthNumber] = month.split("-").map(Number) as [number, number];
-  const startYear =
-    monthNumber >= books.businessYearStartMonth ? year : year - 1;
-  return `${startYear}-${String(books.businessYearStartMonth).padStart(2, "0")}`;
+  return ledgerBusinessYear(books, month).year;
 }
 
 /**

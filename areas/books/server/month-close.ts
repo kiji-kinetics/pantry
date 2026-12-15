@@ -9,7 +9,8 @@
 //   2. the missing clearing links of the month's payouts (paid-days.ts),
 //      then the checks, read inside the lock: the opening entry, the shop days of
 //      the month (Commerce, through the port `booksShopDays`), the closed
-//      days with no entry, the rows that wait, 現金 (レジ) against the next
+//      days with no entry, the rows that wait, the balances outside the
+//      sub-accounts of an account, 現金 (レジ) against the next
 //      float of the last close, 現金 (金庫) against the admin's count, each
 //      bank account against the closing balance of its statement and each
 //      card against its statement on its closing day (part 2). A missing
@@ -434,6 +435,7 @@ async function planClose(
       books: null,
       expected: null,
       account: null,
+      accountCode: null,
       ...facts,
     });
 
@@ -587,9 +589,32 @@ async function planClose(
   const waiting = drafts.length + payoutsWaiting + payouts.value.unread;
   check("nothing_waits", waiting === 0 ? "ok" : "fail", { count: waiting });
 
+  // The debit balance of an account after the entries of the close.
+  const after = (account: string, filter: SubAccountFilter) =>
+    balanceOf(account, filter) + plannedBalance(planned, account, filter);
+
+  // Each asset and liability with two or more sub-accounts holds no balance
+  // outside them: else its sub-accounts do not add up to it, and a check by
+  // sub-account (the drawer, a bank, a supplier) misses that balance. With
+  // one sub-account, the account and it are one place.
+  const outside = state.accounts.flatMap((account) => {
+    if (
+      (account.kind !== "asset" && account.kind !== "liability") ||
+      account.subAccounts.length < 2
+    )
+      return [];
+    const debit = after(account.code, NO_SUB_ACCOUNT);
+    const balance = account.normalSide === "debit" ? debit : -debit;
+    return balance === 0 ? [] : [{ accountCode: account.code, balance }];
+  });
+  if (outside.length === 0) check("sub_accounts", "ok");
+  for (const each of outside)
+    check("sub_accounts", "fail", {
+      accountCode: each.accountCode,
+      books: each.balance,
+    });
+
   // 現金 (レジ) holds the next float of the last close of the month.
-  const after = (account: string, sub: string | null) =>
-    balanceOf(account, sub) + plannedBalance(planned, account, sub);
   const drawer = after(DRAWER.accountCode, DRAWER.subAccountCode);
   const lastClose = closes.at(-1);
   const float = lastClose?.nextFloat.amountMinor ?? null;
@@ -720,14 +745,31 @@ async function readFacts(scope: CloseScope, bound: Bound, month: string) {
   };
 }
 
-/** The balance of an account at the month end; a null sub-account is the whole account. */
+/** The lines of an account that name no sub-account. */
+const NO_SUB_ACCOUNT = Symbol("no sub-account");
+
+/**
+ * Which lines of an account a balance counts: null is the whole account,
+ * NO_SUB_ACCOUNT the lines that name no sub-account, else one sub-account.
+ */
+type SubAccountFilter = string | null | typeof NO_SUB_ACCOUNT;
+
+function inSubAccount(
+  line: Readonly<{ subAccountCode?: string | null }>,
+  filter: SubAccountFilter,
+): boolean {
+  if (filter === null) return true;
+  if (filter === NO_SUB_ACCOUNT) return (line.subAccountCode ?? null) === null;
+  return line.subAccountCode === filter;
+}
+
+/** The debit balance of an account at the month end. */
 function balances(period: LedgerPeriodRead) {
-  return (accountCode: string, subAccountCode: string | null) =>
+  return (accountCode: string, filter: SubAccountFilter) =>
     period.balances
       .filter(
         (each) =>
-          each.accountCode === accountCode &&
-          (subAccountCode === null || each.subAccountCode === subAccountCode),
+          each.accountCode === accountCode && inSubAccount(each, filter),
       )
       .reduce((sum, each) => sum + each.balance, 0);
 }
@@ -736,13 +778,11 @@ function balances(period: LedgerPeriodRead) {
 function plannedBalance(
   lines: readonly LedgerLineInput[],
   accountCode: string,
-  subAccountCode: string | null,
+  filter: SubAccountFilter,
 ): number {
   return lines
     .filter(
-      (line) =>
-        line.accountCode === accountCode &&
-        (subAccountCode === null || line.subAccountCode === subAccountCode),
+      (line) => line.accountCode === accountCode && inSubAccount(line, filter),
     )
     .reduce(
       (sum, line) => sum + (line.side === "debit" ? line.amount : -line.amount),
@@ -838,6 +878,7 @@ async function statementChecks(
         nameJa: named?.nameJa ?? account.subAccountCode,
         nameEn: named?.nameEn ?? account.subAccountCode,
       },
+      accountCode: null,
     });
     if (expected !== null && expected === books)
       figures.push(
@@ -917,6 +958,7 @@ async function cardCycle(
 function checkDetail(check: BooksMonthCloseCheck): string {
   return [
     check.account === null ? null : `account ${check.account.subAccountCode}`,
+    check.accountCode === null ? null : `account ${check.accountCode}`,
     check.dates.length === 0 ? null : `dates ${check.dates.join(", ")}`,
     check.month === null ? null : `month ${check.month}`,
     check.count === null ? null : `count ${check.count}`,

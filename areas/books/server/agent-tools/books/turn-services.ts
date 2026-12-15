@@ -868,6 +868,8 @@ function checkWords(check: BooksMonthCloseCheck): string {
       return `Closed days cannot post by themselves and wait for a person: ${dates}.`;
     case "nothing_waits":
       return `${check.count ?? 0} row(s) wait on the Books page; a person confirms each one or sets it aside.`;
+    case "sub_accounts":
+      return `${check.accountCode ?? "An account"} holds ${check.books ?? 0} in lines that name none of its sub-accounts; a person corrects those entries so that each line names one.`;
     case "drawer":
       return "現金 (レジ) in the books is not the next float of the last close of the month.";
     case "safe":

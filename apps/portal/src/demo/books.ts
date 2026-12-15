@@ -1320,6 +1320,7 @@ function demoMonthClose(
     books: null,
     expected: null,
     account: null,
+    accountCode: null,
     ...facts,
   });
   const opening = entries[0]!;
@@ -1341,6 +1342,7 @@ function demoMonthClose(
       check("nothing_waits", waiting === 0 ? "ok" : "fail", {
         count: waiting,
       }),
+      check("sub_accounts", "ok"),
       check("drawer", "ok", {
         dates: [lastDay],
         books: DEMO_FLOAT,

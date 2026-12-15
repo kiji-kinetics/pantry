@@ -244,9 +244,13 @@ across systems is derived by one read each time, and no row stores it.
   and the time of its begin (`close_id`, `close_began_at`; neither is in the month's
   read or the export). A repeat of `begin_close` with the key answers the closing month
   and writes nothing; another key is refused with `close_running` (409), unless the
-  attempt began more than ten minutes ago or the month holds no key (a close from before
+  attempt began more than three minutes ago or the month holds no key (a close from before
   this rule): then the new attempt takes the month over. `finish_close` and `stop_close`
-  with another key are refused with `close_running`. `finish_close` is refused with
+  with another key are refused with `close_running`. A closing month whose attempt is
+  stale (or holds no key) no longer refuses the other entries: a post of another kind,
+  also a reversal or a confirmed draft, stops the close in its own transaction and posts,
+  so an attempt whose Worker stopped blocks the month for three minutes at most. The
+  stale attempt's later finish or stop answers as for an open month. `finish_close` is refused with
   `close_rows_waiting` (409) while a draft of the month waits, in its transaction: a
   draft can start while the month is closing, and it blocks the finish.
 - `close` (phase 1) stays for an app that runs no checks: it closes an open month at once.

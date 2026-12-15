@@ -161,8 +161,10 @@ as JSON (`server/data/year-facts.ts`; see "The year end").
 - **The month close.** An admin closes a month on the Close sheet or through
   `books_month_close` (see "The month close" below). A closed month refuses each new
   entry (`period_closed`), and a closing month each entry that is not of its close
-  (`period_closing`). The page shows the state of the month: open, open after its end,
-  closing or closed.
+  (`period_closing`, "Wait a few minutes, then try again"). A close that stopped half
+  way (its Worker stopped between its calls) holds the month for three minutes at most:
+  then an entry of the month stops it and posts. The page shows the state of the month:
+  open, open after its end, closing or closed.
 
 ### The Books page
 
@@ -736,27 +738,35 @@ two or more that names none gets `books_bank_needed` (422):
      posts nothing.
   5. `nothing_waits`: no row waits in the month, no payout of the close would wait, and
      no payout is unread.
-  6. `drawer`: 現金 (レジ) after the entries of the close equals the next float of the last
+  6. `sub_accounts`: each asset and liability with two or more sub-accounts (現金 with
+     the drawer and the safe, 普通預金 with two banks, 買掛金 with its suppliers) holds
+     no balance at the month end, after the entries of the close, in lines that name
+     none of them. Else its sub-accounts do not add up to it, and a check by
+     sub-account misses that balance. One check for each account that fails, with the
+     balance on its normal side and **Show** for the journal, where a person corrects
+     those entries; else one check. With one sub-account, the account and it are one
+     place, and nothing fails. A month close never moves such a balance by itself.
+  7. `drawer`: 現金 (レジ) after the entries of the close equals the next float of the last
      close of the month; `todo` for a month with no close.
-  7. `safe`: 現金 (金庫) after the entries of the close equals the admin's count. With
+  8. `safe`: 現金 (金庫) after the entries of the close equals the admin's count. With
      a difference, `postSafeDifference` posts it to 現金過不足 (source
      `month_close`/`<month>.safe.<close key>`) in the same close. A close after a
      stopped one posts what the books lack then, under the key of its own attempt.
-  8. `bank`: one check for each bank account. Its balance in the books at the month end,
+  9. `bank`: one check for each bank account. Its balance in the books at the month end,
      after the entries of the close (the payouts and the fixed entries that the close
      posts), equals the closing balance of its statement of the month (the balance after
      the last line of the month). With one bank account the books figure is the whole of
      普通預金, so a payout or a fixed entry with no sub-account counts; with more, the
      sub-account. No file of the month: `todo` with the upload; a difference: `fail` with
      both figures.
-  9. `cards`: one check for each card. What the card charged in the cycle that ends on
-     its closing day in the month (its lines of 未払金 from the day after the closing day
-     before, less its refunds, not a payment from a bank account or cash) equals its
-     statement of that cycle. A card that pays a cycle in the next month (締め日, then
-     支払日) still owes the cycle before on its closing day; the check does not count it.
-     The proof keeps what 未払金 of the card owes at the end of the closing day.
-     With no bank account or no card, one check of each kind says "not checked yet",
-     with **Add a bank account** or **Add a card**.
+  10. `cards`: one check for each card. What the card charged in the cycle that ends on
+      its closing day in the month (its lines of 未払金 from the day after the closing day
+      before, less its refunds, not a payment from a bank account or cash) equals its
+      statement of that cycle. A card that pays a cycle in the next month (締め日, then
+      支払日) still owes the cycle before on its closing day; the check does not count it.
+      The proof keeps what 未払金 of the card owes at the end of the closing day.
+      With no bank account or no card, one check of each kind says "not checked yet",
+      with **Add a bank account** or **Add a card**.
 - **The proof** that the month keeps: the drawer at the next float (`next_float`), the
   safe at the count (`counted`), each bank account and card at its statement
   (`statement`; a card with the `date` of its closing day), and each check that passed
