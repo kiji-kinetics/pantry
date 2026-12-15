@@ -5,6 +5,7 @@ import {
 } from "@kiji-kinetics/bakery-model/bakery-robots";
 import * as THREE from "three";
 import { disposeObject } from "../../scene/dispose.ts";
+import { takeOvenTray } from "../../scene/oven-visual.ts";
 import type { WorkcellResourceId } from "@kiji-kinetics/production-simulation/recipes/bakery/workcell-input";
 import type {
   PhysicsPose,
@@ -407,11 +408,7 @@ export class PhysicsModel {
     const door =
       scene.getObjectByName("mbco_door") ?? scene.getObjectByName("mbco4_door");
     if (!door) throw new Error("Maruzen visual is missing its door pivot.");
-    const staticTray = scene.getObjectByName("mbco4_tray");
-    if (staticTray !== undefined) {
-      staticTray.removeFromParent();
-      staticTray.traverse(disposeObject);
-    }
+    takeOvenTray(scene)?.traverse(disposeObject);
     enableModelShadows(scene);
     scene.rotation.x = Math.PI / 2;
     door.rotation.y = -fixture.doorAngle;

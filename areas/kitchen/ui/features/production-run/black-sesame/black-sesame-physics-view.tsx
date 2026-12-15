@@ -332,7 +332,7 @@ const BLACK_SESAME_RUN: RecipeRun<
   get notice() {
     return MESSAGES[portalLanguage()].prepared;
   },
-  endS: 60,
+  endS: () => 60,
 };
 
 export function BlackSesameWorkspace(

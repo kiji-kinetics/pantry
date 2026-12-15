@@ -89,6 +89,11 @@ financier stages, the café shift, the pastry bench and the three fruit pastries
 (apple, pear and nectarine). The engine workspace shows a `compiled` source with no
 fixed animation.
 
+- The financier bake view doses each Matsunaga mould on the Ohaus scale, sets it on its
+  own 400 × 300 mm tray in the tray rack, and carries each tray to its shelf of the
+  Maruzen MBCO-4ME (KIT-02). The mould count gives the trays and the shelves, so the
+  form has no shelf choice. The default is the café's batch: 3 moulds, 24 financiers,
+  600 g of batter. The run grows with the batch: 54 s for one mould, 102 s for three.
 - The view has three surfaces: Factory (the 3D scene), Workflow (the graph) and Split.
   Split moves between 30 % and 68 %, and it hides at 840 px or less. The browser
   storage of each viewer keeps the Split position. It is 48 % when no position is kept.

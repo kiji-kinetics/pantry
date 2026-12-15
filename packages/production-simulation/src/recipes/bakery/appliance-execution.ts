@@ -786,61 +786,89 @@ function ovenCheckpointState(checkpoint: Record<string, unknown> | null): {
   };
 }
 
-export function ovenPreheatActions(
-  targetC = 55,
-  context: ApplianceTaskContext,
-): readonly ApplianceAction[] {
-  const current = ovenCheckpointState(context.checkpoint);
-  if (current.kind === "ready" && current.targetC === targetC) {
-    return [
-      { kind: "advance", seconds: 2 },
-      { kind: "require", state: "ready" },
-    ];
-  }
-  const settleSeconds =
+/** The convection ovens of `appliances.json`. */
+type OvenAppliance = Extract<
+  ApplianceName,
+  "maruzen-mbco-5e" | "maruzen-mbco-4me"
+>;
+
+/** The oven of a table row, or a programmer error for an oven action on another appliance. */
+export function ovenAppliance(appliance: ApplianceName): OvenAppliance {
+  if (appliance === "maruzen-mbco-5e" || appliance === "maruzen-mbco-4me")
+    return appliance;
+  throw new Error(`${appliance} is not an oven.`);
+}
+
+/**
+ * Seconds of preheat for each kelvin of rise, before a fixed 18 s. The thermal
+ * model (`appliance_thermal.rs`) brings the MBCO-5E (9 kW, 18 kJ/K chamber)
+ * from 22 °C to 55 °C and holds it for 10 s in about 73 s, and the MBCO-4ME
+ * (3.1 kW, 12 kJ/K chamber) in about 138 s. Each rate leaves about a fifth
+ * more time.
+ */
+const PREHEAT_SECONDS_PER_KELVIN: Readonly<Record<OvenAppliance, number>> = {
+  "maruzen-mbco-5e": 2.2,
+  "maruzen-mbco-4me": 4.5,
+};
+
+/** The actions that bring `oven` to `targetC`: none when it is ready at that target. */
+function ovenPreheatSteps(
+  oven: OvenAppliance,
+  checkpoint: Record<string, unknown> | null,
+  targetC: number,
+): ApplianceAction[] {
+  const current = ovenCheckpointState(checkpoint);
+  if (current.kind === "ready" && current.targetC === targetC) return [];
+  const seconds =
     Math.abs(current.chamberC - targetC) <= 3
       ? 12
       : Math.max(
           20,
-          Math.min(500, Math.ceil((targetC - current.chamberC) * 2.2 + 18)),
+          Math.min(
+            500,
+            Math.ceil(
+              (targetC - current.chamberC) * PREHEAT_SECONDS_PER_KELVIN[oven] +
+                18,
+            ),
+          ),
         );
   return [
     { kind: "stop" },
     { kind: "start", program: { kind: "preheat", target_c: targetC } },
-    { kind: "advance", seconds: settleSeconds },
+    { kind: "advance", seconds },
     { kind: "require", state: "ready" },
   ];
 }
 
+export function ovenPreheatActions(
+  oven: OvenAppliance,
+  targetC: number,
+  context: ApplianceTaskContext,
+): readonly ApplianceAction[] {
+  const steps = ovenPreheatSteps(oven, context.checkpoint, targetC);
+  return steps.length > 0
+    ? steps
+    : [
+        { kind: "advance", seconds: 2 },
+        { kind: "require", state: "ready" },
+      ];
+}
+
 export function ovenBakeActions(
+  oven: OvenAppliance,
   batch: ApplianceBatch,
-  targetC = 55,
-  durationSeconds = 12,
+  targetC: number,
+  durationSeconds: number,
   context: ApplianceTaskContext,
 ): readonly ApplianceAction[] {
   const clampedDuration = Math.max(
     10,
     Math.min(60, Math.round(durationSeconds)),
   );
-  const current = ovenCheckpointState(context.checkpoint);
   const actions: ApplianceAction[] = [
     { kind: "set-contents", contents: { kind: "loaded", batch } },
+    ...ovenPreheatSteps(oven, context.checkpoint, targetC),
   ];
-  if (current.kind !== "ready" || current.targetC !== targetC) {
-    const preheatSeconds =
-      Math.abs(current.chamberC - targetC) <= 3
-        ? 12
-        : Math.max(
-            20,
-            Math.min(500, Math.ceil((targetC - current.chamberC) * 2.2 + 18)),
-          );
-    actions.push(
-      { kind: "stop" },
-      { kind: "start", program: { kind: "preheat", target_c: targetC } },
-      { kind: "advance", seconds: preheatSeconds },
-      { kind: "require", state: "ready" },
-    );
-  }
   actions.push(
     {
       kind: "start",
@@ -1016,25 +1044,14 @@ export function defaultMorningShiftFaultInjections(): ReadonlyMap<
       const batch =
         binding.batch ??
         batchSpec("load-hazelnut-a-0-bake", 0.36, 24, 3100, 1.05, 0.2);
-      const current = ovenCheckpointState(context.checkpoint);
       const actions: ApplianceAction[] = [
         { kind: "set-contents", contents: { kind: "loaded", batch } },
+        ...ovenPreheatSteps(
+          ovenAppliance(binding.appliance),
+          context.checkpoint,
+          55,
+        ),
       ];
-      if (current.kind !== "ready" || current.targetC !== 55) {
-        const preheatSeconds =
-          Math.abs(current.chamberC - 55) <= 3
-            ? 12
-            : Math.max(
-                20,
-                Math.min(500, Math.ceil((55 - current.chamberC) * 2.2 + 18)),
-              );
-        actions.push(
-          { kind: "stop" },
-          { kind: "start", program: { kind: "preheat", target_c: 55 } },
-          { kind: "advance", seconds: preheatSeconds },
-          { kind: "require", state: "ready" },
-        );
-      }
       actions.push(
         {
           kind: "start",

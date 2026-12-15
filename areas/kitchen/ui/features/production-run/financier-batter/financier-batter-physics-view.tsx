@@ -327,7 +327,7 @@ const FINANCIER_BATTER_RUN: RecipeRun<
   get notice() {
     return RECIPE_VIEW_WORDS[portalLanguage()].workcellPrepared;
   },
-  endS: 60,
+  endS: () => 60,
 };
 
 export function FinancierBatterWorkspace(

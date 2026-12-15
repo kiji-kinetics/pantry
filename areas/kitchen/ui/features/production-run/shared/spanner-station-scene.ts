@@ -6,6 +6,7 @@ import {
 import type { Pose7 } from "@kiji-kinetics/production-simulation/recipes/station-sample";
 import { disposeObject } from "../../scene/dispose";
 import { loadVisual } from "../../scene/asset-loader";
+import { takeOvenTray } from "../../scene/oven-visual";
 import { StationScene, type StationPlayback } from "../../scene/station-scene";
 import { enableSceneShadows, studioLights } from "../appliance-sample-three";
 import mbco4OvenUrl from "../../../../../../assets/bakery-mujoco/maruzen-mbco-4me/maruzen-mbco-4me.glb?url";
@@ -218,11 +219,7 @@ export function attachMbco4Oven(
   const door =
     visual.getObjectByName("mbco4_door") ?? visual.getObjectByName("mbco_door");
   if (door !== undefined) door.rotation.y = -doorAngleRad;
-  const staticTray = visual.getObjectByName("mbco4_tray");
-  if (staticTray !== undefined) {
-    staticTray.removeFromParent();
-    staticTray.traverse(disposeObject);
-  }
+  takeOvenTray(visual)?.traverse(disposeObject);
   enableSceneShadows(visual);
   visual.rotation.x = Math.PI / 2;
   holder.add(visual);

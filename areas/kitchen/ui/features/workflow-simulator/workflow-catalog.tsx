@@ -118,7 +118,7 @@ const MESSAGES = defineMessages({
       },
       "financier-bake": {
         name: "Financier bake",
-        does: "Fill the moulds and bake a tray",
+        does: "Fill the moulds and bake one mould on each tray",
         kit: "Matsunaga 8P",
       },
       "financier-pack": {
@@ -254,7 +254,7 @@ const MESSAGES = defineMessages({
       },
       "financier-bake": {
         name: "フィナンシェの焼成",
-        does: "型に生地を入れて天板1枚を焼きます",
+        does: "型に生地を入れ、天板1枚に型1つずつのせて焼きます",
         kit: "Matsunaga 8P",
       },
       "financier-pack": {
