@@ -6,15 +6,15 @@
 export const COMPONENT_PACKS = {
   "scenes/fr10-workcell-baked": {
     kind: "scenes",
-    digest: "24ff5169fb896258bccca2725c4508ceceda5891bde871fc66be4f9816108d38",
+    digest: "2029e531934a7369549795ad03cf419a597a9353c86ba33d09ea0c7703783626",
   },
   "robot/fairino-fr10": {
     kind: "robot",
-    digest: "57fa03054a344789d80273f98ba2849feca1081f93f31f2c5ecd2d7a46883241",
+    digest: "724737ca391c33fc02afadce5695cab31fd0a3f679bcf37bfaf60b27d067591a",
   },
   "robot/fairino-fr5": {
     kind: "robot",
-    digest: "6da0c1ec240a2c2be412e2acb8fc05cf85f066e0a212e8b2052f214a3d1ef568",
+    digest: "0691a587031cee02de6eace5b8e8656a8772e45b723e005b2b9f18725cc9b557",
   },
   "robot/fanuc-crx10ial": {
     kind: "robot",

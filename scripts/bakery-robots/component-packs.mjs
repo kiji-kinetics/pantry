@@ -53,8 +53,8 @@ const PART_SOURCES = {
 
 /** The arms: the body that carries the tool flange, and the flange offset. */
 const ROBOT_FLANGES = [
-  ["fairino-fr10", "fairino-fr10__wrist3_link", [0, 0, 0.106]],
-  ["fairino-fr5", "fairino-fr5__wrist3_link", [0, 0, 0.1]],
+  ["fairino-fr10", "fairino-fr10__flange", [0, 0, 0]],
+  ["fairino-fr5", "fairino-fr5__flange", [0, 0, 0]],
   ["fanuc-crx10ial", "fanuc-crx10ial__fanuc_flange", [0, 0, 0]],
   ["universal-robots-ur5e", "universal-robots-ur5e__tool0", [0, 0, 0]],
   ["dobot-cr10", "dobot-cr10__flange", [0, 0, 0]],

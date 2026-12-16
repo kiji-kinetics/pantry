@@ -3,22 +3,22 @@
 export const PRODUCTION_EXECUTION_MANIFEST = {
   "schemaVersion": 1,
   "bundle": {
-    "id": "b10be125cfd0878c3f86bba7eec3fec70ecee531efd80c1da09b38dc97118a59",
+    "id": "e138704f18560588d398719f707adc7a5b2a5ad0fb8381ff2e9be5b9b05c4f5c",
     "backend": "browser",
     "protocolVersion": 7,
     "checkpointSchemaVersion": 4,
-    "controllerSourceHash": "d720518b81af4eb5ab1da860bb401b6ba52b00767a1a8ed7e5eb16b42098d1dc",
-    "controllerHash": "dda874e7725542aa47e7bd22af6a0086689a8121a2f21938d127981eff42a50c",
-    "runtimeHash": "10c2f3609e9d911a79f843702929646f6318cae53b8e20e9c25abc7353d6c881",
-    "engineHash": "07a841691e2a344f564e4bb0c09d209071619e0693b206c2a144a6652e89c235"
+    "controllerSourceHash": "017f4f101bdccbb297300e1db08f39bf24c8ecd6ab2062c8ddafddcc6dabe64a",
+    "controllerHash": "24f6492d0889b3a6797525d7812640276688cbc7228b08ab6de9cad09f8e4f40",
+    "runtimeHash": "1ca0ca085a88f00a8d575150310ec50c3b91595b108c5036edf9e97f8a59afaa",
+    "engineHash": "ceaf7f2be9edbc9fb9e48e49708102283d59918e0f78990ff2889ec82955246c"
   },
   "engine": {
     "file": "production-engine.mjs",
-    "sha256": "07a841691e2a344f564e4bb0c09d209071619e0693b206c2a144a6652e89c235",
+    "sha256": "ceaf7f2be9edbc9fb9e48e49708102283d59918e0f78990ff2889ec82955246c",
     "byteLength": 872554
   },
   "runtime": {
-    "id": "8811b604f9065674b9f5f149cfff0200db8d3fb258fe293348e28ed9f3bbbda6",
+    "id": "31b76e04b656884baa1bf06da8d0006be570da07371a14985f60f62f3c45082e",
     "files": [
       {
         "file": "bakery-native.js",
@@ -27,13 +27,13 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "bakery_native.wasm",
-        "sha256": "63885a2a011595d55d412390d9704139e27dc8902a8ea77ce106bce26b31a12d",
-        "byteLength": 7660058
+        "sha256": "01e6b04faf1733ba3fb3a5bebf3c32370d4e3531be4668b8f40991d503e87857",
+        "byteLength": 7662406
       },
       {
         "file": "models.json",
-        "sha256": "053362acc150130f2399dbdcc574e4de27f40875328cb42263af8d8f9690e088",
-        "byteLength": 29224
+        "sha256": "b4f306c7255cafd9b2786d9109160c76fa9e03ce74b10cb62082d50f2d56d6e3",
+        "byteLength": 30214
       },
       {
         "file": "models-aicoh-ms-30.pack",
@@ -42,8 +42,8 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "models-core.pack",
-        "sha256": "ad338248a80a2ebabc2837063ba60abc0903487d62379f4d8b1fe5f64eb9c88f",
-        "byteLength": 1207527
+        "sha256": "fba36bfcdea67851ae75504a2dfd9071df67c6de366fc9fbe7b4d808cb295f4f",
+        "byteLength": 1216327
       },
       {
         "file": "models-dobot-cr10.pack",
@@ -52,13 +52,13 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "models-fairino-fr10.pack",
-        "sha256": "3536429e5cd474a9088a30ae947f2fa1a3dec0344fafc366dbb1b1d1efdb4d89",
-        "byteLength": 5728670
+        "sha256": "48f468feba103585ca95ac8d8ad39d4039e8c3f500dcd7c94a1664fd0981f676",
+        "byteLength": 1808655
       },
       {
         "file": "models-fairino-fr5.pack",
-        "sha256": "68ac39cc4cdf5817154333bb5db8ffd6c8eda2bf2866b5a9de495f7bc7f8248c",
-        "byteLength": 4052171
+        "sha256": "e48c5db6c54a4ddba9196062c2cea7c3565834e34b012b393cb3b2e4cc26bdac",
+        "byteLength": 1249492
       },
       {
         "file": "models-fanuc-crx10ial.pack",
@@ -72,8 +72,8 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "models-gantry-workcell.pack",
-        "sha256": "fa45bdba74a85387478f7c8df2aaa880faf025660b68643e7c76b9edf390d8f7",
-        "byteLength": 67860
+        "sha256": "1f44be98c95098a4f7765380eb2fe99bfdd494bf70b59ce3e12bc43dc04229a7",
+        "byteLength": 70830
       },
       {
         "file": "models-hobart-hl200.pack",
@@ -82,8 +82,8 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "models-two-arm-workcell.pack",
-        "sha256": "60b5e159bbb5aaa94e8bc4299b72ddd36abacacb982c77ba2500af6afec4681c",
-        "byteLength": 93036
+        "sha256": "a9bac9756167d6f9f92135cc69214cd9113171b6f3da7dde513697c3abe2acdc",
+        "byteLength": 101550
       },
       {
         "file": "models-winterhalter-uc-l.pack",

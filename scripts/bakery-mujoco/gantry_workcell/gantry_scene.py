@@ -91,12 +91,12 @@ MIXED_FLEET_SLUGS = (
 )
 
 ARM_SERVO_SPECS = (
-    (620.0, 62.0, 220.0),
-    (680.0, 72.0, 260.0),
+    (620.0, 62.0, 330.0),
+    (680.0, 72.0, 330.0),
     (480.0, 54.0, 180.0),
-    (220.0, 26.0, 80.0),
-    (170.0, 20.0, 60.0),
-    (130.0, 16.0, 45.0),
+    (220.0, 26.0, 56.0),
+    (170.0, 20.0, 56.0),
+    (130.0, 16.0, 56.0),
 )
 RAIL_SERVO_KP = 4500.0
 RAIL_SERVO_KV = 440.0
@@ -143,8 +143,8 @@ ROBOT_DEFS: dict[str, RobotDef] = {
         ),
         base_body='fairino-fr10__base_link',
         shoulder_body='fairino-fr10__shoulder_link',
-        flange_body='fairino-fr10__wrist3_link',
-        flange_pos=(0.0, 0.0, 0.106),
+        flange_body='fairino-fr10__flange',
+        flange_pos=(0.0, 0.0, 0.0),
         gripper_xml=GRIPPER_XML,
         adjacent_excludes=(),
         inv_seeds_deg=(
@@ -450,9 +450,10 @@ def _prepare_styled_robot(
     for bname, gname, pos, size, mname in silicone_collars:
       _add_visual_cyl(robot_spec.body(bname), f'fairino-fr10__{gname}', pos, size, mname)
 
-  for j in robot_spec.joints:
-    j.damping = [6.0, 0.0, 0.0] if use_spanner else [4.0, 0.0, 0.0]
-    j.armature = 0.06 if use_spanner else 0.05
+  if rdef.slug not in ('fairino-fr10', 'fairino-fr5'):
+    for j in robot_spec.joints:
+      j.damping = [6.0, 0.0, 0.0] if use_spanner else [4.0, 0.0, 0.0]
+      j.armature = 0.06 if use_spanner else 0.05
 
   if use_spanner:
     for b in robot_spec.bodies:

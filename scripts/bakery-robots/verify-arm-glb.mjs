@@ -54,11 +54,22 @@ for (const sample of reference) {
   }
 }
 let playbackError = 0;
+const flangeNode = gltf.scene.getObjectByName(`${process.argv[2]}__flange`);
+const lastLinkNode = gltf.scene.getObjectByName(
+  metadata.joint_order.at(-1).body,
+);
+const flangeOffsetGltf = Array.isArray(metadata.flange_offset_m)
+  ? new THREE.Vector3(
+      metadata.flange_offset_m[0],
+      metadata.flange_offset_m[2],
+      -metadata.flange_offset_m[1],
+    )
+  : new THREE.Vector3();
 for (const sample of recording) {
   setAngles(sample.joints);
-  const actual = gltf.scene
-    .getObjectByName(`${process.argv[2]}__flange`)
-    .getWorldPosition(new THREE.Vector3());
+  const actual = flangeNode
+    ? flangeNode.getWorldPosition(new THREE.Vector3())
+    : flangeOffsetGltf.clone().applyMatrix4(lastLinkNode.matrixWorld);
   const expected = new THREE.Vector3(...sample.flange_m).applyMatrix4(
     conversion,
   );

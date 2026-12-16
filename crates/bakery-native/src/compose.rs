@@ -470,11 +470,10 @@ fn attach_robot(root: &Path, cell: &mut Spec, pack: &Pack, robot: &RobotSpec) ->
     let effort = robot.ratings.effort();
     for index in 0..6 {
         let joint = robot.qualified_joint(index);
-        let mut hinge = arm
+        let _hinge = arm
             .named_joint(&joint)?
             .with_context(|| format!("The robot model has no joint {joint}"))?;
-        hinge.set_damping(1.);
-        hinge.set_armature(0.02);
+        // Preserve each robot.xml's canonical per-joint damping, armature, and frictionloss.
         arm.add_position_servo(
             &format!("{joint}__servo"),
             &joint,

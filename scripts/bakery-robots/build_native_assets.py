@@ -415,7 +415,7 @@ def build() -> None:
     ):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         text, count = re.subn(
-            rf'(export const {name} =\s*)"[a-f0-9]{{64}}"',
+            rf'((?:export )?const {name} =\s*)"[a-f0-9]{{64}}"',
             rf'\g<1>"{digest}"',
             text,
         )

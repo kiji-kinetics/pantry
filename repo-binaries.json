@@ -123,7 +123,7 @@
     }
   },
   "folders": {
-    "apps/portal/public/bakery-physics/bundles/605c6ba70ef3d25abd5c3298365b0baff297ce8718cd23e5b97607545a7c433f/": {
+    "apps/portal/public/bakery-physics/bundles/31b76e04b656884baa1bf06da8d0006be570da07371a14985f60f62f3c45082e/": {
       "files": {
         "LICENSE": {
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -138,48 +138,48 @@
           "bytes": 65863
         },
         "bakery_native.wasm": {
-          "sha256": "b9c824e1e453df4a4f2f8c20697102aa2a4a0a93671e4876680cc94c8d1e7a34",
-          "bytes": 7660058
+          "sha256": "01e6b04faf1733ba3fb3a5bebf3c32370d4e3531be4668b8f40991d503e87857",
+          "bytes": 7662406
         },
         "bundle.json": {
-          "sha256": "ce744611ae84c06d6b03ae25ce1772b1def79568c68b8fb93fce9179286a6363",
-          "bytes": 2701
+          "sha256": "bfee939401bf79783ce0e3ed96404324b93c95e30ef8940ad75d848e090b3713",
+          "bytes": 2702
         },
         "models-aicoh-ms-30.pack": {
           "sha256": "a288e7bdd6a7a66e5d06996a0054b59b1550fc8e558e7882be76944e2baa4486",
           "bytes": 4901622
         },
         "models-core.pack": {
-          "sha256": "ad338248a80a2ebabc2837063ba60abc0903487d62379f4d8b1fe5f64eb9c88f",
-          "bytes": 1207527
+          "sha256": "fba36bfcdea67851ae75504a2dfd9071df67c6de366fc9fbe7b4d808cb295f4f",
+          "bytes": 1216327
         },
         "models-dobot-cr10.pack": {
           "sha256": "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
           "bytes": 3979004
         },
         "models-fairino-fr10.pack": {
-          "sha256": "3536429e5cd474a9088a30ae947f2fa1a3dec0344fafc366dbb1b1d1efdb4d89",
-          "bytes": 5728670
+          "sha256": "48f468feba103585ca95ac8d8ad39d4039e8c3f500dcd7c94a1664fd0981f676",
+          "bytes": 1808655
         },
         "models-fairino-fr5.pack": {
-          "sha256": "68ac39cc4cdf5817154333bb5db8ffd6c8eda2bf2866b5a9de495f7bc7f8248c",
-          "bytes": 4052171
+          "sha256": "e48c5db6c54a4ddba9196062c2cea7c3565834e34b012b393cb3b2e4cc26bdac",
+          "bytes": 1249492
         },
         "models-fanuc-crx10ial.pack": {
           "sha256": "3ad8e26ac8f8daf848765d0220bdc4140965f41b4d23caf751288e88726098a5",
           "bytes": 1808930
         },
         "models-gantry-workcell.pack": {
-          "sha256": "7731d40afd3f0d1977af4582561305f01720f829843a28752d9282485db1ef54",
-          "bytes": 67848
+          "sha256": "1f44be98c95098a4f7765380eb2fe99bfdd494bf70b59ce3e12bc43dc04229a7",
+          "bytes": 70830
         },
         "models-hobart-hl200.pack": {
           "sha256": "150349381de20e78fc56e379cc2ecc8f6ccaf4a3cf6bda388c5a977c2a752436",
           "bytes": 3248600
         },
         "models-two-arm-workcell.pack": {
-          "sha256": "60b5e159bbb5aaa94e8bc4299b72ddd36abacacb982c77ba2500af6afec4681c",
-          "bytes": 93036
+          "sha256": "a9bac9756167d6f9f92135cc69214cd9113171b6f3da7dde513697c3abe2acdc",
+          "bytes": 101550
         },
         "models-universal-robots-ur5e.pack": {
           "sha256": "1fe57f57dececca83b4c1149f57d6569db00953e3a0078f694cac1f38fdf4d14",
@@ -190,8 +190,8 @@
           "bytes": 205158
         },
         "models.json": {
-          "sha256": "053362acc150130f2399dbdcc574e4de27f40875328cb42263af8d8f9690e088",
-          "bytes": 29224
+          "sha256": "b4f306c7255cafd9b2786d9109160c76fa9e03ce74b10cb62082d50f2d56d6e3",
+          "bytes": 30214
         },
         "package.json": {
           "sha256": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
@@ -275,18 +275,6 @@
         }
       }
     },
-    "apps/portal/public/bakery-physics/executions/a98eff7cd172205f056c4e919028a231783c0d623b8ff8a6b590a2fea4403317/": {
-      "files": {
-        "execution.json": {
-          "sha256": "e07c2b750a32baa7ebe9f8eaa89f8001df5fdae279308db282f200f1447c0cc9",
-          "bytes": 3300
-        },
-        "production-engine.mjs": {
-          "sha256": "07a841691e2a344f564e4bb0c09d209071619e0693b206c2a144a6652e89c235",
-          "bytes": 872554
-        }
-      }
-    },
     "apps/portal/public/bakery-physics/executions/b10be125cfd0878c3f86bba7eec3fec70ecee531efd80c1da09b38dc97118a59/": {
       "files": {
         "execution.json": {
@@ -295,6 +283,18 @@
         },
         "production-engine.mjs": {
           "sha256": "07a841691e2a344f564e4bb0c09d209071619e0693b206c2a144a6652e89c235",
+          "bytes": 872554
+        }
+      }
+    },
+    "apps/portal/public/bakery-physics/executions/e138704f18560588d398719f707adc7a5b2a5ad0fb8381ff2e9be5b9b05c4f5c/": {
+      "files": {
+        "execution.json": {
+          "sha256": "b2c9e2ca620c25f753d40adbb5e7eae2e0b7a84b54712717b01bc16358ec371c",
+          "bytes": 3301
+        },
+        "production-engine.mjs": {
+          "sha256": "ceaf7f2be9edbc9fb9e48e49708102283d59918e0f78990ff2889ec82955246c",
           "bytes": 872554
         }
       }
@@ -2634,8 +2634,8 @@
           "bytes": 228286
         },
         "fr10-workcell/native/assets.json": {
-          "sha256": "64fef8330aa63569a89e4ff164d99673196ac06bcf1cf20e1e89d81ba4b95426",
-          "bytes": 46096
+          "sha256": "75c6c594c53cdf805680df59f242d365f3ccec4083d20eff95efaff917f4ad19",
+          "bytes": 47830
         },
         "fr10-workcell/native/dobot-cr10/combined-blocked-rack-nominal.json": {
           "sha256": "4e4a7e286b4f32a23ba4ed6f42e9b6e64a7f7484422a9334a33c762563f61561",
@@ -2774,332 +2774,332 @@
           "bytes": 19853
         },
         "fr10-workcell/native/fairino-fr10/combined-blocked-rack-nominal.json": {
-          "sha256": "58c94ddf364644641636b60037982f20e3a68c610ef1844c4138f0e707aa5d89",
-          "bytes": 40312
+          "sha256": "697461e096f0629a8bc1d6e39aca4e1a35089aaa041ea8ac0cb5282b3a01577f",
+          "bytes": 40367
         },
         "fr10-workcell/native/fairino-fr10/combined-blocked-rack-nominal.xml": {
-          "sha256": "3f7dcd1b609cb6e922c85fb83c0adfcd46c53cadd272361227343ddb5b40138c",
-          "bytes": 42587
+          "sha256": "aef281145e3e30c5370aaed6b6aa0d88df9814e2f1c0ba7c0b6e1c15b2c45483",
+          "bytes": 46542
         },
         "fr10-workcell/native/fairino-fr10/combined-blocked.json": {
-          "sha256": "992e75f1ca598bbfc209dc4440eec3a8e64e30803255eca23c10b6058ab63fca",
-          "bytes": 40344
+          "sha256": "c004aa09af49830125c629e54aaf590e7d9704684d8237a6f6631551acdc1f1a",
+          "bytes": 40399
         },
         "fr10-workcell/native/fairino-fr10/combined-blocked.xml": {
-          "sha256": "264eef7de6c675b9d5d345fbf128919564cca81caa0a90b5913c0b0e9b0b7f0d",
-          "bytes": 42624
+          "sha256": "8bcadf297a82cc5251470276c4e19371f58aa39be81d488f4bb1fe864b0f97b7",
+          "bytes": 46579
         },
         "fr10-workcell/native/fairino-fr10/combined-closed-door.json": {
-          "sha256": "e6ae1a1d1010a13ecbafcaf0756ad5b986e42d89648d2d8cb4619dd318a0d417",
-          "bytes": 39814
+          "sha256": "7fc64add0c1ff28f38edec75f1511c03bcb1b98e58fb49caa62770f9896f4a1e",
+          "bytes": 39869
         },
         "fr10-workcell/native/fairino-fr10/combined-closed-door.xml": {
-          "sha256": "bf7af5661b22723225a26ed29c012c9f2e90cd2bfff195fd192608e35d84d8bd",
-          "bytes": 42322
+          "sha256": "c36f17f31b9c0bb8d6275c30167d819df83379f49927573b615340c8cca57f52",
+          "bytes": 46277
         },
         "fr10-workcell/native/fairino-fr10/combined-nominal.json": {
-          "sha256": "05c24e11cf4345c2632258d344134a67efff6da25b59406c39ccb51c3bd238ec",
-          "bytes": 39894
+          "sha256": "2d3e44de65914e744ad715a1ec7a0b7a3b7e10611124d691ef3f44a199e545d0",
+          "bytes": 39949
         },
         "fr10-workcell/native/fairino-fr10/combined-nominal.xml": {
-          "sha256": "7f639ec9be104a8ef5189497d014e86a54f940b8a8360c70d908d3689e3ba691",
-          "bytes": 42374
+          "sha256": "41323320edf7e8c1a6d094ce442d1fb54606666b04035c759e6a280f6fecba65",
+          "bytes": 46329
         },
         "fr10-workcell/native/fairino-fr10/combined-unreachable-rack-nominal.json": {
-          "sha256": "ebbba7f2bb3ede34264424e7f06cc2189c88eb784a41de6992ce1cef5fe2a200",
-          "bytes": 39892
+          "sha256": "8e480fe63af237f06e1bda72ead43e63ea0d50a8cf9c90ceb91bcb4cb87dce2b",
+          "bytes": 39947
         },
         "fr10-workcell/native/fairino-fr10/combined-unreachable-rack-nominal.xml": {
-          "sha256": "9c5030fa269608f16fde340a851bd8b34c07f81f51e7d4163a599e43b166a4f7",
-          "bytes": 42371
+          "sha256": "2f860302e0f234c46f74d450696a41bb7ec43a9458ad9f05b32a493601405f78",
+          "bytes": 46326
         },
         "fr10-workcell/native/fairino-fr10/combined-unreachable.json": {
-          "sha256": "47926ece1c596b9c3435eaba5c476bd87fb9d8445b23c1eb45ca9f74957f6aa2",
-          "bytes": 40136
+          "sha256": "da87a1094e7389c2b769f1a467200148b7b90376b6d3fadd95e7ebf35162d7a7",
+          "bytes": 40191
         },
         "fr10-workcell/native/fairino-fr10/combined-unreachable.xml": {
-          "sha256": "88ed812e5460bc8fc00a74372b8be8890608cdea180bb0883c06575a6581e73a",
-          "bytes": 42403
+          "sha256": "abe79f3ebf7bff7e42dfb5c4f907e983fa6337dd175d0166873c8229f3dc40eb",
+          "bytes": 46358
         },
         "fr10-workcell/native/fairino-fr10/pan-staging-blocked.json": {
-          "sha256": "9fa935b2810246951fff45a38c9e32e8e1ad9e1ba37bf2b8e66327b23aef56a4",
-          "bytes": 27776
+          "sha256": "7c1514a4d44c15e9b6ccaa3f5f65bca841d1929759a7dad88eef8e9a45637e6d",
+          "bytes": 27829
         },
         "fr10-workcell/native/fairino-fr10/pan-staging-blocked.xml": {
-          "sha256": "1efe3f4c9aefb8c82cd0e48750f43de2d7bc6a5d224121b6acc4ba3290bf89ac",
-          "bytes": 29309
+          "sha256": "d6674d74e233001f313c05f5bb779078ce1c21d5850a11177697b1441d71289a",
+          "bytes": 33264
         },
         "fr10-workcell/native/fairino-fr10/pan-staging-nominal.json": {
-          "sha256": "a6c7aa9438e48e3f1469c9d12952fa9430e6f27b591abee09b2ead3bbc725c28",
-          "bytes": 27374
+          "sha256": "3fd384564d55705ecb8c11b4d0fa8a42b4e3b9e049ecf8d3e0ac9570760737a0",
+          "bytes": 27427
         },
         "fr10-workcell/native/fairino-fr10/pan-staging-nominal.xml": {
-          "sha256": "42704b730f2ee1258b2b4706961400c78670401c17037579e33840d783e033c4",
-          "bytes": 29097
+          "sha256": "c695212d3bef251feeaa6e1a8a35d6d6f2bf4bd14ea5c265015e7686b5e97dca",
+          "bytes": 33052
         },
         "fr10-workcell/native/fairino-fr10/pan-staging-unreachable.json": {
-          "sha256": "060311e90fa1944c99d1864b6056e9128d0bb4f00909561642568c23759dd51e",
-          "bytes": 27370
+          "sha256": "280780650d508aff54aaa53ff55bffec00a599002339a6fd1fadc461035df585",
+          "bytes": 27423
         },
         "fr10-workcell/native/fairino-fr10/pan-staging-unreachable.xml": {
-          "sha256": "cc28fade69c27f9aab4212b74e0bce6f33a642cc03be30e0a6ad365a8e237d68",
-          "bytes": 29094
+          "sha256": "836fa6967e1f341227f23cba8cb20e7a0639bd2fb74a16a1caa8f14b2620bbba",
+          "bytes": 33049
         },
         "fr10-workcell/native/fairino-fr10/pour-over-station.json": {
-          "sha256": "a697c8699fde66aa526a019cd7623746165facea31fbc873e0c783147f6f46fc",
-          "bytes": 18584
+          "sha256": "a61178253f72b5353a2d4cd78bf6144ee6d0395c7ee2f1b8f257cb06ccf5628b",
+          "bytes": 18640
         },
         "fr10-workcell/native/fairino-fr10/pour-over-station.xml": {
-          "sha256": "fce7d4252ed1b0a5ec9be0bc3861c8ec4f9f4fb9fe9578654751bb790a33e73b",
-          "bytes": 24256
+          "sha256": "1574c5ab702afba0a181f8013bdd878b417b4db9390d359bdd3989e1f55cea37",
+          "bytes": 28211
         },
         "fr10-workcell/native/fairino-fr10/spanner-oven-blocked-rack-nominal.json": {
-          "sha256": "97cb5b0b8d2aa8320d8ccf360ea6e79520d82c323826c992b9bebfbcf3ba283b",
-          "bytes": 32151
+          "sha256": "1c85a77e2fc1e810313419c61b531d66dd1f15bde52b73db033ea26ea3f20a86",
+          "bytes": 32205
         },
         "fr10-workcell/native/fairino-fr10/spanner-oven-blocked-rack-nominal.xml": {
-          "sha256": "5ace34e75d01ff505cbd2ad2e9f1ae8f42111c350eaffa26c90a5370d22d3c7f",
-          "bytes": 45766
+          "sha256": "f8329243091fa0ac83b2d1d6b289b5f9e358d5c4c03e2bef3855343f0b98181a",
+          "bytes": 49721
         },
         "fr10-workcell/native/fairino-fr10/spanner-oven-blocked.json": {
-          "sha256": "beeb8b5de0fc4533867a0a04ee387b71e03ea7c2fd5519254046ae80270418ee",
-          "bytes": 29672
+          "sha256": "6b0d82f335d1b683c343ae486e06208b06ce5d9b77cbb56329d372d3aa8882d9",
+          "bytes": 29726
         },
         "fr10-workcell/native/fairino-fr10/spanner-oven-blocked.xml": {
-          "sha256": "8e91622b478a1cc43c9c204a18282fdf38d107e7d454873763d27986593a25c1",
-          "bytes": 44068
+          "sha256": "97e8c1ab01852e0de7a745db9b12174c6000c8459d4f2a63d5aeef610a67bada",
+          "bytes": 48023
         },
         "fr10-workcell/native/fairino-fr10/spanner-oven-closed-door.json": {
-          "sha256": "46addc378fbe05789c182efb7a24231212285c9ec338292aadd7e613b0689f86",
-          "bytes": 29188
+          "sha256": "f6bf67c6050922f86f42982a82f78c5a04a19408be6dbd986f9f03cce5ac5be6",
+          "bytes": 29242
         },
         "fr10-workcell/native/fairino-fr10/spanner-oven-closed-door.xml": {
-          "sha256": "df10ce8648ce9ffa116abe2981c290a67cb1421f3f9b499fedc126dadd90ca58",
-          "bytes": 43759
+          "sha256": "68cb3efffb123b6aa58ccfa63618cd848070447a8ac54f222f351125fd7a5717",
+          "bytes": 47714
         },
         "fr10-workcell/native/fairino-fr10/spanner-oven-combined-nominal.json": {
-          "sha256": "2f50c5817c8a4208529e0cfd05b6726e4148473cb29a807dfdbb865640d4811e",
-          "bytes": 31744
+          "sha256": "b3235d0d2dd5e95e5ea4d906509dd00af002f0690d286f3c91cd70f93879d292",
+          "bytes": 31798
         },
         "fr10-workcell/native/fairino-fr10/spanner-oven-combined-nominal.xml": {
-          "sha256": "c9ddec2d9d87fbcfecc4104a86d53d03ec6dde7a0db1fb6f99cd2f0f3fa67223",
-          "bytes": 45546
+          "sha256": "8239b8c592763bedcfcb7de2fe34df4e3062ad1cd498d8e8adaebea93a401675",
+          "bytes": 49501
         },
         "fr10-workcell/native/fairino-fr10/spanner-oven-door-nominal.json": {
-          "sha256": "14363e90e3d36d0c6b8c90b74de54eeffabc8447c53bf7fd4ed1fa9c32de3983",
-          "bytes": 30072
+          "sha256": "81a6ea68bc911a5078dd7de701a35590c575cc1f23008ff64272d63cecbe1f84",
+          "bytes": 30126
         },
         "fr10-workcell/native/fairino-fr10/spanner-oven-door-nominal.xml": {
-          "sha256": "3b8b66fb2c600ed270bcfffc8ce75557dc6bc07f49e3349548d602df2f04889e",
-          "bytes": 44412
+          "sha256": "ab4ba36075bdf288f968fc11e5c492a3cbbdc389b11ef19db02e2c7b179a7e3d",
+          "bytes": 48367
         },
         "fr10-workcell/native/fairino-fr10/spanner-oven-nominal.json": {
-          "sha256": "756bfb9bf4908b80af4436b97fe02254926d467c4a8d85f68338b6ba3b3e2ddb",
-          "bytes": 29267
+          "sha256": "b0a1171c8769aad9fd3be2742d348923a5f9fa9b3b820858873b9a49b1975278",
+          "bytes": 29321
         },
         "fr10-workcell/native/fairino-fr10/spanner-oven-nominal.xml": {
-          "sha256": "79ac7df2bbe78a45db631dca23ad022e1379b207e97f3de12f3fd612853c3418",
-          "bytes": 43811
+          "sha256": "6b7bf08d964ddad2ca7a7159b22c371627b57bd5337748be4563464dcd71ddb6",
+          "bytes": 47766
         },
         "fr10-workcell/native/fairino-fr10/spanner-oven-unreachable-rack-nominal.json": {
-          "sha256": "6e308c0c7118d09284a45c1e2c96902d8590be57b726df783b93e96f935a705c",
-          "bytes": 31705
+          "sha256": "3990d4a77f9ba5b69a560ddb54b6bc9afb36934d7668857d48c7a30c21f4a498",
+          "bytes": 31759
         },
         "fr10-workcell/native/fairino-fr10/spanner-oven-unreachable-rack-nominal.xml": {
-          "sha256": "b92caf91c3533321283b5466dd0144403a244ea39b6174510cff1a288fe6e200",
-          "bytes": 45528
+          "sha256": "c319f4d178e03a0eed435b5fe92efab7a41ade02f014b7cc1d6bb425129b7e19",
+          "bytes": 49483
         },
         "fr10-workcell/native/fairino-fr10/table-to-oven-blocked.json": {
-          "sha256": "52815815fa1c1601557e363570737cc2a4e2590a5f37aeb250f24679b5bbf54e",
-          "bytes": 38424
+          "sha256": "236a9a0f033e06a626a542763a220a35c78cc5429d7e44b06139292612e9832e",
+          "bytes": 38477
         },
         "fr10-workcell/native/fairino-fr10/table-to-oven-blocked.xml": {
-          "sha256": "082f45b09269ed2edbf3667eee0e04822b0cb9f081e4306e0fcda813e99d6efc",
-          "bytes": 41594
+          "sha256": "6aa4ebed5c8723ee66843ecb3eb92e88876d8a40dbb6f818190c91fbe5f54cc1",
+          "bytes": 45549
         },
         "fr10-workcell/native/fairino-fr10/table-to-oven-closed-door.json": {
-          "sha256": "7cbddd4dfc57076d53a7f9473e04727380838a3a410c4443b076417cdf1cf92d",
-          "bytes": 37850
+          "sha256": "8d0136607b929b8e51bfbf5f37ac5cabdbb06751382e790c2711494ba9512c3e",
+          "bytes": 37903
         },
         "fr10-workcell/native/fairino-fr10/table-to-oven-closed-door.xml": {
-          "sha256": "d2c57fe1fd1ea1375a154ebc615954b2e224fcca9a8836334c80f03bb1c179d1",
-          "bytes": 41292
+          "sha256": "c16ee62acbab1f9e36835eaccc74ac42c99dd8d1645b69ceeb15797bd1b2b39f",
+          "bytes": 45247
         },
         "fr10-workcell/native/fairino-fr10/table-to-oven-nominal.json": {
-          "sha256": "70ae0d0c3c4bc54fb6fdbe852ee03be18790d3b7bd6e3a51b7bcda080830067e",
-          "bytes": 37945
+          "sha256": "e9cb25ba087d746c254ac36397ce344bdf98443019de51aaaeeaa8b5c918396a",
+          "bytes": 37998
         },
         "fr10-workcell/native/fairino-fr10/table-to-oven-nominal.xml": {
-          "sha256": "de7dae3685004bab189829a5ee752e5aec8669647d47572e86d5cb62137466c4",
-          "bytes": 41344
+          "sha256": "a118cc503f05b96016f059f926bb0fd5aaeddfdb6dd21bac8a71dae40e60487a",
+          "bytes": 45299
         },
         "fr10-workcell/native/fairino-fr10/table-to-oven-unreachable.json": {
-          "sha256": "03c16df54bd082c32ed42c5e04fb2d50c612c21dbbe7a976daec478b17abad51",
-          "bytes": 38061
+          "sha256": "87e65849d3d5bd18f640b95d2e3a5821c714ae26831f7fe4b483d28f00c511c2",
+          "bytes": 38114
         },
         "fr10-workcell/native/fairino-fr10/table-to-oven-unreachable.xml": {
-          "sha256": "e1c7483f1fd995ea66643081f0a57be70eed5038e4f504e077a3fe4f7f09e4bc",
-          "bytes": 41373
+          "sha256": "58df3523e640e5b80e3efa00ccda2b0c0a76898eb9e200887dbc90252cda9004",
+          "bytes": 45328
         },
         "fr10-workcell/native/fairino-fr10/table-to-rack-blocked.json": {
-          "sha256": "aaf101ae3bd1a5568ff337a2c2c6cf809c072c676e3d74f7693a7068ac9d61f6",
-          "bytes": 14271
+          "sha256": "45018389da8ce65b016547828f04f64004a77837d4bf2395156acdbcbf0c6e58",
+          "bytes": 14324
         },
         "fr10-workcell/native/fairino-fr10/table-to-rack-blocked.xml": {
-          "sha256": "cf7a1e789d6db3021fad38912b8a41724f93326185ff75ff207524543e007c82",
-          "bytes": 20423
+          "sha256": "b5e7e94273e452cb4109f4bfad4d0362391fd108d21f544deec9987495c1e82f",
+          "bytes": 24378
         },
         "fr10-workcell/native/fairino-fr10/table-to-rack-nominal.json": {
-          "sha256": "e2a416c892d1c5a09f5e74d536b91b88288aeb1a18b904aac484859b39eaac74",
-          "bytes": 13869
+          "sha256": "30dab61fcf940b108e34716656aa846cdcd3090134550f304c23015f6171cac6",
+          "bytes": 13922
         },
         "fr10-workcell/native/fairino-fr10/table-to-rack-nominal.xml": {
-          "sha256": "fe4fce412ad6ced7626bdb0e88ed611518c560610ddb2a4d6053f8faa630c601",
-          "bytes": 20211
+          "sha256": "29f645ca499beb0c20215b9e48dd9fbf39b26f779c20978c01077f4863e26dc4",
+          "bytes": 24166
         },
         "fr10-workcell/native/fairino-fr10/table-to-rack-unreachable.json": {
-          "sha256": "9f068869be6d8b5d89997c9e75a85fefb2f73041306a9837e4d751390c2bbb6a",
-          "bytes": 13865
+          "sha256": "f01542500822b7639d24794c055949560494b47a0c5902106ee34184df1abb95",
+          "bytes": 13918
         },
         "fr10-workcell/native/fairino-fr10/table-to-rack-unreachable.xml": {
-          "sha256": "67ae5675c7a0b4054dde14d49e4b441e548afac320b69f35feccaa2e18a5f488",
-          "bytes": 20208
+          "sha256": "9be64398d5b93bc0a4992d47cd9244d9987ab197dca957cbbd04d0f7317a037b",
+          "bytes": 24163
         },
         "fr10-workcell/native/fairino-fr5/combined-blocked-rack-nominal.json": {
-          "sha256": "7cc7f37228d12d826b3ddf35a96558919aa72355ce7ec8c2b80a52efb9b994cf",
-          "bytes": 40311
+          "sha256": "dbf81ecf98d4485462d5bd00248e18335c6719df1fab0d439329e9b83f5824ba",
+          "bytes": 40365
         },
         "fr10-workcell/native/fairino-fr5/combined-blocked-rack-nominal.xml": {
-          "sha256": "fa139567f48ce1a477bb071b0e839e2e98747f37ab3bf3e18023a1240d141d02",
-          "bytes": 42250
+          "sha256": "a5a394331e1f8df5c47bea4e62caf0c285491b5679dd7f63e484b638d5b12667",
+          "bytes": 46375
         },
         "fr10-workcell/native/fairino-fr5/combined-blocked.json": {
-          "sha256": "83821968102656979ea6607c17dc2f618388ab13e3cd676bd0fc794f41de6226",
-          "bytes": 40343
+          "sha256": "18422a9162ec63d1661c97502b38d14cc34b5771afe88b02edb0ec4f0872e9d6",
+          "bytes": 40397
         },
         "fr10-workcell/native/fairino-fr5/combined-blocked.xml": {
-          "sha256": "b9d2f516b8a4be8d15a6b15c22516c032ba86cbd9ea47dee453bece7939b209a",
-          "bytes": 42287
+          "sha256": "9ad304b38882d47c74ab29ddaf2ae9f80ea86d04711ff4a0ba68ffc40b22f81f",
+          "bytes": 46412
         },
         "fr10-workcell/native/fairino-fr5/combined-closed-door.json": {
-          "sha256": "04ea3c6e925d1ca2b25f587e3e7e1927f161ab830d15c576d79de4b065562130",
-          "bytes": 39813
+          "sha256": "9951de5779475dde3c3b5e3a4ed5649b53a3d8d052c74963ecea22d584310c75",
+          "bytes": 39867
         },
         "fr10-workcell/native/fairino-fr5/combined-closed-door.xml": {
-          "sha256": "a28ae8df8057eff6767c759add7de6836ff5b58380babec7402f53f9f8a90424",
-          "bytes": 41985
+          "sha256": "10d27e0fe634bd9205deaedee565b78be7cde594af930e27178db75369e1db3f",
+          "bytes": 46110
         },
         "fr10-workcell/native/fairino-fr5/combined-nominal.json": {
-          "sha256": "e1e69b43add9a0e541d51cd68726b0f2a411d8b20a66b23b755494c87c7f73eb",
-          "bytes": 39893
+          "sha256": "e1cebf6e152808288f804bb415e438c28e9aa181e2b7f6638f753f91a6c38cde",
+          "bytes": 39947
         },
         "fr10-workcell/native/fairino-fr5/combined-nominal.xml": {
-          "sha256": "0afa0f04e2b813f0ac0acf7fef07143d38c00a438646daab5a627ff280e8ab22",
-          "bytes": 42037
+          "sha256": "cb956e90f4171b0cf1d18948901b8680d3cf28534d922ef3b750d654dfbbfd91",
+          "bytes": 46162
         },
         "fr10-workcell/native/fairino-fr5/combined-unreachable-rack-nominal.json": {
-          "sha256": "4461cc616cfd68b510241dafc85dc6382fc6a8c2ca1549259b947e881179e943",
-          "bytes": 39891
+          "sha256": "85b829e4b00ddc53e14c73f9720c63d5a689e8528e977b682df8e5063d4d22e6",
+          "bytes": 39945
         },
         "fr10-workcell/native/fairino-fr5/combined-unreachable-rack-nominal.xml": {
-          "sha256": "2cacdacad1f7f4bc9ed1b43ca093997bc047fb3ef7fbda0358a70ebf0f5b9d50",
-          "bytes": 42034
+          "sha256": "a6ecd30890ddd0a0b401064e68954d02df2586b9c062c6f3a6fbbfe38a90dcdd",
+          "bytes": 46159
         },
         "fr10-workcell/native/fairino-fr5/combined-unreachable.json": {
-          "sha256": "cc57fae8768aa55fa4e94d071038f7fe876180102120b2836f027addc82d8b8b",
-          "bytes": 40135
+          "sha256": "e5a8529f35ba3b03d091ec7c0ea7eb4ecf169654ed8a5f1382539c9977deb821",
+          "bytes": 40189
         },
         "fr10-workcell/native/fairino-fr5/combined-unreachable.xml": {
-          "sha256": "ad50fd9561e66a547eb0d8f7334b66ebd33f8a0125fb0dec3ff8aef0f9e8ab09",
-          "bytes": 42066
+          "sha256": "7ff42158aadccfd1373dfe9c13426e95b782794f0bfd5bef7b5b2b2dc45dc573",
+          "bytes": 46191
         },
         "fr10-workcell/native/fairino-fr5/pan-staging-blocked.json": {
-          "sha256": "e5239abed0c213e734226f8723edc4595b764f539989098c20b3b1b9eec2a79f",
-          "bytes": 27777
+          "sha256": "5580ed9c80d0401c9e34431e73e12e7c8172ec27d9d62b47ef08d19d2a254635",
+          "bytes": 27829
         },
         "fr10-workcell/native/fairino-fr5/pan-staging-blocked.xml": {
-          "sha256": "3c4346a7c62498d625584577c3e4f6a1a09b6d3c1c87ad10debabb96fe54b361",
-          "bytes": 28972
+          "sha256": "f0dc36be5ccae9234e0856512e29c128acb2d4e4aa08a965c66ccee521549d76",
+          "bytes": 33097
         },
         "fr10-workcell/native/fairino-fr5/pan-staging-nominal.json": {
-          "sha256": "7864831db3216c48e5f50984c685bed4a78835e5a9e96a0c8a5e0f8499927eea",
-          "bytes": 27375
+          "sha256": "7ab4f15741ccccdea24054dcac8a6b372d6a7c41a54d70f61b8bc45a5244fd31",
+          "bytes": 27427
         },
         "fr10-workcell/native/fairino-fr5/pan-staging-nominal.xml": {
-          "sha256": "627d8b9532133a53b78499ddcf5417b25b9ef7a6ba092c5cdd722091ee64577f",
-          "bytes": 28760
+          "sha256": "4c68537291a599ba683e3548721ef59cc1e9b15e11823289a5de425b3d473791",
+          "bytes": 32885
         },
         "fr10-workcell/native/fairino-fr5/pan-staging-unreachable.json": {
-          "sha256": "93dd62c68f9f1959946b43e14c4137fc089adcf9babca88c881f4c5daf6c4507",
-          "bytes": 27371
+          "sha256": "25539fe234420c8d34b00eb0176e637ca454bb7b5254b241759899bd279d0d6d",
+          "bytes": 27423
         },
         "fr10-workcell/native/fairino-fr5/pan-staging-unreachable.xml": {
-          "sha256": "e93179d2c84010044c0ff1f3f0619e1c0b1d1d49edb4cba475c56a432e82228b",
-          "bytes": 28757
+          "sha256": "b97bf7edbc364a7d9b94ba0e27a1c52501de3cd5700addbfaf30569191072a59",
+          "bytes": 32882
         },
         "fr10-workcell/native/fairino-fr5/pour-over-station.json": {
-          "sha256": "bfd86b59b986a67ee1629d9bb926d95ef1fbb5119c812358fcb8214b1f3f7f15",
-          "bytes": 18584
+          "sha256": "284df1f89299f4952d9c6a39f8fba36e7353dec01ac804e272f2bd15f7a419a3",
+          "bytes": 18642
         },
         "fr10-workcell/native/fairino-fr5/pour-over-station.xml": {
-          "sha256": "d64d58037da732e95f7c2a37f0ff2c7c6fce2afa2c8cbf800b9b7aab5bea62e9",
-          "bytes": 23919
+          "sha256": "90a68e6a08fc8e02139cd88e10e8d52c3e461e6106f03b6735ac04a771e15c4d",
+          "bytes": 28044
         },
         "fr10-workcell/native/fairino-fr5/table-to-oven-blocked.json": {
-          "sha256": "f55168c51993d4d78d65fe04001af16e745d383deed5d2ce9154241b355320f9",
-          "bytes": 38425
+          "sha256": "f306e9127b4544d720956a688ce33b866db04115d685f31ebced2dfa443f0a52",
+          "bytes": 38477
         },
         "fr10-workcell/native/fairino-fr5/table-to-oven-blocked.xml": {
-          "sha256": "054d0000e1461459ddccab467da18ebdcc3a7a1bc8dbe590833270df5ea23493",
-          "bytes": 41257
+          "sha256": "7fd5bcbf9a0c5f7eb1e24589bec0413a2f28f18c089e6d081add5fb350c0ab54",
+          "bytes": 45382
         },
         "fr10-workcell/native/fairino-fr5/table-to-oven-closed-door.json": {
-          "sha256": "fa1a6330e8fead40fe6ea7309c916af2fffee6b1b774eb822ebcf62eec33d8fd",
-          "bytes": 37851
+          "sha256": "5593578f054e2db44944b51fcfc91ac450279af4a3bf309c23ac3dc29e7061fe",
+          "bytes": 37903
         },
         "fr10-workcell/native/fairino-fr5/table-to-oven-closed-door.xml": {
-          "sha256": "24d082a8eedfcbc98fbdd221fd23cba8f2986a2ab408d2662f2172c12f6be52c",
-          "bytes": 40955
+          "sha256": "f491ef3a65f681e6ef1f8b24f7af1c4044b9fce44e362e3d7b5f4e86b33ac425",
+          "bytes": 45080
         },
         "fr10-workcell/native/fairino-fr5/table-to-oven-nominal.json": {
-          "sha256": "a9384194eabd698d09d547adf0946dd7b10effeba99958ce187deaad6b69b1d9",
-          "bytes": 37946
+          "sha256": "637a54552c684aa25544a5b53555ccda26453499212727b7a3a2bf5e28a449ac",
+          "bytes": 37998
         },
         "fr10-workcell/native/fairino-fr5/table-to-oven-nominal.xml": {
-          "sha256": "59ff99d4b99c59c1707f74aefe234baad2b8d8db35223231e20e1dee601b31aa",
-          "bytes": 41007
+          "sha256": "d82b57c1bf3355ea9d41bb49f5435fe2836aa7d55a2a5aad53c0e6ff24f1de1a",
+          "bytes": 45132
         },
         "fr10-workcell/native/fairino-fr5/table-to-oven-unreachable.json": {
-          "sha256": "a93a3fd79c99eeaafb210c7f740b2b2a67c30b88257f070d7b7cfbf868594272",
-          "bytes": 38062
+          "sha256": "98b8702866d18eda0df891634b65149566b91e8b5b185d433d80056bf75af280",
+          "bytes": 38114
         },
         "fr10-workcell/native/fairino-fr5/table-to-oven-unreachable.xml": {
-          "sha256": "8c7cbaf433d63a6d36e591c7ecf8cdb5ca4ddb013b117ca2159f9fb49130edb9",
-          "bytes": 41036
+          "sha256": "9a924412e301a7e02978351509c9ac0605efb2b271054917d6962425c3ffe8c0",
+          "bytes": 45161
         },
         "fr10-workcell/native/fairino-fr5/table-to-rack-blocked.json": {
-          "sha256": "638b5e2c6cf72641f2326239c519fc9cf0787c5e0301b8170f30a5a36ffac147",
-          "bytes": 14272
+          "sha256": "85c5a4960d547014c21f1d2d943ec67ef74af910ba5d8154c13d207d291aef6f",
+          "bytes": 14324
         },
         "fr10-workcell/native/fairino-fr5/table-to-rack-blocked.xml": {
-          "sha256": "b0d9bf8518ddd52156e520bb78c18bf61e87ca5f9c98da84b01a247de2b7e4ca",
-          "bytes": 20086
+          "sha256": "70a786cf962183812a972dee46503744647f8b82f4088dff1f13ca926172c966",
+          "bytes": 24211
         },
         "fr10-workcell/native/fairino-fr5/table-to-rack-nominal.json": {
-          "sha256": "a1273296f5851984a950cef77ba83efe05d549e003f8620a0f445f0de2b3893a",
-          "bytes": 13870
+          "sha256": "6152c7bca974ed826bcc8b59119089da3353059bf02ad804b8eb8a401e014930",
+          "bytes": 13922
         },
         "fr10-workcell/native/fairino-fr5/table-to-rack-nominal.xml": {
-          "sha256": "19f8d5374ec555c359564fa929aeb8b30fe5f54ee3fb0ee7919f2f55f1191062",
-          "bytes": 19874
+          "sha256": "eb0af8ce1d6372742a781664c086008c0743ca2a550b348df9bd4e6ad47e145f",
+          "bytes": 23999
         },
         "fr10-workcell/native/fairino-fr5/table-to-rack-unreachable.json": {
-          "sha256": "f0ccd2c57ac0d1a8c5df4a963cfa7ff4a970237ad7cc6db355874583d6429b32",
-          "bytes": 13866
+          "sha256": "2818bcfb30d0595c3b345be078ca730e92ef0b2ee924eef4c3c63bc294b0da4d",
+          "bytes": 13918
         },
         "fr10-workcell/native/fairino-fr5/table-to-rack-unreachable.xml": {
-          "sha256": "a0f46ee920712d766cdbfafb3e7d2d786dcb29ff4e4f671544d6e91225df9936",
-          "bytes": 19871
+          "sha256": "1f7ec6bb6657ff068dd1f0128651e1a65ac1a1723985aa35ae5469a930deae25",
+          "bytes": 23996
         },
         "fr10-workcell/native/fanuc-crx10ial/combined-blocked-rack-nominal.json": {
           "sha256": "14705ba074a684c7767336788fa674047348816efccd7ebfe903ab441ee56810",
@@ -3474,19 +3474,19 @@
           "bytes": 227697
         },
         "fr10-workcell/recordings/nominal.json": {
-          "sha256": "465fa7353110b5852a9643316c05bbd7318a69be7d3f21febb4590ca0682fded",
-          "bytes": 537459
+          "sha256": "2ca909a599a0408d66b537f647e93b8465155fc064253ecdce307079a783329a",
+          "bytes": 537500
         },
         "fr10-workcell/recordings/oven-cycle.json": {
-          "sha256": "ffcedccb628268af4bd6418c22cda9fe3d2086f80ad5c8226d5ea161e5ee30ed",
+          "sha256": "de62c73cdf48e108394abfe2775a9e0f0306cf2622da733fb6370d91c4b3d547",
           "bytes": 1454776
         },
         "fr10-workcell/recordings/oven-loading.json": {
-          "sha256": "f293cf4c21fe24f5ec4fbfa1e4edf3ab86f95d482148ee0110f9168ef24ddf87",
+          "sha256": "b91adbb65883741694e654fbbd112a1ae1f28fc630887d6ff4d144d660b0956e",
           "bytes": 714895
         },
         "fr10-workcell/recordings/oven-rack-cycle.json": {
-          "sha256": "eecc1b808de8959deb6b63a7221366c56e1b15d42c4c077fcfd9cbe6874ee197",
+          "sha256": "18e22398e789de4bbc9d6bcfeb7db7121b824b32b223855213db42d0ab512490",
           "bytes": 2011263
         },
         "fr10-workcell/source.png": {
@@ -3566,16 +3566,16 @@
           "bytes": 98169
         },
         "gantry-workcell/manifest.json": {
-          "sha256": "4a1f0f0a5c5246d8f11958416ff4e306de0270bf635d584aeded133abe33ee02",
-          "bytes": 1447
+          "sha256": "a09241bf50aba4fadb2c1c5c6a3cce2e2d15c96bb6b19d4e3b6e2c7486ab1946",
+          "bytes": 2317
         },
         "gantry-workcell/native.xml": {
-          "sha256": "6d39e7f1348652a687609c20c4542f014d73c4d4ec8d652940b1ea49473e05ad",
-          "bytes": 60841
+          "sha256": "a96311ee9446d4931ae88a44b513d317b6586a334124d69e71c768c4accde798",
+          "bytes": 62887
         },
         "gantry-workcell/setup.json": {
-          "sha256": "b42634cb0350b74f24c8e930197fff36fac172a2e32dacfd5055e86d26a6df4a",
-          "bytes": 5294
+          "sha256": "ff29f62d6b665b10d64ce0891e866051efa2f667e32ed92787277239d5db64bb",
+          "bytes": 5348
         },
         "hario-tca-3/README.md": {
           "sha256": "53a5f8778d0cda994fa03e6f6927be13f63f37f7a4f1e8736043f55f31f70f1f",
@@ -9134,16 +9134,16 @@
           "bytes": 260
         },
         "two-arm-workcell/manifest.json": {
-          "sha256": "eda8d78b3ca611fa99d2cdd28c9d4f1b67153e0e2850243b7126378e036796ae",
-          "bytes": 1265
+          "sha256": "2f20189d87aa306a6b9462c6cc5d114c20f0dad06a63cae7533cea9a06d9baec",
+          "bytes": 2135
         },
         "two-arm-workcell/native.xml": {
-          "sha256": "36072880af1fce2280db4f6fa134250c09f1b01a5796e326f0fb89d484f8a646",
-          "bytes": 67051
+          "sha256": "cfdec1f052e8cef200ccb143d01f3839a703b95b54dac6beb0febaa8208991a2",
+          "bytes": 74583
         },
         "two-arm-workcell/setup.json": {
-          "sha256": "d450b81c163d157f71224939bf26deae74e27e8725c5af806aa58e4ad4c69b71",
-          "bytes": 24438
+          "sha256": "0053cfc71ada92fa9432090a40c445bc21fc5734f6a8858f9543b48d8f37a700",
+          "bytes": 24550
         },
         "vendor/fanuc/Apache-2.0.txt": {
           "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff",
@@ -11074,8 +11074,8 @@
     "assets/bakery-robots/": {
       "files": {
         "README.md": {
-          "sha256": "bbfdaa9133dc45462c897cd2ab2f639a63c96769f0fcd7cf12aa7e854e6289c6",
-          "bytes": 15357
+          "sha256": "7beae004e06667b886e6d6f4eb87af0c903ed92cda3bc9cffa8805ccd1339e8e",
+          "bytes": 15881
         },
         "dobot-cr10/README.md": {
           "sha256": "53c49b962c29da8bed093ffea822ef9fa8f5088b9bebea394e61062a687edd05",
@@ -11165,13 +11165,125 @@
           "sha256": "90f723fb27350ca2527641e6b3b7fdcc5cd28f17bf642b8262d590651dbb3ac2",
           "bytes": 1416
         },
+        "fairino-fr10/README.md": {
+          "sha256": "546b4e7fbb6da3ef2ded95bbec6df4edc241d0d8fb595ace73e28f5d9b5f3969",
+          "bytes": 5625
+        },
+        "fairino-fr10/acceptance/geometry-report.json": {
+          "sha256": "5aeb42318218cb47967478dd8e41615e226384aba1b3c9387d709d1fb19571f8",
+          "bytes": 3113
+        },
+        "fairino-fr10/acceptance/loaded-checkpoint.json": {
+          "sha256": "22c568f33407f18e0a09aa258205c93870c879ab3f5dadeea21a9e362d4b8680",
+          "bytes": 1272
+        },
+        "fairino-fr10/acceptance/loaded-initial-state.json": {
+          "sha256": "fcb68f17c1874dd1ce1126213b5e1d272a5114fc4a1966bf95c7a5928663c75f",
+          "bytes": 848
+        },
+        "fairino-fr10/acceptance/loaded-trace.json": {
+          "sha256": "f188cfc5f1cef79cc7613b37a5b7eb49f37c293e53bd5d8c91b8b3b716170e3a",
+          "bytes": 79719
+        },
+        "fairino-fr10/acceptance/loaded.xml": {
+          "sha256": "a53fc02bda925630e95326bb88eb256b6d02310a8c41cf865ca82c1d61779947",
+          "bytes": 13334
+        },
+        "fairino-fr10/acceptance/obstacle.xml": {
+          "sha256": "0afc4068b68d445c7b7d292a87852767abbfe1140aa9d7c362c88d496d6f2668",
+          "bytes": 13135
+        },
+        "fairino-fr10/acceptance/physics-report.json": {
+          "sha256": "3dd6be7a3e67b5b9f689d59d9e30cc870d261c97bc2158c2b27dc5fdcab1dd80",
+          "bytes": 5412
+        },
+        "fairino-fr10/acceptance/reference-poses.json": {
+          "sha256": "df1aeb5e336a4d0d229188057c8042db861c9f9c995a2d3f5757198732f2ad9e",
+          "bytes": 11032
+        },
+        "fairino-fr10/acceptance/threejs-report.json": {
+          "sha256": "f1739ea17e5d20c6ee3708ceb543e845e99bf39845802184d185cc8a891fab31",
+          "bytes": 233
+        },
+        "fairino-fr10/acceptance/unloaded-checkpoint.json": {
+          "sha256": "fa18bb5ee86dfa874b16a0bd4880610a5bfe05fedde48af5e036a08c8068eadb",
+          "bytes": 1213
+        },
+        "fairino-fr10/acceptance/unloaded-initial-state.json": {
+          "sha256": "d7606f8b5bd9303de64b7e8c81289d21bd4dbe0d1f717d1b35f39e85e0739e6f",
+          "bytes": 794
+        },
+        "fairino-fr10/acceptance/unloaded-trace.json": {
+          "sha256": "0f298a518906dc40b7d9887055615032ded2738126f67892b0ef2eddc881a40e",
+          "bytes": 79698
+        },
+        "fairino-fr10/acceptance/unloaded.xml": {
+          "sha256": "78b62962b9afd75f143de5f46f32a26b4b3243ba901c39264a83a4708f7f375d",
+          "bytes": 12991
+        },
         "fairino-fr10/fidelity.json": {
-          "sha256": "c61136064b782de978cf1c73eac40f073579ec4f89ce831d75dfe8eb192b7029",
-          "bytes": 8235
+          "sha256": "d5a8cbc9493b854cdc5cc1030865ab2cb3a530b5daef0f1dfd09241bfd5c75ac",
+          "bytes": 9291
         },
         "fairino-fr10/joints.json": {
-          "sha256": "a5e6547cd7f5924a91ca449654289fe3dba285f7edaf5c62c05221648bb4a78d",
-          "bytes": 2730
+          "sha256": "82d1ebf84ebfc43ebe5ac1e28daa13b0921b244b7b5445eee68690adf83874b6",
+          "bytes": 4002
+        },
+        "fairino-fr10/meshes/collision/base_link.obj": {
+          "sha256": "8486322361c9e4754ecd287000581bc5a57a6074bb5e71f867c31fa9da8c4e01",
+          "bytes": 3933
+        },
+        "fairino-fr10/meshes/collision/forearm_link__part0.obj": {
+          "sha256": "7d3adb4fb2e56ce13c8d867525b6a9831a60eeb4a7bdeee0612d119746ec2c98",
+          "bytes": 3893
+        },
+        "fairino-fr10/meshes/collision/forearm_link__part1.obj": {
+          "sha256": "38c02bd07ad70f76f86f272018f21bf38c505f6b57a9e515c7f08094461545c1",
+          "bytes": 3900
+        },
+        "fairino-fr10/meshes/collision/forearm_link__part2.obj": {
+          "sha256": "9eb2dc397a7621df06b1d14ead3019e142a5591168f1040882bdeec97037665c",
+          "bytes": 3933
+        },
+        "fairino-fr10/meshes/collision/forearm_link__part3.obj": {
+          "sha256": "8c539eb4efc7c19f0ffebf55ddb130eceb80a39879ac73f6194b2fff7c68d658",
+          "bytes": 3913
+        },
+        "fairino-fr10/meshes/collision/manifest.json": {
+          "sha256": "b1c6a57caf8adee7131efec0a8be4da08592166f7a726a66fba194214c135d34",
+          "bytes": 3948
+        },
+        "fairino-fr10/meshes/collision/shoulder_link.obj": {
+          "sha256": "7d3a0639a84d197b9dd28938883b415303e7451a3f2db86b5a78dc05b41f02bf",
+          "bytes": 3896
+        },
+        "fairino-fr10/meshes/collision/upperarm_link__part0.obj": {
+          "sha256": "3cdcbd9ee82c12e65fb19496c30d68e2fccfd67f188818312150a46a00b24b07",
+          "bytes": 3815
+        },
+        "fairino-fr10/meshes/collision/upperarm_link__part1.obj": {
+          "sha256": "2d27e5580b1ade9a2c1c21bef7258927e40021221130473b72bd267d2a6352f4",
+          "bytes": 3825
+        },
+        "fairino-fr10/meshes/collision/upperarm_link__part2.obj": {
+          "sha256": "fc5cf8da1f2bc9e0055f1805435f3c2184d0520bb2ed99497902e2d54fe5e134",
+          "bytes": 3804
+        },
+        "fairino-fr10/meshes/collision/upperarm_link__part3.obj": {
+          "sha256": "fb6141825d7bd0e2456919af593c9a30e57202f7c994e7e47abb2249dd26ce3d",
+          "bytes": 3862
+        },
+        "fairino-fr10/meshes/collision/wrist1_link.obj": {
+          "sha256": "79360d3d2e42cc16e7705e80557496e49f1eca8a28e78f0f94574fc258859d97",
+          "bytes": 3830
+        },
+        "fairino-fr10/meshes/collision/wrist2_link.obj": {
+          "sha256": "e9221598f47f2bac33a4be26fab321f67374d39cee076d9b442142431cc98d73",
+          "bytes": 3860
+        },
+        "fairino-fr10/meshes/collision/wrist3_link.obj": {
+          "sha256": "acba5c5841f8f175de63fc680e8d59a7db8aaed0683705c17622408a69e43a36",
+          "bytes": 3804
         },
         "fairino-fr10/preview.png": {
           "sha256": "cae60c0129f1aa208a82521b05a81bde1b5141c5fc3f85b25d5deca5ec8bbfad",
@@ -11186,24 +11298,136 @@
           "bytes": 1954872
         },
         "fairino-fr10/robot.urdf": {
-          "sha256": "f5a9782dd57efb867b15b80c8c4a69d72c7a513192e86380a4f591224f4c1271",
-          "bytes": 8269
+          "sha256": "875264872f92ae6e8780dee4b7e8026422a8191399c6f76ec46df1b613226872",
+          "bytes": 8637
         },
         "fairino-fr10/robot.xml": {
-          "sha256": "bdf81eedc4aa92bdb79daf230d475efca5314fe2c611a21922d3a4fa2fb8455b",
-          "bytes": 9959
+          "sha256": "d5c64e94cbf068aaec2864585ed0d6f07c0dfc2d91f726c82b5ec2fb0e8137a7",
+          "bytes": 12091
         },
         "fairino-fr10/scene.xml": {
-          "sha256": "46af468ad78e4a8ae1fd0838db9f56f1c977b56abd65a1bd902c243bead50804",
-          "bytes": 1378
+          "sha256": "e367fca55c24e6cae983934d7275cdf6f2f3759b9259d4f05e5947be208acd18",
+          "bytes": 1341
+        },
+        "fairino-fr5/README.md": {
+          "sha256": "015cc1770f0751c1758de6ee870b48f44af202da3513524bde68fded4e2d4511",
+          "bytes": 5115
+        },
+        "fairino-fr5/acceptance/geometry-report.json": {
+          "sha256": "003b8c668afdf268bb83479db85ed415d870e3a6958cade7fbc6e8258d170921",
+          "bytes": 3105
+        },
+        "fairino-fr5/acceptance/loaded-checkpoint.json": {
+          "sha256": "7996d373e25e64866323633e6e613866b74126eeea8adf418a32f5be36ddc349",
+          "bytes": 1270
+        },
+        "fairino-fr5/acceptance/loaded-initial-state.json": {
+          "sha256": "fcb68f17c1874dd1ce1126213b5e1d272a5114fc4a1966bf95c7a5928663c75f",
+          "bytes": 848
+        },
+        "fairino-fr5/acceptance/loaded-trace.json": {
+          "sha256": "895c60f9e51d1f636fc53a3b439669fb6d4c27e90360109d8d2a49c7237b10e9",
+          "bytes": 79883
+        },
+        "fairino-fr5/acceptance/loaded.xml": {
+          "sha256": "7654a74073d50bbea66e07214b7bcdd94f6353507001ad32b6b858eb13ec660c",
+          "bytes": 13147
+        },
+        "fairino-fr5/acceptance/obstacle.xml": {
+          "sha256": "eb9a6543225656a8ad54f2f25e5d1aa65b6393832e2dd9825bf3150e5231e25e",
+          "bytes": 12949
+        },
+        "fairino-fr5/acceptance/physics-report.json": {
+          "sha256": "479ea42f5d6799d2a54f4e0f84a6e237bf9e7360216c075db83a35c626ee05e8",
+          "bytes": 5410
+        },
+        "fairino-fr5/acceptance/reference-poses.json": {
+          "sha256": "2325316c5d45c4efd85e22d2b4ffdf09b9f225beb843d3ac5dbc22c6a2270d9a",
+          "bytes": 11020
+        },
+        "fairino-fr5/acceptance/threejs-report.json": {
+          "sha256": "0f9fe2b827b47a59d244df92bbffe1a117511779a0a0938e50d5ca167e3e0fc7",
+          "bytes": 232
+        },
+        "fairino-fr5/acceptance/unloaded-checkpoint.json": {
+          "sha256": "d66fc7a218725e8349bc7804449ec7c7608303d0f7cc83d4f84827cc75e52fa4",
+          "bytes": 1215
+        },
+        "fairino-fr5/acceptance/unloaded-initial-state.json": {
+          "sha256": "d7606f8b5bd9303de64b7e8c81289d21bd4dbe0d1f717d1b35f39e85e0739e6f",
+          "bytes": 794
+        },
+        "fairino-fr5/acceptance/unloaded-trace.json": {
+          "sha256": "9105a2f48af02ac4c6e4672c38837b909fd0dc78a0c1a5ad78162eb68ff7e39f",
+          "bytes": 79907
+        },
+        "fairino-fr5/acceptance/unloaded.xml": {
+          "sha256": "d1aadec190d15a0a00df0e2320b70035b0ec5fe427bb7f75fed9c53985570bc2",
+          "bytes": 12805
         },
         "fairino-fr5/fidelity.json": {
-          "sha256": "cf6d935653058cef6e585c6c623d6fe9288f25e5ecb48e0c9e6f3b3bf2f0478c",
-          "bytes": 8342
+          "sha256": "b4bc90f894d8ea874b58bbc22a69f5ab8b4f7ae6e2e2918fa096d6998f3123c9",
+          "bytes": 9431
         },
         "fairino-fr5/joints.json": {
-          "sha256": "13c74b3e24522760fa6b2e63e0a17718148ff22f7843eb6a49256893b8268744",
-          "bytes": 2717
+          "sha256": "20747be0727a67525a84d0b9640c3c2ae39a833015d558a6e589d9d31830feae",
+          "bytes": 3985
+        },
+        "fairino-fr5/meshes/collision/base_link.obj": {
+          "sha256": "0481d986d795395d760a8883fb2741bb8e7e1a702915210373d80400a50502a2",
+          "bytes": 3922
+        },
+        "fairino-fr5/meshes/collision/forearm_link__part0.obj": {
+          "sha256": "889552387eacecf4fc12313d2b367978cad93216ccaece157576d3ae29333d3d",
+          "bytes": 3901
+        },
+        "fairino-fr5/meshes/collision/forearm_link__part1.obj": {
+          "sha256": "863e005d2b65b3c31bdb44f3f592373bf03390278f01cb0bee502c525fc2a34e",
+          "bytes": 3882
+        },
+        "fairino-fr5/meshes/collision/forearm_link__part2.obj": {
+          "sha256": "80ba5117a57e28c40c8ec60bdd3fed191f743a4d9bc255304afc7a6066e97c73",
+          "bytes": 3942
+        },
+        "fairino-fr5/meshes/collision/forearm_link__part3.obj": {
+          "sha256": "35e4ce23d4ccfc9b83c9d3a0486a36441dedd8f1859234a5165975367cfd931f",
+          "bytes": 3947
+        },
+        "fairino-fr5/meshes/collision/manifest.json": {
+          "sha256": "b61bf0f36629aa6dda533a998c7b95e277a3be4c5d02fe586f04e3933fc336e1",
+          "bytes": 3941
+        },
+        "fairino-fr5/meshes/collision/shoulder_link.obj": {
+          "sha256": "1c62463558f031e44a10d248cfa30dfffcca4c6273bfe96352c5d570ec0e7eeb",
+          "bytes": 3869
+        },
+        "fairino-fr5/meshes/collision/upperarm_link__part0.obj": {
+          "sha256": "8aa1d162b6fcfba39393103d8d5cbe30a8e20ac93277f43024a1f47f56f8d1cf",
+          "bytes": 3822
+        },
+        "fairino-fr5/meshes/collision/upperarm_link__part1.obj": {
+          "sha256": "3c682ae4175ad62473439c1e1c2ec87e643793440c2fc06950eb48046eb296ea",
+          "bytes": 3814
+        },
+        "fairino-fr5/meshes/collision/upperarm_link__part2.obj": {
+          "sha256": "73d53b802f17150d6f5f75adf66bad5d54eb69d54ce0f8436adb76ea32f67ffd",
+          "bytes": 3852
+        },
+        "fairino-fr5/meshes/collision/upperarm_link__part3.obj": {
+          "sha256": "90e5b6d1e8205ff8d8c2c4daa1bbaaa7f9ece66385a10afe8768b795e660d354",
+          "bytes": 3796
+        },
+        "fairino-fr5/meshes/collision/wrist1_link.obj": {
+          "sha256": "7345423a7194b1d7037d46469f6679e629d4894a0152638a5a0c933a46443247",
+          "bytes": 3879
+        },
+        "fairino-fr5/meshes/collision/wrist2_link.obj": {
+          "sha256": "26e9f77604619dcaa04f96ac088fd62aba381448a2d039fea59c28e4b77e7474",
+          "bytes": 3870
+        },
+        "fairino-fr5/meshes/collision/wrist3_link.obj": {
+          "sha256": "909fbb7ebb8a311500c2ae533cf610c33837c4412928b7a72d98f279daf6a8ea",
+          "bytes": 3900
         },
         "fairino-fr5/preview.png": {
           "sha256": "45201e255ebf1ffe7623a82bfc5b7df54d44a6615dcaedff08f075870d402c49",
@@ -11218,16 +11442,16 @@
           "bytes": 1489488
         },
         "fairino-fr5/robot.urdf": {
-          "sha256": "44f1691d53afa362f28064d846f6551276ba7bd0d045c1b797b13f7ffd331c45",
-          "bytes": 8225
+          "sha256": "8ec888c16286ff3e43916cb671722d6618dfd0efec4a7dd440e7dd5333fa6d11",
+          "bytes": 8626
         },
         "fairino-fr5/robot.xml": {
-          "sha256": "0ca632b81896cabbe6c5731f79aa6b54653d04159c76a3f9038c9891f99abfd4",
-          "bytes": 9648
+          "sha256": "59c12614b80e2bd8bd29f9bc2dbf24f049dec1fe423c1234f364651ae8e46945",
+          "bytes": 12040
         },
         "fairino-fr5/scene.xml": {
-          "sha256": "c18c07ed6a170f7ab89404acfa222d59e3602e3203c26b01032dbe02a6e6ca5f",
-          "bytes": 1365
+          "sha256": "a5c98c59c1abdca297a54029f645a65c84c29f2ff86a54fb170f0bf1debb2997",
+          "bytes": 1328
         },
         "fanuc-crx10ial/NOTICE": {
           "sha256": "47200ba022c762c8e52ed355a6061a7be62a96fcafeaf3d73788290ff81c0dc8",
@@ -12138,8 +12362,8 @@
     "docs/equipment/": {
       "files": {
         "README.md": {
-          "sha256": "5df3fa87feac7491bce81b49b28ab299c14c880789a8b888a4c9e0408f169a3a",
-          "bytes": 19293
+          "sha256": "8132484671d5909728b5e738b95dc93e2124b6064e47ca98056ddaa7eca356e0",
+          "bytes": 19323
         },
         "aicoh-ms-30/README.md": {
           "sha256": "2d14331e5f410482219c1fa45981667f40e513e22f2a955fca8f29e92eeed0f6",
@@ -12210,8 +12434,8 @@
           "bytes": 5365
         },
         "bakery.md": {
-          "sha256": "8aaab48d8d50d315ab5ca332e48a7b9d57fa22980d775c233800ce1576aa422c",
-          "bytes": 17590
+          "sha256": "b4bd359e7fb38cdfcf44b591d53880f4492e0f278313fa0ef4021f63f8ec54c6",
+          "bytes": 17933
         },
         "cafe.md": {
           "sha256": "049ad1d64dfa2798b3a7e06d0249a5ffaf6f903d058e3aba129064319816a17c",
@@ -12264,6 +12488,22 @@
         "dobot-cr10/review-sources/ros2-v4-cr10.urdf": {
           "sha256": "4012ab3033761485025222332744f43ffdb58e61e9917aa714fd4f0ee8c25cda",
           "bytes": 8758
+        },
+        "fairino-fr10/README.md": {
+          "sha256": "4d0e5f4af379b4feb31456c1d8f70de7a52feff46fcfed54fa2d845f4b176a63",
+          "bytes": 3821
+        },
+        "fairino-fr10/dynamics-review.md": {
+          "sha256": "786b84ae80465c7b13fa5aed9965ee2730854f10513bd0e4421ea9f29ec21e2b",
+          "bytes": 5000
+        },
+        "fairino-fr5/README.md": {
+          "sha256": "43289bf2e957ab7204c10bbf7319277ed7ce9f7e90e67dfd30be5b92b255a1ab",
+          "bytes": 3979
+        },
+        "fairino-fr5/dynamics-review.md": {
+          "sha256": "e25c4b1f17c318ec36a1541fe51b89e4069c86f8ff88ce102ab241c3d93091e3",
+          "bytes": 3981
         },
         "fanuc-crx-10ial-food/README.md": {
           "sha256": "cd5423d947074bd83b619d121ad0ae71517a223c06bf1ab5a1311dc938759934",
@@ -12718,8 +12958,8 @@
           "bytes": 681
         },
         "maruzen-mbco-5e/README.md": {
-          "sha256": "617421eb2ec7102faf31093b0da00a8cec8c9901f8a20c3a06d147ae2af8fde1",
-          "bytes": 13568
+          "sha256": "feafc00562cbda7a1260bfdd38c9a49dc627e17a7ee6404d291e7acbed159e3b",
+          "bytes": 13621
         },
         "maruzen-mbco-5e/images/catalogue-printed-page-19.png": {
           "sha256": "26779c94ac42c5c1e8cc019e1b219b981c37a2537415ce66c7c67886c931ec9c",
@@ -13174,8 +13414,8 @@
           "bytes": 15141
         },
         "sensors-and-robots.md": {
-          "sha256": "0bf5af78166149b46a7e9ad04630924341f225e813e2b6119fb472dfbc979c50",
-          "bytes": 8268
+          "sha256": "a9ea6e0537958f4b79951b44d7c7d869a562e7768fae76e3f6e6cb21ee8e3e6b",
+          "bytes": 11660
         },
         "severin-sm-3587/README.md": {
           "sha256": "0cc19286ea28cdd967b316c9bf34691665457d26d502cb61c6a3a962fb73b1b5",

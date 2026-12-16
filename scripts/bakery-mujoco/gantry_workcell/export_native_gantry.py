@@ -37,7 +37,8 @@ OUTPUT_DIR = REPO_ROOT / "assets/bakery-mujoco/gantry-workcell"
 VISUAL_GLB_SHA256 = (
     "753e1737af01503d49ba33276c25c7089f8cf8d6dc2e263bcb6d93088dbd92d7"
 )
-# Joint-scaled FAIRINO FR10 harmonic-drive parameters (uncalibrated-assumed):
+# Expected canonical FAIRINO FR10 harmonic-drive parameters inherited directly from
+# `assets/bakery-robots/fairino-fr10/robot.xml` (uncalibrated simulation estimates):
 # (damping N·m·s/rad, armature kg·m^2, frictionloss N·m) for J1..J6.
 FR10_HARMONIC_JOINT_DYNAMICS: tuple[tuple[float, float, float], ...] = (
     (6.5, 0.090, 1.20),
@@ -118,13 +119,24 @@ def export_native_gantry() -> None:
   spec.option.impratio = 10.0
   spec.option.noslip_iterations = 0
 
-  # Joint-scaled FAIRINO FR10 harmonic-drive damping, rotor inertia, and stiction
+  # Verify FAIRINO FR10 inherits canonical harmonic-drive damping, rotor inertia,
+  # and stiction directly from `assets/bakery-robots/fairino-fr10/robot.xml`.
   rdef_fr10 = gs.ROBOT_DEFS["fairino-fr10"]
   for jname, (damp, arm, floss) in zip(rdef_fr10.joints, FR10_HARMONIC_JOINT_DYNAMICS):
     j_el = spec.joint(f"arm/{jname}")
-    j_el.damping = [damp, 0.0, 0.0]
-    j_el.armature = arm
-    j_el.frictionloss = floss
+    got_damp = float(j_el.damping[0]) if hasattr(j_el.damping, "__len__") else float(j_el.damping)
+    got_arm = float(j_el.armature)
+    got_floss = float(j_el.frictionloss[0]) if hasattr(j_el.frictionloss, "__len__") else float(j_el.frictionloss)
+    if (
+        not math.isclose(got_damp, damp, rel_tol=1e-6, abs_tol=1e-9)
+        or not math.isclose(got_arm, arm, rel_tol=1e-6, abs_tol=1e-9)
+        or not math.isclose(got_floss, floss, rel_tol=1e-6, abs_tol=1e-9)
+    ):
+      raise RuntimeError(
+          f"Canonical FR10 joint dynamics mismatch on {jname}: "
+          f"got ({got_damp}, {got_arm}, {got_floss}), "
+          f"expected ({damp}, {arm}, {floss})"
+      )
 
   # 6-axis wrist force/torque sensors on the tool grasp site (flange reaction wrench)
   spec.add_sensor(

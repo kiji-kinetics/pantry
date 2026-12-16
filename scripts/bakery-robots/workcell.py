@@ -103,26 +103,20 @@ def attach_robot(
     elif robot_spec.slug == "dobot-cr10":
         flange = robot.body("dobot-cr10__flange")
         offset = [0, 0, 0]
+    elif robot_spec.slug in ("fairino-fr10", "fairino-fr5"):
+        flange = robot.body(f"{robot_spec.slug}__flange")
+        offset = [0, 0, 0]
     else:
         flange = robot.body(metadata["joint_order"][-1]["body"])
-        offset = [
-            0,
-            0,
-            {"fairino-fr10": 0.106, "fairino-fr5": 0.1}[robot_spec.slug],
-        ]
+        offset = [0, 0, 0]
     flange.add_site(name="cell_nominal_flange", pos=offset, size=[0.008, 0, 0], group=3)
     for index, source in enumerate(metadata["joint_order"]):
         name = source["node"]
-        joint = robot.joint(name)
-        joint.damping[0] = 1
-        joint.armature = 0.02
         servo = robot.add_actuator(name=f"{name}__servo", target=name)
         servo.set_to_position(kp=SERVO_KP[index], kv=SERVO_KV[index])
         servo.trntype = mujoco.mjtTrn.mjTRN_JOINT
         servo.forcelimited = True
         effort = source["source_effort_nm"]
-        if robot_spec.slug == "fairino-fr10":
-            effort = min(effort, 150 if index < 3 else 28)
         servo.forcerange = [-effort, effort]
     cell.attach(robot, site=cell.site(mount_site), prefix=prefix)
 
@@ -381,7 +375,7 @@ def fixture_clearance(model: mujoco.MjModel, data: mujoco.MjData) -> float:
         geometry = model.geom(index)
         if geometry.name.startswith(("table_", "rack_")):
             fixtures.append(index)
-        elif not geometry.name.endswith("__base_link__collision") and (
+        elif "__base_link__" not in geometry.name and (
             geometry.name.startswith("clamp_") or geometry.name.endswith("__collision")
         ):
             moving.append(index)

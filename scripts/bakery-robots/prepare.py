@@ -47,6 +47,77 @@ FAIRINO_DH = {
     ),
 }
 
+# Official FAIRINO V6 flange d6 offsets along wrist3 +Z (ISO 9409-1-50-4-M6).
+FAIRINO_FLANGE_D6 = {
+    "fairino5_v6": 0.100,
+    "fairino10_v6": 0.106,
+}
+
+# Official FAIRINO V6 joint working ranges (radians):
+# J1: +/-175 deg, J2: -265..+85 deg, J3: +/-160 deg, J4: -265..+85 deg,
+# J5: +/-175 deg, J6: +/-175 deg.
+FAIRINO_JOINT_RANGES = (
+    (-np.deg2rad(175.0), np.deg2rad(175.0)),
+    (-np.deg2rad(265.0), np.deg2rad(85.0)),
+    (-np.deg2rad(160.0), np.deg2rad(160.0)),
+    (-np.deg2rad(265.0), np.deg2rad(85.0)),
+    (-np.deg2rad(175.0), np.deg2rad(175.0)),
+    (-np.deg2rad(175.0), np.deg2rad(175.0)),
+)
+
+# Official FAIRINO V6 max joint velocities (rad/s):
+# FR5: 180 deg/s on J1-J6. FR10: 120 deg/s on J1-J2, 180 deg/s on J3-J6.
+FAIRINO_JOINT_VELOCITIES = {
+    "fairino5_v6": tuple(float(np.deg2rad(180.0)) for _ in range(6)),
+    "fairino10_v6": (
+        float(np.deg2rad(120.0)),
+        float(np.deg2rad(120.0)),
+        float(np.deg2rad(180.0)),
+        float(np.deg2rad(180.0)),
+        float(np.deg2rad(180.0)),
+        float(np.deg2rad(180.0)),
+    ),
+}
+
+# Provisional actuator torque caps (N*m). FAIRINO does not publish per-axis
+# continuous motor torque ratings in public manuals; upstream URDFs copy-pasted
+# UR5 limits (150/28 Nm) onto both FR5 and FR10 (which cannot hold FR10's rated
+# 10 kg payload). These provisional caps cover each arm's rated payload envelope
+# (FR5: 5-7 kg, FR10: 10-14 kg) and are marked unrated via effort_limit_status.
+FAIRINO_PROVISIONAL_EFFORTS = {
+    "fairino5_v6": (150.0, 150.0, 150.0, 28.0, 28.0, 28.0),
+    "fairino10_v6": (330.0, 330.0, 180.0, 56.0, 56.0, 56.0),
+}
+
+# Canonical per-joint harmonic-drive dynamics (uncalibrated simulation estimates):
+# (damping N*m*s/rad, armature kg*m^2, frictionloss N*m) for J1..J6.
+FAIRINO_JOINT_DYNAMICS = {
+    "fairino5_v6": (
+        (3.8, 0.050, 0.70),
+        (4.2, 0.060, 0.80),
+        (3.2, 0.040, 0.55),
+        (2.2, 0.025, 0.35),
+        (1.8, 0.020, 0.28),
+        (1.4, 0.015, 0.20),
+    ),
+    "fairino10_v6": (
+        (6.5, 0.090, 1.20),
+        (7.5, 0.110, 1.40),
+        (5.5, 0.070, 1.00),
+        (2.8, 0.035, 0.45),
+        (2.4, 0.028, 0.35),
+        (1.8, 0.022, 0.25),
+    ),
+}
+
+
+def joint_dynamics(spec: "RobotSpec") -> tuple[tuple[float, float, float], ...]:
+    """Return canonical (damping, armature, frictionloss) per joint for `spec`."""
+    return FAIRINO_JOINT_DYNAMICS.get(
+        spec.source_name,
+        ((1.0, 0.02, 0.0),) * 6,
+    )
+
 
 @dataclass(frozen=True)
 class RobotSpec:
@@ -185,6 +256,13 @@ def source_exclusions(spec: RobotSpec) -> list[tuple[str, str]]:
     if spec.source_name == "crx10ia_l":
         # No upstream SRDF was supplied. MuJoCo filters adjacent links itself.
         return []
+    if spec.source_name in FAIRINO_DH:
+        # The fixed base welds to the world, so MuJoCo's parent filter does not
+        # remove the bearing-lip overlap at base_link/shoulder_link (~5-6 mm).
+        # Upstream MoveIt SRDF files also exclude non-adjacent pairs (base/upperarm
+        # and shoulder/wrist1-3) that physically penetrate inside valid joint limits;
+        # keep only the verified adjacent bearing overlap so self-collisions are caught.
+        return [("base_link", "shoulder_link")]
     root = ET.parse(
         VENDOR / "fairino" / "srdf" / f"{spec.source_name}_robot.srdf"
     ).getroot()
@@ -263,6 +341,32 @@ def prepare(spec: RobotSpec) -> ET.Element:
         (destination / "NOTICE").write_text(FANUC_NOTICE)
     if spec.source_name in FAIRINO_DH:
         correct_fairino_inertials(spec, robot)
+        # Fix upstream FR5 wrist2_link collision <origins> typo without mutating vendor/.
+        for bad in robot.findall(".//collision/origins"):
+            bad.tag = "origin"
+        # Apply exact official V6 joint ranges (+/-160 deg J3) and velocities
+        # (FR10 J1-J2: 120 deg/s, J3-J6: 180 deg/s; FR5: 180 deg/s), plus
+        # provisional torque caps covering rated payload envelopes.
+        velocities = FAIRINO_JOINT_VELOCITIES[spec.source_name]
+        efforts = FAIRINO_PROVISIONAL_EFFORTS[spec.source_name]
+        for index, joint in enumerate(robot.findall("joint[@type='revolute']")):
+            lower, upper = FAIRINO_JOINT_RANGES[index]
+            limit = joint.find("limit")
+            limit.set("lower", format(lower, ".12g"))
+            limit.set("upper", format(upper, ".12g"))
+            limit.set("velocity", format(velocities[index], ".12g"))
+            limit.set("effort", format(efforts[index], ".12g"))
+            safety = joint.find("safety_controller")
+            if safety is not None:
+                safety.set("soft_lower_limit", format(lower, ".12g"))
+                safety.set("soft_upper_limit", format(upper, ".12g"))
+        # Add explicit nominal DH d6 flange frame (ISO 9409-1-50-4-M6).
+        d6 = FAIRINO_FLANGE_D6[spec.source_name]
+        ET.SubElement(robot, "link", name="flange")
+        flange_joint = ET.SubElement(robot, "joint", name="tool_mount", type="fixed")
+        ET.SubElement(flange_joint, "origin", xyz=f"0 0 {format(d6, '.12g')}", rpy="0 0 0")
+        ET.SubElement(flange_joint, "parent", link="wrist3_link")
+        ET.SubElement(flange_joint, "child", link="flange")
     for mesh in robot.findall(".//mesh"):
         original = mesh.attrib["filename"]
         original = original.replace(

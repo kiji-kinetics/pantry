@@ -191,7 +191,12 @@ def extract_kinematics() -> dict[str, object]:
                             }
                         break
                     bodies.append(entry)
-                walk(child, name, (0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 0.0))
+                    walk(child, name, (0.0, 0.0, 0.0), (1.0, 0.0, 0.0, 0.0))
+                else:
+                    # Fold non-animated fixed bodies (such as the explicit
+                    # flange mount frame) into descendant transforms so animated
+                    # children stay parented to the nearest animated GLB node.
+                    walk(child, parent_body, pos, quat)
 
     worldbody = root.find("worldbody")
     if worldbody is None:

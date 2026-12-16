@@ -30,11 +30,13 @@ try:
     from prepare import (
         ASSETS,
         FAIRINO_DH,
+        FAIRINO_FLANGE_D6,
         FANUC_NOTICE,
         ROBOTS,
         SERVO_KP,
         SERVO_KV,
         RobotSpec,
+        joint_dynamics,
         prepare,
         source_exclusions,
         source_robot,
@@ -42,9 +44,9 @@ try:
     )
 except ImportError:  # Allow --upgrade-xml-only without xacro installed
     ASSETS = ROBOT_ASSETS
-    FAIRINO_DH = FANUC_NOTICE = ROBOTS = SERVO_KP = SERVO_KV = None  # type: ignore[assignment]
+    FAIRINO_DH = FAIRINO_FLANGE_D6 = FANUC_NOTICE = ROBOTS = SERVO_KP = SERVO_KV = None  # type: ignore[assignment]
     RobotSpec = object  # type: ignore[assignment,misc]
-    prepare = source_exclusions = source_robot = None  # type: ignore[assignment]
+    joint_dynamics = prepare = source_exclusions = source_robot = None  # type: ignore[assignment]
 
     def write_xml(root: ET.Element, path: Path) -> None:
         ET.indent(root, space="  ")
@@ -69,12 +71,29 @@ def vector_text(values) -> str:
     return " ".join(format(float(value), ".12g") for value in values)
 
 
-def origin(element: ET.Element) -> tuple[tuple[float, ...], Quaternion]:
+def euler_xyz_to_quat(roll: float, pitch: float, yaw: float) -> tuple[float, float, float, float]:
+    """Convert URDF XYZ Euler angles (radians) to a normalized WXYZ quaternion."""
+    cr, sr = math.cos(roll * 0.5), math.sin(roll * 0.5)
+    cp, sp = math.cos(pitch * 0.5), math.sin(pitch * 0.5)
+    cy, sy = math.cos(yaw * 0.5), math.sin(yaw * 0.5)
+    w = cr * cp * cy + sr * sp * sy
+    x = sr * cp * cy - cr * sp * sy
+    y = cr * sp * cy + sr * cp * sy
+    z = cr * cp * sy - sr * sp * cy
+    norm = math.sqrt(w * w + x * x + y * y + z * z) or 1.0
+    return (w / norm, x / norm, y / norm, z / norm)
+
+
+def origin(element: ET.Element) -> tuple[tuple[float, ...], tuple[float, float, float, float]]:
     source = element.find("origin")
     if source is None:
-        return (0, 0, 0), Quaternion()
+        return (0, 0, 0), Quaternion() if Quaternion is not None else (1.0, 0.0, 0.0, 0.0)
     position = numbers(source.get("xyz", "0 0 0"))
-    rotation = Euler(numbers(source.get("rpy", "0 0 0")), "XYZ").to_quaternion()
+    rpy = numbers(source.get("rpy", "0 0 0"))
+    if Euler is not None:
+        rotation = Euler(rpy, "XYZ").to_quaternion()
+    else:
+        rotation = euler_xyz_to_quat(rpy[0], rpy[1], rpy[2])
     return position, rotation
 
 
@@ -325,12 +344,15 @@ def make_mujoco(spec: RobotSpec, robot: ET.Element) -> None:
     joints = robot.findall("joint")
     joint_by_child = {joint.find("child").attrib["link"]: joint for joint in joints}
     bodies = {}
+    dynamics_by_joint = joint_dynamics(spec)
+    revolute_index = 0
+    col_dir = ASSETS / spec.slug / "meshes" / "collision"
     for link in robot.findall("link"):
         label = link.attrib["name"]
         joint = joint_by_child.get(label)
         if joint is None:
             parent = world
-            position, rotation = (0, 0, 0), Quaternion()
+            position, rotation = (0, 0, 0), (1.0, 0.0, 0.0, 0.0)
         else:
             parent = bodies[joint.find("parent").attrib["link"]]
             position, rotation = origin(joint)
@@ -345,17 +367,20 @@ def make_mujoco(spec: RobotSpec, robot: ET.Element) -> None:
         add_inertial(body, link)
         if joint is not None and joint.attrib["type"] == "revolute":
             limits = joint.find("limit").attrib
-            ET.SubElement(
-                body,
-                "joint",
-                name=name(spec, joint.attrib["name"]),
-                type="hinge",
-                axis=joint.find("axis").attrib["xyz"],
-                range=f"{limits['lower']} {limits['upper']}",
-                damping=ROBOT_JOINT_DAMPING,
-                armature=ROBOT_JOINT_ARMATURE,
-                solreflimit=ROBOT_JOINT_SOLREFLIMIT,
-            )
+            damp, arm, floss = dynamics_by_joint[revolute_index]
+            revolute_index += 1
+            j_attrs = {
+                "name": name(spec, joint.attrib["name"]),
+                "type": "hinge",
+                "axis": joint.find("axis").attrib["xyz"],
+                "range": f"{limits['lower']} {limits['upper']}",
+                "damping": format(damp, ".12g"),
+                "armature": format(arm, ".12g"),
+                "solreflimit": ROBOT_JOINT_SOLREFLIMIT,
+            }
+            if floss > 0.0:
+                j_attrs["frictionloss"] = format(floss, ".12g")
+            ET.SubElement(body, "joint", **j_attrs)
         for kind in ("visual", "collision"):
             element = link.find(kind)
             if element is None:
@@ -388,6 +413,70 @@ def make_mujoco(spec: RobotSpec, robot: ET.Element) -> None:
                         rgba=vector_text(mat.diffuse_color),
                     )
                 continue
+            if kind == "collision" and col_dir.is_dir():
+                part_files = sorted(col_dir.glob(f"{label}__part*.obj"))
+                single_file = col_dir / f"{label}.obj"
+                if part_files:
+                    position, rotation = origin(element)
+                    for part_idx, part_path in enumerate(part_files):
+                        mesh_name = name(spec, f"{label}__part{part_idx}__collision")
+                        ET.SubElement(
+                            assets,
+                            "mesh",
+                            name=mesh_name,
+                            file=f"meshes/collision/{part_path.name}",
+                            scale=mesh.get("scale", "1 1 1"),
+                            maxhullvert="64",
+                        )
+                        ET.SubElement(
+                            body,
+                            "geom",
+                            name=mesh_name,
+                            type="mesh",
+                            mesh=mesh_name,
+                            pos=vector_text(position),
+                            quat=vector_text(rotation),
+                            contype="1",
+                            conaffinity="1",
+                            condim="4",
+                            group="3",
+                            rgba=ROBOT_COL_RGBA,
+                            friction=ROBOT_COL_FRICTION,
+                            solref=ROBOT_COL_SOLREF,
+                            solimp=ROBOT_COL_SOLIMP,
+                            mass="0",
+                        )
+                    continue
+                if single_file.is_file():
+                    position, rotation = origin(element)
+                    mesh_name = name(spec, f"{label}__collision")
+                    ET.SubElement(
+                        assets,
+                        "mesh",
+                        name=mesh_name,
+                        file=f"meshes/collision/{single_file.name}",
+                        scale=mesh.get("scale", "1 1 1"),
+                        maxhullvert="64",
+                    )
+                    ET.SubElement(
+                        body,
+                        "geom",
+                        name=mesh_name,
+                        type="mesh",
+                        mesh=mesh_name,
+                        pos=vector_text(position),
+                        quat=vector_text(rotation),
+                        contype="1",
+                        conaffinity="1",
+                        condim="4",
+                        group="3",
+                        rgba=ROBOT_COL_RGBA,
+                        friction=ROBOT_COL_FRICTION,
+                        solref=ROBOT_COL_SOLREF,
+                        solimp=ROBOT_COL_SOLIMP,
+                        mass="0",
+                    )
+                    continue
             mesh_name = name(spec, label + "__" + kind)
             mesh_attrs = {
                 "name": mesh_name,
@@ -461,10 +550,10 @@ def make_mujoco(spec: RobotSpec, robot: ET.Element) -> None:
         "option",
         timestep="0.002",
         integrator="implicitfast",
+        cone="elliptic",
+        impratio="10",
         gravity="0 0 -9.81",
     )
-    default = ET.SubElement(scene, "default")
-    ET.SubElement(default, "joint", damping="1", armature="0.02")
     world = ET.SubElement(scene, "worldbody")
     ET.SubElement(world, "light", pos="1 -2 3", dir="-0.2 0.5 -1")
     ET.SubElement(
@@ -506,24 +595,37 @@ def inspect_source_geometry(spec: RobotSpec, robot: ET.Element) -> dict:
     prepared_issues = []
     corrections = []
     source = source_robot(spec)
+    existing_meshes: dict[str, dict] = {}
+    fidelity_path = ASSETS / spec.slug / "fidelity.json"
+    if bpy is None and fidelity_path.is_file():
+        existing_meshes = {
+            entry["node"]: entry
+            for entry in json.loads(fidelity_path.read_text()).get("meshes", [])
+        }
     for link in robot.findall("link"):
         label = link.attrib["name"]
         if link.find("visual") is None:
             continue
-        node = bpy.data.objects[name(spec, label + "__cad")]
-        points = [node.matrix_local @ vertex.co for vertex in node.data.vertices]
-        lower = [min(point[axis] for point in points) for axis in range(3)]
-        upper = [max(point[axis] for point in points) for axis in range(3)]
+        node_name = name(spec, label + "__cad")
+        if bpy is not None:
+            node = bpy.data.objects[node_name]
+            points = [node.matrix_local @ vertex.co for vertex in node.data.vertices]
+            lower = [min(point[axis] for point in points) for axis in range(3)]
+            upper = [max(point[axis] for point in points) for axis in range(3)]
+        else:
+            cached = existing_meshes[node_name]
+            lower = cached["link_bounds_min_m"]
+            upper = cached["link_bounds_max_m"]
         original = source.find(f"link[@name='{label}']/inertial")
         prepared = link.find("inertial")
         source_center, _ = origin(original)
         center, _ = origin(prepared)
         meshes.append(
             {
-                "node": node.name,
+                "node": node_name,
                 "link_bounds_min_m": lower,
                 "link_bounds_max_m": upper,
-                "center_of_mass_m": center,
+                "center_of_mass_m": list(center),
             }
         )
         for point, issues in (
@@ -591,12 +693,20 @@ def inspect_source_geometry(spec: RobotSpec, robot: ET.Element) -> dict:
             ]
         )
     if spec.source_name in FAIRINO_DH:
-        uncertainties.append(
-            "COM frame correction uses nominal manual DH data; inertia tensors are assumed to share those DH axes based on the upstream mass update; hardware confirmation required"
+        uncertainties.extend(
+            [
+                "COM frame correction uses nominal manual DH data; inertia tensors rotated by R_x(alpha) match STL uniform-density principal axes 3.2x-7.4x closer than unrotated vendor tensors; physical dynamics confirmation still required",
+                "Joint velocity caps (FR5: 180 deg/s; FR10: 120 deg/s J1-J2, 180 deg/s J3-J6) and J3 range (+/-160 deg) follow official FAIRINO V6 product manuals",
+                "FAIRINO does not publish per-axis continuous motor torque ratings; actuator effort caps (FR5: 150/150/150/28/28/28 Nm; FR10: 330/330/180/56/56/56 Nm) are provisional simulation caps covering rated payloads until hardware measurement",
+                "Per-joint harmonic-drive damping, armature, and frictionloss are uncalibrated simulation estimates unified across all workcells",
+                "Collision geometry uses CoACD multi-part convex hulls (<=64 vertices/hull) with minimal adjacent-only self-collision exclusion (base_link/shoulder_link bearing overlap); non-adjacent SRDF exclusions removed",
+                "Explicit flange frame sits at nominal DH d6 (ISO 9409-1-50-4-M6); flange bolt clocking requires mechanical drawing confirmation",
+                "Vendor package declares TODO: License declaration; local educational use only, redistribution permission unresolved",
+            ]
         )
         if spec.source_name == "fairino5_v6":
             uncertainties.append(
-                "FR5 nominal a3=-395 mm, d4=102 mm, d6=100 mm; pinned ROS a3=-395.01 mm, d4=102.1 mm, wrist CAD end=99 mm; geometry and joint frames preserved"
+                "FR5 nominal a3=-395 mm, d4=102 mm, d6=100 mm; pinned ROS a3=-395.01 mm, d4=102.1 mm, wrist3 CAD end=99 mm (1 mm gap to nominal d6 flange); geometry and joint frames preserved"
             )
     return {
         "meshes": meshes,
@@ -659,6 +769,25 @@ def write_metadata(spec: RobotSpec, robot: ET.Element, triangles: int) -> None:
             "Official flange and tool0 frames preserved; workcell gripper attaches to tool0 with Z forward"
         )
         metadata["flange_frames"] = [name(spec, "flange"), name(spec, "tool0")]
+    if spec.source_name in FAIRINO_DH:
+        d6 = FAIRINO_FLANGE_D6[spec.source_name]
+        metadata["flange_status"] = (
+            f"Nominal DH d6={d6 * 1000:.0f} mm ISO 9409-1-50-4-M6 flange frame; bolt clocking and FR5 99 mm CAD end-face gap documented in fidelity.json"
+        )
+        metadata["flange_frames"] = [name(spec, "flange")]
+        metadata["flange_offset_m"] = [0.0, 0.0, d6]
+        metadata["effort_limit_status"] = (
+            "Provisional actuator caps covering rated payload envelope (FR5: 150/28 Nm; FR10: 330/180/56 Nm); FAIRINO does not publish per-axis continuous torque ratings in public manuals"
+        )
+        metadata["joint_dynamics"] = [
+            {
+                "name": joint["name"],
+                "damping_nm_s_rad": damp,
+                "armature_kg_m2": arm,
+                "frictionloss_nm": floss,
+            }
+            for joint, (damp, arm, floss) in zip(joints, joint_dynamics(spec), strict=True)
+        ]
     if spec.source_name == "cr10":
         metadata["flange_status"] = (
             "Provisional Link6 z=0 CAD end-plane alias; mounting drawing and bolt clocking unverified"
@@ -814,6 +943,16 @@ def upgrade_robot_xml(slug: str) -> None:
     print(f"Upgraded {path.relative_to(ASSETS.parents[1])}")
 
 
+def generate_physics_only(spec: RobotSpec) -> None:
+    """Regenerate URDF, MuJoCo XML, inspection scene, joints.json, and fidelity.json without Blender."""
+    robot = prepare(spec)
+    joints_path = ASSETS / spec.slug / "joints.json"
+    triangles = json.loads(joints_path.read_text())["triangles"]
+    make_mujoco(spec, robot)
+    write_metadata(spec, robot, triangles)
+    print(f"{spec.title}: regenerated physics assets ({triangles:,} CAD triangles, GLB preserved)")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--render", action="store_true")
@@ -823,11 +962,21 @@ def main() -> None:
         action="store_true",
         help="Upgrade existing robot.xml hygiene without re-running Blender CAD export.",
     )
+    parser.add_argument(
+        "--physics-only",
+        action="store_true",
+        help="Regenerate robot.urdf, robot.xml, scene.xml, joints.json, and fidelity.json without Blender.",
+    )
     args = parser.parse_args()
     if args.upgrade_xml_only:
         for slug in ROBOT_SLUGS:
             if args.model is None or args.model == slug:
                 upgrade_robot_xml(slug)
+        return
+    if args.physics_only:
+        for spec in ROBOTS:
+            if args.model is None or args.model == spec.slug:
+                generate_physics_only(spec)
         return
     if bpy is None or bpy.app.version[:3] != (4, 5, 3):
         raise RuntimeError("Use the pinned Blender 4.5.3 runtime.")

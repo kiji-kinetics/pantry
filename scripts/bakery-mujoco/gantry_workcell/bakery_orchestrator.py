@@ -37,14 +37,15 @@ PRE_ENTRY_DY = -0.405  # Tray rear rim clears the -0.190 m oven top bezel by 45 
 TRANSIT_Z_M = 1.520  # 110 mm above the 1.41 m oven door top (zero door-sweep collision!)
 RAIL_X_OFFSET_M = 0.200  # FR10 lateral shoulder offset for zero-deadzone level strokes
 
-# High-stiffness industrial cobot position servo gains for millimeter-accurate tray insertion
+# High-stiffness industrial cobot position servo gains matching canonical FR10
+# provisional effort caps (330/330/180/56/56/56 Nm) for millimeter-accurate tray insertion.
 ORCH_ARM_SERVO_SPECS = (
-    (1800.0, 140.0, 240.0),
-    (2200.0, 165.0, 280.0),
-    (1600.0, 125.0, 200.0),
-    (900.0, 70.0, 95.0),
-    (650.0, 50.0, 70.0),
-    (450.0, 36.0, 50.0),
+    (1800.0, 140.0, 330.0),
+    (2200.0, 165.0, 330.0),
+    (1600.0, 125.0, 180.0),
+    (900.0, 70.0, 56.0),
+    (650.0, 50.0, 56.0),
+    (450.0, 36.0, 56.0),
 )
 
 CLAMP_OPEN_M = 0.032  # 32 mm open -> 14 mm clearance above 20 mm front rim

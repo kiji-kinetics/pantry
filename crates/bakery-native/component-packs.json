@@ -7,11 +7,11 @@
       "files": [
         {
           "path": "assets/bakery-mujoco/fr10-workcell/native/assets.json",
-          "sha256": "64fef8330aa63569a89e4ff164d99673196ac06bcf1cf20e1e89d81ba4b95426"
+          "sha256": "75c6c594c53cdf805680df59f242d365f3ccec4083d20eff95efaff917f4ad19"
         }
       ],
       "parameters": {},
-      "digest": "24ff5169fb896258bccca2725c4508ceceda5891bde871fc66be4f9816108d38"
+      "digest": "2029e531934a7369549795ad03cf419a597a9353c86ba33d09ea0c7703783626"
     },
     {
       "id": "robot/fairino-fr10",
@@ -19,48 +19,72 @@
       "files": [
         {
           "path": "assets/bakery-robots/fairino-fr10/joints.json",
-          "sha256": "a5e6547cd7f5924a91ca449654289fe3dba285f7edaf5c62c05221648bb4a78d"
+          "sha256": "82d1ebf84ebfc43ebe5ac1e28daa13b0921b244b7b5445eee68690adf83874b6"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr10/meshes/collision/base_link.obj",
+          "sha256": "8486322361c9e4754ecd287000581bc5a57a6074bb5e71f867c31fa9da8c4e01"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr10/meshes/collision/forearm_link__part0.obj",
+          "sha256": "7d3adb4fb2e56ce13c8d867525b6a9831a60eeb4a7bdeee0612d119746ec2c98"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr10/meshes/collision/forearm_link__part1.obj",
+          "sha256": "38c02bd07ad70f76f86f272018f21bf38c505f6b57a9e515c7f08094461545c1"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr10/meshes/collision/forearm_link__part2.obj",
+          "sha256": "9eb2dc397a7621df06b1d14ead3019e142a5591168f1040882bdeec97037665c"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr10/meshes/collision/forearm_link__part3.obj",
+          "sha256": "8c539eb4efc7c19f0ffebf55ddb130eceb80a39879ac73f6194b2fff7c68d658"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr10/meshes/collision/shoulder_link.obj",
+          "sha256": "7d3a0639a84d197b9dd28938883b415303e7451a3f2db86b5a78dc05b41f02bf"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr10/meshes/collision/upperarm_link__part0.obj",
+          "sha256": "3cdcbd9ee82c12e65fb19496c30d68e2fccfd67f188818312150a46a00b24b07"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr10/meshes/collision/upperarm_link__part1.obj",
+          "sha256": "2d27e5580b1ade9a2c1c21bef7258927e40021221130473b72bd267d2a6352f4"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr10/meshes/collision/upperarm_link__part2.obj",
+          "sha256": "fc5cf8da1f2bc9e0055f1805435f3c2184d0520bb2ed99497902e2d54fe5e134"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr10/meshes/collision/upperarm_link__part3.obj",
+          "sha256": "fb6141825d7bd0e2456919af593c9a30e57202f7c994e7e47abb2249dd26ce3d"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr10/meshes/collision/wrist1_link.obj",
+          "sha256": "79360d3d2e42cc16e7705e80557496e49f1eca8a28e78f0f94574fc258859d97"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr10/meshes/collision/wrist2_link.obj",
+          "sha256": "e9221598f47f2bac33a4be26fab321f67374d39cee076d9b442142431cc98d73"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr10/meshes/collision/wrist3_link.obj",
+          "sha256": "acba5c5841f8f175de63fc680e8d59a7db8aaed0683705c17622408a69e43a36"
         },
         {
           "path": "assets/bakery-robots/fairino-fr10/robot.xml",
-          "sha256": "bdf81eedc4aa92bdb79daf230d475efca5314fe2c611a21922d3a4fa2fb8455b"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino10_v6/base_link.STL",
-          "sha256": "5495b37ced3f2d69b7be183131572b905e94f0dc808cf3ff0c815325394d6048"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino10_v6/forearm_link.STL",
-          "sha256": "3838496dc6c14e56d143f167040f20c7369a298c2a66ea907c9193e1910ae9c6"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino10_v6/shoulder_link.STL",
-          "sha256": "7e2a4738d2302fd01637714cfd41e71eba3ba364d0f757ebeeb22c112a206920"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino10_v6/upperarm_link.STL",
-          "sha256": "846f3fa629c7687630e2b155359184db246ca6233be113c1fe6ba4a95dd0bce0"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino10_v6/wrist1_link.STL",
-          "sha256": "7c81219afa9f37529b0235ca8393ae237d9cc37ef2a2d8ed7d3fbdde9e22dd06"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino10_v6/wrist2_link.STL",
-          "sha256": "e91b1def10f057493425a148f1e15031c9f2858d4573b8a06c399a6be3ced20f"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino10_v6/wrist3_link.STL",
-          "sha256": "f1d3f981e79299ace78993af7f9016077b4a85c65281f9b7e99470d8c4942482"
+          "sha256": "d5c64e94cbf068aaec2864585ed0d6f07c0dfc2d91f726c82b5ec2fb0e8137a7"
         }
       ],
       "parameters": {
         "slug": "fairino-fr10",
         "model": "assets/bakery-robots/fairino-fr10/robot.xml",
-        "flangeBody": "fairino-fr10__wrist3_link",
-        "flangeOffset": [0, 0, 0.106]
+        "flangeBody": "fairino-fr10__flange",
+        "flangeOffset": [0, 0, 0]
       },
-      "digest": "57fa03054a344789d80273f98ba2849feca1081f93f31f2c5ecd2d7a46883241"
+      "digest": "724737ca391c33fc02afadce5695cab31fd0a3f679bcf37bfaf60b27d067591a"
     },
     {
       "id": "robot/fairino-fr5",
@@ -68,48 +92,72 @@
       "files": [
         {
           "path": "assets/bakery-robots/fairino-fr5/joints.json",
-          "sha256": "13c74b3e24522760fa6b2e63e0a17718148ff22f7843eb6a49256893b8268744"
+          "sha256": "20747be0727a67525a84d0b9640c3c2ae39a833015d558a6e589d9d31830feae"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr5/meshes/collision/base_link.obj",
+          "sha256": "0481d986d795395d760a8883fb2741bb8e7e1a702915210373d80400a50502a2"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr5/meshes/collision/forearm_link__part0.obj",
+          "sha256": "889552387eacecf4fc12313d2b367978cad93216ccaece157576d3ae29333d3d"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr5/meshes/collision/forearm_link__part1.obj",
+          "sha256": "863e005d2b65b3c31bdb44f3f592373bf03390278f01cb0bee502c525fc2a34e"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr5/meshes/collision/forearm_link__part2.obj",
+          "sha256": "80ba5117a57e28c40c8ec60bdd3fed191f743a4d9bc255304afc7a6066e97c73"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr5/meshes/collision/forearm_link__part3.obj",
+          "sha256": "35e4ce23d4ccfc9b83c9d3a0486a36441dedd8f1859234a5165975367cfd931f"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr5/meshes/collision/shoulder_link.obj",
+          "sha256": "1c62463558f031e44a10d248cfa30dfffcca4c6273bfe96352c5d570ec0e7eeb"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr5/meshes/collision/upperarm_link__part0.obj",
+          "sha256": "8aa1d162b6fcfba39393103d8d5cbe30a8e20ac93277f43024a1f47f56f8d1cf"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr5/meshes/collision/upperarm_link__part1.obj",
+          "sha256": "3c682ae4175ad62473439c1e1c2ec87e643793440c2fc06950eb48046eb296ea"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr5/meshes/collision/upperarm_link__part2.obj",
+          "sha256": "73d53b802f17150d6f5f75adf66bad5d54eb69d54ce0f8436adb76ea32f67ffd"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr5/meshes/collision/upperarm_link__part3.obj",
+          "sha256": "90e5b6d1e8205ff8d8c2c4daa1bbaaa7f9ece66385a10afe8768b795e660d354"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr5/meshes/collision/wrist1_link.obj",
+          "sha256": "7345423a7194b1d7037d46469f6679e629d4894a0152638a5a0c933a46443247"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr5/meshes/collision/wrist2_link.obj",
+          "sha256": "26e9f77604619dcaa04f96ac088fd62aba381448a2d039fea59c28e4b77e7474"
+        },
+        {
+          "path": "assets/bakery-robots/fairino-fr5/meshes/collision/wrist3_link.obj",
+          "sha256": "909fbb7ebb8a311500c2ae533cf610c33837c4412928b7a72d98f279daf6a8ea"
         },
         {
           "path": "assets/bakery-robots/fairino-fr5/robot.xml",
-          "sha256": "0ca632b81896cabbe6c5731f79aa6b54653d04159c76a3f9038c9891f99abfd4"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino5_v6/base_link.STL",
-          "sha256": "ce96425ae7401b8a7262a1c1fd40c8b02bbf152a975d33debcb3ed4369e3938e"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino5_v6/forearm_link.STL",
-          "sha256": "28387d67b50263ffe67cf8a6a1f2f7f11a12bd2bedc65340f920c5311eb1ef92"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino5_v6/shoulder_link.STL",
-          "sha256": "c4cc46eea722cab4b57779f0c2cc99091cb0c698a31fc58736c120a0e6dd1324"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino5_v6/upperarm_link.STL",
-          "sha256": "407e0b0f98eb569b9255b6d3258a7c3ba8b0d8b48c8f3c073bd0d9e59ad5faf0"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino5_v6/wrist1_link.STL",
-          "sha256": "0f6f96c39bd237f2ff5beeab4179074900cba0d73664dc0bab682d151b777ac6"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino5_v6/wrist2_link.STL",
-          "sha256": "63c43f1f17a86a1d74b07a172185d1cb3ff4133143511832a2bcd31b2b6a9bdf"
-        },
-        {
-          "path": "assets/bakery-robots/vendor/fairino/meshes/fairino5_v6/wrist3_link.STL",
-          "sha256": "4c4d1706c0a1895d59d70af0f444e72bb80abdb526f1a22f24cd4ad3adfa00fb"
+          "sha256": "59c12614b80e2bd8bd29f9bc2dbf24f049dec1fe423c1234f364651ae8e46945"
         }
       ],
       "parameters": {
         "slug": "fairino-fr5",
         "model": "assets/bakery-robots/fairino-fr5/robot.xml",
-        "flangeBody": "fairino-fr5__wrist3_link",
-        "flangeOffset": [0, 0, 0.1]
+        "flangeBody": "fairino-fr5__flange",
+        "flangeOffset": [0, 0, 0]
       },
-      "digest": "6da0c1ec240a2c2be412e2acb8fc05cf85f066e0a212e8b2052f214a3d1ef568"
+      "digest": "0691a587031cee02de6eace5b8e8656a8772e45b723e005b2b9f18725cc9b557"
     },
     {
       "id": "robot/fanuc-crx10ial",
