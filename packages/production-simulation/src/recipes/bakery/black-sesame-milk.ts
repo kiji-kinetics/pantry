@@ -46,7 +46,7 @@ export const BLACK_SESAME_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
     workflows: BLACK_SESAME_WORKFLOWS,
     keys: { exact: ["roast-first-half"] },
     category: "oven",
-    appliance: "maruzen-mbco-5e",
+    appliance: "maruzen-mbco-4me",
     label: "Black sesame {key}",
     batch: {
       massKg: 0.22,
@@ -63,7 +63,7 @@ export const BLACK_SESAME_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
     workflows: BLACK_SESAME_WORKFLOWS,
     keys: { exact: ["roast-second-half"] },
     category: "oven",
-    appliance: "maruzen-mbco-5e",
+    appliance: "maruzen-mbco-4me",
     label: "Black sesame {key}",
     batch: {
       massKg: 0.22,

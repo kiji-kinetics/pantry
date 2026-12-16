@@ -182,7 +182,7 @@ const CANONICAL_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
     workflows: ANY_WORKFLOW,
     keys: { exact: ["preheat", "preheat-oven"], prefixes: ["preheat-oven-"] },
     category: "oven",
-    appliance: "maruzen-mbco-5e",
+    appliance: "maruzen-mbco-4me",
     label: "Preheat convection oven ({key})",
     batch: null,
     action: { kind: "oven-preheat", targetC: 55 },
@@ -193,7 +193,7 @@ const CANONICAL_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
     workflows: ANY_WORKFLOW,
     keys: { exact: ["bake", "roast"], prefixes: ["bake-", "roast-"] },
     category: "oven",
-    appliance: "maruzen-mbco-5e",
+    appliance: "maruzen-mbco-4me",
     label: "Bake {key} in convection oven",
     batch: {
       massKg: 0.25,

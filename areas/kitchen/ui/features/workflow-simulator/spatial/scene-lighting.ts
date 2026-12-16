@@ -46,11 +46,11 @@ export function setupBakeryLightingAndPost(
   hdri.dispose();
   pmrem.dispose();
 
-  const hemisphere = new THREE.HemisphereLight(0xfff8ed, 0x5c6854, 0.52);
+  const hemisphere = new THREE.HemisphereLight(0xeff6ff, 0x746151, 0.42);
   hemisphere.name = "hemisphere-fill-light";
   scene.add(hemisphere);
 
-  const sun = new THREE.DirectionalLight(0xfff2d2, 2.85);
+  const sun = new THREE.DirectionalLight(0xfff2df, 2.15);
   sun.name = "key-sun-light";
   sun.position.set(7.8, 8.6, 2.2);
   sun.castShadow = true;
@@ -68,7 +68,7 @@ export function setupBakeryLightingAndPost(
   sun.shadow.radius = 2.4;
   scene.add(sun);
 
-  const skyFill = new THREE.DirectionalLight(0xd6e8ff, 0.24);
+  const skyFill = new THREE.DirectionalLight(0xd6e8ff, 0.48);
   skyFill.name = "sky-rim-fill-light";
   skyFill.position.set(-5.6, 6.2, -3.4);
   scene.add(skyFill);
@@ -119,7 +119,7 @@ export function setupBakeryLightingAndPost(
     },
     setDarkTheme(dark: boolean): void {
       shadowPlaneMat.opacity = dark ? 0.38 : 0.25;
-      hemisphere.intensity = dark ? 0.42 : 0.52;
+      hemisphere.intensity = dark ? 0.34 : 0.42;
       scene.environmentIntensity = dark ? 0.38 : 0.54;
     },
     dispose(): void {

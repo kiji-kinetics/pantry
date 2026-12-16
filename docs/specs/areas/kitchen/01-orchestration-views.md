@@ -129,6 +129,26 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
   Organisation id and no save transport. `apps/portal/workflow-preview.html` is a dev
   fixture.
 
+### Fujii Bldg 102
+
+The 27.84 m² listing plan places the outward-opening entrance beside the
+tiled pier. The service door opens inward from the south end of its opening.
+Both views use the same hinges and door sweeps. The wall lengths and the
+2.65 m ceiling are estimates. Full-height mode adds the exterior stairs,
+the upper façade and a ceiling that shades the room. The cutaway omits them.
+The second-floor window band has two front panes, one angled corner pane
+and two side panes. The first turn is approximately 36° in plan. The
+ground-floor drawing gives no angle for the upper floors.
+The stairs, curved landings, upper windows, neighbouring buildings and
+utility lines are visual estimates from street photos. They remain outside
+the shop layout and do not define collision geometry.
+In full-height mode, Three.js captures the modelled street once when it
+builds the room. Window reflections use that capture and the current camera
+angle. The sky, stains and shade under the entrance canopy are illustrative.
+The planter follows the corner beside the door. The camera fits the workcell
+without the street or sky. The equipment views use directional steel reflections.
+The scene does not predict daylight at a particular time.
+
 ### Three views of one run
 
 | View     | What it shows                                                                                                                                                                                                                     | Where                                                       |

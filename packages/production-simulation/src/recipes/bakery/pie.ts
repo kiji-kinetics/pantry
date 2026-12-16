@@ -1397,7 +1397,7 @@ const PIE_WORKFLOWS = {
 /**
  * Declarative MuJoCo appliance task rows for savoury pie workflows:
  * scale, HL200 mixer, Vollrath induction hob, Hoshizaki chiller,
- * deformable pastry bench, MBCO-5E oven, and Winterhalter warewasher.
+ * deformable pastry bench, MBCO-4ME oven, and Winterhalter warewasher.
  */
 export const PIE_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
   {
@@ -1598,7 +1598,7 @@ export const PIE_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
     workflows: PIE_WORKFLOWS,
     keys: { exact: ["bake-pies"] },
     category: "oven",
-    appliance: "maruzen-mbco-5e",
+    appliance: "maruzen-mbco-4me",
     label: "Bake {productLower}s in the convection oven",
     productSource: "pie",
     batch: {

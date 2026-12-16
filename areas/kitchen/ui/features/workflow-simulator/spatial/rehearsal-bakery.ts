@@ -37,7 +37,10 @@ export class RehearsalBakery {
   private readonly unsubscribeOpenings: () => void;
   private disposed = false;
 
-  constructor(private readonly onChange?: () => void) {
+  constructor(
+    private readonly onChange?: () => void,
+    private readonly renderer?: THREE.WebGLRenderer,
+  ) {
     for (const station of stations) {
       const label = sceneLabel(
         floorPlanText().sceneContext(stationName(station.id)),
@@ -68,12 +71,30 @@ export class RehearsalBakery {
     );
   }
 
+  /** Keep the sky and the surrounding street out of the workcell camera fit. */
+  bounds(): THREE.Box3 {
+    const bounds = new THREE.Box3();
+    this.root.updateWorldMatrix(true, true);
+    for (const object of this.root.children) {
+      if (object !== this.customShell?.root) {
+        bounds.expandByObject(object);
+        continue;
+      }
+      for (const part of object.children) {
+        if (part.name !== "storefront-threshold") bounds.expandByObject(part);
+      }
+    }
+    return bounds;
+  }
+
   private applyFloorPlan(id: BakeryFloorPlanId): void {
     if (this.customShell !== null) {
       this.customShell.dispose();
       this.customShell = null;
     }
-    this.customShell = createFloorPlanShell(id, "bake", floorPlanWorkspace);
+    this.customShell = createFloorPlanShell(id, "bake", floorPlanWorkspace, {
+      renderer: this.renderer,
+    });
     this.root.add(this.customShell.root);
     this.syncStationPlacements(id);
   }

@@ -1,3 +1,4 @@
+import { prepareStationVisual } from "../../scene/shadow-meshes";
 import { floorPlanWorkspace } from "../floor-plan-workspace";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -9,7 +10,13 @@ import bs2SinkUrl from "../../../../../../assets/bakery-mujoco/maruzen-bs2-126n/
 import sugicoSprayUrl from "../../../../../../assets/bakery-mujoco/sugico-to-600n/sugico-to-600n.glb?url";
 import hmhsSinkUrl from "../../../../../../assets/bakery-mujoco/maruzen-hmhs-054/maruzen-hmhs-054.glb?url";
 import bps30ShelfUrl from "../../../../../../assets/bakery-mujoco/maruzen-bps30-12b/maruzen-bps30-12b.glb?url";
-import ovenUrl from "../../../../../../assets/bakery-mujoco/maruzen-mbco-4me/maruzen-mbco-4me.glb?url";
+import {
+  bindOvenVisual,
+  takeOvenTray,
+  updateOvenVisual,
+  type OvenVisual,
+} from "../../scene/oven-visual";
+import oven4Url from "../../../../../../assets/bakery-mujoco/maruzen-mbco-4me/maruzen-mbco-4me.glb?url";
 import hobUrl from "../../../../../../assets/bakery-mujoco/maruzen-mih-02c/maruzen-mih-02c.glb?url";
 import vollrathUrl from "../../../../../../assets/bakery-mujoco/vollrath-59500p/vollrath-59500p.glb?url";
 import rinnaiUrl from "../../../../../../assets/bakery-mujoco/rinnai-rsb-150pj/rinnai-rsb-150pj.glb?url";
@@ -62,7 +69,7 @@ import {
 type FactoryStationModel =
   | "prep-table"
   | "cooling-table"
-  | "oven"
+  | "maruzen-mbco-4me"
   | "hob"
   | "cooling-rack"
   | "wash-sink"
@@ -117,8 +124,6 @@ type PartTag =
   | "waring-blade"
   | "vitamix-door"
   | "vitamix-blade"
-  | "mbco4-door"
-  | "mbco4-fan"
   | "winterhalter-door"
   | "winterhalter-rack"
   | "lagom-burr"
@@ -138,8 +143,6 @@ const INTERNAL_NODE_TAGS: readonly Readonly<{
   { nodeName: "wsg_blade", tag: "waring-blade" },
   { nodeName: "tqo_enclosure_door", tag: "vitamix-door" },
   { nodeName: "tqo_blade", tag: "vitamix-blade" },
-  { nodeName: "mbco4_door", tag: "mbco4-door" },
-  { nodeName: "mbco4_fan", tag: "mbco4-fan" },
   { nodeName: "ucl_door", tag: "winterhalter-door" },
   { nodeName: "ucl_wash_rack", tag: "winterhalter-rack" },
   { nodeName: "casa_burr_cone", tag: "lagom-burr" },
@@ -170,10 +173,10 @@ function parts(model: FactoryStationModel): readonly PartPlacement[] {
       ];
     case "cooling-table":
       return [{ url: mapleUrl, scale: TABLE_SCALE }];
-    case "oven":
+    case "maruzen-mbco-4me":
       return [
         { url: tableUrl, scale: OVEN_STAND_SCALE },
-        { url: ovenUrl, y: COUNTER },
+        { url: oven4Url, y: COUNTER },
       ];
     case "hob":
       return [
@@ -252,12 +255,20 @@ function parts(model: FactoryStationModel): readonly PartPlacement[] {
   }
 }
 
+const OVEN_PHASE = {
+  idle: "idle",
+  active: "running",
+  completed: "ready",
+  fault: "fault",
+} as const;
+
 /**
  * Equipment models and the accepted store contents. The models come from the
  * existing bakery asset set; the contents follow the engine's store view.
  */
 export class FactoryStations {
   readonly root = new THREE.Group();
+  private oven: OvenVisual | null = null;
   private readonly contents = new THREE.Group();
   private readonly workers = new THREE.Group();
   private readonly applianceStates = new THREE.Group();
@@ -347,17 +358,17 @@ export class FactoryStations {
           });
         }
       }
-      for (const node of model.scene.getObjectsByProperty("isObject3D", true)) {
-        if (node instanceof THREE.Mesh) {
-          node.castShadow = true;
-          node.receiveShadow = true;
-        }
-      }
+      prepareStationVisual(model.scene);
       group.add(model.scene);
     }
     const fp = isApplianceId(station.id)
       ? APPLIANCE_FOOTPRINTS[station.id]
       : undefined;
+    if (station.model === "maruzen-mbco-4me") {
+      // The exported studio tray would overlap the scheduled carriers.
+      takeOvenTray(group)?.traverse(disposeObject);
+      this.oven = bindOvenVisual(group);
+    }
     const padW = fp !== undefined ? fp.halfWidth * 2.08 : 1.05;
     const padD = fp !== undefined ? fp.halfDepth * 2.08 : 0.72;
     group.add(buildContactShadowPad(padW, padD, 0.26));
@@ -383,7 +394,7 @@ export class FactoryStations {
     const isTall =
       current.model === "cooling-rack" ||
       current.model === "chiller-rack-station" ||
-      current.model === "oven";
+      current.model === "maruzen-mbco-4me";
     return new THREE.Vector3(current.x, isTall ? 2.0 : 1.7, current.z);
   }
 
@@ -413,6 +424,7 @@ export class FactoryStations {
         for (const carrier of store.occupants) {
           const item = carrierItem(carrier, id, byAppliance);
           placeItem(item, station, id, slot);
+          orientStationObject(item, station);
           this.contents.add(item);
           slot += 1;
         }
@@ -555,11 +567,12 @@ export class FactoryStations {
       }
       this.workers.add(marker);
     }
-    this.articulateSubparts(appliances);
+    this.articulateSubparts(byAppliance);
     for (const state of appliances ?? []) {
       const station = this.stations.find((s) => s.id === state.stationId);
       if (station === undefined) continue;
       const indicator = applianceStateVisual(station, state);
+      orientStationObject(indicator, station);
       this.applianceStates.add(indicator);
     }
     if (appliances !== null && appliances.length > 0) {
@@ -570,12 +583,8 @@ export class FactoryStations {
   }
 
   private articulateSubparts(
-    appliances: readonly SynchronizedApplianceState[] | null,
+    byAppliance: ReadonlyMap<string, SynchronizedApplianceState>,
   ): void {
-    const byAppliance = new Map<string, SynchronizedApplianceState>();
-    for (const state of appliances ?? [])
-      byAppliance.set(state.appliance, state);
-
     for (const entry of this.taggedParts.values()) {
       entry.object.position.copy(entry.basePos);
       entry.object.quaternion.copy(entry.baseQuat);
@@ -632,16 +641,16 @@ export class FactoryStations {
       }
     }
 
-    const oven = byAppliance.get("maruzen-mbco-5e");
-    if (oven !== undefined) {
-      const ovenDoor = this.taggedParts.get("mbco4-door");
-      if (ovenDoor !== undefined && oven.doorOpenRatio > 0) {
-        ovenDoor.object.rotation.y = -oven.doorOpenRatio * 1.45;
-      }
-      const ovenFan = this.taggedParts.get("mbco4-fan");
-      if (ovenFan !== undefined && oven.status === "active") {
-        ovenFan.object.rotation.z = oven.progress * Math.PI * 36;
-      }
+    if (this.oven !== null) {
+      const state = byAppliance.get("maruzen-mbco-4me");
+      const status = state?.status ?? "idle";
+      const machine = OVEN_PHASE[status];
+      updateOvenVisual(
+        this.oven,
+        machine,
+        state?.doorOpenRatio ?? 0,
+        state?.progress ?? 0,
+      );
     }
 
     const winterhalter = byAppliance.get("winterhalter-uc-l");
@@ -755,7 +764,7 @@ function applianceWorldAnchor(
         COUNTER + 0.08,
         station.z + 0.02,
       );
-    case "maruzen-mbco-5e":
+    case "maruzen-mbco-4me":
       return new THREE.Vector3(station.x, COUNTER + 0.35, station.z + 0.28);
     case "hoshizaki-rt-120snj":
       return new THREE.Vector3(station.x - 0.44, 0.8, station.z + 0.25);
@@ -784,11 +793,7 @@ function applianceWorldAnchor(
   }
 }
 
-function buildThermalPlume(
-  intensity: number,
-  progress: number,
-  colorHex = 0xe2e8f0,
-): THREE.Group {
+function buildThermalPlume(intensity: number, progress: number): THREE.Group {
   const plume = new THREE.Group();
   plume.name = "thermal-plume";
   const wispCount = 3;
@@ -798,7 +803,7 @@ function buildThermalPlume(
     const wisp = new THREE.Mesh(
       new THREE.TorusGeometry(radius, 0.009, 10, 20),
       emissiveMaterial(
-        colorHex,
+        0xe2e8f0,
         0xffffff,
         0.35 * intensity,
         Math.max(0.08, (1 - phase) * 0.48 * intensity),
@@ -941,20 +946,6 @@ function buildDoorOrInterlockOverlay(
       overlay.add(hood);
       return overlay;
     }
-    case "maruzen-mbco-5e": {
-      // Hinged convection oven door swung open on left hinge
-      const pivot = new THREE.Group();
-      pivot.position.set(-0.21, 0.04, 0.12);
-      const panel = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, 0.28, 0.026),
-        emissiveMaterial(0x64748b, 0xf97316, 0.45, 0.78),
-      );
-      panel.position.set(0.21, 0, 0);
-      pivot.add(panel);
-      pivot.rotation.y = -r * 1.22;
-      overlay.add(pivot);
-      return overlay;
-    }
     case "winterhalter-uc-l": {
       // Drop-down undercounter dishwasher door hinged at bottom
       const pivot = new THREE.Group();
@@ -1050,14 +1041,8 @@ function applianceStateVisual(
   if (doorOverlay !== null) {
     group.add(doorOverlay);
   }
-  if (state.thermalPlumeIntensity > 0.05) {
-    group.add(
-      buildThermalPlume(
-        state.thermalPlumeIntensity,
-        state.progress,
-        state.category === "oven" ? 0xfed7aa : 0xe2e8f0,
-      ),
-    );
+  if (state.thermalPlumeIntensity > 0.05 && state.category !== "oven") {
+    group.add(buildThermalPlume(state.thermalPlumeIntensity, state.progress));
   }
 
   const haloColor = applianceHaloColor(state);
@@ -1159,20 +1144,9 @@ function applianceStateVisual(
         }
         break;
       }
-      case "maruzen-mbco-5e": {
-        const chamberGlow = new THREE.Mesh(
-          new THREE.BoxGeometry(0.38, 0.22, 0.04),
-          emissiveMaterial(
-            state.liquidColorHex,
-            0xff6b00,
-            state.status === "active" ? 0.85 : 0.25,
-            0.85,
-          ),
-        );
-        chamberGlow.position.set(0, 0.04, 0.08);
-        group.add(chamberGlow);
+      case "maruzen-mbco-4me":
+        // The articulated GLB already has a chamber lamp and readouts.
         break;
-      }
       case "hoshizaki-rt-120snj": {
         const isDefrost = state.programSummary.includes("Defrost");
         const badge = new THREE.Mesh(
@@ -1263,7 +1237,7 @@ function carrierItem(
   if (isPieCarrierOrStore(carrier, store)) {
     const bench = byAppliance.get("pastry-bench");
     const scale = byAppliance.get("ohaus-ranger-3000");
-    const oven = byAppliance.get("maruzen-mbco-5e");
+    const oven = byAppliance.get("maruzen-mbco-4me");
     return buildPieCarrierGroup(
       carrier,
       store,
@@ -1308,15 +1282,15 @@ function carrierItem(
   const grid = carrier.startsWith("grid");
   const base = new THREE.Mesh(
     new RoundedBoxGeometry(
-      0.46,
-      grid ? 0.012 : 0.035,
-      0.32,
+      grid ? 0.46 : 0.4,
+      grid ? 0.012 : 0.02,
+      grid ? 0.32 : 0.3,
       3,
       grid ? 0.004 : 0.007,
     ),
     material(grid ? 0xd6d9dc : store === "clean-trays" ? 0x9ea4a8 : 0x55595d),
   );
-  base.position.y = grid ? 0.006 : 0.018;
+  base.position.y = grid ? 0.006 : 0.01;
   base.castShadow = true;
   base.receiveShadow = true;
   item.add(base);
@@ -1328,8 +1302,8 @@ function carrierItem(
         material(store === "filled-moulds" ? 0xe7d3a2 : 0xc28a45),
       );
       piece.position.set(
-        -0.165 + (cavity % 4) * 0.11,
-        (grid ? 0.012 : 0.035) + 0.012,
+        -0.15 + (cavity % 4) * 0.1,
+        (grid ? 0.012 : 0.02) + 0.012,
         cavity < 4 ? -0.07 : 0.07,
       );
       piece.castShadow = true;
@@ -1337,6 +1311,20 @@ function carrierItem(
     }
   }
   return item;
+}
+
+/** The display offsets use the unrotated station frame. */
+function orientStationObject(
+  object: THREE.Object3D,
+  station: FactoryStationSource,
+): void {
+  const angle = station.rotY ?? 0;
+  if (angle === 0) return;
+  const x = object.position.x - station.x;
+  const z = object.position.z - station.z;
+  object.position.x = station.x + x * Math.cos(angle) + z * Math.sin(angle);
+  object.position.z = station.z - x * Math.sin(angle) + z * Math.cos(angle);
+  object.rotation.y += angle;
 }
 
 function placeItem(
@@ -1372,12 +1360,11 @@ function placeItem(
       }
       return;
     }
-    case "oven":
-      // Stack multiple trays cleanly across the Maruzen convection chamber rails.
+    case "maruzen-mbco-4me":
       item.position.set(
-        station.x,
-        COUNTER + 0.24 + slot * 0.085,
-        station.z + 0.36,
+        station.x - 0.09,
+        COUNTER + 0.185 + slot * 0.08,
+        station.z + 0.02,
       );
       return;
     case "hob":

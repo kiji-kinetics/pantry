@@ -75,7 +75,10 @@ export function starterFloorLayoutFromRoom(
     widthMeters: room.width,
     depthMeters: room.depth,
     ceilingHeightMeters: room.ceilingHeight,
-    polygon: null,
+    polygon:
+      room.polygon !== undefined
+        ? room.polygon.map(([x, z]) => ({ x, z }))
+        : null,
     zones: room.zones.map((z) => ({
       id: z.id,
       label: z.label,
@@ -155,13 +158,29 @@ function pointNearSegment(
   if (lenSq < 1e-8) {
     return (px - x0) ** 2 + (pz - z0) ** 2 <= radius * radius;
   }
-  const t = Math.max(
-    0,
-    Math.min(1, ((px - x0) * dx + (pz - z0) * dz) / lenSq),
-  );
+  const t = Math.max(0, Math.min(1, ((px - x0) * dx + (pz - z0) * dz) / lenSq));
   const projX = x0 + t * dx;
   const projZ = z0 + t * dz;
   return (px - projX) ** 2 + (pz - projZ) ** 2 <= radius * radius;
+}
+
+function pointInPolygon(
+  px: number,
+  pz: number,
+  polygon: readonly Readonly<{ x: number; z: number }>[],
+): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+    const a = polygon[i]!;
+    const b = polygon[j]!;
+    if (
+      a.z > pz !== b.z > pz &&
+      px < ((b.x - a.x) * (pz - a.z)) / (b.z - a.z) + a.x
+    ) {
+      inside = !inside;
+    }
+  }
+  return inside;
 }
 
 type WalkGraphResult = Readonly<{
@@ -182,13 +201,20 @@ export function solveFloorWalkGraph(
   const speed = WALK_SPEED_MPS[walkSpeedPreset];
   const halfW = layout.widthMeters / 2;
   const halfD = layout.depthMeters / 2;
-  const cols = Math.max(4, Math.min(200, Math.ceil(layout.widthMeters / CELL_SIZE_M)));
-  const rows = Math.max(4, Math.min(200, Math.ceil(layout.depthMeters / CELL_SIZE_M)));
+  const cols = Math.max(
+    4,
+    Math.min(200, Math.ceil(layout.widthMeters / CELL_SIZE_M)),
+  );
+  const rows = Math.max(
+    4,
+    Math.min(200, Math.ceil(layout.depthMeters / CELL_SIZE_M)),
+  );
   const stepX = layout.widthMeters / cols;
   const stepZ = layout.depthMeters / rows;
 
   const boxes = layout.equipment.map(equipmentBox);
   const interiorWalls = layout.walls.filter((w) => !w.exterior);
+  const roomPolygon = layout.polygon;
 
   // Build walkability grid (1 = blocked, 0 = walkable).
   const blocked = new Uint8Array(cols * rows);
@@ -196,11 +222,14 @@ export function solveFloorWalkGraph(
     const cz = -halfD + (r + 0.5) * stepZ;
     for (let c = 0; c < cols; c += 1) {
       const cx = -halfW + (c + 0.5) * stepX;
-      let isBlocked = false;
-      for (const box of boxes) {
-        if (cx >= box.x0 && cx <= box.x1 && cz >= box.z0 && cz <= box.z1) {
-          isBlocked = true;
-          break;
+      let isBlocked =
+        roomPolygon !== null && !pointInPolygon(cx, cz, roomPolygon);
+      if (!isBlocked) {
+        for (const box of boxes) {
+          if (cx >= box.x0 && cx <= box.x1 && cz >= box.z0 && cz <= box.z1) {
+            isBlocked = true;
+            break;
+          }
         }
       }
       if (!isBlocked) {
@@ -226,14 +255,8 @@ export function solveFloorWalkGraph(
   }
 
   function worldToCell(x: number, z: number): readonly [number, number] {
-    const c = Math.max(
-      0,
-      Math.min(cols - 1, Math.floor((x + halfW) / stepX)),
-    );
-    const r = Math.max(
-      0,
-      Math.min(rows - 1, Math.floor((z + halfD) / stepZ)),
-    );
+    const c = Math.max(0, Math.min(cols - 1, Math.floor((x + halfW) / stepX)));
+    const r = Math.max(0, Math.min(rows - 1, Math.floor((z + halfD) / stepZ)));
     return [c, r];
   }
 

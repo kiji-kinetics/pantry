@@ -375,7 +375,7 @@ const FINANCIER_STATIONS: readonly FactoryStationSource[] = [
   {
     id: "station-oven",
     label: "Oven",
-    model: "oven",
+    model: "maruzen-mbco-4me",
     x: -0.4,
     z: -1.8,
     stores: ["oven-mould"],
@@ -472,7 +472,7 @@ export const PIE_STATIONS: readonly FactoryStationSource[] = [
   {
     id: "station-oven",
     label: "Oven · MBCO-4ME",
-    model: "oven",
+    model: "maruzen-mbco-4me",
     x: 3.0,
     z: -2.2,
     stores: ["oven-pie-trays", "oven-pie-tray"],
@@ -552,7 +552,7 @@ const FRUIT_PASTRY_STATIONS: readonly FactoryStationSource[] = [
   {
     id: "station-oven",
     label: "Oven · MBCO-4ME",
-    model: "oven",
+    model: "maruzen-mbco-4me",
     x: 1.6,
     z: -2.2,
     stores: ["oven-pastry-trays"],

@@ -341,7 +341,6 @@ export function workcellLayoutFromFloorLayout(
   const rack = nearest("station-cooling-rack");
   const oven = nearest("station-oven");
   const used = new Set([table, rack, oven]);
-  const height = options.obstacleHeightM ?? 0.9;
   const obstacles = others
     .filter(
       (item) => !used.has(item) && distance(item) <= (options.reachM ?? 2),
@@ -349,8 +348,13 @@ export function workcellLayoutFromFloorLayout(
     .slice(0, 8)
     .map((item) => {
       const [x, y] = place(item);
-      const yawDeg =
-        Math.round((((item.rotY - origin.rotY) * 180) / Math.PI) * 1000) / 1000;
+      // The chiller station includes the full-height Hitachi R-HWS47XL.
+      const height =
+        options.obstacleHeightM ??
+        (item.modelId === "station-chiller" ? 1.833 : 0.9);
+      const relative = item.rotY - origin.rotY;
+      const yaw = Math.atan2(Math.sin(relative), Math.cos(relative));
+      const yawDeg = Math.round((yaw * 180_000) / Math.PI) / 1000;
       return {
         id: item.instanceId.slice(0, 32),
         center: [x, y, height / 2] as [number, number, number],

@@ -7,7 +7,7 @@ export type MorningShiftApplianceCode =
   | "vitamix-quiet-one"
   | "maruzen-mih-02c"
   | "vollrath-59500p"
-  | "maruzen-mbco-5e"
+  | "maruzen-mbco-4me"
   | "hoshizaki-rt-120snj"
   | "winterhalter-uc-l"
   | "severin-sm-3587"

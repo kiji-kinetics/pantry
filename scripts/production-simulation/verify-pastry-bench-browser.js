@@ -100,7 +100,7 @@ async function verifyPastryBenchBrowser(page) {
     !nominalResultsText.includes("75 vertices · 128 boundary triangles") ||
     !nominalResultsText.includes("81 vertices · 128 triangles") ||
     !nominalResultsText.includes("100.0%") ||
-    !nominalResultsText.includes("Maruzen MBCO-5E convection bake")
+    !nominalResultsText.includes("Maruzen MBCO-4ME convection bake")
   ) {
     throw new Error(
       `Missing 3D/2D flexcomp topology, crimp seal, or Maruzen oven bake in results: ${nominalResultsText}`,
@@ -415,7 +415,7 @@ async function verifyPieFactoryStations() {
     if (!tray) {
       throw new Error(`Missing pie-tray-a in FactoryStations at ${fraction}`);
     }
-    const ovenApp = appliances.find((a) => a.appliance === "maruzen-mbco-5e");
+    const ovenApp = appliances.find((a) => a.appliance === "maruzen-mbco-4me");
     return {
       puffLiftMm: tray.userData.puffLiftMm,
       browningPct: tray.userData.browningPct,

@@ -95,12 +95,13 @@ export class PhysicsScene {
     return this.inspectionModel.guide;
   }
   private inspectedSelection: WorkcellSelection | null = null;
-  private readonly bakery = new RehearsalBakery(() => {
+  private readonly bakery: RehearsalBakery;
+  private bakeryChanged(): void {
     if (!this.disposed) {
       this.updateFloorPlan();
       this.render();
     }
-  });
+  }
   private readonly labels = new CSS2DRenderer();
   private readonly cellLabel = sceneLabel(MESSAGES[portalLanguage()].recorded);
   private readonly trays = new THREE.Group();
@@ -155,6 +156,10 @@ export class PhysicsScene {
       disposeContent: false,
     });
     this.scene = this.host.scene;
+    this.bakery = new RehearsalBakery(
+      this.bakeryChanged.bind(this),
+      this.host.renderer,
+    );
     this.controls = this.host.orbit;
     this.floorPlan.bindScene(this.scene);
     this.floorPlan.onFitInspectionChange(this.fitInspectionChanged.bind(this));
@@ -447,7 +452,7 @@ export class PhysicsScene {
   }
 
   private sceneBounds(): THREE.Box3 {
-    const bounds = new THREE.Box3().setFromObject(this.bakery.root);
+    const bounds = this.bakery.bounds();
     bounds.union(new THREE.Box3().setFromObject(this.model.root));
     bounds.union(new THREE.Box3().setFromObject(this.trays));
     return bounds;

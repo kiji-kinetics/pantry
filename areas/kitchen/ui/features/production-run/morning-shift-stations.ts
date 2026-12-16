@@ -63,7 +63,7 @@ export const MORNING_SHIFT_STATIONS: readonly FactoryStationSource[] = [
   {
     id: "station-oven",
     label: "Oven · MBCO-4ME",
-    model: "oven",
+    model: "maruzen-mbco-4me",
     x: 3.0,
     z: -2.2,
     stores: ["oven-mould", "oven-roast-tray", "oven-pie-trays"],
@@ -215,7 +215,7 @@ export const MORNING_SHIFT_APPLIANCE_SPECS: readonly ApplianceSpec[] = [
     warmStandbyC: 52,
   },
   {
-    appliance: "maruzen-mbco-5e",
+    appliance: "maruzen-mbco-4me",
     displayName: "Maruzen MBCO-4ME",
     category: "oven",
     stationId: "station-oven",

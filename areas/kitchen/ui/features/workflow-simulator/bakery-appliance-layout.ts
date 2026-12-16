@@ -9,6 +9,7 @@ import {
   type Box2D,
 } from "@kiji-kinetics/production-simulation/floor/collisions";
 import {
+  doorAngle,
   doorOpening,
   doorObstacleBoxes,
   doorThresholdWaypoints,
@@ -182,16 +183,10 @@ export function getStorefrontCustomerPoints(
       ? true
       : isDoorOpen(floorPlanWorkspace.progress(doorOpening(planId, frontDoor)));
   const doorLatchX =
-    frontDoor !== null
-      ? frontDoor.hingeZ < 0
-        ? Number((frontDoor.hingeX - frontDoor.width * 0.5).toFixed(3))
-        : Number(
-            (
-              frontDoor.hingeX +
-              (frontDoor.leafX - frontDoor.hingeX) * 0.62
-            ).toFixed(3),
-          )
-      : -1.6;
+    frontDoor === null
+      ? -1.6
+      : frontDoor.hingeX +
+        Math.cos(doorAngle(frontDoor, 0)) * frontDoor.width * 0.5;
   const rawDoorZ =
     frontDoor !== null
       ? Number(
@@ -302,17 +297,19 @@ function getRoomStaticObstacles(planId: BakeryFloorPlanId): readonly Box2D[] {
     const dx = wall.x1 - wall.x0;
     const dz = wall.z1 - wall.z0;
     if (Math.abs(dx) > 0.02 && Math.abs(dz) > 0.02) {
-      const samples = 4;
-      const segHalf = (Math.hypot(dx, dz) / samples) * 0.5 + halfT;
+      const length = Math.hypot(dx, dz);
+      const samples = Math.max(4, Math.ceil(length / 0.22));
+      const segHalfX = Math.abs(dx / samples) * 0.5 + halfT;
+      const segHalfZ = Math.abs(dz / samples) * 0.5 + halfT;
       for (let i = 0; i < samples; i += 1) {
         const t = (i + 0.5) / samples;
         const cx = wall.x0 + dx * t;
         const cz = wall.z0 + dz * t;
         boxes.push({
-          x0: cx - segHalf,
-          z0: cz - segHalf,
-          x1: cx + segHalf,
-          z1: cz + segHalf,
+          x0: cx - segHalfX,
+          z0: cz - segHalfZ,
+          x1: cx + segHalfX,
+          z1: cz + segHalfZ,
         });
       }
       continue;
@@ -502,6 +499,11 @@ const WORKER_READY_SLOTS: Readonly<
     [-0.25, 0.35],
     [0.48, 1.98],
   ],
+  "mukojima-fujii-102": [
+    [-1.08, -0.15],
+    [0.45, 0.15],
+    [-0.08, 1.15],
+  ],
 };
 
 /**
@@ -636,6 +638,19 @@ const ROOM_PASSAGE_WAYPOINTS: Readonly<
     [0.52, 1.98],
     [-0.15, 1.98],
     [-0.82, 1.98],
+  ],
+  "mukojima-fujii-102": [
+    [0.2, -2.2],
+    [-0.35, -1.9],
+    [-0.95, -1.9],
+    [0.2, -1.3],
+    [-1.1, -0.3],
+    [0.45, -0.3],
+    [-1.1, 0.55],
+    [0.45, 0.55],
+    [-0.08, 1.2],
+    [0.55, 1.45],
+    [0.18, 2.38],
   ],
 };
 

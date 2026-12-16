@@ -421,7 +421,7 @@ function createProgressiveShellGeometry(
 }
 
 /**
- * Builds a 460×320 mm baking tray holding three 12 cm fluted aluminium pie tins
+ * Builds a tray with three 12 cm fluted aluminium pie tins
  * topped with the 81-vertex / 128-triangle deformed pastry shell for Pantry
  * Kitchen's 3D factory & Maruzen oven stations. Each returned group owns its
  * geometries and materials so `FactoryStations` can safely dispose and rebuild
@@ -493,7 +493,15 @@ export function buildPieCarrierGroup(
     triangleCount: stage === "clean" ? 0 : 128,
   };
 
-  const trayGeo = new RoundedBoxGeometry(0.46, 0.024, 0.32, 3, 0.006);
+  // Preserve the tin diameters on the smaller 400 × 300 mm oven sheet.
+  const inOven = store === "oven-pie-tray" || store === "oven-pie-trays";
+  const trayGeo = new RoundedBoxGeometry(
+    inOven ? 0.4 : 0.46,
+    0.024,
+    inOven ? 0.3 : 0.32,
+    3,
+    0.006,
+  );
   const trayMat = new THREE.MeshStandardMaterial({
     color: stage === "clean" ? 0x9ea4a8 : 0x565b60,
     roughness: 0.46,
@@ -559,11 +567,11 @@ export function buildPieCarrierGroup(
         })
       : null;
 
-  // Three 12 cm fluted pie tins aligned at (-136, 0, +136 mm) matching `pb_pie_tray`
+  const spacing = inOven ? 0.131 : 0.136;
   const tinOffsets: readonly (readonly [number, number])[] = [
-    [-0.136, 0.0],
+    [-spacing, 0.0],
     [0.0, 0.0],
-    [0.136, 0.0],
+    [spacing, 0.0],
   ];
   for (const [tx, tz] of tinOffsets) {
     const tin = new THREE.Mesh(tinWallGeo, tinMat);

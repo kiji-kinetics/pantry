@@ -15,7 +15,7 @@ export function recoveryDelayForAppliance(
       return 34;
     case "vitamix-quiet-one":
       return 34;
-    case "maruzen-mbco-5e":
+    case "maruzen-mbco-4me":
       return 48;
     case "winterhalter-uc-l":
       return 32;

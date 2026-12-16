@@ -375,7 +375,7 @@ function deriveApplianceTelemetry(
         liquidColorHex: color,
       };
     }
-    case "maruzen-mbco-5e": {
+    case "maruzen-mbco-4me": {
       const isRoast = key === "roast-sesame";
       const targetC = isRoast ? 160 : 170;
       const nominalTemp =
@@ -417,8 +417,8 @@ function deriveApplianceTelemetry(
         powerWatts:
           status === "active" && !isFaulted
             ? key === "preheat"
-              ? 5600
-              : 3850
+              ? 3100
+              : 2130
             : completedCount > 0 && !isFaulted
               ? 640
               : 35,
@@ -679,7 +679,7 @@ export function createApplianceFaultRecord(
         restored: false,
         restoredAtSeconds: null,
       };
-    case "maruzen-mbco-5e":
+    case "maruzen-mbco-4me":
       return {
         appliance,
         code: "DOOR_PAUSED",

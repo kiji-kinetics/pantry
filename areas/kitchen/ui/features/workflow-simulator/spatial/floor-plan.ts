@@ -488,14 +488,23 @@ export class FloorPlan<Selection> {
       ),
     );
     this.floorClip.replaceChildren();
-    if (hasVoids) {
+    if (hasVoids || spec.polygon !== undefined) {
       for (const zone of spec.zones) {
-        const zRect = svgElement("rect");
-        zRect.setAttribute("x", String(Math.min(zone.x0, zone.x1)));
-        zRect.setAttribute("y", String(Math.min(zone.z0, zone.z1)));
-        zRect.setAttribute("width", String(Math.abs(zone.x1 - zone.x0)));
-        zRect.setAttribute("height", String(Math.abs(zone.z1 - zone.z0)));
-        this.floorClip.append(zRect);
+        if (zone.polygon !== undefined && zone.polygon.length >= 3) {
+          const zPoly = svgElement("polygon");
+          zPoly.setAttribute(
+            "points",
+            zone.polygon.map(([x, z]) => `${x},${z}`).join(" "),
+          );
+          this.floorClip.append(zPoly);
+        } else {
+          const zRect = svgElement("rect");
+          zRect.setAttribute("x", String(Math.min(zone.x0, zone.x1)));
+          zRect.setAttribute("y", String(Math.min(zone.z0, zone.z1)));
+          zRect.setAttribute("width", String(Math.abs(zone.x1 - zone.x0)));
+          zRect.setAttribute("height", String(Math.abs(zone.z1 - zone.z0)));
+          this.floorClip.append(zRect);
+        }
       }
       const clipRef = "url(#spatial-room-zones-clip)";
       this.floorRect.setAttribute("clip-path", clipRef);

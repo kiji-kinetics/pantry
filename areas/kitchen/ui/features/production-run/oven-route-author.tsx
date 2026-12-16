@@ -1,3 +1,7 @@
+import {
+  preparePersistentOvenRoute,
+  type OvenDefinitionSource,
+} from "./prepare-oven-route";
 import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import { assertNever } from "@kiji-kinetics/std";
@@ -21,8 +25,6 @@ import {
   SPANNER_ROBOT_ITEMS,
   isSpannerRobot,
   ovenRouteText,
-  preparePersistentOvenRoute,
-  type OvenDefinitionSource,
   type OvenRouteFixture,
   type SpannerRobotModel,
 } from "./spanner-oven-cobot";

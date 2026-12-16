@@ -662,7 +662,7 @@ function composeMorningShift(
         continue;
       }
       if (resource.id === "oven" && resource.kind === "capacity") {
-        // The 5-deck Maruzen MBCO-5E holds up to two simultaneous loads at the
+        // The four-tray Maruzen MBCO-4ME holds up to two loads at the
         // same temperature programme (2 financier moulds at 170 °C, or 2 pie
         // batches = 4 trays at 200 °C), while still requiring full-chamber
         // changeovers between programmes.

@@ -174,7 +174,7 @@ export function summarizeContinuousWaveCarrierReturnTelemetry(
   const dishwasher = appliances.find(
     (a) => a.appliance === "winterhalter-uc-l",
   );
-  const oven = appliances.find((a) => a.appliance === "maruzen-mbco-5e");
+  const oven = appliances.find((a) => a.appliance === "maruzen-mbco-4me");
   const chiller = appliances.find((a) => a.appliance === "hoshizaki-rt-120snj");
   const hob = appliances.find((a) => a.appliance === "maruzen-mih-02c");
   const mixer = appliances.find((a) => a.appliance === "hobart-hl200");

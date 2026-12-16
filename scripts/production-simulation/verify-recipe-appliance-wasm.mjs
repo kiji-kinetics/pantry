@@ -325,7 +325,8 @@ function verifyApplianceReport(planName, report, expectedCategories) {
       );
     }
 
-    if (record.appliance === "maruzen-mbco-5e" || record.category === "oven") {
+    if (record.category === "oven") {
+      assert.equal(record.appliance, "maruzen-mbco-4me");
       assert.ok(
         record.coupledPhysics.ovenVentingTelemetry !== null &&
           record.coupledPhysics.ovenVentingTelemetry

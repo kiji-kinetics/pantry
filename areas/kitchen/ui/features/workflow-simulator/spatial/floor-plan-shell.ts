@@ -1,6 +1,10 @@
+import { extrudeFloorPolygon } from "./floor-plan-geometry";
 import { splitWallByWindows } from "@kiji-kinetics/production-simulation/floor/architecture";
 import * as THREE from "three";
-import { BAKERY_FLOOR_PLANS, type BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
+import {
+  BAKERY_FLOOR_PLANS,
+  type BakeryFloorPlanId,
+} from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import { type FloorPlanWorkspace } from "../floor-plan-workspace";
 import type { ApplianceId } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import {
@@ -29,13 +33,45 @@ import {
   buildPlanterMesh,
   buildExteriorStorefrontThreshold,
 } from "./floor-plan-fixtures";
+import {
+  buildFujiiCutawayExteriorContext,
+  buildFujiiMiteredCornerSpandrel,
+  createFujiiExteriorMaterials,
+  captureFujiiStreet,
+  isFujiiWhiteTileWall,
+  setTileCoordinates,
+  wallOutwardLocalZSign,
+} from "./fujii-exterior";
 import { enableShadowMeshes } from "../../scene/shadow-meshes";
+
+function buildPolygonPrismGeometry(
+  polygon: readonly (readonly [number, number])[],
+  height: number,
+  x0: number,
+  z0: number,
+  width: number,
+  depth: number,
+): THREE.BufferGeometry {
+  const geometry = extrudeFloorPolygon(polygon, height);
+  const pos = geometry.attributes.position;
+  const uv = geometry.attributes.uv;
+  if (pos !== undefined && uv !== undefined && width > 1e-4 && depth > 1e-4) {
+    for (let i = 0; i < pos.count; i += 1) {
+      const px = pos.getX(i);
+      const pz = pos.getZ(i);
+      uv.setXY(i, (px - x0) / width, (pz - z0) / depth);
+    }
+    uv.needsUpdate = true;
+  }
+  return geometry;
+}
 
 export function createFloorPlanShell(
   planId: BakeryFloorPlanId,
   ovenId: "bake" | "station-oven",
   workspace: FloorPlanWorkspace,
   options: Readonly<{
+    renderer?: THREE.WebGLRenderer;
     fullHeightWalls?: boolean;
     design?: StoreInteriorDesign;
   }> = {},
@@ -55,7 +91,20 @@ export function createFloorPlanShell(
     roughness: 0.85,
     metalness: 0.08,
   });
-  if ((spec.voids?.length ?? 0) > 0) {
+  if (spec.polygon !== undefined && spec.polygon.length >= 3) {
+    const slabGeo = buildPolygonPrismGeometry(
+      spec.polygon,
+      0.08,
+      -spec.width * 0.5,
+      -spec.depth * 0.5,
+      spec.width,
+      spec.depth,
+    );
+    const polySlab = new THREE.Mesh(slabGeo, slabMat);
+    polySlab.position.set(0, -0.092, 0);
+    polySlab.receiveShadow = true;
+    root.add(polySlab);
+  } else if ((spec.voids?.length ?? 0) > 0) {
     for (const zone of spec.zones) {
       const zw = Math.abs(zone.x1 - zone.x0);
       const zd = Math.abs(zone.z1 - zone.z0);
@@ -139,23 +188,41 @@ export function createFloorPlanShell(
     const floorNormalScale =
       zone.kind === "main" ? (isPolishedStone ? 0.36 : 0.54) : 0.52;
 
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(w - 0.008, 0.022, d - 0.008),
-      new THREE.MeshPhysicalMaterial({
-        color: 0xffffff,
-        map: pbr.map,
-        normalMap: pbr.normalMap,
-        normalScale: new THREE.Vector2(floorNormalScale, floorNormalScale),
-        roughnessMap: pbr.roughnessMap,
-        roughness: pbr.roughnessMap !== null ? 1.0 : floorRoughness,
-        metalness: 0.04,
-        clearcoat: floorClearcoat,
-        clearcoatRoughness: floorClearcoatRoughness,
-        reflectivity: 0.64,
-        envMapIntensity: 1.15,
-      }),
-    );
-    mesh.position.set(cx, -0.006, cz);
+    const zoneMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      map: pbr.map,
+      normalMap: pbr.normalMap,
+      normalScale: new THREE.Vector2(floorNormalScale, floorNormalScale),
+      roughnessMap: pbr.roughnessMap,
+      roughness: pbr.roughnessMap !== null ? 1.0 : floorRoughness,
+      metalness: 0.04,
+      clearcoat: floorClearcoat,
+      clearcoatRoughness: floorClearcoatRoughness,
+      reflectivity: 0.64,
+      envMapIntensity: 1.15,
+    });
+    const mesh =
+      zone.polygon !== undefined && zone.polygon.length >= 3
+        ? new THREE.Mesh(
+            buildPolygonPrismGeometry(
+              zone.polygon,
+              0.022,
+              Math.min(zone.x0, zone.x1),
+              Math.min(zone.z0, zone.z1),
+              w,
+              d,
+            ),
+            zoneMat,
+          )
+        : new THREE.Mesh(
+            new THREE.BoxGeometry(w - 0.008, 0.022, d - 0.008),
+            zoneMat,
+          );
+    if (zone.polygon !== undefined && zone.polygon.length >= 3) {
+      mesh.position.set(0, -0.017, 0);
+    } else {
+      mesh.position.set(cx, -0.006, cz);
+    }
     mesh.receiveShadow = true;
     mesh.name = `zone:${zone.id}`;
     root.add(mesh);
@@ -226,6 +293,10 @@ export function createFloorPlanShell(
     roughness: 0.44,
     metalness: 0.16,
   });
+  const fujiiMats =
+    spec.id === "mukojima-fujii-102"
+      ? createFujiiExteriorMaterials(textures)
+      : null;
 
   for (const wall of spec.walls) {
     const subSegments = splitWallByWindows(wall, spec.windows);
@@ -238,7 +309,8 @@ export function createFloorPlanShell(
 
       const isRearOrInteriorBackdrop =
         !wall.exterior ||
-        (Math.abs(dz) < 0.05 && (seg.z0 + seg.z1) * 0.5 < -1.1);
+        (Math.abs(dz) <= Math.max(0.05, Math.abs(dx) * 0.25) &&
+          (seg.z0 + seg.z1) * 0.5 < -1.1);
       const effectiveWallMode =
         options.fullHeightWalls === true ? "full" : design.wallHeightMode;
 
@@ -266,6 +338,93 @@ export function createFloorPlanShell(
         (seg.z0 + seg.z1) * 0.5,
       );
       wallGroup.rotation.y = -Math.atan2(dz, dx);
+
+      if (fujiiMats !== null && wall.exterior && spec.polygon !== undefined) {
+        if (
+          wall.id === "wall-south-storefront" ||
+          wall.id === "wall-east-storefront"
+        ) {
+          continue;
+        }
+        const outSign = wallOutwardLocalZSign(
+          seg.x0,
+          seg.z0,
+          seg.x1,
+          seg.z1,
+          spec.polygon,
+        );
+        const halfThick = wall.thickness * 0.5;
+        const isWhiteTile = isFujiiWhiteTileWall(wall.id);
+        const outerGeo = new THREE.BoxGeometry(len, h, halfThick + 0.004);
+        if (isWhiteTile) setTileCoordinates(outerGeo);
+        const outerMesh = new THREE.Mesh(
+          outerGeo,
+          isWhiteTile ? fujiiMats.whiteTileMat : fujiiMats.navyRcMat,
+        );
+        outerMesh.position.set(0, h * 0.5, outSign * (halfThick * 0.5));
+        outerMesh.castShadow = true;
+        outerMesh.receiveShadow = true;
+        wallGroup.add(outerMesh);
+
+        const innerMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(len, h, halfThick),
+          interiorWallMat,
+        );
+        innerMesh.position.set(0, h * 0.5, -outSign * (halfThick * 0.5));
+        innerMesh.castShadow = true;
+        innerMesh.receiveShadow = true;
+        wallGroup.add(innerMesh);
+
+        if (h >= 0.25) {
+          const innerPlinth = new THREE.Mesh(
+            new THREE.BoxGeometry(len + 0.004, 0.08, 0.014),
+            plinthMat,
+          );
+          innerPlinth.position.set(0, 0.04, -outSign * (halfThick + 0.006));
+          wallGroup.add(innerPlinth);
+        }
+
+        if (!sillOnly && h >= 0.95) {
+          const wainscotHeight = Math.min(0.76, h - 0.14);
+          const wainscot = new THREE.Mesh(
+            new THREE.BoxGeometry(
+              Math.max(0.04, len - 0.02),
+              wainscotHeight,
+              0.012,
+            ),
+            wainscotMat,
+          );
+          wainscot.position.set(
+            0,
+            0.085 + wainscotHeight * 0.5,
+            -outSign * (halfThick + 0.005),
+          );
+          wallGroup.add(wainscot);
+
+          const dadoRail = new THREE.Mesh(
+            new THREE.BoxGeometry(Math.max(0.04, len - 0.01), 0.018, 0.02),
+            brassMat,
+          );
+          dadoRail.position.set(
+            0,
+            0.085 + wainscotHeight + 0.009,
+            -outSign * (halfThick + 0.009),
+          );
+          wallGroup.add(dadoRail);
+        }
+
+        if (h >= 0.12 && (sillOnly || effectiveWallMode !== "full")) {
+          const cap = new THREE.Mesh(
+            new THREE.BoxGeometry(len + 0.008, 0.024, wall.thickness + 0.02),
+            fujiiMats.navyDarkMat,
+          );
+          cap.position.y = h + 0.012;
+          wallGroup.add(cap);
+        }
+
+        root.add(wallGroup);
+        continue;
+      }
 
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(len, h, wall.thickness),
@@ -325,6 +484,11 @@ export function createFloorPlanShell(
       root.add(wallGroup);
     }
   }
+  if (fujiiMats !== null) {
+    root.add(
+      buildFujiiMiteredCornerSpandrel(fujiiMats, interiorWallMat, plinthMat),
+    );
+  }
 
   // 4. Structural RC columns & pilasters with timber/stone collar and plinth
   const columnMat = new THREE.MeshStandardMaterial({
@@ -352,7 +516,13 @@ export function createFloorPlanShell(
     colGroup.name = `column:${col.id}`;
     colGroup.position.set(cx, 0, cz);
 
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), columnMat);
+    const geometry = new THREE.BoxGeometry(w, h, d);
+    let finish = columnMat;
+    if (fujiiMats !== null && col.id === "column-sw-pier") {
+      setTileCoordinates(geometry);
+      finish = fujiiMats.whiteTileMat;
+    }
+    const mesh = new THREE.Mesh(geometry, finish);
     mesh.position.y = h * 0.5;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -456,15 +626,26 @@ export function createFloorPlanShell(
   }
 
   // 7b. Exterior street-front sidewalk apron, granite curb, welcome mat & planters
+  const effectiveWallHeightMode =
+    options.fullHeightWalls === true ? "full" : design.wallHeightMode;
   root.add(
-    buildExteriorStorefrontThreshold(
-      spec,
-      textures,
-      plinthMat,
-      brassMat,
-      wainscotMat,
-      ceramicMat,
-    ),
+    fujiiMats !== null
+      ? buildFujiiCutawayExteriorContext(
+          spec,
+          fujiiMats,
+          brassMat,
+          wainscotMat,
+          ceramicMat,
+          effectiveWallHeightMode,
+        )
+      : buildExteriorStorefrontThreshold(
+          spec,
+          textures,
+          plinthMat,
+          brassMat,
+          wainscotMat,
+          ceramicMat,
+        ),
   );
 
   // 8. Overhead lighting fixtures & stainless canopy ventilation hood
@@ -517,6 +698,10 @@ export function createFloorPlanShell(
 
   enableShadowMeshes(root);
 
+  const reflection =
+    fujiiMats !== null && effectiveWallHeightMode === "full" && options.renderer
+      ? captureFujiiStreet(root, options.renderer)
+      : null;
   const shell = new FloorPlanShell(
     root,
     spec.id,
@@ -526,6 +711,7 @@ export function createFloorPlanShell(
     openings.bindings,
     furnishings,
     overhead.hood,
+    reflection,
   );
   shell.syncOpenings();
   return shell;
@@ -541,6 +727,7 @@ export class FloorPlanShell {
     private readonly openings: Parameters<typeof updateOpeningVisuals>[0],
     private readonly furnishings: ReadonlyMap<ApplianceId, THREE.Group>,
     private readonly hood: THREE.Group,
+    private readonly reflection: THREE.WebGLCubeRenderTarget | null,
   ) {}
 
   syncOpenings(): void {
@@ -586,6 +773,10 @@ export class FloorPlanShell {
     for (const skeleton of skeletons) skeleton.dispose();
     for (const geometry of geometries) geometry.dispose();
     for (const material of materials) material.dispose();
+    if (this.reflection) {
+      extraTextures.delete(this.reflection.texture);
+      this.reflection.dispose();
+    }
     this.textures.dispose(extraTextures);
     this.root.removeFromParent();
   }

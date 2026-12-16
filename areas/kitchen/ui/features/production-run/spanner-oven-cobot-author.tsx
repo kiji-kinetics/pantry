@@ -1,3 +1,4 @@
+import { preparePersistentOvenRoute } from "./prepare-oven-route";
 import React from "react";
 import {
   parseSettings,
@@ -14,7 +15,6 @@ import { SIMULATOR_WORDS } from "../shared/simulator-words";
 import {
   SPANNER_ROBOT_ITEMS,
   ovenRouteText,
-  preparePersistentOvenRoute,
   spannerRobotShortLabel,
   type SpannerLaunchRequest,
   type SpannerRobotModel,

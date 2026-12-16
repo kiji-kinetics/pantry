@@ -1317,7 +1317,10 @@ export function buildFloorPlanStairs(
       (newelH + endPostH) * 0.5,
       (stair.lowerTopZ + stair.z0 + 0.04) * 0.5,
     );
-    upperRail.rotation.x = -(Math.PI * 0.5 - Math.atan2(upperRailDy, upperRailDz));
+    upperRail.rotation.x = -(
+      Math.PI * 0.5 -
+      Math.atan2(upperRailDy, upperRailDz)
+    );
 
     group.add(newel, endPost, upperRail);
     root.add(group);
@@ -1340,7 +1343,9 @@ export function buildExteriorStorefrontThreshold(
   const frontZ = spec.depth * 0.5;
   const hasSouthOpening =
     spec.doors.some((d) => Math.abs(d.hingeZ - frontZ) < 0.3) ||
-    spec.windows.some((w) => Math.abs(w.z0 - frontZ) < 0.3);
+    spec.windows.some(
+      (w) => Math.abs(w.z0 - frontZ) < 0.3 || Math.abs(w.z1 - frontZ) < 0.3,
+    );
 
   if (!hasSouthOpening) {
     // Basement / north-foyer entrance: street apron sits outside
@@ -1466,18 +1471,31 @@ export function buildExteriorStorefrontThreshold(
     return group;
   }
 
+  const southStorefrontWindows =
+    spec.polygon !== undefined
+      ? spec.windows.filter(
+          (w) =>
+            Math.abs(w.z0 - frontZ) < 0.55 && Math.abs(w.z1 - frontZ) < 0.55,
+        )
+      : [];
   const frontZones =
     (spec.voids?.length ?? 0) > 0
       ? spec.zones.filter((z) => Math.abs(Math.max(z.z0, z.z1) - frontZ) < 0.05)
       : [];
   const frontMinX =
-    frontZones.length > 0
-      ? Math.min(...frontZones.map((z) => Math.min(z.x0, z.x1)))
-      : -spec.width * 0.5;
+    southStorefrontWindows.length > 0
+      ? Math.min(...southStorefrontWindows.map((w) => Math.min(w.x0, w.x1))) -
+        0.2
+      : frontZones.length > 0
+        ? Math.min(...frontZones.map((z) => Math.min(z.x0, z.x1)))
+        : -spec.width * 0.5;
   const frontMaxX =
-    frontZones.length > 0
-      ? Math.max(...frontZones.map((z) => Math.max(z.x0, z.x1)))
-      : spec.width * 0.5;
+    southStorefrontWindows.length > 0
+      ? Math.max(...southStorefrontWindows.map((w) => Math.max(w.x0, w.x1))) +
+        0.2
+      : frontZones.length > 0
+        ? Math.max(...frontZones.map((z) => Math.max(z.x0, z.x1)))
+        : spec.width * 0.5;
   const frontCenterX = (frontMinX + frontMaxX) * 0.5;
   const apronW = frontMaxX - frontMinX + 0.44;
   const apronD = 0.92;
@@ -1550,20 +1568,34 @@ export function buildExteriorStorefrontThreshold(
       (d) => d.id === "door-storefront-double" || d.id === "door-front-entry",
     ) ?? spec.doors[0];
   const doorW = frontDoor?.width ?? 0.88;
+  const frontDoorClosedAngle =
+    frontDoor !== undefined ? doorAngle(frontDoor, 0) : 0;
+  const frontDoorFacesSouth =
+    frontDoor === undefined || Math.abs(Math.sin(frontDoorClosedAngle)) < 0.35;
   const doorCenterX =
     frontDoor !== undefined
-      ? frontDoor.hingeX + Math.cos(doorAngle(frontDoor, 0)) * (doorW * 0.5)
+      ? frontDoor.hingeX + Math.cos(frontDoorClosedAngle) * (doorW * 0.5)
       : -spec.width * 0.28;
+  const doorCenterZ =
+    frontDoor !== undefined
+      ? frontDoor.hingeZ + Math.sin(frontDoorClosedAngle) * (doorW * 0.5)
+      : frontZ;
 
   const stepW = doorW + 0.26;
   const stepD = 0.38;
-  const stepZ = frontZ + 0.26;
+  const stepX = frontDoorFacesSouth ? doorCenterX : doorCenterX + 0.26;
+  const stepZ = frontDoorFacesSouth ? doorCenterZ + 0.26 : doorCenterZ;
+  const entryStepGroup = new THREE.Group();
+  entryStepGroup.position.set(stepX, 0, stepZ);
+  if (!frontDoorFacesSouth) {
+    entryStepGroup.rotation.y = Math.PI * 0.5;
+  }
   const entryStep = new THREE.Mesh(
     new THREE.BoxGeometry(stepW, 0.018, stepD),
     curbMat,
   );
   entryStep.name = "storefront-entry-step";
-  entryStep.position.set(doorCenterX, -0.011, stepZ);
+  entryStep.position.set(0, -0.011, 0);
   entryStep.castShadow = true;
   entryStep.receiveShadow = true;
 
@@ -1571,7 +1603,7 @@ export function buildExteriorStorefrontThreshold(
     new THREE.BoxGeometry(stepW + 0.006, 0.006, 0.016),
     brassMat,
   );
-  stepNosing.position.set(doorCenterX, -0.002, stepZ + stepD * 0.5 - 0.006);
+  stepNosing.position.set(0, -0.002, stepD * 0.5 - 0.006);
 
   const matW = Math.max(0.48, doorW - 0.06);
   const matD = 0.26;
@@ -1585,7 +1617,7 @@ export function buildExteriorStorefrontThreshold(
   });
   const welcomeMatGroup = new THREE.Group();
   welcomeMatGroup.name = "storefront-welcome-mat";
-  welcomeMatGroup.position.set(doorCenterX, -0.001, stepZ - 0.01);
+  welcomeMatGroup.position.set(0, -0.001, -0.01);
 
   const matFrame = new THREE.Mesh(
     new THREE.BoxGeometry(matW + 0.024, 0.005, matD + 0.024),
@@ -1607,7 +1639,8 @@ export function buildExteriorStorefrontThreshold(
     rib.position.set(0, 0.0055, rOff);
     welcomeMatGroup.add(rib);
   }
-  group.add(entryStep, stepNosing, welcomeMatGroup);
+  entryStepGroup.add(entryStep, stepNosing, welcomeMatGroup);
+  group.add(entryStepGroup);
 
   // Flanking exterior rigged boxwood planters & timber/brass A-frame sidewalk menu board
   const planterXs: readonly [number, number] =

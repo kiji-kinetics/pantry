@@ -414,7 +414,7 @@ assert.equal(
   `Expected 29 appliance checks (28 base + 1 canvas bake-2), got ${canvasFinancierReport.taskCount}`,
 );
 const addedBakeRecords = canvasFinancierReport.records.filter(
-  (r) => r.taskKey === "bake-2" && r.appliance === "maruzen-mbco-5e",
+  (r) => r.taskKey === "bake-2" && r.appliance === "maruzen-mbco-4me",
 );
 assert.equal(addedBakeRecords.length, 1);
 

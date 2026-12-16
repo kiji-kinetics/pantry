@@ -32,7 +32,7 @@ export const stations: readonly Station[] = [
   {
     id: "bake",
     label: "Baking",
-    asset: "maruzen-mbco-5e",
+    asset: "maruzen-mbco-4me",
     position: [0.7, 0.902, -2],
     handoff: [0.7, -0.8],
   },

@@ -48,14 +48,14 @@ export function createWarmBakeryHdriTexture(): THREE.DataTexture {
       let b: number;
       if (dy >= 0) {
         const up = Math.pow(dy, 0.55);
-        r = THREE.MathUtils.lerp(0.9, 1.12, up);
-        g = THREE.MathUtils.lerp(0.78, 0.95, up);
-        b = THREE.MathUtils.lerp(0.64, 0.77, up);
+        r = THREE.MathUtils.lerp(0.26, 0.65, up);
+        g = THREE.MathUtils.lerp(0.29, 0.68, up);
+        b = THREE.MathUtils.lerp(0.34, 0.75, up);
       } else {
         const down = Math.pow(-dy, 0.65);
-        r = THREE.MathUtils.lerp(0.66, 0.3, down);
-        g = THREE.MathUtils.lerp(0.5, 0.22, down);
-        b = THREE.MathUtils.lerp(0.35, 0.15, down);
+        r = THREE.MathUtils.lerp(0.19, 0.31, down);
+        g = THREE.MathUtils.lerp(0.16, 0.25, down);
+        b = THREE.MathUtils.lerp(0.14, 0.2, down);
       }
 
       // Warm timber boiserie & brass horizon band for vertical steel/glass reflections
@@ -64,16 +64,24 @@ export function createWarmBakeryHdriTexture(): THREE.DataTexture {
       g += 0.16 * horizon;
       b += 0.09 * horizon;
 
-      // Street-front glazing bank (+Z) with subtle mullion bar modulation
-      const dotFront = Math.max(0, -0.18 * dx + 0.26 * dy + 0.948 * dz);
-      if (dotFront > 0) {
-        const mullion = 0.8 + 0.2 * Math.cos(dx * 14);
-        const frontGlow = Math.pow(dotFront, 5) * mullion;
-        r += 2.35 * frontGlow;
-        g += 2.46 * frontGlow;
-        b += 2.58 * frontGlow;
+      // Window bays and dark frames produce distinct reflections on flat
+      // stainless panels. Project onto each wall to keep the mullions straight.
+      const outward = Math.max(dx, dz);
+      const across = Math.min(dx, dz);
+      if (outward > 0 && Math.abs(across) < outward * 0.96) {
+        const elevation = dy / outward;
+        const bay = (across / outward + 1) * 2;
+        if (
+          elevation > -0.19 &&
+          elevation < 0.54 &&
+          Math.abs(bay - Math.round(bay)) > 0.035
+        ) {
+          const sky = 2.1 + 2.8 * elevation;
+          r += sky * 0.78;
+          g += sky * 0.94;
+          b += sky * 1.18;
+        }
       }
-
       for (const [dir, power, rgb] of HDRI_SPOTS) {
         const dot = dx * dir[0] + dy * dir[1] + dz * dir[2];
         if (dot > 0) {

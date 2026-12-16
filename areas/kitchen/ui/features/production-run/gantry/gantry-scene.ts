@@ -413,9 +413,6 @@ export class GantryScene extends StationScene<
     this.steamPlume = buildSteamPlumeGroup("gantry_oven_steam", 4);
     this.steamPlume.group.position.set(0.49, 1.38, 0.18);
     this.steamPlume.group.userData.excludeFromAo = true;
-    for (const wisp of this.steamPlume.wisps) {
-      wisp.userData.excludeFromAo = true;
-    }
     this.host.scene.add(this.steamPlume.group);
 
     // Diegetic wall-mounted telemetry tablet on tiled backsplash

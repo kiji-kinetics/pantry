@@ -235,7 +235,9 @@ values come from a vendor simulation file, so they are not a rating.
   layout of the cell from the floor: the FAIRINO FR10 with the fork clamp at the
   floor's `robot-cell`, the nearest `stage` as the table, the nearest
   `station-oven` and `station-cooling-rack`, each other footprint within 2 m as
-  a box obstacle of 0.9 m height, and the oven door fixed open. The job's first
+  a box obstacle, and the oven door fixed open. The box for the chiller station
+  is 1.833 m high across the whole footprint, including the rack. Other boxes
+  default to 0.9 m. The check uses the relative angle within ±180°. The job's first
   chunk has the start `workcell`: the container composes the cell and compiles
   the check's schedule on it (`reachCheckScenario`): one tray from the table to
   the middle shelf of the oven (`oven-loading`), and one tray from the table to the
@@ -352,7 +354,7 @@ generates the TypeScript `ApplianceName` union and updates the appliance entries
   (`financierTrayShelves`). No tray goes on shelf 4, 65 mm under the roof. A tray rack
   beside the oven has a tier at the height of each of shelves 1 to 3. The MuJoCo proof of
   the station moves one tray through the `spanner-oven` cell and bakes the whole batch
-  in `maruzen-mbco-4me`. The pies bake in the MBCO-5E.
+  in `maruzen-mbco-4me`. The pie, sesame and canvas recipes also use the MBCO-4ME.
 - `ovenPreheatActions` and `ovenBakeActions` (`appliance-execution.ts`) take the
   oven. A preheat allows 18 s and then, for each kelvin of rise, 4.5 s on the MBCO-4ME
   and 2.2 s on the MBCO-5E. The thermal model holds 55 °C after about 138 s and 73 s.
@@ -422,6 +424,14 @@ generates the TypeScript `ApplianceName` union and updates the appliance entries
   (1 GiB, org-partitioned folder `satyr-physics-results/<organisationId>`) in `opfs-result-files.ts`.
 
 ### Recordings in the Portal
+
+- The factory view uses the MBCO-4ME for morning shifts, financiers, pies
+  and fruit pastries. The power model splits 3.1 kW across L1 and L2. The door,
+  chamber lamp and displays follow the station state. Steam is illustrative.
+  The trays and appliance indicators turn with the station.
+- The Three.js loader applies separate finishes to the FAIRINO FR5 and FR10
+  housings, covers, seals and flanges. These colours are illustrative. The
+  loader keeps the CAD geometry, joint frames and recorded poses unchanged.
 
 - The parser in `bakery-physics.ts` validates a whole file before it replaces any
   state: size, schema, model binding, finite values, step order, normalized quaternions

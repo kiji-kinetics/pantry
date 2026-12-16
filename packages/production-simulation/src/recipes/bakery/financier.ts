@@ -1228,7 +1228,7 @@ export const FINANCIER_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
     workflows: FINANCIER_WORKFLOWS,
     keys: { exact: ["preheat", "preheat-oven"], stripTrayPrefix: true },
     category: "oven",
-    appliance: "maruzen-mbco-5e",
+    appliance: "maruzen-mbco-4me",
     label: "Preheat convection oven for financier",
     productSource: "financier",
     batch: null,
@@ -1240,7 +1240,7 @@ export const FINANCIER_APPLIANCE_ROWS: readonly ApplianceTaskRow[] = [
     workflows: FINANCIER_WORKFLOWS,
     keys: { exact: ["bake"], stripTrayPrefix: true },
     category: "oven",
-    appliance: "maruzen-mbco-5e",
+    appliance: "maruzen-mbco-4me",
     label: "Bake {productLower} tray in convection oven",
     productSource: "financier",
     batch: {

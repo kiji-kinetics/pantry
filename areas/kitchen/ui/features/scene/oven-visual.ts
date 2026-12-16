@@ -13,10 +13,7 @@ export type OvenVisual = {
   readonly lamps: readonly THREE.MeshStandardMaterial[];
   readonly chamberLight: THREE.PointLight;
   readonly steamGroup: THREE.Group;
-  readonly steamWisps: readonly THREE.Mesh<
-    THREE.SphereGeometry,
-    THREE.MeshBasicMaterial
-  >[];
+  readonly steamWisps: readonly THREE.Sprite[];
 };
 
 function noopRaycast(): void {
@@ -28,25 +25,38 @@ export function buildSteamPlumeGroup(
   count = 3,
 ): {
   readonly group: THREE.Group;
-  readonly wisps: readonly THREE.Mesh<
-    THREE.SphereGeometry,
-    THREE.MeshBasicMaterial
-  >[];
+  readonly wisps: readonly THREE.Sprite[];
 } {
   const group = new THREE.Group();
   group.name = name;
   group.visible = false;
-  const wisps: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>[] = [];
+  const wisps: THREE.Sprite[] = [];
+  const size = 64;
+  const pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const u = ((x + 0.5) / size) * 2 - 1;
+      const v = ((y + 0.5) / size) * 2 - 1;
+      const density = Math.max(0, 1 - u * u - v * v);
+      pixels.set(
+        [255, 255, 255, Math.round(255 * density ** 3)],
+        (y * size + x) * 4,
+      );
+    }
+  }
+  const map = new THREE.DataTexture(pixels, size, size);
+  map.magFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
   for (let i = 0; i < count; i += 1) {
-    const geo = new THREE.SphereGeometry(0.055 + i * 0.014, 14, 12);
-    const mat = new THREE.MeshBasicMaterial({
+    const mat = new THREE.SpriteMaterial({
+      map,
       color: 0xfffbf2,
       transparent: true,
       opacity: 0.18,
       depthWrite: false,
     });
-    const wisp = new THREE.Mesh(geo, mat);
-    wisp.scale.set(1.15, 0.72, 1.05);
+    const wisp = new THREE.Sprite(mat);
+    wisp.userData.excludeFromAo = true;
     wisp.position.set((i - 1) * 0.045, i * 0.08, 0);
     wisp.raycast = noopRaycast;
     group.add(wisp);
@@ -58,10 +68,7 @@ export function buildSteamPlumeGroup(
 export function updateSteamPlumeGroup(
   steam: {
     readonly group: THREE.Group;
-    readonly wisps: readonly THREE.Mesh<
-      THREE.SphereGeometry,
-      THREE.MeshBasicMaterial
-    >[];
+    readonly wisps: readonly THREE.Sprite[];
   },
   activeIntensity: number,
   time: number,
@@ -74,14 +81,17 @@ export function updateSteamPlumeGroup(
   steam.group.visible = true;
   for (let i = 0; i < steam.wisps.length; i += 1) {
     const wisp = steam.wisps[i]!;
-    const cycle = reducedMotion ? (i + 1) * 0.3 : (time * 0.55 + i * 0.33) % 1;
+    const phase = i / steam.wisps.length;
+    const cycle = reducedMotion
+      ? (i + 0.5) / steam.wisps.length
+      : (time * 0.55 + phase) % 1;
     const fade = Math.sin(cycle * Math.PI);
     wisp.position.y = cycle * 0.26;
     wisp.position.x =
       (i - 1) * 0.042 +
       (reducedMotion ? 0 : Math.sin(time * 1.4 + i * 2.1) * 0.022);
-    const s = 0.85 + cycle * 0.65;
-    wisp.scale.set(s * 1.15, s * 0.75, s * 1.05);
+    const diameter = 0.18 + cycle * 0.19;
+    wisp.scale.set(diameter, diameter * 1.18, 1);
     wisp.material.opacity = activeIntensity * 0.22 * fade;
   }
 }

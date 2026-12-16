@@ -11,6 +11,10 @@ import {
 } from "@kiji-kinetics/production-simulation/floor/openings";
 import type { FloorPlanWorkspace } from "../floor-plan-workspace";
 import { enableShadowMeshes } from "../../scene/shadow-meshes";
+import {
+  buildMiteredRibbonPolygon,
+  buildTiledPolygonPrism,
+} from "./fujii-exterior";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 type OpeningVisual =
@@ -94,6 +98,77 @@ export function buildFloorPlanOpenings(
       (win.z0 + win.z1) * 0.5,
     );
     group.rotation.y = -Math.atan2(dz, dx);
+
+    const isFujiiCornerPicture =
+      spec.id === "mukojima-fujii-102" && win.storefront === true;
+    if (isFujiiCornerPicture) {
+      // Render BOTH corner picture windows once as ONE continuous mitered L-shaped sill/head/glass assembly
+      if (win.id !== "window-south-storefront") continue;
+      const cornerLine: readonly (readonly [number, number])[] = [
+        [win.x0, win.z0],
+        [1.4, 3.6],
+        [2.12, 0.54],
+      ];
+      const cornerGroup = new THREE.Group();
+      cornerGroup.name = openingKey;
+      openingObjects.set(cornerGroup, opening);
+
+      for (const yBot of [sill - 0.018, head - 0.018]) {
+        const channel = new THREE.Mesh(
+          buildTiledPolygonPrism(
+            buildMiteredRibbonPolygon(cornerLine, 0.036, -0.036),
+            0.036,
+            1.0,
+          ),
+          frameMat,
+        );
+        channel.position.y = yBot;
+        cornerGroup.add(channel);
+      }
+      const jambSpecs: readonly (readonly [number, number, number])[] = [
+        [win.x0, win.z0, -Math.atan2(dz, dx)],
+        [2.12, 0.54, -Math.atan2(3.6 - 0.54, 1.4 - 2.12)],
+      ];
+      for (const [jx, jz, jrot] of jambSpecs) {
+        const wallJamb = new THREE.Mesh(
+          new THREE.BoxGeometry(0.038, gh + 0.036, 0.072),
+          frameMat,
+        );
+        wallJamb.position.set(jx, sill + gh * 0.5, jz);
+        wallJamb.rotation.y = jrot;
+        cornerGroup.add(wallJamb);
+      }
+      const pictureGlass = new THREE.MeshPhysicalMaterial({
+        name: "fujii-street-glass",
+        color: 0x728998,
+        metalness: 0.91,
+        transparent: true,
+        opacity: 0.92,
+        roughness: 0.043,
+        ior: 1.52,
+        reflectivity: 0.55,
+        envMapIntensity: 0.82,
+        depthWrite: false,
+      });
+      const miterGlass = new THREE.Mesh(
+        buildTiledPolygonPrism(
+          buildMiteredRibbonPolygon(cornerLine, 0.008, -0.008),
+          gh - 0.032,
+          0.5,
+        ),
+        pictureGlass,
+      );
+      miterGlass.userData.excludeFromAo = true;
+      miterGlass.position.y = sill + 0.016;
+      const cornerSeam = new THREE.Mesh(
+        new THREE.BoxGeometry(0.01, gh - 0.024, 0.01),
+        frameMat,
+      );
+      cornerSeam.position.set(1.4, sill + gh * 0.5, 3.6);
+      cornerGroup.add(miterGlass, cornerSeam);
+      root.add(cornerGroup);
+      continue;
+    }
 
     const hasTransom = gh > 0.95;
     const transomY = hasTransom ? gh * 0.24 : gh * 0.5;
@@ -202,6 +277,13 @@ export function buildFloorPlanOpenings(
     roughness: 0.5,
     metalness: 0.12,
   });
+  const entryEnamel = new THREE.MeshPhysicalMaterial({
+    color: 0x929d9f,
+    roughness: 0.42,
+    metalness: 0.04,
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.34,
+  });
   const arcMat = new THREE.LineBasicMaterial({ color: 0x6b766c });
 
   for (const door of spec.doors) {
@@ -258,41 +340,59 @@ export function buildFloorPlanOpenings(
     leafGroup.position.x = len * 0.5;
 
     const isToiletDoor = door.id.includes("toilet");
-    if (isToiletDoor) {
+    const serviceDoor =
+      spec.id === "mukojima-fujii-102" && door.id === "door-ne-service";
+    if (isToiletDoor || serviceDoor) {
       const leaf = new THREE.Mesh(
         new THREE.BoxGeometry(len, dh, 0.042),
-        doorMat,
+        serviceDoor
+          ? new THREE.MeshStandardMaterial({ color: 0x253448, roughness: 0.72 })
+          : doorMat,
       );
       leafGroup.add(leaf);
     } else {
       // Framed glass café entrance door: stiles, rails, bottom kickplate, and clear glass pane
-      const stileW = 0.065;
+      const isFujiiEntry =
+        spec.id === "mukojima-fujii-102" && door.id === "door-front-entry";
+      const leafTrimMat = isFujiiEntry ? entryEnamel : frameMat;
+      const leafKickMat = isFujiiEntry ? entryEnamel : brassMat;
+      const stileW = isFujiiEntry ? 0.14 : 0.065;
       const topRailH = 0.065;
-      const botRailH = 0.18;
+      const botRailH = isFujiiEntry ? 0.28 : 0.18;
       const glassW = Math.max(0.12, len - stileW * 2);
       const glassH = Math.max(0.2, dh - topRailH - botRailH);
 
       for (const xSign of [-1, 1]) {
         const stile = new THREE.Mesh(
           new THREE.BoxGeometry(stileW, dh, 0.044),
-          frameMat,
+          leafTrimMat,
         );
         stile.position.x = xSign * (len * 0.5 - stileW * 0.5);
         leafGroup.add(stile);
       }
       const topRail = new THREE.Mesh(
         new THREE.BoxGeometry(glassW, topRailH, 0.044),
-        frameMat,
+        leafTrimMat,
       );
       topRail.position.y = dh * 0.5 - topRailH * 0.5;
       const botRail = new THREE.Mesh(
         new THREE.BoxGeometry(glassW, botRailH, 0.044),
-        brassMat,
+        leafKickMat,
       );
       botRail.position.y = -dh * 0.5 + botRailH * 0.5;
       const doorGlass = new THREE.Mesh(
         new THREE.BoxGeometry(glassW, glassH, 0.016),
-        glassMat,
+        isFujiiEntry
+          ? new THREE.MeshStandardMaterial({
+              color: 0x142634,
+              name: "fujii-street-glass",
+              metalness: 0.76,
+              transparent: true,
+              opacity: 0.88,
+              depthWrite: false,
+              roughness: 0.18,
+            })
+          : glassMat,
       );
       doorGlass.position.y = (botRailH - topRailH) * 0.5;
       leafGroup.add(topRail, botRail, doorGlass);

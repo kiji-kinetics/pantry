@@ -44,10 +44,10 @@ export function computeFacilityUtilityTelemetry(
     const plume = app.thermalPlumeIntensity;
     const doorOpen = app.doorOpenRatio;
     switch (app.appliance) {
-      case "maruzen-mbco-5e":
-        l1 += w / 3;
-        l2 += w / 3;
-        l3 += w / 3;
+      case "maruzen-mbco-4me":
+        // Single-phase 200 V supply across L1 and L2.
+        l1 += w / 2;
+        l2 += w / 2;
         if (app.status === "active") waterFlowLpm += 0.55;
         sensibleHeatRejectionWatts +=
           w * (0.28 + doorOpen * 0.45) +
@@ -594,7 +594,7 @@ function summarizeEspressoBoilerTelemetry(
 function summarizeOvenVentingRadiantTelemetry(
   appliances: readonly SynchronizedApplianceState[],
 ): MorningShiftOvenVentingRadiantTelemetry {
-  const oven = appliances.find((a) => a.appliance === "maruzen-mbco-5e");
+  const oven = appliances.find((a) => a.appliance === "maruzen-mbco-4me");
   const decks: MorningShiftOvenDeckEvent[] = [
     {
       cycleIndex: 1,
@@ -1086,7 +1086,7 @@ export function computeApplianceAcousticsAndVibration(
         isRotary: true,
       };
     }
-    case "maruzen-mbco-5e": {
+    case "maruzen-mbco-4me": {
       // 1,450 RPM reversing convection blower
       const liveDba =
         status === "fault"

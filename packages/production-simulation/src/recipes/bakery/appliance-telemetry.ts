@@ -749,7 +749,7 @@ export function computeCoupledBatchPhysics(
       : null;
 
   const ovenVentingTelemetry =
-    binding.appliance === "maruzen-mbco-5e" || binding.category === "oven"
+    binding.appliance === "maruzen-mbco-4me" || binding.category === "oven"
       ? computeConvectionOvenVentingRadiantTelemetry(
           binding,
           effectiveCrustTempC,
@@ -1657,7 +1657,7 @@ function computeApplianceAcousticVibration(
             vibrationMmPerSecRms: Number((0.94 + v * 0.35).toFixed(2)),
           }
         : { acousticNoiseDba: 37.5, vibrationMmPerSecRms: 0.06 };
-    case "maruzen-mbco-5e":
+    case "maruzen-mbco-4me":
       // 1,450 RPM convection blower
       return active
         ? { acousticNoiseDba: 59.5, vibrationMmPerSecRms: 1.18 }
@@ -1783,8 +1783,8 @@ function appliancePhasePowerWatts(appliance: ApplianceName): Readonly<{
   waterLpm: number;
 }> {
   switch (appliance) {
-    case "maruzen-mbco-5e":
-      return { l1: 1450, l2: 1450, l3: 1450, waterLpm: 0.6 };
+    case "maruzen-mbco-4me":
+      return { l1: 1550, l2: 1550, l3: 0, waterLpm: 0.6 };
     case "winterhalter-uc-l":
       return { l1: 1180, l2: 1180, l3: 1180, waterLpm: 3.6 };
     case "maruzen-mih-02c":
@@ -1851,7 +1851,7 @@ export function computeFacilityUtilityLoadSummary(
   let peakRoomNoiseDba = 62.5;
   let peakApplianceNoiseDba = 59.5;
   let peakVibrationMmPerSecRms = 1.38;
-  let dominantRotaryAppliance: ApplianceName = "maruzen-mbco-5e";
+  let dominantRotaryAppliance: ApplianceName = "maruzen-mbco-4me";
   let elevatedRotaryVibrationWindows = 0;
 
   const sampleTimestampsUs = new Set<number>();
@@ -1928,7 +1928,7 @@ export function computeFacilityUtilityLoadSummary(
         app === "panasonic-kz-ck1402" ||
         app === "rinnai-rsb-150pj" ||
         app === "winterhalter-uc-l" ||
-        app === "maruzen-mbco-5e" ||
+        app === "maruzen-mbco-4me" ||
         app === "la-marzocco-linea-classic-s-2g"
       ) {
         latentVaporGps += 0.36;

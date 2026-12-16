@@ -242,3 +242,27 @@ export function footprintsOverlap(a: THREE.Box3, b: THREE.Box3): boolean {
     Math.min(a.max.z, b.max.z) - Math.max(a.min.z, b.min.z) > 0.001
   );
 }
+
+export function extrudeFloorPolygon(
+  polygon: readonly (readonly [number, number])[],
+  height: number,
+): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape();
+  const first = polygon[0]!;
+  shape.moveTo(first[0], -first[1]);
+  for (let i = 1; i < polygon.length; i += 1) {
+    const pt = polygon[i]!;
+    shape.lineTo(pt[0], -pt[1]);
+  }
+  shape.closePath();
+
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth: height,
+    bevelEnabled: false,
+  });
+  // ExtrudeGeometry builds in XY with extrusion along +Z; rotateX(-PI/2) maps
+  // (px, -pz, t) -> (px, +t, +pz) so the floor sits flat in XZ and extrudes +Y.
+  geometry.rotateX(-Math.PI / 2);
+
+  return geometry;
+}

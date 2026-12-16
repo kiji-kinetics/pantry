@@ -13,20 +13,26 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { SIMULATOR_WORDS } from "../shared/simulator-words";
 import type { SceneLife } from "../scene/scene-life";
-import { PhysicsSceneHost } from "../workflow-simulator/spatial/physics-scene-host";
-import type { EngineJobs } from "./engine-jobs";
-import type { RecipeClock } from "./recipe-workflow";
-import { LiveText } from "./shared/live";
-import { LiveValue } from "./shared/live-value";
-import { RecipeChoice, RecipeScenarioForm } from "./shared/recipe-form";
-import type { RecipeRunStatus } from "./shared/recipe-run";
-import { RecipeCameraBar, StationCard } from "./shared/recipe-station";
+import { PhysicsSceneHost } from "./spatial/physics-scene-host";
+import type { EngineJobs } from "../production-run/engine-jobs";
+import type { RecipeClock } from "../production-run/recipe-workflow";
+import { LiveText } from "../production-run/shared/live";
+import { LiveValue } from "../production-run/shared/live-value";
+import {
+  RecipeChoice,
+  RecipeScenarioForm,
+} from "../production-run/shared/recipe-form";
+import type { RecipeRunStatus } from "../production-run/shared/recipe-run";
+import {
+  RecipeCameraBar,
+  StationCard,
+} from "../production-run/shared/recipe-station";
 import {
   RecipeRunControl,
   RecipeWorkspaceLayout,
   recipeWorkspaceView,
   type RecipeWorkspaceView,
-} from "./shared/recipe-workspace";
+} from "../production-run/shared/recipe-workspace";
 import {
   SPANNER_ROBOT_ITEMS,
   ovenRouteText,
@@ -35,8 +41,8 @@ import {
   type SpannerRobotModel,
   type SpannerRunMode,
   type SpannerScenario,
-} from "./spanner-oven-cobot";
-import "./oven-workspace.css";
+} from "../production-run/spanner-oven-cobot";
+import "../production-run/oven-workspace.css";
 
 type SpannerCameraPreset = "cell" | "task" | "overhead" | "perspective";
 
@@ -334,7 +340,9 @@ export class SpannerWorkspace extends React.Component<Props, State> {
     } catch (error) {
       if (!this.mounted || generation !== this.generation) return;
       const message =
-        error instanceof Error ? error.message : MESSAGES[portalLanguage()].failed;
+        error instanceof Error
+          ? error.message
+          : MESSAGES[portalLanguage()].failed;
       this.setState({
         status: "blocked",
         error: message,
@@ -487,8 +495,7 @@ export class SpannerWorkspace extends React.Component<Props, State> {
         ? sceneDuration(recording)
         : (stages[stages.length - 1]?.endS ?? 60);
     const outcome = recording !== null ? physicsOutcome(recording) : null;
-    const outcomeWord =
-      outcome === null ? null : m.outcomes[outcome.kind];
+    const outcomeWord = outcome === null ? null : m.outcomes[outcome.kind];
     const modeLabel =
       route.modes.find((item) => item.value === activeLaunch.mode)?.label ??
       activeLaunch.mode;
@@ -525,11 +532,7 @@ export class SpannerWorkspace extends React.Component<Props, State> {
         }
         summary={
           recording !== null && outcomeWord !== null
-            ? m.summaryText(
-                transfers.length,
-                horizonS.toFixed(1),
-                outcomeWord,
-              )
+            ? m.summaryText(transfers.length, horizonS.toFixed(1), outcomeWord)
             : null
         }
         alert={

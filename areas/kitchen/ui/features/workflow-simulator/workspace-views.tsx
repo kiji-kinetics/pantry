@@ -65,9 +65,7 @@ export const OvenWorkspace = lazyView(
   async () => (await import("../production-run/oven-workspace")).OvenWorkspace,
 );
 export const SpannerWorkspace = lazyView(
-  async () =>
-    (await import("../production-run/spanner-oven-cobot-workspace"))
-      .SpannerWorkspace,
+  async () => (await import("./spanner-oven-cobot-workspace")).SpannerWorkspace,
 );
 export const ProductionNativeScene = lazyView(
   async () => (await import("./production-native-scene")).ProductionNativeScene,

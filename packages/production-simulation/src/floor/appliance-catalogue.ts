@@ -41,7 +41,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.55,
     halfDepth: 0.425,
     handoffOffset: [0, 0.84],
-    ratedKw: 4.2,
+    ratedKw: 3.1,
   },
   cool: {
     id: "cool",
@@ -107,7 +107,7 @@ export const APPLIANCE_FOOTPRINTS = {
     halfWidth: 0.55,
     halfDepth: 0.425,
     handoffOffset: [0, 0.84],
-    ratedKw: 4.2,
+    ratedKw: 3.1,
   },
   "station-chiller": {
     id: "station-chiller",
@@ -468,6 +468,77 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
     "decor-vitrine": { id: "decor-vitrine", x: -0.8, z: 3.56, rotY: 0 },
     "decor-bench": { id: "decor-bench", x: 0.38, z: 3.6, rotY: 0 },
     "decor-planter": { id: "decor-planter", x: -1.68, z: 3.6, rotY: 0 },
+  },
+
+  "mukojima-fujii-102": {
+    // Rehearsal / Workflow Simulator — corner 1F shop (5.04 × 7.20 m, 27.84 m²)
+    stage: { id: "stage", x: -2.04, z: -0.76, rotY: HALF_PI },
+    portion: { id: "portion", x: -2.04, z: 0.56, rotY: HALF_PI },
+    bake: { id: "bake", x: 1.42, z: -0.44, rotY: -HALF_PI },
+    cool: { id: "cool", x: 1.42, z: 0.54, rotY: -HALF_PI },
+    pack: { id: "pack", x: -0.08, z: 1.92, rotY: 0 },
+    "robot-cell": { id: "robot-cell", x: -0.36, z: -0.64, rotY: 0 },
+
+    // Morning Shift
+    "station-wash": { id: "station-wash", x: -0.49, z: -1.89, rotY: 0 },
+    "station-scale": { id: "station-scale", x: -2.04, z: -0.76, rotY: HALF_PI },
+    "station-mixer": { id: "station-mixer", x: -2.04, z: 0.56, rotY: HALF_PI },
+    "station-hob": { id: "station-hob", x: 0.3, z: -1.16, rotY: 0 },
+    "station-sesame-prep": {
+      id: "station-sesame-prep",
+      x: -0.98,
+      z: -0.76,
+      rotY: 0,
+    },
+    "station-oven": { id: "station-oven", x: 1.42, z: -0.44, rotY: -HALF_PI },
+    "station-chiller": {
+      id: "station-chiller",
+      x: 1.3,
+      z: 0.92,
+      rotY: -HALF_PI,
+    },
+    "station-beverage-bar": {
+      id: "station-beverage-bar",
+      x: -0.04,
+      z: 1.92,
+      rotY: 0,
+    },
+    "espresso-cell": { id: "espresso-cell", x: -0.3, z: 1.96, rotY: 0 },
+    "pour-over-cell": {
+      id: "pour-over-cell",
+      x: -0.42,
+      z: 0.56,
+      rotY: 0,
+    },
+    "tea-pan-cell": { id: "tea-pan-cell", x: 0.06, z: -0.1, rotY: 0 },
+    "cell-1": { id: "cell-1", x: -0.64, z: -0.52, rotY: 0 },
+    "cell-2": { id: "cell-2", x: -0.64, z: 0.64, rotY: 0 },
+
+    // Financier Factory
+    "station-preparation": {
+      id: "station-preparation",
+      x: -2.04,
+      z: -0.76,
+      rotY: HALF_PI,
+    },
+    "station-mould-cooling": {
+      id: "station-mould-cooling",
+      x: -2.04,
+      z: 0.56,
+      rotY: HALF_PI,
+    },
+    "station-cooling-rack": {
+      id: "station-cooling-rack",
+      x: 1.42,
+      z: 0.54,
+      rotY: -HALF_PI,
+    },
+    "station-packing": { id: "station-packing", x: -0.08, z: 1.92, rotY: 0 },
+
+    // Interior furnishings staged right behind the 0.92 m-sill corner wrap-around windows
+    "decor-vitrine": { id: "decor-vitrine", x: 0.48, z: 2.79, rotY: 0 },
+    "decor-bench": { id: "decor-bench", x: 1.28, z: 2.34, rotY: -HALF_PI },
+    "decor-planter": { id: "decor-planter", x: -2.1, z: 1.87, rotY: 0 },
   },
 };
 

@@ -18,6 +18,8 @@ export const bakeryGrid = { primary: 1, secondary: 0.5 } as const;
 
 export type FloorZoneKind = "main" | "wet" | "toilet" | "corridor" | "closet";
 
+type FloorPlanPoint = readonly [number, number];
+
 type FloorPlanZone = Readonly<{
   id: string;
   label: string;
@@ -26,6 +28,7 @@ type FloorPlanZone = Readonly<{
   z0: number;
   x1: number;
   z1: number;
+  polygon?: readonly FloorPlanPoint[];
 }>;
 
 type FloorPlanWall = Readonly<{
@@ -111,8 +114,14 @@ export type BakeryFloorPlanSpec = Readonly<{
   ceilingHeight: number;
   cutawayWallHeight: number;
   clearMainSpan: Readonly<{ width: number; depth: number; areaSqm: number }>;
+  polygon?: readonly FloorPlanPoint[];
   zones: readonly FloorPlanZone[];
-  voids?: readonly Readonly<{ x0: number; z0: number; x1: number; z1: number }>[];
+  voids?: readonly Readonly<{
+    x0: number;
+    z0: number;
+    x1: number;
+    z1: number;
+  }>[];
   walls: readonly FloorPlanWall[];
   columns: readonly FloorPlanColumn[];
   doors: readonly FloorPlanDoor[];
@@ -988,6 +997,360 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         z1: -3.28,
         height: 0.78,
         facing: "east",
+      },
+    ],
+  },
+
+  "mukojima-fujii-102": {
+    id: "mukojima-fujii-102",
+    label: "Mukojima Fujii Bldg · 102 1F Corner (27.84 m²)",
+    shortLabel: "Mukojima Fujii 102 (27.8 m²)",
+    location:
+      "Sumida-ku Mukojima 1-11-11 · 5 min from Oshiage / Tokyo Skytree Sta.",
+    sourceUrl: "https://www.inshokuten.com/bukken/bukkens/407010",
+    areaSqm: 27.84,
+    areaTsubo: 8.42,
+    width: 5.04,
+    depth: 7.2,
+    ceilingHeight: 2.65,
+    cutawayWallHeight: 1.15,
+    clearMainSpan: { width: 4.02, depth: 5.12, areaSqm: 24.08 },
+    polygon: [
+      [-2.52, -3.6],
+      [1.16, -3.37],
+      [1.16, -1.64],
+      [2.52, -1.18],
+      [1.4, 3.6],
+      [0.56, 3.33],
+      [0.56, 3.16],
+      [-1.05, 3.16],
+      [-1.05, 2.47],
+      [-2.52, 2.47],
+    ],
+    zones: [
+      {
+        id: "toilet-room",
+        label: "Northwest restroom & handwash basin (トイレ)",
+        kind: "toilet",
+        x0: -2.52,
+        z0: -3.6,
+        x1: -0.66,
+        z1: -2.28,
+        polygon: [
+          [-2.52, -3.6],
+          [-0.66, -3.484],
+          [-0.66, -2.28],
+          [-2.52, -2.28],
+        ],
+      },
+      {
+        id: "wet-kitchen",
+        label: "Rear wet prep & wash alcove",
+        kind: "wet",
+        x0: -2.52,
+        z0: -2.28,
+        x1: -0.66,
+        z1: -1.52,
+        polygon: [
+          [-2.52, -2.28],
+          [-0.66, -2.28],
+          [-0.66, -1.52],
+          [-2.52, -1.52],
+        ],
+      },
+      {
+        id: "main-floor",
+        label: "Main corner bakery & café floor (店舗)",
+        kind: "main",
+        x0: -2.52,
+        z0: -3.484,
+        x1: 2.52,
+        z1: 3.6,
+        polygon: [
+          [-0.66, -3.484],
+          [1.16, -3.37],
+          [1.16, -1.64],
+          [2.52, -1.18],
+          [1.4, 3.6],
+          [0.56, 3.33],
+          [0.56, 3.16],
+          [-1.05, 3.16],
+          [-1.05, 2.47],
+          [-2.52, 2.47],
+          [-2.52, -1.52],
+          [-0.66, -1.52],
+        ],
+      },
+    ],
+    voids: [
+      // Northeast exterior entry setback north of the angled corner facade
+      { x0: 1.16, z0: -3.6, x1: 2.52, z1: -1.64 },
+      // Southwest non-rented building setback notch
+      { x0: -2.52, z0: 2.47, x1: -1.05, z1: 3.6 },
+      // Stepped exterior road envelopes outside the slanted east & south glass facades (公道6m 角地)
+      { x0: 2.34, z0: -0.4, x1: 2.52, z1: 3.6 },
+      { x0: 2.1, z0: 0.6, x1: 2.52, z1: 3.6 },
+      { x0: 1.86, z0: 1.6, x1: 2.52, z1: 3.6 },
+      { x0: 1.62, z0: 2.6, x1: 2.52, z1: 3.6 },
+      { x0: -1.05, z0: 3.36, x1: 0.18, z1: 3.6 },
+    ],
+    walls: [
+      // North rear RC exterior wall (slight 3.6° site angle)
+      {
+        id: "wall-north",
+        x0: -2.52,
+        z0: -3.6,
+        x1: 1.16,
+        z1: -3.37,
+        thickness: 0.16,
+        height: 1.15,
+        exterior: true,
+      },
+      // West party/exterior RC wall
+      {
+        id: "wall-west",
+        x0: -2.52,
+        z0: -3.6,
+        x1: -2.52,
+        z1: 2.4,
+        thickness: 0.16,
+        height: 1.15,
+        exterior: true,
+      },
+      // The recessed entrance opens out to the street beside the tiled pier.
+      {
+        id: "wall-sw-notch-h",
+        x0: -2.52,
+        z0: 2.47,
+        x1: -1.05,
+        z1: 2.47,
+        thickness: 0.16,
+        height: 1.15,
+        exterior: true,
+      },
+      {
+        id: "wall-sw-notch-v",
+        x0: -1.05,
+        z0: 2.47,
+        x1: -1.05,
+        z1: 3.16,
+        thickness: 0.16,
+        height: 1.15,
+        exterior: true,
+      },
+      // Northeast recessed entry wall above & below door (door z=-2.62..-1.70)
+      {
+        id: "wall-ne-door-top",
+        x0: 1.16,
+        z0: -3.37,
+        x1: 1.16,
+        z1: -2.62,
+        thickness: 0.16,
+        height: 1.15,
+        exterior: true,
+      },
+      {
+        id: "wall-ne-door-bot",
+        x0: 1.16,
+        z0: -1.7,
+        x1: 1.16,
+        z1: -1.64,
+        thickness: 0.16,
+        height: 1.15,
+        exterior: true,
+      },
+      // Upper-east angled exterior wall from entry recess to easternmost glass corner
+      {
+        id: "wall-east-upper",
+        x0: 1.16,
+        z0: -1.64,
+        x1: 2.52,
+        z1: -1.18,
+        thickness: 0.16,
+        height: 1.15,
+        exterior: true,
+      },
+      // Northeast solid RC wall beside right-hand exterior staircase
+      {
+        id: "wall-east-ne-solid",
+        x0: 2.52,
+        z0: -1.18,
+        x1: 2.14,
+        z1: 0.45,
+        thickness: 0.16,
+        height: 1.15,
+        exterior: true,
+      },
+      // East corner RC spandrel wall under high-sill corner picture window (公道6m east frontage)
+      {
+        id: "wall-east-storefront",
+        x0: 2.14,
+        z0: 0.45,
+        x1: 1.4,
+        z1: 3.6,
+        thickness: 0.16,
+        height: 0.92,
+        exterior: true,
+      },
+      // South corner RC spandrel wall under high-sill return picture window (公道6m south frontage)
+      {
+        id: "wall-south-storefront",
+        x0: 0.56,
+        z0: 3.33,
+        x1: 1.4,
+        z1: 3.6,
+        thickness: 0.16,
+        height: 0.92,
+        exterior: true,
+      },
+      // Northwest restroom south & east partition walls (door gap z=-2.96..-2.30)
+      {
+        id: "wall-toilet-south",
+        x0: -2.52,
+        z0: -2.28,
+        x1: -0.66,
+        z1: -2.28,
+        thickness: 0.1,
+        height: 1.15,
+        exterior: false,
+      },
+      {
+        id: "wall-toilet-east-north",
+        x0: -0.66,
+        z0: -3.484,
+        x1: -0.66,
+        z1: -2.96,
+        thickness: 0.1,
+        height: 1.15,
+        exterior: false,
+      },
+      // Wet alcove south privacy partition stub projecting from west wall
+      {
+        id: "wall-alcove-south",
+        x0: -2.52,
+        z0: -1.52,
+        x1: -1.16,
+        z1: -1.52,
+        thickness: 0.1,
+        height: 1.15,
+        exterior: false,
+      },
+    ],
+    columns: [
+      {
+        id: "column-ne-rc",
+        label: "Northeast RC structural column",
+        x0: 0.6,
+        z0: -3.37,
+        x1: 1.16,
+        z1: -2.85,
+        height: 1.15,
+      },
+      {
+        id: "column-sw-pier",
+        label: "Southwest white-tiled entry pier",
+        x0: -0.16,
+        z0: 3.16,
+        x1: 0.56,
+        z1: 3.72,
+        height: 1.15,
+      },
+    ],
+    doors: [
+      {
+        id: "door-front-entry",
+        label: "Southwest recessed tiled-alcove entrance door",
+        hingeX: -0.16,
+        hingeZ: 3.16,
+        leafX: -0.16,
+        leafZ: 3.98,
+        width: 0.82,
+        height: 2.15,
+        swingRad: Math.PI / 2,
+      },
+      {
+        id: "door-ne-service",
+        label: "Northeast recessed side door",
+        hingeX: 1.16,
+        hingeZ: -1.7,
+        leafX: 0.24,
+        leafZ: -1.7,
+        width: 0.92,
+        height: 2.15,
+        swingRad: Math.PI / 2,
+      },
+      {
+        id: "door-toilet",
+        label: "Toilet door",
+        hingeX: -0.66,
+        hingeZ: -2.96,
+        leafX: 0.0,
+        leafZ: -2.96,
+        width: 0.66,
+        height: 2.0,
+        swingRad: 1.5708,
+      },
+    ],
+    windows: [
+      {
+        id: "window-east-storefront",
+        label: "East high-sill corner picture window (0.92 m RC spandrel)",
+        x0: 2.12,
+        z0: 0.54,
+        x1: 1.4,
+        z1: 3.6,
+        sillHeight: 0.92,
+        headHeight: 2.18,
+        panels: 2,
+        storefront: true,
+      },
+      {
+        id: "window-south-storefront",
+        label:
+          "South high-sill corner return window (right of white-tiled wall)",
+        x0: 0.56,
+        z0: 3.33,
+        x1: 1.4,
+        z1: 3.6,
+        sillHeight: 0.92,
+        headHeight: 2.18,
+        panels: 1,
+        storefront: true,
+      },
+    ],
+    fixtures: [
+      {
+        id: "fixture-rear-sink",
+        label: "Wet alcove prep sink & plumbing hookup",
+        kind: "sink-counter",
+        x0: -2.4,
+        z0: -2.2,
+        x1: -1.48,
+        z1: -1.72,
+        height: 0.85,
+        facing: "south",
+      },
+      {
+        id: "fixture-toilet-basin",
+        label: "Restroom handwash basin",
+        kind: "sink-counter",
+        x0: -1.32,
+        z0: -3.44,
+        x1: -0.76,
+        z1: -3.02,
+        height: 0.82,
+        facing: "south",
+      },
+      {
+        id: "fixture-toilet",
+        label: "Existing northwest toilet (トイレ)",
+        kind: "toilet",
+        x0: -2.42,
+        z0: -3.46,
+        x1: -1.88,
+        z1: -2.86,
+        height: 0.78,
+        facing: "south",
       },
     ],
   },

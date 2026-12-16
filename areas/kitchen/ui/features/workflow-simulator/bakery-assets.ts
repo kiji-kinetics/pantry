@@ -1,3 +1,4 @@
+import { prepareStationVisual } from "../scene/shadow-meshes";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
@@ -98,14 +99,6 @@ function stageHobTopY(hob: InductionHob): number {
   return unscaled * STAGE_HOB_SCALE;
 }
 
-function enableStationShadows(object: THREE.Object3D): void {
-  for (const node of object.getObjectsByProperty("isObject3D", true)) {
-    if (!(node instanceof THREE.Mesh)) continue;
-    if (node.userData.excludeFromAo !== true) node.castShadow = true;
-    node.receiveShadow = true;
-  }
-}
-
 /** Swaps the visible 3D hob GLB on the Batter staging bench, caching loaded models. */
 export async function applyStageHobModel(
   stageRoot: THREE.Group,
@@ -120,7 +113,7 @@ export async function applyStageHobModel(
     const gltf = await new GLTFLoader().loadAsync(inductionHobUrl(hob));
     model = gltf.scene;
     model.name = childName;
-    enableStationShadows(model);
+    prepareStationVisual(model);
     slot.add(model);
   }
   for (const child of slot.children) {
@@ -375,7 +368,7 @@ export function applyBakeEquipmentPreview(
     tray.position.set(-0.09, COUNTER_Y + MBCO4_SHELF_HEIGHT_M[shelf], 0.2);
     trays.add(tray);
   }
-  enableStationShadows(trays);
+  prepareStationVisual(trays);
   bakeRoot.add(trays);
   bakeRoot.updateMatrixWorld(true);
 }
@@ -501,7 +494,7 @@ export function applyPackEquipmentPreview(
   }
   const giftBoxes = buildGiftBoxPackingStation(preview);
   giftBoxes.position.set(-0.04, COUNTER_Y, 0.02);
-  enableStationShadows(giftBoxes);
+  prepareStationVisual(giftBoxes);
   packRoot.add(giftBoxes);
   packRoot.updateMatrixWorld(true);
 }
@@ -552,7 +545,7 @@ function buildLatteCounterProps(): THREE.Group {
   );
   crema.position.set(-0.22, 0.058, 0.14);
   group.add(pitcher, milk, cup, crema);
-  enableStationShadows(group);
+  prepareStationVisual(group);
   return group;
 }
 
@@ -615,7 +608,7 @@ export async function applyEspressoBarEquipmentPreview(
       espressoMachineAssetUrl(preview.appliance),
     );
     gltf.scene.name = machineName;
-    enableStationShadows(gltf.scene);
+    prepareStationVisual(gltf.scene);
     machineSlot.add(gltf.scene);
   }
   for (const child of machineSlot.children) {
@@ -629,7 +622,7 @@ export async function applyEspressoBarEquipmentPreview(
         coffeeGrinderAssetUrl(preview.grinder),
       );
       gltf.scene.name = grinderName;
-      enableStationShadows(gltf.scene);
+      prepareStationVisual(gltf.scene);
       grinderSlot.add(gltf.scene);
     }
     for (const child of grinderSlot.children) {

@@ -1039,7 +1039,7 @@ export function defaultMorningShiftFaultInjections(): ReadonlyMap<
   map.set("load-hazelnut-a#0/bake", {
     faultKind: "oven-door-open",
     description:
-      "Maruzen MBCO-5E door opens 5 s into bake, pausing the bake timer in checkpoint; restore closes door, recovers chamber heat, and resumes remaining bake.",
+      "Maruzen MBCO-4ME door opens 5 s into bake, pausing the bake timer in checkpoint; restore closes door, recovers chamber heat, and resumes remaining bake.",
     buildFaultActions(binding, context) {
       const batch =
         binding.batch ??
