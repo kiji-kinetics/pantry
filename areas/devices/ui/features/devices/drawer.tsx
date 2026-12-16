@@ -5,7 +5,6 @@ import {
   VOICE_ENGINES,
   type DeviceActivity,
   type DeviceStationId,
-  type DeviceHistoryEntry,
   type DeviceView,
   type KitchenDeviceView,
 } from "@kiji-kinetics/control-api";
@@ -56,7 +55,9 @@ import {
   modelLabel,
   stationItems,
   readingText,
+  sampleName,
   stationLabel,
+  type DeviceDay,
 } from "./status";
 import type { DevicePagePaths, MemberRole } from "./route";
 
@@ -83,7 +84,7 @@ type Command = Readonly<{
 type DrawerProps = Readonly<{
   device: DeviceView | null;
   /** The device's last 24 hours; null when the person cannot read it. */
-  history: DeviceHistoryEntry | null;
+  history: DeviceDay | null;
   organisationId: string;
   role: MemberRole;
   snapshotsEnabled: boolean;
@@ -190,10 +191,12 @@ function DrawerBody(
         <section className="devices-section">
           <h3>{words.history.title}</h3>
           <StateStrip
-            spans={historyStrip(props.history.spans)}
-            label={words.history.stripLabel(historyLine(props.history.spans))}
+            spans={historyStrip(props.history.entry.spans, props.history.from)}
+            label={words.history.stripLabel(
+              historyLine(props.history.entry.spans, props.history.from),
+            )}
           />
-          <p>{historyLine(props.history.spans)}</p>
+          <p>{historyLine(props.history.entry.spans, props.history.from)}</p>
         </section>
       )}
       {activity.kind === "ready" ? (
@@ -363,7 +366,8 @@ function MainAction(
         }}
       />,
     );
-  else if (device.enrollment !== "revoked")
+  // A device with no capability takes no task, so a pause stops nothing.
+  else if (device.enrollment !== "revoked" && device.capabilities.length > 0)
     actions.push(
       <Button
         key="pause"
@@ -1035,10 +1039,4 @@ function kitchenFacts(
       ? []
       : [{ term: facts.deviceSaid, value: facts.quoted(device.faultText) }]),
   ];
-}
-
-/** A reading's name from the device, such as `oven_temp`, as a label. */
-function sampleName(value: string): string {
-  const spaced = value.replaceAll("_", " ");
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }

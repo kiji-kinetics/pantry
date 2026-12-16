@@ -362,16 +362,13 @@ async function faultJourney(): Promise<void> {
     session,
     requireKitchenDevice(pending, "Door servo").deviceId,
   );
-  // Before its gateway connected for the first time, the servo was offline.
-  expect(servo.spans.map((span) => span.state)).toEqual([
-    "offline",
-    "ok",
-    "fault",
-  ]);
-  expect(servo.spans[2]?.from).toBe(servo.spans[1]?.to);
+  // The servo's spans start at its record, which its gateway's first hello
+  // made: a new device has no lost day before it (Plan 150).
+  expect(servo.spans.map((span) => span.state)).toEqual(["ok", "fault"]);
+  expect(servo.spans[1]?.from).toBe(servo.spans[0]?.to);
   expect(servo.reading).toBeNull();
   const cobot = await readHistory(organisationId, session, cobotId);
-  expect(cobot.spans.map((span) => span.state)).toEqual(["offline", "ok"]);
+  expect(cobot.spans.map((span) => span.state)).toEqual(["ok"]);
   expect(cobot.reading).toMatchObject({ name: "load", unit: "%" });
   expect(cobot.reading?.points.map((point) => point.value)).toEqual([41]);
 

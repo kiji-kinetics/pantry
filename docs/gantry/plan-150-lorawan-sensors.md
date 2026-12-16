@@ -85,11 +85,17 @@ With this plan:
 
 0. **Built: the adapter, the library and the demo.** The library, the thin adapter,
    the simulator package, the journey, DEV-01 and the README. Commit `e4d86014c`.
-1. **Release.** Done on 2026-12-15: the gateway builds with the adapter are live. A later
-   gateway change needs `bash services/shop-gateway/build.sh`, then `deploy:portal`
-   (`docs/runbooks/platform-production-deploy.md`). Then run the demo on the owner's Mac
-   against production: the three demo sensors show on the Devices page. Revoke them
-   after the check.
+1. **Release and production demo.** Done. The gateway builds with the adapter went live on
+   2026-12-15. A later gateway change needs `bash services/shop-gateway/build.sh`, then
+   `deploy:portal` (`docs/runbooks/platform-production-deploy.md`). On 2026-12-16 the demo
+   ran on the owner's Mac against production (Sleepy Shih Tzu Cafe): the three demo
+   sensors showed on the Devices page, a round raised `ABOVE_LIMIT` and `DOOR_OPEN` and
+   ended them, and the sensors were then revoked. The demo found four faults of the
+   page, fixed after it: the row named a fault by its code only; the row showed the
+   alphabetically first measure (the freezer, the humidity), not the gateway's first
+   (the fridge, the door's state); a new sensor's strip said "Offline for 24 h"; and a
+   sensor that takes no task offered **Request pause**. The door's state is now a
+   reading (`door`, unit `open`), so a release of the fix needs new gateway builds.
 2. **Sensor alerts.** A fault of a device that takes no task opens an alert kind
    `device_fault` and sends one Slack card; the end of the fault updates that card.
    This needs a regional D1 patch for the CHECK of `device_alert.kind`, and a step in

@@ -24,6 +24,7 @@ import { readKitchenDeviceViews, type KitchenDeviceViews } from "./views";
  *
  * The spans come from the recorded state changes. A device's state now is the
  * end of its line; each change before it gives the state of the span before.
+ * The spans of a device start at its record: before it, there is no fact.
  */
 
 const HISTORY_MS = 24 * 60 * 60_000;
@@ -125,7 +126,12 @@ function historySpans(
   return spans;
 }
 
-/** The measure with the most samples; the first name wins a tie. */
+/**
+ * The measure that the gateway names first in its newest message: a gateway
+ * names a device's most important measure first. Among equals (an older
+ * gateway gives each measure its own message), the measure with the most
+ * samples, then the first name.
+ */
 function readingOf(
   samples: readonly DeviceSourceSample[],
 ): DeviceHistoryEntry["reading"] {
@@ -135,10 +141,14 @@ function readingOf(
   for (const sample of samples)
     if (fits(sample.name) && fits(sample.unit))
       byName.set(sample.name, [...(byName.get(sample.name) ?? []), sample]);
+  const positionOf = (list: readonly DeviceSourceSample[]): number =>
+    list[list.length - 1]?.position ?? 0;
   const [name, chosen] =
     [...byName].sort(
       ([nameA, a], [nameB, b]) =>
-        b.length - a.length || nameA.localeCompare(nameB),
+        positionOf(a) - positionOf(b) ||
+        b.length - a.length ||
+        nameA.localeCompare(nameB),
     )[0] ?? [];
   const latest = chosen?.[chosen.length - 1];
   if (name === undefined || chosen === undefined || latest === undefined)
@@ -171,6 +181,12 @@ export async function readDeviceHistory(
   const records = new Map(
     views.records.devices.map((device) => [device.deviceId, device]),
   );
+  const gatewayRecords = new Map(
+    views.records.gateways.map((gateway) => [gateway.gatewayId, gateway]),
+  );
+  /** The start of a subject's spans: its record, or the period's start. */
+  const startOf = (createdAt: number | undefined): number =>
+    Math.min(now, Math.max(from, createdAt ?? from));
   const subjectIds = [
     ...views.gateways.map((gateway) => gateway.deviceId),
     ...views.devices.map((device) => device.deviceId),
@@ -217,7 +233,7 @@ export async function readDeviceHistory(
   const devices: DeviceHistoryEntry[] = views.gateways.map((gateway) => ({
     deviceId: gateway.deviceId,
     spans: historySpans({
-      from,
+      from: startOf(gatewayRecords.get(gateway.deviceId)?.createdAt),
       to: now,
       offline: offlineOf.get(gateway.deviceId) ?? NEVER,
       fault: NEVER,
@@ -247,7 +263,7 @@ export async function readDeviceHistory(
     devices.push({
       deviceId: device.deviceId,
       spans: historySpans({
-        from,
+        from: startOf(record?.createdAt),
         to: now,
         offline: offlineOf.get(device.gatewayId) ?? NEVER,
         fault: lineOf(own, isFault, device.health === "fault", faultBefore),

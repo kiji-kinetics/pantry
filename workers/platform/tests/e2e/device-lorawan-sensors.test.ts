@@ -87,7 +87,8 @@ function s2107(fridge: number, freezer: number): string {
 }
 
 describe("LoRaWAN sensors through the shop gateway", () => {
-  it("decodes the makers' payloads, raises a fridge and a door fault in time, and warns on a low battery and a silent sensor", async () => {
+  it("decodes the makers' payloads, raises a fridge and a door fault in time, warns on a low battery and a silent sensor, and shows each sensor's first reading", async () => {
+    const journeyStart = Date.now();
     const { owner, staff, organisationId } = await deviceShop("lorawan");
     const base = controlBase(organisationId);
     const evidence: Record<string, unknown> = {};
@@ -200,11 +201,15 @@ describe("LoRaWAN sensors through the shop gateway", () => {
       });
 
     // 5. The door stays open for six minutes: a fault. Closed, it clears.
+    //    The door's state is a reading of its own: 1 open, 0 closed.
     const opened = Date.now() - 6 * MINUTE;
     await uplink(DOOR, "0367280004686a060001", opened);
     await expect
-      .poll(async () => (await latest("Fridge door")).temperature)
-      .toBe("4 °C");
+      .poll(() => latest("Fridge door"))
+      .toMatchObject({
+        door: "1 open",
+        temperature: "4 °C",
+      });
     expect((await device("Fridge door")).health).toBe("ok");
     await uplink(DOOR, "0367320004686a060001", opened + 6 * MINUTE);
     await expect
@@ -236,10 +241,35 @@ describe("LoRaWAN sensors through the shop gateway", () => {
         needsAttention: false,
       });
     const history = await send(`${base}/devices/history`, staff.session, "GET");
-    const spans = parseDeviceHistory(history.body)?.devices.find(
-      (row) => row.deviceId === confirmed["Cold units"],
-    )?.spans;
-    expect(spans?.map((span) => span.state).slice(-2)).toEqual(["fault", "ok"]);
+    const rows = parseDeviceHistory(history.body)?.devices ?? [];
+    const row = (name: string) =>
+      rows.find((entry) => entry.deviceId === confirmed[name]);
+    expect(
+      row("Cold units")
+        ?.spans.map((span) => span.state)
+        .slice(-2),
+    ).toEqual(["fault", "ok"]);
+    // The row of each sensor shows its first reading in the gateway's order:
+    // the fridge (the first probe), not the freezer; the door's state, not
+    // its humidity; the prep room's temperature.
+    expect(row("Cold units")?.reading?.name).toBe("fridge");
+    expect(row("Fridge door")?.reading).toMatchObject({
+      name: "door",
+      unit: "open",
+    });
+    expect(row("Fridge door")?.reading?.points.at(-1)?.value).toBe(0);
+    expect(row("Prep room")?.reading?.name).toBe("temperature");
+    // A sensor that joined during this journey has no lost day before it:
+    // its last 24 hours start at its record.
+    for (const name of ["Cold units", "Fridge door", "Prep room"]) {
+      const spans = row(name)?.spans ?? [];
+      expect(spans[0]?.from, name).toBeGreaterThanOrEqual(journeyStart);
+      expect(
+        spans.some((span) => span.state === "offline"),
+        name,
+      ).toBe(false);
+    }
+    evidence.history = rows;
 
     // 7. A battery under 20 % is a warning: the S210x frame of id 7 holds
     //    15 % and a 10-minute interval, before the CRC (8bb8).

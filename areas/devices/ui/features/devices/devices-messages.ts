@@ -107,6 +107,8 @@ export const DEVICES_MESSAGES = defineMessages({
     } satisfies Readonly<
       Record<Exclude<KitchenDeviceView["health"], "not_reported">, string>
     >,
+    /** A reading with the unit `open`: a door. */
+    door: { open: "Open", closed: "Closed" },
     status: {
       notConnectedYet: "Not connected yet",
       waitingForInstall: "Waiting for install",
@@ -134,7 +136,25 @@ export const DEVICES_MESSAGES = defineMessages({
       checkGatewayOn: "Check that the gateway is on",
       personRestricted: "A person restricted it",
       faultReported: "The device reports a fault",
+      warningReported: "The device reports a warning",
       faultCode: (code: string) => `The device reports fault ${code}`,
+      /** A code that Pantry knows, in words; null for another code. */
+      knownCode: (code: string): string | null => {
+        switch (code) {
+          case "ABOVE_LIMIT":
+            return "A reading is above its limit";
+          case "BELOW_LIMIT":
+            return "A reading is below its limit";
+          case "DOOR_OPEN":
+            return "The door stays open";
+          case "SILENT":
+            return "The sensor sends nothing";
+          case "BATTERY_LOW":
+            return "The battery is low";
+          default:
+            return null;
+        }
+      },
       pauseConfirmed: "New work stopped until a person resumes it",
       pauseUnconfirmed:
         "New work stopped. The gateway has not confirmed the pause yet",
@@ -344,6 +364,7 @@ export const DEVICES_MESSAGES = defineMessages({
       minutes: (count: number) => `${count} min`,
       hours: (count: number) => `${count} h`,
       nothing: "No fault, pause or lost connection",
+      since: (time: string) => `Since ${time}`,
       stripLabel: (line: string) => `Last 24 hours: ${line}`,
       readingAt: (value: string, time: string) => `${value} at ${time}`,
       faultAt: (time: string) => `Fault, ${time}`,
@@ -473,6 +494,7 @@ export const DEVICES_MESSAGES = defineMessages({
       warning: "警告",
       fault: "故障",
     },
+    door: { open: "開", closed: "閉" },
     status: {
       notConnectedYet: "未接続",
       waitingForInstall: "インストール待ち",
@@ -500,7 +522,24 @@ export const DEVICES_MESSAGES = defineMessages({
       checkGatewayOn: "ゲートウェイの電源が入っているか確認してください",
       personRestricted: "担当者が制限しました",
       faultReported: "デバイスが故障を報告しています",
+      warningReported: "デバイスが警告を報告しています",
       faultCode: (code) => `デバイスが故障 ${code} を報告しています`,
+      knownCode: (code) => {
+        switch (code) {
+          case "ABOVE_LIMIT":
+            return "測定値が上限を超えています";
+          case "BELOW_LIMIT":
+            return "測定値が下限を下回っています";
+          case "DOOR_OPEN":
+            return "ドアが開いたままです";
+          case "SILENT":
+            return "センサーから送信がありません";
+          case "BATTERY_LOW":
+            return "電池残量が少なくなっています";
+          default:
+            return null;
+        }
+      },
       pauseConfirmed: "担当者が再開するまで、新しい作業は停止しています",
       pauseUnconfirmed:
         "新しい作業は停止しています。ゲートウェイはまだ一時停止を確認していません",
@@ -708,6 +747,7 @@ export const DEVICES_MESSAGES = defineMessages({
       minutes: (count) => `${count}分`,
       hours: (count) => `${count}時間`,
       nothing: "故障、一時停止、通信の切断はありません",
+      since: (time) => `${time}から`,
       stripLabel: (line) => `過去24時間: ${line}`,
       readingAt: (value, time) => `${time}時点 ${value}`,
       faultAt: (time) => `故障 ${time}`,

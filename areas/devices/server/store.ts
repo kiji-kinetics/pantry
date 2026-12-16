@@ -58,6 +58,8 @@ export type DeviceRecord = Readonly<{
   /** The gateway answered the device's current pause with `done`. */
   pauseConfirmed: boolean;
   work: DeviceWorkState;
+  /** When its gateway first reported it. */
+  createdAt: number;
 }>;
 
 type GatewayRow = Readonly<{
@@ -91,6 +93,7 @@ type DeviceRow = Readonly<{
   fault_text: string | null;
   paused_at: number | null;
   pause_acknowledged_at: number | null;
+  created_at: number;
   work_state: DeviceWorkState["state"];
   work_task_ref: string | null;
   work_run_ref: string | null;
@@ -102,7 +105,8 @@ const GATEWAY_COLUMNS = `gateway_id, location_id, name, state, service_version,
 const DEVICE_COLUMNS = `device_id, gateway_id, source_key, name, device_kind,
   model, serial, firmware_version, station_id, capabilities_json, revision,
   state, restrict_reason, revoked_at, health, fault_code, fault_text, paused_at,
-  pause_acknowledged_at, work_state, work_task_ref, work_run_ref, work_label`;
+  pause_acknowledged_at, created_at, work_state, work_task_ref, work_run_ref,
+  work_label`;
 
 /** The columns of a list, each named through a table alias. */
 function columnsOf(alias: string, columns: string): string {
@@ -156,6 +160,7 @@ function deviceFromRow(row: DeviceRow): DeviceRecord {
             runRef: row.work_run_ref,
             label: row.work_label ?? row.work_task_ref,
           },
+    createdAt: row.created_at,
   };
 }
 

@@ -140,6 +140,8 @@ type SampleRow = Readonly<{
   bucket: number;
   value: number;
   unit: string;
+  /** Read only where the gateway's order counts. */
+  position?: number;
 }>;
 
 function sampleFromRow(row: SampleRow): DeviceSample {
@@ -690,7 +692,7 @@ export class DeviceFleetActor
       .exec<SampleRow>(
         `SELECT source_key, name, bucket, value, unit FROM device_sample
           WHERE gateway_id = ? AND source_key = ?
-          ORDER BY bucket DESC, name LIMIT ?`,
+          ORDER BY bucket DESC, position, name LIMIT ?`,
         gatewayId,
         sourceKey,
         limit,
@@ -699,7 +701,10 @@ export class DeviceFleetActor
       .map(sampleFromRow);
   }
 
-  /** The samples of every device of one gateway since a time, oldest first. */
+  /**
+   * The samples of every device of one gateway since a time, oldest first.
+   * The measures of one minute come in the gateway's order.
+   */
   samplesSince(
     gatewayId: string,
     since: number,
@@ -707,15 +712,20 @@ export class DeviceFleetActor
   ): readonly DeviceSourceSample[] {
     return this.#sql
       .exec<SampleRow>(
-        `SELECT source_key, name, bucket, value, unit FROM device_sample
+        `SELECT source_key, name, bucket, value, unit, position
+           FROM device_sample
           WHERE gateway_id = ? AND bucket >= ?
-          ORDER BY bucket, source_key, name LIMIT ?`,
+          ORDER BY bucket, source_key, position, name LIMIT ?`,
         gatewayId,
         Math.floor(since / SAMPLE_BUCKET_MS),
         limit,
       )
       .toArray()
-      .map((row) => ({ ...sampleFromRow(row), sourceKey: row.source_key }));
+      .map((row) => ({
+        ...sampleFromRow(row),
+        sourceKey: row.source_key,
+        position: row.position ?? 0,
+      }));
   }
 
   async eraseUnregisteredState() {
@@ -1078,6 +1088,9 @@ export class DeviceFleetActor
       ).map((device) => device.sourceKey),
     );
     const bucket = Math.floor(now / SAMPLE_BUCKET_MS);
+    // The place of each measure among its device's measures in this message:
+    // a gateway names the most important measure of a device first.
+    const positions = new Map<string, Map<string, number>>();
     for (const sample of samples) {
       if (!known.has(sample.sourceKey)) {
         this.#send(socket, {
@@ -1087,17 +1100,23 @@ export class DeviceFleetActor
         });
         continue;
       }
+      const names =
+        positions.get(sample.sourceKey) ?? new Map<string, number>();
+      positions.set(sample.sourceKey, names);
+      const position = names.get(sample.name) ?? names.size;
+      names.set(sample.name, position);
       // One sample a minute for each measure. A faster report replaces it.
       this.#sql.exec(
         `INSERT OR REPLACE INTO device_sample (
-           source_key, gateway_id, name, bucket, value, unit
-         ) VALUES (?, ?, ?, ?, ?, ?)`,
+           source_key, gateway_id, name, bucket, value, unit, position
+         ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
         sample.sourceKey,
         gatewayId,
         sample.name,
         bucket,
         sample.value,
         sample.unit,
+        position,
       );
     }
   }

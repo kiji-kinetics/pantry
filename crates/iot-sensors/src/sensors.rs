@@ -1,7 +1,9 @@
 //! The sensors of `lorawan.json`: their readings and their health.
 //!
-//! Each uplink becomes readings: `temperature` and `humidity`, or the probe
-//! names of `lorawan.json` for a multi-probe sensor. The health of a sensor
+//! Each uplink becomes readings, the most important first: `door` for a door
+//! contact (1 open, 0 closed, unit `open`), then `temperature` and `humidity`,
+//! or the probe names of `lorawan.json` in their order for a multi-probe
+//! sensor. Pantry shows the first reading of a sensor on its row. The health of a sensor
 //! changes on these rules: a reading past a limit for its minutes is a fault
 //! (`ABOVE_LIMIT`, `BELOW_LIMIT`), a door open for its minutes is a fault
 //! (`DOOR_OPEN`), a sensor that sends nothing for its silence is a warning
@@ -135,6 +137,11 @@ pub struct Health {
     pub code: Option<&'static str>,
     pub text: Option<String>,
 }
+
+/// The reading of a door contact: 1 while the door is open, 0 when it is closed.
+pub const DOOR: &str = "door";
+/// The unit of an open-or-closed reading.
+pub const DOOR_UNIT: &str = "open";
 
 #[derive(Debug, PartialEq)]
 pub enum Event {
@@ -334,6 +341,12 @@ impl Sensors {
         }
         if let Some(open) = decoded.door_open {
             sensor.open = open.then(|| Span::extend(sensor.open, at));
+            events.push(Event::Reading {
+                dev_eui: uplink.dev_eui.clone(),
+                measure: DOOR.to_string(),
+                value: if open { 1.0 } else { 0.0 },
+                unit: DOOR_UNIT,
+            });
         }
         for reading in decoded.readings {
             let measure = match reading.channel {

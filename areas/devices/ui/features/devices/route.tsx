@@ -2,7 +2,6 @@ import React from "react";
 import {
   DEVICE_STATIONS,
   type DeviceAlertSetting,
-  type DeviceHistoryEntry,
   type DeviceKind,
   type DeviceView,
 } from "@kiji-kinetics/control-api";
@@ -55,6 +54,8 @@ import {
   lastHeard,
   stationLabel,
   readingText,
+  sampleName,
+  type DeviceDay,
 } from "./status";
 import "./devices.css";
 
@@ -155,15 +156,20 @@ export function DevicesRoute(
     everyMs: HISTORY_REFRESH_MS,
     pauseWhenHidden: true,
   });
-  const history = React.useMemo(
-    () =>
-      new Map<string, DeviceHistoryEntry>(
-        historyRead.kind === "ready" && historyRead.value !== null
-          ? historyRead.value.devices.map((entry) => [entry.deviceId, entry])
-          : [],
-      ),
-    [historyRead],
-  );
+  const history = React.useMemo(() => {
+    const value =
+      historyRead.kind === "ready" && historyRead.value !== null
+        ? historyRead.value
+        : null;
+    return new Map<string, DeviceDay>(
+      value === null
+        ? []
+        : value.devices.map((entry) => [
+            entry.deviceId,
+            { from: value.from, entry },
+          ]),
+    );
+  }, [historyRead]);
 
   if (loaded.kind === "loading")
     return <PageSkeleton label={words.page.loading} />;
@@ -433,7 +439,7 @@ export function DevicesRoute(
                     <span className="devices-work">{currentWork(device)}</span>
                     <RowHistory
                       device={device}
-                      entry={history.get(device.deviceId) ?? null}
+                      day={history.get(device.deviceId) ?? null}
                     />
                   </button>
                 </li>
@@ -534,18 +540,18 @@ function fleetParts(
  * Pantry last heard it.
  */
 function RowHistory(
-  props: Readonly<{ device: DeviceView; entry: DeviceHistoryEntry | null }>,
+  props: Readonly<{ device: DeviceView; day: DeviceDay | null }>,
 ): React.ReactNode {
-  const { device, entry } = props;
+  const { device, day } = props;
   const words = useMessages(DEVICES_MESSAGES);
-  if (entry === null)
+  if (day === null)
     return (
       <>
         <span />
         <span className="devices-heard">{lastHeard(device)}</span>
       </>
     );
-  const { reading } = entry;
+  const { reading, spans } = day.entry;
   const latest = reading?.points[reading.points.length - 1];
   const status = deviceStatus(device).tone;
   return (
@@ -559,15 +565,15 @@ function RowHistory(
               points={reading.points}
               tone={status === "bad" || status === "busy" ? status : "muted"}
             />
-            <span title={reading.name}>
+            <span title={sampleName(reading.name)}>
               {readingText(latest.value, reading.unit)}
             </span>
           </>
         )}
       </span>
       <StateStrip
-        spans={historyStrip(entry.spans)}
-        label={words.history.stripLabel(historyLine(entry.spans))}
+        spans={historyStrip(spans, day.from)}
+        label={words.history.stripLabel(historyLine(spans, day.from))}
       />
     </>
   );

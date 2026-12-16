@@ -317,6 +317,10 @@
   --pantry-state-color: var(--pantry-state-bad);
 }
 
+.pantry-state-strip [data-tone="none"] {
+  --pantry-state-color: transparent;
+}
+
 .pantry-share-bar [data-tone="muted"],
 .pantry-state-strip [data-tone="muted"],
 .pantry-sparkline[data-tone="muted"] {

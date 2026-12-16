@@ -186,6 +186,11 @@ const healthReportSchema = Type.Object(
 );
 export type DeviceHealthReport = Static<typeof healthReportSchema>;
 
+/**
+ * One measure of a device. A gateway sends the measures of a device in the
+ * order of their importance: Pantry shows the first one on the device's row.
+ * The unit `open` marks an open-or-closed state: 1 open, 0 closed.
+ */
 const sampleSchema = Type.Object(
   {
     sourceKey,

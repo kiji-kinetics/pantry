@@ -132,7 +132,10 @@ workspace package `@kiji-kinetics/iot-sensors-simulator`.
    ```
 
    A model is `sensecap-s2101`, `sensecap-s2107`, `milesight-em300-th` or
-   `milesight-em300-mcs`. A limit has `above` or `below` and the minutes that
+   `milesight-em300-mcs`. The gateway sends a sensor's readings in order, the
+   most important first, and the Devices page shows the first one on the
+   sensor's row: the door's state (`door`, 1 open, 0 closed), the first probe of
+   `probes`, or the temperature. A limit has `above` or `below` and the minutes that
    a reading must stay past it. A sensor that sends nothing for 35 minutes
    (or its own `silentMinutes`) is a warning, and so is a battery under 20 %.
    `listen` may also set `host`, `port` and `topic`.

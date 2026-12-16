@@ -30,8 +30,13 @@ export type DeviceSample = Readonly<{
   at: number;
 }>;
 
-/** A sample with the gateway's key of the device that measured it. */
-export type DeviceSourceSample = DeviceSample & Readonly<{ sourceKey: string }>;
+/**
+ * A sample with the gateway's key of the device that measured it, and its
+ * place among the device's measures in the gateway's message (0 first): a
+ * gateway names a device's most important measure first.
+ */
+export type DeviceSourceSample = DeviceSample &
+  Readonly<{ sourceKey: string; position: number }>;
 
 /**
  * Per-terminal exclusive collection state inside DeviceFleetActor (Plan 90 D7).

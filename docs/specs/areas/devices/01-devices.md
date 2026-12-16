@@ -20,8 +20,16 @@ no raw motion command. Emergency stop stays on the machine.
   filter shows the count of devices that need attention.
 - For an operator, the row of a gateway or a kitchen device has two charts: the last hour
   of one measure with its latest value, and one strip of the last 24 hours (OK, fault,
-  paused, offline). The page reads the history one time a minute while it is visible. A
-  row with no history shows when Pantry last heard the device. A viewer sees no chart.
+  paused, offline). The measure is the one that the gateway names first in its newest
+  message (a gateway sends a device's most important measure first); among equals, the
+  one with the most samples, then the first name. A reading with the unit `open` is a
+  door and reads **Open** (1) or **Closed** (0). The strip of a device starts at its
+  record: the part before it stays empty, and the words start with "Since <time>". The
+  page reads the history one time a minute while it is visible. A row with no history
+  shows when Pantry last heard the device. A viewer sees no chart.
+- The row of a device in fault or with a warning gives the reason: the device's own text
+  in quotation marks for an operator, else a known code in words (`ABOVE_LIMIT`,
+  `BELOW_LIMIT`, `DOOR_OPEN`, `SILENT`, `BATTERY_LOW`), else the code.
 - The controls are a search and filters for **Needs attention** and kind. The location
   filter shows only when the Organisation has more than one location.
   Kitchen devices group by station (Bakery, Bar, "No station yet"), the others by kind.
@@ -31,6 +39,7 @@ no raw motion command. Emergency stop stays on the machine.
   - the state and the current work (the task label and the run reference, with no link)
   - the one action that the state asks for: **Mark as checked** for an unknown result,
     the confirm form for a new device, **Resume** after a pause, or **Request pause**
+    (only for a device with a capability: a device with none takes no task)
   - the strip of the last 24 hours, with the time that was not OK in words
   - one chart for each measure of the last two hours, with a mark at each fault
   - the facts, with the capabilities
@@ -137,8 +146,11 @@ a Square problem.
   makers' own decoders do.
 - Each sensor of `lorawan.json` is a device of kind `other`, with its model and its DevEUI
   as the serial (`lorawan:<deveui>` as its source key). A person confirms it as any other
-  device. Each reading becomes a sample: `temperature` and `humidity`, or the probe names
-  of `lorawan.json` for the S2107 (`°C`, `%`).
+  device. Each reading becomes a sample, the most important first: `door` for the
+  EM300-MCS (1 open, 0 closed, unit `open`), then `temperature` and `humidity`, or the
+  probe names of `lorawan.json` in their order for the S2107 (`°C`, `%`). The Actor keeps
+  each sample's place in its device's measures of one message (`device_sample.position`,
+  schema version 6).
 - The gateway judges the health, and sends a report only when it changes. A reading past
   a limit of `lorawan.json` for its minutes is a fault (`ABOVE_LIMIT`, `BELOW_LIMIT`), and
   a door open for its minutes is a fault (`DOOR_OPEN`). The minutes count between the

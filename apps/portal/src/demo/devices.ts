@@ -34,6 +34,13 @@ const TEXT = demoText(
       chamber: "Chamber temperature",
       humidity: "Humidity",
       dough: "Dough temperature",
+      coldUnits: "Cold units",
+      fridge: "fridge",
+      freezer: "freezer",
+      fridgeDoor: "Fridge door",
+      door: "door",
+      air: "temperature",
+      batteryLow: "The battery is under 20%.",
       pauseRequested: "Pause requested by a person. New work stopped.",
       taskDone: "Finished a task of the morning bake.",
       confirmed: "Confirmed by a person.",
@@ -57,6 +64,13 @@ const TEXT = demoText(
       chamber: "ホイロ内の温度",
       humidity: "湿度",
       dough: "生地の温度",
+      coldUnits: "冷蔵・冷凍庫",
+      fridge: "冷蔵庫",
+      freezer: "冷凍庫",
+      fridgeDoor: "冷蔵庫の扉",
+      door: "扉",
+      air: "温度",
+      batteryLow: "電池が 20% 未満です。",
       pauseRequested:
         "担当者が一時停止を依頼しました。新しい作業は止まっています。",
       taskDone: "朝の焼成のタスクを終えました。",
@@ -132,7 +146,7 @@ function devices(shop: DemoShop): DeviceList {
         enrollment: "active",
         serviceVersion: "0.1.0",
         versionIsCurrent: true,
-        deviceCount: 7,
+        deviceCount: 9,
       },
       kitchenDevice("device_cobot_1", TEXT.trayCobot, "station_bakery", work),
       kitchenDevice("device_cobot_2", TEXT.packingCobot, "station_bakery"),
@@ -167,6 +181,27 @@ function devices(shop: DemoShop): DeviceList {
         capabilities: [],
         readiness: { kind: "not_applicable" },
       }),
+      // Two LoRaWAN sensors (Plan 150): they report readings and health, and
+      // take no task. The door sensor came 5 hours ago, with a low battery.
+      kitchenDevice("device_cold_units", TEXT.coldUnits, "station_bakery", {
+        hardware: "other",
+        model: "SenseCAP S2107",
+        serial: "2CF7F1C0610000A1",
+        firmwareVersion: null,
+        capabilities: [],
+        readiness: { kind: "not_applicable" },
+      }),
+      kitchenDevice(FRIDGE_DOOR, TEXT.fridgeDoor, "station_bakery", {
+        hardware: "other",
+        model: "Milesight EM300-MCS",
+        serial: "24E124136B000001",
+        firmwareVersion: null,
+        capabilities: [],
+        health: "warning",
+        faultCode: "BATTERY_LOW",
+        faultText: TEXT.batteryLow,
+        readiness: { kind: "not_applicable" },
+      }),
       ...MENU_SCREENS.map(({ name }, index) => ({
         kind: "menu_screen" as const,
         deviceId: `screen_${String(index)}`,
@@ -199,6 +234,15 @@ function devices(shop: DemoShop): DeviceList {
 /** When the faulty oven lost its door sensor, and when a person paused the proofer. */
 const FAULT_AGO = 38 * MINUTE;
 const PAUSE_AGO = 25 * MINUTE;
+/** The fridge door sensor joined the shop so long ago. */
+const FRIDGE_DOOR = "device_fridge_door";
+const DOOR_ADDED_AGO = 5 * HOUR;
+/** The devices that only report, so no task appears in their activity. */
+const TAKES_NO_TASK: ReadonlySet<string> = new Set([
+  "device_camera",
+  "device_cold_units",
+  FRIDGE_DOOR,
+]);
 /** The gateway lost its network for a short time in the night. */
 const OFFLINE_FROM_AGO = 12 * HOUR + 10 * MINUTE;
 const OFFLINE_TO_AGO = 11 * HOUR + 25 * MINUTE;
@@ -260,6 +304,35 @@ function measures(deviceId: string): readonly DemoMeasure[] {
           value: (ago) => 24 + wave(ago, 0.8, 0.05),
         },
       ];
+    // A gateway sends a sensor's most important reading first.
+    case "device_cold_units":
+      return [
+        {
+          name: TEXT.fridge,
+          unit: "°C",
+          value: (ago) => 3.6 + wave(ago, 0.4, 0.09),
+        },
+        {
+          name: TEXT.freezer,
+          unit: "°C",
+          value: (ago) => -18.2 + wave(ago, 0.3, 0.06),
+        },
+      ];
+    case FRIDGE_DOOR:
+      return [
+        {
+          name: TEXT.door,
+          // Open for three minutes at a delivery, closed again since.
+          unit: "open",
+          value: (ago) => (ago >= 41 && ago <= 43 ? 1 : 0),
+        },
+        {
+          name: TEXT.air,
+          unit: "°C",
+          value: (ago) =>
+            ago >= 41 && ago <= 46 ? 6.5 : 4 + wave(ago, 0.2, 0.1),
+        },
+      ];
     default:
       return [];
   }
@@ -305,19 +378,34 @@ function activity(path: string): object {
             },
           ]
         : []),
-      {
-        eventId: "event_demo_task",
-        kind: "task_reserved",
-        actorKind: "agent",
-        text: TEXT.taskDone,
-        createdAt: now - 6 * HOUR,
-      },
+      ...(deviceId === FRIDGE_DOOR
+        ? [
+            {
+              eventId: "event_demo_battery",
+              kind: "health_warning",
+              actorKind: "gateway",
+              text: TEXT.batteryLow,
+              createdAt: now - DOOR_ADDED_AGO + 2 * MINUTE,
+            },
+          ]
+        : []),
+      ...(TAKES_NO_TASK.has(deviceId)
+        ? []
+        : [
+            {
+              eventId: "event_demo_task",
+              kind: "task_reserved",
+              actorKind: "agent",
+              text: TEXT.taskDone,
+              createdAt: now - 6 * HOUR,
+            },
+          ]),
       {
         eventId: "event_demo",
         kind: "confirmed",
         actorKind: "person",
         text: TEXT.confirmed,
-        createdAt: now - 12 * DAY,
+        createdAt: now - (deviceId === FRIDGE_DOOR ? DOOR_ADDED_AGO : 12 * DAY),
       },
     ],
     samples,
@@ -354,7 +442,10 @@ function history(shop: DemoShop): DeviceHistory {
               ? day("fault", FAULT_AGO)
               : device.deviceId === "device_proofer"
                 ? day("paused", PAUSE_AGO)
-                : day(),
+                : device.deviceId === FRIDGE_DOOR
+                  ? // Its spans start at its record.
+                    [{ state: "ok", from: now - DOOR_ADDED_AGO, to: now }]
+                  : day(),
           reading:
             measure === undefined
               ? null

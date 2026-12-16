@@ -15,6 +15,8 @@ import {
  * the baseline as no change. Version 2 adds `device_command` (Refactor 15,
  * refactor 6), version 3 `terminal_collection` and version 4 `printer_job`
  * (Plan 90). Version 5 adds `cobot_dispatch` and `cobot_run_watch` (Plan 24).
+ * Version 6 adds `device_sample.position`: the place of a measure in its
+ * device's samples of one message, so the gateway's order survives (Plan 150).
  */
 const DEVICE_FLEET_SCHEMA_V1: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS device_fleet_scope (
@@ -51,7 +53,7 @@ const DEVICE_FLEET_V1_TABLES = [
 
 const DEVICE_FLEET_SCHEMA_PLAN: SchemaMigrationPlan = {
   key: "device_fleet",
-  currentVersion: 5,
+  currentVersion: 6,
   preservedTables: DEVICE_FLEET_V1_TABLES,
   baseline: {
     version: 1,
@@ -157,6 +159,28 @@ const DEVICE_FLEET_SCHEMA_PLAN: SchemaMigrationPlan = {
           "source_key",
         ]);
         assertRequiredColumns(sql, "cobot_run_known", ["run_actor_id"]);
+      },
+    },
+    {
+      // Plan 150: a gateway sends the measures of a device in the order of
+      // their importance. Older rows keep 0, so their names decide.
+      version: 6,
+      apply: (sql) => {
+        sql.exec(
+          "ALTER TABLE device_sample ADD COLUMN position INTEGER NOT NULL DEFAULT 0",
+        );
+      },
+      validate: (sql) => {
+        validateV1(sql);
+        assertRequiredColumns(sql, "device_sample", [
+          "source_key",
+          "gateway_id",
+          "name",
+          "bucket",
+          "value",
+          "unit",
+          "position",
+        ]);
       },
     },
   ],

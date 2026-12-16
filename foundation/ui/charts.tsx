@@ -418,7 +418,8 @@ export function LevelBar(
 }
 
 /** The state of a thing, as the color of its mark. */
-type StateTone = "ok" | "busy" | "warn" | "bad" | "muted";
+/** `none` is a part with no fact, such as the time before a device existed. */
+type StateTone = "ok" | "busy" | "warn" | "bad" | "muted" | "none";
 
 /**
  * One part of a whole. `accent` marks the part that the bar is about. A part

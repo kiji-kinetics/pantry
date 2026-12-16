@@ -297,7 +297,10 @@ const deviceHistorySchema = Type.Object(
       Type.Object(
         {
           deviceId: text,
-          /** In the order of time, with no gap and no overlap. */
+          /**
+           * In the order of time, with no gap and no overlap. They start at
+           * the period's start, or at the device's record when it is newer.
+           */
           spans: Type.Array(
             Type.Object(
               {
@@ -313,7 +316,12 @@ const deviceHistorySchema = Type.Object(
               strict,
             ),
           ),
-          /** One measure of the last hour, oldest first; null with no sample. */
+          /**
+           * One measure of the last hour, oldest first; null with no sample.
+           * It is the measure with the most samples; among equals, the one
+           * that the gateway sends first. A unit `open` is a door: 1 open, 0
+           * closed.
+           */
           reading: Type.Union([
             Type.Null(),
             Type.Object(

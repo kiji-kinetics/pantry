@@ -19,7 +19,9 @@ import { DEVICES_MESSAGES, type DevicesWords } from "./devices-messages";
  * language.
  */
 
-export type Tone = "ok" | "busy" | "warn" | "bad" | "muted";
+type Tone = "ok" | "busy" | "warn" | "bad" | "muted";
+/** A part of a strip: a tone, or `none` before the device had a record. */
+type StripTone = Tone | "none";
 type DeviceStatus = Readonly<{
   label: string;
   /** A second fact, or null when the label says it all. */
@@ -147,14 +149,40 @@ function gatewayStatus(device: Variant<DeviceView, "gateway">): DeviceStatus {
   }
 }
 
+/**
+ * Why a device reports a fault or a warning: its own words when the person
+ * may read them, else the code in words when Pantry knows it.
+ */
+function healthReason(device: KitchenDeviceView): string {
+  const { reasons, facts } = words();
+  if (device.faultText !== null) return facts.quoted(device.faultText);
+  if (device.faultCode === null)
+    return device.health === "warning"
+      ? reasons.warningReported
+      : reasons.faultReported;
+  return (
+    reasons.knownCode(device.faultCode) ?? reasons.faultCode(device.faultCode)
+  );
+}
+
 function kitchenStatus(device: KitchenDeviceView): DeviceStatus {
   const { connection, health, status, reasons } = words();
   const { readiness } = device;
+  // A warning does not stop work, but the row says it.
+  const warning: DeviceStatus = {
+    label: health.warning,
+    reason: healthReason(device),
+    tone: "warn",
+  };
   switch (readiness.kind) {
     case "ready":
-      return { label: formatLifecycle("ready"), reason: null, tone: "ok" };
+      return device.health === "warning"
+        ? warning
+        : { label: formatLifecycle("ready"), reason: null, tone: "ok" };
     case "not_applicable":
-      return { label: connection.connected, reason: null, tone: "muted" };
+      return device.health === "warning"
+        ? warning
+        : { label: connection.connected, reason: null, tone: "muted" };
     case "busy":
       return { label: status.busy, reason: null, tone: "busy" };
     case "blocked":
@@ -180,10 +208,7 @@ function kitchenStatus(device: KitchenDeviceView): DeviceStatus {
         case "fault":
           return {
             label: health.fault,
-            reason:
-              device.faultCode === null
-                ? reasons.faultReported
-                : reasons.faultCode(device.faultCode),
+            reason: healthReason(device),
             tone: "bad",
           };
         case "paused":
@@ -309,11 +334,27 @@ export function clockTime(at: number): string {
   });
 }
 
-/** A measured value with its unit: "220 °C", "64%". */
+/** A reading's name from the device, such as `oven_temp`, as a label. */
+export function sampleName(value: string): string {
+  const spaced = value.replaceAll("_", " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+/**
+ * A measured value with its unit: "220 °C", "64%", or a door's "Open". A door
+ * reading is 1 or 0, so another value (a chart's axis mark) has no word.
+ */
 export function readingText(value: number, unit: string): string {
+  if (unit === "open") {
+    const { door } = words();
+    return value === 1 ? door.open : value === 0 ? door.closed : "";
+  }
   const rounded = Math.round(value * 10) / 10;
   return unit === "%" ? `${rounded}%` : `${rounded} ${unit}`;
 }
+
+/** A device's last 24 hours, with the start of the period. */
+export type DeviceDay = Readonly<{ from: number; entry: DeviceHistoryEntry }>;
 
 const HISTORY_TONE: Readonly<Record<DeviceHistoryState, Tone>> = {
   ok: "ok",
@@ -322,20 +363,43 @@ const HISTORY_TONE: Readonly<Record<DeviceHistoryState, Tone>> = {
   offline: "muted",
 };
 
-/** The spans of a device's last 24 hours, as the parts of a `StateStrip`. */
+/**
+ * The spans of a device's last 24 hours, as the parts of a `StateStrip`. The
+ * part before the device's record, from the period's start `from`, is empty.
+ */
 export function historyStrip(
   spans: DeviceHistoryEntry["spans"],
-): readonly Readonly<{ from: number; to: number; tone: Tone }>[] {
-  return spans.map((span) => ({
-    from: span.from,
-    to: span.to,
-    tone: HISTORY_TONE[span.state],
-  }));
+  from: number,
+): readonly Readonly<{ from: number; to: number; tone: StripTone }>[] {
+  const first = spans[0];
+  const before =
+    first !== undefined && first.from > from
+      ? [{ from, to: first.from, tone: "none" as const }]
+      : [];
+  return [
+    ...before,
+    ...spans.map((span) => ({
+      from: span.from,
+      to: span.to,
+      tone: HISTORY_TONE[span.state],
+    })),
+  ];
 }
 
-/** The time that was not OK, in words: "Fault for 38 min · Paused for 2 h". */
-export function historyLine(spans: DeviceHistoryEntry["spans"]): string {
+/**
+ * The time that was not OK, in words: "Fault for 38 min · Paused for 2 h". A
+ * device that is newer than the period starts with its time: "Since 01:37".
+ */
+export function historyLine(
+  spans: DeviceHistoryEntry["spans"],
+  from: number,
+): string {
   const { history } = words();
+  const first = spans[0];
+  const since =
+    first !== undefined && first.from > from
+      ? [history.since(clockTime(first.from))]
+      : [];
   const parts = (["fault", "paused", "offline"] as const).flatMap((state) => {
     const total = spans
       .filter((span) => span.state === state)
@@ -344,7 +408,9 @@ export function historyLine(spans: DeviceHistoryEntry["spans"]): string {
       ? []
       : [history.stateFor(history.states[state], duration(total))];
   });
-  return parts.length === 0 ? history.nothing : parts.join(" · ");
+  return [...since, ...(parts.length === 0 ? [history.nothing] : parts)].join(
+    " · ",
+  );
 }
 
 function duration(milliseconds: number): string {
