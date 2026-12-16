@@ -1,8 +1,10 @@
 # Plan 150 — LoRaWAN sensors
 
-Status: proposed on 15 December 2026. Phase 0 is built and proven on local `dev`
-(`e4d86014c`, with the Dockerfile fix after it), not pushed and not released. Phases 1 to
-6 are open. The decisions `D1–D5` wait for the owner; each has a default.
+Status: proposed on 15 December 2026. Phases 0 and 1 are done: the adapter went live on
+15 December 2026, and the production demo ran on 16 December 2026. The fix of the four
+faults that the demo found is on `dev` (`09a5d2e7c`), not released; its release needs
+new gateway builds. Phases 2 to 6 are open. The decisions `D1–D5` wait for the owner;
+each has a default.
 
 Connects to: [DEV-01 — Devices](../specs/areas/devices/01-devices.md) (the section
 "LoRaWAN sensors" and its open work), the gateway README
