@@ -214,6 +214,20 @@ function assertOpeningMatches(sample) {
   }
 }
 
+async function openStoreDoor(page, map, doorId) {
+  const element = map.locator(`[data-opening="${doorId}"]`);
+  await element.focus();
+  await element.press("Enter");
+  await page.waitForFunction(
+    `(${readOpening.toString()})("${doorId}").progress === 1`,
+    null,
+    { polling: "raf" },
+  );
+  const opened = await page.evaluate(readOpening, doorId);
+  assertOpeningMatches(opened);
+  return opened;
+}
+
 async function selectStoreRoom(page, label) {
   await page.getByRole("button", { name: /^Floor plan room:/ }).click();
   await page.getByRole("menuitemradio", { name: new RegExp(label) }).click();
@@ -551,22 +565,7 @@ async function verifyStoreLayoutBrowser(page) {
     .waitFor({ state: "attached" });
   await page.screenshot({ path: `${evidence}/blocked-rotation.png` });
   await selectStoreRoom(page, "Machiya Sun Reve");
-  const machiyaWarehouseDoorId = "door:door-warehouse";
-  const machiyaWarehouseDoorEl = map.locator(
-    `[data-opening="${machiyaWarehouseDoorId}"]`,
-  );
-  await machiyaWarehouseDoorEl.focus();
-  await machiyaWarehouseDoorEl.press("Enter");
-  await page.waitForFunction(
-    `(${readOpening.toString()})("${machiyaWarehouseDoorId}").progress === 1`,
-    null,
-    { polling: "raf" },
-  );
-  const machiyaWarehouseDoor = await page.evaluate(
-    readOpening,
-    machiyaWarehouseDoorId,
-  );
-  assertOpeningMatches(machiyaWarehouseDoor);
+  await openStoreDoor(page, map, "door:door-warehouse");
   const machiyaCheck = await page.evaluate(() => {
     const { workspace, layout, plans } = window.storeLayoutProbe;
     const spec = plans["machiya-sun-reve"];
@@ -626,15 +625,21 @@ async function verifyStoreLayoutBrowser(page) {
   const roomMenuLabels = await page
     .getByRole("menuitemradio")
     .allTextContents();
-  if (
-    roomMenuLabels.some((label) => /Hongo|Reference/i.test(label)) ||
-    roomMenuLabels.length !== 3
-  ) {
+  if (roomMenuLabels.some((label) => /Hongo|Reference/i.test(label))) {
     throw new Error(
       `Unexpected floor plan room menu options: ${JSON.stringify(roomMenuLabels)}`,
     );
   }
-  await page.getByRole("menuitemradio", { name: /Asakusabashi/ }).click();
+  await page.getByRole("menuitemradio", { name: /Fujii 102/ }).click();
+  const entrance = await openStoreDoor(page, map, "door:door-front-entry");
+  const service = await openStoreDoor(page, map, "door:door-ne-service");
+  if (entrance.leaves[0].z <= 3.6 || service.leaves[0].x >= 1.16) {
+    throw new Error(
+      "The Fujii entrance must open out and the service door must open in.",
+    );
+  }
+  await page.screenshot({ path: `${evidence}/fujii-open-doors.png` });
+  await selectStoreRoom(page, "Asakusabashi");
   assertOpeningMatches(await page.evaluate(readOpening, doorId));
   const retained = await page.evaluate(readAppliance, "bake");
   if (JSON.stringify(retained.pose) !== JSON.stringify(moved.pose)) {
@@ -886,6 +891,7 @@ async function verifyStoreLayoutBrowser(page) {
     storageAndSurfaceCheck,
     kinshichoCheck,
     machiyaCheck,
+    fujiiDoors: { entrance, service },
     roomMenuLabels,
     doorWalkRoutes: {
       closedCorridorRoute,

@@ -33,6 +33,7 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
 import { encodeBase64, isRecord, sha256Hex } from "@kiji-kinetics/std";
 import {
+  ledgerLocalDate,
   parseLedgerOpenItemList,
   type LedgerDraft,
   type LedgerEntry,
@@ -132,11 +133,12 @@ it(
     const owner = fixture.author;
     const admin = fixture.reviewer;
     const now = new Date();
-    const today = isoDate(now);
+    const today = ledgerLocalDate(now.toISOString(), "Asia/Tokyo");
     const thisMonth = today.slice(0, 7);
     // The tax period (the business year) starts in October, so the limit of
     // 経過措置 is ¥100M: the period starts on or after 1 October 2026.
-    const periodStart = `${now.getUTCMonth() + 1 >= 10 ? now.getUTCFullYear() : now.getUTCFullYear() - 1}-10-01`;
+    const year = Number(today.slice(0, 4));
+    const periodStart = `${today.slice(5, 7) >= "10" ? year : year - 1}-10-01`;
 
     // 1. The shop: commerce with an ingredient in stock, a lot with no
     //    invoice cost, and the dairy (no T-number) that sells it.
@@ -1241,10 +1243,6 @@ async function turnsOf(
     )
     .toBe(true);
   await finishReplyTurns(connector);
-}
-
-function isoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
 }
 
 /** The account, sub-account, side, amount, tax category and invoice state of each line. */

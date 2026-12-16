@@ -1,5 +1,5 @@
 /**
- * Browser verification for the Workflow view of the eight recipe simulations.
+ * Browser verification for the Workflow view of the dedicated recipe simulations.
  * Each recipe runs from its form to its outcome. The journey proves that the
  * Workflow cards follow the simulation clock, that a card moves the simulation
  * and the 3D station, and that the 3D scene returns with a real size. One
@@ -16,20 +16,6 @@ async function verifyRecipeWorkflowBrowser(page) {
       form: "Caffe latte recipe",
       prepare: "Prepare caffe latte",
       firstStage: "espresso",
-    },
-    {
-      id: "black-sesame",
-      card: /^Black sesame milk/,
-      form: "Black sesame milk Cobot recipe",
-      prepare: "Prepare Black Sesame Milk 3D station",
-      firstStage: "grind-sesame",
-    },
-    {
-      id: "ginger-tea",
-      card: /^Ginger tea and milk tea/,
-      form: "Ginger tea Cobot recipe",
-      prepare: "Prepare Ginger Tea 3D station",
-      firstStage: "stage-clean-pans",
     },
     {
       id: "financier-batter",

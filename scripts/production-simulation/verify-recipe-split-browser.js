@@ -1,5 +1,5 @@
 /**
- * Browser verification for the Split view across all nine recipe simulation
+ * Browser verification for the Split view across the active recipe simulation
  * workspaces (Workflow canvas in the start slot next to the 3D Three.js
  * simulation in the end slot) plus the multi-cell floor-plan exclusion.
  *
@@ -347,20 +347,8 @@ async function verifyRecipeSplitBrowser(page) {
     soughtSeconds,
   });
 
-  // 2. Remaining six dedicated recipe simulation workspaces in Split mode.
+  // 2. Remaining dedicated recipe simulation workspaces in Split mode.
   const otherDedicatedRecipes = [
-    {
-      id: "black-sesame",
-      card: /^Black sesame milk/,
-      form: "Black sesame milk Cobot recipe",
-      prepare: "Prepare Black Sesame Milk 3D station",
-    },
-    {
-      id: "ginger-tea",
-      card: /^Ginger tea and milk tea/,
-      form: "Ginger tea Cobot recipe",
-      prepare: "Prepare Ginger Tea 3D station",
-    },
     {
       id: "financier-batter",
       card: /^Financier batter/,

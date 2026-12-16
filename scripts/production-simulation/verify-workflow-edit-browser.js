@@ -2,7 +2,7 @@
  * Plan 84 Journeys J2 and J4, browser part. The engine and the admission checks
  * produce every outcome here: nothing below fakes a run.
  *
- * J2, black sesame on its real cell: a person adds a step and connects it, and the
+ * J2, the financier batter station: a person adds a step and connects it, and the
  * comparison shows a later finish with the new task on its timeline. The applied run
  * does not change. A removed supplier, a cycle and a removed worker each refuse the
  * run, name the step, and undo clears them.
@@ -96,36 +96,36 @@ async function verifyWorkflowEditBrowser(page) {
   }
 
   // J2: add a step and compare.
-  const sesame = await open(
-    /^Black sesame milk/,
-    "Black sesame milk Cobot recipe",
-    "Prepare Black Sesame Milk 3D station",
+  const batter = await open(
+    /^Financier batter/,
+    "Financier batter Cobot recipe",
+    "Prepare Financier batter station",
   );
-  const cardsBefore = await sesame
+  const cardsBefore = await batter
     .getByRole("region", { name: "Recipe workflow" })
     .locator("li[data-stage]")
     .evaluateAll((items) => items.map((item) => item.dataset.state));
-  await select("blend");
+  await select("weigh-butter");
   await tool("Add step").click();
   await page.waitForSelector('[data-graph-node="new-step"]');
-  await setField("Name", "Rest the jar");
-  await setField("Seconds", 30);
+  await setField("Name", "Soften the butter");
+  await setField("Seconds", 900);
   const added = step("new-step");
   if ((await added.getAttribute("data-change")) !== "Added")
     fail(
       "the new step has no Added badge",
       await added.getAttribute("data-change"),
     );
-  if (!(await added.textContent()).includes("Rest the jar"))
+  if (!(await added.textContent()).includes("Soften the butter"))
     fail("the name did not reach the step", await added.textContent());
   await closeDrawer();
   // The next step now needs the new one, through the keyboard path of the drawer.
-  await select("scrape-and-weigh");
-  await drawer().getByRole("checkbox", { name: "Rest the jar" }).check();
+  await select("brown-butter");
+  await drawer().getByRole("checkbox", { name: "Soften the butter" }).check();
   await closeDrawer();
   const arrow = await page
     .locator(
-      'g[data-prerequisite$="/new-step"][data-dependent$="/scrape-and-weigh"]',
+      'g[data-prerequisite$="/new-step"][data-dependent$="/brown-butter"]',
     )
     .count();
   if (arrow !== 1) fail("the new prerequisite has no arrow", arrow);
@@ -152,22 +152,22 @@ async function verifyWorkflowEditBrowser(page) {
   );
   if (draftTasks <= appliedTasks)
     fail("the draft did not run more steps", { appliedTasks, draftTasks });
-  const cardsAfter = await sesame
+  const cardsAfter = await batter
     .getByRole("region", { name: "Recipe workflow" })
     .locator("li[data-stage]")
     .evaluateAll((items) => items.map((item) => item.dataset.state));
   if (JSON.stringify(cardsAfter) !== JSON.stringify(cardsBefore))
     fail("the shown run changed", { cardsBefore, cardsAfter });
-  if ((await clock(sesame)) !== 0) fail("the clock moved", await clock(sesame));
+  if ((await clock(batter)) !== 0) fail("the clock moved", await clock(batter));
   await page.screenshot({ path: "workflow-edit-j2-compared.png" });
   report.j2 = { appliedEnd, draftEnd, appliedTasks, draftTasks };
 
   // J2: the refusals. Each one names the step, stops the run, and undo clears it.
-  await select("standardize-mass");
+  await select("return-pan");
   await drawer().getByRole("button", { name: "Remove step" }).click();
   const missing = await problems().catch(() => null);
   const removedText = await page.locator(".recipe-graph-removed").textContent();
-  if (!removedText.includes("Standardize mass"))
+  if (!removedText.includes("Return pan"))
     fail("the removed list lacks the step", removedText);
   report.j2.removedSupplier = missing;
   if (missing !== null) {
@@ -181,10 +181,10 @@ async function verifyWorkflowEditBrowser(page) {
       fail("no step is marked", missing);
   }
   await tool("Undo").click();
-  await step("standardize-mass").waitFor();
+  await step("return-pan").waitFor();
 
-  await select("blend");
-  await drawer().getByRole("checkbox", { name: "Standardize mass" }).check();
+  await select("weigh-butter");
+  await drawer().getByRole("checkbox", { name: "Return pan" }).check();
   const cycle = await problems();
   if (!cycle.includes("wait for each other")) fail("no cycle message", cycle);
   if (!(await tool("Run draft").isDisabled())) fail("Run stays open", cycle);
@@ -195,7 +195,7 @@ async function verifyWorkflowEditBrowser(page) {
     .getByRole("alert", { name: "Draft problems" })
     .waitFor({ state: "detached", timeout: 10000 });
 
-  await select("blend");
+  await select("weigh-butter");
   const worker = drawer()
     .getByRole("group", { name: "Who can do it" })
     .getByRole("checkbox")
@@ -222,8 +222,8 @@ async function verifyWorkflowEditBrowser(page) {
   await closeDrawer();
 
   // J2: a drag changes only the place of a step.
-  await step("blend").scrollIntoViewIfNeeded();
-  const frame = step("blend").locator("xpath=..");
+  await step("weigh-butter").scrollIntoViewIfNeeded();
+  const frame = step("weigh-butter").locator("xpath=..");
   const before = await frame.boundingBox();
   await page.mouse.move(before.x + 60, before.y + 30);
   await page.mouse.down();
@@ -233,8 +233,8 @@ async function verifyWorkflowEditBrowser(page) {
   if (Math.abs(after.x - before.x - 300) > 4)
     fail("the drag did not move", after);
   if (await drawer().isVisible()) fail("the drag opened the drawer", after);
-  if ((await step("blend").getAttribute("data-change")) !== null)
-    fail("a move counts as a change", "blend");
+  if ((await step("weigh-butter").getAttribute("data-change")) !== null)
+    fail("a move counts as a change", "weigh-butter");
 
   // J4: a changed duration stretches its stage.
   const latte = await open(

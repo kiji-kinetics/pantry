@@ -1,5 +1,5 @@
 /**
- * Plan 84 Journey J1, browser part: the Workflow view of each of the eight recipe
+ * Plan 84 Journey J1, browser part: the Workflow view of each of the dedicated recipe
  * simulations shows the recipe's real steps and prerequisites. The compilers
  * produce the graph, so the expected edges below are recipe facts that a wrong
  * importer or binding would break. Each step follows its stage through a real
@@ -24,38 +24,6 @@ async function verifyWorkflowGraphBrowser(page) {
       roles: { "espresso-shot": "process", "pour-latte": "work" },
       first: "place-cup",
       later: "return-pitcher",
-    },
-    {
-      id: "black-sesame",
-      card: /^Black sesame milk/,
-      form: "Black sesame milk Cobot recipe",
-      prepare: "Prepare Black Sesame Milk 3D station",
-      edges: [
-        ["wash-and-fill-bottle-a", "clean-batch-vessels"],
-        ["wash-and-fill-bottle-b", "clean-batch-vessels"],
-        ["stage-cold-carrier", "transfer-cold-carrier"],
-      ],
-      absent: [],
-      roles: { "transfer-cold-carrier": "robot", "cool-in-bath": "process" },
-      first: "weigh-sesame",
-      later: "return-jug",
-    },
-    {
-      id: "ginger-tea",
-      card: /^Ginger tea and milk tea/,
-      form: "Ginger tea Cobot recipe",
-      prepare: "Prepare Ginger Tea 3D station",
-      edges: [["stage-both-pans", "stage-pan-b"]],
-      branches: { "discard-extract": "reject" },
-      absent: [],
-      roles: {
-        "stage-pan-b": "robot",
-        "inspect-strained-tea": "check",
-        "discard-extract": "reject",
-        "serve-milk-tea": "accept",
-      },
-      first: "wash-initial-pan",
-      later: "return-clean-pan-b-and-strainer",
     },
     {
       id: "financier-batter",

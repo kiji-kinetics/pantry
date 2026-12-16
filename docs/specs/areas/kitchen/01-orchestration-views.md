@@ -72,11 +72,11 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
   runs), or the production's name. A new page of a production's panel opens at its
   top; the catalog opens at the place where the person left it.
 - A row of the catalog shows its setup in the panel (`recipe-setup.tsx`): the forms
-  of a recipe, the links of the appliance rehearsals or the saved runs. The floor,
+  of a recipe or the saved runs. The floor,
   the header and the run bar stay in view, and "← Back" returns to the list at the
   place, the search and the filter that the person left. The setup of a financier
-  station moves the camera to that station. Only the two productions ("Robot tray
-  rehearsal" and "Financier batches with robot") open their own page from a row.
+  station moves the camera to that station. "Financier batches with robot" opens its own page. To open the tray
+  rehearsal, choose More → Robot rehearsal → Multi-tray rehearsal.
 - The page of a row starts with a head (`CatalogHead`): the picture of the row at
   64px, the name, and one line with the main equipment, or with what the workflow
   does when the row names no equipment. The setup page of a production's own panel
@@ -514,7 +514,7 @@ selection and no capability.
 - **KIT-02** owns the physics: MuJoCo cells, the native runner, recordings, checkpoints
   and the equipment models. This spec owns how the run uses their evidence.
 - **KIT-03** owns the recipe workflows in `features/production-run/` (latte,
-  black sesame, ginger tea, the three financier stages and the café shift) and the
+  the three financier stages and the café shift) and the
   `workflow_draft` room. They run on the kernel engine of `production-simulation`, not
   on `schedule.ts`, and share only the browser engine worker.
 - **Plan 24** owns physical bake runs, the Bakes page with its hand bakes, `BakeRunActor`,

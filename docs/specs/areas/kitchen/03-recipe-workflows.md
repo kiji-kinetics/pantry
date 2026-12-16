@@ -84,10 +84,11 @@ pies and the combined café shifts.
 ### The page
 
 The recipe views of the Simulator page (KIT-01 owns the page) show the graph. The
-views are latte, matcha latte, houjicha latte, black sesame, ginger tea, the three
-financier stages, the café shift, the pastry bench and the three fruit pastries
+views include latte, the three financier stages, the café shift, the pastry
+bench and the three fruit pastries
 (apple, pear and nectarine). The engine workspace shows a `compiled` source with no
-fixed animation.
+fixed animation. The morning shift still prepares black sesame milk and ginger
+tea. These drinks have no standalone recipe cards.
 
 - The financier bake view doses each Matsunaga mould on the Ohaus scale, sets it on its
   own 400 × 300 mm tray in the tray rack, and carries each tray to its shelf of the

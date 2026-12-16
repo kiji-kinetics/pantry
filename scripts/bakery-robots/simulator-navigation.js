@@ -3,8 +3,8 @@
 // journey, so a journey calls them as it calls its own helpers.
 //
 // Each function uses the control that a person sees and clicks. The Recipes
-// panel of the floor opens the rehearsal and the production from its catalog
-// cards, and it shows the setup of each recipe in the panel itself. "Back to
+// panel opens a production or a recipe setup. The recording viewer opens
+// the multi-tray rehearsal from its examples. "Back to
 // recipes" of a recipe view returns to the panel that prepared the recipe.
 // Details → Inputs opens the tray and scenario editor.
 //
@@ -88,7 +88,8 @@ async function openWorkflowCard(page, name) {
 
 // Robot tray rehearsal: the production with procedure "rehearsal".
 async function openRobotRehearsal(page) {
-  await openWorkflowCard(page, /^Robot tray rehearsal/);
+  await openRecordingViewer(page);
+  await page.getByRole("button", { name: /^Multi-tray rehearsal/ }).click();
   await waitForProductionScene(page);
 }
 
