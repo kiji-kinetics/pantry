@@ -3,7 +3,7 @@ name = "iot-sensors"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
-description = "LoRaWAN sensors on a shop LAN: a receive-only MQTT broker for the network server, the sensor payload decoders, and the limit and health rules."
+description = "LoRaWAN and Wi-Fi (ESPHome) sensors on a shop LAN: a receive-only MQTT broker, the sensor payload decoders, and the limit and health rules."
 
 [dependencies]
 serde.workspace = true

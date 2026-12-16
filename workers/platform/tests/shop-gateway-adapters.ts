@@ -11,11 +11,11 @@
 // relay`, whose standard input and output carry the Platform's messages, and
 // the device beside it. A cobot session (Plan 24 S3) runs the controller
 // simulator (`cobot-controller`, crates/bakery-native/controller). In a
-// LoRaWAN session the relay's own broker (crates/iot-sensors) listens, and this
-// process plays the LoRaWAN gateway's network server
-// (@kiji-kinetics/iot-sensors-simulator):
-// it publishes the uplink events that the journey gives it. The journey's
-// socket only carries the relay's messages.
+// sensor session the relay's own broker (crates/iot-sensors) listens, and this
+// process plays the LoRaWAN gateway's network server and each Wi-Fi sensor
+// (@kiji-kinetics/iot-sensors-simulator): it publishes the uplink events and
+// the ESPHome states that the journey gives it. The journey's socket only
+// carries the relay's messages.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import {
@@ -36,7 +36,9 @@ import { fileURLToPath } from "node:url";
 import { Response, type Request } from "miniflare";
 
 import {
+  connectEsphomeNode,
   connectNetworkServer,
+  type EsphomeNode,
   type NetworkServer,
 } from "@kiji-kinetics/iot-sensors-simulator";
 
@@ -117,9 +119,18 @@ type RelaySession = {
   controller: ChildProcess | null;
   ports: Record<string, number>;
   ready: unknown;
-  /** The network-server stand-in of a LoRaWAN session. */
+  /** The network-server stand-in of a sensor session, and its broker. */
   networkServer: NetworkServer | null;
+  broker: SensorBroker | null;
+  /** The ESPHome node stand-ins of a sensor session, by node name. */
+  nodes: Map<string, EsphomeNode>;
 };
+
+type SensorBroker = Readonly<{
+  username: string;
+  password: string;
+  port: number;
+}>;
 
 const relaySessions = new Map<string, RelaySession>();
 
@@ -188,6 +199,8 @@ async function startCobotSession(
     ready,
     messages,
     networkServer: null,
+    broker: null,
+    nodes: new Map(),
   };
   relaySessions.set(home, session);
   return session;
@@ -203,14 +216,14 @@ async function freePort(): Promise<number> {
 }
 
 /**
- * A LoRaWAN session: the journey's `lorawan.json` with a broker port on this
+ * A sensor session: the journey's `sensors.json` with a broker port on this
  * computer, the relay, and the network-server stand-in, connected with the
  * file's user name and password. It answers when the relay's broker took the
- * connection.
+ * connection. An ESPHome node connects on its own request.
  */
-async function startLorawanSession(
+async function startSensorSession(
   home: string,
-  lorawan: Record<string, unknown>,
+  sensors: Record<string, unknown>,
 ): Promise<RelaySession> {
   await stopRelaySession(home);
   rmSync(home, { recursive: true, force: true });
@@ -219,8 +232,8 @@ async function startLorawanSession(
   const port = await freePort();
   const listen = { username: "pantry", password: randomUUID(), port };
   writeFileSync(
-    join(gatewayHome, "lorawan.json"),
-    JSON.stringify({ ...lorawan, listen: { host: "127.0.0.1", ...listen } }),
+    join(gatewayHome, "sensors.json"),
+    JSON.stringify({ ...sensors, listen: { host: "127.0.0.1", ...listen } }),
   );
   const messages: unknown[] = [];
   const session: RelaySession = {
@@ -231,10 +244,18 @@ async function startLorawanSession(
     ready: null,
     messages,
     networkServer: null,
+    broker: listen,
+    nodes: new Map(),
   };
   relaySessions.set(home, session);
   session.networkServer = await connectNetworkServer(listen);
   return session;
+}
+
+function esphomeNode(home: string, raw: unknown): EsphomeNode {
+  const node = relaySession(home).nodes.get(String(raw));
+  if (node === undefined) throw new Error(`No ESPHome node ${raw} in ${home}`);
+  return node;
 }
 
 /** `shop-gateway relay` on the session's gateway folder. Its journal stays. */
@@ -262,6 +283,7 @@ async function stopRelaySession(home: string): Promise<void> {
       await once(child, "exit");
     }
   session.networkServer?.close();
+  for (const node of session.nodes.values()) node.drop();
 }
 
 /** One line to the controller's control port, and its one-line answer. */
@@ -287,7 +309,10 @@ function shortName(raw: unknown, what: string): string {
   return name;
 }
 
-/** `POST /cobot/...`, `/lorawan/...` and `/relay/...`: relay sessions. */
+/**
+ * `POST /cobot/...`, `/sensors/...`, `/lorawan/...`, `/esphome/...` and
+ * `/relay/...`: relay sessions.
+ */
 async function sessionRequest(
   path: string,
   home: string,
@@ -312,19 +337,43 @@ async function sessionRequest(
       );
       return Response.json({ ok: true, answer });
     }
-    case "/lorawan/start": {
-      const lorawan = body.lorawan;
-      if (typeof lorawan !== "object" || lorawan === null)
-        throw new Error("A LoRaWAN session needs its lorawan.json.");
-      const session = await startLorawanSession(
+    case "/sensors/start": {
+      const sensors = body.sensors;
+      if (typeof sensors !== "object" || sensors === null)
+        throw new Error("A sensor session needs its sensors.json.");
+      const session = await startSensorSession(
         home,
-        lorawan as Record<string, unknown>,
+        sensors as Record<string, unknown>,
       );
       return Response.json({ ok: true, ports: session.ports });
     }
+    case "/esphome/connect": {
+      const session = relaySession(home);
+      if (session.broker === null)
+        throw new Error(`No sensor session in ${home}`);
+      const node = shortName(body.node, "An ESPHome node");
+      session.nodes.get(node)?.drop();
+      session.nodes.set(
+        node,
+        await connectEsphomeNode({ ...session.broker, node }),
+      );
+      return Response.json({ ok: true });
+    }
+    case "/esphome/state": {
+      await esphomeNode(home, body.node).publishState(
+        shortName(body.measure, "A measure"),
+        Number(body.value),
+      );
+      return Response.json({ ok: true });
+    }
+    case "/esphome/drop": {
+      esphomeNode(home, body.node).drop();
+      relaySession(home).nodes.delete(String(body.node));
+      return Response.json({ ok: true });
+    }
     case "/lorawan/uplink": {
       const server = relaySession(home).networkServer;
-      if (server === null) throw new Error(`No LoRaWAN session in ${home}`);
+      if (server === null) throw new Error(`No sensor session in ${home}`);
       const event = await server.publishUplink({
         devEui: String(body.devEui),
         deviceName: String(body.deviceName),
@@ -379,9 +428,12 @@ async function sessionRequest(
  * messages. `POST /printed {home, sourceKey}` returns what the printer wrote.
  * `POST /cobot/start {home, timeScale}` starts a cobot session, and
  * `/cobot/control {home, line}` asks the controller's control port.
- * `POST /lorawan/start {home, lorawan}` starts a LoRaWAN session with that
- * `lorawan.json` (its broker port and user are added), and `/lorawan/uplink
- * {home, devEui, deviceName, hex, time}` publishes one uplink event. For either session,
+ * `POST /sensors/start {home, sensors}` starts a sensor session with that
+ * `sensors.json` (its broker port and user are added), `/lorawan/uplink
+ * {home, devEui, deviceName, hex, time}` publishes one uplink event,
+ * `/esphome/connect {home, node}` connects an ESPHome node, `/esphome/state
+ * {home, node, measure, value}` publishes one state, and `/esphome/drop
+ * {home, node}` ends its connection without DISCONNECT. For either session,
  * `/relay/send {home, message}` gives the relay one Platform message,
  * `/relay/drain {home, waitMs}` takes the relay's messages, and
  * `/relay/restart`, `/relay/artifact {folder, name, artifact}` and
@@ -391,7 +443,7 @@ export async function shopGatewayAdapters(request: Request): Promise<Response> {
   const body = (await request.json()) as Record<string, unknown>;
   const home = homeOf(body.home);
   const path = new URL(request.url).pathname;
-  if (/^\/(cobot|lorawan|relay)\//u.test(path))
+  if (/^\/(cobot|sensors|lorawan|esphome|relay)\//u.test(path))
     return sessionRequest(path, home, body);
   switch (path) {
     case "/reset":

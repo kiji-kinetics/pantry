@@ -147,6 +147,8 @@ export const DEVICES_MESSAGES = defineMessages({
             return "A reading is below its limit";
           case "DOOR_OPEN":
             return "The door stays open";
+          case "OFFLINE":
+            return "The sensor is offline";
           case "SILENT":
             return "The sensor sends nothing";
           case "BATTERY_LOW":
@@ -532,6 +534,8 @@ export const DEVICES_MESSAGES = defineMessages({
             return "測定値が下限を下回っています";
           case "DOOR_OPEN":
             return "ドアが開いたままです";
+          case "OFFLINE":
+            return "センサーがオフラインです";
           case "SILENT":
             return "センサーから送信がありません";
           case "BATTERY_LOW":

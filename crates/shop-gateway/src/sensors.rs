@@ -1,12 +1,12 @@
-//! The LoRaWAN sensor adapter: the `iot-sensors` library behind Pantry's
-//! protocol.
+//! The sensor adapter: the `iot-sensors` library behind Pantry's protocol.
 //!
 //! The library (`crates/iot-sensors`) runs the broker that the shop's LoRaWAN
-//! network server publishes to, decodes each sensor's uplinks and judges its
-//! health from `lorawan.json` in the gateway's folder. This adapter only maps
-//! its sensors to devices of the hello (kind `other`, source key
-//! `lorawan:<deveui>`, the DevEUI as the serial), its readings to `samples`
-//! and its health changes to `health` reports.
+//! network server and its Wi-Fi sensors (ESPHome) publish to, reads each
+//! sensor's messages and judges its health from `sensors.json` in the
+//! gateway's folder. This adapter only maps its sensors to devices of the
+//! hello (kind `other`, the library's sensor id as the source key:
+//! `lorawan:<deveui>` or `esphome:<node>`), its readings to `samples` and its
+//! health changes to `health` reports.
 
 use std::path::Path;
 
@@ -21,13 +21,9 @@ pub struct Sensors {
     sensors: Option<iot_sensors::Sensors>,
 }
 
-fn source_key(dev_eui: &str) -> String {
-    format!("lorawan:{dev_eui}")
-}
-
-fn report(dev_eui: &str, health: &Health) -> Value {
+fn report(sensor: &str, health: &Health) -> Value {
     json!({
-        "sourceKey": source_key(dev_eui),
+        "sourceKey": sensor,
         "health": health.state.as_str(),
         "faultCode": health.code,
         "faultText": health.text,
@@ -36,18 +32,18 @@ fn report(dev_eui: &str, health: &Health) -> Value {
 
 fn found_device(sensor: &SensorInfo) -> Value {
     json!({
-        "sourceKey": source_key(&sensor.dev_eui),
+        "sourceKey": sensor.id,
         "kind": "other",
         "suggestedName": sensor.name,
-        "model": sensor.model.label(),
-        "serial": sensor.dev_eui.to_ascii_uppercase(),
+        "model": sensor.model,
+        "serial": sensor.serial,
         "firmwareVersion": null,
         "capabilities": [],
     })
 }
 
 impl Sensors {
-    /// The sensors of `lorawan.json` in the gateway's folder; none without it.
+    /// The sensors of `sensors.json` in the gateway's folder; none without it.
     pub fn load(folder: &Path) -> Result<Self, String> {
         Ok(Self {
             sensors: iot_sensors::Sensors::from_folder(folder)?,
@@ -71,14 +67,14 @@ impl Sensors {
                 sensors
                     .health_now()
                     .iter()
-                    .map(|(dev_eui, health)| report(dev_eui, health))
+                    .map(|(sensor, health)| report(sensor, health))
                     .collect()
             })
             .unwrap_or_default()
     }
 
-    /// The samples of each uplink since the last tick, and each changed
-    /// health. Called only while Pantry is connected.
+    /// The samples of each uplink and node update since the last tick, and
+    /// each changed health. Called only while Pantry is connected.
     pub fn tick(&mut self) -> Vec<Value> {
         let Some(sensors) = self.sensors.as_mut() else {
             return Vec::new();
@@ -88,19 +84,19 @@ impl Sensors {
         for event in sensors.poll() {
             match event {
                 Event::Reading {
-                    dev_eui,
+                    sensor,
                     measure,
                     value,
                     unit,
                 } => samples.push(json!({
-                    "sourceKey": source_key(&dev_eui),
+                    "sourceKey": sensor,
                     "name": measure,
                     "value": value,
                     "unit": unit,
                 })),
-                Event::Health { dev_eui, health } => reports.push(report(&dev_eui, &health)),
+                Event::Health { sensor, health } => reports.push(report(&sensor, &health)),
                 Event::Skipped { topic, reason } => {
-                    eprintln!("A LoRaWAN uplink on {topic} is skipped: {reason}");
+                    eprintln!("A sensor message on {topic} is skipped: {reason}");
                 }
             }
         }

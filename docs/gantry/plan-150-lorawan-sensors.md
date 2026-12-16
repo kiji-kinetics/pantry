@@ -1,13 +1,14 @@
 # Plan 150 — LoRaWAN sensors
 
 Status: proposed on 15 December 2026. Phases 0 and 1 are done: the adapter went live on
-15 December 2026, and the production demo ran on 16 December 2026. The fix of the four
-faults that the demo found is on `dev` (`09a5d2e7c`), not released; its release needs
-new gateway builds. Phases 2 to 6 are open. The decisions `D1–D5` wait for the owner;
-each has a default.
+15 December 2026, the production demo ran on 16 December 2026, and the fix of the four
+faults that the demo found went live the same day. On 16 December the owner chose Wi-Fi
+sensors first (`D5`): Phase 1b is built on `dev`, not released. The LoRaWAN hardware
+waits until the owner buys it. Phases 2 to 6 are open. The decisions `D1–D4` wait for
+the owner; each has a default.
 
 Connects to: [DEV-01 — Devices](../specs/areas/devices/01-devices.md) (the section
-"LoRaWAN sensors" and its open work), the gateway README
+"Sensors: Wi-Fi and LoRaWAN" and its open work), the gateway README
 (`services/shop-gateway/README.md`), and the sensor list with its Japan radio approvals
 (`docs/equipment/sensors-and-robots.md`, kept on the owner's machine only).
 
@@ -28,6 +29,8 @@ With this plan:
 - A fridge that stays too warm, or a door that stays open, reaches a person at once,
   also at night.
 - The readings stay as a record, also through an internet outage.
+- A sensor with a power outlet, such as a bench sensor, can use the shop Wi-Fi instead
+  of LoRaWAN (Phase 1b).
 - A shop installs the kit in about one hour, with no cables and no Wi-Fi setup.
 
 ## Economics
@@ -47,8 +50,8 @@ With this plan:
 ## Rules
 
 - `crates/iot-sensors` imports no Pantry code and names no Pantry message. It takes
-  `lorawan.json` and uplinks, and it gives typed events. Only
-  `crates/shop-gateway/src/lorawan.rs` maps them to the protocol.
+  `sensors.json`, uplinks and ESPHome messages, and it gives typed events. Only
+  `crates/shop-gateway/src/sensors.rs` maps them to the protocol.
 - A new sensor model needs the maker's published example payload in the journey, with
   the maker's decoded values. A decoder follows the maker's own decoder.
 - The gateway sends a health report only when the health changes. A run with no
@@ -93,11 +96,22 @@ With this plan:
    ran on the owner's Mac against production (Sleepy Shih Tzu Cafe): the three demo
    sensors showed on the Devices page, a round raised `ABOVE_LIMIT` and `DOOR_OPEN` and
    ended them, and the sensors were then revoked. The demo found four faults of the
-   page, fixed after it: the row named a fault by its code only; the row showed the
-   alphabetically first measure (the freezer, the humidity), not the gateway's first
-   (the fridge, the door's state); a new sensor's strip said "Offline for 24 h"; and a
-   sensor that takes no task offered **Request pause**. The door's state is now a
-   reading (`door`, unit `open`), so a release of the fix needs new gateway builds.
+   page, fixed after it and live on 16 December 2026 with new gateway builds: the row
+   named a fault by its code only; the row showed the alphabetically first measure (the
+   freezer, the humidity), not the gateway's first (the fridge, the door's state); a new
+   sensor's strip said "Offline for 24 h"; and a sensor that takes no task offered
+   **Request pause**. The door's state is now a reading (`door`, unit `open`).
+
+   **1b. Wi-Fi sensors with ESPHome.** Built on 16 December 2026, after the owner chose
+   Wi-Fi first. The same broker takes ESPHome nodes beside the LoRaWAN network server,
+   and the file is now `sensors.json` (a gateway still reads `lorawan.json`). A node's
+   readings go in the order of the file, and its will (`<node>/status` `offline`) makes
+   it `OFFLINE` at once. `services/shop-gateway/esphome/` holds the bench sensor's
+   configuration (M5Stack ATOM Lite with the ENV III unit), with a setup hotspot for a
+   new Wi-Fi password. The demo adds a Wi-Fi bench, and the journey
+   `device-wifi-sensors` proves the path. Not checked yet: a real ESPHome node against
+   the broker. A release needs new gateway builds.
+
 2. **Sensor alerts.** A fault of a device that takes no task opens an alert kind
    `device_fault` and sends one Slack card; the end of the fault updates that card.
    This needs a regional D1 patch for the CHECK of `device_alert.kind`, and a step in
@@ -114,7 +128,7 @@ With this plan:
    sent during a lost socket land at their own minutes.
 5. **Limits on the Devices page, and for the agent.** An admin sets each sensor's
    limits in its drawer. Pantry sends them to the gateway (a new protocol message), and
-   the gateway keeps them in its folder. `lorawan.json` keeps only the broker and the
+   the gateway keeps them in its folder. `sensors.json` keeps only the broker and the
    sensor list. A Sous Chef tool reads the latest readings and the limits, and a second
    tool proposes a limit change for a person's approval (FND-09). See `D2`.
 6. **Field test in the café.** Install the M2, the S2107 with its probes, the EM300-MCS
@@ -149,12 +163,14 @@ Each phase delivers value alone. Phases 2 and 4 matter most for food safety.
   is a possible card at night. Default: at once.
 - **D2. Where do the limits live?** Recommended: on the Devices page (Phase 5), because
   a shop owner should not edit a JSON file. The cost is one protocol message and one
-  drawer form. Default: in `lorawan.json` until Phase 5.
+  drawer form. Default: in `sensors.json` until Phase 5.
 - **D3. Add a `sensor` device kind?** Recommended: yes. The cost is one regional D1
   patch with a table rebuild. Default: yes, in Phase 3.
 - **D4. Keep the stored offline readings?** Recommended: yes, so that the record has
   no gap after an outage. The cost is an optional field in the protocol and one change
   in the fleet Actor. Default: yes, in Phase 4.
-- **D5. Buy the café hardware now?** Recommended: yes, after Seeed sends the Japan
-  certificate of the S2107, which its page lists with no file. The cost is about
-  ¥75,000 plus the probes. Default: wait for the certificate, then buy.
+- **D5. Buy the café hardware now?** Decided on 16 December 2026: Wi-Fi first (Phase
+  1b), with an ESPHome bench sensor (recommended parts: M5Stack ATOM Lite and the ENV
+  III unit, ¥3,113 at Switch Science). The LoRaWAN hardware (about ¥65,000–85,000) waits
+  until the owner buys it, after Seeed sends the Japan certificate of the S2107, which
+  its page lists with no file.

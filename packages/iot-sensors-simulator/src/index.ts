@@ -1,12 +1,14 @@
-// A stand-in for the network server of the shop's LoRaWAN gateway, for the
-// LoRaWAN demo and the LoRaWAN journey of the `iot-sensors` library
-// (crates/iot-sensors).
+// Stand-ins for the two kinds of client of the shop gateway's sensor broker
+// (crates/iot-sensors), for the LoRaWAN demo and the sensor journeys.
 //
-// The real network server (ChirpStack on a SenseCAP M2, for example) connects
-// to the gateway's MQTT broker and publishes one ChirpStack v4 uplink event
-// for each radio message of a sensor. This module does the same over MQTT
-// 3.1.1, with the payload bytes that each sensor model sends (`payloads`). It
-// sends nothing by radio and is not for use in a shop.
+// The network server of the shop's LoRaWAN gateway (ChirpStack on a SenseCAP
+// M2, for example) connects to the broker and publishes one ChirpStack v4
+// uplink event for each radio message of a sensor. `connectNetworkServer`
+// does the same over MQTT 3.1.1, with the payload bytes that each sensor
+// model sends (`payloads`). A Wi-Fi sensor with ESPHome firmware connects
+// with a will (`<node>/status` `offline`), says `online`, and publishes each
+// sensor's state as text; `connectEsphomeNode` does the same. Neither sends
+// anything by radio, and neither is for use in a shop.
 import { randomUUID } from "node:crypto";
 import { connect, type Socket } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
@@ -28,6 +30,17 @@ type UplinkEvent = Readonly<{
   fPort: number;
   data: string;
   rxInfo: readonly unknown[];
+}>;
+
+export type EsphomeNode = Readonly<{
+  /** Publishes `<node>/sensor/<measure>/state`, as ESPHome does, at QoS 1. */
+  publishState: (measure: string, value: number) => Promise<void>;
+  /**
+   * Goes away without DISCONNECT, as a node that loses its power or its
+   * Wi-Fi: the broker delivers the node's will.
+   */
+  drop: () => void;
+  close: () => void;
 }>;
 
 export type NetworkServer = Readonly<{
@@ -69,8 +82,19 @@ function text(value: string): Buffer {
   return Buffer.concat([length, bytes]);
 }
 
-function connectPacket(username: string | null, password: string | null) {
+type Will = Readonly<{ topic: string; payload: string }>;
+
+type Client = Readonly<{
+  clientId: string;
+  username: string | null;
+  password: string | null;
+  will: Will | null;
+}>;
+
+function connectPacket({ clientId, username, password, will }: Client) {
   let flags = 0b0000_0010;
+  // A retained will at QoS 0, as ESPHome sets it.
+  if (will) flags |= 0b0010_0100;
   if (username) flags |= 0b1000_0000;
   if (password) flags |= 0b0100_0000;
   return withLength(
@@ -78,7 +102,8 @@ function connectPacket(username: string | null, password: string | null) {
     Buffer.concat([
       text("MQTT"),
       Buffer.from([4, flags, 0, 60]),
-      text(`network-server-${randomUUID().slice(0, 8)}`),
+      text(clientId),
+      ...(will ? [text(will.topic), text(will.payload)] : []),
       ...(username ? [text(username)] : []),
       ...(password ? [text(password)] : []),
     ]),
@@ -128,19 +153,14 @@ function packetReader(socket: Socket): () => Promise<Packet> {
 
 class Refused extends Error {}
 
-async function connectOnce(
-  host: string,
-  port: number,
-  username: string | null,
-  password: string | null,
-) {
+async function connectOnce(host: string, port: number, client: Client) {
   const socket = connect(port, host);
   await new Promise<void>((done, fail) => {
     socket.once("connect", done);
     socket.once("error", fail);
   });
   const next = packetReader(socket);
-  socket.write(connectPacket(username, password));
+  socket.write(connectPacket(client));
   const connack = await next();
   if (connack.kind !== 2 || connack.body[1] !== 0) {
     socket.destroy();
@@ -152,21 +172,31 @@ async function connectOnce(
 }
 
 /**
- * Connects to the gateway's broker as the network server does, and tries
- * again for `waitMs` while the gateway starts.
+ * One MQTT client of the gateway's broker, which tries again for `waitMs`
+ * while the gateway starts. `publish` sends at QoS 1 and resolves when the
+ * broker has the message.
  */
-export async function connectNetworkServer({
-  host = "127.0.0.1",
-  port = 1883,
-  username = null,
-  password = null,
-  waitMs = 30_000,
-}: BrokerAddress = {}): Promise<NetworkServer> {
+async function connectClient(
+  {
+    host = "127.0.0.1",
+    port = 1883,
+    username = null,
+    password = null,
+    waitMs = 30_000,
+  }: BrokerAddress,
+  clientId: string,
+  will: Will | null,
+) {
   const started = Date.now();
   let connection: Awaited<ReturnType<typeof connectOnce>>;
   for (;;) {
     try {
-      connection = await connectOnce(host, port, username, password);
+      connection = await connectOnce(host, port, {
+        clientId,
+        username,
+        password,
+        will,
+      });
       break;
     } catch (error) {
       if (error instanceof Refused || Date.now() - started > waitMs)
@@ -175,8 +205,63 @@ export async function connectNetworkServer({
     }
   }
   const { socket, next } = connection;
-  const applicationId = randomUUID();
   let packetId = 0;
+  return {
+    socket,
+    async publish(topic: string, payload: Buffer | string): Promise<void> {
+      packetId = (packetId % 0xffff) + 1;
+      const id = Buffer.alloc(2);
+      id.writeUInt16BE(packetId);
+      socket.write(
+        withLength(
+          0x32,
+          Buffer.concat([text(topic), id, Buffer.from(payload)]),
+        ),
+      );
+      const puback = await next();
+      if (puback.kind !== 4) throw new Error("The broker did not take it.");
+    },
+    close() {
+      socket.end(Buffer.from([0xe0, 0]));
+    },
+  };
+}
+
+/**
+ * Connects to the gateway's broker as an ESPHome node does: with the will
+ * `<node>/status` `offline`, then `online` on the same topic.
+ */
+export async function connectEsphomeNode({
+  node,
+  ...address
+}: BrokerAddress & { node: string }): Promise<EsphomeNode> {
+  const status = `${node}/status`;
+  const client = await connectClient(address, `${node}-${randomUUID()}`, {
+    topic: status,
+    payload: "offline",
+  });
+  await client.publish(status, "online");
+  return {
+    publishState: (measure, value) =>
+      client.publish(`${node}/sensor/${measure}/state`, value.toFixed(1)),
+    drop: () => client.socket.destroy(),
+    close: client.close,
+  };
+}
+
+/**
+ * Connects to the gateway's broker as the network server does, and tries
+ * again for `waitMs` while the gateway starts.
+ */
+export async function connectNetworkServer(
+  address: BrokerAddress = {},
+): Promise<NetworkServer> {
+  const client = await connectClient(
+    address,
+    `network-server-${randomUUID().slice(0, 8)}`,
+    null,
+  );
+  const applicationId = randomUUID();
   return {
     async publishUplink({ devEui, deviceName, bytes, time = new Date() }) {
       const event: UplinkEvent = {
@@ -195,23 +280,13 @@ export async function connectNetworkServer({
         data: Buffer.from(bytes).toString("base64"),
         rxInfo: [],
       };
-      packetId = (packetId % 0xffff) + 1;
-      const id = Buffer.alloc(2);
-      id.writeUInt16BE(packetId);
-      const topic = `application/${applicationId}/device/${devEui.toLowerCase()}/event/up`;
-      socket.write(
-        withLength(
-          0x32,
-          Buffer.concat([text(topic), id, Buffer.from(JSON.stringify(event))]),
-        ),
+      await client.publish(
+        `application/${applicationId}/device/${devEui.toLowerCase()}/event/up`,
+        JSON.stringify(event),
       );
-      const puback = await next();
-      if (puback.kind !== 4) throw new Error("The broker did not take it.");
       return event;
     },
-    close() {
-      socket.end(Buffer.from([0xe0, 0]));
-    },
+    close: client.close,
   };
 }
 

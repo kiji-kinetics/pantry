@@ -1,28 +1,30 @@
 #!/usr/bin/env node
-// The LoRaWAN demo: three sensors on this computer, with no LoRaWAN radio.
+// The sensor demo: four sensors on this computer, with no radio and no board.
 //
-// It plays the network server of a LoRaWAN gateway (index.ts): it connects
-// to the gateway's broker (crates/iot-sensors) and sends the uplinks of a fridge
-// probe (SenseCAP S2107), a door contact (Milesight EM300-MCS) and a room
-// sensor (SenseCAP S2101), with the bytes that each model sends. In each
-// four-minute round the fridge door opens, the fridge warms past its limit
-// and cools again, so the Devices page shows the charts, the faults and
-// their end. The limits of the demo are 30 seconds, so that each round at the
-// default 10-second interval shows them.
+// It plays the network server of a LoRaWAN gateway and one Wi-Fi sensor
+// (index.ts): it connects to the gateway's broker (crates/iot-sensors), sends
+// the uplinks of a fridge probe (SenseCAP S2107), a door contact (Milesight
+// EM300-MCS) and a room sensor (SenseCAP S2101) with the bytes that each
+// model sends, and publishes the bench temperature and humidity as an
+// ESPHome node does. In each four-minute round the fridge door opens, the
+// fridge warms past its limit and cools again, so the Devices page shows the
+// charts, the faults and their end. The limits of the demo are 30 seconds, so
+// that each round at the default 10-second interval shows them.
 //
 //   pnpm --filter @kiji-kinetics/iot-sensors-simulator demo [--config FILE] [--every SECONDS]
 //
-// --config is the gateway's lorawan.json (default ~/.pantry-gateway or
+// --config is the gateway's sensors.json (default ~/.pantry-gateway or
 // PANTRY_GATEWAY_HOME). A missing file gets the demo sensors; start the
 // gateway after that, because it reads the file when it starts. An existing
-// file gives the port, the user name and the password of the broker.
+// file gives the port, the user name and the password of the broker, and
+// the demo bench sends only if the file names the node `demo-bench`.
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 
-import { connectNetworkServer, payloads } from "./index.ts";
+import { connectEsphomeNode, connectNetworkServer, payloads } from "./index.ts";
 
 const { values } = parseArgs({
   options: {
@@ -32,7 +34,7 @@ const { values } = parseArgs({
 });
 const home =
   process.env.PANTRY_GATEWAY_HOME ?? join(homedir(), ".pantry-gateway");
-const configFile = values.config ?? join(home, "lorawan.json");
+const configFile = values.config ?? join(home, "sensors.json");
 const everyMs = Number(values.every) * 1000;
 
 const SENSORS = {
@@ -40,6 +42,7 @@ const SENSORS = {
   door: "24E124136B0000D2",
   prepRoom: "2CF7F1C0430000D3",
 };
+const BENCH = "demo-bench";
 
 if (!existsSync(configFile)) {
   mkdirSync(dirname(configFile), { recursive: true });
@@ -78,6 +81,12 @@ if (!existsSync(configFile)) {
             name: "Demo prep room",
             silentMinutes: 2,
           },
+          {
+            esphome: BENCH,
+            name: "Demo bench",
+            readings: ["temperature", "humidity"],
+            silentMinutes: 2,
+          },
         ],
       },
       null,
@@ -94,15 +103,20 @@ type Listen = Partial<
 >;
 const config = JSON.parse(readFileSync(configFile, "utf8")) as {
   listen?: Listen;
+  sensors?: readonly { esphome?: string }[];
 };
 const listen = config.listen ?? {};
-const server = await connectNetworkServer({
+const broker = {
   host: listen.host === "0.0.0.0" || !listen.host ? "127.0.0.1" : listen.host,
   port: listen.port ?? 1883,
   username: listen.username ?? null,
   password: listen.password ?? null,
   waitMs: 5 * 60_000,
-});
+};
+const server = await connectNetworkServer(broker);
+const bench = config.sensors?.some((sensor) => sensor.esphome === BENCH)
+  ? await connectEsphomeNode({ ...broker, node: BENCH })
+  : null;
 console.log(
   `Connected to the gateway's broker. One uplink round every ${values.every} s.`,
 );
@@ -121,6 +135,7 @@ function round(tick: number) {
     freezer: -18.2 + noise(),
     door: { temperature: 4 + warm / 2 + noise(), humidity: 60, doorOpen },
     room: { temperature: 21.5 + noise(), humidity: 55 + noise() * 4 },
+    bench: { temperature: 19 + step * 0.1 + noise(), humidity: 62 + noise() },
     battery: step === 0 ? 76 : null,
   };
 }
@@ -147,6 +162,8 @@ for (let tick = 0; ; tick += 1) {
       reading.battery,
     ),
   });
+  await bench?.publishState("temperature", reading.bench.temperature);
+  await bench?.publishState("humidity", reading.bench.humidity);
   console.log(
     `${clock()} fridge ${reading.fridge.toFixed(1)} °C, freezer ${reading.freezer.toFixed(1)} °C, door ${reading.door.doorOpen ? "open" : "closed"}, room ${reading.room.temperature.toFixed(1)} °C`,
   );

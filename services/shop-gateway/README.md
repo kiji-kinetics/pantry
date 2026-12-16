@@ -89,84 +89,129 @@ The status can be `ready`, `offline`, `paper_out` or `cover_open`. A simulated
 printer appends the StarPRNT bytes to `<sourceKey>.starprnt` and a plain-text
 rendering to `<sourceKey>.txt` in `outputDir`.
 
-## LoRaWAN sensors
+## Sensors: Wi-Fi and LoRaWAN
 
-The `lorawan` adapter reports fridge probes, door contacts and room sensors.
-The sensors send by radio to the shop's LoRaWAN gateway (a SenseCAP M2 AS923
-Japan, for example). Its network server is an MQTT client, and the shop
-gateway is its broker: it listens on port 1883 of the LAN and decodes each
-uplink itself. Supported models: SenseCAP S2101 and S2107, Milesight EM300-TH
-and EM300-MCS.
+The `sensors` adapter reports fridge probes, door contacts and room sensors.
+Two kinds of sensor reach the same broker of the shop gateway, on port 1883 of
+the LAN, with the same user name and password:
 
-The LoRaWAN work is a library of its own, `crates/iot-sensors`: the broker,
-the decoders and the health rules, with no knowledge of Pantry. The gateway's
-`src/lorawan.rs` only maps its readings and health changes to Pantry's
-messages. The network-server stand-in of the demo and the journey is the
-workspace package `@kiji-kinetics/iot-sensors-simulator`.
+- A **Wi-Fi sensor** runs [ESPHome](https://esphome.io) firmware and publishes
+  its own readings over MQTT. `esphome/` holds the configuration of a bench
+  sensor: an M5Stack ATOM Lite with the ENV III unit.
+- A **LoRaWAN sensor** sends by radio to the shop's LoRaWAN gateway (a
+  SenseCAP M2 AS923 Japan, for example), whose network server publishes each
+  uplink. The shop gateway decodes the bytes itself. Supported models:
+  SenseCAP S2101 and S2107, Milesight EM300-TH and EM300-MCS.
 
-1. Write `lorawan.json` in the gateway's folder (`~/.pantry-gateway`), readable
-   only by you (`chmod 600`):
+The sensor work is a library of its own, `crates/iot-sensors`: the broker, the
+ESPHome messages, the LoRaWAN decoders and the health rules, with no knowledge
+of Pantry. The gateway's `src/sensors.rs` only maps its readings and health
+changes to Pantry's messages. The stand-ins of the demo and the journeys (a
+network server and an ESPHome node) are the workspace package
+`@kiji-kinetics/iot-sensors-simulator`.
 
-   ```json
-   {
-     "listen": { "username": "pantry", "password": "a long random text" },
-     "sensors": [
-       {
-         "devEui": "2CF7F1C0610000A1",
-         "model": "sensecap-s2107",
-         "name": "Cold units",
-         "probes": ["fridge", "freezer"],
-         "limits": [
-           { "measure": "fridge", "above": 10, "minutes": 15 },
-           { "measure": "freezer", "above": -15, "minutes": 15 }
-         ]
-       },
-       {
-         "devEui": "24E124136B000001",
-         "model": "milesight-em300-mcs",
-         "name": "Fridge door",
-         "doorOpenMinutes": 5
-       }
-     ]
-   }
-   ```
+### The file
 
-   A model is `sensecap-s2101`, `sensecap-s2107`, `milesight-em300-th` or
-   `milesight-em300-mcs`. The gateway sends a sensor's readings in order, the
-   most important first, and the Devices page shows the first one on the
-   sensor's row: the door's state (`door`, 1 open, 0 closed), the first probe of
-   `probes`, or the temperature. A limit has `above` or `below` and the minutes that
-   a reading must stay past it. A sensor that sends nothing for 35 minutes
-   (or its own `silentMinutes`) is a warning, and so is a battery under 20 %.
-   `listen` may also set `host`, `port` and `topic`.
+Write `sensors.json` in the gateway's folder (`~/.pantry-gateway`), readable
+only by you (`chmod 600`). A gateway still reads `lorawan.json`, the file's
+old name, when there is no `sensors.json`.
 
-2. Give this computer a fixed address on the shop network. Restart the
-   gateway. If macOS asks, allow incoming connections for `shop-gateway`.
-3. In the M2's settings (LoRa > LoRa Network), choose **Local Network
+```json
+{
+  "listen": { "username": "pantry", "password": "a long random text" },
+  "sensors": [
+    {
+      "esphome": "kiji-bench",
+      "name": "Bench",
+      "readings": ["temperature", "humidity"],
+      "limits": [{ "measure": "temperature", "above": 26, "minutes": 10 }]
+    },
+    {
+      "devEui": "2CF7F1C0610000A1",
+      "model": "sensecap-s2107",
+      "name": "Cold units",
+      "probes": ["fridge", "freezer"],
+      "limits": [
+        { "measure": "fridge", "above": 10, "minutes": 15 },
+        { "measure": "freezer", "above": -15, "minutes": 15 }
+      ]
+    },
+    {
+      "devEui": "24E124136B000001",
+      "model": "milesight-em300-mcs",
+      "name": "Fridge door",
+      "doorOpenMinutes": 5
+    }
+  ]
+}
+```
+
+- A Wi-Fi sensor names its ESPHome node (`esphome`), its `readings`
+  (`temperature`, `humidity`, `pressure`) and its temperature `probes`, the
+  most important first. Its serial on the Devices page is the node name.
+- A LoRaWAN sensor names its `devEui` and its `model`: `sensecap-s2101`,
+  `sensecap-s2107`, `milesight-em300-th` or `milesight-em300-mcs`. A
+  multi-probe sensor names its channels in `probes`. Its serial is its
+  DevEUI.
+- The gateway sends a sensor's readings in order, the most important first,
+  and the Devices page shows the first one on the sensor's row: the door's
+  state (`door`, 1 open, 0 closed), the first probe, or the temperature.
+- A limit has `above` or `below` and the minutes that a reading must stay
+  past it. A Wi-Fi sensor that loses its connection is a warning at once
+  (`OFFLINE`). A sensor that sends nothing for its silence (5 minutes for
+  Wi-Fi, 35 for LoRaWAN, or its own `silentMinutes`) is a warning, and so is
+  a battery under 20 %. `listen` may also set `host`, `port` and `topic` (the
+  LoRaWAN network server's topic).
+
+Give this computer a fixed address on the shop network, and restart the
+gateway after each change of the file. If macOS asks, allow incoming
+connections for `shop-gateway`. On the Devices page, an admin confirms each
+sensor.
+
+### A Wi-Fi sensor with ESPHome
+
+1. Install ESPHome on this computer: `pipx install esphome` (or
+   `pip install esphome`).
+2. In `services/shop-gateway/esphome/`, copy `secrets.example.yaml` to
+   `secrets.yaml` (git ignores it) and fill in the shop Wi-Fi, this
+   computer's address, and the user name and password of `sensors.json`.
+3. Connect the ATOM Lite by USB-C and run `esphome run kiji-bench.yaml`. The
+   first flash goes over USB; later ones can go over Wi-Fi.
+4. Add the node to `sensors.json` (above) and restart the gateway.
+
+If the node cannot join the Wi-Fi, for example after the shop changes its
+Wi-Fi password, it opens its own hotspot `kiji-bench-setup` (password:
+`setup_password` of `secrets.yaml`). Join it with a phone and choose the new
+network; no new flash is needed.
+
+### LoRaWAN sensors
+
+1. Add each sensor to `sensors.json` (above) and restart the gateway.
+2. In the M2's settings (LoRa > LoRa Network), choose **Local Network
    Server**. Set the MQTT broker host to this computer's address, the port to
-   1883, and the user name and password of `lorawan.json`. Add each sensor in
+   1883, and the user name and password of `sensors.json`. Add each sensor in
    the ChirpStack page of the M2 (`http://<M2 address>:8080`); it needs no
    codec.
-4. On the Devices page, an admin confirms each sensor. Its serial is its
-   DevEUI.
 
-### The demo, with no LoRaWAN gateway
+### The demo, with no sensor hardware
 
-The demo of `@kiji-kinetics/iot-sensors-simulator` plays the M2's network server on
-this computer. It sends the bytes of three demo sensors, in a four-minute
-round: the fridge door opens, the fridge warms past its limit, and both
-recover. The demo limits are 30 seconds, so each round shows the faults.
+The demo of `@kiji-kinetics/iot-sensors-simulator` plays the M2's network server
+and one ESPHome bench node on this computer. It sends the readings of three
+LoRaWAN demo sensors and the demo bench, in a four-minute round: the fridge
+door opens, the fridge warms past its limit, and both recover. The demo
+limits are 30 seconds, so each round shows the faults.
 
 1. Enroll a gateway on this computer with the values of the Portal's install
    command (**Devices > Add gateway**), or with a local build:
    `cargo build -p shop-gateway`, then
    `target/debug/shop-gateway enroll --url <Pantry URL> --organisation <id> --gateway <id> --code <code>`.
-2. Run `pnpm --filter @kiji-kinetics/iot-sensors-simulator demo`. With no `lorawan.json`,
-   it writes the demo sensors there (on `127.0.0.1`), then waits.
+2. Run `pnpm --filter @kiji-kinetics/iot-sensors-simulator demo`. With no
+   `sensors.json`, it writes the demo sensors there (on `127.0.0.1`), then
+   waits.
 3. Start the gateway (`shop-gateway run`, or `target/debug/shop-gateway run`).
    The demo connects and prints each reading.
-4. Confirm the three demo sensors on the Devices page. Their charts and faults
+4. Confirm the four demo sensors on the Devices page. Their charts and faults
    follow the demo.
 
-Remove the demo sensors from `lorawan.json` before the real sensors arrive,
+Remove the demo sensors from `sensors.json` before the real sensors arrive,
 and revoke them on the Devices page.

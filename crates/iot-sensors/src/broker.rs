@@ -1,13 +1,16 @@
-//! A small receive-only MQTT broker for the shop's LoRaWAN network server.
+//! A small receive-only MQTT broker for the shop's sensors.
 //!
-//! The network server of the shop's LoRaWAN gateway (ChirpStack on a SenseCAP
-//! M2, for example) is an MQTT client: it connects to the broker host that
-//! its settings name and publishes each event there. This is that broker. It
-//! listens on the shop LAN, accepts MQTT 3.1.1 and 5 clients with the user
-//! name and password of `lorawan.json`, and hands each published message
-//! whose topic matches the filter to its receiver. It answers a subscription
-//! with a refusal and forwards nothing: no other program reads here. It needs
-//! only the standard library and no async runtime.
+//! Two kinds of client publish here. The network server of the shop's LoRaWAN
+//! gateway (ChirpStack on a SenseCAP M2, for example) publishes one event for
+//! each uplink, and each Wi-Fi sensor with ESPHome firmware publishes its own
+//! readings. This broker listens on the shop LAN, accepts MQTT 3.1.1 and 5
+//! clients with the user name and password of `sensors.json`, and hands each
+//! published message whose topic matches one of its filters to its receiver.
+//! A client that goes away without DISCONNECT leaves its will message, as
+//! MQTT says: an ESPHome node's will tells that it is offline. The broker
+//! answers a subscription with a refusal and forwards nothing: no other
+//! program reads here. It needs only the standard library and no async
+//! runtime.
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -41,8 +44,8 @@ pub struct Listen {
     pub port: u16,
     pub username: Option<String>,
     pub password: Option<String>,
-    /// An MQTT topic filter, with `+` and `#`.
-    pub topic: String,
+    /// MQTT topic filters, with `+` and `#`.
+    pub topics: Vec<String>,
 }
 
 /// One message that a client published.
@@ -61,7 +64,7 @@ pub fn spawn(listen: Listen, deliveries: Sender<Delivery>) {
                 Ok(listener) => break listener,
                 Err(error) => {
                     eprintln!(
-                        "The LoRaWAN broker cannot listen on {}:{}: {error}",
+                        "The sensor broker cannot listen on {}:{}: {error}",
                         listen.host, listen.port
                     );
                     thread::sleep(BIND_RETRY);
@@ -69,8 +72,10 @@ pub fn spawn(listen: Listen, deliveries: Sender<Delivery>) {
             }
         };
         eprintln!(
-            "The LoRaWAN broker listens on {}:{} for {}.",
-            listen.host, listen.port, listen.topic
+            "The sensor broker listens on {}:{} for {}.",
+            listen.host,
+            listen.port,
+            listen.topics.join(", ")
         );
         let clients = Arc::new(AtomicUsize::new(0));
         for stream in listener.incoming() {
@@ -86,7 +91,7 @@ pub fn spawn(listen: Listen, deliveries: Sender<Delivery>) {
                     .peer_addr()
                     .map_or_else(|_| "a client".to_string(), |peer| peer.to_string());
                 if let Err(error) = serve(stream, &listen, &deliveries) {
-                    eprintln!("The LoRaWAN broker closed {peer}: {error}");
+                    eprintln!("The sensor broker closed {peer}: {error}");
                 }
                 clients.fetch_sub(1, Ordering::SeqCst);
             });
@@ -107,7 +112,7 @@ fn serve(
     if connect.kind != CONNECT {
         return Err("it did not start with CONNECT".to_string());
     }
-    let session = Session::of(&connect.body)?;
+    let mut session = Session::of(&connect.body)?;
     let accepted = match &listen.username {
         None => true,
         Some(username) => {
@@ -127,8 +132,29 @@ fn serve(
         write(&mut stream, &[0x20, 2, 0, refusal])?;
     }
     if !accepted {
-        return Err("its user name or password does not match lorawan.json".to_string());
+        return Err("its user name or password does not match sensors.json".to_string());
     }
+    let will = session.will.take();
+    let ended = receive(&mut stream, &mut reader, &session, listen, deliveries);
+    // MQTT 3.1.2.5: a client that leaves without DISCONNECT leaves its will.
+    if ended.is_err()
+        && let Some(will) = will
+        && covers_any(&listen.topics, &will.topic)
+    {
+        let _ = deliveries.send(will);
+    }
+    ended
+}
+
+/// The packets of one accepted client, until it sends DISCONNECT (Ok) or
+/// goes away (Err).
+fn receive(
+    stream: &mut TcpStream,
+    reader: &mut PacketReader,
+    session: &Session,
+    listen: &Listen,
+    deliveries: &Sender<Delivery>,
+) -> Result<(), String> {
     let silence = match session.keep_alive {
         0 => LONGEST_SILENCE,
         seconds => Duration::from_secs(u64::from(seconds)) * 3 / 2,
@@ -138,7 +164,7 @@ fn serve(
         if last_heard.elapsed() > silence {
             return Err("it stopped sending".to_string());
         }
-        let Some(packet) = reader.poll(&mut stream)? else {
+        let Some(packet) = reader.poll(stream)? else {
             continue;
         };
         last_heard = Instant::now();
@@ -146,9 +172,10 @@ fn serve(
             PUBLISH => {
                 let (delivery, packet_id) = publish_of(&packet, session.level)?;
                 if let Some(id) = packet_id {
-                    write(&mut stream, &[PUBACK << 4, 2, (id >> 8) as u8, id as u8])?;
+                    write(stream, &[PUBACK << 4, 2, (id >> 8) as u8, id as u8])?;
                 }
-                if covers(&listen.topic, &delivery.topic) && deliveries.send(delivery).is_err() {
+                if covers_any(&listen.topics, &delivery.topic) && deliveries.send(delivery).is_err()
+                {
                     return Ok(());
                 }
             }
@@ -156,12 +183,12 @@ fn serve(
                 let id = packet.body.get(..2).ok_or("a SUBSCRIBE has no id")?;
                 // 0x80 refuses each filter: this broker forwards nothing.
                 if session.level == 5 {
-                    write(&mut stream, &[0x90, 4, id[0], id[1], 0, 0x80])?;
+                    write(stream, &[0x90, 4, id[0], id[1], 0, 0x80])?;
                 } else {
-                    write(&mut stream, &[0x90, 3, id[0], id[1], 0x80])?;
+                    write(stream, &[0x90, 3, id[0], id[1], 0x80])?;
                 }
             }
-            PINGREQ => write(&mut stream, &[0xd0, 0])?,
+            PINGREQ => write(stream, &[0xd0, 0])?,
             DISCONNECT => return Ok(()),
             _ => {}
         }
@@ -170,6 +197,10 @@ fn serve(
 
 fn write(stream: &mut TcpStream, bytes: &[u8]) -> Result<(), String> {
     stream.write_all(bytes).map_err(|error| error.to_string())
+}
+
+fn covers_any(filters: &[String], topic: &str) -> bool {
+    filters.iter().any(|filter| covers(filter, topic))
 }
 
 /// True when an MQTT topic filter with `+` and `#` covers a topic.
@@ -193,6 +224,8 @@ struct Session {
     keep_alive: u16,
     username: Option<String>,
     password: Option<String>,
+    /// The message to deliver when the client goes away without DISCONNECT.
+    will: Option<Delivery>,
 }
 
 impl Session {
@@ -211,13 +244,16 @@ impl Session {
             cursor.skip_properties()?;
         }
         cursor.text()?;
-        if flags & 0b0000_0100 != 0 {
+        let will = if flags & 0b0000_0100 != 0 {
             if level == 5 {
                 cursor.skip_properties()?;
             }
-            cursor.text()?;
-            cursor.binary()?;
-        }
+            let topic = cursor.text()?;
+            let payload = cursor.binary()?.to_vec();
+            Some(Delivery { topic, payload })
+        } else {
+            None
+        };
         let username = if flags & 0b1000_0000 != 0 {
             Some(cursor.text()?)
         } else {
@@ -233,6 +269,7 @@ impl Session {
             keep_alive,
             username,
             password,
+            will,
         })
     }
 }

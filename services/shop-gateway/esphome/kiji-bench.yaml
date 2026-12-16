@@ -1,0 +1,64 @@
+# A Kiji bench sensor: an M5Stack ATOM Lite with the ENV III unit (SHT30 and
+# QMP6988) on its Grove port. It joins the shop Wi-Fi and publishes the bench
+# temperature and humidity every minute to the shop gateway's sensor broker
+# (crates/iot-sensors), which reads `<node>/sensor/<measure>/state` and
+# `<node>/status`. Its entry in the gateway's sensors.json:
+#
+#   { "esphome": "kiji-bench", "name": "Bench",
+#     "readings": ["temperature", "humidity"] }
+#
+# Flash it with `esphome run kiji-bench.yaml` after you fill in secrets.yaml
+# (from secrets.example.yaml). For a second node, change `node`.
+substitutions:
+  node: kiji-bench
+
+esphome:
+  name: ${node}
+
+esp32:
+  board: m5stack-atom
+  framework:
+    type: esp-idf
+
+logger:
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  # With no shop Wi-Fi, the node opens its own hotspot, so that a phone can
+  # give it a new network without a new flash.
+  ap:
+    ssid: ${node}-setup
+    password: !secret setup_password
+
+captive_portal:
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+# The gateway's broker takes publications only: no discovery, no log topic.
+# Its will (`<node>/status` `offline`) tells the gateway at once when the node
+# loses its Wi-Fi or its power.
+mqtt:
+  broker: !secret gateway_host
+  port: 1883
+  username: !secret gateway_username
+  password: !secret gateway_password
+  discovery: false
+  log_topic: null
+
+i2c:
+  sda: GPIO26
+  scl: GPIO32
+
+sensor:
+  - platform: sht3xd
+    address: 0x44
+    update_interval: 60s
+    temperature:
+      name: Temperature
+      state_topic: ${node}/sensor/temperature/state
+    humidity:
+      name: Humidity
+      state_topic: ${node}/sensor/humidity/state

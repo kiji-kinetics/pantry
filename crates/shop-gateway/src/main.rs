@@ -10,17 +10,18 @@
 //! `--simulate` reads devices from a file, so that the whole path runs before
 //! any hardware. Plan 90 adds a LAN payment terminal (`terminal`) and a receipt
 //! printer with its cash drawer (`printer`). Plan 24 adds the cobot task
-//! adapter (`cobot`) for the cobot and oven controllers. The LoRaWAN adapter
-//! (`lorawan`) reports the readings and the health of fridge probes, door
-//! contacts and room sensors, through the `iot-sensors` library.
+//! adapter (`cobot`) for the cobot and oven controllers. The sensor adapter
+//! (`sensors`) reports the readings and the health of fridge probes, door
+//! contacts and room sensors, LoRaWAN or Wi-Fi, through the `iot-sensors`
+//! library.
 //!
 //! `relay` runs the same session as `run` with standard input and output in
 //! place of the socket, so that a journey can carry the messages.
 
 mod cobot;
 mod journal;
-mod lorawan;
 mod printer;
+mod sensors;
 mod terminal;
 
 use std::fs;
@@ -83,7 +84,7 @@ struct Adapters {
     terminals: terminal::TerminalJournal,
     printers: printer::Printers,
     cobots: cobot::Cobots,
-    sensors: lorawan::Sensors,
+    sensors: sensors::Sensors,
 }
 
 impl Adapters {
@@ -92,7 +93,7 @@ impl Adapters {
             terminals: terminal::TerminalJournal::load(folder)?,
             printers: printer::Printers::load(folder, simulation.printers.clone())?,
             cobots: cobot::Cobots::load(folder, simulation.cobots.clone())?,
-            sensors: lorawan::Sensors::load(folder)?,
+            sensors: sensors::Sensors::load(folder)?,
         })
     }
 }

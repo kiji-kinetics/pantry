@@ -1,22 +1,13 @@
 import { describe, expect, it } from "vitest";
-import {
-  parseDeviceActivity,
-  parseDeviceHistory,
-  type KitchenDeviceView,
-} from "@kiji-kinetics/control-api";
+import { parseDeviceHistory } from "@kiji-kinetics/control-api";
 
+import { controlBase, deviceShop, send } from "./device-fleet-support";
 import {
-  connectGateway,
-  controlBase,
-  credentialOf,
-  deviceShop,
-  enrollGateway,
-  readDeviceList,
-  requireKitchenDevice,
-  send,
-  startGateway,
-} from "./device-fleet-support";
-import { GatewayRelayPump, shopGatewayAdapter } from "./gateway-relay-support";
+  confirmSensors,
+  sensorReads,
+  startSensorGateway,
+} from "./device-sensor-support";
+import { shopGatewayAdapter } from "./gateway-relay-support";
 
 /**
  * LoRaWAN sensors behind the real shop gateway. The node side plays the
@@ -93,66 +84,24 @@ describe("LoRaWAN sensors through the shop gateway", () => {
     const base = controlBase(organisationId);
     const evidence: Record<string, unknown> = {};
 
-    // 1. The relay starts with lorawan.json and its broker; the network
+    // 1. The relay starts with sensors.json and its broker; the network
     //    server connects with the file's user name and password.
-    await shopGatewayAdapter("lorawan/start", HOME, { lorawan: LORAWAN });
-    const started = await startGateway(
+    const { gateway, pump } = await startSensorGateway(
       organisationId,
-      owner.session,
-      "Kitchen gateway",
+      owner,
+      HOME,
+      LORAWAN,
     );
-    const gateway = await connectGateway(
-      await credentialOf(
-        await enrollGateway(organisationId, started.gatewayId, started.code),
-      ),
-    );
-    const pump = new GatewayRelayPump(gateway, HOME);
-    await expect
-      .poll(() => gateway.received.some((item) => item.type === "welcome"), {
-        timeout: 20_000,
-      })
-      .toBe(true);
 
-    // 2. Each sensor of lorawan.json waits for a person, with its model and
+    // 2. Each sensor of sensors.json waits for a person, with its model and
     //    its DevEUI as the serial. The owner confirms each one.
-    const pending = await readDeviceList(organisationId, owner.session);
-    const confirmed: Record<string, string> = {};
-    for (const [name, serial, model, station] of [
+    const confirmed = await confirmSensors(organisationId, owner, [
       ["Cold units", COLD_UNITS, "SenseCAP S2107", "station_bakery"],
       ["Fridge door", DOOR, "Milesight EM300-MCS", "station_bakery"],
       ["Prep room", PREP_ROOM, "SenseCAP S2101", "station_bakery"],
       ["Spare probe", SPARE, "Milesight EM300-TH", "station_bar"],
-    ] as const) {
-      const device = requireKitchenDevice(pending, name);
-      expect(device).toMatchObject({ hardware: "other", model, serial });
-      const answer = await send(
-        `${base}/devices/${device.deviceId}/confirm`,
-        owner.session,
-        "POST",
-        { name, stationId: station },
-      );
-      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
-      confirmed[name] = device.deviceId;
-    }
-
-    const device = async (name: string): Promise<KitchenDeviceView> =>
-      requireKitchenDevice(
-        await readDeviceList(organisationId, staff.session),
-        name,
-      );
-    const latest = async (name: string) => {
-      const answer = await send(
-        `${base}/devices/${confirmed[name]}/activity`,
-        staff.session,
-        "GET",
-      );
-      const activity = parseDeviceActivity(answer.body);
-      if (activity === null) throw new Error(JSON.stringify(answer.body));
-      const values: Record<string, string> = {};
-      for (const sample of [...activity.samples].reverse())
-        values[sample.name] = `${sample.value} ${sample.unit}`;
-      return values;
-    };
+    ]);
+    const { device, latest } = sensorReads(organisationId, staff, confirmed);
 
     // 3. The makers' published examples, decoded as the makers decode them.
     //    S2101 (S210x frames with a CRC-16/KERMIT): 26.8 °C, 62.6 %RH.

@@ -132,34 +132,48 @@ a Square problem.
   day counts too. With no saved shop hours, all hours are shop hours. Platform errors go
   to `traceWarn`.
 
-### LoRaWAN sensors
+### Sensors: Wi-Fi and LoRaWAN
 
-- LoRaWAN sensors (fridge probes, door contacts, room sensors) send by radio to the shop's
-  LoRaWAN gateway. Its network server (ChirpStack, for example on a SenseCAP M2) is an MQTT
-  client: its MQTT settings name the shop gateway's computer as the broker host. The shop
-  gateway listens on port 1883 of the LAN, with the user name and password of
-  `lorawan.json` in its folder, and keeps only the uplink events
-  (`application/+/device/+/event/up`). It decodes each uplink's bytes itself, so the
-  network server needs no codec. The broker, the decoders and the health rules are the
-  library `crates/iot-sensors`, which knows nothing of Pantry; the gateway's
-  `src/lorawan.rs` maps its events to the protocol. It decodes the SenseCAP S2101 and S2107 and the Milesight EM300-TH and EM300-MCS, as the
-  makers' own decoders do.
-- Each sensor of `lorawan.json` is a device of kind `other`, with its model and its DevEUI
-  as the serial (`lorawan:<deveui>` as its source key). A person confirms it as any other
-  device. Each reading becomes a sample, the most important first: `door` for the
-  EM300-MCS (1 open, 0 closed, unit `open`), then `temperature` and `humidity`, or the
-  probe names of `lorawan.json` in their order for the S2107 (`°C`, `%`). The Actor keeps
-  each sample's place in its device's measures of one message (`device_sample.position`,
-  schema version 6).
+- Sensors (fridge probes, door contacts, room sensors) reach one MQTT broker of the shop
+  gateway, on port 1883 of the LAN, with the user name and password of `sensors.json` in
+  its folder (`lorawan.json`, the old name, when there is no `sensors.json`). The broker,
+  the ESPHome messages, the LoRaWAN decoders and the health rules are the library
+  `crates/iot-sensors`, which knows nothing of Pantry; the gateway's `src/sensors.rs` maps
+  its events to the protocol.
+- A Wi-Fi sensor runs ESPHome firmware (`services/shop-gateway/esphome/`) and publishes
+  each sensor's state on `<node>/sensor/<measure>/state`, and its connection on
+  `<node>/status` (`online`; `offline` as its will and at its shutdown). The broker keeps
+  only the topics of the nodes of `sensors.json`, and delivers a node's will when the
+  node goes away without DISCONNECT. A node sends each measure in its own message, so the
+  library waits until all its measures came or two seconds passed, and then reports them
+  in the order of `sensors.json`.
+- A LoRaWAN sensor sends by radio to the shop's LoRaWAN gateway. Its network server
+  (ChirpStack, for example on a SenseCAP M2) publishes the uplink events
+  (`application/+/device/+/event/up`) to the same broker. The library decodes each
+  uplink's bytes itself, so the network server needs no codec. It decodes the SenseCAP
+  S2101 and S2107 and the Milesight EM300-TH and EM300-MCS, as the makers' own decoders
+  do.
+- Each sensor of `sensors.json` is a device of kind `other`. A Wi-Fi sensor has the model
+  "ESPHome (Wi-Fi)" and its node name as the serial (`esphome:<node>` as its source key);
+  a LoRaWAN sensor has its model and its DevEUI as the serial (`lorawan:<deveui>`). A
+  person confirms it as any other device. Each reading becomes a sample, the most
+  important first: `door` for the EM300-MCS (1 open, 0 closed, unit `open`), then
+  `temperature` and `humidity`, or the probe names of `sensors.json` in their order (`°C`,
+  `%`, `hPa`). The Actor keeps each sample's place in its device's measures of one
+  message (`device_sample.position`, schema version 6).
 - The gateway judges the health, and sends a report only when it changes. A reading past
-  a limit of `lorawan.json` for its minutes is a fault (`ABOVE_LIMIT`, `BELOW_LIMIT`), and
+  a limit of `sensors.json` for its minutes is a fault (`ABOVE_LIMIT`, `BELOW_LIMIT`), and
   a door open for its minutes is a fault (`DOOR_OPEN`). The minutes count between the
-  sensor's own uplink times. A sensor silent for 35 minutes (or its own `silentMinutes`)
-  is a warning (`SILENT`), and a battery under 20 % is a warning (`BATTERY_LOW`).
+  sensor's own reading times. A Wi-Fi sensor that shuts down or loses its connection is a
+  warning at once (`OFFLINE`). A sensor silent for its silence (5 minutes for Wi-Fi, 35 for
+  LoRaWAN, or its own `silentMinutes`) is a warning (`SILENT`), and a battery under 20 %
+  is a warning (`BATTERY_LOW`).
 - A fault shows on the Devices page as **Needs attention**. A sensor has no task, so its
   fault opens no alert and sends no Slack card.
-- `pnpm --filter @kiji-kinetics/iot-sensors-simulator demo` plays the network server on the gateway's
-  computer, with no radio (the gateway README).
+- `pnpm --filter @kiji-kinetics/iot-sensors-simulator demo` plays the network server and
+  one ESPHome node on the gateway's computer, with no radio and no board (the gateway
+  README). The journeys `device-lorawan-sensors` and `device-wifi-sensors` prove both
+  paths through the real gateway.
 
 ### Cameras
 
@@ -307,7 +321,7 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
 - The gateway has no camera adapter: only a `--simulate` file sends an image. It has
   adapters for cobots, the oven and the receipt printer. Its LAN payment terminal
   adapter is a simulation. For another device, it answers a pause with `done` only.
-- Only the LoRaWAN adapter reports real samples. A sample has no time of its own, so
+- Only the sensor adapter reports real samples. A sample has no time of its own, so
   Pantry records it at its arrival: the readings that a sensor stores while it is offline
   are skipped, and the readings that arrive during a lost socket wait and land in one
   minute.

@@ -43,12 +43,6 @@ impl Model {
             Self::MilesightEm300Mcs => "Milesight EM300-MCS",
         }
     }
-
-    /// The unit of a measure name: every measure is a temperature, except the
-    /// humidity.
-    pub fn unit_of(measure: &str) -> &'static str {
-        if measure == HUMIDITY { "%" } else { CELSIUS }
-    }
 }
 
 const CELSIUS: &str = "°C";
@@ -58,7 +52,7 @@ const HUMIDITY: &str = "humidity";
 #[derive(Debug, PartialEq)]
 pub struct Reading {
     /// The measure's name, or the probe channel (from 0) of a multi-probe
-    /// sensor, which `lorawan.json` names.
+    /// sensor, which `sensors.json` names.
     pub name: &'static str,
     pub channel: Option<usize>,
     pub value: f64,

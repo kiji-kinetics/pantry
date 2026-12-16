@@ -1,21 +1,35 @@
-//! The sensors of `lorawan.json`: their readings and their health.
+//! The sensors of `sensors.json`: their readings and their health.
 //!
-//! Each uplink becomes readings, the most important first: `door` for a door
-//! contact (1 open, 0 closed, unit `open`), then `temperature` and `humidity`,
-//! or the probe names of `lorawan.json` in their order for a multi-probe
-//! sensor. Pantry shows the first reading of a sensor on its row. The health of a sensor
-//! changes on these rules: a reading past a limit for its minutes is a fault
-//! (`ABOVE_LIMIT`, `BELOW_LIMIT`), a door open for its minutes is a fault
-//! (`DOOR_OPEN`), a sensor that sends nothing for its silence is a warning
-//! (`SILENT`), and a battery under 20 % is a warning (`BATTERY_LOW`). A limit's
-//! minutes count between the sensor's own uplink times, so a late or replayed
-//! uplink cannot raise a fault at once. Each text stays the same while its
-//! state lasts, so a change of health is one event.
+//! A sensor is a LoRaWAN sensor (`devEui` and `model`), whose network server
+//! publishes its uplinks, or a Wi-Fi sensor with ESPHome firmware
+//! (`esphome`, the node's name), which publishes its own readings. Both send
+//! to the same broker, with the same user name and password.
+//!
+//! Each uplink or node update becomes readings, the most important first:
+//! `door` for a door contact (1 open, 0 closed, unit `open`), then
+//! `temperature` and `humidity`, or the probe names of `sensors.json` in their
+//! order for a multi-probe sensor. A Wi-Fi sensor sends each measure in its own
+//! message, so its readings wait until all its measures came or two seconds
+//! passed, and then go in the order of `probes`, then `readings`. Pantry shows
+//! the first reading of a sensor on its row.
+//!
+//! The health of a sensor changes on these rules: a reading past a limit for
+//! its minutes is a fault (`ABOVE_LIMIT`, `BELOW_LIMIT`), a door open for its
+//! minutes is a fault (`DOOR_OPEN`), a Wi-Fi sensor that shuts down or loses
+//! its connection is a warning (`OFFLINE`), a sensor that sends nothing for
+//! its silence is a warning (`SILENT`), and a battery under 20 % is a warning
+//! (`BATTERY_LOW`). A limit's minutes count between the sensor's own reading
+//! times, so a late or replayed uplink cannot raise a fault at once. Each
+//! text stays the same while its state lasts, so a change of health is one
+//! event.
 //!
 //! ```json
 //! {
 //!   "listen": { "username": "pantry", "password": "…" },
 //!   "sensors": [
+//!     { "esphome": "kiji-bench", "name": "Bench",
+//!       "readings": ["temperature", "humidity"],
+//!       "limits": [{ "measure": "temperature", "above": 26, "minutes": 10 }] },
 //!     { "devEui": "2CF7F1C0610000A1", "model": "sensecap-s2107",
 //!       "name": "Cold units", "probes": ["fridge", "freezer"],
 //!       "limits": [{ "measure": "fridge", "above": 10, "minutes": 15 },
@@ -27,34 +41,50 @@
 //! ```
 //!
 //! `listen` holds the broker's user name and password, which the network
-//! server's MQTT settings repeat; it may also give `host` (default every
-//! address), `port` (1883) and `topic`. A sensor may give its own
-//! `silentMinutes` (default 35, or the file's `silentMinutes`).
+//! server's and each node's MQTT settings repeat; it may also give `host`
+//! (default every address), `port` (1883) and `topic` (the network server's).
+//! A Wi-Fi sensor's `readings` are `temperature` (°C), `humidity` (%) and
+//! `pressure` (hPa); its `probes` are temperature probes (°C). A sensor may
+//! give its own `silentMinutes` (default 35 for LoRaWAN and 5 for Wi-Fi, or
+//! the file's `silentMinutes`). `lorawan.json`, the file's old name, is read
+//! when there is no `sensors.json`.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::sync::mpsc::{Receiver, channel};
-use std::time::Instant;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Deserialize;
 
 use crate::broker::{self, Delivery, Listen};
+use crate::esphome::{self, Message};
 use crate::payload::{Model, decode};
 use crate::uplink;
 
+const FILE: &str = "sensors.json";
+/// The file's name before Wi-Fi sensors, read when there is no `FILE`.
+const OLD_FILE: &str = "lorawan.json";
 /// ChirpStack v4 publishes each uplink of each application here.
 const DEFAULT_TOPIC: &str = "application/+/device/+/event/up";
-/// Every address of this computer, so that the LoRaWAN gateway reaches it.
+/// Every address of this computer, so that the LoRaWAN gateway and the Wi-Fi
+/// sensors reach it.
 const DEFAULT_HOST: &str = "0.0.0.0";
 const DEFAULT_PORT: u16 = 1883;
-/// Sensors send every 10 minutes by default, so this allows three lost uplinks.
+/// LoRaWAN sensors send every 10 minutes by default, so this allows three lost
+/// uplinks.
 const DEFAULT_SILENT_MINUTES: f64 = 35.0;
+/// ESPHome sensors send every minute by default.
+const DEFAULT_WIFI_SILENT_MINUTES: f64 = 5.0;
+/// A Wi-Fi sensor's measures of one update come within this time.
+const SETTLE: Duration = Duration::from_secs(2);
 const LOW_BATTERY_PERCENT: f64 = 20.0;
+/// The measures that a Wi-Fi sensor may name in `readings`.
+const WIFI_READINGS: [&str; 3] = ["temperature", "humidity", "pressure"];
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct LorawanFile {
+struct SensorsFile {
     #[serde(default)]
     listen: ListenFile,
     #[serde(default)]
@@ -75,12 +105,19 @@ struct ListenFile {
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct SensorFile {
-    dev_eui: String,
-    model: Model,
+    /// A LoRaWAN sensor's DevEUI, with its `model`.
+    dev_eui: Option<String>,
+    model: Option<Model>,
+    /// A Wi-Fi sensor's ESPHome node name.
+    esphome: Option<String>,
     name: String,
-    /// The measure names of a multi-probe sensor's channels, in order.
+    /// The measure names of a multi-probe sensor's channels, in order. A
+    /// Wi-Fi sensor's probes are its temperature sensors.
     #[serde(default)]
     probes: Vec<String>,
+    /// A Wi-Fi sensor's other measures, the most important first.
+    #[serde(default)]
+    readings: Vec<String>,
     #[serde(default)]
     limits: Vec<Limit>,
     /// A door open for this long is a fault.
@@ -101,13 +138,93 @@ struct Limit {
     minutes: f64,
 }
 
-/// A sensor as `lorawan.json` names it.
+/// Where a sensor's readings come from.
+#[derive(Clone)]
+enum Source {
+    /// The DevEUI in lower-case hexadecimal.
+    Lorawan { dev_eui: String, model: Model },
+    /// The node name, and the measures in their order of importance.
+    Esphome { node: String, measures: Vec<String> },
+}
+
+impl Source {
+    fn of(file: &SensorFile) -> Result<Self, String> {
+        let name = &file.name;
+        match (&file.dev_eui, file.model, &file.esphome) {
+            (Some(dev_eui), Some(model), None) => {
+                let dev_eui = dev_eui.to_ascii_lowercase();
+                if dev_eui.len() != 16 || !dev_eui.chars().all(|c| c.is_ascii_hexdigit()) {
+                    return Err(format!("the devEui {dev_eui} is not 16 hexadecimal digits"));
+                }
+                if !file.readings.is_empty() {
+                    return Err(format!(
+                        "{name} is a LoRaWAN sensor: its model gives its readings"
+                    ));
+                }
+                Ok(Self::Lorawan { dev_eui, model })
+            }
+            (None, None, Some(node)) => {
+                if !esphome::valid_name(node) {
+                    return Err(format!(
+                        "the esphome node {node:?} needs lower-case letters, digits, - or _"
+                    ));
+                }
+                if file.door_open_minutes.is_some() {
+                    return Err(format!("{name} is a Wi-Fi sensor with no door contact"));
+                }
+                for reading in &file.readings {
+                    if !WIFI_READINGS.contains(&reading.as_str()) {
+                        return Err(format!(
+                            "{name} reads {reading}; a Wi-Fi sensor reads {}",
+                            WIFI_READINGS.join(", ")
+                        ));
+                    }
+                }
+                for probe in &file.probes {
+                    if !esphome::valid_name(probe) || WIFI_READINGS.contains(&probe.as_str()) {
+                        return Err(format!("{name} cannot name a temperature probe {probe:?}"));
+                    }
+                }
+                let measures: Vec<String> =
+                    file.probes.iter().chain(&file.readings).cloned().collect();
+                if measures.is_empty() {
+                    return Err(format!("{name} names no readings and no probes"));
+                }
+                if let Some(twice) = measures.iter().enumerate().find_map(|(index, measure)| {
+                    measures[..index].contains(measure).then_some(measure)
+                }) {
+                    return Err(format!("{name} names {twice} twice"));
+                }
+                Ok(Self::Esphome {
+                    node: node.clone(),
+                    measures,
+                })
+            }
+            _ => Err(format!(
+                "{name} needs either devEui and model (LoRaWAN) or esphome (Wi-Fi)"
+            )),
+        }
+    }
+
+    /// The sensor's own key: `lorawan:<deveui>` or `esphome:<node>`.
+    fn id(&self) -> String {
+        match self {
+            Self::Lorawan { dev_eui, .. } => format!("lorawan:{dev_eui}"),
+            Self::Esphome { node, .. } => format!("esphome:{node}"),
+        }
+    }
+}
+
+/// A sensor as `sensors.json` names it.
 #[derive(Clone, Debug)]
 pub struct SensorInfo {
-    /// The DevEUI in lower-case hexadecimal.
-    pub dev_eui: String,
+    /// `lorawan:<deveui>` or `esphome:<node>`, unique in the file.
+    pub id: String,
     pub name: String,
-    pub model: Model,
+    /// The maker's model, or "ESPHome (Wi-Fi)".
+    pub model: &'static str,
+    /// The DevEUI in upper-case hexadecimal, or the node name.
+    pub serial: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -133,7 +250,8 @@ impl HealthState {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Health {
     pub state: HealthState,
-    /// `ABOVE_LIMIT`, `BELOW_LIMIT`, `DOOR_OPEN`, `SILENT` or `BATTERY_LOW`.
+    /// `ABOVE_LIMIT`, `BELOW_LIMIT`, `DOOR_OPEN`, `OFFLINE`, `SILENT` or
+    /// `BATTERY_LOW`.
     pub code: Option<&'static str>,
     pub text: Option<String>,
 }
@@ -145,16 +263,17 @@ pub const DOOR_UNIT: &str = "open";
 
 #[derive(Debug, PartialEq)]
 pub enum Event {
-    /// One measure of one uplink.
+    /// One measure of one uplink or node update. `sensor` is the
+    /// [`SensorInfo::id`].
     Reading {
-        dev_eui: String,
+        sensor: String,
         measure: String,
         value: f64,
         unit: &'static str,
     },
     /// A sensor's health changed.
-    Health { dev_eui: String, health: Health },
-    /// An uplink that is not a reading, and why.
+    Health { sensor: String, health: Health },
+    /// A message that is not a reading, and why.
     Skipped { topic: String, reason: String },
 }
 
@@ -186,13 +305,20 @@ impl Span {
 
 struct Sensor {
     file: SensorFile,
-    /// The last uplink's arrival, for a silent sensor.
+    source: Source,
+    id: String,
+    /// The last reading's arrival, for a silent sensor.
     last_heard: Option<Instant>,
     /// For each limit, the uplinks since when it has been past.
     past: BTreeMap<usize, Span>,
     /// The uplinks since when the door has been open.
     open: Option<Span>,
     battery: Option<f64>,
+    /// A Wi-Fi sensor that shut down or lost its connection.
+    offline: bool,
+    /// A Wi-Fi sensor's measures of its current update, and when the first came.
+    pending: BTreeMap<String, f64>,
+    pending_since: Option<Instant>,
     /// The health of the last event, or of the last `health_now`.
     told: Option<Health>,
 }
@@ -201,48 +327,64 @@ pub struct Sensors {
     sensors: Vec<Sensor>,
     deliveries: Receiver<Delivery>,
     started: Instant,
-    silent_minutes: f64,
+    /// The file's own silence for every sensor, if it gives one.
+    silent_minutes: Option<f64>,
 }
 
 impl Sensors {
-    /// Reads `lorawan.json` in `folder` and starts its broker. None when the
-    /// folder has no such file.
+    /// Reads `sensors.json` (or `lorawan.json`) in `folder` and starts its
+    /// broker. None when the folder has neither file.
     pub fn from_folder(folder: &Path) -> Result<Option<Self>, String> {
-        let path = folder.join("lorawan.json");
-        let text = match fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(format!("{}: {error}", path.display())),
-        };
-        Self::start(&text)
-            .map(Some)
-            .map_err(|error| format!("{}: {error}", path.display()))
+        for name in [FILE, OLD_FILE] {
+            let path = folder.join(name);
+            match fs::read_to_string(&path) {
+                Ok(text) => {
+                    return Self::start(&text)
+                        .map(Some)
+                        .map_err(|error| format!("{}: {error}", path.display()));
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(format!("{}: {error}", path.display())),
+            }
+        }
+        Ok(None)
     }
 
-    /// Starts the broker of one `lorawan.json` text.
+    /// Starts the broker of one `sensors.json` text.
     pub fn start(json: &str) -> Result<Self, String> {
-        let file: LorawanFile = serde_json::from_str(json).map_err(|error| error.to_string())?;
-        let mut sensors = Vec::new();
+        let file: SensorsFile = serde_json::from_str(json).map_err(|error| error.to_string())?;
+        let mut sensors: Vec<Sensor> = Vec::new();
+        let mut topics = vec![
+            file.listen
+                .topic
+                .unwrap_or_else(|| DEFAULT_TOPIC.to_string()),
+        ];
         for sensor in file.sensors {
-            let dev_eui = sensor.dev_eui.to_ascii_lowercase();
-            if dev_eui.len() != 16 || !dev_eui.chars().all(|c| c.is_ascii_hexdigit()) {
-                return Err(format!(
-                    "the devEui {} is not 16 hexadecimal digits",
-                    sensor.dev_eui
-                ));
+            let source = Source::of(&sensor)?;
+            let id = source.id();
+            if sensors.iter().any(|known| known.id == id) {
+                return Err(format!("{id} is in the file twice"));
+            }
+            if let Source::Esphome { node, .. } = &source {
+                topics.extend(esphome::topics(node));
             }
             sensors.push(Sensor {
-                file: SensorFile { dev_eui, ..sensor },
+                file: sensor,
+                source,
+                id,
                 last_heard: None,
                 past: BTreeMap::new(),
                 open: None,
                 battery: None,
+                offline: false,
+                pending: BTreeMap::new(),
+                pending_since: None,
                 told: None,
             });
         }
         if file.listen.username.is_none() {
             eprintln!(
-                "lorawan.json gives the broker no user name: any computer on the LAN can send readings."
+                "sensors.json gives the broker no user name: any computer on the LAN can send readings."
             );
         }
         let (sender, deliveries) = channel();
@@ -252,10 +394,7 @@ impl Sensors {
                 port: file.listen.port.unwrap_or(DEFAULT_PORT),
                 username: file.listen.username,
                 password: file.listen.password,
-                topic: file
-                    .listen
-                    .topic
-                    .unwrap_or_else(|| DEFAULT_TOPIC.to_string()),
+                topics,
             },
             sender,
         );
@@ -263,17 +402,26 @@ impl Sensors {
             sensors,
             deliveries,
             started: Instant::now(),
-            silent_minutes: file.silent_minutes.unwrap_or(DEFAULT_SILENT_MINUTES),
+            silent_minutes: file.silent_minutes,
         })
     }
 
     pub fn sensors(&self) -> Vec<SensorInfo> {
         self.sensors
             .iter()
-            .map(|sensor| SensorInfo {
-                dev_eui: sensor.file.dev_eui.clone(),
-                name: sensor.file.name.clone(),
-                model: sensor.file.model,
+            .map(|sensor| {
+                let (model, serial) = match &sensor.source {
+                    Source::Lorawan { dev_eui, model } => {
+                        (model.label(), dev_eui.to_ascii_uppercase())
+                    }
+                    Source::Esphome { node, .. } => ("ESPHome (Wi-Fi)", node.clone()),
+                };
+                SensorInfo {
+                    id: sensor.id.clone(),
+                    name: sensor.file.name.clone(),
+                    model,
+                    serial,
+                }
             })
             .collect()
     }
@@ -284,23 +432,27 @@ impl Sensors {
         self.health_changes(true)
     }
 
-    /// The readings of each uplink since the last poll, then each change of
-    /// health.
+    /// The readings of each uplink and each settled node update since the
+    /// last poll, then each change of health.
     pub fn poll(&mut self) -> Vec<Event> {
         let arrived: Vec<Delivery> = self.deliveries.try_iter().collect();
         let mut events = Vec::new();
         for delivery in arrived {
-            if let Err(reason) = self.apply(&delivery.payload, &mut events) {
+            if let Err(reason) = self.apply(&delivery, &mut events) {
                 events.push(Event::Skipped {
                     topic: delivery.topic,
                     reason,
                 });
             }
         }
+        let now = Instant::now();
+        for sensor in &mut self.sensors {
+            sensor.settle(now, &mut events);
+        }
         events.extend(
             self.health_changes(false)
                 .into_iter()
-                .map(|(dev_eui, health)| Event::Health { dev_eui, health }),
+                .map(|(sensor, health)| Event::Health { sensor, health }),
         );
         events
     }
@@ -313,27 +465,64 @@ impl Sensors {
         for sensor in &mut self.sensors {
             let health = sensor.health(now, self.started, self.silent_minutes);
             if all || sensor.told.as_ref() != Some(&health) {
-                changes.push((sensor.file.dev_eui.clone(), health.clone()));
+                changes.push((sensor.id.clone(), health.clone()));
                 sensor.told = Some(health);
             }
         }
         changes
     }
 
-    /// The readings of one uplink event, after the sensor's state.
-    fn apply(&mut self, json: &[u8], events: &mut Vec<Event>) -> Result<(), String> {
+    /// The readings of one message, after the sensor's state: a node's
+    /// message or a LoRaWAN uplink event.
+    fn apply(&mut self, delivery: &Delivery, events: &mut Vec<Event>) -> Result<(), String> {
+        match esphome::parse(&delivery.topic, &delivery.payload) {
+            Some((node, message)) => self.apply_node(&node, message?),
+            None => self.apply_uplink(&delivery.payload, events),
+        }
+    }
+
+    /// A node's state waits in its update until the update settles.
+    fn apply_node(&mut self, node: &str, message: Message) -> Result<(), String> {
+        let Some(sensor) = self.sensors.iter_mut().find(
+            |sensor| matches!(&sensor.source, Source::Esphome { node: known, .. } if known == node),
+        ) else {
+            return Err(format!("the esphome node {node} is not in sensors.json"));
+        };
+        match message {
+            Message::Status(online) => sensor.offline = !online,
+            Message::State { measure, value } => {
+                let Source::Esphome { measures, .. } = &sensor.source else {
+                    unreachable!("found by its node")
+                };
+                if !measures.contains(&measure) {
+                    return Err(format!(
+                        "the node {node} sends {measure}, which sensors.json does not name"
+                    ));
+                }
+                let now = Instant::now();
+                sensor.pending.insert(measure, value);
+                sensor.pending_since.get_or_insert(now);
+                sensor.last_heard = Some(now);
+                sensor.offline = false;
+            }
+        }
+        Ok(())
+    }
+
+    fn apply_uplink(&mut self, json: &[u8], events: &mut Vec<Event>) -> Result<(), String> {
         let uplink = uplink::parse(json)?;
-        let Some(sensor) = self
-            .sensors
-            .iter_mut()
-            .find(|sensor| sensor.file.dev_eui == uplink.dev_eui)
-        else {
+        let Some(sensor) = self.sensors.iter_mut().find(
+            |sensor| matches!(&sensor.source, Source::Lorawan { dev_eui, .. } if *dev_eui == uplink.dev_eui),
+        ) else {
             return Err(format!(
-                "the device {} is not in lorawan.json",
+                "the device {} is not in sensors.json",
                 uplink.dev_eui
             ));
         };
-        let decoded = decode(sensor.file.model, &uplink.bytes)?;
+        let Source::Lorawan { model, .. } = sensor.source else {
+            unreachable!("found by its DevEUI")
+        };
+        let decoded = decode(model, &uplink.bytes)?;
         let at = uplink.at;
         sensor.last_heard = Some(Instant::now());
         if let Some(battery) = decoded.battery {
@@ -342,7 +531,7 @@ impl Sensors {
         if let Some(open) = decoded.door_open {
             sensor.open = open.then(|| Span::extend(sensor.open, at));
             events.push(Event::Reading {
-                dev_eui: uplink.dev_eui.clone(),
+                sensor: sensor.id.clone(),
                 measure: DOOR.to_string(),
                 value: if open { 1.0 } else { 0.0 },
                 unit: DOOR_UNIT,
@@ -358,21 +547,9 @@ impl Sensors {
                     .unwrap_or_else(|| format!("probe_{}", index + 1)),
                 None => reading.name.to_string(),
             };
-            for (index, limit) in sensor.file.limits.iter().enumerate() {
-                if limit.measure != measure {
-                    continue;
-                }
-                let past = limit.above.is_some_and(|above| reading.value > above)
-                    || limit.below.is_some_and(|below| reading.value < below);
-                if past {
-                    let span = Span::extend(sensor.past.get(&index).copied(), at);
-                    sensor.past.insert(index, span);
-                } else {
-                    sensor.past.remove(&index);
-                }
-            }
+            sensor.judge(&measure, reading.value, at);
             events.push(Event::Reading {
-                dev_eui: uplink.dev_eui.clone(),
+                sensor: sensor.id.clone(),
                 measure,
                 value: reading.value,
                 unit: reading.unit,
@@ -383,7 +560,56 @@ impl Sensors {
 }
 
 impl Sensor {
-    fn health(&self, now: Instant, started: Instant, silent_minutes: f64) -> Health {
+    /// Keeps each limit's span of readings past it, in reading time (seconds).
+    fn judge(&mut self, measure: &str, value: f64, at: f64) {
+        for (index, limit) in self.file.limits.iter().enumerate() {
+            if limit.measure != measure {
+                continue;
+            }
+            let past = limit.above.is_some_and(|above| value > above)
+                || limit.below.is_some_and(|below| value < below);
+            if past {
+                let span = Span::extend(self.past.get(&index).copied(), at);
+                self.past.insert(index, span);
+            } else {
+                self.past.remove(&index);
+            }
+        }
+    }
+
+    /// A Wi-Fi sensor's update as readings, in the order of its measures, once
+    /// all its measures came or the update settled.
+    fn settle(&mut self, now: Instant, events: &mut Vec<Event>) {
+        let Source::Esphome { measures, .. } = &self.source else {
+            return;
+        };
+        let Some(since) = self.pending_since else {
+            return;
+        };
+        if self.pending.len() < measures.len() && now.duration_since(since) < SETTLE {
+            return;
+        }
+        let at = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0.0, |elapsed| elapsed.as_secs_f64());
+        let readings: Vec<(String, f64)> = measures
+            .iter()
+            .filter_map(|measure| Some((measure.clone(), *self.pending.get(measure)?)))
+            .collect();
+        self.pending.clear();
+        self.pending_since = None;
+        for (measure, value) in readings {
+            self.judge(&measure, value, at);
+            events.push(Event::Reading {
+                sensor: self.id.clone(),
+                unit: unit_of(&measure),
+                measure,
+                value,
+            });
+        }
+    }
+
+    fn health(&self, now: Instant, started: Instant, silent_minutes: Option<f64>) -> Health {
         for (index, limit) in self.file.limits.iter().enumerate() {
             let Some(span) = self.past.get(&index).copied() else {
                 continue;
@@ -391,7 +617,7 @@ impl Sensor {
             if span.minutes() + 1e-9 < limit.minutes {
                 continue;
             }
-            let unit = Model::unit_of(&limit.measure);
+            let unit = unit_of(&limit.measure);
             let (code, side, bound) = match (limit.above, limit.below) {
                 (Some(above), _) => ("ABOVE_LIMIT", "above", above),
                 (None, Some(below)) => ("BELOW_LIMIT", "below", below),
@@ -418,7 +644,17 @@ impl Sensor {
                 ),
             );
         }
-        let silent_minutes = self.file.silent_minutes.unwrap_or(silent_minutes);
+        if self.offline {
+            return warning("OFFLINE", "The sensor is offline.".to_string());
+        }
+        let silent_minutes =
+            self.file
+                .silent_minutes
+                .or(silent_minutes)
+                .unwrap_or(match self.source {
+                    Source::Lorawan { .. } => DEFAULT_SILENT_MINUTES,
+                    Source::Esphome { .. } => DEFAULT_WIFI_SILENT_MINUTES,
+                });
         let quiet = now.duration_since(self.last_heard.unwrap_or(started));
         if quiet.as_secs_f64() >= silent_minutes * 60.0 {
             return warning(
@@ -447,6 +683,16 @@ impl Sensor {
             code: None,
             text: None,
         }
+    }
+}
+
+/// The unit of a measure name: every measure is a temperature, except the
+/// humidity and the pressure.
+fn unit_of(measure: &str) -> &'static str {
+    match measure {
+        "humidity" => "%",
+        "pressure" => "hPa",
+        _ => "°C",
     }
 }
 
