@@ -144,7 +144,9 @@ a Square problem.
   each sensor's state on `<node>/sensor/<measure>/state`, and its connection on
   `<node>/status` (`online`; `offline` as its will and at its shutdown). The broker keeps
   only the topics of the nodes of `sensors.json`, and delivers a node's will when the
-  node goes away without DISCONNECT. A node sends each measure in its own message, so the
+  node goes away without DISCONNECT. A node's temperature probe publishes under its
+  `probes` name; a probe that cannot read sends `nan`, which is not a reading, so the
+  sensor turns `SILENT` after its silence. A node sends each measure in its own message, so the
   library waits until all its measures came or two seconds passed, and then reports them
   in the order of `sensors.json`.
 - A LoRaWAN sensor sends by radio to the shop's LoRaWAN gateway. Its network server

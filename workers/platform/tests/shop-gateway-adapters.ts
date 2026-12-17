@@ -360,9 +360,12 @@ async function sessionRequest(
       return Response.json({ ok: true });
     }
     case "/esphome/state": {
+      const value = body.value === "nan" ? Number.NaN : Number(body.value);
+      if (!Number.isFinite(value) && body.value !== "nan")
+        throw new Error(`A state is a number or "nan", not ${body.value}`);
       await esphomeNode(home, body.node).publishState(
         shortName(body.measure, "A measure"),
-        Number(body.value),
+        value,
       );
       return Response.json({ ok: true });
     }
@@ -432,7 +435,8 @@ async function sessionRequest(
  * `sensors.json` (its broker port and user are added), `/lorawan/uplink
  * {home, devEui, deviceName, hex, time}` publishes one uplink event,
  * `/esphome/connect {home, node}` connects an ESPHome node, `/esphome/state
- * {home, node, measure, value}` publishes one state, and `/esphome/drop
+ * {home, node, measure, value}` publishes one state (`value` "nan" for a
+ * sensor that cannot read), and `/esphome/drop
  * {home, node}` ends its connection without DISCONNECT. For either session,
  * `/relay/send {home, message}` gives the relay one Platform message,
  * `/relay/drain {home, waitMs}` takes the relay's messages, and

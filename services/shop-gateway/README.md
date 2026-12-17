@@ -96,8 +96,11 @@ Two kinds of sensor reach the same broker of the shop gateway, on port 1883 of
 the LAN, with the same user name and password:
 
 - A **Wi-Fi sensor** runs [ESPHome](https://esphome.io) firmware and publishes
-  its own readings over MQTT. `esphome/` holds the configuration of a bench
-  sensor: an M5Stack ATOM Lite with the ENV III unit.
+  its own readings over MQTT. `esphome/` holds two configurations for an
+  M5Stack ATOM Lite: a bench sensor with the ENV III unit
+  (`kiji-bench.yaml`), and a fridge sensor with one DS18B20 temperature probe
+  (`kiji-fridge.yaml`). Both take their Wi-Fi, hotspot, update and MQTT
+  settings from `esphome/common/node.yaml`.
 - A **LoRaWAN sensor** sends by radio to the shop's LoRaWAN gateway (a
   SenseCAP M2 AS923 Japan, for example), whose network server publishes each
   uplink. The shop gateway decodes the bytes itself. Supported models:
@@ -127,6 +130,12 @@ old name, when there is no `sensors.json`.
       "limits": [{ "measure": "temperature", "above": 26, "minutes": 10 }]
     },
     {
+      "esphome": "kiji-fridge",
+      "name": "Fridge",
+      "probes": ["fridge"],
+      "limits": [{ "measure": "fridge", "above": 10, "minutes": 15 }]
+    },
+    {
       "devEui": "2CF7F1C0610000A1",
       "model": "sensecap-s2107",
       "name": "Cold units",
@@ -148,7 +157,9 @@ old name, when there is no `sensors.json`.
 
 - A Wi-Fi sensor names its ESPHome node (`esphome`), its `readings`
   (`temperature`, `humidity`, `pressure`) and its temperature `probes`, the
-  most important first. Its serial on the Devices page is the node name.
+  most important first. Its serial on the Devices page is the node name. A
+  probe's name is its measure: the node publishes it on
+  `<node>/sensor/<probe>/state`.
 - A LoRaWAN sensor names its `devEui` and its `model`: `sensecap-s2101`,
   `sensecap-s2107`, `milesight-em300-th` or `milesight-em300-mcs`. A
   multi-probe sensor names its channels in `probes`. Its serial is its
@@ -175,14 +186,29 @@ sensor.
 2. In `services/shop-gateway/esphome/`, copy `secrets.example.yaml` to
    `secrets.yaml` (git ignores it) and fill in the shop Wi-Fi, this
    computer's address, and the user name and password of `sensors.json`.
-3. Connect the ATOM Lite by USB-C and run `esphome run kiji-bench.yaml`. The
-   first flash goes over USB; later ones can go over Wi-Fi.
+3. Connect the ATOM Lite by USB-C and run `esphome run kiji-bench.yaml` (or
+   `kiji-fridge.yaml`). The first flash goes over USB; later ones can go over
+   Wi-Fi.
 4. Add the node to `sensors.json` (above) and restart the gateway.
 
-If the node cannot join the Wi-Fi, for example after the shop changes its
-Wi-Fi password, it opens its own hotspot `kiji-bench-setup` (password:
-`setup_password` of `secrets.yaml`). Join it with a phone and choose the new
-network; no new flash is needed.
+Each node's name must be the same in its flash and in `sensors.json`. For a
+second node of the same kind, give its node name (and a fridge's probe name)
+on each run: `esphome -s node kiji-freezer -s probe freezer run
+kiji-fridge.yaml`, with the entry `"esphome": "kiji-freezer"`,
+`"probes": ["freezer"]`.
+
+A fridge sensor's ATOM Lite stays outside the fridge, because Wi-Fi does not
+pass the metal walls. Only the probe's cable goes in, under the door seal on
+the hinge side. Connect the probe to the ATOM Lite's header with a Grove to
+male jumper cable, not to its Grove port: the port gives 5 V, and the probe's
+pull-up would put 5 V on a 3.3 V pin. Red goes to 3V3, black to GND, yellow
+(the data) to G22, and white stays free. A probe that cannot read sends
+`nan`, which is not a reading, so the fridge shows `SILENT` after 5 minutes.
+
+If a node cannot join the Wi-Fi, for example after the shop changes its
+Wi-Fi password, it opens its own hotspot `<node>-setup`, such as
+`kiji-bench-setup` (password: `setup_password` of `secrets.yaml`). Join it
+with a phone and choose the new network; no new flash is needed.
 
 ### LoRaWAN sensors
 

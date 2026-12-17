@@ -1,0 +1,47 @@
+# A Kiji fridge sensor: an M5Stack ATOM Lite outside the fridge, with a
+# DS18B20 temperature probe (the Seeed Grove one-wire probe) inside it. Only
+# the probe's cable goes in, under the door seal on the hinge side: Wi-Fi does
+# not pass the fridge's metal walls. Put the probe's tip in the middle of a
+# shelf, away from the walls, the door and the fan.
+#
+# Wire the probe to the ATOM Lite's header with a Grove to male jumper cable,
+# not to the Grove port. The port gives 5 V, and the probe's pull-up would put
+# 5 V on the ESP32's 3.3 V pin:
+#
+#   red    -> 3V3
+#   black  -> GND
+#   yellow -> G22 (the probe's data)
+#   white  -> not connected
+#
+# It publishes the probe every minute. Its entry in the gateway's
+# sensors.json, with the probe's name as its measure:
+#
+#   { "esphome": "kiji-fridge", "name": "Fridge", "probes": ["fridge"],
+#     "limits": [{ "measure": "fridge", "above": 10, "minutes": 15 }] }
+#
+# Flash it with `esphome run kiji-fridge.yaml` after you fill in secrets.yaml
+# (from secrets.example.yaml). For a second unit, give it its own node and
+# probe name, the same as its sensors.json entry, on each run:
+#
+#   esphome -s node kiji-freezer -s probe freezer run kiji-fridge.yaml
+substitutions:
+  node: kiji-fridge
+  probe: fridge
+
+packages:
+  node: !include common/node.yaml
+
+one_wire:
+  - platform: gpio
+    pin: GPIO22
+
+sensor:
+  - platform: dallas_temp
+    name: ${probe}
+    state_topic: ${node}/sensor/${probe}/state
+    update_interval: 60s
+    # A DS18B20 reads 85 °C when a conversion fails after power-up, and no
+    # fridge reaches it. A read that fails is `nan`, which the gateway skips:
+    # a broken probe shows as a silent sensor after 5 minutes.
+    filters:
+      - filter_out: 85.0

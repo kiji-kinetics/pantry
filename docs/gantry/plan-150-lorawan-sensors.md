@@ -3,7 +3,7 @@
 Status: proposed on 15 December 2026. Phases 0 and 1 are done: the adapter went live on
 15 December 2026, the production demo ran on 16 December 2026, and the fix of the four
 faults that the demo found went live the same day. On 16 December the owner chose Wi-Fi
-sensors first (`D5`): Phase 1b is built on `dev`, not released. The LoRaWAN hardware
+sensors first (`D5`): Phase 1b went live on 17 December 2026. The LoRaWAN hardware
 waits until the owner buys it. Phases 2 to 6 are open. The decisions `D1–D4` wait for
 the owner; each has a default.
 
@@ -106,11 +106,12 @@ With this plan:
    Wi-Fi first. The same broker takes ESPHome nodes beside the LoRaWAN network server,
    and the file is now `sensors.json` (a gateway still reads `lorawan.json`). A node's
    readings go in the order of the file, and its will (`<node>/status` `offline`) makes
-   it `OFFLINE` at once. `services/shop-gateway/esphome/` holds the bench sensor's
-   configuration (M5Stack ATOM Lite with the ENV III unit), with a setup hotspot for a
-   new Wi-Fi password. The demo adds a Wi-Fi bench, and the journey
-   `device-wifi-sensors` proves the path. Not checked yet: a real ESPHome node against
-   the broker. A release needs new gateway builds.
+   it `OFFLINE` at once. `services/shop-gateway/esphome/` holds the configurations of
+   the bench sensor (M5Stack ATOM Lite with the ENV III unit) and the fridge sensor
+   (ATOM Lite with a DS18B20 probe on 3.3 V), with a setup hotspot for a new Wi-Fi
+   password. The demo adds a Wi-Fi bench, and the journey `device-wifi-sensors` proves
+   the path, also a fridge probe that cannot read. It went live on 17 December 2026 with
+   new gateway builds. Not checked yet: a real ESPHome node against the broker.
 
 2. **Sensor alerts.** A fault of a device that takes no task opens an alert kind
    `device_fault` and sends one Slack card; the end of the fault updates that card.

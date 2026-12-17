@@ -33,7 +33,10 @@ type UplinkEvent = Readonly<{
 }>;
 
 export type EsphomeNode = Readonly<{
-  /** Publishes `<node>/sensor/<measure>/state`, as ESPHome does, at QoS 1. */
+  /**
+   * Publishes `<node>/sensor/<measure>/state`, as ESPHome does, at QoS 1: the
+   * value with one decimal, or `nan` (NaN) for a sensor that cannot read.
+   */
   publishState: (measure: string, value: number) => Promise<void>;
   /**
    * Goes away without DISCONNECT, as a node that loses its power or its
@@ -243,7 +246,10 @@ export async function connectEsphomeNode({
   await client.publish(status, "online");
   return {
     publishState: (measure, value) =>
-      client.publish(`${node}/sensor/${measure}/state`, value.toFixed(1)),
+      client.publish(
+        `${node}/sensor/${measure}/state`,
+        Number.isNaN(value) ? "nan" : value.toFixed(1),
+      ),
     drop: () => client.socket.destroy(),
     close: client.close,
   };

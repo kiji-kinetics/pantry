@@ -1,0 +1,40 @@
+# The part that each Kiji node shares: the M5Stack ATOM Lite, the shop Wi-Fi
+# with a setup hotspot, updates over Wi-Fi, and MQTT to the shop gateway's
+# sensor broker (crates/iot-sensors). A node's own file sets `node` and adds
+# its sensors, each with the state topic `${node}/sensor/<measure>/state`
+# that the gateway reads.
+esphome:
+  name: ${node}
+
+esp32:
+  board: m5stack-atom
+  framework:
+    type: esp-idf
+
+logger:
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  # With no shop Wi-Fi, the node opens its own hotspot, so that a phone can
+  # give it a new network without a new flash.
+  ap:
+    ssid: ${node}-setup
+    password: !secret setup_password
+
+captive_portal:
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+# The gateway's broker takes publications only: no discovery, no log topic.
+# Its will (`<node>/status` `offline`) tells the gateway at once when the node
+# loses its Wi-Fi or its power.
+mqtt:
+  broker: !secret gateway_host
+  port: 1883
+  username: !secret gateway_username
+  password: !secret gateway_password
+  discovery: false
+  log_topic: null
