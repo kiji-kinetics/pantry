@@ -22,3 +22,8 @@ pnpm --filter @kiji-kinetics/docs dev
 ```
 
 The site is available at `http://docs.localhost:3005`.
+
+`pnpm docs:deploy` builds the site with its production addresses
+(`VITE_DOCS_ORIGIN`, `VITE_SITE_ORIGIN`), so the canonical links, the sitemap
+and the logo link name `docs.pantry.kiji.sh` and `pantry.kiji.sh`, not a local
+address.
