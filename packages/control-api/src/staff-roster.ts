@@ -15,8 +15,9 @@ import {
 /**
  * The staff roster of the café (Plan 102 phase 2): the people who work in the
  * shop, and the shift of each person on a date. A person of the roster is not
- * a member: most staff have no Portal account. A person has at most one shift
- * on a date, and a shift ends by 24:00, so no shift crosses midnight. The
+ * a member: most staff have no Portal account. A person has at most two shifts
+ * on a date (a split shift, such as the early bake and the close of the shop),
+ * and they do not overlap. A shift ends by 24:00, so no shift crosses midnight. The
  * Hours & roster page and the agent read one week, and both find the gaps
  * with `rosterGaps`: each period of a date when the shop is open and nobody
  * works.
@@ -24,6 +25,9 @@ import {
 
 /** The active people of one shop. */
 export const STAFF_PERSON_LIMIT = 100;
+
+/** The shifts of one person on one date. */
+export const STAFF_SHIFTS_PER_DAY = 2;
 
 /** `staff_` and a UUID. */
 export const STAFF_PERSON_ID_PATTERN =
@@ -80,14 +84,14 @@ const staffRosterViewSchema = Type.Object(
     /** The Monday of the week. */
     weekStart: dateSchema,
     /**
-     * The active people, and each archived person with a shift in this week
-     * or the week before.
+     * The active people, then the archived people. The page shows an archived
+     * person in a week where the person has a shift, and in its past staff.
      */
     people: Type.Array(staffPersonSchema, { maxItems: 1_000 }),
     /** The shifts of the seven dates. */
-    shifts: Type.Array(staffShiftSchema, { maxItems: 7_000 }),
+    shifts: Type.Array(staffShiftSchema, { maxItems: 14_000 }),
     /** The shifts of the week before, for **Copy last week**. */
-    previousWeek: Type.Array(staffShiftSchema, { maxItems: 7_000 }),
+    previousWeek: Type.Array(staffShiftSchema, { maxItems: 14_000 }),
     /** By the saved shop hours: none before a person saves them. */
     gaps: Type.Array(rosterGapSchema, { maxItems: 1_000 }),
   },
@@ -96,7 +100,8 @@ const staffRosterViewSchema = Type.Object(
 export type StaffRosterView = Static<typeof staffRosterViewSchema>;
 
 /**
- * One change of a person or of a shift, with the value that the writer read
+ * One change of a person, or of the shifts of a person on a date, with the
+ * value that the writer read
  * (`before`). A save refuses a change whose record is now neither `before`
  * nor `after`, so a save never overwrites a change that another person or
  * the agent made after the read. A record that is already `after` changes
@@ -112,14 +117,20 @@ const staffPersonChangeSchema = Type.Object(
   strict,
 );
 
+const dayShiftsSchema = Type.Array(shiftTimeSchema, {
+  maxItems: STAFF_SHIFTS_PER_DAY,
+});
+/** The shifts of one person on one date, in the order of the day. */
+export type DayShifts = readonly ShiftTime[];
+
 const staffShiftChangeSchema = Type.Object(
   {
     personId: staffPersonIdSchema,
     date: dateSchema,
-    /** Null when the person had no shift on the date. */
-    before: Type.Union([shiftTimeSchema, Type.Null()]),
-    /** Null removes the shift. */
-    after: Type.Union([shiftTimeSchema, Type.Null()]),
+    /** Empty when the person had no shift on the date. */
+    before: dayShiftsSchema,
+    /** Empty removes each shift of the date. */
+    after: dayShiftsSchema,
   },
   strict,
 );
@@ -151,8 +162,18 @@ export function parseStaffRosterSaved(raw: unknown): StaffRosterSaved | null {
   return Value.Check(staffRosterSavedSchema, raw) ? raw : null;
 }
 
-function holdsSpan(span: ShiftTime | null): boolean {
-  return span === null || span.startsAtMinute < span.endsAtMinute;
+/**
+ * True when each shift starts before it ends, and each shift starts at or
+ * after the end of the shift before it.
+ */
+export function holdsDayShifts(shifts: DayShifts): boolean {
+  let from = 0;
+  for (const shift of shifts) {
+    if (shift.startsAtMinute < from) return false;
+    if (shift.startsAtMinute >= shift.endsAtMinute) return false;
+    from = shift.endsAtMinute;
+  }
+  return shifts.length <= STAFF_SHIFTS_PER_DAY;
 }
 
 function holdsName(details: StaffDetails | null): boolean {
@@ -160,9 +181,9 @@ function holdsName(details: StaffDetails | null): boolean {
 }
 
 /**
- * Null unless each shift starts before it ends on a real date, each name has
- * a letter that is not a space, and each person and each shift of a person
- * on a date is in the save one time.
+ * Null unless the shifts of a date are in the order of the day and do not
+ * overlap, each date is real, each name has a letter that is not a space, and
+ * each person and each date of a person is in the save one time.
  */
 export function parseStaffRosterSave(raw: unknown): StaffRosterSave | null {
   if (!Value.Check(staffRosterSaveSchema, raw)) return null;
@@ -181,21 +202,32 @@ export function parseStaffRosterSave(raw: unknown): StaffRosterSave | null {
   return raw.shifts.every(
     (change) =>
       isShopDate(change.date) &&
-      holdsSpan(change.before) &&
-      holdsSpan(change.after),
+      holdsDayShifts(change.before) &&
+      holdsDayShifts(change.after),
   )
     ? raw
     : null;
 }
 
-export function sameShiftTime(
-  left: ShiftTime | null,
-  right: ShiftTime | null,
-): boolean {
-  return left === null || right === null
-    ? left === right
-    : left.startsAtMinute === right.startsAtMinute &&
-        left.endsAtMinute === right.endsAtMinute;
+export function sameDayShifts(left: DayShifts, right: DayShifts): boolean {
+  return (
+    left.length === right.length &&
+    left.every(
+      (shift, index) =>
+        shift.startsAtMinute === right[index]?.startsAtMinute &&
+        shift.endsAtMinute === right[index]?.endsAtMinute,
+    )
+  );
+}
+
+/** The shifts in the order of the day, as times only. */
+export function dayShiftsOf(shifts: DayShifts): ShiftTime[] {
+  return shifts
+    .map(({ startsAtMinute, endsAtMinute }) => ({
+      startsAtMinute,
+      endsAtMinute,
+    }))
+    .sort((left, right) => left.startsAtMinute - right.startsAtMinute);
 }
 
 export function sameStaffDetails(

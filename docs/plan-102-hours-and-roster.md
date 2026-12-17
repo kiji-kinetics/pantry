@@ -147,7 +147,7 @@ Each action of the page is also an action of the Portal chat agent.
 | `shop_hours_read`    | The hours of a date range, with special days  | `organisation.shop_hours.read`    |
 | `shop_hours_propose` | Proposes a weekday or a special day on a card | `organisation.shop_hours.propose` |
 | `roster_read`        | The shifts of a week, and each gap            | `cafe.roster.read`                |
-| `roster_shift_set`   | Adds, changes or removes one shift            | `cafe.roster.save`                |
+| `roster_shift_set`   | Sets the shifts of a person on a date         | `cafe.roster.save`                |
 | `roster_view_open`   | Not built (see phase 2)                       | None                              |
 
 The capabilities go into `capability-catalogue.ts`, with the policy backfill before

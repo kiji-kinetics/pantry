@@ -413,49 +413,66 @@ decides each time (COM-02): the order page and an agent get the same answer.
 ### Hours & roster
 
 The page **Hours & roster** (`shop-hours`, Plan 102) shows one week: when the shop is
-open, and who works at which hours. The week is seven time lines on one axis, one for
-each day, so a person sees the hours of the whole week at a glance. A day opens alone,
-with its editor, and **Week** goes back. The route segment stays `shop-hours`, so the
-links of phase 1 stay valid.
+open, and who works at which hours. The **Week** view is a grid, the people down and the
+days across, so a person sees the roster of the whole week at a glance. The **Day** view
+shows one day as time lines on one axis. A click on a cell or a bar opens its editor
+under it, as a popover (owner, 17 December 2026). Each change has an **Undo** and a
+**Redo** in the bar (⌘Z and ⇧⌘Z), also after the removal of a person or of a special
+day. The route segment stays `shop-hours`, so the links of phase 1 stay valid.
 
 The shop hours:
 
-- In a day, a person changes the opening or the closing in steps of 30 minutes, or
-  selects **Close the shop**. The change applies to **Only <date>** (a special day, with
-  an optional reason, such as a holiday) or to **Each <weekday>**; the second ends the
-  special day of that date.
-- The bar says if the shop is open now, by the saved hours, and a line marks the time of
-  now on the line of today. In a day, **Copy to…** gives its hours to Monday to Friday,
-  to Saturday and Sunday, or to every day.
+- The first row of the week, **Shop open**, shows the hours of each day, with the reason
+  of a special day under them. A click opens the hours editor: **Opens** and **Closes**
+  as dropdowns in steps of 30 minutes, and **Close the shop**. The change applies to
+  **Each <weekday>** or to **Only <date>** (a special day, with an optional reason, such
+  as a holiday). A change that moves to **Only <date>** gives the weekday back the hours
+  that it had when the editor opened; **Each <weekday>** ends the special day of that
+  date. **Copy to** gives the hours of a weekday to Monday to Friday, to Saturday and
+  Sunday, or to all days.
+- The bar says if the shop is open now, by the saved hours. In the Day view a line marks
+  the time of now on the line of today, and a person drags the bar of the open hours, or
+  one of its ends, in steps of 30 minutes.
 - A card lists the special days to come; days in a row with the same hours are one
-  line, and a line opens its first day. **Add a closed period** in that card closes each
-  day from a date to a date, 31 days at most, with one reason.
+  line, a line opens its week, and **Remove** ends its special days. **Add a special
+  day** in that card takes one date or a period, 31 days at most, **Closed** or **Other
+  hours**, and one reason.
 - A shop with no saved hours sees suggested hours, 10:00 to 19:00 each day, in the time
   zone of the browser.
 
 The roster (phase 2):
 
-- Each line of the week has a dashed mark where the shop is open and nobody works, and
-  the count of people of that day at the right. Under the lines: "The roster has N h
-  this week." **Copy last week** shows when the week has no shift and the week before
-  has a shift of a person who is not archived; it copies each such shift to the same
-  weekday.
-- In a day, one lane for each active person (name and role) is under the "Shop open"
-  band, on the same axis. The open period is shaded across the lanes, a gap is hatched,
-  and the hours of the person's shift are at the right. A click on an empty lane adds a
-  shift: the shop hours of the day, or 09:00 to 17:00 on a closed day. A click on a
-  shift opens its editor: **Starts** and **Ends** in steps of 30 minutes, and **Remove
-  shift**. A click on the "Shop open" band opens the hours editor again.
-- One line for each gap, such as "Friday 25 December, 15:00 to 16:00: the shop is open
-  and nobody works." The week shows the gaps of the week; a day shows its own.
-- The **Staff** card lists the active people: a person changes a name or a role in
-  place, selects **Archive**, or adds a person with a name and a role. An archived
-  person leaves the list and gets no new shift. The save of the archive deletes the
-  person's shifts from the shop's today on, also in weeks that the page did not show,
-  and the page shows those gaps before the save. An archived person with a shift in
-  the week still has a lane.
-- One **Save** saves the hours and the roster: the roster first, then the hours. A
-  viewer sees the hours only: no staff card, no lanes and no error (D5).
+- Each active person has a row with the name and the role, a cell for each day and the
+  hours of the week at the right. A cell shows the shifts of the day. A click on an
+  empty cell adds the shift that the person works most often in the two weeks that the
+  page read (or else the shop hours of the day, or 09:00 to 17:00 on a closed day) and
+  opens its editor.
+- The shift editor has **Starts** and **Ends** in steps of 30 minutes, **Open to
+  close**, **Usual <time>**, a copy to each other open day of the week, and **Remove the
+  shift**. **Add a second shift** gives the person a split shift, such as the early bake
+  and the close of the shop: it takes the free part of the day. A person has at most two
+  shifts on a date, and they do not overlap: a time dropdown and a drag stop at the
+  other shift. A cell with two shifts shows both, and each has its own editor.
+- A dashed mark under the shop hours of a day names each time when the shop is open and
+  nobody works ("Nobody 15:00–16:00"). The Day view shades the open period across the
+  lanes of the people and hatches a gap. Under the grid: "The roster has N h this week."
+  **Copy last week** shows when the week before has a shift for an empty cell of this
+  week, for a person who is not archived; it fills those cells and keeps each cell that
+  has a shift.
+- In the Day view a person drags a shift, or one of its ends; a click with no move opens
+  the editor. An empty lane adds a shift as an empty cell does.
+- A click on a name opens the person: the name, the role and **Remove from the roster**.
+  The removal archives the person: the person leaves the rows and gets no new shift. The
+  save deletes the person's shifts from the shop's today on, also in weeks that the page
+  did not show, and the page shows those gaps before the save. An archived person with a
+  shift in the week still has a row, with "Left". **Past staff** under the grid lists
+  the archived people, each with **Restore**, which puts the person back on the roster;
+  the past shifts stay, and the removed shifts do not come back. **Add a person** is the
+  last row of the grid.
+- One **Save** saves the hours and the roster: the roster first, then the hours. A save
+  that meets a change made after the read offers **Discard my changes**, which reads the
+  page again. A viewer sees the hours only: no person and no error (D5).
+- The page does not send the hours to Google Maps: that write is Plan 102 phase 3.
 
 The records:
 
@@ -463,7 +480,8 @@ The records:
   Monday first) and `shop_special_day` (one date). The roster is `staff_person` (name
   1 to 60 characters, role 0 to 40, `archived_at`, and `member_user_id`, which no page
   sets yet) and `staff_shift` (one person, one date, `starts_at_minute` 0 to 1439 and
-  `ends_at_minute` 1 to 1440, start before end; one shift for each person and date).
+  `ends_at_minute` 1 to 1440, start before end; the key of a shift is its person, date
+  and start, and the save keeps at most two shifts for a person and date, apart).
   The roster stores no wage (D6). The Café area owns the four tables
   (`server/data/shop-hours.ts` and `server/data/staff-roster.ts`). The device alerts and
   a confirmed agent card reach the hours through the port `shopHours` of
@@ -477,10 +495,13 @@ The records:
 - `GET …/shop-hours` answers the week and the special days from the Monday of last week.
   A viewer reads it. `PUT …/shop-hours` replaces them from that date on; an operator or
   higher saves. A save of the stored hours writes no row.
-- `GET …/roster?week=<date>` answers the people, the shifts of the week and of the week
-  before, and the gaps of the week, by the saved hours. `PUT …/roster` takes the changes
-  of the page: each person and each shift with the value that the page read (`before`)
-  and the new value (`after`). A record that is already `after` writes nothing, so a
+- `GET …/roster?week=<date>` answers the active people, then the archived people, the
+  shifts of the week and of the week before, and the gaps of the week, by the saved
+  hours. `PUT …/roster` takes the changes of the page: each person, and the shifts of
+  each person and date as a list, with the value that the page read (`before`) and the
+  new value (`after`). A list has no shift, one, or two in the order of the day that do
+  not overlap. The save writes only the rows that change: a shift whose start stays is
+  one update, and an equal shift writes nothing. A record that is already `after` writes nothing, so a
   repeat of a save writes nothing. A record that is neither refuses the whole save with
   409 `staff_roster_changed`, so a page never overwrites a change that another person or
   the agent made after its read. Other refusals are 422: `staff_roster_invalid`,
@@ -564,12 +585,13 @@ day on a card. The person who asked confirms it; an operator may. The capabiliti
 `organisation.shop_hours.read` and `organisation.shop_hours.propose` (FND-09).
 
 `roster_read` and `roster_shift_set` (the family `roster`,
-`areas/cafe/server/agent-tools/roster/`) read the roster of a week and set one shift.
+`areas/cafe/server/agent-tools/roster/`) read the roster of a week and set the shifts
+of one person on one date: one shift, two that do not overlap, or none.
 The read answers what the page shows, with each gap as `HH:MM`, under the source label
 `staff_roster`, whose readers are the operator, admin and owner roles. The set changes
 a record of the roster only, so it runs at once under the role check of the person who
 asked, with a receipt (`roster_<digest>`) and no card. A viewer is refused. The agent
-does not add, rename or archive a person. The capabilities are `cafe.roster.read` and
+does not add, rename, remove or restore a person. The capabilities are `cafe.roster.read` and
 `cafe.roster.save`.
 
 | Tool                                | Capability                      | Effect   | What it does                                                                                                                                                                                                                                                                                                                                                                             |
@@ -592,7 +614,7 @@ does not add, rename or archive a person. The capabilities are `cafe.roster.read
 | `order_ahead_read`                  | `commerce.entity_plane.context` | Read     | The order-ahead settings, and for each day the open orders for a chosen time: the count, the total of each product and the count of each time                                                                                                                                                                                                                                            |
 | `order_ahead_set`                   | `commerce.order_ahead.manage`   | Receipt  | Changes the named settings and keeps the others, or pauses for today and ends the pause; settings need an admin or owner, a pause needs an operator                                                                                                                                                                                                                                      |
 | `roster_read`                       | `cafe.roster.read`              | Read     | The people with their hours in the week, and for each date the shop hours, each shift and each gap                                                                                                                                                                                                                                                                                       |
-| `roster_shift_set`                  | `cafe.roster.save`              | Receipt  | Adds, changes or removes the shift of one person on one date, as an operator or higher                                                                                                                                                                                                                                                                                                   |
+| `roster_shift_set`                  | `cafe.roster.save`              | Receipt  | Sets the shifts of one person on one date (none, one, or a split shift), as an operator or higher                                                                                                                                                                                                                                                                                        |
 
 - A `set_text` edit names the text that the agent read. A different text now gets
   `menu_board_text_changed` with the current text. A new element takes its ID from the
@@ -699,8 +721,8 @@ The capabilities are in `foundation/authority/authorization/capability-catalogue
 | Change the order-ahead settings                               | No     | No       | Yes               | `order_ahead_set`, if the person is an admin or owner                                           |
 | Read the shop hours                                           | Yes    | Yes      | Yes               | `shop_hours_read`                                                                               |
 | Save the shop hours                                           | No     | Yes      | Yes               | `shop_hours_propose`, which the person who asked confirms                                       |
-| Read the roster, add or archive a person                      | No     | Yes      | Yes               | `roster_read`; no tool changes a person                                                         |
-| Add, change or remove a shift                                 | No     | Yes      | Yes               | `roster_shift_set`, as an operator or higher                                                    |
+| Read the roster; add, remove or restore a person              | No     | Yes      | Yes               | `roster_read`; no tool changes a person                                                         |
+| Add, change or remove a shift, also a split shift             | No     | Yes      | Yes               | `roster_shift_set`, as an operator or higher                                                    |
 | Change a price or set a deal                                  | No     | No       | Approves the card | `menu_board_propose_price`                                                                      |
 
 | Limit                                                                                                               | Value                     | Constant                                                     |

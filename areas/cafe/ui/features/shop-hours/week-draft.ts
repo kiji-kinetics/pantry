@@ -83,8 +83,8 @@ export function copyDayToWeekdays(
   );
 }
 
-/** A closed period has a maximum of 31 days. */
-export const CLOSED_PERIOD_DAYS = 31;
+/** A period of special days has a maximum of 31 days. */
+export const SPECIAL_PERIOD_DAYS = 31;
 
 /** The count of days from a date to a date, both counted. */
 export function periodDays(from: string, to: string): number {
@@ -96,24 +96,55 @@ export function periodDays(from: string, to: string): number {
   );
 }
 
-/** Closes each date of a period as a special day with one reason. */
-export function closePeriod(
+/**
+ * Makes each date of a period a special day with the same hours and reason,
+ * such as a New Year break or a late Christmas Eve.
+ */
+export function setPeriod(
   hours: ShopHours,
   from: string,
   to: string,
-  reason: string,
+  change: DayChange,
 ): ShopHours {
   let next = hours;
-  for (let date = from; date <= to; date = addShopDays(date, 1)) {
-    const { opensAtMinute, closesAtMinute } = shopHoursOn(next, date);
-    next = applyShopHoursChange(next, {
-      kind: "date",
-      date,
-      day: { closed: true, opensAtMinute, closesAtMinute },
-      reason,
-    });
-  }
+  for (let date = from; date <= to; date = addShopDays(date, 1))
+    next = changeDay(next, date, "date", change);
   return next;
+}
+
+/** Removes the special day of each date of a period: the weekday hours apply again. */
+export function clearPeriod(
+  hours: ShopHours,
+  from: string,
+  to: string,
+): ShopHours {
+  let next = hours;
+  for (let date = from; date <= to; date = addShopDays(date, 1))
+    next = applyShopHoursChange(next, { kind: "date_cleared", date });
+  return next;
+}
+
+/**
+ * Moves the change of a weekday to its date only: the weekday gets back the
+ * hours that it had (`base`), and the date becomes a special day with the
+ * hours that the page shows.
+ */
+export function moveChangeToDate(
+  hours: ShopHours,
+  date: string,
+  base: ShopHours["week"][number],
+): ShopHours {
+  const day = shopHoursOn(hours, date);
+  return changeDay(
+    applyShopHoursChange(hours, {
+      kind: "weekday",
+      weekday: shopWeekday(date),
+      day: base,
+    }),
+    date,
+    "date",
+    { ...day, reason: day.reason },
+  );
 }
 
 export function weekDates(weekStart: string): readonly string[] {

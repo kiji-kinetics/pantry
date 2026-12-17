@@ -3,10 +3,12 @@
 // the one time when the shop is open and nobody works. The Portal chat agent
 // reads the same gap. A longer shift removes the gap, a save of the same
 // roster writes nothing, and a save from an old read is refused, so a page
-// cannot overwrite a change made after its read. A viewer reads no roster
-// and saves none. The agent adds a shift with a receipt under the owner's own
-// role, and a viewer's chat message never reaches the agent. An archived
-// person loses each shift from today on, so those hours become gaps. The model
+// cannot overwrite a change made after its read. A split shift leaves a gap
+// between its two parts, and two parts that overlap are refused. A viewer
+// reads no roster and saves none. The agent gives a person a split shift with
+// a receipt under the owner's own role, and a viewer's chat message never
+// reaches the agent. An archived person loses each shift from today on, so
+// those hours become gaps, and a restore puts the person back. The model
 // answers from a script and only chooses the tool call: product code reads
 // the roster, finds the gaps and writes the shift.
 import { expect, it } from "vitest";
@@ -60,18 +62,25 @@ const SCRIPTS: ScriptedTools = {
   },
   SETSHIFT: {
     tool: "roster_shift_set",
-    args: { personId: SOTA, date: thursday, starts: "12:00", ends: "18:00" },
+    args: {
+      personId: SOTA,
+      date: thursday,
+      shifts: [
+        { starts: "12:00", ends: "14:00" },
+        { starts: "15:00", ends: "18:00" },
+      ],
+    },
     ask: ["cafe.roster.save"],
   },
   VIEWERSET: {
     tool: "roster_shift_set",
-    args: { personId: SOTA, date: thursday, starts: null, ends: null },
+    args: { personId: SOTA, date: thursday, shifts: [] },
     ask: ["cafe.roster.save"],
   },
 };
 
 it(
-  "finds the one gap of a week for the page and the agent, refuses a stale save and a viewer, and lets the agent add a shift",
+  "finds the gaps of a week for the page and the agent, keeps the two parts of a split shift apart, refuses a stale save and a viewer, and lets the agent set a split shift",
   { timeout: 300_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -115,9 +124,9 @@ it(
         },
       ],
       shifts: [
-        { personId: MEI, date: thursday, before: null, after: span(10, 18) },
-        { personId: MEI, date: friday, before: null, after: span(10, 14) },
-        { personId: SOTA, date: friday, before: null, after: span(15, 18) },
+        { personId: MEI, date: thursday, before: [], after: [span(10, 18)] },
+        { personId: MEI, date: friday, before: [], after: [span(10, 14)] },
+        { personId: SOTA, date: friday, before: [], after: [span(15, 18)] },
       ],
     });
     expect(added).toEqual({ status: 200, body: { ok: true, changed: true } });
@@ -159,8 +168,8 @@ it(
         {
           personId: SOTA,
           date: friday,
-          before: span(15, 18),
-          after: span(14, 18),
+          before: [span(15, 18)],
+          after: [span(14, 18)],
         },
       ],
     };
@@ -186,8 +195,8 @@ it(
         {
           personId: SOTA,
           date: friday,
-          before: span(15, 18),
-          after: span(16, 18),
+          before: [span(15, 18)],
+          after: [span(16, 18)],
         },
       ],
     });
@@ -195,6 +204,66 @@ it(
       status: 409,
       body: { ok: false, error: "staff_roster_changed" },
     });
+    expect(await read(fixture, operator)).toEqual(covered);
+
+    // 6b. A split shift: Mei works from 10:00 to 12:00 and from 13:00 to
+    //     14:00 on Friday, so nobody works from 12:00 to 13:00. Two parts that
+    //     overlap are refused, and so is a third part.
+    const split = await save(fixture, operator, {
+      people: [],
+      shifts: [
+        {
+          personId: MEI,
+          date: friday,
+          before: [span(10, 14)],
+          after: [span(10, 12), span(13, 14)],
+        },
+      ],
+    });
+    expect(split).toEqual({ status: 200, body: { ok: true, changed: true } });
+    const withSplit = await read(fixture, operator);
+    expect(
+      withSplit.shifts.filter(
+        (shift) => shift.personId === MEI && shift.date === friday,
+      ),
+    ).toEqual([
+      { personId: MEI, date: friday, ...span(10, 12) },
+      { personId: MEI, date: friday, ...span(13, 14) },
+    ]);
+    expect(withSplit.gaps).toEqual([
+      { date: friday, startsAtMinute: 12 * 60, endsAtMinute: 13 * 60 },
+    ]);
+    for (const after of [
+      [span(10, 13), span(12, 14)],
+      [span(10, 11), span(12, 13), span(13, 14)],
+    ]) {
+      const refused = await save(fixture, operator, {
+        people: [],
+        shifts: [
+          {
+            personId: MEI,
+            date: friday,
+            before: [span(10, 12), span(13, 14)],
+            after,
+          },
+        ],
+      });
+      expect(refused.status, JSON.stringify(refused.body)).toBe(422);
+    }
+    expect(await read(fixture, operator)).toEqual(withSplit);
+    // The second part grows back to the first: one row changes, and the gap goes.
+    const joined = await save(fixture, operator, {
+      people: [],
+      shifts: [
+        {
+          personId: MEI,
+          date: friday,
+          before: [span(10, 12), span(13, 14)],
+          after: [span(10, 14)],
+        },
+      ],
+    });
+    expect(joined).toEqual({ status: 200, body: { ok: true, changed: true } });
     expect(await read(fixture, operator)).toEqual(covered);
 
     // 7. A viewer reads no roster and saves none.
@@ -212,19 +281,24 @@ it(
       error: "organisation_role_insufficient",
     });
 
-    // 8. The agent adds a shift for Sota on Thursday, with a receipt, and
-    //    the page reads it.
+    // 8. The agent gives Sota a split shift on Thursday, with a receipt, and
+    //    the page reads both parts.
     await scriptedChat(fixture, owner, "SETSHIFT");
     const setShift = lastScriptedOutput(journey, "SETSHIFT");
     expect(setShift).toMatch(/roster_[0-9a-f]{40}/u);
-    expect(setShift).toContain(`works on ${thursday} from 12:00 to 18:00`);
+    expect(setShift).toContain(
+      `works on ${thursday} from 12:00 to 14:00 and from 15:00 to 18:00`,
+    );
     const afterAgent = await read(fixture, operator);
-    expect(afterAgent.shifts).toContainEqual({
-      personId: SOTA,
-      date: thursday,
-      ...span(12, 18),
-    });
-    expect(afterAgent.shifts).toHaveLength(4);
+    expect(
+      afterAgent.shifts.filter(
+        (shift) => shift.personId === SOTA && shift.date === thursday,
+      ),
+    ).toEqual([
+      { personId: SOTA, date: thursday, ...span(12, 14) },
+      { personId: SOTA, date: thursday, ...span(15, 18) },
+    ]);
+    expect(afterAgent.shifts).toHaveLength(5);
     expect(afterAgent.gaps).toEqual([]);
 
     // 9. A viewer's chat message does not reach the agent, and no shift
@@ -261,9 +335,58 @@ it(
       body: { ok: true, changed: true },
     });
     const withoutMei = await read(fixture, operator);
-    expect(withoutMei.people.map((person) => person.name)).toEqual(["Sota"]);
+    // The active people come first; the past staff stay for a restore.
+    expect(
+      withoutMei.people.map((person) => [person.name, person.archived]),
+    ).toEqual([
+      ["Sota", false],
+      ["Mei", true],
+    ]);
+    expect(withoutMei.shifts.map((shift) => shift.personId)).toEqual([
+      SOTA,
+      SOTA,
+      SOTA,
+    ]);
     expect(withoutMei.gaps).toEqual([
       { date: thursday, startsAtMinute: 10 * 60, endsAtMinute: 12 * 60 },
+      { date: thursday, startsAtMinute: 14 * 60, endsAtMinute: 15 * 60 },
+      { date: friday, startsAtMinute: 10 * 60, endsAtMinute: 14 * 60 },
+    ]);
+
+    // 11. A shift for the archived Mei is refused. The operator restores her:
+    //     she is on the roster again, with no shift, and takes a new one.
+    const meiShift = {
+      people: [],
+      shifts: [
+        { personId: MEI, date: thursday, before: [], after: [span(10, 12)] },
+      ],
+    };
+    expect(await save(fixture, operator, meiShift)).toMatchObject({
+      body: { ok: false, error: "staff_person_archived" },
+    });
+    const restored = await save(fixture, operator, {
+      people: [
+        {
+          personId: MEI,
+          before: { name: "Mei", role: "Counter", archived: true },
+          after: { name: "Mei", role: "Counter", archived: false },
+        },
+      ],
+      shifts: meiShift.shifts,
+    });
+    expect(restored).toEqual({
+      status: 200,
+      body: { ok: true, changed: true },
+    });
+    const withMei = await read(fixture, operator);
+    expect(
+      withMei.people.map((person) => [person.name, person.archived]),
+    ).toEqual([
+      ["Mei", false],
+      ["Sota", false],
+    ]);
+    expect(withMei.gaps).toEqual([
+      { date: thursday, startsAtMinute: 14 * 60, endsAtMinute: 15 * 60 },
       { date: friday, startsAtMinute: 10 * 60, endsAtMinute: 14 * 60 },
     ]);
 
@@ -272,12 +395,17 @@ it(
       withGap: { shifts: withGap.shifts, gaps: withGap.gaps },
       agentRead,
       afterLongerShift: { gaps: covered.gaps },
+      splitShift: {
+        shifts: withSplit.shifts.filter((shift) => shift.date === friday),
+        gaps: withSplit.gaps,
+      },
       repeatedSave: "changed: false",
       staleSave: "staff_roster_changed",
       viewer: { read: viewerRead.status, save: viewerSave.status },
       agentShift: afterAgent.shifts.filter((shift) => shift.date === thursday),
       viewerChat: "organisation_role_insufficient",
       afterArchive: { people: withoutMei.people, gaps: withoutMei.gaps },
+      afterRestore: { people: withMei.people, gaps: withMei.gaps },
     });
   },
 );

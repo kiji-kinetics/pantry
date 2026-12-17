@@ -20,7 +20,9 @@ import { isRead, ok, refused, type DemoArea } from "./answers";
  * on Tuesday, with a late Christmas Eve and the New Year holiday, and four
  * people on its roster. The bakers start before the opening, and two people
  * share the counter. On Friday nobody works for one hour in the afternoon:
- * the one gap of a week. A save is refused, as each change of the demo is.
+ * the one gap of a week. On Saturday the owner works a split shift: the early
+ * bake, and the close of the shop. A save is refused, as each change of the
+ * demo is.
  */
 
 const TIME_ZONE = "Asia/Tokyo";
@@ -104,6 +106,8 @@ function demoPeople(): readonly StaffPerson[] {
 
 /** Friday: the counter has an hour with nobody, from 15:00 to 16:00. */
 const GAP_WEEKDAY = 4;
+/** Saturday: the owner bakes early and comes back to close the shop. */
+const SPLIT_WEEKDAY = 5;
 
 /** The shifts of each open date of a week, from the hours of the date. */
 function demoShifts(hours: ShopHours, weekStart: string): StaffShift[] {
@@ -119,8 +123,11 @@ function demoShifts(hours: ShopHours, weekStart: string): StaffShift[] {
     ): StaffShift => ({ personId, date, startsAtMinute, endsAtMinute });
     const middle = opens + Math.floor((closes - opens) / 60) * 30;
     const gap = shopWeekday(date) === GAP_WEEKDAY;
+    const early = Math.max(0, opens - 120);
     return [
-      shift(AIKO, Math.max(0, opens - 120), opens + 300),
+      ...(shopWeekday(date) === SPLIT_WEEKDAY
+        ? [shift(AIKO, early, opens + 120), shift(AIKO, closes - 240, closes)]
+        : [shift(AIKO, early, opens + 300)]),
       shift(REN, Math.max(0, opens - 60), opens + 360),
       gap ? shift(MEI, opens, 15 * 60) : shift(MEI, opens, middle + 30),
       gap ? shift(SOTA, 16 * 60, closes) : shift(SOTA, middle - 30, closes),

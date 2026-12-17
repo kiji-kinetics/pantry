@@ -3,10 +3,11 @@ import {
   parseStaffRosterSave,
   rosterWeekDates,
   rosterWeekGaps,
-  sameShiftTime,
+  dayShiftsOf,
+  sameDayShifts,
   sameStaffDetails,
   STAFF_PERSON_LIMIT,
-  type ShiftTime,
+  type DayShifts,
   type ShopHours,
   type StaffDetails,
   type StaffPerson,
@@ -85,8 +86,9 @@ export type StaffRosterWeek = Readonly<{
 
 /**
  * The roster of the week of a date, or of this week in the shop: the active
- * people, each archived person with a shift in the week or the week before,
- * the shifts of both weeks and the gaps of the week.
+ * people, then the archived people (the page restores one from its past
+ * staff), the shifts of the week and of the week before, and the gaps of the
+ * week.
  */
 export async function readStaffRosterWeek(
   db: OrganisationDatabase,
@@ -108,12 +110,10 @@ export async function readStaffRosterWeek(
         `SELECT staff_person_id, name, role, archived_at
            FROM staff_person
           WHERE organisation_id = ?
-            AND (archived_at IS NULL OR staff_person_id IN (
-                  SELECT staff_person_id FROM staff_shift
-                   WHERE organisation_id = ? AND date BETWEEN ? AND ?))
-          ORDER BY created_at, staff_person_id`,
+          ORDER BY archived_at IS NOT NULL, created_at, staff_person_id
+          LIMIT 1000`,
       )
-      .bind(organisationId, organisationId, from, to)
+      .bind(organisationId)
       .all<PersonRow>(),
     readShifts(db, organisationId, from, to),
   ]);
@@ -165,25 +165,26 @@ export async function saveStaffRoster(
   return applyRosterSave(db, input, save);
 }
 
-/** One shift as the agent sets it, or null to remove it. */
-export type StaffShiftSet = Readonly<{
+/**
+ * The shifts of one person on one date as the agent sets them: none, one, or
+ * two that do not overlap.
+ */
+export type StaffShiftsSet = Readonly<{
   personId: string;
   date: string;
-  shift: ShiftTime | null;
+  shifts: DayShifts;
 }>;
 
 /**
- * Sets one shift of one person, as a click on the page does. The stored
- * shift is the value that the change read.
+ * Sets the shifts of one person on one date, as the page does. The stored
+ * shifts are the value that the change read.
  */
-export async function setStaffShift(
+export async function setStaffShifts(
   db: OrganisationDatabase,
-  input: SaveInput & Readonly<{ set: StaffShiftSet }>,
+  input: SaveInput & Readonly<{ set: StaffShiftsSet }>,
 ): Promise<Result<Readonly<{ changed: boolean }>, StaffRosterSaveError>> {
-  const { personId, date, shift } = input.set;
-  const [stored] = await readShifts(db, input.organisationId, date, date).then(
-    (shifts) => shifts.filter((each) => each.personId === personId),
-  );
+  const { personId, date, shifts } = input.set;
+  const stored = await readShifts(db, input.organisationId, date, date);
   return saveStaffRoster(db, {
     ...input,
     save: {
@@ -192,14 +193,10 @@ export async function setStaffShift(
         {
           personId,
           date,
-          before:
-            stored === undefined
-              ? null
-              : {
-                  startsAtMinute: stored.startsAtMinute,
-                  endsAtMinute: stored.endsAtMinute,
-                },
-          after: shift,
+          before: dayShiftsOf(
+            stored.filter((each) => each.personId === personId),
+          ),
+          after: dayShiftsOf(shifts),
         },
       ],
     },
@@ -285,62 +282,86 @@ async function applyRosterSave(
   if (activeAfter > STAFF_PERSON_LIMIT && activeAfter > activeBefore)
     return { ok: false, error: "staff_person_limit" };
   const dates = save.shifts.map((change) => change.date).sort();
-  const shifts = new Map(
-    dates.length === 0
-      ? []
-      : (
-          await readShifts(
-            db,
-            organisationId,
-            dates[0] ?? "",
-            dates.at(-1) ?? "",
-          )
-        ).map((shift) => [`${shift.personId}|${shift.date}`, shift]),
-  );
+  const shifts = new Map<string, StaffShift[]>();
+  if (dates.length > 0)
+    for (const shift of await readShifts(
+      db,
+      organisationId,
+      dates[0] ?? "",
+      dates.at(-1) ?? "",
+    )) {
+      const key = `${shift.personId}|${shift.date}`;
+      shifts.set(key, [...(shifts.get(key) ?? []), shift]);
+    }
   for (const change of save.shifts) {
-    const stored = shifts.get(`${change.personId}|${change.date}`);
-    const before = stored === undefined ? null : timeOf(stored);
-    if (sameShiftTime(before, change.after)) continue;
-    if (!sameShiftTime(before, change.before))
+    const before = dayShiftsOf(
+      shifts.get(`${change.personId}|${change.date}`) ?? [],
+    );
+    if (sameDayShifts(before, change.after)) continue;
+    if (!sameDayShifts(before, change.before))
       return { ok: false, error: "staff_roster_changed" };
     const person = people.get(change.personId);
     if (person === undefined)
       return { ok: false, error: "staff_person_unknown" };
-    if (change.after === null) {
+    if (change.after.length > 0 && person.archived)
+      return { ok: false, error: "staff_person_archived" };
+    // A shift is the row of its start: a start that goes is a delete, and a
+    // start that stays with a new end is an update. An equal row writes nothing.
+    for (const stored of before) {
+      if (
+        change.after.some(
+          (shift) => shift.startsAtMinute === stored.startsAtMinute,
+        )
+      )
+        continue;
       statements.push(
         db
           .prepare(
             `DELETE FROM staff_shift
-              WHERE organisation_id = ? AND staff_person_id = ? AND date = ?`,
+              WHERE organisation_id = ? AND staff_person_id = ? AND date = ?
+                AND starts_at_minute = ?`,
           )
-          .bind(organisationId, change.personId, change.date),
+          .bind(
+            organisationId,
+            change.personId,
+            change.date,
+            stored.startsAtMinute,
+          ),
       );
-      continue;
     }
-    if (person.archived) return { ok: false, error: "staff_person_archived" };
-    statements.push(
-      db
-        .prepare(
-          `INSERT INTO staff_shift (
-             organisation_id, staff_person_id, date, starts_at_minute,
-             ends_at_minute, updated_by_user_id, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (organisation_id, staff_person_id, date) DO UPDATE SET
-             starts_at_minute = excluded.starts_at_minute,
-             ends_at_minute = excluded.ends_at_minute,
-             updated_by_user_id = excluded.updated_by_user_id,
-             updated_at = excluded.updated_at`,
+    for (const shift of change.after) {
+      if (
+        before.some(
+          (stored) =>
+            stored.startsAtMinute === shift.startsAtMinute &&
+            stored.endsAtMinute === shift.endsAtMinute,
         )
-        .bind(
-          organisationId,
-          change.personId,
-          change.date,
-          change.after.startsAtMinute,
-          change.after.endsAtMinute,
-          userId,
-          now,
-        ),
-    );
+      )
+        continue;
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO staff_shift (
+               organisation_id, staff_person_id, date, starts_at_minute,
+               ends_at_minute, updated_by_user_id, updated_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (organisation_id, staff_person_id, date, starts_at_minute)
+             DO UPDATE SET
+               ends_at_minute = excluded.ends_at_minute,
+               updated_by_user_id = excluded.updated_by_user_id,
+               updated_at = excluded.updated_at`,
+          )
+          .bind(
+            organisationId,
+            change.personId,
+            change.date,
+            shift.startsAtMinute,
+            shift.endsAtMinute,
+            userId,
+            now,
+          ),
+      );
+    }
   }
   if (statements.length > 0) await db.batch(statements);
   return { ok: true, value: { changed: statements.length > 0 } };
@@ -348,13 +369,6 @@ async function applyRosterSave(
 
 function detailsOf(person: StaffPerson): StaffDetails {
   return { name: person.name, role: person.role, archived: person.archived };
-}
-
-function timeOf(shift: StaffShift): ShiftTime {
-  return {
-    startsAtMinute: shift.startsAtMinute,
-    endsAtMinute: shift.endsAtMinute,
-  };
 }
 
 function activeCount(people: ReadonlyMap<string, StaffPerson>): number {

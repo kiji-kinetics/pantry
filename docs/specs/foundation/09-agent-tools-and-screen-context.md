@@ -175,8 +175,8 @@ approval and the receipt of the person's own action on that page.
   each person in the week, the shifts and the shop hours of each date, and each gap (a
   time when the shop is open and nobody works). Only an operator or higher reads it,
   under the source label `staff_roster`. `roster_shift_set` (capability
-  `cafe.roster.save`) adds, changes or removes the shift of one person on one date, as a
-  step of a staff page: it checks the role of the person at the call, and it writes a
+  `cafe.roster.save`) sets the shifts of one person on one date (none, one, or two that
+  do not overlap), as a step of a staff page: it checks the role of the person at the call, and it writes a
   receipt. It saves through the save of the page, so a change after the read is refused.
 - `shop_day_read` (capability `cafe.shop_day.read`, the family `kitchen`) answers what
   the Close the day sheet shows (Plan 110 phase 2), for an operator or higher, under the

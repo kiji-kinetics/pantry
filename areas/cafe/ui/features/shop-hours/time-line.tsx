@@ -1,9 +1,7 @@
 import React from "react";
-import { Minus, Plus } from "lucide-react";
 import { shopMinuteText, type ShopHours } from "@kiji-kinetics/control-api";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { Select } from "@kiji-kinetics/ui/index";
 
-import { SHOP_HOURS_MESSAGES } from "./shop-hours-messages";
 import { weekAxis } from "./week-draft";
 
 /**
@@ -12,7 +10,7 @@ import { weekAxis } from "./week-draft";
  * for the hour lines. The shop hours and the shifts of the week set its span.
  */
 
-/** One press of a time stepper moves the time by 30 minutes. */
+/** A time of the page is a step of 30 minutes. */
 export const STEP_MINUTES = 30;
 
 type MinuteSpan = Readonly<{ startsAtMinute: number; endsAtMinute: number }>;
@@ -29,6 +27,9 @@ export function timeLine(
   for (let minute = axis.from + 60; minute < axis.to; minute += 60)
     if (minute % 120 === 0) ticks.push(minute);
   return {
+    /** The first and the last minute of the line. */
+    from: axis.from,
+    to: axis.to,
     share,
     /** The place of a span on the line, as CSS insets. */
     place: (span: MinuteSpan): React.CSSProperties => ({
@@ -59,8 +60,11 @@ export function Ticks(props: Readonly<{ line: TimeLine }>): React.ReactNode {
   );
 }
 
-/** A time with a button for 30 minutes earlier and one for 30 minutes later. */
-export function TimeStepper(
+/**
+ * A time of the day as a dropdown, in steps of 30 minutes from `min` to
+ * `max`. A time between two steps stays in the list.
+ */
+export function TimeSelect(
   props: Readonly<{
     label: string;
     minute: number;
@@ -69,29 +73,38 @@ export function TimeStepper(
     set: (minute: number) => void;
   }>,
 ): React.ReactNode {
-  const messages = useMessages(SHOP_HOURS_MESSAGES);
-  const earlier = props.minute - STEP_MINUTES;
-  const later = props.minute + STEP_MINUTES;
+  const items = React.useMemo(() => {
+    const minutes: number[] = [];
+    for (
+      let minute = Math.ceil(props.min / STEP_MINUTES) * STEP_MINUTES;
+      minute <= props.max;
+      minute += STEP_MINUTES
+    )
+      minutes.push(minute);
+    if (!minutes.includes(props.minute)) minutes.push(props.minute);
+    return minutes
+      .sort((left, right) => left - right)
+      .map((minute) => ({
+        value: String(minute),
+        label: shopMinuteText(minute),
+      }));
+  }, [props.min, props.max, props.minute]);
   return (
-    <span className="shop-hours-stepper" role="group" aria-label={props.label}>
-      <span className="shop-hours-note">{props.label}</span>
-      <button
-        type="button"
-        aria-label={messages.earlier(props.label)}
-        disabled={earlier < props.min}
-        onClick={() => props.set(earlier)}
+    <Select.Root
+      items={items}
+      value={String(props.minute)}
+      onValueChange={(value) => {
+        if (value !== null) props.set(Number(value));
+      }}
+    >
+      <Select.Trigger
+        size="sm"
+        className="shop-hours-time-select"
+        aria-label={props.label}
       >
-        <Minus size={16} aria-hidden="true" />
-      </button>
-      <output aria-live="polite">{shopMinuteText(props.minute)}</output>
-      <button
-        type="button"
-        aria-label={messages.later(props.label)}
-        disabled={later > props.max}
-        onClick={() => props.set(later)}
-      >
-        <Plus size={16} aria-hidden="true" />
-      </button>
-    </span>
+        <Select.Value />
+      </Select.Trigger>
+      <Select.ItemsPopup items={items} />
+    </Select.Root>
   );
 }

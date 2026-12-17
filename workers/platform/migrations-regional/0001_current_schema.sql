@@ -4653,9 +4653,10 @@ CREATE TABLE staff_person (
   updated_at INTEGER NOT NULL CHECK (updated_at >= 0),
   PRIMARY KEY (organisation_id, staff_person_id)
 );
--- Plan 102 phase 2: the shift of one person on one date, in minutes of the
--- day in the time zone of the shop. A person has at most one shift on a date,
--- and a shift ends by 24:00, so no shift crosses midnight.
+-- Plan 102 phase 2: a shift of one person on one date, in minutes of the day
+-- in the time zone of the shop. A person has at most two shifts on a date (a
+-- split shift); the save keeps them apart, and a shift is the row of its
+-- start. A shift ends by 24:00, so no shift crosses midnight.
 CREATE TABLE staff_shift (
   organisation_id TEXT NOT NULL,
   staff_person_id TEXT NOT NULL,
@@ -4664,7 +4665,7 @@ CREATE TABLE staff_shift (
   ends_at_minute INTEGER NOT NULL CHECK (ends_at_minute BETWEEN 1 AND 1440),
   updated_by_user_id TEXT,
   updated_at INTEGER NOT NULL CHECK (updated_at >= 0),
-  PRIMARY KEY (organisation_id, staff_person_id, date),
+  PRIMARY KEY (organisation_id, staff_person_id, date, starts_at_minute),
   FOREIGN KEY (organisation_id, staff_person_id) REFERENCES staff_person (organisation_id, staff_person_id),
   CHECK (starts_at_minute < ends_at_minute)
 );

@@ -24,9 +24,9 @@ import {
 import type { ToolEffect } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import {
   readStaffRosterWeek,
-  setStaffShift,
+  setStaffShifts,
   type StaffRosterSaveError,
-  type StaffShiftSet,
+  type StaffShiftsSet,
 } from "../../data/staff-roster";
 import { hoursText, WEEKDAYS } from "../hours/clock-text";
 import {
@@ -98,16 +98,23 @@ function rosterToolRead(
     hoursSet: hours !== null,
     timeZone: hours?.timeZone ?? null,
     weekStart: view.weekStart,
-    people: view.people.map((person) => ({
-      personId: person.personId,
-      name: person.name,
-      role: person.role,
-      archived: person.archived,
-      hours:
-        rosterMinutes(
-          view.shifts.filter((shift) => shift.personId === person.personId),
-        ) / 60,
-    })),
+    // An archived person shows only with a shift in the week, as on the page.
+    people: view.people
+      .filter(
+        (person) =>
+          !person.archived ||
+          view.shifts.some((shift) => shift.personId === person.personId),
+      )
+      .map((person) => ({
+        personId: person.personId,
+        name: person.name,
+        role: person.role,
+        archived: person.archived,
+        hours:
+          rosterMinutes(
+            view.shifts.filter((shift) => shift.personId === person.personId),
+          ) / 60,
+      })),
     days: rosterWeekDates(view.weekStart).map((date) => ({
       date,
       weekday: WEEKDAYS[shopWeekday(date)] ?? "",
@@ -127,13 +134,13 @@ function rosterToolRead(
 }
 
 /**
- * One shift, as the person's click on the page sets it. The person who asked
+ * The shifts of one person on one date, as the page sets them. The person who asked
  * must be an operator, an admin or the owner now. The change is a record of
  * the roster only, so it runs at once with a receipt; no card waits.
  */
 async function setRosterShiftForEmbeddedHarness(
   context: SessionToolContext,
-  request: StaffShiftSet,
+  request: StaffShiftsSet,
   operationId: string,
 ): Promise<ToolEffect<StaffPageToolReceipt>> {
   const { execution, lease } = context;
@@ -146,7 +153,7 @@ async function setRosterShiftForEmbeddedHarness(
       ),
   );
   const { scope } = execution;
-  const { shift } = request;
+  const spans = request.shifts.map(clockSpan);
   return {
     kind: "effect",
     label: {
@@ -166,12 +173,12 @@ async function setRosterShiftForEmbeddedHarness(
       arguments: {
         personId: request.personId,
         date: request.date,
-        ...(shift === null ? { removed: true } : clockSpan(shift)),
+        ...(spans.length === 0 ? { removed: true } : { shifts: spans }),
       },
     },
     refusal: (decision) => `Roster shift change is not authorized: ${decision}`,
     run: async () => {
-      const saved = await setStaffShift(scope.database, {
+      const saved = await setStaffShifts(scope.database, {
         organisationId: scope.organisationId,
         set: request,
         userId: member.userId,
@@ -185,13 +192,15 @@ async function setRosterShiftForEmbeddedHarness(
         personId: request.personId,
         date: request.date,
       });
-      const span = shift === null ? null : clockSpan(shift);
+      const times = spans
+        .map((span) => `from ${span.starts} to ${span.ends}`)
+        .join(" and ");
       return {
         receiptId: `roster_${digest.replace(/[^0-9a-f]/gu, "").slice(-40)}`,
         result:
-          span === null
+          spans.length === 0
             ? `The person has no shift on ${request.date} now. Call roster_read to see the gaps of the week.`
-            : `The person works on ${request.date} from ${span.starts} to ${span.ends} now. Call roster_read to see the gaps of the week.`,
+            : `The person works on ${request.date} ${times} now. Call roster_read to see the gaps of the week.`,
       };
     },
   };
@@ -207,7 +216,7 @@ function refusalText(error: StaffRosterSaveError): string {
       return "Another person changed this shift at the same time. Nothing changed. Call roster_read before you try again.";
     case "staff_roster_invalid":
     case "staff_person_limit":
-      return "The roster refused this shift. A shift starts before it ends on one date. Nothing changed.";
+      return "The roster refused these shifts. A shift starts before it ends on one date, and two shifts of a date do not overlap. Nothing changed.";
     default:
       return assertNever(error);
   }
