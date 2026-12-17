@@ -19,13 +19,16 @@ import {
   parseBooksMonthCloseView,
 } from "@kiji-kinetics/area-books-contract/ui/month-close";
 import { parseBooksStatementAccounts } from "@kiji-kinetics/area-books-contract/ui/statements";
-import {
-  ledgerLocalDate,
-  ledgerPreviousMonth,
-} from "@kiji-kinetics/ledger-contracts";
+import { ledgerPreviousMonth } from "@kiji-kinetics/ledger-contracts";
 
 import { writeArtifact } from "./bake-support";
-import { books, uploadStatement, utf8Csv, view } from "./books-support";
+import {
+  books,
+  booksDate,
+  uploadStatement,
+  utf8Csv,
+  view,
+} from "./books-support";
 import { installMemoryFixture, joinMember } from "./memory-support";
 
 const SMBC = "三井住友銀行 本店";
@@ -43,9 +46,7 @@ it(
       "admin",
     );
     const shop = { organisationId: fixture.organisationId, owner };
-    const month = ledgerPreviousMonth(
-      ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo").slice(0, 7),
-    );
+    const month = ledgerPreviousMonth(booksDate().slice(0, 7));
     const setup = (
       banks: readonly string[],
       secondBank: string,

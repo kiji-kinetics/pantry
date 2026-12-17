@@ -30,10 +30,7 @@ import {
   commercePickupCode,
 } from "@kiji-kinetics/commerce-client";
 import { parseOrderQueueEntries } from "@kiji-kinetics/control-api";
-import {
-  ledgerLocalDate,
-  type LedgerEntry,
-} from "@kiji-kinetics/ledger-contracts";
+import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import { parseBooksMonthStockView } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   parseInventoryReceiptContext,
@@ -43,7 +40,14 @@ import {
 import { isRecord } from "@kiji-kinetics/std";
 
 import { openCounterShop, reconcileFeed, writeArtifact } from "./bake-support";
-import { books, documentFile, month, row, toolValue } from "./books-support";
+import {
+  books,
+  booksDate,
+  documentFile,
+  month,
+  row,
+  toolValue,
+} from "./books-support";
 import {
   csvRows,
   packOf,
@@ -101,7 +105,7 @@ it(
 
     // The last month on the clock of the books has ended; it is the first
     // month of the business year and of the books.
-    const today = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo");
+    const today = booksDate();
     const thisMonth = today.slice(0, 7);
     const ended = previousMonth(thisMonth);
     const setUp = await books(fixture, owner, "POST", "/setup", {
@@ -435,7 +439,7 @@ it(
     const fixture = await installMemoryFixture();
     const { author: owner, organisationId } = fixture;
     await openCounterShop(organisationId, owner.userId);
-    const today = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo");
+    const today = booksDate();
     const thisMonth = today.slice(0, 7);
     const ended = previousMonth(thisMonth);
     const first = previousMonth(ended);

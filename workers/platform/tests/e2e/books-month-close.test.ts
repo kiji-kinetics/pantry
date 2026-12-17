@@ -50,10 +50,7 @@ import {
   type BooksMonthCloseResult,
   type BooksMonthCloseView,
 } from "@kiji-kinetics/area-books-contract/ui/month-close";
-import {
-  ledgerLocalDate,
-  type LedgerEntry,
-} from "@kiji-kinetics/ledger-contracts";
+import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import { parseShopDayView } from "@kiji-kinetics/kitchen-control-api";
 
 import { writeArtifact } from "./bake-support";
@@ -61,6 +58,7 @@ import { previousMonth } from "./books-pack-support";
 import {
   addReceipt,
   books,
+  booksDate,
   draftOf,
   ledgerFailing,
   ledgerHolding,
@@ -115,7 +113,7 @@ it(
     );
     const sandboxApplication = useSquareProduction();
     try {
-      const today = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo");
+      const today = booksDate();
       // The month to close, and the next month, which has ended too.
       const next = previousMonth(today.slice(0, 7));
       const closing = previousMonth(next);

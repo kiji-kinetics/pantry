@@ -13,7 +13,14 @@ import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/auth
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 
 import { writeArtifact } from "./bake-support";
-import { books, confirm, documentFile, month, photo } from "./books-support";
+import {
+  books,
+  booksDate,
+  confirm,
+  documentFile,
+  month,
+  photo,
+} from "./books-support";
 import { lastCalledTool } from "./chat-permission-support";
 import {
   activateOrganisation,
@@ -94,7 +101,7 @@ it(
     });
     if (!published.ok) throw new Error(published.error.code);
     const now = new Date();
-    const today = now.toISOString().slice(0, 10);
+    const today = booksDate(now);
     const setUp = await books(shop, owner, "POST", "/setup", {
       form: "company",
       businessYearStartMonth: 4,

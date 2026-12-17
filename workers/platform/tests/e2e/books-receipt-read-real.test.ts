@@ -12,7 +12,7 @@ import { decodeBase64, encodeBase64, isRecord } from "@kiji-kinetics/std";
 import type { LedgerDraft, LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 
 import { writeArtifact } from "./bake-support";
-import { addReceipt, books, draftOf, month } from "./books-support";
+import { addReceipt, books, booksDate, draftOf, month } from "./books-support";
 import { installMemoryFixture, joinMember } from "./memory-support";
 import { network } from "./network";
 import { openRouterText } from "./slack-journey-support";
@@ -60,7 +60,7 @@ it.skipIf(bundle === undefined)(
       "real-read-register",
       "operator",
     );
-    const today = new Date().toISOString().slice(0, 10);
+    const today = booksDate();
     const setUp = await books(fixture, owner, "POST", "/setup", {
       form: "company",
       businessYearStartMonth: 4,

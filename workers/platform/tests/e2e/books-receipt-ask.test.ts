@@ -25,14 +25,11 @@ import {
   parseBooksStatementAccounts,
   parseBooksStatementUploadResult,
 } from "@kiji-kinetics/area-books-contract/ui/statements";
-import {
-  ledgerLocalDate,
-  ledgerPreviousMonth,
-} from "@kiji-kinetics/ledger-contracts";
+import { ledgerPreviousMonth } from "@kiji-kinetics/ledger-contracts";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 
 import { writeArtifact } from "./bake-support";
-import { books, month, statement } from "./books-support";
+import { books, booksDate, month, statement } from "./books-support";
 import { lastCalledTool } from "./chat-permission-support";
 import { commerceHeaders } from "./commerce-support";
 import { controlBase } from "./device-fleet-support";
@@ -83,7 +80,7 @@ it(
       CAPABILITY_KEYS.booksEntryPropose,
       CAPABILITY_KEYS.booksLedgerRead,
     ]);
-    const today = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo");
+    const today = booksDate();
     const statementMonth = ledgerPreviousMonth(today.slice(0, 7));
     const on = (day: number) =>
       `${statementMonth}-${String(day).padStart(2, "0")}`;

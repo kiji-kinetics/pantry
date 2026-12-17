@@ -24,7 +24,14 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/books-room";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
-import { addReceipt, books, entryId, month, photo } from "./books-support";
+import {
+  addReceipt,
+  books,
+  booksDate,
+  entryId,
+  month,
+  photo,
+} from "./books-support";
 import { runArmedAlarm } from "./durable-object-alarm-support";
 import {
   closeSocket,
@@ -245,7 +252,7 @@ it(
 
     // 7. A receipt from the Register and an expense that the agent puts in
     //    the books as a row that waits: each tells the pages of its month.
-    const today = new Date().toISOString().slice(0, 10);
+    const today = booksDate();
     const receipt = await addReceipt(
       fixture,
       owner,

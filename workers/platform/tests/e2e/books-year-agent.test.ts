@@ -16,10 +16,7 @@
 // of the year, and with the capability its read refuses the operator.
 import { expect, it } from "vitest";
 import { newConversationId } from "@kiji-kinetics/control-api";
-import {
-  ledgerLocalDate,
-  ledgerPreviousMonth,
-} from "@kiji-kinetics/ledger-contracts";
+import { ledgerPreviousMonth } from "@kiji-kinetics/ledger-contracts";
 import { parseBooksAssetsView } from "@kiji-kinetics/area-books-contract/ui/assets";
 import { parseBooksMonthCloseResult } from "@kiji-kinetics/area-books-contract/ui/month-close";
 import {
@@ -28,7 +25,7 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/year-end";
 
 import { writeArtifact } from "./bake-support";
-import { books, entryId, toolValue } from "./books-support";
+import { books, booksDate, entryId, toolValue } from "./books-support";
 import { draftAction, onlyDraft } from "./chat-journey-support";
 import { ask, pausedRequest } from "./chat-permission-support";
 import { registerObservation } from "./counter-register-support";
@@ -63,10 +60,7 @@ it(
       "year-agent-register",
       "operator",
     );
-    const thisMonth = ledgerLocalDate(
-      new Date().toISOString(),
-      "Asia/Tokyo",
-    ).slice(0, 7);
+    const thisMonth = booksDate().slice(0, 7);
     const third = ledgerPreviousMonth(thisMonth);
     const second = ledgerPreviousMonth(third);
     const first = ledgerPreviousMonth(second);

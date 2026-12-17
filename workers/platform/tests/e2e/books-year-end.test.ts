@@ -19,7 +19,6 @@
 // proves each method over its years (ledger-year-end.test.ts).
 import { expect, it } from "vitest";
 import {
-  ledgerLocalDate,
   ledgerPreviousMonth,
   parseLedgerFixedAsset,
 } from "@kiji-kinetics/ledger-contracts";
@@ -37,7 +36,7 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/year-end";
 
 import { writeArtifact } from "./bake-support";
-import { books } from "./books-support";
+import { books, booksDate } from "./books-support";
 import {
   installMemoryFixture,
   joinMember,
@@ -61,10 +60,7 @@ it(
       "year-register",
       "operator",
     );
-    const thisMonth = ledgerLocalDate(
-      new Date().toISOString(),
-      "Asia/Tokyo",
-    ).slice(0, 7);
+    const thisMonth = booksDate().slice(0, 7);
     const third = ledgerPreviousMonth(thisMonth);
     const second = ledgerPreviousMonth(third);
     const first = ledgerPreviousMonth(second);

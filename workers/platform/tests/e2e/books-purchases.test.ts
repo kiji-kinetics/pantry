@@ -33,7 +33,6 @@ import { env, runInDurableObject } from "cloudflare:test";
 import { expect, it } from "vitest";
 import { encodeBase64, isRecord, sha256Hex } from "@kiji-kinetics/std";
 import {
-  ledgerLocalDate,
   parseLedgerOpenItemList,
   type LedgerDraft,
   type LedgerEntry,
@@ -57,6 +56,7 @@ import {
 import { writeArtifact } from "./bake-support";
 import {
   books,
+  booksDate,
   documentFile,
   entryId,
   month,
@@ -133,7 +133,7 @@ it(
     const owner = fixture.author;
     const admin = fixture.reviewer;
     const now = new Date();
-    const today = ledgerLocalDate(now.toISOString(), "Asia/Tokyo");
+    const today = booksDate(now);
     const thisMonth = today.slice(0, 7);
     // The tax period (the business year) starts in October, so the limit of
     // 経過措置 is ¥100M: the period starts on or after 1 October 2026.

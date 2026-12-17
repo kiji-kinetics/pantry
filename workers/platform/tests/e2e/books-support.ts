@@ -38,6 +38,18 @@ import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-p
 import { commerceHeaders } from "./commerce-support";
 import { controlBase, send } from "./device-fleet-support";
 
+/** The time zone of the books of the Japanese pack (services/ledger/src/packs). */
+const BOOKS_TIME_ZONE = "Asia/Tokyo";
+
+/**
+ * A date on the clock of the books, as YYYY-MM-DD. The engine books each day
+ * and reads today on this clock, not on UTC (areas/books/AGENTS.md, "Time"),
+ * so a journey's today differs from the UTC date between 00:00 and 09:00 JST.
+ */
+export function booksDate(date: Date = new Date()): string {
+  return ledgerLocalDate(date.toISOString(), BOOKS_TIME_ZONE);
+}
+
 /** The Organisation of a Books journey. */
 type BooksOrganisation = Readonly<{ organisationId: OrganisationId }>;
 /** A person of a Books journey, by the Portal session. */
@@ -200,10 +212,7 @@ const CAPITAL_IN_THE_BANK: BooksSetupRequest["openingLines"] = [
  */
 export async function setUpBooks(
   shop: BooksOrganisation & Readonly<{ owner: BooksPerson }>,
-  firstMonth = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo").slice(
-    0,
-    7,
-  ),
+  firstMonth = booksDate().slice(0, 7),
   openingLines = CAPITAL_IN_THE_BANK,
 ): Promise<void> {
   const setUp = await books(shop, shop.owner, "POST", "/setup", {

@@ -16,7 +16,6 @@
 // (ledger-engine.test.ts).
 import { expect, it } from "vitest";
 import {
-  ledgerLocalDate,
   ledgerPreviousMonth,
   parseLedgerFixedEntry,
   parseLedgerFixedEntryList,
@@ -28,6 +27,7 @@ import { writeArtifact } from "./bake-support";
 import {
   addFixedEntryWithContract,
   books,
+  booksDate,
   month,
   row,
   uploadStatement,
@@ -62,10 +62,7 @@ it(
       "fixed-register",
       "operator",
     );
-    const thisMonth = ledgerLocalDate(
-      new Date().toISOString(),
-      "Asia/Tokyo",
-    ).slice(0, 7);
+    const thisMonth = booksDate().slice(0, 7);
     const lastMonth = ledgerPreviousMonth(thisMonth);
     const firstMonth = ledgerPreviousMonth(lastMonth);
     const setUp = await books(fixture, owner, "POST", "/setup", {

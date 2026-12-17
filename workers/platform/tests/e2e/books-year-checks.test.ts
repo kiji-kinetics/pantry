@@ -15,10 +15,7 @@
 // list of dates gives the returns of the year that ended and the next
 // choices, each on or after today, with the row of the rule table.
 import { expect, it } from "vitest";
-import {
-  ledgerLocalDate,
-  ledgerPreviousMonth,
-} from "@kiji-kinetics/ledger-contracts";
+import { ledgerPreviousMonth } from "@kiji-kinetics/ledger-contracts";
 import { parseBooksMonthCloseResult } from "@kiji-kinetics/area-books-contract/ui/month-close";
 import { parseBooksTaxDatesView } from "@kiji-kinetics/area-books-contract/ui/tax-dates";
 import {
@@ -27,7 +24,7 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/year-end";
 
 import { writeArtifact } from "./bake-support";
-import { books } from "./books-support";
+import { books, booksDate } from "./books-support";
 import {
   installMemoryFixture,
   joinMember,
@@ -46,7 +43,7 @@ it(
       "checks-admin",
       "admin",
     );
-    const today = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo");
+    const today = booksDate();
     const thisMonth = today.slice(0, 7);
     // The six months of the year, the oldest first.
     const months: string[] = [];

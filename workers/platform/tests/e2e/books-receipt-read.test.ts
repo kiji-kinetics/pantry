@@ -28,6 +28,7 @@ import { booksReason } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import {
   addReceipt,
   books,
+  booksDate,
   draftOf,
   month,
   photo,
@@ -74,7 +75,7 @@ it(
     );
     const now = new Date();
     // The books read today on the clock of Tokyo, which is never behind UTC.
-    const today = now.toISOString().slice(0, 10);
+    const today = booksDate(now);
     const longAgo = new Date(now.getTime() - 75 * 86_400_000)
       .toISOString()
       .slice(0, 10);

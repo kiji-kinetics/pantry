@@ -18,10 +18,7 @@
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import { LedgerClient } from "@kiji-kinetics/ledger-client";
-import {
-  ledgerLocalDate,
-  type LedgerEntry,
-} from "@kiji-kinetics/ledger-contracts";
+import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import { organisationLedger } from "@kiji-kinetics/area-books-contract/server/ledger-access";
 import { sha256Hex } from "@kiji-kinetics/std";
 import type { CostsOverview } from "@kiji-kinetics/kitchen-control-api";
@@ -34,6 +31,7 @@ import {
 import {
   addReceipt,
   books,
+  booksDate,
   confirm,
   entryId,
   month,
@@ -76,7 +74,7 @@ it(
     const shop = await openCounterShop(organisationId, owner.userId);
 
     // The last month on the clock of the books: it has ended, so it closes.
-    const today = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo");
+    const today = booksDate();
     const closedMonth = previousMonth(today.slice(0, 7));
 
     // 1. The books start in the last month, with the opening balances.

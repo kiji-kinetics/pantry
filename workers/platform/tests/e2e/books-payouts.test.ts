@@ -46,7 +46,6 @@ import type {
   CommerceShopDayCloseV1,
 } from "@kiji-kinetics/commerce-client";
 import {
-  ledgerLocalDate,
   ledgerPreviousMonth,
   type LedgerEntry,
 } from "@kiji-kinetics/ledger-contracts";
@@ -55,6 +54,7 @@ import { parseShopDayView } from "@kiji-kinetics/kitchen-control-api";
 import { writeArtifact } from "./bake-support";
 import {
   books,
+  booksDate,
   ledgerFailing,
   ledgerHolding,
   month,
@@ -156,7 +156,7 @@ it(
         operatorClient().setShopHours(merchantId, { hours: HOURS }),
       );
       const shop = { organisationId, owner };
-      const today = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo");
+      const today = booksDate();
       const lastMonth = ledgerPreviousMonth(today.slice(0, 7));
       const last = (day: number) =>
         `${lastMonth}-${String(day).padStart(2, "0")}`;

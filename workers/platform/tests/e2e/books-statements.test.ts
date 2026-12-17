@@ -56,7 +56,6 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/statements";
 import { uploadStatement as uploadStatementWith } from "@kiji-kinetics/area-books/server/statements";
 import {
-  ledgerLocalDate,
   ledgerPreviousMonth,
   type LedgerEntry,
 } from "@kiji-kinetics/ledger-contracts";
@@ -67,6 +66,7 @@ import { previousMonth } from "./books-pack-support";
 import {
   addReceipt,
   books,
+  booksDate,
   draftOf,
   ledgerFailing,
   month,
@@ -165,7 +165,7 @@ it(
     );
     const sandboxApplication = useSquareProduction();
     try {
-      const today = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo");
+      const today = booksDate();
       const closing = previousMonth(today.slice(0, 7));
       const on = (day: number) => `${closing}-${String(day).padStart(2, "0")}`;
       const slash = (day: number) => on(day).replaceAll("-", "/");
@@ -845,10 +845,7 @@ it(
       "admin",
     );
     const shop = { organisationId: fixture.organisationId, owner };
-    const thisMonth = ledgerLocalDate(
-      new Date().toISOString(),
-      "Asia/Tokyo",
-    ).slice(0, 7);
+    const thisMonth = booksDate().slice(0, 7);
     const closing = ledgerPreviousMonth(thisMonth);
     const earlier = ledgerPreviousMonth(closing);
     const on = (value: string, day: number) =>
@@ -1230,7 +1227,7 @@ async function entryOf(
   person: Member,
   entryId: string,
 ): Promise<LedgerEntry> {
-  const today = ledgerLocalDate(new Date().toISOString(), "Asia/Tokyo");
+  const today = booksDate();
   const found = (
     await month(shop, person, previousMonth(today.slice(0, 7)))
   ).entries.find((each) => each.entryId === entryId);

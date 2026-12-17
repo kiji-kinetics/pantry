@@ -32,7 +32,6 @@ import { env, exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
   ledgerLastDay,
-  ledgerLocalDate,
   ledgerPreviousMonth,
   type LedgerStatements,
 } from "@kiji-kinetics/ledger-contracts";
@@ -45,7 +44,7 @@ import {
 } from "@kiji-kinetics/area-books-contract/ui/year-end";
 
 import { writeArtifact } from "./bake-support";
-import { books, entryId, view } from "./books-support";
+import { books, booksDate, entryId, view } from "./books-support";
 import { readZip } from "./books-pack-support";
 import { commerceHeaders } from "./commerce-support";
 import { controlBase } from "./device-fleet-support";
@@ -80,10 +79,7 @@ it(
       "etax-register",
       "operator",
     );
-    const thisMonth = ledgerLocalDate(
-      new Date().toISOString(),
-      "Asia/Tokyo",
-    ).slice(0, 7);
+    const thisMonth = booksDate().slice(0, 7);
     const third = ledgerPreviousMonth(thisMonth);
     const second = ledgerPreviousMonth(third);
     const first = ledgerPreviousMonth(second);

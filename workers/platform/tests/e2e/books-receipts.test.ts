@@ -28,6 +28,7 @@ import { writeArtifact } from "./bake-support";
 import {
   addReceipt,
   books,
+  booksDate,
   confirm,
   draftOf,
   month,
@@ -65,14 +66,14 @@ it(
       "operator",
     );
     const now = new Date();
-    const today = isoDate(now);
-    const late = isoDate(
+    const today = booksDate(now);
+    const late = booksDate(
       new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 3)),
     );
     const setUp = await books(fixture, owner, "POST", "/setup", {
       form: "company",
       businessYearStartMonth: 4,
-      firstMonth: isoDate(
+      firstMonth: booksDate(
         new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 12, 1)),
       ).slice(0, 7),
       taxMethod: "standard",
@@ -453,10 +454,6 @@ it(
     });
   },
 );
-
-function isoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
 
 async function documentMark(
   fixture: MemoryFixture,

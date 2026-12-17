@@ -26,6 +26,7 @@ import type { RecipeWrite } from "@kiji-kinetics/kitchen-control-api";
 import { writeArtifact } from "./bake-support";
 import {
   books,
+  booksDate,
   draftOf,
   entryId,
   month,
@@ -70,7 +71,7 @@ it(
     });
     if (!demo.ok) throw new Error(JSON.stringify(demo.error));
     const now = new Date();
-    const today = isoDate(now);
+    const today = booksDate(now);
 
     // An ingredient with pack terms receives a lot with no invoice cost: the
     // mill sells it.
@@ -165,7 +166,7 @@ it(
     const setUp = await books(fixture, owner, "POST", "/setup", {
       form: "company",
       businessYearStartMonth: 4,
-      firstMonth: isoDate(
+      firstMonth: booksDate(
         new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 12, 1)),
       ).slice(0, 7),
       taxMethod: "standard",
@@ -662,10 +663,6 @@ it(
   },
 );
 
-function isoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
 /** The account, sub-account, side, amount, tax category and invoice state of each line. */
 function lineFacts(entry: LedgerEntry) {
   return entry.lines.map((line) => [
@@ -683,7 +680,7 @@ async function entryOf(
   id: string | null,
 ): Promise<LedgerEntry> {
   const entries = (
-    await month(fixture, fixture.author, isoDate(new Date()).slice(0, 7))
+    await month(fixture, fixture.author, booksDate(new Date()).slice(0, 7))
   ).entries;
   const entry = entries.find((each) => each.entryId === id);
   if (entry === undefined) throw new Error(`No entry ${id}`);

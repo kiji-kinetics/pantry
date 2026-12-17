@@ -11,10 +11,7 @@
 // again keep no new version. The engine journey proves the business cycle
 // with a fixed clock (ledger-engine.test.ts).
 import { expect, it } from "vitest";
-import {
-  ledgerLocalDate,
-  parseLedgerDocumentList,
-} from "@kiji-kinetics/ledger-contracts";
+import { parseLedgerDocumentList } from "@kiji-kinetics/ledger-contracts";
 import { parseBooksDocumentView } from "@kiji-kinetics/area-books-contract/ui/books-view";
 import { parseBooksOfficeRuleView } from "@kiji-kinetics/area-books-contract/ui/office-rule";
 
@@ -22,6 +19,7 @@ import { writeArtifact } from "./bake-support";
 import {
   addReceipt,
   books,
+  booksDate,
   confirm,
   documentFile,
   draftOf,
@@ -59,7 +57,7 @@ it(
       "operator",
     );
     const now = new Date();
-    const today = ledgerLocalDate(now.toISOString(), "Asia/Tokyo");
+    const today = booksDate(now);
     const [year, month, day] = today.split("-").map(Number) as [
       number,
       number,
