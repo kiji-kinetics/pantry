@@ -181,17 +181,17 @@ function disposalCounts(ids) {
 
 function seedCrowdedRoom() {
   const { workspace } = window.storeLayoutProbe;
-  workspace.resetPlacements("kinshicho-6992842011");
-  workspace.setPoses("kinshicho-6992842011", [
-    { id: "stage", x: 1.55, z: -1.78, rotY: 0 },
-    { id: "cool", x: -0.95, z: -1.62, rotY: 0 },
-    { id: "portion", x: 1.55, z: -0.82, rotY: 0 },
-    { id: "bake", x: 0.25, z: -1.68, rotY: 0 },
-    { id: "pack", x: 0.25, z: -0.65, rotY: 0 },
-    { id: "robot-cell", x: 1.9, z: 0.25, rotY: 0 },
-    { id: "decor-bench", x: 0.65, z: 0.45, rotY: 0 },
-    { id: "decor-vitrine", x: -0.55, z: 0.35, rotY: 0 },
-    { id: "decor-planter", x: 2.38, z: -1.55, rotY: 0 },
+  workspace.resetPlacements("mukojima-fujii-102");
+  workspace.setPoses("mukojima-fujii-102", [
+    { id: "cool", x: -0.22, z: -2.62, rotY: 0 },
+    { id: "stage", x: 0.52, z: -2.22, rotY: Math.PI / 2 },
+    { id: "portion", x: 0.42, z: -1.25, rotY: 0 },
+    { id: "bake", x: 1.65, z: -0.92, rotY: 0 },
+    { id: "pack", x: -0.78, z: -1.15, rotY: 0 },
+    { id: "robot-cell", x: -1.84, z: -0.92, rotY: 0 },
+    { id: "decor-vitrine", x: -0.58, z: -0.1, rotY: 0 },
+    { id: "decor-bench", x: 0.65, z: -0.05, rotY: 0 },
+    { id: "decor-planter", x: -0.22, z: -1.92, rotY: 0 },
   ]);
 }
 
@@ -409,10 +409,25 @@ async function verifyStoreLayoutBrowser(page) {
     );
   }
 
-  await selectStoreRoom(page, "Kinshicho");
-  const kinshichoCheck = await page.evaluate(() => {
+  await page.getByRole("button", { name: /^Floor plan room:/ }).click();
+  await page.screenshot({ path: `${evidence}/room-menu.png` });
+  const roomMenuLabels = await page
+    .getByRole("menuitemradio")
+    .allTextContents();
+  if (
+    roomMenuLabels.length !== 2 ||
+    roomMenuLabels.some((label) =>
+      /Hongo|Reference|Kinshicho|Machiya/i.test(label),
+    )
+  ) {
+    throw new Error(
+      `Unexpected floor plan room menu options: ${JSON.stringify(roomMenuLabels)}`,
+    );
+  }
+  await page.getByRole("menuitemradio", { name: /Fujii 102/ }).click();
+  const fujiiCheck = await page.evaluate(() => {
     const { workspace, layout, plans } = window.storeLayoutProbe;
-    const spec = plans["kinshicho-6992842011"];
+    const spec = plans["mukojima-fujii-102"];
     const activePlan = workspace.getActivePlan();
     const blockedCount = document.querySelectorAll(
       '.spatial-floor-map [data-state="blocked"]',
@@ -420,12 +435,27 @@ async function verifyStoreLayoutBrowser(page) {
     const uncheckedCount = document.querySelectorAll(
       '.spatial-floor-map [data-state="unchecked"]',
     ).length;
-    const walkLegs = layout.getLiveStationWalkLegs("kinshicho-6992842011");
+    const voidDrag = layout.moveApplianceWithCollisions(
+      "mukojima-fujii-102",
+      "cool",
+      2.0,
+      -2.5,
+      ["stage", "portion", "bake", "cool", "pack", "robot-cell"],
+    );
+    const coolAfterVoidAttempt = workspace.getPose(
+      "mukojima-fujii-102",
+      "cool",
+    );
+    workspace.resetPlacements("mukojima-fujii-102");
+    const walkLegs = layout.getLiveStationWalkLegs("mukojima-fujii-102");
     return {
       activePlan,
       areaSqm: spec.areaSqm,
+      voidCount: spec.voids?.length ?? 0,
       blockedCount,
       uncheckedCount,
+      voidDragKind: voidDrag.kind,
+      coolAfterVoid: { x: coolAfterVoidAttempt.x, z: coolAfterVoidAttempt.z },
       walkLegs: walkLegs.map((leg) => ({
         from: leg.from,
         to: leg.to,
@@ -434,28 +464,41 @@ async function verifyStoreLayoutBrowser(page) {
       })),
     };
   });
+  const enteredNeVoid =
+    fujiiCheck.coolAfterVoid.x > 1.16 && fujiiCheck.coolAfterVoid.z < -1.64;
   if (
-    kinshichoCheck.activePlan !== "kinshicho-6992842011" ||
-    kinshichoCheck.areaSqm !== 25 ||
-    kinshichoCheck.blockedCount !== 0 ||
-    kinshichoCheck.uncheckedCount !== 0 ||
-    kinshichoCheck.walkLegs.length !== 4 ||
-    kinshichoCheck.walkLegs.some((leg) => leg.distanceMeters <= 0)
+    fujiiCheck.activePlan !== "mukojima-fujii-102" ||
+    fujiiCheck.areaSqm !== 27.84 ||
+    fujiiCheck.voidCount < 2 ||
+    fujiiCheck.blockedCount !== 0 ||
+    fujiiCheck.uncheckedCount !== 0 ||
+    enteredNeVoid ||
+    fujiiCheck.walkLegs.length !== 4 ||
+    fujiiCheck.walkLegs.some((leg) => leg.distanceMeters <= 0)
   ) {
     throw new Error(
-      `Kinshicho 6992842011 layout or walk routing failed: ${JSON.stringify(kinshichoCheck)}`,
+      `Mukojima Fujii 102 layout, void collision or walk routing failed: ${JSON.stringify(fujiiCheck)}`,
     );
   }
-  await page.screenshot({ path: `${evidence}/kinshicho-6992842011.png` });
+  await page.screenshot({ path: `${evidence}/mukojima-fujii-102.png` });
+  const entrance = await openStoreDoor(page, map, "door:door-front-entry");
+  const service = await openStoreDoor(page, map, "door:door-ne-service");
+  if (entrance.leaves[0].z <= 3.6 || service.leaves[0].x >= 1.16) {
+    throw new Error(
+      "The Fujii entrance must open out and the service door must open in.",
+    );
+  }
+  await page.screenshot({ path: `${evidence}/fujii-open-doors.png` });
   const closedCorridorRoute = await page.evaluate(() =>
     window.storeLayoutProbe.layout.buildLiveRoomRoute(
-      "kinshicho-6992842011",
-      [-0.95, -1.62],
-      [-1.72, -1.72],
+      "mukojima-fujii-102",
+      [0.1, -2.62],
+      [-1.25, -2.62],
       [],
     ),
   );
-  if (closedCorridorRoute[closedCorridorRoute.length - 1][0] <= -1.39) {
+  const closedEnd = closedCorridorRoute[closedCorridorRoute.length - 1];
+  if (closedEnd[0] <= -0.66 && closedEnd[1] <= -2.28) {
     throw new Error(
       `Worker route crossed a closed toilet door: ${JSON.stringify(closedCorridorRoute)}`,
     );
@@ -470,13 +513,14 @@ async function verifyStoreLayoutBrowser(page) {
   );
   const openCorridorRoute = await page.evaluate(() =>
     window.storeLayoutProbe.layout.buildLiveRoomRoute(
-      "kinshicho-6992842011",
-      [-0.95, -1.62],
-      [-1.72, -1.72],
+      "mukojima-fujii-102",
+      [0.1, -2.62],
+      [-1.25, -2.62],
       [],
     ),
   );
-  if (openCorridorRoute[openCorridorRoute.length - 1][0] > -1.55) {
+  const openEnd = openCorridorRoute[openCorridorRoute.length - 1];
+  if (openEnd[0] > -0.95 || openEnd[1] > -2.28) {
     throw new Error(
       `Worker route did not pass through the opened toilet door: ${JSON.stringify(openCorridorRoute)}`,
     );
@@ -509,8 +553,8 @@ async function verifyStoreLayoutBrowser(page) {
     "door:door-toilet",
   );
   await page.evaluate(() => {
-    window.storeLayoutProbe.workspace.setPoses("kinshicho-6992842011", [
-      { id: "cool", x: -0.95, z: -0.5, rotY: 0 },
+    window.storeLayoutProbe.workspace.setPoses("mukojima-fujii-102", [
+      { id: "cool", x: 0.45, z: 0.9, rotY: 0 },
     ]);
   });
   await page.waitForFunction(
@@ -523,8 +567,8 @@ async function verifyStoreLayoutBrowser(page) {
     "door:door-toilet",
   );
   await page.evaluate(() => {
-    window.storeLayoutProbe.workspace.setPoses("kinshicho-6992842011", [
-      { id: "cool", x: -0.95, z: -1.62, rotY: 0 },
+    window.storeLayoutProbe.workspace.setPoses("mukojima-fujii-102", [
+      { id: "cool", x: -0.22, z: -2.62, rotY: 0 },
     ]);
   });
   await page.waitForFunction(
@@ -564,81 +608,6 @@ async function verifyStoreLayoutBrowser(page) {
     )
     .waitFor({ state: "attached" });
   await page.screenshot({ path: `${evidence}/blocked-rotation.png` });
-  await selectStoreRoom(page, "Machiya Sun Reve");
-  await openStoreDoor(page, map, "door:door-warehouse");
-  const machiyaCheck = await page.evaluate(() => {
-    const { workspace, layout, plans } = window.storeLayoutProbe;
-    const spec = plans["machiya-sun-reve"];
-    const activePlan = workspace.getActivePlan();
-    const blockedCount = document.querySelectorAll(
-      '.spatial-floor-map [data-state="blocked"]',
-    ).length;
-    const uncheckedCount = document.querySelectorAll(
-      '.spatial-floor-map [data-state="unchecked"]',
-    ).length;
-    const voidDrag = layout.moveApplianceWithCollisions(
-      "machiya-sun-reve",
-      "cool",
-      1.65,
-      0.08,
-      ["stage", "portion", "bake", "cool", "pack", "robot-cell"],
-    );
-    const coolAfterVoidAttempt = workspace.getPose("machiya-sun-reve", "cool");
-    workspace.resetPlacements("machiya-sun-reve");
-    const walkLegs = layout.getLiveStationWalkLegs("machiya-sun-reve");
-    return {
-      activePlan,
-      areaSqm: spec.areaSqm,
-      voidCount: spec.voids?.length ?? 0,
-      blockedCount,
-      uncheckedCount,
-      voidDragKind: voidDrag.kind,
-      coolClampedX: coolAfterVoidAttempt.x,
-      walkLegs: walkLegs.map((leg) => ({
-        from: leg.from,
-        to: leg.to,
-        distanceMeters: leg.distanceMeters,
-        walkSeconds: leg.walkSeconds,
-      })),
-    };
-  });
-  const coolToPackLeg = machiyaCheck.walkLegs.find(
-    (leg) => leg.from === "cool" && leg.to === "pack",
-  );
-  if (
-    machiyaCheck.activePlan !== "machiya-sun-reve" ||
-    machiyaCheck.areaSqm !== 25.74 ||
-    machiyaCheck.voidCount !== 2 ||
-    machiyaCheck.blockedCount !== 0 ||
-    machiyaCheck.uncheckedCount !== 0 ||
-    machiyaCheck.coolClampedX > 0.9 ||
-    !coolToPackLeg ||
-    coolToPackLeg.distanceMeters < 2.8
-  ) {
-    throw new Error(
-      `Machiya Sun Reve layout, void collision or walk routing failed: ${JSON.stringify(machiyaCheck)}`,
-    );
-  }
-  await page.screenshot({ path: `${evidence}/machiya-sun-reve.png` });
-  await page.getByRole("button", { name: /^Floor plan room:/ }).click();
-  await page.screenshot({ path: `${evidence}/room-menu.png` });
-  const roomMenuLabels = await page
-    .getByRole("menuitemradio")
-    .allTextContents();
-  if (roomMenuLabels.some((label) => /Hongo|Reference/i.test(label))) {
-    throw new Error(
-      `Unexpected floor plan room menu options: ${JSON.stringify(roomMenuLabels)}`,
-    );
-  }
-  await page.getByRole("menuitemradio", { name: /Fujii 102/ }).click();
-  const entrance = await openStoreDoor(page, map, "door:door-front-entry");
-  const service = await openStoreDoor(page, map, "door:door-ne-service");
-  if (entrance.leaves[0].z <= 3.6 || service.leaves[0].x >= 1.16) {
-    throw new Error(
-      "The Fujii entrance must open out and the service door must open in.",
-    );
-  }
-  await page.screenshot({ path: `${evidence}/fujii-open-doors.png` });
   await selectStoreRoom(page, "Asakusabashi");
   assertOpeningMatches(await page.evaluate(readOpening, doorId));
   const retained = await page.evaluate(readAppliance, "bake");
@@ -651,6 +620,12 @@ async function verifyStoreLayoutBrowser(page) {
     if (!savedRaw)
       throw new Error("Workspace state was not saved to localStorage.");
     const parsed = JSON.parse(savedRaw);
+    localStorage.setItem(
+      "pantry:floor-plan-workspace:v1",
+      JSON.stringify({ ...parsed, activePlan: "machiya-sun-reve" }),
+    );
+    workspace.reloadFromStorage();
+    const afterRetiredPlan = workspace.getActivePlan();
     localStorage.setItem("pantry:floor-plan-workspace:v1", "{corrupt-json");
     workspace.reloadFromStorage();
     localStorage.setItem("pantry:floor-plan-workspace:v1", savedRaw);
@@ -658,6 +633,7 @@ async function verifyStoreLayoutBrowser(page) {
     const surfaceLayout = shiftLayout.shiftFloorPlanLayout();
     return {
       savedActivePlan: parsed.activePlan,
+      afterRetiredPlan,
       savedRoomCount: Object.keys(parsed.placements ?? {}).length,
       savedOpeningCount: Object.keys(parsed.openings ?? {}).length,
       surfaceFloorPlan: surfaceLayout.floorPlan,
@@ -670,6 +646,7 @@ async function verifyStoreLayoutBrowser(page) {
   });
   if (
     storageAndSurfaceCheck.savedActivePlan !== "asakusabashi-t101940" ||
+    storageAndSurfaceCheck.afterRetiredPlan !== "asakusabashi-t101940" ||
     storageAndSurfaceCheck.savedRoomCount < 2 ||
     storageAndSurfaceCheck.savedOpeningCount < 2 ||
     typeof storageAndSurfaceCheck.bakeSurfaceItem?.xMm !== "number" ||
@@ -889,8 +866,7 @@ async function verifyStoreLayoutBrowser(page) {
     unclampedCorridorDoor,
     reclampedCorridorDoor,
     storageAndSurfaceCheck,
-    kinshichoCheck,
-    machiyaCheck,
+    fujiiCheck,
     fujiiDoors: { entrance, service },
     roomMenuLabels,
     doorWalkRoutes: {

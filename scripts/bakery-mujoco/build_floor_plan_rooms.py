@@ -23,8 +23,7 @@ MUJOCO_DIR = REPO_ROOT / "assets" / "bakery-mujoco"
 # Per-room gallery interior presets matching docs & Portal studio renders
 PLAN_PRESET_MAP = {
     "asakusabashi-t101940": "kuramae-artisan",
-    "kinshicho-6992842011": "noix-parisien",
-    "machiya-sun-reve": "kuramae-artisan",
+    "mukojima-fujii-102": "kuramae-artisan",
 }
 
 WALL_PALETTES = {

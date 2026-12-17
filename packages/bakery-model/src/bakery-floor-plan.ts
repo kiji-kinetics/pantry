@@ -368,8 +368,6 @@ export function floorPlanCoordinateMm(value: unknown): value is number {
 
 export const BAKERY_FLOOR_PLAN_ORDER = [
   "asakusabashi-t101940",
-  "kinshicho-6992842011",
-  "machiya-sun-reve",
   "mukojima-fujii-102",
 ] as const;
 

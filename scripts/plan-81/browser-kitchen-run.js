@@ -61,13 +61,14 @@ async (page) => {
   const LAYOUT_ANSWER =
     "I selected Cooling, turned the cooling rack a quarter turn and opened the oven-outage comparison.";
   const FLOOR_PLAN =
-    "Switch the floor plan to Kinshicho, apply the Parisian Noix interior, open the toilet door, move the cooling rack to (100, -200) mm at 45 degrees and undo that angle.";
+    "Switch the floor plan to Mukojima Fujii 102, apply the Parisian Noix interior, open the toilet door, move the cooling rack to (200, 600) mm at 45 degrees and undo that angle.";
   const FLOOR_PLAN_ANSWER =
-    "I switched to Kinshicho, applied the Parisian Noix interior, opened the toilet door, moved the cooling rack to (100, -200) mm, turned it to 45 degrees and undid the angle.";
+    "I switched to Mukojima Fujii 102, applied the Parisian Noix interior, opened the toilet door, moved the cooling rack to (200, 600) mm, turned it to 45 degrees and undid the angle.";
   const FLOOR_PLAN_RESET = "Reset the floor plan to its initial layout.";
   const FLOOR_PLAN_RESET_ANSWER =
     "I reset the floor plan to its initial layout.";
-  const MEMBER_FLOOR_PLAN = "As a member, switch the floor plan to Kinshicho.";
+  const MEMBER_FLOOR_PLAN =
+    "As a member, switch the floor plan to Mukojima Fujii 102.";
   const MEMBER_REFUSED_ANSWER =
     "Only an owner or administrator can control the Kitchen floor plan.";
 
@@ -576,13 +577,13 @@ async (page) => {
       // a non-admin member stays refused.
       await this.ask(FLOOR_PLAN);
       await this.answer(FLOOR_PLAN_ANSWER, 120_000);
-      await this.capture("08b-floor-plan-2d-kinshicho");
+      await this.capture("08b-floor-plan-2d-fujii");
       await page.getByRole("button", { name: "3D view", exact: true }).click();
       this.check(
-        "The room switcher shows Kinshicho 6992842011",
+        "The room switcher shows Mukojima Fujii 102",
         await page
           .getByRole("button", {
-            name: "Floor plan room: Kinshicho 6992842011 (25.0 m²)",
+            name: "Floor plan room: Mukojima Fujii 102 (27.8 m²)",
             exact: true,
           })
           .isVisible(),

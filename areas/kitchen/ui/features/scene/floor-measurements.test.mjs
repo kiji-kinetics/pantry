@@ -8,12 +8,12 @@ import {
   toggleShowFloorMeasurements,
 } from "./floor-measurements-data.ts";
 
-/** Representative Machiya-like L-shaped bakery room fixture. */
-const MACHIYA_SPEC = {
-  id: "machiya-sun-reve",
-  label: "Machiya Sun Reve",
-  shortLabel: "Machiya Sun Reve",
-  location: "Arakawa-ku",
+/** Representative L-shaped bakery room fixture with a non-rented void setback. */
+const L_SHAPED_ROOM_SPEC = {
+  id: "mukojima-fujii-102",
+  label: "L-Shaped Room",
+  shortLabel: "L-Shaped Room",
+  location: "Sumida-ku",
   sourceUrl: "",
   areaSqm: 25.74,
   areaTsubo: 7.79,
@@ -138,17 +138,26 @@ const SAMPLE_APPLIANCES = [
 
 test("computes wall, opening, fixture, bench and aisle dimensions in millimetres", () => {
   const dims = computeFloorMeasurements({
-    spec: MACHIYA_SPEC,
+    spec: L_SHAPED_ROOM_SPEC,
     appliances: SAMPLE_APPLIANCES,
   });
 
-  assert.equal(dims.find((d) => d.id === "wall:wall-west-south")?.label, "5520mm");
-  assert.equal(dims.find((d) => d.id === "wall:wall-east-main")?.label, "5940mm");
+  assert.equal(
+    dims.find((d) => d.id === "wall:wall-west-south")?.label,
+    "5520mm",
+  );
+  assert.equal(
+    dims.find((d) => d.id === "wall:wall-east-main")?.label,
+    "5940mm",
+  );
   assert.equal(
     dims.find((d) => d.id === "wall:wall-counter-partition")?.label,
     "2050mm",
   );
-  assert.equal(dims.find((d) => d.id === "door:door-front-entry")?.label, "900mm");
+  assert.equal(
+    dims.find((d) => d.id === "door:door-front-entry")?.label,
+    "900mm",
+  );
   assert.equal(
     dims.find((d) => d.id === "window:window-south-storefront")?.label,
     "1320mm",
@@ -188,7 +197,7 @@ test("computes wall, opening, fixture, bench and aisle dimensions in millimetres
 
 test("updates selected appliance live clearance gaps when moved", () => {
   const before = computeFloorMeasurements({
-    spec: MACHIYA_SPEC,
+    spec: L_SHAPED_ROOM_SPEC,
     appliances: SAMPLE_APPLIANCES,
     selectedId: "stage",
   });
@@ -201,7 +210,7 @@ test("updates selected appliance live clearance gaps when moved", () => {
     app.id === "stage" ? { ...app, x: app.x + 0.15 } : app,
   );
   const after = computeFloorMeasurements({
-    spec: MACHIYA_SPEC,
+    spec: L_SHAPED_ROOM_SPEC,
     appliances: moved,
     selectedId: "stage",
   });
@@ -213,13 +222,21 @@ test("updates selected appliance live clearance gaps when moved", () => {
 
 test("deduplicates outer room width when a full-span exterior wall already covers it", () => {
   const rectSpec = {
-    ...MACHIYA_SPEC,
-    id: "kinshicho-6992842011",
+    ...L_SHAPED_ROOM_SPEC,
+    id: "asakusabashi-t101940",
     width: 5.46,
     depth: 4.58,
     voids: [],
     zones: [
-      { id: "main", label: "Main", kind: "main", x0: -2.73, z0: -2.29, x1: 2.73, z1: 2.29 },
+      {
+        id: "main",
+        label: "Main",
+        kind: "main",
+        x0: -2.73,
+        z0: -2.29,
+        x1: 2.73,
+        z1: 2.29,
+      },
     ],
     walls: [
       {

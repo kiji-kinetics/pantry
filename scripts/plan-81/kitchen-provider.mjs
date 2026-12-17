@@ -45,12 +45,13 @@ const REVIEW_ANSWER =
 const LAYOUT_ANSWER =
   "I selected Cooling, turned the cooling rack a quarter turn and opened the oven-outage comparison.";
 const FLOOR_PLAN =
-  "Switch the floor plan to Kinshicho, apply the Parisian Noix interior, open the toilet door, move the cooling rack to (100, -200) mm at 45 degrees and undo that angle.";
+  "Switch the floor plan to Mukojima Fujii 102, apply the Parisian Noix interior, open the toilet door, move the cooling rack to (200, 600) mm at 45 degrees and undo that angle.";
 const FLOOR_PLAN_ANSWER =
-  "I switched to Kinshicho, applied the Parisian Noix interior, opened the toilet door, moved the cooling rack to (100, -200) mm, turned it to 45 degrees and undid the angle.";
+  "I switched to Mukojima Fujii 102, applied the Parisian Noix interior, opened the toilet door, moved the cooling rack to (200, 600) mm, turned it to 45 degrees and undid the angle.";
 const FLOOR_PLAN_RESET = "Reset the floor plan to its initial layout.";
 const FLOOR_PLAN_RESET_ANSWER = "I reset the floor plan to its initial layout.";
-const MEMBER_FLOOR_PLAN = "As a member, switch the floor plan to Kinshicho.";
+const MEMBER_FLOOR_PLAN =
+  "As a member, switch the floor plan to Mukojima Fujii 102.";
 const MEMBER_REFUSED_ANSWER =
   "Only an owner or administrator can control the Kitchen floor plan.";
 const RUN_ANSWER =
@@ -799,7 +800,7 @@ const SCRIPTS = [
     steps: [
       {
         tool: "bakery_surface_select_floor_plan",
-        args: () => ({ floorPlan: "kinshicho-6992842011" }),
+        args: () => ({ floorPlan: "mukojima-fujii-102" }),
       },
       {
         tool: "bakery_surface_configure_interior",
@@ -813,7 +814,7 @@ const SCRIPTS = [
       },
       {
         tool: "bakery_surface_move_equipment",
-        args: () => ({ applianceId: "cool", xMm: 100, zMm: -200 }),
+        args: () => ({ applianceId: "cool", xMm: 200, zMm: 600 }),
       },
       {
         tool: "bakery_surface_set_equipment_angle",
