@@ -117,15 +117,28 @@ a Square problem.
 | `task_device_fault`    | A device with a reserved or running task reports a fault                                           | At once                                                                                                                       |
 | `task_result_unknown`  | A task result becomes unknown: an `indeterminate` report, a lost socket, or a revoke during a task | At once                                                                                                                       |
 | `gateway_offline`      | A gateway is offline, in shop hours, and silent for the offline delay                              | After the delay: 5 minutes, or 1 to 120. The alert also needs `offline` (180 s), so a delay below 3 minutes acts as 3 minutes |
+| `device_fault`         | A confirmed device that takes no task (a sensor, a camera) reports a fault                         | At once, at each hour                                                                                                         |
+| `device_warning`       | The same device reports a warning                                                                  | After 5 minutes, at each hour, if the warning still stands. A warning that ends earlier makes no card                         |
 
 - One subject has at most one open alert of each kind. One incident makes one Slack card,
   and its end updates that card. The card has its text and an **Open Devices** link
   (`slack/device-alert-card.ts`). The alert card controls no device. The Plan 24 bake
   run card has a **Pause** button, which reaches `runDeviceCommand`.
+- A device that takes no task has at most one of `device_fault` and `device_warning`
+  open, for its health and its fault code. The card holds the device's confirmed name
+  and Pantry's own words for the code (`ABOVE_LIMIT`, `BELOW_LIMIT`, `DOOR_OPEN`,
+  `OFFLINE`, `SILENT`, `BATTERY_LOW`), never the device's own text. A change of the code
+  ends the incident and opens a new one with a new card, so a low battery that becomes
+  silence reaches the shop again. A device reports its worst state only, so the card of
+  a state that gave way to a worse or an equal one says only that the device reports a
+  different problem. A fault or a warning that stands when a person confirms the device
+  opens its alert then. When a person revokes a device or its gateway, each open health
+  alert of the device ends, and its card says that the device was removed.
 - `deliverOperationsCard` sends the card to the operations Slack channel through the
   Connector, which keeps the receipt. No agent turn takes part. A send that fails in the
-  Actor alarm goes again after 60 s. A send that fails in a route command (revoke,
-  settle) waits for the next alarm of that Actor, at most one day. With no operations
+  Actor alarm or at a health report goes again after 60 s, and the Actor arms its alarm
+  for the end of a warning's 5 minutes. A send that fails in a route command (confirm,
+  revoke, settle) waits for the next alarm of that Actor, at most one day. With no operations
   channel, or when the incident ends first, no card goes.
 - An admin sets the offline delay (**Alert times**). The shop hours come from the Hours
   & roster page (`shop_hours` and `shop_special_day`, Plan 102): a closed day or a special
@@ -170,8 +183,11 @@ a Square problem.
   warning at once (`OFFLINE`). A sensor silent for its silence (5 minutes for Wi-Fi, 35 for
   LoRaWAN, or its own `silentMinutes`) is a warning (`SILENT`), and a battery under 20 %
   is a warning (`BATTERY_LOW`).
-- A fault shows on the Devices page as **Needs attention**. A sensor has no task, so its
-  fault opens no alert and sends no Slack card.
+- A fault shows on the Devices page as **Needs attention**, and it reaches the
+  operations Slack channel at once, at each hour (`device_fault`). A warning reaches
+  Slack when it stands for 5 minutes (`device_warning`), so a Wi-Fi sensor that drops
+  and returns makes no card. The gateway judges the health, so an offline gateway sends
+  no sensor alert: only its own `gateway_offline` alert tells the shop, in shop hours.
 - `pnpm --filter @kiji-kinetics/iot-sensors-simulator demo` plays the network server and
   one ESPHome node on the gateway's computer, with no radio and no board (the gateway
   README). The journeys `device-lorawan-sensors` and `device-wifi-sensors` prove both
@@ -327,9 +343,10 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
   Pantry records it at its arrival: the readings that a sensor stores while it is offline
   are skipped, and the readings that arrive during a lost socket wait and land in one
   minute.
-- A sensor fault sends no Slack card (`device_alert` has no sensor kind).
-- [Plan 150](../../../gantry/plan-150-lorawan-sensors.md) plans the release, sensor alerts, a
-  `sensor` kind, sample times, limits on the Devices page and a field test.
+- An offline gateway outside shop hours tells nobody, also when its sensors watch a
+  fridge: a power cut at night reaches Slack only when the shop opens.
+- [Plan 150](../../../gantry/plan-150-lorawan-sensors.md) plans a `sensor` kind, sample
+  times, limits on the Devices page and a field test.
 - Only `station_bakery` and `station_bar` exist. A location is a name of at most 64
   letters, digits, spaces, `_` and `-`, with no location table.
 - The drawer names the run with no link, and the `task_result_unknown` card links only

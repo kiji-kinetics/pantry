@@ -20,8 +20,10 @@ import {
   deviceAlertUpdateDeliveryId,
 } from "./contract/alert-delivery";
 import {
+  hasAssignedTask,
   listGatewayDevices,
   readDeviceAlertSetting,
+  takesTasks,
   type DeviceRecord,
   type GatewayRecord,
 } from "./store";
@@ -38,9 +40,24 @@ type DeviceAlertKind =
   | "gateway_offline"
   | "task_connection_lost"
   | "task_device_fault"
-  | "task_result_unknown";
+  | "task_result_unknown"
+  | WatchAlertKind;
+
+/**
+ * The alerts of a device that takes no task and only reports: a sensor or a
+ * camera (Plan 150). A device has at most one of them open: its health is one
+ * value.
+ */
+type WatchAlertKind = "device_fault" | "device_warning";
 
 const DEFAULT_OFFLINE_DELAY_MINUTES = 5;
+/**
+ * A warning reaches Slack only when it stands this long, so a Wi-Fi sensor
+ * that drops and returns makes no card.
+ */
+const WARNING_DELAY_MS = 5 * 60_000;
+/** A send that failed goes again after this time. */
+const DELIVERY_RETRY_MS = 60_000;
 
 function randomAlertId(): string {
   return `dalert_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
@@ -119,23 +136,41 @@ async function openAlert(
     .run();
 }
 
-async function closeAlert(
+/**
+ * Ends the open incident of one subject and kind. `closedText` replaces the
+ * text of the card's update when the incident did not end as it expected.
+ */
+function closeAlertStatement(
   db: OrganisationDatabase,
   input: Readonly<{
     organisationId: OrganisationId;
     subjectId: string;
     kind: DeviceAlertKind;
+    closedText?: string;
     now: number;
   }>,
-): Promise<void> {
-  await db
+): D1PreparedStatement {
+  return db
     .prepare(
-      `UPDATE device_alert SET closed_at = ?
-        WHERE organisation_id = ? AND subject_id = ? AND kind = ?
+      `UPDATE device_alert
+          SET closed_at = ?1, closed_text = COALESCE(?2, closed_text)
+        WHERE organisation_id = ?3 AND subject_id = ?4 AND kind = ?5
           AND closed_at IS NULL`,
     )
-    .bind(input.now, input.organisationId, input.subjectId, input.kind)
-    .run();
+    .bind(
+      input.now,
+      input.closedText ?? null,
+      input.organisationId,
+      input.subjectId,
+      input.kind,
+    );
+}
+
+async function closeAlert(
+  db: OrganisationDatabase,
+  input: Parameters<typeof closeAlertStatement>[1],
+): Promise<void> {
+  await closeAlertStatement(db, input).run();
 }
 
 /**
@@ -194,40 +229,206 @@ export async function syncGatewayAlerts(
   await deliverDeviceAlerts(env, scope, now);
 }
 
-function hasAssignedTask(device: DeviceRecord): boolean {
-  return device.work.state === "reserved" || device.work.state === "running";
-}
-
 function taskCountText(count: number): string {
   return count === 1 ? "1 device has a task" : `${count} devices have tasks`;
 }
 
-/** A fault reaches Slack at once only when the device has an assigned task. */
-export async function syncDeviceFaultAlert(
+/**
+ * Opens or closes the alerts of one device from its health. Returns when the
+ * delivery must run again, as `deliverDeviceAlerts` does.
+ *
+ * A device that takes tasks: its fault reaches Slack at once, and only when
+ * it has an assigned task (Plan 85). A device that takes none, such as a
+ * sensor: its fault reaches Slack at once and at each hour, and its warning
+ * after `WARNING_DELAY_MS` (Plan 150).
+ */
+export async function syncDeviceHealthAlerts(
   env: Env,
   scope: OrganisationExecutionScope,
   device: DeviceRecord,
   now: number,
-): Promise<void> {
+): Promise<number | null> {
   const organisationId = scope.organisationId;
-  if (device.health === "fault" && hasAssignedTask(device)) {
-    const code = device.faultCode === null ? "" : ` (${device.faultCode})`;
+  if (!takesTasks(device))
+    await syncWatchAlert(scope.database, organisationId, device, now);
+  else if (device.health === "fault" && hasAssignedTask(device))
     await openAlert(scope.database, {
       organisationId,
       subjectId: device.deviceId,
       kind: "task_device_fault",
-      text: `${device.name} reports a fault${code} during a task. New work on it has stopped. Check the machine in the shop.`,
+      text: `${device.name} reports a fault${faultWords(device.faultCode)} during a task. New work on it has stopped. Check the machine in the shop.`,
       closedText: `${device.name} no longer reports a fault.`,
       now,
     });
-  } else if (device.health !== "fault") {
+  else if (device.health !== "fault")
     await closeAlert(scope.database, {
       organisationId,
       subjectId: device.deviceId,
       kind: "task_device_fault",
       now,
     });
+  return deliverDeviceAlerts(env, scope, now);
+}
+
+const WATCH_ALERT_LEVEL: Readonly<Record<WatchAlertKind, number>> = {
+  device_warning: 1,
+  device_fault: 2,
+};
+
+function healthLevel(device: DeviceRecord): number {
+  if (device.health === "fault") return WATCH_ALERT_LEVEL.device_fault;
+  return device.health === "warning" ? WATCH_ALERT_LEVEL.device_warning : 0;
+}
+
+/**
+ * Keeps the one open alert of a device that takes no task in step with its
+ * health. A change of the fault code is a new incident with a new card: a low
+ * battery that becomes silence must reach the shop again.
+ */
+async function syncWatchAlert(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  device: DeviceRecord,
+  now: number,
+): Promise<void> {
+  const wanted = watchAlertOf(device);
+  const open = await db
+    .prepare(
+      `SELECT kind, text FROM device_alert
+        WHERE organisation_id = ? AND subject_id = ?
+          AND kind IN ('device_fault', 'device_warning')
+          AND closed_at IS NULL`,
+    )
+    .bind(organisationId, device.deviceId)
+    .all<{ kind: WatchAlertKind; text: string }>();
+  let stands = false;
+  for (const alert of open.results) {
+    if (alert.kind === wanted?.kind && alert.text === wanted.text) {
+      stands = true;
+      continue;
+    }
+    // The device reports its worst state only. A state that gave way to a
+    // worse or an equal one did not end for certain, so its card says only
+    // that the report changed.
+    await closeAlert(db, {
+      organisationId,
+      subjectId: device.deviceId,
+      kind: alert.kind,
+      closedText:
+        healthLevel(device) < WATCH_ALERT_LEVEL[alert.kind]
+          ? undefined
+          : `${device.name} reports a different problem now.`,
+      now,
+    });
   }
+  if (wanted !== null && !stands)
+    await openAlert(db, {
+      organisationId,
+      subjectId: device.deviceId,
+      ...wanted,
+      now,
+    });
+}
+
+type WatchAlert = Readonly<{
+  kind: WatchAlertKind;
+  text: string;
+  closedText: string;
+}>;
+
+/**
+ * The card of a device's health. Only a device that a person confirmed makes
+ * one: the text holds its confirmed name and the words of this file for its
+ * fault code, never the device's own text.
+ */
+function watchAlertOf(device: DeviceRecord): WatchAlert | null {
+  if (device.enrollment === "pending" || device.enrollment === "revoked")
+    return null;
+  const name = device.name;
+  if (device.health === "fault")
+    return {
+      kind: "device_fault",
+      text: `${name} reports a fault${faultWords(device.faultCode)}. Check it in the shop.`,
+      closedText: `${name} no longer reports a fault.`,
+    };
+  if (device.health !== "warning") return null;
+  switch (device.faultCode) {
+    case "OFFLINE":
+      return {
+        kind: "device_warning",
+        text: `${name} is offline, so Kiji Pantry gets no reading from it. Check its power and its network.`,
+        closedText: `${name} sends readings again.`,
+      };
+    case "SILENT":
+      return {
+        kind: "device_warning",
+        text: `${name} sends no reading. Check its power, its probe and its network.`,
+        closedText: `${name} sends readings again.`,
+      };
+    case "BATTERY_LOW":
+      return {
+        kind: "device_warning",
+        text: `The battery of ${name} is low. Replace it soon.`,
+        closedText: `${name} no longer reports a low battery.`,
+      };
+    default:
+      return {
+        kind: "device_warning",
+        text: `${name} reports a warning${device.faultCode === null ? "" : ` (${device.faultCode})`}.`,
+        closedText: `${name} no longer reports a warning.`,
+      };
+  }
+}
+
+/**
+ * A fault code in a card. The codes of the sensor library
+ * (`crates/iot-sensors`) get words. Another code shows as it is: the protocol
+ * holds it to 16 capital letters, digits, `_` and `-`.
+ */
+function faultWords(code: string | null): string {
+  switch (code) {
+    case null:
+      return "";
+    case "ABOVE_LIMIT":
+      return ": a reading above its limit";
+    case "BELOW_LIMIT":
+      return ": a reading below its limit";
+    case "DOOR_OPEN":
+      return ": a door open for too long";
+    default:
+      return ` (${code})`;
+  }
+}
+
+/**
+ * Ends each health alert of the devices that a person removed, so that no
+ * card stays open for a device that Pantry no longer hears.
+ */
+export async function closeRemovedDeviceAlerts(
+  env: Env,
+  scope: OrganisationExecutionScope,
+  devices: readonly DeviceRecord[],
+  now: number,
+): Promise<void> {
+  if (devices.length === 0) return;
+  const kinds = [
+    "task_device_fault",
+    "device_fault",
+    "device_warning",
+  ] as const;
+  await scope.database.batch(
+    devices.flatMap((device) =>
+      kinds.map((kind) =>
+        closeAlertStatement(scope.database, {
+          organisationId: scope.organisationId,
+          subjectId: device.deviceId,
+          kind,
+          closedText: `${device.name} was removed from Devices.`,
+          now,
+        }),
+      ),
+    ),
+  );
   await deliverDeviceAlerts(env, scope, now);
 }
 
@@ -265,6 +466,7 @@ export async function closeResultUnknownAlert(
 
 type AlertRow = Readonly<{
   alert_id: string;
+  kind: DeviceAlertKind;
   text: string;
   closed_text: string | null;
   opened_at: number;
@@ -274,33 +476,34 @@ type AlertRow = Readonly<{
 }>;
 
 /**
- * Sends each notice and update that is due. Returns true while work remains,
- * so that the caller tries again. A notice comes first: an update with no
- * delivered notice would post a second card.
+ * Sends each notice and update that is due. Returns when to run again: after
+ * a send that failed, or when the wait of a warning ends. Null means that no
+ * work remains. A notice comes first: an update with no delivered notice
+ * would post a second card.
  */
 export async function deliverDeviceAlerts(
   env: Env,
   scope: OrganisationExecutionScope,
   now: number,
-): Promise<boolean> {
+): Promise<number | null> {
   const db = scope.database;
   const organisationId = scope.organisationId;
   const rows = await db
     .prepare(
-      `SELECT alert_id, text, closed_text, opened_at, closed_at,
+      `SELECT alert_id, kind, text, closed_text, opened_at, closed_at,
               notice_delivered_at, update_delivered_at
          FROM device_alert
         WHERE organisation_id = ?
           AND (notice_delivered_at IS NULL
                OR (closed_at IS NOT NULL AND update_delivered_at IS NULL))
-        ORDER BY opened_at LIMIT 20`,
+        ORDER BY opened_at LIMIT 50`,
     )
     .bind(organisationId)
     .all<AlertRow>();
-  if (rows.results.length === 0) return false;
+  if (rows.results.length === 0) return null;
   const read = await readOperationsDestination(db, organisationId);
   const destination = read.ok ? read.value : null;
-  let remaining = false;
+  let again: number | null = null;
   for (const alert of rows.results) {
     // An incident that ended before its card went out needs no card. A shop
     // with no Slack channel has no one to tell; its people see the page.
@@ -310,6 +513,13 @@ export async function deliverDeviceAlerts(
     ) {
       await markDelivered(db, alert.alert_id, "both", now);
       continue;
+    }
+    if (alert.notice_delivered_at === null) {
+      const due = noticeDueAt(alert);
+      if (due > now) {
+        again = earliest(again, due);
+        continue;
+      }
     }
     const delivered =
       alert.notice_delivered_at === null
@@ -328,7 +538,7 @@ export async function deliverDeviceAlerts(
             now,
           });
     if (!delivered) {
-      remaining = true;
+      again = earliest(again, now + DELIVERY_RETRY_MS);
       continue;
     }
     await markDelivered(
@@ -337,10 +547,19 @@ export async function deliverDeviceAlerts(
       alert.notice_delivered_at === null ? "notice" : "update",
       now,
     );
-    if (alert.notice_delivered_at === null && alert.closed_at !== null)
-      remaining = true;
   }
-  return remaining;
+  return again;
+}
+
+/** When the first card of an incident may go out. */
+function noticeDueAt(alert: AlertRow): number {
+  return alert.kind === "device_warning"
+    ? alert.opened_at + WARNING_DELAY_MS
+    : alert.opened_at;
+}
+
+function earliest(current: number | null, at: number): number {
+  return current === null ? at : Math.min(current, at);
 }
 
 async function markDelivered(

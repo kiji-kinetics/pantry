@@ -5,9 +5,15 @@ import type {
   Run,
 } from "@kiji-kinetics/area-devices-contract/server/device-commands";
 import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
-import { closeResultUnknownAlert, openResultUnknownAlert } from "./alerts";
+import {
+  closeRemovedDeviceAlerts,
+  closeResultUnknownAlert,
+  openResultUnknownAlert,
+  syncDeviceHealthAlerts,
+} from "./alerts";
 import {
   eventStatement,
+  hasAssignedTask,
   listGatewayDevices,
   readDevice,
   readEventByIdempotencyKey,
@@ -109,7 +115,7 @@ async function runGatewayCommand(
         organisationId,
         gateway.gatewayId,
       );
-      const inFlight = devices.filter(hasActiveTask);
+      const inFlight = devices.filter(hasAssignedTask);
       await db.batch([
         db
           .prepare(
@@ -135,6 +141,12 @@ async function runGatewayCommand(
       await closeGatewaySocket(run, gateway);
       for (const device of inFlight)
         await openResultUnknownAlert(run.env, scope, device, now);
+      await closeRemovedDeviceAlerts(
+        run.env,
+        scope,
+        devices.filter((device) => device.enrollment !== "revoked"),
+        now,
+      );
       return done(receiptId);
     }
     default:
@@ -175,6 +187,15 @@ async function runKitchenDeviceCommand(
           stationId: command.stationId,
         }),
       ]);
+      // A fault that stood before the confirmation reaches Slack now, under
+      // the name that the person gave.
+      if (device.health === "fault" || device.health === "warning")
+        await syncDeviceHealthAlerts(
+          run.env,
+          scope,
+          { ...device, enrollment: "active", name: command.name },
+          now,
+        );
       return done(receiptId);
     }
     case "rename": {
@@ -259,7 +280,7 @@ async function runKitchenDeviceCommand(
       return done(receiptId);
     }
     case "revoke": {
-      const inFlight = hasActiveTask(device);
+      const inFlight = hasAssignedTask(device);
       await db.batch([
         update(
           `state = 'revoked', revoked_at = ?, restrict_reason = NULL,
@@ -270,14 +291,11 @@ async function runKitchenDeviceCommand(
         event(run, device.deviceId, "revoked", receiptId, {}),
       ]);
       if (inFlight) await openResultUnknownAlert(run.env, scope, device, now);
+      await closeRemovedDeviceAlerts(run.env, scope, [device], now);
       await tellFleetOfRevoke(run, device);
       return done(receiptId);
     }
   }
-}
-
-function hasActiveTask(device: DeviceRecord): boolean {
-  return device.work.state === "reserved" || device.work.state === "running";
 }
 
 function event(

@@ -4,8 +4,9 @@ Status: proposed on 15 December 2026. Phases 0 and 1 are done: the adapter went 
 15 December 2026, the production demo ran on 16 December 2026, and the fix of the four
 faults that the demo found went live the same day. On 16 December the owner chose Wi-Fi
 sensors first (`D5`): Phase 1b went live on 17 December 2026. The LoRaWAN hardware
-waits until the owner buys it. Phases 2 to 6 are open. The decisions `D1–D4` wait for
-the owner; each has a default.
+waits until the owner buys it. Phase 2 (sensor alerts) is built on 18 December 2026 and
+not released. Phases 3 to 6 are open. The decisions `D2–D4` wait for the owner; each
+has a default.
 
 Connects to: [DEV-01 — Devices](../specs/areas/devices/01-devices.md) (the section
 "Sensors: Wi-Fi and LoRaWAN" and its open work), the gateway README
@@ -113,10 +114,18 @@ With this plan:
    the path, also a fridge probe that cannot read. It went live on 17 December 2026 with
    new gateway builds. Not checked yet: a real ESPHome node against the broker.
 
-2. **Sensor alerts.** A fault of a device that takes no task opens an alert kind
-   `device_fault` and sends one Slack card; the end of the fault updates that card.
-   This needs a regional D1 patch for the CHECK of `device_alert.kind`, and a step in
-   the LoRaWAN journey. See `D1` for the hours.
+2. **Sensor alerts.** Built on 18 December 2026, not released. A fault of a confirmed
+   device that takes no task opens an alert of kind `device_fault` and sends one Slack
+   card at once, at each hour (`D1`); the end of the fault updates that card. A warning
+   (`OFFLINE`, `SILENT`, `BATTERY_LOW`) opens `device_warning`, and its card goes only
+   when the warning stands for 5 minutes, so a Wi-Fi sensor that drops and returns makes
+   no card. A change of the fault code is a new incident with a new card. The card
+   holds the confirmed name and Pantry's own words for the code, not the sensor's text.
+   A revoke ends the device's cards. The release needs the regional D1 patch
+   `plan-150-sensor-alerts-d1-patch.sql` (the CHECK of `device_alert.kind`) BEFORE the
+   Platform upload, and no new gateway builds. Both sensor journeys prove the cards.
+   Not built: an offline gateway outside shop hours still tells nobody, so a power cut
+   at night reaches Slack only when the shop opens (DEV-01, open work).
 3. **A `sensor` device kind.** The gateway sends `sensor`, not `other`. The Devices page
    names it in English and Japanese and groups the sensors. This needs a regional D1
    patch for the CHECK of `device_kind` (a table rebuild in SQLite), the protocol
@@ -159,9 +168,9 @@ Each phase delivers value alone. Phases 2 and 4 matter most for food safety.
 
 ## Decisions for the owner
 
-- **D1. When does a sensor fault reach Slack?** Recommended: at once, at any hour,
-  because a fridge that fails at night is the case that costs the most stock. The cost
-  is a possible card at night. Default: at once.
+- **D1. When does a sensor fault reach Slack?** Built with the default on 18 December
+  2026: at once, at any hour, because a fridge that fails at night is the case that
+  costs the most stock. The cost is a possible card at night.
 - **D2. Where do the limits live?** Recommended: on the Devices page (Phase 5), because
   a shop owner should not edit a JSON file. The cost is one protocol message and one
   drawer form. Default: in `sensors.json` until Phase 5.

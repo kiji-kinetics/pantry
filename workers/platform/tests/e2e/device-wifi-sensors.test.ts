@@ -5,6 +5,7 @@ import { controlBase, deviceShop, send } from "./device-fleet-support";
 import {
   confirmSensors,
   sensorReads,
+  sensorSlack,
   startSensorGateway,
 } from "./device-sensor-support";
 import { shopGatewayAdapter } from "./gateway-relay-support";
@@ -18,7 +19,9 @@ import { shopGatewayAdapter } from "./gateway-relay-support";
  * from the node's will, and Pantry shows it all to the shop. A fridge node
  * with one temperature probe (services/shop-gateway/esphome/kiji-fridge.yaml)
  * sends its probe under the probe's name, and `nan` when the probe cannot
- * read.
+ * read. The shop's Slack channel gets a card for the bench's fault at once,
+ * no card for a Wi-Fi connection that returns, and a card for the fridge that
+ * stays silent (Plan 150, Phase 2).
  *
  * The artifact is output/wifi/device-wifi-sensors.json.
  */
@@ -66,11 +69,12 @@ async function bench(measure: string, value: number): Promise<void> {
 
 describe("Wi-Fi sensors through the shop gateway", () => {
   it(
-    "reads an ESPHome bench beside a LoRaWAN sensor, keeps the bench's own reading order, raises its limit in time, shows a lost Wi-Fi connection at once, and warns of a fridge probe that cannot read",
+    "reads an ESPHome bench beside a LoRaWAN sensor, keeps the bench's own reading order, raises its limit in time, shows a lost Wi-Fi connection at once, warns of a fridge probe that cannot read, and tells Slack of the fault and of the silent fridge, not of a connection that returns",
     { timeout: 90_000 },
     async () => {
       const journeyStart = Date.now();
       const { owner, staff, organisationId } = await deviceShop("wifi");
+      const slack = await sensorSlack(organisationId, owner);
       const base = controlBase(organisationId);
       const evidence: Record<string, unknown> = {};
 
@@ -134,13 +138,22 @@ describe("Wi-Fi sensors through the shop gateway", () => {
           needsAttention: true,
         });
       evidence.fault = await device("Bench");
+      // The fault reaches the shop's Slack channel at once, as one card.
+      await expect
+        .poll(() => slack.cards())
+        .toEqual([
+          "Bench reports a fault: a reading above its limit. Check it in the shop.",
+        ]);
 
-      // 5. It cools again: the fault ends.
+      // 5. It cools again: the fault ends, and its card says so.
       await bench("temperature", 22.1);
       await bench("humidity", 57);
       await expect
         .poll(() => device("Bench"))
         .toMatchObject({ health: "ok", faultCode: null });
+      await expect
+        .poll(() => slack.cards())
+        .toEqual(["Bench no longer reports a fault."]);
 
       // 6. The bench loses its Wi-Fi: its connection ends with no DISCONNECT,
       //    the broker delivers its will, and the page shows it offline at once,
@@ -163,6 +176,10 @@ describe("Wi-Fi sensors through the shop gateway", () => {
       await expect
         .poll(() => device("Bench"))
         .toMatchObject({ health: "ok", faultCode: null });
+      // The connection returned inside the wait of a warning: Slack got no
+      // card for it, also when the wait ends.
+      await slack.passWarningWait();
+      expect(slack.cards()).toEqual(["Bench no longer reports a fault."]);
 
       // 8. The fridge connects and sends its probe under the probe's name, as
       //    kiji-fridge.yaml does: the page reads the fridge in °C.
@@ -198,12 +215,29 @@ describe("Wi-Fi sensors through the shop gateway", () => {
       }
       evidence.brokenProbe = await device("Fridge");
       expect(await latest("Fridge")).toEqual({ fridge: "4.2 °C" });
+      // The warning makes no card at once. It still stands after five
+      // minutes, so Slack gets its card then.
+      expect(slack.cards()).toHaveLength(1);
+      await slack.passWarningWait();
+      await expect
+        .poll(() => slack.cards()[1])
+        .toBe(
+          "Fridge sends no reading. Check its power, its probe and its network.",
+        );
 
-      // 10. The probe is fixed: the fridge reads again and is OK.
+      // 10. The probe is fixed: the fridge reads again and is OK, and its
+      //     card says so.
       await state(FRIDGE, "fridge", 4.4);
       await expect
         .poll(() => device("Fridge"))
         .toMatchObject({ health: "ok", faultCode: null });
+      await expect
+        .poll(() => slack.cards())
+        .toEqual([
+          "Bench no longer reports a fault.",
+          "Fridge sends readings again.",
+        ]);
+      evidence.slack = slack.calls();
 
       // 11. The page's row of the bench shows its temperature, its first
       //     measure, though each update sent the humidity in a message of its

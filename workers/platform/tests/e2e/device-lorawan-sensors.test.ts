@@ -5,6 +5,7 @@ import { controlBase, deviceShop, send } from "./device-fleet-support";
 import {
   confirmSensors,
   sensorReads,
+  sensorSlack,
   startSensorGateway,
 } from "./device-sensor-support";
 import { shopGatewayAdapter } from "./gateway-relay-support";
@@ -14,7 +15,9 @@ import { shopGatewayAdapter } from "./gateway-relay-support";
  * LoRaWAN gateway's network server: it connects to the relay's own MQTT
  * broker and publishes ChirpStack uplink events with the bytes that each
  * sensor model sends. The relay decodes them, judges each sensor's limits,
- * and reports samples and health; Pantry shows them to the shop.
+ * and reports samples and health; Pantry shows them to the shop, and tells
+ * the shop's Slack channel of each fault at once and of each warning that
+ * stands (Plan 150, Phase 2).
  *
  * The first uplinks are the makers' own published examples, so the decoders
  * are checked against the makers' decoded values, not against this repo.
@@ -70,6 +73,9 @@ async function uplink(
   });
 }
 
+const COLD_UNITS_FAULT =
+  "Cold units reports a fault: a reading above its limit. Check it in the shop.";
+
 /** The S2107 packet `0x47`: three probes, i16 BE / 100 (scripts/shop-gateway). */
 function s2107(fridge: number, freezer: number): string {
   const word = (value: number) =>
@@ -78,9 +84,10 @@ function s2107(fridge: number, freezer: number): string {
 }
 
 describe("LoRaWAN sensors through the shop gateway", () => {
-  it("decodes the makers' payloads, raises a fridge and a door fault in time, warns on a low battery and a silent sensor, and shows each sensor's first reading", async () => {
+  it("decodes the makers' payloads, raises a fridge and a door fault in time, warns on a low battery and a silent sensor, shows each sensor's first reading, and tells Slack of each fault at once and of each warning that stands", async () => {
     const journeyStart = Date.now();
     const { owner, staff, organisationId } = await deviceShop("lorawan");
+    const slack = await sensorSlack(organisationId, owner);
     const base = controlBase(organisationId);
     const evidence: Record<string, unknown> = {};
 
@@ -148,6 +155,9 @@ describe("LoRaWAN sensors through the shop gateway", () => {
         faultText: "Fridge reads above 10 °C for 15 minutes or more.",
         needsAttention: true,
       });
+    // The fault reaches the shop's Slack channel at once, as one card. The
+    // card holds Pantry's words for the fault, not the sensor's own text.
+    await expect.poll(() => slack.cards()).toEqual([COLD_UNITS_FAULT]);
 
     // 5. The door stays open for six minutes: a fault. Closed, it clears.
     //    The door's state is a reading of its own: 1 open, 0 closed.
@@ -172,6 +182,14 @@ describe("LoRaWAN sensors through the shop gateway", () => {
       coldUnits: await device("Cold units"),
       door: await device("Fridge door"),
     };
+    // The door's fault is a card of its own. Its end changes that card and
+    // posts no new one.
+    await expect
+      .poll(() => slack.cards())
+      .toEqual([
+        COLD_UNITS_FAULT,
+        "Fridge door reports a fault: a door open for too long. Check it in the shop.",
+      ]);
     await uplink(DOOR, "0367300004686a060000");
     await expect
       .poll(() => device("Fridge door"))
@@ -179,6 +197,9 @@ describe("LoRaWAN sensors through the shop gateway", () => {
         health: "ok",
         faultCode: null,
       });
+    await expect
+      .poll(() => slack.cards())
+      .toEqual([COLD_UNITS_FAULT, "Fridge door no longer reports a fault."]);
 
     // 6. The fridge is back under its limit: the fault ends, and the page's
     //    last 24 hours of the cold units end in OK after the fault.
@@ -189,6 +210,12 @@ describe("LoRaWAN sensors through the shop gateway", () => {
         health: "ok",
         needsAttention: false,
       });
+    await expect
+      .poll(() => slack.cards())
+      .toEqual([
+        "Cold units no longer reports a fault.",
+        "Fridge door no longer reports a fault.",
+      ]);
     const history = await send(`${base}/devices/history`, staff.session, "GET");
     const rows = parseDeviceHistory(history.body)?.devices ?? [];
     const row = (name: string) =>
@@ -240,6 +267,34 @@ describe("LoRaWAN sensors through the shop gateway", () => {
         faultCode: "SILENT",
         faultText: "No reading for 0.1 minutes or more.",
       });
+
+    // 9. A warning makes no card at once. Each warning that still stands
+    //    after five minutes makes one.
+    expect(slack.cards()).toHaveLength(2);
+    await slack.passWarningWait();
+    await expect
+      .poll(() => slack.cards().slice(2).sort())
+      .toEqual([
+        "Spare probe sends no reading. Check its power, its probe and its network.",
+        "The battery of Prep room is low. Replace it soon.",
+      ]);
+
+    // 10. The owner removes the spare probe from Devices: its card says so,
+    //     and it no longer says that the probe sends no reading.
+    const removed = await send(
+      `${base}/devices/${confirmed["Spare probe"]}/revoke`,
+      owner.session,
+      "POST",
+      {},
+    );
+    expect(removed.status, JSON.stringify(removed.body)).toBe(200);
+    await expect
+      .poll(() => slack.cards().slice(2).sort())
+      .toEqual([
+        "Spare probe was removed from Devices.",
+        "The battery of Prep room is low. Replace it soon.",
+      ]);
+    evidence.slack = slack.calls();
 
     evidence.devices = await Promise.all(
       Object.keys(confirmed).map((name) => device(name)),

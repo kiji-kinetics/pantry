@@ -1,10 +1,14 @@
+import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import {
   parseDeviceActivity,
   type KitchenDeviceView,
 } from "@kiji-kinetics/control-api";
 
+import { deviceFleetStub } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
+import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 
 import {
   connectGateway,
@@ -16,7 +20,12 @@ import {
   send,
   startGateway,
 } from "./device-fleet-support";
+import { runAlarmHandler } from "./durable-object-alarm-support";
 import { GatewayRelayPump, shopGatewayAdapter } from "./gateway-relay-support";
+import { network } from "./network";
+import { organisationDatabase } from "./organisation-database";
+import { installOperationsChannel } from "./slack-journey-support";
+import { sideCaseSlack } from "./slack-side-case-support";
 
 type Session = Readonly<{ session: IssuedControlSession }>;
 
@@ -109,6 +118,59 @@ export function sensorReads(
       for (const sample of [...activity.samples].reverse())
         values[sample.name] = `${sample.value} ${sample.unit}`;
       return values;
+    },
+  };
+}
+
+/** The wait before a warning's card, as `areas/devices/server/alerts.ts` holds it. */
+const WARNING_WAIT_MS = 5 * 60_000;
+
+/**
+ * The shop's operations Slack channel, for the cards of its sensors. The fake
+ * Slack only records and answers. `cards` is what the channel shows now: each
+ * card in the order of its post, with its newest text. An update changes its
+ * card and posts no second one.
+ */
+export async function sensorSlack(
+  organisationId: OrganisationId,
+  owner: Readonly<{ identity: Readonly<{ userId: string }> }>,
+) {
+  await installOperationsChannel(organisationId, owner.identity.userId);
+  const slack = sideCaseSlack();
+  network.use(...slack.handlers);
+  return {
+    cards: (): string[] =>
+      slack
+        .posts()
+        .map(
+          (post) =>
+            slack.calls.findLast((call) => call.ts === post.ts)?.text ??
+            post.text,
+        ),
+    /** Every call to Slack: a post is a new card, an update changes one. */
+    calls: () =>
+      slack.calls.map(({ method, ts, text }) => ({ method, ts, text })),
+    /**
+     * The wait of a warning passes for the warnings that are open now: each
+     * began five minutes earlier. Then the fleet Actor's alarm runs, as it
+     * does at the end of the wait.
+     */
+    passWarningWait: async (): Promise<void> => {
+      await organisationDatabase(organisationId)
+        .prepare(
+          `UPDATE device_alert SET opened_at = opened_at - ?
+            WHERE organisation_id = ? AND kind = 'device_warning'
+              AND notice_delivered_at IS NULL`,
+        )
+        .bind(WARNING_WAIT_MS, organisationId)
+        .run();
+      const scope = await requireOrganisationExecutionScope(
+        env,
+        organisationId,
+      );
+      const stub = deviceFleetStub(env, scope, "Main shop");
+      if (stub === null) throw new Error("No fleet Actor");
+      await runAlarmHandler(stub);
     },
   };
 }

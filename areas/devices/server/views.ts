@@ -22,6 +22,7 @@ import {
 import {
   listDevices,
   listGateways,
+  takesTasks,
   type DeviceEventRecord,
   type DeviceRecord,
   type GatewayRecord,
@@ -205,7 +206,7 @@ function kitchenDeviceView(
     health: device.health,
     paused: device.paused,
     work: device.work,
-    takesTasks: device.capabilities.length > 0 && device.hardware !== "camera",
+    takesTasks: takesTasks(device),
   });
   return {
     kind: "kitchen_device",

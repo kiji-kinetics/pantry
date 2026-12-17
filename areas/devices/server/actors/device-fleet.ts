@@ -25,7 +25,7 @@ import {
   offlineDelayMs,
   readDeviceAlertTimes,
   type DeviceAlertTimes,
-  syncDeviceFaultAlert,
+  syncDeviceHealthAlerts,
   syncGatewayAlerts,
 } from "../alerts";
 import { gatewayConnection } from "../readiness";
@@ -152,7 +152,6 @@ function sampleFromRow(row: SampleRow): DeviceSample {
     at: row.bucket * SAMPLE_BUCKET_MS,
   };
 }
-const DELIVERY_RETRY_MS = 60_000;
 const OUTSIDE_HOURS_CHECK_MS = 5 * 60_000;
 const DAILY_MS = 24 * 60 * 60_000;
 /** A print waits this long for the gateway's answer, then shows `sent`. */
@@ -304,9 +303,9 @@ export class DeviceFleetActor
         for (const socket of this.#gatewaySockets(presence.gatewayId))
           closeSocket(socket, 1001, "gateway_silent");
     }
-    const undelivered = await deliverDeviceAlerts(this.env, scope, now);
+    const deliverAgainAt = await deliverDeviceAlerts(this.env, scope, now);
     this.#pruneOncePerDay(scope, now);
-    await this.#armAlarm(now, scope, undelivered);
+    await this.#armAlarm(now, scope, deliverAgainAt);
   }
 
   /** Who is connected, for the Devices list and for dispatch. */
@@ -1049,8 +1048,14 @@ export class DeviceFleetActor
         reason: "unknown_device",
         sourceKey,
       });
+    let deliverAgainAt: number | null = null;
     for (const change of changes) {
-      await syncDeviceFaultAlert(this.env, scope, change.device, now);
+      deliverAgainAt = await syncDeviceHealthAlerts(
+        this.env,
+        scope,
+        change.device,
+        now,
+      );
       if (change.device.health === "fault" && change.previous !== "fault")
         for (const runActorId of watchingRuns(this.#sql, gatewayId, [
           change.device.sourceKey,
@@ -1069,6 +1074,10 @@ export class DeviceFleetActor
           send: (id, message) => this.sendToGateway(id, message),
         });
     }
+    // A warning waits before its card, and a failed send goes again: the
+    // alarm must not sleep past either.
+    if (deliverAgainAt !== null)
+      await this.#armAlarm(now, scope, deliverAgainAt);
   }
 
   async #applySamples(
@@ -1300,11 +1309,14 @@ export class DeviceFleetActor
     );
   }
 
-  /** The next moment at which a connection can change state. */
+  /**
+   * The next moment at which a connection can change state, or at which an
+   * alert's card is due again (`deliverAgainAt`).
+   */
   async #armAlarm(
     now: number,
     known?: OrganisationExecutionScope,
-    undelivered = false,
+    deliverAgainAt: number | null = null,
   ): Promise<void> {
     const scope = known ?? (await this.#scope());
     let times = NO_ALERT_TIMES;
@@ -1318,7 +1330,7 @@ export class DeviceFleetActor
       } catch {
         // The default delay still leads to a later check.
       }
-    let due: number | null = undelivered ? now + DELIVERY_RETRY_MS : null;
+    let due = deliverAgainAt;
     for (const presence of this.presence()) {
       const next = nextCheck(presence, now, times);
       if (next !== null && (due === null || next < due)) due = next;

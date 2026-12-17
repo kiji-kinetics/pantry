@@ -4068,7 +4068,7 @@ CREATE TABLE device_alert (
   alert_id TEXT PRIMARY KEY,
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
   subject_id TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('gateway_offline', 'task_connection_lost', 'task_device_fault', 'task_result_unknown')),
+  kind TEXT NOT NULL CHECK (kind IN ('gateway_offline', 'task_connection_lost', 'task_device_fault', 'task_result_unknown', 'device_fault', 'device_warning')),
   text TEXT NOT NULL,
   closed_text TEXT,
   opened_at INTEGER NOT NULL CHECK (opened_at >= 0),

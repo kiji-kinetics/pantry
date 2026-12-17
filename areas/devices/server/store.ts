@@ -62,6 +62,19 @@ export type DeviceRecord = Readonly<{
   createdAt: number;
 }>;
 
+/**
+ * A device with a capability takes tasks. A camera's capability only takes
+ * its image, so a camera takes none, like a sensor: both only report.
+ */
+export function takesTasks(device: DeviceRecord): boolean {
+  return device.capabilities.length > 0 && device.hardware !== "camera";
+}
+
+/** The device holds a task that is reserved for it or that runs on it. */
+export function hasAssignedTask(device: DeviceRecord): boolean {
+  return device.work.state === "reserved" || device.work.state === "running";
+}
+
 type GatewayRow = Readonly<{
   gateway_id: string;
   location_id: string;
