@@ -31,6 +31,8 @@ const FLOOR_PLAN_MESSAGES = defineMessages({
     focusSelection: "Focus selection",
     rotate: "Rotate 90° (R)",
     rotateTitle: "Rotate selected appliance 90° (R or double-click)",
+    measurements: "Measurements",
+    measurementsTitle: "Toggle wall, cabinet & bench line measurements (M)",
     rotatePress: (name: string | null) =>
       name === null
         ? "Rotate selected appliance 90° (press R or double-click)"
@@ -121,6 +123,8 @@ const FLOOR_PLAN_MESSAGES = defineMessages({
     focusSelection: "選択に合わせる",
     rotate: "90°回転（R）",
     rotateTitle: "選んだ機器を90°回転（Rキーかダブルクリック）",
+    measurements: "寸法線",
+    measurementsTitle: "壁・キャビネット・作業台の寸法線を表示（M）",
     rotatePress: (name) =>
       name === null
         ? "選んだ機器を90°回転（Rキーかダブルクリック）"

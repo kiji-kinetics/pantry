@@ -52,6 +52,14 @@ import {
   isApplianceId,
   type ApplianceId,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
+import {
+  computeFloorMeasurements,
+  getShowFloorMeasurements,
+  subscribeShowFloorMeasurements,
+  toggleShowFloorMeasurements,
+  type DimensionLine,
+  type MeasuredAppliance,
+} from "../../scene/floor-measurements-data";
 import "./floor-plan.css";
 
 type PlanControl<Selection> = Readonly<{
@@ -149,6 +157,10 @@ export class FloorPlan<Selection> {
   private readonly footprints = svgElement("g", "spatial-floor-footprints");
   private readonly envelopes = svgElement("g", "spatial-floor-envelopes");
   private readonly actorsGroup = svgElement("g", "spatial-floor-actors");
+  private readonly measurementsGroup = svgElement(
+    "g",
+    "spatial-floor-measurements",
+  );
   private readonly gizmoGroup = svgElement("g", "spatial-rotate-gizmo");
   private readonly gizmoRing = svgElement(
     "circle",
@@ -166,6 +178,12 @@ export class FloorPlan<Selection> {
   private readonly roomDepthLabel = document.createElement("span");
   private readonly rearWallLabel = document.createElement("span");
   private readonly markers = document.createElement("div");
+  private readonly measurementsOverlay = document.createElement("div");
+  private renderedMeasurements: readonly Readonly<{
+    dim: DimensionLine;
+    label: HTMLSpanElement;
+  }>[] = [];
+  private measurementsKey = "";
   readonly layoutControls: HTMLElement;
   private placement: Readonly<{
     id: string;
@@ -173,6 +191,7 @@ export class FloorPlan<Selection> {
   }> | null = null;
   private readonly unsubscribeFloorPlan: () => void;
   private readonly unsubscribeOpenings: () => void;
+  private readonly unsubscribeMeasurements: () => void;
   private readonly navigation: PlanNavigation;
   private size: PlanSize = { width: 1, height: 1 };
   private extent = roomBounds();
@@ -183,6 +202,7 @@ export class FloorPlan<Selection> {
   private readonly focusButton = document.createElement("button");
   private readonly rotateButton = document.createElement("button");
   private readonly rotateButtonLabel = document.createElement("span");
+  private readonly measurementsButton = document.createElement("button");
   private readonly toolbarRotateButton = document.createElement("button");
   private gizmoTarget: string | null = null;
   private rotatingGizmo = false;
@@ -262,6 +282,21 @@ export class FloorPlan<Selection> {
     this.rotateButton.append(icon("rotate"), this.rotateButtonLabel);
     this.rotateButton.addEventListener("click", this.rotateActive.bind(this));
     this.navigation.addInfoControl(this.rotateButton);
+    this.measurementsButton.type = "button";
+    this.measurementsButton.className = "spatial-plan-details-toggle";
+    this.measurementsButton.title = text.measurementsTitle;
+    this.measurementsButton.setAttribute("aria-label", text.measurements);
+    this.measurementsButton.setAttribute(
+      "aria-pressed",
+      String(getShowFloorMeasurements()),
+    );
+    const measurementsLabel = document.createElement("span");
+    measurementsLabel.textContent = text.measurements;
+    this.measurementsButton.append(icon("ruler"), measurementsLabel);
+    this.measurementsButton.addEventListener("click", () => {
+      toggleShowFloorMeasurements();
+    });
+    this.navigation.addInfoControl(this.measurementsButton);
     if (this.pane.minimizable)
       this.navigation.addCornerControl(
         "minimize",
@@ -278,6 +313,12 @@ export class FloorPlan<Selection> {
           this.setGizmoTarget(null, true);
           event.preventDefault();
         }
+        return;
+      }
+      if (event.key === "m" || event.key === "M") {
+        toggleShowFloorMeasurements();
+        event.preventDefault();
+        event.stopPropagation();
         return;
       }
       if (event.key !== "r" && event.key !== "R") return;
@@ -347,6 +388,15 @@ export class FloorPlan<Selection> {
     this.unsubscribeOpenings = floorPlanWorkspace.subscribeOpenings(
       this.syncOpenings.bind(this),
     );
+    this.unsubscribeMeasurements = subscribeShowFloorMeasurements(() => {
+      this.measurementsButton.setAttribute(
+        "aria-pressed",
+        String(getShowFloorMeasurements()),
+      );
+      this.measurementsKey = "";
+      this.syncMeasurements2D();
+      this.renderView();
+    });
   }
 
   /**
@@ -436,6 +486,7 @@ export class FloorPlan<Selection> {
       this.footprints,
       this.envelopes,
       this.actorsGroup,
+      this.measurementsGroup,
       this.gizmoGroup,
     );
     this.floorClip.setAttribute("id", "spatial-room-zones-clip");
@@ -464,8 +515,14 @@ export class FloorPlan<Selection> {
     this.rotateKnob.setAttribute("aria-label", text.rotateHandle);
     this.rotateKnob.append(icon("rotate", 12));
     this.markers.className = "spatial-floor-markers";
+    this.measurementsOverlay.className = "spatial-floor-measurement-labels";
     this.overlay.className = "spatial-plan-overlay";
-    this.overlay.append(this.room, this.markers, this.rotateKnob);
+    this.overlay.append(
+      this.room,
+      this.measurementsOverlay,
+      this.markers,
+      this.rotateKnob,
+    );
     this.map.append(this.svg, this.overlay);
   }
 
@@ -1037,8 +1094,128 @@ export class FloorPlan<Selection> {
       }
     }
     this.syncRotationGizmo();
+    this.syncMeasurements2D();
+    for (const entry of this.renderedMeasurements) {
+      const mid = toScreen(
+        view,
+        size,
+        (entry.dim.p1x + entry.dim.p2x) * 0.5,
+        (entry.dim.p1z + entry.dim.p2z) * 0.5,
+      );
+      entry.label.style.left = `${mid.x}px`;
+      entry.label.style.top = `${mid.y}px`;
+    }
     this.navigation.showView(view);
     this.arrangeNames();
+  }
+
+  private syncMeasurements2D(): void {
+    const visible = getShowFloorMeasurements() && !this.isOverview();
+    this.measurementsGroup.toggleAttribute("hidden", !visible);
+    this.measurementsOverlay.hidden = !visible;
+    this.roomWidthLabel.hidden = visible;
+    this.roomDepthLabel.hidden = visible;
+    if (!visible) return;
+
+    const planId = floorPlanWorkspace.getActivePlan();
+    const activeSelected = this.rotateTargetId();
+    const appliances: MeasuredAppliance[] = [];
+    const seen = new Set<ApplianceId>();
+    for (const item of this.items) {
+      const cleanId = item.id.replace(/^context:/u, "");
+      if (!isApplianceId(cleanId) || seen.has(cleanId)) continue;
+      seen.add(cleanId);
+      const pose = floorPlanWorkspace.getPose(planId, cleanId);
+      appliances.push({
+        id: cleanId,
+        x: pose.x,
+        z: pose.z,
+        rotY: pose.rotY,
+        selected: activeSelected === cleanId,
+      });
+    }
+    const key = [
+      planId,
+      activeSelected ?? "",
+      ...appliances.map(
+        (a) =>
+          `${a.id}:${Math.round(a.x * 1000)},${Math.round(a.z * 1000)},${Math.round(a.rotY * 100)}`,
+      ),
+    ].join("|");
+    if (key === this.measurementsKey) return;
+    this.measurementsKey = key;
+
+    const dims = computeFloorMeasurements({
+      spec: BAKERY_FLOOR_PLANS[planId],
+      appliances,
+      selectedId: activeSelected,
+    });
+    this.measurementsGroup.replaceChildren();
+    this.measurementsOverlay.replaceChildren();
+    const nextRendered: { dim: DimensionLine; label: HTMLSpanElement }[] = [];
+
+    for (const dim of dims) {
+      const g = svgElement("g", "spatial-dim-item");
+      g.dataset.kind = dim.kind;
+      const dx = dim.p2x - dim.p1x;
+      const dz = dim.p2z - dim.p1z;
+      const len = Math.hypot(dx, dz);
+      if (len < 1e-4) continue;
+      const ux = dx / len;
+      const uz = dz / len;
+      const nx = -uz;
+      const nz = ux;
+
+      const mainLine = svgElement("line", "spatial-dim-line");
+      mainLine.setAttribute("x1", dim.p1x.toFixed(4));
+      mainLine.setAttribute("y1", dim.p1z.toFixed(4));
+      mainLine.setAttribute("x2", dim.p2x.toFixed(4));
+      mainLine.setAttribute("y2", dim.p2z.toFixed(4));
+      g.append(mainLine);
+
+      const ext = Math.hypot(dim.p1x - dim.ax, dim.p1z - dim.az);
+      if (ext > 0.015) {
+        const ex = (dim.p1x - dim.ax) / ext;
+        const ez = (dim.p1z - dim.az) / ext;
+        const overshoot = 0.04;
+        const gap = Math.min(0.025, ext * 0.25);
+        for (const [bx, bz, px, pz] of [
+          [dim.ax, dim.az, dim.p1x, dim.p1z],
+          [dim.bx, dim.bz, dim.p2x, dim.p2z],
+        ] as const) {
+          const extLine = svgElement("line", "spatial-dim-ext");
+          extLine.setAttribute("x1", (bx + ex * gap).toFixed(4));
+          extLine.setAttribute("y1", (bz + ez * gap).toFixed(4));
+          extLine.setAttribute("x2", (px + ex * overshoot).toFixed(4));
+          extLine.setAttribute("y2", (pz + ez * overshoot).toFixed(4));
+          g.append(extLine);
+        }
+      }
+
+      const tick = dim.kind === "room" ? 0.06 : 0.048;
+      const tx = (ux + nx) * Math.SQRT1_2 * tick;
+      const tz = (uz + nz) * Math.SQRT1_2 * tick;
+      for (const [px, pz] of [
+        [dim.p1x, dim.p1z],
+        [dim.p2x, dim.p2z],
+      ] as const) {
+        const tickLine = svgElement("line", "spatial-dim-tick");
+        tickLine.setAttribute("x1", (px - tx).toFixed(4));
+        tickLine.setAttribute("y1", (pz - tz).toFixed(4));
+        tickLine.setAttribute("x2", (px + tx).toFixed(4));
+        tickLine.setAttribute("y2", (pz + tz).toFixed(4));
+        g.append(tickLine);
+      }
+
+      this.measurementsGroup.append(g);
+      const span = document.createElement("span");
+      span.className = "spatial-dim-label";
+      span.dataset.kind = dim.kind;
+      span.textContent = dim.label;
+      this.measurementsOverlay.append(span);
+      nextRendered.push({ dim, label: span });
+    }
+    this.renderedMeasurements = nextRendered;
   }
 
   setGizmoTarget(id: string | null, notify = false): void {
@@ -1703,6 +1880,7 @@ export class FloorPlan<Selection> {
     window.removeEventListener("keydown", this.onWindowKeyDown);
     this.unsubscribeFloorPlan();
     this.unsubscribeOpenings();
+    this.unsubscribeMeasurements();
     this.observer.disconnect();
     for (const control of this.controls.values()) disposeControl(control);
     this.controls.clear();

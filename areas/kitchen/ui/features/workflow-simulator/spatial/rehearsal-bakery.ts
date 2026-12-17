@@ -15,6 +15,12 @@ import { bindOvenVisual, updateOvenVisual } from "../../scene/oven-visual";
 import type { WorkcellSelection } from "@kiji-kinetics/production-simulation/simulator/selection";
 import { planFootprint, type FloorPlanItem } from "./floor-plan-geometry";
 import { createFloorPlanShell, type FloorPlanShell } from "./floor-plan-shell";
+import { FloorMeasurements3D } from "../../scene/floor-measurements-3d";
+import {
+  getShowFloorMeasurements,
+  subscribeShowFloorMeasurements,
+  type MeasuredAppliance,
+} from "../../scene/floor-measurements-data";
 import { enableShadowMeshes } from "../../scene/shadow-meshes";
 import {
   getStoreInteriorDesign,
@@ -31,10 +37,12 @@ export class RehearsalBakery {
   readonly labels = new Map<StationId, CSS2DObject>();
   private readonly objects = new Map<StationId, THREE.Group>();
   private customShell: FloorPlanShell | null = null;
+  private readonly measurements3D = new FloorMeasurements3D();
   private readonly unsubscribeFloorPlan: () => void;
   private readonly unsubscribePlacements: () => void;
   private readonly unsubscribeInterior: () => void;
   private readonly unsubscribeOpenings: () => void;
+  private readonly unsubscribeMeasurements: () => void;
   private disposed = false;
 
   constructor(
@@ -49,6 +57,7 @@ export class RehearsalBakery {
       this.labels.set(station.id, label);
       this.root.add(label);
     }
+    this.root.add(this.measurements3D.root);
     this.applyFloorPlan(floorPlanWorkspace.getActivePlan());
     this.unsubscribeFloorPlan = floorPlanWorkspace.subscribePlan((id) => {
       this.applyFloorPlan(id);
@@ -59,7 +68,8 @@ export class RehearsalBakery {
       this.onChange?.();
     });
     this.unsubscribeInterior = subscribeStoreInteriorDesign(() => {
-      this.applyFloorPlan(floorPlanWorkspace.getActivePlan());
+      this.root.add(this.measurements3D.root);
+    this.applyFloorPlan(floorPlanWorkspace.getActivePlan());
       this.onChange?.();
     });
     this.unsubscribeOpenings = floorPlanWorkspace.subscribeOpenings(
@@ -69,6 +79,11 @@ export class RehearsalBakery {
         this.onChange?.();
       },
     );
+    this.unsubscribeMeasurements = subscribeShowFloorMeasurements(() => {
+      if (this.disposed) return;
+      this.syncMeasurements(floorPlanWorkspace.getActivePlan());
+      this.onChange?.();
+    });
   }
 
   /** Keep the sky and the surrounding street out of the workcell camera fit. */
@@ -76,6 +91,7 @@ export class RehearsalBakery {
     const bounds = new THREE.Box3();
     this.root.updateWorldMatrix(true, true);
     for (const object of this.root.children) {
+      if (object === this.measurements3D.root) continue;
       if (object !== this.customShell?.root) {
         bounds.expandByObject(object);
         continue;
@@ -114,6 +130,35 @@ export class RehearsalBakery {
       }
     }
     this.customShell?.syncPlacements();
+    this.syncMeasurements(planId);
+  }
+
+  private syncMeasurements(planId: BakeryFloorPlanId): void {
+    const appliances: MeasuredAppliance[] = [];
+    for (const station of stations) {
+      const pose = floorPlanWorkspace.getPose(planId, station.id);
+      appliances.push({
+        id: station.id,
+        x: pose.x,
+        z: pose.z,
+        rotY: pose.rotY,
+      });
+    }
+    if (getStoreInteriorDesign().showFurnishings) {
+      for (const decorId of STORE_DECOR_IDS) {
+        const pose = floorPlanWorkspace.getPose(planId, decorId);
+        appliances.push({
+          id: decorId,
+          x: pose.x,
+          z: pose.z,
+          rotY: pose.rotY,
+        });
+      }
+    }
+    this.measurements3D.sync(
+      { planId, appliances },
+      getShowFloorMeasurements(),
+    );
   }
 
   async load(): Promise<void> {
@@ -196,6 +241,8 @@ export class RehearsalBakery {
     this.unsubscribePlacements();
     this.unsubscribeInterior();
     this.unsubscribeOpenings();
+    this.unsubscribeMeasurements();
+    this.measurements3D.dispose();
     for (const label of this.labels.values()) label.element.remove();
     this.customShell?.dispose();
     this.customShell = null;

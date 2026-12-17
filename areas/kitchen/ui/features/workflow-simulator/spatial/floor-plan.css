@@ -1064,3 +1064,64 @@
   :is(.physics-header, .physics-controls) {
   visibility: visible;
 }
+.spatial-plan-details-toggle[aria-pressed="true"] {
+  background: var(--pantry-selected);
+  color: var(--pantry-on-selected);
+}
+.spatial-floor-measurements {
+  pointer-events: none;
+}
+.spatial-dim-line,
+.spatial-dim-ext,
+.spatial-dim-tick {
+  stroke: #dc2626;
+  stroke-width: 1.25px;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+}
+.spatial-dim-ext {
+  stroke-opacity: 0.65;
+}
+.spatial-dim-item[data-kind="clearance"] :is(.spatial-dim-line, .spatial-dim-tick) {
+  stroke: #b91c1c;
+  stroke-opacity: 0.78;
+}
+.spatial-dim-item[data-kind="selected-gap"] :is(.spatial-dim-line, .spatial-dim-tick) {
+  stroke: #ea580c;
+  stroke-width: 1.6px;
+}
+.spatial-floor-measurement-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.spatial-dim-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(220, 38, 38, 0.34);
+  background: rgba(255, 252, 247, 0.92);
+  color: #b91c1c;
+  font: 700 10px / 1.15 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.spatial-dim-label[data-kind="selected-gap"] {
+  border-color: rgba(234, 88, 12, 0.65);
+  background: rgba(255, 247, 237, 0.96);
+  color: #c2410c;
+  font-size: 10.5px;
+  z-index: 2;
+}
+[data-portal-theme="dark"] .spatial-dim-label {
+  border-color: rgba(248, 113, 113, 0.48);
+  background: rgba(24, 24, 27, 0.9);
+  color: #fca5a5;
+}
+[data-portal-theme="dark"] .spatial-dim-label[data-kind="selected-gap"] {
+  border-color: rgba(251, 146, 60, 0.68);
+  background: rgba(41, 24, 14, 0.95);
+  color: #fdba74;
+}

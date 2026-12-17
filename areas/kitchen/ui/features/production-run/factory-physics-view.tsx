@@ -5,7 +5,13 @@ import {
   type ApplianceId,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import React from "react";
+import { Ruler } from "lucide-react";
 import { BakeryAppearanceControl } from "@kiji-kinetics/ui/preferences/appearance-controls";
+import {
+  getShowFloorMeasurements,
+  subscribeShowFloorMeasurements,
+  toggleShowFloorMeasurements,
+} from "../scene/floor-measurements-data";
 import { SegmentedControl } from "../workflow-simulator/docks/shared";
 import type { LogisticsView } from "@kiji-kinetics/production-simulation";
 import type { PersistentPhysicsScene } from "@kiji-kinetics/bakery-model/bakery-physics";
@@ -60,6 +66,8 @@ const MESSAGES = defineMessages({
     rotate: "Rotate 90°",
     resetTitle: "Reset room appliance layout",
     reset: "Reset layout",
+    measurements: "Measurements",
+    measurementsTooltip: "Wall, cabinet & bench measurements (M)",
     baker: "Baker",
     barista: "Barista",
     transfers: (step: number, done: number, total: number) =>
@@ -86,6 +94,8 @@ const MESSAGES = defineMessages({
     rotate: "90°回転",
     resetTitle: "部屋の機器の配置をリセット",
     reset: "配置をリセット",
+    measurements: "寸法線",
+    measurementsTooltip: "壁・キャビネット・作業台の寸法線 (M)",
     baker: "ベーカー",
     barista: "バリスタ",
     transfers: (step, done, total) => `ステップ${step} · 移送${done}/${total}`,
@@ -188,6 +198,7 @@ export class FactoryPhysicsView extends React.Component<
     floorPlan: BakeryFloorPlanId;
     floorPercent: number;
     compact: boolean;
+    showMeasurements: boolean;
   }>
 > {
   state: Readonly<{
@@ -195,15 +206,18 @@ export class FactoryPhysicsView extends React.Component<
     floorPlan: BakeryFloorPlanId;
     floorPercent: number;
     compact: boolean;
+    showMeasurements: boolean;
   }> = {
     layout: "perspective",
     floorPlan: floorPlanWorkspace.getActivePlan(),
     floorPercent: 34,
     compact: false,
+    showMeasurements: getShowFloorMeasurements(),
   };
   private readonly panes = React.createRef<HTMLDivElement>();
   private readonly narrow = window.matchMedia("(max-width: 800px)");
   private unsubscribeFloorPlan: (() => void) | null = null;
+  private unsubscribeMeasurements: (() => void) | null = null;
   componentDidMount(): void {
     this.resize();
     this.narrow.addEventListener("change", this.resize);
@@ -212,10 +226,14 @@ export class FactoryPhysicsView extends React.Component<
         this.setState({ floorPlan });
       },
     );
+    this.unsubscribeMeasurements = subscribeShowFloorMeasurements(() => {
+      this.setState({ showMeasurements: getShowFloorMeasurements() });
+    });
   }
   componentWillUnmount(): void {
     this.narrow.removeEventListener("change", this.resize);
     this.unsubscribeFloorPlan?.();
+    this.unsubscribeMeasurements?.();
   }
   private resize = (): void => {
     this.setState({ compact: this.narrow.matches });
@@ -618,6 +636,18 @@ export class FactoryPhysicsView extends React.Component<
               onSelect: this.chooseFloorPlan.bind(this, id),
             }))}
           />
+          <button
+            type="button"
+            className="workflow-labels-trigger"
+            aria-label={messages.measurements}
+            data-tooltip={messages.measurementsTooltip}
+            aria-pressed={this.state.showMeasurements}
+            onClick={() => {
+              toggleShowFloorMeasurements();
+            }}
+          >
+            <Ruler aria-hidden="true" />
+          </button>
           <StoreInteriorDesignControl />
           <BakeryAppearanceControl />
           <SimulatorHistoryControls />

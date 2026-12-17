@@ -78,6 +78,7 @@ import {
   getLiveStationWalkLegs,
 } from "./bakery-appliance-layout";
 import { subscribeStoreInteriorDesign } from "./store-interior-design";
+import { toggleShowFloorMeasurements } from "../scene/floor-measurements-data";
 
 import type { SceneFrame, SceneViewChange } from "./scene";
 import type { SceneLabelMode } from "./simulator-state";
@@ -1762,6 +1763,11 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       case "L":
         event.preventDefault();
         this.setLabels(nextLabelMode(this.state.view.labels));
+        return;
+      case "m":
+      case "M":
+        event.preventDefault();
+        toggleShowFloorMeasurements();
         return;
       default:
         return;

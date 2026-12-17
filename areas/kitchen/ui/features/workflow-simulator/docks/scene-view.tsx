@@ -7,7 +7,13 @@ import {
   PictureInPicture2,
   RotateCcw,
   RotateCw,
+  Ruler,
 } from "lucide-react";
+import {
+  getShowFloorMeasurements,
+  subscribeShowFloorMeasurements,
+  toggleShowFloorMeasurements,
+} from "../../scene/floor-measurements-data";
 import { ActionMenu } from "@kiji-kinetics/ui/index";
 import type { SceneLabelMode } from "../simulator-state";
 import type { WorkflowSimulatorActions } from "../simulator-actions";
@@ -42,6 +48,8 @@ const MESSAGES = defineMessages({
     wholeFloor: "Whole floor",
     stations: { stage: "Batter", bake: "Oven", pack: "Packing" },
     labelsWord: "Labels",
+    measurements: "Measurements",
+    measurementsTooltip: "Wall, cabinet & bench measurements (M)",
     roomModel: "Floor plan room model",
     room: (name: string) => `Floor plan room: ${name}`,
     roomTooltip: (name: string) => `Floor plan: ${name}`,
@@ -67,6 +75,8 @@ const MESSAGES = defineMessages({
     wholeFloor: "フロア全体",
     stations: { stage: "生地", bake: "オーブン", pack: "包装" },
     labelsWord: "ラベル",
+    measurements: "寸法線",
+    measurementsTooltip: "壁・キャビネット・作業台の寸法線 (M)",
     roomModel: "間取り図の部屋",
     room: (name) => `間取り図の部屋: ${name}`,
     roomTooltip: (name) => `間取り図: ${name}`,
@@ -124,6 +134,11 @@ export function SceneViewControls(props: Props): React.ReactNode {
     floorPlanWorkspace.subscribePlan,
     floorPlanWorkspace.getActivePlan,
     floorPlanWorkspace.getActivePlan,
+  );
+  const showMeasurements = React.useSyncExternalStore(
+    subscribeShowFloorMeasurements,
+    getShowFloorMeasurements,
+    getShowFloorMeasurements,
   );
   const currentFloorPlan = BAKERY_FLOOR_PLANS[floorPlanId];
   const current =
@@ -206,6 +221,19 @@ export function SceneViewControls(props: Props): React.ReactNode {
       />
       <span className="station-camera-rule" aria-hidden="true" />
       <div className="workflow-scene-control-group">
+        <button
+          type="button"
+          className="workflow-labels-trigger"
+          aria-label={messages.measurements}
+          data-tooltip={messages.measurementsTooltip}
+          aria-pressed={showMeasurements}
+          disabled={!ready}
+          onClick={() => {
+            toggleShowFloorMeasurements();
+          }}
+        >
+          <Ruler aria-hidden="true" />
+        </button>
         <BakeryAppearanceControl />
         <StoreInteriorDesignControl disabled={!ready} />
         <ActionMenu

@@ -72,6 +72,12 @@ import {
   createFloorPlanShell,
   type FloorPlanShell,
 } from "./spatial/floor-plan-shell";
+import { FloorMeasurements3D } from "../scene/floor-measurements-3d";
+import {
+  getShowFloorMeasurements,
+  subscribeShowFloorMeasurements,
+  type MeasuredAppliance,
+} from "../scene/floor-measurements-data";
 import { buildContactShadowPad } from "./spatial/floor-plan-fixtures";
 import {
   getStoreInteriorDesign,
@@ -236,11 +242,13 @@ export class BakeryScene {
   private readonly motionObserver: MutationObserver;
   private readonly themeObserver: MutationObserver;
   private customFloorShell: FloorPlanShell | null = null;
+  private readonly measurements3D = new FloorMeasurements3D();
   private readonly unsubscribeFloorPlan: () => void;
   private readonly unsubscribePlacements: () => void;
   private readonly unsubscribeInterior: () => void;
   private readonly unsubscribeVitrineRush: () => void;
   private readonly unsubscribeOpenings: () => void;
+  private readonly unsubscribeMeasurements: () => void;
   private readonly dragOutline = new THREE.Box3Helper(
     new THREE.Box3(),
     0x10b981,
@@ -472,6 +480,7 @@ export class BakeryScene {
     this.dragOutline.visible = false;
     this.scene.add(this.dragOutline);
     this.scene.add(this.rotationGizmo.root);
+    this.scene.add(this.measurements3D.root);
     this.applyFloorPlan(floorPlanWorkspace.getActivePlan());
     this.unsubscribeFloorPlan = floorPlanWorkspace.subscribePlan((id) => {
       if (this.life === "disposed") return;
@@ -501,6 +510,11 @@ export class BakeryScene {
         this.host.requestFrame();
       },
     );
+    this.unsubscribeMeasurements = subscribeShowFloorMeasurements(() => {
+      if (this.life === "disposed") return;
+      this.syncMeasurements(floorPlanWorkspace.getActivePlan());
+      this.host.requestFrame();
+    });
     for (let i = 0; i < 6; i++) {
       const marker = buildBatchTrayVisual(paletteColor(i));
       this.scene.add(marker.root);
@@ -1406,6 +1420,7 @@ export class BakeryScene {
     this.host.requestFrame();
   }
   private updateFloorPlan(): void {
+    this.syncMeasurements(floorPlanWorkspace.getActivePlan());
     const items: FloorPlanItem<Selection>[] = [];
     const selected: string[] = [];
     const planId = floorPlanWorkspace.getActivePlan();
@@ -2124,6 +2139,7 @@ export class BakeryScene {
     this.camera.updateProjectionMatrix();
   }
   private draw(): void {
+    this.measurements3D.syncCamera(this.camera);
     this.lighting.render(this.camera);
     if ((this.frame.labels ?? "auto") === "off") return;
     const labels = [
@@ -2175,6 +2191,39 @@ export class BakeryScene {
     }
     this.customFloorShell?.syncPlacements();
     this.syncRotationGizmo3D();
+    this.syncMeasurements(planId);
+  }
+  private syncMeasurements(planId: BakeryFloorPlanId): void {
+    const visible = getShowFloorMeasurements();
+    const showFurnishings = getStoreInteriorDesign().showFurnishings;
+    const activeSelection = !this.stationDeselected ? this.activeGizmoId : null;
+    const appliances: MeasuredAppliance[] = [];
+    for (const item of stations) {
+      const pose = floorPlanWorkspace.getPose(planId, item.id);
+      appliances.push({
+        id: item.id,
+        x: pose.x,
+        z: pose.z,
+        rotY: pose.rotY,
+        selected: activeSelection === item.id,
+      });
+    }
+    if (showFurnishings) {
+      for (const decorId of STORE_DECOR_IDS) {
+        const pose = floorPlanWorkspace.getPose(planId, decorId);
+        appliances.push({
+          id: decorId,
+          x: pose.x,
+          z: pose.z,
+          rotY: pose.rotY,
+          selected: activeSelection === decorId,
+        });
+      }
+    }
+    this.measurements3D.sync(
+      { planId, appliances, selectedId: activeSelection },
+      visible,
+    );
   }
   dispose(): void {
     if (this.life === "disposed") return;
@@ -2185,6 +2234,8 @@ export class BakeryScene {
     this.unsubscribeInterior();
     this.unsubscribeVitrineRush();
     this.unsubscribeOpenings();
+    this.unsubscribeMeasurements();
+    this.measurements3D.dispose();
     this.loadAbort.abort();
     this.floorPlan.dispose();
     this.motionObserver.disconnect();

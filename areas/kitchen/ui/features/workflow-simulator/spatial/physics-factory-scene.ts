@@ -54,6 +54,13 @@ import {
   type ApplianceId,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import { createFloorPlanShell, type FloorPlanShell } from "./floor-plan-shell";
+import { FloorMeasurements3D } from "../../scene/floor-measurements-3d";
+import {
+  getShowFloorMeasurements,
+  subscribeShowFloorMeasurements,
+  toggleShowFloorMeasurements,
+  type MeasuredAppliance,
+} from "../../scene/floor-measurements-data";
 import {
   getStoreInteriorDesign,
   subscribeStoreInteriorDesign,
@@ -120,6 +127,7 @@ type Scene = Readonly<{
   cells: Map<string, SceneCell>;
   stores: THREE.Group;
   roomShell: THREE.Group;
+  measurements3D: FloorMeasurements3D;
   stations: StationLabels | null;
 }>;
 type Life = StrictUnion<
@@ -167,6 +175,7 @@ export class PhysicsFactoryScene {
   private unsubscribePlacements: (() => void) | null = null;
   private unsubscribeInterior: (() => void) | null = null;
   private unsubscribeOpenings: (() => void) | null = null;
+  private unsubscribeMeasurements: (() => void) | null = null;
   private storesKey = "";
   private roomPlanKey = "";
   private floorShell: FloorPlanShell | null = null;
@@ -347,6 +356,11 @@ export class PhysicsFactoryScene {
             }
             return;
           }
+          if (event.key === "m" || event.key === "M") {
+            toggleShowFloorMeasurements();
+            event.preventDefault();
+            return;
+          }
           if (event.key !== "r" && event.key !== "R") return;
           const targetId = this.gizmoTargetId();
           if (targetId === null) return;
@@ -371,6 +385,8 @@ export class PhysicsFactoryScene {
       scene.add(stores);
       const roomShell = new THREE.Group();
       scene.add(roomShell);
+      const measurements3D = new FloorMeasurements3D();
+      scene.add(measurements3D.root);
       const stations =
         this.source.stations === null
           ? null
@@ -402,6 +418,7 @@ export class PhysicsFactoryScene {
           cells: new Map(),
           stores,
           roomShell,
+          measurements3D,
           stations,
         },
       };
@@ -426,6 +443,9 @@ export class PhysicsFactoryScene {
       this.unsubscribeOpenings = floorPlanWorkspace.subscribeOpenings(
         this.updateOpenings.bind(this),
       );
+      this.unsubscribeMeasurements = subscribeShowFloorMeasurements(() => {
+        if (this.life.kind === "ready") this.updateScene();
+      });
       host.resize();
       this.updateScene();
       if (stations !== null) void this.loadStations(stations);
@@ -507,8 +527,11 @@ export class PhysicsFactoryScene {
     this.unsubscribeInterior = null;
     this.unsubscribeOpenings?.();
     this.unsubscribeOpenings = null;
+    this.unsubscribeMeasurements?.();
+    this.unsubscribeMeasurements = null;
     if (this.life.kind !== "ready") return;
     const scene = this.life.scene;
+    scene.measurements3D.dispose();
     scene.renderer.domElement.removeEventListener(
       "pointerdown",
       this.pointerDown,
@@ -558,6 +581,7 @@ export class PhysicsFactoryScene {
   };
   private drawScene = (): void => {
     if (this.life.kind !== "ready") return;
+    this.life.scene.measurements3D.syncCamera(this.life.scene.camera);
     const { lighting, camera } = this.life.scene;
     lighting.render(camera);
     for (const cell of this.life.scene.cells.values()) {
@@ -813,6 +837,29 @@ export class PhysicsFactoryScene {
     if (id !== null && isApplianceId(id)) {
       this.activeGizmoId = id;
     }
+    const measuredIds = new Set<ApplianceId>(this.activePeerIds());
+    if (getStoreInteriorDesign().showFurnishings) {
+      for (const decorId of STORE_DECOR_IDS) measuredIds.add(decorId);
+    }
+    const measuredAppliances: MeasuredAppliance[] = [];
+    for (const appId of measuredIds) {
+      const pose = floorPlanWorkspace.getPose(nextPlan, appId);
+      measuredAppliances.push({
+        id: appId,
+        x: pose.x,
+        z: pose.z,
+        rotY: pose.rotY,
+        selected: this.activeGizmoId === appId,
+      });
+    }
+    scene.measurements3D.sync(
+      {
+        planId: nextPlan,
+        appliances: measuredAppliances,
+        selectedId: this.activeGizmoId,
+      },
+      getShowFloorMeasurements(),
+    );
     const selected =
       id === null
         ? null
