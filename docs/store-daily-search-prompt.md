@@ -1,18 +1,21 @@
-# Daily & Weekly Store Search Instructions (North Kinshicho + South Skytree + Main-Road Kameido)
+# Daily & Weekly Store Search Instructions (6 Core & Direct-Transit Zones)
 
 Reusable search playbook for `/schedule` jobs. Always read `/Users/pta/Dev/kiji-kinetics/pantry/docs/store-locations.md` first to load every already-seen listing ID and the current ledger.
 
 ---
 
-## 1. Absolute Area Boundary (ZERO Exceptions)
+## 1. Active Daily Search Boundary (6 Zones — Direct Transit From Taihei 3 / Kinshicho)
 
-Search **ONLY** these three zones:
+Search **ONLY** these six zones:
 
 1. **North Kinshicho (Sumida-ku):** `Kinshi 1–4` (`錦糸1〜4`), `Taihei 1–4` (`太平1〜4`)
 2. **South Skytree (Sumida-ku):** `Yokogawa 1–5` (`横川1〜5`), `Narihira 1–5` (`業平1〜5`), `Oshiage 1` (`押上1`)
 3. **Main-Road Kameido (Koto-ku):** `Kameido 1–7` (`亀戸1〜7`) — strictly along main roads (`明治通り`, `京葉道路/国道14号`, `蔵前橋通り`, `亀戸中央通り商店街`) or within `≤ 6 min` walk of JR Kameido Sta. / Kameido-Suijin Sta. (reject deep residential alleys, love-hotel blocks, and raw garages without toilets).
+4. **`東22` Bus & Hanzomon South (Koto-ku):** `Kiyosumi-Shirakawa` (`白河`, `清澄`, `三好`, `平野`), `Morishita` (`森下`), `Kikukawa` (`菊川`), `Sumiyoshi` (`住吉`, `毛利`, `猿江`), and `Monzen-Nakacho` (`門前仲町`, `古石場`, `富岡`, `深川`, `牡丹`) — within `≤ 6 min` walk of station or `東22` bus stop.
+5. **Hanzomon West (Chuo-ku, 3 stops):** `Suitengumae` / `Ningyocho` / `Hamacho` (`日本橋蛎殻町`, `日本橋箱崎町`, `日本橋人形町`, `日本橋浜町`, `日本橋堀留町`, `日本橋久松町`) — within `≤ 6 min` walk of station.
+6. **Toei Bus `都02` (T02) & `都08` (T08):** `Kuramae 1–4` (`蔵前`), `Torigoe 1` (`鳥越1`), `Misuji 1–2` (`三筋`), `Azumabashi 1–3` (`吾妻橋`), `Higashi-Komagata 1–4` (`東駒形`), `Mukojima 1–2` (`向島1〜2`, south/west side close to Honjo-Azumabashi / Sumida Park), `Hanakawado 1–2` (`花川戸`), `Asakusa 1–5` (`浅草1〜5`), and `Senzoku 1–2` (`千束1〜2`) — strictly `≤ 4 min` walk to a T02 or T08 stop or Honjo-Azumabashi Sta. (hard stop before `Ryusen`).
 
-**Hard reject (NEVER include):** South Kinshicho (`Kotobashi 1–5`), `Shin-Koiwa` / across the Arakawa River, `Yahiro`, `Higashi-Mukojima`, `Oshiage 2–3`, and every other outside chome or ward.
+**Hard reject (NEVER include):** South Kinshicho (`Kotobashi 1–5`), `Shin-Koiwa` / across the Arakawa River, `Hirai`, `Yahiro`, `Higashi-Mukojima`, `Mukojima 3–5`, `Tachibana`, `Oshiage 2–3`, `Ryusen` / `Minowa` / `Nippori`, `Sendagi` / `Hongo` / `Kasuga` / `Yushima` / `Bunkyo-ku` west (too far), `Ojima 4–9`, `Kitasuna`, `Shiomi`, `Toyosu`, `Ariake`, and every other outside chome or ward.
 
 ---
 
@@ -20,9 +23,10 @@ Search **ONLY** these three zones:
 
 - **Floor:** Street-level **1F ONLY** (reject B1F, 2F-only, piloti parking setback, and ceilings under `2.4 m`).
 - **Use:** Western pastry, bakery, café, or light F&B permitted or consultable (`洋菓子・パン・カフェ・軽飲食可・飲食相談`). Reject explicit `飲食店不可` and salon-only units.
-- **Size:** `22–65 m²` (flag standout units up to `80 m²` only if rent stays within budget).
-- **Price:** **≤ ¥250,000/mo headline total** (`¥120k–¥200k` ideal for side streets; up to `¥250k` only for high-foot-traffic blocks) and **≤ ¥260,000/mo true 3-year effective monthly cost**. Reject `¥280k+` units.
-- **Quality gate:** Reject adjacent love hotels, narrow single-door tubes with no glass potential, and obvious stale occupied listings.
+- **Size:** **No minimum size floor** (include micro-shops `< 22 m²` through `~80 m²` so the user judges layout fit).
+- **Price & Buyouts:** **≤ ¥300,000/mo headline total** (`rent + mgmt + tax`), **including units with fixture buyouts (`造作譲渡`)**. Still compute and display the exact buyout and **true 3-year effective monthly cost** (`(36 × total monthly rent + lost deposit cut + key money + planning fee + brokerage + guarantor + Yr-2 renewal + buyout) ÷ 36`), and **auto-flag deceptive remarks** (e.g., blank `造作譲渡` field hiding a buyout in `備考`).
+- **Commute / Walk Cap:** Total combined walk across the entire door-to-door commute from Taihei 3 must stay **`≤ 15 min`** (no `~20–25 min` total-walk commutes, including walks to Kinshicho Sta. + transfer walks + walk to the store).
+- **Quality gate:** Reject adjacent love hotels, narrow single-door tubes with no glass potential, deceptive remarks (`備考` hidden buyouts/fees), and obvious stale occupied listings (always verify `ielove`-only units on Google Maps).
 
 ---
 
@@ -67,9 +71,9 @@ _(Skip dead/non-Tokyo/empty sites: `tenpoinfo.com`, `inukiya.com`, `inukisokuho.
 
 ## 5. Required Verification & Output Steps on Every Scheduled Run
 
-For every genuinely **NEW** unseen 1F unit inside North Kinshicho or South Skytree:
+For every genuinely **NEW** unseen 1F unit inside the 6 active zones:
 
 1. Open the listing detail page with the `browser` subagent (`Model: "flash"`) to inspect exterior photos, floor plan, ceiling height, frontage width, and neighboring street context.
 2. Append the verified new unit to `/Users/pta/Dev/kiji-kinetics/pantry/docs/store-locations.md` under a dated batch entry.
 3. Report only genuinely new qualifying units in ASD-STE100 Simplified Technical English: exact chome/address, area (`m²` / `坪`), headline monthly total (`rent + mgmt + tax`), **true 3-year effective monthly cost** (`(36 × total monthly rent + all non-refundable upfront & renewal fees + buyout) ÷ 36`), frontage and ceiling notes, F&B status, and direct URL. Flag heavy fee-padding (`企画料`, `2+ mo` key money, `2+ mo` deposit cut) upfront.
-4. If zero new qualifying 1F units appeared, reply with one short line confirming zero new 1F units in North Kinshicho, South Skytree, or Main-Road Kameido.
+4. If zero new qualifying 1F units appeared, reply with one short line confirming zero new 1F units across all six active zones.
