@@ -15,6 +15,8 @@ preserve.
   select authority, pass readiness, and activate operations.
 - [Commerce operations](/guides/commerce-operations): operate café, patisserie,
   packaged-goods, and flavored export paths.
+- [Books](/guides/books): keep the books of the shop, close each month, and
+  file the tax returns with no accountant.
 - [First operating path](/guides/first-operating-path): trace an accepted
   order through production and dispatch.
 

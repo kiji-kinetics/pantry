@@ -659,7 +659,7 @@ A fixed entry is a contract that the books post each month (phase 6,
 `server/fixed-entries.ts`). The engine keeps it (migration step 7, the ledger spec §6C);
 Books chooses its accounts from its kind, and each is paid from 普通預金 of the bank
 account that the person names (`bankSubAccountCode`, **Paid from the bank account** in the
-drawer with two or more bank accounts), else of the shop's one bank account. A shop with
+dialog with two or more bank accounts), else of the shop's one bank account. A shop with
 two or more that names none gets `books_bank_needed` (422):
 
 | Kind           | Debit                          | Tax category               | Invoice state                          |
@@ -670,7 +670,7 @@ two or more that names none gets `books_bank_needed` (422):
 | `loan`         | 借入金 and 支払利息 by the row | the accounts'              | none                                   |
 
 - **Add a fixed entry.** On the Accounts sheet, under the trial balance, an admin
-  chooses **Add a fixed entry** (「定期仕訳を追加」): a `SideDrawer` with the kind (a flat
+  chooses **Add a fixed entry** (「定期仕訳を追加」): a `CenterDialog` with the kind (a flat
   segmented choice), the name, who is paid, the T-number, the amount with tax and the
   day of the month (the last day of a shorter month), the first and the last month, and
   the contract file (PDF or photo). The file is a document of the kind `contract`,
@@ -679,7 +679,7 @@ two or more that names none gets `books_bank_needed` (422):
   the date, the principal, the interest and the balance after it, by its header (English
   or Japanese) or in that order, with commas and `¥` allowed (`parseScheduleCsv` of the
   contract, which reads it with `@kiji-kinetics/std/csv`). A CSV whose principal does not
-  sum to the drop of the balance is refused with `books_schedule_invalid`, and the drawer
+  sum to the drop of the balance is refused with `books_schedule_invalid`, and the dialog
   says so before the save. The route is `POST …/books/fixed-entries`: a form with the
   request and the file, or JSON with no file, keyed by `form:<key>`.
 - **The list.** The Accounts sheet lists each fixed entry (`GET …/books/fixed-entries`):

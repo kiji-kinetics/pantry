@@ -28,6 +28,7 @@ const guidesSection: DefaultTheme.SidebarItem = {
     { text: "Overview", link: "/guides/" },
     { text: "Merchant onboarding", link: "/guides/merchant-onboarding" },
     { text: "Commerce operations", link: "/guides/commerce-operations" },
+    { text: "Books", link: "/guides/books" },
     { text: "Integrations", link: "/guides/integrations" },
     {
       text: "WhatsApp customer support",
