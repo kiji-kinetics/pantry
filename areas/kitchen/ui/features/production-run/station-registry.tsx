@@ -87,6 +87,7 @@ export type LiveStationState = Readonly<{
   setup: unknown;
   sample: unknown;
   samples?: readonly unknown[];
+  nextGantry?: PersistentGantryCell;
 }>;
 
 interface PortalStationRegistration<
@@ -334,18 +335,34 @@ export function isPortalStationCell(
   return cell.fixture in PORTAL_STATIONS;
 }
 
+function stationPair(cells: readonly PersistentCell[]) {
+  const [load, unload] = cells;
+  if (cells.length === 1 && load && isPortalStationCell(load))
+    return { first: load };
+  if (
+    cells.length === 2 &&
+    load?.fixture === "persistent-gantry-bake/1" &&
+    unload?.fixture === load.fixture &&
+    load.station.mode === "load-oven" &&
+    unload.station.mode === "unload-to-rack"
+  )
+    return { first: load, nextGantry: unload };
+  return null;
+}
+
 export function initialPortalStation(
   cells: readonly PersistentCell[],
 ): LiveStationState | null {
-  const first = cells[0];
-  if (cells.length !== 1 || first === undefined || !isPortalStationCell(first))
-    return null;
+  const pair = stationPair(cells);
+  if (!pair) return null;
+  const { first, nextGantry } = pair;
   const entry = PORTAL_STATIONS[first.fixture];
   const { setup, sample } = entry.initial(first);
   return {
     kind: "station",
     fixture: first.fixture,
     cell: first,
+    nextGantry,
     setup,
     sample,
   };
@@ -355,15 +372,16 @@ export async function openPortalStation(
   worker: StationWorker,
   cells: readonly PersistentCell[],
 ): Promise<LiveStationState | null> {
-  const first = cells[0];
-  if (cells.length !== 1 || first === undefined || !isPortalStationCell(first))
-    return null;
+  const pair = stationPair(cells);
+  if (!pair) return null;
+  const { first, nextGantry } = pair;
   const entry = PORTAL_STATIONS[first.fixture];
   const { setup, sample } = await entry.open(worker, first);
   return {
     kind: "station",
     fixture: first.fixture,
     cell: first,
+    nextGantry,
     setup,
     sample,
   };
@@ -373,6 +391,21 @@ export async function observePortalStation(
   observations: readonly PhysicsView[],
   current: LiveStationState,
 ): Promise<LiveStationState | null> {
+  const unload = current.nextGantry;
+  if (
+    unload &&
+    observations.some(
+      (item) => item.kind === "recorded" && item.cell === unload.cellId,
+    )
+  ) {
+    current = {
+      kind: "station",
+      fixture: unload.fixture,
+      cell: unload,
+      setup: setupFromGantryCell(unload),
+      sample: initialGantrySample(unload),
+    };
+  }
   const entry = PORTAL_STATIONS[current.fixture];
   const collected: unknown[] = [];
   let lastKey: number | null = null;

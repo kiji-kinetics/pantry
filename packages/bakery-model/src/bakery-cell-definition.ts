@@ -101,17 +101,6 @@ export type GantryTrayCount = Static<typeof TrayCountSchema>;
 
 const GANTRY_FIELDS = {
   mount: Type.Union([Type.Literal("option-a1"), Type.Literal("option-a2")]),
-  mode: Type.Union([
-    Type.Literal("full-bake-cycle"),
-    Type.Literal("load-oven"),
-    Type.Literal("unload-to-rack"),
-  ]),
-  fault: Type.Union([
-    Type.Literal("none"),
-    Type.Literal("closed-door"),
-    Type.Literal("blocked-rack"),
-    Type.Literal("lost-grip"),
-  ]),
   // A definition from before the tray count names none: one tray.
   trayCount: Type.Optional(TrayCountSchema),
   payloadMassG: Type.Optional(Type.Integer({ minimum: 200, maximum: 2500 })),
@@ -119,17 +108,33 @@ const GANTRY_FIELDS = {
     Type.Union([Type.Literal("motorized"), Type.Literal("robot-arm")]),
   ),
 };
-const GantryStationSchema = Type.Object(GANTRY_FIELDS, {
-  additionalProperties: false,
-});
-export type GantryStation = Readonly<{
-  mount: Static<typeof GantryStationSchema>["mount"];
-  mode: Static<typeof GantryStationSchema>["mode"];
-  fault: Static<typeof GantryStationSchema>["fault"];
-  trayCount: GantryTrayCount;
-  payloadMassG?: number;
-  doorActuation?: "motorized" | "robot-arm";
-}>;
+const loadFaults = Type.Union([
+  Type.Literal("none"),
+  Type.Literal("closed-door"),
+  Type.Literal("lost-grip"),
+]);
+const GANTRY_LOAD = {
+  ...GANTRY_FIELDS,
+  mode: Type.Literal("load-oven"),
+  fault: loadFaults,
+};
+const GANTRY_RACK = {
+  ...GANTRY_FIELDS,
+  mode: Type.Union([
+    Type.Literal("full-bake-cycle"),
+    Type.Literal("unload-to-rack"),
+  ]),
+  fault: Type.Union([loadFaults, Type.Literal("blocked-rack")]),
+};
+const GantryStationSchema = Type.Union([
+  Type.Object(GANTRY_LOAD, { additionalProperties: false }),
+  Type.Object(GANTRY_RACK, { additionalProperties: false }),
+]);
+export type GantryStation = Readonly<
+  Static<typeof GantryStationSchema> & {
+    trayCount: GantryTrayCount;
+  }
+>;
 
 const POUR_OVER_FIELDS = {
   drainage: Type.Union([Type.Literal("nominal"), Type.Literal("reduced")]),
@@ -194,18 +199,7 @@ export function parseGrinderModel(value: unknown): GrinderModel | null {
 /** The station of a gantry definition; an older one gets one tray. */
 export function parseGantryStation(value: unknown): GantryStation | null {
   if (!Value.Check(GantryStationSchema, value)) return null;
-  return Object.freeze({
-    mount: value.mount,
-    mode: value.mode,
-    fault: value.fault,
-    trayCount: value.trayCount ?? 1,
-    ...(value.payloadMassG === undefined
-      ? {}
-      : { payloadMassG: value.payloadMassG }),
-    ...(value.doorActuation === undefined
-      ? {}
-      : { doorActuation: value.doorActuation }),
-  });
+  return Object.freeze({ ...value, trayCount: value.trayCount ?? 1 });
 }
 
 export function parseEspressoRecipeParams(
@@ -316,7 +310,15 @@ const CellConfigurationSchema = Type.Union([
     {
       fixture: Type.Literal("gantry"),
       cell: CellNameSchema,
-      ...GANTRY_FIELDS,
+      ...GANTRY_LOAD,
+    },
+    { additionalProperties: false },
+  ),
+  Type.Object(
+    {
+      fixture: Type.Literal("gantry"),
+      cell: CellNameSchema,
+      ...GANTRY_RACK,
     },
     { additionalProperties: false },
   ),

@@ -32,12 +32,13 @@ const MESSAGES = defineMessages({
     },
     batches: {
       one: "1 tray · Oven Rail #2 → Cooling Rack Slot #7",
-      two: "2 trays · Oven Rails #1–#2 → Rack Slots #6–#7",
+      two: "2 trays · Oven Rails #1–#2 → Rack Slots #5–#6",
       three: "3 trays · Oven Rails #1–#3 → Rack Slots #5–#7",
       four: "4-tray full oven shift · All 4 rails → Rack Slots #5–#8",
     },
     modes: {
-      full: "Full bake cycle (Prep → Oven → Bake → Cooling Rack)",
+      scheduled: "Production schedule · 15-minute bake",
+      full: "Mechanical check · accelerated bake",
       load: "Load oven only (Prep table → Oven rails)",
       unload: "Unload to cooling rack (Oven rails → Cooling rack)",
     },
@@ -67,12 +68,13 @@ const MESSAGES = defineMessages({
     },
     batches: {
       one: "1枚 · オーブン段2 → 冷却ラック7段",
-      two: "2枚 · オーブン段1〜2 → 冷却ラック6〜7段",
+      two: "2枚 · オーブン段1〜2 → 冷却ラック5〜6段",
       three: "3枚 · オーブン段1〜3 → 冷却ラック5〜7段",
       four: "4枚フル焼成シフト · 全4段 → 冷却ラック5〜8段",
     },
     modes: {
-      full: "全工程サイクル（準備台 → オーブン → 焼成 → 冷却ラック）",
+      scheduled: "生産計画 · 15分焼成",
+      full: "動作確認 · 焼成時間を短縮",
       load: "オーブン投入のみ（準備台 → オーブン各段）",
       unload: "冷却ラックへ取出のみ（オーブン各段 → 冷却ラック）",
     },
@@ -92,7 +94,9 @@ export function GantryRecipeAuthor(props: Props): React.ReactNode {
   const words = useMessages(RECIPE_VIEW_WORDS);
   const [mount, setMount] = useState<GantryStation["mount"]>("option-a1");
   const [trayCount, setTrayCount] = useState<GantryStation["trayCount"]>(1);
-  const [mode, setMode] = useState<GantryStation["mode"]>("full-bake-cycle");
+  const [mode, setMode] = useState<GantryStation["mode"] | "scheduled-bake">(
+    "scheduled-bake",
+  );
   const [fault, setFault] = useState<GantryStation["fault"]>("none");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -161,6 +165,7 @@ export function GantryRecipeAuthor(props: Props): React.ReactNode {
       <RecipeChoice
         label={m.modeLabel}
         items={[
+          { value: "scheduled-bake", label: m.modes.scheduled },
           { value: "full-bake-cycle", label: m.modes.full },
           { value: "load-oven", label: m.modes.load },
           { value: "unload-to-rack", label: m.modes.unload },
@@ -168,32 +173,43 @@ export function GantryRecipeAuthor(props: Props): React.ReactNode {
         value={mode}
         choose={(value) => {
           if (
+            value === "scheduled-bake" ||
             value === "full-bake-cycle" ||
             value === "load-oven" ||
             value === "unload-to-rack"
-          )
+          ) {
             setMode(value);
+            if (
+              value === "scheduled-bake" ||
+              (value === "load-oven" && fault === "blocked-rack")
+            )
+              setFault("none");
+          }
         }}
       />
-      <RecipeChoice
-        label={`${words.processCheck} `}
-        items={[
-          { value: "none", label: m.faults.none },
-          { value: "closed-door", label: m.faults.closedDoor },
-          { value: "blocked-rack", label: m.faults.blockedRack },
-          { value: "lost-grip", label: m.faults.lostGrip },
-        ]}
-        value={fault}
-        choose={(value) => {
-          if (
-            value === "none" ||
-            value === "closed-door" ||
-            value === "blocked-rack" ||
-            value === "lost-grip"
-          )
-            setFault(value);
-        }}
-      />
+      {mode !== "scheduled-bake" && (
+        <RecipeChoice
+          label={`${words.processCheck} `}
+          items={[
+            { value: "none", label: m.faults.none },
+            { value: "closed-door", label: m.faults.closedDoor },
+            ...(mode === "load-oven"
+              ? []
+              : [{ value: "blocked-rack", label: m.faults.blockedRack }]),
+            { value: "lost-grip", label: m.faults.lostGrip },
+          ]}
+          value={fault}
+          choose={(value) => {
+            if (
+              value === "none" ||
+              value === "closed-door" ||
+              (value === "blocked-rack" && mode !== "load-oven") ||
+              value === "lost-grip"
+            )
+              setFault(value);
+          }}
+        />
+      )}
     </RecipeAuthorForm>
   );
 }

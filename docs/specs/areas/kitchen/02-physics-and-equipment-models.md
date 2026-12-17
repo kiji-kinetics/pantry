@@ -381,7 +381,20 @@ generates the TypeScript `ApplianceName` union and updates the appliance entries
   phases (`±3.5 mm` X, `±2.5 mm` Y, `±0.8 mm` Z to protect Rail #4's 14 mm headroom), and
   analytical structural pitch compliance coupling differentiating Option A1 direct anchors
   from Option A2 cantilever stiffness. Both filter and admittance state serialize into cell
-  checkpoints so restored runs produce identical segment digests.
+  checkpoints so restored runs produce identical segment digests. The same snapshot
+  restores both after an interrupted advance. The native journey interrupts a batch
+  after 13 steps and compares its retry with 32 uninterrupted steps.
+- The Portal, native host and offline trials use the same Rust step for door checks,
+  contact checks, tray loss and placement. Each phase declares its control mode and
+  transfer direction. A tray must touch its assigned oven rail at two or more points
+  and register at least 3 N. On a blocked transfer, contacts determine the tray
+  location. A batch with trays in different places has location `unknown`.
+  The recipe and engine reject a blocked rack for a load-only operation.
+- The production schedule uses separate load and unload cells. The scheduler holds
+  the idle cell at its staged state under `gantry-staged.1` for up to 20 minutes
+  per hold. The cells exchange tray quantities through the workflow. They do not
+  share a continuous physical state. Use the accelerated full cycle to check
+  continuous motion through the 2.5 s dwell.
 - `define` accepts optional `payloadMassG` (`200..=2500`, default 850 g; rescales tray mass
   and inertia via `mj_setConst`) and optional `doorActuation` (`"motorized"` default;
   `"robot-arm"` opt-in empty-handed handle sweep synchronized with `oven_door_act` and
@@ -399,7 +412,10 @@ generates the TypeScript `ApplianceName` union and updates the appliance entries
   kinematics.
 - Offline-only verification (`verify_highfi_gauntlet.py`) adds 6 independent freejoint
   croissants on parchment (`μ = 0.38`), a 6-link flexible cobot dress-pack umbilical, and
-  paired Common Random Numbers T0–T4 sweeps; `render_cycles_replay.py` and
+  paired Common Random Numbers T0–T4 sweeps. Python derives repeatable seeds with
+  SHA-256 and builds the models. Rust applies the disturbances and checks each
+  step. A failed episode makes the command exit with code 1.
+  `render_cycles_replay.py` and
   `synth_foley_audio.py` render path-traced Cycles showcase replays with telemetry-driven
   mechanical foley strictly outside the browser runtime budget.
 

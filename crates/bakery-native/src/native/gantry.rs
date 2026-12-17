@@ -76,6 +76,8 @@ pub struct GantryMeasurement {
     pub tray_speed_m_s: f64,
     pub oven_rail_touch_n: [f64; MAX_TRAYS],
     pub oven_rail2_touch_n: f64,
+    pub tray_oven_contacts: [[usize; MAX_TRAYS]; MAX_TRAYS],
+    pub tray_prep_contacts: [usize; MAX_TRAYS],
     pub rack_slot_contacts: [usize; MAX_TRAYS],
     pub tray_rack_contacts: [[usize; MAX_TRAYS]; MAX_TRAYS],
     pub rack_slot7_contacts: usize,
@@ -85,6 +87,15 @@ pub struct GantryMeasurement {
     pub wrist_force_n: [f64; 3],
     pub wrist_torque_nm: [f64; 3],
     pub peak_torque_ratio: f64,
+}
+
+/// Complete recoverable physics + controller state used by both checkpoints and
+/// step-error rollback.
+#[derive(Clone, Debug)]
+pub struct GantryEngineSnapshot {
+    pub integration_state: Vec<f64>,
+    pub filtered_q_cmd: Option<[f64; 6]>,
+    pub admittance_offset_m: [f64; 3],
 }
 
 /// Control inputs applied to the ceiling gantry actuators before one step.
@@ -157,6 +168,19 @@ fn rack_slot_index_of(geom_name: &str) -> Option<usize> {
     let slot = rest.as_bytes().first().copied()?;
     let slot_num = slot.checked_sub(b'0')?;
     RACK_SLOT_NUMBERS.iter().position(|&n| n == slot_num)
+}
+
+fn oven_rail_index_of(geom_name: &str) -> Option<usize> {
+    let rest = geom_name.strip_prefix("oven/mbco4_rail_")?;
+    if !rest.ends_with("_ledge_col") {
+        return None;
+    }
+    let rail_idx = rest.as_bytes().first().copied()?.checked_sub(b'1')? as usize;
+    (rail_idx < MAX_TRAYS).then_some(rail_idx)
+}
+
+fn is_prep_cradle_rail(geom_name: &str) -> bool {
+    geom_name == "prep_cradle_rail_col_l" || geom_name == "prep_cradle_rail_col_r"
 }
 
 impl GantryEngine {
@@ -290,6 +314,20 @@ impl GantryEngine {
         restore_state(&self.model, &mut self.live, state, "gantry ", |_| Ok(()))
     }
 
+    pub fn snapshot(&self) -> GantryEngineSnapshot {
+        GantryEngineSnapshot {
+            integration_state: self.state(),
+            filtered_q_cmd: self.filtered_q_cmd,
+            admittance_offset_m: self.admittance_offset_m,
+        }
+    }
+
+    pub fn restore_snapshot(&mut self, snapshot: &GantryEngineSnapshot) -> Result<()> {
+        self.restore(&snapshot.integration_state)?;
+        self.restore_controller_state(snapshot.filtered_q_cmd, snapshot.admittance_offset_m);
+        Ok(())
+    }
+
     pub fn controller_state(&self) -> (Option<[f64; 6]>, [f64; 3]) {
         (self.filtered_q_cmd, self.admittance_offset_m)
     }
@@ -301,6 +339,64 @@ impl GantryEngine {
     ) {
         self.filtered_q_cmd = filtered_q_cmd;
         self.admittance_offset_m = admittance_offset_m;
+    }
+
+    #[cfg(not(target_os = "emscripten"))]
+    pub fn model(&self) -> &Model {
+        &self.model
+    }
+
+    #[cfg(not(target_os = "emscripten"))]
+    pub fn live(&self) -> &Data {
+        &self.live
+    }
+
+    #[cfg(not(target_os = "emscripten"))]
+    pub fn live_mut(&mut self) -> &mut Data {
+        self.stages.clear();
+        &mut self.live
+    }
+
+    #[cfg(not(target_os = "emscripten"))]
+    pub fn set_payload_compensation_mass_kg(&mut self, mass_kg: f64) {
+        self.payload_mass_kg = mass_kg.clamp(0.20, 4.0);
+    }
+
+    #[cfg(not(target_os = "emscripten"))]
+    pub fn tray_body_id(&self, idx: usize) -> usize {
+        self.tray_bodies[idx]
+    }
+
+    #[cfg(not(target_os = "emscripten"))]
+    pub fn tray_qpos_adr(&self, idx: usize) -> usize {
+        self.tray_qpos[idx]
+    }
+
+    #[cfg(not(target_os = "emscripten"))]
+    pub fn arm_dofs(&self) -> [usize; 6] {
+        self.arm.velocities
+    }
+
+    #[cfg(not(target_os = "emscripten"))]
+    pub fn rail_dof(&self) -> usize {
+        self.rail_dof
+    }
+
+    #[cfg(not(target_os = "emscripten"))]
+    pub fn ee_site(&self) -> usize {
+        self.ee_site
+    }
+
+    #[cfg(not(target_os = "emscripten"))]
+    pub fn raw_wrist_force_world_n(&self) -> ([f64; 3], [f64; 3]) {
+        let (f_site, _) = self.raw_wrist_wrench();
+        let sm = &self.live.site_xmat()[self.ee_site * 9..self.ee_site * 9 + 9];
+        let f_world = [
+            sm[0] * f_site[0] + sm[1] * f_site[1] + sm[2] * f_site[2],
+            sm[3] * f_site[0] + sm[4] * f_site[1] + sm[5] * f_site[2],
+            sm[6] * f_site[0] + sm[7] * f_site[1] + sm[8] * f_site[2],
+        ];
+        (f_site, f_world)
     }
 
     /// Configures per-station tray mass and Option A1/A2 analytical structural compliance.
@@ -449,27 +545,41 @@ impl GantryEngine {
     }
 
     pub fn step_with_control(&mut self, ctrl: GantryControl) -> Result<()> {
+        self.step_with_control_mode(ctrl, true)
+    }
+
+    pub fn step_with_control_mode(
+        &mut self,
+        ctrl: GantryControl,
+        enable_filter_and_admittance: bool,
+    ) -> Result<()> {
         let dt = self.model.timestep();
         let rail_bias = self.live.qfrc_bias()[self.rail_dof];
         let rail_ff = (rail_bias + RAIL_SERVO_KV * ctrl.rail_v) / RAIL_SERVO_KP;
         let rail_cmd = (ctrl.rail_x + rail_ff).clamp(RAIL_TRAVEL_RANGE.0, RAIL_TRAVEL_RANGE.1);
 
-        // First-order actuator bandwidth filter (tau = 6 ms) for realistic harmonic-drive response
-        let alpha = dt / (ACTUATOR_LAG_TAU_S + dt);
-        let mut q_cmd = match self.filtered_q_cmd {
-            Some(prev) => {
-                let mut next = [0.0; 6];
-                for i in 0..6 {
-                    next[i] = prev[i] + alpha * (ctrl.q_target[i] - prev[i]);
+        let mut q_cmd = if enable_filter_and_admittance {
+            // First-order actuator bandwidth filter (tau = 6 ms) for realistic harmonic-drive response
+            let alpha = dt / (ACTUATOR_LAG_TAU_S + dt);
+            let filtered = match self.filtered_q_cmd {
+                Some(prev) => {
+                    let mut next = [0.0; 6];
+                    for i in 0..6 {
+                        next[i] = prev[i] + alpha * (ctrl.q_target[i] - prev[i]);
+                    }
+                    next
                 }
-                next
-            }
-            None => ctrl.q_target,
+                None => ctrl.q_target,
+            };
+            self.filtered_q_cmd = Some(filtered);
+            filtered
+        } else {
+            self.filtered_q_cmd = Some(ctrl.q_target);
+            ctrl.q_target
         };
-        self.filtered_q_cmd = Some(q_cmd);
 
         // Bounded Cartesian admittance compliance during rail insertion & tray seating
-        if ctrl.compliant {
+        if enable_filter_and_admittance && ctrl.compliant {
             let (f_site, _) = self.raw_wrist_wrench();
             let sm = &self.live.site_xmat()[self.ee_site * 9..self.ee_site * 9 + 9];
             let fx_w = sm[0] * f_site[0] + sm[1] * f_site[1] + sm[2] * f_site[2];
@@ -589,6 +699,8 @@ impl GantryEngine {
             *slot = self.live.sensordata()[adr];
         }
 
+        let mut tray_oven_contacts = [[0usize; MAX_TRAYS]; MAX_TRAYS];
+        let mut tray_prep_contacts = [0usize; MAX_TRAYS];
         let mut rack_slot_contacts = [0usize; MAX_TRAYS];
         let mut tray_rack_contacts = [[0usize; MAX_TRAYS]; MAX_TRAYS];
         let mut gripper_tray_contacts = [0usize; MAX_TRAYS];
@@ -612,6 +724,12 @@ impl GantryEngine {
 
             if let Some(t_idx) = tray_index_of(n1).or_else(|| tray_index_of(n2)) {
                 let other = if tray_index_of(n1).is_some() { n2 } else { n1 };
+                if let Some(r_idx) = oven_rail_index_of(other) {
+                    tray_oven_contacts[t_idx][r_idx] += 1;
+                }
+                if is_prep_cradle_rail(other) {
+                    tray_prep_contacts[t_idx] += 1;
+                }
                 if let Some(s_idx) = rack_slot_index_of(other) {
                     rack_slot_contacts[s_idx] += 1;
                     tray_rack_contacts[t_idx][s_idx] += 1;
@@ -659,6 +777,8 @@ impl GantryEngine {
             tray_speed_m_s: tray_speeds_m_s[active],
             oven_rail_touch_n,
             oven_rail2_touch_n: oven_rail_touch_n[1],
+            tray_oven_contacts,
+            tray_prep_contacts,
             rack_slot_contacts,
             tray_rack_contacts,
             rack_slot7_contacts: rack_slot_contacts[2],

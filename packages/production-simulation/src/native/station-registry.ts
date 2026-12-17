@@ -3,9 +3,11 @@ import {
   isNonNegativeInteger,
   isRecord,
 } from "@kiji-kinetics/std";
-import { parseId } from "../identity.ts";
+import { authoredId, parseId } from "../identity.ts";
 import type { CarrierDisposition, Measurement } from "../physics.ts";
 import { normalizeQuantity } from "../quantity.ts";
+
+export const GANTRY_STAGED_HOLD = authoredId("hold-model", "gantry-staged.1");
 
 /** Every persistent station fixture registered on the native host. */
 export type StationFixture =

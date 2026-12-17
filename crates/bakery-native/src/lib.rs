@@ -16,6 +16,8 @@ pub mod compose;
 pub mod espresso_cell;
 pub mod gantry_cell;
 pub mod gantry_control;
+#[cfg(not(target_os = "emscripten"))]
+pub mod gantry_gauntlet;
 pub mod handoff;
 pub mod host;
 pub mod ik;

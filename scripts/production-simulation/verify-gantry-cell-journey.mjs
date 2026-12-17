@@ -158,9 +158,45 @@ const runs = [
     },
     expect: { reason: "tray-dropped", disposition: "unknown" },
   },
+  {
+    name: "unload-closed-door",
+    station: {
+      mount: "option-a1",
+      mode: "unload-to-rack",
+      fault: "closed-door",
+      trayCount: 1,
+    },
+    expect: { reason: "oven-door-closed", disposition: "source" },
+  },
+  {
+    name: "unload-lost-grip",
+    station: {
+      mount: "option-a1",
+      mode: "unload-to-rack",
+      fault: "lost-grip",
+      trayCount: 1,
+    },
+    expect: { reason: "tray-dropped", disposition: "unknown" },
+  },
 ];
 
 const results = [];
+const invalid = open("invalid-load");
+const refusal = await invalid.send({
+  op: "define",
+  definition: {
+    fixture: "gantry",
+    cell,
+    mount: "option-a1",
+    mode: "load-oven",
+    fault: "blocked-rack",
+    trayCount: 1,
+  },
+});
+await invalid.close();
+assert.equal(refusal.kind, "failed");
+assert.match(refusal.message, /cooling rack/);
+results.push({ name: "invalid-load", outcome: refusal });
 for (const run of runs) {
   const host = open(run.name);
   const plan = await start(host, run.station, `attempt-${run.name}`);
@@ -212,6 +248,7 @@ const reference = open("restore-reference");
 await start(reference, loadOven, "attempt-restore");
 for (let advance = 0; advance < EXPORT_AFTER; advance += 1)
   await gantry(reference, { op: "advance", steps: STEPS });
+const referenceStep = await gantry(reference, { op: "advance", steps: STEPS });
 const uninterrupted = await finish(reference);
 await reference.close();
 const first = open("restore-before");
@@ -244,6 +281,20 @@ assert.notEqual(
 const observed = await gantry(second, { op: "observe" });
 assert.equal(observed.kind, "observed", JSON.stringify(observed).slice(0, 400));
 assert.equal(observed.sample.control.phase, exportedPhase);
+// Interrupt an actual batch after 13 physics steps, then retry all 32.
+const retried = JSON.parse(second.cli(rollbackCommand, [exported.content]));
+assert.deepEqual(retried.segment, referenceStep.segment);
+const resumedStep = await gantry(second, { op: "advance", steps: STEPS });
+assert.deepEqual(resumedStep.segment, referenceStep.segment);
+results.push({
+  name: "rollback",
+  checkpoint: retried.checkpoint,
+  interruptedAfter: 13,
+});
+
+function rollbackCommand([checkpoint]) {
+  return ["gantry-rollback", checkpoint];
+}
 const resumed = await finish(second);
 await second.close();
 assert.equal(

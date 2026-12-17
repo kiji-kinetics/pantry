@@ -147,6 +147,22 @@ impl PhaseTask {
     }
 }
 
+/// Explicit servo compliance mode for a motion phase (never inferred from
+/// human-readable display labels).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ControlMode {
+    Stiff,
+    Compliant,
+}
+
+/// Carrying transit direction along the overhead rail.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransitKind {
+    None,
+    PrepToOven,
+    OvenToRack,
+}
+
 #[derive(Clone, Debug)]
 pub struct Phase {
     pub task: PhaseTask,
@@ -161,8 +177,9 @@ pub struct Phase {
     pub door_deg: f64,
     pub fan_rad_s: f64,
     pub damper_deg: f64,
+    pub control_mode: ControlMode,
     pub require_door_open: bool,
-    pub is_transit_to_oven: bool,
+    pub transit: TransitKind,
     pub active_tray: usize,
     pub stage_prep_tray: Option<usize>,
 }
@@ -211,21 +228,104 @@ pub enum Failure {
     ExecutionError,
 }
 
-impl Failure {
-    pub fn disposition(self) -> &'static str {
-        match self {
-            Self::OvenDoorClosed => "gripped",
-            Self::RackSlotBlocked => "gripped",
-            Self::TrayDropped | Self::UnexpectedArmContact => "unknown",
-            Self::OvenReceiptFailed | Self::RackReceiptFailed => "unknown",
-            Self::ExecutionError => "unknown",
+fn tray_disposition_from_contacts(
+    mode: Mode,
+    assignment: TrayAssignment,
+    m: &GantryMeasurement,
+) -> &'static str {
+    let idx = assignment.tray_index;
+    let rail_idx = assignment.oven_rail.saturating_sub(1) as usize;
+    let slot_idx = rack_slot_index(assignment.rack_slot);
+    let gripped =
+        m.gripper_tray_contacts[idx] > 0 && m.clamp_m < 0.025 && m.tray_tilts_deg[idx] <= 25.0;
+    if gripped {
+        return "gripped";
+    }
+    let settled = m.gripper_tray_contacts[idx] == 0
+        && m.tray_tilts_deg[idx] <= 3.5
+        && m.tray_speeds_m_s[idx] <= 0.02;
+    if !settled {
+        return "unknown";
+    }
+    let on_prep = m.tray_prep_contacts[idx] >= 2;
+    let on_oven = m.tray_oven_contacts[idx][rail_idx] >= 2;
+    let on_rack = m.tray_rack_contacts[idx][slot_idx] >= 2;
+    match mode {
+        Mode::LoadOven => {
+            if on_prep {
+                "source"
+            } else if on_oven {
+                "destination"
+            } else {
+                "unknown"
+            }
         }
+        Mode::UnloadToRack => {
+            if on_oven {
+                "source"
+            } else if on_rack {
+                "destination"
+            } else {
+                "unknown"
+            }
+        }
+        Mode::FullBakeCycle => {
+            if on_prep {
+                "source"
+            } else if on_rack {
+                "destination"
+            } else {
+                "unknown"
+            }
+        }
+    }
+}
+
+impl Failure {
+    /// Derives the physical tray disposition from measured contacts, clamp
+    /// opening, and tray pose rather than hardcoding a location per failure
+    /// reason.
+    pub fn derive_disposition(
+        self,
+        mode: Mode,
+        active_tray: usize,
+        m: &GantryMeasurement,
+        assignments: &[TrayAssignment],
+    ) -> &'static str {
+        match self {
+            Self::TrayDropped
+            | Self::UnexpectedArmContact
+            | Self::OvenReceiptFailed
+            | Self::RackReceiptFailed
+            | Self::ExecutionError => return "unknown",
+            Self::OvenDoorClosed | Self::RackSlotBlocked => {}
+        }
+
+        let Some(active) = assignments
+            .iter()
+            .copied()
+            .find(|a| a.tray_index == active_tray)
+        else {
+            return "unknown";
+        };
+        let disp = tray_disposition_from_contacts(mode, active, m);
+        if assignments.len() > 1 {
+            for &other in assignments {
+                if other.tray_index != active_tray
+                    && tray_disposition_from_contacts(mode, other, m) != disp
+                {
+                    return "unknown";
+                }
+            }
+        }
+        disp
     }
 }
 
 pub struct Plan {
     pub phases: Vec<Phase>,
     pub assignments: Vec<TrayAssignment>,
+    pub first_transit_tray: usize,
     pub total_s: f64,
     pub start_rail_x: f64,
     pub start_q: [f64; 6],
@@ -339,6 +439,7 @@ impl<'a> Builder<'a> {
         q_start: [f64; 6],
         clamp_m: f64,
         door_deg: f64,
+        control_mode: ControlMode,
         require_door_open: bool,
         active_tray: usize,
     ) -> Result<(Phase, [f64; 6])> {
@@ -353,6 +454,7 @@ impl<'a> Builder<'a> {
             clamp_m,
             clamp_m,
             door_deg,
+            control_mode,
             require_door_open,
             active_tray,
         )
@@ -371,6 +473,7 @@ impl<'a> Builder<'a> {
         clamp_m0: f64,
         clamp_m1: f64,
         door_deg: f64,
+        control_mode: ControlMode,
         require_door_open: bool,
         active_tray: usize,
     ) -> Result<(Phase, [f64; 6])> {
@@ -390,8 +493,9 @@ impl<'a> Builder<'a> {
                 door_deg,
                 fan_rad_s: 0.0,
                 damper_deg: 0.0,
+                control_mode,
                 require_door_open,
-                is_transit_to_oven: false,
+                transit: TransitKind::None,
                 active_tray,
                 stage_prep_tray: None,
             },
@@ -410,6 +514,7 @@ impl<'a> Builder<'a> {
         door_deg: f64,
         fan_rad_s: f64,
         damper_deg: f64,
+        control_mode: ControlMode,
         require_door_open: bool,
         active_tray: usize,
     ) -> Phase {
@@ -426,8 +531,9 @@ impl<'a> Builder<'a> {
             door_deg,
             fan_rad_s,
             damper_deg,
+            control_mode,
             require_door_open,
-            is_transit_to_oven: false,
+            transit: TransitKind::None,
             active_tray,
             stage_prep_tray: None,
         }
@@ -446,7 +552,7 @@ impl<'a> Builder<'a> {
         door_deg: f64,
         fan_rad_s: f64,
         damper_deg: f64,
-        is_transit_to_oven: bool,
+        transit: TransitKind,
         active_tray: usize,
         stage_prep_tray: Option<usize>,
     ) -> Phase {
@@ -463,8 +569,9 @@ impl<'a> Builder<'a> {
             door_deg,
             fan_rad_s,
             damper_deg,
+            control_mode: ControlMode::Stiff,
             require_door_open: false,
-            is_transit_to_oven,
+            transit,
             active_tray,
             stage_prep_tray,
         }
@@ -527,7 +634,7 @@ impl<'a> Builder<'a> {
             theta0_deg,
             0.0,
             0.0,
-            false,
+            TransitKind::None,
             active_tray,
             None,
         ));
@@ -572,8 +679,9 @@ impl<'a> Builder<'a> {
                 door_deg: b_deg,
                 fan_rad_s: 0.0,
                 damper_deg: 0.0,
+                control_mode: ControlMode::Stiff,
                 require_door_open: false,
-                is_transit_to_oven: false,
+                transit: TransitKind::None,
                 active_tray,
                 stage_prep_tray: None,
             });
@@ -592,7 +700,7 @@ impl<'a> Builder<'a> {
             theta1_deg,
             0.0,
             0.0,
-            false,
+            TransitKind::None,
             active_tray,
             None,
         ));
@@ -643,6 +751,7 @@ impl<'a> Builder<'a> {
             q,
             clearance.clamp_open_clear,
             door_deg,
+            ControlMode::Stiff,
             require_door_open,
             active_tray,
         )?;
@@ -658,6 +767,7 @@ impl<'a> Builder<'a> {
             q,
             clearance.clamp_open_clear,
             door_deg,
+            ControlMode::Compliant,
             require_door_open,
             active_tray,
         )?;
@@ -674,6 +784,7 @@ impl<'a> Builder<'a> {
             clearance.clamp_open_clear,
             clearance.clamp_open_seat,
             door_deg,
+            ControlMode::Compliant,
             require_door_open,
             active_tray,
         )?;
@@ -689,6 +800,7 @@ impl<'a> Builder<'a> {
             door_deg,
             0.0,
             0.0,
+            ControlMode::Compliant,
             require_door_open,
             active_tray,
         ));
@@ -702,6 +814,7 @@ impl<'a> Builder<'a> {
             q,
             CLAMP_CLOSE_M,
             door_deg,
+            ControlMode::Stiff,
             require_door_open,
             active_tray,
         )?;
@@ -718,6 +831,7 @@ impl<'a> Builder<'a> {
                 q,
                 CLAMP_CLOSE_M,
                 door_deg,
+                ControlMode::Stiff,
                 require_door_open,
                 active_tray,
             )?;
@@ -733,6 +847,7 @@ impl<'a> Builder<'a> {
                 q,
                 CLAMP_CLOSE_M,
                 door_deg,
+                ControlMode::Stiff,
                 false,
                 active_tray,
             )?;
@@ -750,6 +865,7 @@ impl<'a> Builder<'a> {
                 q,
                 CLAMP_CLOSE_M,
                 door_deg,
+                ControlMode::Stiff,
                 false,
                 active_tray,
             )?;
@@ -765,6 +881,7 @@ impl<'a> Builder<'a> {
                 q,
                 CLAMP_CLOSE_M,
                 door_deg,
+                ControlMode::Stiff,
                 false,
                 active_tray,
             )?;
@@ -814,6 +931,7 @@ impl<'a> Builder<'a> {
                 q,
                 CLAMP_CLOSE_M,
                 door_deg,
+                ControlMode::Stiff,
                 false,
                 active_tray,
             )?;
@@ -830,6 +948,7 @@ impl<'a> Builder<'a> {
             q,
             CLAMP_CLOSE_M,
             door_deg,
+            ControlMode::Stiff,
             require_door_open,
             active_tray,
         )?;
@@ -845,6 +964,7 @@ impl<'a> Builder<'a> {
             q,
             CLAMP_CLOSE_M,
             door_deg,
+            ControlMode::Compliant,
             require_door_open,
             active_tray,
         )?;
@@ -860,6 +980,7 @@ impl<'a> Builder<'a> {
             q,
             CLAMP_CLOSE_M,
             door_deg,
+            ControlMode::Stiff,
             require_door_open,
             active_tray,
         )?;
@@ -875,6 +996,7 @@ impl<'a> Builder<'a> {
             door_deg,
             0.0,
             0.0,
+            ControlMode::Compliant,
             require_door_open,
             active_tray,
         ));
@@ -889,6 +1011,7 @@ impl<'a> Builder<'a> {
             clearance.clamp_open_seat,
             clearance.clamp_open_clear,
             door_deg,
+            ControlMode::Stiff,
             require_door_open,
             active_tray,
         )?;
@@ -904,6 +1027,7 @@ impl<'a> Builder<'a> {
             q,
             clearance.clamp_open_clear,
             door_deg,
+            ControlMode::Stiff,
             require_door_open,
             active_tray,
         )?;
@@ -919,6 +1043,7 @@ impl<'a> Builder<'a> {
             q,
             CLAMP_OPEN_M,
             door_deg,
+            ControlMode::Stiff,
             false,
             active_tray,
         )?;
@@ -935,6 +1060,7 @@ impl<'a> Builder<'a> {
                 q,
                 CLAMP_OPEN_M,
                 door_deg,
+                ControlMode::Stiff,
                 false,
                 active_tray,
             )?;
@@ -985,7 +1111,7 @@ pub fn build_plan(
             DOOR_CLOSED_DEG,
             0.0,
             0.0,
-            false,
+            TransitKind::None,
             first_tray,
             None,
         ));
@@ -1001,7 +1127,7 @@ pub fn build_plan(
             DOOR_CLOSED_DEG,
             0.0,
             0.0,
-            false,
+            TransitKind::None,
             first_tray,
             None,
         ));
@@ -1081,7 +1207,7 @@ pub fn build_plan(
                 DOOR_OPEN_DEG,
                 0.0,
                 0.0,
-                true,
+                TransitKind::PrepToOven,
                 a.tray_index,
                 None,
             ));
@@ -1118,7 +1244,7 @@ pub fn build_plan(
                     DOOR_OPEN_DEG,
                     0.0,
                     0.0,
-                    false,
+                    TransitKind::None,
                     next_a.tray_index,
                     Some(next_a.tray_index),
                 ));
@@ -1152,6 +1278,7 @@ pub fn build_plan(
             DOOR_CLOSED_DEG,
             BAKE_FAN_RAD_S,
             BAKE_DAMPER_DEG,
+            ControlMode::Stiff,
             false,
             last_tray,
         ));
@@ -1167,7 +1294,7 @@ pub fn build_plan(
             DOOR_CLOSED_DEG,
             BAKE_FAN_RAD_S,
             BAKE_DAMPER_DEG,
-            false,
+            TransitKind::None,
             last_tray,
             None,
         ));
@@ -1183,7 +1310,7 @@ pub fn build_plan(
             DOOR_CLOSED_DEG,
             BAKE_FAN_RAD_S,
             BAKE_DAMPER_DEG,
-            false,
+            TransitKind::None,
             last_tray,
             None,
         ));
@@ -1208,6 +1335,7 @@ pub fn build_plan(
             DOOR_CLOSED_DEG,
             BAKE_FAN_RAD_S,
             BAKE_DAMPER_DEG,
+            ControlMode::Stiff,
             false,
             assignments.last().unwrap().tray_index,
         ));
@@ -1236,7 +1364,7 @@ pub fn build_plan(
             unload_init_door,
             0.0,
             0.0,
-            false,
+            TransitKind::None,
             first_unload,
             None,
         ));
@@ -1252,7 +1380,7 @@ pub fn build_plan(
             unload_init_door,
             0.0,
             0.0,
-            false,
+            TransitKind::None,
             first_unload,
             None,
         ));
@@ -1339,7 +1467,7 @@ pub fn build_plan(
                 door_after_pick,
                 0.0,
                 0.0,
-                false,
+                TransitKind::OvenToRack,
                 a.tray_index,
                 None,
             ));
@@ -1377,7 +1505,7 @@ pub fn build_plan(
                     DOOR_OPEN_DEG,
                     0.0,
                     0.0,
-                    false,
+                    TransitKind::None,
                     next_a.tray_index,
                     None,
                 ));
@@ -1413,7 +1541,7 @@ pub fn build_plan(
             DOOR_CLOSED_DEG,
             0.0,
             0.0,
-            false,
+            TransitKind::None,
             last_tray,
             None,
         ));
@@ -1429,7 +1557,7 @@ pub fn build_plan(
             DOOR_CLOSED_DEG,
             0.0,
             0.0,
-            false,
+            TransitKind::None,
             last_tray,
             None,
         ));
@@ -1440,6 +1568,10 @@ pub fn build_plan(
     }
     let total_s: f64 = phases.iter().map(|p| p.duration_s).sum();
     let first = &phases[0];
+    let first_transit_tray = phases
+        .iter()
+        .find(|p| p.transit != TransitKind::None)
+        .map_or(assignments[0].tray_index, |p| p.active_tray);
 
     let mut start_tray_positions = setup.tray_park_positions;
     match mode {
@@ -1470,6 +1602,7 @@ pub fn build_plan(
         start_tray_positions,
         obstacle_target_pos,
         assignments,
+        first_transit_tray,
         total_s,
         phases,
     })
@@ -1481,8 +1614,9 @@ pub struct PlanSample<'a> {
     pub phase: usize,
     pub task: PhaseTask,
     pub label: &'a str,
+    pub control_mode: ControlMode,
     pub require_door_open: bool,
-    pub is_transit_to_oven: bool,
+    pub transit: TransitKind,
     pub phase_elapsed_s: f64,
     pub active_tray: usize,
     pub stage_prep_tray: Option<usize>,
@@ -1525,20 +1659,15 @@ pub fn sample_plan<'a>(plan: &'a Plan, elapsed_s: f64, fault: Fault) -> PlanSamp
                 door_deg = 0.0;
             }
             if fault == Fault::LostGrip
-                && ph.is_transit_to_oven
-                && ph.active_tray == 0
+                && ph.transit != TransitKind::None
+                && ph.active_tray == plan.first_transit_tray
                 && local_t >= 0.7
             {
                 clamp_m = CLAMP_OPEN_M;
                 q_cmd[5] += 0.65;
             }
 
-            let compliant = ph.label.contains("Insert")
-                || ph.label.contains("Seat")
-                || ph.label.contains("Slide")
-                || ph.label.contains("Clamp")
-                || ph.label.contains("Withdraw")
-                || ph.label.contains("Release");
+            let compliant = ph.control_mode == ControlMode::Compliant;
             let prev_door = phase
                 .checked_sub(1)
                 .map_or(ph.door_deg0, |idx| plan.phases[idx].door_deg);
@@ -1568,8 +1697,9 @@ pub fn sample_plan<'a>(plan: &'a Plan, elapsed_s: f64, fault: Fault) -> PlanSamp
                 phase,
                 task: ph.task,
                 label: &ph.label,
+                control_mode: ph.control_mode,
                 require_door_open: ph.require_door_open,
-                is_transit_to_oven: ph.is_transit_to_oven,
+                transit: ph.transit,
                 phase_elapsed_s: local_t,
                 active_tray: ph.active_tray,
                 stage_prep_tray: ph.stage_prep_tray,
@@ -1601,8 +1731,9 @@ pub fn sample_plan<'a>(plan: &'a Plan, elapsed_s: f64, fault: Fault) -> PlanSamp
         phase: plan.phases.len() - 1,
         task: last.task,
         label: &last.label,
+        control_mode: ControlMode::Stiff,
         require_door_open: false,
-        is_transit_to_oven: false,
+        transit: TransitKind::None,
         phase_elapsed_s: 0.0,
         active_tray: last.active_tray,
         stage_prep_tray: None,
@@ -1652,6 +1783,7 @@ pub fn verify_oven_rail(
 ) -> StationReceipt {
     let rail_idx = assignment.oven_rail.saturating_sub(1) as usize;
     let touch_n = m.oven_rail_touch_n[rail_idx];
+    let ledge_contacts = m.tray_oven_contacts[assignment.tray_index][rail_idx];
     verify_settled_tray(
         format!("oven_rail{}", assignment.oven_rail),
         assignment.tray_index,
@@ -1659,7 +1791,7 @@ pub fn verify_oven_rail(
         m,
         touch_n,
         0,
-        touch_n >= 3.0,
+        ledge_contacts >= 2 && touch_n >= 3.0,
     )
 }
 

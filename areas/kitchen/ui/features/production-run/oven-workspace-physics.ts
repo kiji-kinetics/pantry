@@ -106,6 +106,7 @@ export function sourceCells(source: OvenRunSource): readonly PersistentCell[] {
       return [source.definition.cell];
     case "native-recipe":
       return [source.cell];
+    case "scheduled-gantry":
     case "logistics":
     case "snapshot":
       return source.cells;

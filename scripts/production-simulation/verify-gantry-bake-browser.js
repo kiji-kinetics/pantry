@@ -8,23 +8,44 @@ async function verifyGantryBakeBrowser(page) {
   await page.reload();
   await page.evaluate(mountWorkflowSimulator, { kind: "standalone" });
 
-  await openGantryForm(page);
   const author = page.getByRole("form", {
     name: "Ceiling gantry bake",
     exact: true,
   });
+  // The production schedule must include the oven dwell and both transfers.
   await chooseGantrySetup(page, author, {
     mount: "option-a1",
+    mode: "scheduled-bake",
+    trayCount: "2",
+  });
+  await startGantry(page, author);
+  await page
+    .getByLabel("Execution status", { exact: true })
+    .filter({ hasText: "completed" })
+    .waitFor({ timeout: 180000 });
+  const elapsed = Number(
+    (
+      await page.getByLabel("Simulation seconds", { exact: true }).innerText()
+    ).replaceAll(",", ""),
+  );
+  const scheduledRack = await page
+    .locator('[data-gantry-receipt="rack"]')
+    .allTextContents();
+  if (
+    !(elapsed > 900 && elapsed < 1200) ||
+    scheduledRack.length !== 2 ||
+    !scheduledRack.every((r) => r.includes("PASS"))
+  )
+    throw new Error(JSON.stringify({ elapsed, scheduledRack }));
+  await page.screenshot({ path: "gantry-scheduled-bake.png" });
+  await chooseGantrySetup(page, author, {
+    mount: "option-a1",
+    trayCount: "1",
     mode: "full-bake-cycle",
     fault: "none",
   });
   await author.screenshot({ path: "gantry-author.png" });
-  await author
-    .getByRole("button", { name: "Prepare ceiling gantry", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Start production", exact: true })
-    .click();
+  await startGantry(page, author);
 
   await page
     .getByLabel("Execution status", { exact: true })
@@ -43,21 +64,12 @@ async function verifyGantryBakeBrowser(page) {
   const fullBake = await readGantryValues(page);
   await page.screenshot({ path: "gantry-full-bake-completed.png" });
 
-  await page
-    .getByRole("button", { name: "Back to recipes", exact: true })
-    .click();
-  await openGantryForm(page);
   await chooseGantrySetup(page, author, {
     mount: "option-a2",
     mode: "load-oven",
     fault: "closed-door",
   });
-  await author
-    .getByRole("button", { name: "Prepare ceiling gantry", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Start production", exact: true })
-    .click();
+  await startGantry(page, author);
 
   await page
     .locator('[data-gantry-failure="oven-door-closed"]')
@@ -73,22 +85,13 @@ async function verifyGantryBakeBrowser(page) {
   await page.screenshot({ path: "gantry-closed-door-fault.png" });
 
   // Verify the full 4-tray, all-rail Plan 24 oven shift (8 settled receipts).
-  await page
-    .getByRole("button", { name: "Back to recipes", exact: true })
-    .click();
-  await openGantryForm(page);
   await chooseGantrySetup(page, author, {
     mount: "option-a1",
     trayCount: "4",
     mode: "full-bake-cycle",
     fault: "none",
   });
-  await author
-    .getByRole("button", { name: "Prepare ceiling gantry", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "Start production", exact: true })
-    .click();
+  await startGantry(page, author);
 
   await page
     .getByLabel("Execution status", { exact: true })
@@ -112,8 +115,27 @@ async function verifyGantryBakeBrowser(page) {
   const fourTrayShift = await readGantryValues(page);
   await page.screenshot({ path: "gantry-four-tray-shift-completed.png" });
 
+  const unloadFaults = [];
+  for (const [check, reason] of [
+    ["closed-door", "oven-door-closed"],
+    ["lost-grip", "tray-dropped"],
+  ]) {
+    await chooseGantrySetup(page, author, {
+      mount: "option-a1",
+      mode: "unload-to-rack",
+      trayCount: "1",
+      fault: check,
+    });
+    await startGantry(page, author);
+    await page.locator(`[data-gantry-failure="${reason}"]`).waitFor();
+    await page.screenshot({ path: `gantry-unload-${check}.png` });
+    unloadFaults.push({ reason, ...(await readGantryValues(page)) });
+  }
+
   return {
     result: "passed",
+    unloadFaults,
+    scheduledBake: { elapsed, scheduledRack },
     fullBake: { ...fullBake, ovenReceipt, rackReceipt },
     fault: { ...fault, status: faultStatus },
     fourTrayShift: {
@@ -125,6 +147,11 @@ async function verifyGantryBakeBrowser(page) {
 }
 
 async function openGantryForm(page) {
+  const back = page.getByRole("button", {
+    name: "Back to recipes",
+    exact: true,
+  });
+  if (await back.isVisible()) await back.click();
   const form = page.getByRole("form", {
     name: "Ceiling gantry bake",
     exact: true,
@@ -134,17 +161,29 @@ async function openGantryForm(page) {
   await form.waitFor({ state: "visible", timeout: 15000 });
 }
 
+async function startGantry(page, author) {
+  await author
+    .getByRole("button", { name: "Prepare ceiling gantry", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Start production", exact: true })
+    .click();
+}
+
+async function pickGantryOption(page, author, label, value) {
+  const group = author.getByRole("radiogroup", { name: label });
+  const control = (await group.count()) > 0 ? group : author.getByLabel(label);
+  await chooseOption(page, control, { value });
+}
+
 async function chooseGantrySetup(page, author, setup) {
-  const pick = async (label, value) => {
-    const group = author.getByRole("radiogroup", { name: label });
-    const control =
-      (await group.count()) > 0 ? group : author.getByLabel(label);
-    await chooseOption(page, control, { value });
-  };
-  await pick("Ceiling mount", setup.mount);
-  if (setup.trayCount !== undefined) await pick("Shift batch", setup.trayCount);
-  await pick("Operation", setup.mode);
-  await pick("Process check", setup.fault);
+  await openGantryForm(page);
+  await pickGantryOption(page, author, "Ceiling mount", setup.mount);
+  if (setup.trayCount !== undefined)
+    await pickGantryOption(page, author, "Shift batch", setup.trayCount);
+  await pickGantryOption(page, author, "Operation", setup.mode);
+  if (setup.fault !== undefined)
+    await pickGantryOption(page, author, "Process check", setup.fault);
 }
 
 async function readGantryValues(page) {

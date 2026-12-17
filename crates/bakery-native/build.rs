@@ -137,6 +137,7 @@ fn main() {
         "src/native/station.rs",
         "src/gantry_cell.rs",
         "src/gantry_control.rs",
+        "src/gantry_gauntlet.rs",
         "src/loose_tin_cell.rs",
         "src/two_arm_cell.rs",
         "src/ik.rs",

@@ -199,7 +199,7 @@
         }
       }
     },
-    "apps/portal/public/bakery-physics/bundles/8811b604f9065674b9f5f149cfff0200db8d3fb258fe293348e28ed9f3bbbda6/": {
+    "apps/portal/public/bakery-physics/bundles/95f5a14a195572d9e240c681bee2b484cc524a224b65d83e1a18df7eb413122c/": {
       "files": {
         "LICENSE": {
           "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
@@ -214,48 +214,48 @@
           "bytes": 65863
         },
         "bakery_native.wasm": {
-          "sha256": "63885a2a011595d55d412390d9704139e27dc8902a8ea77ce106bce26b31a12d",
-          "bytes": 7660058
+          "sha256": "fa6ccf09642276bb0f46933be2e34ab77a8009a06159441956b72acdbd354252",
+          "bytes": 7662976
         },
         "bundle.json": {
-          "sha256": "157d43b9a06bec80de7970b9b747aa05d610a7c4e6b9948e2256351c627efba5",
-          "bytes": 2701
+          "sha256": "29d15cde13e718c9906744d066551b0d1fa799015abfd369e5b4cec909f6b8ee",
+          "bytes": 2702
         },
         "models-aicoh-ms-30.pack": {
           "sha256": "a288e7bdd6a7a66e5d06996a0054b59b1550fc8e558e7882be76944e2baa4486",
           "bytes": 4901622
         },
         "models-core.pack": {
-          "sha256": "ad338248a80a2ebabc2837063ba60abc0903487d62379f4d8b1fe5f64eb9c88f",
-          "bytes": 1207527
+          "sha256": "fba36bfcdea67851ae75504a2dfd9071df67c6de366fc9fbe7b4d808cb295f4f",
+          "bytes": 1216327
         },
         "models-dobot-cr10.pack": {
           "sha256": "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
           "bytes": 3979004
         },
         "models-fairino-fr10.pack": {
-          "sha256": "3536429e5cd474a9088a30ae947f2fa1a3dec0344fafc366dbb1b1d1efdb4d89",
-          "bytes": 5728670
+          "sha256": "48f468feba103585ca95ac8d8ad39d4039e8c3f500dcd7c94a1664fd0981f676",
+          "bytes": 1808655
         },
         "models-fairino-fr5.pack": {
-          "sha256": "68ac39cc4cdf5817154333bb5db8ffd6c8eda2bf2866b5a9de495f7bc7f8248c",
-          "bytes": 4052171
+          "sha256": "e48c5db6c54a4ddba9196062c2cea7c3565834e34b012b393cb3b2e4cc26bdac",
+          "bytes": 1249492
         },
         "models-fanuc-crx10ial.pack": {
           "sha256": "3ad8e26ac8f8daf848765d0220bdc4140965f41b4d23caf751288e88726098a5",
           "bytes": 1808930
         },
         "models-gantry-workcell.pack": {
-          "sha256": "fa45bdba74a85387478f7c8df2aaa880faf025660b68643e7c76b9edf390d8f7",
-          "bytes": 67860
+          "sha256": "1f44be98c95098a4f7765380eb2fe99bfdd494bf70b59ce3e12bc43dc04229a7",
+          "bytes": 70830
         },
         "models-hobart-hl200.pack": {
           "sha256": "150349381de20e78fc56e379cc2ecc8f6ccaf4a3cf6bda388c5a977c2a752436",
           "bytes": 3248600
         },
         "models-two-arm-workcell.pack": {
-          "sha256": "60b5e159bbb5aaa94e8bc4299b72ddd36abacacb982c77ba2500af6afec4681c",
-          "bytes": 93036
+          "sha256": "a9bac9756167d6f9f92135cc69214cd9113171b6f3da7dde513697c3abe2acdc",
+          "bytes": 101550
         },
         "models-universal-robots-ur5e.pack": {
           "sha256": "1fe57f57dececca83b4c1149f57d6569db00953e3a0078f694cac1f38fdf4d14",
@@ -266,8 +266,8 @@
           "bytes": 205158
         },
         "models.json": {
-          "sha256": "053362acc150130f2399dbdcc574e4de27f40875328cb42263af8d8f9690e088",
-          "bytes": 29224
+          "sha256": "b4f306c7255cafd9b2786d9109160c76fa9e03ce74b10cb62082d50f2d56d6e3",
+          "bytes": 30214
         },
         "package.json": {
           "sha256": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
@@ -275,15 +275,15 @@
         }
       }
     },
-    "apps/portal/public/bakery-physics/executions/b10be125cfd0878c3f86bba7eec3fec70ecee531efd80c1da09b38dc97118a59/": {
+    "apps/portal/public/bakery-physics/executions/d3f7335f69a180109011e3f37797173735d7503023b6ef21d13b5f4bd69a9499/": {
       "files": {
         "execution.json": {
-          "sha256": "204815c5703ab16724129587f380afff4fbf37a0dba0830c46349e26f99aaeea",
-          "bytes": 3300
+          "sha256": "016527c4a2bad112cc9280c62ee9d85b639b195153fa228a859b315a8e5f7eff",
+          "bytes": 3301
         },
         "production-engine.mjs": {
-          "sha256": "07a841691e2a344f564e4bb0c09d209071619e0693b206c2a144a6652e89c235",
-          "bytes": 872554
+          "sha256": "1ca7a1f5d99118a18ac187c9b7f49abc9cd7b65c8869df2d092bb80e35aeaa84",
+          "bytes": 873013
         }
       }
     },

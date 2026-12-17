@@ -373,6 +373,7 @@ export function applyApplianceFeedbackToSource(
         source: { ...source, scenario: feedback.scenario },
         feedback,
       };
+    case "scheduled-gantry":
     case "logistics":
       return {
         source: { ...source, scenario: feedback.scenario },

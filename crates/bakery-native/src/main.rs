@@ -155,6 +155,15 @@ mod cli {
             #[arg(long, default_value_t = 32)]
             allowance: usize,
         },
+        /// Run one offline high-fidelity ceiling gantry T0–T4 gauntlet episode
+        /// using the exact production Rust controller against a Python-generated MjSpec XML.
+        GantryGauntlet {
+            request: PathBuf,
+        },
+        /// Verify rollback from a running gantry checkpoint.
+        GantryRollback {
+            checkpoint: PathBuf,
+        },
         /// Keep cells resident and answer one host command per input line.
         Serve,
     }
@@ -208,6 +217,22 @@ mod cli {
             !cli.output.exists(),
             "Choose a new output path; existing artifacts are preserved"
         );
+        if let Mode::GantryRollback { checkpoint } = &cli.mode {
+            let assets = Assets::load(&cli.root)?;
+            let reply =
+                bakery_native::gantry_cell::verify_rollback(&assets, &std::fs::read(checkpoint)?)?;
+            return write_json(&cli.output, &reply);
+        }
+        if let Mode::GantryGauntlet { request } = &cli.mode {
+            ensure!(
+                cli.pause_after.is_none(),
+                "Gantry gauntlet runs complete episodes"
+            );
+            let request = read_json(request)?;
+            let result = bakery_native::gantry_gauntlet::run_episode(request)?;
+            let encoded = serde_json::to_vec(&result)?;
+            return write_artifact(&cli.output, &encoded);
+        }
         if let Mode::Appliance { request } = &cli.mode {
             ensure!(
                 cli.pause_after.is_none(),
@@ -337,12 +362,16 @@ mod cli {
         };
         let (request, resume) = match cli.mode {
             Mode::Appliance { .. }
+            | Mode::GantryRollback { .. }
+            | Mode::GantryGauntlet { .. }
             | Mode::PrepareCell { .. }
             | Mode::PrepareEspressoCell { .. }
             | Mode::PreparePourOverCell { .. }
             | Mode::Serve
             | Mode::Cell { .. } => {
-                unreachable!("Appliance, preparation, cell and serve commands are handled above")
+                unreachable!(
+                    "Appliance, gauntlet, preparation, cell and serve commands are handled above"
+                )
             }
             Mode::Prepare {
                 robot,

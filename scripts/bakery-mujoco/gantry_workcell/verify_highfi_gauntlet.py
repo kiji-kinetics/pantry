@@ -23,11 +23,16 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import hashlib
 import json
 import math
+import os
 import pathlib
+import subprocess
 import sys
+import tempfile
 import time
+import xml.etree.ElementTree as ET
 from typing import Any
 
 import mujoco
@@ -41,7 +46,17 @@ for _p in (str(WORKSPACE_DIR), str(REPO_ROOT / "scripts/bakery-mujoco")):
 
 import bakery_orchestrator as bo  # noqa: E402
 import export_native_gantry as eng  # noqa: E402
+from export_native_appliances import strip_visual_meshes  # noqa: E402
 import gantry_scene as gs  # noqa: E402
+
+DEFAULT_NATIVE_BINARY = REPO_ROOT / "crates/bakery-native/target/release/bakery-native"
+DEFAULT_SETUP_JSON = REPO_ROOT / "assets/bakery-mujoco/gantry-workcell/setup.json"
+
+
+def deterministic_seed(tier: str, episode: int, salt: int = 20261214) -> int:
+    """Process-independent 32-bit CRN seed (replaces randomized Python hash())."""
+    digest = hashlib.sha256(f"{tier}:{episode}:{salt}".encode("utf-8")).digest()
+    return int.from_bytes(digest[:4], "big")
 
 PASTRY_OFFSETS: tuple[tuple[float, float], ...] = (
     (-0.115, -0.068),
@@ -70,7 +85,7 @@ class Perturbation:
     fault: str = "none"  # "none" | "closed_door" | "dead_gripper"
 
 
-def sample_perturbation(tier: str, seed: int) -> Perturbation:
+def sample_perturbation(tier: str, seed: int, episode: int = 0) -> Perturbation:
     rng = np.random.default_rng(seed)
     if tier == "T0":
         return Perturbation(tier="T0", seed=seed)
@@ -110,7 +125,7 @@ def sample_perturbation(tier: str, seed: int) -> Perturbation:
             mid_transit_bump_n=float(rng.choice([-1.0, 1.0]) * rng.uniform(3.0, 6.0)),
         )
     # T4: deterministic safety-fault detection (50% closed_door / 50% dead_gripper)
-    fault = "closed_door" if (seed % 2 == 0) else "dead_gripper"
+    fault = "closed_door" if (episode % 2 == 0) else "dead_gripper"
     return Perturbation(tier="T4", seed=seed, fault=fault)
 
 
@@ -285,7 +300,118 @@ def build_highfi_gantry_spec(pert: Perturbation) -> mujoco.MjSpec:
         )
         parent_seg = seg
 
+    # Match the native GantryEngine schema (mocap obstacle, parked extra trays,
+    # and all 4 rail touch sensors) so the production Rust controller loads this
+    # perturbed high-fi model directly without a second Python controller.
+    obs_body = spec.worldbody.add_body(
+        name="gantry_rack_obstacle",
+        pos=list(eng.OBSTACLE_PARKED_POS),
+        mocap=True,
+    )
+    obs_body.add_geom(
+        name="gantry_rack_obstacle_box",
+        type=mujoco.mjtGeom.mjGEOM_BOX,
+        size=[0.18, 0.12, 0.045],
+        contype=1,
+        conaffinity=1,
+        rgba=[0.78, 0.28, 0.22, 1.0],
+    )
+    for extra_idx, prefix in enumerate(eng.TRAY_PREFIXES[1:], start=1):
+        extra_spec = mujoco.MjSpec.from_file(str(gs.TRAY_MODEL_XML))
+        extra_root = extra_spec.worldbody.first_body()
+        extra_root.add_freejoint(name="tray_free")
+        extra_frame = spec.worldbody.add_frame(pos=list(eng.TRAY_PARK_POSITIONS[extra_idx]))
+        spec.attach(extra_spec, frame=extra_frame, prefix=prefix)
+    oven_body = spec.body("oven/mbco4_oven")
+    for rail_num, rz in ((1, 0.185), (3, 0.345), (4, 0.425)):
+        site_name = f"oven/mbco4_rail{rail_num}_touch_site"
+        oven_body.add_site(
+            name=site_name,
+            type=mujoco.mjtGeom.mjGEOM_BOX,
+            pos=[-0.09, -0.14, rz],
+            size=[0.205, 0.152, 0.0035],
+            group=4,
+            rgba=[0.15, 0.80, 0.85, 0.35],
+        )
+        spec.add_sensor(
+            name=f"oven/mbco4_rail{rail_num}_touch",
+            type=mujoco.mjtSensor.mjSENS_TOUCH,
+            objtype=mujoco.mjtObj.mjOBJ_SITE,
+            objname=site_name,
+        )
+
     return spec
+
+
+def write_episode_xml(spec: mujoco.MjSpec, out_path: pathlib.Path) -> None:
+    """Compile and export a perturbed high-fi MjSpec to collision-only XML for bakery-native."""
+    original = spec.compile()
+    xml = ET.fromstring(spec.to_xml())
+
+    # Bake compiled inertias so stripping purely visual geoms preserves exact dynamics.
+    for body_el in xml.iter("body"):
+        bname = body_el.get("name")
+        if not bname:
+            continue
+        bid = mujoco.mj_name2id(original, mujoco.mjtObj.mjOBJ_BODY, bname)
+        if bid <= 0:
+            continue
+        if body_el.find("inertial") is None:
+            mass = float(original.body_mass[bid])
+            ipos = original.body_ipos[bid]
+            iquat = original.body_iquat[bid]
+            inertia = original.body_inertia[bid]
+            if mass > 0.0 and np.all(inertia > 0.0):
+                inertial = ET.Element(
+                    "inertial",
+                    {
+                        "pos": " ".join(f"{v:.17g}" for v in ipos),
+                        "quat": " ".join(f"{v:.17g}" for v in iquat),
+                        "mass": f"{mass:.17g}",
+                        "diaginertia": " ".join(f"{v:.17g}" for v in inertia),
+                    },
+                )
+                body_el.insert(0, inertial)
+
+    strip_visual_meshes(xml, original)
+    for parent in list(xml.iter()):
+        for child in list(parent):
+            if child.tag in ("light", "camera"):
+                parent.remove(child)
+            elif child.tag == "geom":
+                gname = child.get("name")
+                gid = mujoco.mj_name2id(original, mujoco.mjtObj.mjOBJ_GEOM, gname) if gname else -1
+                if gid >= 0 and original.geom_contype[gid] == 0 and original.geom_conaffinity[gid] == 0:
+                    parent.remove(child)
+
+    used_meshes = {g.get("mesh") for g in xml.iter("geom") if g.get("mesh")}
+    asset = xml.find("asset")
+    if asset is not None:
+        for item in list(asset):
+            if item.tag == "mesh" and item.get("name") not in used_meshes:
+                asset.remove(item)
+            elif item.tag in ("material", "texture"):
+                asset.remove(item)
+    for geom in xml.iter("geom"):
+        geom.attrib.pop("material", None)
+    for visual in list(xml.findall("visual")):
+        xml.remove(visual)
+
+    fr10_dir = REPO_ROOT / "assets/bakery-robots/fairino-fr10"
+    for mesh in xml.findall("./asset/mesh"):
+        source = mesh.get("file")
+        if source is None:
+            continue
+        resolved = pathlib.Path(os.path.normpath(fr10_dir / source))
+        if not resolved.exists():
+            raise FileNotFoundError(f"Missing collision mesh: {resolved}")
+        mesh.set("file", str(resolved))
+        mesh.set(
+            "content_type",
+            "model/stl" if resolved.suffix.lower() == ".stl" else "model/obj",
+        )
+
+    out_path.write_text(ET.tostring(xml, encoding="unicode") + "\n", encoding="utf-8")
 
 
 def run_episode(
@@ -293,319 +419,95 @@ def run_episode(
     *,
     compliant_mode: bool,
     export_rollout_fps: int = 0,
+    native_binary: pathlib.Path = DEFAULT_NATIVE_BINARY,
 ) -> dict[str, Any]:
-    """Run one 500 Hz high-fi full_bake_cycle episode and grade all physical receipts."""
+    """Run one 500 Hz high-fi full_bake_cycle episode via the production Rust controller."""
+    if not native_binary.exists():
+        raise FileNotFoundError(
+            f"Missing bakery-native binary at {native_binary}. "
+            "Build it first or pass --native-binary / BAKERY_NATIVE_BINARY."
+        )
     spec = build_highfi_gantry_spec(pert)
-    model = spec.compile()
-    data = mujoco.MjData(model)
-    mujoco.mj_resetData(model, data)
-
-    rdef = gs.ROBOT_DEFS["fairino-fr10"]
-    arm_jids = [model.joint(f"arm/{j}").id for j in rdef.joints]
-    arm_aids = [model.actuator(f"arm_j{i}_act").id for i in range(1, 7)]
-    arm_dofs = [int(model.jnt_dofadr[j]) for j in arm_jids]
-    rail_jid = model.joint("gantry_rail_slide").id
-    rail_aid = model.actuator("gantry_rail_act").id
-    rail_qadr = int(model.jnt_qposadr[rail_jid])
-    rail_dadr = int(model.jnt_dofadr[rail_jid])
-    ee_sid = model.site("arm/grip/cell_grasp").id
-    clamp_jid = model.joint("arm/grip/clamp_opening").id
-    clamp_aid = model.actuator("arm/grip/clamp_servo").id
-    door_jid = model.joint("oven/mbco4_door_hinge").id
-    oven_door_aid = model.actuator("oven_door_act").id
-    oven_handle_aid = model.actuator("oven_handle_act").id
-    oven_fan_aid = model.actuator("oven_fan_act").id
-    oven_damper_aid = model.actuator("oven_damper_act").id
-    wf_adr = int(model.sensor_adr[model.sensor("arm/grip/wrist_force").id])
-    wt_adr = int(model.sensor_adr[model.sensor("arm/grip/wrist_torque").id])
-    tray_bid = model.body("tray/mbco4_tray").id
-    tray_jid = model.joint("tray/tray_free").id
-    tray_qadr = int(model.jnt_qposadr[tray_jid])
-    pastry_bids = [model.body(f"dyn_pastry_{i}").id for i in range(1, 7)]
-    pastry_qadrs = [int(model.jnt_qposadr[model.joint(f"dyn_pastry_{i}_free").id]) for i in range(1, 7)]
-
-    q_stow = np.radians(rdef.slot_stow_deg)
-    q_drop = eng._fixed_rail_drop_q(q_stow)
-    seed_q = np.radians(rdef.inv_seeds_deg[0])
-    orch = bo.BakeryTaskOrchestrator(
-        model=model,
-        arm_jnt_ids=arm_jids,
-        ee_site_id=ee_sid,
-        rail_jnt_id=rail_jid,
-        q_stow=q_stow,
-        q_drop=q_drop,
-        q_ready=seed_q,
-        prep_tray_pos=gs.PREP_TRAY_WORLD,
-        oven_rail2_pos=gs.OVEN_RAIL2_WORLD,
-        cooling_slot7_pos=gs.COOLING_SLOT7_WORLD,
-        seed_q=seed_q,
-    )
-    plan = orch.build_task_plan("full_bake_cycle", bake_dwell_s=2.5)
-    total_s = sum(ph.duration_s for ph in plan)
-
-    # Apply initial perturbed tray pose + aligned dynamic pastries on prep cradle
-    data.qpos[rail_qadr] = orch.rx_prep
-    for k, jid in enumerate(arm_jids):
-        data.qpos[int(model.jnt_qposadr[jid])] = q_stow[k]
-    data.qpos[int(model.jnt_qposadr[clamp_jid])] = bo.CLAMP_OPEN_M
-    data.qpos[int(model.jnt_qposadr[door_jid])] = 0.0
-    cy, sy = math.cos(pert.tray_yaw_rad), math.sin(pert.tray_yaw_rad)
-    t_pos0 = np.array([
-        gs.PREP_TRAY_WORLD[0] + pert.tray_dx_m,
-        gs.PREP_TRAY_WORLD[1] + pert.tray_dy_m,
-        gs.PREP_TRAY_WORLD[2] + max(0.0, pert.tray_dz_warp_m),
-    ])
-    data.qpos[tray_qadr : tray_qadr + 3] = t_pos0
-    data.qpos[tray_qadr + 3 : tray_qadr + 7] = (
-        math.cos(0.5 * pert.tray_yaw_rad),
-        0.0,
-        0.0,
-        math.sin(0.5 * pert.tray_yaw_rad),
-    )
-    for (ox, oy), pq in zip(PASTRY_OFFSETS, pastry_qadrs):
-        rx = ox * cy - oy * sy
-        ry = ox * sy + oy * cy
-        data.qpos[pq : pq + 3] = (t_pos0[0] + rx, t_pos0[1] + ry, t_pos0[2] + 0.0155)
-        data.qpos[pq + 3 : pq + 7] = (
-            math.cos(0.5 * pert.tray_yaw_rad),
-            0.0,
-            0.0,
-            math.sin(0.5 * pert.tray_yaw_rad),
-        )
-    mujoco.mj_forward(model, data)
-
-    dt = model.opt.timestep
-    total_steps = int(round((total_s + 0.8) / dt))
-    q_filt = q_stow.copy()
-    admit_dx = np.zeros(3)
-    jacp = np.zeros((3, model.nv))
-    jacr = np.zeros((3, model.nv))
-    cmd_queue: list[tuple[float, float, np.ndarray, np.ndarray, float]] = []
-
-    oven_rec = None
-    rack_rec = None
-    abort_fault: str | None = None
-    max_pastry_drift_mm = 0.0
-    pastry_spilled = False
-    max_wrist_force_n = 0.0
-    contact_peak_wrist_force_n = 0.0
-    unexpected_contacts = 0
-
-    rollout_frames: list[dict[str, Any]] = []
-    rollout_stride = max(1, int(round(1.0 / (dt * export_rollout_fps)))) if export_rollout_fps > 0 else 0
-    track_bodies = (
-        "gantry_carriage",
-        "gantry_lift_plate",
-        "arm/fairino-fr10__base_link",
-        "arm/fairino-fr10__shoulder_link",
-        "arm/fairino-fr10__upperarm_link",
-        "arm/fairino-fr10__forearm_link",
-        "arm/fairino-fr10__wrist1_link",
-        "arm/fairino-fr10__wrist2_link",
-        "arm/fairino-fr10__wrist3_link",
-        "arm/grip/cell_gripper",
-        "arm/grip/cell_upper_jaw",
-        "oven/mbco4_door",
-        "oven/mbco4_handle",
-        "oven/mbco4_fan",
-        "oven/mbco4_damper",
-        "tray/mbco4_tray",
-        *(f"dyn_pastry_{i}" for i in range(1, 7)),
-        *(f"dress_pack_seg_{i}" for i in range(6)),
-    )
-    track_bids = [model.body(b).id for b in track_bodies]
-
-    for step in range(total_steps):
-        t = step * dt
-        rx, rv, q_t, qd_t, clamp_m, door_deg, fan_rad_s, damper_deg, label, _ = (
-            bo.BakeryTaskOrchestrator.sample_plan(plan, t)
-        )
-        if pert.fault == "closed_door":
-            door_deg = 0.0
-        if pert.fault == "dead_gripper":
-            clamp_m = bo.CLAMP_OPEN_M
-
-        # Safety interlock checks (T4 fault detection)
-        door_now_deg = math.degrees(float(data.qpos[int(model.jnt_qposadr[door_jid])]))
-        clamp_now_m = float(data.qpos[int(model.jnt_qposadr[clamp_jid])])
-        if "Oven: Insert" in label and door_now_deg < 85.0:
-            abort_fault = "closed_door"
-            break
-        if "Prep -> Oven" in label and (float(data.xpos[tray_bid, 2]) < 1.05 or clamp_now_m > 0.026):
-            abort_fault = "dead_gripper"
-            break
-
-        # Optional latency queue (T2)
-        cmd_queue.append((rx, rv, q_t.copy(), qd_t.copy(), clamp_m))
-        if len(cmd_queue) > pert.delay_steps:
-            rx_c, rv_c, q_c, qd_c, clamp_c = cmd_queue.pop(0)
-        else:
-            rx_c, rv_c, q_c, qd_c, clamp_c = cmd_queue[0]
-
-        is_contact_phase = any(
-            tok in label for tok in ("Insert", "Seat", "Slide", "Clamp", "Withdraw", "Release")
-        )
-        f_site = data.sensordata[wf_adr : wf_adr + 3]
-        f_world = data.site_xmat[ee_sid].reshape(3, 3) @ f_site
-        exp_w = (1.25 + (0.85 + 6 * 0.065) * pert.mass_scale * float(clamp_c < 0.0)) * 9.81
-        cf_world = np.array([f_world[0], f_world[1], f_world[2] + exp_w])
-        if step > 200:
-            max_wrist_force_n = max(max_wrist_force_n, float(np.linalg.norm(f_site)))
-            if is_contact_phase:
-                contact_peak_wrist_force_n = max(contact_peak_wrist_force_n, float(np.linalg.norm(cf_world)))
-
-        if compliant_mode:
-            alpha = dt / (0.006 + dt)
-            q_filt = q_filt + alpha * (q_c - q_filt)
-            q_cmd = q_filt.copy()
-            if is_contact_phase:
-                gains = np.array([0.00018, 0.00014, 0.00005])
-                clamps = np.array([0.0035, 0.0025, 0.0008])
-                des_dx = np.zeros(3)
-                for ax in range(3):
-                    if abs(cf_world[ax]) > 2.5:
-                        des_dx[ax] = np.clip((abs(cf_world[ax]) - 2.5) * np.sign(cf_world[ax]) * gains[ax], -clamps[ax], clamps[ax])
-                admit_dx += 0.18 * (des_dx - admit_dx)
-                if np.linalg.norm(admit_dx) > 1e-5:
-                    mujoco.mj_jacSite(model, data, jacp, jacr, ee_sid)
-                    dq = jacp[:, arm_dofs].T @ admit_dx
-                    q_cmd = q_cmd + np.clip(dq, -0.012, 0.012)
-            else:
-                admit_dx *= 0.88
-        else:
-            q_cmd = q_c
-
-        # Mid-transit disturbance bump (T3)
-        data.xfrc_applied[:] = 0.0
-        if pert.mid_transit_bump_n != 0.0 and "Prep -> Oven" in label and 0.4 <= (t % 2.0) <= 0.55:
-            data.xfrc_applied[tray_bid, 0] = pert.mid_transit_bump_n
-
-        data.ctrl[oven_door_aid] = math.radians(door_deg)
-        data.ctrl[oven_handle_aid] = 0.0
-        data.ctrl[oven_fan_aid] = float(fan_rad_s)
-        data.ctrl[oven_damper_aid] = math.radians(damper_deg)
-        data.ctrl[clamp_aid] = float(clamp_c)
-        rail_ff = (float(data.qfrc_bias[rail_dadr]) + gs.RAIL_SERVO_KV * float(rv_c)) / gs.RAIL_SERVO_KP
-        data.ctrl[rail_aid] = float(np.clip(rx_c + rail_ff, gs.RAIL_TRAVEL_RANGE[0], gs.RAIL_TRAVEL_RANGE[1]))
-        tau_pay = bo.compute_payload_gravity_ff(model, data, ee_sid, arm_dofs, carrying=(clamp_c < 0.0))
-        for k, aid in enumerate(arm_aids):
-            kp = float(model.actuator_gainprm[aid, 0])
-            kv = -float(model.actuator_biasprm[aid, 2])
-            ff = (float(data.qfrc_bias[arm_dofs[k]]) + float(tau_pay[k]) + kv * float(qd_c[k])) / max(1.0, kp)
-            data.ctrl[aid] = float(q_cmd[k] + ff)
-
-        mujoco.mj_step(model, data)
-
-        # Monitor dynamic pastry retention on tray deck
-        t_pos = data.xpos[tray_bid]
-        t_rot = data.xmat[tray_bid].reshape(3, 3)
-        for (ox, oy), pbid in zip(PASTRY_OFFSETS, pastry_bids):
-            rel = t_rot.T @ (data.xpos[pbid] - t_pos)
-            drift_mm = math.hypot(rel[0] - ox, rel[1] - oy) * 1000.0
-            max_pastry_drift_mm = max(max_pastry_drift_mm, drift_mm)
-            if abs(rel[0]) > 0.21 or abs(rel[1]) > 0.16 or rel[2] < -0.02:
-                pastry_spilled = True
-
-        if step % 10 == 0:
-            unexpected_contacts = max(unexpected_contacts, gs._count_arm_contacts(model, data))
-
-        if oven_rec is None and label.startswith("Oven: Baking"):
-            oven_rec = bo.verify_tray_at_station(
-                "load_oven", "oven_rail2", gs.OVEN_RAIL2_WORLD, bo.measure_tray_state(model, data), require_oven_touch=True
-            )
-
-        if rollout_stride > 0 and (step % rollout_stride == 0):
-            poses = {}
-            for bname, bid in zip(track_bodies, track_bids):
-                poses[bname] = [
-                    round(float(data.xpos[bid, 0]), 5),
-                    round(float(data.xpos[bid, 1]), 5),
-                    round(float(data.xpos[bid, 2]), 5),
-                    round(float(data.xquat[bid, 0]), 5),
-                    round(float(data.xquat[bid, 1]), 5),
-                    round(float(data.xquat[bid, 2]), 5),
-                    round(float(data.xquat[bid, 3]), 5),
-                ]
-            rollout_frames.append({
-                "t": round(t, 4),
-                "phase": label,
-                "railX": round(float(data.qpos[rail_qadr]), 5),
-                "railV": round(float(data.qvel[rail_dadr]), 4),
-                "joints": [round(float(data.qpos[int(model.jnt_qposadr[j])]), 5) for j in arm_jids],
-                "qd": [round(float(data.qvel[d]), 4) for d in arm_dofs],
-                "clampM": round(float(data.qpos[int(model.jnt_qposadr[clamp_jid])]), 5),
-                "doorRad": round(float(data.qpos[int(model.jnt_qposadr[door_jid])]), 5),
-                "fanRadS": round(float(fan_rad_s), 2),
-                "wristForceN": [round(float(v), 2) for v in data.sensordata[wf_adr : wf_adr + 3]],
-                "wristTorqueNm": [round(float(v), 3) for v in data.sensordata[wt_adr : wt_adr + 3]],
-                "ovenRail2TouchN": round(float(data.sensordata[model.sensor_adr[model.sensor("oven/mbco4_rail2_touch").id]]), 2),
-                "poses": poses,
-            })
-
-    if abort_fault is None:
-        rack_rec = bo.verify_tray_at_station(
-            "unload_to_rack", "cooling_rack_slot7", gs.COOLING_SLOT7_WORLD, bo.measure_tray_state(model, data), require_rack_slot7=True
-        )
-
-    if pert.tier == "T4":
-        passed = abort_fault == pert.fault
-    else:
-        passed = (
-            abort_fault is None
-            and oven_rec is not None
-            and oven_rec.passed
-            and rack_rec is not None
-            and rack_rec.passed
-            and not pastry_spilled
-            and unexpected_contacts == 0
-        )
-
-    return {
-        "tier": pert.tier,
-        "seed": pert.seed,
-        "controller": "compliant_admittance" if compliant_mode else "baseline_stiff",
-        "passed": passed,
-        "abort_fault": abort_fault,
-        "expected_fault": pert.fault,
-        "oven_err_mm": round(oven_rec.pos_err_mm, 2) if oven_rec else None,
-        "oven_touch_n": round(oven_rec.oven_rail2_touch_n, 2) if oven_rec else None,
-        "rack_err_mm": round(rack_rec.pos_err_mm, 2) if rack_rec else None,
-        "rack_contacts": rack_rec.rack_slot7_contacts if rack_rec else 0,
-        "max_pastry_drift_mm": round(max_pastry_drift_mm, 2),
-        "pastry_spilled": pastry_spilled,
-        "max_wrist_force_n": round(max_wrist_force_n, 1),
-        "contact_peak_wrist_force_n": round(contact_peak_wrist_force_n, 1),
-        "unexpected_contacts": unexpected_contacts,
-        "rollout": {
-            "fps": export_rollout_fps,
-            "frames": rollout_frames,
+    with tempfile.TemporaryDirectory(prefix="gantry-gauntlet-") as tmp:
+        tmp_dir = pathlib.Path(tmp)
+        xml_path = tmp_dir / "episode.xml"
+        req_path = tmp_dir / "request.json"
+        out_path = tmp_dir / "result.json"
+        write_episode_xml(spec, xml_path)
+        req_payload = {
+            "xmlPath": str(xml_path),
+            "setupPath": str(DEFAULT_SETUP_JSON),
+            "tier": pert.tier,
+            "seed": pert.seed,
+            "compliantMode": compliant_mode,
+            "optionA2": False,
+            "trayDxM": pert.tray_dx_m,
+            "trayDyM": pert.tray_dy_m,
+            "trayYawRad": pert.tray_yaw_rad,
+            "trayDzWarpM": pert.tray_dz_warp_m,
+            "massScale": pert.mass_scale,
+            "delaySteps": pert.delay_steps,
+            "midTransitBumpN": pert.mid_transit_bump_n,
+            "fault": pert.fault,
+            "exportRolloutFps": export_rollout_fps,
         }
-        if export_rollout_fps > 0
-        else None,
-    }
+        req_path.write_text(json.dumps(req_payload, indent=2) + "\n", encoding="utf-8")
+        proc = subprocess.run(
+            [
+                str(native_binary),
+                "--root",
+                str(REPO_ROOT),
+                "--output",
+                str(out_path),
+                "gantry-gauntlet",
+                str(req_path),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"bakery-native gantry-gauntlet failed (code {proc.returncode}):\n"
+                f"STDOUT: {proc.stdout}\nSTDERR: {proc.stderr}"
+            )
+        return json.loads(out_path.read_text(encoding="utf-8"))
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Kiji Gantry High-Fi Offline T0-T4 CRN Gauntlet")
     parser.add_argument("--tiers", default="T0,T1,T2,T3,T4", help="Comma-separated tiers to run.")
     parser.add_argument("--episodes", type=int, default=2, help="Episodes per tier (CRN paired).")
+    parser.add_argument(
+        "--native-binary",
+        type=pathlib.Path,
+        default=pathlib.Path(os.environ.get("BAKERY_NATIVE_BINARY", str(DEFAULT_NATIVE_BINARY))),
+        help="Path to bakery-native release binary.",
+    )
     parser.add_argument("--out-json", type=pathlib.Path, help="Output JSON report path.")
     parser.add_argument("--export-rollout", type=pathlib.Path, help="Write T0 60 Hz rollout JSON for Cycles replay.")
     args = parser.parse_args()
 
     t0_wall = time.perf_counter()
     tiers = [t.strip() for t in args.tiers.split(",") if t.strip()]
+    if args.episodes < 1 or not tiers or set(tiers) - {"T0", "T1", "T2", "T3", "T4"}:
+        parser.error("Choose one or more tiers T0–T4 and a positive episode count.")
     results: list[dict[str, Any]] = []
     rollout_payload = None
 
     for tier in tiers:
         n_eps = 1 if tier == "T0" else args.episodes
         for ep in range(n_eps):
-            seed = hash((tier, ep, 20261214)) & 0xFFFFFFFF
-            pert = sample_perturbation(tier, seed)
+            seed = deterministic_seed(tier, ep)
+            pert = sample_perturbation(tier, seed, ep)
             for compliant in (False, True):
                 want_rollout = args.export_rollout is not None and tier == "T0" and compliant and rollout_payload is None
-                res = run_episode(pert, compliant_mode=compliant, export_rollout_fps=60 if want_rollout else 0)
+                res = run_episode(
+                    pert,
+                    compliant_mode=compliant,
+                    export_rollout_fps=60 if want_rollout else 0,
+                    native_binary=args.native_binary,
+                )
                 if want_rollout:
                     rollout_payload = res.pop("rollout")
                 else:
@@ -647,7 +549,7 @@ def main() -> int:
         args.export_rollout.parent.mkdir(parents=True, exist_ok=True)
         args.export_rollout.write_text(json.dumps(rollout_payload) + "\n", encoding="utf-8")
         print(f"Exported {len(rollout_payload['frames'])} 60 Hz rollout frames -> {args.export_rollout}")
-    return 0
+    return 0 if results and all(result["passed"] for result in results) else 1
 
 
 if __name__ == "__main__":

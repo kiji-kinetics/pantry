@@ -25,12 +25,19 @@ import type {
   Terminal,
 } from "../physics.ts";
 import { err, ok, type Result } from "../result.ts";
-import { stepCount, stepsDuration, type StepCount } from "../time.ts";
+import { value } from "../document-values.ts";
+import {
+  durationFromSeconds,
+  stepCount,
+  stepsDuration,
+  type StepCount,
+} from "../time.ts";
 import {
   readCellRecording,
   requireDenseOperationRecording,
 } from "./cell-recording.ts";
 import {
+  GANTRY_STAGED_HOLD,
   isStationFixture,
   stationSpec,
   type StationNamespace,
@@ -365,6 +372,17 @@ function slotAt(
   if (active.generation !== generation)
     throw new TypeError("The slot's generation differs from its admission");
   return active;
+}
+
+// Scheduled load and unload are independent mechanical trials. The scheduler
+// explicitly freezes the idle fixture between them, including the oven dwell.
+// Only scenarios that opt into this hold model can accept the offer.
+function stagedGantryHold(): HoldOffer {
+  return {
+    model: GANTRY_STAGED_HOLD,
+    support: "staged-gantry",
+    qualified: value(durationFromSeconds(20 * 60)),
+  };
 }
 
 function holdAt(record: Record<string, unknown>): HoldOffer | null {
@@ -848,7 +866,11 @@ export function cellAdapter(
           predecessor,
           checkpoint,
           recording,
-          settled: holdAt(advanced.value),
+          settled:
+            stopAtHold &&
+            state.value.definition.fixture === "persistent-gantry-bake/1"
+              ? stagedGantryHold()
+              : holdAt(advanced.value),
         });
       } catch (error) {
         return failure(

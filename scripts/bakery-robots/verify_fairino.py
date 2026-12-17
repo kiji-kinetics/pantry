@@ -358,12 +358,12 @@ def run_case(
     }
 
 
-def verify_robot(slug: str) -> None:
+def verify_robot(slug: str, output: Path | None) -> None:
     if mujoco.__version__ != "4.0.0":
         raise RuntimeError(f"Expected MuJoCo 4.0.0, got {mujoco.__version__}")
     spec = next(r for r in ROBOTS if r.slug == slug)
     rdir = ASSETS / slug
-    acc_dir = rdir / "acceptance"
+    acc_dir = rdir / "acceptance" if output is None else output / slug
     acc_dir.mkdir(parents=True, exist_ok=True)
     metadata = json.loads((rdir / "joints.json").read_text())
     fidelity = json.loads((rdir / "fidelity.json").read_text())
@@ -621,9 +621,10 @@ def verify_robot(slug: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("models", nargs="+", choices=("fairino-fr5", "fairino-fr10"))
+    parser.add_argument("--output", type=Path, help="Write a report folder per robot.")
     args = parser.parse_args()
     for slug in args.models:
-        verify_robot(slug)
+        verify_robot(slug, args.output)
 
 
 if __name__ == "__main__":

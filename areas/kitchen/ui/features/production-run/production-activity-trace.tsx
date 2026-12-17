@@ -347,7 +347,7 @@ function renderTask(props: Props, task: TaskView): React.ReactNode {
         );
   return (
     <TraceCollapsible
-      key={task.id}
+      key={status === "error" ? `error-${task.id}` : task.id}
       defaultOpen={status === "error"}
       data-task-id={task.id}
       data-at-risk={risk !== undefined ? "true" : undefined}

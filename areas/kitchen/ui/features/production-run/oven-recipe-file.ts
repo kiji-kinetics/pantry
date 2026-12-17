@@ -1,3 +1,4 @@
+import type { GantryStation } from "@kiji-kinetics/bakery-model/bakery-cell-definition";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
@@ -14,6 +15,7 @@ import {
 } from "@kiji-kinetics/production-simulation/recipes/bakery/pour-over";
 import {
   compileGantryBake,
+  compileGantryScheduledBake,
   parseGantryBakeRecipe,
 } from "@kiji-kinetics/production-simulation/recipes/bakery/gantry-bake";
 import {
@@ -43,7 +45,7 @@ import { compileGingerMilkTeaRecipe } from "@kiji-kinetics/production-simulation
 import { compileBakeryShift } from "@kiji-kinetics/production-simulation/recipes/bakery/bakery-shift";
 import { compileFinancierRecipe } from "@kiji-kinetics/production-simulation/recipes/bakery/financier";
 import { compileBlackSesameRecipe } from "@kiji-kinetics/production-simulation/recipes/bakery/black-sesame";
-import { openExecutionWorker } from "./execution-client";
+import { openExecutionWorker, type ExecutionWorker } from "./execution-client";
 import { readSavedRunFile } from "@kiji-kinetics/production-simulation/runs/run-file-reader";
 import {
   readOvenSave,
@@ -68,6 +70,7 @@ const MESSAGES = defineMessages({
     financierCold:
       "Hazelnut financiers: preparation to packing · FR10 cold cell",
     sesameCold: "Black sesame milk: concentrate to service · FR10 cold cell",
+    gantrySchedule: "Ceiling gantry · 15-minute bake",
     espresso: "Espresso service",
     cafeShift: "Café shift: hazelnut financiers and espresso",
     pourOver: (water: number, reduced: boolean, gripFault: boolean) =>
@@ -88,6 +91,7 @@ const MESSAGES = defineMessages({
     financierCold:
       "ヘーゼルナッツのフィナンシェ: 準備から包装まで · FR10 冷蔵セル",
     sesameCold: "黒ごまミルク: ペーストから提供まで · FR10 冷蔵セル",
+    gantrySchedule: "天井ガントリー · 15分焼成",
     espresso: "エスプレッソの提供",
     cafeShift: "カフェのシフト: ヘーゼルナッツのフィナンシェとエスプレッソ",
     pourOver: (water, reduced, gripFault) =>
@@ -302,42 +306,73 @@ export async function preparePourOverRecipe(
   }
 }
 
-/** One ceiling gantry bake cycle on a prepared FR10 overhead-rail cell. */
+async function defineGantryCell(
+  worker: ExecutionWorker,
+  cellId: string,
+  station: GantryStation,
+) {
+  const reply = await worker.request({
+    kind: "define",
+    cell: cellId,
+    fixture: "gantry",
+    station,
+  });
+  const cell =
+    isRecord(reply) && reply.kind === "defined"
+      ? parsePersistentCell(reply.definition)
+      : null;
+  if (cell?.fixture !== "persistent-gantry-bake/1")
+    throw new Error("The ceiling gantry station is invalid.");
+  const native = parseNativeCell(cell);
+  if (!native.ok) throw new Error(native.error);
+  return { cell, native: native.value };
+}
+
 export async function prepareGantryBakeRecipe(
   input: unknown,
-): Promise<Result<Variant<OvenRunSource, "native-recipe">, string>> {
-  let recipe;
-  try {
-    recipe = parseGantryBakeRecipe(input);
-  } catch (error) {
-    return err(
-      error instanceof Error ? error.message : "Invalid ceiling gantry recipe.",
-    );
-  }
+): Promise<
+  Result<
+    | Variant<OvenRunSource, "native-recipe">
+    | Variant<OvenRunSource, "scheduled-gantry">,
+    string
+  >
+> {
   const opened = await openExecutionWorker();
-  if (!opened.ok)
-    return err(`Cannot prepare this recipe: ${opened.error.code}.`);
+  if (!opened.ok) return err(text().cannotPrepare(opened.error.code));
   const worker = opened.value;
   try {
-    const reply = await worker.request({
-      kind: "define",
-      cell: "gantry-cell",
-      fixture: "gantry",
-      station: {
-        mount: recipe.mount,
-        mode: recipe.mode,
-        fault: recipe.fault,
-        trayCount: recipe.trayCount,
-      },
-    });
-    const cell =
-      isRecord(reply) && reply.kind === "defined"
-        ? parsePersistentCell(reply.definition)
-        : null;
-    if (cell === null || cell.fixture !== "persistent-gantry-bake/1")
-      return err("The ceiling gantry station is invalid.");
-    const native = parseNativeCell(cell);
-    if (!native.ok) return err(native.error);
+    const recipe = parseGantryBakeRecipe(input);
+    const { mount, trayCount, mode, fault } = recipe;
+    if (mode === "scheduled-bake") {
+      const load = await defineGantryCell(worker, "gantry-load", {
+        mount,
+        trayCount,
+        mode: "load-oven",
+        fault,
+      });
+      const unload = await defineGantryCell(worker, "gantry-unload", {
+        mount,
+        trayCount,
+        mode: "unload-to-rack",
+        fault,
+      });
+      return ok({
+        kind: "scheduled-gantry",
+        name: text().gantrySchedule,
+        scenario: await compileGantryScheduledBake(
+          recipe,
+          load.native,
+          unload.native,
+        ),
+        cells: [load.cell, unload.cell],
+      });
+    }
+    const { revision, ...station } = recipe;
+    const { cell, native } = await defineGantryCell(
+      worker,
+      "gantry-cell",
+      station,
+    );
     const mountTag = recipe.mount === "option-a1" ? "Option A1" : "Option A2";
     const modeTag =
       recipe.mode === "full-bake-cycle"
@@ -355,7 +390,7 @@ export async function prepareGantryBakeRecipe(
     return ok({
       kind: "native-recipe",
       name: `Ceiling gantry · ${mountTag} · ${modeTag}${batchTag}${faultTag}`,
-      scenario: await compileGantryBake(recipe, native.value),
+      scenario: await compileGantryBake(recipe, native),
       cell,
     });
   } catch (error) {

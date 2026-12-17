@@ -58,6 +58,7 @@
       "ur5e-payload-envelope",
       "ingredient-loads",
       "ur5e-mass-check",
+      "fairino-physics",
       "rehearsal-presets-browser",
       "rehearsal-presets-artifacts",
       "engine-cell-browser",
@@ -918,6 +919,23 @@
         "seconds": 1.1,
         "date": "2026-11-19",
         "commit": "2e48dac6e"
+      }
+    },
+    {
+      "id": "fairino-physics",
+      "file": "scripts/bakery-robots/verify_fairino.py",
+      "tier": "fast",
+      "backend": "none",
+      "owner": "Plan 160",
+      "run": {
+        "tool": "python",
+        "args": ["fairino-fr5", "fairino-fr10", "--output", "{out}"]
+      },
+      "status": "passes",
+      "lastRun": {
+        "seconds": 1,
+        "date": "2026-12-17",
+        "commit": "6727c2876"
       }
     },
     {

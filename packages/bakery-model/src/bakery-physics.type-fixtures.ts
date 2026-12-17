@@ -1,3 +1,4 @@
+import type { GantryStation } from "./bakery-cell-definition.ts";
 import type {
   PhysicsImport,
   PhysicsRackSequence,
@@ -130,3 +131,14 @@ const textIngredientMass: PhysicsRequest = {
   ingredients: { massKg: "1", forwardMm: 0, lateralMm: 0 },
 };
 void [missingIngredientPosition, textIngredientMass];
+
+declare const rackCheck: GantryStation;
+// @ts-expect-error A load-only operation cannot inherit a rack fault.
+export const invalidLoad: GantryStation = { ...rackCheck, mode: "load-oven" };
+// @ts-expect-error Only operations that visit the rack can test for a blocked slot.
+export const invalidRackFault: GantryStation = {
+  mount: "option-a1",
+  mode: "load-oven",
+  fault: "blocked-rack",
+  trayCount: 2,
+};

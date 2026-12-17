@@ -760,14 +760,16 @@ impl Host {
                 &self.assets,
                 "gantry-bake-service".into(),
                 cell,
-                crate::gantry_cell::GantryStation {
+                crate::gantry_cell::StationInput {
                     mount,
                     mode,
                     fault,
                     tray_count: tray_count.unwrap_or(1),
                     payload_mass_g,
                     door_actuation: door_actuation.unwrap_or_default(),
-                },
+                }
+                .try_into()
+                .map_err(anyhow::Error::msg)?,
             )?)),
             Definition::TwoArm { cell, mode } => Ok(Defined::TwoArm(crate::two_arm_cell::define(
                 &self.assets,

@@ -75,6 +75,12 @@ export type OvenRunSource = StrictUnion<
       scenario: CompiledScenario;
     }>
   | Readonly<{
+      kind: "scheduled-gantry";
+      name: string;
+      scenario: CompiledScenario;
+      cells: readonly [PersistentGantryCell, PersistentGantryCell];
+    }>
+  | Readonly<{
       kind: "logistics";
       name: string;
       scenario: CompiledScenario;

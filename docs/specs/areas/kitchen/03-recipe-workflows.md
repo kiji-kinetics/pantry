@@ -17,6 +17,7 @@ pies and the combined café shifts.
 
 | Recipe                       | Compiler in `recipes/bakery/`                                                  | What the run holds                                                                                                              |
 | ---------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Ceiling gantry bake          | `gantry-bake.ts`                                                               | Load the oven, reserve only the oven for 15 minutes, then transfer the baked trays to the cooling rack                            |
 | Financier                    | `financier-production.ts`, `financier-preparation.ts`, `financier-flavours.ts` | Weighing, browning, mixing, eight-cavity moulds, bakes with an inspection, cooling, demoulding, cleaning, packing               |
 | Latte                        | `latte.ts`                                                                     | Real prerequisites and `assumed` durations. The latte shot and the milk are two arms that join at the pour                      |
 | Matcha latte, houjicha latte | `tea-latte.ts`                                                                 | Sifting, whisking and steaming whole milk on one bar; two arms join at the pour                                                 |
@@ -27,6 +28,12 @@ pies and the combined café shifts.
 | Café shift                   | `cafe-shift.ts`                                                                | One to three financier loads and espresso orders, a baker and a barista on one clock                                            |
 | Morning and six-hour shifts  | `bakery-shift.ts`, `mise-en-place.ts`, `shift-preset.ts`                       | Four financier flavours, three savoury pies and the drinks                                                                      |
 
+- **Ceiling gantry.** The Portal defaults to the production schedule. The 900 s
+  bake is an assumed duration. The robot is available for other tasks during this
+  interval. A load-only check leaves raw trays in the oven. An unload-only check
+  starts with baked trays in the oven. The accelerated cycle is a mechanical
+  check. [KIT-02](02-physics-and-equipment-models.md#ceiling-gantry-workcell)
+  describes the physical limits.
 - **Financier.** The four flavours are `hazelnut`, `coffee`, `matcha` and
   `black-sesame` (`FINANCIER_FLAVOURS`). Each flavour is its own batter batch of the
   brown-butter base with its mix-ins. A mould has 8 cavities, and the default is two
