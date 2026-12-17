@@ -83,7 +83,7 @@ export function DocumentsSheet(
     band: React.ReactNode;
     shownDocumentId: string | null;
     showDocument: (documentId: string) => void;
-    /** Opens the Settings sheet, where the office rule is adopted. */
+    /** Opens the Settings dialog, where the office rule is adopted. */
     openSettings: () => void;
   }>,
 ): React.ReactNode {

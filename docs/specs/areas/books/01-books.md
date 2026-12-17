@@ -182,7 +182,7 @@ is not an admin or the owner sees only "Only an admin or the owner can see the b
 
 - **The workbook.** One month on the shared `SheetGrid`, with seven sheets: Journal,
   Accounts, Documents, Close, Assets, Year and Returns. The row of the page
-  heading has the sheet tabs, a gear that opens the Settings, and the two actions of
+  heading has the sheet tabs, a gear that opens the Settings dialog, and the two actions of
   every day, **Add a receipt** and **New entry**. One toolbar follows
   (`ui/features/books/sheet-tools.tsx`): the month switch (before, after, a `Select`)
   and the state of the month, then the tools of the sheet (the search of the journal
@@ -247,7 +247,8 @@ is not an admin or the owner sees only "Only an admin or the owner can see the b
   the month of today, the last day of an earlier month, or the first day of a later
   month.
 - **Settings**, behind the gear of the heading, has the rules of the books that stay
-  until a person changes them, in place and with no drawer. **Receipts**: the limit of D4, the choice **Posts by
+  until a person changes them. It is a centred dialog over the sheet that shows (owner,
+  17 December 2026), with no drawer. **Receipts**: the limit of D4, the choice **Posts by
   itself**: **Never**, under ¥5,000 or under ¥10,000. A limit of another amount, which
   the agent set, shows as a fourth choice. Then the office rule of the receipt photos
   (below).
@@ -471,7 +472,7 @@ The room is Plan 111 on FND-10 (`server/actors/books-collaboration-rooms.ts`,
 - **The mark `copy`** comes from the engine (the scanner rule of the pack: the pixels
   and the input period). It never stops a post. The band shows it as a fact.
 - **The office rule** (事務処理規程, `POST …/books/office-rule`, admin) is a group of the
-  Settings sheet, with one line about it on the Documents sheet. With no rule, a receipt
+  Settings dialog, with one line about it on the Documents sheet. With no rule, a receipt
   photo has about 7 business days after its date (施行規則 2(6)(i)(イ)); the line says so
   and offers **Adopt a rule in Settings**. The form in place asks for the business name, the person who checks each photo
   (管理責任者) and the person who takes the photos (作業担当者), and shows the Japanese

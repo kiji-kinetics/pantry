@@ -12,8 +12,8 @@ import { dayWords, failureText, type SetUpBooks } from "./books-format";
 import { adoptOfficeRule } from "./requests";
 
 /*
- * The office rule of the receipt photos (Plan 110): its form on the Settings
- * sheet, and one line about it on the Documents sheet. Without it, a receipt
+ * The office rule of the receipt photos (Plan 110): its form in the Settings
+ * dialog, and one line about it on the Documents sheet. Without it, a receipt
  * photo stays the original only within about 7 business days of its date;
  * with it, each receipt from the rule's first day has the business cycle
  * (about 2 months) and then those days. The form shows the text that the
@@ -58,7 +58,7 @@ export function OfficeRuleNote(
   );
 }
 
-/** The rule on the Settings sheet: its state, and the form of a new version. */
+/** The rule in the Settings dialog: its state, and the form of a new version. */
 export function OfficeRuleSettings(
   props: Readonly<{
     organisationId: string;
