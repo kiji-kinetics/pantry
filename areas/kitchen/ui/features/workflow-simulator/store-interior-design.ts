@@ -6,6 +6,7 @@ export type FloorMaterialId =
   | "herringbone-oak"
   | "terrazzo-stone"
   | "porcelain-terrazzo"
+  | "honed-limestone"
   | "limestone-checker"
   | "quarry-terracotta"
   | "smoked-cedar";
@@ -67,6 +68,12 @@ export const FLOOR_MATERIAL_CHOICES: readonly InteriorChoice<FloorMaterialId>[] 
       label: "Tokyo artisan terrazzo",
       detail: "Honed warm alabaster concrete with marble aggregate chips",
       swatchHex: "#d8d2c5",
+    },
+    {
+      id: "honed-limestone",
+      label: "Honed limestone",
+      detail: "Large warm limestone tiles with fine, tone-on-tone joints",
+      swatchHex: "#d9d0c1",
     },
     {
       id: "limestone-checker",
@@ -296,7 +303,7 @@ function loadInitialInteriorDesign(key: string): StoreInteriorDesign {
     fallback = {
       ...fallback,
       preset: "custom",
-      floorMaterial: "terrazzo-stone",
+      floorMaterial: "honed-limestone",
       lightingStyle: "atelier-track",
     };
   }
@@ -432,6 +439,10 @@ const JAPANESE_INTERIOR: Readonly<Record<string, InteriorText | undefined>> = {
   "terrazzo-stone": {
     label: "東京の職人テラゾー",
     detail: "大理石の粒を混ぜた、温かいアラバスター色の研ぎ出し",
+  },
+  "honed-limestone": {
+    label: "石灰岩の水磨き仕上げ",
+    detail: "温かみのある大判の石灰岩タイルと同系色の細い目地",
   },
   "limestone-checker": {
     label: "パリの石灰岩とカボション",

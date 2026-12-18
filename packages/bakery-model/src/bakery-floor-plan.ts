@@ -37,6 +37,7 @@ type BakeryFloorMaterialId =
   | "herringbone-oak"
   | "terrazzo-stone"
   | "porcelain-terrazzo"
+  | "honed-limestone"
   | "limestone-checker"
   | "quarry-terracotta"
   | "smoked-cedar";
@@ -212,6 +213,7 @@ function floorMaterialId(value: unknown): value is BakeryFloorMaterialId {
     value === "herringbone-oak" ||
     value === "porcelain-terrazzo" ||
     value === "terrazzo-stone" ||
+    value === "honed-limestone" ||
     value === "limestone-checker" ||
     value === "quarry-terracotta" ||
     value === "smoked-cedar"

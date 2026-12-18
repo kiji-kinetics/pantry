@@ -717,7 +717,7 @@ export function createFloorPlanShell(
       design.preset === "custom" &&
       design.wallMaterial === "limewash-hinoki"
     ) {
-      wainscotMat.color.setHex(0xacc1d6);
+      wainscotMat.color.setHex(0xe6dcc9);
       wainscotMat.map = null;
       wainscotMat.normalMap = null;
       capMat.color.setHex(0x284866);

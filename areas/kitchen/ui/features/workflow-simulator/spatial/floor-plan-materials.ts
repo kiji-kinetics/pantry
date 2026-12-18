@@ -259,6 +259,32 @@ function drawWoodGrainBlock(
   }
 }
 
+function drawHonedLimestone(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  surface: "color" | "height" | "roughness",
+) {
+  const cell = size / 2;
+  const inset = size / 1024;
+  const joint = { color: "#bcb4a7", height: gray(0.44), roughness: gray(0.82) };
+  ctx.fillStyle = joint[surface];
+  ctx.fillRect(0, 0, size, size);
+  for (const x of [0, cell]) {
+    for (const y of [0, cell]) {
+      if (surface === "color") {
+        const stone = ctx.createLinearGradient(x, y, x + cell, y + cell);
+        stone.addColorStop(0, "#d9d0c1");
+        stone.addColorStop(0.5, "#ded6c9");
+        stone.addColorStop(1, "#dbd2c4");
+        ctx.fillStyle = stone;
+      } else {
+        ctx.fillStyle = gray(surface === "height" ? 0.54 : 0.61);
+      }
+      ctx.fillRect(x + inset, y + inset, cell - 2 * inset, cell - 2 * inset);
+    }
+  }
+}
+
 function drawFloorPattern(
   materialId: FloorMaterialId,
   ctx: CanvasRenderingContext2D,
@@ -394,6 +420,9 @@ function drawFloorPattern(
       }
       break;
     }
+    case "honed-limestone":
+      drawHonedLimestone(ctx, size, "color");
+      break;
     case "limestone-checker": {
       ctx.fillStyle = "#cfc7b6";
       ctx.fillRect(0, 0, size, size);
@@ -617,6 +646,9 @@ function drawFloorHeight(
       }
       break;
     }
+    case "honed-limestone":
+      drawHonedLimestone(ctx, size, "height");
+      break;
     case "limestone-checker": {
       ctx.fillStyle = gray(0.12);
       ctx.fillRect(0, 0, size, size);
@@ -810,6 +842,9 @@ function drawFloorRoughness(
       }
       break;
     }
+    case "honed-limestone":
+      drawHonedLimestone(ctx, size, "roughness");
+      break;
     case "limestone-checker": {
       ctx.fillStyle = gray(0.9);
       ctx.fillRect(0, 0, size, size);

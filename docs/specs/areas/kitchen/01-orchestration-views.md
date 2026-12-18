@@ -154,8 +154,8 @@ about 280 mm of knee space. The dining tables move together.
 The blue tiled base has the same setback at the front and along the seats.
 A continuous recessed light
 follows the worktop edge across the front and above the seats. The diffuser
-leaves 180 mm above the seats at the lip. The default finishes include pale terrazzo, ivory cabinets
-and tables, and oak chairs with blue seat pads and backrest inlays.
+leaves 180 mm above the seats at the lip. The default finishes include honed limestone tiles, ivory lower walls,
+cabinets and tables, and oak chairs with blue seat pads and backrest inlays.
 The smart cutaway and full height show the stainless backsplash, shelf
 and illuminated upper cabinets. The brushed steel wraps the rear corner.
 The hood spans the 1,100 mm oven bench. The cabinets on both sides leave
