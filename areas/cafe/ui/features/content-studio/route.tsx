@@ -1,4 +1,3 @@
-import { DraftLeaveDialog } from "@kiji-kinetics/collaboration/portal/draft-leave-dialog";
 import { Select } from "@kiji-kinetics/ui/select";
 import { Button, SideDrawer } from "@kiji-kinetics/ui/index";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
@@ -9,7 +8,8 @@ import {
   type MenuHourDay,
   type MenuHours,
 } from "@kiji-kinetics/control-api";
-import { useBlocker, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
+import { LeaveGuard } from "@kiji-kinetics/ui/leave-guard";
 import { pageAddress, pageLink } from "@kiji-kinetics/ui/page-address";
 import { controlRead, controlRefusal, controlWrite } from "@kiji-kinetics/control/portal/control-client";
 import {
@@ -349,7 +349,6 @@ export function MenuDraftRoute(
   props: Readonly<{ organisationId: string }>,
 ): React.ReactNode {
   const client = React.useRef<MenuDraftClient | null>(null);
-  const blocker = useBlocker(hasUnsyncedMenu.bind(null, client));
   const location = useLocation();
   const navigate = useNavigate();
   const messages = useMessages(MESSAGES);
@@ -422,9 +421,10 @@ export function MenuDraftRoute(
         onScreens={() => open("screens")}
         onMenuItems={() => open("items")}
       />
-      {blocker.state === "blocked" ? (
-        <DraftLeaveDialog blocker={blocker} title={messages.leaveMenuDraft} />
-      ) : null}
+      <LeaveGuard
+        unsaved={hasUnsyncedMenu.bind(null, client)}
+        title={messages.leaveMenuDraft}
+      />
     </div>
   );
 }

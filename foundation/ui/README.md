@@ -438,6 +438,14 @@ the question, the consequence, the last numbers of what the action settles, and
 Cancel beside the action. Use `ConfirmInPlace` for an action that a person can
 undo.
 
+`LeaveGuard` (`leave-guard.tsx`) asks before a person leaves a page with
+changes that leaving loses. Give it `unsaved`, a function that it reads at each
+move, and the question in the person's language. A link to another page address
+opens its dialog (the default is **Keep editing**); a reload or a closed tab gets
+the question of the browser. The chat that opens beside the page does not leave
+it. Each page with a draft uses it: do not wire `useBlocker` or `beforeunload`
+in a page.
+
 ### Detail links
 
 `DetailLinks` (`detail-links.tsx` + `detail-links.css`) is the list of links at
