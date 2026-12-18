@@ -120,11 +120,11 @@ function tiledOutline(
   left: number,
   back: number,
 ) {
-  const points = counterOutline(x, z, inset, left, 0.52);
+  const points = counterOutline(x, z, inset, left, 1.65);
   const edge = x + 0.22 - inset;
   for (let i = 1; i <= 24; i++) {
     const t = i / 24;
-    points.push([edge - 0.235 * t * t * (3 - 2 * t), 0.52 - 0.58 * t]);
+    points.push([edge - 0.235 * t * t * (3 - 2 * t), 1.65 - 0.5 * t]);
   }
   points.push([edge - 0.235, back]);
   return points;
@@ -195,17 +195,18 @@ export function dukeCounter(
     light,
   ).name = "duke-inset-light";
   group.add(dukeDisplay(x, z, run.height));
-  const ceramic = finish(0xfff8e9, 0, 0.28);
-  const espresso = finish(0x553122);
-  for (const depth of [0.35, 0.585]) {
-    cylinder(group, ceramic, 0.081, 0.014, -0.19, run.height + 0.007, depth);
-    cylinder(group, ceramic, 0.044, 0.078, -0.19, run.height + 0.053, depth);
-    cylinder(group, espresso, 0.038, 0.005, -0.19, run.height + 0.093, depth);
-  }
   if (seats) {
     const painted = finish(forestGreen, 0, 0.32);
-    for (const offset of [0.42, 1.23])
-      chair(group, painted, x + 0.41, back + offset, Math.PI / 2, 0.5);
+    const ceramic = finish(0xfff8e9, 0, 0.28);
+    const espresso = finish(0x553122);
+    // Keep each 400 mm seat within the straight part of the recess.
+    for (const offset of [0.42, 1.11, 1.8, 2.49]) {
+      const depth = back + offset;
+      chair(group, painted, x + 0.41, depth, Math.PI / 2, 0.5);
+      cylinder(group, ceramic, 0.081, 0.014, -0.19, run.height + 0.007, depth);
+      cylinder(group, ceramic, 0.044, 0.078, -0.19, run.height + 0.053, depth);
+      cylinder(group, espresso, 0.038, 0.005, -0.19, run.height + 0.093, depth);
+    }
   }
   return group;
 }

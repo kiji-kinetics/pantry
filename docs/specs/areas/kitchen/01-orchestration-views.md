@@ -135,7 +135,7 @@ The room selector and the `floorPlan=nihonbashi-duke-scala` link open a
 bakery fit-out of the former restaurant. The listing gives 33.53 m².
 The 5.15 × 6.51 m footprint, 2.65 m ceiling, door swings and fixture
 locations are estimates from the plan and nine photos. The retained walnut
-counter is about 820 mm high. A single-tier glass
+counter is about 820 mm high. A two-tier glass
 display follows its rounded front, with a 40 mm inset. Two rails carry the
 register. Customers approach from the street side and staff work behind it.
 The display pastries illustrate the assortment. They do not track inventory.
@@ -145,7 +145,10 @@ The staging, portioning and coffee stations hold ingredients, dough and
 milk respectively. The shift shows their hinged doors closed. The
 refrigerator lab models door motion. The coffee machine and grinder move
 with the packing bench beside the sink.
-The glass case stays on the fixed counter. The long side has a recess for two stools with about 270 mm of knee space. The dining tables move together. Celadon tiles wrap the counter below
+The glass case stays on the fixed counter. Its shelf and lid follow the
+same rounded edge. The long side has four stools at 690 mm centres, with
+about 280 mm of knee space. The dining tables move together.
+Celadon tiles wrap the counter below
 a recessed light. The default finishes include pale terrazzo, ivory cabinets
 and tables, and forest green chairs. The smart cutaway and full height show
 the stainless backsplash, shelf and illuminated upper cabinets. Full height
