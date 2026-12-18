@@ -112,6 +112,20 @@ function barPoint(distance: number, depth: number): Point {
     knee[1] + distance * Math.sin(run) - depth * Math.cos(run),
   ];
 }
+// The counter tile projects 11 mm beyond the glass. Start the bench
+// there and follow the window toward the entrance.
+export const seatPitch = 0.76;
+export const seatOffsets = [-1.5, -0.5, 0.5, 1.5].map(
+  (offset) => offset * seatPitch,
+);
+export const benchLength = seatOffsets.length * seatPitch;
+const benchCentre = barPoint(1.227, -0.011 - benchLength / 2);
+export const benchPose = {
+  id: "decor-bench",
+  x: benchCentre[0],
+  z: benchCentre[1],
+  rotY: -Math.PI / 2 - run,
+} as const;
 const fridgeCentre = barPoint(1.09, 0.316);
 export const fridge = {
   id: "portion",

@@ -1,5 +1,7 @@
 import {
   points,
+  seatPitch,
+  benchLength,
   fronts,
   backs,
   zones,
@@ -682,15 +684,15 @@ export function buildBanquette(
   const oak = finish(0x906043);
   const porcelain = finish(0xfff7eb);
   const coffee = finish(0x442414);
-  block(group, walnut, 2.35, 0.095, 0.395, 0, 0.048, -0.239);
-  block(group, oak, 2.39, 0.306, 0.464, 0, 0.232, -0.235, 0.012);
-  block(group, walnut, 2.39, 0.475, 0.045, 0, 0.608, -0.459);
-  block(group, brass, 2.385, 0.015, 0.032, 0, 0.5, -0.429);
+  block(group, walnut, benchLength - 0.05, 0.095, 0.395, 0, 0.048, -0.239);
+  block(group, oak, benchLength, 0.306, 0.464, 0, 0.232, -0.235, 0.012);
+  block(group, walnut, benchLength, 0.475, 0.045, 0, 0.608, -0.459);
+  block(group, brass, benchLength - 0.015, 0.015, 0.032, 0, 0.5, -0.429);
   for (const x of FUJII_SEATS) {
     block(
       group,
       leather,
-      0.592,
+      seatPitch - 0.008,
       0.32,
       0.072,
       x,
@@ -698,11 +700,40 @@ export function buildBanquette(
       -0.41,
       0.022,
     ).rotation.x = -0.07;
-    block(group, welt, 0.587, 0.012, 0.058, x, 0.539, -0.398, 0.005);
-    block(group, walnut, 0.01, 0.27, 0.009, x - 0.29, 0.233, -0.002);
+    block(
+      group,
+      welt,
+      seatPitch - 0.013,
+      0.012,
+      0.058,
+      x,
+      0.539,
+      -0.398,
+      0.005,
+    );
+    block(
+      group,
+      walnut,
+      0.01,
+      0.27,
+      0.009,
+      x - seatPitch / 2 + 0.01,
+      0.233,
+      -0.002,
+    );
 
-    block(group, leather, 0.592, 0.087, 0.442, x, 0.4305, FUJII_SEAT_Z, 0.022);
-    block(group, welt, 0.577, 0.01, 0.434, x, 0.405, -0.191, 0.005);
+    block(
+      group,
+      leather,
+      seatPitch - 0.008,
+      0.087,
+      0.442,
+      x,
+      0.4305,
+      FUJII_SEAT_Z,
+      0.022,
+    );
+    block(group, welt, seatPitch - 0.023, 0.01, 0.434, x, 0.405, -0.191, 0.005);
     part(
       group,
       new THREE.CylinderGeometry(0.133, 0.145, 0.026, 40),
