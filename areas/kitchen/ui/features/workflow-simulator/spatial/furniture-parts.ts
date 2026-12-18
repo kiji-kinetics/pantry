@@ -90,32 +90,33 @@ export function tiledFront(
   base: number,
   height: number,
   rows: number,
-  finish: "navy" | "celadon",
+  finish: "navy" | "indigo",
 ) {
-  const staggered = finish === "navy";
+  const indigo = finish === "indigo";
   const width = edge.getLength();
-  const count = Math.round(width / (staggered ? 0.1 : 0.047));
+  const count = Math.round(width / (indigo ? 0.092 : 0.1));
   const pitch = width / count;
   const rise = height / rows;
   const glaze = new THREE.MeshPhysicalMaterial({
-    color: staggered ? 0x1b344e : 0x598970,
-    roughness: 0.3,
+    color: indigo ? 0xffffff : 0x1b344e,
+    roughness: indigo ? 0.22 : 0.3,
     clearcoat: 0.58,
     clearcoatRoughness: 0.19,
   });
   glaze.name = finish + " glazed tile";
-  const joint = staggered ? 0.004 : 0.002;
+  const joint = 0.004;
   const tileWidth = pitch - joint;
   const tiles = new THREE.InstancedMesh(
     new RoundedBoxGeometry(tileWidth, rise - joint, 0.021, 2, 0.0025),
     glaze,
-    count * rows + (staggered ? Math.floor(rows / 2) : 0),
+    count * rows + Math.floor(rows / 2),
   );
   const transform = new THREE.Matrix4();
   const shade = new THREE.Color();
+  const sky = new THREE.Color(0x7598b9);
   let index = 0;
   for (let row = 0; row < rows; row++) {
-    const stagger = staggered ? row % 2 : 0;
+    const stagger = row % 2;
     for (let col = 0; col < count + stagger; col++) {
       const start = Math.max(0, col - stagger / 2);
       const end = Math.min(count, col + 1 - stagger / 2);
@@ -129,7 +130,14 @@ export function tiledFront(
       tiles.setMatrixAt(index, transform);
       // A repeatable variation in the fired glaze.
       const tone = 0.94 + 0.1 * Math.sin(17.31 * index + row);
-      tiles.setColorAt(index, shade.setRGB(tone, tone, tone));
+      if (indigo) {
+        const variation = Math.sin(137.3 * index + row * 31.7) * 0.5 + 0.5;
+        const mix = 0.025 + 0.18 * variation + 0.55 * (row / (rows - 1)) ** 2;
+        shade.setHex(0x0d3261).lerp(sky, mix).multiplyScalar(tone);
+      } else {
+        shade.setRGB(tone, tone, tone);
+      }
+      tiles.setColorAt(index, shade);
       index++;
     }
   }

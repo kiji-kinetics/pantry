@@ -1,4 +1,4 @@
-import { syncFridgeDoors } from "../fujii-furniture";
+import { syncFridgeDoors } from "../sliding-fridge";
 import { floorPlanWorkspace } from "../floor-plan-workspace";
 import * as THREE from "three";
 import type { BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";

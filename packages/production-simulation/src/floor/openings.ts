@@ -7,7 +7,7 @@ import {
 import type { Box2D } from "./collisions.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
-export const FUJII_FRIDGES = [
+const FRIDGES = [
   {
     kind: "slider",
     planId: "mukojima-fujii-102",
@@ -26,11 +26,35 @@ export const FUJII_FRIDGES = [
     station: "bake",
     label: "Oven fridge",
   },
+  {
+    kind: "slider",
+    planId: "nihonbashi-duke-scala",
+    station: "stage",
+    label: "Ingredient fridge",
+  },
+  {
+    kind: "slider",
+    planId: "nihonbashi-duke-scala",
+    station: "portion",
+    label: "Dough fridge",
+  },
+  {
+    kind: "slider",
+    planId: "nihonbashi-duke-scala",
+    station: "pack",
+    label: "Milk fridge",
+  },
 ] as const;
-export type FridgeOpening = (typeof FUJII_FRIDGES)[number] & {
+export type FridgeOpening = (typeof FRIDGES)[number] & {
   readonly door?: never;
   readonly window?: never;
 };
+export function fridgeOpenings(
+  planId: BakeryFloorPlanId,
+): readonly FridgeOpening[] {
+  return FRIDGES.filter((fridge) => fridge.planId === planId);
+}
+
 export type FloorPlanOpening =
   | FridgeOpening
   | Readonly<{
@@ -78,8 +102,8 @@ export function findFloorPlanOpening(
   planId: BakeryFloorPlanId,
   id: string,
 ): FloorPlanOpening | null {
-  for (const fridge of FUJII_FRIDGES) {
-    if (planId === fridge.planId && id === openingId(fridge)) return fridge;
+  for (const fridge of fridgeOpenings(planId)) {
+    if (id === openingId(fridge)) return fridge;
   }
   const spec = BAKERY_FLOOR_PLANS[planId];
   for (const door of spec.doors) {

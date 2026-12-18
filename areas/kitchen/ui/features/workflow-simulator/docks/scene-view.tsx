@@ -1,5 +1,5 @@
 import {
-  FUJII_FRIDGES,
+  fridgeOpenings,
   type FridgeOpening,
 } from "@kiji-kinetics/production-simulation/floor/openings";
 import { floorPlanWorkspace } from "../floor-plan-workspace";
@@ -52,6 +52,9 @@ const MESSAGES = defineMessages({
     view: "3D view",
     fridges: "Sliding fridge doors",
     stage: "Wall fridge",
+    ingredients: "Ingredient fridge",
+    dough: "Dough fridge",
+    milk: "Milk fridge",
     portion: "Drinks fridge",
     bake: "Oven fridge",
     openFridge: "Open",
@@ -85,6 +88,9 @@ const MESSAGES = defineMessages({
     view: "3D表示",
     fridges: "冷蔵庫の引き戸",
     stage: "壁側の冷蔵庫",
+    ingredients: "材料用冷蔵庫",
+    dough: "生地用冷蔵庫",
+    milk: "ミルク用冷蔵庫",
     portion: "ドリンク用冷蔵庫",
     bake: "オーブン下の冷蔵庫",
     openFridge: "開ける",
@@ -124,7 +130,25 @@ function toggleFridge(fridge: FridgeOpening): void {
   floorPlanWorkspace.toggleOpening(fridge);
 }
 
-function FridgeControls({ ready }: { ready: boolean }): React.ReactNode {
+function fridgeLabel(fridge: FridgeOpening) {
+  if (fridge.planId === "mukojima-fujii-102") return fridge.station;
+  switch (fridge.station) {
+    case "stage":
+      return "ingredients";
+    case "portion":
+      return "dough";
+    case "pack":
+      return "milk";
+  }
+}
+
+function FridgeControls({
+  ready,
+  fridges,
+}: {
+  ready: boolean;
+  fridges: readonly FridgeOpening[];
+}): React.ReactNode {
   const messages = useMessages(MESSAGES);
   React.useSyncExternalStore(
     floorPlanWorkspace.subscribeOpenings,
@@ -150,9 +174,9 @@ function FridgeControls({ ready }: { ready: boolean }): React.ReactNode {
       sections={[
         {
           id: "sliders",
-          items: FUJII_FRIDGES.map((fridge) => ({
+          items: fridges.map((fridge) => ({
             id: fridge.station,
-            label: messages[fridge.station],
+            label: messages[fridgeLabel(fridge)],
             description:
               floorPlanWorkspace.progress(fridge) >= 0.5
                 ? messages.closeFridge
@@ -202,6 +226,7 @@ export function SceneViewControls(props: Props): React.ReactNode {
     getShowFloorMeasurements,
     getShowFloorMeasurements,
   );
+  const fridges = fridgeOpenings(floorPlanId);
   const currentFloorPlan = BAKERY_FLOOR_PLANS[floorPlanId];
   const current =
     messages.labels[
@@ -296,8 +321,8 @@ export function SceneViewControls(props: Props): React.ReactNode {
         >
           <Ruler aria-hidden="true" />
         </button>
-        {floorPlanId === "mukojima-fujii-102" && (
-          <FridgeControls ready={ready} />
+        {fridges.length > 0 && (
+          <FridgeControls ready={ready} fridges={fridges} />
         )}
         <BakeryAppearanceControl />
         <StoreInteriorDesignControl disabled={!ready} />

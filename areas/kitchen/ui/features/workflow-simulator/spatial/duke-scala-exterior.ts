@@ -207,7 +207,7 @@ function paintCanvasAwning(
 ): void {
   ctx.fillStyle =
     mode === "albedo"
-      ? "#324c43"
+      ? "#263c59"
       : mode === "height"
         ? "rgb(138, 138, 138)"
         : "rgb(218, 218, 218)";
@@ -218,8 +218,8 @@ function paintCanvasAwning(
   for (let i = 0; i < panels; i += 1) {
     const x = i * panelW;
     if (mode === "albedo") {
-      // Sun-aged verdigris canvas patina along sewn seams
-      ctx.fillStyle = i % 2 === 0 ? "#365349" : "#2f4940";
+      // Sun-aged indigo canvas patina along sewn seams
+      ctx.fillStyle = i % 2 === 0 ? "#304b70" : "#263f61";
       ctx.fillRect(x, 0, panelW, size);
       ctx.fillStyle = "rgba(18, 29, 25, 0.38)";
       ctx.fillRect(x, 0, Math.max(2, size * 0.008), size);
@@ -234,9 +234,9 @@ function paintCanvasAwning(
 }
 
 function drawValanceLabel(ctx: CanvasRenderingContext2D, size: number): void {
-  ctx.fillStyle = "#344e45";
+  ctx.fillStyle = "#2d4768";
   ctx.fillRect(0, 0, size, size);
-  ctx.fillStyle = "#293e37";
+  ctx.fillStyle = "#1d344f";
   ctx.fillRect(0, size * 0.86, size, size * 0.14);
   ctx.fillStyle = "rgba(244, 239, 226, 0.88)";
   ctx.font = `italic 600 ${Math.round(size * 0.32)}px Georgia, serif`;
@@ -311,7 +311,7 @@ export function createDukeScalaExteriorMaterials(
     drawRoughness: (ctx, size) => paintMahoganyGrain(ctx, size, "roughness"),
     normalStrength: 0.9,
   });
-  const awningPbr = textures.createPbr("duke-verdigris-awning", 1, 1, 1, {
+  const awningPbr = textures.createPbr("duke-indigo-awning", 1, 1, 1, {
     drawAlbedo: (ctx, size) => paintCanvasAwning(ctx, size, "albedo"),
     drawHeight: (ctx, size) => paintCanvasAwning(ctx, size, "height"),
     drawRoughness: (ctx, size) => paintCanvasAwning(ctx, size, "roughness"),
@@ -491,7 +491,7 @@ function createBotanicalLeafBlade(): THREE.BufferGeometry {
   return geo;
 }
 
-function nextPseudoUnit(state: { value: number }): number {
+export function nextPseudoUnit(state: { value: number }): number {
   state.value = (state.value * 1664525 + 1013904223) >>> 0;
   return state.value / 4294967296;
 }
@@ -737,7 +737,7 @@ function buildDukeScalaAwning(
     metalness: 0.28,
   });
 
-  // White/cream cassette bar above the green canvas (exact Street View detail)
+  // White/cream cassette bar above the blue canvas (exact Street View detail)
   const cassette = new THREE.Mesh(
     new RoundedBoxGeometry(4.06, 0.085, 0.11, 2, 0.012),
     rollerMat,
@@ -746,7 +746,7 @@ function buildDukeScalaAwning(
   cassette.castShadow = true;
   awning.add(cassette);
 
-  // Sloped aged verdigris green canvas canopy
+  // Sloped aged indigo canvas canopy
   const slopeLen = 0.66;
   const slopeAngle = 0.26;
   const canopy = new THREE.Mesh(
@@ -1197,7 +1197,7 @@ export function buildDukeScalaExteriorContext(
     group.add(leftPierCap, leftWallCap, cutawayHeader, headerCap);
   }
 
-  // 3. Verdigris green sloped storefront awning & warm piloti passage sconce
+  // 3. Indigo sloped storefront awning & warm piloti passage sconce
   if (isFull) group.add(buildDukeScalaAwning(mats, warmBulbMat));
 
   const pilotiSconceY = isFull ? 1.98 : 1.12;

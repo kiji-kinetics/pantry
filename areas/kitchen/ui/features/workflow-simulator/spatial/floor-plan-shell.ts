@@ -714,15 +714,15 @@ export function createFloorPlanShell(
       design.preset === "custom" &&
       design.wallMaterial === "limewash-hinoki"
     ) {
-      wainscotMat.color.setHex(0xb0c3a9);
+      wainscotMat.color.setHex(0xacc1d6);
       wainscotMat.map = null;
       wainscotMat.normalMap = null;
-      capMat.color.setHex(0x416554);
+      capMat.color.setHex(0x284866);
     }
     frameMat.color.setHex(0xffffff);
     frameMat.map = dukeMats.mahoganyMat.map;
     frameMat.metalness = 0.06;
-    root.add(dukeCounter(spec, design.showFurnishings, dukeMats.mahoganyMat));
+    root.add(dukeCounter(spec, design.showFurnishings, textures));
   }
   const openings = buildFloorPlanOpenings(
     spec,

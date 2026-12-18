@@ -1,4 +1,5 @@
-import { syncFridgeDoors, syncFujiiOven } from "./fujii-furniture";
+import { syncFridgeDoors } from "./sliding-fridge";
+import { syncFujiiOven } from "./fujii-furniture";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import type { FloorPlanOpening } from "@kiji-kinetics/production-simulation/floor/openings";
 import { pickFloorPlanOpening } from "./spatial/floor-plan-openings-3d";

@@ -228,6 +228,20 @@ async function openStoreDoor(page, map, doorId) {
   return opened;
 }
 
+function readDukePanels() {
+  const { scene } = window.storeLayoutProbe;
+  const panels = [];
+  for (const id of ["stage", "portion", "pack"]) {
+    const station = scene.stationModels.get(id);
+    const panel = station.getObjectByName(
+      id === "stage" ? "slider-left" : "slider-right",
+    );
+    const { x, z } = panel.getWorldPosition(panel.position.clone());
+    panels.push({ id, x, z });
+  }
+  return panels;
+}
+
 async function selectStoreRoom(page, label) {
   await page.getByRole("button", { name: /^Floor plan room:/ }).click();
   await page.getByRole("menuitemradio", { name: new RegExp(label) }).click();
@@ -437,6 +451,29 @@ async function verifyStoreLayoutBrowser(page) {
       )
     );
   });
+  // The serving aisle must stay clear while each station accesses cold storage.
+  const fridgePanels = await page.evaluate(readDukePanels);
+  for (const name of ["Ingredient fridge", "Dough fridge", "Milk fridge"]) {
+    await page.getByRole("button", { name: "Sliding fridge doors" }).click();
+    await page.getByRole("menuitem", { name: new RegExp(name) }).click();
+    await page.waitForFunction(
+      () => !window.storeLayoutProbe.workspace.isAnimating(),
+    );
+  }
+  const openPanels = await page.evaluate(readDukePanels);
+  for (const before of fridgePanels) {
+    const after = openPanels.find((panel) => panel.id === before.id);
+    if (
+      !after ||
+      Math.abs(after.x - before.x) > 0.001 ||
+      Math.abs(after.z - before.z) < 0.34
+    ) {
+      throw new Error(
+        "The fridge must open sideways within the bench footprint: " +
+          before.id,
+      );
+    }
+  }
   const { dukeRoutes, checkout } = await page.evaluate(() => {
     const { layout, workspace, scene } = window.storeLayoutProbe;
     const plan = workspace.getActivePlan();
@@ -913,7 +950,14 @@ async function verifyStoreLayoutBrowser(page) {
     unclampedCorridorDoor,
     reclampedCorridorDoor,
     storageAndSurfaceCheck,
-    dukeScala: { dukeEntrance, dukeService, dukeRoutes, checkout },
+    dukeScala: {
+      dukeEntrance,
+      dukeService,
+      dukeRoutes,
+      checkout,
+      fridgePanels,
+      openPanels,
+    },
     fujiiCheck,
     fujiiDoors: { entrance, service },
     roomMenuLabels,

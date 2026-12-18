@@ -134,23 +134,28 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
 The room selector and the `floorPlan=nihonbashi-duke-scala` link open a
 bakery fit-out of the former restaurant. The listing gives 33.53 m².
 The 5.15 × 6.51 m footprint, 2.65 m ceiling, door swings and fixture
-locations are estimates from the plan and nine photos. The retained walnut
-counter is about 820 mm high. A two-tier glass
+locations are estimates from the plan and nine photos. The counter has a light oak finish and
+stands about 820 mm high. A two-tier glass
 display follows its rounded front, with a 40 mm inset. Two rails carry the
 register. Customers approach from the street side and staff work behind it.
 The display pastries illustrate the assortment. They do not track inventory.
 
-Three Hoshizaki RT-120SNJ refrigerators support 850 mm worktops.
+Three Hoshizaki RT-120SNJ-S refrigerators support 850 mm worktops.
 The staging, portioning and coffee stations hold ingredients, dough and
-milk respectively. The shift shows their hinged doors closed. The
-refrigerator lab models door motion. The coffee machine and grinder move
+milk respectively. The fridge menu moves one panel per unit along a bypass
+track. The shift and rehearsal use the same opening state. The 1,200 × 600 ×
+800 mm cabinet and 350 mm opening follow [drawing D38193](https://www.epoch88.com/wp-content/item_spec/RT-120SNJ-S.pdf).
+The track depths are estimates. The separate RT-120SNJ appliance lab
+still represents a hinged unit. The coffee machine and grinder move
 with the packing bench beside the sink.
 The glass case stays on the fixed counter. Its shelf and lid follow the
 same rounded edge. The long side has four stools at 690 mm centres, with
 about 280 mm of knee space. The dining tables move together.
-Celadon tiles wrap the counter below
-a recessed light. The default finishes include pale terrazzo, ivory cabinets
-and tables, and forest green chairs. The smart cutaway and full height show
+The blue tiled base has the same setback at the front and along the seats.
+A continuous recessed light
+follows the worktop edge across the front and above the seats. The diffuser
+leaves 180 mm above the seats at the lip. The default finishes include pale terrazzo, ivory cabinets
+and tables, and navy chairs. The smart cutaway and full height show
 the stainless backsplash, shelf and illuminated upper cabinets. Full height
 adds the awning, transom, ceiling and glass baffle. Room and appliance
 simulations do not certify construction clearances or utility capacity.

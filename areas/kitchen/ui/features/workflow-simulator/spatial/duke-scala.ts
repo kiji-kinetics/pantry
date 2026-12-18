@@ -1,10 +1,12 @@
+import { nextPseudoUnit } from "./duke-scala-exterior";
+import type { FloorPlanTextures } from "./floor-plan-materials";
 import { dukeDisplay, counterOutline } from "./duke-display";
 import * as THREE from "three";
 import type { AppliancePose } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import type { BakeryFloorPlanSpec } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import { block, finish, slab, tiledFront, cylinder } from "./furniture-parts";
 
-const forestGreen = 0x214f43;
+const inkBlue = 0x203e60;
 
 function chair(
   parent: THREE.Group,
@@ -40,9 +42,9 @@ function chair(
 export function dukeDining(pose: AppliancePose) {
   const group = new THREE.Group();
   group.name = "decor:decor-bench";
-  const metal = finish(0x244439, 0.35, 0.4);
+  const metal = finish(0x1e3752, 0.35, 0.4);
   const ivory = finish(0xece1bf, 0, 0.31);
-  const wood = finish(forestGreen, 0, 0.32);
+  const wood = finish(inkBlue, 0, 0.32);
   group.userData.decorId = pose.id;
   group.position.set(pose.x, 0, pose.z);
   group.rotation.y = pose.rotY;
@@ -105,38 +107,75 @@ function curvedTop(
     }),
     wood,
   );
-  top.name = "duke-walnut-top";
+  top.name = "duke-oak-top";
   top.rotation.x = -Math.PI / 2;
   top.position.y = height - 0.074;
   group.add(top);
 }
 
-// Set the front back by 235 mm along the stools. Ease into the full-depth
-// section before the coffee bench so the tile, plinth and light stay continuous.
-function tiledOutline(
+// Both straight runs share one setback. The fillet has the same centre
+// for the tile, grout and plinth, so the layers remain parallel.
+const faceSetback = 0.281;
+function baseOutline(
   x: number,
   z: number,
   inset: number,
   left: number,
   back: number,
-) {
-  const points = counterOutline(x, z, inset, left, 1.65);
-  const edge = x + 0.22 - inset;
-  for (let i = 1; i <= 24; i++) {
-    const t = i / 24;
-    points.push([edge - 0.235 * t * t * (3 - 2 * t), 1.65 - 0.5 * t]);
+): [number, number][] {
+  const radius = 0.17;
+  const cx = x + 0.22 - faceSetback - radius;
+  const cz = z + 0.22 - faceSetback - radius;
+  const points: [number, number][] = [[left, cz + radius - inset]];
+  for (let i = 0; i <= 32; i++) {
+    const angle = (i * Math.PI) / 64;
+    points.push([
+      cx + (radius - inset) * Math.sin(angle),
+      cz + (radius - inset) * Math.cos(angle),
+    ]);
   }
-  points.push([edge - 0.235, back]);
+  points.push([cx + radius - inset, back]);
   return points;
+}
+
+function paintLightOak(ctx: CanvasRenderingContext2D, size: number) {
+  ctx.fillStyle = "#d7b687";
+  ctx.fillRect(0, 0, size, size);
+  const random = nextPseudoUnit.bind(null, { value: 44 });
+  for (let i = 0; i < 3800; i++) {
+    const x = random() * 1200 - 120;
+    const y = random() * size;
+    ctx.lineWidth = 0.2 + random() * 1.4;
+    ctx.strokeStyle =
+      random() > 0.5 ? "rgba(106,68,33,.086)" : "rgba(255,236,189,.23)";
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.bezierCurveTo(
+      x + 80,
+      y + 2,
+      x + 165,
+      y - 1,
+      x + random() * 640,
+      y + 1.5,
+    );
+    ctx.stroke();
+  }
 }
 
 export function dukeCounter(
   spec: BakeryFloorPlanSpec,
   seats: boolean,
-  wood: THREE.Material,
+  textures: FloorPlanTextures,
 ) {
   const group = new THREE.Group();
   group.name = "duke-counter";
+  const oak = new THREE.MeshPhysicalMaterial({
+    color: 0xf4eadc,
+    map: textures.create("duke-light-oak", 1, 1, 1, paintLightOak),
+    roughness: 0.43,
+    clearcoat: 0.2,
+    clearcoatRoughness: 0.24,
+  });
 
   const run = spec.walls.find((wall) => wall.id === "counter-long");
   const end = spec.walls.find((wall) => wall.id === "counter-return");
@@ -147,30 +186,29 @@ export function dukeCounter(
     back = run.z0 - run.thickness / 2;
   // Keep the customer overhang and clear the sink and rack on the staff side.
   const innerX = x - run.thickness / 2;
-  curvedTop(group, wood, x, z, back, left, run.height, innerX);
-  // Return the tiled face around the same curve as the worktop and glass.
-  const edge = tiledOutline(x, z, 0.046, left, back);
+  curvedTop(group, oak, x, z, back, left, run.height, innerX);
+  const edge = baseOutline(x, z, 0, left, back);
   const inside: [number, number][] = [
     [innerX, back],
     [innerX, z - end.thickness / 2],
     [left, z - end.thickness / 2],
   ];
-  const grout = tiledOutline(x, z, 0.053, left, back);
-  const recess = tiledOutline(x, z, 0.076, left, back);
-  const tileTop = run.height - 0.15;
+  const grout = baseOutline(x, z, 0.001, left, back);
+  const recess = baseOutline(x, z, 0.024, left, back);
+  const tileTop = run.height - 0.082;
   slab(
     group,
     [...recess, ...inside],
     0.005,
     run.height - 0.066,
-    finish(0x354d42),
+    finish(0x253949),
   );
   slab(
     group,
     [...grout, ...recess.slice().reverse()],
     0.066,
     tileTop,
-    finish(0xbac6b1),
+    finish(0xd8ccb4),
   );
   const path = new THREE.CurvePath<THREE.Vector3>();
   const [startX, startZ] = edge[0]!;
@@ -180,23 +218,25 @@ export function dukeCounter(
     path.add(new THREE.LineCurve3(previous, next));
     previous = next;
   }
-  tiledFront(group, path, 0.066, tileTop - 0.066, 4, "celadon");
+  tiledFront(group, path, 0.066, tileTop - 0.066, 12, "indigo");
   const light = new THREE.MeshStandardMaterial({
     color: 0xffd78c,
     emissive: 0xffa340,
     emissiveIntensity: 1.05,
   });
-  const diffuser = tiledOutline(x, z, 0.051, left, back);
+  // One recessed diffuser follows the edge of the oak on both runs.
+  const diffuser = counterOutline(x, z, 0.02, left, back);
+  const channel = counterOutline(x, z, 0.045, left, back);
   slab(
     group,
-    [...diffuser, ...recess.reverse()],
-    tileTop + 0.005,
-    tileTop + 0.059,
+    [...diffuser, ...channel.reverse()],
+    run.height - 0.115,
+    run.height - 0.074,
     light,
   ).name = "duke-inset-light";
   group.add(dukeDisplay(x, z, run.height));
   if (seats) {
-    const painted = finish(forestGreen, 0, 0.32);
+    const painted = finish(inkBlue, 0, 0.32);
     const ceramic = finish(0xfff8e9, 0, 0.28);
     const espresso = finish(0x553122);
     // Keep each 400 mm seat within the straight part of the recess.
@@ -221,7 +261,7 @@ export function dukeFront(
   group.name = "duke-shopfront";
   const z = spec.depth / 2;
   const grout = finish(0x897e74);
-  const frame = finish(0x334d47, 0.32);
+  const frame = finish(0x284968, 0.32);
   const table = new THREE.Mesh(
     new THREE.CylinderGeometry(0.32, 0.32, 0.037, 40),
     frame,

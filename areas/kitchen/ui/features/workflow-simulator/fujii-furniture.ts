@@ -15,8 +15,7 @@ import {
 import { BAKERY_FLOOR_PLANS } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import { buildMiteredRibbonPolygon } from "./spatial/fujii-exterior";
 import { extrudeFloorPolygon } from "./spatial/floor-plan-geometry";
-import { disposeObject } from "../scene/dispose";
-import { FUJII_FRIDGES } from "@kiji-kinetics/production-simulation/floor/openings";
+import { slidingFridge } from "./sliding-fridge";
 import { floorPlanWorkspace } from "./floor-plan-workspace";
 import * as THREE from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -26,7 +25,6 @@ import {
   FUJII_SEAT_Z,
   type AppliancePose,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
-import fridgeUrl from "../../../../../assets/bakery-mujoco/hoshizaki-rt-120snj/hoshizaki-rt-120snj.glb?url";
 import primaUrl from "../../../../../assets/bakery-mujoco/victoria-arduino-e1-prima/victoria-arduino-e1-prima.glb?url";
 
 async function appliance(
@@ -47,11 +45,11 @@ export async function refrigeratedBench(
   loader: GLTFLoader,
   station: "stage" | "portion",
 ) {
-  if (station === "portion") return slidingFridge(parent, loader);
+  if (station === "portion") return slidingFridge(parent, loader, "fujii");
   const cabinet = new THREE.Group();
   cabinet.position.x = 0.35;
   parent.add(cabinet);
-  await slidingFridge(cabinet, loader);
+  await slidingFridge(cabinet, loader, "fujii");
   const top = finish(0xc4cdd1, 0.55, 0.36);
   block(cabinet, top, 1.21, 0.05, 0.648, 0, 0.825, 0.009, 0.006).name =
     "stainless-rolling-surface";
@@ -62,7 +60,7 @@ export async function ovenBase(parent: THREE.Group, loader: GLTFLoader) {
   parent.add(deckRack());
   cabinet.position.z = -0.065;
   parent.add(cabinet);
-  await slidingFridge(cabinet, loader);
+  await slidingFridge(cabinet, loader, "fujii");
   const steel = finish(0xbcc6c7, 0.68, 0.27);
   block(parent, steel, 1.21, 0.022, 0.81, 0, 0.839, 0, 0.006);
   for (const x of [-0.58, 0.58])
@@ -764,70 +762,6 @@ function curvedBand(
   const mesh = new THREE.Mesh(extrudeFloorPolygon(polygon, height), material);
   mesh.position.y = base;
   parent.add(mesh);
-}
-
-// Two bypass tracks fit in the existing 93 mm between the jambs and counter edge.
-async function slidingFridge(parent: THREE.Group, loader: GLTFLoader) {
-  const { scene } = await loader.loadAsync(fridgeUrl);
-  for (const id of ["rt_door_left", "rt_door_right"]) {
-    const door = scene.getObjectByName(id);
-    if (!door) throw new Error("Missing fridge front " + id);
-    door.removeFromParent();
-    door.traverse(disposeObject);
-  }
-  parent.add(scene);
-  const steel = finish(0xb6c4c9, 0.54, 0.29);
-  const edge = finish(0x52626a, 0.58, 0.35);
-  const recess = finish(0x19272c, 0.16, 0.38);
-  for (const y of [0.144, 0.739]) {
-    block(parent, edge, 0.844, 0.022, 0.078, 0.131, y, 0.28, 0.003);
-    for (const z of [0.26, 0.301]) {
-      block(
-        parent,
-        steel,
-        0.84,
-        0.008,
-        0.006,
-        0.131,
-        y < 0.4 ? y + 0.012 : y - 0.012,
-        z,
-      );
-    }
-  }
-  for (const side of [-1, 1]) {
-    const panel = new THREE.Group();
-    panel.name = side < 0 ? "slider-left" : "slider-right";
-    panel.position.set(0.131 + side * 0.202, 0.441, side < 0 ? 0.26 : 0.301);
-    parent.add(panel);
-    block(panel, edge, 0.43, 0.57, 0.033, 0, 0, 0, 0.005);
-    block(panel, steel, 0.424, 0.562, 0.031, 0, 0, 0.003, 0.004);
-    const x = side * 0.169;
-    block(panel, edge, 0.038, 0.175, 0.003, x, 0.132, 0.019, 0.003);
-    block(panel, recess, 0.026, 0.162, 0.002, x, 0.132, 0.021, 0.002);
-    block(
-      panel,
-      steel,
-      0.005,
-      0.154,
-      0.004,
-      x + side * 0.01,
-      0.132,
-      0.021,
-      0.002,
-    );
-  }
-}
-
-export function syncFridgeDoors(stations: ReadonlyMap<string, THREE.Group>) {
-  for (const fridge of FUJII_FRIDGES) {
-    const side = fridge.station === "stage" ? -1 : 1;
-    const panel = stations
-      .get(fridge.station)
-      ?.getObjectByName(side < 0 ? "slider-left" : "slider-right");
-    if (!panel) continue;
-    const progress = floorPlanWorkspace.progress(fridge);
-    panel.position.x = 0.131 + side * 0.202 * (1 - 2 * progress);
-  }
 }
 
 export function prepLine(

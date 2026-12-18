@@ -1,4 +1,4 @@
-import fridgeUrl from "../../../../../assets/bakery-mujoco/hoshizaki-rt-120snj/hoshizaki-rt-120snj.glb?url";
+import { slidingFridge } from "./sliding-fridge";
 import { block, finish } from "./spatial/furniture-parts";
 import primaUrl from "../../../../../assets/bakery-mujoco/victoria-arduino-e1-prima/victoria-arduino-e1-prima.glb?url";
 import type { BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
@@ -703,11 +703,11 @@ export async function loadBakeryStation(
       duke &&
       (item.id === "stage" || item.id === "portion" || item.id === "pack")
     ) {
-      const fridge = await loader.loadAsync(fridgeUrl);
-      fridge.scene.name = "duke-fridge-" + item.id;
-      // The coffee bench faces the prep line across the aisle.
-      if (coffeeBench) fridge.scene.rotation.y = Math.PI;
-      footprintGroup.add(fridge.scene);
+      const fridge = new THREE.Group();
+      fridge.name = "duke-fridge-" + item.id;
+      if (coffeeBench) fridge.rotation.y = Math.PI;
+      await slidingFridge(fridge, loader, "hoshizaki");
+      footprintGroup.add(fridge);
       const worktop = block(
         footprintGroup,
         finish(0xbecacc, 0.5, 0.32),

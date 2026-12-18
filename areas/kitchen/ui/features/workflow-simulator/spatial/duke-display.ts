@@ -17,7 +17,7 @@ const depth = 0.36;
 const caseHeight = 0.37;
 const shelfHeight = 0.19;
 
-// Follow the quadratic bend in the walnut top. Offset each point along its
+// Follow the quadratic bend in the oak top. Offset each point along its
 // normal so that the frame stays 40 mm inside the curve, including the turn.
 export function counterOutline(
   x: number,
