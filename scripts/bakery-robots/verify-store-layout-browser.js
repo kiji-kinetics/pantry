@@ -415,7 +415,7 @@ async function verifyStoreLayoutBrowser(page) {
     .getByRole("menuitemradio")
     .allTextContents();
   if (
-    roomMenuLabels.length !== 2 ||
+    roomMenuLabels.length !== 3 ||
     roomMenuLabels.some((label) =>
       /Hongo|Reference|Kinshicho|Machiya/i.test(label),
     )
@@ -608,6 +608,65 @@ async function verifyStoreLayoutBrowser(page) {
     )
     .waitFor({ state: "attached" });
   await page.screenshot({ path: `${evidence}/blocked-rotation.png` });
+  await selectStoreRoom(page, "Suitengumae Duke Scala");
+  const suitengumaeCheck = await page.evaluate(() => {
+    const { workspace, layout, plans } = window.storeLayoutProbe;
+    const spec = plans["suitengumae-duke-scala"];
+    const activePlan = workspace.getActivePlan();
+    const blockedCount = document.querySelectorAll(
+      '.spatial-floor-map [data-state="blocked"]',
+    ).length;
+    const uncheckedCount = document.querySelectorAll(
+      '.spatial-floor-map [data-state="unchecked"]',
+    ).length;
+    const walkLegs = layout.getLiveStationWalkLegs("suitengumae-duke-scala");
+    return {
+      activePlan,
+      areaSqm: spec.areaSqm,
+      blockedCount,
+      uncheckedCount,
+      walkLegs: walkLegs.map((leg) => ({
+        from: leg.from,
+        to: leg.to,
+        distanceMeters: leg.distanceMeters,
+        walkSeconds: leg.walkSeconds,
+      })),
+    };
+  });
+  if (
+    suitengumaeCheck.activePlan !== "suitengumae-duke-scala" ||
+    suitengumaeCheck.areaSqm !== 33.53 ||
+    suitengumaeCheck.blockedCount !== 0 ||
+    suitengumaeCheck.uncheckedCount !== 0 ||
+    suitengumaeCheck.walkLegs.length !== 4 ||
+    suitengumaeCheck.walkLegs.some((leg) => leg.distanceMeters <= 0)
+  ) {
+    throw new Error(
+      `Suitengumae Duke Scala layout or walk routing failed: ${JSON.stringify(suitengumaeCheck)}`,
+    );
+  }
+  await page.screenshot({ path: `${evidence}/suitengumae-duke-scala.png` });
+  const suitengumaeFront = await openStoreDoor(
+    page,
+    map,
+    "door:door-front-entry",
+  );
+  const suitengumaeWest = await openStoreDoor(
+    page,
+    map,
+    "door:door-west-service",
+  );
+  const suitengumaeToilet = await openStoreDoor(page, map, "door:door-toilet");
+  if (
+    suitengumaeFront.leaves[0].z <= 3.275 ||
+    suitengumaeWest.leaves[0].x >= -2.56 ||
+    suitengumaeToilet.leaves[0].x <= 0.99
+  ) {
+    throw new Error(
+      "Suitengumae Duke Scala front and west doors must open out and toilet door must open in.",
+    );
+  }
+  await page.screenshot({ path: `${evidence}/suitengumae-open-doors.png` });
   await selectStoreRoom(page, "Asakusabashi");
   assertOpeningMatches(await page.evaluate(readOpening, doorId));
   const retained = await page.evaluate(readAppliance, "bake");
@@ -868,6 +927,12 @@ async function verifyStoreLayoutBrowser(page) {
     storageAndSurfaceCheck,
     fujiiCheck,
     fujiiDoors: { entrance, service },
+    suitengumaeCheck,
+    suitengumaeDoors: {
+      front: suitengumaeFront,
+      west: suitengumaeWest,
+      toilet: suitengumaeToilet,
+    },
     roomMenuLabels,
     doorWalkRoutes: {
       closedCorridorRoute,

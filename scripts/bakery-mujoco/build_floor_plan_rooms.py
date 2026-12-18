@@ -24,6 +24,7 @@ MUJOCO_DIR = REPO_ROOT / "assets" / "bakery-mujoco"
 PLAN_PRESET_MAP = {
     "asakusabashi-t101940": "kuramae-artisan",
     "mukojima-fujii-102": "kuramae-artisan",
+    "suitengumae-duke-scala": "kuramae-artisan",
 }
 
 WALL_PALETTES = {
