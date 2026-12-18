@@ -350,7 +350,10 @@ export function buildFloorPlanOpenings(
       const leaf = new THREE.Mesh(
         new THREE.BoxGeometry(len, dh, 0.042),
         serviceDoor
-          ? new THREE.MeshStandardMaterial({ color: 0x253448, roughness: 0.72 })
+          ? new THREE.MeshStandardMaterial({
+              color: spec.id === "nihonbashi-duke-scala" ? 0x345e50 : 0x253448,
+              roughness: 0.72,
+            })
           : doorMat,
       );
       leafGroup.add(leaf);

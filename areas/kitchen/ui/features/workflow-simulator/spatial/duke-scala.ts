@@ -1,7 +1,10 @@
+import { dukeDisplay, counterOutline } from "./duke-display";
 import * as THREE from "three";
 import type { AppliancePose } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import type { BakeryFloorPlanSpec } from "@kiji-kinetics/production-simulation/floor/bakery-room";
-import { block, finish } from "./furniture-parts";
+import { block, finish, slab, tiledFront, cylinder } from "./furniture-parts";
+
+const forestGreen = 0x214f43;
 
 function chair(
   parent: THREE.Group,
@@ -34,13 +37,12 @@ function chair(
   block(seat, wood, 0.33, 0.026, 0.03, 0, 0.2, -0.16);
 }
 
-export function dukeDining(
-  pose: AppliancePose,
-  metal: THREE.Material,
-  wood: THREE.Material,
-) {
+export function dukeDining(pose: AppliancePose) {
   const group = new THREE.Group();
   group.name = "decor:decor-bench";
+  const metal = finish(0x244439, 0.35, 0.4);
+  const ivory = finish(0xece1bf, 0, 0.31);
+  const wood = finish(forestGreen, 0, 0.32);
   group.userData.decorId = pose.id;
   group.position.set(pose.x, 0, pose.z);
   group.rotation.y = pose.rotY;
@@ -51,7 +53,7 @@ export function dukeDining(
   const drink = new THREE.CircleGeometry(0.037, 24);
   const handle = new THREE.TorusGeometry(0.021, 0.005, 8, 18);
   for (const x of [-0.87, 0.87]) {
-    block(group, wood, 0.84, 0.055, 0.78, x, 0.725, -0.08, 0.016);
+    block(group, ivory, 0.84, 0.055, 0.78, x, 0.725, -0.08, 0.016);
     block(group, metal, 0.085, 0.69, 0.085, x, 0.35, -0.08);
     block(group, metal, 0.52, 0.04, 0.52, x, 0.025, -0.08, 0.014);
     for (const side of [-1, 1]) {
@@ -81,6 +83,8 @@ function curvedTop(
   z: number,
   back: number,
   left: number,
+  height: number,
+  innerX: number,
 ) {
   // Shape coordinates use -Z so the extrusion rises along the room's Y axis.
   const shape = new THREE.Shape();
@@ -88,8 +92,8 @@ function curvedTop(
   shape.lineTo(x - 0.13, -z - 0.22);
   shape.quadraticCurveTo(x + 0.22, -z - 0.22, x + 0.22, -z + 0.13);
   shape.lineTo(x + 0.22, -back);
-  shape.lineTo(x - 0.22, -back);
-  shape.lineTo(x - 0.22, -z + 0.22);
+  shape.lineTo(innerX, -back);
+  shape.lineTo(innerX, -z + 0.22);
   shape.lineTo(left, -z + 0.22);
   shape.closePath();
   const top = new THREE.Mesh(
@@ -101,9 +105,29 @@ function curvedTop(
     }),
     wood,
   );
+  top.name = "duke-walnut-top";
   top.rotation.x = -Math.PI / 2;
-  top.position.y = 0.99;
+  top.position.y = height - 0.074;
   group.add(top);
+}
+
+// Set the front back by 235 mm along the stools. Ease into the full-depth
+// section before the coffee bench so the tile, plinth and light stay continuous.
+function tiledOutline(
+  x: number,
+  z: number,
+  inset: number,
+  left: number,
+  back: number,
+) {
+  const points = counterOutline(x, z, inset, left, 0.52);
+  const edge = x + 0.22 - inset;
+  for (let i = 1; i <= 24; i++) {
+    const t = i / 24;
+    points.push([edge - 0.235 * t * t * (3 - 2 * t), 0.52 - 0.58 * t]);
+  }
+  points.push([edge - 0.235, back]);
+  return points;
 }
 
 export function dukeCounter(
@@ -114,26 +138,74 @@ export function dukeCounter(
   const group = new THREE.Group();
   group.name = "duke-counter";
 
-  const base = finish(0x4e291f);
   const run = spec.walls.find((wall) => wall.id === "counter-long");
   const end = spec.walls.find((wall) => wall.id === "counter-return");
   if (!run || !end) throw new Error("Missing Duke Scala counter");
   const x = run.x0,
     z = end.z0,
-    left = end.x0 - end.thickness / 2,
+    left = end.x0 - end.thickness / 2 + 0.07,
     back = run.z0 - run.thickness / 2;
-  block(group, base, run.thickness, 0.99, z - back, x, 0.495, (z + back) / 2);
-  block(group, base, x - left, 0.99, end.thickness, (left + x) / 2, 0.495, z);
-  curvedTop(group, wood, x, z, back, left);
-  for (let pos = back + 0.07; pos < z - 0.12; pos += 0.105)
-    block(group, wood, 0.012, 0.81, 0.022, x + run.thickness / 2, 0.53, pos);
-  for (let pos = left + 0.08; pos < x - 0.11; pos += 0.105)
-    block(group, wood, 0.022, 0.81, 0.012, pos, 0.53, z + end.thickness / 2);
+  // Keep the customer overhang and clear the sink and rack on the staff side.
+  const innerX = x - run.thickness / 2;
+  curvedTop(group, wood, x, z, back, left, run.height, innerX);
+  // Return the tiled face around the same curve as the worktop and glass.
+  const edge = tiledOutline(x, z, 0.046, left, back);
+  const inside: [number, number][] = [
+    [innerX, back],
+    [innerX, z - end.thickness / 2],
+    [left, z - end.thickness / 2],
+  ];
+  const grout = tiledOutline(x, z, 0.053, left, back);
+  const recess = tiledOutline(x, z, 0.076, left, back);
+  const tileTop = run.height - 0.15;
+  slab(
+    group,
+    [...recess, ...inside],
+    0.005,
+    run.height - 0.066,
+    finish(0x354d42),
+  );
+  slab(
+    group,
+    [...grout, ...recess.slice().reverse()],
+    0.066,
+    tileTop,
+    finish(0xbac6b1),
+  );
+  const path = new THREE.CurvePath<THREE.Vector3>();
+  const [startX, startZ] = edge[0]!;
+  let previous = new THREE.Vector3(startX, 0, startZ);
+  for (const [px, pz] of edge.slice(1)) {
+    const next = new THREE.Vector3(px, 0, pz);
+    path.add(new THREE.LineCurve3(previous, next));
+    previous = next;
+  }
+  tiledFront(group, path, 0.066, tileTop - 0.066, 4, "celadon");
+  const light = new THREE.MeshStandardMaterial({
+    color: 0xffd78c,
+    emissive: 0xffa340,
+    emissiveIntensity: 1.05,
+  });
+  const diffuser = tiledOutline(x, z, 0.051, left, back);
+  slab(
+    group,
+    [...diffuser, ...recess.reverse()],
+    tileTop + 0.005,
+    tileTop + 0.059,
+    light,
+  ).name = "duke-inset-light";
+  group.add(dukeDisplay(x, z, run.height));
+  const ceramic = finish(0xfff8e9, 0, 0.28);
+  const espresso = finish(0x553122);
+  for (const depth of [0.35, 0.585]) {
+    cylinder(group, ceramic, 0.081, 0.014, -0.19, run.height + 0.007, depth);
+    cylinder(group, ceramic, 0.044, 0.078, -0.19, run.height + 0.053, depth);
+    cylinder(group, espresso, 0.038, 0.005, -0.19, run.height + 0.093, depth);
+  }
   if (seats) {
-    for (const offset of [0.4, 1.12, 1.84])
-      chair(group, wood, left + offset, z + 0.46, 0, 0.67);
-    for (const offset of [0.42, 1.23, 2.04, 2.85])
-      chair(group, wood, x + 0.46, back + offset, Math.PI / 2, 0.67);
+    const painted = finish(forestGreen, 0, 0.32);
+    for (const offset of [0.42, 1.23])
+      chair(group, painted, x + 0.41, back + offset, Math.PI / 2, 0.5);
   }
   return group;
 }
@@ -159,21 +231,12 @@ export function dukeFront(
   block(group, frame, 0.44, 0.025, 0.44, -1.7, 0.017, z + 1.37);
   if (!full) return group;
   const plaster = finish(0xe7dfce);
-  const brass = finish(0xb68a50, 0.55, 0.32);
-  const steel = finish(0xb5babb, 0.45, 0.38);
-  block(group, steel, 0.024, 1.0, 2.56, -2.502, 1.32, -0.78);
-  block(group, steel, 1.83, 1.3, 0.026, -1.5, 1.5, -3.175);
-  for (let panel = 0; panel < 5; panel++) {
-    const centre = -1.8 + 0.51 * panel;
-    block(group, wood, 0.37, 0.62, 0.506, -2.31, 2.03, centre, 0.009);
-    block(group, brass, 0.018, 0.024, 0.145, -2.115, 1.79, centre);
-  }
   const strip = new THREE.MeshStandardMaterial({
     color: 0xffefcd,
     emissive: 0xffcb7d,
     emissiveIntensity: 0.65,
   });
-  block(group, strip, 0.03, 0.014, 2.5, -2.16, 1.716, -0.78);
+
   const lamp = new THREE.CylinderGeometry(0.06, 0.06, 0.015, 20);
   for (const depth of [-1.7, -0.3, 1.1]) {
     const light = new THREE.Mesh(lamp, strip);
@@ -200,7 +263,6 @@ export function dukeFront(
       );
     }
   }
-  block(group, plaster, 0.14, 0.25, 3.14, 2.575, 2.525, 0.53);
   for (const depth of [0.84, 1.66])
     block(group, wood, 0.12, 2.1, 0.045, -2.575, 1.05, depth);
   block(group, plaster, 0.12, 0.55, 0.82, -2.575, 2.375, 1.25);
@@ -210,4 +272,126 @@ export function dukeFront(
     block(group, wood, 0.065, 0.43, 0.08, x, 2.37, z);
   for (const y of [2.16, 2.58]) block(group, wood, 4, 0.07, 0.09, -0.52, y, z);
   return group;
+}
+
+type RoomWall = BakeryFloorPlanSpec["walls"][number];
+
+// Duke Scala uses square butt joints. Each finish must reach the face of
+// the matching finish on the next wall, including the wider cap and rail.
+export function joinDukeWall(
+  group: THREE.Group,
+  wall: RoomWall,
+  spec: BakeryFloorPlanSpec,
+) {
+  const length = Math.hypot(wall.x1 - wall.x0, wall.z1 - wall.z0);
+  const outerWall = spec.walls.find((w) => w.exterior);
+  if (!outerWall) return;
+  for (const mesh of group.children) {
+    if (
+      !(mesh instanceof THREE.Mesh) ||
+      !(mesh.geometry instanceof THREE.BoxGeometry)
+    )
+      continue;
+    const { width, depth } = mesh.geometry.parameters;
+    const half = depth / 2;
+    const trim = (depth - wall.thickness) / 2;
+    let start = (length - width) / 2;
+    let end = length - start;
+    switch (wall.id) {
+      case "wall-north":
+        start = -half;
+        end = length - half;
+        break;
+      case "wall-west":
+        start = half;
+        break;
+      case "wall-east":
+        start = -half;
+        end = length;
+        break;
+      case "wall-toilet-south":
+        start = -half;
+        end = length - outerWall.thickness / 2 - trim;
+        break;
+      case "wall-toilet-west":
+        start = outerWall.thickness / 2 + trim;
+        break;
+      case "wall-toilet-jamb":
+        end = length - half;
+        break;
+      default:
+        return;
+    }
+    mesh.geometry.scale((end - start) / width, 1, 1);
+    mesh.position.x = (start + end - length) / 2;
+  }
+}
+
+// Keep one plaster and timber run below the high windows. The opening
+// dimensions also locate the two returns and the header above the glass.
+export function dukeWindowWall(
+  group: THREE.Group,
+  wall: RoomWall,
+  window: BakeryFloorPlanSpec["windows"][number],
+  height: number,
+  plaster: THREE.Material,
+  cap: THREE.Material,
+) {
+  const centre = (wall.z0 + wall.z1) / 2;
+  const rear = wall.z0 - wall.thickness / 2;
+  const rise = window.headHeight - window.sillHeight;
+  for (const [from, to] of [
+    [rear, window.z0],
+    [window.z1, wall.z1],
+  ] as const) {
+    const x = (from + to) / 2 - centre;
+    block(
+      group,
+      plaster,
+      to - from,
+      rise,
+      wall.thickness,
+      x,
+      window.sillHeight + rise / 2,
+      0,
+      0,
+    );
+    if (height <= window.headHeight) {
+      block(
+        group,
+        cap,
+        to - from,
+        0.022,
+        wall.thickness + 0.018,
+        x,
+        window.headHeight + 0.011,
+        0,
+        0,
+      );
+    }
+  }
+  if (height > window.headHeight) {
+    block(
+      group,
+      plaster,
+      wall.z1 - rear,
+      height - window.headHeight,
+      wall.thickness,
+      -wall.thickness / 4,
+      (height + window.headHeight) / 2,
+      0,
+      0,
+    );
+  }
+  block(
+    group,
+    cap,
+    window.z1 - window.z0,
+    0.022,
+    wall.thickness + 0.018,
+    (window.z0 + window.z1) / 2 - centre,
+    window.sillHeight + 0.011,
+    0,
+    0,
+  );
 }

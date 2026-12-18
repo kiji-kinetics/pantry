@@ -428,10 +428,39 @@ async function verifyStoreLayoutBrowser(page) {
   await map.locator('[data-opening="door:door-service"]').waitFor();
   const dukeEntrance = await openStoreDoor(page, map, "door:door-front-entry");
   const dukeService = await openStoreDoor(page, map, "door:door-service");
-  const dukeRoutes = await page.evaluate(() => {
-    const { layout, workspace } = window.storeLayoutProbe;
-    return layout.getLiveStationWalkLegs(workspace.getActivePlan());
+  await page.waitForFunction(() => {
+    const { scene } = window.storeLayoutProbe;
+    return (
+      scene.customFloorShell.root.getObjectByName("duke-register") &&
+      ["stage", "portion", "pack"].every((id) =>
+        scene.stationModels.get(id)?.getObjectByName("duke-fridge-" + id),
+      )
+    );
   });
+  const { dukeRoutes, checkout } = await page.evaluate(() => {
+    const { layout, workspace, scene } = window.storeLayoutProbe;
+    const plan = workspace.getActivePlan();
+    const staff = layout.getApplianceHandoffPoint(plan, "decor-vitrine");
+    const customer =
+      layout.getStorefrontCustomerPoints(plan).vitrineStand.point;
+    const register =
+      scene.customFloorShell.root.getObjectByName("duke-register");
+    const position = register.getWorldPosition(register.position.clone());
+    return {
+      dukeRoutes: layout.getLiveStationWalkLegs(plan),
+      checkout: { staff, customer, x: position.x, z: position.z },
+    };
+  });
+  if (
+    checkout.staff[1] >= checkout.z ||
+    checkout.customer[1] <= checkout.z ||
+    Math.abs(checkout.x - checkout.customer[0]) > 0.25 ||
+    Math.abs(checkout.x - checkout.staff[0]) > 0.35
+  ) {
+    throw new Error(
+      "The cashier and customer must face the register from opposite sides of the glass case.",
+    );
+  }
   if (
     dukeRoutes.length !== 4 ||
     dukeRoutes.some((leg) => leg.distanceMeters <= 0) ||
@@ -884,7 +913,7 @@ async function verifyStoreLayoutBrowser(page) {
     unclampedCorridorDoor,
     reclampedCorridorDoor,
     storageAndSurfaceCheck,
-    dukeScala: { dukeEntrance, dukeService, dukeRoutes },
+    dukeScala: { dukeEntrance, dukeService, dukeRoutes, checkout },
     fujiiCheck,
     fujiiDoors: { entrance, service },
     roomMenuLabels,

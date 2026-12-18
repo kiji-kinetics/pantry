@@ -1,8 +1,15 @@
+import { dukeKitchen } from "./duke-kitchen";
 import {
   createDukeScalaExteriorMaterials,
   buildDukeScalaExteriorContext,
 } from "./duke-scala-exterior";
-import { dukeCounter, dukeDining, dukeFront } from "./duke-scala";
+import {
+  dukeCounter,
+  dukeDining,
+  dukeFront,
+  joinDukeWall,
+  dukeWindowWall,
+} from "./duke-scala";
 import { buildBanquette, buildFujiiTerrace } from "../fujii-furniture";
 import { extrudeFloorPolygon, planFootprint } from "./floor-plan-geometry";
 import { splitWallByWindows } from "@kiji-kinetics/production-simulation/floor/architecture";
@@ -351,6 +358,9 @@ export function createFloorPlanShell(
     roughness: 0.44,
     metalness: 0.16,
   });
+  const diningWindow = duke
+    ? spec.windows.find((win) => win.id === "window-east")
+    : undefined;
   const dukeMats = duke ? createDukeScalaExteriorMaterials(textures) : null;
   const fujiiMats =
     spec.id === "mukojima-fujii-102"
@@ -360,7 +370,11 @@ export function createFloorPlanShell(
   for (const wall of spec.walls) {
     if (duke && wall.id.startsWith("counter-")) continue;
     if (wall.id.startsWith("glass-oven-")) continue;
-    const subSegments = splitWallByWindows(wall, spec.windows);
+    const highWindow = wall.id === "wall-east" ? diningWindow : undefined;
+    const subSegments = splitWallByWindows(
+      wall,
+      highWindow ? [] : spec.windows,
+    );
     for (let subIdx = 0; subIdx < subSegments.length; subIdx += 1) {
       const seg = subSegments[subIdx]!;
       const dx = seg.x1 - seg.x0;
@@ -380,6 +394,12 @@ export function createFloorPlanShell(
       if (!sillOnly) {
         if (effectiveWallMode === "full") {
           h = wall.height * (spec.ceilingHeight / spec.cutawayWallHeight);
+        } else if (
+          duke &&
+          effectiveWallMode === "smart-cutaway" &&
+          (wall.id === "wall-west" || wall.id === "wall-north")
+        ) {
+          h = 2.45;
         } else if (
           fujiiMats &&
           effectiveWallMode === "smart-cutaway" &&
@@ -523,6 +543,7 @@ export function createFloorPlanShell(
         continue;
       }
 
+      if (highWindow) h = highWindow.sillHeight;
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(len, h, wall.thickness),
         wall.exterior ? exteriorWallMat : interiorWallMat,
@@ -553,6 +574,12 @@ export function createFloorPlanShell(
           ),
           wainscotMat,
         );
+        if (diningWindow) {
+          // Use the same slat spacing on short returns and long walls.
+          const uv = wainscot.geometry.getAttribute("uv");
+          const repeats = len / (diningWindow.z1 - diningWindow.z0);
+          for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * repeats);
+        }
         wainscot.position.y = 0.085 + wainscotHeight * 0.5;
         wallGroup.add(wainscot);
 
@@ -569,7 +596,11 @@ export function createFloorPlanShell(
       }
 
       // Architectural top cap rail on cutaway walls and window sills
-      if (h >= 0.12 && (sillOnly || effectiveWallMode !== "full")) {
+      if (
+        !highWindow &&
+        h >= 0.12 &&
+        (sillOnly || effectiveWallMode !== "full")
+      ) {
         const cap = new THREE.Mesh(
           new THREE.BoxGeometry(len + 0.008, 0.022, wall.thickness + 0.018),
           capMat,
@@ -578,6 +609,18 @@ export function createFloorPlanShell(
         wallGroup.add(cap);
       }
 
+      if (duke) joinDukeWall(wallGroup, wall, spec);
+      if (highWindow)
+        dukeWindowWall(
+          wallGroup,
+          wall,
+          highWindow,
+          effectiveWallMode === "full"
+            ? spec.ceilingHeight
+            : highWindow.headHeight,
+          exteriorWallMat,
+          capMat,
+        );
       root.add(wallGroup);
     }
   }
@@ -671,8 +714,10 @@ export function createFloorPlanShell(
       design.preset === "custom" &&
       design.wallMaterial === "limewash-hinoki"
     ) {
-      wainscotMat.color.setHex(0x73402e);
-      capMat.color.setHex(0x71432d);
+      wainscotMat.color.setHex(0xb0c3a9);
+      wainscotMat.map = null;
+      wainscotMat.normalMap = null;
+      capMat.color.setHex(0x416554);
     }
     frameMat.color.setHex(0xffffff);
     frameMat.map = dukeMats.mahoganyMat.map;
@@ -743,6 +788,8 @@ export function createFloorPlanShell(
   const effectiveWallHeightMode =
     options.fullHeightWalls === true ? "full" : design.wallHeightMode;
   if (dukeMats) {
+    if (effectiveWallHeightMode !== "cutaway")
+      root.add(dukeKitchen(textures, dukeMats.mahoganyMat));
     root.add(
       buildDukeScalaExteriorContext(
         spec,
@@ -795,10 +842,7 @@ export function createFloorPlanShell(
     decorGroup.name = "store-furnishings";
     const seatPose = workspace.getPose(planId, "decor-bench");
     if (dukeMats) {
-      furnishings.set(
-        "decor-bench",
-        dukeDining(seatPose, frameMat, dukeMats.mahoganyMat),
-      );
+      furnishings.set("decor-bench", dukeDining(seatPose));
     } else if (fujiiMats) {
       const terrace = buildFujiiTerrace();
       terrace.visible = workspace.getFujiiOptions().showTerrace;

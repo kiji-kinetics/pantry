@@ -1853,8 +1853,9 @@ function drawTerrazzoChip(
   i: number,
 ) {
   const k = size / 1024;
-  const px = ((i * 173 + 29) % 997) * (size / 997);
-  const py = ((i * 311 + 71) % 991) * (size / 991);
+  // Break up diagonal rows while aligning the colour, bump and roughness maps.
+  const px = ((i * 173 + i * i * 17 + 29) % 997) * (size / 997);
+  const py = ((i * 311 + i * i * 23 + 71) % 991) * (size / 991);
   const baseR =
     (3.5 + (i % 9) * 2.1) * k * (materialId === "porcelain-terrazzo" ? 0.5 : 1);
   const verts = 5 + (i % 3);

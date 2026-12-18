@@ -5,7 +5,7 @@ import type { ApplianceId, AppliancePose } from "./appliance-catalogue.ts";
 const quarter = Math.PI / 2;
 const wall = { thickness: 0.12, height: 1.15, exterior: true };
 const partition = { thickness: 0.09, height: 1.15, exterior: false };
-const counter = { thickness: 0.22, height: 0.99, exterior: false };
+const counter = { thickness: 0.22, height: 0.82, exterior: false };
 
 export const dukeScala: BakeryFloorPlanSpec = {
   id: "nihonbashi-duke-scala",
@@ -121,7 +121,8 @@ export const dukeScala: BakeryFloorPlanSpec = {
     {
       ...counter,
       id: "counter-return",
-      x0: -2.465,
+      thickness: 0.36,
+      x0: -2.395,
       z0: 1.9,
       x1: -0.225,
       z1: 1.9,
@@ -273,7 +274,7 @@ export const dukeStations: Record<ApplianceId, AppliancePose> = {
   pack: pose("pack", -0.72, 0.8, quarter),
   "robot-cell": pose("robot-cell", -1.54, -2.6),
   "decor-bench": pose("decor-bench", 1.94, 0.73, -quarter),
-  "decor-vitrine": pose("decor-vitrine", -0.225, 0.8, -quarter),
+  "decor-vitrine": pose("decor-vitrine", -1.35, 1.9),
   "decor-planter": pose("decor-planter", 2.18, 2.7),
   "station-wash": pose("station-wash", -1.54, -2.68),
   "station-scale": pose("station-scale", -2.135, -1.43, quarter),

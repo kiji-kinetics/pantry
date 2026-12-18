@@ -217,11 +217,16 @@ export function getStorefrontCustomerPoints(
     "decor-vitrine",
     0.24,
   );
+  // The fitted case serves across the front counter. Customers approach from the street.
+  const customerZ =
+    planId === "nihonbashi-duke-scala"
+      ? 2 * rawVitrine.facingTarget[1] - rawVitrine.point[1]
+      : rawVitrine.point[1];
   const vitrineStand = {
     point: resolveWorkerObstaclePoint(
       planId,
       rawVitrine.point[0],
-      rawVitrine.point[1],
+      customerZ,
       shiftApplianceIds(planId),
       0.26,
     ),

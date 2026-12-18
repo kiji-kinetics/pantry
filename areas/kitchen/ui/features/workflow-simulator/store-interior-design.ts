@@ -296,7 +296,7 @@ function loadInitialInteriorDesign(key: string): StoreInteriorDesign {
     fallback = {
       ...fallback,
       preset: "custom",
-      floorMaterial: "smoked-cedar",
+      floorMaterial: "terrazzo-stone",
       lightingStyle: "atelier-track",
     };
   }

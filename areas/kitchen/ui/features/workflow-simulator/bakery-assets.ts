@@ -1,3 +1,6 @@
+import fridgeUrl from "../../../../../assets/bakery-mujoco/hoshizaki-rt-120snj/hoshizaki-rt-120snj.glb?url";
+import { block, finish } from "./spatial/furniture-parts";
+import primaUrl from "../../../../../assets/bakery-mujoco/victoria-arduino-e1-prima/victoria-arduino-e1-prima.glb?url";
 import type { BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
   refrigeratedBench,
@@ -496,7 +499,11 @@ export function applyPackEquipmentPreview(
     crumbSamplePieces: 0 | 1;
   }>,
 ): void {
-  if (packRoot.getObjectByName("fujii-counter")) return;
+  if (
+    packRoot.getObjectByName("fujii-counter") ||
+    packRoot.getObjectByName("duke-espresso")
+  )
+    return;
   const existing = packRoot.getObjectByName(PACK_GIFT_BOXES);
   if (existing !== undefined) {
     packRoot.remove(existing);
@@ -660,6 +667,23 @@ export function stationFootprintModel(station: THREE.Object3D): THREE.Object3D {
   return station.getObjectByName(STATION_FOOTPRINT) ?? station;
 }
 
+async function addCoffeeEquipment(
+  root: THREE.Group,
+  loader: import("three/addons/loaders/GLTFLoader.js").GLTFLoader,
+) {
+  const [machine, grinder] = await Promise.all([
+    loader.loadAsync(primaUrl),
+    loader.loadAsync(df64Url),
+  ]);
+  machine.scene.name = "duke-espresso";
+  machine.scene.position.set(0.176, COUNTER_Y, -0.03);
+  grinder.scene.name = "duke-grinder";
+  grinder.scene.position.set(-0.316, COUNTER_Y, -0.07);
+  machine.scene.rotation.y = Math.PI;
+  grinder.scene.rotation.y = Math.PI;
+  root.add(machine.scene, grinder.scene);
+}
+
 export async function loadBakeryStation(
   planId: BakeryFloorPlanId,
   item: (typeof stations)[number],
@@ -673,7 +697,31 @@ export async function loadBakeryStation(
     footprintGroup.name = STATION_FOOTPRINT;
     root.add(footprintGroup);
     const fitted = planId === "mukojima-fujii-102";
-    if (fitted && (item.id === "stage" || item.id === "portion")) {
+    const duke = planId === "nihonbashi-duke-scala";
+    const coffeeBench = duke && item.id === "pack";
+    if (
+      duke &&
+      (item.id === "stage" || item.id === "portion" || item.id === "pack")
+    ) {
+      const fridge = await loader.loadAsync(fridgeUrl);
+      fridge.scene.name = "duke-fridge-" + item.id;
+      // The coffee bench faces the prep line across the aisle.
+      if (coffeeBench) fridge.scene.rotation.y = Math.PI;
+      footprintGroup.add(fridge.scene);
+      const worktop = block(
+        footprintGroup,
+        finish(0xbecacc, 0.5, 0.32),
+        1.2,
+        0.05,
+        0.65,
+        0,
+        COUNTER_Y - 0.025,
+        0,
+        0.006,
+      );
+      worktop.name = "duke-worktop-" + item.id;
+      if (coffeeBench) await addCoffeeEquipment(root, loader);
+    } else if (fitted && (item.id === "stage" || item.id === "portion")) {
       await refrigeratedBench(footprintGroup, loader, item.id);
     } else if (fitted && item.id === "pack") {
       await serviceCounter(footprintGroup, loader, df64Url, squareRegisterUrl);
@@ -794,7 +842,7 @@ export async function loadBakeryStation(
 
       defaults.add(depositor, secondMould);
       root.add(defaults);
-    } else if (item.id === "pack" && !fitted) {
+    } else if (item.id === "pack" && !fitted && !coffeeBench) {
       const [scaleGltf, drawerGltf, registerGltf, printerGltf] =
         await Promise.all([
           loader.loadAsync(scaleUrl),

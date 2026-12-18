@@ -1,6 +1,6 @@
 import { extrudeFloorPolygon } from "./floor-plan-geometry";
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { batchStaticBoxes } from "./furniture-parts";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { BakeryFloorPlanSpec } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import { FloorPlanTextures } from "./floor-plan-materials";
@@ -1033,34 +1033,6 @@ function addNeighborReturn(
     const fan = new THREE.Mesh(new THREE.CircleGeometry(0.18, 20), screen);
     fan.position.set(1.32, level + 0.06, 0.365);
     facade.add(fan);
-  }
-}
-
-/** Keep each building independently cullable. Its window frames and balcony
- * rails need one draw per finish, including in the six reflection views. */
-function batchStaticBoxes(block: THREE.Group): void {
-  const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  block.updateMatrixWorld(true);
-  const inverse = block.matrixWorld.clone().invert();
-  for (const node of block.getObjectsByProperty("isMesh", true)) {
-    if (
-      !(node instanceof THREE.Mesh) ||
-      !(node.geometry instanceof THREE.BoxGeometry) ||
-      !(node.material instanceof THREE.Material)
-    )
-      continue;
-    const batch = batches.get(node.material) ?? [];
-    node.geometry.applyMatrix4(
-      new THREE.Matrix4().multiplyMatrices(inverse, node.matrixWorld),
-    );
-    batch.push(node.geometry);
-    batches.set(node.material, batch);
-    node.removeFromParent();
-  }
-  for (const [material, parts] of batches) {
-    const geometry = mergeGeometries(parts);
-    for (const part of parts) part.dispose();
-    block.add(new THREE.Mesh(geometry, material));
   }
 }
 

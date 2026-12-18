@@ -140,6 +140,16 @@ function withFixtureAssets(
     });
 }
 
+function addRegister(target: THREE.Group, templates: FixtureAssetTemplates) {
+  const register = cloneOwnedFixtureSubtree(templates.register);
+  register.name = "duke-register";
+  target.add(register);
+}
+
+export function mountRegister(target: THREE.Group) {
+  withFixtureAssets(target, addRegister.bind(null, target));
+}
+
 if (typeof fetch === "function") {
   void ensureFixtureAssetsLoaded().catch(() => {});
 }

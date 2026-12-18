@@ -1,4 +1,4 @@
-import { block, finish } from "./spatial/furniture-parts";
+import { block, finish, slab, tiledFront } from "./spatial/furniture-parts";
 import {
   points,
   seatPitch,
@@ -68,58 +68,6 @@ export async function ovenBase(parent: THREE.Group, loader: GLTFLoader) {
   for (const x of [-0.58, 0.58])
     block(parent, steel, 0.034, 0.028, 0.61, x, 0.814, -0.065);
 }
-// Half-bond glazed tiles. Equal arc-length spacing keeps the joints even
-// around the curved divider. Alternate courses end with half tiles.
-function tiledFront(
-  parent: THREE.Group,
-  edge: THREE.Curve<THREE.Vector3>,
-  base: number,
-  height: number,
-  rows: number,
-) {
-  const width = edge.getLength();
-  const count = Math.round(width / 0.1);
-  const pitch = width / count;
-  const rise = height / rows;
-  const glaze = new THREE.MeshPhysicalMaterial({
-    color: 0x1b344e,
-    roughness: 0.3,
-    clearcoat: 0.58,
-    clearcoatRoughness: 0.19,
-  });
-  glaze.name = "Fujii glazed tile";
-  const joint = 0.004;
-  const tileWidth = pitch - joint;
-  const tiles = new THREE.InstancedMesh(
-    new RoundedBoxGeometry(tileWidth, rise - joint, 0.021, 2, 0.0025),
-    glaze,
-    count * rows + Math.floor(rows / 2),
-  );
-  const transform = new THREE.Matrix4();
-  const shade = new THREE.Color();
-  let index = 0;
-  for (let row = 0; row < rows; row++) {
-    const stagger = row % 2;
-    for (let col = 0; col < count + stagger; col++) {
-      const start = Math.max(0, col - stagger / 2);
-      const end = Math.min(count, col + 1 - stagger / 2);
-      const u = (start + end) / (2 * count);
-      const tangent = edge.getTangentAt(u);
-      const centre = edge.getPointAt(u);
-      transform.makeRotationY(-Math.atan2(tangent.z, tangent.x));
-      const span = (end - start) * pitch - joint;
-      transform.scale(new THREE.Vector3(span / tileWidth, 1, 1));
-      transform.setPosition(centre.x, base + rise * (row + 0.5), centre.z);
-      tiles.setMatrixAt(index, transform);
-      // A repeatable variation in the fired glaze.
-      const tone = 0.94 + 0.1 * Math.sin(17.31 * index + row);
-      tiles.setColorAt(index, shade.setRGB(tone, tone, tone));
-      index++;
-    }
-  }
-  parent.add(tiles);
-}
-
 const groutColor = 0xcabfae;
 const { entry, base, shoulder, corner, knee, peak, back } = points;
 const brass = finish(0xb08a52, 0.65, 0.29);
@@ -135,18 +83,6 @@ const caseGlass = new THREE.MeshPhysicalMaterial({
   clearcoat: 0.55,
 });
 
-function slab(
-  parent: THREE.Group,
-  poly: Point[],
-  low: number,
-  high: number,
-  mat: THREE.Material,
-) {
-  const mesh = new THREE.Mesh(extrudeFloorPolygon(poly, high - low), mat);
-  mesh.position.y = low;
-  parent.add(mesh);
-  return mesh;
-}
 function beam(
   group: THREE.Group,
   a: Point,
@@ -167,7 +103,7 @@ function lineAt(path: Point[], y: number) {
 }
 function curvedFront(group: THREE.Group, path: Point[], y: number, h: number) {
   const edge = curveFrom(path);
-  tiledFront(group, edge, y, h, Math.max(1, Math.round(h / 0.056)));
+  tiledFront(group, edge, y, h, Math.max(1, Math.round(h / 0.056)), "navy");
 }
 function caseBase(group: THREE.Group, index: 0 | 1, height: number) {
   const poly = zones[index + 1]!;
