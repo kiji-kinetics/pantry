@@ -38,8 +38,15 @@ const shoulder: Point = [staffX + 0.39, 0.822];
 const base: Point = [staffX, shoulder[1]];
 const corner: Point = [-0.42, 0.175];
 const knee: Point = [0.405, -0.13];
-const peak: Point = [0.445, -0.785];
-const back: Point = [staffX, -0.166];
+// The back edges meet on the angle bisector so the glass top stays
+// 600 mm deep through the transition from checkout to drinks.
+const depth = 0.6;
+const checkoutRun = Math.atan2(knee[1] - corner[1], knee[0] - corner[0]);
+const peak = barPoint(-depth * Math.tan((run - checkoutRun) / 2), depth);
+const back: Point = [
+  staffX,
+  peak[1] + (staffX - peak[0]) * Math.tan(checkoutRun),
+];
 const end = onCoffeeWall(knee);
 const backEnd = onCoffeeWall(peak);
 export const points = {
@@ -113,7 +120,7 @@ export const fridge = {
   rotY: Math.PI - run,
 } as const;
 const extensionEnd = barPoint(0.46, 0);
-const extensionBack = barPoint(0.46, 0.65);
+const extensionBack = barPoint(0.46, depth);
 function extendDisplay(path: Sections, cut: Point) {
   const index = path[2].findIndex((p) => p[0] >= cut[0]);
   path[1].push(...path[2].slice(1, index), cut);
