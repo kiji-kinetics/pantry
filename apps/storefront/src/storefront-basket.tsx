@@ -1412,14 +1412,27 @@ export function cafeInterfaceCopy(language: Language): CafeInterfaceCopy {
   return CAFE_INTERFACE_COPY[language];
 }
 
-export function money(
-  value: Readonly<{ amountMinor: number; currency: string }>,
-): string {
-  const digits = CURRENCY_MINOR_UNITS[value.currency] ?? 2;
+type Money = Readonly<{ amountMinor: number; currency: string }>;
+
+function minorDigits(currency: string): number {
+  return CURRENCY_MINOR_UNITS[currency] ?? 2;
+}
+
+export function money(value: Money): string {
+  const digits = minorDigits(value.currency);
   return new Intl.NumberFormat("en", {
     style: "currency",
     currency: value.currency,
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   }).format(value.amountMinor / 10 ** digits);
+}
+
+/**
+ * The amount in the main unit of its currency, as a payment provider's
+ * browser SDK reads it: ¥1,620 is "1620", $16.20 is "16.20".
+ */
+export function decimalAmount(value: Money): string {
+  const digits = minorDigits(value.currency);
+  return (value.amountMinor / 10 ** digits).toFixed(digits);
 }
