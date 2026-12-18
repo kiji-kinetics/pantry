@@ -214,7 +214,7 @@ export function createFloorPlanShell(
       zone.kind === "main"
         ? textures.createPbr(
             `floor:${design.floorMaterial}`,
-            0.75,
+            design.floorMaterial === "wide-oak" ? 0.5 : 0.75,
             w,
             d,
             floorPbrRecipe(design.floorMaterial),

@@ -1293,7 +1293,7 @@ const surfaceConfigureInterior = defineSurfaceTool({
                   "herringbone-oak",
                   "terrazzo-stone",
                   "porcelain-terrazzo",
-                  "honed-limestone",
+                  "wide-oak",
                   "limestone-checker",
                   "quarry-terracotta",
                   "smoked-cedar",

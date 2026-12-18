@@ -259,29 +259,49 @@ function drawWoodGrainBlock(
   }
 }
 
-function drawHonedLimestone(
+function drawOakPlanks(
   ctx: CanvasRenderingContext2D,
   size: number,
   surface: "color" | "height" | "roughness",
 ) {
-  const cell = size / 2;
-  const inset = size / 1024;
-  const joint = { color: "#bcb4a7", height: gray(0.44), roughness: gray(0.82) };
-  ctx.fillStyle = joint[surface];
+  const tones = ["#cfae86", "#d6b68d", "#d2b28b", "#cbab82", "#d6b990"];
+  const width = size / 10;
+  const gap = size / 1024;
+  const joints = { color: "#957858", height: gray(0.38), roughness: gray(0.8) };
+  ctx.fillStyle = joints[surface];
   ctx.fillRect(0, 0, size, size);
-  for (const x of [0, cell]) {
-    for (const y of [0, cell]) {
-      if (surface === "color") {
-        const stone = ctx.createLinearGradient(x, y, x + cell, y + cell);
-        stone.addColorStop(0, "#d9d0c1");
-        stone.addColorStop(0.5, "#ded6c9");
-        stone.addColorStop(1, "#dbd2c4");
-        ctx.fillStyle = stone;
-      } else {
-        ctx.fillStyle = gray(surface === "height" ? 0.54 : 0.61);
-      }
-      ctx.fillRect(x + inset, y + inset, cell - 2 * inset, cell - 2 * inset);
+  for (let i = 0; i < 10; i++) {
+    const x = i * width;
+    const joint = size * ((i * 0.382 + 0.16) % 1);
+    if (surface === "color") {
+      ctx.fillStyle = tones[i % tones.length]!;
+    } else {
+      ctx.fillStyle = gray(surface === "height" ? 0.55 : 0.63);
     }
+    ctx.fillRect(x + gap / 2, 0, width - gap, size);
+    if (surface === "color") {
+      for (let line = 0; line < 88; line++) {
+        const seed = i * 89 + line;
+        const u = x + width * ((line + 0.5) / 88);
+        const v = size * (Math.sin(seed * 17) * 0.64 + 0.35);
+        ctx.strokeStyle =
+          line % 3 === 0 ? "rgba(255,240,198,.23)" : "rgba(107,68,31,.09)";
+        ctx.lineWidth = gap * (1 + 0.5 * Math.sin(seed));
+        ctx.beginPath();
+        ctx.moveTo(u, v);
+        ctx.bezierCurveTo(
+          u + gap * 3,
+          v + size * 0.08,
+          u - gap * 4,
+          v + size * 0.25,
+          u,
+          v + size * 0.38,
+        );
+        ctx.stroke();
+      }
+    }
+    ctx.fillStyle = joints[surface];
+    ctx.fillRect(x, joint, width, gap);
   }
 }
 
@@ -420,8 +440,8 @@ function drawFloorPattern(
       }
       break;
     }
-    case "honed-limestone":
-      drawHonedLimestone(ctx, size, "color");
+    case "wide-oak":
+      drawOakPlanks(ctx, size, "color");
       break;
     case "limestone-checker": {
       ctx.fillStyle = "#cfc7b6";
@@ -646,8 +666,8 @@ function drawFloorHeight(
       }
       break;
     }
-    case "honed-limestone":
-      drawHonedLimestone(ctx, size, "height");
+    case "wide-oak":
+      drawOakPlanks(ctx, size, "height");
       break;
     case "limestone-checker": {
       ctx.fillStyle = gray(0.12);
@@ -842,8 +862,8 @@ function drawFloorRoughness(
       }
       break;
     }
-    case "honed-limestone":
-      drawHonedLimestone(ctx, size, "roughness");
+    case "wide-oak":
+      drawOakPlanks(ctx, size, "roughness");
       break;
     case "limestone-checker": {
       ctx.fillStyle = gray(0.9);
