@@ -1,3 +1,16 @@
+import {
+  points,
+  fronts,
+  backs,
+  zones,
+  fridge,
+  counterPose,
+  along,
+  type Point,
+} from "@kiji-kinetics/production-simulation/floor/fujii-layout";
+import { BAKERY_FLOOR_PLANS } from "@kiji-kinetics/production-simulation/floor/bakery-room";
+import { buildMiteredRibbonPolygon } from "./spatial/fujii-exterior";
+import { extrudeFloorPolygon } from "./spatial/floor-plan-geometry";
 import { disposeObject } from "../scene/dispose";
 import { FUJII_FRIDGES } from "@kiji-kinetics/production-simulation/floor/openings";
 import { floorPlanWorkspace } from "./floor-plan-workspace";
@@ -47,191 +60,573 @@ async function appliance(
 export async function refrigeratedBench(
   parent: THREE.Group,
   loader: GLTFLoader,
+  station: "stage" | "portion",
 ) {
   await slidingFridge(parent, loader);
+  if (station === "portion") return;
   const top = finish(0xe6d5bd, 0, 0.23);
   block(parent, top, 1.21, 0.05, 0.648, 0, 0.825, 0.009, 0.006);
 }
-export function trayStand(parent: THREE.Group) {
+// Concept only. The oven deck spans the fridge with a ventilated gap.
+export async function ovenBase(parent: THREE.Group, loader: GLTFLoader) {
+  const cabinet = new THREE.Group();
+  cabinet.position.z = -0.065;
+  parent.add(cabinet);
+  await slidingFridge(cabinet, loader);
   const steel = finish(0xbcc6c7, 0.68, 0.27);
-  const dark = finish(0x404949, 0.5);
-  block(parent, steel, 0.83, 0.045, 0.81, 0, 0.8275, 0, 0.006);
-  for (const x of [-0.37, 0.37]) {
-    for (const z of [-0.34, 0.34]) {
-      block(parent, steel, 0.04, 0.79, 0.04, x, 0.42, z);
-      block(parent, dark, 0.047, 0.038, 0.047, x, 0.019, z);
-    }
-    for (let n = 0; n < 8; n++) {
-      block(parent, steel, 0.086, 0.015, 0.68, x * 0.91, 0.14 + n * 0.082, 0);
-    }
-  }
-  for (const y of [0.16, 0.242, 0.324, 0.652]) {
-    block(parent, steel, 0.67, 0.022, 0.64, 0, y, 0, 0.006);
-    block(parent, dark, 0.636, 0.004, 0.6, 0, y + 0.011, 0);
-  }
+  block(parent, steel, 1.21, 0.022, 0.81, 0, 0.839, 0, 0.006);
+  for (const x of [-0.58, 0.58])
+    block(parent, steel, 0.034, 0.028, 0.61, x, 0.814, -0.065);
 }
+// Half-bond glazed tiles. Equal arc-length spacing keeps the joints even
+// around the curved divider. Alternate courses end with half tiles.
 function tiledFront(
   parent: THREE.Group,
-  width: number,
+  edge: THREE.Curve<THREE.Vector3>,
+  base: number,
   height: number,
-  centerX: number,
-  baseY: number,
-  front: number,
-  material: THREE.Material,
+  rows: number,
 ) {
-  const count = Math.round(width / 0.048);
-  const step = width / count;
-  const tile = new THREE.InstancedMesh(
-    new RoundedBoxGeometry(step - 0.0028, height, 0.021, 2, 0.004),
-    material,
-    count,
+  const width = edge.getLength();
+  const count = Math.round(width / 0.1);
+  const pitch = width / count;
+  const rise = height / rows;
+  const glaze = new THREE.MeshPhysicalMaterial({
+    color: 0x1b344e,
+    roughness: 0.3,
+    clearcoat: 0.58,
+    clearcoatRoughness: 0.19,
+  });
+  glaze.name = "Fujii glazed tile";
+  const joint = 0.004;
+  const tileWidth = pitch - joint;
+  const tiles = new THREE.InstancedMesh(
+    new RoundedBoxGeometry(tileWidth, rise - joint, 0.021, 2, 0.0025),
+    glaze,
+    count * rows + Math.floor(rows / 2),
   );
-  for (let i = 0; i < count; i++) {
-    tile.setMatrixAt(
-      i,
-      new THREE.Matrix4().makeTranslation(
-        centerX - width / 2 + step * (i + 0.5),
-        baseY + height / 2,
-        front,
-      ),
-    );
+  const transform = new THREE.Matrix4();
+  const shade = new THREE.Color();
+  let index = 0;
+  for (let row = 0; row < rows; row++) {
+    const stagger = row % 2;
+    for (let col = 0; col < count + stagger; col++) {
+      const start = Math.max(0, col - stagger / 2);
+      const end = Math.min(count, col + 1 - stagger / 2);
+      const u = (start + end) / (2 * count);
+      const tangent = edge.getTangentAt(u);
+      const centre = edge.getPointAt(u);
+      transform.makeRotationY(-Math.atan2(tangent.z, tangent.x));
+      const span = (end - start) * pitch - joint;
+      transform.scale(new THREE.Vector3(span / tileWidth, 1, 1));
+      transform.setPosition(centre.x, base + rise * (row + 0.5), centre.z);
+      tiles.setMatrixAt(index, transform);
+      // A repeatable variation in the fired glaze.
+      const tone = 0.94 + 0.1 * Math.sin(17.31 * index + row);
+      tiles.setColorAt(index, shade.setRGB(tone, tone, tone));
+      index++;
+    }
   }
-  parent.add(tile);
-}
-// Two courses run continuously from the pastry shelf around the kitchen.
-const shelfHeight = 0.551;
-function tiledBase(parent: THREE.Group, width: number, depth: number) {
-  const tile = finish(0x2d5057, 0, 0.25);
-  const grout = finish(0x193638);
-  const brass = finish(0xbd8c50, 0.53, 0.31);
-  const front = -depth / 2 - 0.0075;
-  block(parent, brass, width, 0.088, depth - 0.01, 0, 0.044, 0);
-  block(parent, grout, width, 0.45, depth, 0, 0.302, 0);
-  for (const base of [0.08, 0.305]) {
-    tiledFront(parent, width, 0.218, 0, base, front, tile);
-  }
-  return { tile, grout, brass, front };
+  parent.add(tiles);
 }
 
-function pastryCase(parent: THREE.Group) {
-  const glass = new THREE.MeshPhysicalMaterial({
-    color: 0xcde8ed,
-    transparent: true,
-    opacity: 0.055,
-    depthWrite: false,
-    roughness: 0.07,
-    side: THREE.DoubleSide,
-  });
-  const bronze = finish(0xb48858, 0.55, 0.27);
-  const oak = finish(0x8b5031);
-  const tray = finish(0x55372c);
-  const pastry = [
-    finish(0xd18537),
-    finish(0x8b4221),
-    finish(0xe3ab57),
-  ] as const;
-  const led = new THREE.MeshBasicMaterial({ color: 0xffe6af });
-  block(parent, oak, 1.04, 0.03, 0.64, 0.654, shelfHeight - 0.015, 0);
-  block(parent, glass, 1.04, 0.562, 0.009, 0.654, 0.831, -0.314);
-  block(parent, glass, 1.04, 0.012, 0.643, 0.654, 1.116, 0);
-  for (const x of [0.14, 1.166]) {
-    block(parent, glass, 0.009, 0.56, 0.635, x, 0.831, 0);
-    for (const z of [-0.314, 0.314])
-      block(parent, bronze, 0.012, 0.567, 0.012, x, 0.831, z);
+const groutColor = 0xcabfae;
+const { entry, base, shoulder, corner, knee, peak, back } = points;
+const brass = finish(0xb08a52, 0.65, 0.29);
+const limestone = finish(0xf0e3ca, 0, 0.28);
+const walnut = finish(0x75482d, 0, 0.34);
+const caseGlass = new THREE.MeshPhysicalMaterial({
+  color: 0xb7e1e8,
+  roughness: 0.06,
+  transparent: true,
+  opacity: 0.115,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  clearcoat: 0.55,
+});
+
+function slab(
+  parent: THREE.Group,
+  poly: Point[],
+  low: number,
+  high: number,
+  mat: THREE.Material,
+) {
+  const mesh = new THREE.Mesh(extrudeFloorPolygon(poly, high - low), mat);
+  mesh.position.y = low;
+  parent.add(mesh);
+  return mesh;
+}
+function beam(
+  group: THREE.Group,
+  a: Point,
+  b: Point,
+  y: number,
+  height: number,
+  depth: number,
+  mat: THREE.Material,
+) {
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const [x, z] = along(a, b, 0.5);
+  const beam = block(group, mat, length, height, depth, x, y, z, 0.0015);
+  beam.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+  return beam;
+}
+function lineAt(path: Point[], y: number) {
+  return path.map(([x, z]) => [x, y, z]);
+}
+function curvedFront(group: THREE.Group, path: Point[], y: number, h: number) {
+  const edge = curveFrom(path);
+  tiledFront(group, edge, y, h, Math.max(1, Math.round(h / 0.056)));
+}
+function caseBase(group: THREE.Group, index: 0 | 1, height: number) {
+  const poly = zones[index + 1]!;
+  slab(group, poly, 0.002, 0.078, brass);
+  slab(group, poly, 0.075, height, finish(0xbaa993));
+  curvedFront(group, fronts[index], 0.077, height - 0.077);
+}
+function glassCase(
+  group: THREE.Group,
+  index: 0 | 1,
+  bottom: number,
+  top: number,
+) {
+  const poly = zones[index + 1]!;
+  const front = fronts[index];
+  const rear = backs[index];
+  const middle = (bottom + top) / 2;
+  slab(group, poly, bottom, bottom + 0.019, index === 0 ? caseGlass : walnut);
+  if (index === 0) slab(group, poly, top - 0.012, top, caseGlass);
+  slab(group, poly, middle - 0.007, middle, caseGlass);
+  for (const edge of [front, rear]) {
+    ribbon(
+      group,
+      lineAt(edge, top),
+      lineAt(edge, bottom),
+      caseGlass,
+      "curved-display-glass",
+    );
   }
-  for (const y of [0.818, 1.104]) {
-    block(parent, bronze, 1.04, 0.014, 0.014, 0.654, y, -0.313);
-    block(parent, led, 1.01, 0.006, 0.009, 0.654, y - 0.008, -0.298);
-    if (y < 1) block(parent, glass, 1.015, 0.01, 0.568, 0.654, y, 0);
+  for (const i of [0, -1]) {
+    const a = front.at(i)!,
+      b = rear.at(i)!;
+    beam(group, a, b, middle, top - bottom, 0.007, caseGlass);
   }
-  const light = new THREE.PointLight(0xffe6ad, 0.32, 2.2, 2);
-  light.name = "vitrine-display-light";
-  light.position.set(0.65, 1.08, 0);
-  parent.add(light);
-  let pieceIndex = 0;
-  for (const level of [0.565, 0.837]) {
-    for (let t = 0; t < 3; t++) {
-      const x = 0.325 + t * 0.324;
-      block(parent, tray, 0.303, 0.018, 0.45, x, level, -0.035, 0.006);
-      for (let row = 0; row < 4; row++) {
-        for (const dx of [-0.068, 0.068]) {
-          const piece = new THREE.Group();
-          piece.userData.vitrineLooseIndex = pieceIndex++;
-          parent.add(piece);
-          const z = -0.196 + row * 0.106;
-          const crust = pastry[(t + row) % 3]!;
-          if (t === 1) {
-            const cake = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.043, 0.035, 0.053, 14),
-              crust,
-            );
-            cake.position.set(x + dx, level + 0.035, z);
-            piece.add(cake);
-            const cap = new THREE.Mesh(
-              new THREE.SphereGeometry(0.04, 16, 10),
-              pastry[1],
-            );
-            cap.scale.y = 0.6;
-            cap.position.set(x + dx, level + 0.06, z);
-            piece.add(cap);
-          } else {
-            block(
-              piece,
-              crust,
-              0.112,
-              0.032,
-              0.075,
-              x + dx,
-              level + 0.026,
-              z,
-              0.012,
-            );
-            block(
-              piece,
-              pastry[t]!,
-              0.096,
-              0.017,
-              0.058,
-              x + dx,
-              level + 0.043,
-              z,
-              0.008,
-            );
-          }
-        }
+  const [x, z] = front[Math.floor(front.length / 2)]!;
+  const light = new THREE.PointLight(0xffdeaa, 0.29, 1.5, 2);
+  light.position.set(x - 0.075, top - 0.057, z - 0.06);
+  group.add(light);
+}
+function disc(
+  parent: THREE.Group,
+  mat: THREE.Material,
+  r: number,
+  h: number,
+  y: number,
+) {
+  return part(parent, new THREE.CylinderGeometry(r, r, h, 40), mat, 0, y, 0);
+}
+const chocolate = finish(0x54261b);
+const cream = finish(0xffead1);
+const sponge = finish(0xe8a249);
+const berry = finish(0xbb1b24, 0, 0.23);
+const dish = finish(0xfff4de);
+function cake(
+  group: THREE.Group,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  style: number,
+) {
+  const stand = new THREE.Group();
+  stand.position.set(x, y, z);
+  group.add(stand);
+  disc(stand, dish, r + 0.013, 0.007, 0.004);
+  const icing = style === 0 ? cream : chocolate;
+  disc(stand, icing, r, 0.083, 0.049);
+  for (const band of [0.024, 0.056])
+    disc(stand, sponge, r + 0.0008, 0.016, band);
+  disc(stand, icing, r + 0.002, 0.008, 0.094);
+  for (let i = 0; i < 8; i++) {
+    const angle = (i * Math.PI) / 4;
+    const fruit = part(
+      stand,
+      new THREE.SphereGeometry(0.014, 12, 9),
+      i % 2 === 0 ? berry : cream,
+      0.69 * r * Math.cos(angle),
+      0.106,
+      0.69 * r * Math.sin(angle),
+    );
+    fruit.scale.y = 1.22;
+  }
+}
+function pastryTray(
+  group: THREE.Group,
+  a: Point,
+  b: Point,
+  level: number,
+  style: number,
+  count: number,
+) {
+  const centre = along(a, b, 0.5);
+  const trayGroup = new THREE.Group();
+  trayGroup.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+  trayGroup.position.set(centre[0], level, centre[1]);
+  group.add(trayGroup);
+  const width = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  block(trayGroup, walnut, width, 0.014, 0.185, 0, 0.008, 0, 0.006);
+  for (let i = 0; i < count; i++) {
+    const x = ((i + 0.5) / count - 0.5) * width;
+    if (style === 0) {
+      block(
+        trayGroup,
+        finish(0xa95823),
+        0.066,
+        0.029,
+        0.124,
+        x,
+        0.031,
+        0,
+        0.008,
+      );
+      block(trayGroup, sponge, 0.054, 0.012, 0.105, x, 0.051, 0, 0.005);
+    } else {
+      const tart = new THREE.Group();
+      trayGroup.add(tart);
+      tart.position.set(x, 0.016, 0);
+      disc(tart, sponge, 0.042, 0.024, 0.012);
+      disc(tart, cream, 0.037, 0.007, 0.026);
+      for (let k = 0; k < 5; k++) {
+        const angle = (2 * Math.PI * k) / 5;
+        part(
+          tart,
+          new THREE.SphereGeometry(0.011, 10, 8),
+          berry,
+          0.021 * Math.sin(angle),
+          0.039,
+          0.021 * Math.cos(angle),
+        );
       }
     }
   }
 }
+function cakeDisplay(group: THREE.Group) {
+  caseBase(group, 0, checkoutHeight);
+  steppedBase(
+    group,
+    fronts[0],
+    backs[0],
+    checkoutHeight,
+    5,
+    cakeHeight + cap,
+    "cake-step-glass",
+  );
+  ribbon(
+    group,
+    lineAt(backs[0], cakeHeight),
+    lineAt(backs[0], checkoutHeight),
+    caseGlass,
+    "cake-step-back",
+  );
+  glassCase(group, 0, 0.588, 1.19);
+  for (const [index, [x, z]] of (
+    [
+      [-0.918, 0.61],
+      [-0.766, 0.428],
+      [-0.614, 0.246],
+    ] as const
+  ).entries()) {
+    cake(group, x, 0.608, z, 0.087, index % 2);
+    cake(group, x, 0.89, z, 0.086, (index + 1) % 2);
+  }
+}
+async function checkout(
+  group: THREE.Group,
+  loader: GLTFLoader,
+  registerUrl: string,
+) {
+  caseBase(group, 1, checkoutHeight);
+  glassCase(group, 1, checkoutHeight, 0.911);
+  const a = along(corner, back, 0.34);
+  const b = along(knee, peak, 0.34);
+  pastryTray(
+    group,
+    along(a, b, 0.045),
+    along(a, b, 0.95),
+    checkoutHeight + 0.021,
+    0,
+    8,
+  );
+  pastryTray(
+    group,
+    along(a, b, 0.045),
+    along(a, b, 0.95),
+    (checkoutHeight + 0.911) / 2 + 0.001,
+    1,
+    7,
+  );
+  // Continue both shelves under the cups. Keep the first tray off the bend.
+  const direction = Math.PI - fridge.rotY;
+  const shelf = new THREE.Group();
+  shelf.position.set(knee[0], 0, knee[1]);
+  shelf.rotation.y = -direction;
+  group.add(shelf);
+  pastryTray(
+    shelf,
+    [0.09, -0.18],
+    [0.432, -0.18],
+    checkoutHeight + 0.021,
+    0,
+    4,
+  );
+  pastryTray(
+    shelf,
+    [0.09, -0.18],
+    [0.432, -0.18],
+    (checkoutHeight + 0.911) / 2 + 0.001,
+    1,
+    3,
+  );
+  const register = new THREE.Group();
+  register.position.set(-0.008, 0.935, -0.217);
+  register.rotation.y =
+    -Math.PI + Math.atan2(corner[1] - knee[1], knee[0] - corner[0]);
+  group.add(register);
+  await appliance(register, loader, registerUrl, 0, 0, 0);
+}
+async function beverages(
+  group: THREE.Group,
+  loader: GLTFLoader,
+  grinderUrl: string,
+) {
+  const edge = fronts[2];
+  const under = finish(groutColor);
+  under.side = THREE.DoubleSide;
+  ribbon(
+    group,
+    lineAt(edge, 0.911),
+    lineAt(edge, 0.074),
+    under,
+    "drinks-fascia",
+  );
+  curvedFront(group, edge, 0.078, 0.83);
+  curvedBand(group, edge, brass, -0.018, 0.006, 0, 0.078);
+  beam(group, edge[0]!, backs[2][0]!, 0.455, 0.91, 0.022, walnut);
+  // One continuous worktop and edge trim from the register to the coffee bar.
+  const top = [...fronts[1], ...edge.slice(1)];
+  const rear = [...backs[1], ...backs[2].slice(1)];
+  const surface = caseGlass.clone();
+  surface.color.setHex(0xb6e3e4);
+  surface.opacity = 0.19;
+  surface.roughness = 0.055;
+
+  // The machine deck sits below the same glass surface as the transparent case.
+  slab(group, zones[3]!, 0.866, 0.907, limestone);
+  const outline = [...top, ...rear.slice().reverse()];
+  slab(group, outline, 0.911, 0.935, surface).name = "glass-worktop";
+  ribbon(
+    group,
+    lineAt(top, 0.935),
+    lineAt(top, 0.911),
+    surface,
+    "polished-glass-edge",
+  );
+
+  const station = new THREE.Group();
+  station.position.set(fridge.x, 0.935, fridge.z);
+  station.rotation.y = fridge.rotY;
+  group.add(station);
+  await Promise.all([
+    appliance(station, loader, primaUrl, 0.08, 0, -0.015),
+    appliance(station, loader, grinderUrl, -0.339, 0, 0.033),
+  ]);
+  const cup = finish(0xfff9ed, 0, 0.22);
+  for (const x of [0.715, 0.825, 0.935])
+    for (const z of [-0.13, -0.022]) {
+      part(
+        station,
+        new THREE.CylinderGeometry(0.046, 0.032, 0.073, 28),
+        cup,
+        x,
+        0.0365,
+        z,
+      );
+      part(
+        station,
+        new THREE.CylinderGeometry(0.039, 0.039, 0.002, 28),
+        finish(0xd9c5a7),
+        x,
+        0.073,
+        z,
+      );
+    }
+  block(station, walnut, 0.31, 0.026, 0.2, 0.825, 0.013, 0.165, 0.009);
+}
 export async function serviceCounter(
   parent: THREE.Group,
   loader: GLTFLoader,
-  df64Url: string,
-  squareRegisterUrl: string,
+  grinderUrl: string,
+  registerUrl: string,
 ) {
-  const { tile, grout, brass, front } = tiledBase(parent, 2.35, 0.613);
-  const stone = finish(0xeee3cb, 0, 0.25);
-  const timber = finish(0x845336);
-  block(parent, grout, 1.31, 0.335, 0.619, -0.52, 0.693, 0);
-  tiledFront(parent, 1.31, 0.32, -0.52, 0.532, front, tile);
-  block(parent, stone, 1.33, 0.045, 0.68, -0.53, 0.8775, 0, 0.009);
-  for (const x of [-1.172, 1.172]) {
-    const h = x < 0 ? 0.78 : 0.45;
-    block(parent, timber, 0.022, h, 0.63, x, 0.08 + h / 2, 0);
-  }
-  for (const x of [-0.95, -0.53, -0.11, 0.38, 0.9]) {
-    block(parent, timber, 0.39, 0.416, 0.018, x, 0.306, 0.313);
-    block(parent, brass, 0.16, 0.012, 0.02, x, 0.475, 0.332);
-  }
-  const display = new THREE.Group();
-  display.name = "decor:decor-vitrine";
-  pastryCase(display);
-  parent.add(display);
+  const group = new THREE.Group();
+  // Transform the shared floor coordinates into the station frame.
+  group.name = "fujii-counter";
+  group.rotation.y = counterPose.rotY;
+  group.position.set(counterPose.x, 0, counterPose.z);
+  parent.add(group);
+  steppedScreen(group);
+  cakeDisplay(group);
   await Promise.all([
-    appliance(parent, loader, primaUrl, -0.645, 0.9, -0.041),
-    appliance(parent, loader, df64Url, -1.004, 0.9, 0.025),
-    appliance(parent, loader, squareRegisterUrl, -0.145, 0.9, -0.082),
+    checkout(group, loader, registerUrl),
+    beverages(group, loader, grinderUrl),
   ]);
+}
+
+function ribbon(
+  group: THREE.Group,
+  a: number[][],
+  b: number[][],
+  material: THREE.Material,
+  name: string,
+) {
+  const xyz: number[] = [],
+    indices: number[] = [];
+  for (let i = 0; i < a.length; i++) {
+    xyz.push(...a[i]!, ...b[i]!);
+    const j = 2 * i;
+    if (i) indices.push(j - 2, j - 1, j, j, j - 1, j + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(xyz, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const sheet = new THREE.Mesh(geo, material);
+  sheet.name = name;
+  group.add(sheet);
+}
+// Both stepped fronts use the same horizontal bond, ledge and brass nosing.
+const tileStart = 0.077;
+const cakeHeight = 0.588;
+const course = (cakeHeight - tileStart) / 9;
+const checkoutHeight = tileStart + 4 * course;
+const cap = 0.012;
+function curveFrom(points: Point[]) {
+  return new THREE.CatmullRomCurve3(
+    points.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+  );
+}
+function at(edge: THREE.Curve<THREE.Vector3>, t: number): Point {
+  const point = edge.getPointAt(t);
+  return [point.x, point.z];
+}
+function sliceEdge(edge: THREE.Curve<THREE.Vector3>, from: number, to: number) {
+  const count = Math.max(
+    1,
+    Math.ceil((edge.getLength() * (to - from)) / 0.018),
+  );
+  return Array.from({ length: count + 1 }, (_, i) =>
+    at(edge, from + ((to - from) * i) / count),
+  );
+}
+function steppedBase(
+  group: THREE.Group,
+  front: Point[],
+  rear: Point[],
+  low: number,
+  steps: number,
+  highGlass: number,
+  name: string,
+) {
+  const face = curveFrom(front),
+    backEdge = curveFrom(rear);
+  const span = face.getLength();
+  const bed = finish(groutColor);
+  const glaze = new THREE.MeshPhysicalMaterial({
+    color: 0x1b344e,
+    roughness: 0.3,
+    clearcoat: 0.58,
+    clearcoatRoughness: 0.19,
+  });
+  const columns = Math.round(span / 0.1);
+  const high = low + steps * course;
+  const lower = [],
+    upper = [];
+  const breaks = [
+    0,
+    ...Array.from({ length: steps }, (_, i) => (i + 0.5) / steps),
+    1,
+  ];
+  for (let row = 0; row < steps; row++) {
+    const y = low + row * course;
+    const length = breaks[steps - row]!;
+    const path = sliceEdge(face, 0, length);
+    const staff = sliceEdge(backEdge, 0, length);
+    slab(group, [...path, ...staff.reverse()], y, y + course, bed);
+    const stagger = (Math.round((low - tileStart) / course) + row) % 2;
+    for (let j = 0; j < Math.ceil(length * columns + stagger / 2); j++) {
+      const start = Math.max(0, (j - stagger / 2) / columns);
+      const stop = Math.min(length, (j + 1 - stagger / 2) / columns);
+      if ((stop - start) * span < 0.01) continue;
+      const a = at(face, start),
+        b = at(face, stop);
+      const [x, z] = along(a, b, 0.5);
+      const tile = block(
+        group,
+        glaze,
+        Math.hypot(b[0] - a[0], b[1] - a[1]) - 0.004,
+        course - 0.004,
+        0.021,
+        x,
+        y + course / 2,
+        z,
+        0.0025,
+      );
+      tile.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+    }
+  }
+  for (let i = 0; i <= steps; i++) {
+    const start = breaks[i]!,
+      stop = breaks[i + 1]!;
+    const path = sliceEdge(face, start, stop);
+    const staff = sliceEdge(backEdge, start, stop);
+    const height = high - i * course;
+    slab(group, [...path, ...staff.reverse()], height, height + cap, walnut);
+
+    for (const [x, z] of path) {
+      lower.push([x, height + cap, z]);
+      upper.push([x, highGlass, z]);
+    }
+  }
+  const glazing = caseGlass.clone();
+  glazing.opacity = 0.19;
+  ribbon(group, upper, lower, glazing, name);
+}
+function steppedScreen(group: THREE.Group) {
+  const bed = finish(groutColor);
+  const top = BAKERY_FLOOR_PLANS["mukojima-fujii-102"].ceilingHeight;
+  slab(group, zones[0]!, 0.002, tileStart, brass);
+  slab(group, zones[0]!, tileStart, cakeHeight, bed);
+  curvedFront(group, [entry, shoulder], tileStart, cakeHeight - tileStart);
+  steppedBase(
+    group,
+    [entry, shoulder],
+    [points.rearStart, base],
+    cakeHeight,
+    8,
+    top,
+    "ceiling-glass",
+  );
+  // Only the exposed edge of the glass is visible from the case end.
+  beam(
+    group,
+    [shoulder[0] - 0.005, shoulder[1]],
+    [shoulder[0] + 0.005, shoulder[1]],
+    (top + 1.19) / 2,
+    top - 1.19,
+    0.006,
+    caseGlass,
+  );
 }
 
 function part(
@@ -357,53 +752,19 @@ export function buildBanquette(
   return group;
 }
 
-export function fitGlass(
-  group: THREE.Group,
-  length: number,
+function curvedBand(
+  parent: THREE.Group,
+  path: readonly (readonly [number, number])[],
+  material: THREE.Material,
+  inside: number,
+  outside: number,
+  base: number,
   height: number,
-  frame: THREE.Material,
 ) {
-  const { brass } = tiledBase(group, length, 0.042);
-  block(
-    group,
-    finish(0x8b5031),
-    length,
-    0.03,
-    0.076,
-    0,
-    shelfHeight - 0.015,
-    -0.008,
-  );
-  const glazing = new THREE.MeshPhysicalMaterial({
-    color: 0x8acbd2,
-    transparent: true,
-    opacity: 0.16,
-    metalness: 0,
-    roughness: 0.09,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    reflectivity: 0.65,
-  });
-  const rise = height - shelfHeight;
-  const centerY = shelfHeight + rise / 2;
-  block(
-    group,
-    glazing,
-    length - 0.018,
-    rise - 0.024,
-    0.012,
-    0,
-    centerY,
-    0,
-  ).name = "kitchen-glazing";
-  for (const end of [-1, 1]) {
-    const x = (end * (length - 0.018)) / 2;
-    block(group, frame, 0.018, rise, 0.026, x, centerY, 0);
-    block(group, brass, 0.018, shelfHeight, 0.079, x, shelfHeight / 2, -0.008);
-  }
-  block(group, brass, length, 0.016, 0.024, 0, shelfHeight + 0.008, 0);
-  block(group, brass, length, 0.016, 0.024, 0, height - 0.008, 0);
-  block(group, brass, length, 0.012, 0.013, 0, 1.09, 0);
+  const polygon = buildMiteredRibbonPolygon(path, outside, inside);
+  const mesh = new THREE.Mesh(extrudeFloorPolygon(polygon, height), material);
+  mesh.position.y = base;
+  parent.add(mesh);
 }
 
 // Two bypass tracks fit in the existing 93 mm between the jambs and counter edge.

@@ -367,7 +367,7 @@ export function createFujiiExteriorMaterials(
       envMapIntensity: 0.95,
     }),
     whiteTileMat: new THREE.MeshPhysicalMaterial({
-      color: 0xb2c0ce,
+      color: 0xffffff,
       map: tilePbr.map,
       normalMap: tilePbr.normalMap,
       normalScale: new THREE.Vector2(0.72, 0.72),
@@ -400,7 +400,8 @@ export function createFujiiExteriorMaterials(
     }),
   };
   for (const material of Object.values(finishes))
-    material.onBeforeCompile = shadeStreetSurface;
+    if (material !== finishes.whiteTileMat)
+      material.onBeforeCompile = shadeStreetSurface;
   finishes.asphaltMat.onBeforeCompile = shadeAsphalt;
   return finishes;
 }

@@ -18,7 +18,13 @@ export const FUJII_FRIDGES = [
     kind: "slider",
     planId: "mukojima-fujii-102",
     station: "portion",
-    label: "Island fridge",
+    label: "Drinks fridge",
+  },
+  {
+    kind: "slider",
+    planId: "mukojima-fujii-102",
+    station: "bake",
+    label: "Oven fridge",
   },
 ] as const;
 export type FridgeOpening = (typeof FUJII_FRIDGES)[number] & {

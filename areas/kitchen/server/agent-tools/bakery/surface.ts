@@ -1259,7 +1259,7 @@ const surfaceSetEquipmentAngle = defineSurfaceTool({
 const surfaceConfigureInterior = defineSurfaceTool({
   name: "bakery_surface_configure_interior",
   description:
-    "Configure the Store Interior Design palette on the attached Kitchen shift: apply a curated architectural preset ('kuramae-artisan', 'noix-parisien', 'kiyosumi-minimal' or 'kyoto-machiya') or set an individual floor material, wall cladding, fixture finish, ceiling lighting style, wall height mode or café furnishings toggle.",
+    "Configure the Store Interior Design palette on the attached Kitchen shift: apply a curated architectural preset ('kuramae-artisan', 'noix-parisien', 'kiyosumi-minimal', 'kyoto-machiya' or 'fujii-navy') or set an individual floor material, wall cladding, fixture finish, ceiling lighting style, wall height mode or café furnishings toggle.",
   input: jsonSchema({
     type: "object",
     properties: {
@@ -1276,6 +1276,7 @@ const surfaceConfigureInterior = defineSurfaceTool({
                   "noix-parisien",
                   "kiyosumi-minimal",
                   "kyoto-machiya",
+                  "fujii-navy",
                 ],
               },
             },
@@ -1291,6 +1292,7 @@ const surfaceConfigureInterior = defineSurfaceTool({
                 enum: [
                   "herringbone-oak",
                   "terrazzo-stone",
+                  "porcelain-terrazzo",
                   "limestone-checker",
                   "quarry-terracotta",
                   "smoked-cedar",
@@ -1308,6 +1310,7 @@ const surfaceConfigureInterior = defineSurfaceTool({
                 type: "string",
                 enum: [
                   "limewash-hinoki",
+                  "white-navy",
                   "parisian-boiserie",
                   "board-concrete",
                   "juraku-lattice",

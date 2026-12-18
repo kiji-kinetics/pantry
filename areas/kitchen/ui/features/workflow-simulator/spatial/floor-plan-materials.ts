@@ -321,8 +321,10 @@ function drawFloorPattern(
       }
       break;
     }
+    case "porcelain-terrazzo":
     case "terrazzo-stone": {
-      ctx.fillStyle = "#dfd9cd";
+      const porcelain = materialId === "porcelain-terrazzo";
+      ctx.fillStyle = porcelain ? "#f4f2ed" : "#dfd9cd";
       ctx.fillRect(0, 0, size, size);
       // Subtle mineral binder clouding
       for (let i = 0; i < 18; i += 1) {
@@ -341,34 +343,30 @@ function drawFloorPattern(
         ctx.fillRect(0, 0, size, size);
       }
       // Polygonal marble, travertine, sienna, and quartz aggregate chips
-      const chipColors = [
-        "#9e9587",
-        "#6f6a63",
-        "#c48768",
-        "#f2eee6",
-        "#838f82",
-        "#b89f78",
-        "#54504a",
-        "#d8cfc0",
-      ];
+      const chipColors = porcelain
+        ? [
+            "#395472",
+            "#8396ac",
+            "#cad1da",
+            "#fdfaf3",
+            "#a4b2bc",
+            "#ddd8cc",
+            "#657d94",
+            "#c0b8a8",
+          ]
+        : [
+            "#9e9587",
+            "#6f6a63",
+            "#c48768",
+            "#f2eee6",
+            "#838f82",
+            "#b89f78",
+            "#54504a",
+            "#d8cfc0",
+          ];
       for (let i = 0; i < 420; i += 1) {
-        const px = ((i * 173 + 29) % 997) * (size / 997);
-        const py = ((i * 311 + 71) % 991) * (size / 991);
-        const baseR = (3.5 + (i % 9) * 2.1) * k;
-        const verts = 5 + (i % 3);
-        const rot = (i % 11) * 0.57;
         ctx.fillStyle = chipColors[i % chipColors.length]!;
-        ctx.beginPath();
-        for (let v = 0; v < verts; v += 1) {
-          const ang = rot + (v * Math.PI * 2) / verts;
-          const jitter = 0.72 + (((i * 7 + v * 13) % 7) / 7) * 0.45;
-          const vx = px + Math.cos(ang) * baseR * jitter;
-          const vy = py + Math.sin(ang) * baseR * jitter * 0.82;
-          if (v === 0) ctx.moveTo(vx, vy);
-          else ctx.lineTo(vx, vy);
-        }
-        ctx.closePath();
-        ctx.fill();
+        drawTerrazzoChip(ctx, size, materialId, i);
         ctx.strokeStyle = "rgba(255, 252, 245, 0.28)";
         ctx.lineWidth = 0.8 * k;
         ctx.stroke();
@@ -589,27 +587,13 @@ function drawFloorHeight(
       }
       break;
     }
+    case "porcelain-terrazzo":
     case "terrazzo-stone": {
       ctx.fillStyle = gray(0.72);
       ctx.fillRect(0, 0, size, size);
       for (let i = 0; i < 420; i += 1) {
-        const px = ((i * 173 + 29) % 997) * (size / 997);
-        const py = ((i * 311 + 71) % 991) * (size / 991);
-        const baseR = (3.5 + (i % 9) * 2.1) * k;
-        const verts = 5 + (i % 3);
-        const rot = (i % 11) * 0.57;
         ctx.fillStyle = gray(0.82 + (i % 3) * 0.02);
-        ctx.beginPath();
-        for (let v = 0; v < verts; v += 1) {
-          const ang = rot + (v * Math.PI * 2) / verts;
-          const jitter = 0.72 + (((i * 7 + v * 13) % 7) / 7) * 0.45;
-          const vx = px + Math.cos(ang) * baseR * jitter;
-          const vy = py + Math.sin(ang) * baseR * jitter * 0.82;
-          if (v === 0) ctx.moveTo(vx, vy);
-          else ctx.lineTo(vx, vy);
-        }
-        ctx.closePath();
-        ctx.fill();
+        drawTerrazzoChip(ctx, size, materialId, i);
       }
       const step = size / 2;
       for (let i = step; i < size; i += step) {
@@ -796,27 +780,13 @@ function drawFloorRoughness(
       }
       break;
     }
+    case "porcelain-terrazzo":
     case "terrazzo-stone": {
       ctx.fillStyle = gray(0.4);
       ctx.fillRect(0, 0, size, size);
       for (let i = 0; i < 420; i += 1) {
-        const px = ((i * 173 + 29) % 997) * (size / 997);
-        const py = ((i * 311 + 71) % 991) * (size / 991);
-        const baseR = (3.5 + (i % 9) * 2.1) * k;
-        const verts = 5 + (i % 3);
-        const rot = (i % 11) * 0.57;
         ctx.fillStyle = gray(0.18 + (i % 4) * 0.025);
-        ctx.beginPath();
-        for (let v = 0; v < verts; v += 1) {
-          const ang = rot + (v * Math.PI * 2) / verts;
-          const jitter = 0.72 + (((i * 7 + v * 13) % 7) / 7) * 0.45;
-          const vx = px + Math.cos(ang) * baseR * jitter;
-          const vy = py + Math.sin(ang) * baseR * jitter * 0.82;
-          if (v === 0) ctx.moveTo(vx, vy);
-          else ctx.lineTo(vx, vy);
-        }
-        ctx.closePath();
-        ctx.fill();
+        drawTerrazzoChip(ctx, size, materialId, i);
       }
       const step = size / 2;
       for (let i = step; i < size; i += step) {
@@ -956,7 +926,9 @@ export function floorPbrRecipe(materialId: FloorMaterialId): PbrSurfaceRecipe {
     drawHeight: drawFloorHeight.bind(null, materialId),
     drawRoughness: drawFloorRoughness.bind(null, materialId),
     normalStrength:
-      materialId === "terrazzo-stone" || materialId === "limestone-checker"
+      materialId === "porcelain-terrazzo" ||
+      materialId === "terrazzo-stone" ||
+      materialId === "limestone-checker"
         ? 1.15
         : 1.6,
   };
@@ -1069,8 +1041,9 @@ function drawWallSurfacePattern(
 ): void {
   const k = size / 1024;
   switch (wallMaterial) {
+    case "white-navy":
     case "limewash-hinoki": {
-      ctx.fillStyle = "#ece4d3";
+      ctx.fillStyle = wallMaterial === "white-navy" ? "#faf9f4" : "#ece4d3";
       ctx.fillRect(0, 0, size, size);
       for (let i = 0; i < 28; i += 1) {
         const x = ((i * 197 + 43) % 997) * (size / 997);
@@ -1158,6 +1131,7 @@ function drawWallSurfaceHeight(
 ): void {
   const k = size / 1024;
   switch (wallMaterial) {
+    case "white-navy":
     case "limewash-hinoki": {
       ctx.fillStyle = gray(0.6);
       ctx.fillRect(0, 0, size, size);
@@ -1248,6 +1222,7 @@ function drawWallSurfaceRoughness(
 ): void {
   const k = size / 1024;
   switch (wallMaterial) {
+    case "white-navy":
     case "limewash-hinoki": {
       ctx.fillStyle = gray(0.78);
       ctx.fillRect(0, 0, size, size);
@@ -1330,18 +1305,19 @@ function drawWainscotPattern(
 ): void {
   const k = size / 1024;
   switch (wallMaterial) {
+    case "white-navy":
     case "limewash-hinoki":
     case "board-concrete": {
-      // Fluted vertical Japanese hinoki / oak slatted tambour wall
+      const navy = wallMaterial === "white-navy";
       const slats = 24;
       const sw = size / slats;
       for (let s = 0; s < slats; s += 1) {
         const x = s * sw;
         const grad = ctx.createLinearGradient(x, 0, x + sw, 0);
-        grad.addColorStop(0, "#9e7b4f");
-        grad.addColorStop(0.22, "#d8b689");
-        grad.addColorStop(0.75, "#c7a272");
-        grad.addColorStop(1, "#7d5e38");
+        grad.addColorStop(0, navy ? "#1f344b" : "#9e7b4f");
+        grad.addColorStop(0.22, navy ? "#304b66" : "#d8b689");
+        grad.addColorStop(0.75, navy ? "#29435d" : "#c7a272");
+        grad.addColorStop(1, navy ? "#1e3249" : "#7d5e38");
         ctx.fillStyle = grad;
         ctx.fillRect(x, 0, sw, size);
       }
@@ -1390,6 +1366,7 @@ function drawWainscotHeight(
 ): void {
   const k = size / 1024;
   switch (wallMaterial) {
+    case "white-navy":
     case "limewash-hinoki":
     case "board-concrete":
     case "juraku-lattice": {
@@ -1443,6 +1420,7 @@ function drawWainscotRoughness(
 ): void {
   const k = size / 1024;
   switch (wallMaterial) {
+    case "white-navy":
     case "limewash-hinoki":
     case "board-concrete":
     case "juraku-lattice": {
@@ -1776,6 +1754,16 @@ export function resolveWallColors(wallMaterial: WallMaterialId): Readonly<{
   roughness: number;
 }> {
   switch (wallMaterial) {
+    case "white-navy":
+      return {
+        exteriorColor: 0xffffff,
+        interiorColor: 0xfaf9f4,
+        wainscotColor: 0x29435d,
+        plinthColor: 0x13283e,
+        columnColor: 0xeeeae1,
+        capColor: 0x203953,
+        roughness: 0.72,
+      };
     case "limewash-hinoki":
       return {
         exteriorColor: 0xf2ecdd,
@@ -1856,4 +1844,31 @@ export function resolveFixtureColors(fixtureFinish: FixtureFinishId): Readonly<{
     default:
       assertNever(fixtureFinish);
   }
+}
+
+function drawTerrazzoChip(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  materialId: FloorMaterialId,
+  i: number,
+) {
+  const k = size / 1024;
+  const px = ((i * 173 + 29) % 997) * (size / 997);
+  const py = ((i * 311 + 71) % 991) * (size / 991);
+  const baseR =
+    (3.5 + (i % 9) * 2.1) * k * (materialId === "porcelain-terrazzo" ? 0.5 : 1);
+  const verts = 5 + (i % 3);
+  const rot = (i % 11) * 0.57;
+
+  ctx.beginPath();
+  for (let v = 0; v < verts; v += 1) {
+    const ang = rot + (v * Math.PI * 2) / verts;
+    const jitter = 0.72 + (((i * 7 + v * 13) % 7) / 7) * 0.45;
+    const vx = px + Math.cos(ang) * baseR * jitter;
+    const vy = py + Math.sin(ang) * baseR * jitter * 0.82;
+    if (v === 0) ctx.moveTo(vx, vy);
+    else ctx.lineTo(vx, vy);
+  }
+  ctx.closePath();
+  ctx.fill();
 }

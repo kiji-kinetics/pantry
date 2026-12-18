@@ -481,7 +481,7 @@ export class FloorPlanWorkspace {
           // The old freestanding furniture cannot position the new fitted counter.
           if (
             planId === "mukojima-fujii-102" &&
-            parsed.fujiiLayout !== "cross-counter" &&
+            parsed.fujiiLayout !== "layout-c" &&
             (shiftApplianceIds(planId).includes(id) || id.startsWith("decor-"))
           )
             continue;
@@ -563,7 +563,7 @@ export class FloorPlanWorkspace {
         this.storageKey(),
         JSON.stringify({
           version: 1,
-          fujiiLayout: "cross-counter",
+          fujiiLayout: "layout-c",
           activePlan: this.activePlan,
           placements,
           openings,

@@ -1,9 +1,5 @@
 import type { BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
-import {
-  refrigeratedBench,
-  serviceCounter,
-  trayStand,
-} from "./fujii-furniture";
+import { refrigeratedBench, serviceCounter, ovenBase } from "./fujii-furniture";
 import { prepareStationVisual } from "../scene/shadow-meshes";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -493,6 +489,7 @@ export function applyPackEquipmentPreview(
     crumbSamplePieces: 0 | 1;
   }>,
 ): void {
+  if (packRoot.getObjectByName("fujii-counter")) return;
   const existing = packRoot.getObjectByName(PACK_GIFT_BOXES);
   if (existing !== undefined) {
     packRoot.remove(existing);
@@ -670,12 +667,12 @@ export async function loadBakeryStation(
     root.add(footprintGroup);
     const fitted = planId === "mukojima-fujii-102";
     if (fitted && (item.id === "stage" || item.id === "portion")) {
-      await refrigeratedBench(footprintGroup, loader);
+      await refrigeratedBench(footprintGroup, loader, item.id);
     } else if (fitted && item.id === "pack") {
       await serviceCounter(footprintGroup, loader, df64Url, squareRegisterUrl);
     } else {
       if (item.id === "bake") {
-        if (fitted) trayStand(footprintGroup);
+        if (fitted) await ovenBase(footprintGroup, loader);
         else {
           const table = await loader.loadAsync(tableUrl);
           table.scene.scale.set(0.72, 0.942, 1.12);
@@ -687,6 +684,8 @@ export async function loadBakeryStation(
         item.id === "bake" ? COUNTER_Y : item.position[1];
       if (item.id !== "bake" && item.id !== "cool")
         model.scene.scale.set(0.787, 0.942, 0.853);
+      if (fitted && item.id === "cool")
+        model.scene.scale.set(0.45 / 0.526, 1, 0.64 / 0.732);
       footprintGroup.add(model.scene);
     }
 
@@ -759,17 +758,15 @@ export async function loadBakeryStation(
       mixerBatter.position.set(0.36, COUNTER_Y + 0.088, 0.098);
 
       root.add(scaleGltf.scene, hobSlot, pan, mixerGltf.scene, mixerBatter);
-    } else if (item.id === "portion") {
+    } else if (item.id === "portion" && !fitted) {
       const defaults = new THREE.Group();
       defaults.name = PORTION_DEFAULT_PROPS;
-      if (!fitted) {
-        const scaleGltf = await loader.loadAsync(scaleUrl);
-        scaleGltf.scene.position.set(-0.36, COUNTER_Y, 0.04);
-        const mouldOnScale = buildMatsunagaMouldProp(true, false);
-        mouldOnScale.position.set(-0.36, COUNTER_Y + 0.118, 0.04);
+      const scaleGltf = await loader.loadAsync(scaleUrl);
+      scaleGltf.scene.position.set(-0.36, COUNTER_Y, 0.04);
+      const mouldOnScale = buildMatsunagaMouldProp(true, false);
+      mouldOnScale.position.set(-0.36, COUNTER_Y + 0.118, 0.04);
 
-        defaults.add(scaleGltf.scene, mouldOnScale);
-      }
+      defaults.add(scaleGltf.scene, mouldOnScale);
       const depositor = buildPistonDepositorProp();
       depositor.position.set(-0.02, COUNTER_Y, 0.02);
 
