@@ -332,9 +332,9 @@ function cakeDisplay(group: THREE.Group) {
   glassCase(group, 0, 0.588, 1.19);
   for (const [index, [x, z]] of (
     [
-      [-0.918, 0.61],
-      [-0.766, 0.428],
-      [-0.614, 0.246],
+      [-0.795, 0.672],
+      [-0.715, 0.448],
+      [-0.635, 0.224],
     ] as const
   ).entries()) {
     cake(group, x, 0.608, z, 0.087, index % 2);
@@ -602,18 +602,42 @@ function steppedBase(
   glazing.opacity = 0.19;
   ribbon(group, upper, lower, glazing, name);
 }
+// Each tread widens toward the cake case. Leave the shallow end clear
+// and keep the pastries behind the glass, clear of the next riser.
+function displayOnSteps(group: THREE.Group, steps: number) {
+  for (let step = 2; step < steps; step++) {
+    const t = step / steps;
+    const [frontX, z] = along(entry, shoulder, t);
+    const [rearX] = along(points.rearStart, base, t);
+    const width = frontX - rearX;
+    const count = Math.floor((width - 0.04) / 0.092);
+    const centre = (frontX + rearX) / 2;
+    const half = count * 0.046;
+    const y = cakeHeight + (steps - step) * course + cap;
+    pastryTray(
+      group,
+      [centre - half, z],
+      [centre + half, z],
+      y,
+      step % 2,
+      count,
+    );
+  }
+}
 function steppedScreen(group: THREE.Group) {
   const bed = finish(groutColor);
   const top = BAKERY_FLOOR_PLANS["mukojima-fujii-102"].ceilingHeight;
   slab(group, zones[0]!, 0.002, tileStart, brass);
   slab(group, zones[0]!, tileStart, cakeHeight, bed);
   curvedFront(group, [entry, shoulder], tileStart, cakeHeight - tileStart);
+  const steps = 8;
+  displayOnSteps(group, steps);
   steppedBase(
     group,
     [entry, shoulder],
     [points.rearStart, base],
     cakeHeight,
-    8,
+    steps,
     top,
     "ceiling-glass",
   );

@@ -1,4 +1,4 @@
-import { walls as fujiiCounterWalls } from "./fujii-layout.ts";
+import { coffeeWall, walls as fujiiCounterWalls } from "./fujii-layout.ts";
 import {
   BAKERY_FLOOR_PLAN_ORDER,
   type BakeryFloorPlanId,
@@ -551,16 +551,7 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         exterior: true,
       },
       // Northeast solid RC wall beside right-hand exterior staircase
-      {
-        id: "wall-east-ne-solid",
-        x0: 2.52,
-        z0: -1.18,
-        x1: 2.14,
-        z1: 0.45,
-        thickness: 0.16,
-        height: 1.15,
-        exterior: true,
-      },
+      coffeeWall,
       // East corner RC spandrel wall under high-sill corner picture window (公道6m east frontage)
       {
         id: "wall-east-storefront",
