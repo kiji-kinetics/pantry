@@ -1,0 +1,339 @@
+# Plan 190 — Checkout options: delivery date, gift message and noshi, discount code, billing address
+
+Status: proposed, 18 December 2026. Nothing is built. The facts are from `dev`, `HEAD`
+`d9a6365c0`. This plan builds on
+[Plan 170](plan-170-full-screen-checkout-and-checkout-builder.md) (the `CheckoutPage`, the
+thank-you page and the `checkoutDesignV1` block), which is also not built.
+
+Owner: three parts. Commerce (`services/commerce`, `packages/commerce-contracts`,
+`packages/commerce-client`, `apps/storefront`, `areas/commerce`) owns the contracts, the
+engine checks, the checkout page and the Portal pages. Café (`areas/cafe`) owns the order
+ticket and the delivery schedule panel next to Plan 104's order-ahead panel.
+
+## Goal
+
+A buyer who sends a gift box from a Kiji shop can do four things on the checkout page:
+
+1. Name a delivery date and a time slot of the carrier.
+2. Mark the order as a gift, write a message card and choose a noshi (のし, the paper band
+   of a Japanese gift) with a name.
+3. Enter a discount code.
+4. (Not built, see Phase 4.) Give a billing address.
+
+The shop sees each choice where it packs and ships the order. The owner turns each option
+on in the **Checkout** tab of the Menu Designer (Plan 170). Each option is off until the
+owner turns it on, so a shop that changes nothing keeps the Plan 170 page.
+
+## Economics
+
+- **Shop value.** A gift box arrives on the day that the buyer chose, with a card and the
+  correct noshi, and without a price in the box. Fewer phone calls and emails to ask for a
+  date or a noshi. A discount code lets the owner run a seasonal offer (お歳暮, Mother's Day)
+  without a price change.
+- **Shop cost.** None. It is in every plan. A discount and free shipping are the owner's
+  own cost.
+- **Platform cost.** An idle shop costs $0. No new alarm, cron or poll. Each option adds a
+  few fields to rows that the checkout and the order already write.
+
+## Facts from the code
+
+1. **The discount engine exists; nothing uses it.** The `discounts` built-in plugin
+   (`services/commerce/src/plugins/discounts/`, contract
+   `packages/commerce-contracts/src/records/api-discounts.ts`, spec section 10) has:
+   - method `code` (3 to 40 letters, digits, `-`, `_`; any case) or `automatic`;
+   - rule `amount_off_order` or `amount_off_products`, with `percentage` (basis points) or
+     `fixed_amount`;
+   - conditions: minimum subtotal, start, end, total use limit, one use for each customer;
+   - holds: a quote holds its uses until payment or expiry, placement redeems them, and the
+     merchant's one writer stops two buyers from passing a limit together;
+   - order lines keep their discount, so a refund stops at the discounted amount.
+
+   The buyer checkout commands accept `discountCodes` (at most 5,
+   `api-storefront.ts:213`), and quote totals have an optional `discount`. The admin routes
+   `create_discount`, `list_discounts` and `deactivate_discount` exist. But the storefront
+   has no code field, the Portal has no discount page, and no agent tool exists. The
+   merchant agent skill says "coupons … do not exist yet"
+   (`areas/commerce/server/data/merchant-agent-skills.ts:204`).
+
+2. **Two gaps in the discount engine.** Free shipping is "Planned" (spec section 10). "One
+   use for each customer" works only for a signed-in buyer: a guest checkout passes
+   `customerId: null` (`checkout-planning.ts:1018`), and the evaluator then skips the check
+   (`discounts.ts:452`).
+3. **No gift message, noshi, order note, delivery date or billing address exists** in the
+   contracts, the engine, the storefront or the Portal. "Gift" in the code means gift cards
+   (the `stored-value` plugin) and the gift box products of the sample shop.
+4. **Delivery today.** A storefront has one fulfilment kind, `pickup` or `shipping`
+   (spec section 4). A shipping quote has `estimatedDelivery` (`kind: "window"`, earliest and
+   latest) from the carrier rate (`plugins/japan-export/carrier-rates.ts`: Yamato Takkyubin
+   1 to 2 days, Yamato Priority 1 day). The carriers are test fixtures. A label purchase
+   (`shipping-gateway.ts`) sends the shipment, the service and the rate, and no date.
+5. **Pickup time exists** (Plan 104, spec section 11 rules 6 to 8): `pickupAt`, the policy
+   `storefront_pickup_ahead` beside the storefront record (days ahead, slot length, slot
+   capacity, cut-off, pause), `read_buyer_pickup_times`, and `PickupTimeField`. The policy
+   sits beside the record so that a change ends no buyer session.
+6. **Shop hours exist** (CAFE-01): `shop_hours` for each weekday and `shop_special_day` for a
+   closed date; `shopHoursOn` gives the hours of a date.
+7. **Tax.** A storefront has one percentage rule (`storefrontPercentageTax`,
+   `percentage-tax.ts`), added or included. Totals have one `tax` and `taxIncluded`. Tax is
+   computed after the discount, on the discounted lines. The adapter for 8% and 10% is
+   "Planned" (spec section 14).
+8. **Where the shop sees an order.** Café › Order queue shows pickup tickets (`OrderTicket`)
+   with lines and modifiers, and no price on the full screen. Today has an "orders to pack"
+   row that opens the order page of the entity plane. Labels and tracking go through
+   governed actions and the operations workbench. No packing list and no packing slip exist.
+9. **Payment.** KOMOJU's frame (`packages/checkout`) or Square card fields
+   (`apps/storefront/src/square-card.tsx`). The engine passes the payer details of
+   `COMMERCE_PAYER_FIELDS` to KOMOJU. No code asks for a billing address.
+
+### Carrier facts (public pages, read on 18 December 2026)
+
+| Carrier               | Slots                                                | Furthest date                             | Label data                                                                     |
+| --------------------- | ---------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------ |
+| Yamato 宅急便         | 午前中, 14–16, 16–18, 18–20, 19–21 (no 12–14) [1]    | 7 days from the day after shipping [2]    | B2クラウド: date `YYYY/MM/DD`, slot `0812`, `1416`, `1618`, `1820`, `1921` [3] |
+| Sagawa 飛脚宅配便     | 午前中, 12–14, 14–16, 16–18, 18–20, 18–21, 19–21 [4] | 14 days after shipping in e飛伝Ⅲ [5]      | e飛伝Ⅲ takes a date and a slot [5]; its slot codes not checked                 |
+| Japan Post ゆうパック | 午前中, 12–14, 14–16, 16–18, 18–20, 19–21 [6]        | 10 days after the usual delivery date [7] | ゆうパックプリントR has a slot field [8]                                       |
+
+- Sagawa offers slots only to homes, and it says that a missed slot gives no claim [4].
+  Japan Post calls times a guide [9]. Yamato's page gives no such statement (not
+  confirmed).
+- No carrier wraps a parcel or puts on a noshi; the shop does it [10].
+- Each limit counts from the ship day or later, and the shop ships on `shipOn` (D8), so a
+  `daysAhead` of 60 stays inside each limit.
+
+[1]: https://faq.kuronekoyamato.co.jp/app/answers/detail/a_id/1249/
+[2]: https://faq.kuronekoyamato.co.jp/app/answers/detail/a_id/1631/
+[3]: https://bmypage.kuronekoyamato.co.jp/bmypage/pdf/new_exchange1.pdf
+[4]: https://www.sagawa-exp.co.jp/business/send/service/option/nichiji/
+[5]: https://e-hiden3.sagawa-exp.co.jp/help_nsx/qa-all.html
+[6]: https://www.post.japanpost.jp/question/187.html
+[7]: https://www.post.japanpost.jp/service/send/domestic/delivery/yu-pack/
+[8]: https://www.post.japanpost.jp/yu-packprint-r/member/download/tool/20-21haishi.pdf
+[9]: https://www.post.japanpost.jp/send/domestic/attention/
+[10]: https://faq.kuronekoyamato.co.jp/app/answers/detail/a_id/3200/
+
+## Decisions
+
+### Shared
+
+- **D1. One `orderDetails` block** on the buyer checkout commands, the quote and the order:
+  `{ note?, gift?, delivery? }`. The quote digest covers it, a refresh keeps it, and
+  placement copies it to the order. The order note of Plan 170 (D11) uses the same block,
+  so the field is built once, in the plan that ships first.
+- **D2. Buyer text is outside-written content** (Plan 89). A card message, a noshi name and
+  a note pass the IFC boundary as buyer text. The agent reads them as data. The engine
+  stores NFC text, trims it and refuses control characters.
+- **D3. One setting for each option** in `checkoutDesignV1.options`, all default `off`:
+  `deliveryDate` (`off`, `date`, `date_and_slot`), `gift` (`off`, `message`,
+  `message_and_noshi`) and `discountCode` (`off`, `on`). The Checkout tab shows them in one
+  "Options" panel with the live preview. The rules of the delivery date are in the
+  storefront's schedule (D7), because they change often and must end no buyer session.
+- **D4. Both languages.** Each label, hint, refusal and slot name is in English and Japanese
+  (`cafe-copy.ts` for the storefront, `defineMessages` for the Portal). The noshi words stay
+  in Japanese on both pages, with an English gloss.
+
+### Delivery date and time slot
+
+- **D5. Slots are carrier-neutral codes:** `morning`, `12_14`, `14_16`, `16_18`, `18_20`,
+  `18_21`, `19_21`. Each carrier service lists the codes that it takes, beside its rate
+  (see "Carrier facts"). "No slot" is always a choice. Japanese names: 午前中, 12〜14時 and
+  so on. The page says that a slot is a wish of the carrier, not a promise.
+- **D6. Earliest date.** The engine starts from now on the shop's clock. It adds one day
+  after the cut-off hour, then the preparation days, then moves to the next ship day. A
+  ship day is a day that `shopHoursOn` opens and that the schedule does not close. Then it
+  adds the service's `latestDeliveryDays`. **Latest date:** today plus `daysAhead`.
+- **D7. The schedule is a storefront policy beside the record,** as `storefront_pickup_ahead`:
+  `storefront_delivery_schedule` with `state` (`off`, `on`), `preparationDays` (0 to 14,
+  default 1), `cutoff` (default 12:00), `shipWeekdays` (default the open days),
+  `daysAhead` (1 to 60, default 30) and `shipDayCapacity` (orders, default no limit).
+  `set_storefront_delivery_schedule` writes it at the read revision.
+- **D8. Ship date.** The engine stores the chosen date, the slot and `shipOn` (the date
+  minus `latestDeliveryDays`, moved back to a ship day). The shipment keeps them. The label
+  purchase sends `requestedDelivery` to the gateway; the test fixture records it, and a
+  real carrier adapter maps the code to its own value.
+- **D9. Only for shipping.** A pickup order keeps its pickup time (Plan 104). A refresh
+  checks the date again; a date that is no longer free answers `checkout.deliveryDate`, and
+  a full ship day answers `checkout.deliveryFull`.
+
+### Gift message and noshi
+
+- **D10. Fields.** `gift: { message, noshi }`. `message`: at most 200 characters and 8 lines,
+  or null. `noshi`: null, or `{ omotegaki, name }`. `omotegaki` (the words above the bow)
+  is one of 無地 (plain), 御礼, 御祝, 内祝, 御中元, 御歳暮, 御年賀, 粗品. `name`: at most 20
+  characters, or null. Each noshi is the red and white bow (蝶結び) for gifts that can
+  repeat. Wedding and condolence noshi are not offered.
+- **D11. Inside or outside.** A shipped gift gets 内のし (under the wrapping). A pickup gift
+  gets 外のし (on the wrapping). The buyer does not choose. The gift and the noshi are free.
+- **D12. A gift hides prices in the box.** The packing slip of a gift order shows the
+  lines and quantities, without prices. The receipt goes to the buyer on the thank-you page
+  and by email, not in the box.
+- **D13. The shop sees the gift** on the order page, on the Order queue ticket ("Gift ·
+  御礼 · Tanaka"), and on the new packing slip with a "Print card" button (a card-size page).
+
+### Discount code
+
+- **D14. The smallest useful set** is what the engine has, plus free shipping:
+  percentage, fixed amount, free shipping; order or chosen products; minimum subtotal;
+  start and end; total use limit; one use for each customer. The page takes one code. An
+  automatic discount still applies with it.
+- **D15. Free shipping** is a new rule `free_shipping` with the same conditions. The
+  shipping stage sets the buyer's shipping amount to 0 and keeps the carrier rate, which the
+  shop pays.
+- **D16. One use for each guest.** A guest checkout uses the key `email:<sha-256 of the
+lower-case email>` when the checkout has the contact email. A signed-in buyer keeps the
+  customer id.
+- **D17. Totals and tax.** Order: subtotal, discount (with the code), shipping, total, then
+  "of which tax". Tax stays on the discounted lines (fact 7). When the 8% and 10% adapter
+  comes, the existing spread over lines gives each rate its share of the discount, and the
+  receipt shows each rate after the discount. Free shipping removes the shipping charge and
+  its 10% tax.
+- **D18. Safety against repeated use** is the engine's: holds, one writer, redemption at
+  placement, release at expiry or decline. New: a buyer session gets at most 10 refused
+  codes in one hour (`discount.code.tries`), so nobody can try codes in bulk. The refusal of
+  a wrong, ended or used code stays one message (spec section 2, rule 13).
+- **D19. The owner makes a code** on a new Commerce › Discounts page (list, create, turn
+  off), and through the agent.
+
+### Billing address
+
+- **D20. Do not build it.** KOMOJU, Square and 3-D Secure in Japan do not need it, and a
+  retail receipt in Japan does not name the buyer's address (Phase 4 gives the sources). A
+  field that nobody reads only makes the checkout longer.
+
+## Phases
+
+The order is the value for a bakery that ships gift boxes: the date first, because a gift
+is for a day and the shop bakes for the ship date; then the gift; then the code.
+
+### Phase 1 — Delivery date and time slot
+
+- **Contract and engine.** `orderDetails.delivery: { date, slot }` on the shipping checkout
+  commands and the quote; the `storefront_delivery_schedule` table and its two routes; the
+  slot lists in `carrier-rates.ts`; D6 to D9; `read_buyer_delivery_dates` (days with
+  `open` or `full`, and the slots of the chosen service); `requestedDelivery` on the label
+  purchase. One patch script for the new table.
+- **Checkout page.** In the delivery method section, below the carrier choice: a date field
+  with the free days, and the slot choices of that carrier. The default is "As soon as
+  possible", with the earliest date in the text.
+- **Thank-you page.** "Delivery: Sat 20 Dec, 14〜16時" in place of the estimated window.
+- **Shop.** The order page and the Today "to pack" row show "Ship on 18 Dec" and sort by
+  `shipOn`. The schedule panel sits in Café next to order ahead.
+- **Setting.** `options.deliveryDate`, default `off`.
+- **Agent.** `delivery_schedule_read` and `delivery_schedule_set`, by the family of the
+  order-ahead tools (`areas/cafe/server/agent-tools/commerce/order-ahead.ts`), with their
+  capability-catalogue entries and the backfill script. The order read of the agent adds
+  the date, the slot and `shipOn`.
+- **Specs.** `services/commerce/docs/spec.md` sections 11 and 14, COM-04, CAFE-01.
+
+### Phase 2 — Gift message and noshi
+
+- **Contract and engine.** `orderDetails.gift` (D10, D11) on the pickup and shipping
+  checkout commands, the quote and the order. Copy to the order read and to the feed event
+  of the order.
+- **Checkout page.** After the address (shipping) or the contact (pickup): "This is a gift".
+  It opens the card message with a character count, then the noshi choice and the name
+  (with `message_and_noshi`). A preview of the card shows the text as the shop prints it.
+- **Thank-you page.** A gift box with the message and the noshi.
+- **Shop.** The order page, the `OrderTicket` gift line, and the new packing slip page
+  (`/orders/:id/packing-slip`, print CSS, no prices for a gift, "Print card").
+- **Setting.** `options.gift`, default `off`.
+- **Agent.** No new tool: the order read of the agent adds the gift fields as buyer text
+  (D2). The design tool of Plan 170 (`checkout_design_update`) sets the option.
+- **Specs.** Commerce spec section 11 and the order record (section 13), COM-04, CAFE-01
+  (the ticket), PRT-01 (the new page and its Japanese name in `page-names.ts`).
+
+### Phase 3 — Discount code
+
+- **Engine.** `free_shipping` (D15), the guest key (D16), the try limit (D18). Update the
+  section 10 gaps.
+- **Checkout page.** A "Discount code" field with **Apply** in the right column, above the
+  totals; on a phone, above the pay button. An applied code shows as a chip with
+  **Remove**; the discount line names it. A refused code shows one sentence under the
+  field.
+- **Thank-you page.** The discount line with the code.
+- **Portal.** Commerce › Discounts (`areas/commerce/ui/features/discounts/`): the list with
+  uses and limits, a create sheet, and **Turn off**. The create sheet offers "Show the code
+  field at checkout" when `options.discountCode` is `off`.
+- **Setting.** `options.discountCode`, default `off`.
+- **Agent.** `discounts_read` (read), `discount_create` and `discount_turn_off` (each a
+  change through the person's own checks), with the capabilities `commerce.discount.read`
+  and `commerce.discount.write` in `capability-catalogue.ts`, three lines in
+  `registry.ts`, and the backfill script. Remove the "coupons do not exist" sentence from
+  the agent skill.
+- **Specs.** Commerce spec section 10 and the route table; COM-04 (agents table); COM-05
+  (the new page); PRT-01.
+
+### Phase 4 — Billing address: not built
+
+No code. The public pages (read on 18 December 2026) give no need for it:
+
+- **KOMOJU.** The card fields are the number, the month, the year, and optionally the name
+  and the security code. No address field exists [11]. 3-D Secure takes the email and the
+  name [12]. The fraud details take the IP address, the email and the phone, and no
+  address [13].
+- **Square.** The postal code field "isn't supported for Japan" [14]. Buyer verification
+  marks no billing field as required [15]. A rule for Japan is only in a forum post (not
+  confirmed).
+- **3-D Secure in Japan.** Guideline 6.1 makes EMV 3-D Secure the rule for online shops
+  [16]. Its implementation guide names the billing address only as an example. It
+  recommends the IP address, the phone or the email, and the name [17]. The checkout
+  already asks for the email, and the phone by the profile. The start date (end of March 2025) was not confirmed on an official page.
+- **Invoices.** A qualified invoice names the buyer, not the buyer's address. A retailer
+  or a restaurant can give a simplified invoice without the buyer's name [18].
+
+Build it only when a payment provider of a Kiji shop asks for the address (for example a
+provider outside Japan), with a plan of its own.
+
+[11]: https://docs.komoju.com/en/docs/integration-guides/direct-integrations/payments-api/payment-details
+[12]: https://docs.komoju.com/en/docs/integration-guides/direct-integrations/payments-api/3ds
+[13]: https://docs.komoju.com/en/docs/integration-guides/direct-integrations/payments-api/fraud-details
+[14]: https://developer.squareup.com/docs/web-payments/overview
+[15]: https://developer.squareup.com/docs/web-payments/quickstart/add-sca
+[16]: https://www.j-credit.or.jp/security/pdf/Creditcardsecurityguidelines_6.1_published.pdf
+[17]: https://www.j-credit.or.jp/security/pdf/secure_installation_guide.pdf
+[18]: https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/54.pdf
+
+A smaller step comes first if shops ask: a "receipt name" (宛名) on the receipt, which a
+company buyer often asks for. It is not in this plan.
+
+## Proof
+
+- Phase 1: `pnpm commerce:test` with a new `delivery-date-journey.test.ts`: a cut-off at
+  12:00, a closed special day, a full ship day, a refresh after the date passed, and the
+  `requestedDelivery` that the label fixture records. Storefront E2E: choose a date and a
+  slot, pay, see them on the thank-you page, in both languages, at desktop and phone width.
+- Phase 2: a commerce journey that places a pickup gift and a shipped gift and reads both
+  orders; Platform E2E: the ticket shows the gift, and the packing slip of a gift has no
+  price (a PDF of the print page as the artifact).
+- Phase 3: extend `discount-journey.test.ts` with free shipping, a guest who uses a
+  one-use code twice with the same email, and 11 wrong codes. Platform chat journey: the
+  agent creates a code, a buyer uses it, and a person without `commerce.discount.write`
+  stays refused.
+- Each phase: `pnpm lint:static`, `pnpm lint:commerce-spec`, and a manual check in Chrome.
+
+## Cost of each tenant
+
+- Idle shop: $0. No timer. A schedule row exists only after the owner saves one.
+- One checkout: the new fields ride on the checkout, quote and order rows that exist. A free
+  delivery day list is one read of the open orders of each ship day in the window.
+- A wrong discount code writes one counter on the buyer session.
+
+## Not in this plan
+
+- A fee for gift wrap or noshi; wedding and condolence noshi; a printed noshi with the
+  shop's printer.
+- Delivery by the shop's own staff; a date for pickup (Plan 104 has it).
+- Production demand by ship date (the `production-demand` plugin reads the order time).
+- Buy X get Y, stacking classes, codes in bulk, codes for one customer.
+- The 8% and 10% tax adapter; real carrier adapters (both "Planned" in the commerce spec).
+- A billing address and a receipt name (Phase 4).
+
+## Decisions for the owner
+
+1. **Order of the phases.** Default: date, then gift, then code. The other option: the code
+   first, because the engine is ready and the phase is the smallest.
+2. **Preparation and cut-off.** Default: 1 preparation day and a 12:00 cut-off, so an order
+   before noon ships the next ship day.
+3. **Noshi list.** Default: 無地, 御礼, 御祝, 内祝, 御中元, 御歳暮, 御年賀, 粗品, all with the
+   bow knot, free of charge.
+4. **Prices in a gift box.** Default: never; the receipt goes to the buyer only (D12).
+5. **Billing address.** Default: do not build it (D20).
