@@ -1,3 +1,4 @@
+import { fridge, counterPose } from "./fujii-layout.ts";
 import type { BakeryFloorPlanId } from "./bakery-room.ts";
 
 type ApplianceFootprint = Readonly<{
@@ -326,10 +327,10 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
   "mukojima-fujii-102": {
     // Rehearsal / Workflow Simulator — corner 1F shop (5.04 × 7.20 m, 27.84 m²)
     stage: { id: "stage", x: -2.1, z: -0.07, rotY: HALF_PI },
-    portion: { id: "portion", x: -0.62, z: -0.115, rotY: -HALF_PI },
-    bake: { id: "bake", x: -1.895, z: 1.555, rotY: HALF_PI },
-    cool: { id: "cool", x: -2.045, z: 0.843, rotY: HALF_PI },
-    pack: { id: "pack", x: 0.92, z: -0.38, rotY: Math.PI },
+    portion: fridge,
+    bake: { id: "bake", x: -2.006, z: 1.66, rotY: HALF_PI },
+    cool: { id: "cool", x: -2.085, z: 0.795, rotY: HALF_PI },
+    pack: counterPose,
     "robot-cell": { id: "robot-cell", x: -0.36, z: -0.64, rotY: 0 },
 
     // Morning Shift
@@ -443,9 +444,20 @@ const FUJII_FOOTPRINTS: Partial<Record<ApplianceId, ApplianceFootprint>> = {
     ...APPLIANCE_FOOTPRINTS.portion,
     halfWidth: 0.605,
     halfDepth: 0.333,
-    label: "Hoshizaki refrigerated portion bench",
+    label: "Hoshizaki drinks fridge",
   },
-  bake: { ...APPLIANCE_FOOTPRINTS.bake, halfWidth: 0.415, halfDepth: 0.405 },
+  bake: {
+    ...APPLIANCE_FOOTPRINTS.bake,
+    halfWidth: 0.605,
+    halfDepth: 0.405,
+    label: "Oven and Hoshizaki fridge",
+  },
+  cool: {
+    ...APPLIANCE_FOOTPRINTS.cool,
+    halfWidth: 0.225,
+    halfDepth: 0.32,
+    label: "Compact cooling rack",
+  },
   pack: {
     ...APPLIANCE_FOOTPRINTS.pack,
     halfWidth: 1.195,

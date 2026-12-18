@@ -1,4 +1,4 @@
-import { buildBanquette, fitGlass } from "../fujii-furniture";
+import { buildBanquette } from "../fujii-furniture";
 import { extrudeFloorPolygon, planFootprint } from "./floor-plan-geometry";
 import { splitWallByWindows } from "@kiji-kinetics/production-simulation/floor/architecture";
 import * as THREE from "three";
@@ -164,7 +164,8 @@ export function createFloorPlanShell(
 
     const isPolishedStone =
       zone.kind === "main" &&
-      (design.floorMaterial === "terrazzo-stone" ||
+      (design.floorMaterial === "porcelain-terrazzo" ||
+        design.floorMaterial === "terrazzo-stone" ||
         design.floorMaterial === "limestone-checker");
     const isWoodFloor =
       zone.kind === "main" && design.floorMaterial === "herringbone-oak";
@@ -300,6 +301,7 @@ export function createFloorPlanShell(
       : null;
 
   for (const wall of spec.walls) {
+    if (wall.id.startsWith("glass-oven-")) continue;
     const subSegments = splitWallByWindows(wall, spec.windows);
     for (let subIdx = 0; subIdx < subSegments.length; subIdx += 1) {
       const seg = subSegments[subIdx]!;
@@ -321,6 +323,13 @@ export function createFloorPlanShell(
         if (effectiveWallMode === "full") {
           h = wall.height * (spec.ceilingHeight / spec.cutawayWallHeight);
         } else if (
+          fujiiMats &&
+          effectiveWallMode === "smart-cutaway" &&
+          wall.id !== "wall-entry-jamb" &&
+          wall.height >= 1
+        ) {
+          h = 2.4 - (wall.exterior ? 0.024 : 0.022);
+        } else if (
           effectiveWallMode === "smart-cutaway" &&
           isRearOrInteriorBackdrop &&
           wall.height >= 1.0
@@ -339,12 +348,6 @@ export function createFloorPlanShell(
         (seg.z0 + seg.z1) * 0.5,
       );
       wallGroup.rotation.y = -Math.atan2(dz, dx);
-      if (wall.id === "glass-oven" || wall.id === "glass-return") {
-        fitGlass(wallGroup, len, wall.height, plinthMat);
-        root.add(wallGroup);
-        continue;
-      }
-
       if (fujiiMats !== null && wall.exterior && spec.polygon !== undefined) {
         if (
           wall.id === "wall-south-storefront" ||
@@ -542,7 +545,7 @@ export function createFloorPlanShell(
         ? spec.ceilingHeight
         : effectiveWallMode === "smart-cutaway"
           ? cz < 0
-            ? Math.min(spec.ceilingHeight, 2.35)
+            ? Math.min(spec.ceilingHeight, fujiiMats ? 2.4 - 0.024 : 2.35)
             : 2.25
           : 1.28;
 

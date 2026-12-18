@@ -705,6 +705,7 @@ export function buildOverheadLightingAndHood(
   // Commercial stainless exhaust canopy hood with spiral duct & grease baffles
   const hood = new THREE.Group();
   hood.name = "canopy-exhaust-hood";
+  if (spec.id === "mukojima-fujii-102") hood.scale.z = 0.8;
   hood.position.set(ovenPose.x, 2.12, ovenPose.z);
   hood.rotation.y = ovenPose.rotY;
 

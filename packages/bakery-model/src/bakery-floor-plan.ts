@@ -27,17 +27,26 @@ export type BakerySurfaceOpening = Readonly<{
 }>;
 
 type BakeryStoreInteriorPresetId =
-  "kuramae-artisan" | "noix-parisien" | "kiyosumi-minimal" | "kyoto-machiya";
+  | "kuramae-artisan"
+  | "noix-parisien"
+  | "kiyosumi-minimal"
+  | "kyoto-machiya"
+  | "fujii-navy";
 
 type BakeryFloorMaterialId =
   | "herringbone-oak"
   | "terrazzo-stone"
+  | "porcelain-terrazzo"
   | "limestone-checker"
   | "quarry-terracotta"
   | "smoked-cedar";
 
 type BakeryWallMaterialId =
-  "limewash-hinoki" | "parisian-boiserie" | "board-concrete" | "juraku-lattice";
+  | "white-navy"
+  | "limewash-hinoki"
+  | "parisian-boiserie"
+  | "board-concrete"
+  | "juraku-lattice";
 
 type BakeryFixtureFinishId = "blackened-steel" | "aged-brass" | "natural-oak";
 
@@ -193,6 +202,7 @@ function storeInteriorPresetId(
     value === "kuramae-artisan" ||
     value === "noix-parisien" ||
     value === "kiyosumi-minimal" ||
+    value === "fujii-navy" ||
     value === "kyoto-machiya"
   );
 }
@@ -200,6 +210,7 @@ function storeInteriorPresetId(
 function floorMaterialId(value: unknown): value is BakeryFloorMaterialId {
   return (
     value === "herringbone-oak" ||
+    value === "porcelain-terrazzo" ||
     value === "terrazzo-stone" ||
     value === "limestone-checker" ||
     value === "quarry-terracotta" ||
@@ -209,6 +220,7 @@ function floorMaterialId(value: unknown): value is BakeryFloorMaterialId {
 
 function wallMaterialId(value: unknown): value is BakeryWallMaterialId {
   return (
+    value === "white-navy" ||
     value === "limewash-hinoki" ||
     value === "parisian-boiserie" ||
     value === "board-concrete" ||

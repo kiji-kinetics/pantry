@@ -197,6 +197,10 @@ export function findNearestValidPosition(
   return null;
 }
 
+// The built-in counter and its drinks cabinet follow the room perimeter.
+function isFittedCounter(planId: BakeryFloorPlanId, id: ApplianceId) {
+  return planId === "mukojima-fujii-102" && (id === "pack" || id === "portion");
+}
 export function resolveApplianceMove(
   planId: BakeryFloorPlanId,
   current: AppliancePose,
@@ -206,6 +210,7 @@ export function resolveApplianceMove(
   obstacles: readonly Box2D[],
 ): ResolvedApplianceMove {
   const id = current.id;
+  if (isFittedCounter(planId, id)) return blockedMove(current);
   const { halfWidth: hw, halfDepth: hd } = getOrientedExtents(
     planId,
     id,
@@ -474,6 +479,7 @@ export function resolveApplianceRotation(
   snapCardinal = true,
 ): ResolvedApplianceMove {
   const id = current.id;
+  if (isFittedCounter(planId, id)) return blockedMove(current);
   if (!Number.isFinite(desiredRotY)) return blockedMove(current);
   let norm = (desiredRotY + Math.PI) % (Math.PI * 2);
   if (norm < 0) norm += Math.PI * 2;
@@ -506,6 +512,15 @@ export function resolveApplianceRotation(
     0.02,
   );
   if (settled === null) return blockedMove(current);
+  // A turn can offset the centre by the change in footprint at a wall.
+  // A larger move would relocate the appliance to another open space.
+  const before = getOrientedExtents(planId, id, current.rotY);
+  if (
+    Math.abs(settled.x - current.x) > Math.abs(hw - before.halfWidth) + 0.02 ||
+    Math.abs(settled.z - current.z) > Math.abs(hd - before.halfDepth) + 0.02
+  ) {
+    return blockedMove(current);
+  }
   const nextPose: AppliancePose = {
     id,
     x: settled.x,
