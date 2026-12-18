@@ -1225,7 +1225,7 @@ const surfaceToggleOpening = defineSurfaceTool({
 const surfaceSelectFloorPlan = defineSurfaceTool({
   name: "bakery_surface_select_floor_plan",
   description:
-    "Switch the active room floor plan in the attached Kitchen shift ('asakusabashi-t101940' or 'mukojima-fujii-102'). Walk times and the shift schedule recalculate for the selected room.",
+    "Switch the active room floor plan in the attached Kitchen shift. Walk times and the shift schedule recalculate for the selected room.",
   input: jsonSchema({
     type: "object",
     properties: {

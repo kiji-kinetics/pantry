@@ -1,3 +1,4 @@
+import { dukeScala } from "./duke-scala.ts";
 import { coffeeWall, walls as fujiiCounterWalls } from "./fujii-layout.ts";
 import {
   BAKERY_FLOOR_PLAN_ORDER,
@@ -134,6 +135,7 @@ export type BakeryFloorPlanSpec = Readonly<{
 export const BAKERY_FLOOR_PLANS: Readonly<
   Record<BakeryFloorPlanId, BakeryFloorPlanSpec>
 > = {
+  "nihonbashi-duke-scala": dukeScala,
   "asakusabashi-t101940": {
     id: "asakusabashi-t101940",
     label: "Asakusabashi t101940 · Higashi-Kanda Naito Bldg 1F (34.71 m²)",

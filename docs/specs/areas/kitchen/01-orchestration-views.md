@@ -129,6 +129,17 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
   Organisation id and no save transport. `apps/portal/workflow-preview.html` is a dev
   fixture.
 
+### Duke Scala Nihonbashi 1F
+
+The room selector and the `floorPlan=nihonbashi-duke-scala` link open a
+bakery fit-out of the former restaurant. The listing gives 33.53 m².
+The 5.15 × 6.51 m footprint, 2.65 m ceiling, door swings and fixture
+locations are estimates from the plan and nine photos. The curved counter
+and the WC partitions constrain the walk routes. The dining tables move
+together. Full height adds the awning, transom, ceiling and glass baffle.
+The five stations represent a proposed bakery shift. The room uses the
+existing appliance models and does not certify clearances or utility capacity.
+
 ### Fujii Bldg 102
 
 The 27.84 m² listing plan places the outward-opening entrance beside the

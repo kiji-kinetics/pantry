@@ -312,8 +312,11 @@ export function buildPlumbingFixtures(
   });
 
   for (const fix of spec.fixtures) {
-    const w = Math.abs(fix.x1 - fix.x0);
-    const d = Math.abs(fix.z1 - fix.z0);
+    const sideways = fix.facing === "west" || fix.facing === "east";
+    const width = Math.abs(fix.x1 - fix.x0);
+    const depth = Math.abs(fix.z1 - fix.z0);
+    const w = sideways ? depth : width;
+    const d = sideways ? width : depth;
     const cx = (fix.x0 + fix.x1) * 0.5;
     const cz = (fix.z0 + fix.z1) * 0.5;
     switch (fix.kind) {
@@ -322,6 +325,8 @@ export function buildPlumbingFixtures(
         group.name = `fixture:${fix.id}`;
         group.position.set(cx, 0, cz);
 
+        if (sideways)
+          group.rotation.y = fix.facing === "west" ? -Math.PI / 2 : Math.PI / 2;
         const fallback = new THREE.Group();
         group.add(fallback);
         // Recessed dark stainless toe-kick plinth
@@ -498,7 +503,11 @@ export function buildPlumbingFixtures(
         }
         fallback.add(mouldRack);
 
-        if (fix.id === "fixture-toilet-basin") {
+        if (fix.id === "fixture-sink" && spec.id === "nihonbashi-duke-scala") {
+          root.add(group);
+          break;
+        }
+        if (fix.id === "fixture-toilet-basin" || fix.id === "fixture-basin") {
           withFixtureAssets(group, (templates) => {
             fallback.visible = false;
             const basin = cloneOwnedFixtureSubtree(templates.hmhs);

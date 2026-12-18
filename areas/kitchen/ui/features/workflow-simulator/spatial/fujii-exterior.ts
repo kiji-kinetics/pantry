@@ -747,8 +747,11 @@ const FUJII_CORNER = [
   [2.14, 0.45],
 ] as const;
 
-/** Keep the 100 mm tile grid square on both faces of each pier. */
-export function setTileCoordinates(geometry: THREE.BoxGeometry): void {
+/** Keep the tile grid square in world meters on every face of a box. */
+export function setTileCoordinates(
+  geometry: THREE.BoxGeometry,
+  uvPerMeter = 1,
+): void {
   const position = geometry.getAttribute("position");
   const normal = geometry.getAttribute("normal");
   const uv = geometry.getAttribute("uv");
@@ -757,8 +760,9 @@ export function setTileCoordinates(geometry: THREE.BoxGeometry): void {
       Math.abs(normal.getX(i)) > 0.5 ? position.getZ(i) : position.getX(i);
     const v =
       Math.abs(normal.getY(i)) > 0.5 ? position.getZ(i) : position.getY(i);
-    uv.setXY(i, u, v);
+    uv.setXY(i, u * uvPerMeter, v * uvPerMeter);
   }
+  uv.needsUpdate = true;
 }
 
 function addFacadeBox(
