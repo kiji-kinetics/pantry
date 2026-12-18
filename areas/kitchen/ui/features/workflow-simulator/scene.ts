@@ -1,4 +1,4 @@
-import { syncFridgeDoors } from "./fujii-furniture";
+import { syncFridgeDoors, syncFujiiOven } from "./fujii-furniture";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import type { FloorPlanOpening } from "@kiji-kinetics/production-simulation/floor/openings";
 import { pickFloorPlanOpening } from "./spatial/floor-plan-openings-3d";
@@ -650,6 +650,7 @@ export class BakeryScene {
     root.rotation.y = pose.rotY;
     root.updateMatrixWorld(true);
     this.scene.add(root);
+    if (item.id === "bake") syncFujiiOven(root);
     this.stationModels.set(item.id, root);
     syncFridgeDoors(this.stationModels);
     const fp = applianceFootprint(planId, item.id);
@@ -693,11 +694,12 @@ export class BakeryScene {
       const hobLight = new THREE.PointLight(0xff7b24, 0, 1.6, 1.8);
       hobLight.name = "stage-hob-light";
       hobLight.position.set(hobPos.x, hobPos.y + 0.14, hobPos.z);
-      root.add(hobLight);
+      const heat = root.getObjectByName("induction-station") ?? root;
+      heat.add(hobLight);
       this.stageHobLight = hobLight;
       const butterSteam = buildSteamPlumeGroup("stage-butter-steam", 3);
       butterSteam.group.position.set(hobPos.x, hobPos.y + 0.12, hobPos.z);
-      root.add(butterSteam.group);
+      heat.add(butterSteam.group);
       this.stageButterSteam = butterSteam;
     }
     if (item.id === "cool") {
@@ -872,7 +874,8 @@ export class BakeryScene {
       }
       const snapshot = batchAt(frame.run, batch, frame.time);
       const hideStageTray =
-        this.equipmentPreviews.stageInspecting &&
+        (this.equipmentPreviews.stageInspecting ||
+          this.customFloorShell?.planId === "mukojima-fujii-102") &&
         frame.time <= 0 &&
         (snapshot.kind === "unreleased" ||
           snapshot.kind === "unfinished" ||
@@ -1014,7 +1017,8 @@ export class BakeryScene {
       const point = resolvedPoints[k];
       if (!worker || !resource || !label || !state || !point) continue;
       if (
-        this.equipmentPreviews.stageInspecting &&
+        (this.equipmentPreviews.stageInspecting ||
+          this.customFloorShell?.planId === "mukojima-fujii-102") &&
         frame.time <= 0 &&
         stageModel !== undefined &&
         Math.hypot(
@@ -2223,6 +2227,8 @@ export class BakeryScene {
         shadowPad.rotation.y = pose.rotY;
       }
     }
+    const oven = this.stationModels.get("bake");
+    if (oven) syncFujiiOven(oven);
     this.customFloorShell?.syncPlacements();
     this.syncRotationGizmo3D();
     this.syncMeasurements(planId);

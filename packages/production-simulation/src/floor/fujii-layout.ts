@@ -114,11 +114,17 @@ function barPoint(distance: number, depth: number): Point {
 }
 // The counter tile projects 11 mm beyond the glass. Start the bench
 // there and follow the window toward the entrance.
-export const seatPitch = 0.76;
-export const seatOffsets = [-1.5, -0.5, 0.5, 1.5].map(
-  (offset) => offset * seatPitch,
-);
-export const benchLength = seatOffsets.length * seatPitch;
+// Intersect the bench centre line with the inside of the 160 mm front wall.
+const benchStart = barPoint(1.227, -0.011);
+const frontWallAngle = Math.atan2(0.27, 0.84);
+const distanceToWall =
+  (3.33 - benchStart[1]) * Math.cos(frontWallAngle) +
+  (benchStart[0] - 0.56) * Math.sin(frontWallAngle) -
+  0.08;
+export const benchEndSlope = Math.tan(run - frontWallAngle);
+export const benchLength = distanceToWall / Math.cos(run - frontWallAngle);
+export const seatPitch = benchLength / 3;
+export const seatOffsets = [-seatPitch, 0, seatPitch] as const;
 const benchCentre = barPoint(1.227, -0.011 - benchLength / 2);
 export const benchPose = {
   id: "decor-bench",

@@ -1,5 +1,11 @@
 import type { BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
-import { refrigeratedBench, serviceCounter, ovenBase } from "./fujii-furniture";
+import {
+  refrigeratedBench,
+  serviceCounter,
+  ovenBase,
+  prepLine,
+  syncFujiiOven,
+} from "./fujii-furniture";
 import { prepareStationVisual } from "../scene/shadow-meshes";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -372,6 +378,7 @@ export function applyBakeEquipmentPreview(
   }
   prepareStationVisual(trays);
   bakeRoot.add(trays);
+  syncFujiiOven(bakeRoot);
   bakeRoot.updateMatrixWorld(true);
 }
 
@@ -686,6 +693,7 @@ export async function loadBakeryStation(
         model.scene.scale.set(0.787, 0.942, 0.853);
       if (fitted && item.id === "cool")
         model.scene.scale.set(0.45 / 0.526, 1, 0.64 / 0.732);
+      if (fitted && item.id === "bake") model.scene.name = "sliding-deck-oven";
       footprintGroup.add(model.scene);
     }
 
@@ -757,7 +765,18 @@ export async function loadBakeryStation(
       mixerBatter.name = "stage_mixer_batter";
       mixerBatter.position.set(0.36, COUNTER_Y + 0.088, 0.098);
 
-      root.add(scaleGltf.scene, hobSlot, pan, mixerGltf.scene, mixerBatter);
+      if (fitted)
+        prepLine(
+          footprintGroup,
+          root,
+          scaleGltf.scene,
+          hobSlot,
+          pan,
+          mixerGltf.scene,
+          mixerBatter,
+        );
+      else
+        root.add(scaleGltf.scene, hobSlot, pan, mixerGltf.scene, mixerBatter);
     } else if (item.id === "portion" && !fitted) {
       const defaults = new THREE.Group();
       defaults.name = PORTION_DEFAULT_PROPS;

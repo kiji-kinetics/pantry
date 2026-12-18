@@ -1,3 +1,4 @@
+import { floorPlanWorkspace } from "../floor-plan-workspace";
 import type { BakeryStoreInteriorAction } from "@kiji-kinetics/bakery-model/bakery-surface";
 import { applyFloorPlanCommand } from "../floor-plan-commands";
 import React from "react";
@@ -27,6 +28,14 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 
 const MESSAGES = defineMessages({
   en: {
+    oven: "Oven position",
+    rack: "Tray rack",
+    terrace: "Show outdoor table",
+    rackHint: "Move the oven at least 160 mm off centre to fit the rack.",
+    position: (mm: number) =>
+      mm === 0
+        ? "Centred"
+        : Math.abs(mm) + " mm " + (mm < 0 ? "left" : "right"),
     trigger: "Store interior design & materials",
     tooltip: "Store interior design",
     theme: "Store interior theme",
@@ -41,6 +50,13 @@ const MESSAGES = defineMessages({
     resetRoomHint: "Restore default positions for this floor plan",
   },
   ja: {
+    oven: "オーブンの位置",
+    rack: "天板ラック",
+    terrace: "屋外のテーブルを表示",
+    rackHint:
+      "ラックを置くには、オーブンを中心から160 mm以上ずらしてください。",
+    position: (mm: number) =>
+      mm === 0 ? "中央" : (mm < 0 ? "左" : "右") + Math.abs(mm) + " mm",
     trigger: "店内のデザインと素材",
     tooltip: "店内のデザイン",
     theme: "店内のテーマ",
@@ -97,9 +113,103 @@ function renderChoiceItem<T extends string>(
   );
 }
 
+function FujiiControls() {
+  const messages = useMessages(MESSAGES);
+  const options = React.useSyncExternalStore(
+    floorPlanWorkspace.subscribePlacements,
+    floorPlanWorkspace.getFujiiOptions,
+    floorPlanWorkspace.getFujiiOptions,
+  );
+  const { offsetMm, showRack, showTerrace } = options;
+  return (
+    <>
+      <DropdownMenu.Label className="preference-appearance-label">
+        {messages.oven} · {messages.position(offsetMm)}
+      </DropdownMenu.Label>
+      <input
+        type="range"
+        aria-label={messages.oven}
+        aria-valuetext={messages.position(offsetMm)}
+        min={-170}
+        max={200}
+        step={10}
+        style={{ width: "90%", marginInline: "5%" }}
+        value={offsetMm}
+        onKeyDown={preserveSliderKeys}
+        onChange={(event) =>
+          floorPlanWorkspace.setFujiiOptions(
+            {
+              offsetMm: event.currentTarget.valueAsNumber,
+              showRack,
+              showTerrace,
+            },
+            messages.oven,
+          )
+        }
+      />
+      <DropdownMenu.CheckboxItem
+        checked={showRack}
+        onSelect={keepMenuOpen}
+        onCheckedChange={(checked) =>
+          floorPlanWorkspace.setFujiiOptions(
+            { offsetMm, showRack: checked === true, showTerrace },
+            messages.rack,
+          )
+        }
+      >
+        <span className="workflow-speed-indicator">
+          <DropdownMenu.ItemIndicator>
+            <Check size={15} />
+          </DropdownMenu.ItemIndicator>
+        </span>
+        <span className="workflow-labels-choice">
+          <span>{messages.rack}</span>
+          {showRack && Math.abs(offsetMm) < 160 && (
+            <small>{messages.rackHint}</small>
+          )}
+        </span>
+      </DropdownMenu.CheckboxItem>
+      <DropdownMenu.CheckboxItem
+        checked={showTerrace}
+        onSelect={keepMenuOpen}
+        onCheckedChange={(checked) =>
+          floorPlanWorkspace.setFujiiOptions(
+            { offsetMm, showRack, showTerrace: checked === true },
+            messages.terrace,
+          )
+        }
+      >
+        <span className="workflow-speed-indicator">
+          <DropdownMenu.ItemIndicator>
+            <Check size={15} />
+          </DropdownMenu.ItemIndicator>
+        </span>
+        {messages.terrace}
+      </DropdownMenu.CheckboxItem>
+      <DropdownMenu.Separator />
+    </>
+  );
+}
+function keepMenuOpen(event: Event) {
+  event.preventDefault();
+}
+function preserveSliderKeys(event: React.KeyboardEvent<HTMLInputElement>) {
+  if (
+    event.key.startsWith("Arrow") ||
+    event.key === "Home" ||
+    event.key === "End"
+  )
+    event.stopPropagation();
+}
+
 export function StoreInteriorDesignControl(
   props: Readonly<{ disabled?: boolean }>,
 ): React.ReactNode {
+  const room = React.useSyncExternalStore(
+    floorPlanWorkspace.subscribePlan,
+    floorPlanWorkspace.getActivePlan,
+    floorPlanWorkspace.getActivePlan,
+  );
   const design = React.useSyncExternalStore(
     subscribeStoreInteriorDesign,
     getStoreInteriorDesign,
@@ -135,6 +245,7 @@ export function StoreInteriorDesignControl(
           }}
         >
           <GlideHighlight target="[data-highlighted]" />
+          {room === "mukojima-fujii-102" && <FujiiControls />}
           <DropdownMenu.Label className="preference-appearance-label">
             {messages.theme}
           </DropdownMenu.Label>

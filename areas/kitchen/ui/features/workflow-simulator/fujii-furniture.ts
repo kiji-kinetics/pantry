@@ -2,6 +2,7 @@ import {
   points,
   seatPitch,
   benchLength,
+  benchEndSlope,
   fronts,
   backs,
   zones,
@@ -64,14 +65,19 @@ export async function refrigeratedBench(
   loader: GLTFLoader,
   station: "stage" | "portion",
 ) {
-  await slidingFridge(parent, loader);
-  if (station === "portion") return;
-  const top = finish(0xe6d5bd, 0, 0.23);
-  block(parent, top, 1.21, 0.05, 0.648, 0, 0.825, 0.009, 0.006);
+  if (station === "portion") return slidingFridge(parent, loader);
+  const cabinet = new THREE.Group();
+  cabinet.position.x = 0.35;
+  parent.add(cabinet);
+  await slidingFridge(cabinet, loader);
+  const top = finish(0xc4cdd1, 0.55, 0.36);
+  block(cabinet, top, 1.21, 0.05, 0.648, 0, 0.825, 0.009, 0.006).name =
+    "stainless-rolling-surface";
 }
 // Concept only. The oven deck spans the fridge with a ventilated gap.
 export async function ovenBase(parent: THREE.Group, loader: GLTFLoader) {
   const cabinet = new THREE.Group();
+  parent.add(deckRack());
   cabinet.position.z = -0.065;
   parent.add(cabinet);
   await slidingFridge(cabinet, loader);
@@ -668,6 +674,28 @@ function part(
   parent.add(mesh);
   return mesh;
 }
+// Scribe the base and final cushion to the wall without distorting the tables.
+function fitBenchEnd(group: THREE.Group) {
+  for (const panel of group.children) {
+    if (
+      !(panel instanceof THREE.Mesh) ||
+      !(panel.geometry instanceof RoundedBoxGeometry)
+    )
+      continue;
+    const vertices = panel.geometry.getAttribute("position");
+    for (let i = 0; i < vertices.count; i++) {
+      const x = vertices.getX(i);
+      if (panel.position.x + x < benchLength / 2 - 0.09) continue;
+      const depth =
+        panel.position.z +
+        vertices.getZ(i) * Math.cos(panel.rotation.x) +
+        vertices.getY(i) * Math.sin(panel.rotation.x);
+      vertices.setX(i, x + depth * benchEndSlope);
+    }
+    panel.geometry.computeVertexNormals();
+  }
+}
+
 export function buildBanquette(
   pose: AppliancePose,
   brass: THREE.Material,
@@ -736,11 +764,11 @@ export function buildBanquette(
     block(group, welt, seatPitch - 0.023, 0.01, 0.434, x, 0.405, -0.191, 0.005);
     part(
       group,
-      new THREE.CylinderGeometry(0.133, 0.145, 0.026, 40),
+      new THREE.CylinderGeometry(0.15, 0.165, 0.026, 40),
       frame,
       x,
       0.016,
-      0.243,
+      0.256,
     );
     part(
       group,
@@ -748,7 +776,7 @@ export function buildBanquette(
       frame,
       x,
       0.359,
-      0.243,
+      0.256,
     );
     part(
       group,
@@ -756,11 +784,11 @@ export function buildBanquette(
       brass,
       x,
       0.06,
-      0.243,
+      0.256,
     );
-    block(group, walnut, 0.39, 0.038, 0.44, x, 0.711, 0.236, 0.015).name =
+    block(group, walnut, 0.55, 0.038, 0.48, x, 0.711, 0.256, 0.015).name =
       "banquette-table";
-    block(group, oak, 0.38, 0.007, 0.43, x, 0.693, 0.236, 0.003);
+    block(group, oak, 0.54, 0.007, 0.47, x, 0.693, 0.256, 0.003);
     part(
       group,
       new THREE.CylinderGeometry(0.104, 0.076, 0.014, 48),
@@ -802,9 +830,9 @@ export function buildBanquette(
       0.15,
     );
   }
+  fitBenchEnd(group);
   return group;
 }
-
 function curvedBand(
   parent: THREE.Group,
   path: readonly (readonly [number, number])[],
@@ -882,4 +910,173 @@ export function syncFridgeDoors(stations: ReadonlyMap<string, THREE.Group>) {
     const progress = floorPlanWorkspace.progress(fridge);
     panel.position.x = 0.131 + side * 0.202 * (1 - 2 * progress);
   }
+}
+
+export function prepLine(
+  footprint: THREE.Group,
+  parent: THREE.Group,
+  scale: THREE.Group,
+  hob: THREE.Group,
+  pan: THREE.Group,
+  mixer: THREE.Group,
+  batter: THREE.Mesh,
+) {
+  const steel = new THREE.MeshStandardMaterial({
+    color: 0xc1cbd0,
+    roughness: 0.34,
+    metalness: 0.58,
+  });
+  const edge = new THREE.MeshStandardMaterial({
+    color: 0x64747d,
+    roughness: 0.35,
+    metalness: 0.52,
+  });
+  const bench = new THREE.Group();
+  bench.name = "equipment-bench";
+  footprint.add(bench);
+  block(bench, steel, 0.69, 0.04, 0.648, -0.62, 0.83, 0.009);
+  for (const x of [-0.925, -0.315]) {
+    for (const z of [-0.258, 0.275]) {
+      block(bench, steel, 0.032, 0.81, 0.032, x, 0.405, z);
+      block(bench, edge, 0.04, 0.024, 0.04, x, 0.012, z);
+    }
+  }
+  block(bench, steel, 0.63, 0.02, 0.55, -0.62, 0.16, 0.009);
+  // Put the scale on an independent shelf over the sink end of the bench.
+  const ledge = new THREE.Group();
+  ledge.name = "scale-shelf";
+  parent.add(ledge);
+  block(ledge, steel, 0.37, 0.024, 0.36, 0.73, 1.228, -0.135);
+  for (const x of [0.585, 0.875]) {
+    block(ledge, edge, 0.02, 0.19, 0.018, x, 1.125, -0.308);
+    block(ledge, edge, 0.018, 0.018, 0.294, x, 1.205, -0.165);
+  }
+  scale.name = "raised-scale";
+  mixer.name = "prep-mixer";
+  scale.position.set(0.73, 1.24, -0.135);
+  mixer.position.set(-0.412, 0.85, 0.05);
+  batter.position.set(-0.412, 0.938, 0.128);
+  const heat = new THREE.Group();
+  heat.name = "induction-station";
+  heat.position.set(-0.715, 0, 0.045);
+  heat.add(hob, pan);
+  parent.add(scale, heat, mixer, batter);
+}
+
+function deckRack() {
+  const rack = new THREE.Group();
+  rack.name = "deck-tray-rack";
+  const steel = finish(0xb7c6cc, 0.52, 0.32);
+  const tray = finish(0x809096, 0.48, 0.38);
+  const crumb = new THREE.MeshStandardMaterial({ color: 0xc27c39 });
+  const crust = new THREE.MeshStandardMaterial({ color: 0xe2a955 });
+  for (const x of [-0.167, 0.167]) {
+    for (const z of [-0.216, 0.216])
+      block(rack, steel, 0.016, 0.545, 0.018, x, 0.2725, z);
+    for (const h of [0.044, 0.532])
+      block(rack, steel, 0.015, 0.018, 0.45, x, h, 0);
+  }
+  for (const h of [0.044, 0.532])
+    block(rack, steel, 0.35, 0.018, 0.016, 0, h, -0.216);
+  for (let row = 0; row < 5; row++) {
+    const h = 0.06 + row * 0.105;
+    for (const side of [-1, 1])
+      block(rack, steel, 0.029, 0.008, 0.423, side * 0.146, h, 0);
+    if (row === 1 || row === 3) continue;
+    block(rack, tray, 0.3, 0.01, 0.4, 0, h + 0.009, 0);
+    for (const side of [-1, 1]) {
+      block(rack, steel, 0.3, 0.015, 0.004, 0, h + 0.017, side * 0.198);
+      block(rack, steel, 0.004, 0.015, 0.4, side * 0.148, h + 0.017, 0);
+    }
+    for (const x of [-0.09, 0, 0.09])
+      for (const z of [-0.14, -0.045, 0.045, 0.14]) {
+        block(rack, crumb, 0.069, 0.022, 0.043, x, h + 0.025, z);
+        block(rack, crust, 0.058, 0.006, 0.035, x, h + 0.039, z);
+      }
+  }
+  rack.position.y = 0.85;
+  rack.position.z = 0.04;
+  return rack;
+}
+
+export function buildFujiiTerrace() {
+  const terrace = new THREE.Group();
+  terrace.name = "fujii-terrace";
+  // The local z axis follows the window. The local x axis faces the road.
+  const angle = Math.atan2(0.74, 3.15);
+  const offset = 0.46;
+  const z = 1.87;
+  terrace.rotation.y = -angle;
+  terrace.position.set(
+    2.14 - ((z - 0.45) * 0.74) / 3.15 + Math.cos(angle) * offset,
+    -0.024,
+    z + Math.sin(angle) * offset,
+  );
+  const navy = finish(0x18354e, 0, 0.36);
+  const oak = finish(0x966040, 0, 0.54);
+  const cream = finish(0xf4ebd8, 0, 0.34);
+  const brass = new THREE.MeshStandardMaterial({
+    color: 0xbb8755,
+    metalness: 0.55,
+  });
+  const espresso = new THREE.MeshStandardMaterial({ color: 0x482617 });
+  const tile = finish(0xe3d6bd, 0, 0.62);
+  const table = new THREE.Group();
+  terrace.add(table);
+  terraceDisc(table, navy, 0.18, 0.022, 0, 0.011, 0);
+  terraceDisc(table, navy, 0.029, 0.68, 0, 0.36, 0);
+  terraceDisc(table, brass, 0.039, 0.038, 0, 0.055, 0);
+  terraceDisc(table, navy, 0.271, 0.041, 0, 0.706, 0);
+  terraceDisc(table, tile, 0.266, 0.012, 0, 0.731, 0);
+  for (const side of [-1, 1]) {
+    const chair = new THREE.Group();
+    chair.position.z = side * 0.615;
+    chair.rotation.y = side < 0 ? 0 : Math.PI;
+    terrace.add(chair);
+    for (const x of [-0.165, 0.165]) {
+      for (const d of [-0.15, 0.15]) {
+        terraceDisc(chair, navy, 0.014, 0.45, x, 0.225, d);
+      }
+      terraceDisc(chair, navy, 0.014, 0.385, x, 0.638, -0.18);
+    }
+    for (let i = -2; i <= 2; i++)
+      block(chair, oak, 0.404, 0.035, 0.074, 0, 0.447, i * 0.081);
+    for (let i = 0; i < 3; i++)
+      block(chair, navy, 0.42, 0.055, 0.026, 0, 0.68 + i * 0.065, -0.19);
+    terraceDisc(table, cream, 0.069, 0.009, side * 0.076, 0.742, side * 0.123);
+    terraceDisc(table, cream, 0.044, 0.065, side * 0.076, 0.779, side * 0.123);
+    terraceDisc(
+      table,
+      espresso,
+      0.037,
+      0.002,
+      side * 0.076,
+      0.812,
+      side * 0.123,
+    );
+  }
+  return terrace;
+}
+function terraceDisc(
+  group: THREE.Group,
+  material: THREE.Material,
+  r: number,
+  h: number,
+  x: number,
+  y: number,
+  z: number,
+) {
+  part(group, new THREE.CylinderGeometry(r, r, h, 40), material, x, y, z);
+}
+
+export function syncFujiiOven(station: THREE.Group) {
+  const oven = station.getObjectByName("sliding-deck-oven");
+  const rack = station.getObjectByName("deck-tray-rack");
+  if (!oven || !rack) return;
+  const { offsetMm, showRack } = floorPlanWorkspace.getFujiiOptions();
+  oven.position.x = offsetMm / 1000;
+  const trays = station.getObjectByName("bake_preview_tray");
+  if (trays) trays.position.x = oven.position.x;
+  rack.position.x = offsetMm < 0 ? 0.4 : -0.4;
+  rack.visible = showRack && Math.abs(offsetMm) >= 160;
 }
