@@ -1,6 +1,6 @@
 import { buildContactShadowPad } from "./floor-plan-fixtures";
 import { nextPseudoUnit } from "./duke-scala-exterior";
-import type { FloorPlanTextures } from "./floor-plan-materials";
+import { oakTone, type FloorPlanTextures } from "./floor-plan-materials";
 import { dukeDisplay, counterOutline } from "./duke-display";
 import * as THREE from "three";
 import type { AppliancePose } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
@@ -17,8 +17,7 @@ import {
 
 export function dukeOak(textures: FloorPlanTextures) {
   return new THREE.MeshPhysicalMaterial({
-    color: 0xf4eadc,
-    map: textures.create("duke-light-oak", 1, 1, 1, paintLightOak),
+    map: textures.create("duke-oak", 1, 1, 1, paintOak),
     roughness: 0.43,
     clearcoat: 0.2,
     clearcoatRoughness: 0.24,
@@ -164,10 +163,9 @@ function curvedTop(
 ) {
   // Shape coordinates use -Z so the extrusion rises along the room's Y axis.
   const shape = new THREE.Shape();
-  shape.moveTo(left, -z - 0.22);
-  shape.lineTo(x - 0.13, -z - 0.22);
-  shape.quadraticCurveTo(x + 0.22, -z - 0.22, x + 0.22, -z + 0.13);
-  shape.lineTo(x + 0.22, -back);
+  const [first, ...outline] = counterOutline(x, z, 0, left, back);
+  shape.moveTo(first![0], -first![1]);
+  for (const [px, pz] of outline) shape.lineTo(px, -pz);
   shape.lineTo(innerX, -back);
   shape.lineTo(innerX, -z + 0.22);
   shape.lineTo(left, -z + 0.22);
@@ -187,31 +185,10 @@ function curvedTop(
   group.add(top);
 }
 
-// Both straight runs share one setback. The fillet has the same centre
-// for the tile, grout and plinth, so the layers remain parallel.
+// Translate the whole worktop curve to keep its shape and the knee recess.
+// Only the thin layers within the base use a normal offset.
 const faceSetback = 0.281;
 const plinthInset = 0.024;
-function baseOutline(
-  x: number,
-  z: number,
-  inset: number,
-  left: number,
-  back: number,
-): [number, number][] {
-  const radius = 0.17;
-  const cx = x + 0.22 - faceSetback - radius;
-  const cz = z + 0.22 - faceSetback - radius;
-  const points: [number, number][] = [[left, cz + radius - inset]];
-  for (let i = 0; i <= 32; i++) {
-    const angle = (i * Math.PI) / 64;
-    points.push([
-      cx + (radius - inset) * Math.sin(angle),
-      cz + (radius - inset) * Math.cos(angle),
-    ]);
-  }
-  points.push([cx + radius - inset, back]);
-  return points;
-}
 
 // Follow the same radius as the tiles, including the return by the stools.
 function counterBaseLight(
@@ -222,8 +199,8 @@ function counterBaseLight(
   back: number,
   tileBase: number,
 ) {
-  const strip = baseOutline(x, z, 0.008, left, back);
-  const plinth = baseOutline(x, z, plinthInset, left, back);
+  const strip = counterOutline(x, z, 0.008, left, back);
+  const plinth = counterOutline(x, z, plinthInset, left, back);
   const diffuser = new THREE.MeshStandardMaterial({
     color: 0xffefd9,
     emissive: 0xffce8f,
@@ -257,7 +234,7 @@ function counterBaseLight(
   const colors = [];
   let index = 0;
   for (const [inset, height, intensity] of profile) {
-    for (const [px, pz] of baseOutline(x, z, inset, left, back)) {
+    for (const [px, pz] of counterOutline(x, z, inset, left, back)) {
       positions.setXYZ(index++, px, height, pz);
       colors.push(1, 0.67, 0.33, intensity);
     }
@@ -265,8 +242,8 @@ function counterBaseLight(
   group.add(warmLightWash(wash, colors));
 }
 
-function paintLightOak(ctx: CanvasRenderingContext2D, size: number) {
-  ctx.fillStyle = "#d7b687";
+function paintOak(ctx: CanvasRenderingContext2D, size: number) {
+  ctx.fillStyle = oakTone;
   ctx.fillRect(0, 0, size, size);
   const random = nextPseudoUnit.bind(null, { value: 44 });
   for (let i = 0; i < 3800; i++) {
@@ -274,7 +251,7 @@ function paintLightOak(ctx: CanvasRenderingContext2D, size: number) {
     const y = random() * size;
     ctx.lineWidth = 0.2 + random() * 1.4;
     ctx.strokeStyle =
-      random() > 0.5 ? "rgba(106,68,33,.086)" : "rgba(255,236,189,.23)";
+      random() > 0.5 ? "rgba(43,39,40,.11)" : "rgba(248,246,245,.18)";
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.bezierCurveTo(
@@ -306,14 +283,18 @@ export function dukeCounter(
   // Keep the customer overhang and clear the sink and rack on the staff side.
   const innerX = x - run.thickness / 2;
   curvedTop(group, oak, x, z, back, left, run.height, innerX);
-  const edge = baseOutline(x, z, 0, left, back);
-  const inside: [number, number][] = [
-    [innerX, back],
-    [innerX, z - end.thickness / 2],
-    [left, z - end.thickness / 2],
-  ];
-  const grout = baseOutline(x, z, 0.001, left, back);
-  const recess = baseOutline(x, z, plinthInset, left, back);
+  const baseX = x - faceSetback;
+  const baseZ = z - faceSetback;
+  const edge = counterOutline(baseX, baseZ, 0, left, back);
+  const inside = counterOutline(
+    innerX - 0.22,
+    z - end.thickness / 2 - 0.22,
+    0,
+    left,
+    back,
+  ).reverse();
+  const grout = counterOutline(baseX, baseZ, 0.001, left, back);
+  const recess = counterOutline(baseX, baseZ, plinthInset, left, back);
   const tileBase = 0.066;
   const tileTop = run.height - 0.082;
   slab(
@@ -339,7 +320,7 @@ export function dukeCounter(
     previous = next;
   }
   tiledFront(group, path, tileBase, tileTop - tileBase, 12, "indigo");
-  counterBaseLight(group, x, z, left, back, tileBase);
+  counterBaseLight(group, baseX, baseZ, left, back, tileBase);
   const light = new THREE.MeshStandardMaterial({
     color: 0xffd78c,
     emissive: 0xffa340,
@@ -429,8 +410,6 @@ export function dukeFront(
   }
   for (const depth of [0.84, 1.66])
     block(group, wood, 0.12, 2.1, 0.045, -2.575, 1.05, depth);
-  block(group, plaster, 0.12, 0.55, 0.82, -2.575, 2.375, 1.25);
-  block(group, plaster, 0.09, 0.6, 0.8, 0.975, 2.35, -2.35);
   block(group, glass, 3.94, 0.38, 0.022, -0.52, 2.37, z);
   for (const x of [-2.49, -0.855, 0.63, 1.45])
     block(group, wood, 0.065, 0.43, 0.08, x, 2.37, z);

@@ -295,7 +295,7 @@ export function createFloorPlanShell(
     root.add(mesh);
 
     // Brass transition threshold along the front edge of wet/corridor zones
-    if (zone.kind === "wet") {
+    if (zone.kind === "wet" && !duke) {
       const strip = new THREE.Mesh(
         new THREE.BoxGeometry(w - 0.04, 0.006, 0.022),
         brassMat,
@@ -717,13 +717,17 @@ export function createFloorPlanShell(
       design.preset === "custom" &&
       design.wallMaterial === "limewash-hinoki"
     ) {
-      wainscotMat.color.setHex(0xe6dcc9);
+      wainscotMat.color.setHex(0x294869);
       wainscotMat.map = null;
       wainscotMat.normalMap = null;
+      wainscotMat.roughnessMap = null;
+      wainscotMat.roughness = 0.78;
+      wainscotMat.clearcoat = 0;
+      wainscotMat.metalness = 0;
       capMat.color.setHex(0x284866);
     }
     frameMat.color.setHex(0xffffff);
-    frameMat.map = dukeMats.mahoganyMat.map;
+    frameMat.map = oak.map;
     frameMat.metalness = 0.06;
     root.add(dukeCounter(spec, design.showFurnishings, oak));
   }
@@ -795,8 +799,8 @@ export function createFloorPlanShell(
     if (effectiveWallHeightMode === "full") {
       dukeDoorHeaders(root, spec, exteriorWallMat, interiorWallMat);
     }
-    if (effectiveWallHeightMode !== "cutaway")
-      root.add(dukeKitchen(textures, dukeMats.mahoganyMat, hoodSteel));
+    if (oak && effectiveWallHeightMode !== "cutaway")
+      root.add(dukeKitchen(textures, oak, hoodSteel));
     root.add(
       buildDukeScalaExteriorContext(
         spec,

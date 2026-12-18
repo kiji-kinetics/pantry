@@ -167,39 +167,6 @@ function paintCheckerSidewalk(
   }
 }
 
-function paintMahoganyGrain(
-  ctx: CanvasRenderingContext2D,
-  size: number,
-  mode: "albedo" | "height" | "roughness",
-): void {
-  ctx.fillStyle =
-    mode === "albedo"
-      ? "#4f2517"
-      : mode === "height"
-        ? "rgb(142, 142, 142)"
-        : "rgb(96, 96, 96)";
-  ctx.fillRect(0, 0, size, size);
-
-  const bands = 96;
-  const bandW = size / bands;
-  for (let i = 0; i < bands; i += 1) {
-    const wave = Math.sin(i * 0.55) * 0.5 + Math.cos(i * 1.37) * 0.5;
-    if (mode === "albedo") {
-      const r = Math.round(100 + wave * 15);
-      const g = Math.round(51 + wave * 8);
-      const b = Math.round(31 + wave * 5);
-      ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-    } else if (mode === "height") {
-      const v = Math.round(136 + wave * 28);
-      ctx.fillStyle = `rgb(${v}, ${v}, ${v})`;
-    } else {
-      const v = Math.round(98 - wave * 18);
-      ctx.fillStyle = `rgb(${v}, ${v}, ${v})`;
-    }
-    ctx.fillRect(i * bandW, 0, bandW + 1, size);
-  }
-}
-
 function paintCanvasAwning(
   ctx: CanvasRenderingContext2D,
   size: number,
@@ -279,7 +246,6 @@ export type DukeScalaExteriorMaterials = Readonly<{
   stoneTileMat: THREE.MeshPhysicalMaterial;
   stoneDarkMat: THREE.MeshStandardMaterial;
   lintelMat: THREE.MeshStandardMaterial;
-  mahoganyMat: THREE.MeshPhysicalMaterial;
   serviceDoorMat: THREE.MeshStandardMaterial;
   awningMat: THREE.MeshStandardMaterial;
   valanceMat: THREE.MeshStandardMaterial;
@@ -304,12 +270,6 @@ export function createDukeScalaExteriorMaterials(
     drawHeight: (ctx, size) => drawConcretePlaster(ctx, size, "height"),
     drawRoughness: (ctx, size) => drawConcretePlaster(ctx, size, "roughness"),
     normalStrength: 0.75,
-  });
-  const mahoganyPbr = textures.createPbr("duke-mahogany-wood", 1, 1, 1, {
-    drawAlbedo: (ctx, size) => paintMahoganyGrain(ctx, size, "albedo"),
-    drawHeight: (ctx, size) => paintMahoganyGrain(ctx, size, "height"),
-    drawRoughness: (ctx, size) => paintMahoganyGrain(ctx, size, "roughness"),
-    normalStrength: 0.9,
   });
   const awningPbr = textures.createPbr("duke-indigo-awning", 1, 1, 1, {
     drawAlbedo: (ctx, size) => paintCanvasAwning(ctx, size, "albedo"),
@@ -363,18 +323,6 @@ export function createDukeScalaExteriorMaterials(
       roughnessMap: lintelPbr.roughnessMap,
       roughness: lintelPbr.roughnessMap !== null ? 1.0 : 0.76,
       metalness: 0.02,
-    }),
-    mahoganyMat: new THREE.MeshPhysicalMaterial({
-      color: 0xffffff,
-      map: mahoganyPbr.map,
-      normalMap: mahoganyPbr.normalMap,
-      normalScale: new THREE.Vector2(0.42, 0.42),
-      roughnessMap: mahoganyPbr.roughnessMap,
-      roughness: mahoganyPbr.roughnessMap !== null ? 1.0 : 0.38,
-      metalness: 0.06,
-      clearcoat: 0.36,
-      clearcoatRoughness: 0.24,
-      envMapIntensity: 1.05,
     }),
     serviceDoorMat: new THREE.MeshStandardMaterial({
       color: 0xeae8e0,

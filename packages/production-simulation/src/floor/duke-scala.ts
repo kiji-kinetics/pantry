@@ -37,7 +37,8 @@ export const dukeScala: BakeryFloorPlanSpec = {
         [2.575, 3.255],
         [-2.575, 3.255],
         [-2.575, 1.75],
-        [-0.315, 1.75],
+        [-0.535, 1.75],
+        [-0.315, 1.53],
       ],
     },
     {
@@ -48,6 +49,14 @@ export const dukeScala: BakeryFloorPlanSpec = {
       z0: -3.255,
       x1: -0.315,
       z1: 1.75,
+      // The tile-to-wood transition stays under the curved counter base.
+      polygon: [
+        [-2.575, -3.255],
+        [-0.315, -3.255],
+        [-0.315, 1.53],
+        [-0.535, 1.75],
+        [-2.575, 1.75],
+      ],
     },
     {
       id: "toilet-room",
