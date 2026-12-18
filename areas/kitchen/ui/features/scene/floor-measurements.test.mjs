@@ -8,9 +8,9 @@ import {
   toggleShowFloorMeasurements,
 } from "./floor-measurements-data.ts";
 
-/** Representative L-shaped bakery room fixture with a non-rented void setback. */
+/** Synthetic L-shaped room with standard freestanding equipment and a setback. */
 const L_SHAPED_ROOM_SPEC = {
-  id: "mukojima-fujii-102",
+  id: "asakusabashi-t101940",
   label: "L-Shaped Room",
   shortLabel: "L-Shaped Room",
   location: "Sumida-ku",
