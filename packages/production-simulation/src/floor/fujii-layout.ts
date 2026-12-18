@@ -5,12 +5,28 @@ type Sections = [Point[], Point[], Point[]];
 export function along(a: Point, b: Point, t: number): Point {
   return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
 }
-function onCoffeeWall(a: Point, b: Point) {
-  const slope = (2.14 - 2.52) / 1.63;
-  const xAtZero = 2.52 + slope * 1.18 - 0.08 * Math.hypot(1, slope);
-  const t =
-    (xAtZero + slope * a[1] - a[0]) / (b[0] - a[0] - slope * (b[1] - a[1]));
-  return along(a, b, t);
+export const coffeeWall = {
+  id: "wall-east-ne-solid",
+  x0: 2.52,
+  z0: -1.18,
+  x1: 2.14,
+  z1: 0.45,
+  thickness: 0.16,
+  height: 1.15,
+  exterior: true,
+} as const;
+const wallDX = coffeeWall.x1 - coffeeWall.x0;
+const wallDZ = coffeeWall.z1 - coffeeWall.z0;
+// Project each long edge of the bar onto the finished face of the wall.
+const run = Math.atan2(-wallDX, wallDZ);
+function onCoffeeWall([x, z]: Point): Point {
+  const nx = Math.cos(run);
+  const nz = Math.sin(run);
+  const length =
+    (coffeeWall.x0 - x) * nx +
+    (coffeeWall.z0 - z) * nz -
+    coffeeWall.thickness / 2;
+  return [x + nx * length, z + nz * length];
 }
 // Align the tile face with the entrance lining. Both walls carry
 // the same 11 mm finish beyond the inside plane of the recess.
@@ -18,14 +34,14 @@ const guestX = -1.05 + 0.08;
 const staffX = guestX - 0.07;
 const entry: Point = [guestX, 2.47 - 0.08];
 const rearStart: Point = [staffX, entry[1]];
-const shoulder: Point = [guestX, 0.822];
+const shoulder: Point = [staffX + 0.39, 0.822];
 const base: Point = [staffX, shoulder[1]];
-const corner: Point = [-0.25, 0.175];
+const corner: Point = [-0.42, 0.175];
 const knee: Point = [0.405, -0.13];
 const peak: Point = [0.445, -0.785];
 const back: Point = [staffX, -0.166];
-const end = onCoffeeWall(knee, [2.03, 0.197]);
-const backEnd = onCoffeeWall(peak, [2.15, -0.443]);
+const end = onCoffeeWall(knee);
+const backEnd = onCoffeeWall(peak);
 export const points = {
   entry,
   rearStart,
@@ -81,7 +97,7 @@ function sections(a: Point, b: Point, c: Point, d: Point): Sections {
 }
 export const fronts = sections(shoulder, corner, knee, end);
 export const backs = sections(base, back, peak, backEnd);
-const run = Math.atan2(end[1] - knee[1], end[0] - knee[0]);
+
 // Distances along the drinks counter are measured from the checkout corner.
 function barPoint(distance: number, depth: number): Point {
   return [

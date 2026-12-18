@@ -158,7 +158,9 @@ The double sink and hand basin stay accessible. Three Hoshizaki RT-120SNJ
 models fit under the prep bench, oven and coffee bar. The sliding fronts,
 oven deck and compact rack are design proposals. The oven door reduces the
 0.56 m passage to about 0.09 m when open. The service door has about 0.90 m clear.
-The first section sits flush with the entrance wall. Frameless glass reaches
+The first section starts flush at the entrance. Its pastry display widens to
+390 mm toward the cake case. The kitchen face stays parallel to the oven wall.
+The drinks counter meets the right wall at 90°. Frameless glass reaches
 the ceiling above the stepped navy tiles.
 The straight counter runs have rounded joins at the checkout.
 The glass display extends 460 mm into the drinks station under the cups.
