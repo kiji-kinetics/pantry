@@ -244,28 +244,7 @@ can only run against a fake controller, which proves little.
 - Phases 3 and 4: a journey that runs the bridge against SimMachine, with a shadow run
   and a dispatched bake run in the mixed cell; and on the real arm, a video and the
   run's page with its receipts. The evidence goes to `docs/evidence/plan-160-desk-cell.md`.
-- Phase 5: a table of nominal and observed seconds for each move, plus the calibration
-  evidence below recorded in `docs/evidence/plan-160-desk-cell.md`.
-
-## Hardware calibration and acceptance gate (Phase 5)
-
-The MuJoCo ceiling gantry model (`crates/bakery-native/src/native/gantry.rs`,
-`scripts/bakery-mujoco/gantry_workcell/export_native_gantry.py`) uses explicitly marked
-uncalibrated assumptions until physical hardware arrives. Per AD-046, the FAIRINO
-controller runs taught Lua programs on hardware rather than Rust's 500 Hz loop; calibration
-therefore validates clearances, cycle times, contact forces, tray/pastry slip, and mount
-deflection before kitchen sign-off:
-
-| Quantity / parameter | Current uncalibrated assumption | Measurement procedure on hardware | Acceptance error bound |
-| --- | --- | --- | --- |
-| Move cycle time (load / unload) | Nominal quintic plan (`~24.6 s` load, `~24.4 s` unload, 1 tray) | Shadow-mode `observed` timestamps from CNDE across 10 repeats | `<= ±5%` or `<= 1.5 s` per transfer |
-| TCP trajectory & final placement | `<= 22 mm` receipt gate (`~1.6–2.7 mm` nominal sim) | Dial indicator / optical fixture check on shelf stop & CNDE TCP pose | `<= 3.0 mm` position, `<= 1.0°` tilt |
-| Friction: aluminum tray on stainless rail (`mu_rail`) | `0.24` (`export_native_gantry.py`) | Incline / pull-scale breakaway & sliding test (cold and hot rail) | Measured `mu` plugged into MuJoCo; slip within `±15%` |
-| Friction: silicone clamp pad on rim (`mu_pad`) & forks (`mu_fork`) | `1.05` pad, `0.32` fork | Pull-out force test at nominal clamp closure (`100 N`) | Slip onset force within `±15%` of sim |
-| Pastry-on-parchment slip (`mu_pastry`) | `0.38` (`verify_highfi_gauntlet.py`) | 10-cycle laminated dough / dummy mass drift check on parchment | Max drift `<= 10 mm`, zero spills across 10 cycles |
-| Joint dynamics & command lag | `FR10_HARMONIC_JOINT_DYNAMICS`, `ACTUATOR_LAG_TAU_S = 6 ms` | CNDE 8 ms joint position/torque log vs. commanded Lua trajectory | Peak joint tracking lag within `±20 ms`, torque ratio within `±15%` |
-| Wrist F/T contact spikes (insertion / seating) | Admittance deadband `2.5 N`, peak contact `< 35 N` | Wrist F/T log during 10 nominal and `±3 mm` offset insertions | Peak contact force within `±25%` and below FAIRINO collision trip |
-| Structural mount compliance (Option A1 / A2) | `1/1.8e6` (A1) and `1/2.2e5` (A2) `rad/(N·m)` | Static load + emergency-stop braking deflection dial/laser gauge at carriage | Measured tip deflection within `±20%` of model, roof clearance `>= 8 mm` |
+- Phase 5: a table of nominal and observed seconds for each move.
 
 ## Not in this plan
 
