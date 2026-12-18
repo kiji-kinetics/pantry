@@ -1478,23 +1478,24 @@ export class BakeryScene {
       });
       if (this.selectedStation(id)) selected.push(id);
     }
-    if (getStoreInteriorDesign().showFurnishings) {
-      for (const [decorIndex, decorId] of storeDecorIds(planId).entries()) {
-        const outline = this.customFloorShell?.furnishingOutline(decorId);
-        if (!outline) continue;
-        items.push({
-          id: decorId,
-          label: applianceName(decorId, planId),
-          bounds: outline.bounds,
-          footprint: outline.footprint,
-          selection: null,
-          context: true,
-          number: stations.length + decorIndex + 1,
-          geometry: { kind: "visual-only" },
-        });
-        if (this.activeGizmoId === decorId && !this.stationDeselected) {
-          selected.push(decorId);
-        }
+    for (const [decorIndex, decorId] of storeDecorIds(
+      planId,
+      getStoreInteriorDesign().showFurnishings,
+    ).entries()) {
+      const outline = this.customFloorShell?.furnishingOutline(decorId);
+      if (!outline) continue;
+      items.push({
+        id: decorId,
+        label: applianceName(decorId, planId),
+        bounds: outline.bounds,
+        footprint: outline.footprint,
+        selection: null,
+        context: true,
+        number: stations.length + decorIndex + 1,
+        geometry: { kind: "visual-only" },
+      });
+      if (this.activeGizmoId === decorId && !this.stationDeselected) {
+        selected.push(decorId);
       }
     }
     this.floorPlan.update(items, selected, []);
@@ -2241,17 +2242,15 @@ export class BakeryScene {
         selected: activeSelection === item.id,
       });
     }
-    if (showFurnishings) {
-      for (const decorId of storeDecorIds(planId)) {
-        const pose = floorPlanWorkspace.getPose(planId, decorId);
-        appliances.push({
-          id: decorId,
-          x: pose.x,
-          z: pose.z,
-          rotY: pose.rotY,
-          selected: activeSelection === decorId,
-        });
-      }
+    for (const decorId of storeDecorIds(planId, showFurnishings)) {
+      const pose = floorPlanWorkspace.getPose(planId, decorId);
+      appliances.push({
+        id: decorId,
+        x: pose.x,
+        z: pose.z,
+        rotY: pose.rotY,
+        selected: activeSelection === decorId,
+      });
     }
     this.measurements3D.sync(
       { planId, appliances, selectedId: activeSelection },

@@ -210,6 +210,22 @@ export const APPLIANCE_FOOTPRINTS = {
   },
 
   // Store interior furnishings & decor
+  "prep-sink": {
+    id: "prep-sink",
+    label: "Double prep sink",
+    halfWidth: 0.6,
+    halfDepth: 0.3,
+    handoffOffset: [0, 0.72],
+    ratedKw: 0,
+  },
+  "hand-basin": {
+    id: "hand-basin",
+    label: "Hand basin",
+    halfWidth: 0.25,
+    halfDepth: 0.2,
+    handoffOffset: [0, 0.62],
+    ratedKw: 0,
+  },
   "decor-bench": {
     id: "decor-bench",
     label: "Customer Café Bench",
@@ -250,10 +266,15 @@ const STORE_DECOR_IDS = [
 
 const HALF_PI = Math.PI / 2;
 
+const kitchenSinks = {
+  "prep-sink": { id: "prep-sink", x: -1.8, z: -1.905, rotY: 0 },
+  "hand-basin": { id: "hand-basin", x: -0.915, z: -1.965, rotY: 0 },
+} as const;
 export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
   Record<BakeryFloorPlanId, Readonly<Record<ApplianceId, AppliancePose>>>
 > = {
   "asakusabashi-t101940": {
+    ...kitchenSinks,
     // Rehearsal / Workflow Simulator — perimeter wall stations around a clear central kitchen aisle
     stage: { id: "stage", x: -2.02, z: -0.35, rotY: HALF_PI },
     portion: { id: "portion", x: -2.02, z: 1.08, rotY: HALF_PI },
@@ -325,6 +346,7 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
   },
 
   "mukojima-fujii-102": {
+    ...kitchenSinks,
     // Rehearsal / Workflow Simulator — corner 1F shop (5.04 × 7.20 m, 27.84 m²)
     stage: { id: "stage", x: -2.1, z: -0.07, rotY: HALF_PI },
     portion: fridge,
@@ -400,9 +422,15 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
   },
 };
 
-const BANQUETTE = ["decor-bench"] as const;
-export function storeDecorIds(planId: BakeryFloorPlanId) {
-  return planId === "mukojima-fujii-102" ? BANQUETTE : STORE_DECOR_IDS;
+export const FUJII_SINKS = ["prep-sink", "hand-basin"] as const;
+const FUJII_FURNISHINGS = ["decor-bench", ...FUJII_SINKS] as const;
+export function storeDecorIds(
+  planId: BakeryFloorPlanId,
+  showFurnishings = true,
+) {
+  if (!showFurnishings)
+    return planId === "mukojima-fujii-102" ? FUJII_SINKS : ([] as const);
+  return planId === "mukojima-fujii-102" ? FUJII_FURNISHINGS : STORE_DECOR_IDS;
 }
 
 const SHIFT_STATIONS = ["stage", "portion", "bake", "cool", "pack"] as const;
@@ -414,7 +442,7 @@ const REHEARSAL_APPLIANCE_IDS: readonly ApplianceId[] = [
 
 const FUJII_STATIONS: readonly ApplianceId[] = [
   ...SHIFT_STATIONS,
-  ...BANQUETTE,
+  ...FUJII_FURNISHINGS,
 ];
 export function shiftApplianceIds(
   planId: BakeryFloorPlanId,

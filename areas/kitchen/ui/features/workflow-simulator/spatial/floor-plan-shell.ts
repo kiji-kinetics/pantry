@@ -7,7 +7,10 @@ import {
   type BakeryFloorPlanId,
 } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import { type FloorPlanWorkspace } from "../floor-plan-workspace";
-import type { ApplianceId } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
+import {
+  FUJII_SINKS,
+  type ApplianceId,
+} from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import {
   getStoreInteriorDesign,
   type StoreInteriorDesign,
@@ -27,6 +30,7 @@ import {
 } from "./floor-plan-openings-3d";
 import {
   buildPlumbingFixtures,
+  buildKitchenSink,
   buildFloorPlanStairs,
   buildOverheadLightingAndHood,
   buildCustomerBenchMesh,
@@ -733,6 +737,13 @@ export function createFloorPlanShell(
     root.add(decorGroup);
   }
 
+  if (fujiiMats) {
+    for (const id of FUJII_SINKS) {
+      const sink = buildKitchenSink(workspace.getPose(planId, id), steelMat);
+      furnishings.set(id, sink);
+      root.add(sink);
+    }
+  }
   enableShadowMeshes(root);
 
   const reflection =

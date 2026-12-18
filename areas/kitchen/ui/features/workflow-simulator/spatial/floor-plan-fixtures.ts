@@ -227,6 +227,46 @@ export function buildContactShadowPad(
   return group;
 }
 
+function addPrepSink(
+  group: THREE.Group,
+  templates: FixtureAssetTemplates,
+  x: number,
+) {
+  const sink = cloneOwnedFixtureSubtree(templates.bs2);
+  const spray = cloneOwnedFixtureSubtree(templates.sugico);
+  const shelf = cloneOwnedFixtureSubtree(templates.bps30);
+  sink.position.x = x;
+  spray.position.set(x, 0.8, -0.22);
+  shelf.position.set(x, 1.42, -0.15);
+  group.add(sink, spray, shelf);
+}
+
+export function buildKitchenSink(pose: AppliancePose, steel: THREE.Material) {
+  const group = new THREE.Group();
+  group.name = "fixture:" + pose.id;
+  group.userData.decorId = pose.id;
+  group.position.set(pose.x, 0, pose.z);
+  group.rotation.y = pose.rotY;
+  const double = pose.id === "prep-sink";
+  const fallback = new THREE.Mesh(
+    new THREE.BoxGeometry(double ? 1.2 : 0.5, 0.35, double ? 0.6 : 0.4),
+    steel,
+  );
+  fallback.position.y = 0.625;
+  group.add(fallback);
+  withFixtureAssets(group, (templates) => {
+    group.remove(fallback);
+    fallback.geometry.dispose();
+    if (double) addPrepSink(group, templates, 0);
+    else {
+      const basin = cloneOwnedFixtureSubtree(templates.hmhs);
+      basin.position.y = 0.45;
+      group.add(basin);
+    }
+  });
+  return group;
+}
+
 export function buildPlumbingFixtures(
   spec: BakeryFloorPlanSpec,
   textures: FloorPlanTextures,
@@ -458,8 +498,7 @@ export function buildPlumbingFixtures(
         }
         fallback.add(mouldRack);
 
-        const fujii = spec.id === "mukojima-fujii-102";
-        if (fujii && fix.id === "fixture-toilet-basin") {
+        if (fix.id === "fixture-toilet-basin") {
           withFixtureAssets(group, (templates) => {
             fallback.visible = false;
             const basin = cloneOwnedFixtureSubtree(templates.hmhs);
@@ -470,21 +509,10 @@ export function buildPlumbingFixtures(
           break;
         }
         withFixtureAssets(group, (templates) => {
-          if (fujii) fallback.visible = false;
-          const bs2 = cloneOwnedFixtureSubtree(templates.bs2);
-          const sugico = cloneOwnedFixtureSubtree(templates.sugico);
-          const bps30 = cloneOwnedFixtureSubtree(templates.bps30);
-          const hmhs = cloneOwnedFixtureSubtree(templates.hmhs);
-          const sinkX = fujii ? 0.6 - w / 2 : -0.12;
-          bs2.position.set(sinkX, 0, 0);
-          sugico.position.set(sinkX, 0.8, -0.22);
-          bps30.position.set(sinkX, 1.42, -0.15);
-          hmhs.position.set(
-            fujii ? w / 2 - 0.255 : w * 0.5 + 0.28,
-            0.45,
-            -0.06,
-          );
-          group.add(bs2, sugico, bps30, hmhs);
+          addPrepSink(group, templates, -0.12);
+          const basin = cloneOwnedFixtureSubtree(templates.hmhs);
+          basin.position.set(w * 0.5 + 0.28, 0.45, -0.06);
+          group.add(basin);
         });
 
         root.add(group);

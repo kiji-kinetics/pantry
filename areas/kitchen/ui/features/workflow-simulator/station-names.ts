@@ -39,6 +39,8 @@ const JAPANESE = {
     "station-mould-cooling": "型の冷却",
     "station-cooling-rack": "冷却ラック",
     "station-packing": "包装",
+    "prep-sink": "二槽シンク",
+    "hand-basin": "手洗い器",
     "decor-bench": "客席のベンチ",
     "decor-vitrine": "ペストリーのショーケース",
     "decor-planter": "オリーブの鉢植え",

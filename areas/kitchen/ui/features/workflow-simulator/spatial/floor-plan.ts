@@ -37,6 +37,7 @@ import { viewTakesKey } from "./view-keys";
 import { floorPlanText } from "./floor-plan-messages";
 import { applianceName } from "../station-names";
 import {
+  type BakeryFloorPlanId,
   BAKERY_FLOOR_PLANS,
   bakeryGrid,
   bakeryRoom,
@@ -1657,10 +1658,9 @@ export class FloorPlan<Selection> {
         }
       }
     }
-    const sinkFixture = spec.fixtures.find((f) => f.kind === "sink-counter");
-    if (sinkFixture !== undefined) {
-      const sinkX = (sinkFixture.x0 + sinkFixture.x1) / 2;
-      const sinkZ = (sinkFixture.z0 + sinkFixture.z1) / 2;
+    const sink = prepSinkReference(planId);
+    if (sink !== undefined) {
+      const { x: sinkX, z: sinkZ } = sink;
       for (const item of items) {
         const cleanId = item.id.replace(/^context:/u, "");
         if (!WATER_UTILITY_EQUIPMENT_IDS.has(cleanId)) continue;
@@ -1682,11 +1682,11 @@ export class FloorPlan<Selection> {
             rule: "utility-reach",
             kind: "unchecked",
             first: item.id,
-            second: `fixture:${sinkFixture.id}`,
+            second: sink.id,
             message: text.utilityReach(
               item.label,
               dist.toFixed(1),
-              sinkFixture.label,
+              sink.label,
               MAX_WATER_HOOKUP_REACH_M.toFixed(1),
             ),
           });
@@ -2170,4 +2170,26 @@ function themeColor(
   );
   themeColors.set(value, color);
   return color;
+}
+
+function prepSinkReference(planId: BakeryFloorPlanId) {
+  if (planId === "mukojima-fujii-102") {
+    const pose = floorPlanWorkspace.getPose(planId, "prep-sink");
+    return {
+      id: pose.id,
+      x: pose.x,
+      z: pose.z,
+      label: applianceName(pose.id, planId),
+    };
+  }
+  const sink = BAKERY_FLOOR_PLANS[planId].fixtures.find(
+    (f) => f.kind === "sink-counter",
+  );
+  if (!sink) return undefined;
+  return {
+    id: "fixture:" + sink.id,
+    x: (sink.x0 + sink.x1) / 2,
+    z: (sink.z0 + sink.z1) / 2,
+    label: sink.label,
+  };
 }
