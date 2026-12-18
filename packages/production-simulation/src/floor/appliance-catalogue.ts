@@ -430,7 +430,7 @@ export function shiftApplianceIds(
     : REHEARSAL_APPLIANCE_IDS;
 }
 
-export const FUJII_SEATS = [-0.798, 0, 0.798] as const;
+export const FUJII_SEATS = [-0.9, -0.3, 0.3, 0.9] as const;
 export const FUJII_SEAT_Z = -0.196;
 
 const FUJII_FOOTPRINTS: Partial<Record<ApplianceId, ApplianceFootprint>> = {
@@ -470,7 +470,7 @@ const FUJII_FOOTPRINTS: Partial<Record<ApplianceId, ApplianceFootprint>> = {
     halfWidth: 1.2,
     halfDepth: 0.482,
     handoffOffset: [0, 0.78],
-    label: "Window banquette with three tables",
+    label: "Window banquette with four tables",
   },
 };
 
