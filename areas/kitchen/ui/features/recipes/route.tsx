@@ -1,9 +1,8 @@
 import { isRecord } from "@kiji-kinetics/std";
 import { parseMutationResult } from "@kiji-kinetics/commerce-client";
 import React from "react";
-import { useBlocker } from "react-router";
 import { ChevronDown } from "lucide-react";
-import { DraftLeaveDialog } from "@kiji-kinetics/collaboration/portal/draft-leave-dialog";
+import { LeaveGuard } from "@kiji-kinetics/ui/leave-guard";
 import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
 import type { CostUnit, RecipeWrite } from "@kiji-kinetics/kitchen-control-api";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
@@ -151,7 +150,6 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   }
   componentDidMount(): void {
     this.mounted = true;
-    window.addEventListener("beforeunload", this.beforeUnload);
     void this.load();
   }
   componentDidUpdate(_: WorkspaceProps, previous: State): void {
@@ -168,11 +166,7 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   }
   componentWillUnmount(): void {
     this.mounted = false;
-    window.removeEventListener("beforeunload", this.beforeUnload);
   }
-  private beforeUnload = (event: BeforeUnloadEvent): void => {
-    if (this.hasUnsavedChanges()) event.preventDefault();
-  };
   /** Changes the ready state from its latest value. */
   private update(change: (state: Ready) => Partial<Ready>): void {
     this.setState((state) =>
@@ -1157,7 +1151,6 @@ function matchesQuery(query: string, draft: RecipeDraft): boolean {
 export function RecipesPage(props: Props): React.ReactNode {
   const workspace = React.useRef<RecipesWorkspace | null>(null);
   const surface = React.useRef<HTMLDivElement>(null);
-  const blocker = useBlocker(hasUnsavedRecipe.bind(null, workspace));
   const language = useLanguage();
   const [methodShown, showMethod] = useMethodShown();
   const [open, setOpen] = React.useState<string | null>(null);
@@ -1182,12 +1175,10 @@ export function RecipesPage(props: Props): React.ReactNode {
         opened={setOpen}
       />
       <RecipePresenceLayer room={room} open={open} />
-      {blocker.state === "blocked" && (
-        <DraftLeaveDialog
-          blocker={blocker}
-          title={RECIPES_MESSAGES[language].leaveRecipe}
-        />
-      )}
+      <LeaveGuard
+        unsaved={hasUnsavedRecipe.bind(null, workspace)}
+        title={RECIPES_MESSAGES[language].leaveRecipe}
+      />
     </div>
   );
 }

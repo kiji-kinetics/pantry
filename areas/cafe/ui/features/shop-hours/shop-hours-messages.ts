@@ -41,6 +41,8 @@ export const SHOP_HOURS_MESSAGES = defineMessages({
     undo: "Undo",
     redo: "Redo",
     discard: "Discard my changes",
+    leaveTitle: "Leave Hours & roster?",
+    leaveDetail: "Your changes are not saved. If you leave, they are lost.",
     saved: "The changes are saved.",
     orderPageFailed:
       "The hours are saved, but the QR order page did not get them. Save again to send them.",
@@ -156,6 +158,8 @@ export const SHOP_HOURS_MESSAGES = defineMessages({
     undo: "元に戻す",
     redo: "やり直す",
     discard: "自分の変更を取り消す",
+    leaveTitle: "営業時間とシフトを離れますか？",
+    leaveDetail: "変更は保存されていません。離れると失われます。",
     saved: "変更を保存しました。",
     orderPageFailed:
       "営業時間は保存しましたが、QR注文ページに送れませんでした。もう一度保存すると送ります。",
