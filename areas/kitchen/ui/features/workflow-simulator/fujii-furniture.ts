@@ -422,7 +422,7 @@ async function beverages(
   surface.roughness = 0.055;
 
   // The machine deck sits below the same glass surface as the transparent case.
-  slab(group, zones[3]!, 0.866, 0.907, limestone);
+  slab(group, zones[3]!, 0.891, 0.911, limestone);
   const outline = [...top, ...rear.slice().reverse()];
   slab(group, outline, 0.911, 0.935, surface).name = "glass-worktop";
   ribbon(

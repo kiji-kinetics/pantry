@@ -157,10 +157,11 @@ The rear walls reach 2.40 m in the smart cutaway. The street tiles stay white.
 The double sink and hand basin stay accessible. Three Hoshizaki RT-120SNJ
 models fit under the prep bench, oven and coffee bar. The sliding fronts,
 oven deck and compact rack are design proposals. The oven door reduces the
-0.56 m passage to about 0.09 m when open. The service door has about 0.90 m clear.
+0.56 m passage to about 0.09 m when open. The service door has about 0.93 m clear.
 The first section starts flush at the entrance. Its pastry display widens to
 390 mm toward the cake case. The kitchen face stays parallel to the oven wall.
-The drinks counter meets the right wall at 90°. Frameless glass reaches
+The checkout and drinks counter share a 600 mm deep glass top. The drinks
+counter meets the right wall at 90°. Frameless glass reaches
 the ceiling above the stepped navy tiles.
 The straight counter runs have rounded joins at the checkout.
 The glass display extends 460 mm into the drinks station under the cups.
