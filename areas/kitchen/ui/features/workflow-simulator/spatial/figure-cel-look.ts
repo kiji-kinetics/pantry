@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 /**
- * The drawn look of a figure: two flat tones for each colour, one ink line
+ * The drawn look of a figure: two cel tones with painted accents, one ink line
  * round each part, and a painted face.
  *
  * A figure file names its materials (`mat_skin`, `mat_face`, `mat_face_blink`,
@@ -9,7 +9,7 @@ import * as THREE from "three";
  * `outline` (metres, 0 for none) and, when the line is not ink-coloured, its
  * colour as `outline_color`. Hair in a new colour gets a line in that colour
  * (`hairLineColor`). The look does not depend on the lights of the scene: a
- * figure has the same two tones in each scene and at each time of day.
+ * figure has the same colours in each scene and at each time of day.
  */
 
 /** Toward the light of the drawn look, in world space. */
@@ -64,30 +64,58 @@ function celMaterial(
     toneMapped: false,
   });
   material.name = source.name;
+  // The signed paint on the locks and apron folds follows the mesh and its tint.
+  const painted = source.name === "mat_hair" || source.name === "mat_accent";
   material.onBeforeCompile = (shader) => {
+    if (painted) shader.defines = { ...shader.defines, FIGURE_PAINT: 1 };
     shader.uniforms["celLight"] = { value: CEL_LIGHT };
     shader.uniforms["celShade"] = { value: shade };
     shader.uniforms["celStep"] = { value: step };
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vCelNormal;",
+        `#include <common>
+         varying vec3 vCelNormal;
+         #ifdef FIGURE_PAINT
+           attribute float _tone;
+           varying float vTone;
+         #endif`,
       )
       .replace(
         "#include <defaultnormal_vertex>",
-        "#include <defaultnormal_vertex>\n\t\tvCelNormal = inverseTransformDirection( transformedNormal, viewMatrix );",
+        `#include <defaultnormal_vertex>
+         vCelNormal = inverseTransformDirection( transformedNormal, viewMatrix );
+         #ifdef FIGURE_PAINT
+           vTone = _tone;
+         #endif`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vCelNormal;\nuniform vec3 celLight;\nuniform vec3 celShade;\nuniform float celStep;",
+        `#include <common>
+         varying vec3 vCelNormal;
+         uniform vec3 celLight;
+         uniform vec3 celShade;
+         uniform float celStep;
+         #ifdef FIGURE_PAINT
+           varying float vTone;
+         #endif`,
       )
       .replace(
         "#include <map_fragment>",
-        "#include <map_fragment>\n\tdiffuseColor.rgb *= mix( celShade, vec3( 1.0 ), step( celStep, dot( normalize( vCelNormal ), celLight ) ) );",
+        `#include <map_fragment>
+         float light = dot(normalize(vCelNormal), celLight);
+         diffuseColor.rgb *= mix(celShade, vec3(1.0), step(celStep, light));
+         #ifdef FIGURE_PAINT
+           // Keep a narrow transition at the edge of a painted fold.
+           float fold = smoothstep(0.15, 0.21, -vTone);
+           diffuseColor.rgb *= 1.0 + max(vTone, 0.0) + 0.32 * min(vTone, 0.0) - 0.16 * fold;
+           diffuseColor.rgb += vec3(0.065, 0.042, 0.030) * smoothstep(0.41, 0.49, vTone);
+         #endif`,
       );
   };
-  material.customProgramCacheKey = () => "figure-cel";
+  material.customProgramCacheKey = () =>
+    painted ? "figure-cel-painted" : "figure-cel";
   return material;
 }
 

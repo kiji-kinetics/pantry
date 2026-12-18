@@ -17,6 +17,10 @@ and
 
 ### Faces from the front and above
 
+The hair and apron meshes store highlights and folds in the `_TONE` vertex attribute.
+The simulator applies this paint to each character’s hair and apron colours.
+The brass studs share the apron rig. The hair uses its surface normals for the outline.
+
 ![Front, overhead and blink portraits in the simulator renderer](./blink-portraits.png)
 
 ### Walk Stride (`apron_front`) & Seated Café Bench Poses
@@ -75,8 +79,8 @@ The male baker measures 1.75 m and the female baker measures 1.65 m from the sol
 
 | Asset                                             | File size           | Triangles | Bones                        | Face rig                         | SHA-256 (R2 pin)      |
 | ------------------------------------------------- | ------------------- | --------- | ---------------------------- | -------------------------------- | --------------------- |
-| `assets/bakery-living/human-patissier-male.glb`   | 0.92 MB (923,328 B) | 22,611    | 17 (16 core + `apron_front`) | Open + Blink (`mesh_face_blink`) | `3a048470bee4161c...` |
-| `assets/bakery-living/human-patissier-female.glb` | 0.99 MB (990,936 B) | 25,009    | 17 (16 core + `apron_front`) | Open + Blink (`mesh_face_blink`) | `12264ed521582837...` |
+| `assets/bakery-living/human-patissier-male.glb`   | 0.92 MB (922,528 B) | 23,601    | 17 (16 core + `apron_front`) | Open + Blink (`mesh_face_blink`) | `f62166e95161b6b6...` |
+| `assets/bakery-living/human-patissier-female.glb` | 0.98 MB (984,196 B) | 25,969    | 17 (16 core + `apron_front`) | Open + Blink (`mesh_face_blink`) | `ed6e1c45cfbd0dc5...` |
 
 ## Saved Character Variants
 
