@@ -481,7 +481,7 @@ export class FloorPlanWorkspace {
           // The old freestanding furniture cannot position the new fitted counter.
           if (
             planId === "mukojima-fujii-102" &&
-            parsed.fujiiLayout !== "window-bar" &&
+            parsed.fujiiLayout !== "cross-counter" &&
             (shiftApplianceIds(planId).includes(id) || id.startsWith("decor-"))
           )
             continue;
@@ -563,7 +563,7 @@ export class FloorPlanWorkspace {
         this.storageKey(),
         JSON.stringify({
           version: 1,
-          fujiiLayout: "window-bar",
+          fujiiLayout: "cross-counter",
           activePlan: this.activePlan,
           placements,
           openings,
@@ -634,9 +634,8 @@ function urlFloorPlan(): BakeryFloorPlanId | null {
 /** The edit history's name for opening or closing a door or a window. */
 function openingHistoryLabel(opening: FloorPlanOpening, target: 0 | 1): string {
   const history = floorPlanText().history;
-  return target === 1
-    ? history.open(opening.kind)
-    : history.close(opening.kind);
+  const kind = opening.kind === "slider" ? "door" : opening.kind;
+  return target === 1 ? history.open(kind) : history.close(kind);
 }
 
 const initialUrlPlan = urlFloorPlan();

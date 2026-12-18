@@ -1,4 +1,4 @@
-import { buildWindowBar } from "../fujii-furniture";
+import { buildBanquette, fitGlass } from "../fujii-furniture";
 import { extrudeFloorPolygon, planFootprint } from "./floor-plan-geometry";
 import { splitWallByWindows } from "@kiji-kinetics/production-simulation/floor/architecture";
 import * as THREE from "three";
@@ -339,6 +339,11 @@ export function createFloorPlanShell(
         (seg.z0 + seg.z1) * 0.5,
       );
       wallGroup.rotation.y = -Math.atan2(dz, dx);
+      if (wall.id === "glass-oven" || wall.id === "glass-return") {
+        fitGlass(wallGroup, len, wall.height, plinthMat);
+        root.add(wallGroup);
+        continue;
+      }
 
       if (fujiiMats !== null && wall.exterior && spec.polygon !== undefined) {
         if (
@@ -694,23 +699,14 @@ export function createFloorPlanShell(
   if (design.showFurnishings) {
     const decorGroup = new THREE.Group();
     decorGroup.name = "store-furnishings";
+    const seatPose = workspace.getPose(planId, "decor-bench");
     furnishings.set(
       "decor-bench",
-      (fujiiMats ? buildWindowBar : buildCustomerBenchMesh)(
-        workspace.getPose(planId, "decor-bench"),
-        wainscotMat,
-        brassMat,
-        frameMat,
-      ),
+      fujiiMats
+        ? buildBanquette(seatPose, brassMat, frameMat)
+        : buildCustomerBenchMesh(seatPose, wainscotMat, brassMat, frameMat),
     );
-    if (fujiiMats) {
-      const screen = new THREE.Mesh(
-        new THREE.BoxGeometry(0.87, 1.64, 0.038),
-        wainscotMat,
-      );
-      screen.position.set(1.6, 0.82, 0.685);
-      decorGroup.add(screen);
-    } else {
+    if (!fujiiMats) {
       furnishings.set(
         "decor-vitrine",
         buildPastryVitrineMesh(

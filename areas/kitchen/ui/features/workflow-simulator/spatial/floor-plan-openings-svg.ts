@@ -10,15 +10,17 @@ import {
 } from "@kiji-kinetics/production-simulation/floor/openings";
 import type { FloorPlanWorkspace } from "../floor-plan-workspace";
 
+type ArchitecturalOpening = Exclude<FloorPlanOpening, { kind: "slider" }>;
+
 type OpeningElement = Readonly<{
-  opening: FloorPlanOpening;
+  opening: ArchitecturalOpening;
   element: SVGGElement;
   leaves: readonly SVGLineElement[];
 }>;
 
 const namespace = "http://www.w3.org/2000/svg";
 
-function group(opening: FloorPlanOpening): SVGGElement {
+function group(opening: ArchitecturalOpening): SVGGElement {
   const element = document.createElementNS(namespace, "g");
   element.classList.add("spatial-room-opening");
   element.dataset.opening = openingId(opening);

@@ -325,11 +325,11 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
 
   "mukojima-fujii-102": {
     // Rehearsal / Workflow Simulator — corner 1F shop (5.04 × 7.20 m, 27.84 m²)
-    stage: { id: "stage", x: -2.105, z: 0.04, rotY: HALF_PI },
-    portion: { id: "portion", x: -2.105, z: 1.25, rotY: HALF_PI },
-    bake: { id: "bake", x: 1.53, z: -0.53, rotY: -HALF_PI },
-    cool: { id: "cool", x: 1.53, z: 0.36, rotY: -HALF_PI },
-    pack: { id: "pack", x: -0.475, z: 1.15, rotY: -HALF_PI },
+    stage: { id: "stage", x: -2.1, z: -0.07, rotY: HALF_PI },
+    portion: { id: "portion", x: -0.62, z: -0.115, rotY: -HALF_PI },
+    bake: { id: "bake", x: -1.895, z: 1.555, rotY: HALF_PI },
+    cool: { id: "cool", x: -2.045, z: 0.843, rotY: HALF_PI },
+    pack: { id: "pack", x: 0.92, z: -0.38, rotY: Math.PI },
     "robot-cell": { id: "robot-cell", x: -0.36, z: -0.64, rotY: 0 },
 
     // Morning Shift
@@ -388,26 +388,26 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
     },
     "station-packing": { id: "station-packing", x: -0.08, z: 1.92, rotY: 0 },
 
-    // The bar follows the 0.72 m setback over the 3.06 m window run.
+    // The banquette follows the 0.72 m setback over the 3.06 m window run.
     "decor-bench": {
       id: "decor-bench",
-      x: 1.245,
-      z: 1.965,
+      x: 1.18,
+      z: 1.95,
       rotY: -HALF_PI - Math.atan2(0.72, 3.06),
     },
     "decor-vitrine": {
       id: "decor-vitrine",
-      x: -0.475,
-      z: 1.804,
-      rotY: -HALF_PI,
+      x: 0.266,
+      z: -0.38,
+      rotY: Math.PI,
     },
     "decor-planter": { id: "decor-planter", x: -2.1, z: 1.87, rotY: 0 },
   },
 };
 
-const WINDOW_BAR = ["decor-bench"] as const;
+const BANQUETTE = ["decor-bench"] as const;
 export function storeDecorIds(planId: BakeryFloorPlanId) {
-  return planId === "mukojima-fujii-102" ? WINDOW_BAR : STORE_DECOR_IDS;
+  return planId === "mukojima-fujii-102" ? BANQUETTE : STORE_DECOR_IDS;
 }
 
 const SHIFT_STATIONS = ["stage", "portion", "bake", "cool", "pack"] as const;
@@ -419,7 +419,7 @@ const REHEARSAL_APPLIANCE_IDS: readonly ApplianceId[] = [
 
 const FUJII_STATIONS: readonly ApplianceId[] = [
   ...SHIFT_STATIONS,
-  ...WINDOW_BAR,
+  ...BANQUETTE,
 ];
 export function shiftApplianceIds(
   planId: BakeryFloorPlanId,
@@ -429,9 +429,8 @@ export function shiftApplianceIds(
     : REHEARSAL_APPLIANCE_IDS;
 }
 
-export const FUJII_SEATS = [-0.74, 0, 0.74] as const;
-export const FUJII_SEAT_Z = 0.25;
-export const FUJII_SEAT_HEIGHT = 0.65;
+export const FUJII_SEATS = [-0.798, 0, 0.798] as const;
+export const FUJII_SEAT_Z = -0.196;
 
 const FUJII_FOOTPRINTS: Partial<Record<ApplianceId, ApplianceFootprint>> = {
   stage: {
@@ -457,9 +456,9 @@ const FUJII_FOOTPRINTS: Partial<Record<ApplianceId, ApplianceFootprint>> = {
   "decor-bench": {
     ...APPLIANCE_FOOTPRINTS["decor-bench"],
     halfWidth: 1.2,
-    halfDepth: 0.425,
-    handoffOffset: [0, 0.725],
-    label: "Window counter with three stools",
+    halfDepth: 0.482,
+    handoffOffset: [0, 0.78],
+    label: "Window banquette with three tables",
   },
 };
 

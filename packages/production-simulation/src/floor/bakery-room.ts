@@ -485,6 +485,27 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         height: 1.15,
         exterior: true,
       },
+      // The glass follows the island, then returns to the entrance recess.
+      {
+        id: "glass-oven",
+        x0: -0.255,
+        z0: -0.055,
+        x1: -0.255,
+        z1: 2.155,
+        thickness: 0.08,
+        height: 1.85,
+        exterior: false,
+      },
+      {
+        id: "glass-return",
+        x0: -0.255,
+        z0: 2.155,
+        x1: -1.05,
+        z1: 2.39,
+        thickness: 0.08,
+        height: 1.85,
+        exterior: false,
+      },
       // The recessed entrance opens out to the street beside the tiled pier.
       {
         id: "wall-sw-notch-h",

@@ -1,4 +1,7 @@
-import type { ApplianceId, AppliancePose } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
+import type {
+  ApplianceId,
+  AppliancePose,
+} from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import type { ResolvedApplianceMove } from "@kiji-kinetics/production-simulation/floor/collisions";
 import type { FloorPlanOpening } from "@kiji-kinetics/production-simulation/floor/openings";
 import type { SceneGesture } from "./scene";
@@ -30,5 +33,13 @@ export function floorPlanTypeChecks(
     kind: string;
     pose: AppliancePose;
   };
-  void [identity, blocked, opening, idle, asserted];
+  // @ts-expect-error A sliding fridge front cannot have a swing arc.
+  const slider: FloorPlanOpening = {
+    ...door,
+    kind: "slider",
+    planId: "mukojima-fujii-102",
+    station: "stage",
+    label: "Wall fridge",
+  };
+  void [identity, blocked, opening, idle, asserted, slider];
 }
