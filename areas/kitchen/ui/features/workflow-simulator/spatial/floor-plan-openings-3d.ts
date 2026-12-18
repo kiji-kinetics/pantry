@@ -76,6 +76,10 @@ export function buildFloorPlanOpenings(
   glassMat: THREE.Material,
   brassMat: THREE.Material,
   doorLeafColor: number,
+  dukeScalaMats?: Readonly<{
+    mahoganyMat: THREE.Material;
+    serviceDoorMat: THREE.Material;
+  }>,
 ) {
   const root = new THREE.Group();
   const bindings: OpeningVisual[] = [];
@@ -170,6 +174,11 @@ export function buildFloorPlanOpenings(
       continue;
     }
 
+    const isDukeStorefrontWin =
+      dukeScalaMats !== undefined && win.storefront === true;
+    const winFrameMat = isDukeStorefrontWin
+      ? dukeScalaMats.mahoganyMat
+      : frameMat;
     const hasTransom = gh > 0.95;
     const transomY = hasTransom ? gh * 0.24 : gh * 0.5;
     const lowerTopY = hasTransom ? transomY - 0.012 : gh * 0.5 - 0.016;
@@ -180,8 +189,12 @@ export function buildFloorPlanOpenings(
     // Top & bottom outer frame rails
     for (const yOff of [-gh * 0.5, gh * 0.5]) {
       const rail = new THREE.Mesh(
-        new THREE.BoxGeometry(span + 0.03, 0.032, 0.056),
-        frameMat,
+        new THREE.BoxGeometry(
+          span + 0.03,
+          isDukeStorefrontWin ? 0.052 : 0.032,
+          isDukeStorefrontWin ? 0.072 : 0.056,
+        ),
+        winFrameMat,
       );
       rail.position.y = yOff;
       group.add(rail);
@@ -190,8 +203,12 @@ export function buildFloorPlanOpenings(
     // Outer left & right jamb posts
     for (const xOff of [-span * 0.5, span * 0.5]) {
       const post = new THREE.Mesh(
-        new THREE.BoxGeometry(0.032, gh + 0.032, 0.056),
-        frameMat,
+        new THREE.BoxGeometry(
+          isDukeStorefrontWin ? 0.052 : 0.032,
+          gh + 0.032,
+          isDukeStorefrontWin ? 0.072 : 0.056,
+        ),
+        winFrameMat,
       );
       post.position.x = xOff;
       group.add(post);
@@ -200,8 +217,12 @@ export function buildFloorPlanOpenings(
     // Fixed upper transom bar & transom glass when tall
     if (hasTransom) {
       const transom = new THREE.Mesh(
-        new THREE.BoxGeometry(span + 0.02, 0.024, 0.05),
-        frameMat,
+        new THREE.BoxGeometry(
+          span + 0.02,
+          isDukeStorefrontWin ? 0.044 : 0.024,
+          isDukeStorefrontWin ? 0.064 : 0.05,
+        ),
+        winFrameMat,
       );
       transom.position.y = transomY;
       const transomGlassH = Math.max(0.12, gh * 0.5 - transomY - 0.02);
@@ -211,6 +232,14 @@ export function buildFloorPlanOpenings(
       );
       transomPane.position.y = transomY + 0.012 + transomGlassH * 0.5;
       group.add(transom, transomPane);
+      if (isDukeStorefrontWin) {
+        const transomMullion = new THREE.Mesh(
+          new THREE.BoxGeometry(0.04, transomGlassH + 0.02, 0.058),
+          winFrameMat,
+        );
+        transomMullion.position.y = transomY + 0.012 + transomGlassH * 0.5;
+        group.add(transomMullion);
+      }
     }
 
     // Operable French casement window sashes for each bay
@@ -225,7 +254,7 @@ export function buildFloorPlanOpenings(
       sashPivot.position.set(geometry.hingeOffset - span * 0.5, sashCenterY, 0);
       bindings.push({ kind: "window", opening, panel: i, pivot: sashPivot });
 
-      // Sash glass pane
+      // Sash glass pane (kept first so opening probe measures exact sash width)
       const sashPane = new THREE.Mesh(
         new THREE.BoxGeometry(sashW - 0.036, sashH - 0.036, 0.016),
         glassMat,
@@ -234,24 +263,39 @@ export function buildFloorPlanOpenings(
       sashPivot.add(sashPane);
 
       // Sash perimeter frame rails & stiles
-      for (const sy of [-sashH * 0.5 + 0.012, sashH * 0.5 - 0.012]) {
+      const sashBarThick = isDukeStorefrontWin ? 0.044 : 0.024;
+      const sashDepth = isDukeStorefrontWin ? 0.052 : 0.036;
+      for (const sy of [
+        -sashH * 0.5 + sashBarThick * 0.5,
+        sashH * 0.5 - sashBarThick * 0.5,
+      ]) {
         const sRail = new THREE.Mesh(
-          new THREE.BoxGeometry(sashW, 0.024, 0.036),
-          frameMat,
+          new THREE.BoxGeometry(sashW, sashBarThick, sashDepth),
+          winFrameMat,
         );
         sRail.position.set(localCenterX, sy, 0);
         sashPivot.add(sRail);
       }
       for (const sx of [
-        localCenterX - sashW * 0.5 + 0.012,
-        localCenterX + sashW * 0.5 - 0.012,
+        localCenterX - sashW * 0.5 + sashBarThick * 0.5,
+        localCenterX + sashW * 0.5 - sashBarThick * 0.5,
       ]) {
         const sStile = new THREE.Mesh(
-          new THREE.BoxGeometry(0.024, sashH, 0.036),
-          frameMat,
+          new THREE.BoxGeometry(sashBarThick, sashH, sashDepth),
+          winFrameMat,
         );
         sStile.position.set(sx, 0, 0);
         sashPivot.add(sStile);
+      }
+      if (isDukeStorefrontWin) {
+        // Lower mahogany bistro timber apron matching adjacent French door kickpanels
+        const apronH = 0.24;
+        const apron = new THREE.Mesh(
+          new THREE.BoxGeometry(sashW - 0.02, apronH, sashDepth * 0.85),
+          winFrameMat,
+        );
+        apron.position.set(localCenterX, -sashH * 0.5 + apronH * 0.5, 0);
+        sashPivot.add(apron);
       }
 
       // Brass casement latch handle on the meeting stile
@@ -301,6 +345,16 @@ export function buildFloorPlanOpenings(
     doorContainer.name = openingKey;
     openingObjects.set(doorContainer, opening);
 
+    const isDukeFrontDoor =
+      dukeScalaMats !== undefined && door.id.startsWith("door-front-");
+    const isDukeServiceDoor =
+      dukeScalaMats !== undefined && door.id === "door-west-service";
+    const doorFrameMat = isDukeFrontDoor
+      ? dukeScalaMats.mahoganyMat
+      : isDukeServiceDoor
+        ? dukeScalaMats.serviceDoorMat
+        : frameMat;
+
     // Fixed doorway jamb posts & header bar in the wall opening
     const frameGroup = new THREE.Group();
     frameGroup.position.set(
@@ -311,15 +365,19 @@ export function buildFloorPlanOpenings(
     frameGroup.rotation.y = -closedAngle;
     for (const xSign of [-1, 1]) {
       const jamb = new THREE.Mesh(
-        new THREE.BoxGeometry(0.028, dh + 0.02, 0.072),
-        frameMat,
+        new THREE.BoxGeometry(
+          isDukeFrontDoor ? 0.044 : 0.028,
+          dh + 0.02,
+          0.072,
+        ),
+        doorFrameMat,
       );
       jamb.position.x = xSign * (len * 0.5);
       frameGroup.add(jamb);
     }
     const header = new THREE.Mesh(
-      new THREE.BoxGeometry(len + 0.04, 0.032, 0.074),
-      frameMat,
+      new THREE.BoxGeometry(len + 0.04, isDukeFrontDoor ? 0.05 : 0.032, 0.074),
+      doorFrameMat,
     );
     header.position.y = dh * 0.5;
     const threshold = new THREE.Mesh(
@@ -342,41 +400,54 @@ export function buildFloorPlanOpenings(
     const isToiletDoor = door.id.includes("toilet");
     const serviceDoor =
       spec.id === "mukojima-fujii-102" && door.id === "door-ne-service";
-    if (isToiletDoor || serviceDoor) {
+    if (isToiletDoor || serviceDoor || isDukeServiceDoor) {
       const leaf = new THREE.Mesh(
         new THREE.BoxGeometry(len, dh, 0.042),
-        serviceDoor
-          ? new THREE.MeshStandardMaterial({ color: 0x253448, roughness: 0.72 })
-          : doorMat,
+        isDukeServiceDoor
+          ? dukeScalaMats.serviceDoorMat
+          : serviceDoor
+            ? new THREE.MeshStandardMaterial({
+                color: 0x253448,
+                roughness: 0.72,
+              })
+            : doorMat,
       );
       leafGroup.add(leaf);
     } else {
       // Framed glass café entrance door: stiles, rails, bottom kickplate, and clear glass pane
       const isFujiiEntry =
         spec.id === "mukojima-fujii-102" && door.id === "door-front-entry";
-      const leafTrimMat = isFujiiEntry ? entryEnamel : frameMat;
-      const leafKickMat = isFujiiEntry ? entryEnamel : brassMat;
-      const stileW = isFujiiEntry ? 0.14 : 0.065;
-      const topRailH = 0.065;
-      const botRailH = isFujiiEntry ? 0.28 : 0.18;
+      const leafTrimMat = isFujiiEntry
+        ? entryEnamel
+        : isDukeFrontDoor
+          ? dukeScalaMats.mahoganyMat
+          : frameMat;
+      const leafKickMat = isFujiiEntry
+        ? entryEnamel
+        : isDukeFrontDoor
+          ? dukeScalaMats.mahoganyMat
+          : brassMat;
+      const stileW = isFujiiEntry ? 0.14 : isDukeFrontDoor ? 0.084 : 0.065;
+      const topRailH = isDukeFrontDoor ? 0.084 : 0.065;
+      const botRailH = isFujiiEntry ? 0.28 : isDukeFrontDoor ? 0.36 : 0.18;
       const glassW = Math.max(0.12, len - stileW * 2);
       const glassH = Math.max(0.2, dh - topRailH - botRailH);
 
       for (const xSign of [-1, 1]) {
         const stile = new THREE.Mesh(
-          new THREE.BoxGeometry(stileW, dh, 0.044),
+          new THREE.BoxGeometry(stileW, dh, 0.048),
           leafTrimMat,
         );
         stile.position.x = xSign * (len * 0.5 - stileW * 0.5);
         leafGroup.add(stile);
       }
       const topRail = new THREE.Mesh(
-        new THREE.BoxGeometry(glassW, topRailH, 0.044),
+        new THREE.BoxGeometry(glassW, topRailH, 0.048),
         leafTrimMat,
       );
       topRail.position.y = dh * 0.5 - topRailH * 0.5;
       const botRail = new THREE.Mesh(
-        new THREE.BoxGeometry(glassW, botRailH, 0.044),
+        new THREE.BoxGeometry(glassW, botRailH, 0.048),
         leafKickMat,
       );
       botRail.position.y = -dh * 0.5 + botRailH * 0.5;
@@ -396,6 +467,15 @@ export function buildFloorPlanOpenings(
       );
       doorGlass.position.y = (botRailH - topRailH) * 0.5;
       leafGroup.add(topRail, botRail, doorGlass);
+      if (isDukeFrontDoor) {
+        // Horizontal mahogany transom glazing bar matching Duke Scala French doors
+        const midBar = new THREE.Mesh(
+          new THREE.BoxGeometry(glassW, 0.04, 0.044),
+          leafTrimMat,
+        );
+        midBar.position.y = dh * 0.23;
+        leafGroup.add(midBar);
+      }
     }
 
     // Vertical brass pull handles on both faces

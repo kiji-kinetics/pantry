@@ -610,7 +610,7 @@ async function verifyStoreLayoutBrowser(page) {
   await page.screenshot({ path: `${evidence}/blocked-rotation.png` });
   await selectStoreRoom(page, "Suitengumae Duke Scala");
   const suitengumaeCheck = await page.evaluate(() => {
-    const { workspace, layout, plans } = window.storeLayoutProbe;
+    const { workspace, layout, plans, scene } = window.storeLayoutProbe;
     const spec = plans["suitengumae-duke-scala"];
     const activePlan = workspace.getActivePlan();
     const blockedCount = document.querySelectorAll(
@@ -620,11 +620,19 @@ async function verifyStoreLayoutBrowser(page) {
       '.spatial-floor-map [data-state="unchecked"]',
     ).length;
     const walkLegs = layout.getLiveStationWalkLegs("suitengumae-duke-scala");
+    const shellRoot = scene.customFloorShell.root;
     return {
       activePlan,
       areaSqm: spec.areaSqm,
       blockedCount,
       uncheckedCount,
+      hasDukeAwning: Boolean(shellRoot.getObjectByName("duke-scala-awning")),
+      hasDukePiloti: Boolean(
+        shellRoot.getObjectByName("duke-scala-piloti-floor"),
+      ),
+      hasDukeForecourt: Boolean(
+        shellRoot.getObjectByName("duke-scala-forecourt"),
+      ),
       walkLegs: walkLegs.map((leg) => ({
         from: leg.from,
         to: leg.to,
@@ -638,13 +646,17 @@ async function verifyStoreLayoutBrowser(page) {
     suitengumaeCheck.areaSqm !== 33.53 ||
     suitengumaeCheck.blockedCount !== 0 ||
     suitengumaeCheck.uncheckedCount !== 0 ||
+    !suitengumaeCheck.hasDukeAwning ||
+    !suitengumaeCheck.hasDukePiloti ||
+    !suitengumaeCheck.hasDukeForecourt ||
     suitengumaeCheck.walkLegs.length !== 4 ||
     suitengumaeCheck.walkLegs.some((leg) => leg.distanceMeters <= 0)
   ) {
     throw new Error(
-      `Suitengumae Duke Scala layout or walk routing failed: ${JSON.stringify(suitengumaeCheck)}`,
+      `Suitengumae Duke Scala layout, facade, or walk routing failed: ${JSON.stringify(suitengumaeCheck)}`,
     );
   }
+  await page.getByRole("button", { name: "Whole floor", exact: true }).click();
   await page.screenshot({ path: `${evidence}/suitengumae-duke-scala.png` });
   const suitengumaeFront = await openStoreDoor(
     page,
@@ -667,6 +679,25 @@ async function verifyStoreLayoutBrowser(page) {
     );
   }
   await page.screenshot({ path: `${evidence}/suitengumae-open-doors.png` });
+  const hasFullElevation = await page.evaluate(() => {
+    const { interior, scene } = window.storeLayoutProbe;
+    interior.updateStoreInteriorDesign({ wallHeightMode: "full" });
+    scene.update(scene.frame);
+    return Boolean(
+      scene.customFloorShell.root.getObjectByName("duke-scala-2f-facade"),
+    );
+  });
+  if (!hasFullElevation) {
+    throw new Error(
+      "Suitengumae Duke Scala full-wall mode did not render duke-scala-2f-facade.",
+    );
+  }
+  await page.screenshot({ path: `${evidence}/suitengumae-full-facade.png` });
+  await page.evaluate(() => {
+    const { interior, scene } = window.storeLayoutProbe;
+    interior.updateStoreInteriorDesign({ wallHeightMode: "smart-cutaway" });
+    scene.update(scene.frame);
+  });
   await selectStoreRoom(page, "Asakusabashi");
   assertOpeningMatches(await page.evaluate(readOpening, doorId));
   const retained = await page.evaluate(readAppliance, "bake");
