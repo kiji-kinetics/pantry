@@ -259,17 +259,15 @@ function drawWoodGrainBlock(
   }
 }
 
-export const oakTone = "#858387";
-
 function drawOakPlanks(
   ctx: CanvasRenderingContext2D,
   size: number,
   surface: "color" | "height" | "roughness",
 ) {
-  const tones = [oakTone, "#918f92", "#807f83", "#8c898b", "#78777b"];
+  const tones = ["#cfae86", "#d6b68d", "#d2b28b", "#cbab82", "#d6b990"];
   const width = size / 10;
   const gap = size / 1024;
-  const joints = { color: "#605e62", height: gray(0.38), roughness: gray(0.8) };
+  const joints = { color: "#957858", height: gray(0.38), roughness: gray(0.8) };
   ctx.fillStyle = joints[surface];
   ctx.fillRect(0, 0, size, size);
   for (let i = 0; i < 10; i++) {
@@ -285,18 +283,16 @@ function drawOakPlanks(
       for (let line = 0; line < 88; line++) {
         const seed = i * 89 + line;
         const u = x + width * ((line + 0.5) / 88);
-        const wave =
-          Math.sin((line / 88) * Math.PI) * Math.cos(i * 1.7) * width * 0.12;
         const v = size * (Math.sin(seed * 17) * 0.64 + 0.35);
         ctx.strokeStyle =
-          line % 3 === 0 ? "rgba(248,246,245,.19)" : "rgba(43,39,40,.15)";
+          line % 3 === 0 ? "rgba(255,240,198,.23)" : "rgba(107,68,31,.09)";
         ctx.lineWidth = gap * (1 + 0.5 * Math.sin(seed));
         ctx.beginPath();
         ctx.moveTo(u, v);
         ctx.bezierCurveTo(
-          u + wave + gap * 3,
+          u + gap * 3,
           v + size * 0.08,
-          u + wave - gap * 4,
+          u - gap * 4,
           v + size * 0.25,
           u,
           v + size * 0.38,

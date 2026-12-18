@@ -1,6 +1,6 @@
 import { buildContactShadowPad } from "./floor-plan-fixtures";
 import { nextPseudoUnit } from "./duke-scala-exterior";
-import { oakTone, type FloorPlanTextures } from "./floor-plan-materials";
+import type { FloorPlanTextures } from "./floor-plan-materials";
 import { dukeDisplay, counterOutline } from "./duke-display";
 import * as THREE from "three";
 import type { AppliancePose } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
@@ -17,6 +17,7 @@ import {
 
 export function dukeOak(textures: FloorPlanTextures) {
   return new THREE.MeshPhysicalMaterial({
+    color: 0xf4eadc,
     map: textures.create("duke-oak", 1, 1, 1, paintOak),
     roughness: 0.43,
     clearcoat: 0.2,
@@ -243,7 +244,7 @@ function counterBaseLight(
 }
 
 function paintOak(ctx: CanvasRenderingContext2D, size: number) {
-  ctx.fillStyle = oakTone;
+  ctx.fillStyle = "#d7b687";
   ctx.fillRect(0, 0, size, size);
   const random = nextPseudoUnit.bind(null, { value: 44 });
   for (let i = 0; i < 3800; i++) {
@@ -251,7 +252,7 @@ function paintOak(ctx: CanvasRenderingContext2D, size: number) {
     const y = random() * size;
     ctx.lineWidth = 0.2 + random() * 1.4;
     ctx.strokeStyle =
-      random() > 0.5 ? "rgba(43,39,40,.11)" : "rgba(248,246,245,.18)";
+      random() > 0.5 ? "rgba(106,68,33,.086)" : "rgba(255,236,189,.23)";
     ctx.beginPath();
     ctx.moveTo(x, y);
     ctx.bezierCurveTo(

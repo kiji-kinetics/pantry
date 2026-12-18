@@ -134,7 +134,7 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
 The room selector and the `floorPlan=nihonbashi-duke-scala` link open a
 bakery fit-out of the former restaurant. The listing gives 33.53 m².
 The 5.15 × 6.51 m footprint, 2.65 m ceiling, door swings and fixture
-locations are estimates from the plan and nine photos. The counter has a grey oak finish and
+locations are estimates from the plan and nine photos. The counter has a light oak finish and
 stands about 820 mm high. A two-tier glass
 display follows its rounded front, with a 40 mm inset. Two rails carry the
 register. Customers approach from the street side and staff work behind it.
@@ -157,8 +157,8 @@ A recessed light follows the worktop edge across the front and above
 the seats. A second strip under the tiles lights the oak floor along
 both sides and around the curved corner. The diffuser
 leaves 180 mm above the seats at the lip. The default finishes include
-wide grey oak boards, matte indigo lower walls, and ivory cabinets and tables.
-The grey oak chairs have blue seat pads and backrest inlays.
+wide natural oak boards, matte indigo lower walls, and ivory cabinets and tables.
+The light oak chairs have blue seat pads and backrest inlays.
 The smart cutaway and full height show the stainless backsplash, shelf
 and illuminated upper cabinets. The brushed steel wraps the rear corner.
 The hood spans the 1,100 mm oven bench. The cabinets on both sides leave

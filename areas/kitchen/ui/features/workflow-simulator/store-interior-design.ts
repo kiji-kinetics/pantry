@@ -71,9 +71,9 @@ export const FLOOR_MATERIAL_CHOICES: readonly InteriorChoice<FloorMaterialId>[] 
     },
     {
       id: "wide-oak",
-      label: "Grey oak planks",
+      label: "Natural oak planks",
       detail: "Wide, straight oak boards with a matte finish",
-      swatchHex: "#858387",
+      swatchHex: "#cfad83",
     },
     {
       id: "limestone-checker",
@@ -441,7 +441,7 @@ const JAPANESE_INTERIOR: Readonly<Record<string, InteriorText | undefined>> = {
     detail: "大理石の粒を混ぜた、温かいアラバスター色の研ぎ出し",
   },
   "wide-oak": {
-    label: "グレーオークの幅広板",
+    label: "ナチュラルオークの幅広板",
     detail: "つやを抑えた幅広のオーク材をまっすぐに張った床",
   },
   "limestone-checker": {
