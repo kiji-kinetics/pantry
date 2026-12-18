@@ -100,6 +100,7 @@ function inkShellMaterial(
   width: number,
   color: THREE.ColorRepresentation,
   ownDirection: boolean,
+  skin: boolean,
 ): THREE.MeshBasicMaterial {
   const material = new THREE.MeshBasicMaterial({
     color,
@@ -115,8 +116,16 @@ function inkShellMaterial(
         "#include <begin_vertex>",
         `vec3 transformed = position + normalize( ${direction} ) * inkWidth;`,
       );
+    // Keep the skin outline behind the painted lips and nose, even from above.
+    // Move it away from the camera by one line width in view space.
+    if (skin) {
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <project_vertex>",
+        "#include <project_vertex>\n gl_Position -= projectionMatrix[2] * inkWidth;",
+      );
+    }
   };
-  material.customProgramCacheKey = () => `figure-ink-${direction}`;
+  material.customProgramCacheKey = () => `figure-ink-${direction}-${skin}`;
   return material;
 }
 
@@ -143,6 +152,8 @@ function drawnMaterial(
     skin ? SKIN_STEP : CLOTH_STEP,
   );
   if (faceDecal) {
+    // Keep the eyes and smile sharp at the overhead camera angle.
+    if (material.map) material.map.anisotropy = 4;
     // the painted face is a layer over the skin: clear where nothing is painted
     material.transparent = true;
     material.depthWrite = false;
@@ -207,6 +218,8 @@ export function addFigureInkLines(meshes: readonly THREE.SkinnedMesh[]): void {
         width,
         typeof extraColor === "string" ? extraColor : INK_COLOR,
         mesh.geometry.getAttribute("_outline") !== undefined,
+        mesh.material instanceof THREE.Material &&
+          mesh.material.name === "mat_skin",
       ),
     );
     shell.name = `${mesh.name}_ink`;

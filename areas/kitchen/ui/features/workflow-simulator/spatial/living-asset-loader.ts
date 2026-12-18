@@ -6,9 +6,9 @@ import humanPatissierMaleUrl from "../../../../../../assets/bakery-living/human-
 import botanicalPlantersUrl from "../../../../../../assets/bakery-living/botanical-planters.glb?url";
 
 const HUMAN_PATISSIER_MALE_GLB_SHA256 =
-  "72e1d3103a9e6c3b2c63cfe9edf7647acc7c51c7f00683e7ce92f321e9b18f19";
+  "3a048470bee4161c2b7491561a3641839c909ab4ecf749a9408e24b82832d8b3";
 const HUMAN_PATISSIER_FEMALE_GLB_SHA256 =
-  "4f9fa81126f43bb2279160beee150bfb841ffc001ffca394dfeb9c83e0672832";
+  "12264ed52158283770624185f2f7f5ac86e12b197088a8695c0aede868f83454";
 const BOTANICAL_PLANTERS_GLB_SHA256 =
   "4d3aeea2326cb10f2f21badd9aba9174e0798c341061840b79dd65b4838c7ddf";
 

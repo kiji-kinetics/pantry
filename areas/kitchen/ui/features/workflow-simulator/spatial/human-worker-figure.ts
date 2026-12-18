@@ -35,6 +35,7 @@ export type HumanWorkerPoseOptions = Readonly<{
 }>;
 
 export type ArticulatedHumanWorker = Readonly<{
+  standingLabelY: number;
   root: THREE.Group;
   pelvisGroup: THREE.Group;
   spinePivot: THREE.Group;
@@ -55,27 +56,17 @@ export type ArticulatedHumanWorker = Readonly<{
 }>;
 
 const PELVIS_REST_Y = 0.84;
-/**
- * Seated pelvis pivot heights per `FigureModel`, calibrated to the café bench
- * cushion top (`0.438 + 0.072 / 2 = 0.474 m` in `floor-plan-fixtures.ts`).
- * Male A (`pelvis = 0.9357 m`) is 18.8 mm taller than Female B (`0.9169 m`), so
- * each model drops to sit directly on the cushion with soles flat at `y = 0`.
- */
-const SIT_PELVIS_Y_BY_MODEL: readonly [number, number] = [0.534, 0.544];
-/**
- * Carry prop offsets in `spinePivot` space per `FigureModel`.
- * Male A (`right_shoulder_y = 1.2937`, `carry_shift_y = +0.0187 m` vs `1.275 m`)
- * and Female B (`right_shoulder_y = 1.2736`, `carry_shift_y = -0.0014 m`) align
- * both mixing bowls and ballotin boxes squarely between the skinned hands.
- */
+// Seated pivot targets account for the extra thigh length when the hips bend.
+const SIT_PELVIS_Y_BY_MODEL: readonly [number, number] = [0.508, 0.528];
+// The carry pivots assume shoulders at 1.275 m. Match the exported shoulder heights.
 const CARRY_BASE_Y = 0.125;
 const CARRY_BASE_Z = 0.335;
 const CARRY_OFFSET_BY_MODEL: readonly [
   readonly [number, number, number],
   readonly [number, number, number],
 ] = [
-  [0, CARRY_BASE_Y + 0.0187, CARRY_BASE_Z],
-  [0, CARRY_BASE_Y - 0.0014, CARRY_BASE_Z],
+  [0, CARRY_BASE_Y + 0.1116, CARRY_BASE_Z],
+  [0, CARRY_BASE_Y + 0.0288, CARRY_BASE_Z],
 ];
 /** Exponential damping time constants (~180 ms to 95% settle for limbs, ~165 ms for yaw). */
 const POSE_DAMP_TAU_SECONDS = 0.06;
@@ -525,6 +516,8 @@ function buildRiggedFigure(
   root.add(buildContactShadowPad(0.46, 0.44, 0.24));
 
   const figure: ArticulatedHumanWorker = {
+    // Leave 7 cm above the hair or beret.
+    standingLabelY: spec.model === 0 ? 1.82 : 1.74,
     root,
     pelvisGroup,
     spinePivot,
