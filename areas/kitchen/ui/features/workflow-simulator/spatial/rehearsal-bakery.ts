@@ -1,3 +1,4 @@
+import { syncFridgeDoors } from "../fujii-furniture";
 import { floorPlanWorkspace } from "../floor-plan-workspace";
 import * as THREE from "three";
 import type { BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
@@ -76,6 +77,7 @@ export class RehearsalBakery {
       (planId) => {
         if (planId !== this.customShell?.planId) return;
         this.customShell?.syncOpenings();
+        syncFridgeDoors(this.objects);
         this.onChange?.();
       },
     );
@@ -191,6 +193,7 @@ export class RehearsalBakery {
     root.updateMatrixWorld(true);
     this.root.add(root);
     this.objects.set(station.id, root);
+    syncFridgeDoors(this.objects);
     if (station.id === "bake")
       updateOvenVisual(bindOvenVisual(root), "idle", 0);
   }

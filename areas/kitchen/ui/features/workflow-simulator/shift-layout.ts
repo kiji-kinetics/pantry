@@ -10,6 +10,7 @@ import {
 } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
   doorOpening,
+  FUJII_FRIDGES,
   isDoorOpen,
   openingId,
   windowOpening,
@@ -81,6 +82,17 @@ function shiftOpenings(floorPlan: BakeryFloorPlanId): BakerySurfaceOpening[] {
       id: openingId(opening),
       label: window.label,
       kind: "window",
+      open: isDoorOpen(progress),
+      progress,
+    });
+  }
+  for (const fridge of FUJII_FRIDGES) {
+    if (fridge.planId !== floorPlan) continue;
+    const progress = floorPlanWorkspace.progress(fridge);
+    openings.push({
+      id: openingId(fridge),
+      label: fridge.label,
+      kind: "door",
       open: isDoorOpen(progress),
       progress,
     });

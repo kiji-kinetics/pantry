@@ -614,6 +614,11 @@ const ROOM_PASSAGE_WAYPOINTS: Readonly<
     [0.85, 0.25],
   ],
   "mukojima-fujii-102": [
+    // Walk up the fridge aisle and behind the counter, clear of the glass.
+    [-1.36, 0.96],
+    [-1.36, 0.28],
+    [-1.36, -1.13],
+    [-0.38, -1.13],
     [0.2, -2.2],
     [-0.35, -1.9],
     [-0.95, -1.9],

@@ -1,9 +1,14 @@
+import {
+  FUJII_FRIDGES,
+  type FridgeOpening,
+} from "@kiji-kinetics/production-simulation/floor/openings";
 import { floorPlanWorkspace } from "../floor-plan-workspace";
 import { applyFloorPlanCommand } from "../floor-plan-commands";
 import { BakeryAppearanceControl } from "@kiji-kinetics/ui/preferences/appearance-controls";
 import React from "react";
 import {
   Building2,
+  Refrigerator,
   PictureInPicture2,
   RotateCcw,
   RotateCw,
@@ -45,6 +50,11 @@ const MESSAGES = defineMessages({
       Readonly<{ name: string; detail: string }>
     >,
     view: "3D view",
+    fridges: "Sliding fridge doors",
+    stage: "Wall fridge",
+    portion: "Island fridge",
+    openFridge: "Open",
+    closeFridge: "Close",
     wholeFloor: "Whole floor",
     stations: { stage: "Batter", bake: "Oven", pack: "Packing" },
     labelsWord: "Labels",
@@ -72,6 +82,11 @@ const MESSAGES = defineMessages({
       off: { name: "オフ", detail: "3Dシーンのラベルをすべて隠す" },
     },
     view: "3D表示",
+    fridges: "冷蔵庫の引き戸",
+    stage: "壁側の冷蔵庫",
+    portion: "作業台の冷蔵庫",
+    openFridge: "開ける",
+    closeFridge: "閉める",
     wholeFloor: "フロア全体",
     stations: { stage: "生地", bake: "オーブン", pack: "包装" },
     labelsWord: "ラベル",
@@ -102,6 +117,51 @@ type Props = Readonly<{
     | "toggleMinimap"
   >;
 }>;
+
+function toggleFridge(fridge: FridgeOpening): void {
+  floorPlanWorkspace.toggleOpening(fridge);
+}
+
+function FridgeControls({ ready }: { ready: boolean }): React.ReactNode {
+  const messages = useMessages(MESSAGES);
+  React.useSyncExternalStore(
+    floorPlanWorkspace.subscribeOpenings,
+    floorPlanWorkspace.getOpeningVersion,
+    floorPlanWorkspace.getOpeningVersion,
+  );
+  return (
+    <ActionMenu
+      label={messages.fridges}
+      side="top"
+      align="end"
+      trigger={
+        <button
+          type="button"
+          className="workflow-labels-trigger"
+          disabled={!ready}
+          aria-label={messages.fridges}
+          data-tooltip={messages.fridges}
+        >
+          <Refrigerator aria-hidden="true" />
+        </button>
+      }
+      sections={[
+        {
+          id: "sliders",
+          items: FUJII_FRIDGES.map((fridge) => ({
+            id: fridge.station,
+            label: messages[fridge.station],
+            description:
+              floorPlanWorkspace.progress(fridge) >= 0.5
+                ? messages.closeFridge
+                : messages.openFridge,
+            onSelect: toggleFridge.bind(null, fridge),
+          })),
+        },
+      ]}
+    />
+  );
+}
 
 /** The stations with a camera of their own, in the order of the shift. */
 const CAMERA_STATIONS = [
@@ -234,6 +294,9 @@ export function SceneViewControls(props: Props): React.ReactNode {
         >
           <Ruler aria-hidden="true" />
         </button>
+        {floorPlanId === "mukojima-fujii-102" && (
+          <FridgeControls ready={ready} />
+        )}
         <BakeryAppearanceControl />
         <StoreInteriorDesignControl disabled={!ready} />
         <ActionMenu

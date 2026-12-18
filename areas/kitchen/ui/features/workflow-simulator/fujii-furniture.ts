@@ -1,9 +1,11 @@
+import { disposeObject } from "../scene/dispose";
+import { FUJII_FRIDGES } from "@kiji-kinetics/production-simulation/floor/openings";
+import { floorPlanWorkspace } from "./floor-plan-workspace";
 import * as THREE from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import {
   FUJII_SEATS,
-  FUJII_SEAT_HEIGHT,
   FUJII_SEAT_Z,
   type AppliancePose,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
@@ -46,7 +48,7 @@ export async function refrigeratedBench(
   parent: THREE.Group,
   loader: GLTFLoader,
 ) {
-  await appliance(parent, loader, fridgeUrl, 0, 0, 0);
+  await slidingFridge(parent, loader);
   const top = finish(0xe6d5bd, 0, 0.23);
   block(parent, top, 1.21, 0.05, 0.648, 0, 0.825, 0.009, 0.006);
 }
@@ -96,6 +98,21 @@ function tiledFront(
   }
   parent.add(tile);
 }
+// Two courses run continuously from the pastry shelf around the kitchen.
+const shelfHeight = 0.551;
+function tiledBase(parent: THREE.Group, width: number, depth: number) {
+  const tile = finish(0x2d5057, 0, 0.25);
+  const grout = finish(0x193638);
+  const brass = finish(0xbd8c50, 0.53, 0.31);
+  const front = -depth / 2 - 0.0075;
+  block(parent, brass, width, 0.088, depth - 0.01, 0, 0.044, 0);
+  block(parent, grout, width, 0.45, depth, 0, 0.302, 0);
+  for (const base of [0.08, 0.305]) {
+    tiledFront(parent, width, 0.218, 0, base, front, tile);
+  }
+  return { tile, grout, brass, front };
+}
+
 function pastryCase(parent: THREE.Group) {
   const glass = new THREE.MeshPhysicalMaterial({
     color: 0xcde8ed,
@@ -114,7 +131,7 @@ function pastryCase(parent: THREE.Group) {
     finish(0xe3ab57),
   ] as const;
   const led = new THREE.MeshBasicMaterial({ color: 0xffe6af });
-  block(parent, oak, 1.04, 0.03, 0.64, 0.654, 0.536, 0);
+  block(parent, oak, 1.04, 0.03, 0.64, 0.654, shelfHeight - 0.015, 0);
   block(parent, glass, 1.04, 0.562, 0.009, 0.654, 0.831, -0.314);
   block(parent, glass, 1.04, 0.012, 0.643, 0.654, 1.116, 0);
   for (const x of [0.14, 1.166]) {
@@ -192,17 +209,11 @@ export async function serviceCounter(
   df64Url: string,
   squareRegisterUrl: string,
 ) {
-  const tile = finish(0x2d5057, 0, 0.25);
-  const grout = finish(0x193638);
-  const brass = finish(0xbd8c50, 0.53, 0.31);
+  const { tile, grout, brass, front } = tiledBase(parent, 2.35, 0.613);
   const stone = finish(0xeee3cb, 0, 0.25);
   const timber = finish(0x845336);
-  block(parent, brass, 2.31, 0.088, 0.58, 0, 0.044, 0);
-  block(parent, grout, 2.35, 0.45, 0.613, 0, 0.302, 0);
   block(parent, grout, 1.31, 0.335, 0.619, -0.52, 0.693, 0);
-  for (const base of [0.08, 0.305])
-    tiledFront(parent, 2.35, 0.218, 0, base, -0.314, tile);
-  tiledFront(parent, 1.31, 0.32, -0.52, 0.532, -0.314, tile);
+  tiledFront(parent, 1.31, 0.32, -0.52, 0.532, front, tile);
   block(parent, stone, 1.33, 0.045, 0.68, -0.53, 0.8775, 0, 0.009);
   for (const x of [-1.172, 1.172]) {
     const h = x < 0 ? 0.78 : 0.45;
@@ -236,144 +247,225 @@ function part(
   parent.add(mesh);
   return mesh;
 }
-export function buildWindowBar(
+export function buildBanquette(
   pose: AppliancePose,
-  wood: THREE.Material,
   brass: THREE.Material,
   frame: THREE.Material,
 ) {
   const group = new THREE.Group();
-  group.position.set(pose.x, 0, pose.z);
-  group.rotation.y = pose.rotY;
   group.name = "decor:decor-bench";
   group.userData.decorId = pose.id;
-  const leather = new THREE.MeshStandardMaterial({
-    color: 0xb05c32,
-    roughness: 0.55,
-  });
-  const porcelain = new THREE.MeshStandardMaterial({
-    color: 0xfff7e4,
-    roughness: 0.24,
-  });
-  const coffee = new THREE.MeshStandardMaterial({ color: 0x532712 });
-  part(
-    group,
-    new RoundedBoxGeometry(2.4, 0.05, 0.45, 3, 0.009),
-    wood,
-    0,
-    0.895,
-    -0.2,
-  );
-  part(group, new THREE.BoxGeometry(2.39, 0.012, 0.434), brass, 0, 0.866, -0.2);
-  for (const x of [-1.13, 1.13]) {
-    part(
+  group.position.set(pose.x, 0, pose.z);
+  group.rotation.y = pose.rotY;
+  const leather = finish(0x64242b, 0, 0.39);
+  const welt = finish(0x38171b);
+  const walnut = finish(0x553020, 0, 0.3);
+  const oak = finish(0x906043);
+  const porcelain = finish(0xfff7eb);
+  const coffee = finish(0x442414);
+  block(group, walnut, 2.35, 0.095, 0.395, 0, 0.048, -0.239);
+  block(group, oak, 2.39, 0.306, 0.464, 0, 0.232, -0.235, 0.012);
+  block(group, walnut, 2.39, 0.475, 0.045, 0, 0.608, -0.459);
+  block(group, brass, 2.385, 0.015, 0.032, 0, 0.5, -0.429);
+  for (let i = 0; i < 6; i++) {
+    const center = (i - 2.5) * 0.399;
+    block(
       group,
-      new RoundedBoxGeometry(0.045, 0.86, 0.406, 2, 0.006),
-      wood,
-      x,
-      0.43,
-      -0.2,
-    );
-  }
-  const rail = part(
-    group,
-    new THREE.CylinderGeometry(0.015, 0.015, 2.25, 20),
-    brass,
-    0,
-    0.21,
-    -0.04,
-  );
-  rail.rotation.z = Math.PI / 2;
-  for (const x of FUJII_SEATS) {
-    const stool = new THREE.Group();
-    stool.name = "Window stool " + x;
-    stool.position.set(x, 0, FUJII_SEAT_Z);
-    group.add(stool);
-    part(
-      stool,
-      new THREE.CylinderGeometry(0.16, 0.155, 0.055, 48),
       leather,
-      0,
-      FUJII_SEAT_HEIGHT - 0.0275,
-      0,
-    );
-    part(
-      stool,
-      new THREE.CylinderGeometry(0.156, 0.146, 0.028, 48),
-      wood,
-      0,
-      0.588,
-      0,
-    );
-    part(
-      stool,
-      new THREE.CylinderGeometry(0.146, 0.146, 0.009, 48),
-      brass,
-      0,
-      0.57,
-      0,
-    );
-    for (const dx of [-1, 1])
-      for (const dz of [-1, 1]) {
-        const leg = part(
-          stool,
-          new THREE.CylinderGeometry(0.018, 0.013, 0.58, 14),
-          frame,
-          0.095 * dx,
-          0.29,
-          0.095 * dz,
-        );
-        leg.rotation.z = dx * 0.095;
-        leg.rotation.x = -dz * 0.095;
-      }
-    part(
-      stool,
-      new THREE.TorusGeometry(0.15, 0.009, 12, 48),
-      brass,
-      0,
-      0.195,
-      0,
-    ).rotation.x = Math.PI / 2;
+      0.396,
+      0.32,
+      0.072,
+      center,
+      0.69,
+      -0.41,
+      0.022,
+    ).rotation.x = -0.07;
+    block(group, welt, 0.395, 0.012, 0.058, center, 0.539, -0.398, 0.005);
+    block(group, walnut, 0.01, 0.27, 0.009, center - 0.192, 0.233, -0.002);
+  }
+  for (const x of FUJII_SEATS) {
+    block(group, leather, 0.792, 0.087, 0.442, x, 0.4305, FUJII_SEAT_Z, 0.022);
+    block(group, welt, 0.777, 0.01, 0.434, x, 0.405, -0.191, 0.005);
     part(
       group,
-      new THREE.CylinderGeometry(0.115, 0.085, 0.014, 48),
-      porcelain,
+      new THREE.CylinderGeometry(0.163, 0.175, 0.026, 40),
+      frame,
       x,
-      0.928,
-      -0.174,
+      0.016,
+      0.243,
     );
     part(
       group,
-      new THREE.CylinderGeometry(0.071, 0.058, 0.013, 36),
+      new THREE.CylinderGeometry(0.031, 0.037, 0.68, 32),
+      frame,
+      x,
+      0.359,
+      0.243,
+    );
+    part(
+      group,
+      new THREE.CylinderGeometry(0.043, 0.043, 0.055, 32),
+      brass,
+      x,
+      0.06,
+      0.243,
+    );
+    block(group, walnut, 0.588, 0.038, 0.456, x, 0.711, 0.236, 0.015).name =
+      "banquette-table";
+    block(group, oak, 0.578, 0.007, 0.446, x, 0.693, 0.236, 0.003);
+    part(
+      group,
+      new THREE.CylinderGeometry(0.104, 0.076, 0.014, 48),
       porcelain,
-      x + 0.208,
-      0.928,
-      -0.252,
+      x - 0.062,
+      0.737,
+      0.225,
     );
     part(
       group,
-      new THREE.CylinderGeometry(0.045, 0.032, 0.069, 36),
+      new THREE.CylinderGeometry(0.063, 0.052, 0.012, 36),
       porcelain,
-      x + 0.208,
-      0.967,
-      -0.252,
+      x + 0.16,
+      0.737,
+      0.17,
     );
     part(
       group,
-      new THREE.CylinderGeometry(0.039, 0.039, 0.002, 36),
+      new THREE.CylinderGeometry(0.041, 0.03, 0.068, 36),
+      porcelain,
+      x + 0.16,
+      0.774,
+      0.17,
+    );
+    part(
+      group,
+      new THREE.CylinderGeometry(0.036, 0.036, 0.002, 36),
       coffee,
-      x + 0.208,
-      1.002,
-      -0.252,
+      x + 0.16,
+      0.809,
+      0.17,
     );
     part(
       group,
-      new THREE.TorusGeometry(0.021, 0.005, 10, 24),
+      new THREE.TorusGeometry(0.02, 0.004, 10, 24),
       porcelain,
-      x + 0.25,
-      0.97,
-      -0.252,
+      x + 0.201,
+      0.778,
+      0.17,
     );
   }
   return group;
+}
+
+export function fitGlass(
+  group: THREE.Group,
+  length: number,
+  height: number,
+  frame: THREE.Material,
+) {
+  const { brass } = tiledBase(group, length, 0.042);
+  block(
+    group,
+    finish(0x8b5031),
+    length,
+    0.03,
+    0.076,
+    0,
+    shelfHeight - 0.015,
+    -0.008,
+  );
+  const glazing = new THREE.MeshPhysicalMaterial({
+    color: 0x8acbd2,
+    transparent: true,
+    opacity: 0.16,
+    metalness: 0,
+    roughness: 0.09,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    reflectivity: 0.65,
+  });
+  const rise = height - shelfHeight;
+  const centerY = shelfHeight + rise / 2;
+  block(
+    group,
+    glazing,
+    length - 0.018,
+    rise - 0.024,
+    0.012,
+    0,
+    centerY,
+    0,
+  ).name = "kitchen-glazing";
+  for (const end of [-1, 1]) {
+    const x = (end * (length - 0.018)) / 2;
+    block(group, frame, 0.018, rise, 0.026, x, centerY, 0);
+    block(group, brass, 0.018, shelfHeight, 0.079, x, shelfHeight / 2, -0.008);
+  }
+  block(group, brass, length, 0.016, 0.024, 0, shelfHeight + 0.008, 0);
+  block(group, brass, length, 0.016, 0.024, 0, height - 0.008, 0);
+  block(group, brass, length, 0.012, 0.013, 0, 1.09, 0);
+}
+
+// Two bypass tracks fit in the existing 93 mm between the jambs and counter edge.
+async function slidingFridge(parent: THREE.Group, loader: GLTFLoader) {
+  const { scene } = await loader.loadAsync(fridgeUrl);
+  for (const id of ["rt_door_left", "rt_door_right"]) {
+    const door = scene.getObjectByName(id);
+    if (!door) throw new Error("Missing fridge front " + id);
+    door.removeFromParent();
+    door.traverse(disposeObject);
+  }
+  parent.add(scene);
+  const steel = finish(0xb6c4c9, 0.54, 0.29);
+  const edge = finish(0x52626a, 0.58, 0.35);
+  const recess = finish(0x19272c, 0.16, 0.38);
+  for (const y of [0.144, 0.739]) {
+    block(parent, edge, 0.844, 0.022, 0.078, 0.131, y, 0.28, 0.003);
+    for (const z of [0.26, 0.301]) {
+      block(
+        parent,
+        steel,
+        0.84,
+        0.008,
+        0.006,
+        0.131,
+        y < 0.4 ? y + 0.012 : y - 0.012,
+        z,
+      );
+    }
+  }
+  for (const side of [-1, 1]) {
+    const panel = new THREE.Group();
+    panel.name = side < 0 ? "slider-left" : "slider-right";
+    panel.position.set(0.131 + side * 0.202, 0.441, side < 0 ? 0.26 : 0.301);
+    parent.add(panel);
+    block(panel, edge, 0.43, 0.57, 0.033, 0, 0, 0, 0.005);
+    block(panel, steel, 0.424, 0.562, 0.031, 0, 0, 0.003, 0.004);
+    const x = side * 0.169;
+    block(panel, edge, 0.038, 0.175, 0.003, x, 0.132, 0.019, 0.003);
+    block(panel, recess, 0.026, 0.162, 0.002, x, 0.132, 0.021, 0.002);
+    block(
+      panel,
+      steel,
+      0.005,
+      0.154,
+      0.004,
+      x + side * 0.01,
+      0.132,
+      0.021,
+      0.002,
+    );
+  }
+}
+
+export function syncFridgeDoors(stations: ReadonlyMap<string, THREE.Group>) {
+  for (const fridge of FUJII_FRIDGES) {
+    const side = fridge.station === "stage" ? -1 : 1;
+    const panel = stations
+      .get(fridge.station)
+      ?.getObjectByName(side < 0 ? "slider-left" : "slider-right");
+    if (!panel) continue;
+    const progress = floorPlanWorkspace.progress(fridge);
+    panel.position.x = 0.131 + side * 0.202 * (1 - 2 * progress);
+  }
 }

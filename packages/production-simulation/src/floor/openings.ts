@@ -7,15 +7,36 @@ import {
 import type { Box2D } from "./collisions.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
+export const FUJII_FRIDGES = [
+  {
+    kind: "slider",
+    planId: "mukojima-fujii-102",
+    station: "stage",
+    label: "Wall fridge",
+  },
+  {
+    kind: "slider",
+    planId: "mukojima-fujii-102",
+    station: "portion",
+    label: "Island fridge",
+  },
+] as const;
+export type FridgeOpening = (typeof FUJII_FRIDGES)[number] & {
+  readonly door?: never;
+  readonly window?: never;
+};
 export type FloorPlanOpening =
+  | FridgeOpening
   | Readonly<{
       kind: "door";
+      station?: never;
       planId: BakeryFloorPlanId;
       door: FloorPlanDoor;
       window?: never;
     }>
   | Readonly<{
       kind: "window";
+      station?: never;
       planId: BakeryFloorPlanId;
       window: FloorPlanWindow;
       door?: never;
@@ -37,6 +58,8 @@ export function windowOpening(
 
 export function openingId(opening: FloorPlanOpening): string {
   switch (opening.kind) {
+    case "slider":
+      return "door:fridge-" + opening.station;
     case "door":
       return `door:${opening.door.id}`;
     case "window":
@@ -49,6 +72,9 @@ export function findFloorPlanOpening(
   planId: BakeryFloorPlanId,
   id: string,
 ): FloorPlanOpening | null {
+  for (const fridge of FUJII_FRIDGES) {
+    if (planId === fridge.planId && id === openingId(fridge)) return fridge;
+  }
   const spec = BAKERY_FLOOR_PLANS[planId];
   for (const door of spec.doors) {
     if (`door:${door.id}` === id) return doorOpening(planId, door);
@@ -191,9 +217,15 @@ export function doorThresholdWaypoints(
   const cz = door.hingeZ + uz * clearCenterOffset;
   const approach = 0.38;
   return [
-    [Number((cx - nx * approach).toFixed(3)), Number((cz - nz * approach).toFixed(3))],
+    [
+      Number((cx - nx * approach).toFixed(3)),
+      Number((cz - nz * approach).toFixed(3)),
+    ],
     [Number(cx.toFixed(3)), Number(cz.toFixed(3))],
-    [Number((cx + nx * approach).toFixed(3)), Number((cz + nz * approach).toFixed(3))],
+    [
+      Number((cx + nx * approach).toFixed(3)),
+      Number((cz + nz * approach).toFixed(3)),
+    ],
   ];
 }
 

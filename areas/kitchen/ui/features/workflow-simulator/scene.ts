@@ -1,3 +1,4 @@
+import { syncFridgeDoors } from "./fujii-furniture";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import type { FloorPlanOpening } from "@kiji-kinetics/production-simulation/floor/openings";
 import { pickFloorPlanOpening } from "./spatial/floor-plan-openings-3d";
@@ -64,7 +65,6 @@ import { getApplianceBox } from "@kiji-kinetics/production-simulation/floor/coll
 import {
   applianceFootprint,
   FUJII_SEATS,
-  FUJII_SEAT_HEIGHT,
   FUJII_SEAT_Z,
   shiftApplianceIds,
   storeDecorIds,
@@ -195,7 +195,7 @@ const floorPlanPanelId = "workflow-dock-floorPlan";
 /** Home views that Recenter and the top-view toggle return to. */
 const cameraTarget = new THREE.Vector3(0, 0.9, 0);
 const standardCamera = new THREE.Vector3(9.6, 9.6, 11.5);
-const windowCamera = new THREE.Vector3(-8.1, 13.5, 4.3);
+const windowCamera = new THREE.Vector3(5.3, 13.2, 11.6);
 function homeCamera(): THREE.Vector3 {
   return floorPlanWorkspace.getActivePlan() === "mukojima-fujii-102"
     ? windowCamera
@@ -521,6 +521,7 @@ export class BakeryScene {
         if (planId !== this.customFloorShell?.planId) return;
         if (this.life === "disposed") return;
         this.customFloorShell?.syncOpenings();
+        syncFridgeDoors(this.stationModels);
         this.syncWorkers(this.frame);
         this.host.requestFrame();
       },
@@ -650,6 +651,7 @@ export class BakeryScene {
     root.updateMatrixWorld(true);
     this.scene.add(root);
     this.stationModels.set(item.id, root);
+    syncFridgeDoors(this.stationModels);
     const fp = applianceFootprint(planId, item.id);
     const shadowPad = buildContactShadowPad(
       fp.halfWidth * 2.08,
@@ -957,9 +959,10 @@ export class BakeryScene {
         ),
       );
     }
-    const windowBar = planId === "mukojima-fujii-102";
-    const seats = windowBar ? FUJII_SEATS : BENCH_SEAT_LATERAL_OFFSETS;
-    const seatDepth = windowBar ? FUJII_SEAT_Z : BENCH_SEAT_LOCAL_Z;
+    const banquette = planId === "mukojima-fujii-102";
+    const seats = banquette ? FUJII_SEATS : BENCH_SEAT_LATERAL_OFFSETS;
+    const facingSign = banquette ? 1 : -1;
+    const seatDepth = banquette ? FUJII_SEAT_Z : BENCH_SEAT_LOCAL_Z;
     const customerStates = customerRoomStatesAt(
       orders,
       frame.time,
@@ -1108,15 +1111,11 @@ export class BakeryScene {
       const worldZ = THREE.MathUtils.lerp(standPoint[1], seatZ, seatBlend);
       const point: readonly [number, number] = [worldX, worldZ];
       const facingTarget: readonly [number, number] = seated
-        ? [seatX - sinBench, seatZ - cosBench]
+        ? [seatX + facingSign * sinBench, seatZ + facingSign * cosBench]
         : state.facingTarget;
 
       customer.root.visible = true;
-      customer.root.position.set(
-        worldX,
-        windowBar ? (FUJII_SEAT_HEIGHT - 0.474) * seatBlend : 0,
-        worldZ,
-      );
+      customer.root.position.set(worldX, 0, worldZ);
       customer.root.scale.setScalar(1);
       placedCustomers.push({
         customer,
@@ -1203,11 +1202,7 @@ export class BakeryScene {
       if (entry.label !== undefined) {
         entry.label.position.set(
           entry.point[0],
-          THREE.MathUtils.lerp(
-            1.68,
-            1.38 + entry.customer.root.position.y,
-            entry.seatBlend,
-          ),
+          THREE.MathUtils.lerp(1.68, 1.38, entry.seatBlend),
           entry.point[1],
         );
       }

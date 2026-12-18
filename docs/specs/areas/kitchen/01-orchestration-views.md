@@ -151,13 +151,17 @@ The planter follows the corner beside the door. The camera fits the workcell
 without the street or sky. The equipment views use directional steel reflections.
 The scene does not predict daylight at a particular time.
 
-The Fujii shift layout leaves the double sink and hand basin open. Two
-Hoshizaki RT-120SNJ fridges support the prep surfaces. The oven has a
-separate tray stand. One counter combines the E1 Prima, grinder, checkout
-and glass pastry case. It moves as one station. The angled window counter
-is 2.40 m long and 0.92 m high. Three stools have 0.32 m seats, 0.65 m
-above the floor and 0.74 m apart at their centres. These are proposed
-furniture dimensions. On first use the fitted layout replaces saved
+Layout B is the default Fujii shift. The double sink and hand basin stay
+open. Two Hoshizaki RT-120SNJ cabinets support the wall bench and island.
+The sliding fronts are a design proposal. The fridge menu opens each front
+without reducing the 814 mm aisle between worktops. A 1.85 m glass partition
+separates the oven and tray stand from guests. Its two rows of blue tiles
+meet the pastry case at the height of the lower shelf. The counter
+combines the E1 Prima, grinder, checkout and glass pastry case. It moves
+as one station. A burgundy banquette follows the angled
+window for 2.40 m. Three guests face separate 588 × 456 mm pedestal
+tables. The seat height is 474 mm and the table height is 730 mm.
+These are proposed furniture dimensions. On first use the fitted layout replaces saved
 positions for the former Fujii shift furniture. Other rooms keep their edits.
 
 ### Three views of one run
