@@ -154,7 +154,10 @@ The scene does not predict daylight at a particular time.
 Layout C is the default Fujii shift. Fujii stores its interior separately.
 The default uses warm white plaster, navy panels and white terrazzo.
 The rear walls reach 2.40 m in the smart cutaway. The street tiles stay white.
-The double sink and hand basin stay accessible. Three Hoshizaki RT-120SNJ
+The listing shows only the restroom basin. The two kitchen sinks have
+proposed positions. Each moves and rotates independently. The shelf and spray
+move with the double sink. Its position sets the wash route and water reach
+estimate. The restroom basin stays fixed. Three Hoshizaki RT-120SNJ
 models fit under the prep bench, oven and coffee bar. The sliding fronts,
 oven deck and compact rack are design proposals. The oven door reduces the
 0.56 m passage to about 0.09 m when open. The service door has about 0.93 m clear.

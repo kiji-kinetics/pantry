@@ -111,6 +111,8 @@ function getWashSinkStandPoint(planId: BakeryFloorPlanId): Readonly<{
   facingTarget: readonly [number, number];
 }> {
   const spec = BAKERY_FLOOR_PLANS[planId];
+  if (planId === "mukojima-fujii-102")
+    return getApplianceLocalHandoffPoint(planId, "prep-sink", 0);
   const sink = spec.fixtures.find((f) => f.kind === "sink-counter");
   if (sink !== undefined) {
     const cx = Number(((sink.x0 + sink.x1) * 0.5).toFixed(3));

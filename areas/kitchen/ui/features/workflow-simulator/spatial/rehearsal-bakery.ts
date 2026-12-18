@@ -146,16 +146,17 @@ export class RehearsalBakery {
         rotY: pose.rotY,
       });
     }
-    if (getStoreInteriorDesign().showFurnishings) {
-      for (const decorId of storeDecorIds(planId)) {
-        const pose = floorPlanWorkspace.getPose(planId, decorId);
-        appliances.push({
-          id: decorId,
-          x: pose.x,
-          z: pose.z,
-          rotY: pose.rotY,
-        });
-      }
+    for (const decorId of storeDecorIds(
+      planId,
+      getStoreInteriorDesign().showFurnishings,
+    )) {
+      const pose = floorPlanWorkspace.getPose(planId, decorId);
+      appliances.push({
+        id: decorId,
+        x: pose.x,
+        z: pose.z,
+        rotY: pose.rotY,
+      });
     }
     this.measurements3D.sync(
       { planId, appliances },
@@ -216,20 +217,21 @@ export class RehearsalBakery {
       });
     }
     const planId = floorPlanWorkspace.getActivePlan();
-    if (getStoreInteriorDesign().showFurnishings) {
-      for (const decorId of storeDecorIds(planId)) {
-        const outline = this.customShell?.furnishingOutline(decorId);
-        if (!outline) continue;
-        items.push({
-          id: `context:${decorId}`,
-          label: applianceName(decorId, planId),
-          bounds: outline.bounds,
-          footprint: outline.footprint,
-          selection: null,
-          context: true,
-          geometry: { kind: "visual-only" },
-        });
-      }
+    for (const decorId of storeDecorIds(
+      planId,
+      getStoreInteriorDesign().showFurnishings,
+    )) {
+      const outline = this.customShell?.furnishingOutline(decorId);
+      if (!outline) continue;
+      items.push({
+        id: `context:${decorId}`,
+        label: applianceName(decorId, planId),
+        bounds: outline.bounds,
+        footprint: outline.footprint,
+        selection: null,
+        context: true,
+        geometry: { kind: "visual-only" },
+      });
     }
     return items;
   }

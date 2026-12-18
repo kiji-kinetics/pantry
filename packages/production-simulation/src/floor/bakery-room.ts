@@ -680,17 +680,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
     ],
     fixtures: [
       {
-        id: "fixture-rear-sink",
-        label: "Wet alcove prep sink & plumbing hookup",
-        kind: "sink-counter",
-        x0: -2.4,
-        z0: -2.205,
-        x1: -0.66,
-        z1: -1.605,
-        height: 0.85,
-        facing: "south",
-      },
-      {
         id: "fixture-toilet-basin",
         label: "Restroom handwash basin",
         kind: "sink-counter",
