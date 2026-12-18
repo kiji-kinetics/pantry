@@ -1,5 +1,6 @@
+import type { BakeryFloorPlanId } from "./bakery-room.ts";
 import {
-  APPLIANCE_FOOTPRINTS,
+  applianceFootprint,
   type ApplianceId,
   type AppliancePose,
 } from "./appliance-catalogue.ts";
@@ -39,10 +40,11 @@ export type Box2D = Readonly<{
 }>;
 
 function getOrientedExtents(
+  planId: BakeryFloorPlanId,
   id: ApplianceId,
   rotY: number,
 ): Readonly<{ halfWidth: number; halfDepth: number }> {
-  const fp = APPLIANCE_FOOTPRINTS[id];
+  const fp = applianceFootprint(planId, id);
   const c = Math.abs(Math.cos(rotY));
   const s = Math.abs(Math.sin(rotY));
   return {
@@ -52,12 +54,13 @@ function getOrientedExtents(
 }
 
 export function getApplianceBox(
+  planId: BakeryFloorPlanId,
   id: ApplianceId,
   x: number,
   z: number,
   rotY: number,
 ): Box2D {
-  const { halfWidth, halfDepth } = getOrientedExtents(id, rotY);
+  const { halfWidth, halfDepth } = getOrientedExtents(planId, id, rotY);
   return {
     x0: x - halfWidth,
     z0: z - halfDepth,
@@ -195,6 +198,7 @@ export function findNearestValidPosition(
 }
 
 export function resolveApplianceMove(
+  planId: BakeryFloorPlanId,
   current: AppliancePose,
   desiredX: number,
   desiredZ: number,
@@ -202,7 +206,11 @@ export function resolveApplianceMove(
   obstacles: readonly Box2D[],
 ): ResolvedApplianceMove {
   const id = current.id;
-  const { halfWidth: hw, halfDepth: hd } = getOrientedExtents(id, current.rotY);
+  const { halfWidth: hw, halfDepth: hd } = getOrientedExtents(
+    planId,
+    id,
+    current.rotY,
+  );
   const minX = roomBounds.x0 + hw;
   const maxX = roomBounds.x1 - hw;
   const minZ = roomBounds.z0 + hd;
@@ -446,7 +454,7 @@ export function resolveApplianceMove(
 
   if (
     !isBoxValid(
-      getApplianceBox(id, nextPose.x, nextPose.z, nextPose.rotY),
+      getApplianceBox(planId, id, nextPose.x, nextPose.z, nextPose.rotY),
       roomBounds,
       obstacles,
       clearance,
@@ -458,6 +466,7 @@ export function resolveApplianceMove(
 }
 
 export function resolveApplianceRotation(
+  planId: BakeryFloorPlanId,
   current: AppliancePose,
   desiredRotY: number,
   roomBounds: Box2D,
@@ -482,7 +491,11 @@ export function resolveApplianceRotation(
   }
 
   const nextRotY = norm;
-  const { halfWidth: hw, halfDepth: hd } = getOrientedExtents(id, nextRotY);
+  const { halfWidth: hw, halfDepth: hd } = getOrientedExtents(
+    planId,
+    id,
+    nextRotY,
+  );
   const settled = findNearestValidPosition(
     current.x,
     current.z,
@@ -501,7 +514,7 @@ export function resolveApplianceRotation(
   };
   if (
     !isBoxValid(
-      getApplianceBox(id, nextPose.x, nextPose.z, nextPose.rotY),
+      getApplianceBox(planId, id, nextPose.x, nextPose.z, nextPose.rotY),
       roomBounds,
       obstacles,
       0.02,

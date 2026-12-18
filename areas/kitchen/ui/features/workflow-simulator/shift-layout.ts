@@ -4,7 +4,10 @@ import type {
   BakerySurfaceOpening,
   BakerySurfaceShiftLayout,
 } from "@kiji-kinetics/bakery-model/bakery-surface";
-import { BAKERY_FLOOR_PLANS, type BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
+import {
+  BAKERY_FLOOR_PLANS,
+  type BakeryFloorPlanId,
+} from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
   doorOpening,
   isDoorOpen,
@@ -12,8 +15,8 @@ import {
   windowOpening,
 } from "@kiji-kinetics/production-simulation/floor/openings";
 import {
-  APPLIANCE_FOOTPRINTS,
-  REHEARSAL_APPLIANCE_IDS,
+  applianceFootprint,
+  shiftApplianceIds,
   type ApplianceId,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import { getStoreInteriorDesign } from "./store-interior-design";
@@ -25,7 +28,7 @@ export function shiftFloorPlanLayout(): BakerySurfaceShiftLayout {
   const history = floorPlanWorkspace.getHistorySnapshot();
   return {
     floorPlan,
-    equipment: REHEARSAL_APPLIANCE_IDS.flatMap(
+    equipment: shiftApplianceIds(floorPlan).flatMap(
       shiftEquipment.bind(null, floorPlan),
     ),
     openings: shiftOpenings(floorPlan),
@@ -44,7 +47,7 @@ function shiftEquipment(
   floorPlan: BakeryFloorPlanId,
   id: ApplianceId,
 ): BakerySurfaceEquipment[] {
-  const footprint = APPLIANCE_FOOTPRINTS[id];
+  const footprint = applianceFootprint(floorPlan, id);
   const pose = floorPlanWorkspace.getPose(floorPlan, id);
   return [
     {

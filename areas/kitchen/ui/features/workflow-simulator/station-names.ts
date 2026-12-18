@@ -1,6 +1,7 @@
+import type { BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import type { StationId } from "@kiji-kinetics/bakery-model/bakery";
 import {
-  APPLIANCE_FOOTPRINTS,
+  applianceFootprint,
   type ApplianceId,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -72,11 +73,19 @@ function isStationId(id: ApplianceId): id is StationId & ApplianceId {
 }
 
 /** The name of an appliance of the floor plan, such as "Cooling rack". */
-export function applianceName(id: ApplianceId): string {
+export function applianceName(
+  id: ApplianceId,
+  planId: BakeryFloorPlanId,
+): string {
+  if (planId === "mukojima-fujii-102" && id === "decor-bench") {
+    return portalLanguage() === "ja"
+      ? "窓際のカウンター（3席）"
+      : applianceFootprint(planId, id).label;
+  }
   if (isStationId(id)) return stationName(id);
   return portalLanguage() === "ja"
     ? JAPANESE.appliance[id]
-    : APPLIANCE_FOOTPRINTS[id].label;
+    : applianceFootprint(planId, id).label;
 }
 
 /** The name of the kitchen zone of a station. */

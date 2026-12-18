@@ -50,7 +50,7 @@ import {
 } from "../bakery-appliance-layout";
 import {
   APPLIANCE_FOOTPRINTS,
-  STORE_DECOR_IDS,
+  storeDecorIds,
   isApplianceId,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import { WORKER_ACCENT_HEX } from "./figure-palettes";
@@ -433,7 +433,7 @@ export class FactoryStations {
     const activePlan = floorPlanWorkspace.getActivePlan();
     const obstacleIds = [
       ...this.stations.map((s) => s.id).filter(isApplianceId),
-      ...STORE_DECOR_IDS,
+      ...storeDecorIds(activePlan),
     ];
     if (this.stations.some((s) => s.id === "station-beverage-bar")) {
       obstacleIds.push("pour-over-cell", "espresso-cell");

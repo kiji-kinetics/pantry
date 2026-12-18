@@ -1,6 +1,6 @@
 import type { BakeryFloorPlanSpec } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
-  APPLIANCE_FOOTPRINTS,
+  applianceFootprint,
   type ApplianceId,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import {
@@ -171,8 +171,7 @@ function pointInPolygon(
     const xj = pj[0];
     const zj = pj[1];
     const intersects =
-      zi > z !== zj > z &&
-      x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi;
+      zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi;
     if (intersects) inside = !inside;
   }
   return inside;
@@ -253,13 +252,15 @@ function rotatedCorner(
 ): readonly [number, number] {
   const cos = Math.cos(rotY);
   const sin = Math.sin(rotY);
-  return [
-    cx + localX * cos + localZ * sin,
-    cz - localX * sin + localZ * cos,
-  ];
+  return [cx + localX * cos + localZ * sin, cz - localX * sin + localZ * cos];
 }
 
-function segmentOverlap(a0: number, a1: number, b0: number, b1: number): readonly [number, number] | null {
+function segmentOverlap(
+  a0: number,
+  a1: number,
+  b0: number,
+  b1: number,
+): readonly [number, number] | null {
   const lo = Math.max(Math.min(a0, a1), Math.min(b0, b1));
   const hi = Math.min(Math.max(a0, a1), Math.max(b0, b1));
   return hi > lo ? [lo, hi] : null;
@@ -269,11 +270,23 @@ function buildObstacleBoxes(
   spec: BakeryFloorPlanSpec,
   appliances: readonly MeasuredAppliance[],
   excludeId?: string,
-): readonly Readonly<{ id: string; box: Box2D; kind: "wall" | "fixture" | "appliance" }>[] {
-  const list: { id: string; box: Box2D; kind: "wall" | "fixture" | "appliance" }[] = [];
+): readonly Readonly<{
+  id: string;
+  box: Box2D;
+  kind: "wall" | "fixture" | "appliance";
+}>[] {
+  const list: {
+    id: string;
+    box: Box2D;
+    kind: "wall" | "fixture" | "appliance";
+  }[] = [];
   for (const wall of spec.walls) {
     if (wall.height < 0.3) continue;
-    list.push({ id: `wall:${wall.id}`, box: wallBoundingBox(wall), kind: "wall" });
+    list.push({
+      id: `wall:${wall.id}`,
+      box: wallBoundingBox(wall),
+      kind: "wall",
+    });
   }
   for (const col of spec.columns) {
     list.push({
@@ -295,7 +308,7 @@ function buildObstacleBoxes(
     if (app.id === "decor-planter" && app.selected !== true) continue;
     list.push({
       id: `appliance:${app.id}`,
-      box: getApplianceBox(app.id, app.x, app.z, app.rotY),
+      box: getApplianceBox(spec.id, app.id, app.x, app.z, app.rotY),
       kind: "appliance",
     });
   }
@@ -307,7 +320,13 @@ function computeSelectedGaps(
   selected: MeasuredAppliance,
   appliances: readonly MeasuredAppliance[],
 ): readonly DimensionLine[] {
-  const box = getApplianceBox(selected.id, selected.x, selected.z, selected.rotY);
+  const box = getApplianceBox(
+    spec.id,
+    selected.id,
+    selected.x,
+    selected.z,
+    selected.rotY,
+  );
   const obstacles = buildObstacleBoxes(spec, appliances, selected.id);
   const lines: DimensionLine[] = [];
 
@@ -327,7 +346,11 @@ function computeSelectedGaps(
         const overlap = segmentOverlap(box.z0, box.z1, obs.box.z0, obs.box.z1);
         if (overlap === null || overlap[1] - overlap[0] < 0.08) continue;
         const gap = dir.sign < 0 ? box.x0 - obs.box.x1 : obs.box.x0 - box.x1;
-        if (gap < MIN_SELECTED_GAP_M || gap > MAX_SELECTED_GAP_M || gap >= bestGap)
+        if (
+          gap < MIN_SELECTED_GAP_M ||
+          gap > MAX_SELECTED_GAP_M ||
+          gap >= bestGap
+        )
           continue;
         const midZ = (overlap[0] + overlap[1]) * 0.5;
         const xStart = dir.sign < 0 ? obs.box.x1 : box.x1;
@@ -350,7 +373,11 @@ function computeSelectedGaps(
         const overlap = segmentOverlap(box.x0, box.x1, obs.box.x0, obs.box.x1);
         if (overlap === null || overlap[1] - overlap[0] < 0.08) continue;
         const gap = dir.sign < 0 ? box.z0 - obs.box.z1 : obs.box.z0 - box.z1;
-        if (gap < MIN_SELECTED_GAP_M || gap > MAX_SELECTED_GAP_M || gap >= bestGap)
+        if (
+          gap < MIN_SELECTED_GAP_M ||
+          gap > MAX_SELECTED_GAP_M ||
+          gap >= bestGap
+        )
           continue;
         const midX = (overlap[0] + overlap[1]) * 0.5;
         const zStart = dir.sign < 0 ? obs.box.z1 : box.z1;
@@ -867,7 +894,7 @@ export function computeFloorMeasurements(
     const isSelected = selectedId === app.id || app.selected === true;
     if (isSelected) selectedAppliance = app;
     if (app.id === "decor-planter" && !isSelected) continue;
-    const fp = APPLIANCE_FOOTPRINTS[app.id];
+    const fp = applianceFootprint(spec.id, app.id);
     const hw = fp.halfWidth;
     const hd = fp.halfDepth;
 
@@ -877,9 +904,11 @@ export function computeFloorMeasurements(
     const vx = Math.sin(app.rotY);
     const vz = Math.cos(app.rotY);
 
-    const peerObstacles = buildObstacleBoxes(spec, input.appliances, app.id).map(
-      (o) => o.box,
-    );
+    const peerObstacles = buildObstacleBoxes(
+      spec,
+      input.appliances,
+      app.id,
+    ).map((o) => o.box);
 
     // Choose open side for width (+v vs -v)
     const plusV = rotatedCorner(app.x, app.z, app.rotY, 0, hd + 0.28);
@@ -939,7 +968,11 @@ export function computeFloorMeasurements(
     x: (d.p1x + d.p2x) * 0.5,
     z: (d.p1z + d.p2z) * 0.5,
   }));
-  for (const aisle of computeAisleClearances(spec, input.appliances, selectedId)) {
+  for (const aisle of computeAisleClearances(
+    spec,
+    input.appliances,
+    selectedId,
+  )) {
     const mx = (aisle.p1x + aisle.p2x) * 0.5;
     const mz = (aisle.p1z + aisle.p2z) * 0.5;
     const overlapsLabel = existingMidpoints.some(

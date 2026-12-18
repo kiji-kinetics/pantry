@@ -7,7 +7,7 @@ import {
 } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
   DEFAULT_ROOM_APPLIANCE_LAYOUTS,
-  REHEARSAL_APPLIANCE_IDS,
+  shiftApplianceIds,
   isApplianceId,
   type ApplianceId,
   type AppliancePose,
@@ -203,6 +203,15 @@ export class FloorPlanWorkspace {
   }
 
   getPose(planId: BakeryFloorPlanId, id: ApplianceId): AppliancePose {
+    if (planId === "mukojima-fujii-102" && id === "decor-vitrine") {
+      const counter = this.getPose(planId, "pack");
+      return {
+        id,
+        x: counter.x + 0.654 * Math.cos(counter.rotY),
+        z: counter.z - 0.654 * Math.sin(counter.rotY),
+        rotY: counter.rotY,
+      };
+    }
     return (
       this.placements.get(planId)?.get(id) ??
       DEFAULT_ROOM_APPLIANCE_LAYOUTS[planId][id]
@@ -242,7 +251,7 @@ export class FloorPlanWorkspace {
     const first = poses[0]!;
     const prevFirst = this.getPose(planId, first.id);
     const fpLabel = isApplianceId(first.id)
-      ? applianceName(first.id)
+      ? applianceName(first.id, planId)
       : first.id;
     const isRotationOnly =
       Math.abs(first.rotY - prevFirst.rotY) > 1e-4 &&
@@ -302,9 +311,9 @@ export class FloorPlanWorkspace {
   }
 
   private applianceBoxes(planId: BakeryFloorPlanId): readonly Box2D[] {
-    return REHEARSAL_APPLIANCE_IDS.map((id) => {
+    return shiftApplianceIds(planId).map((id) => {
       const pose = this.getPose(planId, id);
-      return getApplianceBox(id, pose.x, pose.z, pose.rotY);
+      return getApplianceBox(planId, id, pose.x, pose.z, pose.rotY);
     });
   }
 
@@ -469,6 +478,13 @@ export class FloorPlanWorkspace {
           ) {
             continue;
           }
+          // The old freestanding furniture cannot position the new fitted counter.
+          if (
+            planId === "mukojima-fujii-102" &&
+            parsed.fujiiLayout !== "window-bar" &&
+            (shiftApplianceIds(planId).includes(id) || id.startsWith("decor-"))
+          )
+            continue;
           map.set(id, { id, x: pose.x, z: pose.z, rotY: pose.rotY });
         }
         if (map.size > 0) this.placements.set(planId, map);
@@ -547,6 +563,7 @@ export class FloorPlanWorkspace {
         this.storageKey(),
         JSON.stringify({
           version: 1,
+          fujiiLayout: "window-bar",
           activePlan: this.activePlan,
           placements,
           openings,

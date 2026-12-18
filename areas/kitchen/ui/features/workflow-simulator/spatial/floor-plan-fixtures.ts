@@ -282,13 +282,15 @@ export function buildPlumbingFixtures(
         group.name = `fixture:${fix.id}`;
         group.position.set(cx, 0, cz);
 
+        const fallback = new THREE.Group();
+        group.add(fallback);
         // Recessed dark stainless toe-kick plinth
         const toeKick = new THREE.Mesh(
           new THREE.BoxGeometry(w - 0.04, 0.09, d - 0.05),
           plinthMat,
         );
         toeKick.position.set(0, 0.045, -0.01);
-        group.add(toeKick);
+        fallback.add(toeKick);
 
         // Main stainless cabinet body above toe-kick
         const bodyH = Math.max(0.2, fix.height - 0.12);
@@ -299,7 +301,7 @@ export function buildPlumbingFixtures(
         body.position.y = 0.09 + bodyH * 0.5;
         body.castShadow = true;
         body.receiveShadow = true;
-        group.add(body);
+        fallback.add(body);
 
         // Overhanging marine-edge stainless countertop deck
         const deck = new THREE.Mesh(
@@ -309,7 +311,7 @@ export function buildPlumbingFixtures(
         deck.position.y = fix.height - 0.014;
         deck.castShadow = true;
         deck.receiveShadow = true;
-        group.add(deck);
+        fallback.add(deck);
 
         // Sliding cabinet door panels + vertical brass/steel pulls on front face
         for (const xSign of [-0.24, 0.24]) {
@@ -331,7 +333,7 @@ export function buildPlumbingFixtures(
             0.09 + bodyH * 0.58,
             d * 0.5 + 0.008,
           );
-          group.add(doorPanel, pull);
+          fallback.add(doorPanel, pull);
         }
 
         // Backsplash + wall utensil bar
@@ -346,7 +348,7 @@ export function buildPlumbingFixtures(
         );
         utensilRail.rotation.z = Math.PI * 0.5;
         utensilRail.position.set(0, fix.height + 0.12, -d * 0.5 + 0.042);
-        group.add(splash, utensilRail);
+        fallback.add(splash, utensilRail);
 
         // Twin commercial sink basins with beveled rim + center stainless strainer
         const basinW = Math.min(w * 0.36, 0.48);
@@ -373,7 +375,7 @@ export function buildPlumbingFixtures(
             steelMat,
           );
           strainer.position.set(w * xSign, fix.height + 0.012, 0.02);
-          group.add(rim, basin, strainer);
+          fallback.add(rim, basin, strainer);
         }
 
         // Gooseneck pre-rinse faucet column, arch, sprayer head & wrist levers
@@ -399,7 +401,7 @@ export function buildPlumbingFixtures(
         );
         sprayerNozzle.rotation.x = Math.PI;
         sprayerNozzle.position.set(-w * 0.02, fix.height + 0.245, -d * 0.16);
-        group.add(faucetStem, springCoil, faucetArch, sprayerNozzle);
+        fallback.add(faucetStem, springCoil, faucetArch, sprayerNozzle);
 
         for (const hSign of [-1, 1]) {
           const lever = new THREE.Mesh(
@@ -411,7 +413,7 @@ export function buildPlumbingFixtures(
             fix.height + 0.06,
             -d * 0.34,
           );
-          group.add(lever);
+          fallback.add(lever);
         }
 
         // Slotted stainless floor drain grate in front of sink
@@ -421,7 +423,7 @@ export function buildPlumbingFixtures(
           basinMat,
         );
         drain.position.set(0, 0.004, d * 0.5 + 0.18);
-        group.add(drain);
+        fallback.add(drain);
 
         // Warm 65 °C wash water surface in left basin + stacked Matsunaga 8P moulds on right drainboard
         const washWater = new THREE.Mesh(
@@ -440,7 +442,7 @@ export function buildPlumbingFixtures(
         );
         washWater.name = "sink_wash_water";
         washWater.position.set(-w * 0.22, fix.height + 0.02, 0.02);
-        group.add(washWater);
+        fallback.add(washWater);
 
         const mouldRack = new THREE.Group();
         mouldRack.name = "sink_mould_rack";
@@ -454,17 +456,34 @@ export function buildPlumbingFixtures(
           mouldPlate.rotation.z = 0.08;
           mouldRack.add(mouldPlate);
         }
-        group.add(mouldRack);
+        fallback.add(mouldRack);
 
+        const fujii = spec.id === "mukojima-fujii-102";
+        if (fujii && fix.id === "fixture-toilet-basin") {
+          withFixtureAssets(group, (templates) => {
+            fallback.visible = false;
+            const basin = cloneOwnedFixtureSubtree(templates.hmhs);
+            basin.position.y = fix.height - 0.4;
+            group.add(basin);
+          });
+          root.add(group);
+          break;
+        }
         withFixtureAssets(group, (templates) => {
+          if (fujii) fallback.visible = false;
           const bs2 = cloneOwnedFixtureSubtree(templates.bs2);
           const sugico = cloneOwnedFixtureSubtree(templates.sugico);
           const bps30 = cloneOwnedFixtureSubtree(templates.bps30);
           const hmhs = cloneOwnedFixtureSubtree(templates.hmhs);
-          bs2.position.set(-0.12, 0, 0);
-          sugico.position.set(-0.12, 0.8, -0.22);
-          bps30.position.set(-0.12, 1.42, -0.15);
-          hmhs.position.set(w * 0.5 + 0.28, 0.45, -0.06);
+          const sinkX = fujii ? 0.6 - w / 2 : -0.12;
+          bs2.position.set(sinkX, 0, 0);
+          sugico.position.set(sinkX, 0.8, -0.22);
+          bps30.position.set(sinkX, 1.42, -0.15);
+          hmhs.position.set(
+            fujii ? w / 2 - 0.255 : w * 0.5 + 0.28,
+            0.45,
+            -0.06,
+          );
           group.add(bs2, sugico, bps30, hmhs);
         });
 

@@ -8,6 +8,7 @@ import { FloorPlanTextures } from "./floor-plan-materials";
 const FUJII_NAVY_DARK_HEX = 0x2a3542;
 
 const WHITE_TILE_WALL_IDS: ReadonlySet<string> = new Set([
+  "wall-entry-jamb",
   "wall-sw-notch-v",
   "wall-sw-notch-h",
 ]);
@@ -2030,7 +2031,7 @@ function addFujiiStreetElevation(
     [0.9, 0.36, 0.16],
     [-0.61, 2.33, 3.16],
   );
-  addFacadeBox(group, mats.navyRcMat, [0.16, 0.5, 0.92], [1.16, 2.4, -2.16]);
+  addFacadeBox(group, mats.navyRcMat, [0.16, 0.5, 0.76], [1.16, 2.4, -2.08]);
   addExteriorStairs(group, mats, rail, -2.68, 3.39, 0);
   addExteriorStairs(group, mats, rail, 3.04, -3.68, Math.atan2(3.15, 0.65));
   addStreetContext(group, mats, frames, rail);
