@@ -686,28 +686,26 @@ export function buildBanquette(
   block(group, oak, 2.39, 0.306, 0.464, 0, 0.232, -0.235, 0.012);
   block(group, walnut, 2.39, 0.475, 0.045, 0, 0.608, -0.459);
   block(group, brass, 2.385, 0.015, 0.032, 0, 0.5, -0.429);
-  for (let i = 0; i < 6; i++) {
-    const center = (i - 2.5) * 0.399;
+  for (const x of FUJII_SEATS) {
     block(
       group,
       leather,
-      0.396,
+      0.592,
       0.32,
       0.072,
-      center,
+      x,
       0.69,
       -0.41,
       0.022,
     ).rotation.x = -0.07;
-    block(group, welt, 0.395, 0.012, 0.058, center, 0.539, -0.398, 0.005);
-    block(group, walnut, 0.01, 0.27, 0.009, center - 0.192, 0.233, -0.002);
-  }
-  for (const x of FUJII_SEATS) {
-    block(group, leather, 0.792, 0.087, 0.442, x, 0.4305, FUJII_SEAT_Z, 0.022);
-    block(group, welt, 0.777, 0.01, 0.434, x, 0.405, -0.191, 0.005);
+    block(group, welt, 0.587, 0.012, 0.058, x, 0.539, -0.398, 0.005);
+    block(group, walnut, 0.01, 0.27, 0.009, x - 0.29, 0.233, -0.002);
+
+    block(group, leather, 0.592, 0.087, 0.442, x, 0.4305, FUJII_SEAT_Z, 0.022);
+    block(group, welt, 0.577, 0.01, 0.434, x, 0.405, -0.191, 0.005);
     part(
       group,
-      new THREE.CylinderGeometry(0.163, 0.175, 0.026, 40),
+      new THREE.CylinderGeometry(0.133, 0.145, 0.026, 40),
       frame,
       x,
       0.016,
@@ -729,48 +727,48 @@ export function buildBanquette(
       0.06,
       0.243,
     );
-    block(group, walnut, 0.588, 0.038, 0.456, x, 0.711, 0.236, 0.015).name =
+    block(group, walnut, 0.39, 0.038, 0.44, x, 0.711, 0.236, 0.015).name =
       "banquette-table";
-    block(group, oak, 0.578, 0.007, 0.446, x, 0.693, 0.236, 0.003);
+    block(group, oak, 0.38, 0.007, 0.43, x, 0.693, 0.236, 0.003);
     part(
       group,
       new THREE.CylinderGeometry(0.104, 0.076, 0.014, 48),
       porcelain,
-      x - 0.062,
+      x - 0.061,
       0.737,
-      0.225,
+      0.256,
     );
     part(
       group,
       new THREE.CylinderGeometry(0.063, 0.052, 0.012, 36),
       porcelain,
-      x + 0.16,
+      x + 0.105,
       0.737,
-      0.17,
+      0.15,
     );
     part(
       group,
       new THREE.CylinderGeometry(0.041, 0.03, 0.068, 36),
       porcelain,
-      x + 0.16,
+      x + 0.105,
       0.774,
-      0.17,
+      0.15,
     );
     part(
       group,
       new THREE.CylinderGeometry(0.036, 0.036, 0.002, 36),
       coffee,
-      x + 0.16,
+      x + 0.105,
       0.809,
-      0.17,
+      0.15,
     );
     part(
       group,
       new THREE.TorusGeometry(0.02, 0.004, 10, 24),
       porcelain,
-      x + 0.201,
+      x + 0.146,
       0.778,
-      0.17,
+      0.15,
     );
   }
   return group;

@@ -79,7 +79,7 @@ export function applianceName(
 ): string {
   if (planId === "mukojima-fujii-102" && id === "decor-bench") {
     return portalLanguage() === "ja"
-      ? "窓際のベンチとテーブル（3席）"
+      ? "窓際のベンチとテーブル（4席）"
       : applianceFootprint(planId, id).label;
   }
   if (isStationId(id)) return stationName(id);
