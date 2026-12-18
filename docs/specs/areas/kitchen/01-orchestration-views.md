@@ -155,9 +155,17 @@ The blue tiled base has the same setback at the front and along the seats.
 A continuous recessed light
 follows the worktop edge across the front and above the seats. The diffuser
 leaves 180 mm above the seats at the lip. The default finishes include pale terrazzo, ivory cabinets
-and tables, and navy chairs. The smart cutaway and full height show
-the stainless backsplash, shelf and illuminated upper cabinets. Full height
-adds the awning, transom, ceiling and glass baffle. Room and appliance
+and tables, and oak chairs with blue seat pads and backrest inlays.
+The smart cutaway and full height show the stainless backsplash, shelf
+and illuminated upper cabinets. The brushed steel wraps the rear corner.
+The hood spans the 1,100 mm oven bench. The cabinets on both sides leave
+a 4 mm joint at the default oven position. The hood top aligns with the
+cabinet tops. Its lower edge sits 180 mm
+above the cabinet rails. A concealed warm LED strip runs along the two
+walls at rail height. The hood has a separate task light. The oven sits
+on an 850 mm high stainless steel bench with two sliding cabinet doors.
+The cabinet doors are static in the preview. Full height adds the awning, transom,
+ceiling and glass baffle. Room and appliance
 simulations do not certify construction clearances or utility capacity.
 
 ### Fujii Bldg 102

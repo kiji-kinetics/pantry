@@ -1,4 +1,4 @@
-import { slidingFridge } from "./sliding-fridge";
+import { ovenStorageBench, slidingFridge } from "./sliding-fridge";
 import { block, finish } from "./spatial/furniture-parts";
 import primaUrl from "../../../../../assets/bakery-mujoco/victoria-arduino-e1-prima/victoria-arduino-e1-prima.glb?url";
 import type { BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
@@ -727,7 +727,8 @@ export async function loadBakeryStation(
       await serviceCounter(footprintGroup, loader, df64Url, squareRegisterUrl);
     } else {
       if (item.id === "bake") {
-        if (fitted) await ovenBase(footprintGroup, loader);
+        if (duke) ovenStorageBench(footprintGroup, COUNTER_Y);
+        else if (fitted) await ovenBase(footprintGroup, loader);
         else {
           const table = await loader.loadAsync(tableUrl);
           table.scene.scale.set(0.72, 0.942, 1.12);

@@ -1,3 +1,4 @@
+import { APPLIANCE_FOOTPRINTS } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import * as THREE from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { fridgeOpenings } from "@kiji-kinetics/production-simulation/floor/openings";
@@ -33,7 +34,6 @@ export async function slidingFridge(
   style: keyof typeof tracks,
 ) {
   const track = tracks[style];
-  const centre = (track.inner + track.outer) / 2;
   const { scene } = await loader.loadAsync(fridgeUrl);
   for (const id of ["rt_door_left", "rt_door_right"]) {
     const door = scene.getObjectByName(id);
@@ -42,6 +42,24 @@ export async function slidingFridge(
     door.traverse(disposeObject);
   }
   parent.add(scene);
+  slidingFront(parent, track, 0.131, 0.844);
+}
+
+type DoorTrack = Readonly<{
+  width: number;
+  offset: number;
+  inner: number;
+  outer: number;
+  thickness: number;
+}>;
+
+function slidingFront(
+  parent: THREE.Group,
+  track: DoorTrack,
+  centreX: number,
+  span: number,
+) {
+  const centre = (track.inner + track.outer) / 2;
   const steel = finish(0xb6c4c9, 0.54, 0.29);
   const edge = finish(0x52626a, 0.58, 0.35);
   const recess = finish(0x19272c, 0.16, 0.38);
@@ -49,10 +67,10 @@ export async function slidingFridge(
     block(
       parent,
       edge,
-      0.844,
+      span,
       0.022,
       track.outer - track.inner + track.thickness,
-      0.131,
+      centreX,
       y,
       centre,
       0.003,
@@ -61,10 +79,10 @@ export async function slidingFridge(
       block(
         parent,
         steel,
-        0.84,
+        span - 0.004,
         0.008,
         0.006,
-        0.131,
+        centreX,
         y < 0.4 ? y + 0.012 : y - 0.012,
         z,
       );
@@ -74,7 +92,7 @@ export async function slidingFridge(
     const panel = new THREE.Group();
     panel.name = side < 0 ? "slider-left" : "slider-right";
     panel.position.set(
-      0.131 + side * track.offset,
+      centreX + side * track.offset,
       0.441,
       side < 0 ? track.inner : track.outer,
     );
@@ -107,6 +125,45 @@ export async function slidingFridge(
       0.002,
     );
   }
+}
+
+export function ovenStorageBench(parent: THREE.Group, height: number) {
+  const bench = new THREE.Group();
+  bench.name = "duke-oven-bench";
+  parent.add(bench);
+  const steel = finish(0xbecacc, 0.5, 0.32);
+  const plinth = finish(0x364149, 0.42, 0.42);
+  block(bench, plinth, 1, 0.1, 0.72, 0, 0.05, -0.025);
+  block(bench, steel, 1.08, 0.7, 0.75, 0, 0.45, -0.04, 0.006);
+  for (const x of [-0.525, 0.525]) {
+    block(bench, steel, 0.03, 0.7, 0.075, x, 0.45, 0.3725);
+  }
+  block(bench, steel, 1.02, 0.034, 0.075, 0, 0.117, 0.3725);
+  block(bench, steel, 1.02, 0.05, 0.075, 0, 0.775, 0.3725);
+  slidingFront(
+    bench,
+    {
+      width: 0.526,
+      offset: 0.24,
+      inner: 0.352,
+      outer: 0.388,
+      thickness: 0.024,
+    },
+    0,
+    1.02,
+  );
+  const { halfWidth, halfDepth } = APPLIANCE_FOOTPRINTS.bake;
+  block(
+    bench,
+    steel,
+    halfWidth * 2,
+    0.05,
+    halfDepth * 2,
+    0,
+    height - 0.025,
+    0,
+    0.006,
+  ).name = "duke-worktop-bake";
 }
 
 export function syncFridgeDoors(stations: ReadonlyMap<string, THREE.Group>) {

@@ -1,78 +1,151 @@
+import { buildContactShadowPad } from "./floor-plan-fixtures";
 import { nextPseudoUnit } from "./duke-scala-exterior";
 import type { FloorPlanTextures } from "./floor-plan-materials";
 import { dukeDisplay, counterOutline } from "./duke-display";
 import * as THREE from "three";
 import type { AppliancePose } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import type { BakeryFloorPlanSpec } from "@kiji-kinetics/production-simulation/floor/bakery-room";
-import { block, finish, slab, tiledFront, cylinder } from "./furniture-parts";
+import {
+  batchStaticBoxes,
+  block,
+  finish,
+  slab,
+  tiledFront,
+  cylinder,
+} from "./furniture-parts";
 
-const inkBlue = 0x203e60;
-
-function chair(
-  parent: THREE.Group,
-  wood: THREE.Material,
-  x: number,
-  z: number,
-  yaw: number,
-  height: number,
-) {
-  const seat = new THREE.Group();
-  seat.position.set(x, 0, z);
-  seat.rotation.y = yaw;
-  parent.add(seat);
-  block(seat, wood, 0.4, 0.05, 0.39, 0, height, 0, 0.018);
-  for (const side of [-0.165, 0.165]) {
-    block(seat, wood, 0.036, height, 0.036, side, height / 2, -0.16);
-    block(
-      seat,
-      wood,
-      0.036,
-      height + 0.36,
-      0.036,
-      side,
-      (height + 0.36) / 2,
-      0.16,
-    );
-    block(seat, wood, 0.022, 0.03, 0.32, side, 0.2, 0);
-  }
-  block(seat, wood, 0.375, 0.115, 0.036, 0, height + 0.31, 0.16, 0.012);
-  block(seat, wood, 0.33, 0.026, 0.03, 0, 0.2, -0.16);
+export function dukeOak(textures: FloorPlanTextures) {
+  return new THREE.MeshPhysicalMaterial({
+    color: 0xf4eadc,
+    map: textures.create("duke-light-oak", 1, 1, 1, paintLightOak),
+    roughness: 0.43,
+    clearcoat: 0.2,
+    clearcoatRoughness: 0.24,
+  });
 }
 
-export function dukeDining(pose: AppliancePose) {
+function verticalGrain(geometry: THREE.BufferGeometry) {
+  const uv = geometry.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getY(i), 0.28 * uv.getX(i));
+  }
+}
+
+function chair(oak: THREE.Material, height: number) {
+  const seat = new THREE.Group();
+  const blue = finish(0x28517e, 0, 0.62);
+  block(
+    seat,
+    blue,
+    0.373,
+    0.032,
+    0.332,
+    0,
+    height + 0.009,
+    -0.017,
+    0.015,
+  ).name = "duke-seat-pad";
+  block(seat, oak, 0.4, 0.028, 0.39, 0, height - 0.02, 0, 0.013);
+  const legHeight = height - 0.025;
+  const legShape = new THREE.CylinderGeometry(0.022, 0.014, legHeight, 16);
+  verticalGrain(legShape);
+  const footShadow = buildContactShadowPad(0.085, 0.085, 0.8);
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      const leg = new THREE.Mesh(legShape, oak);
+      leg.position.set(side * 0.165, legHeight / 2, end * 0.16);
+      leg.rotation.z = (side * 0.024) / legHeight;
+      leg.rotation.x = (-end * 0.024) / legHeight;
+      const shadow = footShadow.clone();
+      shadow.position.x = side * 0.177;
+      shadow.position.z = end * 0.172;
+      seat.add(leg, shadow);
+    }
+    const post = block(
+      seat,
+      oak,
+      0.032,
+      0.34,
+      0.031,
+      side * 0.153,
+      height + 0.15,
+      0.161,
+      0.009,
+    );
+    verticalGrain(post.geometry);
+    block(seat, oak, 0.022, 0.026, 0.325, side * 0.168, 0.17, 0, 0.008);
+  }
+  block(seat, oak, 0.34, 0.027, 0.026, 0, 0.17, -0.163, 0.008);
+  block(seat, oak, 0.38, 0.107, 0.04, 0, height + 0.31, 0.168, 0.017);
+  for (const side of [-1, 1]) {
+    block(
+      seat,
+      blue,
+      0.344,
+      0.023,
+      0.006,
+      0,
+      height + 0.31,
+      0.168 + side * 0.019,
+      0.003,
+    );
+  }
+  batchStaticBoxes(seat);
+  seat.add(buildContactShadowPad(0.37, 0.36, 0.42));
+  return seat;
+}
+
+function coffeeSetting() {
+  const setting = new THREE.Group();
+  setting.name = "duke-coffee";
+  const china = finish(0xfff8e9, 0, 0.24);
+  const saucer = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.081, 0.068, 0.012, 32),
+    china,
+  );
+  saucer.position.y = 0.006;
+  const profile = [
+    new THREE.Vector2(0.023, 0.012),
+    new THREE.Vector2(0.031, 0.018),
+    new THREE.Vector2(0.039, 0.035),
+    new THREE.Vector2(0.044, 0.076),
+    new THREE.Vector2(0.042, 0.078),
+    new THREE.Vector2(0.04, 0.076),
+    new THREE.Vector2(0.039, 0.066),
+  ];
+  const cup = new THREE.Mesh(new THREE.LatheGeometry(profile, 32), china);
+  const handle = new THREE.Mesh(
+    new THREE.TorusGeometry(0.018, 0.004, 8, 24),
+    china,
+  );
+  handle.position.set(0.052, 0.048, 0);
+  setting.add(saucer, cup, handle);
+  cylinder(setting, finish(0x713c20, 0, 0.21), 0.0395, 0.004, 0, 0.069, 0);
+  return setting;
+}
+
+export function dukeDining(pose: AppliancePose, oak: THREE.Material) {
   const group = new THREE.Group();
   group.name = "decor:decor-bench";
   const metal = finish(0x1e3752, 0.35, 0.4);
   const ivory = finish(0xece1bf, 0, 0.31);
-  const wood = finish(inkBlue, 0, 0.32);
   group.userData.decorId = pose.id;
   group.position.set(pose.x, 0, pose.z);
   group.rotation.y = pose.rotY;
-  const china = finish(0xfff8e9, 0, 0.24);
-  const coffee = finish(0x442416);
-  const saucer = new THREE.CylinderGeometry(0.081, 0.068, 0.012, 24);
-  const cup = new THREE.CylinderGeometry(0.043, 0.031, 0.066, 24);
-  const drink = new THREE.CircleGeometry(0.037, 24);
-  const handle = new THREE.TorusGeometry(0.021, 0.005, 8, 18);
+  const diningChair = chair(oak, 0.44);
+  const coffee = coffeeSetting();
   for (const x of [-0.87, 0.87]) {
     block(group, ivory, 0.84, 0.055, 0.78, x, 0.725, -0.08, 0.016);
     block(group, metal, 0.085, 0.69, 0.085, x, 0.35, -0.08);
     block(group, metal, 0.52, 0.04, 0.52, x, 0.025, -0.08, 0.014);
     for (const side of [-1, 1]) {
-      chair(group, wood, x + side * 0.63, -0.08, (side * Math.PI) / 2, 0.44);
-      const setting = new THREE.Group();
+      const seat = diningChair.clone();
+      seat.position.set(x + side * 0.63, 0, -0.08);
+      seat.rotation.y = (side * Math.PI) / 2;
+      const setting = coffee.clone();
       setting.position.set(x + side * 0.24, 0.753, -0.08 + side * 0.12);
-      const plate = new THREE.Mesh(saucer, china);
-      plate.position.y = 0.006;
-      const mug = new THREE.Mesh(cup, china);
-      mug.position.y = 0.045;
-      const loop = new THREE.Mesh(handle, china);
-      loop.position.set(0.05, 0.048, 0);
-      const espresso = new THREE.Mesh(drink, coffee);
-      espresso.rotation.x = -Math.PI / 2;
-      espresso.position.y = 0.079;
-      setting.add(plate, mug, loop, espresso);
-      group.add(setting);
+      setting.rotation.y = side * 1.3;
+      group.add(seat, setting);
     }
   }
   return group;
@@ -165,18 +238,10 @@ function paintLightOak(ctx: CanvasRenderingContext2D, size: number) {
 export function dukeCounter(
   spec: BakeryFloorPlanSpec,
   seats: boolean,
-  textures: FloorPlanTextures,
+  oak: THREE.Material,
 ) {
   const group = new THREE.Group();
   group.name = "duke-counter";
-  const oak = new THREE.MeshPhysicalMaterial({
-    color: 0xf4eadc,
-    map: textures.create("duke-light-oak", 1, 1, 1, paintLightOak),
-    roughness: 0.43,
-    clearcoat: 0.2,
-    clearcoatRoughness: 0.24,
-  });
-
   const run = spec.walls.find((wall) => wall.id === "counter-long");
   const end = spec.walls.find((wall) => wall.id === "counter-return");
   if (!run || !end) throw new Error("Missing Duke Scala counter");
@@ -236,16 +301,18 @@ export function dukeCounter(
   ).name = "duke-inset-light";
   group.add(dukeDisplay(x, z, run.height));
   if (seats) {
-    const painted = finish(inkBlue, 0, 0.32);
-    const ceramic = finish(0xfff8e9, 0, 0.28);
-    const espresso = finish(0x553122);
+    const stool = chair(oak, 0.5);
+    stool.rotation.y = Math.PI / 2;
+    const coffee = coffeeSetting();
     // Keep each 400 mm seat within the straight part of the recess.
     for (const offset of [0.42, 1.11, 1.8, 2.49]) {
       const depth = back + offset;
-      chair(group, painted, x + 0.41, depth, Math.PI / 2, 0.5);
-      cylinder(group, ceramic, 0.081, 0.014, -0.19, run.height + 0.007, depth);
-      cylinder(group, ceramic, 0.044, 0.078, -0.19, run.height + 0.053, depth);
-      cylinder(group, espresso, 0.038, 0.005, -0.19, run.height + 0.093, depth);
+      const seat = stool.clone();
+      seat.position.set(x + 0.41, 0, depth);
+      const setting = coffee.clone();
+      setting.position.set(-0.19, run.height, depth);
+      setting.rotation.y = 1.1 + offset * 0.25;
+      group.add(seat, setting);
     }
   }
   return group;
@@ -316,6 +383,41 @@ export function dukeFront(
 }
 
 type RoomWall = BakeryFloorPlanSpec["walls"][number];
+
+// The side door and WC door each interrupt a straight wall along Z.
+export function dukeDoorHeaders(
+  root: THREE.Group,
+  spec: BakeryFloorPlanSpec,
+  exterior: THREE.Material,
+  interior: THREE.Material,
+) {
+  for (const [doorId, rearId, frontId] of [
+    ["door-service", "wall-west", "wall-west-front"],
+    ["door-toilet", "wall-toilet-west", "wall-toilet-jamb"],
+  ] as const) {
+    const door = spec.doors.find((item) => item.id === doorId);
+    const rear = spec.walls.find((item) => item.id === rearId);
+    const front = spec.walls.find((item) => item.id === frontId);
+    if (!door || !rear || !front) throw new Error("Missing Duke Scala doorway");
+    const bottom = door.height + 0.016; // Top of the 32 mm door frame.
+    const header = new THREE.Mesh(
+      new THREE.BoxGeometry(
+        rear.thickness,
+        spec.ceilingHeight - bottom,
+        front.z0 - rear.z1,
+      ),
+      rear.exterior ? exterior : interior,
+    );
+    header.position.set(
+      rear.x0,
+      (bottom + spec.ceilingHeight) / 2,
+      (rear.z1 + front.z0) / 2,
+    );
+    header.castShadow = true;
+    header.receiveShadow = true;
+    root.add(header);
+  }
+}
 
 // Duke Scala uses square butt joints. Each finish must reach the face of
 // the matching finish on the next wall, including the wider cap and rail.

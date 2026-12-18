@@ -1,3 +1,4 @@
+import { fitDukeHood } from "./duke-kitchen";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { assertNever } from "@kiji-kinetics/std";
@@ -764,6 +765,12 @@ export function buildOverheadLightingAndHood(
   if (spec.id === "mukojima-fujii-102") hood.scale.z = 0.8;
   hood.position.set(ovenPose.x, 2.12, ovenPose.z);
   hood.rotation.y = ovenPose.rotY;
+
+  if (spec.id === "nihonbashi-duke-scala") {
+    fitDukeHood(hood, spec.ceilingHeight, steelMat);
+    group.add(hood);
+    return { root: group, hood };
+  }
 
   // Lower perimeter skirt + upper chamfered plenum box
   const lowerSkirt = new THREE.Mesh(

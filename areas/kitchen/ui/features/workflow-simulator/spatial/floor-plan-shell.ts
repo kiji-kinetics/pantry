@@ -1,4 +1,4 @@
-import { dukeKitchen } from "./duke-kitchen";
+import { dukeKitchen, dukeSteel } from "./duke-kitchen";
 import {
   createDukeScalaExteriorMaterials,
   buildDukeScalaExteriorContext,
@@ -6,7 +6,9 @@ import {
 import {
   dukeCounter,
   dukeDining,
+  dukeDoorHeaders,
   dukeFront,
+  dukeOak,
   joinDukeWall,
   dukeWindowWall,
 } from "./duke-scala";
@@ -361,6 +363,7 @@ export function createFloorPlanShell(
   const diningWindow = duke
     ? spec.windows.find((win) => win.id === "window-east")
     : undefined;
+  const oak = duke ? dukeOak(textures) : null;
   const dukeMats = duke ? createDukeScalaExteriorMaterials(textures) : null;
   const fujiiMats =
     spec.id === "mukojima-fujii-102"
@@ -709,7 +712,7 @@ export function createFloorPlanShell(
     depthWrite: false,
   });
 
-  if (dukeMats) {
+  if (dukeMats && oak) {
     if (
       design.preset === "custom" &&
       design.wallMaterial === "limewash-hinoki"
@@ -722,7 +725,7 @@ export function createFloorPlanShell(
     frameMat.color.setHex(0xffffff);
     frameMat.map = dukeMats.mahoganyMat.map;
     frameMat.metalness = 0.06;
-    root.add(dukeCounter(spec, design.showFurnishings, textures));
+    root.add(dukeCounter(spec, design.showFurnishings, oak));
   }
   const openings = buildFloorPlanOpenings(
     spec,
@@ -762,6 +765,7 @@ export function createFloorPlanShell(
   );
   root.add(fixtures.root);
   const { steelMat, basinMat, ceramicMat } = fixtures;
+  const hoodSteel = duke ? dukeSteel(textures) : steelMat;
 
   if ((spec.stairs?.length ?? 0) > 0) {
     const stairEffectiveMode =
@@ -788,8 +792,11 @@ export function createFloorPlanShell(
   const effectiveWallHeightMode =
     options.fullHeightWalls === true ? "full" : design.wallHeightMode;
   if (dukeMats) {
+    if (effectiveWallHeightMode === "full") {
+      dukeDoorHeaders(root, spec, exteriorWallMat, interiorWallMat);
+    }
     if (effectiveWallHeightMode !== "cutaway")
-      root.add(dukeKitchen(textures, dukeMats.mahoganyMat));
+      root.add(dukeKitchen(textures, dukeMats.mahoganyMat, hoodSteel));
     root.add(
       buildDukeScalaExteriorContext(
         spec,
@@ -829,7 +836,7 @@ export function createFloorPlanShell(
     design.lightingStyle,
     brassMat,
     frameMat,
-    steelMat,
+    hoodSteel,
     basinMat,
     workspace.getPose(planId, ovenId),
   );
@@ -841,8 +848,8 @@ export function createFloorPlanShell(
     const decorGroup = new THREE.Group();
     decorGroup.name = "store-furnishings";
     const seatPose = workspace.getPose(planId, "decor-bench");
-    if (dukeMats) {
-      furnishings.set("decor-bench", dukeDining(seatPose));
+    if (oak) {
+      furnishings.set("decor-bench", dukeDining(seatPose, oak));
     } else if (fujiiMats) {
       const terrace = buildFujiiTerrace();
       terrace.visible = workspace.getFujiiOptions().showTerrace;
@@ -943,7 +950,8 @@ export class FloorPlanShell {
       node.rotation.y = pose.rotY;
     }
     const oven = this.workspace.getPose(this.planId, this.ovenId);
-    this.hood.position.set(oven.x, 2.12, oven.z);
+    this.hood.position.x = oven.x;
+    this.hood.position.z = oven.z;
     this.hood.rotation.y = oven.rotY;
   }
 

@@ -80,7 +80,8 @@ function pastries(
   const sponge = finish(0xd58b35);
   const chocolate = finish(0x51291c);
   const cream = finish(0xfff3d9);
-  const berry = finish(0xa31d33);
+  const berry = finish(0xb52340, 0, 0.28);
+  const fruit = new THREE.SphereGeometry(0.012, 12, 8);
   const upper = level === "upper";
   const shelf = upper ? shelfHeight + 0.017 : 0.036;
   const pistachio = finish(0x9caf60);
@@ -142,7 +143,27 @@ function pastries(
             shelf + 0.078,
             cz,
           );
-          cylinder(group, berry, 0.017, 0.019, cx, shelf + 0.092, cz);
+          for (const side of [-1, 1]) {
+            const raspberry = new THREE.Mesh(fruit, berry);
+            raspberry.position.set(
+              cx + side * 0.011,
+              shelf + 0.092,
+              cz + side * 0.005,
+            );
+            raspberry.scale.y = 1.18;
+            group.add(raspberry);
+          }
+          const leaf = block(
+            group,
+            pistachio,
+            0.025,
+            0.003,
+            0.012,
+            cx,
+            shelf + 0.099,
+            cz - 0.014,
+          );
+          leaf.rotation.z = 0.6;
         }
       }
     }
