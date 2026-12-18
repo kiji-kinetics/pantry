@@ -249,7 +249,7 @@ export function buildKitchenSink(pose: AppliancePose, steel: THREE.Material) {
   group.rotation.y = pose.rotY;
   const double = pose.id === "prep-sink";
   const fallback = new THREE.Mesh(
-    new THREE.BoxGeometry(double ? 1.2 : 0.5, 0.35, double ? 0.6 : 0.4),
+    new THREE.BoxGeometry(double ? 1.2 : 0.35, 0.35, double ? 0.6 : 0.3),
     steel,
   );
   fallback.position.y = 0.625;
@@ -260,7 +260,16 @@ export function buildKitchenSink(pose: AppliancePose, steel: THREE.Material) {
     if (double) addPrepSink(group, templates, 0);
     else {
       const basin = cloneOwnedFixtureSubtree(templates.hmhs);
-      basin.position.y = 0.45;
+      // Keep the restroom model unchanged. Fit only the proposed kitchen basin.
+      const bounds = new THREE.Box3().setFromObject(basin, true);
+      const size = bounds.getSize(new THREE.Vector3());
+      const centre = bounds.getCenter(new THREE.Vector3());
+      basin.scale.set(0.35 / size.x, 1, 0.3 / size.z);
+      basin.position.set(
+        -centre.x * basin.scale.x,
+        0.56,
+        -centre.z * basin.scale.z,
+      );
       group.add(basin);
     }
   });

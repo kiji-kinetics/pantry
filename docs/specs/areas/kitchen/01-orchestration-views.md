@@ -162,7 +162,7 @@ The planter follows the corner beside the door. The camera fits the workcell
 without the street or sky. The equipment views use directional steel reflections.
 The scene does not predict daylight at a particular time.
 
-Layout C is the default Fujii shift. Fujii stores its interior separately.
+Layout D is the default Fujii shift. Fujii stores its interior separately.
 The default uses warm white plaster, navy panels and white terrazzo.
 The rear walls reach 2.40 m in the smart cutaway. The street tiles stay white.
 The listing shows only the restroom basin. The two kitchen sinks have
@@ -170,8 +170,14 @@ proposed positions. Each moves and rotates independently. The shelf and spray
 move with the double sink. Its position sets the wash route and water reach
 estimate. The restroom basin stays fixed. Three Hoshizaki RT-120SNJ
 models fit under the prep bench, oven and coffee bar. The sliding fronts,
-oven deck and compact rack are design proposals. The oven door reduces the
-0.56 m passage to about 0.09 m when open. The service door has about 0.93 m clear.
+oven deck and compact rack are design proposals. The oven faces the sinks
+and sits 170 mm left of centre with a tray rack to its right. The interior
+menu adjusts the oven from 170 mm left to 200 mm right. The rack fits only
+at offsets of at least 160 mm. A separate cooling rack stands beside the
+350 × 300 mm hand basin. The mixer and hob share a 690 mm bench. A shelf
+holds the scale above the 1210 × 648 mm stainless dough surface.
+The exterior table has two empty chairs. It is optional visual context
+and does not add seats to the shift. The outdoor area is unverified.
 The first section starts flush at the entrance. Its pastry display widens to
 390 mm toward the cake case. The kitchen face stays parallel to the oven wall.
 The checkout and drinks counter share a 600 mm deep glass top. The drinks
@@ -179,8 +185,8 @@ counter meets the right wall at 90°. Frameless glass reaches
 the ceiling above the stepped navy tiles.
 The straight counter runs have rounded joins at the checkout.
 The glass display extends 460 mm into the drinks station under the cups.
-The burgundy banquette runs 3.04 m from the coffee counter along the angled
-window. Four guests sit at 760 mm centres with 390 × 440 mm pedestal
+The burgundy banquette runs 3.27 m from the coffee counter along the angled
+window. Three guests sit at 1.09 m centres with 550 × 480 mm pedestal
 tables. The seat height is 474 mm and the table height is 730 mm.
 These are proposed furniture dimensions. On first use the fitted layout replaces saved
 positions for the former Fujii shift furniture. Other rooms keep their edits.

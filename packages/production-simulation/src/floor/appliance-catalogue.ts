@@ -348,12 +348,14 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
   },
 
   "mukojima-fujii-102": {
-    ...kitchenSinks,
+    "prep-sink": { id: "prep-sink", x: -2.11, z: -1.58, rotY: HALF_PI },
+    "hand-basin": { id: "hand-basin", x: -1.565, z: -2.065, rotY: 0 },
+
     // Rehearsal / Workflow Simulator — corner 1F shop (5.04 × 7.20 m, 27.84 m²)
-    stage: { id: "stage", x: -2.1, z: -0.07, rotY: HALF_PI },
+    stage: { id: "stage", x: -2.1, z: -0.005, rotY: HALF_PI },
     portion: fridge,
-    bake: { id: "bake", x: -2.006, z: 1.66, rotY: HALF_PI },
-    cool: { id: "cool", x: -2.085, z: 0.795, rotY: HALF_PI },
+    bake: { id: "bake", x: -1.736, z: 1.96, rotY: Math.PI },
+    cool: { id: "cool", x: -0.93, z: -1.87, rotY: 0 },
     pack: counterPose,
     "robot-cell": { id: "robot-cell", x: -0.36, z: -0.64, rotY: 0 },
 
@@ -452,11 +454,21 @@ export { seatOffsets as FUJII_SEATS } from "./fujii-layout.ts";
 export const FUJII_SEAT_Z = -0.196;
 
 const FUJII_FOOTPRINTS: Partial<Record<ApplianceId, ApplianceFootprint>> = {
+  "hand-basin": {
+    id: "hand-basin",
+    label: "Wall-mounted hand basin",
+    halfWidth: 0.175,
+    halfDepth: 0.15,
+    handoffOffset: [0, 0.57],
+    ratedKw: 0,
+  },
+
   stage: {
     ...APPLIANCE_FOOTPRINTS.stage,
-    halfWidth: 0.605,
+    halfWidth: 0.965,
     halfDepth: 0.333,
-    label: "Hoshizaki refrigerated prep bench",
+    handoffOffset: [0.35, 0.72],
+    label: "Dough fridge and appliance bench",
   },
   portion: {
     ...APPLIANCE_FOOTPRINTS.portion,
@@ -488,7 +500,7 @@ const FUJII_FOOTPRINTS: Partial<Record<ApplianceId, ApplianceFootprint>> = {
     halfWidth: benchLength / 2,
     halfDepth: 0.482,
     handoffOffset: [0, 0.78],
-    label: "Window banquette with four tables",
+    label: "Window banquette with three tables",
   },
 };
 

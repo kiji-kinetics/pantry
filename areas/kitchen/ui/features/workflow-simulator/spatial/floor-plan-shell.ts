@@ -3,13 +3,14 @@ import {
   buildDukeScalaExteriorContext,
 } from "./duke-scala-exterior";
 import { dukeCounter, dukeDining, dukeFront } from "./duke-scala";
-import { buildBanquette } from "../fujii-furniture";
+import { buildBanquette, buildFujiiTerrace } from "../fujii-furniture";
 import { extrudeFloorPolygon, planFootprint } from "./floor-plan-geometry";
 import { splitWallByWindows } from "@kiji-kinetics/production-simulation/floor/architecture";
 import * as THREE from "three";
 import {
   BAKERY_FLOOR_PLANS,
   type BakeryFloorPlanId,
+  type BakeryFloorPlanSpec,
 } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import { type FloorPlanWorkspace } from "../floor-plan-workspace";
 import {
@@ -53,6 +54,51 @@ import {
   wallOutwardLocalZSign,
 } from "./fujii-exterior";
 import { enableShadowMeshes } from "../../scene/shadow-meshes";
+
+// The two wall runs share a centre-line endpoint. Cut every layer on the
+// same bisector, including the cap and the interior trim.
+function joinFujiiWalls(
+  group: THREE.Group,
+  wall: BakeryFloorPlanSpec["walls"][number],
+  walls: BakeryFloorPlanSpec["walls"],
+  outward: number,
+) {
+  const length = Math.hypot(wall.x1 - wall.x0, wall.z1 - wall.z0);
+  const ux = (wall.x1 - wall.x0) / length;
+  const uz = (wall.z1 - wall.z0) / length;
+  for (const other of walls) {
+    if (!other.exterior || other === wall || other.height !== wall.height)
+      continue;
+    for (const side of [-1, 1]) {
+      const x = side < 0 ? wall.x0 : wall.x1;
+      const z = side < 0 ? wall.z0 : wall.z1;
+      const startsHere = other.x0 === x && other.z0 === z;
+      if (!startsHere && (other.x1 !== x || other.z1 !== z)) continue;
+      const dx = (startsHere ? other.x1 : other.x0) - x;
+      const dz = (startsHere ? other.z1 : other.z0) - z;
+      const cross = ux * dz - uz * dx;
+      if (Math.abs(cross) < 1e-6) continue;
+      const slope = (ux * dx + uz * dz - side * Math.hypot(dx, dz)) / cross;
+      // Recesses have their own inside returns. Only extend outside corners.
+      if (side * slope * outward <= 0) continue;
+      for (const mesh of group.children) {
+        if (
+          !(mesh instanceof THREE.Mesh) ||
+          !(mesh.geometry instanceof THREE.BoxGeometry)
+        )
+          continue;
+        const vertices = mesh.geometry.getAttribute("position");
+        for (let i = 0; i < vertices.count; i++) {
+          if (vertices.getX(i) * side <= 0) continue;
+          const depth = mesh.position.z + vertices.getZ(i);
+          const cut = (side * length) / 2 + slope * depth;
+          vertices.setX(i, cut - mesh.position.x);
+        }
+        mesh.geometry.computeVertexNormals();
+      }
+    }
+  }
+}
 
 function buildPolygonPrismGeometry(
   polygon: readonly (readonly [number, number])[],
@@ -471,6 +517,8 @@ export function createFloorPlanShell(
           wallGroup.add(cap);
         }
 
+        if (subSegments.length === 1)
+          joinFujiiWalls(wallGroup, wall, spec.walls, outSign);
         root.add(wallGroup);
         continue;
       }
@@ -752,6 +800,9 @@ export function createFloorPlanShell(
         dukeDining(seatPose, frameMat, dukeMats.mahoganyMat),
       );
     } else if (fujiiMats) {
+      const terrace = buildFujiiTerrace();
+      terrace.visible = workspace.getFujiiOptions().showTerrace;
+      decorGroup.add(terrace);
       furnishings.set(
         "decor-bench",
         buildBanquette(seatPose, brassMat, frameMat),
@@ -840,6 +891,8 @@ export class FloorPlanShell {
   }
 
   syncPlacements(): void {
+    const terrace = this.root.getObjectByName("fujii-terrace");
+    if (terrace) terrace.visible = this.workspace.getFujiiOptions().showTerrace;
     for (const [id, node] of this.furnishings) {
       const pose = this.workspace.getPose(this.planId, id);
       node.position.set(pose.x, 0, pose.z);

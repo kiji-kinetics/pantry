@@ -45,6 +45,31 @@ export type {
   SimulatorHistorySnapshot,
 };
 
+const defaultFujiiOptions = {
+  offsetMm: -170,
+  showRack: true,
+  showTerrace: true,
+};
+type FujiiOptions = Readonly<typeof defaultFujiiOptions>;
+
+function readFujiiOptions(value: unknown): FujiiOptions {
+  if (
+    !isRecord(value) ||
+    typeof value.offsetMm !== "number" ||
+    !Number.isInteger(value.offsetMm) ||
+    value.offsetMm < -170 ||
+    value.offsetMm > 200 ||
+    typeof value.showRack !== "boolean" ||
+    typeof value.showTerrace !== "boolean"
+  )
+    return defaultFujiiOptions;
+  return {
+    offsetMm: value.offsetMm,
+    showRack: value.showRack,
+    showTerrace: value.showTerrace,
+  };
+}
+
 const FLOOR_PLAN_WORKSPACE_STORAGE_KEY = "pantry:floor-plan-workspace:v1";
 const FLOOR_PLAN_ORG_STORAGE_PREFIX = "pantry:floor-plan-workspace:v2:";
 
@@ -82,6 +107,24 @@ export class FloorPlanWorkspace {
     Map<ApplianceId, AppliancePose>
   >();
   private readonly placementListeners = new Set<() => void>();
+  private fujiiOptions: FujiiOptions = defaultFujiiOptions;
+  readonly getFujiiOptions = () => this.fujiiOptions;
+  private applyFujiiOptions(options: FujiiOptions) {
+    this.fujiiOptions = options;
+    this.saveToStorage();
+    this.notifyPlacements();
+  }
+  setFujiiOptions(options: FujiiOptions, label: string) {
+    const previous = this.fujiiOptions;
+    this.applyFujiiOptions(options);
+    this.recordHistory({
+      label,
+      coalesceKey: label,
+      coalesceWindowMs: 400,
+      undo: () => this.applyFujiiOptions(previous),
+      redo: () => this.applyFujiiOptions(options),
+    });
+  }
   private placementVersion = 0;
   private openingVersion = 0;
   readonly history: SimulatorHistoryStore<PageHistoryAction>;
@@ -156,6 +199,7 @@ export class FloorPlanWorkspace {
     setVitrineDemandOrganisation(normalized);
     this.history.forget();
     this.placements.clear();
+    this.fujiiOptions = defaultFujiiOptions;
     this.openings.clear();
     this.reloadFromStorage(false);
     this.notifyPlacements();
@@ -169,7 +213,9 @@ export class FloorPlanWorkspace {
   }
 
   private clearActivePlanPlacements(): void {
-    if ((this.placements.get(this.activePlan)?.size ?? 0) === 0) return;
+    if (!this.hasCustomPlacements()) return;
+    if (this.activePlan === "mukojima-fujii-102")
+      this.fujiiOptions = defaultFujiiOptions;
     this.placements.delete(this.activePlan);
     this.saveToStorage();
     this.notifyPlacements();
@@ -219,6 +265,13 @@ export class FloorPlanWorkspace {
   }
 
   hasCustomPlacements(planId: BakeryFloorPlanId = this.activePlan): boolean {
+    if (
+      planId === "mukojima-fujii-102" &&
+      (this.fujiiOptions.offsetMm !== defaultFujiiOptions.offsetMm ||
+        !this.fujiiOptions.showRack ||
+        !this.fujiiOptions.showTerrace)
+    )
+      return true;
     return (this.placements.get(planId)?.size ?? 0) > 0;
   }
 
@@ -282,15 +335,25 @@ export class FloorPlanWorkspace {
 
   readonly resetPlacements = (planId: BakeryFloorPlanId): void => {
     const before = new Map(this.placements.get(planId));
-    if (before.size === 0) return;
+    if (!this.hasCustomPlacements(planId)) return;
+    const previous = this.fujiiOptions;
+    if (planId === "mukojima-fujii-102")
+      this.fujiiOptions = defaultFujiiOptions;
     this.placements.delete(planId);
     this.saveToStorage();
     this.notifyPlacements();
     this.reconcileOpenings(planId);
     this.recordHistory({
       label: floorPlanText().history.reset,
-      undo: () => this.applyPlanPlacementsSnapshot(planId, before),
-      redo: () => this.applyPlanPlacementsSnapshot(planId, new Map()),
+      undo: () => {
+        if (planId === "mukojima-fujii-102") this.fujiiOptions = previous;
+        this.applyPlanPlacementsSnapshot(planId, before);
+      },
+      redo: () => {
+        if (planId === "mukojima-fujii-102")
+          this.fujiiOptions = defaultFujiiOptions;
+        this.applyPlanPlacementsSnapshot(planId, new Map());
+      },
     });
   };
 
@@ -456,6 +519,7 @@ export class FloorPlanWorkspace {
       return;
     }
     if (!isRecord(parsed) || parsed.version !== 1) return;
+    this.fujiiOptions = readFujiiOptions(parsed.fujiiOptions);
     if (!preserveActivePlan && isFloorPlanId(parsed.activePlan)) {
       this.activePlan = parsed.activePlan;
     }
@@ -481,7 +545,7 @@ export class FloorPlanWorkspace {
           // The old freestanding furniture cannot position the new fitted counter.
           if (
             planId === "mukojima-fujii-102" &&
-            parsed.fujiiLayout !== "layout-c" &&
+            parsed.fujiiLayout !== "layout-d" &&
             (shiftApplianceIds(planId).includes(id) || id.startsWith("decor-"))
           )
             continue;
@@ -563,7 +627,8 @@ export class FloorPlanWorkspace {
         this.storageKey(),
         JSON.stringify({
           version: 1,
-          fujiiLayout: "layout-c",
+          fujiiLayout: "layout-d",
+          fujiiOptions: this.fujiiOptions,
           activePlan: this.activePlan,
           placements,
           openings,
