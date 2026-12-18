@@ -1,4 +1,4 @@
-import { fridge, counterPose } from "./fujii-layout.ts";
+import { fridge, counterPose, benchPose, benchLength } from "./fujii-layout.ts";
 import type { BakeryFloorPlanId } from "./bakery-room.ts";
 
 type ApplianceFootprint = Readonly<{
@@ -389,13 +389,7 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
     },
     "station-packing": { id: "station-packing", x: -0.08, z: 1.92, rotY: 0 },
 
-    // The banquette follows the 0.72 m setback over the 3.06 m window run.
-    "decor-bench": {
-      id: "decor-bench",
-      x: 1.18,
-      z: 1.95,
-      rotY: -HALF_PI - Math.atan2(0.72, 3.06),
-    },
+    "decor-bench": benchPose,
     "decor-vitrine": {
       id: "decor-vitrine",
       x: 0.266,
@@ -430,7 +424,7 @@ export function shiftApplianceIds(
     : REHEARSAL_APPLIANCE_IDS;
 }
 
-export const FUJII_SEATS = [-0.9, -0.3, 0.3, 0.9] as const;
+export { seatOffsets as FUJII_SEATS } from "./fujii-layout.ts";
 export const FUJII_SEAT_Z = -0.196;
 
 const FUJII_FOOTPRINTS: Partial<Record<ApplianceId, ApplianceFootprint>> = {
@@ -467,7 +461,7 @@ const FUJII_FOOTPRINTS: Partial<Record<ApplianceId, ApplianceFootprint>> = {
   },
   "decor-bench": {
     ...APPLIANCE_FOOTPRINTS["decor-bench"],
-    halfWidth: 1.2,
+    halfWidth: benchLength / 2,
     halfDepth: 0.482,
     handoffOffset: [0, 0.78],
     label: "Window banquette with four tables",

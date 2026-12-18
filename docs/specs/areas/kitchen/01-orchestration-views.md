@@ -165,8 +165,8 @@ counter meets the right wall at 90°. Frameless glass reaches
 the ceiling above the stepped navy tiles.
 The straight counter runs have rounded joins at the checkout.
 The glass display extends 460 mm into the drinks station under the cups.
-A burgundy banquette follows the angled
-window for 2.40 m. Four guests sit at 600 mm centres with 390 × 440 mm pedestal
+The burgundy banquette runs 3.04 m from the coffee counter along the angled
+window. Four guests sit at 760 mm centres with 390 × 440 mm pedestal
 tables. The seat height is 474 mm and the table height is 730 mm.
 These are proposed furniture dimensions. On first use the fitted layout replaces saved
 positions for the former Fujii shift furniture. Other rooms keep their edits.
