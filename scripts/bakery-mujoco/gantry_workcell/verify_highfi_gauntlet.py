@@ -486,6 +486,11 @@ def main() -> int:
     )
     parser.add_argument("--out-json", type=pathlib.Path, help="Output JSON report path.")
     parser.add_argument("--export-rollout", type=pathlib.Path, help="Write T0 60 Hz rollout JSON for Cycles replay.")
+    parser.add_argument(
+        "--require-baseline",
+        action="store_true",
+        help="Also require baseline_stiff ablation episodes to pass for exit code 0.",
+    )
     args = parser.parse_args()
 
     t0_wall = time.perf_counter()
@@ -535,8 +540,14 @@ def main() -> int:
             "avg_max_wrist_force_n": round(float(np.mean([r["max_wrist_force_n"] for r in subset])), 1),
         }
 
+    required = (
+        results
+        if args.require_baseline
+        else [result for result in results if result["controller"] == "compliant_admittance"]
+    )
     report = {
         "wall_time_s": round(time.perf_counter() - t0_wall, 2),
+        "required_controller": "all" if args.require_baseline else "compliant_admittance",
         "summary": summary,
         "episodes": results,
     }
@@ -549,7 +560,7 @@ def main() -> int:
         args.export_rollout.parent.mkdir(parents=True, exist_ok=True)
         args.export_rollout.write_text(json.dumps(rollout_payload) + "\n", encoding="utf-8")
         print(f"Exported {len(rollout_payload['frames'])} 60 Hz rollout frames -> {args.export_rollout}")
-    return 0 if results and all(result["passed"] for result in results) else 1
+    return 0 if required and all(result["passed"] for result in required) else 1
 
 
 if __name__ == "__main__":
