@@ -1,7 +1,6 @@
 import { AgentCursors } from "@kiji-kinetics/collaboration/portal/agent-cursors";
-import { DraftLeaveDialog } from "@kiji-kinetics/collaboration/portal/draft-leave-dialog";
+import { LeaveGuard } from "@kiji-kinetics/ui/leave-guard";
 import React from "react";
-import { useBlocker } from "react-router";
 import { DESCRIPTION_LIMIT } from "@kiji-kinetics/product-description-crdt";
 import { DescriptionDraftClient, type DescriptionDraftView } from "./client";
 import { DraftParticipants, DraftPresenceOverlay, DraftMousePointers } from "@kiji-kinetics/collaboration/portal/draft-presence";
@@ -63,7 +62,6 @@ export default function DescriptionEditor(props: EditorProps): React.ReactNode {
   const id = React.useId();
   const language = useLanguage();
   const text = DESCRIPTION_DRAFT_MESSAGES[language].editor;
-  const blocker = useBlocker(hasUnsyncedDraft.bind(null, client));
   React.useEffect(connectEditor.bind(null, props.organisationId, props.productId, textarea, client, setView), [props.organisationId, props.productId]);
   const metadata = view.initialization.kind === "initialized" ? view.initialization.metadata : null;
   const reviewable = view.kind === "synced" && !view.readOnly && props.currentProduct !== null;
@@ -111,9 +109,9 @@ export default function DescriptionEditor(props: EditorProps): React.ReactNode {
       action={text.sendForApproval} grantScope={text.grantScope} language={language}
       onAllowed={submitDescriptionReview.bind(null, props.organisationId, props.actionTransport, props.onActionProposed, props.onReviewRefresh, setReview, { kind: "reviewing", review: reviewState.review })}
       onClose={setReview.bind(null, { kind: "failed", review: reviewState.review, message: text.permissionRefused })} />}
-    {blocker.state === "blocked" && <DraftLeaveDialog blocker={blocker} title={text.leaveTitle}
+    <LeaveGuard unsaved={hasUnsyncedDraft.bind(null, client)} title={text.leaveTitle}
       detail={hasUnsyncedDraft(client) ? text.leaveUnsynced : text.leaveSynced}
-      leaveLabel={hasUnsyncedDraft(client) ? text.leaveNow : text.leave} />}
+      leaveLabel={hasUnsyncedDraft(client) ? text.leaveNow : text.leave} />
   </div>;
 }
 

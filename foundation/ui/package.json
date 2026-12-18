@@ -22,6 +22,7 @@
     "./glide-highlight": "./glide-highlight.tsx",
     "./hover-label": "./hover-label.tsx",
     "./language": "./language.tsx",
+    "./leave-guard": "./leave-guard.tsx",
     "./overflow-toolbar": "./overflow-toolbar.tsx",
     "./page-components": "./page-components.tsx",
     "./page-heading-actions": "./page-heading-actions.tsx",

@@ -44,59 +44,61 @@ export function SpecialDays(
       {runs.length === 0 ? (
         <p className="shop-hours-note">{messages.noComingDays}</p>
       ) : (
-        <table className="shop-hours-table">
-          <thead>
-            <tr>
-              <th scope="col">{messages.dateColumn}</th>
-              <th scope="col">{messages.hoursColumn}</th>
-              <th scope="col">{messages.reasonColumn}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {runs.map((run) => {
-              const dates =
-                run.from === run.to
-                  ? specialDate(messages, run.from)
-                  : messages.days(
-                      specialDate(messages, run.from),
-                      specialDate(messages, run.to),
-                    );
-              return (
-                <tr key={run.from}>
-                  <td>
-                    <Button
-                      variant="link"
-                      onClick={() => props.openDay(run.from)}
-                    >
-                      {dates}
-                    </Button>
-                  </td>
-                  <td className="shop-hours-time">
-                    {hoursText(messages, run.day)}
-                  </td>
-                  <td className="shop-hours-muted">
-                    {run.day.reason.length > 0
-                      ? run.day.reason
-                      : messages.specialDay}
-                  </td>
-                  <td>
-                    <Button
-                      variant="link"
-                      aria-label={messages.removeSpecial(dates)}
-                      onClick={() => {
-                        props.edit(clearPeriod(hours, run.from, run.to));
-                        props.removed();
-                      }}
-                    >
-                      {messages.remove}
-                    </Button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="shop-hours-scroll">
+          <table className="shop-hours-table">
+            <thead>
+              <tr>
+                <th scope="col">{messages.dateColumn}</th>
+                <th scope="col">{messages.hoursColumn}</th>
+                <th scope="col">{messages.reasonColumn}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {runs.map((run) => {
+                const dates =
+                  run.from === run.to
+                    ? specialDate(messages, run.from)
+                    : messages.days(
+                        specialDate(messages, run.from),
+                        specialDate(messages, run.to),
+                      );
+                return (
+                  <tr key={run.from}>
+                    <td>
+                      <Button
+                        variant="link"
+                        onClick={() => props.openDay(run.from)}
+                      >
+                        {dates}
+                      </Button>
+                    </td>
+                    <td className="shop-hours-time">
+                      {hoursText(messages, run.day)}
+                    </td>
+                    <td className="shop-hours-muted">
+                      {run.day.reason.length > 0
+                        ? run.day.reason
+                        : messages.specialDay}
+                    </td>
+                    <td>
+                      <Button
+                        variant="link"
+                        aria-label={messages.removeSpecial(dates)}
+                        onClick={() => {
+                          props.edit(clearPeriod(hours, run.from, run.to));
+                          props.removed();
+                        }}
+                      >
+                        {messages.remove}
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       {adding ? (
         <SpecialDayForm

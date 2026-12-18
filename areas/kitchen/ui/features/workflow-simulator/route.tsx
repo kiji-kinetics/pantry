@@ -55,6 +55,7 @@ import {
 import { useFirstShift, type FirstShift } from "./first-shift";
 import { ok, type Result } from "@kiji-kinetics/production-simulation";
 import { simulatorNotices } from "./simulator-notices";
+import { LeaveGuard } from "@kiji-kinetics/ui/leave-guard";
 import React from "react";
 import type { PhysicsReplay } from "@kiji-kinetics/bakery-model/bakery-physics";
 import { EngineJobs } from "../production-run/engine-jobs";
@@ -225,11 +226,6 @@ function productionData(state: State): ProductionData | null {
     : null;
 }
 
-function warnBeforeUnload(event: BeforeUnloadEvent): void {
-  event.preventDefault();
-  event.returnValue = "";
-}
-
 class WorkflowSimulator extends React.Component<ViewProps, State> {
   static contextType = UserPreferencesContext;
   declare context: React.ContextType<typeof UserPreferencesContext>;
@@ -294,7 +290,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     });
     this.runShift = this.runShift.bind(this);
     this.discardAssumptions = this.discardAssumptions.bind(this);
-    this.beforeUnload = this.beforeUnload.bind(this);
+    this.leaveLoses = this.leaveLoses.bind(this);
     this.select = this.select.bind(this);
     this.togglePlay = this.togglePlay.bind(this);
     this.nextEvent = this.nextEvent.bind(this);
@@ -391,7 +387,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     this.releaseFloorPlan = provideShiftFloorPlan(shiftFloorPlanLayout);
     document.addEventListener("visibilitychange", this.visibility);
     document.addEventListener("keydown", this.shortcut);
-    window.addEventListener("beforeunload", this.beforeUnload);
     if (this.host.current !== null) {
       this.sceneController.mount(
         this.host.current,
@@ -449,7 +444,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     this.stopBrowserPhysics();
     this.unsubscribeRunJob?.();
     this.unsubscribeRunJob = null;
-    window.removeEventListener("beforeunload", warnBeforeUnload);
     this.browserPhysics.dispose();
     this.generation++;
     this.stopFrame();
@@ -460,7 +454,6 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     this.releaseFloorPlan = null;
     document.removeEventListener("visibilitychange", this.visibility);
     document.removeEventListener("keydown", this.shortcut);
-    window.removeEventListener("beforeunload", this.beforeUnload);
   }
   /**
    * Runs the shift again on the open floor plan. Settles when the state has
@@ -1208,11 +1201,15 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
       applySimulatorExperimentAction.bind(null, { kind: "surfaceEditUndone" }),
     );
   }
-  private beforeUnload(event: BeforeUnloadEvent): void {
-    if (this.state.scenario.assumptionDraft.size > 0) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
+  /**
+   * Leaving loses the assumptions that did not run, and stops a run in the
+   * browser with the steps that it has not committed.
+   */
+  private leaveLoses(): boolean {
+    return (
+      this.state.scenario.assumptionDraft.size > 0 ||
+      runJobActive(this.state.browserJob)
+    );
   }
   private runShift(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -1614,11 +1611,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
     if (this.mounted) this.setState({ workcellNotice: message });
   }
   // The page shows the job of its runner; nothing else writes `browserJob`.
-  // A reload during a run would lose the steps that it has not committed.
   private runJobChanged(job: RunJob): void {
-    if (runJobActive(job))
-      window.addEventListener("beforeunload", warnBeforeUnload);
-    else window.removeEventListener("beforeunload", warnBeforeUnload);
     if (this.mounted) this.setState({ browserJob: job });
   }
   private browserFailed(message: string): void {
@@ -1798,6 +1791,15 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
           canConfirm={canConfirmScenarioSave}
           confirm={this.confirmAgentScenarioSave}
           dismiss={this.dismissAgentScenarioSave}
+        />
+        <LeaveGuard
+          unsaved={this.leaveLoses}
+          title={simulatorNotices().leaveTitle}
+          detail={
+            runJobActive(this.state.browserJob)
+              ? simulatorNotices().leaveRun
+              : simulatorNotices().leaveDraft
+          }
         />
       </PlaybackTimeContext.Provider>
     );

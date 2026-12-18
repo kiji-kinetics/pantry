@@ -25,6 +25,9 @@
     var(--pantry-ink-strong)
   );
   display: grid;
+  /* One column as wide as the page: beside the open chat the page is
+     narrow, and the week grid and the tables scroll inside their cards. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
   color: var(--pantry-ink);
@@ -164,6 +167,7 @@
    have the same colour (Paper light). */
 .shop-hours-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 14px 16px 16px;
   border-radius: var(--pantry-radius-notice);

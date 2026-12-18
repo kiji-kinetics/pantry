@@ -24,6 +24,7 @@ import {
   useNow,
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
+import { LeaveGuard } from "@kiji-kinetics/ui/leave-guard";
 import { DayView } from "./day-view";
 import type { Editing, PageEdit } from "./editors";
 import { amountText, weekRange, type Messages } from "./page-text";
@@ -321,6 +322,10 @@ function ShopHoursEditor(
   const browserZone = browserTimeZone();
   const rosterValid = rosterDraftValid(rosterDraft);
   const savable = (hoursChanged || rosterChanged) && rosterValid;
+  // Leaving loses only what the person changed: suggested hours that nobody
+  // edited are not a change.
+  const unsaved =
+    (draft !== null && !sameHours(draft, stored)) || rosterChanged;
   const page: PageEdit = {
     hours,
     roster,
@@ -523,6 +528,11 @@ function ShopHoursEditor(
         openDay={(date) => moveWeek(shopWeekStart(date), null)}
         edit={editHours}
         removed={() => setNotice({ text: messages.specialRemoved, undo: true })}
+      />
+      <LeaveGuard
+        unsaved={() => unsaved}
+        title={messages.leaveTitle}
+        detail={messages.leaveDetail}
       />
     </div>
   );
