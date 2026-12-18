@@ -3,7 +3,13 @@ import {
   DEFAULT_ROOM_APPLIANCE_LAYOUTS,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import * as THREE from "three";
-import { batchStaticBoxes, block, cylinder, finish } from "./furniture-parts";
+import {
+  warmLightWash,
+  batchStaticBoxes,
+  block,
+  cylinder,
+  finish,
+} from "./furniture-parts";
 import type { FloorPlanTextures } from "./floor-plan-materials";
 
 function paintFinish(
@@ -153,17 +159,7 @@ function wallWash(
   for (const opacity of [0.42, 0.2, 0.075, 0.02, 0]) {
     for (let i = 0; i < 2; i++) colors.push(1, 0.46, 0.11, opacity);
   }
-  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
-  const wash = new THREE.Mesh(
-    geometry,
-    new THREE.MeshBasicMaterial({
-      transparent: true,
-      depthWrite: false,
-      vertexColors: true,
-      blending: THREE.AdditiveBlending,
-    }),
-  );
-  wash.name = "duke-led-wash";
+  const wash = warmLightWash(geometry, colors);
   wash.position.set(x, railBottom - 0.12, z);
   wash.rotation.y = yaw;
   group.add(wash);

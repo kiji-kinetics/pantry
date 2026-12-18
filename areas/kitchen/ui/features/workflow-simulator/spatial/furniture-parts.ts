@@ -144,3 +144,19 @@ export function tiledFront(
   tiles.name = finish + "-counter-tiles";
   parent.add(tiles);
 }
+
+export function warmLightWash(geometry: THREE.PlaneGeometry, colors: number[]) {
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
+  const wash = new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexColors: true,
+      blending: THREE.AdditiveBlending,
+    }),
+  );
+  wash.name = "duke-led-wash";
+  wash.userData.excludeFromAo = true;
+  return wash;
+}

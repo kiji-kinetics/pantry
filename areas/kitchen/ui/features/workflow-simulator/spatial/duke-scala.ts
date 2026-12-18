@@ -7,6 +7,7 @@ import type { AppliancePose } from "@kiji-kinetics/production-simulation/floor/a
 import type { BakeryFloorPlanSpec } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
   batchStaticBoxes,
+  warmLightWash,
   block,
   finish,
   slab,
@@ -189,6 +190,7 @@ function curvedTop(
 // Both straight runs share one setback. The fillet has the same centre
 // for the tile, grout and plinth, so the layers remain parallel.
 const faceSetback = 0.281;
+const plinthInset = 0.024;
 function baseOutline(
   x: number,
   z: number,
@@ -209,6 +211,58 @@ function baseOutline(
   }
   points.push([cx + radius - inset, back]);
   return points;
+}
+
+// Follow the same radius as the tiles, including the return by the stools.
+function counterBaseLight(
+  group: THREE.Group,
+  x: number,
+  z: number,
+  left: number,
+  back: number,
+  tileBase: number,
+) {
+  const strip = baseOutline(x, z, 0.008, left, back);
+  const plinth = baseOutline(x, z, plinthInset, left, back);
+  const diffuser = new THREE.MeshStandardMaterial({
+    color: 0xffefd9,
+    emissive: 0xffce8f,
+    emissiveIntensity: 2.5,
+  });
+  slab(
+    group,
+    [...strip, ...plinth.reverse()],
+    tileBase - 0.012,
+    tileBase,
+    diffuser,
+  ).name = "duke-plinth-light";
+
+  // Fade across the floor and up the recessed face without point-light hotspots.
+  const face = plinthInset - 0.001;
+  const profile = [
+    [face, tileBase - 0.012, 0.94],
+    [face, 0.006, 0.6],
+    [-0.025, 0.006, 0.23],
+    [-0.065, 0.006, 0.105],
+    [-0.125, 0.006, 0.025],
+    [-0.205, 0.006, 0],
+  ] as const;
+  const wash = new THREE.PlaneGeometry(
+    1,
+    1,
+    strip.length - 1,
+    profile.length - 1,
+  );
+  const positions = wash.getAttribute("position");
+  const colors = [];
+  let index = 0;
+  for (const [inset, height, intensity] of profile) {
+    for (const [px, pz] of baseOutline(x, z, inset, left, back)) {
+      positions.setXYZ(index++, px, height, pz);
+      colors.push(1, 0.67, 0.33, intensity);
+    }
+  }
+  group.add(warmLightWash(wash, colors));
 }
 
 function paintLightOak(ctx: CanvasRenderingContext2D, size: number) {
@@ -259,7 +313,8 @@ export function dukeCounter(
     [left, z - end.thickness / 2],
   ];
   const grout = baseOutline(x, z, 0.001, left, back);
-  const recess = baseOutline(x, z, 0.024, left, back);
+  const recess = baseOutline(x, z, plinthInset, left, back);
+  const tileBase = 0.066;
   const tileTop = run.height - 0.082;
   slab(
     group,
@@ -271,7 +326,7 @@ export function dukeCounter(
   slab(
     group,
     [...grout, ...recess.slice().reverse()],
-    0.066,
+    tileBase,
     tileTop,
     finish(0xd8ccb4),
   );
@@ -283,7 +338,8 @@ export function dukeCounter(
     path.add(new THREE.LineCurve3(previous, next));
     previous = next;
   }
-  tiledFront(group, path, 0.066, tileTop - 0.066, 12, "indigo");
+  tiledFront(group, path, tileBase, tileTop - tileBase, 12, "indigo");
+  counterBaseLight(group, x, z, left, back, tileBase);
   const light = new THREE.MeshStandardMaterial({
     color: 0xffd78c,
     emissive: 0xffa340,
