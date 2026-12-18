@@ -62,9 +62,12 @@ import {
 } from "./bakery-appliance-layout";
 import { getApplianceBox } from "@kiji-kinetics/production-simulation/floor/collisions";
 import {
-  APPLIANCE_FOOTPRINTS,
-  REHEARSAL_APPLIANCE_IDS,
-  STORE_DECOR_IDS,
+  applianceFootprint,
+  FUJII_SEATS,
+  FUJII_SEAT_HEIGHT,
+  FUJII_SEAT_Z,
+  shiftApplianceIds,
+  storeDecorIds,
   isApplianceId,
   type ApplianceId,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
@@ -191,7 +194,13 @@ export type SceneViewListener = (change: SceneViewChange) => void;
 const floorPlanPanelId = "workflow-dock-floorPlan";
 /** Home views that Recenter and the top-view toggle return to. */
 const cameraTarget = new THREE.Vector3(0, 0.9, 0);
-const angledCamera = new THREE.Vector3(9.6, 9.6, 11.5);
+const standardCamera = new THREE.Vector3(9.6, 9.6, 11.5);
+const windowCamera = new THREE.Vector3(-8.1, 13.5, 4.3);
+function homeCamera(): THREE.Vector3 {
+  return floorPlanWorkspace.getActivePlan() === "mukojima-fujii-102"
+    ? windowCamera
+    : standardCamera;
+}
 const topCamera = new THREE.Vector3(0, 17.8, 0.01);
 const CAMERA_FOV = 25;
 /** Batches closer than this share one label. */
@@ -356,7 +365,7 @@ export class BakeryScene {
     this.renderer = this.host.renderer;
     this.renderer.domElement.classList.add("workflow-scene-canvas");
     this.renderer.domElement.setAttribute("aria-label", customerWords().canvas);
-    this.camera.position.copy(angledCamera);
+    this.camera.position.copy(homeCamera());
     this.controls = this.host.orbit;
     this.controls.mouseButtons.LEFT = THREE.MOUSE.PAN;
     this.controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
@@ -484,7 +493,13 @@ export class BakeryScene {
     this.applyFloorPlan(floorPlanWorkspace.getActivePlan());
     this.unsubscribeFloorPlan = floorPlanWorkspace.subscribePlan((id) => {
       if (this.life === "disposed") return;
+      const changed = id !== this.customFloorShell?.planId;
       this.applyFloorPlan(id);
+      if (changed) {
+        this.activeGizmoId = null;
+        void this.load().catch(this.stationLoadFailed.bind(this));
+        if (!this.frame.top) this.resetView();
+      }
       this.update(this.frame);
     });
     this.unsubscribePlacements = floorPlanWorkspace.subscribePlacements(() => {
@@ -538,7 +553,7 @@ export class BakeryScene {
       this.scene.add(label);
       this.workerLabels.push(label);
     }
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < FUJII_SEATS.length; i++) {
       const customer = buildArticulatedCustomerVisitor(i);
       customer.root.visible = false;
       this.scene.add(customer.root);
@@ -598,14 +613,30 @@ export class BakeryScene {
     this.host.resize();
     this.update(frame);
   }
+  private stationLoadFailed(): void {
+    if (this.life !== "disposed") this.unavailable?.();
+  }
   async load(): Promise<void> {
     await Promise.all(stations.map(this.loadStation.bind(this)));
   }
   private async loadStation(item: (typeof stations)[number]): Promise<void> {
-    const root = await loadBakeryStation(item);
-    if (this.life === "disposed") {
+    const planId = floorPlanWorkspace.getActivePlan();
+    const root = await loadBakeryStation(planId, item);
+    if (
+      this.life === "disposed" ||
+      floorPlanWorkspace.getActivePlan() !== planId
+    ) {
       disposeTree(root);
       return;
+    }
+    for (const old of [
+      this.stationModels.get(item.id),
+      this.stationContactShadows.get(item.id),
+    ]) {
+      if (old) {
+        old.removeFromParent();
+        disposeTree(old);
+      }
     }
     for (const node of root.getObjectsByProperty("isObject3D", true)) {
       this.picks.set(node, { kind: "station", id: item.id });
@@ -613,16 +644,13 @@ export class BakeryScene {
       if (node.userData.excludeFromAo !== true) node.castShadow = true;
       node.receiveShadow = true;
     }
-    const pose = floorPlanWorkspace.getPose(
-      floorPlanWorkspace.getActivePlan(),
-      item.id,
-    );
+    const pose = floorPlanWorkspace.getPose(planId, item.id);
     root.position.set(pose.x, 0, pose.z);
     root.rotation.y = pose.rotY;
     root.updateMatrixWorld(true);
     this.scene.add(root);
     this.stationModels.set(item.id, root);
-    const fp = APPLIANCE_FOOTPRINTS[item.id];
+    const fp = applianceFootprint(planId, item.id);
     const shadowPad = buildContactShadowPad(
       fp.halfWidth * 2.08,
       fp.halfDepth * 2.08,
@@ -695,7 +723,7 @@ export class BakeryScene {
         customerWords().canvas,
       );
     if (turned) {
-      this.camera.position.copy(frame.top ? topCamera : angledCamera);
+      this.camera.position.copy(frame.top ? topCamera : homeCamera());
       this.controls.target.copy(cameraTarget);
       this.controls.update();
     }
@@ -866,6 +894,7 @@ export class BakeryScene {
     this.customFloorShell?.syncVitrineStock(
       vitrineStock.loosePieces,
       vitrineStock.ballotinBoxes,
+      this.stationModels.get("pack"),
     );
     this.updateLabels();
     this.syncRotationGizmo3D();
@@ -885,7 +914,8 @@ export class BakeryScene {
     ).orders,
   ): void {
     const planId = floorPlanWorkspace.getActivePlan();
-    const room = roomGeometry(planId, SCENE_WORKER_OBSTACLE_IDS);
+    const obstacles = workerObstacles(planId);
+    const room = roomGeometry(planId, obstacles);
     const storefront = room.storefront();
     const benchPose = floorPlanWorkspace.getPose(planId, "decor-bench");
     const vitrinePose = floorPlanWorkspace.getPose(planId, "decor-vitrine");
@@ -927,12 +957,15 @@ export class BakeryScene {
         ),
       );
     }
+    const windowBar = planId === "mukojima-fujii-102";
+    const seats = windowBar ? FUJII_SEATS : BENCH_SEAT_LATERAL_OFFSETS;
+    const seatDepth = windowBar ? FUJII_SEAT_Z : BENCH_SEAT_LOCAL_Z;
     const customerStates = customerRoomStatesAt(
       orders,
       frame.time,
       this.reduced.matches,
       room,
-      this.customers.length,
+      seats.length,
     );
     this.activeCustomerStates = customerStates;
 
@@ -954,7 +987,7 @@ export class BakeryScene {
     const resolvedPoints = resolveMultiWorkerPositions(
       planId,
       allRequests,
-      SCENE_WORKER_OBSTACLE_IDS,
+      obstacles,
       0.62,
       0.28,
     );
@@ -1048,12 +1081,9 @@ export class BakeryScene {
         continue;
       }
 
-      const lateralX =
-        BENCH_SEAT_LATERAL_OFFSETS[ci % BENCH_SEAT_LATERAL_OFFSETS.length] ?? 0;
-      const seatX =
-        benchPose.x + lateralX * cosBench + BENCH_SEAT_LOCAL_Z * sinBench;
-      const seatZ =
-        benchPose.z - lateralX * sinBench + BENCH_SEAT_LOCAL_Z * cosBench;
+      const lateralX = seats[ci] ?? 0;
+      const seatX = benchPose.x + lateralX * cosBench + seatDepth * sinBench;
+      const seatZ = benchPose.z - lateralX * sinBench + seatDepth * cosBench;
 
       const isNewOrder = this.customerOrderIds[ci] !== state.orderId;
       this.customerOrderIds[ci] = state.orderId;
@@ -1082,7 +1112,11 @@ export class BakeryScene {
         : state.facingTarget;
 
       customer.root.visible = true;
-      customer.root.position.set(worldX, 0, worldZ);
+      customer.root.position.set(
+        worldX,
+        windowBar ? (FUJII_SEAT_HEIGHT - 0.474) * seatBlend : 0,
+        worldZ,
+      );
       customer.root.scale.setScalar(1);
       placedCustomers.push({
         customer,
@@ -1169,7 +1203,11 @@ export class BakeryScene {
       if (entry.label !== undefined) {
         entry.label.position.set(
           entry.point[0],
-          THREE.MathUtils.lerp(1.68, 1.38, entry.seatBlend),
+          THREE.MathUtils.lerp(
+            1.68,
+            1.38 + entry.customer.root.position.y,
+            entry.seatBlend,
+          ),
           entry.point[1],
         );
       }
@@ -1442,25 +1480,14 @@ export class BakeryScene {
       if (this.selectedStation(id)) selected.push(id);
     }
     if (getStoreInteriorDesign().showFurnishings) {
-      for (const [decorIndex, decorId] of STORE_DECOR_IDS.entries()) {
-        const pose = floorPlanWorkspace.getPose(planId, decorId);
-        const box = getApplianceBox(decorId, pose.x, pose.z, pose.rotY);
-        const bounds = new THREE.Box3(
-          new THREE.Vector3(box.x0, 0, box.z0),
-          new THREE.Vector3(box.x1, 0.95, box.z1),
-        );
+      for (const [decorIndex, decorId] of storeDecorIds(planId).entries()) {
+        const outline = this.customFloorShell?.furnishingOutline(decorId);
+        if (!outline) continue;
         items.push({
           id: decorId,
-          label: applianceName(decorId),
-          bounds,
-          footprint: [
-            [
-              [box.x0, box.z0],
-              [box.x1, box.z0],
-              [box.x1, box.z1],
-              [box.x0, box.z1],
-            ],
-          ],
+          label: applianceName(decorId, planId),
+          bounds: outline.bounds,
+          footprint: outline.footprint,
           selection: null,
           context: true,
           number: stations.length + decorIndex + 1,
@@ -1525,7 +1552,7 @@ export class BakeryScene {
         : this.camera.position
             .clone()
             .sub(this.controls.target)
-            .setLength(angledCamera.distanceTo(cameraTarget) * 0.5);
+            .setLength(homeCamera().distanceTo(cameraTarget) * 0.5);
     this.moveFramedCamera(center.clone(), center.clone().add(offset));
   }
   private focusStationFront(model: THREE.Group, id: StationId): void {
@@ -1566,7 +1593,7 @@ export class BakeryScene {
   }
   /** Tells the shell whether the camera still sits at its home view. */
   private cameraSettled(): void {
-    const home = this.frame.top ? topCamera : angledCamera;
+    const home = this.frame.top ? topCamera : homeCamera();
     const moved =
       Math.abs(this.camera.zoom - 1) > 1e-3 ||
       this.camera.position.distanceTo(home) > 1e-3 ||
@@ -1659,7 +1686,7 @@ export class BakeryScene {
   resetView(): void {
     this.equipmentPreviews.reset(this.previewHost());
     this.camera.zoom = 1;
-    this.camera.position.copy(angledCamera);
+    this.camera.position.copy(homeCamera());
     this.controls.target.copy(cameraTarget);
     this.camera.updateProjectionMatrix();
     this.controls.update();
@@ -1751,7 +1778,7 @@ export class BakeryScene {
       this.rotationGizmo.root.visible = false;
       return;
     }
-    const fp = APPLIANCE_FOOTPRINTS[targetId];
+    const fp = applianceFootprint(floorPlanWorkspace.getActivePlan(), targetId);
     if (fp === undefined) {
       this.rotationGizmo.root.visible = false;
       return;
@@ -1781,7 +1808,7 @@ export class BakeryScene {
     rotateApplianceWithCollisions(
       floorPlanWorkspace.getActivePlan(),
       draggableId,
-      REHEARSAL_APPLIANCE_IDS,
+      shiftApplianceIds(floorPlanWorkspace.getActivePlan()),
     );
   }
   private rotateActiveAppliance(): void {
@@ -1794,12 +1821,13 @@ export class BakeryScene {
       const resolved = rotateApplianceWithCollisions(
         planId,
         id,
-        REHEARSAL_APPLIANCE_IDS,
+        shiftApplianceIds(floorPlanWorkspace.getActivePlan()),
       );
       this.gesture.offsetX = 0;
       this.gesture.offsetZ = 0;
       this.floorPlan.showPlacementResult(resolved);
       const box2d = getApplianceBox(
+        planId,
         id,
         resolved.pose.x,
         resolved.pose.z,
@@ -1821,7 +1849,11 @@ export class BakeryScene {
     this.activeGizmoId = targetId;
     this.stationDeselected = false;
     this.floorPlan.setGizmoTarget(targetId);
-    rotateApplianceWithCollisions(planId, targetId, REHEARSAL_APPLIANCE_IDS);
+    rotateApplianceWithCollisions(
+      planId,
+      targetId,
+      shiftApplianceIds(floorPlanWorkspace.getActivePlan()),
+    );
   }
   private draggableHitAt(x: number, y: number): ApplianceId | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
@@ -1875,7 +1907,7 @@ export class BakeryScene {
         rotateApplianceWithCollisions(
           floorPlanWorkspace.getActivePlan(),
           rotDrag.id,
-          REHEARSAL_APPLIANCE_IDS,
+          shiftApplianceIds(floorPlanWorkspace.getActivePlan()),
         );
       }
       this.pointer = null;
@@ -1997,12 +2029,13 @@ export class BakeryScene {
         planId,
         rotDrag.id,
         nextRotY,
-        REHEARSAL_APPLIANCE_IDS,
+        shiftApplianceIds(floorPlanWorkspace.getActivePlan()),
         !event.shiftKey,
         `scene-rot:${rotDrag.id}:${rotDrag.pointerId}:${rotDrag.startX}:${rotDrag.startY}`,
       );
       this.floorPlan.showPlacementResult(resolved);
       const box2d = getApplianceBox(
+        planId,
         rotDrag.id,
         resolved.pose.x,
         resolved.pose.z,
@@ -2041,11 +2074,12 @@ export class BakeryScene {
         drag.id,
         floorPoint.x - drag.offsetX,
         floorPoint.z - drag.offsetZ,
-        REHEARSAL_APPLIANCE_IDS,
+        shiftApplianceIds(floorPlanWorkspace.getActivePlan()),
         `scene-move:${drag.id}:${drag.pointerId}:${drag.startX}:${drag.startY}`,
       );
       this.floorPlan.showPlacementResult(resolved);
       const box2d = getApplianceBox(
+        planId,
         drag.id,
         resolved.pose.x,
         resolved.pose.z,
@@ -2209,7 +2243,7 @@ export class BakeryScene {
       });
     }
     if (showFurnishings) {
-      for (const decorId of STORE_DECOR_IDS) {
+      for (const decorId of storeDecorIds(planId)) {
         const pose = floorPlanWorkspace.getPose(planId, decorId);
         appliances.push({
           id: decorId,
@@ -2435,16 +2469,9 @@ function updateBatchTrayVisual(
   }
 }
 
-const SCENE_WORKER_OBSTACLE_IDS: readonly ApplianceId[] = [
-  "stage",
-  "portion",
-  "bake",
-  "cool",
-  "pack",
-  "decor-bench",
-  "decor-vitrine",
-  "decor-planter",
-];
+function workerObstacles(planId: BakeryFloorPlanId): readonly ApplianceId[] {
+  return ["stage", "portion", "bake", "cool", "pack", ...storeDecorIds(planId)];
+}
 
 /**
  * Two seat bays along the 1.06 m `decor-bench` cognac leather cushion (0.51 m
@@ -2770,7 +2797,7 @@ function batchPosition(
         fromPt,
         toPt,
         u,
-        SCENE_WORKER_OBSTACLE_IDS,
+        workerObstacles(planId),
       );
       return [point[0], 0.85, point[1]];
     }

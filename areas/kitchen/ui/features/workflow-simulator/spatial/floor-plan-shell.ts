@@ -1,4 +1,5 @@
-import { extrudeFloorPolygon } from "./floor-plan-geometry";
+import { buildWindowBar } from "../fujii-furniture";
+import { extrudeFloorPolygon, planFootprint } from "./floor-plan-geometry";
 import { splitWallByWindows } from "@kiji-kinetics/production-simulation/floor/architecture";
 import * as THREE from "three";
 import {
@@ -366,21 +367,40 @@ export function createFloorPlanShell(
         outerMesh.receiveShadow = true;
         wallGroup.add(outerMesh);
 
+        // At the recessed entrance the two interior faces meet beyond the
+        // wall centre lines. Extend each finish to its matching outside edge.
+        const across = wall.id === "wall-sw-notch-h";
+        const back = wall.id === "wall-sw-notch-v";
+        const joint = across || back;
+        const extra = joint ? halfThick : 0;
+        const shift = across ? 0.5 : -0.5;
         const innerMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(len, h, halfThick),
+          new THREE.BoxGeometry(len + extra, h, halfThick),
           interiorWallMat,
         );
-        innerMesh.position.set(0, h * 0.5, -outSign * (halfThick * 0.5));
+        innerMesh.position.set(
+          extra * shift,
+          h * 0.5,
+          -outSign * (halfThick * 0.5),
+        );
         innerMesh.castShadow = true;
         innerMesh.receiveShadow = true;
         wallGroup.add(innerMesh);
 
         if (h >= 0.25) {
           const innerPlinth = new THREE.Mesh(
-            new THREE.BoxGeometry(len + 0.004, 0.08, 0.014),
+            new THREE.BoxGeometry(
+              len + extra + (joint ? 0.013 : 0.004),
+              0.08,
+              0.014,
+            ),
             plinthMat,
           );
-          innerPlinth.position.set(0, 0.04, -outSign * (halfThick + 0.006));
+          innerPlinth.position.set(
+            shift * (extra + (joint ? 0.013 : 0)),
+            0.04,
+            -outSign * (halfThick + 0.006),
+          );
           wallGroup.add(innerPlinth);
         }
 
@@ -388,25 +408,29 @@ export function createFloorPlanShell(
           const wainscotHeight = Math.min(0.76, h - 0.14);
           const wainscot = new THREE.Mesh(
             new THREE.BoxGeometry(
-              Math.max(0.04, len - 0.02),
+              joint ? len + extra + 0.011 : Math.max(0.04, len - 0.02),
               wainscotHeight,
               0.012,
             ),
             wainscotMat,
           );
           wainscot.position.set(
-            0,
+            joint ? shift * (extra + 0.011) : 0,
             0.085 + wainscotHeight * 0.5,
             -outSign * (halfThick + 0.005),
           );
           wallGroup.add(wainscot);
 
           const dadoRail = new THREE.Mesh(
-            new THREE.BoxGeometry(Math.max(0.04, len - 0.01), 0.018, 0.02),
+            new THREE.BoxGeometry(
+              joint ? len + extra + 0.019 : Math.max(0.04, len - 0.01),
+              0.018,
+              0.02,
+            ),
             brassMat,
           );
           dadoRail.position.set(
-            0,
+            joint ? shift * (extra + 0.019) : 0,
             0.085 + wainscotHeight + 0.009,
             -outSign * (halfThick + 0.009),
           );
@@ -414,11 +438,16 @@ export function createFloorPlanShell(
         }
 
         if (h >= 0.12 && (sillOnly || effectiveWallMode !== "full")) {
+          const capExtension = joint ? shift * (wall.thickness + 0.02) : 0;
           const cap = new THREE.Mesh(
-            new THREE.BoxGeometry(len + 0.008, 0.024, wall.thickness + 0.02),
+            new THREE.BoxGeometry(
+              len + (joint ? capExtension : 0.008),
+              0.024,
+              wall.thickness + 0.02,
+            ),
             fujiiMats.navyDarkMat,
           );
-          cap.position.y = h + 0.012;
+          cap.position.set(capExtension * shift, h + 0.012, 0);
           wallGroup.add(cap);
         }
 
@@ -667,31 +696,40 @@ export function createFloorPlanShell(
     decorGroup.name = "store-furnishings";
     furnishings.set(
       "decor-bench",
-      buildCustomerBenchMesh(
+      (fujiiMats ? buildWindowBar : buildCustomerBenchMesh)(
         workspace.getPose(planId, "decor-bench"),
         wainscotMat,
         brassMat,
         frameMat,
       ),
     );
-    furnishings.set(
-      "decor-vitrine",
-      buildPastryVitrineMesh(
-        workspace.getPose(planId, "decor-vitrine"),
+    if (fujiiMats) {
+      const screen = new THREE.Mesh(
+        new THREE.BoxGeometry(0.87, 1.64, 0.038),
         wainscotMat,
-        brassMat,
-        glassMat,
-        textures,
-      ),
-    );
-    furnishings.set(
-      "decor-planter",
-      buildPlanterMesh(
-        workspace.getPose(planId, "decor-planter"),
-        ceramicMat,
-        brassMat,
-      ),
-    );
+      );
+      screen.position.set(1.6, 0.82, 0.685);
+      decorGroup.add(screen);
+    } else {
+      furnishings.set(
+        "decor-vitrine",
+        buildPastryVitrineMesh(
+          workspace.getPose(planId, "decor-vitrine"),
+          wainscotMat,
+          brassMat,
+          glassMat,
+          textures,
+        ),
+      );
+      furnishings.set(
+        "decor-planter",
+        buildPlanterMesh(
+          workspace.getPose(planId, "decor-planter"),
+          ceramicMat,
+          brassMat,
+        ),
+      );
+    }
     for (const node of furnishings.values()) decorGroup.add(node);
     root.add(decorGroup);
   }
@@ -730,6 +768,16 @@ export class FloorPlanShell {
     private readonly reflection: THREE.WebGLCubeRenderTarget | null,
   ) {}
 
+  furnishingOutline(id: ApplianceId) {
+    const model = this.furnishings.get(id);
+    if (!model) return null;
+    model.updateWorldMatrix(true, true);
+    return {
+      bounds: new THREE.Box3().setFromObject(model),
+      footprint: planFootprint([model]),
+    };
+  }
+
   syncOpenings(): void {
     updateOpeningVisuals(this.openings, this.workspace);
   }
@@ -745,8 +793,14 @@ export class FloorPlanShell {
     this.hood.rotation.y = oven.rotY;
   }
 
-  syncVitrineStock(loosePieces: number, ballotinBoxes: number): void {
-    const vitrine = this.furnishings.get("decor-vitrine");
+  syncVitrineStock(
+    loosePieces: number,
+    ballotinBoxes: number,
+    counter: THREE.Group | undefined,
+  ): void {
+    const vitrine =
+      this.furnishings.get("decor-vitrine") ??
+      counter?.getObjectByName("decor:decor-vitrine");
     if (vitrine === undefined) return;
     vitrine.traverse(updateVitrineNode.bind(null, loosePieces, ballotinBoxes));
   }

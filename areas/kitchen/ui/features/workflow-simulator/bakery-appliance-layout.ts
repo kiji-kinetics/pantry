@@ -37,8 +37,8 @@ import type { FactoryStationSource } from "./spatial/factory-stations";
 type StationId = Station["id"];
 
 import {
-  APPLIANCE_FOOTPRINTS,
-  REHEARSAL_APPLIANCE_IDS,
+  applianceFootprint,
+  shiftApplianceIds,
   isApplianceId,
   type ApplianceId,
   type AppliancePose,
@@ -51,7 +51,7 @@ export function getApplianceHandoffPoint(
   id: ApplianceId,
 ): readonly [number, number] {
   const pose = floorPlanWorkspace.getPose(planId, id);
-  const fp = APPLIANCE_FOOTPRINTS[id];
+  const fp = applianceFootprint(planId, id);
   const [ox, oz] = fp.handoffOffset;
   const cos = Math.cos(pose.rotY);
   const sin = Math.sin(pose.rotY);
@@ -80,7 +80,7 @@ function getApplianceLocalHandoffPoint(
   facingTarget: readonly [number, number];
 }> {
   const pose = floorPlanWorkspace.getPose(planId, id);
-  const fp = APPLIANCE_FOOTPRINTS[id];
+  const fp = applianceFootprint(planId, id);
   const [ox, oz] = fp.handoffOffset;
   const lx = ox + lateralOffset;
   const cos = Math.cos(pose.rotY);
@@ -200,7 +200,7 @@ export function getStorefrontCustomerPoints(
     planId,
     doorLatchX,
     rawDoorZ,
-    REHEARSAL_APPLIANCE_IDS,
+    shiftApplianceIds(planId),
     0.26,
   );
   const doorFacing: readonly [number, number] = [
@@ -217,7 +217,7 @@ export function getStorefrontCustomerPoints(
       planId,
       rawVitrine.point[0],
       rawVitrine.point[1],
-      REHEARSAL_APPLIANCE_IDS,
+      shiftApplianceIds(planId),
       0.26,
     ),
     facingTarget: rawVitrine.facingTarget,
@@ -228,7 +228,7 @@ export function getStorefrontCustomerPoints(
       planId,
       rawBench.point[0],
       rawBench.point[1],
-      REHEARSAL_APPLIANCE_IDS,
+      shiftApplianceIds(planId),
       0.26,
     ),
     facingTarget: rawBench.facingTarget,
@@ -247,13 +247,14 @@ function getColdStorageStandPoint(planId: BakeryFloorPlanId): Readonly<{
   point: readonly [number, number];
   facingTarget: readonly [number, number];
 }> {
-  const rawPt = getApplianceHandoffPoint(planId, "robot-cell");
-  const pose = floorPlanWorkspace.getPose(planId, "robot-cell");
+  const coldStorage = planId === "mukojima-fujii-102" ? "stage" : "robot-cell";
+  const rawPt = getApplianceHandoffPoint(planId, coldStorage);
+  const pose = floorPlanWorkspace.getPose(planId, coldStorage);
   const pt = resolveWorkerObstaclePoint(
     planId,
     rawPt[0],
     rawPt[1],
-    REHEARSAL_APPLIANCE_IDS,
+    shiftApplianceIds(planId),
     0.28,
   );
   return {
@@ -331,7 +332,8 @@ function getRoomStaticObstacles(planId: BakeryFloorPlanId): readonly Box2D[] {
     );
   }
   for (const fix of spec.fixtures) {
-    if (fix.kind === "sink-counter") continue;
+    if (fix.kind === "sink-counter" && planId !== "mukojima-fujii-102")
+      continue;
     boxes.push({ x0: fix.x0, z0: fix.z0, x1: fix.x1, z1: fix.z1 });
   }
   for (const door of spec.doors) {
@@ -349,6 +351,11 @@ function buildObstacleList(
   const obstacles: Box2D[] = [...getRoomStaticObstacles(planId)];
   for (const peerId of peerIds) {
     if (peerId === movingId) continue;
+    if (
+      planId === "mukojima-fujii-102" &&
+      (peerId === "decor-planter" || peerId === "decor-vitrine")
+    )
+      continue;
     // Espresso cobot is mounted at the beverage bar counter, so they move together.
     if (
       (movingId === "station-beverage-bar" && peerId === "espresso-cell") ||
@@ -358,7 +365,7 @@ function buildObstacleList(
     }
     const peerPose = floorPlanWorkspace.getPose(planId, peerId);
     obstacles.push(
-      getApplianceBox(peerId, peerPose.x, peerPose.z, peerPose.rotY),
+      getApplianceBox(planId, peerId, peerPose.x, peerPose.z, peerPose.rotY),
     );
   }
   return obstacles;
@@ -379,6 +386,7 @@ export function moveApplianceWithCollisions(
   gestureId?: string,
 ): ResolvedApplianceMove {
   const result = resolveApplianceMove(
+    planId,
     floorPlanWorkspace.getPose(planId, id),
     desiredX,
     desiredZ,
@@ -386,7 +394,7 @@ export function moveApplianceWithCollisions(
     buildObstacleList(planId, id, peerIds),
   );
   commitApplianceMove(planId, result, {
-    label: `Move ${APPLIANCE_FOOTPRINTS[id].label}`,
+    label: `Move ${applianceFootprint(planId, id).label}`,
     ...(gestureId !== undefined ? { gestureId } : {}),
   });
   return result;
@@ -444,6 +452,7 @@ export function setApplianceRotationWithCollisions(
   gestureId?: string,
 ): ResolvedApplianceMove {
   const result = resolveApplianceRotation(
+    planId,
     floorPlanWorkspace.getPose(planId, id),
     desiredRotY,
     roomBoundsFor(planId),
@@ -451,7 +460,7 @@ export function setApplianceRotationWithCollisions(
     snapCardinal,
   );
   commitApplianceMove(planId, result, {
-    label: `Rotate ${APPLIANCE_FOOTPRINTS[id].label}`,
+    label: `Rotate ${applianceFootprint(planId, id).label}`,
     ...(gestureId !== undefined ? { gestureId } : {}),
   });
   return result;

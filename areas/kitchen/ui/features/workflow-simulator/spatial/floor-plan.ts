@@ -47,8 +47,8 @@ import {
   setApplianceRotationWithCollisions,
 } from "../bakery-appliance-layout";
 import {
-  APPLIANCE_FOOTPRINTS,
-  REHEARSAL_APPLIANCE_IDS,
+  applianceFootprint,
+  shiftApplianceIds,
   isApplianceId,
   type ApplianceId,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
@@ -892,7 +892,10 @@ export class FloorPlan<Selection> {
       window.addEventListener("pointercancel", endRotate);
       const planId = floorPlanWorkspace.getActivePlan();
       const startPose = floorPlanWorkspace.getPose(planId, cleanId);
-      const fp = APPLIANCE_FOOTPRINTS[cleanId];
+      const fp = applianceFootprint(
+        floorPlanWorkspace.getActivePlan(),
+        cleanId,
+      );
       const radius = Math.hypot(fp.halfWidth, fp.halfDepth) + 0.16;
       const startFloor =
         startPoint !== undefined
@@ -918,7 +921,7 @@ export class FloorPlan<Selection> {
           floorPlanWorkspace.getActivePlan(),
           cleanId,
           nextRotY,
-          REHEARSAL_APPLIANCE_IDS,
+          shiftApplianceIds(floorPlanWorkspace.getActivePlan()),
           true,
           gestureId,
         );
@@ -948,7 +951,7 @@ export class FloorPlan<Selection> {
         cleanId,
         startPose.x + xMm / 1000,
         startPose.z - yMm / 1000,
-        REHEARSAL_APPLIANCE_IDS,
+        shiftApplianceIds(floorPlanWorkspace.getActivePlan()),
         gestureId,
       );
     };
@@ -1021,7 +1024,7 @@ export class FloorPlan<Selection> {
     const result = rotateApplianceWithCollisions(
       floorPlanWorkspace.getActivePlan(),
       id,
-      REHEARSAL_APPLIANCE_IDS,
+      shiftApplianceIds(floorPlanWorkspace.getActivePlan()),
     );
     this.showPlacementResult(result);
   }
@@ -1267,7 +1270,7 @@ export class FloorPlan<Selection> {
       this.rotateKnob.hidden = true;
       return;
     }
-    const fp = APPLIANCE_FOOTPRINTS[cleanId];
+    const fp = applianceFootprint(floorPlanWorkspace.getActivePlan(), cleanId);
     const pose = floorPlanWorkspace.getPose(
       floorPlanWorkspace.getActivePlan(),
       cleanId,
@@ -1297,7 +1300,7 @@ export class FloorPlan<Selection> {
     this.rotateKnob.dataset.rotateGizmo = targetId;
     const deg = Math.round((pose.rotY * 180) / Math.PI);
     this.rotateKnob.title = floorPlanText().rotateKnob(
-      applianceName(cleanId),
+      applianceName(cleanId, floorPlanWorkspace.getActivePlan()),
       deg,
     );
     this.rotateKnob.hidden = false;
@@ -1854,7 +1857,9 @@ export class FloorPlan<Selection> {
     this.rotateButton.disabled = rotateId === null;
     this.toolbarRotateButton.disabled = rotateId === null;
     const rotateTitle = text.rotatePress(
-      rotateId === null ? null : applianceName(rotateId),
+      rotateId === null
+        ? null
+        : applianceName(rotateId, floorPlanWorkspace.getActivePlan()),
     );
     this.rotateButton.title = rotateTitle;
     this.toolbarRotateButton.title = rotateTitle;

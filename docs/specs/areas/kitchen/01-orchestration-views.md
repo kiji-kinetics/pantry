@@ -133,7 +133,9 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
 
 The 27.84 m² listing plan places the outward-opening entrance beside the
 tiled pier. The service door opens inward from the south end of its opening.
-Both views use the same hinges and door sweeps. The wall lengths and the
+Both views use the same hinges and door sweeps. The entrance leaf is
+0.74 m wide and the service leaf is 0.76 m wide. Both turn 90°. The listing
+gives no dimensions for the doors. The widths, the wall lengths and the
 2.65 m ceiling are estimates. Full-height mode adds the exterior stairs,
 the upper façade and a ceiling that shades the room. The cutaway omits them.
 The second-floor window band has two front panes, one angled corner pane
@@ -148,6 +150,15 @@ angle. The sky, stains and shade under the entrance canopy are illustrative.
 The planter follows the corner beside the door. The camera fits the workcell
 without the street or sky. The equipment views use directional steel reflections.
 The scene does not predict daylight at a particular time.
+
+The Fujii shift layout leaves the double sink and hand basin open. Two
+Hoshizaki RT-120SNJ fridges support the prep surfaces. The oven has a
+separate tray stand. One counter combines the E1 Prima, grinder, checkout
+and glass pastry case. It moves as one station. The angled window counter
+is 2.40 m long and 0.92 m high. Three stools have 0.32 m seats, 0.65 m
+above the floor and 0.74 m apart at their centres. These are proposed
+furniture dimensions. On first use the fitted layout replaces saved
+positions for the former Fujii shift furniture. Other rooms keep their edits.
 
 ### Three views of one run
 

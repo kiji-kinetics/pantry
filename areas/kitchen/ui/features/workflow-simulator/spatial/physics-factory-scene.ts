@@ -46,10 +46,13 @@ import {
   rotateApplianceWithCollisions,
   setApplianceRotationWithCollisions,
 } from "../bakery-appliance-layout";
-import { getApplianceBox } from "@kiji-kinetics/production-simulation/floor/collisions";
 import {
-  APPLIANCE_FOOTPRINTS,
-  STORE_DECOR_IDS,
+  getApplianceBox,
+  type ResolvedApplianceMove,
+} from "@kiji-kinetics/production-simulation/floor/collisions";
+import {
+  applianceFootprint,
+  storeDecorIds,
   isApplianceId,
   type ApplianceId,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
@@ -839,7 +842,7 @@ export class PhysicsFactoryScene {
     }
     const measuredIds = new Set<ApplianceId>(this.activePeerIds());
     if (getStoreInteriorDesign().showFurnishings) {
-      for (const decorId of STORE_DECOR_IDS) measuredIds.add(decorId);
+      for (const decorId of storeDecorIds(nextPlan)) measuredIds.add(decorId);
     }
     const measuredAppliances: MeasuredAppliance[] = [];
     for (const appId of measuredIds) {
@@ -890,8 +893,8 @@ export class PhysicsFactoryScene {
       rotationGizmo.root.visible = false;
       return;
     }
-    const fp = APPLIANCE_FOOTPRINTS[targetId];
     const planId = this.source.floorPlan ?? floorPlanWorkspace.getActivePlan();
+    const fp = applianceFootprint(planId, targetId);
     const pose = floorPlanWorkspace.getPose(planId, targetId);
     const radius = Math.hypot(fp.halfWidth, fp.halfDepth) + 0.16;
     rotationGizmo.root.position.set(pose.x, 0.48, pose.z);
@@ -1004,7 +1007,11 @@ export class PhysicsFactoryScene {
     }
   }
   private activePeerIds(): readonly ApplianceId[] {
-    const ids: string[] = [...STORE_DECOR_IDS];
+    const ids: string[] = [
+      ...storeDecorIds(
+        this.source.floorPlan ?? floorPlanWorkspace.getActivePlan(),
+      ),
+    ];
     for (const station of this.source.stations ?? []) ids.push(station.id);
     for (const transfer of this.source.cobotTransfers ?? [])
       ids.push(transfer.cellId);
@@ -1097,6 +1104,7 @@ export class PhysicsFactoryScene {
     const { renderer, dragOutline } = this.life.scene;
     renderer.domElement.style.cursor = "grabbing";
     const planId = this.source.floorPlan ?? floorPlanWorkspace.getActivePlan();
+    let resolved: ResolvedApplianceMove;
     if (gesture.kind === "rotate") {
       const planePoint = this.floorPointAt(event.clientX, event.clientY, 0.48);
       if (planePoint === null) return;
@@ -1105,7 +1113,7 @@ export class PhysicsFactoryScene {
         planePoint.z - gesture.centerZ,
       );
       const nextRotY = gesture.startRotY + (curAngle - gesture.startAngle);
-      const resolved = setApplianceRotationWithCollisions(
+      resolved = setApplianceRotationWithCollisions(
         planId,
         gesture.id,
         nextRotY,
@@ -1113,32 +1121,20 @@ export class PhysicsFactoryScene {
         true,
         `phys-rot:${gesture.id}:${gesture.pointerId}:${gesture.startX}:${gesture.startY}`,
       );
-      const box2d = getApplianceBox(
+    } else {
+      const floorPoint = this.floorPointAt(event.clientX, event.clientY);
+      if (floorPoint === null) return;
+      resolved = moveApplianceWithCollisions(
+        planId,
         gesture.id,
-        resolved.pose.x,
-        resolved.pose.z,
-        resolved.pose.rotY,
+        floorPoint.x - gesture.offsetX,
+        floorPoint.z - gesture.offsetZ,
+        this.activePeerIds(),
+        `phys-move:${gesture.id}:${gesture.pointerId}:${gesture.startX}:${gesture.startY}`,
       );
-      dragOutline.box.set(
-        new THREE.Vector3(box2d.x0, 0.02, box2d.z0),
-        new THREE.Vector3(box2d.x1, 0.95, box2d.z1),
-      );
-      dragOutline.visible = true;
-      this.select(gesture.id);
-      this.updateScene();
-      return;
     }
-    const floorPoint = this.floorPointAt(event.clientX, event.clientY);
-    if (floorPoint === null) return;
-    const resolved = moveApplianceWithCollisions(
-      planId,
-      gesture.id,
-      floorPoint.x - gesture.offsetX,
-      floorPoint.z - gesture.offsetZ,
-      this.activePeerIds(),
-      `phys-move:${gesture.id}:${gesture.pointerId}:${gesture.startX}:${gesture.startY}`,
-    );
     const box2d = getApplianceBox(
+      planId,
       gesture.id,
       resolved.pose.x,
       resolved.pose.z,
