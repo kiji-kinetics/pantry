@@ -1,0 +1,1996 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kiji Pantry checkout mockups</title>
+    <style>
+      :root {
+        --accent: #1f5fd6;
+        --accent-ink: #fff;
+        --ink: #1a1a1a;
+        --ink2: #6b6b6b;
+        --ink3: #8f8f8f;
+        --line: #dedede;
+        --line2: #ececec;
+        --panel: #f5f5f5;
+        --paper: #fff;
+        --ok: #1c7c4a;
+        --ok-bg: #eaf6ef;
+        --ok-line: #b9dfc8;
+        --warn: #8a5a00;
+        --warn-bg: #fdf4e0;
+        --warn-line: #f0d59a;
+        --r: 10px;
+        --r-lg: 14px;
+        --sans:
+          -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Sans",
+          "Noto Sans JP", Arial, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        font-family: var(--sans);
+        color: var(--ink);
+        background: #e9e9ec;
+        font-size: 14px;
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+      }
+      .top {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: #17171a;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        padding: 10px 24px;
+        font-size: 13px;
+      }
+      .top b {
+        font-weight: 600;
+      }
+      .top a {
+        color: #c9c9d1;
+        text-decoration: none;
+        padding: 4px 10px;
+        border-radius: 6px;
+      }
+      .top a:hover {
+        background: #2c2c33;
+        color: #fff;
+      }
+      .shot {
+        max-width: 1320px;
+        margin: 28px auto 8px;
+        padding: 0 24px;
+      }
+      .shot h2 {
+        font-size: 15px;
+        font-weight: 600;
+        margin: 0 0 4px;
+      }
+      .shot p.note {
+        margin: 0 0 12px;
+        color: #55555c;
+        font-size: 13px;
+      }
+      .frame {
+        background: var(--paper);
+        border-radius: 12px;
+        overflow: hidden;
+        border: 1px solid #cfcfd6;
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+      }
+      .chrome {
+        height: 34px;
+        background: #f1f1f3;
+        border-bottom: 1px solid #dcdce2;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 0 12px;
+      }
+      .chrome i {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #d0d0d6;
+        display: block;
+      }
+      .chrome span {
+        margin-left: 14px;
+        font-size: 12px;
+        color: #77777f;
+        background: #fff;
+        border: 1px solid #e0e0e6;
+        border-radius: 6px;
+        padding: 2px 12px;
+        min-width: 320px;
+      }
+
+      /* checkout */
+      .co-head {
+        border-bottom: 1px solid var(--line);
+        padding: 18px 0;
+      }
+      .co-head .in {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 0 40px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 600;
+        font-size: 17px;
+        letter-spacing: 0.01em;
+      }
+      .logo .mark {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: var(--ink);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-size: 15px;
+      }
+      .lang {
+        font-size: 13px;
+        color: var(--ink2);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 5px 10px;
+      }
+      .co {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 0.82fr);
+      }
+      .co-main {
+        padding: 34px 44px 48px 40px;
+        display: flex;
+        justify-content: flex-end;
+      }
+      .co-main .col {
+        width: 100%;
+        max-width: 560px;
+      }
+      .co-side {
+        background: var(--panel);
+        border-left: 1px solid var(--line);
+        padding: 34px 40px 48px 44px;
+      }
+      .co-side .col {
+        max-width: 440px;
+      }
+      .express {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .xbtn {
+        height: 46px;
+        border-radius: var(--r);
+        display: grid;
+        place-items: center;
+        font-weight: 600;
+        font-size: 15px;
+        color: #fff;
+        background: #000;
+      }
+      .xbtn.pp {
+        background: #e8352e;
+      }
+      .or {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        color: var(--ink3);
+        font-size: 12px;
+        margin: 20px 0 22px;
+      }
+      .or:before,
+      .or:after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--line);
+      }
+      h3 {
+        font-size: 19px;
+        font-weight: 600;
+        margin: 0 0 12px;
+        letter-spacing: -0.005em;
+      }
+      .sec {
+        margin-bottom: 30px;
+      }
+      .row {
+        display: grid;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .row.c2 {
+        grid-template-columns: 1fr 1fr;
+      }
+      .row.c3 {
+        grid-template-columns: 0.8fr 1fr 1.2fr;
+      }
+      .f {
+        position: relative;
+        border: 1px solid var(--line);
+        border-radius: var(--r);
+        background: #fff;
+        padding: 7px 12px 6px;
+        min-height: 48px;
+      }
+      .f label {
+        display: block;
+        font-size: 11px;
+        color: var(--ink2);
+        line-height: 1.2;
+      }
+      .f .v {
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .f .v.ph {
+        color: #b0b0b0;
+      }
+      .f.focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent);
+      }
+      .f.ok {
+        padding-right: 36px;
+      }
+      .f.ok:after {
+        content: "";
+        position: absolute;
+        right: 12px;
+        top: 15px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--ok)
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.3 8.3l2.4 2.4 5-5.2' fill='none' stroke='white' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+          center/16px;
+      }
+      .f.auto {
+        background: #f7faf8;
+        border-color: var(--ok-line);
+      }
+      .f.warnf {
+        border-color: #d9a637;
+        box-shadow: 0 0 0 1px #d9a637;
+      }
+      .hint {
+        font-size: 12px;
+        color: var(--ink2);
+        margin: -4px 0 10px 2px;
+      }
+      .hint.okc {
+        color: var(--ok);
+      }
+      .hint.warnc {
+        color: var(--warn);
+      }
+      .tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border: 1px solid var(--line);
+        border-radius: var(--r);
+        overflow: hidden;
+        margin-bottom: 14px;
+      }
+      .tabs div {
+        padding: 12px 14px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 14px;
+        background: #fff;
+      }
+      .tabs div + div {
+        border-left: 1px solid var(--line);
+      }
+      .tabs .on {
+        background: #f0f5ff;
+        box-shadow: inset 0 0 0 1px var(--accent);
+        font-weight: 600;
+      }
+      .radio {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 1px solid #b9b9b9;
+        flex: none;
+        background: #fff;
+      }
+      .radio.on {
+        border: 5px solid var(--accent);
+      }
+      .box {
+        border: 1px solid var(--line);
+        border-radius: var(--r);
+        overflow: hidden;
+        background: #fff;
+      }
+      .opt {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding: 14px;
+        font-size: 14px;
+      }
+      .opt + .opt,
+      .opt + .sub,
+      .sub + .opt {
+        border-top: 1px solid var(--line);
+      }
+      .opt.on {
+        background: #f0f5ff;
+        box-shadow: inset 0 0 0 1px var(--accent);
+      }
+      .opt .grow {
+        flex: 1;
+      }
+      .opt small {
+        display: block;
+        color: var(--ink2);
+        font-size: 12px;
+      }
+      .opt .pr {
+        font-weight: 600;
+      }
+      .sub {
+        background: #fafafa;
+        padding: 14px;
+      }
+      .sugg {
+        border: 1px solid var(--warn-line);
+        background: var(--warn-bg);
+        border-radius: var(--r);
+        padding: 12px 14px;
+        margin: 2px 0 12px;
+        font-size: 13px;
+      }
+      .sugg b {
+        font-weight: 600;
+      }
+      .sugg .cmp {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin: 10px 0 0;
+      }
+      .sugg .card {
+        background: #fff;
+        border: 1px solid var(--warn-line);
+        border-radius: 8px;
+        padding: 9px 11px;
+      }
+      .sugg .card.pick {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 1px var(--accent);
+      }
+      .sugg .card em {
+        font-style: normal;
+        display: block;
+        font-size: 11px;
+        color: var(--ink2);
+        margin-bottom: 2px;
+      }
+      .sugg mark {
+        background: #ffe9a8;
+        border-radius: 3px;
+        padding: 0 2px;
+      }
+      .found {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid var(--ok-line);
+        background: var(--ok-bg);
+        color: #14593a;
+        border-radius: var(--r);
+        padding: 10px 13px;
+        font-size: 13px;
+        margin: 2px 0 12px;
+      }
+      .dot {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--ok);
+        flex: none;
+        position: relative;
+      }
+      .dot:after {
+        content: "";
+        position: absolute;
+        left: 4.5px;
+        top: 4px;
+        width: 6px;
+        height: 3.5px;
+        border-left: 1.7px solid #fff;
+        border-bottom: 1.7px solid #fff;
+        transform: rotate(-45deg);
+      }
+      .pay {
+        height: 52px;
+        border-radius: var(--r);
+        background: var(--accent);
+        color: var(--accent-ink);
+        display: grid;
+        place-items: center;
+        font-size: 16px;
+        font-weight: 600;
+        margin-top: 6px;
+      }
+      .fine {
+        font-size: 12px;
+        color: var(--ink2);
+        margin-top: 12px;
+      }
+      .fine a,
+      .lnk {
+        color: var(--accent);
+        text-decoration: underline;
+      }
+      .foot {
+        border-top: 1px solid var(--line);
+        margin-top: 28px;
+        padding-top: 14px;
+        display: flex;
+        gap: 16px;
+        font-size: 12px;
+      }
+      .chk {
+        width: 16px;
+        height: 16px;
+        border: 1px solid #b9b9b9;
+        border-radius: 4px;
+        flex: none;
+        background: #fff;
+      }
+      .chk.on {
+        background: var(--accent);
+        border-color: var(--accent);
+        position: relative;
+      }
+      .chk.on:after {
+        content: "";
+        position: absolute;
+        left: 4px;
+        top: 4px;
+        width: 7px;
+        height: 4px;
+        border-left: 1.8px solid #fff;
+        border-bottom: 1.8px solid #fff;
+        transform: rotate(-45deg);
+      }
+      .line {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        font-size: 13px;
+        margin-top: 10px;
+      }
+
+      /* summary */
+      .item {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 14px;
+      }
+      .th {
+        width: 62px;
+        height: 62px;
+        border-radius: 12px;
+        background: #fff;
+        border: 1px solid var(--line);
+        position: relative;
+        flex: none;
+        display: grid;
+        place-items: center;
+      }
+      .th b {
+        position: absolute;
+        top: -8px;
+        right: -8px;
+        min-width: 21px;
+        height: 21px;
+        border-radius: 11px;
+        background: #1a1a1a;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 600;
+        display: grid;
+        place-items: center;
+        padding: 0 5px;
+      }
+      .th svg {
+        width: 38px;
+        height: 38px;
+      }
+      .item .n {
+        flex: 1;
+        font-size: 14px;
+      }
+      .item .n small {
+        display: block;
+        color: var(--ink2);
+        font-size: 12px;
+      }
+      .item .p {
+        font-size: 14px;
+      }
+      .code {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 10px;
+        margin: 20px 0;
+      }
+      .code .btn {
+        border: 1px solid var(--line);
+        background: #ececec;
+        color: #8a8a8a;
+        border-radius: var(--r);
+        padding: 0 18px;
+        display: grid;
+        place-items: center;
+        font-weight: 600;
+      }
+      .tot {
+        display: flex;
+        justify-content: space-between;
+        font-size: 14px;
+        margin: 8px 0;
+      }
+      .tot.big {
+        font-size: 19px;
+        font-weight: 600;
+        margin-top: 16px;
+        align-items: baseline;
+      }
+      .tot.big span small {
+        font-size: 12px;
+        color: var(--ink2);
+        font-weight: 400;
+        margin-right: 8px;
+      }
+      .taxn {
+        color: var(--ink2);
+        font-size: 13px;
+      }
+      .gift {
+        border-top: 1px solid var(--line);
+        margin-top: 20px;
+        padding-top: 16px;
+      }
+
+      /* thank you */
+      .ty-h {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 22px;
+      }
+      .ty-h .ring {
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        border: 2px solid var(--accent);
+        display: grid;
+        place-items: center;
+        flex: none;
+      }
+      .ty-h .ring:after {
+        content: "";
+        width: 16px;
+        height: 8px;
+        border-left: 2.4px solid var(--accent);
+        border-bottom: 2.4px solid var(--accent);
+        transform: rotate(-45deg) translate(1px, -2px);
+      }
+      .ty-h small {
+        color: var(--ink2);
+        font-size: 13px;
+        display: block;
+      }
+      .ty-h strong {
+        font-size: 22px;
+        font-weight: 600;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: var(--r-lg);
+        overflow: hidden;
+        background: #fff;
+        margin-bottom: 14px;
+      }
+      .card .pad {
+        padding: 16px 18px;
+      }
+      .map {
+        height: 230px;
+        position: relative;
+        background: #eef0ec;
+      }
+      .map svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .map .bub {
+        position: absolute;
+        left: 50%;
+        top: 36px;
+        transform: translateX(-50%);
+        background: #fff;
+        border-radius: 12px;
+        padding: 9px 26px;
+        text-align: center;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+      }
+      .map .bub small {
+        display: block;
+        color: var(--ink2);
+        font-size: 12px;
+      }
+      .map .bub b {
+        font-weight: 600;
+      }
+      .track {
+        height: 46px;
+        border-radius: var(--r);
+        background: var(--ink);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-weight: 600;
+        margin-top: 12px;
+      }
+      .steps {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0;
+        margin-top: 4px;
+      }
+      .steps div {
+        font-size: 12px;
+        color: var(--ink3);
+        padding-top: 14px;
+        position: relative;
+        border-top: 3px solid var(--line2);
+      }
+      .steps div.done {
+        color: var(--ink);
+        border-top-color: var(--accent);
+      }
+      .steps div:before {
+        content: "";
+        position: absolute;
+        top: -7px;
+        left: 0;
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: var(--line);
+        border: 2px solid #fff;
+      }
+      .steps div.done:before {
+        background: var(--accent);
+      }
+      .steps small {
+        display: block;
+        color: var(--ink2);
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px 24px;
+      }
+      .grid2 h4 {
+        margin: 0 0 4px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .grid2 p {
+        margin: 0;
+        font-size: 13px;
+        color: #333;
+      }
+      .cta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 20px;
+        font-size: 13px;
+      }
+      .cta .b {
+        background: var(--accent);
+        color: #fff;
+        border-radius: var(--r);
+        padding: 13px 22px;
+        font-weight: 600;
+        font-size: 14px;
+      }
+
+      /* builder */
+      .bld {
+        display: grid;
+        grid-template-columns: 210px 330px minmax(0, 1fr);
+        min-height: 0;
+        background: #fafafb;
+      }
+      .nav {
+        border-right: 1px solid var(--line);
+        padding: 16px 12px;
+        background: #fff;
+      }
+      .nav .brand {
+        font-weight: 600;
+        padding: 4px 8px 14px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .nav .grp {
+        font-size: 11px;
+        color: var(--ink3);
+        padding: 12px 8px 4px;
+        text-transform: none;
+      }
+      .nav a {
+        display: block;
+        padding: 7px 10px;
+        border-radius: 8px;
+        color: #333;
+        text-decoration: none;
+        font-size: 13px;
+      }
+      .nav a.on {
+        background: #eef3ff;
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .nav a .new {
+        font-size: 10px;
+        background: var(--accent);
+        color: #fff;
+        border-radius: 8px;
+        padding: 1px 6px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .set {
+        border-right: 1px solid var(--line);
+        background: #fff;
+        padding: 0 0 20px;
+        overflow: hidden;
+      }
+      .set .hd {
+        padding: 16px 18px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .set .hd b {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .pill {
+        font-size: 11px;
+        border-radius: 10px;
+        padding: 2px 9px;
+        background: #fdf4e0;
+        color: #8a5a00;
+        font-weight: 600;
+      }
+      .acc {
+        border-bottom: 1px solid var(--line2);
+        padding: 13px 18px;
+      }
+      .acc > b {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .acc > b span {
+        color: var(--ink3);
+        font-weight: 400;
+      }
+      .acc .body {
+        margin-top: 11px;
+        display: grid;
+        gap: 9px;
+      }
+      .kv {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13px;
+        gap: 10px;
+      }
+      .kv small {
+        display: block;
+        color: var(--ink2);
+        font-size: 11.5px;
+      }
+      .sw {
+        width: 34px;
+        height: 20px;
+        border-radius: 10px;
+        background: #cfcfd6;
+        position: relative;
+        flex: none;
+      }
+      .sw:after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #fff;
+      }
+      .sw.on {
+        background: var(--accent);
+      }
+      .sw.on:after {
+        left: 16px;
+      }
+      .sel {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 5px 26px 5px 10px;
+        font-size: 12.5px;
+        background: #fff;
+        position: relative;
+        white-space: nowrap;
+      }
+      .sel:after {
+        content: "";
+        position: absolute;
+        right: 10px;
+        top: 10px;
+        width: 5px;
+        height: 5px;
+        border-right: 1.5px solid #777;
+        border-bottom: 1.5px solid #777;
+        transform: rotate(45deg);
+      }
+      .sws {
+        display: flex;
+        gap: 7px;
+      }
+      .sws i {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        display: block;
+        border: 1px solid rgba(0, 0, 0, 0.1);
+      }
+      .sws i.on {
+        box-shadow:
+          0 0 0 2px #fff,
+          0 0 0 4px var(--accent);
+      }
+      .seg {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+        font-size: 12px;
+        text-align: center;
+      }
+      .seg span {
+        padding: 6px 4px;
+      }
+      .seg span + span {
+        border-left: 1px solid var(--line);
+      }
+      .seg .on {
+        background: #eef3ff;
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .drag {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 13px;
+        background: #fff;
+      }
+      .drag:before {
+        content: "⋮⋮";
+        color: #b5b5bd;
+        letter-spacing: -2px;
+        font-size: 12px;
+      }
+      .drag .grow {
+        flex: 1;
+      }
+      .prev {
+        padding: 16px 22px 26px;
+        min-width: 0;
+      }
+      .pbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+      .pbar .l {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .btn2 {
+        border: 1px solid var(--line);
+        background: #fff;
+        border-radius: 8px;
+        padding: 7px 14px;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .btn2.pri {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .canvas {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fff;
+        overflow: hidden;
+        position: relative;
+      }
+      .scale {
+        transform: scale(0.62);
+        transform-origin: top left;
+        width: 161.3%;
+      }
+      .canvas .hl {
+        position: absolute;
+        border: 2px solid var(--accent);
+        border-radius: 8px;
+        pointer-events: none;
+      }
+      .canvas .tag {
+        position: absolute;
+        background: var(--accent);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 6px 6px 0 0;
+      }
+      .mob {
+        width: 250px;
+        border: 1px solid var(--line);
+        border-radius: 26px;
+        background: #fff;
+        padding: 14px 12px;
+        position: absolute;
+        right: 22px;
+        bottom: 22px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+        font-size: 11px;
+      }
+      .mob .mh {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-weight: 600;
+        font-size: 12px;
+        margin-bottom: 9px;
+      }
+      .mob .sum {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 10px;
+      }
+      .mob .mf {
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 6px 8px;
+        margin-bottom: 6px;
+        color: #888;
+      }
+      .mob .mp {
+        background: var(--accent);
+        color: #fff;
+        border-radius: 8px;
+        text-align: center;
+        padding: 9px;
+        font-weight: 600;
+        margin-top: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="top">
+      <b>Kiji Pantry — checkout mockups</b> <a href="#s1">1 Checkout</a
+      ><a href="#s2">2 Address check</a><a href="#s3">3 Thank-you page</a
+      ><a href="#s4">4 Checkout builder</a>
+    </div>
+
+    <!-- ============ 1 CHECKOUT ============ -->
+    <section class="shot" id="s1">
+      <h2>1 · Full-screen checkout (default design)</h2>
+      <p class="note">
+        Left: the customer's details. Right: the order. The postal code fills
+        the prefecture, city and town.
+      </p>
+      <div class="frame">
+        <div class="chrome">
+          <i></i><i></i><i></i><span>kiji-bakery.example/checkout</span>
+        </div>
+        <div class="co-head">
+          <div class="in">
+            <div class="logo">
+              <div class="mark">雉</div>
+              Kiji Bakery
+            </div>
+            <div class="lang">日本語 / English</div>
+          </div>
+        </div>
+        <div class="co">
+          <div class="co-main">
+            <div class="col">
+              <div class="sec">
+                <h3>Contact</h3>
+                <div class="row">
+                  <div class="f ok">
+                    <label>Email</label>
+                    <div class="v">hana.sato@example.com</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sec">
+                <h3>How do you want your order?</h3>
+                <div class="tabs">
+                  <div class="on"><span class="radio on"></span>Delivery</div>
+                  <div><span class="radio"></span>Pick up at the shop</div>
+                </div>
+                <div class="row c2">
+                  <div class="f">
+                    <label>Family name</label>
+                    <div class="v">Sato</div>
+                  </div>
+                  <div class="f">
+                    <label>Given name</label>
+                    <div class="v">Hana</div>
+                  </div>
+                </div>
+                <div class="row c3">
+                  <div class="f ok focus">
+                    <label>Postal code</label>
+                    <div class="v">131-0045</div>
+                  </div>
+                  <div class="f auto">
+                    <label>Prefecture</label>
+                    <div class="v">Tokyo</div>
+                  </div>
+                  <div class="f auto">
+                    <label>City / ward</label>
+                    <div class="v">Sumida-ku</div>
+                  </div>
+                </div>
+                <div class="found">
+                  <span class="dot"></span>Address found for 131-0045. Add the
+                  block and house number.
+                </div>
+                <div class="row">
+                  <div class="f auto">
+                    <label>Town and block</label>
+                    <div class="v">
+                      Oshiage <span style="color: #b0b0b0">1-1-2</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="f">
+                    <label>Building and room (optional)</label>
+                    <div class="v ph">Building name, room 201</div>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="f">
+                    <label>Phone</label>
+                    <div class="v">090-0000-0000</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sec">
+                <h3>Delivery method</h3>
+                <div class="box">
+                  <div class="opt on">
+                    <span class="radio on"></span>
+                    <div class="grow">
+                      Refrigerated delivery<small
+                        >Arrives Sat 20 Dec to Sun 21 Dec</small
+                      >
+                    </div>
+                    <span class="pr">¥990</span>
+                  </div>
+                  <div class="opt">
+                    <span class="radio"></span>
+                    <div class="grow">
+                      Standard delivery<small
+                        >Baked goods only · arrives Sat 20 Dec to Mon 22
+                        Dec</small
+                      >
+                    </div>
+                    <span class="pr">¥770</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sec">
+                <h3>Payment</h3>
+                <div class="box">
+                  <div class="opt on">
+                    <span class="radio on"></span>
+                    <div class="grow">Credit card</div>
+                    <span style="color: var(--ink2); font-size: 12px"
+                      >Visa · Mastercard · JCB · Amex</span
+                    >
+                  </div>
+                  <div class="sub">
+                    <div class="row">
+                      <div class="f">
+                        <label>Card number</label>
+                        <div class="v ph">1234 1234 1234 1234</div>
+                      </div>
+                    </div>
+                    <div class="row c2" style="margin: 0">
+                      <div class="f">
+                        <label>Expiry date</label>
+                        <div class="v ph">MM / YY</div>
+                      </div>
+                      <div class="f">
+                        <label>Security code</label>
+                        <div class="v ph">CVC</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="opt">
+                    <span class="radio"></span>
+                    <div class="grow">PayPay</div>
+                  </div>
+                  <div class="opt">
+                    <span class="radio"></span>
+                    <div class="grow">Convenience store (コンビニ)</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pay">Pay ¥7,470</div>
+              <div class="fine">
+                The payment step is the Kiji Checkout frame. It takes the accent
+                colour and the corners of this page.
+              </div>
+              <div class="foot">
+                <span class="lnk">Refund policy</span
+                ><span class="lnk">Privacy policy</span
+                ><span class="lnk">特定商取引法に基づく表記</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="co-side">
+            <div class="col">
+              <div class="item">
+                <div class="th">
+                  <b>2</b
+                  ><svg viewBox="0 0 40 40">
+                    <rect
+                      x="6"
+                      y="14"
+                      width="28"
+                      height="18"
+                      rx="3"
+                      fill="#e9d3a6"
+                      stroke="#b28a4a"
+                    />
+                    <rect
+                      x="6"
+                      y="11"
+                      width="28"
+                      height="6"
+                      rx="2"
+                      fill="#f4e6c4"
+                      stroke="#b28a4a"
+                    />
+                    <path
+                      d="M20 11v21M14 6c2 0 6 3 6 5M26 6c-2 0-6 3-6 5"
+                      fill="none"
+                      stroke="#a23b2a"
+                      stroke-width="1.6"
+                    />
+                  </svg>
+                </div>
+                <div class="n">
+                  Financier gift box<small>8 pieces · plain and matcha</small>
+                </div>
+                <div class="p">¥4,320</div>
+              </div>
+              <div class="item">
+                <div class="th">
+                  <b>1</b
+                  ><svg viewBox="0 0 40 40">
+                    <circle
+                      cx="20"
+                      cy="21"
+                      r="13"
+                      fill="#e6b871"
+                      stroke="#a8742c"
+                    />
+                    <circle
+                      cx="20"
+                      cy="21"
+                      r="8.5"
+                      fill="none"
+                      stroke="#a8742c"
+                      stroke-dasharray="2 2.4"
+                    />
+                    <path
+                      d="M20 12.5v17M11.5 21h17"
+                      stroke="#a8742c"
+                      stroke-width="1"
+                    />
+                  </svg>
+                </div>
+                <div class="n">
+                  Seasonal pie gift box<small>Apple and custard</small>
+                </div>
+                <div class="p">¥2,160</div>
+              </div>
+              <div
+                style="border-top: 1px solid var(--line); margin: 18px 0 14px"
+              ></div>
+              <div class="tot">
+                <span>Subtotal · 3 items</span><span>¥6,480</span>
+              </div>
+              <div class="tot"><span>Delivery</span><span>¥990</span></div>
+              <div class="tot big">
+                <span>Total</span><span><small>JPY</small>¥7,470</span>
+              </div>
+              <div class="taxn">Includes tax of ¥570</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 2 ADDRESS CHECK ============ -->
+    <section class="shot" id="s2">
+      <h2>2 · Address check, three states</h2>
+      <p class="note">
+        The check runs when the customer leaves the address fields. It warns the
+        customer. It does not stop the order.
+      </p>
+      <div class="frame">
+        <div
+          style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0"
+        >
+          <div
+            style="padding: 26px 26px 30px; border-right: 1px solid var(--line)"
+          >
+            <h3 style="font-size: 15px">A · Postal code fills the address</h3>
+            <div class="row c2">
+              <div class="f ok focus">
+                <label>Postal code</label>
+                <div class="v">131-0045</div>
+              </div>
+              <div class="f auto">
+                <label>Prefecture</label>
+                <div class="v">Tokyo</div>
+              </div>
+            </div>
+            <div class="row">
+              <div class="f auto">
+                <label>City / ward</label>
+                <div class="v">Sumida-ku</div>
+              </div>
+            </div>
+            <div class="row">
+              <div class="f auto">
+                <label>Town and block</label>
+                <div class="v">Oshiage</div>
+              </div>
+            </div>
+            <div class="hint okc">
+              Filled from the postal code. You can change it.
+            </div>
+          </div>
+          <div
+            style="padding: 26px 26px 30px; border-right: 1px solid var(--line)"
+          >
+            <h3 style="font-size: 15px">B · A suggested correction</h3>
+            <div class="row c2">
+              <div class="f">
+                <label>Postal code</label>
+                <div class="v">131-0045</div>
+              </div>
+              <div class="f">
+                <label>Prefecture</label>
+                <div class="v">Tokyo</div>
+              </div>
+            </div>
+            <div class="row">
+              <div class="f warnf">
+                <label>Town and block</label>
+                <div class="v">Oshiagi 1-1-2</div>
+              </div>
+            </div>
+            <div class="sugg">
+              <b>Check your address.</b> We found a close match.
+              <div class="cmp">
+                <div class="card">
+                  <em>You entered</em>Oshiag<mark>i</mark> 1-1-2<br />Sumida-ku,
+                  Tokyo
+                </div>
+                <div class="card pick">
+                  <em>Suggested</em>Oshiag<mark>e</mark> 1-1-2<br />Sumida-ku,
+                  Tokyo
+                </div>
+              </div>
+              <div style="display: flex; gap: 14px; margin-top: 10px">
+                <span class="lnk" style="font-weight: 600">Use suggested</span
+                ><span class="lnk">Keep mine</span>
+              </div>
+            </div>
+          </div>
+          <div style="padding: 26px 26px 30px">
+            <h3 style="font-size: 15px">C · A part is missing</h3>
+            <div class="row c2">
+              <div class="f">
+                <label>Postal code</label>
+                <div class="v">131-0045</div>
+              </div>
+              <div class="f">
+                <label>Prefecture</label>
+                <div class="v">Tokyo</div>
+              </div>
+            </div>
+            <div class="row">
+              <div class="f warnf">
+                <label>Town and block</label>
+                <div class="v">Oshiage</div>
+              </div>
+            </div>
+            <div class="hint warnc">
+              Add the block and house number, for example 1-1-2.
+            </div>
+            <div class="row">
+              <div class="f">
+                <label>Building and room (optional)</label>
+                <div class="v ph">Building name, room 201</div>
+              </div>
+            </div>
+            <div class="hint">
+              If you live in an apartment, add the building name and the room
+              number.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 3 THANK YOU ============ -->
+    <section class="shot" id="s3">
+      <h2>3 · Thank-you page</h2>
+      <p class="note">
+        The same two columns. The page shows the order number, a map, the order
+        status and the order details.
+      </p>
+      <div class="frame">
+        <div class="chrome">
+          <i></i><i></i><i></i
+          ><span>kiji-bakery.example/orders/K-20481/thank-you</span>
+        </div>
+        <div class="co-head">
+          <div class="in">
+            <div class="logo">
+              <div class="mark">雉</div>
+              Kiji Bakery
+            </div>
+            <div class="lang">日本語 / English</div>
+          </div>
+        </div>
+        <div class="co">
+          <div class="co-main">
+            <div class="col">
+              <div class="ty-h">
+                <div class="ring"></div>
+                <div>
+                  <small>Order K-20481</small><strong>Thank you, Hana.</strong>
+                </div>
+              </div>
+              <div class="card">
+                <div class="map">
+                  <svg
+                    viewBox="0 0 560 230"
+                    preserveAspectRatio="xMidYMid slice"
+                  >
+                    <rect width="560" height="230" fill="#eef0ec" />
+                    <g stroke="#fff" stroke-width="7">
+                      <path
+                        d="M-10 60H570M-10 120H570M-10 185H570M70-10V240M160-10V240M250-10V240M340-10V240M470-10V240"
+                      />
+                    </g>
+                    <g stroke="#fff" stroke-width="3">
+                      <path
+                        d="M-10 30H570M-10 90H570M-10 152H570M-10 212H570M115-10V240M205-10V240M295-10V240M400-10V240M520-10V240"
+                      />
+                    </g>
+                    <path
+                      d="M425-10C430 60 410 120 432 240"
+                      stroke="#a9d3ea"
+                      stroke-width="16"
+                      fill="none"
+                    />
+                    <path d="M-10 172H570" stroke="#f3dfb1" stroke-width="10" />
+                    <rect
+                      x="88"
+                      y="130"
+                      width="46"
+                      height="34"
+                      rx="4"
+                      fill="#cfe8c7"
+                    />
+                    <rect
+                      x="490"
+                      y="196"
+                      width="50"
+                      height="40"
+                      rx="4"
+                      fill="#cfe8c7"
+                    />
+                    <path
+                      d="M300-10C296 80 304 150 298 240"
+                      stroke="#555"
+                      stroke-width="2"
+                      fill="none"
+                    />
+                    <g transform="translate(318 150)">
+                      <path
+                        d="M0 22C-9 9-13 3-13-5A13 13 0 0 1 13-5C13 3 9 9 0 22Z"
+                        fill="#e23b2e"
+                      />
+                      <circle cy="-5" r="5" fill="#fff" />
+                    </g>
+                  </svg>
+                  <div class="bub">
+                    <small>Delivery address</small
+                    ><b>Oshiage, Sumida-ku, Tokyo</b>
+                  </div>
+                </div>
+                <div class="pad">
+                  <b style="font-size: 16px; font-weight: 600"
+                    >Your order is confirmed</b
+                  >
+                  <p style="margin: 4px 0 16px; color: #333">
+                    We sent a confirmation to hana.sato@example.com.
+                  </p>
+                  <div class="steps">
+                    <div class="done">Confirmed<small>Today 10:42</small></div>
+                    <div>Preparing<small>Fri 19 Dec</small></div>
+                    <div>Shipped<small>Fri 19 Dec</small></div>
+                    <div>Delivered<small>Sat 20 Dec to Sun 21 Dec</small></div>
+                  </div>
+                  <div class="track">Track this order</div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="pad">
+                  <div style="margin-bottom: 14px">
+                    <b style="font-size: 15px; font-weight: 600"
+                      >Order details</b
+                    >
+                  </div>
+                  <div class="grid2">
+                    <div>
+                      <h4>Contact</h4>
+                      <p>hana.sato@example.com</p>
+                    </div>
+                    <div>
+                      <h4>Payment</h4>
+                      <p>Visa •••• 4242 · ¥7,470</p>
+                    </div>
+                    <div>
+                      <h4>Delivery address</h4>
+                      <p>
+                        〒131-0045<br />Tokyo, Sumida-ku, Oshiage 1-1-2<br />Sato
+                        Hana<br />090-0000-0000
+                      </p>
+                    </div>
+                    <div>
+                      <h4>Delivery method</h4>
+                      <p>
+                        Refrigerated delivery<br />Arrives Sat 20 Dec to Sun 21
+                        Dec
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="cta">
+                <span
+                  >Do you need help?
+                  <span class="lnk">Contact the shop</span></span
+                ><span class="b">Continue shopping</span>
+              </div>
+            </div>
+          </div>
+          <div class="co-side">
+            <div class="col">
+              <div class="item">
+                <div class="th">
+                  <b>2</b
+                  ><svg viewBox="0 0 40 40">
+                    <rect
+                      x="6"
+                      y="14"
+                      width="28"
+                      height="18"
+                      rx="3"
+                      fill="#e9d3a6"
+                      stroke="#b28a4a"
+                    />
+                    <rect
+                      x="6"
+                      y="11"
+                      width="28"
+                      height="6"
+                      rx="2"
+                      fill="#f4e6c4"
+                      stroke="#b28a4a"
+                    />
+                    <path
+                      d="M20 11v21M14 6c2 0 6 3 6 5M26 6c-2 0-6 3-6 5"
+                      fill="none"
+                      stroke="#a23b2a"
+                      stroke-width="1.6"
+                    />
+                  </svg>
+                </div>
+                <div class="n">
+                  Financier gift box<small>8 pieces · plain and matcha</small>
+                </div>
+                <div class="p">¥4,320</div>
+              </div>
+              <div class="item">
+                <div class="th">
+                  <b>1</b
+                  ><svg viewBox="0 0 40 40">
+                    <circle
+                      cx="20"
+                      cy="21"
+                      r="13"
+                      fill="#e6b871"
+                      stroke="#a8742c"
+                    />
+                    <circle
+                      cx="20"
+                      cy="21"
+                      r="8.5"
+                      fill="none"
+                      stroke="#a8742c"
+                      stroke-dasharray="2 2.4"
+                    />
+                    <path
+                      d="M20 12.5v17M11.5 21h17"
+                      stroke="#a8742c"
+                      stroke-width="1"
+                    />
+                  </svg>
+                </div>
+                <div class="n">
+                  Seasonal pie gift box<small>Apple and custard</small>
+                </div>
+                <div class="p">¥2,160</div>
+              </div>
+              <div
+                style="border-top: 1px solid var(--line); margin: 18px 0 14px"
+              ></div>
+              <div class="tot">
+                <span>Subtotal · 3 items</span><span>¥6,480</span>
+              </div>
+              <div class="tot"><span>Delivery</span><span>¥990</span></div>
+              <div class="tot big">
+                <span>Total</span><span><small>JPY</small>¥7,470</span>
+              </div>
+              <div class="taxn">Includes tax of ¥570</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 4 BUILDER ============ -->
+    <section class="shot" id="s4" style="margin-bottom: 60px">
+      <h2>4 · Checkout builder, a new tab of the Menu Designer</h2>
+      <p class="note">
+        The owner changes the settings on the left. The preview on the right
+        shows the result at once. The design above is the default.
+      </p>
+      <div class="frame">
+        <div class="chrome">
+          <i></i><i></i><i></i
+          ><span>portal.kiji.example/menus?tab=checkout</span>
+        </div>
+        <div class="bld">
+          <div class="nav">
+            <div class="brand">
+              <div class="logo">
+                <div
+                  class="mark"
+                  style="
+                    width: 26px;
+                    height: 26px;
+                    font-size: 12px;
+                    border-radius: 7px;
+                  "
+                >
+                  雉
+                </div>
+              </div>
+              Kiji Pantry
+            </div>
+            <div class="grp">Menu Designer</div>
+            <a>Menu items</a><a>Screens</a><a>Google Maps</a
+            ><a class="on">Checkout<span class="new">New</span></a>
+            <div class="grp">Commerce</div>
+            <a>Orders</a><a>Checkout rules</a>
+          </div>
+
+          <div class="set">
+            <div class="hd">
+              <b>Checkout</b><span class="pill">Draft · 3 changes</span>
+            </div>
+            <div class="acc">
+              <b>Branding <span>▾</span></b>
+              <div class="body">
+                <div class="kv">
+                  <span>Logo</span><span class="sel">Kiji Bakery mark</span>
+                </div>
+                <div class="kv">
+                  <span>Accent colour</span>
+                  <div class="sws">
+                    <i class="on" style="background: #1f5fd6"></i
+                    ><i style="background: #1a1a1a"></i
+                    ><i style="background: #a23b2a"></i
+                    ><i style="background: #2f6b4f"></i
+                    ><i style="background: #b28a4a"></i>
+                  </div>
+                </div>
+                <div class="kv">
+                  <span>Corners</span>
+                  <div class="seg" style="width: 170px">
+                    <span>Square</span><span class="on">Soft</span
+                    ><span>Round</span>
+                  </div>
+                </div>
+                <div class="kv">
+                  <span>Use the colours of the menu board</span
+                  ><span class="sw"></span>
+                </div>
+              </div>
+            </div>
+            <div class="acc">
+              <b>Order types <span>▾</span></b>
+              <div class="body">
+                <div class="kv">
+                  <span>Shipping<small>Address, delivery method</small></span
+                  ><span class="sw on"></span>
+                </div>
+                <div class="kv">
+                  <span
+                    >Pick up at the shop<small
+                      >Customer chooses a time</small
+                    ></span
+                  ><span class="sw on"></span>
+                </div>
+                <div class="kv">
+                  <span
+                    >Table and kiosk<small>Short form, no address</small></span
+                  ><span class="sw on"></span>
+                </div>
+              </div>
+            </div>
+            <div class="acc">
+              <b>Sections and fields <span>▾</span></b>
+              <div class="body">
+                <div class="drag">
+                  <span class="grow">Contact</span
+                  ><span class="sel">Email</span>
+                </div>
+                <div
+                  class="drag"
+                  style="
+                    border-color: var(--accent);
+                    box-shadow: 0 0 0 1px var(--accent);
+                  "
+                >
+                  <span class="grow">Shipping address</span
+                  ><span class="sel">Japan format</span>
+                </div>
+                <div class="drag">
+                  <span class="grow">Pick-up time</span
+                  ><span class="sw on"></span>
+                </div>
+                <div class="drag">
+                  <span class="grow">Product pictures in the order</span
+                  ><span class="sw on"></span>
+                </div>
+                <div class="drag">
+                  <span class="grow">Note to the shop</span
+                  ><span class="sw"></span>
+                </div>
+              </div>
+            </div>
+            <div class="acc">
+              <b>Address check <span>▾</span></b>
+              <div class="body">
+                <div class="kv">
+                  <span>Fill the address from the postal code</span
+                  ><span class="sw on"></span>
+                </div>
+                <div class="kv">
+                  <span>Suggest corrections</span><span class="sw on"></span>
+                </div>
+                <div class="kv">
+                  <span>If the address has a problem</span
+                  ><span class="sel">Warn</span>
+                </div>
+                <div class="kv">
+                  <span>Name order</span
+                  ><span class="sel">Family name first</span>
+                </div>
+              </div>
+            </div>
+            <div class="acc">
+              <b>Thank-you page <span>▸</span></b>
+            </div>
+            <div class="acc">
+              <b>Policies and legal links <span>▸</span></b>
+            </div>
+            <div class="acc" style="border: 0">
+              <b>Languages <span>▸</span></b>
+            </div>
+          </div>
+
+          <div class="prev">
+            <div class="pbar">
+              <div class="l">
+                <div
+                  class="seg"
+                  style="width: 170px; grid-template-columns: 1fr 1fr"
+                >
+                  <span class="on">Checkout</span><span>Thank you</span>
+                </div>
+                <div
+                  class="seg"
+                  style="width: 130px; grid-template-columns: 1fr 1fr"
+                >
+                  <span class="on">Desktop</span><span>Phone</span>
+                </div>
+              </div>
+              <div class="l">
+                <span class="btn2">Reset to default</span
+                ><span class="btn2">Preview</span
+                ><span class="btn2 pri">Publish</span>
+              </div>
+            </div>
+            <div class="canvas" style="height: 600px">
+              <div class="scale">
+                <div class="co-head">
+                  <div class="in">
+                    <div class="logo">
+                      <div class="mark">雉</div>
+                      Kiji Bakery
+                    </div>
+                    <div class="lang">日本語 / English</div>
+                  </div>
+                </div>
+                <div class="co">
+                  <div class="co-main" style="padding-left: 30px">
+                    <div class="col">
+                      <div class="sec">
+                        <h3>Contact</h3>
+                        <div class="row">
+                          <div class="f">
+                            <label>Email</label>
+                            <div class="v ph">name@example.com</div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="sec">
+                        <h3>How do you want your order?</h3>
+                        <div class="tabs">
+                          <div class="on">
+                            <span class="radio on"></span>Delivery
+                          </div>
+                          <div>
+                            <span class="radio"></span>Pick up at the shop
+                          </div>
+                        </div>
+                        <div class="row c2">
+                          <div class="f">
+                            <label>Family name</label>
+                            <div class="v ph">Sato</div>
+                          </div>
+                          <div class="f">
+                            <label>Given name</label>
+                            <div class="v ph">Hana</div>
+                          </div>
+                        </div>
+                        <div class="row c3">
+                          <div class="f">
+                            <label>Postal code</label>
+                            <div class="v ph">131-0045</div>
+                          </div>
+                          <div class="f">
+                            <label>Prefecture</label>
+                            <div class="v ph">Tokyo</div>
+                          </div>
+                          <div class="f">
+                            <label>City / ward</label>
+                            <div class="v ph">Sumida-ku</div>
+                          </div>
+                        </div>
+                        <div class="row">
+                          <div class="f">
+                            <label>Town and block</label>
+                            <div class="v ph">Oshiage 1-1-2</div>
+                          </div>
+                        </div>
+                        <div class="row">
+                          <div class="f">
+                            <label>Building and room (optional)</label>
+                            <div class="v ph">Building name, room 201</div>
+                          </div>
+                        </div>
+                        <div class="row">
+                          <div class="f">
+                            <label>Phone</label>
+                            <div class="v ph">090-0000-0000</div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="sec">
+                        <h3>Delivery method</h3>
+                        <div class="box">
+                          <div class="opt on">
+                            <span class="radio on"></span>
+                            <div class="grow">
+                              Refrigerated delivery<small
+                                >Arrives Sat 20 Dec to Sun 21 Dec</small
+                              >
+                            </div>
+                            <span class="pr">¥990</span>
+                          </div>
+                          <div class="opt">
+                            <span class="radio"></span>
+                            <div class="grow">Standard delivery</div>
+                            <span class="pr">¥770</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="sec">
+                        <h3>Payment</h3>
+                        <div class="box">
+                          <div class="opt on">
+                            <span class="radio on"></span>
+                            <div class="grow">Credit card</div>
+                          </div>
+                          <div class="opt">
+                            <span class="radio"></span>
+                            <div class="grow">PayPay</div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="pay">Pay ¥7,470</div>
+                    </div>
+                  </div>
+                  <div class="co-side">
+                    <div class="col">
+                      <div class="item">
+                        <div class="th"><b>2</b></div>
+                        <div class="n">
+                          Financier gift box<small>8 pieces</small>
+                        </div>
+                        <div class="p">¥4,320</div>
+                      </div>
+                      <div class="item">
+                        <div class="th"><b>1</b></div>
+                        <div class="n">Seasonal pie gift box</div>
+                        <div class="p">¥2,160</div>
+                      </div>
+                      <div
+                        style="
+                          border-top: 1px solid var(--line);
+                          margin: 18px 0 14px;
+                        "
+                      ></div>
+                      <div class="tot">
+                        <span>Subtotal · 3 items</span><span>¥6,480</span>
+                      </div>
+                      <div class="tot">
+                        <span>Delivery</span><span>¥990</span>
+                      </div>
+                      <div class="tot big">
+                        <span>Total</span><span><small>JPY</small>¥7,470</span>
+                      </div>
+                      <div class="taxn">Includes tax of ¥570</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div
+                class="hl"
+                style="left: 14px; top: 231px; width: 342px; height: 152px"
+              ></div>
+              <div
+                class="tag"
+                style="left: 251px; top: 364px; border-radius: 6px 0 6px 0"
+              >
+                Shipping address
+              </div>
+              <div class="mob">
+                <div class="mh">
+                  <span>Kiji Bakery</span
+                  ><span style="color: var(--ink2); font-weight: 400"
+                    >Phone</span
+                  >
+                </div>
+                <div class="sum">
+                  <span class="lnk" style="text-decoration: none"
+                    >Show order ▾</span
+                  ><b>¥7,470</b>
+                </div>
+                <div class="mf">Email</div>
+                <div class="mf">Postal code</div>
+                <div class="mf">Town and block</div>
+                <div class="mp">Pay ¥7,470</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </body>
+</html>
