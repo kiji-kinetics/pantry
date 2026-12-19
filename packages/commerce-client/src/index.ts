@@ -704,3 +704,8 @@ export {
 } from "./patisserie-menu.ts";
 
 export { buyerMenuLanguages, localizeBuyerMenu } from "./menu-language.ts";
+export {
+  DEFAULT_CHECKOUT_DESIGN,
+  parseCheckoutDesign,
+  type CheckoutDesign,
+} from "@kiji-kinetics/commerce-contracts/checkout-design";

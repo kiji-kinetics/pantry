@@ -5,7 +5,13 @@
 import { expect, it } from "vitest";
 
 import { KIJI_PAGE } from "../checkout-desk.ts";
-import { KOMOJU_BINDING, routeMethods, sales } from "../komoju-desk.ts";
+import { STOREFRONT, merchantId, required } from "../journey-support.ts";
+import {
+  KOMOJU_BINDING,
+  publishProfile,
+  routeMethods,
+  sales,
+} from "../komoju-desk.ts";
 import { PARCEL_SHOP } from "../parcel-buyer.ts";
 import { expectClean, inEachBrowser, picture } from "./journeys.ts";
 import type { Page } from "./playwright.ts";
@@ -149,6 +155,139 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await page.getByRole("button", { name: "Checkout" }).click();
       expect(await page.locator("#cafeEmail").inputValue()).toBe("");
       expect(await keeps()).toBe(false);
+      expectClean(shop);
+    } finally {
+      await shop.close();
+    }
+  });
+
+  it("has the design of the shop, and previews it for the owner", async () => {
+    const shop = await openShop(browser());
+    const { cafe, page } = shop;
+    const design = {
+      accentColor: "#a23b2a",
+      corners: "square",
+      font: "serif",
+      orderPictures: false,
+      postalCodeFill: true,
+      addressProblem: "block",
+      trackButton: true,
+    } as const;
+    const look = (target: Page) =>
+      target.evaluate(() => {
+        const button = document.querySelector(".checkout-page .primary-button");
+        if (button === null) return null;
+        const { backgroundColor, borderRadius, fontFamily } =
+          getComputedStyle(button);
+        return {
+          backgroundColor,
+          borderRadius,
+          serif: fontFamily.includes("serif") && fontFamily.includes("Mincho"),
+          pictures: document.querySelectorAll(".checkout-line-picture").length,
+        };
+      });
+    const designed = {
+      backgroundColor: "rgb(162, 59, 42)",
+      borderRadius: "0px",
+      serif: true,
+      pictures: 0,
+    };
+    try {
+      // The Portal shows the shop's page in a frame, with a design that no
+      // profile has yet. The page makes no cart and no checkout.
+      await page.evaluate(
+        ({ address, design }) =>
+          new Promise<void>((resolve) => {
+            const frame = document.createElement("iframe");
+            frame.style.cssText = "width:1200px;height:700px;border:0";
+            frame.src = address;
+            window.addEventListener("message", (event) => {
+              if (event.source !== frame.contentWindow) return;
+              frame.contentWindow?.postMessage(
+                { type: "kiji.checkout-preview", view: "checkout", design },
+                "*",
+              );
+              resolve();
+            });
+            document.body.replaceChildren(frame);
+          }),
+        {
+          address: `${KIJI_PAGE}/shops/${merchantId}?checkout-preview=1`,
+          design,
+        },
+      );
+      const inFrame = <T>(read: () => T) =>
+        page.evaluate((source) => {
+          const frame = document.querySelector("iframe");
+          const view = frame?.contentWindow as unknown as {
+            eval(source: string): unknown;
+          };
+          return view.eval(`(${source})()`);
+        }, String(read));
+      await until(
+        "the preview has the design",
+        async () =>
+          (await inFrame(() => {
+            const button = document.querySelector(
+              ".checkout-page .primary-button",
+            );
+            return button === null
+              ? null
+              : getComputedStyle(button).backgroundColor;
+          })) === designed.backgroundColor,
+      );
+      await picture(page, engine, "checkout-preview");
+      expect(
+        shop.calls.filter(({ path }) => /cart|checkout/u.test(path)),
+      ).toEqual([]);
+
+      // The owner publishes it, and the live page has it.
+      for (const storefront of [STOREFRONT, PARCEL_SHOP]) {
+        const { presentationPolicy } = (
+          await required(
+            cafe.backend.admin.readActiveCheckoutProfile(
+              merchantId,
+              storefront,
+            ),
+          )
+        ).profile.configuration;
+        const { activated } = await publishProfile(
+          cafe,
+          `design_${storefront}`,
+          { presentationPolicy: { ...presentationPolicy, design } },
+          storefront,
+        );
+        expect(activated?.status).toBe(200);
+      }
+      // A guest's session comes from a snapshot that Commerce keeps for 5 s.
+      await page.waitForTimeout(5_200);
+      await openStorefront(shop);
+      await page
+        .getByRole("button", { name: "Add one Taro financier" })
+        .click();
+      await page.getByRole("button", { name: "Checkout" }).click();
+      await page.locator("#cafeEmail").waitFor();
+      expect(await look(page)).toEqual(designed);
+      await picture(page, engine, "checkout-designed");
+
+      // This shop stops an address that does not agree with its code.
+      await page.goto(`${KIJI_PAGE}/store/shipping`);
+      await page.getByRole("button", { name: "Checkout" }).first().click();
+      await page.locator("#shippingCountry").selectOption("JP");
+      await page.locator("#shippingEmail").fill("hana@example.test");
+      await page.locator("#recipientName").fill("佐藤 花");
+      await page.locator("#postalCode").fill("131-0045");
+      const street = page.locator("#addressLine1");
+      await until(
+        "the postal code fills the address",
+        async () => (await street.inputValue()) === "押上",
+      );
+      await street.fill("錦糸1-2-3");
+      await page.getByRole("button", { name: "Continue to payment" }).click();
+      await page.getByText("do not agree").waitFor();
+      expect(
+        await page.getByRole("button", { name: "Keep my address" }).count(),
+      ).toBe(0);
       expectClean(shop);
     } finally {
       await shop.close();

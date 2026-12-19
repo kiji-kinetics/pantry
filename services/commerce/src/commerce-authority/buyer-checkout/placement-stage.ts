@@ -7,7 +7,11 @@ import {
   checkoutOnlineSource,
   type PlaceCommerceBuyerStoredValueCheckoutV1,
 } from "@kiji-kinetics/commerce-client";
-import { type PaymentDispute } from "@kiji-kinetics/commerce-contracts";
+import type {
+  CheckoutProfile,
+  CheckoutProfileReference,
+  PaymentDispute,
+} from "@kiji-kinetics/commerce-contracts";
 import { buyerSessionDigest } from "../../buyer-session.ts";
 import {
   readCheckout,
@@ -316,13 +320,20 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
     merchantId: string,
     checkoutId: string,
     mediaBaseUrl: string | undefined,
+    readProfile: (
+      reference: CheckoutProfileReference,
+    ) => CheckoutProfile | undefined,
   ): CommerceBuyerOrderSummaryV1 | undefined {
     const { database } = this.options;
     const checkout = readCheckout(database, merchantId, checkoutId);
     if (checkout?.lifecycle.state !== "accepted") return undefined;
     const { lines, totals, fulfillment } = checkout.lifecycle.quote;
     const variants = listVariants(database, merchantId);
+    const profile = checkoutProfileOf(checkout);
     return {
+      design:
+        (profile === undefined ? undefined : readProfile(profile))
+          ?.configuration.presentationPolicy.design ?? null,
       lines: lines.map(({ source, title, quantity, lineTotal, discount }) => {
         const variant =
           source.kind === "order_balance"

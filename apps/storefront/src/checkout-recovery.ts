@@ -14,6 +14,7 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
 import {
   checkoutStorageKey,
+  isCheckoutPreview,
   kioskStorageKey,
   orderStatusStorageKey,
   type StorageShop,
@@ -413,6 +414,7 @@ export function saveStoredCheckoutContext(
   config: StorefrontConfiguration,
   context: BuyerContext,
 ): void {
+  if (isCheckoutPreview()) return;
   try {
     window.sessionStorage.setItem(
       checkoutStorageKey(config),
@@ -473,6 +475,7 @@ export function storedBasket(
 }
 
 export function clearStoredCheckoutContext(shop: StorageShop): void {
+  if (isCheckoutPreview()) return;
   try {
     window.sessionStorage.removeItem(checkoutStorageKey(shop));
   } catch {
@@ -483,6 +486,7 @@ export function clearStoredCheckoutContext(shop: StorageShop): void {
 export function readStoredCheckoutRecovery(
   config: StorefrontConfiguration,
 ): StoredCheckoutRecovery | undefined {
+  if (isCheckoutPreview()) return undefined;
   try {
     const raw = window.sessionStorage.getItem(checkoutStorageKey(config));
     if (raw === null) return undefined;

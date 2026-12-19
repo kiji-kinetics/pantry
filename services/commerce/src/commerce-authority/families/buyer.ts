@@ -287,6 +287,8 @@ export abstract class BuyerFamily extends PaymentFamily {
       merchantId,
       checkoutId,
       mediaBaseUrl,
+      ({ checkoutProfileId, revision }) =>
+        this.readCheckoutProfile(merchantId, checkoutProfileId, revision),
     );
   }
 

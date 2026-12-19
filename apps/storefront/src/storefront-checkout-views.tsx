@@ -209,6 +209,7 @@ export const storefrontCheckoutViews = {
               quote={state.quote}
               collection={state.collection}
               language={this.cafeLanguage}
+              design={this.checkoutDesign()}
               pending={this.paymentPending}
               onPending={this.setPaymentPending}
               onResult={this.finishPayment}
@@ -666,13 +667,15 @@ export const storefrontCheckoutViews = {
               {copy.editAddress}
             </button>
           )}
-          <button
-            className="secondary-button"
-            type="button"
-            onClick={this.keepShippingAddress}
-          >
-            {copy.keepAddress}
-          </button>
+          {this.checkoutDesign().addressProblem === "block" ? null : (
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={this.keepShippingAddress}
+            >
+              {copy.keepAddress}
+            </button>
+          )}
         </div>
         {corrected ? (
           <button
@@ -698,6 +701,7 @@ export const storefrontCheckoutViews = {
         : this.basketOrder(state.context);
     return (
       <CheckoutOrder
+        pictures={this.checkoutDesign().orderPictures}
         copy={CHECKOUT_PAGE_COPY[this.cafeLanguage]}
         lines={lines}
         totals={totals}

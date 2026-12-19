@@ -138,6 +138,7 @@ export function CheckoutOrder(
     copy: CheckoutPageCopy;
     lines: readonly CheckoutReviewLine[];
     totals: CheckoutTotals;
+    pictures: boolean;
     children?: React.ReactNode;
   }>,
 ): React.ReactNode {
@@ -164,7 +165,7 @@ export function CheckoutOrder(
         >
           <div>
             <ul className="checkout-lines">
-              {props.lines.map(renderCheckoutLine)}
+              {props.lines.map(renderCheckoutLine.bind(null, props.pictures))}
             </ul>
             <CheckoutTotalsList copy={copy} totals={totals} />
             {props.children}
@@ -186,20 +187,27 @@ function shownTotal(totals: CheckoutTotals): Money {
   }
 }
 
-function renderCheckoutLine(line: CheckoutReviewLine): React.ReactNode {
+function renderCheckoutLine(
+  pictures: boolean,
+  line: CheckoutReviewLine,
+): React.ReactNode {
   return (
     <li key={line.key}>
-      <span className="checkout-line-picture">
-        {line.imageUrl === undefined ? (
-          <span aria-hidden="true">{line.label.slice(0, 1)}</span>
-        ) : (
-          <img src={line.imageUrl} alt="" width={128} height={128} />
-        )}
-        <b>
-          <span className="sr-only">×</span>
-          {line.quantity}
-        </b>
-      </span>
+      {pictures ? (
+        <span className="checkout-line-picture">
+          {line.imageUrl === undefined ? (
+            <span aria-hidden="true">{line.label.slice(0, 1)}</span>
+          ) : (
+            <img src={line.imageUrl} alt="" width={128} height={128} />
+          )}
+          <b>
+            <span className="sr-only">×</span>
+            {line.quantity}
+          </b>
+        </span>
+      ) : (
+        <span className="checkout-line-count">{line.quantity} ×</span>
+      )}
       <span className="checkout-line-name">
         <strong>{line.label}</strong>
         {line.detail.length === 0 ? null : <small>{line.detail}</small>}
