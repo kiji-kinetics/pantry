@@ -192,7 +192,7 @@ export function doorSweepIntersectsBox(
 }
 
 export function maxUnobstructedDoorProgress(
-  opening: Extract<FloorPlanOpening, { kind: "door" | "ice-bin" }>,
+  opening: Variant<FloorPlanOpening, "door" | "ice-bin">,
   startProgress: number,
   targetProgress: 0 | 1,
   obstacleBoxes: readonly Box2D[],
