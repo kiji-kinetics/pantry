@@ -378,14 +378,17 @@ async function fleetOfDevice(run: Run, device: DeviceRecord) {
   return stub === null ? null : { stub, gatewayId: gateway.gatewayId };
 }
 
-/** A bake run that uses the device holds at once (Plan 24 S6). */
+/**
+ * A bake run that uses the device holds at once (Plan 24 S6). The gateway of
+ * a device that only reports can forget it.
+ */
 async function tellFleetOfRevoke(
   run: Run,
   device: DeviceRecord,
 ): Promise<void> {
   const fleet = await fleetOfDevice(run, device);
   await fleet?.stub
-    .deviceRevoked(fleet.gatewayId, device.sourceKey)
+    .deviceRevoked(fleet.gatewayId, device.sourceKey, !takesTasks(device))
     .catch(() => undefined);
 }
 

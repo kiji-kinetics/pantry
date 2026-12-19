@@ -183,7 +183,15 @@ export interface DeviceFleetRpc extends Rpc.DurableObjectBranded {
     devices: readonly Readonly<{ gatewayId: string; sourceKey: string }>[],
   ): void;
   unwatchCobotRun(runActorId: string): void;
-  deviceRevoked(gatewayId: string, sourceKey: string): void;
+  /**
+   * A person revoked a device. `reportsOnly` is true for a device that takes
+   * no task, such as a sensor: its gateway may forget it.
+   */
+  deviceRevoked(
+    gatewayId: string,
+    sourceKey: string,
+    reportsOnly: boolean,
+  ): void;
   /** A person changed a sensor's limits: its gateway gets them now. */
   sensorLimitsChanged(
     gatewayId: string,

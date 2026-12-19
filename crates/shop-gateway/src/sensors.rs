@@ -10,6 +10,12 @@
 //! Pantry's Devices page: Pantry sends them (`sensor_limits_set`), the library
 //! keeps them in the gateway's folder, and the adapter reports the limits in
 //! force (`sensor_limits`) when Pantry asks and after each change.
+//!
+//! A Wi-Fi sensor needs no entry in `sensors.json`: the library finds a board
+//! that connects with the broker's password, and the session then sends a new
+//! hello, so that the board waits on the Devices page for a person. When a
+//! person removes a sensor there, Pantry says so (`sensor_forget`), and the
+//! library forgets a sensor that it found.
 
 use std::path::Path;
 
@@ -22,6 +28,8 @@ const SAMPLES_PER_MESSAGE: usize = 256;
 #[derive(Default)]
 pub struct Sensors {
     sensors: Option<iot_sensors::Sensors>,
+    /// The library found a sensor since the last hello.
+    found: bool,
 }
 
 fn report(sensor: &str, health: &Health) -> Value {
@@ -138,10 +146,36 @@ impl Sensors {
         Ok(limits_message("set", vec![limits_report(sensor, &limits)]))
     }
 
-    /// The sensors of `sensors.json` in the gateway's folder; none without it.
+    /// Pantry says that a person removed a device. A sensor that the library
+    /// found is forgotten: its board stays unread from now on.
+    pub fn forget(&mut self, message: &Value) {
+        let (Some(sensors), Some(sensor)) = (
+            self.sensors.as_mut(),
+            message.get("sourceKey").and_then(Value::as_str),
+        ) else {
+            return;
+        };
+        match sensors.forget(sensor) {
+            Ok(true) => eprintln!(
+                "Kiji Pantry removed the sensor {sensor}. Its board is not read from now on."
+            ),
+            Ok(false) => {}
+            Err(error) => eprintln!("Kiji Pantry removed a sensor, and {error}."),
+        }
+    }
+
+    /// True one time after the library found a sensor: the hello has a new
+    /// device.
+    pub fn take_found(&mut self) -> bool {
+        std::mem::take(&mut self.found)
+    }
+
+    /// The sensors of `sensors.json` in the gateway's folder, with those that
+    /// the library found before; none without the file.
     pub fn load(folder: &Path) -> Result<Self, String> {
         Ok(Self {
             sensors: iot_sensors::Sensors::from_folder(folder)?,
+            found: false,
         })
     }
 
@@ -176,8 +210,18 @@ impl Sensors {
         };
         let mut samples = Vec::new();
         let mut reports = Vec::new();
+        let mut found: Vec<String> = Vec::new();
         for event in sensors.poll() {
             match event {
+                Event::Found { sensor } => {
+                    eprintln!(
+                        "The sensor broker found {sensor}. It waits on the Devices page of Kiji Pantry."
+                    );
+                    found.push(sensor);
+                }
+                // Pantry does not know a found sensor before the next hello,
+                // which holds each sensor's health.
+                Event::Health { sensor, .. } if found.contains(&sensor) => {}
                 Event::Reading {
                     sensor,
                     measure,
@@ -195,6 +239,7 @@ impl Sensors {
                 }
             }
         }
+        self.found |= !found.is_empty();
         let mut messages: Vec<Value> = samples
             .chunks(SAMPLES_PER_MESSAGE)
             .map(|chunk| json!({ "type": "samples", "samples": chunk }))

@@ -119,6 +119,19 @@ Write `sensors.json` in the gateway's folder (`~/.pantry-gateway`), readable
 only by you (`chmod 600`). A gateway still reads `lorawan.json`, the file's
 old name, when there is no `sensors.json`.
 
+For Wi-Fi sensors, the file needs only the broker's user name and password.
+You write it one time:
+
+```json
+{ "listen": { "username": "pantry", "password": "a long random text" } }
+```
+
+The gateway finds each Wi-Fi sensor that connects with this user name and
+password, and the sensor then waits on the Devices page (see "A Wi-Fi sensor
+with ESPHome" below). A LoRaWAN sensor needs an entry in `sensors`, because
+its model decides how its bytes are read. A Wi-Fi sensor can have one too,
+when you want to choose its first name or the order of its readings:
+
 ```json
 {
   "listen": { "username": "pantry", "password": "a long random text" },
@@ -144,11 +157,19 @@ old name, when there is no `sensors.json`.
 }
 ```
 
-- A Wi-Fi sensor names its ESPHome node (`esphome`), its `readings`
+- A Wi-Fi sensor's entry names its ESPHome node (`esphome`), its `readings`
   (`temperature`, `humidity`, `pressure`) and its temperature `probes`, the
   most important first. Its serial on the Devices page is the node name. A
   probe's name is its measure: the node publishes it on
   `<node>/sensor/<probe>/state`.
+- A Wi-Fi sensor with no entry gets its node name as its first name ("Kiji
+  fridge" for `kiji-fridge`), and each measure that it sends is one of its
+  readings, in the order in which they first came. A measure named
+  `humidity` is in %, one named `pressure` in hPa, and each other one is a
+  temperature in °C. The gateway keeps the sensors that it found in
+  `found-sensors.json` in its folder. Do not edit that file. `"discover":
+false` in `sensors.json` stops the gateway from finding sensors, and a
+  broker with no user name finds none.
 - A LoRaWAN sensor names its `devEui` and its `model`: `sensecap-s2101`,
   `sensecap-s2107`, `milesight-em300-th` or `milesight-em300-mcs`. A
   multi-probe sensor names its channels in `probes`. Its serial is its
@@ -177,6 +198,13 @@ gateway after each change of the file. If macOS asks, allow incoming
 connections for `shop-gateway`. On the Devices page, an admin confirms each
 sensor.
 
+When an admin revokes a sensor on the Devices page, Pantry keeps no more
+readings of it. The gateway leaves a board that it found unread from then
+on, and does not find it again. To use that board again, flash it with a new
+node name (`esphome -s node kiji-fridge-2 run kiji-fridge.yaml`). A sensor
+with an entry in `sensors.json` stays in the gateway until you take the entry
+out.
+
 ### A Wi-Fi sensor with ESPHome
 
 1. Install ESPHome on this computer: `pipx install esphome` (or
@@ -187,13 +215,15 @@ sensor.
 3. Connect the ATOM Lite by USB-C and run `esphome run kiji-bench.yaml` (or
    `kiji-fridge.yaml`). The first flash goes over USB; later ones can go over
    Wi-Fi.
-4. Add the node to `sensors.json` (above) and restart the gateway.
+4. Open the Devices page. After the board's first reading, it waits there
+   under its node name ("Kiji bench"), with its readings. An admin confirms
+   it, gives it the shop's own name, and sets its limits. The gateway needs
+   no restart and no change of `sensors.json`.
 
-Each node's name must be the same in its flash and in `sensors.json`. For a
-second node of the same kind, give its node name (and a fridge's probe name)
-on each run: `esphome -s node kiji-freezer -s probe freezer run
-kiji-fridge.yaml`, with the entry `"esphome": "kiji-freezer"`,
-`"probes": ["freezer"]`.
+For a second node of the same kind, give its node name (and a fridge's probe
+name) on each run: `esphome -s node kiji-freezer -s probe freezer run
+kiji-fridge.yaml`. Each node needs its own name. If a node has an entry in
+`sensors.json`, its name must be the same in its flash and in the entry.
 
 A fridge sensor's ATOM Lite stays outside the fridge, because Wi-Fi does not
 pass the metal walls. Only the probe's cable goes in, under the door seal on

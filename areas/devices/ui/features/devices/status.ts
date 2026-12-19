@@ -246,12 +246,18 @@ function kitchenStatus(device: KitchenDeviceView): DeviceStatus {
 }
 
 /** The one sentence that answers "can this device take the next task?". */
+/** A device with no capability only reports. A camera has no reading. */
+export function reportsOnly(device: KitchenDeviceView): boolean {
+  return device.capabilities.length === 0 && device.hardware !== "camera";
+}
+
 export function kitchenAnswer(device: KitchenDeviceView): string {
   const { readiness } = device;
   const { answers } = words();
-  return readiness.kind === "blocked"
-    ? answers[readiness.reason]
-    : answers[readiness.kind];
+  if (readiness.kind !== "blocked") return answers[readiness.kind];
+  return readiness.reason === "pending" && reportsOnly(device)
+    ? answers.pendingSensor
+    : answers[readiness.reason];
 }
 
 export function currentWork(device: DeviceView): string {

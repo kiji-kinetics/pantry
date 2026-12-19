@@ -130,6 +130,17 @@ let devices: DeviceList["devices"] = [
     enrollment: "pending",
     readiness: { kind: "blocked", reason: "pending" },
   }),
+  // A Wi-Fi sensor that the gateway's broker found: no file names it.
+  kitchen("dev_found_sensor", "Kiji fridge", null, {
+    hardware: "other",
+    model: "ESPHome (Wi-Fi)",
+    serial: "kiji-fridge",
+    firmwareVersion: null,
+    capabilities: [],
+    needsAttention: true,
+    enrollment: "pending",
+    readiness: { kind: "blocked", reason: "pending" },
+  }),
   {
     kind: "menu_screen",
     deviceId: "screen_drinks",
