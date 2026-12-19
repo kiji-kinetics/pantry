@@ -56,6 +56,11 @@ type DiscountEvaluation =
       /** The discount on each line, in the order of the lines given. */
       lineDiscounts: readonly number[];
       holds: readonly DiscountHold[];
+      /**
+       * The discount that gives free shipping, if one applies. The caller
+       * adds its hold after the carrier names the price.
+       */
+      freeShippingId: string | null;
     }>
   | Readonly<{ kind: "rejected"; field: string }>;
 
@@ -221,6 +226,8 @@ export function evaluateCheckoutDiscounts(
     request: CheckoutDiscountRequest;
     at: string;
     currency: string;
+    /** Where the order ships; null at a pickup and at the counter. */
+    destinationCountry: string | null;
     lines: readonly Readonly<{
       productId: string | null;
       amountMinor: number;
@@ -246,7 +253,8 @@ export function evaluateCheckoutDiscounts(
   const kept = (input.request.keptDiscountIds ?? []).filter(
     (discountId) => !codeDiscounts.includes(discountId),
   );
-  const candidates: CommerceDiscountV1[] = [];
+  const candidates: AmountDiscount[] = [];
+  let freeShippingId: string | null = null;
   for (const discountId of [...codeDiscounts, ...kept, ...automatic]) {
     const discount = readDiscount(database, merchantId, discountId);
     if (discount === undefined) continue;
@@ -256,7 +264,9 @@ export function evaluateCheckoutDiscounts(
         return { kind: "rejected", field: refusal };
       continue;
     }
-    candidates.push(discount);
+    // The buyer's code comes before an automatic discount, and one is enough.
+    if (isAmountDiscount(discount)) candidates.push(discount);
+    else freeShippingId ??= discount.id;
   }
   // Product discounts, then order discounts; in each group, by identifier.
   candidates.sort(
@@ -297,7 +307,7 @@ export function evaluateCheckoutDiscounts(
     });
     holds.push({ discountId: discount.id, amountMinor: amount });
   }
-  return { kind: "applied", lineDiscounts, holds };
+  return { kind: "applied", lineDiscounts, holds, freeShippingId };
 }
 
 /** How many discounts are active, and how many checkouts hold their uses. */
@@ -358,6 +368,26 @@ export function holdDiscounts(
       );
 }
 
+/**
+ * Gives the held uses of a new guest to the customer that the checkout made.
+ * Without it, the same guest could hold a one-use code in a second checkout
+ * until the first one is paid.
+ */
+export function assignHeldDiscounts(
+  database: CommerceDatabase,
+  merchantId: string,
+  checkoutId: string,
+  customerId: string,
+): void {
+  database
+    .prepare(
+      `UPDATE discount_redemption SET customer_id = ?
+       WHERE merchant_id = ? AND checkout_id = ? AND state = 'held'
+         AND customer_id IS NULL`,
+    )
+    .run(customerId, merchantId, checkoutId);
+}
+
 /** The code discounts a checkout holds, and the buyer they were held for. */
 export function heldCodeDiscounts(
   database: CommerceDatabase,
@@ -409,10 +439,11 @@ function refusalOf(
     request: CheckoutDiscountRequest;
     at: string;
     currency: string;
+    destinationCountry: string | null;
   }>,
   gross: number,
 ): string | undefined {
-  const { conditions } = discount;
+  const { conditions, rule } = discount;
   const at = Date.parse(input.at);
   // A buyer learns only that the code does not apply, not that it is off.
   if (
@@ -423,8 +454,10 @@ function refusalOf(
   )
     return "discount.code.unavailable";
   if (
-    (discount.rule.value.kind === "fixed_amount" &&
-      discount.rule.value.amount.currency !== input.currency) ||
+    (rule.kind === "free_shipping"
+      ? !rule.countryCodes.some((code) => code === input.destinationCountry)
+      : rule.value.kind === "fixed_amount" &&
+        rule.value.amount.currency !== input.currency) ||
     (conditions.minimumSubtotal !== null &&
       (conditions.minimumSubtotal.currency !== input.currency ||
         gross < conditions.minimumSubtotal.amountMinor))
@@ -472,7 +505,22 @@ function spread(amount: number, weights: readonly number[]): number[] {
   return shares;
 }
 
-function ruleOrder(discount: CommerceDiscountV1): number {
+/** A discount that takes an amount off the lines. */
+type AmountDiscount = CommerceDiscountV1 &
+  Readonly<{
+    rule: Exclude<
+      CommerceDiscountV1["rule"],
+      Readonly<{ kind: "free_shipping" }>
+    >;
+  }>;
+
+function isAmountDiscount(
+  discount: CommerceDiscountV1,
+): discount is AmountDiscount {
+  return discount.rule.kind !== "free_shipping";
+}
+
+function ruleOrder(discount: AmountDiscount): number {
   return discount.rule.kind === "amount_off_products" ? 0 : 1;
 }
 

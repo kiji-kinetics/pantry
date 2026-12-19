@@ -196,6 +196,9 @@ export function toBuyerQuotedShippingCheckout(
           shippingAmount: shipping.carrierRate.shippingAmount,
           lineAllocations: shipping.carrierRate.lineAllocations,
         },
+        ...(shipping.waivedShipping === undefined
+          ? {}
+          : { waivedShipping: shipping.waivedShipping }),
         taxQuote: {
           registrationPolicyReference:
             shipping.taxQuote.registrationPolicyReference,

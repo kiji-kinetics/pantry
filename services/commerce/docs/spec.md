@@ -517,7 +517,8 @@ free shipping). Status: **Partial** (pickup and shipping checkouts).
 
 Records: `discount` (title; method `code` with its codes or `automatic`;
 rule `amount_off_products` or `amount_off_order` with a percentage or a
-fixed amount; conditions: minimum subtotal, start and end, a total use
+fixed amount, or `free_shipping` with the countries that it ships to;
+conditions: minimum subtotal, start and end, a total use
 limit and one use for each customer; status `active` or `inactive`) and its
 redemptions.
 
@@ -536,13 +537,23 @@ Rules:
    cannot pass a use limit together.
 5. An order line keeps its discount, so a refund of the line is capped at
    the discounted amount.
+6. Free shipping applies only when the order ships to one of its countries. A
+   code for it is refused at a pickup, at the counter and for another country
+   with `discount.code.conditions`. The buyer pays 0 for the carrier rate, so
+   tax is on the lines only. The quote keeps the carrier's price as
+   `waivedShipping` (shop currency), which is also the amount of the use. One
+   free shipping applies to an order, the buyer's code first.
+7. One use for each customer counts a guest by email. The checkout of a new
+   guest makes the customer, and the held uses then belong to that customer,
+   so a second open checkout of the same guest is refused.
 
-Gaps (Planned): buy X get Y; free shipping; order edits through the
+Gaps (Planned): buy X get Y; order edits through the
 evaluator; collection and customer scopes; combination classes. A
 counter sale takes discount codes (`discountCodes`) and holds their uses
 like an online checkout.
 
-Proof: `discount-journey.test.ts`, `shipping-tenders-journey.test.ts`.
+Proof: `discount-journey.test.ts`, `free-shipping-journey.test.ts`,
+`shipping-tenders-journey.test.ts`.
 
 ## 11. Carts and checkout
 

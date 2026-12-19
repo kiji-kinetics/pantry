@@ -484,7 +484,10 @@ const shippingQuoteSnapshotSchema = Type.Refine(
   OpenObject({
     shippingQuoteId: recordTextSchema,
     routeBinding: shippingRouteBindingSchema,
+    /** The rate as the buyer pays it. Free shipping makes its amount 0. */
     carrierRate: carrierRateSnapshotSchema,
+    /** The carrier's price that free shipping took off `carrierRate`. */
+    waivedShipping: Type.Optional(recordMoneySchema),
     taxQuote: taxQuoteSnapshotSchema,
     dutyQuote: dutyQuoteSnapshotSchema,
     itemSubtotal: recordMoneySchema,

@@ -30,12 +30,10 @@ import type {
 } from "@kiji-kinetics/commerce-client";
 import { expect, it } from "vitest";
 
-import { shippingStorefront } from "../scripts/configure-plan22-phase4-shipping.ts";
 import {
   NOW,
   jpy,
   merchantId,
-  organisationId,
   required,
   startBackend,
   writeEvidence,
@@ -57,7 +55,11 @@ import {
   startPayment,
   type KomojuCafe,
 } from "./komoju-desk.ts";
-import { ParcelBuyer } from "./parcel-buyer.ts";
+import {
+  DOMESTIC_SHOP,
+  ParcelBuyer,
+  openDomesticShop,
+} from "./parcel-buyer.ts";
 
 const OPEN = { closed: false, opensAtMinute: 0, closesAtMinute: 1440 };
 const HOURS: ShopHours = {
@@ -65,7 +67,6 @@ const HOURS: ShopHours = {
   week: [OPEN, OPEN, OPEN, OPEN, OPEN, OPEN, OPEN],
   specialDays: [],
 };
-const DOMESTIC_SHOP = "storefront_cookie_store_jp";
 
 it(
   "counts an order shipped to Singapore as an export sale with its foreign tax apart",
@@ -203,77 +204,6 @@ async function exportDay(): Promise<void> {
  * (the seed ships only to Singapore): its own channel, offer and shipping
  * profile with the domestic route, on the same cookie stock.
  */
-async function openDomesticShop(staff: CommerceAdminClient): Promise<void> {
-  const snapshot = await required(staff.readSnapshot(merchantId));
-  const base = shippingStorefront(
-    { merchantId, organisationId },
-    snapshot.merchantRevision,
-  );
-  const channelId = "channel_cookie_store_jp";
-  const variantId = "variant_cookie_box_jp";
-  const profileId = "shipping_profile_jp";
-  const configured = await required(
-    staff.configureShippingStorefront({
-      ...base,
-      idempotencyKey: "shop_day_payments:domestic_storefront",
-      salesChannel: {
-        ...base.salesChannel,
-        id: channelId,
-        name: "Japan cookie store",
-      },
-      product: { ...base.product, id: "product_cookie_box_jp" },
-      variant: {
-        ...base.variant,
-        id: variantId,
-        productId: "product_cookie_box_jp",
-        sku: "COOKIE-BOX-6-JP",
-      },
-      offer: {
-        ...base.offer,
-        id: "offer_cookie_box_jp",
-        variantId,
-        salesChannelId: channelId,
-      },
-      storefront: {
-        ...base.storefront,
-        storefrontId: DOMESTIC_SHOP,
-        name: "Japan cookie store",
-        salesChannelId: channelId,
-        fulfillment: {
-          kind: "shipping",
-          originLocationId: "location_tokyo_fulfillment",
-          shippingProfileId: profileId,
-        },
-      },
-      consumptionPlan: {
-        ...base.consumptionPlan,
-        consumptionPlanId: "consumption_plan_cookie_box_jp",
-        variantId,
-      },
-      shippingProfile: {
-        ...base.shippingProfile,
-        shippingProfileId: profileId,
-        name: "Japan",
-        routes: [
-          {
-            kind: "domestic_japan",
-            routeId: "route_jp_domestic_yamato",
-            zoneId: "zone_domestic_japan",
-            carrierRateCapabilityId: "carrier_rate_yamato_test",
-            serviceCodes: ["takkyubin_test"],
-          },
-        ],
-      },
-      shippingSpecification: {
-        ...base.shippingSpecification,
-        variantId,
-        shippingProfileId: profileId,
-      },
-    }),
-  );
-  expect(configured.outcome).toBe("applied");
-}
-
 async function disputeAndCaptureDays(): Promise<void> {
   const cafe = await startKomojuCafe(["card"]);
   const { backend } = cafe;

@@ -443,6 +443,11 @@ export type CommerceBuyerQuotedShippingCheckoutV1 = Readonly<{
         latest: CommerceEngineTimestamp;
       }>;
       carrierQuote: CommerceBuyerCarrierQuoteV1;
+      /**
+       * The carrier's price, in the shop currency, when a discount gives free
+       * shipping. The buyer does not pay it.
+       */
+      waivedShipping?: Readonly<{ amountMinor: number; currency: string }>;
       taxQuote: CommerceBuyerTaxQuoteV1;
       dutyQuote: CommerceBuyerDutyQuoteV1;
       packagePlan: ShippingQuoteSnapshot["packagePlan"];

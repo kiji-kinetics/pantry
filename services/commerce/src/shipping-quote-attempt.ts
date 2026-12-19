@@ -468,6 +468,8 @@ function shippingQuoteInputDigest(request: ShippingQuoteRequest): string {
       serviceCode: request.serviceCode,
       taxCalculation: request.taxCalculation,
       lines: request.lines,
+      // Absent without free shipping, so an earlier digest stays the same.
+      waiveShipping: request.waiveShipping,
       addressAuthority: {
         kind: request.addressAuthority.kind,
         addressDigest: sha256(JSON.stringify(request.addressAuthority.address)),

@@ -35,6 +35,8 @@ type DiscountStage = Readonly<{
   lines: readonly QuoteLine[];
   discountTotal: number;
   holds: readonly DiscountHold[];
+  /** The discount that gives free shipping, if one applies. */
+  freeShippingId: string | null;
   customerId: string | null;
 }>;
 
@@ -47,6 +49,8 @@ export function discountStage(
     request: CheckoutDiscountRequest | undefined;
     at: string;
     currency: string;
+    /** Where the order ships; absent at a pickup and at the counter. */
+    destinationCountry?: string;
     lines: readonly QuoteLine[];
     variants: CommerceResourcesV1["variants"];
   }>,
@@ -59,6 +63,7 @@ export function discountStage(
         lines: input.lines,
         discountTotal: 0,
         holds: [],
+        freeShippingId: null,
         customerId: request.customerId,
       },
     };
@@ -67,6 +72,7 @@ export function discountStage(
     request,
     at: input.at,
     currency: input.currency,
+    destinationCountry: input.destinationCountry ?? null,
     lines: input.lines.map((line) => ({
       productId:
         line.source.kind === "order_balance"
@@ -100,6 +106,7 @@ export function discountStage(
       lines,
       discountTotal,
       holds: evaluation.holds,
+      freeShippingId: evaluation.freeShippingId,
       customerId: request.customerId,
     },
   };

@@ -1,6 +1,7 @@
 # Plan 190 — Checkout options: delivery date, gift message and noshi, discount code, billing address
 
-Status: proposed, 18 December 2026. Nothing is built. The facts are from `dev`, `HEAD`
+Status: proposed, 18 December 2026. Built: the engine part of Phase 3 (19 December 2026, not
+released). The facts are from `dev`, `HEAD`
 `d9a6365c0`. This plan builds on
 [Plan 170](plan-170-full-screen-checkout-and-checkout-builder.md) (the `CheckoutPage`, the
 thank-you page and the `checkoutDesignV1` block), which is also not built.
@@ -55,10 +56,10 @@ owner turns it on, so a shop that changes nothing keeps the Plan 170 page.
    merchant agent skill says "coupons … do not exist yet"
    (`areas/commerce/server/data/merchant-agent-skills.ts:204`).
 
-2. **Two gaps in the discount engine.** Free shipping is "Planned" (spec section 10). "One
-   use for each customer" works only for a signed-in buyer: a guest checkout passes
-   `customerId: null` (`checkout-planning.ts:1018`), and the evaluator then skips the check
-   (`discounts.ts:452`).
+2. **Two gaps in the discount engine** (both closed, see Phase 3). Free shipping did not
+   exist. "One use for each customer" already counts a guest by email
+   (`buyer-checkout/base.ts`, `customerIdOf`), but a new guest with two open checkouts
+   could hold the code twice.
 3. **No gift message, noshi, order note, delivery date or billing address exists** in the
    contracts, the engine, the storefront or the Portal. "Gift" in the code means gift cards
    (the `stored-value` plugin) and the gift box products of the sample shop.
@@ -181,21 +182,21 @@ owner turns it on, so a shop that changes nothing keeps the Plan 170 page.
   percentage, fixed amount, free shipping; order or chosen products; minimum subtotal;
   start and end; total use limit; one use for each customer. The page takes one code. An
   automatic discount still applies with it.
-- **D15. Free shipping** is a new rule `free_shipping` with the same conditions. The
-  shipping stage sets the buyer's shipping amount to 0 and keeps the carrier rate, which the
-  shop pays.
-- **D16. One use for each guest.** A guest checkout uses the key `email:<sha-256 of the
-lower-case email>` when the checkout has the contact email. A signed-in buyer keeps the
-  customer id.
+- **D15. Free shipping** is the rule `free_shipping` with a list of countries and the same
+  conditions. The buyer pays 0 for shipping. The quote keeps the carrier's price as
+  `waivedShipping`, which the shop pays. The Portal offers Japan only, because free
+  shipping abroad can cost more than the order earns.
+- **D16. One use for each guest.** The held use of a new guest goes to the customer that the
+  checkout makes from the email. A second open checkout is then refused.
 - **D17. Totals and tax.** Order: subtotal, discount (with the code), shipping, total, then
   "of which tax". Tax stays on the discounted lines (fact 7). When the 8% and 10% adapter
   comes, the existing spread over lines gives each rate its share of the discount, and the
   receipt shows each rate after the discount. Free shipping removes the shipping charge and
   its 10% tax.
 - **D18. Safety against repeated use** is the engine's: holds, one writer, redemption at
-  placement, release at expiry or decline. New: a buyer session gets at most 10 refused
-  codes in one hour (`discount.code.tries`), so nobody can try codes in bulk. The refusal of
-  a wrong, ended or used code stays one message (spec section 2, rule 13).
+  placement, release at expiry or decline. This plan adds no limit on wrong codes: a buyer
+  session is free to open, so a count on it stops nobody. The use limit bounds the loss. The
+  Portal suggests a use limit for each code.
 - **D19. The owner makes a code** on a new Commerce › Discounts page (list, create, turn
   off), and through the agent.
 
@@ -249,8 +250,8 @@ is for a day and the shop bakes for the ship date; then the gift; then the code.
 
 ### Phase 3 — Discount code
 
-- **Engine.** `free_shipping` (D15), the guest key (D16), the try limit (D18). Update the
-  section 10 gaps.
+- **Engine (built on 19 December 2026, branch `plan-190-discounts`, not released).**
+  `free_shipping` (D15) and the guest fix (D16), with commerce spec section 10.
 - **Checkout page.** A "Discount code" field with **Apply** in the right column, above the
   totals; on a phone, above the pay button. An applied code shows as a chip with
   **Remove**; the discount line names it. A refused code shows one sentence under the
@@ -310,10 +311,10 @@ company buyer often asks for. It is not in this plan.
 - Phase 2: a commerce journey that places a pickup gift and a shipped gift and reads both
   orders; Platform E2E: the ticket shows the gift, and the packing slip of a gift has no
   price (a PDF of the print page as the artifact).
-- Phase 3: extend `discount-journey.test.ts` with free shipping, a guest who uses a
-  one-use code twice with the same email, and 11 wrong codes. Platform chat journey: the
-  agent creates a code, a buyer uses it, and a person without `commerce.discount.write`
-  stays refused.
+- Phase 3: `free-shipping-journey.test.ts` (Japan, Singapore, pickup, a new quote, an
+  automatic offer) and `discount-journey.test.ts` (a new guest with two open checkouts).
+  Platform chat journey: the agent creates a code, a buyer uses it, and a person without
+  `commerce.discount.write` stays refused.
 - Each phase: `pnpm lint:static`, `pnpm lint:commerce-spec`, and a manual check in Chrome.
 
 ## Cost of each tenant

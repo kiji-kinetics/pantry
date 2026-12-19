@@ -439,11 +439,17 @@ function quoteJapanShippingRoute(
       field: "shippingRoute.carrierRateBinding",
     };
   }
+  // With free shipping the buyer pays 0, so the tax and the total leave the
+  // shipping out. The quote keeps the carrier's price beside it.
+  const carrierRate =
+    request.waiveShipping === true
+      ? waivedCarrierRate(carrierRateResult.rate)
+      : carrierRateResult.rate;
   const taxResult = providers.chargeQuoteProvider.quoteTax(
     taxQuoteProviderRequest(
       request,
       destinationCountry,
-      carrierRateResult.rate.shippingAmount.amountMinor,
+      carrierRate.shippingAmount.amountMinor,
       addressDigest,
       expiresAt,
     ),
@@ -485,7 +491,7 @@ function quoteJapanShippingRoute(
   }
   const totalAmountMinor = shippingQuoteTotal(
     itemSubtotal.amountMinor,
-    carrierRateResult.rate.shippingAmount.amountMinor,
+    carrierRate.shippingAmount.amountMinor,
     taxResult.quote.taxAmount.amountMinor,
     dutyResult.quote.dutyAmount.amountMinor,
   );
@@ -497,6 +503,7 @@ function quoteJapanShippingRoute(
       addressDigest,
       packagePlanDigest,
       carrierRateInputDigest: carrierRateResult.inputDigest,
+      waiveShipping: request.waiveShipping,
       itemSubtotal,
     }),
   );
@@ -505,7 +512,10 @@ function quoteJapanShippingRoute(
     quote: {
       shippingQuoteId: request.shippingQuoteId,
       routeBinding: request.routeBinding,
-      carrierRate: carrierRateResult.rate,
+      carrierRate,
+      ...(request.waiveShipping === true
+        ? { waivedShipping: carrierRateResult.rate.shippingAmount }
+        : {}),
       taxQuote: taxResult.quote,
       dutyQuote: dutyResult.quote,
       itemSubtotal,
@@ -560,6 +570,23 @@ function taxQuoteMatchesCalculation(
     default:
       return assertNever(calculation, "Unsupported shipping tax calculation");
   }
+}
+
+function waivedCarrierRate(
+  rate: ShippingQuoteSnapshot["carrierRate"],
+): ShippingQuoteSnapshot["carrierRate"] {
+  const free = (amount: typeof rate.shippingAmount) => ({
+    ...amount,
+    amountMinor: 0,
+  });
+  return {
+    ...rate,
+    shippingAmount: free(rate.shippingAmount),
+    lineAllocations: rate.lineAllocations.map((allocation) => ({
+      ...allocation,
+      amount: free(allocation.amount),
+    })),
+  };
 }
 
 function acceptedCarrierRateMatches(

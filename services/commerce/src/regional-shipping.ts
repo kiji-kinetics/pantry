@@ -69,6 +69,8 @@ export type ShippingQuoteRequest = Readonly<{
   taxCalculation: TaxCalculation &
     Readonly<{ providerAccountReference: string }>;
   lines: readonly ShippingQuoteLine[];
+  /** A discount gives free shipping: the buyer pays 0 for the carrier rate. */
+  waiveShipping?: true;
   quotedAt: string;
   quoteTtlSeconds: number;
 }>;

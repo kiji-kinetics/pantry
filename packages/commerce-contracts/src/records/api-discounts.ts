@@ -8,6 +8,7 @@ import {
   normalizedTextSchema,
   utcTimestampSchema,
 } from "./fields.ts";
+import { commerceShippingCountrySchema } from "./api-international-addresses.ts";
 import {
   Nullable,
   positiveWireMoneySchema,
@@ -92,6 +93,12 @@ const commerceDiscountRuleV1Schema = Type.Union([
     kind: Type.Literal("amount_off_products"),
     value: commerceDiscountValueV1Schema,
     productIds: ImmutableArray(text, { minItems: 1 }),
+  }),
+  ReadonlyStrictObject({
+    kind: Type.Literal("free_shipping"),
+    countryCodes: ImmutableArray(commerceShippingCountrySchema, {
+      minItems: 1,
+    }),
   }),
 ]);
 export type CommerceDiscountRuleV1 = Static<

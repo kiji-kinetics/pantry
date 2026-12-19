@@ -343,6 +343,7 @@ const buyerShippingQuoteSchema = ReadonlyStrictObject({
     shippingAmount: money,
     lineAllocations: chargeAllocationsSchema,
   }),
+  waivedShipping: Type.Optional(money),
   taxQuote: ReadonlyStrictObject({
     registrationPolicyReference: text,
     quoteReference: text,

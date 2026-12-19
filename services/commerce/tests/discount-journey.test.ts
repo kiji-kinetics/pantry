@@ -140,6 +140,28 @@ async function discountsAtCheckout(): Promise<void> {
       ["discount_welcome", 2],
     ]);
 
+    // Eli is a new guest who opens the shop in two tabs. The first tab holds
+    // Eli's one use of the code, so the second tab cannot hold another.
+    await staff.create(
+      "discount_first_order",
+      "First order",
+      { kind: "code", codes: ["FIRST"] },
+      { kind: "amount_off_order", value: { kind: "percentage", basisPoints: 2_000 } },
+      { oncePerCustomer: true },
+    );
+    const eli = await Buyer.start(buyer, "eli");
+    eli.discountCodes = ["FIRST"];
+    const firstTab = await eli.quote([catalogLine("variant_gift_box")]);
+    const eliAgain = await Buyer.start(buyer, "eli");
+    eliAgain.discountCodes = ["FIRST"];
+    await eliAgain.fillCart([catalogLine("variant_gift_box")]);
+    expect(await eliAgain.tryCheckout()).toMatchObject({ field: "discount.code.used" });
+    await eli.pay(firstTab);
+    // Another guest still has a use.
+    const fay = await Buyer.start(buyer, "fay");
+    fay.discountCodes = ["FIRST"];
+    await fay.buyLines([catalogLine("variant_gift_box")]);
+
     // A refund of the gift line gives back what Ana paid for it, not more.
     const gift = order.lineItems.find((line) => line.sku === "GIFT-BOX");
     if (gift === undefined) throw new Error("Ana's order has no gift line");

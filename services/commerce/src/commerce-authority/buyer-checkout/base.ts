@@ -3,6 +3,7 @@ import {
   normalizeCustomerEmail,
   type CommerceMutationResultV1,
 } from "@kiji-kinetics/commerce-client";
+import { assignHeldDiscounts } from "../../plugins/discounts/index.ts";
 import {
   type BuyerPickupCheckoutCommand,
   type BuyerShippingCheckoutCommand,
@@ -90,6 +91,14 @@ export abstract class BuyerCheckoutBase {
           "buyer.contact.email",
         ),
       });
+      const customerId = this.customerIdOf(claims, buyer);
+      if (customerId !== null)
+        assignHeldDiscounts(
+          this.options.database,
+          claims.merchantId,
+          checkoutId,
+          customerId,
+        );
     }
   }
 }

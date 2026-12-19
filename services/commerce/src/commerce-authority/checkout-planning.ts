@@ -458,12 +458,13 @@ export function planShippingCheckout(
     request: command.discount,
     at: command.requestedAt,
     currency,
+    destinationCountry: command.shippingDestination.address.countryCode,
     lines: plannedLines.map(asQuoteLine),
     variants: resources.variants,
   });
   if (discounted.kind === "rejected")
     return checkoutPlanRejected(discounted.field);
-  const { discountTotal } = discounted.value;
+  const { discountTotal, freeShippingId } = discounted.value;
   const discountedLines = plannedLines.map((planned, index) => {
     const line = discounted.value.lines[index];
     if (line === undefined) throw new Error("A discounted line is missing");
@@ -485,6 +486,7 @@ export function planShippingCheckout(
     routeBinding,
     taxCalculation,
     storefront.checkout.quoteTtlSeconds,
+    freeShippingId !== null,
   );
   if (quoteResult.kind !== "quoted") {
     return checkoutPlanRejected(quoteResult.field);
@@ -616,13 +618,27 @@ export function planShippingCheckout(
       positions: [...nextPositions.values()],
       // Always written, so that a refresh drops the holds it no longer uses.
       discountHolds: {
-        holds: discounted.value.holds,
+        holds: [
+          ...discounted.value.holds,
+          ...freeShippingHold(freeShippingId, shippingQuote),
+        ],
         customerId: discounted.value.customerId,
         expiresAt: shippingQuote.expiresAt,
       },
       storedValueHolds: storedValue.value.tenders,
     },
   };
+}
+
+/** Free shipping uses its discount when the carrier asks for money. */
+function freeShippingHold(
+  discountId: string | null,
+  quote: ShippingQuoteSnapshot,
+): readonly DiscountHold[] {
+  const amountMinor = quote.waivedShipping?.amountMinor ?? 0;
+  return discountId === null || amountMinor === 0
+    ? []
+    : [{ discountId, amountMinor }];
 }
 
 function planShippingLine(
@@ -753,6 +769,7 @@ function quoteShippingCheckout(
   routeBinding: ShippingRouteBinding,
   taxCalculation: ShippingQuoteRequest["taxCalculation"],
   quoteTtlSeconds: number,
+  waiveShipping: boolean,
 ): ShippingQuoteResult {
   const destination = command.shippingDestination;
   return quoteShippingWithAttempt({
@@ -771,6 +788,7 @@ function quoteShippingCheckout(
       packageId: `package_${sha256(`${command.checkoutId}:package`)}`,
       taxCalculation,
       lines: lines.map(shippingQuoteLine),
+      ...(waiveShipping ? { waiveShipping: true as const } : {}),
       addressAuthority:
         destination.kind === "saved_address"
           ? {
