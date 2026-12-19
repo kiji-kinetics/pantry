@@ -661,6 +661,44 @@ Rules:
    21). A repeat of a checkout that the shop took while it was open answers
    as before. A staff pickup checkout and a shipping checkout are not
    refused, and a shop with no hours takes every pickup.
+9. Delivery dates (Plan 190). A shipping storefront has one policy beside its
+   record (table `storefront_delivery_schedule`; schema 107): `state` (`off`
+   or `on`), `preparationDays` (0 to 14, default 1), `cutoff` (a time of the
+   day, default 12:00, or none), `shipWeekdays` (0 is Monday; null is each day
+   that the shop is open), `daysAhead` (1 to 60, default 30),
+   `shipDayCapacity` (1 to 500 orders, or no limit) and `timeSlots`.
+   `set_storefront_delivery_schedule` replaces it as rule 7 does (400
+   `delivery_schedule_invalid`), and `read_storefront_delivery_schedule`
+   reads it. With `off`, a checkout has no ship day and a date is refused.
+   - The first ship day: today on the shop's clock, plus one day at or after
+     the `cutoff`, plus the preparation days, then the next day that the shop
+     ships. A special day that closes the shop (section 21) ships nothing.
+     `shipWeekdays` replaces the weekly closing days. The clock is the time
+     zone of the shop hours, or of the carriers when no hours are set.
+   - A checkout with no date ships on the first ship day with a free place.
+     Its `estimatedDelivery` counts from that day.
+   - A checkout can name `delivery` (`date`, and `slot` or null). The parcel
+     ships the carrier's longest transit before the date, or on the last ship
+     day before that. The date must be within `daysAhead`, its ship day must
+     not be before the first one, and the carrier must hold the parcel that
+     long (Yamato: 7 days after the ship day). Else `checkout.deliveryDate` is
+     refused; a slot that the service does not have, `checkout.deliverySlot`;
+     a full ship day, `checkout.deliveryFull`. Only the services inside Japan
+     take a date. `estimatedDelivery` is then that day.
+   - The shipping quote keeps `deliveryPlan` (`shipOn`, `date`, `slot`), so the
+     quote digest covers it and the order, its fulfillment and the buyer's
+     order read have it. `expectedBy` is the end of the chosen date. A refresh
+     keeps a chosen date and checks it again; it can name a new date, or null
+     for as soon as possible. The plan is checked at the quote: a payment that
+     takes longer does not move the ship day.
+   - The order has the attributes `ship_on`, `delivery_date` and
+     `delivery_slot` (the hours, such as `14-16`) in the entity plane. A label purchase gives the carrier
+     the chosen date and slot (`requestedDelivery`).
+   - `read_buyer_delivery_dates` (`countryCode`, `serviceCode`) gives a buyer
+     session `soonest`, the slots and the days (`open` or `full`), and
+     `state`: `off`, `no_dates` or `open`. The capacity counts placed orders
+     that are not cancelled, so two buyers who pay at the same moment can pass
+     it by one. Proof: `delivery-date-journey.test.ts`.
 
 Gaps (Planned): stored value at the counter; a buy-now checkout with its lines inline (one request
 instead of two), when a production sale keeps the merchant's object busy
@@ -670,6 +708,7 @@ Proof: `checkout-persistence.test.ts`,
 `plan33-core-acceptance.test.ts`, `flash-sale-journey.test.ts`,
 `lapsed-hold-journey.test.ts`, `shipping-tenders-journey.test.ts`,
 `order-ahead-journey.test.ts` (chosen pickup times),
+`delivery-date-journey.test.ts` (chosen delivery dates),
 `shop-hours-journey.test.ts` (opening hours).
 
 ## 12. Payments
@@ -1835,6 +1874,7 @@ and `GET /v1/public/shop-names/:name` (§4) outside the route table.
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/catalog`                                         | `read_buyer_catalog`                       | buyer              |                                                  | §7      |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/catalog/search`                                  | `search_buyer_catalog`                     | buyer              |                                                  | §7      |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/pickup-times`                                    | `read_buyer_pickup_times`                  | buyer              |                                                  | §7      |
+| `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/delivery-dates`                                  | `read_buyer_delivery_dates`                | buyer              |                                                  | §11     |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/carts`                                           | `create_buyer_cart`                        | buyer              |                                                  | §11     |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/carts/:cartId`                                   | `read_buyer_cart`                          | buyer              |                                                  | §11     |
 | `PUT`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/carts/:cartId`                                   | `replace_buyer_cart`                       | buyer              |                                                  | §11     |
@@ -1865,6 +1905,8 @@ and `GET /v1/public/shop-names/:name` (§4) outside the route table.
 | `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/shop-name`                                        | `set_storefront_shop_name`                 | settings:write     |                                                  | §4      |
 | `GET`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/pickup-ahead`                                     | `read_storefront_pickup_ahead`             | settings:read      |                                                  | §4      |
 | `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/pickup-ahead`                                     | `set_storefront_pickup_ahead`              | settings:write     |                                                  | §4      |
+| `GET`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/delivery-schedule`                                | `read_storefront_delivery_schedule`        | settings:read      |                                                  | §11     |
+| `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/delivery-schedule`                                | `set_storefront_delivery_schedule`         | settings:write     |                                                  | §11     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/draft`                                 | `replace_checkout_profile_draft`           | settings:write     |                                                  | §4      |
 | `POST`   | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/publication`                           | `publish_checkout_profile`                 | settings:write     |                                                  | §4      |
 | `POST`   | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/retirement`                            | `retire_checkout_profile`                  | settings:write     |                                                  | §4      |

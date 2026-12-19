@@ -7,6 +7,7 @@ import { Type, type Static } from "typebox";
 import type { CheckoutProfileConfiguration } from "../commerce-domain.ts";
 import { parseCheckoutProfileConfiguration } from "../checkout-profile.ts";
 import { PositiveInteger } from "@kiji-kinetics/contract-schema";
+import { deliveryChoiceSchema, type DeliveryChoice } from "./delivery-plan.ts";
 import { normalizedTextSchema, utcTimestampSchema } from "./fields.ts";
 import {
   discountCodeSchema,
@@ -499,6 +500,8 @@ type WireCreateBuyerShippingCheckout = Readonly<{
   storeCredit?: boolean;
   /** The buyer's market, which must have a converted rate. */
   marketId?: string;
+  /** The delivery date; absent: as soon as possible. */
+  delivery?: DeliveryChoice;
 }> &
   (
     | Readonly<{
@@ -531,6 +534,7 @@ const createBuyerShippingCheckoutCommandSchema =
           shippingDestination: buyerShippingDestinationSchema,
           ...checkoutCodes,
           marketId: Type.Optional(text),
+          delivery: Type.Optional(deliveryChoiceSchema),
         }),
         isGuestWithAddress,
         guestAddressError,
@@ -595,6 +599,11 @@ const refreshBuyerShippingCheckoutCommandSchema = ReadonlyStrictObject({
   shippingServiceCode: text,
   shippingDestination: buyerShippingDestinationSchema,
   discountCodes: refreshedDiscountCodes,
+  /**
+   * A new delivery date; null: as soon as possible. Absent: the quote keeps
+   * the date that it has.
+   */
+  delivery: Type.Optional(Type.Union([deliveryChoiceSchema, Type.Null()])),
 });
 
 // The client types of the records above.

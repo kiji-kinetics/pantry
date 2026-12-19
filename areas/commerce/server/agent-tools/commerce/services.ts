@@ -35,6 +35,10 @@ import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import type { StockActionProposal } from "./proposals";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
+import type {
+  DeliverySchedulePatch,
+  ShopDeliverySchedule,
+} from "../../delivery-schedule";
 
 type CommerceActionProposal = (
   request: CommerceActionRequest,
@@ -149,6 +153,13 @@ export type CommerceToolServices = {
   ) => Promise<PreparedEffect>;
   readonly turnOffDiscount: (
     discountId: string,
+    operationId: string,
+  ) => Promise<PreparedEffect>;
+  readonly readDeliverySchedule: () => Promise<
+    Readonly<{ schedule: ShopDeliverySchedule | null }>
+  >;
+  readonly setDeliverySchedule: (
+    patch: DeliverySchedulePatch,
     operationId: string,
   ) => Promise<PreparedEffect>;
   readonly readProductDescriptionDraft: ProductDescriptionDraftRead;

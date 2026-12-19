@@ -9,6 +9,7 @@ import {
   type CarrierRateQuoteProviderRequest,
   type CarrierRateQuoteProviderResult,
 } from "../../checkout-carrier-rate-provider.ts";
+import type { CarrierDelivery } from "../../delivery-schedule.ts";
 import { isNormalizedText } from "@kiji-kinetics/std";
 import {
   COMMERCE_EUROPEAN_UNION_COUNTRIES,
@@ -22,7 +23,14 @@ type JapanCarrierRate = Readonly<{
   shippingAmountMinor: number;
   earliestDeliveryDays: number;
   latestDeliveryDays: number;
+  dates?: CarrierDelivery["dates"];
 }>;
+
+/** Yamato's slots, and its last date: 7 days after the ship day. */
+const YAMATO_DATES: CarrierDelivery["dates"] = {
+  slots: ["morning", "14_16", "16_18", "18_20", "19_21"],
+  daysAfterShipping: 7,
+};
 
 const JAPAN_CARRIER_RATES: readonly JapanCarrierRate[] = [
   {
@@ -32,6 +40,7 @@ const JAPAN_CARRIER_RATES: readonly JapanCarrierRate[] = [
     shippingAmountMinor: 900,
     earliestDeliveryDays: 1,
     latestDeliveryDays: 2,
+    dates: YAMATO_DATES,
   },
   {
     providerAccountReference: "yamato_transport_test",
@@ -43,6 +52,7 @@ const JAPAN_CARRIER_RATES: readonly JapanCarrierRate[] = [
     shippingAmountMinor: 1_300,
     earliestDeliveryDays: 1,
     latestDeliveryDays: 1,
+    dates: YAMATO_DATES,
   },
   {
     providerAccountReference: "japan_post_ems_test",
@@ -165,21 +175,30 @@ export class DeterministicJapanCarrierRateQuoteProvider implements CarrierRateQu
 }
 
 function findJapanCarrierRate(
-  request: CarrierRateQuoteProviderRequest,
+  request: Pick<
+    CarrierRateQuoteProviderRequest,
+    "providerAccountReference" | "destinationCountry" | "selectedServiceCode"
+  >,
 ): JapanCarrierRate | undefined {
-  for (const configuredRate of JAPAN_CARRIER_RATES) {
-    if (
-      configuredRate.providerAccountReference ===
-        request.providerAccountReference &&
-      configuredRate.destinationCountries.includes(
-        request.destinationCountry,
-      ) &&
-      configuredRate.service.code === request.selectedServiceCode
-    ) {
-      return configuredRate;
-    }
-  }
-  return undefined;
+  return JAPAN_CARRIER_RATES.find(
+    (rate) =>
+      rate.providerAccountReference === request.providerAccountReference &&
+      rate.destinationCountries.includes(request.destinationCountry) &&
+      rate.service.code === request.selectedServiceCode,
+  );
+}
+
+/** The days and the delivery dates of a service. */
+export function japanCarrierDelivery(
+  service: Parameters<typeof findJapanCarrierRate>[0],
+): CarrierDelivery | undefined {
+  const rate = findJapanCarrierRate(service);
+  return rate === undefined
+    ? undefined
+    : {
+        transitDays: rate.latestDeliveryDays,
+        ...(rate.dates === undefined ? {} : { dates: rate.dates }),
+      };
 }
 
 function requireCarrierRateRequest(

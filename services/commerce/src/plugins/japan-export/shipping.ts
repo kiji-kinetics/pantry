@@ -51,7 +51,10 @@ import type {
   ShippingLabelRateResult,
   ShippingTrackingEventInput,
 } from "../../shipping-gateway.ts";
-import { DeterministicJapanCarrierRateQuoteProvider } from "./carrier-rates.ts";
+import {
+  DeterministicJapanCarrierRateQuoteProvider,
+  japanCarrierDelivery,
+} from "./carrier-rates.ts";
 import { DeterministicJapanCheckoutChargeQuoteProvider } from "./charges.ts";
 
 type JapanShippingQuoteRequestBase = Omit<
@@ -263,6 +266,28 @@ function publishedJapanShippingServices(
     }
   }
   return published;
+}
+
+function japanShippingDelivery(
+  routes: readonly ShippingRouteBinding[],
+  destinationCountry: string,
+  serviceCode: string,
+): ReturnType<RegionalShipping["deliveryOf"]> {
+  const binding = resolveJapanShippingRouteBinding(routes, destinationCountry);
+  const route =
+    binding === undefined
+      ? undefined
+      : resolveCompiledJapanShippingRoute(binding, serviceCode);
+  const country = route?.destinationCountries.find(
+    (candidate) => candidate === destinationCountry,
+  );
+  return route === undefined || country === undefined
+    ? undefined
+    : japanCarrierDelivery({
+        providerAccountReference: route.carrierAccountReference,
+        destinationCountry: country,
+        selectedServiceCode: serviceCode,
+      });
 }
 
 function publishedServiceAvailability(
@@ -988,6 +1013,10 @@ function purchaseJapanShippingLabel(
       labelAttemptId: input.labelAttemptId,
       rateReference: input.rateReference,
       purchasedAt: input.purchasedAt,
+      // Only a label with a chosen date names it.
+      ...(input.requestedDelivery === undefined
+        ? {}
+        : { requestedDelivery: input.requestedDelivery }),
     }),
   );
   return {
@@ -1207,6 +1236,8 @@ export function createJapanExportShipping(
     charges: new DeterministicJapanCheckoutChargeQuoteProvider(),
     routeFor: resolveJapanShippingRouteBinding,
     publishedServices: publishedJapanShippingServices,
+    timeZone: "Asia/Tokyo",
+    deliveryOf: japanShippingDelivery,
     quote: (request, providers) => {
       const routed = routeRequest(request);
       return routed === undefined

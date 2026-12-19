@@ -109,6 +109,7 @@ export async function createBuyerCheckoutRoute(
         : { giftCardCodes: command.giftCardCodes }),
       ...(command.storeCredit === true ? { storeCredit: true } : {}),
       ...(command.marketId === undefined ? {} : { marketId: command.marketId }),
+      ...(command.delivery === undefined ? {} : { delivery: command.delivery }),
     },
   });
   return creation.kind === "rejected"
@@ -339,6 +340,9 @@ export async function refreshBuyerCheckoutRoute(
         lines: command.lines,
         shippingServiceCode: command.shippingServiceCode,
         shippingDestination,
+        ...(command.delivery === undefined
+          ? {}
+          : { delivery: command.delivery }),
         ...(command.discountCodes === undefined
           ? {}
           : { discountCodes: command.discountCodes }),

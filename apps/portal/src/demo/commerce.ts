@@ -1,3 +1,4 @@
+import { COMMERCE_DELIVERY_SCHEDULE_DEFAULT } from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
 import type {
   BankPayoutsWindow,
   ShopDiscount,
@@ -485,6 +486,17 @@ export const commerceArea: DemoArea = (request) => {
           .filter((steps) => steps.length > 1)
           .flat()
           .reverse(),
+      });
+    case "/commerce/delivery-schedule":
+      return ok({
+        schedule: {
+          revision: 1,
+          policy: {
+            ...COMMERCE_DELIVERY_SCHEDULE_DEFAULT,
+            state: "on",
+            shipDayCapacity: 20,
+          },
+        },
       });
     case "/commerce/discounts":
       return ok({ discounts: demoDiscounts(Date.now()) });

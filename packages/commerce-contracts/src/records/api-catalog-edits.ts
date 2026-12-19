@@ -212,9 +212,7 @@ const updateCommerceOfferV1Schema = Type.Intersect(
   ],
   exactKeys,
 );
-export type UpdateCommerceOfferV1 = Static<
-  typeof updateCommerceOfferV1Schema
->;
+export type UpdateCommerceOfferV1 = Static<typeof updateCommerceOfferV1Schema>;
 
 /** Changes the tax rule of a storefront; the storefront gets a new revision. */
 const updateCommerceStorefrontTaxV1Schema = Type.Intersect(

@@ -3,7 +3,10 @@
 // keys, the currencies that Commerce sells in, unique countries and ids,
 // and a positive decimal rate.
 import { Type, type Static } from "typebox";
-import { NonNegativeInteger, PositiveInteger } from "@kiji-kinetics/contract-schema";
+import {
+  NonNegativeInteger,
+  PositiveInteger,
+} from "@kiji-kinetics/contract-schema";
 import {
   boundedTextSchema,
   normalizedTextSchema,
@@ -46,9 +49,7 @@ const commerceMarketRateV1Schema = ReadonlyStrictObject({
   setAt: utcTimestampSchema,
   source: boundedTextSchema(100),
 });
-export type CommerceMarketRateV1 = Static<
-  typeof commerceMarketRateV1Schema
->;
+export type CommerceMarketRateV1 = Static<typeof commerceMarketRateV1Schema>;
 
 function hasUniqueVariants(
   prices: readonly Readonly<{ variantId: string }>[],
@@ -176,9 +177,7 @@ export const commerceOrderMarketV1Schema = ReadonlyStrictObject({
   }),
   roundingIncrement: Type.Optional(PositiveInteger),
 });
-export type CommerceOrderMarketV1 = Static<
-  typeof commerceOrderMarketV1Schema
->;
+export type CommerceOrderMarketV1 = Static<typeof commerceOrderMarketV1Schema>;
 
 type MarketList = Readonly<{
   schemaVersion: "commerce.markets.v1";
@@ -209,9 +208,7 @@ function marketList(markets: readonly CommerceMarketV1[]): MarketList {
 export const parseCreateCommerceMarketV1 = wireRecordParser(
   createCommerceMarketV1Schema,
 );
-export const parseCommerceMarketV1 = wireRecordParser(
-  commerceMarketV1Schema,
-);
+export const parseCommerceMarketV1 = wireRecordParser(commerceMarketV1Schema);
 export const parseUpdateCommerceMarketV1 = wireRecordParser(
   updateCommerceMarketV1Schema,
 );

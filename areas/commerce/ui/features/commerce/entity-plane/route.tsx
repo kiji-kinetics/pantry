@@ -1,5 +1,6 @@
 import { usePagePhotos } from "@kiji-kinetics/ui/product-photos";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
+import { DeliveryScheduleAction } from "../../orders/delivery-schedule";
 import { OrdersDisplay } from "../../orders/order-time-lanes";
 import { ViewTabs, type ViewTab } from "@kiji-kinetics/ui/index";
 import { Select } from "@kiji-kinetics/ui/select";
@@ -647,12 +648,17 @@ function renderCommerceGraphRoute(
       return (
         <>
           {state.page === "orders" && props.canOperate === true ? (
-            <OrdersDisplay
-              organisationId={props.organisationId}
-              orderHref={(orderId) => props.resourceHref(orderId, "order")}
-              list={table}
-              canResolve={props.canManage === true}
-            />
+            <>
+              {props.canManage === true ? (
+                <DeliveryScheduleAction organisationId={props.organisationId} />
+              ) : null}
+              <OrdersDisplay
+                organisationId={props.organisationId}
+                orderHref={(orderId) => props.resourceHref(orderId, "order")}
+                list={table}
+                canResolve={props.canManage === true}
+              />
+            </>
           ) : (
             table
           )}

@@ -148,6 +148,9 @@ export function buyerShippingCheckoutRefreshRequestDigest(
       command.lines,
       command.shippingServiceCode,
       command.shippingDestination,
+      ...(command.delivery === undefined
+        ? []
+        : [{ delivery: command.delivery }]),
       ...namedDiscountCodes(command),
     ]),
   );

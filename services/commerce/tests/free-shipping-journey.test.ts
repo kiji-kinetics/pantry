@@ -23,18 +23,11 @@ import { OrderDesk } from "./order-desk.ts";
 import {
   DOMESTIC_SHOP,
   ParcelBuyer,
+  TOKYO,
   openDomesticShop,
+  quotedParcel,
   type ParcelAddress,
 } from "./parcel-buyer.ts";
-
-const TOKYO: ParcelAddress = {
-  countryCode: "JP",
-  recipientName: "Ken Sato",
-  addressLine1: "1-1 Marunouchi",
-  locality: "Chiyoda-ku",
-  administrativeArea: "Tokyo",
-  postalCode: "100-0005",
-};
 
 it(
   "gives free shipping inside Japan with a code or by itself, and nowhere else",
@@ -65,9 +58,7 @@ async function freeShipping(): Promise<void> {
     const aki = await ParcelBuyer.start(buyer, "aki", DOMESTIC_SHOP);
     aki.discountCodes = ["freejp"];
     const akiCart = await aki.prepare(TOKYO);
-    const first = await aki.checkout(akiCart);
-    if (first.outcome !== "quoted") throw new Error("Aki has no quote");
-    const free = first.checkout;
+    const free = quotedParcel(await aki.checkout(akiCart));
     const box = full.quote.totals.subtotal;
     expect(free.quote.totals).toEqual({
       subtotal: box,
@@ -79,7 +70,7 @@ async function freeShipping(): Promise<void> {
     expect(free.quote.shipping.waivedShipping).toEqual(carrierPrice);
 
     // A new quote keeps the code, and the order has no shipping charge.
-    const renewed = await aki.refresh(free, akiCart);
+    const renewed = quotedParcel(await aki.refresh(free, akiCart));
     expect(renewed.quote.totals).toEqual(free.quote.totals);
     const placed = await aki.pay(renewed);
     if (placed.state !== "placed") throw new Error("Aki has no order");
@@ -140,9 +131,7 @@ async function freeShipping(): Promise<void> {
 }
 
 async function quoted(buyer: ParcelBuyer, address: ParcelAddress) {
-  const quote = await buyer.quote(undefined, address);
-  if (quote.outcome !== "quoted") throw new Error(JSON.stringify(quote.error));
-  return quote.checkout;
+  return quotedParcel(await buyer.quote(undefined, address));
 }
 
 class FreeShippingDesk extends OrderDesk {

@@ -29,6 +29,10 @@ import {
   isKnownTimeZone,
   isShopOpenAt,
 } from "@kiji-kinetics/contract-schema/shop-hours";
+import {
+  readStorefrontPolicy,
+  setStorefrontPolicy,
+} from "./storefront-policy.ts";
 
 type PickupStorefront = Storefront &
   Readonly<{ fulfillment: Variant<Storefront["fulfillment"], "pickup"> }>;
@@ -37,40 +41,25 @@ type MenuSchedule = Variant<Menu["validity"], "schedule">;
 const MINUTE = 60_000;
 const HALF_DAY = 12 * 60 * MINUTE;
 
-type PolicyRow = Readonly<{
-  revision: number;
-  policyJson: string;
-  updatedAt: string;
-}>;
-
 export function readPickupAhead(
   database: CommerceDatabase,
   merchantId: string,
   storefrontId: string,
 ): CommerceStorefrontPickupAheadV1 {
-  const row = database
-    .prepare(
-      `SELECT revision, policy_json AS policyJson, updated_at AS updatedAt
-       FROM storefront_pickup_ahead
-       WHERE merchant_id = ? AND storefront_id = ?`,
-    )
-    .get<PolicyRow>(merchantId, storefrontId);
   const read = parseCommerceStorefrontPickupAheadV1({
     schemaVersion: "commerce.storefront-pickup-ahead.v1",
-    merchantId,
-    storefrontId,
-    revision: row?.revision ?? 0,
-    policy:
-      row === undefined
-        ? COMMERCE_PICKUP_AHEAD_DEFAULT
-        : JSON.parse(row.policyJson),
-    updatedAt: row?.updatedAt ?? null,
+    ...readStorefrontPolicy(
+      database,
+      "storefront_pickup_ahead",
+      merchantId,
+      storefrontId,
+      COMMERCE_PICKUP_AHEAD_DEFAULT,
+    ),
   });
   if (!read.ok) throw new Error("Stored pickup policy is not valid");
   return read.value;
 }
 
-/** The same policy again writes nothing; one read at an older revision is refused. */
 export function setPickupAhead(
   database: CommerceDatabase,
   merchantId: string,
@@ -78,40 +67,17 @@ export function setPickupAhead(
   input: SetCommerceStorefrontPickupAheadV1,
   now: string,
 ): CommerceStorefrontPickupAheadChangeV1 {
-  const answer = (
-    pickupAhead: CommerceStorefrontPickupAheadV1,
-  ): CommerceStorefrontPickupAheadChangeV1 => ({
-    schemaVersion: "commerce.storefront-pickup-ahead-change.v1",
-    outcome: "set",
-    pickupAhead,
-  });
-  const current = readPickupAhead(database, merchantId, storefrontId);
-  if (JSON.stringify(current.policy) === JSON.stringify(input.policy))
-    return answer(current);
-  if (current.revision !== input.expectedRevision)
-    return {
-      schemaVersion: "commerce.storefront-pickup-ahead-change.v1",
-      outcome: "stale",
-      actualRevision: current.revision,
-    };
-  database
-    .prepare(
-      `INSERT INTO storefront_pickup_ahead (
-         merchant_id, storefront_id, revision, policy_json, updated_at
-       ) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (merchant_id, storefront_id) DO UPDATE SET
-         revision = excluded.revision,
-         policy_json = excluded.policy_json,
-         updated_at = excluded.updated_at`,
-    )
-    .run(
-      merchantId,
-      storefrontId,
-      current.revision + 1,
-      JSON.stringify(input.policy),
-      now,
-    );
-  return answer(readPickupAhead(database, merchantId, storefrontId));
+  const schemaVersion = "commerce.storefront-pickup-ahead-change.v1";
+  const change = setStorefrontPolicy(
+    database,
+    "storefront_pickup_ahead",
+    () => readPickupAhead(database, merchantId, storefrontId),
+    input,
+    now,
+  );
+  return change.outcome === "stale"
+    ? { schemaVersion, ...change }
+    : { schemaVersion, outcome: "set", pickupAhead: change.stored };
 }
 
 /** The serving hours of the storefront's menus: the pickup hours of the shop. */

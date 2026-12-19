@@ -1,3 +1,4 @@
+import type { DeliveryPlan } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
 import type { MenuLanguage } from "@kiji-kinetics/std/language";
 import type {
   CommerceMenuEntryTranslationV1,
@@ -43,7 +44,9 @@ import {
 export type { CommerceBuyerOrderSummaryV1, CommercePostalCodeV1 };
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import {
+  parseDeliveryDates,
   parsePickupTimes,
+  type CommerceDeliveryDatesV1,
   type CommercePickupTimesV1,
 } from "./storefront-settings.ts";
 import {
@@ -447,6 +450,8 @@ export type CommerceBuyerQuotedShippingCheckoutV1 = Readonly<{
         earliest: CommerceEngineTimestamp;
         latest: CommerceEngineTimestamp;
       }>;
+      /** The ship day and the chosen date, while the shop plans them. */
+      deliveryPlan?: DeliveryPlan;
       carrierQuote: CommerceBuyerCarrierQuoteV1;
       /**
        * The carrier's price, in the shop currency, when a discount gives free
@@ -550,6 +555,13 @@ type CommerceBuyerOrderRecoveryV1 = Readonly<{
   expiresAt: CommerceEngineTimestamp;
 }>;
 
+/** The destination and the delivery that a buyer sees of a shipment. */
+type CommerceBuyerShippingV1 = Readonly<{
+  destinationCountry: CountryCode;
+  estimatedDelivery: ShippingQuoteSnapshot["estimatedDelivery"];
+  deliveryPlan?: DeliveryPlan;
+}>;
+
 export type CommerceBuyerPaymentResultV1 =
   | Readonly<{
       schemaVersion: "commerce.buyer-payment-result.v1";
@@ -581,10 +593,7 @@ export type CommerceBuyerPaymentResultV1 =
       orderRecovery: CommerceBuyerOrderRecoveryV1;
       placedAt: CommerceEngineTimestamp;
       total: Readonly<{ amountMinor: number; currency: string }>;
-      shipping: Readonly<{
-        destinationCountry: CountryCode;
-        estimatedDelivery: ShippingQuoteSnapshot["estimatedDelivery"];
-      }>;
+      shipping: CommerceBuyerShippingV1;
       pickup?: never;
     }>
   | Readonly<{
@@ -748,10 +757,7 @@ export type CommerceBuyerOrderV1 =
         fulfillment: "shipping";
         state: "ready";
         shipmentId: string;
-        shipping: Readonly<{
-          destinationCountry: CountryCode;
-          estimatedDelivery: ShippingQuoteSnapshot["estimatedDelivery"];
-        }>;
+        shipping: CommerceBuyerShippingV1;
         pickup?: never;
         readyAt?: never;
         completedAt?: never;
@@ -768,10 +774,7 @@ export type CommerceBuyerOrderV1 =
         shipmentId: string;
         trackingNumber: string;
         purchasedAt: CommerceEngineTimestamp;
-        shipping: Readonly<{
-          destinationCountry: CountryCode;
-          estimatedDelivery: ShippingQuoteSnapshot["estimatedDelivery"];
-        }>;
+        shipping: CommerceBuyerShippingV1;
         pickup?: never;
         readyAt?: never;
         completedAt?: never;
@@ -786,10 +789,7 @@ export type CommerceBuyerOrderV1 =
         shipmentId: string;
         trackingNumber: string;
         handedOverAt: CommerceEngineTimestamp;
-        shipping: Readonly<{
-          destinationCountry: CountryCode;
-          estimatedDelivery: ShippingQuoteSnapshot["estimatedDelivery"];
-        }>;
+        shipping: CommerceBuyerShippingV1;
         pickup?: never;
         readyAt?: never;
         completedAt?: never;
@@ -805,10 +805,7 @@ export type CommerceBuyerOrderV1 =
         trackingNumber: string;
         handedOverAt: CommerceEngineTimestamp;
         deliveredAt: CommerceEngineTimestamp;
-        shipping: Readonly<{
-          destinationCountry: CountryCode;
-          estimatedDelivery: ShippingQuoteSnapshot["estimatedDelivery"];
-        }>;
+        shipping: CommerceBuyerShippingV1;
         pickup?: never;
         readyAt?: never;
         completedAt?: never;
@@ -998,6 +995,27 @@ export class CommerceStorefrontClient {
         sessionToken: requireText(sessionToken, "sessionToken"),
       },
       parsePickupTimes,
+    );
+  }
+
+  /** The delivery dates that a carrier service offers now (Plan 190). */
+  async readDeliveryDates(
+    merchantId: string,
+    storefrontId: string,
+    sessionToken: string,
+    service: Readonly<{ countryCode: string; serviceCode: string }>,
+  ): Promise<CommerceClientResult<CommerceDeliveryDatesV1>> {
+    return this.#request(
+      publicStorefrontPath(
+        merchantId,
+        storefrontId,
+        `/delivery-dates?${new URLSearchParams(service).toString()}`,
+      ),
+      {
+        method: "GET",
+        sessionToken: requireText(sessionToken, "sessionToken"),
+      },
+      parseDeliveryDates,
     );
   }
 

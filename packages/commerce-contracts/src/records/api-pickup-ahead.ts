@@ -8,7 +8,12 @@ import {
   PositiveInteger,
 } from "@kiji-kinetics/contract-schema";
 import { Type, type Static } from "typebox";
-import { normalizedTextSchema, utcTimestampSchema } from "./fields.ts";
+import { calendarDateSchema } from "./delivery-plan.ts";
+import {
+  clockTimeSchema,
+  normalizedTextSchema,
+  utcTimestampSchema,
+} from "./fields.ts";
 import {
   ImmutableArray,
   ReadonlyStrictObject,
@@ -24,11 +29,6 @@ export const COMMERCE_PICKUP_AHEAD_CAPACITY_LIMIT = 500;
 /** The slot lengths that a policy can have, for a select. */
 export const COMMERCE_PICKUP_AHEAD_SLOT_MINUTES: readonly CommercePickupAheadPolicyV1["slotMinutes"][] =
   [5, 10, 15, 20, 30, 60];
-
-/** A time of the day on the shop's clock, `18:00`. */
-const clockTimeSchema = Type.String({
-  pattern: "^([01]\\d|2[0-3]):[0-5]\\d$",
-});
 
 const pickupAheadPolicySchema = ReadonlyStrictObject({
   /** `off`: the order page offers no time, and the lead time is the only rule. */
@@ -140,7 +140,7 @@ const commercePickupTimesV1Schema = ReadonlyStrictObject({
   days: ImmutableArray(
     ReadonlyStrictObject({
       /** The date on the shop's clock, `2026-12-05`. */
-      date: Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$" }),
+      date: calendarDateSchema,
       slots: ImmutableArray(pickupTimeSlotSchema),
     }),
   ),

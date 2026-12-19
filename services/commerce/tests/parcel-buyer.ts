@@ -3,8 +3,11 @@
 import type {
   CommerceAdminClient,
   CommerceBuyerQuotedShippingCheckoutV1,
+  CommerceDeliveryDatesV1,
   CommerceStorefrontClient,
 } from "@kiji-kinetics/commerce-client";
+
+import type { DeliveryChoice } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
 
 import { shippingStorefront } from "../scripts/configure-plan22-phase4-shipping.ts";
 import { merchantId, organisationId, required } from "./journey-support.ts";
@@ -41,6 +44,47 @@ type ParcelCart = Readonly<{
   serviceCode: string;
 }>;
 
+export const TOKYO: ParcelAddress = {
+  countryCode: "JP",
+  recipientName: "Ken Sato",
+  addressLine1: "1-1 Marunouchi",
+  locality: "Chiyoda-ku",
+  administrativeArea: "Tokyo",
+  postalCode: "100-0005",
+};
+
+/** Staff quote and buy the carrier's label of a shipment. */
+export async function buyLabel(
+  staff: CommerceAdminClient,
+  shipmentId: string,
+): Promise<void> {
+  const before = await required(staff.readSnapshot(merchantId));
+  const shipment = before.resources.shipments.find(
+    (item) => item.id === shipmentId,
+  );
+  if (shipment === undefined) throw new Error(`${shipmentId} is missing`);
+  const rate = await required(
+    staff.quoteShipmentLabelRate({
+      merchantId,
+      idempotencyKey: `rate_${shipmentId}`,
+      shipmentId,
+      shipmentRevision: shipment.revision,
+    }),
+  );
+  if (rate.outcome !== "quoted") throw new Error(JSON.stringify(rate));
+  await required(
+    staff.purchaseShippingLabel({
+      merchantId,
+      expectedMerchantRevision: before.merchantRevision,
+      idempotencyKey: `label_${shipmentId}`,
+      shipmentId,
+      shipmentRevision: shipment.revision,
+      labelRateId: rate.rate.labelRateId,
+      labelAttemptId: `label_${shipmentId}_attempt`,
+    }),
+  );
+}
+
 /** A guest buyer who ships two boxes of cookies to Singapore. */
 export class ParcelBuyer {
   readonly #client: CommerceStorefrontClient;
@@ -49,6 +93,9 @@ export class ParcelBuyer {
   readonly #shop: string;
   /** Discount codes this buyer enters at checkout. */
   discountCodes: readonly string[] = [];
+  /** The delivery date this buyer chooses; without one, as soon as possible. */
+  delivery: DeliveryChoice | undefined;
+  #steps = 0;
 
   private constructor(
     client: CommerceStorefrontClient,
@@ -86,6 +133,19 @@ export class ParcelBuyer {
     return result.ok ? "open" : result.error.kind;
   }
 
+  /** The delivery dates that the page offers for the carrier of a cart. */
+  async deliveryDates({
+    validation,
+    serviceCode,
+  }: ParcelCart): Promise<CommerceDeliveryDatesV1> {
+    return required(
+      this.#client.readDeliveryDates(merchantId, this.#shop, this.#token, {
+        countryCode: validation.address.countryCode,
+        serviceCode,
+      }),
+    );
+  }
+
   /** The quote, or the refusal of a market. */
   async quote(
     marketId?: string,
@@ -117,7 +177,7 @@ export class ParcelBuyer {
     const cart = await required(
       this.#client.createCart(merchantId, this.#shop, this.#token, {
         schemaVersion: "commerce.create-buyer-cart.v1",
-        idempotencyKey: `${this.#name}_cart`,
+        idempotencyKey: this.#key("cart"),
         lines: [{ kind: "catalog", variantId: listing.variantId, quantity: 2 }],
       }),
     );
@@ -128,7 +188,7 @@ export class ParcelBuyer {
         this.#token,
         {
           schemaVersion: "commerce.validate-buyer-shipping-address.v1",
-          idempotencyKey: `${this.#name}_address`,
+          idempotencyKey: this.#key("address"),
           address,
         },
       ),
@@ -149,7 +209,7 @@ export class ParcelBuyer {
       this.#token,
       {
         schemaVersion: "commerce.create-buyer-shipping-checkout.v1",
-        idempotencyKey: `${this.#name}_checkout`,
+        idempotencyKey: this.#key("checkout"),
         cartId: cart.cartId,
         cartRevision: cart.revision,
         buyer: {
@@ -169,28 +229,35 @@ export class ParcelBuyer {
         ...(this.discountCodes.length === 0
           ? {}
           : { discountCodes: this.discountCodes }),
+        ...(this.delivery === undefined ? {} : { delivery: this.delivery }),
       },
     );
-    if (result.ok) return { outcome: "quoted", checkout: result.value };
-    if (result.error.kind === "rejected")
-      return { outcome: "rejected", error: result.error.error };
-    throw new Error(JSON.stringify(result.error));
+    return parcelQuote(result);
   }
 
-  /** A new quote of the checkout for the same address and lines. */
+  #key(step: string): string {
+    return `${this.#name}_${step}_${(this.#steps += 1)}`;
+  }
+
+  /**
+   * A new quote of the checkout for the same address and lines. It keeps the
+   * delivery date, unless `delivery` names another, or null for none.
+   */
   async refresh(
     checkout: CommerceBuyerQuotedShippingCheckoutV1,
     { validation, serviceCode }: ParcelCart,
-  ): Promise<CommerceBuyerQuotedShippingCheckoutV1> {
-    return required(
-      this.#client.refreshShippingCheckout(
+    delivery?: DeliveryChoice | null,
+  ): Promise<ParcelQuote> {
+    return parcelQuote(
+      await this.#client.refreshShippingCheckout(
         merchantId,
         this.#shop,
         checkout.checkoutId,
         this.#token,
         {
           schemaVersion: "commerce.refresh-buyer-shipping-checkout.v1",
-          idempotencyKey: `${this.#name}_refresh`,
+          idempotencyKey: this.#key("refresh"),
+          ...(delivery === undefined ? {} : { delivery }),
           checkoutRevision: checkout.revision,
           quoteDigest: checkout.quote.quoteDigest,
           lines: checkout.quote.lines.map((line) => ({
@@ -246,6 +313,25 @@ export class ParcelBuyer {
       ),
     );
   }
+}
+
+function parcelQuote(
+  result: Awaited<
+    ReturnType<CommerceStorefrontClient["createShippingCheckout"]>
+  >,
+): ParcelQuote {
+  if (result.ok) return { outcome: "quoted", checkout: result.value };
+  if (result.error.kind === "rejected")
+    return { outcome: "rejected", error: result.error.error };
+  throw new Error(JSON.stringify(result.error));
+}
+
+/** The checkout of a quote that must not be refused. */
+export function quotedParcel(
+  quote: ParcelQuote,
+): CommerceBuyerQuotedShippingCheckoutV1 {
+  if (quote.outcome !== "quoted") throw new Error(JSON.stringify(quote.error));
+  return quote.checkout;
 }
 
 /** A second storefront of the shop that ships the cookies inside Japan. */

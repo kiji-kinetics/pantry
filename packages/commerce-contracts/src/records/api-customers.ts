@@ -2,7 +2,10 @@
 // reads in src/customers.ts. Each schema follows its hand-written reader:
 // exact keys, bounded text, unique tags, and a buyer email in lower case.
 import { Type, type Static } from "typebox";
-import { NonNegativeInteger, PositiveInteger } from "@kiji-kinetics/contract-schema";
+import {
+  NonNegativeInteger,
+  PositiveInteger,
+} from "@kiji-kinetics/contract-schema";
 import {
   boundedTextSchema,
   normalizedTextSchema,
@@ -372,7 +375,5 @@ export const parseVerifyCommerceCustomerSignInV1 = wireRecordParser(
   verifyCommerceCustomerSignInV1Schema,
 );
 export const parseCommerceNotificationsV1 = wireRecordParser(
-  Type.Unsafe<readonly CommerceNotificationV1[]>(
-    commerceNotificationsV1Schema,
-  ),
+  Type.Unsafe<readonly CommerceNotificationV1[]>(commerceNotificationsV1Schema),
 );

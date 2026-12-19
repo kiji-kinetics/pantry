@@ -26,6 +26,7 @@ import {
   quantityRecordSchema,
   uniqueValuesError,
 } from "./commerce-fields.ts";
+import { deliveryPlanSchema } from "./delivery-plan.ts";
 import {
   countryCodeTextSchema,
   currencyCodeTextSchema,
@@ -493,6 +494,8 @@ const shippingQuoteSnapshotSchema = Type.Refine(
     itemSubtotal: recordMoneySchema,
     total: recordMoneySchema,
     estimatedDelivery: estimatedDeliverySnapshotSchema,
+    /** The ship day, while the shop has a delivery schedule (Plan 190). */
+    deliveryPlan: Type.Optional(deliveryPlanSchema),
     address: protectedShippingAddressSchema,
     packagePlan: packagePlanSnapshotSchema,
     inputDigest: sha256HexSchema,

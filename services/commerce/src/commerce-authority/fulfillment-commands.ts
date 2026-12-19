@@ -291,6 +291,9 @@ export class FulfillmentCommandAuthority {
       labelAttemptId: command.labelAttemptId,
       rateReference: rate.rateReference,
       purchasedAt: command.requestedAt,
+      ...(route.value.requestedDelivery === undefined
+        ? {}
+        : { requestedDelivery: route.value.requestedDelivery }),
     });
     return this.#options.commitShippingLabel(
       command,
