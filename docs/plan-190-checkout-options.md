@@ -130,6 +130,12 @@ owner turns it on, so a shop that changes nothing keeps the Plan 170 page.
 - **D4. Both languages.** Each label, hint, refusal and slot name is in English and Japanese
   (`cafe-copy.ts` for the storefront, `defineMessages` for the Portal). The noshi words stay
   in Japanese on both pages, with an English gloss.
+- **D21. Express pay.** [Plan 180](plan-180-apple-pay-and-google-pay.md) adds an express row
+  at the top of the page, and its sheet cannot ask for a date or a gift. A shipping checkout
+  hides the express row when `deliveryDate` or `gift` is on, and a pickup checkout hides it
+  when `gift` is on. The same wallets stay in the Payment section, below these fields. A
+  discount code does not hide the row: the sheet quote reads the applied code. Table orders
+  do not change.
 
 ### Delivery date and time slot
 
@@ -322,7 +328,8 @@ company buyer often asks for. It is not in this plan.
 - A fee for gift wrap or noshi; wedding and condolence noshi; a printed noshi with the
   shop's printer.
 - Delivery by the shop's own staff; a date for pickup (Plan 104 has it).
-- Production demand by ship date (the `production-demand` plugin reads the order time).
+- Production demand by ship date. The `production-demand` board lists production requests,
+  each with its own `neededBy`. No order makes a request from its ship date.
 - Buy X get Y, stacking classes, codes in bulk, codes for one customer.
 - The 8% and 10% tax adapter; real carrier adapters (both "Planned" in the commerce spec).
 - A billing address and a receipt name (Phase 4).
