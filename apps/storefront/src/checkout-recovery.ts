@@ -2,6 +2,7 @@ import qrcode from "qrcode-generator";
 import {
   isDiscountCode,
   parseCommerceBuyerSessionV4,
+  parseDeliveryChoice,
   type CommerceClientError,
   type CommerceBuyerCatalogV1,
   type CommerceBuyerCartLineV1,
@@ -10,6 +11,7 @@ import {
   type CommerceBuyerQuotedCheckoutV1,
   type CommerceBuyerQuotedShippingCheckoutV1,
   type CommerceBuyerSessionV4,
+  type DeliveryChoice,
 } from "@kiji-kinetics/commerce-client";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
@@ -410,6 +412,7 @@ type StoredShippingBasket = Readonly<{
   items: readonly Readonly<{ variantId: string; quantity: number }>[];
   shippingServiceCode: string | undefined;
   address: ShippingAddressDraft;
+  delivery?: DeliveryChoice | undefined;
   discountCode?: string | undefined;
 }>;
 
@@ -475,6 +478,7 @@ export function storedBasket(
     items: basket.items,
     shippingServiceCode: basket.shippingServiceCode,
     address: basket.address,
+    delivery: basket.delivery,
     discountCode: basket.discountCode,
   };
 }
@@ -684,7 +688,8 @@ function restoredShippingBasket(
 ): ShippingBasket | undefined {
   const parts = storedBasketParts(storedBasket);
   if (parts === undefined) return undefined;
-  const { fields: stored, discountCode } = parts;
+  const { discountCode } = parts;
+  const { delivery, ...stored } = parts.fields;
   if (
     stored.kind !== "shipping" ||
     !hasExactFields(stored, [
@@ -718,12 +723,14 @@ function restoredShippingBasket(
   ) {
     return undefined;
   }
+  const chosen = parseDeliveryChoice(delivery);
   return {
     kind: "shipping",
     buyerContact,
     items,
     shippingServiceCode,
     address,
+    delivery: chosen.ok ? chosen.value : undefined,
     discountCode,
   };
 }

@@ -712,6 +712,12 @@ export {
   type CheckoutDesign,
 } from "@kiji-kinetics/commerce-contracts/checkout-design";
 export {
+  deliverySlotHours,
+  parseDeliveryChoice,
+  type DeliveryChoice,
+  type DeliverySlot,
+} from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
+export {
   isDiscountCode,
   normalizeDiscountCode,
 } from "@kiji-kinetics/commerce-contracts/discount-code";

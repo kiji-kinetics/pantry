@@ -434,7 +434,7 @@ export function FeedbackView(
       return null;
     case "error":
       return (
-        <p className="error-message" role="alert">
+        <p className="error-message" role="alert" tabIndex={-1}>
           {props.feedback.message}
         </p>
       );

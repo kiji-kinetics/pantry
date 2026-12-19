@@ -17,6 +17,11 @@ import {
 import { CHECKOUT_FIELD_COPY, CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
 import { shopClosedError, shopHoursNotice } from "./shop-hours-status.ts";
 import type { StorefrontApp } from "./storefront.tsx";
+import {
+  deliveryDateError,
+  deliveryService,
+  sameCarrierService,
+} from "./delivery-date.tsx";
 import { pickupTimeError } from "./order-ahead.tsx";
 import type {
   BuyerContext,
@@ -88,6 +93,54 @@ function newCodes({
 }
 
 export const storefrontCheckoutFlow = {
+  /**
+   * Reads the delivery dates of the carrier service that the open form shows:
+   * once for each service, and again after each step, because a day can fill.
+   * A failure leaves the last answer of the service.
+   */
+  async loadDeliveryDates(this: StorefrontApp): Promise<void> {
+    const { state } = this;
+    const context =
+      state.kind === "catalog" && this.checkoutOpen ? state.context : undefined;
+    const service =
+      context === undefined ? undefined : deliveryService(context.basket);
+    if (sameCarrierService(service, this.deliveryDatesAsked)) return;
+    this.deliveryDatesAsked = service;
+    if (context === undefined || service === undefined) return;
+    const { merchantId, storefrontId } = this.props.config;
+    const dates = await this.client.readDeliveryDates(
+      merchantId,
+      storefrontId,
+      context.session.token,
+      service,
+    );
+    if (!dates.ok || this.deliveryDatesAsked !== service) return;
+    this.deliveryDates = { service, dates: dates.value };
+    this.forceUpdate();
+  },
+
+  /** A refused delivery date: back to the form, where the buyer sees why. */
+  refusedDelivery(
+    this: StorefrontApp,
+    context: BuyerContext,
+    error: CommerceClientError,
+    continuation: Variant<StorefrontState, "catalog">["continuation"],
+  ): Variant<StorefrontState, "catalog"> | undefined {
+    const message = deliveryDateError(
+      error,
+      this.heldDelivery(context),
+      this.cafeLanguage,
+    );
+    return message === undefined
+      ? undefined
+      : {
+          kind: "catalog",
+          context,
+          continuation,
+          feedback: { kind: "error", message },
+        };
+  },
+
   /**
    * Applies or removes the buyer's discount code. A quote is priced again at
    * once, so a payment that is open and not paid ends first. Without a quote,
@@ -306,6 +359,7 @@ export const storefrontCheckoutFlow = {
       return;
     }
     this.setState({ kind: "quoting", context });
+    const delivery = this.heldDelivery(context);
     const result = await this.client.refreshShippingCheckout(
       config.merchantId,
       config.storefrontId,
@@ -323,10 +377,24 @@ export const storefrontCheckoutFlow = {
           address: normalizedShippingAddress(address),
           acceptance,
         },
+        // With no answer about the dates and no choice, the quote keeps its
+        // own. Null: as soon as possible, also for a shop with no dates.
+        ...(this.deliveryDatesOf(context) === undefined &&
+        delivery === undefined
+          ? {}
+          : { delivery: delivery ?? null }),
         ...refreshedCodes(context),
       },
     );
     if (!result.ok) {
+      const refused = this.refusedDelivery(context, result.error, {
+        kind: "shipping",
+        quote,
+      });
+      if (refused !== undefined) {
+        this.setState(refused);
+        return;
+      }
       if (isQuoteExpiredError(result.error)) {
         this.setState({
           kind: "shipping_quote",
@@ -789,6 +857,7 @@ export const storefrontCheckoutFlow = {
       });
       return;
     }
+    const delivery = this.heldDelivery(prepared.context);
     const result = await this.client.createShippingCheckout(
       config.merchantId,
       config.storefrontId,
@@ -811,6 +880,7 @@ export const storefrontCheckoutFlow = {
           address: normalizedShippingAddress(address),
           acceptance,
         },
+        ...(delivery === undefined ? {} : { delivery }),
         ...newCodes(prepared.context),
       },
     );
@@ -824,6 +894,9 @@ export const storefrontCheckoutFlow = {
           message: shippingCheckoutError(result.error),
         },
         ...this.withoutRefusedCode(prepared.context, result.error),
+        ...this.refusedDelivery(prepared.context, result.error, {
+          kind: "new",
+        }),
       });
       return;
     }

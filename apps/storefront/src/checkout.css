@@ -175,6 +175,11 @@
 .checkout-page .field input[aria-invalid="true"] {
   border-color: var(--pantry-danger-text);
 }
+/* The page moves the focus here; nothing in it takes a key. */
+.checkout-page .error-message:focus,
+.checkout-page .checkout-suggestion:focus {
+  outline: none;
+}
 .checkout-page .pickup-time-field {
   margin: 0;
 }
