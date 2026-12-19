@@ -1,3 +1,6 @@
+import type { CommerceDeliveryDatesV1 } from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
+import { deliveryShop, readDeliveryDates } from "../../delivery-schedule.ts";
+import { readShippingProfile } from "../catalog.ts";
 import {
   type CommerceBuyerCatalogListingV1,
   type CommerceBuyerCatalogV1,
@@ -72,6 +75,40 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
       this.options.readFoodServiceResources(merchantId).menus,
       this.options.now(),
     );
+  }
+
+  /** The delivery dates that a carrier service offers now (Plan 190). */
+  readDeliveryDates(
+    merchantId: string,
+    storefrontId: string,
+    service: Readonly<{ countryCode: string; serviceCode: string }>,
+  ): CommerceDeliveryDatesV1 | undefined {
+    const { database, now } = this.options;
+    const fulfillment = this.readBuyerStorefrontContext(
+      merchantId,
+      storefrontId,
+    )?.storefront.fulfillment;
+    const shipping = this.options.shipping(merchantId);
+    if (fulfillment?.kind !== "shipping" || shipping === undefined)
+      return undefined;
+    const carrier = shipping.deliveryOf(
+      readShippingProfile(database, merchantId, fulfillment.shippingProfileId)
+        ?.routes ?? [],
+      service.countryCode,
+      service.serviceCode,
+    );
+    return carrier === undefined
+      ? undefined
+      : readDeliveryDates(
+          deliveryShop({
+            database,
+            merchantId,
+            storefrontId,
+            carrierTimeZone: shipping.timeZone,
+            now: now(),
+          }),
+          carrier,
+        );
   }
 
   /**

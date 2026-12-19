@@ -138,9 +138,7 @@ const closeCommerceReturnV1Schema = Type.Intersect(
   ],
   exactKeys,
 );
-export type CloseCommerceReturnV1 = Static<
-  typeof closeCommerceReturnV1Schema
->;
+export type CloseCommerceReturnV1 = Static<typeof closeCommerceReturnV1Schema>;
 
 const commerceReturnCommandV1Schema = Type.Union([
   requestCommerceReturnV1Schema,
@@ -201,9 +199,7 @@ const commerceReturnLineV1Schema = ReadonlyStrictObject({
   ]),
   disposition: Nullable(commerceReturnDispositionSchema),
 });
-export type CommerceReturnLineV1 = Static<
-  typeof commerceReturnLineV1Schema
->;
+export type CommerceReturnLineV1 = Static<typeof commerceReturnLineV1Schema>;
 
 export const commerceReturnV1Schema = ReadonlyStrictObject({
   id: text,
@@ -257,7 +253,5 @@ export const parseRequestCommerceBuyerReturnV1 = wireRecordParser(
 export const parseRequestCommerceReturnV1 = wireRecordParser(
   requestCommerceReturnV1Schema,
 );
-export const parseCommerceReturnV1 = wireRecordParser(
-  commerceReturnV1Schema,
-);
+export const parseCommerceReturnV1 = wireRecordParser(commerceReturnV1Schema);
 export const parseCommerceReturnsV1 = wireRecordParser(returnListSchema);

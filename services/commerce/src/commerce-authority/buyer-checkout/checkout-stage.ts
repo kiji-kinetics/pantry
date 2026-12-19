@@ -211,6 +211,9 @@ export abstract class BuyerCheckoutCreationStage extends BuyerQuoteStage {
       lines: shippingCheckoutLinesFromCart(cart, identityDigest),
       shippingServiceCode: input.command.shippingServiceCode,
       shippingDestination: input.command.shippingDestination,
+      ...(input.command.delivery === undefined
+        ? {}
+        : { delivery: input.command.delivery }),
       ...this.#checkoutOffers(input.claims, input.command),
     };
     const result = this.submitBuyerShippingCheckout(command);

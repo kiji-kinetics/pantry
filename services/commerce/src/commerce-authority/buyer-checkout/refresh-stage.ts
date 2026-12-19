@@ -1,3 +1,4 @@
+import type { DeliveryChoice } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
 import {
   parseInventoryAllocation,
   requireCheckoutProfile,
@@ -254,6 +255,12 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
       input.claims.merchantId,
       prepared.checkout.checkoutId,
     );
+    // It takes the delivery date that the refresh names, else it keeps the
+    // date that the buyer chose; the planner checks the date again.
+    const delivery =
+      input.command.delivery === undefined
+        ? chosenDelivery(prepared.checkout)
+        : (input.command.delivery ?? undefined);
     const command: BuyerShippingCheckoutCommand = {
       schemaVersion: "commerce.create-buyer-shipping-checkout.internal.v1",
       merchantId: input.claims.merchantId,
@@ -283,6 +290,7 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
       })),
       shippingServiceCode: input.command.shippingServiceCode,
       shippingDestination: input.command.shippingDestination,
+      ...(delivery === undefined ? {} : { delivery }),
       discount,
       ...(marketId === undefined ? {} : { marketId }),
       ...(keptAccountIds.length === 0
@@ -584,6 +592,14 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
       },
     };
   }
+}
+
+/** The delivery date that the buyer chose for the quote of a checkout. */
+function chosenDelivery(checkout: Checkout): DeliveryChoice | undefined {
+  const { fulfillment } = checkout.lifecycle.quote;
+  if (fulfillment.kind !== "shipping") return undefined;
+  const { date = null, slot = null } = fulfillment.quote.deliveryPlan ?? {};
+  return date === null ? undefined : { date, slot };
 }
 
 /**

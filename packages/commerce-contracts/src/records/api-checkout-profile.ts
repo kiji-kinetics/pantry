@@ -45,29 +45,27 @@ function sameText(value: string): string {
 
 const configurationSchema = ParsedBy(parseCheckoutProfileConfiguration);
 
-const createCommerceCheckoutProfileDraftV1Schema =
-  ReadonlyStrictObject({
-    schemaVersion: Type.Literal("commerce.create-checkout-profile-draft.v1"),
-    merchantId: text,
-    checkoutProfileId: text,
-    name: text,
-    configuration: configurationSchema,
-    createdAt: timestampSchema,
-  });
+const createCommerceCheckoutProfileDraftV1Schema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.create-checkout-profile-draft.v1"),
+  merchantId: text,
+  checkoutProfileId: text,
+  name: text,
+  configuration: configurationSchema,
+  createdAt: timestampSchema,
+});
 export type CreateCommerceCheckoutProfileDraftV1 = Static<
   typeof createCommerceCheckoutProfileDraftV1Schema
 >;
 
-const replaceCommerceCheckoutProfileDraftV1Schema =
-  ReadonlyStrictObject({
-    schemaVersion: Type.Literal("commerce.replace-checkout-profile-draft.v1"),
-    merchantId: text,
-    checkoutProfileId: text,
-    expectedRevision: PositiveInteger,
-    name: text,
-    configuration: configurationSchema,
-    updatedAt: timestampSchema,
-  });
+const replaceCommerceCheckoutProfileDraftV1Schema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.replace-checkout-profile-draft.v1"),
+  merchantId: text,
+  checkoutProfileId: text,
+  expectedRevision: PositiveInteger,
+  name: text,
+  configuration: configurationSchema,
+  updatedAt: timestampSchema,
+});
 export type ReplaceCommerceCheckoutProfileDraftV1 = Static<
   typeof replaceCommerceCheckoutProfileDraftV1Schema
 >;

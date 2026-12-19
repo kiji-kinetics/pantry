@@ -1,10 +1,15 @@
+import type { DeliveryPlan } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
 import {
   isCommerceInternationalShippingCountry,
   type CommerceBuyerCheckoutPaymentProgressV1,
   type CommerceBuyerQuotedCheckoutV1,
   type CommerceBuyerQuotedShippingCheckoutV1,
 } from "@kiji-kinetics/commerce-client";
-import type { Checkout, CheckoutPaymentAttempt } from "@kiji-kinetics/commerce-contracts";
+import type {
+  Checkout,
+  CheckoutPaymentAttempt,
+  ShippingQuoteSnapshot,
+} from "@kiji-kinetics/commerce-contracts";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 
@@ -81,9 +86,8 @@ export function toBuyerQuotedPickupCheckout(
   ) {
     return undefined;
   }
-  const lines: Array<
-    CommerceBuyerQuotedCheckoutV1["quote"]["lines"][number]
-  > = [];
+  const lines: Array<CommerceBuyerQuotedCheckoutV1["quote"]["lines"][number]> =
+    [];
   for (const line of checkout.lifecycle.quote.lines) {
     if (line.quantity.scale !== 0 || line.quantity.unit !== "each")
       return undefined;
@@ -150,6 +154,15 @@ export function toBuyerQuotedPickupCheckout(
   };
 }
 
+/** The delivery plan of a shipping quote, as one optional field of an answer. */
+export function buyerDeliveryPlan({
+  deliveryPlan,
+}: Pick<ShippingQuoteSnapshot, "deliveryPlan">): {
+  deliveryPlan?: DeliveryPlan;
+} {
+  return deliveryPlan === undefined ? {} : { deliveryPlan };
+}
+
 export function toBuyerQuotedShippingCheckout(
   checkout: Checkout,
 ): CommerceBuyerQuotedShippingCheckoutV1 | undefined {
@@ -191,6 +204,7 @@ export function toBuyerQuotedShippingCheckout(
         destinationCountry: shipping.address.destinationCountry,
         dutyTerms: { incoterm: shipping.dutyQuote.incoterm },
         estimatedDelivery: shipping.estimatedDelivery,
+        ...buyerDeliveryPlan(shipping),
         carrierQuote: {
           rateReference: shipping.carrierRate.rateReference,
           shippingAmount: shipping.carrierRate.shippingAmount,

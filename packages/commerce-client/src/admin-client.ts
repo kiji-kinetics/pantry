@@ -49,9 +49,14 @@ import {
 import {
   parseStorefrontShopName,
   parseStorefrontShopNameChange,
+  parseStorefrontDeliverySchedule,
+  parseStorefrontDeliveryScheduleChange,
   parseStorefrontPickupAhead,
   parseStorefrontPickupAheadChange,
   storefrontSettingPath,
+  type CommerceStorefrontDeliveryScheduleChangeV1,
+  type CommerceStorefrontDeliveryScheduleV1,
+  type SetCommerceStorefrontDeliveryScheduleV1,
   type CommerceStorefrontPickupAheadChangeV1,
   type CommerceStorefrontPickupAheadV1,
   type SetCommerceStorefrontPickupAheadV1,
@@ -758,6 +763,30 @@ export class CommerceAdminClient {
       storefrontSettingPath(merchantId, storefrontId, "pickup-ahead"),
       { method: "PUT", body: JSON.stringify(input) },
       parseStorefrontPickupAheadChange,
+    );
+  }
+
+  /** The delivery schedule of a shipping storefront (Plan 190). */
+  async readStorefrontDeliverySchedule(
+    merchantId: string,
+    storefrontId: string,
+  ): Promise<CommerceClientResult<CommerceStorefrontDeliveryScheduleV1>> {
+    return this.#read(
+      storefrontSettingPath(merchantId, storefrontId, "delivery-schedule"),
+      parseStorefrontDeliverySchedule,
+    );
+  }
+
+  /** Replaces the schedule; one read at an older revision answers `stale`. */
+  async setStorefrontDeliverySchedule(
+    merchantId: string,
+    storefrontId: string,
+    input: SetCommerceStorefrontDeliveryScheduleV1,
+  ): Promise<CommerceClientResult<CommerceStorefrontDeliveryScheduleChangeV1>> {
+    return this.#request(
+      storefrontSettingPath(merchantId, storefrontId, "delivery-schedule"),
+      { method: "PUT", body: JSON.stringify(input) },
+      parseStorefrontDeliveryScheduleChange,
     );
   }
 

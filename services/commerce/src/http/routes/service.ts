@@ -54,6 +54,7 @@ import {
 import {
   acknowledgeDeliveryRoute,
   handleShopName,
+  handleDeliverySchedule,
   handlePickupAhead,
   handleFrameAncestors,
   provisionDemoRoute,
@@ -143,6 +144,12 @@ export async function handleServiceRoute(
     route.kind === "set_storefront_pickup_ahead"
   ) {
     return handlePickupAhead(ctx, request, route);
+  }
+  if (
+    route.kind === "read_storefront_delivery_schedule" ||
+    route.kind === "set_storefront_delivery_schedule"
+  ) {
+    return handleDeliverySchedule(ctx, request, route);
   }
   if (route.kind === "read_counter_sale") {
     const sale = ctx.authority.readCounterSale(

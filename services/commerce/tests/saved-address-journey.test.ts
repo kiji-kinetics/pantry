@@ -32,6 +32,7 @@ import {
   type EmailOutbox,
   type Evidence,
 } from "./journey-support.ts";
+import { buyLabel } from "./parcel-buyer.ts";
 
 const SHOP = "storefront_cookie_store_sg";
 
@@ -59,7 +60,12 @@ async function savedAddressCheckout(): Promise<void> {
     const anaAccess = await signIn(buyer, emails, "ana@example.test");
     for (const address of [
       SINGAPORE,
-      { ...SINGAPORE, countryCode: "JP", locality: "Chiyoda-ku", postalCode: "100-0005" },
+      {
+        ...SINGAPORE,
+        countryCode: "JP",
+        locality: "Chiyoda-ku",
+        postalCode: "100-0005",
+      },
       { ...SINGAPORE, line1: "1  Raffles  Place" },
     ])
       await required(
@@ -68,7 +74,9 @@ async function savedAddressCheckout(): Promise<void> {
           address,
         }),
       );
-    const saved = await required(buyer.readCustomer(merchantId, SHOP, anaAccess));
+    const saved = await required(
+      buyer.readCustomer(merchantId, SHOP, anaAccess),
+    );
     expect(saved.addresses.map((address) => address.addressId)).toEqual([
       "address_1",
       "address_2",
@@ -103,11 +111,16 @@ async function savedAddressCheckout(): Promise<void> {
     // send it, so the request goes as a browser could send it.
     const guestUse = await guestSavedAddressStatus(buyer, fetch);
     // After erasure, Ana's open session reaches no saved address.
-    if (placed.state !== "placed") throw new Error("Ana's order was not placed");
-    const resources = (await required(admin.readSnapshot(merchantId))).resources;
+    if (placed.state !== "placed")
+      throw new Error("Ana's order was not placed");
+    const resources = (await required(admin.readSnapshot(merchantId)))
+      .resources;
     const order = resources.orders.find((item) => item.id === placed.orderId);
-    if (order?.buyer.kind !== "identified") throw new Error("Ana's order has no customer");
-    const customer = await required(admin.readCustomer(merchantId, order.buyer.customerReference));
+    if (order?.buyer.kind !== "identified")
+      throw new Error("Ana's order has no customer");
+    const customer = await required(
+      admin.readCustomer(merchantId, order.buyer.customerReference),
+    );
     expect(
       await required(
         admin.eraseCustomer({
@@ -180,10 +193,22 @@ async function shippedAndRefundedEmails(): Promise<void> {
       .map((message) => [message.subject, message.text]);
     const currency = placed.total.currency;
     expect(mail).toEqual([
-      ["Order confirmed", `Your order ${placed.orderId} is confirmed. Total: ${placed.total.amountMinor} ${currency}.`],
-      ["Your order is on its way", `Your order ${placed.orderId} has shipped. Tracking number: ${tracking}.`],
-      ["Your refund", `We refunded 500 ${currency} for your order ${placed.orderId}.`],
-      ["Your refund", `We refunded 200 ${currency} for your order ${placed.orderId}.`],
+      [
+        "Order confirmed",
+        `Your order ${placed.orderId} is confirmed. Total: ${placed.total.amountMinor} ${currency}.`,
+      ],
+      [
+        "Your order is on its way",
+        `Your order ${placed.orderId} has shipped. Tracking number: ${tracking}.`,
+      ],
+      [
+        "Your refund",
+        `We refunded 500 ${currency} for your order ${placed.orderId}.`,
+      ],
+      [
+        "Your refund",
+        `We refunded 200 ${currency} for your order ${placed.orderId}.`,
+      ],
     ]);
     Object.assign(evidence, { mail });
   } finally {
@@ -211,36 +236,15 @@ class ShippingDesk {
 
   /** Buys a label, then reports two carrier scans; returns the tracking number. */
   async shipAndScan(shipmentId: string): Promise<string> {
-    const before = await this.#snapshot();
-    const shipment = before.resources.shipments.find((item) => item.id === shipmentId);
-    if (shipment === undefined) throw new Error(`${shipmentId} is missing`);
-    const rate = await required(
-      this.#admin.quoteShipmentLabelRate({
-        merchantId,
-        idempotencyKey: this.#key("rate"),
-        shipmentId,
-        shipmentRevision: shipment.revision,
-      }),
-    );
-    if (rate.outcome !== "quoted") throw new Error(JSON.stringify(rate));
-    const key = this.#key("label");
-    await required(
-      this.#admin.purchaseShippingLabel({
-        merchantId,
-        expectedMerchantRevision: before.merchantRevision,
-        idempotencyKey: key,
-        shipmentId,
-        shipmentRevision: shipment.revision,
-        labelRateId: rate.rate.labelRateId,
-        labelAttemptId: `${key}_attempt`,
-      }),
-    );
+    await buyLabel(this.#admin, shipmentId);
     for (const [state, at] of [
       ["in_transit", "2026-08-14T10:20:00.000Z"],
       ["delivered", "2026-08-15T09:00:00.000Z"],
     ] as const) {
       const current = await this.#snapshot();
-      const labeled = current.resources.shipments.find((item) => item.id === shipmentId);
+      const labeled = current.resources.shipments.find(
+        (item) => item.id === shipmentId,
+      );
       const fulfillment = current.resources.fulfillments.find(
         (item) => item.id === labeled?.fulfillmentId,
       );
@@ -268,9 +272,13 @@ class ShippingDesk {
           shipmentRevision: labeled.revision,
           event: {
             ...event,
-            signature: createJapanShippingGateway("catalog-editing-carrier-key").signTrackingEvent({
+            signature: createJapanShippingGateway(
+              "catalog-editing-carrier-key",
+            ).signTrackingEvent({
               routeBinding,
-              serviceCode: fulfillment.binding.acceptedShippingQuote.carrierRate.service.code,
+              serviceCode:
+                fulfillment.binding.acceptedShippingQuote.carrierRate.service
+                  .code,
               shipmentId,
               ...event,
             }),
@@ -282,15 +290,24 @@ class ShippingDesk {
     const shipped = (await this.#snapshot()).resources.shipments.find(
       (item) => item.id === shipmentId,
     );
-    if (shipped?.kind !== "first_party" || !("trackingNumber" in shipped.lifecycle))
+    if (
+      shipped?.kind !== "first_party" ||
+      !("trackingNumber" in shipped.lifecycle)
+    )
       throw new Error(`${shipmentId} has no tracking number`);
     return shipped.lifecycle.trackingNumber;
   }
 
-  async refund(orderId: string, lineMinor: number, name: string): Promise<void> {
+  async refund(
+    orderId: string,
+    lineMinor: number,
+    name: string,
+  ): Promise<void> {
     const snapshot = await this.#snapshot();
     const order = snapshot.resources.orders.find((item) => item.id === orderId);
-    const payment = snapshot.resources.payments.find((item) => item.orderId === orderId);
+    const payment = snapshot.resources.payments.find(
+      (item) => item.orderId === orderId,
+    );
     const line = order?.lineItems[0];
     if (order === undefined || payment === undefined || line === undefined)
       throw new Error(`${orderId} is incomplete`);
@@ -309,7 +326,12 @@ class ShippingDesk {
         refundPolicyId: "refund_policy_standard",
         amount: { amountMinor: lineMinor, currency },
         allocation: {
-          lineAllocations: [{ orderLineId: line.id, amount: { amountMinor: lineMinor, currency } }],
+          lineAllocations: [
+            {
+              orderLineId: line.id,
+              amount: { amountMinor: lineMinor, currency },
+            },
+          ],
           taxAllocations: [],
           dutyAllocations: [],
           shippingAllocation: { amountMinor: 0, currency },
@@ -354,9 +376,14 @@ async function guestSavedAddressStatus(
       buyer: { kind: "guest" },
     }),
   );
-  const catalog = await required(buyer.readCatalog(merchantId, SHOP, session.token));
-  const listing = catalog.listings.find((item) => item.availability === "available");
-  if (listing === undefined) throw new Error("The shipping storefront sells nothing");
+  const catalog = await required(
+    buyer.readCatalog(merchantId, SHOP, session.token),
+  );
+  const listing = catalog.listings.find(
+    (item) => item.availability === "available",
+  );
+  if (listing === undefined)
+    throw new Error("The shipping storefront sells nothing");
   const cart = await required(
     buyer.createCart(merchantId, SHOP, session.token, {
       schemaVersion: "commerce.create-buyer-cart.v1",
@@ -368,15 +395,24 @@ async function guestSavedAddressStatus(
     `${BASE_URL}/v1/public/merchants/${merchantId}/storefronts/${SHOP}/checkouts`,
     {
       method: "POST",
-      headers: { authorization: `Bearer ${session.token}`, "content-type": "application/json" },
+      headers: {
+        authorization: `Bearer ${session.token}`,
+        "content-type": "application/json",
+      },
       body: JSON.stringify({
         schemaVersion: "commerce.create-buyer-shipping-checkout.v1",
         idempotencyKey: "guest_checkout",
         cartId: cart.cartId,
         cartRevision: cart.revision,
-        buyer: { kind: "guest", contact: { kind: "email", email: "guest@example.test" } },
+        buyer: {
+          kind: "guest",
+          contact: { kind: "email", email: "guest@example.test" },
+        },
         shippingServiceCode: "any",
-        shippingDestination: { kind: "saved_address", savedAddressReference: "address_1" },
+        shippingDestination: {
+          kind: "saved_address",
+          savedAddressReference: "address_1",
+        },
       }),
     },
   );
@@ -414,16 +450,22 @@ class ShippingBuyer {
         buyer: { kind: "identified_customer", customerAccessToken },
       }),
     );
-    const catalog = await required(client.readCatalog(merchantId, SHOP, session.token));
+    const catalog = await required(
+      client.readCatalog(merchantId, SHOP, session.token),
+    );
     return new ShippingBuyer(client, name, session.token, catalog);
   }
 
   async checkout(savedAddressReference: string) {
-    const listing = this.#catalog.listings.find((item) => item.availability === "available");
+    const listing = this.#catalog.listings.find(
+      (item) => item.availability === "available",
+    );
     const service =
       this.#catalog.storefront.fulfillment === "shipping"
         ? this.#catalog.storefront.shippingServices.find(
-            (item) => item.destinationCountry === "SG" && item.availability.state === "available",
+            (item) =>
+              item.destinationCountry === "SG" &&
+              item.availability.state === "available",
           )
         : undefined;
     if (listing === undefined || service === undefined)
@@ -447,32 +489,53 @@ class ShippingBuyer {
     });
   }
 
-  async checkoutStatus(savedAddressReference: string): Promise<number | "quoted"> {
+  async checkoutStatus(
+    savedAddressReference: string,
+  ): Promise<number | "quoted"> {
     const result = await this.checkout(savedAddressReference);
     if (result.ok) return "quoted";
     return result.error.kind === "http" ? result.error.status : 0;
   }
 
-  async pay(checkout: Readonly<{ checkoutId: string; revision: number; quote: { quoteDigest: string } }>) {
+  async pay(
+    checkout: Readonly<{
+      checkoutId: string;
+      revision: number;
+      quote: { quoteDigest: string };
+    }>,
+  ) {
     const key = `${this.#name}_payment_${checkout.revision}`;
     const session = await required(
-      this.#client.createPaymentSession(merchantId, SHOP, checkout.checkoutId, this.#token, {
-        schemaVersion: "commerce.create-buyer-payment-session.v1",
-        idempotencyKey: key,
-        checkoutRevision: checkout.revision,
-        quoteDigest: checkout.quote.quoteDigest,
-        returnUrl: "https://commerce.test/store/cookies",
-      }),
+      this.#client.createPaymentSession(
+        merchantId,
+        SHOP,
+        checkout.checkoutId,
+        this.#token,
+        {
+          schemaVersion: "commerce.create-buyer-payment-session.v1",
+          idempotencyKey: key,
+          checkoutRevision: checkout.revision,
+          quoteDigest: checkout.quote.quoteDigest,
+          returnUrl: "https://commerce.test/store/cookies",
+        },
+      ),
     );
-    if (session.state !== "ready") throw new Error(`${this.#name} payment is not ready`);
+    if (session.state !== "ready")
+      throw new Error(`${this.#name} payment is not ready`);
     return required(
-      this.#client.reconcilePayment(merchantId, SHOP, checkout.checkoutId, this.#token, {
-        schemaVersion: "commerce.reconcile-buyer-payment.v1",
-        idempotencyKey: key,
-        checkoutRevision: checkout.revision,
-        quoteDigest: checkout.quote.quoteDigest,
-        confirmation: { kind: "provider_ui_completed" },
-      }),
+      this.#client.reconcilePayment(
+        merchantId,
+        SHOP,
+        checkout.checkoutId,
+        this.#token,
+        {
+          schemaVersion: "commerce.reconcile-buyer-payment.v1",
+          idempotencyKey: key,
+          checkoutRevision: checkout.revision,
+          quoteDigest: checkout.quote.quoteDigest,
+          confirmation: { kind: "provider_ui_completed" },
+        },
+      ),
     );
   }
 }

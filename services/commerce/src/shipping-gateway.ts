@@ -1,3 +1,4 @@
+import type { DeliveryChoice } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
 import type {
   ShipmentLabelRateSnapshot,
   ShippingQuoteSnapshot,
@@ -47,6 +48,8 @@ export type ShippingGateway = Readonly<{
         labelAttemptId: string;
         rateReference: string;
         purchasedAt: string;
+        /** The date and the slot that the buyer chose, for the label. */
+        requestedDelivery?: DeliveryChoice;
       }>,
   ) => ShippingLabelPurchaseResult;
   verifyTrackingEvent: (

@@ -450,6 +450,8 @@ export {
   type PlaceCommerceBuyerStoredValueCheckoutV1,
 } from "./storefront-client.ts";
 export type {
+  CommerceDeliveryDatesV1,
+  CommerceDeliverySchedulePolicyV1,
   CommercePickupAheadPolicyV1,
   CommercePickupTimesV1,
 } from "./storefront-settings.ts";

@@ -1,3 +1,4 @@
+import { buyerDeliveryPlan } from "./quote-views.ts";
 import {
   checkoutProfileOf,
   requireCheckoutProfile,
@@ -311,6 +312,7 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
           checkout.lifecycle.quote.fulfillment.quote.address.destinationCountry,
         estimatedDelivery:
           checkout.lifecycle.quote.fulfillment.quote.estimatedDelivery,
+        ...buyerDeliveryPlan(checkout.lifecycle.quote.fulfillment.quote),
       },
     };
   }
@@ -554,6 +556,7 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
       shipping: {
         destinationCountry: shipping.address.destinationCountry,
         estimatedDelivery: shipping.estimatedDelivery,
+        ...buyerDeliveryPlan(shipping),
       },
     };
     switch (shipment.lifecycle.state) {

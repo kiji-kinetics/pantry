@@ -23,6 +23,7 @@ export const CLOSED_MERCHANT_REFUSED_ROUTES: ReadonlySet<string> = new Set([
   "connect_square",
   "link_komoju_account",
   "set_storefront_pickup_ahead",
+  "set_storefront_delivery_schedule",
 ]);
 
 export type MerchantClosureResult =
@@ -82,6 +83,10 @@ export async function closeMerchant(
     // A closed shop takes no order for a later time (Plan 104).
     database
       .prepare("DELETE FROM storefront_pickup_ahead WHERE merchant_id = ?")
+      .run(merchantId);
+    // Nor one with a delivery date (Plan 190).
+    database
+      .prepare("DELETE FROM storefront_delivery_schedule WHERE merchant_id = ?")
       .run(merchantId);
     const closure: CommerceMerchantClosureV1 = {
       schemaVersion: "commerce.merchant-closure.v1",

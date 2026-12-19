@@ -400,6 +400,21 @@ export type CommerceRoute =
       storefrontId: string;
     }>
   | Readonly<{
+      kind: "read_storefront_delivery_schedule";
+      merchantId: string;
+      storefrontId: string;
+    }>
+  | Readonly<{
+      kind: "set_storefront_delivery_schedule";
+      merchantId: string;
+      storefrontId: string;
+    }>
+  | Readonly<{
+      kind: "read_buyer_delivery_dates";
+      merchantId: string;
+      storefrontId: string;
+    }>
+  | Readonly<{
       kind: "read_buyer_pickup_times";
       merchantId: string;
       storefrontId: string;
@@ -571,6 +586,7 @@ const BUYER_ROUTE_KINDS = [
   "read_buyer_catalog",
   "search_buyer_catalog",
   "read_buyer_pickup_times",
+  "read_buyer_delivery_dates",
   "create_buyer_cart",
   "read_buyer_cart",
   "replace_buyer_cart",
@@ -634,6 +650,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "GET",
     "/v1/public/merchants/:merchantId/storefronts/:storefrontId/pickup-times",
     "read_buyer_pickup_times",
+  ),
+  route(
+    "GET",
+    "/v1/public/merchants/:merchantId/storefronts/:storefrontId/delivery-dates",
+    "read_buyer_delivery_dates",
   ),
   route(
     "POST",
@@ -784,6 +805,16 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "PUT",
     "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/pickup-ahead",
     "set_storefront_pickup_ahead",
+  ),
+  route(
+    "GET",
+    "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/delivery-schedule",
+    "read_storefront_delivery_schedule",
+  ),
+  route(
+    "PUT",
+    "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/delivery-schedule",
+    "set_storefront_delivery_schedule",
   ),
   {
     method: "GET",

@@ -3,7 +3,10 @@
 // follows its hand-written reader: exact keys, unique topics such as
 // `order.created` or `order.*`, and a delivery as the delivery reader keeps it.
 import { Type, type Static } from "typebox";
-import { NonNegativeInteger, PositiveInteger } from "@kiji-kinetics/contract-schema";
+import {
+  NonNegativeInteger,
+  PositiveInteger,
+} from "@kiji-kinetics/contract-schema";
 import { normalizedTextSchema, utcTimestampSchema } from "./fields.ts";
 import { Nullable } from "./client-wire-fields.ts";
 import {
@@ -218,12 +221,11 @@ export type CommerceWebhookSubscriptionCommandV1 = Static<
   typeof commerceWebhookSubscriptionCommandV1Schema
 >;
 
-const commerceWebhookSubscriptionCreatedV1Schema =
-  ReadonlyStrictObject({
-    schemaVersion: Type.Literal("commerce.webhook-subscription-created.v1"),
-    mutation: commerceMutationResultV1Schema,
-    secret: Nullable(text),
-  });
+const commerceWebhookSubscriptionCreatedV1Schema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.webhook-subscription-created.v1"),
+  mutation: commerceMutationResultV1Schema,
+  secret: Nullable(text),
+});
 export type CommerceWebhookSubscriptionCreatedV1 = Static<
   typeof commerceWebhookSubscriptionCreatedV1Schema
 >;

@@ -601,6 +601,10 @@ export class EmailOutbox implements NotificationGateway {
 
 const CUSTOMER_DATA_ROOT = "journey_customer_data_root_secret_32b";
 
+type LabelPurchase = Parameters<
+  ReturnType<typeof createJapanShippingGateway>["purchaseLabel"]
+>[0];
+
 export async function startBackend(
   options: Readonly<{
     customers?: boolean;
@@ -635,6 +639,8 @@ export async function startBackend(
     media?: MediaStore;
     /** Kiji's own pages, which may embed the payment frame of every shop. */
     firstPartyOrigins?: readonly string[];
+    /** Records each label that the shop buys from the carrier. */
+    labels?: LabelPurchase[];
   }> = {},
 ) {
   const directory = mkdtempSync(join(tmpdir(), "commerce-catalog-editing-"));
@@ -643,6 +649,7 @@ export async function startBackend(
   );
   initializeCommerceSchema(database, NOW);
   const now = options.now ?? (() => NOW);
+  const carrier = createJapanShippingGateway("catalog-editing-carrier-key");
   const squareAccounts =
     options.square === undefined
       ? undefined
@@ -710,7 +717,13 @@ export async function startBackend(
           }),
         }),
     now,
-    shippingGateway: createJapanShippingGateway("catalog-editing-carrier-key"),
+    shippingGateway: {
+      ...carrier,
+      purchaseLabel: (label) => {
+        options.labels?.push(label);
+        return carrier.purchaseLabel(label);
+      },
+    },
     shipping: createJapanExportShipping("catalog-editing-carrier-key"),
     ...(options.customers === true
       ? { customerDataRoot: CUSTOMER_DATA_ROOT }

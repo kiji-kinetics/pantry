@@ -10,6 +10,7 @@ import {
   NonNegativeInteger,
   PositiveInteger,
 } from "@kiji-kinetics/contract-schema";
+import { deliveryPlanSchema } from "./delivery-plan.ts";
 import {
   countryCodeTextSchema,
   normalizedTextSchema,
@@ -339,6 +340,7 @@ const buyerShippingQuoteSchema = ReadonlyStrictObject({
     earliest: utcTimestampSchema,
     latest: utcTimestampSchema,
   }),
+  deliveryPlan: Type.Optional(deliveryPlanSchema),
   carrierQuote: ReadonlyStrictObject({
     rateReference: text,
     shippingAmount: money,
@@ -516,6 +518,7 @@ const placedPaymentResult = {
 const buyerShipping = {
   destinationCountry: countryCodeTextSchema,
   estimatedDelivery: estimatedDeliverySnapshotSchema,
+  deliveryPlan: Type.Optional(deliveryPlanSchema),
 };
 
 /** `parseBuyerPaymentResult`: the reader keeps its own fields and drops the rest. */

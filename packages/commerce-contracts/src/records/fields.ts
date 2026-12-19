@@ -55,6 +55,11 @@ export const utcTimestampSchema = Type.Refine(
   utcTimestampError,
 );
 
+/** A time of the day on the shop's clock, `18:00`. */
+export const clockTimeSchema = Type.String({
+  pattern: "^([01]\\d|2[0-3]):[0-5]\\d$",
+});
+
 /** An HTTPS URL (`requireUrl`). */
 export const httpsUrlSchema = Type.Refine(
   normalizedTextSchema,

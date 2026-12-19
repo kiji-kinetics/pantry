@@ -99,6 +99,28 @@ export async function buyerPickupTimesRoute(
     : jsonResponse(200, times);
 }
 
+/** The delivery dates that a carrier service offers now (Plan 190). */
+export async function buyerDeliveryDatesRoute(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Variant<BuyerRoute, "read_buyer_delivery_dates">,
+): Promise<Response> {
+  const access = verifyBuyerAccess(ctx, request, route);
+  if (!access.ok) return access.response;
+  const query = new URL(request.url).searchParams;
+  const dates = ctx.authority.readDeliveryDates(
+    route.merchantId,
+    route.storefrontId,
+    {
+      countryCode: query.get("countryCode") ?? "",
+      serviceCode: query.get("serviceCode") ?? "",
+    },
+  );
+  return dates === undefined
+    ? jsonResponse(404, { message: "Shipping service not found" })
+    : jsonResponse(200, dates);
+}
+
 export async function buyerCollectionsRoute(
   ctx: HttpRouteContext,
   request: Request,
