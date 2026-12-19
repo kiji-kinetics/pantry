@@ -10,6 +10,7 @@ import type {
   CommerceBuyerSessionV4,
   CommerceBuyerShippingAddressV1,
   CommerceBuyerShippingAddressValidationV1,
+  DeliveryChoice,
 } from "@kiji-kinetics/commerce-client";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 import type { PatisserieProductId } from "./patisserie.tsx";
@@ -343,6 +344,8 @@ export type ShippingBasket = Readonly<{
   items: readonly ShippingBasketItem[];
   shippingServiceCode: string | undefined;
   address: ShippingAddressDraft;
+  /** The delivery date that the buyer chose; undefined: as soon as possible. */
+  delivery?: DeliveryChoice | undefined;
   /** The discount code that the buyer applied. */
   discountCode?: string | undefined;
 }>;

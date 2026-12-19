@@ -4,7 +4,7 @@
 import { OpenObject } from "@kiji-kinetics/contract-schema";
 import { Type, type Static } from "typebox";
 
-import { ReadonlyStrictObject } from "./wire-objects.ts";
+import { ReadonlyStrictObject, wireRecordParser } from "./wire-objects.ts";
 
 /** A date on the shop's clock, `2026-12-24`. */
 export const calendarDateSchema = Type.String({
@@ -29,6 +29,7 @@ export const deliveryChoiceSchema = ReadonlyStrictObject({
   slot: Type.Union([deliverySlotSchema, Type.Null()]),
 });
 export type DeliveryChoice = Static<typeof deliveryChoiceSchema>;
+export const parseDeliveryChoice = wireRecordParser(deliveryChoiceSchema);
 
 /**
  * The delivery of a shipping quote while the shop has a delivery schedule. A

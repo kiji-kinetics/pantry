@@ -227,12 +227,21 @@ of the provider, and no script of a provider runs on the page.
   block number. A correction shows under the address, and the buyer uses it or keeps the
   entered address: a problem warns and stops no order. With `addressProblem: "block"`
   the buyer cannot keep it, and the engine refuses it too; with `"ignore"` the page says
-  nothing. All of it is in English and Japanese.
+  nothing. When the engine refuses a step, the page moves to the reason. All of it is
+  in English and Japanese.
 - **The discount code** (design field `discountCode`). The page takes one code: in the
   order, and on a phone in the steps. Before the payment the engine checks it when the
   buyer continues. At the payment, a code that the buyer applies or removes ends the
   payment that is not paid and refreshes the quote, so the total changes at once. A
   refused code goes away, with the reason, and the quote stays as it was.
+- **The delivery date** (`delivery-date.tsx`). When the shop has a delivery schedule and
+  the chosen carrier service takes dates, the delivery method has a date field: "As soon
+  as possible" with the day of arrival, or a free day. A full day shows and cannot be
+  chosen. A chosen day opens the time slots of the carrier. The page reads the days for
+  each service, and again after each step. A day that the engine refuses goes away, with
+  the reason. If each ship day is full, the buyer cannot go on. The payment step and the
+  order page show the chosen day and time in place of the estimate. The schedule is the
+  only switch: the design has no field for it.
 - **The checkout builder** (`areas/commerce/ui/features/checkout-builder/`) sets the design
   in the Menu Designer (CAFE-01). Only an owner or an admin can change it. Publish makes a
   new profile from the live one with the design, publishes it and activates it; a retry

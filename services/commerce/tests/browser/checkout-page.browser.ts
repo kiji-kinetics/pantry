@@ -401,6 +401,148 @@ inEachBrowser("The checkout page", (browser, engine) => {
     }
   });
 
+  it("ships a parcel for the date and the time that the buyer chose", async () => {
+    const shop = await openShop(browser(), { width: 390 });
+    const { cafe, page } = shop;
+    const date = page.locator("#deliveryDate");
+    const slot = page.locator("#deliverySlot");
+    const days = () =>
+      date.evaluate((select) =>
+        [...select.querySelectorAll("option")]
+          .slice(1)
+          .map(({ value, text, disabled }) => ({ value, text, disabled })),
+      );
+    const schedule = async (
+      expectedRevision: number,
+      preparationDays: number,
+    ) =>
+      expect(
+        await required(
+          cafe.backend.admin.setStorefrontDeliverySchedule(
+            merchantId,
+            PARCEL_SHOP,
+            {
+              expectedRevision,
+              policy: {
+                state: "on",
+                preparationDays,
+                cutoff: null,
+                shipWeekdays: null,
+                daysAhead: 14,
+                shipDayCapacity: 1,
+                timeSlots: true,
+              },
+            },
+          ),
+        ),
+      ).toMatchObject({ outcome: "set" });
+    const orderTo = async (email: string) => {
+      await page.goto(`${KIJI_PAGE}/store/shipping`);
+      await page.getByRole("button", { name: "Checkout" }).first().click();
+      await page.locator("#shippingCountry").selectOption("JP");
+      await page.locator("#shippingEmail").fill(email);
+      await page.locator("#recipientName").fill("佐藤 花");
+      await page.locator("#postalCode").fill("131-0045");
+      const street = page.locator("#addressLine1");
+      await until(
+        "the postal code fills the address",
+        async () => (await street.inputValue()) === "押上",
+      );
+      await street.fill("押上1-1-2");
+      await date.waitFor();
+    };
+    try {
+      const routed = await routeMethods(
+        cafe,
+        "date_shop",
+        [{ method: "card", paymentProviderBindingId: KOMOJU_BINDING }],
+        PARCEL_SHOP,
+      );
+      expect(routed.activated?.status).toBe(200);
+      await schedule(0, 1);
+      await openStorefront(shop);
+
+      // She sees the first delivery. A date opens the times of the carrier.
+      await orderTo("hana@example.test");
+      await page.getByText(/^The parcel arrives by /u).waitFor();
+      expect(await slot.count()).toBe(0);
+      const offered = await days();
+      const [first] = offered;
+      const last = offered.at(-1);
+      if (first === undefined || last === undefined)
+        throw new Error("The shop offers no date");
+      await date.selectOption(first.value);
+      await slot.selectOption("14_16");
+      await date.scrollIntoViewIfNeeded();
+      await expectFits(page);
+      await picture(page, engine, "checkout-date-390");
+
+      // The payment shows the date, also after a reload.
+      await toPayment(page);
+      await page.getByText(`${first.text} 14:00–16:00`).waitFor();
+      await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
+      await page.reload();
+      await page.getByText(`${first.text} 14:00–16:00`).waitFor();
+
+      // The shop now needs a week, so that date is gone. She learns it at the
+      // next step and takes a later one.
+      await schedule(1, 7);
+      await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Change: Delivery date" }).click();
+      await until(
+        "the date is gone",
+        async () => !(await days()).some(({ value }) => value === first.value),
+      );
+      expect(await date.inputValue()).toBe("");
+      await date.selectOption(last.value);
+      await slot.selectOption("morning");
+      await schedule(2, 14);
+      await page.getByRole("button", { name: "Continue to payment" }).click();
+      // The page shows her the reason, not the top of the long form.
+      const reason = page.getByText("We cannot deliver on that date now.");
+      await reason.waitFor();
+      const at = await reason.boundingBox();
+      expect(at !== null && at.y > 0 && at.y < 860).toBe(true);
+      await picture(page, engine, "checkout-date-refused-390");
+      await schedule(3, 1);
+      await page.getByRole("button", { name: "Continue to payment" }).click();
+      await heading(page, "Payment");
+      await page
+        .getByRole("button", { name: "Change: Estimated delivery" })
+        .click();
+      await date.selectOption(last.value);
+      await slot.selectOption("morning");
+      await toPayment(page);
+      await page.getByText(`${last.text} Morning`).waitFor();
+      await payByCard(page);
+      await heading(page, "Preparing the shipment");
+      await page.getByText(`${last.text} Morning`).waitFor();
+      await picture(page, engine, "order-page-date-390");
+
+      // That ship day has its one parcel, so the next buyer cannot take it.
+      await page.setViewportSize({ width: 1280, height: 860 });
+      await orderTo("ken@example.test");
+      await page.locator(".language-select select").selectOption("ja");
+      expect((await days()).filter(({ disabled }) => disabled)).toEqual([
+        expect.objectContaining({
+          value: last.value,
+          text: expect.stringContaining("受付終了"),
+        }),
+      ]);
+      await date.selectOption(first.value);
+      await slot.selectOption("18_20");
+      await date.scrollIntoViewIfNeeded();
+      await picture(page, engine, "checkout-date-1280");
+
+      // A parcel to Singapore takes no date.
+      await page.locator("#shippingCountry").selectOption("SG");
+      await date.waitFor({ state: "detached" });
+      expectClean(shop);
+    } finally {
+      await shop.close();
+    }
+  });
+
   it("sends a gift box to Tokyo, in Japanese", async () => {
     const shop = await openShop(browser());
     const { page } = shop;
@@ -445,7 +587,6 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await next.click();
       const suggested = page.getByRole("button", { name: "候補の住所を使う" });
       await suggested.waitFor();
-      await suggested.scrollIntoViewIfNeeded();
       await picture(page, engine, "checkout-address-suggestion");
       await suggested.click();
       await heading(page, "お支払い");

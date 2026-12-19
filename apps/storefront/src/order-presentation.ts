@@ -160,12 +160,21 @@ function scrollToRenderedAnchor(): void {
 }
 
 /**
- * Moves the focus to the heading of a new page. A caller calls it after the
- * page is drawn. It does not wait for a frame: the focus would then leave a
- * field that the buyer already chose.
+ * Moves the focus to the heading of a new page, or to the reason why the
+ * buyer is back at a step: in a long form it is far below the heading. A
+ * caller calls it after the page is drawn. It does not wait for a frame: the
+ * focus would then leave a field that the buyer already chose.
  */
 export function focusPageHeading(): void {
   window.scrollTo(0, 0);
+  const reason = document.querySelector<HTMLElement>(
+    ".checkout-page .error-message, .checkout-page .checkout-suggestion",
+  );
+  if (reason !== null) {
+    reason.focus({ preventScroll: true });
+    reason.scrollIntoView({ block: "center" });
+    return;
+  }
   document
     .querySelector<HTMLElement>("main h1")
     ?.focus({ preventScroll: true });

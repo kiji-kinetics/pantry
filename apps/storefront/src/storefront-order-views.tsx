@@ -8,6 +8,7 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import type { StorefrontApp } from "./storefront.tsx";
 import { carrierTrackingUrl } from "./carrier-tracking.ts";
 import { CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
+import { deliveryTimeText } from "./delivery-date.tsx";
 import {
   CheckoutOrder,
   type CheckoutReviewLine,
@@ -27,7 +28,6 @@ import {
 import {
   buyerOrderLastUpdated,
   cafeOrderTitle,
-  formatDateRange,
   pickupMomentLabel,
   orderTimelineWithPaymentReview,
   paymentReviewPresentation,
@@ -119,19 +119,11 @@ export const storefrontOrderViews = {
     if (country === undefined) return null;
     const address = readOrderReceipt(state.access.checkoutId)?.buyer?.address;
     const service = order.summary?.deliveryService ?? undefined;
-    const { estimatedDelivery } = order.shipping;
     const trackingNumber =
       order.state === "ready" ? undefined : order.trackingNumber;
     const method = [
       service?.name,
-      estimatedDelivery.kind === "window"
-        ? formatDateRange(
-            estimatedDelivery.earliest,
-            estimatedDelivery.latest,
-            country,
-            language,
-          )
-        : undefined,
+      deliveryTimeText(order.shipping, country, language),
     ].filter(hasText);
     return this.renderOrderPage(
       state,

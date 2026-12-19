@@ -16,13 +16,17 @@ import {
   type CheckoutReviewLine,
   type CheckoutTotals,
 } from "./checkout-page.tsx";
+import {
+  DeliveryDateField,
+  deliveryIsFull,
+  deliveryTimeText,
+} from "./delivery-date.tsx";
 import { PickupTimeField, shopServesNow } from "./order-ahead.tsx";
 import {
   buyerContactPolicy,
   buyerPhoneIsRequired,
   buyerPhoneIsVisible,
   formatDate,
-  formatDateRange,
   pickupMomentLabel,
 } from "./order-presentation.ts";
 import { PaymentView } from "./payment-view.tsx";
@@ -297,15 +301,18 @@ export const storefrontCheckoutViews = {
         value: shipping.service.name,
         ...change,
       });
-      if (country !== undefined)
+      const arrives =
+        country === undefined
+          ? undefined
+          : deliveryTimeText(shipping, country, this.cafeLanguage);
+      const chosen = typeof shipping.deliveryPlan?.date === "string";
+      if (arrives !== undefined)
         answers.push({
-          label: copy.estimatedDelivery,
-          value: formatDateRange(
-            shipping.estimatedDelivery.earliest,
-            shipping.estimatedDelivery.latest,
-            country,
-            this.cafeLanguage,
-          ),
+          label: chosen ? copy.deliveryDate : copy.estimatedDelivery,
+          value: arrives,
+          ...(chosen || this.deliveryDatesOf(context)?.state === "open"
+            ? change
+            : {}),
         });
       if (shipping.dutyTerms.incoterm === "dap")
         answers.push({ label: copy.duty, value: copy.dutyLater });
@@ -464,6 +471,7 @@ export const storefrontCheckoutViews = {
     const japan = address.countryCode === "JP";
     const services = shippingServicesForCountry(catalog, address.countryCode);
     const available = services.some(isAvailableShippingService);
+    const dates = this.deliveryDatesOf(context);
     const error = (field: ShippingAddressField) =>
       shippingFieldError(
         this.shippingFormSubmitted,
@@ -593,7 +601,15 @@ export const storefrontCheckoutViews = {
                     </label>
                   ))}
                 </div>
-                <p className="checkout-note">{copy.deliveryMethodDetail}</p>
+                {dates?.state === "open" ? null : (
+                  <p className="checkout-note">{copy.deliveryMethodDetail}</p>
+                )}
+                <DeliveryDateField
+                  dates={dates}
+                  choice={this.heldDelivery(context)}
+                  language={this.cafeLanguage}
+                  onChoose={this.chooseDelivery}
+                />
               </>
             ) : (
               <p className="checkout-note">{copy.deliveryUnavailable}</p>
@@ -607,7 +623,7 @@ export const storefrontCheckoutViews = {
             <button
               className="primary-button"
               type="submit"
-              disabled={!available}
+              disabled={!available || deliveryIsFull(dates)}
             >
               {busy ? copy.preparing : copy.continueToPayment}
             </button>
@@ -638,6 +654,7 @@ export const storefrontCheckoutViews = {
         className="checkout-suggestion"
         aria-labelledby="address-correction-heading"
         role="alert"
+        tabIndex={-1}
       >
         <h3 id="address-correction-heading">
           {corrected ? copy.addressCorrection : copy.addressDisagrees}

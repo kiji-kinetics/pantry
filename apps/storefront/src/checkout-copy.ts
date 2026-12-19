@@ -15,6 +15,7 @@ export type CheckoutPageCopy = Readonly<{
   deliveryUnavailable: string;
   serviceUnavailable: string;
   estimatedDelivery: string;
+  deliveryDate: string;
   payment: string;
   continueToPayment: string;
   preparing: string;
@@ -93,6 +94,7 @@ export const CHECKOUT_PAGE_COPY: Readonly<Record<Language, CheckoutPageCopy>> =
         "Delivery is temporarily unavailable. Try again later.",
       serviceUnavailable: "Temporarily unavailable",
       estimatedDelivery: "Estimated delivery",
+      deliveryDate: "Delivery date",
       payment: "Payment",
       continueToPayment: "Continue to payment",
       preparing: "Preparing your order",
@@ -171,6 +173,7 @@ export const CHECKOUT_PAGE_COPY: Readonly<Record<Language, CheckoutPageCopy>> =
         "現在、配送を承れません。しばらくしてから、もう一度お試しください。",
       serviceUnavailable: "現在ご利用いただけません",
       estimatedDelivery: "お届け予定",
+      deliveryDate: "お届け希望日",
       payment: "お支払い",
       continueToPayment: "お支払いへ進む",
       preparing: "ご注文の内容を準備しています",

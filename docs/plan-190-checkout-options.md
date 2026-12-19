@@ -2,9 +2,10 @@
 
 Status: proposed, 18 December 2026. Phase 3, the discount code, is built (19 December
 2026, not released): the engine, the Portal, the agent tools, and the code field of the
-checkout page with its setting. Phase 1, the delivery date, is built in the engine, the
-Portal and the agent tools (20 December 2026, not released); the date field of the checkout
-page is not built. Phase 2 is not built. The facts are from `dev`,
+checkout page with its setting. Phase 1, the delivery date, is built too
+(20 December 2026, not released): the engine, the Portal, the agent tools and the date field
+of the checkout page. Open in phase 1: the express row of Plan 180 must hide (D21). Phase 2
+is not built. The facts are from `dev`,
 `HEAD` `d9a6365c0`. This plan builds on
 [Plan 170](plan-170-full-screen-checkout-and-checkout-builder.md) (the `CheckoutPage`, the
 thank-you page and the `checkoutDesignV1` block), which is also not built.
@@ -222,12 +223,12 @@ slot }` on the shipping checkout commands and `deliveryPlan` on the quote (D1); 
   `storefront_delivery_schedule` table (schema 107) and its two routes; the slot lists in
   `carrier-rates.ts`; D6 to D9; the buyer read `delivery-dates` (days with `open` or
   `full`, and the slots of the chosen service); `requestedDelivery` on the label purchase.
-- **Checkout page (not built).** In the delivery method section, below the carrier choice:
+- **Checkout page (built).** In the delivery method section, below the carrier choice:
   a date field with the free days, and the slot choices of that carrier. The default is
   "As soon as possible", with the earliest date in the text. The page shows the field when
   the buyer read answers `state: "open"`.
-- **Thank-you page (not built).** "Delivery: Sat 20 Dec, 14〜16時" in place of the
-  estimated window.
+- **Thank-you page (built).** "Sun 20 Dec 14:00–16:00" (12月20日(日) 14〜16時) in place of
+  the estimated window, also at the payment.
 - **Shop (built).** An order has the ship day, the delivery date and the time slot, on its
   page and as columns of the list. The Pack row of Today names the parcel that ships first.
 - **Setting (built).** Orders › **Delivery dates**
@@ -318,8 +319,10 @@ company buyer often asks for. It is not in this plan.
   12:00, a closed special day, a full ship day, a refresh after the date passed, and the
   `requestedDelivery` that the label fixture records. Platform E2E
   `delivery-schedule.test.ts`: the owner and the agent change the schedule, and staff see
-  the ship day. Both are built. Storefront E2E (not built): choose a date and a
-  slot, pay, see them on the thank-you page, in both languages, at desktop and phone width.
+  the ship day. Both are built. Storefront E2E (built,
+  `checkout-page.browser.ts`, Chromium and WebKit): choose a date and a slot, learn that the
+  date is gone, choose another, pay, see it on the thank-you page; the next buyer finds that
+  day full. In both languages, at desktop and phone width.
 - Phase 2: a commerce journey that places a pickup gift and a shipped gift and reads both
   orders; Platform E2E: the ticket shows the gift, and the packing slip of a gift has no
   price (a PDF of the print page as the artifact).

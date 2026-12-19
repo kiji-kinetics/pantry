@@ -101,7 +101,17 @@ import {
   shopServesNow,
   type StoredUsual,
 } from "./order-ahead.tsx";
-import type { CommercePickupTimesV1 } from "@kiji-kinetics/commerce-client";
+import type {
+  CommerceDeliveryDatesV1,
+  CommercePickupTimesV1,
+  DeliveryChoice,
+} from "@kiji-kinetics/commerce-client";
+import {
+  deliveryService,
+  heldDeliveryChoice,
+  sameCarrierService,
+  type CarrierService,
+} from "./delivery-date.tsx";
 export {
   orderNeedsPolling,
   profileAllowsFulfillment,
@@ -240,6 +250,12 @@ export class StorefrontApp extends React.Component<
   pickupTimes: CommercePickupTimesV1 | undefined;
   /** The pickup time that the buyer chose; undefined: as soon as possible. */
   pickupChoice: string | undefined;
+  /** The delivery dates of a carrier service, as the shop last gave them. */
+  deliveryDates:
+    | Readonly<{ service: CarrierService; dates: CommerceDeliveryDatesV1 }>
+    | undefined;
+  /** The service that the form asked about; undefined: the form is closed. */
+  deliveryDatesAsked: CarrierService | undefined;
   /** The last order that this phone keeps, for "my usual". */
   usual: StoredUsual | undefined;
   private hasPresentedPage = false;
@@ -446,6 +462,7 @@ export class StorefrontApp extends React.Component<
     // Each return to the menu reads the times again: a slot can fill.
     if (previousState.kind !== "catalog" && this.state.kind === "catalog")
       void this.loadPickupTimes();
+    void storefrontCheckoutFlow.loadDeliveryDates.call(this);
   }
 
   /** Reads the pickup times of a café. A failure leaves the last answer. */
@@ -492,6 +509,41 @@ export class StorefrontApp extends React.Component<
     // A new time is a new request, as a new basket is.
     if (current.kind === "catalog")
       this.updateBasket(current, current.context.basket);
+  };
+
+  /** The dates of the service in the basket; undefined: no answer yet. */
+  deliveryDatesOf({
+    basket,
+  }: BuyerContext): CommerceDeliveryDatesV1 | undefined {
+    const read = this.deliveryDates;
+    return sameCarrierService(read?.service, deliveryService(basket))
+      ? read?.dates
+      : undefined;
+  }
+
+  /** The delivery date that an order asks for; undefined: none. */
+  heldDelivery(context: BuyerContext): DeliveryChoice | undefined {
+    return context.basket.kind === "shipping"
+      ? heldDeliveryChoice(
+          this.deliveryDatesOf(context),
+          context.basket.delivery,
+        )
+      : undefined;
+  }
+
+  refusedDelivery(
+    ...args: Parameters<typeof storefrontCheckoutFlow.refusedDelivery>
+  ) {
+    return storefrontCheckoutFlow.refusedDelivery.apply(this, args);
+  }
+
+  chooseDelivery = (delivery: DeliveryChoice | undefined): void => {
+    const current = this.state;
+    if (
+      current.kind === "catalog" &&
+      current.context.basket.kind === "shipping"
+    )
+      this.updateBasket(current, { ...current.context.basket, delivery });
   };
 
   /** One tap: the last order, at the next free time, to the review step. */
@@ -871,6 +923,7 @@ export class StorefrontApp extends React.Component<
     const basket: ShippingBasket = {
       ...current.context.basket,
       address: initialShippingAddress(countryCode),
+      delivery: undefined,
       shippingServiceCode: resolvedShippingServiceCode(
         current.context.catalog,
         countryCode,
