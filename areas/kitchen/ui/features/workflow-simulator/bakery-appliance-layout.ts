@@ -12,6 +12,8 @@ import {
   doorAngle,
   doorOpening,
   doorObstacleBoxes,
+  iceBin,
+  iceBinBounds,
   doorThresholdWaypoints,
   isDoorOpen,
 } from "@kiji-kinetics/production-simulation/floor/openings";
@@ -37,8 +39,8 @@ import type { FactoryStationSource } from "./spatial/factory-stations";
 type StationId = Station["id"];
 
 import {
-  APPLIANCE_FOOTPRINTS,
-  REHEARSAL_APPLIANCE_IDS,
+  applianceFootprint,
+  shiftApplianceIds,
   isApplianceId,
   type ApplianceId,
   type AppliancePose,
@@ -51,7 +53,7 @@ export function getApplianceHandoffPoint(
   id: ApplianceId,
 ): readonly [number, number] {
   const pose = floorPlanWorkspace.getPose(planId, id);
-  const fp = APPLIANCE_FOOTPRINTS[id];
+  const fp = applianceFootprint(planId, id);
   const [ox, oz] = fp.handoffOffset;
   const cos = Math.cos(pose.rotY);
   const sin = Math.sin(pose.rotY);
@@ -80,7 +82,7 @@ function getApplianceLocalHandoffPoint(
   facingTarget: readonly [number, number];
 }> {
   const pose = floorPlanWorkspace.getPose(planId, id);
-  const fp = APPLIANCE_FOOTPRINTS[id];
+  const fp = applianceFootprint(planId, id);
   const [ox, oz] = fp.handoffOffset;
   const lx = ox + lateralOffset;
   const cos = Math.cos(pose.rotY);
@@ -111,10 +113,15 @@ function getWashSinkStandPoint(planId: BakeryFloorPlanId): Readonly<{
   facingTarget: readonly [number, number];
 }> {
   const spec = BAKERY_FLOOR_PLANS[planId];
+  if (planId === "mukojima-fujii-102")
+    return getApplianceLocalHandoffPoint(planId, "prep-sink", 0);
   const sink = spec.fixtures.find((f) => f.kind === "sink-counter");
   if (sink !== undefined) {
     const cx = Number(((sink.x0 + sink.x1) * 0.5).toFixed(3));
     const cz = Number(((sink.z0 + sink.z1) * 0.5).toFixed(3));
+    if (sink.facing === "west") {
+      return { point: [sink.x0 - 0.36, cz], facingTarget: [cx, cz] };
+    }
     const standZ = Number((Math.max(sink.z0, sink.z1) + 0.42).toFixed(3));
     const margin = 0.25;
     return {
@@ -200,7 +207,7 @@ export function getStorefrontCustomerPoints(
     planId,
     doorLatchX,
     rawDoorZ,
-    REHEARSAL_APPLIANCE_IDS,
+    shiftApplianceIds(planId),
     0.26,
   );
   const doorFacing: readonly [number, number] = [
@@ -212,12 +219,17 @@ export function getStorefrontCustomerPoints(
     "decor-vitrine",
     0.24,
   );
+  // The fitted case serves across the front counter. Customers approach from the street.
+  const customerZ =
+    planId === "nihonbashi-duke-scala"
+      ? 2 * rawVitrine.facingTarget[1] - rawVitrine.point[1]
+      : rawVitrine.point[1];
   const vitrineStand = {
     point: resolveWorkerObstaclePoint(
       planId,
       rawVitrine.point[0],
-      rawVitrine.point[1],
-      REHEARSAL_APPLIANCE_IDS,
+      customerZ,
+      shiftApplianceIds(planId),
       0.26,
     ),
     facingTarget: rawVitrine.facingTarget,
@@ -228,7 +240,7 @@ export function getStorefrontCustomerPoints(
       planId,
       rawBench.point[0],
       rawBench.point[1],
-      REHEARSAL_APPLIANCE_IDS,
+      shiftApplianceIds(planId),
       0.26,
     ),
     facingTarget: rawBench.facingTarget,
@@ -247,13 +259,15 @@ function getColdStorageStandPoint(planId: BakeryFloorPlanId): Readonly<{
   point: readonly [number, number];
   facingTarget: readonly [number, number];
 }> {
-  const rawPt = getApplianceHandoffPoint(planId, "robot-cell");
-  const pose = floorPlanWorkspace.getPose(planId, "robot-cell");
+  const coldStorage =
+    planId !== "asakusabashi-t101940" ? "stage" : "robot-cell";
+  const rawPt = getApplianceHandoffPoint(planId, coldStorage);
+  const pose = floorPlanWorkspace.getPose(planId, coldStorage);
   const pt = resolveWorkerObstaclePoint(
     planId,
     rawPt[0],
     rawPt[1],
-    REHEARSAL_APPLIANCE_IDS,
+    shiftApplianceIds(planId),
     0.28,
   );
   return {
@@ -331,8 +345,13 @@ function getRoomStaticObstacles(planId: BakeryFloorPlanId): readonly Box2D[] {
     );
   }
   for (const fix of spec.fixtures) {
-    if (fix.kind === "sink-counter") continue;
+    if (fix.kind === "sink-counter" && planId === "asakusabashi-t101940")
+      continue;
     boxes.push({ x0: fix.x0, z0: fix.z0, x1: fix.x1, z1: fix.z1 });
+  }
+  if (planId === iceBin.planId) {
+    const bin = iceBinBounds(floorPlanWorkspace.progress(iceBin));
+    if (bin.z1 > bin.z0) boxes.push(bin);
   }
   for (const door of spec.doors) {
     const progress = floorPlanWorkspace.progress(doorOpening(planId, door));
@@ -349,6 +368,11 @@ function buildObstacleList(
   const obstacles: Box2D[] = [...getRoomStaticObstacles(planId)];
   for (const peerId of peerIds) {
     if (peerId === movingId) continue;
+    if (
+      planId !== "asakusabashi-t101940" &&
+      (peerId === "decor-planter" || peerId === "decor-vitrine")
+    )
+      continue;
     // Espresso cobot is mounted at the beverage bar counter, so they move together.
     if (
       (movingId === "station-beverage-bar" && peerId === "espresso-cell") ||
@@ -358,7 +382,7 @@ function buildObstacleList(
     }
     const peerPose = floorPlanWorkspace.getPose(planId, peerId);
     obstacles.push(
-      getApplianceBox(peerId, peerPose.x, peerPose.z, peerPose.rotY),
+      getApplianceBox(planId, peerId, peerPose.x, peerPose.z, peerPose.rotY),
     );
   }
   return obstacles;
@@ -379,6 +403,7 @@ export function moveApplianceWithCollisions(
   gestureId?: string,
 ): ResolvedApplianceMove {
   const result = resolveApplianceMove(
+    planId,
     floorPlanWorkspace.getPose(planId, id),
     desiredX,
     desiredZ,
@@ -386,7 +411,7 @@ export function moveApplianceWithCollisions(
     buildObstacleList(planId, id, peerIds),
   );
   commitApplianceMove(planId, result, {
-    label: `Move ${APPLIANCE_FOOTPRINTS[id].label}`,
+    label: `Move ${applianceFootprint(planId, id).label}`,
     ...(gestureId !== undefined ? { gestureId } : {}),
   });
   return result;
@@ -444,6 +469,7 @@ export function setApplianceRotationWithCollisions(
   gestureId?: string,
 ): ResolvedApplianceMove {
   const result = resolveApplianceRotation(
+    planId,
     floorPlanWorkspace.getPose(planId, id),
     desiredRotY,
     roomBoundsFor(planId),
@@ -451,7 +477,7 @@ export function setApplianceRotationWithCollisions(
     snapCardinal,
   );
   commitApplianceMove(planId, result, {
-    label: `Rotate ${APPLIANCE_FOOTPRINTS[id].label}`,
+    label: `Rotate ${applianceFootprint(planId, id).label}`,
     ...(gestureId !== undefined ? { gestureId } : {}),
   });
   return result;
@@ -484,6 +510,11 @@ export type WorkerPlacementRequest = Readonly<{
 const WORKER_READY_SLOTS: Readonly<
   Record<BakeryFloorPlanId, readonly (readonly [number, number])[]>
 > = {
+  "nihonbashi-duke-scala": [
+    [-1.46, -0.65],
+    [-1.46, -1.65],
+    [-1.46, 0.8],
+  ],
   "asakusabashi-t101940": [
     [-0.55, 0.22],
     [0.18, 0.38],
@@ -493,11 +524,6 @@ const WORKER_READY_SLOTS: Readonly<
     [-1.08, -0.15],
     [0.45, 0.15],
     [-0.08, 1.15],
-  ],
-  "suitengumae-duke-scala": [
-    [-1.18, -1.35],
-    [0.72, -0.25],
-    [0.45, 1.18],
   ],
 };
 
@@ -600,6 +626,17 @@ function isSegmentClear(
 const ROOM_PASSAGE_WAYPOINTS: Readonly<
   Record<BakeryFloorPlanId, readonly (readonly [number, number])[]>
 > = {
+  "nihonbashi-duke-scala": [
+    [-1.46, 1.34],
+    [-1.46, 0.4],
+    [-1.46, -0.64],
+    [-1.46, -1.88],
+    [-0.57, -1.94],
+    [0.41, -1.94],
+    [0.79, -1.05],
+    [0.79, 1.2],
+    [0.79, 2.6],
+  ],
   "asakusabashi-t101940": [
     [-1.15, -1.15],
     [-1.15, -1.68],
@@ -610,6 +647,11 @@ const ROOM_PASSAGE_WAYPOINTS: Readonly<
     [0.85, 0.25],
   ],
   "mukojima-fujii-102": [
+    // Walk up the fridge aisle and behind the counter, clear of the glass.
+    [-1.36, 0.96],
+    [-1.36, 0.28],
+    [-1.36, -1.13],
+    [-0.38, -1.13],
     [0.2, -2.2],
     [-0.35, -1.9],
     [-0.95, -1.9],
@@ -621,19 +663,6 @@ const ROOM_PASSAGE_WAYPOINTS: Readonly<
     [-0.08, 1.2],
     [0.55, 1.45],
     [0.18, 2.38],
-  ],
-  "suitengumae-duke-scala": [
-    [0.52, -2.18],
-    [0.52, -1.48],
-    [-1.24, -1.95],
-    [-1.24, -0.62],
-    [0.72, -0.78],
-    [0.72, 0.35],
-    [-1.24, 0.55],
-    [-0.1, 0.68],
-    [0.98, 1.45],
-    [0.98, 2.45],
-    [-0.35, 2.28],
   ],
 };
 

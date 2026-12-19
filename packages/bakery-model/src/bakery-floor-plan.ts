@@ -27,17 +27,27 @@ export type BakerySurfaceOpening = Readonly<{
 }>;
 
 type BakeryStoreInteriorPresetId =
-  "kuramae-artisan" | "noix-parisien" | "kiyosumi-minimal" | "kyoto-machiya";
+  | "kuramae-artisan"
+  | "noix-parisien"
+  | "kiyosumi-minimal"
+  | "kyoto-machiya"
+  | "fujii-navy";
 
 type BakeryFloorMaterialId =
   | "herringbone-oak"
   | "terrazzo-stone"
+  | "porcelain-terrazzo"
+  | "wide-oak"
   | "limestone-checker"
   | "quarry-terracotta"
   | "smoked-cedar";
 
 type BakeryWallMaterialId =
-  "limewash-hinoki" | "parisian-boiserie" | "board-concrete" | "juraku-lattice";
+  | "white-navy"
+  | "limewash-hinoki"
+  | "parisian-boiserie"
+  | "board-concrete"
+  | "juraku-lattice";
 
 type BakeryFixtureFinishId = "blackened-steel" | "aged-brass" | "natural-oak";
 
@@ -193,6 +203,7 @@ function storeInteriorPresetId(
     value === "kuramae-artisan" ||
     value === "noix-parisien" ||
     value === "kiyosumi-minimal" ||
+    value === "fujii-navy" ||
     value === "kyoto-machiya"
   );
 }
@@ -200,7 +211,9 @@ function storeInteriorPresetId(
 function floorMaterialId(value: unknown): value is BakeryFloorMaterialId {
   return (
     value === "herringbone-oak" ||
+    value === "porcelain-terrazzo" ||
     value === "terrazzo-stone" ||
+    value === "wide-oak" ||
     value === "limestone-checker" ||
     value === "quarry-terracotta" ||
     value === "smoked-cedar"
@@ -209,6 +222,7 @@ function floorMaterialId(value: unknown): value is BakeryFloorMaterialId {
 
 function wallMaterialId(value: unknown): value is BakeryWallMaterialId {
   return (
+    value === "white-navy" ||
     value === "limewash-hinoki" ||
     value === "parisian-boiserie" ||
     value === "board-concrete" ||
@@ -369,7 +383,7 @@ export function floorPlanCoordinateMm(value: unknown): value is number {
 export const BAKERY_FLOOR_PLAN_ORDER = [
   "asakusabashi-t101940",
   "mukojima-fujii-102",
-  "suitengumae-duke-scala",
+  "nihonbashi-duke-scala",
 ] as const;
 
 export type BakeryFloorPlanId = (typeof BAKERY_FLOOR_PLAN_ORDER)[number];

@@ -129,11 +129,71 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
   Organisation id and no save transport. `apps/portal/workflow-preview.html` is a dev
   fixture.
 
+### Duke Scala Nihonbashi 1F
+
+The room selector and the `floorPlan=nihonbashi-duke-scala` link open a
+bakery fit-out of the former restaurant. The listing gives 33.53 m².
+The 5.15 × 6.51 m footprint, 2.65 m ceiling, door swings and fixture
+locations are estimates from the plan and nine photos. The counter has a light oak finish and
+stands about 820 mm high. A two-tier glass
+display follows its rounded front, with a 40 mm inset. Two rails carry the
+register. Customers approach from the street side and staff work behind it.
+The display pastries illustrate the assortment. They do not track inventory.
+
+Three Hoshizaki RT-120SNJ-S refrigerators support 850 mm worktops.
+The staging, portioning and coffee stations hold ingredients, dough and
+milk respectively. The fridge menu moves one panel per unit along a bypass
+track. The shift and rehearsal use the same opening state. The 1,200 × 600 ×
+800 mm cabinet and 350 mm opening follow [drawing D38193](https://www.epoch88.com/wp-content/item_spec/RT-120SNJ-S.pdf).
+The track depths are estimates. The separate RT-120SNJ appliance lab
+still represents a hinged unit. The coffee machine and grinder move
+with the packing bench beside the sink. A Hoshizaki IM-25P ice machine
+stands under a stainless worktop at the front end of the prep bench.
+The bin opens toward the front counter, perpendicular to the staff aisle. The floor plan reserves the cabinet footprint.
+The Cold storage doors menu, floor plan and 3D door control the bin.
+The door tilts forward up to 52° and its projection enters the routing
+obstacles. The default layout leaves about 679 mm from the open door to
+the front counter. Two 560 mm worker envelopes fit on the scoop and
+oven-to-checkout routes. The operator blocks access through the side door
+during scooping. The simulator does not model ice production or arm reach.
+The glass case stays on the fixed counter. Its shelf and lid follow the
+same rounded edge. The long side has four stools at 690 mm centres, with
+about 280 mm of knee space. The east wall has a 3.6 m oak banquette
+with a padded indigo back. Four round 550 mm tables sit at 900 mm centres.
+Each has one bench place and one loose stool. The dining furniture moves
+as a group. The model shows 12 places including the counter. Up to four
+animated customers use the bench. The model does not establish occupancy.
+The blue tiled base follows the curve of the worktop. Both straight runs
+have the same setback.
+A recessed light follows the worktop edge across the front and above
+the seats. A second strip under the tiles lights the oak floor along
+both sides and around the curved corner. The diffuser
+leaves 180 mm above the seats at the lip. The default finishes include
+wide natural oak boards, matte indigo lower walls, and ivory cabinets and tables.
+The counter stools have blue seat pads and backrest inlays.
+The blue wall finish stops at worktop height without a brass rail.
+Duke Scala uses warm storefront light, softer shadows and AgX tone mapping
+to preserve detail in bright oak and glass. The shift and physics views use
+the same light settings. Other rooms use ACES tone mapping.
+The smart cutaway and full height show the stainless backsplash, shelf
+and illuminated upper cabinets. The brushed steel wraps the rear corner.
+The hood spans the 1,100 mm oven bench. The cabinets on both sides leave
+a 4 mm joint at the default oven position. The hood top aligns with the
+cabinet tops. Its lower edge sits 180 mm
+above the cabinet rails. A concealed warm LED strip runs along the two
+walls at rail height. The hood has a separate task light. The oven sits
+on an 850 mm high stainless steel bench with two sliding cabinet doors.
+The cabinet doors are static in the preview. Full height adds the awning, transom,
+ceiling and glass baffle. Room and appliance
+simulations do not certify construction clearances or utility capacity.
+
 ### Fujii Bldg 102
 
 The 27.84 m² listing plan places the outward-opening entrance beside the
 tiled pier. The service door opens inward from the south end of its opening.
-Both views use the same hinges and door sweeps. The wall lengths and the
+Both views use the same hinges and door sweeps. The entrance leaf is
+0.74 m wide and the service leaf is 0.76 m wide. Both turn 90°. The listing
+gives no dimensions for the doors. The widths, the wall lengths and the
 2.65 m ceiling are estimates. Full-height mode adds the exterior stairs,
 the upper façade and a ceiling that shades the room. The cutaway omits them.
 The second-floor window band has two front panes, one angled corner pane
@@ -148,6 +208,35 @@ angle. The sky, stains and shade under the entrance canopy are illustrative.
 The planter follows the corner beside the door. The camera fits the workcell
 without the street or sky. The equipment views use directional steel reflections.
 The scene does not predict daylight at a particular time.
+
+Layout D is the default Fujii shift. Fujii stores its interior separately.
+The default uses warm white plaster, navy panels and white terrazzo.
+The rear walls reach 2.40 m in the smart cutaway. The street tiles stay white.
+The listing shows only the restroom basin. The two kitchen sinks have
+proposed positions. Each moves and rotates independently. The shelf and spray
+move with the double sink. Its position sets the wash route and water reach
+estimate. The restroom basin stays fixed. Three Hoshizaki RT-120SNJ
+models fit under the prep bench, oven and coffee bar. The sliding fronts,
+oven deck and compact rack are design proposals. The oven faces the sinks
+and sits 170 mm left of centre with a tray rack to its right. The interior
+menu adjusts the oven from 170 mm left to 200 mm right. The rack fits only
+at offsets of at least 160 mm. A separate cooling rack stands beside the
+350 × 300 mm hand basin. The mixer and hob share a 690 mm bench. A shelf
+holds the scale above the 1210 × 648 mm stainless dough surface.
+The exterior table has two empty chairs. It is optional visual context
+and does not add seats to the shift. The outdoor area is unverified.
+The first section starts flush at the entrance. Its pastry display widens to
+390 mm toward the cake case. The kitchen face stays parallel to the oven wall.
+The checkout and drinks counter share a 600 mm deep glass top. The drinks
+counter meets the right wall at 90°. Frameless glass reaches
+the ceiling above the stepped navy tiles.
+The straight counter runs have rounded joins at the checkout.
+The glass display extends 460 mm into the drinks station under the cups.
+The burgundy banquette runs 3.27 m from the coffee counter along the angled
+window. Three guests sit at 1.09 m centres with 550 × 480 mm pedestal
+tables. The seat height is 474 mm and the table height is 730 mm.
+These are proposed furniture dimensions. On first use the fitted layout replaces saved
+positions for the former Fujii shift furniture. Other rooms keep their edits.
 
 ### Three views of one run
 

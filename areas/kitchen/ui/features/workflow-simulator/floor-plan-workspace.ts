@@ -7,7 +7,7 @@ import {
 } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
   DEFAULT_ROOM_APPLIANCE_LAYOUTS,
-  REHEARSAL_APPLIANCE_IDS,
+  shiftApplianceIds,
   isApplianceId,
   type ApplianceId,
   type AppliancePose,
@@ -44,6 +44,31 @@ export type {
   SimulatorHistoryEntry,
   SimulatorHistorySnapshot,
 };
+
+const defaultFujiiOptions = {
+  offsetMm: -170,
+  showRack: true,
+  showTerrace: true,
+};
+type FujiiOptions = Readonly<typeof defaultFujiiOptions>;
+
+function readFujiiOptions(value: unknown): FujiiOptions {
+  if (
+    !isRecord(value) ||
+    typeof value.offsetMm !== "number" ||
+    !Number.isInteger(value.offsetMm) ||
+    value.offsetMm < -170 ||
+    value.offsetMm > 200 ||
+    typeof value.showRack !== "boolean" ||
+    typeof value.showTerrace !== "boolean"
+  )
+    return defaultFujiiOptions;
+  return {
+    offsetMm: value.offsetMm,
+    showRack: value.showRack,
+    showTerrace: value.showTerrace,
+  };
+}
 
 const FLOOR_PLAN_WORKSPACE_STORAGE_KEY = "pantry:floor-plan-workspace:v1";
 const FLOOR_PLAN_ORG_STORAGE_PREFIX = "pantry:floor-plan-workspace:v2:";
@@ -82,6 +107,24 @@ export class FloorPlanWorkspace {
     Map<ApplianceId, AppliancePose>
   >();
   private readonly placementListeners = new Set<() => void>();
+  private fujiiOptions: FujiiOptions = defaultFujiiOptions;
+  readonly getFujiiOptions = () => this.fujiiOptions;
+  private applyFujiiOptions(options: FujiiOptions) {
+    this.fujiiOptions = options;
+    this.saveToStorage();
+    this.notifyPlacements();
+  }
+  setFujiiOptions(options: FujiiOptions, label: string) {
+    const previous = this.fujiiOptions;
+    this.applyFujiiOptions(options);
+    this.recordHistory({
+      label,
+      coalesceKey: label,
+      coalesceWindowMs: 400,
+      undo: () => this.applyFujiiOptions(previous),
+      redo: () => this.applyFujiiOptions(options),
+    });
+  }
   private placementVersion = 0;
   private openingVersion = 0;
   readonly history: SimulatorHistoryStore<PageHistoryAction>;
@@ -156,6 +199,7 @@ export class FloorPlanWorkspace {
     setVitrineDemandOrganisation(normalized);
     this.history.forget();
     this.placements.clear();
+    this.fujiiOptions = defaultFujiiOptions;
     this.openings.clear();
     this.reloadFromStorage(false);
     this.notifyPlacements();
@@ -169,7 +213,9 @@ export class FloorPlanWorkspace {
   }
 
   private clearActivePlanPlacements(): void {
-    if ((this.placements.get(this.activePlan)?.size ?? 0) === 0) return;
+    if (!this.hasCustomPlacements()) return;
+    if (this.activePlan === "mukojima-fujii-102")
+      this.fujiiOptions = defaultFujiiOptions;
     this.placements.delete(this.activePlan);
     this.saveToStorage();
     this.notifyPlacements();
@@ -203,6 +249,15 @@ export class FloorPlanWorkspace {
   }
 
   getPose(planId: BakeryFloorPlanId, id: ApplianceId): AppliancePose {
+    if (planId === "mukojima-fujii-102" && id === "decor-vitrine") {
+      const counter = this.getPose(planId, "pack");
+      return {
+        id,
+        x: counter.x + 0.654 * Math.cos(counter.rotY),
+        z: counter.z - 0.654 * Math.sin(counter.rotY),
+        rotY: counter.rotY,
+      };
+    }
     return (
       this.placements.get(planId)?.get(id) ??
       DEFAULT_ROOM_APPLIANCE_LAYOUTS[planId][id]
@@ -210,6 +265,13 @@ export class FloorPlanWorkspace {
   }
 
   hasCustomPlacements(planId: BakeryFloorPlanId = this.activePlan): boolean {
+    if (
+      planId === "mukojima-fujii-102" &&
+      (this.fujiiOptions.offsetMm !== defaultFujiiOptions.offsetMm ||
+        !this.fujiiOptions.showRack ||
+        !this.fujiiOptions.showTerrace)
+    )
+      return true;
     return (this.placements.get(planId)?.size ?? 0) > 0;
   }
 
@@ -242,7 +304,7 @@ export class FloorPlanWorkspace {
     const first = poses[0]!;
     const prevFirst = this.getPose(planId, first.id);
     const fpLabel = isApplianceId(first.id)
-      ? applianceName(first.id)
+      ? applianceName(first.id, planId)
       : first.id;
     const isRotationOnly =
       Math.abs(first.rotY - prevFirst.rotY) > 1e-4 &&
@@ -273,15 +335,25 @@ export class FloorPlanWorkspace {
 
   readonly resetPlacements = (planId: BakeryFloorPlanId): void => {
     const before = new Map(this.placements.get(planId));
-    if (before.size === 0) return;
+    if (!this.hasCustomPlacements(planId)) return;
+    const previous = this.fujiiOptions;
+    if (planId === "mukojima-fujii-102")
+      this.fujiiOptions = defaultFujiiOptions;
     this.placements.delete(planId);
     this.saveToStorage();
     this.notifyPlacements();
     this.reconcileOpenings(planId);
     this.recordHistory({
       label: floorPlanText().history.reset,
-      undo: () => this.applyPlanPlacementsSnapshot(planId, before),
-      redo: () => this.applyPlanPlacementsSnapshot(planId, new Map()),
+      undo: () => {
+        if (planId === "mukojima-fujii-102") this.fujiiOptions = previous;
+        this.applyPlanPlacementsSnapshot(planId, before);
+      },
+      redo: () => {
+        if (planId === "mukojima-fujii-102")
+          this.fujiiOptions = defaultFujiiOptions;
+        this.applyPlanPlacementsSnapshot(planId, new Map());
+      },
     });
   };
 
@@ -302,10 +374,24 @@ export class FloorPlanWorkspace {
   }
 
   private applianceBoxes(planId: BakeryFloorPlanId): readonly Box2D[] {
-    return REHEARSAL_APPLIANCE_IDS.map((id) => {
+    return shiftApplianceIds(planId).map((id) => {
       const pose = this.getPose(planId, id);
-      return getApplianceBox(id, pose.x, pose.z, pose.rotY);
+      return getApplianceBox(planId, id, pose.x, pose.z, pose.rotY);
     });
+  }
+
+  private openingLimit(
+    opening: FloorPlanOpening,
+    start: number,
+    target: 0 | 1,
+  ): number {
+    if (opening.kind === "window" || opening.kind === "slider") return target;
+    return maxUnobstructedDoorProgress(
+      opening,
+      start,
+      target,
+      this.applianceBoxes(opening.planId),
+    );
   }
 
   private reconcileOpenings(planId: BakeryFloorPlanId): void {
@@ -316,7 +402,10 @@ export class FloorPlanWorkspace {
       typeof requestAnimationFrame !== "function" ||
       matchMedia("(prefers-reduced-motion: reduce)").matches;
     for (const state of this.openings.values()) {
-      if (state.opening.planId !== planId || state.opening.kind !== "door") {
+      if (
+        state.opening.planId !== planId ||
+        (state.opening.kind !== "door" && state.opening.kind !== "ice-bin")
+      ) {
         continue;
       }
       if (state.target === 0 && state.progress === 0 && state.limit === 0) {
@@ -325,9 +414,9 @@ export class FloorPlanWorkspace {
       boxes ??= this.applianceBoxes(planId);
       const nextLimit =
         state.target === 1
-          ? maxUnobstructedDoorProgress(state.opening.door, 0, 1, boxes)
+          ? maxUnobstructedDoorProgress(state.opening, 0, 1, boxes)
           : maxUnobstructedDoorProgress(
-              state.opening.door,
+              state.opening,
               state.progress,
               0,
               boxes,
@@ -371,15 +460,7 @@ export class FloorPlanWorkspace {
     const previous = this.openings.get(key);
     const prevTarget: 0 | 1 = previous?.target ?? 0;
     const start = target === 1 ? 0 : (previous?.progress ?? 0);
-    const limit =
-      opening.kind === "door"
-        ? maxUnobstructedDoorProgress(
-            opening.door,
-            start,
-            target,
-            this.applianceBoxes(opening.planId),
-          )
-        : target;
+    const limit = this.openingLimit(opening, start, target);
     this.openings.set(key, { opening, target, limit, progress: limit });
     this.saveToStorage();
     this.notifyOpenings(opening.planId);
@@ -398,15 +479,7 @@ export class FloorPlanWorkspace {
     const prevTarget: 0 | 1 = previous?.target ?? 0;
     const target: 0 | 1 = prevTarget === 1 ? 0 : 1;
     const progress = previous?.progress ?? 0;
-    const limit =
-      opening.kind === "door"
-        ? maxUnobstructedDoorProgress(
-            opening.door,
-            progress,
-            target,
-            this.applianceBoxes(opening.planId),
-          )
-        : target;
+    const limit = this.openingLimit(opening, progress, target);
     this.openings.set(key, { opening, target, limit, progress });
     this.recordHistory({
       label: openingHistoryLabel(opening, target),
@@ -447,6 +520,7 @@ export class FloorPlanWorkspace {
       return;
     }
     if (!isRecord(parsed) || parsed.version !== 1) return;
+    this.fujiiOptions = readFujiiOptions(parsed.fujiiOptions);
     if (!preserveActivePlan && isFloorPlanId(parsed.activePlan)) {
       this.activePlan = parsed.activePlan;
     }
@@ -469,6 +543,13 @@ export class FloorPlanWorkspace {
           ) {
             continue;
           }
+          // The old freestanding furniture cannot position the new fitted counter.
+          if (
+            planId === "mukojima-fujii-102" &&
+            parsed.fujiiLayout !== "layout-d" &&
+            (shiftApplianceIds(planId).includes(id) || id.startsWith("decor-"))
+          )
+            continue;
           map.set(id, { id, x: pose.x, z: pose.z, rotY: pose.rotY });
         }
         if (map.size > 0) this.placements.set(planId, map);
@@ -493,15 +574,11 @@ export class FloorPlanWorkspace {
         ) {
           continue;
         }
-        const limit =
-          opening.kind === "door"
-            ? maxUnobstructedDoorProgress(
-                opening.door,
-                entry.target === 1 ? 0 : entry.progress,
-                entry.target,
-                this.applianceBoxes(rawPlanId),
-              )
-            : entry.target;
+        const limit = this.openingLimit(
+          opening,
+          entry.target === 1 ? 0 : entry.progress,
+          entry.target,
+        );
         const progress =
           entry.target === 1
             ? Math.min(entry.progress, limit)
@@ -547,6 +624,8 @@ export class FloorPlanWorkspace {
         this.storageKey(),
         JSON.stringify({
           version: 1,
+          fujiiLayout: "layout-d",
+          fujiiOptions: this.fujiiOptions,
           activePlan: this.activePlan,
           placements,
           openings,
@@ -617,9 +696,8 @@ function urlFloorPlan(): BakeryFloorPlanId | null {
 /** The edit history's name for opening or closing a door or a window. */
 function openingHistoryLabel(opening: FloorPlanOpening, target: 0 | 1): string {
   const history = floorPlanText().history;
-  return target === 1
-    ? history.open(opening.kind)
-    : history.close(opening.kind);
+  const kind = opening.kind === "window" ? "window" : "door";
+  return target === 1 ? history.open(kind) : history.close(kind);
 }
 
 const initialUrlPlan = urlFloorPlan();

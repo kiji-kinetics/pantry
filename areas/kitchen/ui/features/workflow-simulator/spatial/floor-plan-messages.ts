@@ -52,6 +52,8 @@ const FLOOR_PLAN_MESSAGES = defineMessages({
     rotateHandle: "Rotate handle",
     rotateKnob: (name: string, degrees: number) =>
       `Drag circular ring to rotate ${name} (${degrees}°) · Click for +90°`,
+    iceBin: "Ice machine bin",
+    iceMaker: (model: string) => `Ice machine · ${model}`,
     waterHookup: (fixture: string) => `${fixture} · Water & drain hookup`,
     assumedRoom: (width: number, depth: number) =>
       `Assumed room: ${width} by ${depth} metres. Rear wall modeled; remaining wall positions and openings unspecified.`,
@@ -144,6 +146,8 @@ const FLOOR_PLAN_MESSAGES = defineMessages({
     rotateHandle: "回転ハンドル",
     rotateKnob: (name, degrees) =>
       `円をドラッグして${name}を回転（${degrees}°）・クリックで+90°`,
+    iceBin: "製氷機の貯氷庫",
+    iceMaker: (model) => `製氷機 · ${model}`,
     waterHookup: (fixture) => `${fixture} · 給排水の接続`,
     assumedRoom: (width, depth) =>
       `想定の部屋: 幅${width} m、奥行${depth} m。奥の壁はモデルにあります。ほかの壁の位置と開口部は決まっていません。`,

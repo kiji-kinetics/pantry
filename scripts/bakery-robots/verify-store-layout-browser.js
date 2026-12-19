@@ -91,6 +91,7 @@ function readOpening(id) {
   let progress = null;
   for (const visual of shell.openings) {
     const opening = visual.opening;
+    if (opening.kind === "ice-bin") continue;
     const key =
       opening.kind === "door"
         ? `door:${opening.door.id}`
@@ -226,6 +227,51 @@ async function openStoreDoor(page, map, doorId) {
   const opened = await page.evaluate(readOpening, doorId);
   assertOpeningMatches(opened);
   return opened;
+}
+
+function readDukePanels() {
+  const { scene } = window.storeLayoutProbe;
+  const panels = [];
+  for (const id of ["stage", "portion", "pack"]) {
+    const station = scene.stationModels.get(id);
+    const panel = station.getObjectByName(
+      id === "stage" ? "slider-left" : "slider-right",
+    );
+    const { x, z } = panel.getWorldPosition(panel.position.clone());
+    panels.push({ id, x, z });
+  }
+  return panels;
+}
+
+function iceDoorPosition() {
+  const { scene } = window.storeLayoutProbe;
+  const door = scene.customFloorShell.root.getObjectByName("im25_door");
+  door.updateWorldMatrix(true, true);
+  const bounds = scene.dragOutline.box.clone().setFromObject(door, true);
+  const counter = scene.customFloorShell.root.getObjectByName("duke-oak-top");
+  const vertices = counter.geometry.getAttribute("position");
+  let returnEdge = Infinity;
+  for (let i = 0; i < vertices.count; i++) {
+    const point = counter.localToWorld(
+      counter.position.clone().fromBufferAttribute(vertices, i),
+    );
+    if (point.x <= bounds.max.x) returnEdge = Math.min(returnEdge, point.z);
+  }
+  const pack = scene.stationModels.get("pack");
+  const opposite = scene.dragOutline.box.clone().setFromObject(pack, true);
+  return {
+    front: bounds.max.z,
+    operatorSpace: returnEdge - bounds.max.z,
+    aisle: opposite.min.x - bounds.max.x,
+  };
+}
+
+async function toggleColdStorage(page, name) {
+  await page.getByRole("button", { name: "Cold storage doors" }).click();
+  await page.getByRole("menuitem", { name: new RegExp(name) }).click();
+  await page.waitForFunction(
+    () => !window.storeLayoutProbe.workspace.isAnimating(),
+  );
 }
 
 async function selectStoreRoom(page, label) {
@@ -415,7 +461,7 @@ async function verifyStoreLayoutBrowser(page) {
     .getByRole("menuitemradio")
     .allTextContents();
   if (
-    roomMenuLabels.length !== 3 ||
+    !roomMenuLabels.some((label) => label.includes("Duke Scala")) ||
     roomMenuLabels.some((label) =>
       /Hongo|Reference|Kinshicho|Machiya/i.test(label),
     )
@@ -424,7 +470,92 @@ async function verifyStoreLayoutBrowser(page) {
       `Unexpected floor plan room menu options: ${JSON.stringify(roomMenuLabels)}`,
     );
   }
-  await page.getByRole("menuitemradio", { name: /Fujii 102/ }).click();
+  await page.getByRole("menuitemradio", { name: /Duke Scala/ }).click();
+  await map.locator('[data-opening="door:door-service"]').waitFor();
+  const dukeEntrance = await openStoreDoor(page, map, "door:door-front-entry");
+  const dukeService = await openStoreDoor(page, map, "door:door-service");
+  await page.waitForFunction(() => {
+    const { scene } = window.storeLayoutProbe;
+    return (
+      scene.customFloorShell.root.getObjectByName("duke-register") &&
+      scene.customFloorShell.root.getObjectByName("im25_door") &&
+      scene.stationModels.get("pack")?.getObjectByName("duke-espresso") &&
+      ["stage", "portion", "pack"].every((id) =>
+        scene.stationModels.get(id)?.getObjectByName("duke-fridge-" + id),
+      )
+    );
+  });
+  // The serving aisle must stay clear while each station accesses cold storage.
+  const fridgePanels = await page.evaluate(readDukePanels);
+  for (const name of ["Ingredient fridge", "Dough fridge", "Milk fridge"]) {
+    await toggleColdStorage(page, name);
+  }
+  const binClosed = await page.evaluate(iceDoorPosition);
+  await toggleColdStorage(page, "Ice machine bin");
+  const binOpen = await page.evaluate(iceDoorPosition);
+  if (
+    binOpen.front - binClosed.front < 0.29 ||
+    !Number.isFinite(binOpen.operatorSpace) ||
+    binOpen.operatorSpace < 0.56 ||
+    binOpen.aisle < 0.56
+  ) {
+    throw new Error("Ice bin did not open fully with room for one worker.");
+  }
+  await page.screenshot({ path: `${evidence}/ice-bin-open.png` });
+  await toggleColdStorage(page, "Ice machine bin");
+  const binRestored = await page.evaluate(iceDoorPosition);
+  if (Math.abs(binRestored.front - binClosed.front) > 0.001) {
+    throw new Error("Ice bin did not close flush.");
+  }
+  const openPanels = await page.evaluate(readDukePanels);
+  for (const before of fridgePanels) {
+    const after = openPanels.find((panel) => panel.id === before.id);
+    if (
+      !after ||
+      Math.abs(after.x - before.x) > 0.001 ||
+      Math.abs(after.z - before.z) < 0.34
+    ) {
+      throw new Error(
+        "The fridge must open sideways within the bench footprint: " +
+          before.id,
+      );
+    }
+  }
+  const { dukeRoutes, checkout } = await page.evaluate(() => {
+    const { layout, workspace, scene } = window.storeLayoutProbe;
+    const plan = workspace.getActivePlan();
+    const staff = layout.getApplianceHandoffPoint(plan, "decor-vitrine");
+    const customer =
+      layout.getStorefrontCustomerPoints(plan).vitrineStand.point;
+    const register =
+      scene.customFloorShell.root.getObjectByName("duke-register");
+    const position = register.getWorldPosition(register.position.clone());
+    return {
+      dukeRoutes: layout.getLiveStationWalkLegs(plan),
+      checkout: { staff, customer, x: position.x, z: position.z },
+    };
+  });
+  if (
+    checkout.staff[1] >= checkout.z ||
+    checkout.customer[1] <= checkout.z ||
+    Math.abs(checkout.x - checkout.customer[0]) > 0.25 ||
+    Math.abs(checkout.x - checkout.staff[0]) > 0.35
+  ) {
+    throw new Error(
+      "The cashier and customer must face the register from opposite sides of the glass case.",
+    );
+  }
+  if (
+    dukeRoutes.length !== 4 ||
+    dukeRoutes.some((leg) => leg.distanceMeters <= 0) ||
+    (await map
+      .locator('[data-state="blocked"], [data-state="unchecked"]')
+      .count())
+  ) {
+    throw new Error("The Duke Scala shift has a blocked station or route.");
+  }
+  await page.screenshot({ path: `${evidence}/nihonbashi-duke-scala.png` });
+  await selectStoreRoom(page, "Fujii 102");
   const fujiiCheck = await page.evaluate(() => {
     const { workspace, layout, plans } = window.storeLayoutProbe;
     const spec = plans["mukojima-fujii-102"];
@@ -608,96 +739,6 @@ async function verifyStoreLayoutBrowser(page) {
     )
     .waitFor({ state: "attached" });
   await page.screenshot({ path: `${evidence}/blocked-rotation.png` });
-  await selectStoreRoom(page, "Suitengumae Duke Scala");
-  const suitengumaeCheck = await page.evaluate(() => {
-    const { workspace, layout, plans, scene } = window.storeLayoutProbe;
-    const spec = plans["suitengumae-duke-scala"];
-    const activePlan = workspace.getActivePlan();
-    const blockedCount = document.querySelectorAll(
-      '.spatial-floor-map [data-state="blocked"]',
-    ).length;
-    const uncheckedCount = document.querySelectorAll(
-      '.spatial-floor-map [data-state="unchecked"]',
-    ).length;
-    const walkLegs = layout.getLiveStationWalkLegs("suitengumae-duke-scala");
-    const shellRoot = scene.customFloorShell.root;
-    return {
-      activePlan,
-      areaSqm: spec.areaSqm,
-      blockedCount,
-      uncheckedCount,
-      hasDukeAwning: Boolean(shellRoot.getObjectByName("duke-scala-awning")),
-      hasDukePiloti: Boolean(
-        shellRoot.getObjectByName("duke-scala-piloti-floor"),
-      ),
-      hasDukeForecourt: Boolean(
-        shellRoot.getObjectByName("duke-scala-forecourt"),
-      ),
-      walkLegs: walkLegs.map((leg) => ({
-        from: leg.from,
-        to: leg.to,
-        distanceMeters: leg.distanceMeters,
-        walkSeconds: leg.walkSeconds,
-      })),
-    };
-  });
-  if (
-    suitengumaeCheck.activePlan !== "suitengumae-duke-scala" ||
-    suitengumaeCheck.areaSqm !== 33.53 ||
-    suitengumaeCheck.blockedCount !== 0 ||
-    suitengumaeCheck.uncheckedCount !== 0 ||
-    !suitengumaeCheck.hasDukeAwning ||
-    !suitengumaeCheck.hasDukePiloti ||
-    !suitengumaeCheck.hasDukeForecourt ||
-    suitengumaeCheck.walkLegs.length !== 4 ||
-    suitengumaeCheck.walkLegs.some((leg) => leg.distanceMeters <= 0)
-  ) {
-    throw new Error(
-      `Suitengumae Duke Scala layout, facade, or walk routing failed: ${JSON.stringify(suitengumaeCheck)}`,
-    );
-  }
-  await page.getByRole("button", { name: "Whole floor", exact: true }).click();
-  await page.screenshot({ path: `${evidence}/suitengumae-duke-scala.png` });
-  const suitengumaeFront = await openStoreDoor(
-    page,
-    map,
-    "door:door-front-entry",
-  );
-  const suitengumaeWest = await openStoreDoor(
-    page,
-    map,
-    "door:door-west-service",
-  );
-  const suitengumaeToilet = await openStoreDoor(page, map, "door:door-toilet");
-  if (
-    suitengumaeFront.leaves[0].z <= 3.275 ||
-    suitengumaeWest.leaves[0].x >= -2.56 ||
-    suitengumaeToilet.leaves[0].x <= 0.99
-  ) {
-    throw new Error(
-      "Suitengumae Duke Scala front and west doors must open out and toilet door must open in.",
-    );
-  }
-  await page.screenshot({ path: `${evidence}/suitengumae-open-doors.png` });
-  const hasFullElevation = await page.evaluate(() => {
-    const { interior, scene } = window.storeLayoutProbe;
-    interior.updateStoreInteriorDesign({ wallHeightMode: "full" });
-    scene.update(scene.frame);
-    return Boolean(
-      scene.customFloorShell.root.getObjectByName("duke-scala-2f-facade"),
-    );
-  });
-  if (!hasFullElevation) {
-    throw new Error(
-      "Suitengumae Duke Scala full-wall mode did not render duke-scala-2f-facade.",
-    );
-  }
-  await page.screenshot({ path: `${evidence}/suitengumae-full-facade.png` });
-  await page.evaluate(() => {
-    const { interior, scene } = window.storeLayoutProbe;
-    interior.updateStoreInteriorDesign({ wallHeightMode: "smart-cutaway" });
-    scene.update(scene.frame);
-  });
   await selectStoreRoom(page, "Asakusabashi");
   assertOpeningMatches(await page.evaluate(readOpening, doorId));
   const retained = await page.evaluate(readAppliance, "bake");
@@ -956,14 +997,17 @@ async function verifyStoreLayoutBrowser(page) {
     unclampedCorridorDoor,
     reclampedCorridorDoor,
     storageAndSurfaceCheck,
+    dukeScala: {
+      dukeEntrance,
+      dukeService,
+      dukeRoutes,
+      checkout,
+      fridgePanels,
+      openPanels,
+      iceBin: { binClosed, binOpen, binRestored },
+    },
     fujiiCheck,
     fujiiDoors: { entrance, service },
-    suitengumaeCheck,
-    suitengumaeDoors: {
-      front: suitengumaeFront,
-      west: suitengumaeWest,
-      toilet: suitengumaeToilet,
-    },
     roomMenuLabels,
     doorWalkRoutes: {
       closedCorridorRoute,

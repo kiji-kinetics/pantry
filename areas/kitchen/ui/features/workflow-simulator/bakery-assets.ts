@@ -1,3 +1,14 @@
+import { ovenStorageBench, slidingFridge } from "./sliding-fridge";
+import { block, finish } from "./spatial/furniture-parts";
+import primaUrl from "../../../../../assets/bakery-mujoco/victoria-arduino-e1-prima/victoria-arduino-e1-prima.glb?url";
+import type { BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
+import {
+  refrigeratedBench,
+  serviceCounter,
+  ovenBase,
+  prepLine,
+  syncFujiiOven,
+} from "./fujii-furniture";
 import { prepareStationVisual } from "../scene/shadow-meshes";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -370,6 +381,7 @@ export function applyBakeEquipmentPreview(
   }
   prepareStationVisual(trays);
   bakeRoot.add(trays);
+  syncFujiiOven(bakeRoot);
   bakeRoot.updateMatrixWorld(true);
 }
 
@@ -487,6 +499,11 @@ export function applyPackEquipmentPreview(
     crumbSamplePieces: 0 | 1;
   }>,
 ): void {
+  if (
+    packRoot.getObjectByName("fujii-counter") ||
+    packRoot.getObjectByName("duke-espresso")
+  )
+    return;
   const existing = packRoot.getObjectByName(PACK_GIFT_BOXES);
   if (existing !== undefined) {
     packRoot.remove(existing);
@@ -650,7 +667,25 @@ export function stationFootprintModel(station: THREE.Object3D): THREE.Object3D {
   return station.getObjectByName(STATION_FOOTPRINT) ?? station;
 }
 
+async function addCoffeeEquipment(
+  root: THREE.Group,
+  loader: import("three/addons/loaders/GLTFLoader.js").GLTFLoader,
+) {
+  const [machine, grinder] = await Promise.all([
+    loader.loadAsync(primaUrl),
+    loader.loadAsync(df64Url),
+  ]);
+  machine.scene.name = "duke-espresso";
+  machine.scene.position.set(0.176, COUNTER_Y, -0.03);
+  grinder.scene.name = "duke-grinder";
+  grinder.scene.position.set(-0.316, COUNTER_Y, -0.07);
+  machine.scene.rotation.y = Math.PI;
+  grinder.scene.rotation.y = Math.PI;
+  root.add(machine.scene, grinder.scene);
+}
+
 export async function loadBakeryStation(
+  planId: BakeryFloorPlanId,
   item: (typeof stations)[number],
 ): Promise<THREE.Group> {
   const root = new THREE.Group();
@@ -660,23 +695,56 @@ export async function loadBakeryStation(
     const loader = new GLTFLoader();
     const footprintGroup = new THREE.Group();
     footprintGroup.name = STATION_FOOTPRINT;
-    if (item.id === "bake") {
-      const table = await loader.loadAsync(tableUrl);
-      table.scene.position.set(0, 0, 0);
-      table.scene.scale.set(0.72, 0.942, 1.12);
-      footprintGroup.add(table.scene);
-    }
-    const model = await loader.loadAsync(urls[item.id]);
-    model.scene.position.set(
-      0,
-      item.id === "bake" ? COUNTER_Y : item.position[1],
-      0,
-    );
-    if (item.id === "stage" || item.id === "portion" || item.id === "pack") {
-      model.scene.scale.set(0.787, 0.942, 0.853);
-    }
-    footprintGroup.add(model.scene);
     root.add(footprintGroup);
+    const fitted = planId === "mukojima-fujii-102";
+    const duke = planId === "nihonbashi-duke-scala";
+    const coffeeBench = duke && item.id === "pack";
+    if (
+      duke &&
+      (item.id === "stage" || item.id === "portion" || item.id === "pack")
+    ) {
+      const fridge = new THREE.Group();
+      fridge.name = "duke-fridge-" + item.id;
+      if (coffeeBench) fridge.rotation.y = Math.PI;
+      await slidingFridge(fridge, loader, "hoshizaki");
+      footprintGroup.add(fridge);
+      const worktop = block(
+        footprintGroup,
+        finish(0xbecacc, 0.5, 0.32),
+        1.2,
+        0.05,
+        0.65,
+        0,
+        COUNTER_Y - 0.025,
+        0,
+        0.006,
+      );
+      worktop.name = "duke-worktop-" + item.id;
+      if (coffeeBench) await addCoffeeEquipment(root, loader);
+    } else if (fitted && (item.id === "stage" || item.id === "portion")) {
+      await refrigeratedBench(footprintGroup, loader, item.id);
+    } else if (fitted && item.id === "pack") {
+      await serviceCounter(footprintGroup, loader, df64Url, squareRegisterUrl);
+    } else {
+      if (item.id === "bake") {
+        if (duke) ovenStorageBench(footprintGroup, COUNTER_Y);
+        else if (fitted) await ovenBase(footprintGroup, loader);
+        else {
+          const table = await loader.loadAsync(tableUrl);
+          table.scene.scale.set(0.72, 0.942, 1.12);
+          footprintGroup.add(table.scene);
+        }
+      }
+      const model = await loader.loadAsync(urls[item.id]);
+      model.scene.position.y =
+        item.id === "bake" ? COUNTER_Y : item.position[1];
+      if (item.id !== "bake" && item.id !== "cool")
+        model.scene.scale.set(0.787, 0.942, 0.853);
+      if (fitted && item.id === "cool")
+        model.scene.scale.set(0.45 / 0.526, 1, 0.64 / 0.732);
+      if (fitted && item.id === "bake") model.scene.name = "sliding-deck-oven";
+      footprintGroup.add(model.scene);
+    }
 
     if (item.id === "stage") {
       const [scaleGltf, hobGltf, mixerGltf, beaterGltf] = await Promise.all([
@@ -746,8 +814,19 @@ export async function loadBakeryStation(
       mixerBatter.name = "stage_mixer_batter";
       mixerBatter.position.set(0.36, COUNTER_Y + 0.088, 0.098);
 
-      root.add(scaleGltf.scene, hobSlot, pan, mixerGltf.scene, mixerBatter);
-    } else if (item.id === "portion") {
+      if (fitted)
+        prepLine(
+          footprintGroup,
+          root,
+          scaleGltf.scene,
+          hobSlot,
+          pan,
+          mixerGltf.scene,
+          mixerBatter,
+        );
+      else
+        root.add(scaleGltf.scene, hobSlot, pan, mixerGltf.scene, mixerBatter);
+    } else if (item.id === "portion" && !fitted) {
       const defaults = new THREE.Group();
       defaults.name = PORTION_DEFAULT_PROPS;
       const scaleGltf = await loader.loadAsync(scaleUrl);
@@ -755,15 +834,16 @@ export async function loadBakeryStation(
       const mouldOnScale = buildMatsunagaMouldProp(true, false);
       mouldOnScale.position.set(-0.36, COUNTER_Y + 0.118, 0.04);
 
+      defaults.add(scaleGltf.scene, mouldOnScale);
       const depositor = buildPistonDepositorProp();
       depositor.position.set(-0.02, COUNTER_Y, 0.02);
 
       const secondMould = buildMatsunagaMouldProp(true, false);
       secondMould.position.set(0.32, COUNTER_Y + 0.01, 0.04);
 
-      defaults.add(scaleGltf.scene, mouldOnScale, depositor, secondMould);
+      defaults.add(depositor, secondMould);
       root.add(defaults);
-    } else if (item.id === "pack") {
+    } else if (item.id === "pack" && !fitted && !coffeeBench) {
       const [scaleGltf, drawerGltf, registerGltf, printerGltf] =
         await Promise.all([
           loader.loadAsync(scaleUrl),

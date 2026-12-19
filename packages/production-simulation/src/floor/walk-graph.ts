@@ -3,7 +3,7 @@ import { authoredId } from "../identity.ts";
 import type { TravelRoute } from "../scenario.ts";
 import { durationFromSeconds } from "../time.ts";
 import {
-  APPLIANCE_FOOTPRINTS,
+  applianceFootprint,
   DEFAULT_ROOM_APPLIANCE_LAYOUTS,
   type ApplianceId,
 } from "./appliance-catalogue.ts";
@@ -47,7 +47,7 @@ export function starterFloorLayoutFromRoom(
   const room = BAKERY_FLOOR_PLANS[roomId];
   const poses = DEFAULT_ROOM_APPLIANCE_LAYOUTS[roomId];
   const equipment = stationIds.map((id) => {
-    const fp = APPLIANCE_FOOTPRINTS[id];
+    const fp = applianceFootprint(roomId, id);
     const pose = poses[id];
     return {
       instanceId: id,

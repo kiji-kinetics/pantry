@@ -1,3 +1,4 @@
+import { fitDukeHood } from "./duke-kitchen";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { assertNever } from "@kiji-kinetics/std";
@@ -16,6 +17,7 @@ import {
   withLivingAssets,
   type LivingAssetTemplates,
 } from "./living-asset-loader";
+import im25pUrl from "../../../../../../assets/bakery-mujoco/hoshizaki-im-25p/hoshizaki-im-25p.glb?url";
 import bs2SinkUrl from "../../../../../../assets/bakery-mujoco/maruzen-bs2-126n/maruzen-bs2-126n.glb?url";
 import sugicoSprayUrl from "../../../../../../assets/bakery-mujoco/sugico-to-600n/sugico-to-600n.glb?url";
 import hmhsSinkUrl from "../../../../../../assets/bakery-mujoco/maruzen-hmhs-054/maruzen-hmhs-054.glb?url";
@@ -140,6 +142,16 @@ function withFixtureAssets(
     });
 }
 
+function addRegister(target: THREE.Group, templates: FixtureAssetTemplates) {
+  const register = cloneOwnedFixtureSubtree(templates.register);
+  register.name = "duke-register";
+  target.add(register);
+}
+
+export function mountRegister(target: THREE.Group) {
+  withFixtureAssets(target, addRegister.bind(null, target));
+}
+
 if (typeof fetch === "function") {
   void ensureFixtureAssetsLoaded().catch(() => {});
 }
@@ -227,12 +239,94 @@ export function buildContactShadowPad(
   return group;
 }
 
+function addPrepSink(
+  group: THREE.Group,
+  templates: FixtureAssetTemplates,
+  x: number,
+) {
+  const sink = cloneOwnedFixtureSubtree(templates.bs2);
+  const spray = cloneOwnedFixtureSubtree(templates.sugico);
+  const shelf = cloneOwnedFixtureSubtree(templates.bps30);
+  sink.position.x = x;
+  spray.position.set(x, 0.8, -0.22);
+  shelf.position.set(x, 1.42, -0.15);
+  group.add(sink, spray, shelf);
+}
+
+export function buildKitchenSink(pose: AppliancePose, steel: THREE.Material) {
+  const group = new THREE.Group();
+  group.name = "fixture:" + pose.id;
+  group.userData.decorId = pose.id;
+  group.position.set(pose.x, 0, pose.z);
+  group.rotation.y = pose.rotY;
+  const double = pose.id === "prep-sink";
+  const fallback = new THREE.Mesh(
+    new THREE.BoxGeometry(double ? 1.2 : 0.35, 0.35, double ? 0.6 : 0.3),
+    steel,
+  );
+  fallback.position.y = 0.625;
+  group.add(fallback);
+  withFixtureAssets(group, (templates) => {
+    group.remove(fallback);
+    fallback.geometry.dispose();
+    if (double) addPrepSink(group, templates, 0);
+    else {
+      const basin = cloneOwnedFixtureSubtree(templates.hmhs);
+      // Keep the restroom model unchanged. Fit only the proposed kitchen basin.
+      const bounds = new THREE.Box3().setFromObject(basin, true);
+      const size = bounds.getSize(new THREE.Vector3());
+      const centre = bounds.getCenter(new THREE.Vector3());
+      basin.scale.set(0.35 / size.x, 1, 0.3 / size.z);
+      basin.position.set(
+        -centre.x * basin.scale.x,
+        0.56,
+        -centre.z * basin.scale.z,
+      );
+      group.add(basin);
+    }
+  });
+  return group;
+}
+
+let iceMakerTemplate: Promise<THREE.Group> | null = null;
+
+async function loadIceMaker() {
+  const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+  const model = await new GLTFLoader().loadAsync(im25pUrl);
+  return model.scene;
+}
+
+async function mountIceMaker(
+  group: THREE.Group,
+  placeholder: THREE.Mesh,
+  bindDoor: (pivot: THREE.Object3D) => void,
+) {
+  if (typeof fetch !== "function") return;
+  iceMakerTemplate ??= loadIceMaker();
+  try {
+    const template = await iceMakerTemplate;
+    if (isAncestorDisposed(group)) return;
+    const machine = cloneOwnedFixtureSubtree(template);
+    const door = machine.getObjectByName("im25_door");
+    if (door) bindDoor(door);
+    machine.name = "hoshizaki-im-25p";
+    machine.position.y = 0.005;
+    group.remove(placeholder);
+    placeholder.geometry.dispose();
+    group.add(machine);
+  } catch {
+    // Retain the closed cabinet if the model is unavailable.
+    iceMakerTemplate = null;
+  }
+}
+
 export function buildPlumbingFixtures(
   spec: BakeryFloorPlanSpec,
   textures: FloorPlanTextures,
   plinthMat: THREE.Material,
   brassMat: THREE.Material,
   columnMat: THREE.Material,
+  bindIceDoor: (pivot: THREE.Object3D) => void,
 ) {
   const root = new THREE.Group();
   // 7. Upgraded plumbing fixtures (commercial sink counter & Japanese washroom)
@@ -272,23 +366,52 @@ export function buildPlumbingFixtures(
   });
 
   for (const fix of spec.fixtures) {
-    const w = Math.abs(fix.x1 - fix.x0);
-    const d = Math.abs(fix.z1 - fix.z0);
+    const sideways = fix.facing === "west" || fix.facing === "east";
+    const width = Math.abs(fix.x1 - fix.x0);
+    const depth = Math.abs(fix.z1 - fix.z0);
+    const w = sideways ? depth : width;
+    const d = sideways ? width : depth;
     const cx = (fix.x0 + fix.x1) * 0.5;
     const cz = (fix.z0 + fix.z1) * 0.5;
     switch (fix.kind) {
+      case "ice-maker": {
+        const group = new THREE.Group();
+        group.name = `fixture:${fix.id}`;
+        group.position.set(cx, 0, cz);
+        // The unscaled IM-25P sits on the tile. A stainless cap brings the
+        // work surface level with the adjacent bench, clear of the bin door.
+        const cabinetTop = 0.775;
+        const cover = new THREE.Mesh(
+          new RoundedBoxGeometry(w, fix.height - cabinetTop, d, 2, 0.005),
+          steelMat,
+        );
+        cover.position.y = (fix.height + cabinetTop) / 2;
+        const placeholder = new THREE.Mesh(
+          new THREE.BoxGeometry(w, 0.77, 0.45),
+          basinMat,
+        );
+        placeholder.position.y = 0.39;
+        group.add(cover, placeholder);
+        root.add(group);
+        void mountIceMaker(group, placeholder, bindIceDoor);
+        break;
+      }
       case "sink-counter": {
         const group = new THREE.Group();
         group.name = `fixture:${fix.id}`;
         group.position.set(cx, 0, cz);
 
+        if (sideways)
+          group.rotation.y = fix.facing === "west" ? -Math.PI / 2 : Math.PI / 2;
+        const fallback = new THREE.Group();
+        group.add(fallback);
         // Recessed dark stainless toe-kick plinth
         const toeKick = new THREE.Mesh(
           new THREE.BoxGeometry(w - 0.04, 0.09, d - 0.05),
           plinthMat,
         );
         toeKick.position.set(0, 0.045, -0.01);
-        group.add(toeKick);
+        fallback.add(toeKick);
 
         // Main stainless cabinet body above toe-kick
         const bodyH = Math.max(0.2, fix.height - 0.12);
@@ -299,7 +422,7 @@ export function buildPlumbingFixtures(
         body.position.y = 0.09 + bodyH * 0.5;
         body.castShadow = true;
         body.receiveShadow = true;
-        group.add(body);
+        fallback.add(body);
 
         // Overhanging marine-edge stainless countertop deck
         const deck = new THREE.Mesh(
@@ -309,7 +432,7 @@ export function buildPlumbingFixtures(
         deck.position.y = fix.height - 0.014;
         deck.castShadow = true;
         deck.receiveShadow = true;
-        group.add(deck);
+        fallback.add(deck);
 
         // Sliding cabinet door panels + vertical brass/steel pulls on front face
         for (const xSign of [-0.24, 0.24]) {
@@ -331,7 +454,7 @@ export function buildPlumbingFixtures(
             0.09 + bodyH * 0.58,
             d * 0.5 + 0.008,
           );
-          group.add(doorPanel, pull);
+          fallback.add(doorPanel, pull);
         }
 
         // Backsplash + wall utensil bar
@@ -346,7 +469,7 @@ export function buildPlumbingFixtures(
         );
         utensilRail.rotation.z = Math.PI * 0.5;
         utensilRail.position.set(0, fix.height + 0.12, -d * 0.5 + 0.042);
-        group.add(splash, utensilRail);
+        fallback.add(splash, utensilRail);
 
         // Twin commercial sink basins with beveled rim + center stainless strainer
         const basinW = Math.min(w * 0.36, 0.48);
@@ -373,7 +496,7 @@ export function buildPlumbingFixtures(
             steelMat,
           );
           strainer.position.set(w * xSign, fix.height + 0.012, 0.02);
-          group.add(rim, basin, strainer);
+          fallback.add(rim, basin, strainer);
         }
 
         // Gooseneck pre-rinse faucet column, arch, sprayer head & wrist levers
@@ -399,7 +522,7 @@ export function buildPlumbingFixtures(
         );
         sprayerNozzle.rotation.x = Math.PI;
         sprayerNozzle.position.set(-w * 0.02, fix.height + 0.245, -d * 0.16);
-        group.add(faucetStem, springCoil, faucetArch, sprayerNozzle);
+        fallback.add(faucetStem, springCoil, faucetArch, sprayerNozzle);
 
         for (const hSign of [-1, 1]) {
           const lever = new THREE.Mesh(
@@ -411,7 +534,7 @@ export function buildPlumbingFixtures(
             fix.height + 0.06,
             -d * 0.34,
           );
-          group.add(lever);
+          fallback.add(lever);
         }
 
         // Slotted stainless floor drain grate in front of sink
@@ -421,7 +544,7 @@ export function buildPlumbingFixtures(
           basinMat,
         );
         drain.position.set(0, 0.004, d * 0.5 + 0.18);
-        group.add(drain);
+        fallback.add(drain);
 
         // Warm 65 °C wash water surface in left basin + stacked Matsunaga 8P moulds on right drainboard
         const washWater = new THREE.Mesh(
@@ -440,7 +563,7 @@ export function buildPlumbingFixtures(
         );
         washWater.name = "sink_wash_water";
         washWater.position.set(-w * 0.22, fix.height + 0.02, 0.02);
-        group.add(washWater);
+        fallback.add(washWater);
 
         const mouldRack = new THREE.Group();
         mouldRack.name = "sink_mould_rack";
@@ -454,18 +577,27 @@ export function buildPlumbingFixtures(
           mouldPlate.rotation.z = 0.08;
           mouldRack.add(mouldPlate);
         }
-        group.add(mouldRack);
+        fallback.add(mouldRack);
 
+        if (fix.id === "fixture-sink" && spec.id === "nihonbashi-duke-scala") {
+          root.add(group);
+          break;
+        }
+        if (fix.id === "fixture-toilet-basin" || fix.id === "fixture-basin") {
+          withFixtureAssets(group, (templates) => {
+            fallback.visible = false;
+            const basin = cloneOwnedFixtureSubtree(templates.hmhs);
+            basin.position.y = fix.height - 0.4;
+            group.add(basin);
+          });
+          root.add(group);
+          break;
+        }
         withFixtureAssets(group, (templates) => {
-          const bs2 = cloneOwnedFixtureSubtree(templates.bs2);
-          const sugico = cloneOwnedFixtureSubtree(templates.sugico);
-          const bps30 = cloneOwnedFixtureSubtree(templates.bps30);
-          const hmhs = cloneOwnedFixtureSubtree(templates.hmhs);
-          bs2.position.set(-0.12, 0, 0);
-          sugico.position.set(-0.12, 0.8, -0.22);
-          bps30.position.set(-0.12, 1.42, -0.15);
-          hmhs.position.set(w * 0.5 + 0.28, 0.45, -0.06);
-          group.add(bs2, sugico, bps30, hmhs);
+          addPrepSink(group, templates, -0.12);
+          const basin = cloneOwnedFixtureSubtree(templates.hmhs);
+          basin.position.set(w * 0.5 + 0.28, 0.45, -0.06);
+          group.add(basin);
         });
 
         root.add(group);
@@ -652,6 +784,22 @@ export function buildOverheadLightingAndHood(
         const pointLight = new THREE.PointLight(0xfff1d0, 0.28, 4.8, 2.0);
         pointLight.name = `overhead-point-light:${i}`;
         pointLight.position.set(0, -0.05, 0);
+        if (spec.id === "nihonbashi-duke-scala") {
+          // Reuse the track lights for the oven and high window fills.
+          pointLight.color.setHex(0xffdfb7);
+          pointLight.intensity = 0.94;
+          pointLight.decay = 1.35;
+          pointLight.distance = 3.9;
+          if (i === 0) {
+            pointLight.position.set(-0.1, -0.21, -0.46);
+            pointLight.intensity = 1.9;
+          } else if (i === 1) {
+            pointLight.position.set(1, 0.02, 0.5);
+            pointLight.color.setHex(0xfff6ed);
+            pointLight.intensity = 2.35;
+            pointLight.distance = 5;
+          }
+        }
         lamp.add(bar, endCaps, glowStrip, pointLight);
         break;
       }
@@ -686,8 +834,15 @@ export function buildOverheadLightingAndHood(
   // Commercial stainless exhaust canopy hood with spiral duct & grease baffles
   const hood = new THREE.Group();
   hood.name = "canopy-exhaust-hood";
+  if (spec.id === "mukojima-fujii-102") hood.scale.z = 0.8;
   hood.position.set(ovenPose.x, 2.12, ovenPose.z);
   hood.rotation.y = ovenPose.rotY;
+
+  if (spec.id === "nihonbashi-duke-scala") {
+    fitDukeHood(hood, spec.ceilingHeight, steelMat);
+    group.add(hood);
+    return { root: group, hood };
+  }
 
   // Lower perimeter skirt + upper chamfered plenum box
   const lowerSkirt = new THREE.Mesh(

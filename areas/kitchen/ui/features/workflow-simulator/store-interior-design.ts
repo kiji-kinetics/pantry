@@ -1,15 +1,22 @@
+import { floorPlanWorkspace } from "./floor-plan-workspace";
 import { isRecord } from "@kiji-kinetics/std";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 export type FloorMaterialId =
   | "herringbone-oak"
   | "terrazzo-stone"
+  | "porcelain-terrazzo"
+  | "wide-oak"
   | "limestone-checker"
   | "quarry-terracotta"
   | "smoked-cedar";
 
 export type WallMaterialId =
-  "limewash-hinoki" | "parisian-boiserie" | "board-concrete" | "juraku-lattice";
+  | "white-navy"
+  | "limewash-hinoki"
+  | "parisian-boiserie"
+  | "board-concrete"
+  | "juraku-lattice";
 
 export type FixtureFinishId = "blackened-steel" | "aged-brass" | "natural-oak";
 
@@ -19,7 +26,11 @@ export type LightingStyleId =
 export type WallHeightMode = "cutaway" | "smart-cutaway" | "full";
 
 export type StoreInteriorPresetId =
-  "kuramae-artisan" | "noix-parisien" | "kiyosumi-minimal" | "kyoto-machiya";
+  | "kuramae-artisan"
+  | "noix-parisien"
+  | "kiyosumi-minimal"
+  | "kyoto-machiya"
+  | "fujii-navy";
 
 export type StoreInteriorDesign = Readonly<{
   preset: StoreInteriorPresetId | "custom";
@@ -47,10 +58,22 @@ export const FLOOR_MATERIAL_CHOICES: readonly InteriorChoice<FloorMaterialId>[] 
       swatchHex: "#c8a97e",
     },
     {
+      id: "porcelain-terrazzo",
+      label: "White terrazzo",
+      detail: "Fine blue and porcelain chips in warm white stone",
+      swatchHex: "#eeeae2",
+    },
+    {
       id: "terrazzo-stone",
       label: "Tokyo artisan terrazzo",
       detail: "Honed warm alabaster concrete with marble aggregate chips",
       swatchHex: "#d8d2c5",
+    },
+    {
+      id: "wide-oak",
+      label: "Natural oak planks",
+      detail: "Wide, straight oak boards with a matte finish",
+      swatchHex: "#cfad83",
     },
     {
       id: "limestone-checker",
@@ -74,6 +97,12 @@ export const FLOOR_MATERIAL_CHOICES: readonly InteriorChoice<FloorMaterialId>[] 
 
 export const WALL_MATERIAL_CHOICES: readonly InteriorChoice<WallMaterialId>[] =
   [
+    {
+      id: "white-navy",
+      label: "White plaster and navy panels",
+      detail: "Warm white walls above fluted navy panels",
+      swatchHex: "#203953",
+    },
     {
       id: "limewash-hinoki",
       label: "Limewash & fluted hinoki",
@@ -178,6 +207,20 @@ export const STORE_INTERIOR_PRESETS: Readonly<
     }>
   >
 > = {
+  "fujii-navy": {
+    id: "fujii-navy",
+    label: "Fujii · White and navy",
+    detail: "White terrazzo, navy panels and warm white plaster",
+    design: {
+      preset: "fujii-navy",
+      floorMaterial: "porcelain-terrazzo",
+      wallMaterial: "white-navy",
+      fixtureFinish: "blackened-steel",
+      lightingStyle: "brass-pendants",
+      wallHeightMode: "smart-cutaway",
+      showFurnishings: true,
+    },
+  },
   "kuramae-artisan": {
     id: "kuramae-artisan",
     label: "Kuramae Artisan Pâtisserie",
@@ -241,15 +284,32 @@ export const STORE_INTERIOR_PRESET_ORDER: readonly StoreInteriorPresetId[] = [
   "noix-parisien",
   "kiyosumi-minimal",
   "kyoto-machiya",
+  "fujii-navy",
 ];
 
 const STORAGE_KEY = "pantry:bakery-interior-design:v1";
 
-function loadInitialInteriorDesign(): StoreInteriorDesign {
-  const fallback = STORE_INTERIOR_PRESETS["kuramae-artisan"].design;
+const FUJII_KEY = STORAGE_KEY + ":mukojima-fujii-102";
+function designKey() {
+  const plan = floorPlanWorkspace.getActivePlan();
+  return plan === "asakusabashi-t101940"
+    ? STORAGE_KEY
+    : STORAGE_KEY + ":" + plan;
+}
+function loadInitialInteriorDesign(key: string): StoreInteriorDesign {
+  let fallback = STORE_INTERIOR_PRESETS["kuramae-artisan"].design;
+  if (key === FUJII_KEY) fallback = STORE_INTERIOR_PRESETS["fujii-navy"].design;
+  if (key === STORAGE_KEY + ":nihonbashi-duke-scala") {
+    fallback = {
+      ...fallback,
+      preset: "custom",
+      floorMaterial: "wide-oak",
+      lightingStyle: "atelier-track",
+    };
+  }
   if (typeof window === "undefined") return fallback;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(key);
     if (raw === null) return fallback;
     const parsed: unknown = JSON.parse(raw);
     if (
@@ -306,14 +366,15 @@ function isChoice<T extends string>(
   return false;
 }
 
-let activeInteriorDesign: StoreInteriorDesign = loadInitialInteriorDesign();
+const designs = new Map<string, StoreInteriorDesign>();
 const listeners = new Set<() => void>();
 
 function saveAndNotify(next: StoreInteriorDesign): void {
-  activeInteriorDesign = next;
+  const key = designKey();
+  designs.set(key, next);
   if (typeof window !== "undefined") {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(key, JSON.stringify(next));
     } catch {
       // Ignore storage write errors.
     }
@@ -322,7 +383,12 @@ function saveAndNotify(next: StoreInteriorDesign): void {
 }
 
 export function getStoreInteriorDesign(): StoreInteriorDesign {
-  return activeInteriorDesign;
+  const key = designKey();
+  const cached = designs.get(key);
+  if (cached) return cached;
+  const design = loadInitialInteriorDesign(key);
+  designs.set(key, design);
+  return design;
 }
 
 export function applyStoreInteriorPreset(
@@ -336,7 +402,7 @@ export function updateStoreInteriorDesign(
   patch: Partial<Omit<StoreInteriorDesign, "preset">>,
 ): void {
   const next: StoreInteriorDesign = {
-    ...activeInteriorDesign,
+    ...getStoreInteriorDesign(),
     ...patch,
     preset: "custom",
   };
@@ -354,6 +420,18 @@ type InteriorText = Readonly<{ label: string; detail: string }>;
 
 /** The Japanese name and note of each interior choice and theme (Plan 101). */
 const JAPANESE_INTERIOR: Readonly<Record<string, InteriorText | undefined>> = {
+  "fujii-navy": {
+    label: "藤井ビル・白と紺",
+    detail: "白いテラゾー、紺の腰壁と温かみのある白い漆喰",
+  },
+  "porcelain-terrazzo": {
+    label: "白いテラゾー",
+    detail: "白地に青色と磁器の細かい骨材",
+  },
+  "white-navy": {
+    label: "白い漆喰と紺の腰壁",
+    detail: "温かみのある白い壁と紺の縦溝パネル",
+  },
   "herringbone-oak": {
     label: "ホワイトオークのヘリンボーン",
     detail: "ホールは温かみのあるパーケット、洗い場はタイル",
@@ -361,6 +439,10 @@ const JAPANESE_INTERIOR: Readonly<Record<string, InteriorText | undefined>> = {
   "terrazzo-stone": {
     label: "東京の職人テラゾー",
     detail: "大理石の粒を混ぜた、温かいアラバスター色の研ぎ出し",
+  },
+  "wide-oak": {
+    label: "ナチュラルオークの幅広板",
+    detail: "つやを抑えた幅広のオーク材をまっすぐに張った床",
   },
   "limestone-checker": {
     label: "パリの石灰岩とカボション",

@@ -1,6 +1,6 @@
 import { extrudeFloorPolygon } from "./floor-plan-geometry";
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { batchStaticBoxes } from "./furniture-parts";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { BakeryFloorPlanSpec } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import { FloorPlanTextures } from "./floor-plan-materials";
@@ -8,6 +8,7 @@ import { FloorPlanTextures } from "./floor-plan-materials";
 const FUJII_NAVY_DARK_HEX = 0x2a3542;
 
 const WHITE_TILE_WALL_IDS: ReadonlySet<string> = new Set([
+  "wall-entry-jamb",
   "wall-sw-notch-v",
   "wall-sw-notch-h",
 ]);
@@ -366,7 +367,7 @@ export function createFujiiExteriorMaterials(
       envMapIntensity: 0.95,
     }),
     whiteTileMat: new THREE.MeshPhysicalMaterial({
-      color: 0xb2c0ce,
+      color: 0xffffff,
       map: tilePbr.map,
       normalMap: tilePbr.normalMap,
       normalScale: new THREE.Vector2(0.72, 0.72),
@@ -399,7 +400,8 @@ export function createFujiiExteriorMaterials(
     }),
   };
   for (const material of Object.values(finishes))
-    material.onBeforeCompile = shadeStreetSurface;
+    if (material !== finishes.whiteTileMat)
+      material.onBeforeCompile = shadeStreetSurface;
   finishes.asphaltMat.onBeforeCompile = shadeAsphalt;
   return finishes;
 }
@@ -1031,34 +1033,6 @@ function addNeighborReturn(
     const fan = new THREE.Mesh(new THREE.CircleGeometry(0.18, 20), screen);
     fan.position.set(1.32, level + 0.06, 0.365);
     facade.add(fan);
-  }
-}
-
-/** Keep each building independently cullable. Its window frames and balcony
- * rails need one draw per finish, including in the six reflection views. */
-function batchStaticBoxes(block: THREE.Group): void {
-  const batches = new Map<THREE.Material, THREE.BufferGeometry[]>();
-  block.updateMatrixWorld(true);
-  const inverse = block.matrixWorld.clone().invert();
-  for (const node of block.getObjectsByProperty("isMesh", true)) {
-    if (
-      !(node instanceof THREE.Mesh) ||
-      !(node.geometry instanceof THREE.BoxGeometry) ||
-      !(node.material instanceof THREE.Material)
-    )
-      continue;
-    const batch = batches.get(node.material) ?? [];
-    node.geometry.applyMatrix4(
-      new THREE.Matrix4().multiplyMatrices(inverse, node.matrixWorld),
-    );
-    batch.push(node.geometry);
-    batches.set(node.material, batch);
-    node.removeFromParent();
-  }
-  for (const [material, parts] of batches) {
-    const geometry = mergeGeometries(parts);
-    for (const part of parts) part.dispose();
-    block.add(new THREE.Mesh(geometry, material));
   }
 }
 
@@ -2034,7 +2008,7 @@ function addFujiiStreetElevation(
     [0.9, 0.36, 0.16],
     [-0.61, 2.33, 3.16],
   );
-  addFacadeBox(group, mats.navyRcMat, [0.16, 0.5, 0.92], [1.16, 2.4, -2.16]);
+  addFacadeBox(group, mats.navyRcMat, [0.16, 0.5, 0.76], [1.16, 2.4, -2.08]);
   addExteriorStairs(group, mats, rail, -2.68, 3.39, 0);
   addExteriorStairs(group, mats, rail, 3.04, -3.68, Math.atan2(3.15, 0.65));
   addStreetContext(group, mats, frames, rail);

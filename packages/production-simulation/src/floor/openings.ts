@@ -1,3 +1,4 @@
+import { dukeIceMaker } from "./duke-scala.ts";
 import {
   BAKERY_FLOOR_PLANS,
   type BakeryFloorPlanId,
@@ -7,15 +8,78 @@ import {
 import type { Box2D } from "./collisions.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
+export const iceBin: Readonly<{
+  kind: "ice-bin";
+  planId: "nihonbashi-duke-scala";
+  label: "Ice machine bin";
+  station?: never;
+}> = {
+  kind: "ice-bin",
+  planId: "nihonbashi-duke-scala",
+  label: "Ice machine bin",
+};
+
+const COLD_STORAGE = [
+  iceBin,
+  {
+    kind: "slider",
+    planId: "mukojima-fujii-102",
+    station: "stage",
+    label: "Wall fridge",
+  },
+  {
+    kind: "slider",
+    planId: "mukojima-fujii-102",
+    station: "portion",
+    label: "Drinks fridge",
+  },
+  {
+    kind: "slider",
+    planId: "mukojima-fujii-102",
+    station: "bake",
+    label: "Oven fridge",
+  },
+  {
+    kind: "slider",
+    planId: "nihonbashi-duke-scala",
+    station: "stage",
+    label: "Ingredient fridge",
+  },
+  {
+    kind: "slider",
+    planId: "nihonbashi-duke-scala",
+    station: "portion",
+    label: "Dough fridge",
+  },
+  {
+    kind: "slider",
+    planId: "nihonbashi-duke-scala",
+    station: "pack",
+    label: "Milk fridge",
+  },
+] as const;
+export type ColdStorageOpening = (typeof COLD_STORAGE)[number] & {
+  readonly door?: never;
+  readonly window?: never;
+};
+export function coldStorageOpenings(
+  planId: BakeryFloorPlanId,
+): readonly ColdStorageOpening[] {
+  return COLD_STORAGE.filter((fridge) => fridge.planId === planId);
+}
+
 export type FloorPlanOpening =
+  | ColdStorageOpening
   | Readonly<{
       kind: "door";
+      station?: never;
       planId: BakeryFloorPlanId;
       door: FloorPlanDoor;
       window?: never;
     }>
   | Readonly<{
       kind: "window";
+      station?: never;
       planId: BakeryFloorPlanId;
       window: FloorPlanWindow;
       door?: never;
@@ -37,6 +101,10 @@ export function windowOpening(
 
 export function openingId(opening: FloorPlanOpening): string {
   switch (opening.kind) {
+    case "ice-bin":
+      return "door:ice-bin";
+    case "slider":
+      return "door:fridge-" + opening.station;
     case "door":
       return `door:${opening.door.id}`;
     case "window":
@@ -49,6 +117,9 @@ export function findFloorPlanOpening(
   planId: BakeryFloorPlanId,
   id: string,
 ): FloorPlanOpening | null {
+  for (const fridge of coldStorageOpenings(planId)) {
+    if (id === openingId(fridge)) return fridge;
+  }
   const spec = BAKERY_FLOOR_PLANS[planId];
   for (const door of spec.doors) {
     if (`door:${door.id}` === id) return doorOpening(planId, door);
@@ -61,6 +132,18 @@ export function findFloorPlanOpening(
 
 function openingEase(progress: number): number {
   return progress * progress * (3 - 2 * progress);
+}
+
+// IM-25P bottom hinge. The upper edge tilts towards the front return, along +Z.
+export function iceBinAngle(progress: number): number {
+  return ((52 * Math.PI) / 180) * openingEase(progress);
+}
+
+export function iceBinBounds(progress: number): Box2D {
+  const { x0, x1, z1 } = dukeIceMaker;
+  // The face is 10 mm behind the worktop. Include the outer lip in the sweep.
+  const edge = z1 - 0.01 + 0.382 * Math.sin(iceBinAngle(progress));
+  return { x0, x1, z0: z1, z1: Math.max(z1, edge) };
 }
 
 export function doorAngle(door: FloorPlanDoor, progress: number): number {
@@ -109,11 +192,12 @@ export function doorSweepIntersectsBox(
 }
 
 export function maxUnobstructedDoorProgress(
-  door: FloorPlanDoor,
+  opening: Variant<FloorPlanOpening, "door" | "ice-bin">,
   startProgress: number,
   targetProgress: 0 | 1,
   obstacleBoxes: readonly Box2D[],
 ): number {
+  if (opening.kind === "ice-bin" && targetProgress === 0) return 0;
   if (obstacleBoxes.length === 0 || startProgress === targetProgress) {
     return targetProgress;
   }
@@ -122,9 +206,20 @@ export function maxUnobstructedDoorProgress(
   for (let i = 1; i <= steps; i += 1) {
     const u = i / steps;
     const p = startProgress + (targetProgress - startProgress) * u;
-    if (
+    if (opening.kind === "ice-bin") {
+      const sweep = iceBinBounds(p);
+      for (const box of obstacleBoxes) {
+        if (
+          box.x0 < sweep.x1 &&
+          box.x1 > sweep.x0 &&
+          box.z0 < sweep.z1 &&
+          box.z1 > sweep.z0
+        )
+          return lastClear;
+      }
+    } else if (
       Math.abs(p - startProgress) >= 0.04 &&
-      obstacleBoxes.some((box) => doorLeafHitsBox(door, p, box))
+      obstacleBoxes.some((box) => doorLeafHitsBox(opening.door, p, box))
     ) {
       return Number(lastClear.toFixed(3));
     }
@@ -191,9 +286,15 @@ export function doorThresholdWaypoints(
   const cz = door.hingeZ + uz * clearCenterOffset;
   const approach = 0.38;
   return [
-    [Number((cx - nx * approach).toFixed(3)), Number((cz - nz * approach).toFixed(3))],
+    [
+      Number((cx - nx * approach).toFixed(3)),
+      Number((cz - nz * approach).toFixed(3)),
+    ],
     [Number(cx.toFixed(3)), Number(cz.toFixed(3))],
-    [Number((cx + nx * approach).toFixed(3)), Number((cz + nz * approach).toFixed(3))],
+    [
+      Number((cx + nx * approach).toFixed(3)),
+      Number((cz + nz * approach).toFixed(3)),
+    ],
   ];
 }
 

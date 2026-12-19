@@ -1,12 +1,31 @@
-import { extrudeFloorPolygon } from "./floor-plan-geometry";
+import { dukeKitchen, dukeSteel } from "./duke-kitchen";
+import {
+  createDukeScalaExteriorMaterials,
+  buildDukeScalaExteriorContext,
+} from "./duke-scala-exterior";
+import {
+  dukeCounter,
+  dukeDining,
+  dukeDoorHeaders,
+  dukeFront,
+  dukeOak,
+  joinDukeWall,
+  dukeWindowWall,
+} from "./duke-scala";
+import { buildBanquette, buildFujiiTerrace } from "../fujii-furniture";
+import { extrudeFloorPolygon, planFootprint } from "./floor-plan-geometry";
 import { splitWallByWindows } from "@kiji-kinetics/production-simulation/floor/architecture";
 import * as THREE from "three";
 import {
   BAKERY_FLOOR_PLANS,
   type BakeryFloorPlanId,
+  type BakeryFloorPlanSpec,
 } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import { type FloorPlanWorkspace } from "../floor-plan-workspace";
-import type { ApplianceId } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
+import {
+  FUJII_SINKS,
+  type ApplianceId,
+} from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import {
   getStoreInteriorDesign,
   type StoreInteriorDesign,
@@ -21,11 +40,13 @@ import {
   wainscotPbrRecipe,
 } from "./floor-plan-materials";
 import {
+  bindIceBin,
   buildFloorPlanOpenings,
   updateOpeningVisuals,
 } from "./floor-plan-openings-3d";
 import {
   buildPlumbingFixtures,
+  buildKitchenSink,
   buildFloorPlanStairs,
   buildOverheadLightingAndHood,
   buildCustomerBenchMesh,
@@ -42,11 +63,52 @@ import {
   setTileCoordinates,
   wallOutwardLocalZSign,
 } from "./fujii-exterior";
-import {
-  buildDukeScalaExteriorContext,
-  createDukeScalaExteriorMaterials,
-} from "./duke-scala-exterior";
 import { enableShadowMeshes } from "../../scene/shadow-meshes";
+
+// The two wall runs share a centre-line endpoint. Cut every layer on the
+// same bisector, including the cap and the interior trim.
+function joinFujiiWalls(
+  group: THREE.Group,
+  wall: BakeryFloorPlanSpec["walls"][number],
+  walls: BakeryFloorPlanSpec["walls"],
+  outward: number,
+) {
+  const length = Math.hypot(wall.x1 - wall.x0, wall.z1 - wall.z0);
+  const ux = (wall.x1 - wall.x0) / length;
+  const uz = (wall.z1 - wall.z0) / length;
+  for (const other of walls) {
+    if (!other.exterior || other === wall || other.height !== wall.height)
+      continue;
+    for (const side of [-1, 1]) {
+      const x = side < 0 ? wall.x0 : wall.x1;
+      const z = side < 0 ? wall.z0 : wall.z1;
+      const startsHere = other.x0 === x && other.z0 === z;
+      if (!startsHere && (other.x1 !== x || other.z1 !== z)) continue;
+      const dx = (startsHere ? other.x1 : other.x0) - x;
+      const dz = (startsHere ? other.z1 : other.z0) - z;
+      const cross = ux * dz - uz * dx;
+      if (Math.abs(cross) < 1e-6) continue;
+      const slope = (ux * dx + uz * dz - side * Math.hypot(dx, dz)) / cross;
+      // Recesses have their own inside returns. Only extend outside corners.
+      if (side * slope * outward <= 0) continue;
+      for (const mesh of group.children) {
+        if (
+          !(mesh instanceof THREE.Mesh) ||
+          !(mesh.geometry instanceof THREE.BoxGeometry)
+        )
+          continue;
+        const vertices = mesh.geometry.getAttribute("position");
+        for (let i = 0; i < vertices.count; i++) {
+          if (vertices.getX(i) * side <= 0) continue;
+          const depth = mesh.position.z + vertices.getZ(i);
+          const cut = (side * length) / 2 + slope * depth;
+          vertices.setX(i, cut - mesh.position.x);
+        }
+        mesh.geometry.computeVertexNormals();
+      }
+    }
+  }
+}
 
 function buildPolygonPrismGeometry(
   polygon: readonly (readonly [number, number])[],
@@ -81,6 +143,7 @@ export function createFloorPlanShell(
   }> = {},
 ): FloorPlanShell {
   const spec = BAKERY_FLOOR_PLANS[planId];
+  const duke = spec.id === "nihonbashi-duke-scala";
   const design = options.design ?? getStoreInteriorDesign();
   const textures = new FloorPlanTextures();
   const root = new THREE.Group();
@@ -152,7 +215,7 @@ export function createFloorPlanShell(
       zone.kind === "main"
         ? textures.createPbr(
             `floor:${design.floorMaterial}`,
-            0.75,
+            design.floorMaterial === "wide-oak" ? 0.5 : 0.75,
             w,
             d,
             floorPbrRecipe(design.floorMaterial),
@@ -167,7 +230,8 @@ export function createFloorPlanShell(
 
     const isPolishedStone =
       zone.kind === "main" &&
-      (design.floorMaterial === "terrazzo-stone" ||
+      (design.floorMaterial === "porcelain-terrazzo" ||
+        design.floorMaterial === "terrazzo-stone" ||
         design.floorMaterial === "limestone-checker");
     const isWoodFloor =
       zone.kind === "main" && design.floorMaterial === "herringbone-oak";
@@ -232,7 +296,7 @@ export function createFloorPlanShell(
     root.add(mesh);
 
     // Brass transition threshold along the front edge of wet/corridor zones
-    if (zone.kind === "wet") {
+    if (zone.kind === "wet" && !duke) {
       const strip = new THREE.Mesh(
         new THREE.BoxGeometry(w - 0.04, 0.006, 0.022),
         brassMat,
@@ -297,23 +361,27 @@ export function createFloorPlanShell(
     roughness: 0.44,
     metalness: 0.16,
   });
+  const panelTop = duke
+    ? spec.walls.find((wall) => wall.id === "counter-long")?.height
+    : undefined;
+  const diningWindow = duke
+    ? spec.windows.find((win) => win.id === "window-east")
+    : undefined;
+  const oak = duke ? dukeOak(textures) : null;
+  const dukeMats = duke ? createDukeScalaExteriorMaterials(textures) : null;
   const fujiiMats =
     spec.id === "mukojima-fujii-102"
       ? createFujiiExteriorMaterials(textures)
       : null;
-  const dukeScalaMats =
-    spec.id === "suitengumae-duke-scala"
-      ? createDukeScalaExteriorMaterials(textures)
-      : null;
-  const roomOutline: readonly (readonly [number, number])[] = spec.polygon ?? [
-    [-spec.width * 0.5, -spec.depth * 0.5],
-    [spec.width * 0.5, -spec.depth * 0.5],
-    [spec.width * 0.5, spec.depth * 0.5],
-    [-spec.width * 0.5, spec.depth * 0.5],
-  ];
 
   for (const wall of spec.walls) {
-    const subSegments = splitWallByWindows(wall, spec.windows);
+    if (duke && wall.id.startsWith("counter-")) continue;
+    if (wall.id.startsWith("glass-oven-")) continue;
+    const highWindow = wall.id === "wall-east" ? diningWindow : undefined;
+    const subSegments = splitWallByWindows(
+      wall,
+      highWindow ? [] : spec.windows,
+    );
     for (let subIdx = 0; subIdx < subSegments.length; subIdx += 1) {
       const seg = subSegments[subIdx]!;
       const dx = seg.x1 - seg.x0;
@@ -334,6 +402,19 @@ export function createFloorPlanShell(
         if (effectiveWallMode === "full") {
           h = wall.height * (spec.ceilingHeight / spec.cutawayWallHeight);
         } else if (
+          duke &&
+          effectiveWallMode === "smart-cutaway" &&
+          (wall.id === "wall-west" || wall.id === "wall-north")
+        ) {
+          h = 2.45;
+        } else if (
+          fujiiMats &&
+          effectiveWallMode === "smart-cutaway" &&
+          wall.id !== "wall-entry-jamb" &&
+          wall.height >= 1
+        ) {
+          h = 2.4 - (wall.exterior ? 0.024 : 0.022);
+        } else if (
           effectiveWallMode === "smart-cutaway" &&
           isRearOrInteriorBackdrop &&
           wall.height >= 1.0
@@ -352,12 +433,10 @@ export function createFloorPlanShell(
         (seg.z0 + seg.z1) * 0.5,
       );
       wallGroup.rotation.y = -Math.atan2(dz, dx);
-
-      if ((fujiiMats !== null || dukeScalaMats !== null) && wall.exterior) {
+      if (fujiiMats !== null && wall.exterior && spec.polygon !== undefined) {
         if (
-          fujiiMats !== null &&
-          (wall.id === "wall-south-storefront" ||
-            wall.id === "wall-east-storefront")
+          wall.id === "wall-south-storefront" ||
+          wall.id === "wall-east-storefront"
         ) {
           continue;
         }
@@ -366,47 +445,55 @@ export function createFloorPlanShell(
           seg.z0,
           seg.x1,
           seg.z1,
-          roomOutline,
+          spec.polygon,
         );
         const halfThick = wall.thickness * 0.5;
+        const isWhiteTile = isFujiiWhiteTileWall(wall.id);
         const outerGeo = new THREE.BoxGeometry(len, h, halfThick + 0.004);
-        let outerFinish: THREE.Material;
-        let capFinish: THREE.Material;
-        if (fujiiMats !== null) {
-          const isWhiteTile = isFujiiWhiteTileWall(wall.id);
-          if (isWhiteTile) setTileCoordinates(outerGeo);
-          outerFinish = isWhiteTile
-            ? fujiiMats.whiteTileMat
-            : fujiiMats.navyRcMat;
-          capFinish = fujiiMats.navyDarkMat;
-        } else {
-          if (!sillOnly) setTileCoordinates(outerGeo, 0.5);
-          outerFinish = sillOnly
-            ? dukeScalaMats!.mahoganyMat
-            : dukeScalaMats!.stoneTileMat;
-          capFinish = dukeScalaMats!.stoneDarkMat;
-        }
-        const outerMesh = new THREE.Mesh(outerGeo, outerFinish);
+        if (isWhiteTile) setTileCoordinates(outerGeo);
+        const outerMesh = new THREE.Mesh(
+          outerGeo,
+          isWhiteTile ? fujiiMats.whiteTileMat : fujiiMats.navyRcMat,
+        );
         outerMesh.position.set(0, h * 0.5, outSign * (halfThick * 0.5));
         outerMesh.castShadow = true;
         outerMesh.receiveShadow = true;
         wallGroup.add(outerMesh);
 
+        // At the recessed entrance the two interior faces meet beyond the
+        // wall centre lines. Extend each finish to its matching outside edge.
+        const across = wall.id === "wall-sw-notch-h";
+        const back = wall.id === "wall-sw-notch-v";
+        const joint = across || back;
+        const extra = joint ? halfThick : 0;
+        const shift = across ? 0.5 : -0.5;
         const innerMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(len, h, halfThick),
+          new THREE.BoxGeometry(len + extra, h, halfThick),
           interiorWallMat,
         );
-        innerMesh.position.set(0, h * 0.5, -outSign * (halfThick * 0.5));
+        innerMesh.position.set(
+          extra * shift,
+          h * 0.5,
+          -outSign * (halfThick * 0.5),
+        );
         innerMesh.castShadow = true;
         innerMesh.receiveShadow = true;
         wallGroup.add(innerMesh);
 
         if (h >= 0.25) {
           const innerPlinth = new THREE.Mesh(
-            new THREE.BoxGeometry(len + 0.004, 0.08, 0.014),
+            new THREE.BoxGeometry(
+              len + extra + (joint ? 0.013 : 0.004),
+              0.08,
+              0.014,
+            ),
             plinthMat,
           );
-          innerPlinth.position.set(0, 0.04, -outSign * (halfThick + 0.006));
+          innerPlinth.position.set(
+            shift * (extra + (joint ? 0.013 : 0)),
+            0.04,
+            -outSign * (halfThick + 0.006),
+          );
           wallGroup.add(innerPlinth);
         }
 
@@ -414,25 +501,29 @@ export function createFloorPlanShell(
           const wainscotHeight = Math.min(0.76, h - 0.14);
           const wainscot = new THREE.Mesh(
             new THREE.BoxGeometry(
-              Math.max(0.04, len - 0.02),
+              joint ? len + extra + 0.011 : Math.max(0.04, len - 0.02),
               wainscotHeight,
               0.012,
             ),
             wainscotMat,
           );
           wainscot.position.set(
-            0,
+            joint ? shift * (extra + 0.011) : 0,
             0.085 + wainscotHeight * 0.5,
             -outSign * (halfThick + 0.005),
           );
           wallGroup.add(wainscot);
 
           const dadoRail = new THREE.Mesh(
-            new THREE.BoxGeometry(Math.max(0.04, len - 0.01), 0.018, 0.02),
+            new THREE.BoxGeometry(
+              joint ? len + extra + 0.019 : Math.max(0.04, len - 0.01),
+              0.018,
+              0.02,
+            ),
             brassMat,
           );
           dadoRail.position.set(
-            0,
+            joint ? shift * (extra + 0.019) : 0,
             0.085 + wainscotHeight + 0.009,
             -outSign * (halfThick + 0.009),
           );
@@ -440,18 +531,26 @@ export function createFloorPlanShell(
         }
 
         if (h >= 0.12 && (sillOnly || effectiveWallMode !== "full")) {
+          const capExtension = joint ? shift * (wall.thickness + 0.02) : 0;
           const cap = new THREE.Mesh(
-            new THREE.BoxGeometry(len + 0.008, 0.024, wall.thickness + 0.02),
-            capFinish,
+            new THREE.BoxGeometry(
+              len + (joint ? capExtension : 0.008),
+              0.024,
+              wall.thickness + 0.02,
+            ),
+            fujiiMats.navyDarkMat,
           );
-          cap.position.y = h + 0.012;
+          cap.position.set(capExtension * shift, h + 0.012, 0);
           wallGroup.add(cap);
         }
 
+        if (subSegments.length === 1)
+          joinFujiiWalls(wallGroup, wall, spec.walls, outSign);
         root.add(wallGroup);
         continue;
       }
 
+      if (highWindow) h = highWindow.sillHeight;
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(len, h, wall.thickness),
         wall.exterior ? exteriorWallMat : interiorWallMat,
@@ -472,8 +571,9 @@ export function createFloorPlanShell(
       }
 
       // Interior timber/boiserie wainscot on full wall sections (never over windows)
-      if (!sillOnly && h >= 0.95) {
-        const wainscotHeight = Math.min(0.76, h - 0.14);
+      if ((!sillOnly || duke) && h >= 0.95) {
+        const base = duke ? 0.08 : 0.085;
+        const wainscotHeight = Math.min((panelTop ?? 0.845) - base, h - 0.14);
         const wainscot = new THREE.Mesh(
           new THREE.BoxGeometry(
             Math.max(0.04, len - 0.02),
@@ -482,23 +582,35 @@ export function createFloorPlanShell(
           ),
           wainscotMat,
         );
-        wainscot.position.y = 0.085 + wainscotHeight * 0.5;
+        if (diningWindow) {
+          // Use the same slat spacing on short returns and long walls.
+          const uv = wainscot.geometry.getAttribute("uv");
+          const repeats = len / (diningWindow.z1 - diningWindow.z0);
+          for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * repeats);
+        }
+        wainscot.position.y = base + wainscotHeight * 0.5;
         wallGroup.add(wainscot);
 
-        const dadoRail = new THREE.Mesh(
-          new THREE.BoxGeometry(
-            Math.max(0.04, len - 0.01),
-            0.018,
-            wall.thickness + 0.022,
-          ),
-          brassMat,
-        );
-        dadoRail.position.y = 0.085 + wainscotHeight + 0.009;
-        wallGroup.add(dadoRail);
+        if (!duke) {
+          const dadoRail = new THREE.Mesh(
+            new THREE.BoxGeometry(
+              Math.max(0.04, len - 0.01),
+              0.018,
+              wall.thickness + 0.022,
+            ),
+            brassMat,
+          );
+          dadoRail.position.y = base + wainscotHeight + 0.009;
+          wallGroup.add(dadoRail);
+        }
       }
 
       // Architectural top cap rail on cutaway walls and window sills
-      if (h >= 0.12 && (sillOnly || effectiveWallMode !== "full")) {
+      if (
+        !highWindow &&
+        h >= 0.12 &&
+        (sillOnly || effectiveWallMode !== "full")
+      ) {
         const cap = new THREE.Mesh(
           new THREE.BoxGeometry(len + 0.008, 0.022, wall.thickness + 0.018),
           capMat,
@@ -507,6 +619,18 @@ export function createFloorPlanShell(
         wallGroup.add(cap);
       }
 
+      if (duke) joinDukeWall(wallGroup, wall, spec);
+      if (highWindow)
+        dukeWindowWall(
+          wallGroup,
+          wall,
+          highWindow,
+          effectiveWallMode === "full"
+            ? spec.ceilingHeight
+            : highWindow.headHeight,
+          exteriorWallMat,
+          capMat,
+        );
       root.add(wallGroup);
     }
   }
@@ -534,7 +658,7 @@ export function createFloorPlanShell(
         ? spec.ceilingHeight
         : effectiveWallMode === "smart-cutaway"
           ? cz < 0
-            ? Math.min(spec.ceilingHeight, 2.35)
+            ? Math.min(spec.ceilingHeight, fujiiMats ? 2.4 - 0.024 : 2.35)
             : 2.25
           : 1.28;
 
@@ -543,19 +667,14 @@ export function createFloorPlanShell(
     colGroup.position.set(cx, 0, cz);
 
     const geometry = new THREE.BoxGeometry(w, h, d);
-    let finish: THREE.Material = columnMat;
-    let colPlinthMat: THREE.Material = plinthMat;
-    let colCapMat: THREE.Material = capMat;
-    const isDukePier =
-      dukeScalaMats !== null && col.id === "column-southeast-pier";
+    let finish = columnMat;
+    if (dukeMats) {
+      setTileCoordinates(geometry, 0.5);
+      finish = dukeMats.stoneTileMat;
+    }
     if (fujiiMats !== null && col.id === "column-sw-pier") {
       setTileCoordinates(geometry);
       finish = fujiiMats.whiteTileMat;
-    } else if (isDukePier) {
-      setTileCoordinates(geometry, 0.5);
-      finish = dukeScalaMats.stoneTileMat;
-      colPlinthMat = dukeScalaMats.stoneDarkMat;
-      colCapMat = dukeScalaMats.stoneDarkMat;
     }
     const mesh = new THREE.Mesh(geometry, finish);
     mesh.position.y = h * 0.5;
@@ -565,19 +684,17 @@ export function createFloorPlanShell(
 
     const colPlinth = new THREE.Mesh(
       new THREE.BoxGeometry(w + 0.02, 0.09, d + 0.02),
-      colPlinthMat,
+      plinthMat,
     );
     colPlinth.position.y = 0.045;
     colGroup.add(colPlinth);
 
-    if (!isDukePier || effectiveWallMode !== "full") {
-      const colCap = new THREE.Mesh(
-        new THREE.BoxGeometry(w + 0.018, 0.024, d + 0.018),
-        colCapMat,
-      );
-      colCap.position.y = h + 0.012;
-      colGroup.add(colCap);
-    }
+    const colCap = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.018, 0.024, d + 0.018),
+      capMat,
+    );
+    colCap.position.y = h + 0.012;
+    colGroup.add(colCap);
 
     root.add(colGroup);
   }
@@ -602,13 +719,31 @@ export function createFloorPlanShell(
     depthWrite: false,
   });
 
+  if (dukeMats && oak) {
+    if (
+      design.preset === "custom" &&
+      design.wallMaterial === "limewash-hinoki"
+    ) {
+      wainscotMat.color.setHex(0x294869);
+      wainscotMat.map = null;
+      wainscotMat.normalMap = null;
+      wainscotMat.roughnessMap = null;
+      wainscotMat.roughness = 0.78;
+      wainscotMat.clearcoat = 0;
+      wainscotMat.metalness = 0;
+      capMat.color.setHex(0x284866);
+    }
+    frameMat.color.setHex(0xffffff);
+    frameMat.map = oak.map;
+    frameMat.metalness = 0.06;
+    root.add(dukeCounter(spec, design.showFurnishings, oak));
+  }
   const openings = buildFloorPlanOpenings(
     spec,
     frameMat,
     glassMat,
     brassMat,
     fixturePalette.doorLeafColor,
-    dukeScalaMats ?? undefined,
   );
   root.add(openings.root);
 
@@ -629,7 +764,15 @@ export function createFloorPlanShell(
     2.0,
   );
   storefrontDaylight.name = "storefront-daylight-fill";
-  storefrontDaylight.position.set(daylightX, 1.48, daylightZ);
+  if (duke) {
+    storefrontDaylight.position.set(-0.6, 2.36, spec.depth / 2 + 0.615);
+    storefrontDaylight.color.setHex(0xffebd3);
+    storefrontDaylight.intensity = 10;
+    storefrontDaylight.decay = 1.7;
+    storefrontDaylight.distance = 7;
+  } else {
+    storefrontDaylight.position.set(daylightX, 1.48, daylightZ);
+  }
   root.add(storefrontDaylight);
 
   const fixtures = buildPlumbingFixtures(
@@ -638,9 +781,11 @@ export function createFloorPlanShell(
     plinthMat,
     brassMat,
     columnMat,
+    bindIceBin.bind(null, openings.bindings, workspace),
   );
   root.add(fixtures.root);
   const { steelMat, basinMat, ceramicMat } = fixtures;
+  const hoodSteel = duke ? dukeSteel(textures) : steelMat;
 
   if ((spec.stairs?.length ?? 0) > 0) {
     const stairEffectiveMode =
@@ -666,34 +811,44 @@ export function createFloorPlanShell(
   // 7b. Exterior street-front sidewalk apron, granite curb, welcome mat & planters
   const effectiveWallHeightMode =
     options.fullHeightWalls === true ? "full" : design.wallHeightMode;
-  root.add(
-    fujiiMats !== null
-      ? buildFujiiCutawayExteriorContext(
-          spec,
-          fujiiMats,
-          brassMat,
-          wainscotMat,
-          ceramicMat,
-          effectiveWallHeightMode,
-        )
-      : dukeScalaMats !== null
-        ? buildDukeScalaExteriorContext(
-            spec,
-            dukeScalaMats,
-            brassMat,
-            wainscotMat,
-            ceramicMat,
-            effectiveWallHeightMode,
-          )
-        : buildExteriorStorefrontThreshold(
-            spec,
-            textures,
-            plinthMat,
-            brassMat,
-            wainscotMat,
-            ceramicMat,
-          ),
-  );
+  if (dukeMats) {
+    if (effectiveWallHeightMode === "full") {
+      dukeDoorHeaders(root, spec, exteriorWallMat, interiorWallMat);
+    }
+    if (oak && effectiveWallHeightMode !== "cutaway")
+      root.add(dukeKitchen(textures, oak, hoodSteel));
+    root.add(
+      buildDukeScalaExteriorContext(
+        spec,
+        dukeMats,
+        brassMat,
+        effectiveWallHeightMode,
+      ),
+      dukeFront(spec, frameMat, glassMat, effectiveWallHeightMode === "full"),
+    );
+  } else if (fujiiMats) {
+    root.add(
+      buildFujiiCutawayExteriorContext(
+        spec,
+        fujiiMats,
+        brassMat,
+        wainscotMat,
+        ceramicMat,
+        effectiveWallHeightMode,
+      ),
+    );
+  } else {
+    root.add(
+      buildExteriorStorefrontThreshold(
+        spec,
+        textures,
+        plinthMat,
+        brassMat,
+        wainscotMat,
+        ceramicMat,
+      ),
+    );
+  }
 
   // 8. Overhead lighting fixtures & stainless canopy ventilation hood
   const overhead = buildOverheadLightingAndHood(
@@ -701,7 +856,7 @@ export function createFloorPlanShell(
     design.lightingStyle,
     brassMat,
     frameMat,
-    steelMat,
+    hoodSteel,
     basinMat,
     workspace.getPose(planId, ovenId),
   );
@@ -712,37 +867,52 @@ export function createFloorPlanShell(
   if (design.showFurnishings) {
     const decorGroup = new THREE.Group();
     decorGroup.name = "store-furnishings";
-    furnishings.set(
-      "decor-bench",
-      buildCustomerBenchMesh(
-        workspace.getPose(planId, "decor-bench"),
-        wainscotMat,
-        brassMat,
-        frameMat,
-      ),
-    );
-    furnishings.set(
-      "decor-vitrine",
-      buildPastryVitrineMesh(
-        workspace.getPose(planId, "decor-vitrine"),
-        wainscotMat,
-        brassMat,
-        glassMat,
-        textures,
-      ),
-    );
-    furnishings.set(
-      "decor-planter",
-      buildPlanterMesh(
-        workspace.getPose(planId, "decor-planter"),
-        ceramicMat,
-        brassMat,
-      ),
-    );
+    const seatPose = workspace.getPose(planId, "decor-bench");
+    if (oak) {
+      furnishings.set("decor-bench", dukeDining(seatPose, oak));
+    } else if (fujiiMats) {
+      const terrace = buildFujiiTerrace();
+      terrace.visible = workspace.getFujiiOptions().showTerrace;
+      decorGroup.add(terrace);
+      furnishings.set(
+        "decor-bench",
+        buildBanquette(seatPose, brassMat, frameMat),
+      );
+    } else {
+      furnishings.set(
+        "decor-bench",
+        buildCustomerBenchMesh(seatPose, wainscotMat, brassMat, frameMat),
+      );
+      furnishings.set(
+        "decor-vitrine",
+        buildPastryVitrineMesh(
+          workspace.getPose(planId, "decor-vitrine"),
+          wainscotMat,
+          brassMat,
+          glassMat,
+          textures,
+        ),
+      );
+      furnishings.set(
+        "decor-planter",
+        buildPlanterMesh(
+          workspace.getPose(planId, "decor-planter"),
+          ceramicMat,
+          brassMat,
+        ),
+      );
+    }
     for (const node of furnishings.values()) decorGroup.add(node);
     root.add(decorGroup);
   }
 
+  if (fujiiMats) {
+    for (const id of FUJII_SINKS) {
+      const sink = buildKitchenSink(workspace.getPose(planId, id), steelMat);
+      furnishings.set(id, sink);
+      root.add(sink);
+    }
+  }
   enableShadowMeshes(root);
 
   const reflection =
@@ -777,23 +947,42 @@ export class FloorPlanShell {
     private readonly reflection: THREE.WebGLCubeRenderTarget | null,
   ) {}
 
+  furnishingOutline(id: ApplianceId) {
+    const model = this.furnishings.get(id);
+    if (!model) return null;
+    model.updateWorldMatrix(true, true);
+    return {
+      bounds: new THREE.Box3().setFromObject(model),
+      footprint: planFootprint([model]),
+    };
+  }
+
   syncOpenings(): void {
     updateOpeningVisuals(this.openings, this.workspace);
   }
 
   syncPlacements(): void {
+    const terrace = this.root.getObjectByName("fujii-terrace");
+    if (terrace) terrace.visible = this.workspace.getFujiiOptions().showTerrace;
     for (const [id, node] of this.furnishings) {
       const pose = this.workspace.getPose(this.planId, id);
       node.position.set(pose.x, 0, pose.z);
       node.rotation.y = pose.rotY;
     }
     const oven = this.workspace.getPose(this.planId, this.ovenId);
-    this.hood.position.set(oven.x, 2.12, oven.z);
+    this.hood.position.x = oven.x;
+    this.hood.position.z = oven.z;
     this.hood.rotation.y = oven.rotY;
   }
 
-  syncVitrineStock(loosePieces: number, ballotinBoxes: number): void {
-    const vitrine = this.furnishings.get("decor-vitrine");
+  syncVitrineStock(
+    loosePieces: number,
+    ballotinBoxes: number,
+    counter: THREE.Group | undefined,
+  ): void {
+    const vitrine =
+      this.furnishings.get("decor-vitrine") ??
+      counter?.getObjectByName("decor:decor-vitrine");
     if (vitrine === undefined) return;
     vitrine.traverse(updateVitrineNode.bind(null, loosePieces, ballotinBoxes));
   }

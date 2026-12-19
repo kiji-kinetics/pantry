@@ -1,3 +1,4 @@
+import { syncFridgeDoors } from "../sliding-fridge";
 import { floorPlanWorkspace } from "../floor-plan-workspace";
 import * as THREE from "three";
 import type { BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
@@ -26,8 +27,7 @@ import {
   getStoreInteriorDesign,
   subscribeStoreInteriorDesign,
 } from "../store-interior-design";
-import { STORE_DECOR_IDS } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
-import { getApplianceBox } from "@kiji-kinetics/production-simulation/floor/collisions";
+import { storeDecorIds } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 
 // The bakery around the robot cell: assumed stations for orientation. Robot
 // work comes from native recordings; production timing is in the production
@@ -60,7 +60,9 @@ export class RehearsalBakery {
     this.root.add(this.measurements3D.root);
     this.applyFloorPlan(floorPlanWorkspace.getActivePlan());
     this.unsubscribeFloorPlan = floorPlanWorkspace.subscribePlan((id) => {
+      const changed = id !== this.customShell?.planId;
       this.applyFloorPlan(id);
+      if (changed) void this.load().catch(this.onChange);
       this.onChange?.();
     });
     this.unsubscribePlacements = floorPlanWorkspace.subscribePlacements(() => {
@@ -68,14 +70,14 @@ export class RehearsalBakery {
       this.onChange?.();
     });
     this.unsubscribeInterior = subscribeStoreInteriorDesign(() => {
-      this.root.add(this.measurements3D.root);
-    this.applyFloorPlan(floorPlanWorkspace.getActivePlan());
+      this.applyFloorPlan(floorPlanWorkspace.getActivePlan());
       this.onChange?.();
     });
     this.unsubscribeOpenings = floorPlanWorkspace.subscribeOpenings(
       (planId) => {
         if (planId !== this.customShell?.planId) return;
         this.customShell?.syncOpenings();
+        syncFridgeDoors(this.objects);
         this.onChange?.();
       },
     );
@@ -144,16 +146,17 @@ export class RehearsalBakery {
         rotY: pose.rotY,
       });
     }
-    if (getStoreInteriorDesign().showFurnishings) {
-      for (const decorId of STORE_DECOR_IDS) {
-        const pose = floorPlanWorkspace.getPose(planId, decorId);
-        appliances.push({
-          id: decorId,
-          x: pose.x,
-          z: pose.z,
-          rotY: pose.rotY,
-        });
-      }
+    for (const decorId of storeDecorIds(
+      planId,
+      getStoreInteriorDesign().showFurnishings,
+    )) {
+      const pose = floorPlanWorkspace.getPose(planId, decorId);
+      appliances.push({
+        id: decorId,
+        x: pose.x,
+        z: pose.z,
+        rotY: pose.rotY,
+      });
     }
     this.measurements3D.sync(
       { planId, appliances },
@@ -170,10 +173,16 @@ export class RehearsalBakery {
   }
 
   private async loadStation(station: (typeof stations)[number]): Promise<void> {
-    const root = await loadBakeryStation(station);
-    if (this.disposed) {
+    const planId = floorPlanWorkspace.getActivePlan();
+    const root = await loadBakeryStation(planId, station);
+    if (this.disposed || planId !== floorPlanWorkspace.getActivePlan()) {
       root.traverse(disposeObject);
       return;
+    }
+    const old = this.objects.get(station.id);
+    if (old) {
+      old.removeFromParent();
+      old.traverse(disposeObject);
     }
     enableShadowMeshes(root);
     const pose = floorPlanWorkspace.getPose(
@@ -185,6 +194,7 @@ export class RehearsalBakery {
     root.updateMatrixWorld(true);
     this.root.add(root);
     this.objects.set(station.id, root);
+    syncFridgeDoors(this.objects);
     if (station.id === "bake")
       updateOvenVisual(bindOvenVisual(root), "idle", 0);
   }
@@ -207,30 +217,21 @@ export class RehearsalBakery {
       });
     }
     const planId = floorPlanWorkspace.getActivePlan();
-    if (getStoreInteriorDesign().showFurnishings) {
-      for (const decorId of STORE_DECOR_IDS) {
-        const pose = floorPlanWorkspace.getPose(planId, decorId);
-        const box = getApplianceBox(decorId, pose.x, pose.z, pose.rotY);
-        items.push({
-          id: `context:${decorId}`,
-          label: applianceName(decorId),
-          bounds: new THREE.Box3(
-            new THREE.Vector3(box.x0, 0, box.z0),
-            new THREE.Vector3(box.x1, 0.95, box.z1),
-          ),
-          footprint: [
-            [
-              [box.x0, box.z0],
-              [box.x1, box.z0],
-              [box.x1, box.z1],
-              [box.x0, box.z1],
-            ],
-          ],
-          selection: null,
-          context: true,
-          geometry: { kind: "visual-only" },
-        });
-      }
+    for (const decorId of storeDecorIds(
+      planId,
+      getStoreInteriorDesign().showFurnishings,
+    )) {
+      const outline = this.customShell?.furnishingOutline(decorId);
+      if (!outline) continue;
+      items.push({
+        id: `context:${decorId}`,
+        label: applianceName(decorId, planId),
+        bounds: outline.bounds,
+        footprint: outline.footprint,
+        selection: null,
+        context: true,
+        geometry: { kind: "visual-only" },
+      });
     }
     return items;
   }

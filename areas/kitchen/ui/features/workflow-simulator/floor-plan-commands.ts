@@ -15,7 +15,7 @@ import { err, ok, type Result } from "@kiji-kinetics/production-simulation";
 import { BAKERY_FLOOR_PLAN_ORDER } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import { findFloorPlanOpening } from "@kiji-kinetics/production-simulation/floor/openings";
 import {
-  REHEARSAL_APPLIANCE_IDS,
+  shiftApplianceIds,
   isApplianceId,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import {
@@ -64,21 +64,24 @@ export function applyFloorPlanCommand(
     case "rotate":
     case "angle":
     case "move": {
-      if (!isApplianceId(command.applianceId))
+      if (
+        !isApplianceId(command.applianceId) ||
+        !shiftApplianceIds(plan).includes(command.applianceId)
+      )
         return refused("target_not_found", TEXT.noAppliance);
       const placed =
         command.kind === "rotate"
           ? rotateApplianceWithCollisions(
               plan,
               command.applianceId,
-              REHEARSAL_APPLIANCE_IDS,
+              shiftApplianceIds(plan),
             )
           : command.kind === "angle"
             ? setApplianceRotationWithCollisions(
                 plan,
                 command.applianceId,
                 (command.yawDegrees * Math.PI) / 180,
-                REHEARSAL_APPLIANCE_IDS,
+                shiftApplianceIds(plan),
                 false,
               )
             : moveApplianceWithCollisions(
@@ -86,7 +89,7 @@ export function applyFloorPlanCommand(
                 command.applianceId,
                 command.xMm / 1000,
                 command.zMm / 1000,
-                REHEARSAL_APPLIANCE_IDS,
+                shiftApplianceIds(plan),
               );
       return placed.kind === "blocked"
         ? refused("invalid_edit", TEXT.noRoom[command.kind])

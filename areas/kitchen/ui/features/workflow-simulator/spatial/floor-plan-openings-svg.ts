@@ -1,5 +1,8 @@
+import { floorPlanText } from "./floor-plan-messages";
 import type { BakeryFloorPlanSpec } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
+  iceBin,
+  iceBinBounds,
   doorOpening,
   windowOpening,
   openingId,
@@ -10,24 +13,25 @@ import {
 } from "@kiji-kinetics/production-simulation/floor/openings";
 import type { FloorPlanWorkspace } from "../floor-plan-workspace";
 
+type ArchitecturalOpening = Exclude<FloorPlanOpening, { kind: "slider" }>;
+
 type OpeningElement = Readonly<{
-  opening: FloorPlanOpening;
+  opening: ArchitecturalOpening;
   element: SVGGElement;
   leaves: readonly SVGLineElement[];
 }>;
 
 const namespace = "http://www.w3.org/2000/svg";
 
-function group(opening: FloorPlanOpening): SVGGElement {
+function group(opening: ArchitecturalOpening): SVGGElement {
   const element = document.createElementNS(namespace, "g");
   element.classList.add("spatial-room-opening");
   element.dataset.opening = openingId(opening);
   element.setAttribute("role", "button");
   element.setAttribute("tabindex", "0");
-  element.setAttribute(
-    "aria-label",
-    opening.kind === "door" ? opening.door.label : opening.window.label,
-  );
+  const label =
+    opening.door?.label ?? opening.window?.label ?? floorPlanText().iceBin;
+  element.setAttribute("aria-label", label);
   return element;
 }
 
@@ -117,6 +121,15 @@ export function buildOpeningElements(
     root.append(element);
     elements.push({ opening, element, leaves: [hit, leaf] });
   }
+  if (spec.id === iceBin.planId) {
+    const element = group(iceBin);
+    const { x0, x1, z0 } = iceBinBounds(0);
+    const hit = line("spatial-room-opening-hit", x0, z0, x1, z0);
+    const leaf = line("spatial-room-door-leaf", x0, z0, x1, z0);
+    element.append(hit, leaf);
+    root.append(element);
+    elements.push({ opening: iceBin, element, leaves: [hit, leaf] });
+  }
   return elements;
 }
 
@@ -130,6 +143,12 @@ export function updateOpeningElements(
     element.setAttribute("aria-pressed", String(progress > 0.5));
     for (const [panel, leaf] of leaves.entries()) {
       switch (opening.kind) {
+        case "ice-bin": {
+          const { z1 } = iceBinBounds(progress);
+          leaf.setAttribute("y1", String(z1));
+          leaf.setAttribute("y2", String(z1));
+          break;
+        }
         case "door": {
           const angle = doorAngle(opening.door, progress);
           leaf.setAttribute(

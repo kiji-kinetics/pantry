@@ -1225,7 +1225,7 @@ const surfaceToggleOpening = defineSurfaceTool({
 const surfaceSelectFloorPlan = defineSurfaceTool({
   name: "bakery_surface_select_floor_plan",
   description:
-    "Switch the active room floor plan in the attached Kitchen shift ('asakusabashi-t101940', 'mukojima-fujii-102' or 'suitengumae-duke-scala'). Walk times and the shift schedule recalculate for the selected room.",
+    "Switch the active room floor plan in the attached Kitchen shift. Walk times and the shift schedule recalculate for the selected room.",
   input: jsonSchema({
     type: "object",
     properties: {
@@ -1259,7 +1259,7 @@ const surfaceSetEquipmentAngle = defineSurfaceTool({
 const surfaceConfigureInterior = defineSurfaceTool({
   name: "bakery_surface_configure_interior",
   description:
-    "Configure the Store Interior Design palette on the attached Kitchen shift: apply a curated architectural preset ('kuramae-artisan', 'noix-parisien', 'kiyosumi-minimal' or 'kyoto-machiya') or set an individual floor material, wall cladding, fixture finish, ceiling lighting style, wall height mode or café furnishings toggle.",
+    "Configure the Store Interior Design palette on the attached Kitchen shift: apply a curated architectural preset ('kuramae-artisan', 'noix-parisien', 'kiyosumi-minimal', 'kyoto-machiya' or 'fujii-navy') or set an individual floor material, wall cladding, fixture finish, ceiling lighting style, wall height mode or café furnishings toggle.",
   input: jsonSchema({
     type: "object",
     properties: {
@@ -1276,6 +1276,7 @@ const surfaceConfigureInterior = defineSurfaceTool({
                   "noix-parisien",
                   "kiyosumi-minimal",
                   "kyoto-machiya",
+                  "fujii-navy",
                 ],
               },
             },
@@ -1291,6 +1292,8 @@ const surfaceConfigureInterior = defineSurfaceTool({
                 enum: [
                   "herringbone-oak",
                   "terrazzo-stone",
+                  "porcelain-terrazzo",
+                  "wide-oak",
                   "limestone-checker",
                   "quarry-terracotta",
                   "smoked-cedar",
@@ -1308,6 +1311,7 @@ const surfaceConfigureInterior = defineSurfaceTool({
                 type: "string",
                 enum: [
                   "limewash-hinoki",
+                  "white-navy",
                   "parisian-boiserie",
                   "board-concrete",
                   "juraku-lattice",

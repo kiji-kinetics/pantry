@@ -6,7 +6,7 @@ import {
 import { shiftTravel } from "@kiji-kinetics/production-simulation/recipes/bakery/bakery-shift";
 import {
   APPLIANCE_FOOTPRINTS,
-  STORE_DECOR_IDS,
+  storeDecorIds,
   isApplianceId,
   type ApplianceId,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
@@ -51,7 +51,7 @@ function scenarioStationObstacleIds(
 ): readonly ApplianceId[] {
   const ids: ApplianceId[] = [
     ...stations.map((s) => s.id).filter(isApplianceId),
-    ...STORE_DECOR_IDS,
+    ...storeDecorIds(floorPlanWorkspace.getActivePlan()),
   ];
   if (stations.some((s) => s.id === "station-beverage-bar")) {
     ids.push("pour-over-cell", "espresso-cell");
@@ -62,7 +62,8 @@ function scenarioStationObstacleIds(
 export function scenarioPeerApplianceIds(
   scenario: CompiledScenario,
 ): readonly ApplianceId[] {
-  const stations = factoryStationsForScenario(scenario) ?? MORNING_SHIFT_STATIONS;
+  const stations =
+    factoryStationsForScenario(scenario) ?? MORNING_SHIFT_STATIONS;
   const ids = [...scenarioStationObstacleIds(stations)];
   if (scenario.id === "bakery-shift") {
     ids.push("robot-cell", "tea-pan-cell");

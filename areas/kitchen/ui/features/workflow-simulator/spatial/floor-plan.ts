@@ -37,6 +37,7 @@ import { viewTakesKey } from "./view-keys";
 import { floorPlanText } from "./floor-plan-messages";
 import { applianceName } from "../station-names";
 import {
+  type BakeryFloorPlanId,
   BAKERY_FLOOR_PLANS,
   bakeryGrid,
   bakeryRoom,
@@ -47,8 +48,8 @@ import {
   setApplianceRotationWithCollisions,
 } from "../bakery-appliance-layout";
 import {
-  APPLIANCE_FOOTPRINTS,
-  REHEARSAL_APPLIANCE_IDS,
+  applianceFootprint,
+  shiftApplianceIds,
   isApplianceId,
   type ApplianceId,
 } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
@@ -699,6 +700,20 @@ export class FloorPlan<Selection> {
       fGroup.append(title, rect);
       const cx = (fix.x0 + fix.x1) / 2;
       const cz = (fix.z0 + fix.z1) / 2;
+      if (fix.kind === "ice-maker") {
+        title.textContent = floorPlanText().iceMaker(fix.label);
+        const flake = svgElement("path", "spatial-room-fixture-basin");
+        flake.setAttribute(
+          "d",
+          "M0 -.13V.13 M-.113 -.065L.113 .065 M-.113 .065L.113 -.065",
+        );
+        flake.setAttribute("transform", `translate(${cx} ${cz})`);
+        flake.setAttribute("stroke", "currentColor");
+        flake.setAttribute("stroke-width", "0.024");
+        fGroup.append(flake);
+        this.customArchGroup.append(fGroup);
+        continue;
+      }
       const basin = svgElement("circle", "spatial-room-fixture-basin");
       basin.setAttribute("cx", String(cx));
       basin.setAttribute("cy", String(cz));
@@ -892,7 +907,10 @@ export class FloorPlan<Selection> {
       window.addEventListener("pointercancel", endRotate);
       const planId = floorPlanWorkspace.getActivePlan();
       const startPose = floorPlanWorkspace.getPose(planId, cleanId);
-      const fp = APPLIANCE_FOOTPRINTS[cleanId];
+      const fp = applianceFootprint(
+        floorPlanWorkspace.getActivePlan(),
+        cleanId,
+      );
       const radius = Math.hypot(fp.halfWidth, fp.halfDepth) + 0.16;
       const startFloor =
         startPoint !== undefined
@@ -918,7 +936,7 @@ export class FloorPlan<Selection> {
           floorPlanWorkspace.getActivePlan(),
           cleanId,
           nextRotY,
-          REHEARSAL_APPLIANCE_IDS,
+          shiftApplianceIds(floorPlanWorkspace.getActivePlan()),
           true,
           gestureId,
         );
@@ -948,7 +966,7 @@ export class FloorPlan<Selection> {
         cleanId,
         startPose.x + xMm / 1000,
         startPose.z - yMm / 1000,
-        REHEARSAL_APPLIANCE_IDS,
+        shiftApplianceIds(floorPlanWorkspace.getActivePlan()),
         gestureId,
       );
     };
@@ -1021,7 +1039,7 @@ export class FloorPlan<Selection> {
     const result = rotateApplianceWithCollisions(
       floorPlanWorkspace.getActivePlan(),
       id,
-      REHEARSAL_APPLIANCE_IDS,
+      shiftApplianceIds(floorPlanWorkspace.getActivePlan()),
     );
     this.showPlacementResult(result);
   }
@@ -1267,7 +1285,7 @@ export class FloorPlan<Selection> {
       this.rotateKnob.hidden = true;
       return;
     }
-    const fp = APPLIANCE_FOOTPRINTS[cleanId];
+    const fp = applianceFootprint(floorPlanWorkspace.getActivePlan(), cleanId);
     const pose = floorPlanWorkspace.getPose(
       floorPlanWorkspace.getActivePlan(),
       cleanId,
@@ -1297,7 +1315,7 @@ export class FloorPlan<Selection> {
     this.rotateKnob.dataset.rotateGizmo = targetId;
     const deg = Math.round((pose.rotY * 180) / Math.PI);
     this.rotateKnob.title = floorPlanText().rotateKnob(
-      applianceName(cleanId),
+      applianceName(cleanId, floorPlanWorkspace.getActivePlan()),
       deg,
     );
     this.rotateKnob.hidden = false;
@@ -1654,10 +1672,9 @@ export class FloorPlan<Selection> {
         }
       }
     }
-    const sinkFixture = spec.fixtures.find((f) => f.kind === "sink-counter");
-    if (sinkFixture !== undefined) {
-      const sinkX = (sinkFixture.x0 + sinkFixture.x1) / 2;
-      const sinkZ = (sinkFixture.z0 + sinkFixture.z1) / 2;
+    const sink = prepSinkReference(planId);
+    if (sink !== undefined) {
+      const { x: sinkX, z: sinkZ } = sink;
       for (const item of items) {
         const cleanId = item.id.replace(/^context:/u, "");
         if (!WATER_UTILITY_EQUIPMENT_IDS.has(cleanId)) continue;
@@ -1679,11 +1696,11 @@ export class FloorPlan<Selection> {
             rule: "utility-reach",
             kind: "unchecked",
             first: item.id,
-            second: `fixture:${sinkFixture.id}`,
+            second: sink.id,
             message: text.utilityReach(
               item.label,
               dist.toFixed(1),
-              sinkFixture.label,
+              sink.label,
               MAX_WATER_HOOKUP_REACH_M.toFixed(1),
             ),
           });
@@ -1854,7 +1871,9 @@ export class FloorPlan<Selection> {
     this.rotateButton.disabled = rotateId === null;
     this.toolbarRotateButton.disabled = rotateId === null;
     const rotateTitle = text.rotatePress(
-      rotateId === null ? null : applianceName(rotateId),
+      rotateId === null
+        ? null
+        : applianceName(rotateId, floorPlanWorkspace.getActivePlan()),
     );
     this.rotateButton.title = rotateTitle;
     this.toolbarRotateButton.title = rotateTitle;
@@ -2165,4 +2184,26 @@ function themeColor(
   );
   themeColors.set(value, color);
   return color;
+}
+
+function prepSinkReference(planId: BakeryFloorPlanId) {
+  if (planId === "mukojima-fujii-102") {
+    const pose = floorPlanWorkspace.getPose(planId, "prep-sink");
+    return {
+      id: pose.id,
+      x: pose.x,
+      z: pose.z,
+      label: applianceName(pose.id, planId),
+    };
+  }
+  const sink = BAKERY_FLOOR_PLANS[planId].fixtures.find(
+    (f) => f.kind === "sink-counter",
+  );
+  if (!sink) return undefined;
+  return {
+    id: "fixture:" + sink.id,
+    x: (sink.x0 + sink.x1) / 2,
+    z: (sink.z0 + sink.z1) / 2,
+    label: sink.label,
+  };
 }

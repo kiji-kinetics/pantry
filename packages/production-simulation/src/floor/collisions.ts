@@ -1,5 +1,6 @@
+import type { BakeryFloorPlanId } from "./bakery-room.ts";
 import {
-  APPLIANCE_FOOTPRINTS,
+  applianceFootprint,
   type ApplianceId,
   type AppliancePose,
 } from "./appliance-catalogue.ts";
@@ -39,10 +40,11 @@ export type Box2D = Readonly<{
 }>;
 
 function getOrientedExtents(
+  planId: BakeryFloorPlanId,
   id: ApplianceId,
   rotY: number,
 ): Readonly<{ halfWidth: number; halfDepth: number }> {
-  const fp = APPLIANCE_FOOTPRINTS[id];
+  const fp = applianceFootprint(planId, id);
   const c = Math.abs(Math.cos(rotY));
   const s = Math.abs(Math.sin(rotY));
   return {
@@ -52,12 +54,13 @@ function getOrientedExtents(
 }
 
 export function getApplianceBox(
+  planId: BakeryFloorPlanId,
   id: ApplianceId,
   x: number,
   z: number,
   rotY: number,
 ): Box2D {
-  const { halfWidth, halfDepth } = getOrientedExtents(id, rotY);
+  const { halfWidth, halfDepth } = getOrientedExtents(planId, id, rotY);
   return {
     x0: x - halfWidth,
     z0: z - halfDepth,
@@ -194,7 +197,12 @@ export function findNearestValidPosition(
   return null;
 }
 
+// The built-in counter and its drinks cabinet follow the room perimeter.
+function isFittedCounter(planId: BakeryFloorPlanId, id: ApplianceId) {
+  return planId === "mukojima-fujii-102" && (id === "pack" || id === "portion");
+}
 export function resolveApplianceMove(
+  planId: BakeryFloorPlanId,
   current: AppliancePose,
   desiredX: number,
   desiredZ: number,
@@ -202,7 +210,12 @@ export function resolveApplianceMove(
   obstacles: readonly Box2D[],
 ): ResolvedApplianceMove {
   const id = current.id;
-  const { halfWidth: hw, halfDepth: hd } = getOrientedExtents(id, current.rotY);
+  if (isFittedCounter(planId, id)) return blockedMove(current);
+  const { halfWidth: hw, halfDepth: hd } = getOrientedExtents(
+    planId,
+    id,
+    current.rotY,
+  );
   const minX = roomBounds.x0 + hw;
   const maxX = roomBounds.x1 - hw;
   const minZ = roomBounds.z0 + hd;
@@ -446,7 +459,7 @@ export function resolveApplianceMove(
 
   if (
     !isBoxValid(
-      getApplianceBox(id, nextPose.x, nextPose.z, nextPose.rotY),
+      getApplianceBox(planId, id, nextPose.x, nextPose.z, nextPose.rotY),
       roomBounds,
       obstacles,
       clearance,
@@ -458,6 +471,7 @@ export function resolveApplianceMove(
 }
 
 export function resolveApplianceRotation(
+  planId: BakeryFloorPlanId,
   current: AppliancePose,
   desiredRotY: number,
   roomBounds: Box2D,
@@ -465,6 +479,7 @@ export function resolveApplianceRotation(
   snapCardinal = true,
 ): ResolvedApplianceMove {
   const id = current.id;
+  if (isFittedCounter(planId, id)) return blockedMove(current);
   if (!Number.isFinite(desiredRotY)) return blockedMove(current);
   let norm = (desiredRotY + Math.PI) % (Math.PI * 2);
   if (norm < 0) norm += Math.PI * 2;
@@ -482,7 +497,11 @@ export function resolveApplianceRotation(
   }
 
   const nextRotY = norm;
-  const { halfWidth: hw, halfDepth: hd } = getOrientedExtents(id, nextRotY);
+  const { halfWidth: hw, halfDepth: hd } = getOrientedExtents(
+    planId,
+    id,
+    nextRotY,
+  );
   const settled = findNearestValidPosition(
     current.x,
     current.z,
@@ -493,6 +512,15 @@ export function resolveApplianceRotation(
     0.02,
   );
   if (settled === null) return blockedMove(current);
+  // A turn can offset the centre by the change in footprint at a wall.
+  // A larger move would relocate the appliance to another open space.
+  const before = getOrientedExtents(planId, id, current.rotY);
+  if (
+    Math.abs(settled.x - current.x) > Math.abs(hw - before.halfWidth) + 0.02 ||
+    Math.abs(settled.z - current.z) > Math.abs(hd - before.halfDepth) + 0.02
+  ) {
+    return blockedMove(current);
+  }
   const nextPose: AppliancePose = {
     id,
     x: settled.x,
@@ -501,7 +529,7 @@ export function resolveApplianceRotation(
   };
   if (
     !isBoxValid(
-      getApplianceBox(id, nextPose.x, nextPose.z, nextPose.rotY),
+      getApplianceBox(planId, id, nextPose.x, nextPose.z, nextPose.rotY),
       roomBounds,
       obstacles,
       0.02,
