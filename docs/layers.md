@@ -262,7 +262,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/commerce
 
-- Folders: 25
+- Folders: 26
   - `areas/commerce/server/`
   - `areas/commerce/server/actors/`
   - `areas/commerce/server/actors/organisation/`
@@ -283,6 +283,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/commerce/ui/features/commerce/`
   - `areas/commerce/ui/features/commerce/description-draft/`
   - `areas/commerce/ui/features/commerce/entity-plane/`
+  - `areas/commerce/ui/features/discounts/`
   - `areas/commerce/ui/features/governed-actions/`
   - `areas/commerce/ui/features/orders/`
   - `areas/commerce/ui/features/payment-accounts/`

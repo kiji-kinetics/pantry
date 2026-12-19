@@ -40,7 +40,7 @@ export const DISCOUNT_TITLE_LIMIT = 200;
 const CODE = /^[A-Z0-9_-]{3,40}$/u;
 
 /** A code as the shop saves it, or null when it is no code. */
-export function normalizeDiscountCode(value: string): string | null {
+function normalizeDiscountCode(value: string): string | null {
   const code = value.trim().toUpperCase();
   return CODE.test(code) ? code : null;
 }

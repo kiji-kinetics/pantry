@@ -75,6 +75,7 @@ export const DevicesRoute = React.lazy(loadDevicesRoute);
 export const BakesRoute = React.lazy(loadBakesRoute);
 export const PaymentsRoute = React.lazy(loadPaymentsRoute);
 export const BankPayoutsRoute = React.lazy(loadBankPayoutsRoute);
+export const DiscountsRoute = React.lazy(loadDiscountsRoute);
 export const TerminalOperationsPanel = React.lazy(loadTerminalOperationsPanel);
 export const SupplierPayoutsPanel = React.lazy(loadSupplierPayoutsPanel);
 export const BrainRoute = React.lazy(loadBrainRoute);
@@ -217,6 +218,12 @@ async function loadCheckoutProfilesRoute() {
   const module =
     await import("@kiji-kinetics/area-commerce/ui/features/checkout-profiles/route");
   return { default: module.CheckoutProfilesRoute };
+}
+
+async function loadDiscountsRoute() {
+  const { DiscountsRoute } =
+    await import("@kiji-kinetics/area-commerce/ui/features/discounts/route");
+  return { default: DiscountsRoute };
 }
 
 async function loadBankPayoutsRoute() {

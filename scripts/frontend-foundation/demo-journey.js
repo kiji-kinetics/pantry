@@ -283,6 +283,7 @@ async function demoJourney(page) {
     "products/product_patisserie_financier_maple",
     "recipes",
     "costs",
+    "discounts",
     "inventory",
     "suppliers",
     "production-requests",

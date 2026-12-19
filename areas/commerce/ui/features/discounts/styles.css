@@ -1,0 +1,56 @@
+/* The Discounts page: the form of a new discount. */
+.discount-form {
+  gap: 20px;
+}
+
+.discount-field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.discount-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--pantry-radius-control);
+  padding: 10px 12px;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+.discount-field .pantry-segmented input {
+  width: auto;
+  min-height: 0;
+  border: 0;
+  padding: 0;
+}
+
+.discount-field small,
+.discount-note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.discount-once {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.discount-once input {
+  accent-color: var(--ink);
+}
+
+.discount-code {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}

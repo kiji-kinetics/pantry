@@ -21,6 +21,7 @@ import {
   Settings,
   ShoppingCart,
   Sparkles,
+  TicketPercent,
   Truck,
   Vault,
   Warehouse,
@@ -66,6 +67,8 @@ export function workspaceNavigationIcon(page: WorkspaceDetailPage): LucideIcon {
       return NotebookText;
     case "payouts":
       return Landmark;
+    case "discounts":
+      return TicketPercent;
     case "suppliers":
       return Truck;
     case "workflow-simulator":

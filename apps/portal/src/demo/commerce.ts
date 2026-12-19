@@ -1,5 +1,6 @@
 import type {
   BankPayoutsWindow,
+  ShopDiscount,
   OrderTimesWindow,
   PaymentsDay,
   PaymentStep,
@@ -14,6 +15,7 @@ import {
   type DemoArea,
   type DemoRequest,
 } from "./answers";
+import { localText } from "./language";
 import { ARCHIVED, ITEMS, NOT_COUNTED, NOT_TRACKED } from "./catalogue";
 import { DAY, HOUR, iso, localDay, MINUTE, startOfLocalDay } from "./clock";
 import { collection, publishedResources, supplierPayouts } from "./purchasing";
@@ -135,6 +137,55 @@ function cardTakings(dayStart: number): number {
     .filter((sale) => sale.method !== "cash")
     .reduce((sum, sale) => sum + sale.amountMinor, 0);
   return Math.round(total * 0.964);
+}
+
+/** The discounts of the demo: a seasonal code, an offer and an old code. */
+function demoDiscounts(now: number): readonly ShopDiscount[] {
+  const DAY = 86_400_000;
+  const discount = {
+    revision: 1,
+    productIds: null,
+    minimumSubtotalMinor: null,
+    endsAt: null,
+    usageLimit: null,
+    oncePerCustomer: false,
+  };
+  return [
+    {
+      ...discount,
+      discountId: "discount_demo_season",
+      title: localText("Year-end gifts", "お歳暮ギフト"),
+      code: "WINTER10",
+      offer: { kind: "percent", percent: 10 },
+      startsAt: iso(now - 6 * DAY),
+      endsAt: iso(now + 12 * DAY),
+      usageLimit: 100,
+      oncePerCustomer: true,
+      state: "active",
+      redeemed: 23,
+    },
+    {
+      ...discount,
+      discountId: "discount_demo_shipping",
+      title: localText("Free shipping", "送料無料"),
+      code: null,
+      offer: { kind: "free_shipping" },
+      minimumSubtotalMinor: 8_000,
+      startsAt: iso(now - 40 * DAY),
+      state: "active",
+      redeemed: 41,
+    },
+    {
+      ...discount,
+      discountId: "discount_demo_opening",
+      title: localText("Opening week", "オープン記念"),
+      code: "HELLO500",
+      offer: { kind: "amount", amountMinor: 500 },
+      startsAt: iso(now - 90 * DAY),
+      state: "off",
+      redeemed: 64,
+    },
+  ];
 }
 
 function bankPayouts(query: URLSearchParams): BankPayoutsWindow {
@@ -435,6 +486,8 @@ export const commerceArea: DemoArea = (request) => {
           .flat()
           .reverse(),
       });
+    case "/commerce/discounts":
+      return ok({ discounts: demoDiscounts(Date.now()) });
     case "/commerce/bank-payouts":
       return ok(bankPayouts(query));
     case "/commerce/needs-review":

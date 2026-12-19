@@ -35,7 +35,6 @@ const nullable = <T>(schema: object) => Type.Unsafe<T | null>(schema);
 const positive = { type: ["integer", "null"], minimum: 1 };
 
 const DISCOUNT_CHANGE = {
-  effect: "receipt",
   rerun: {
     kind: "any_caller",
     reason:
@@ -99,6 +98,7 @@ export const discountCreate = defineCommerceTool({
       );
     return draft;
   },
+  effect: "receipt",
   ...DISCOUNT_CHANGE,
   prepare: ({ createDiscount }) =>
     createDiscount === undefined
@@ -117,6 +117,7 @@ export const discountTurnOff = defineCommerceTool({
     { additionalProperties: false },
   ),
   decode: (input) => input.discountId,
+  effect: "receipt",
   ...DISCOUNT_CHANGE,
   prepare: ({ turnOffDiscount }) =>
     turnOffDiscount === undefined

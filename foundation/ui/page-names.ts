@@ -103,6 +103,11 @@ const JAPANESE_PAGES: Readonly<Record<PortalPage, JapanesePage>> = {
     description:
       "材料と備品のうち、在庫があるもの、少なくなっているもの、補充が必要なものを確認します。",
   },
+  discounts: {
+    navigationLabel: "割引",
+    title: "割引",
+    description: "お客様が入力するコードと、自動で適用される割引を管理します。",
+  },
   payouts: {
     navigationLabel: "入金",
     title: "入金",

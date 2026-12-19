@@ -1,7 +1,8 @@
 # Plan 190 — Checkout options: delivery date, gift message and noshi, discount code, billing address
 
-Status: proposed, 18 December 2026. Built: the engine part of Phase 3 (19 December 2026, not
-released). The facts are from `dev`, `HEAD`
+Status: proposed, 18 December 2026. Built on the branch
+`plan-190-discounts` (19 December 2026, not released): Phase 3 without the storefront. Open
+in Phase 3: the code field on the checkout page and its setting. The facts are from `dev`, `HEAD`
 `d9a6365c0`. This plan builds on
 [Plan 170](plan-170-full-screen-checkout-and-checkout-builder.md) (the `CheckoutPage`, the
 thank-you page and the `checkoutDesignV1` block), which is also not built.
@@ -197,7 +198,7 @@ owner turns it on, so a shop that changes nothing keeps the Plan 170 page.
   placement, release at expiry or decline. This plan adds no limit on wrong codes: a buyer
   session is free to open, so a count on it stops nobody. The use limit bounds the loss. The
   Portal suggests a use limit for each code.
-- **D19. The owner makes a code** on a new Commerce › Discounts page (list, create, turn
+- **D19. The owner makes a code** on the new Products › Discounts page (list, create, turn
   off), and through the agent.
 
 ### Billing address
@@ -257,15 +258,17 @@ is for a day and the shop bakes for the ship date; then the gift; then the code.
   **Remove**; the discount line names it. A refused code shows one sentence under the
   field.
 - **Thank-you page.** The discount line with the code.
-- **Portal.** Commerce › Discounts (`areas/commerce/ui/features/discounts/`): the list with
-  uses and limits, a create sheet, and **Turn off**. The create sheet offers "Show the code
-  field at checkout" when `options.discountCode` is `off`.
+- **Portal (built).** Products › Discounts (`areas/commerce/ui/features/discounts/`): the
+  list with the limits, the state and the number of orders, a drawer that makes a
+  discount, and **Turn off**. The drawer makes discounts for the whole order; the agent can
+  also name products. When the setting exists, the drawer offers "Show the code field at
+  checkout".
+- **Release.** Release the page with the code field of the checkout page, or after it. Before
+  that, a buyer has no place for a code. An automatic discount works at once.
 - **Setting.** `options.discountCode`, default `off`.
-- **Agent.** `discounts_read` (read), `discount_create` and `discount_turn_off` (each a
-  change through the person's own checks), with the capabilities `commerce.discount.read`
-  and `commerce.discount.write` in `capability-catalogue.ts`, three lines in
-  `registry.ts`, and the backfill script. Remove the "coupons do not exist" sentence from
-  the agent skill.
+- **Agent (built).** `discounts_read`, `discount_create` and `discount_turn_off`. The two
+  changes need the capability `commerce.discount.manage` and an admin. Apply
+  `scripts/capability-policy-backfill-sql.mjs` before the release.
 - **Specs.** Commerce spec section 10 and the route table; COM-04 (agents table); COM-05
   (the new page); PRT-01.
 
@@ -314,7 +317,7 @@ company buyer often asks for. It is not in this plan.
 - Phase 3: `free-shipping-journey.test.ts` (Japan, Singapore, pickup, a new quote, an
   automatic offer) and `discount-journey.test.ts` (a new guest with two open checkouts).
   Platform chat journey: the agent creates a code, a buyer uses it, and a person without
-  `commerce.discount.write` stays refused.
+  `commerce.discount.manage` stays refused.
 - Each phase: `pnpm lint:static`, `pnpm lint:commerce-spec`, and a manual check in Chrome.
 
 ## Cost of each tenant
