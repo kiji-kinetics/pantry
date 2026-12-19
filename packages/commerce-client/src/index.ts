@@ -443,6 +443,7 @@ export {
   type CommerceBuyerPaymentResultV1,
   type CommerceBuyerRefundStatusV1,
   type CommerceBuyerPaymentDisputeStatusV1,
+  type CommerceBuyerOrderSummaryV1,
   type CommerceBuyerOrderV1,
   parsePlaceBuyerStoredValueCheckoutCommand,
   type PlaceCommerceBuyerStoredValueCheckoutV1,

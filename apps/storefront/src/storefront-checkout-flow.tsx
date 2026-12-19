@@ -11,6 +11,7 @@ import {
   isQuoteExpiredError,
   shippingCheckoutError,
 } from "./checkout-errors.ts";
+import { CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
 import { shopClosedError, shopHoursNotice } from "./shop-hours-status.ts";
 import type { StorefrontApp } from "./storefront.tsx";
 import { pickupTimeError } from "./order-ahead.tsx";
@@ -26,7 +27,6 @@ import type {
 } from "./storefront-types.ts";
 import {
   cafeCheckoutLines,
-  cafeInterfaceCopy,
   cafeSelection,
   shippingBasketCartLines,
   shippingBasketCheckoutLines,
@@ -60,7 +60,11 @@ export const storefrontCheckoutFlow = {
     const config = this.props.config;
     if (config.kind !== "cafe" || current.context.basket.kind !== "cafe")
       return;
-    const selection = cafeSelection(current.context.catalog, config, this.cafeLanguage);
+    const selection = cafeSelection(
+      current.context.catalog,
+      config,
+      this.cafeLanguage,
+    );
     if (!selection.ok) {
       this.setState({
         ...current,
@@ -116,12 +120,7 @@ export const storefrontCheckoutFlow = {
       });
       return;
     }
-    this.setState({
-      ...current,
-      quote: result.value,
-      expired: false,
-      feedback: { kind: "none" },
-    });
+    await this.openPayment(current.context, result.value);
   },
 
   async refreshShippingQuote(
@@ -229,13 +228,7 @@ export const storefrontCheckoutFlow = {
       });
       return;
     }
-    this.setState({
-      kind: "shipping_quote",
-      context,
-      quote: result.value,
-      expired: false,
-      feedback: { kind: "none" },
-    });
+    await this.openPayment(context, result.value);
   },
 
   async submitCafeQuote(
@@ -322,13 +315,7 @@ export const storefrontCheckoutFlow = {
       result.value.checkoutId,
     );
     saveStoredCheckoutContext(config, submittedContext);
-    this.setState({
-      kind: "pickup_quote",
-      context: submittedContext,
-      quote: result.value,
-      expired: false,
-      feedback: { kind: "none" },
-    });
+    await this.openPayment(submittedContext, result.value);
   },
 
   async prepareBuyerCart(
@@ -642,13 +629,7 @@ export const storefrontCheckoutFlow = {
       result.value.checkoutId,
     );
     saveStoredCheckoutContext(config, submittedContext);
-    this.setState({
-      kind: "shipping_quote",
-      context: submittedContext,
-      quote: result.value,
-      expired: false,
-      feedback: { kind: "none" },
-    });
+    await this.openPayment(submittedContext, result.value);
   },
 
   showOrder(
@@ -679,10 +660,7 @@ export const storefrontCheckoutFlow = {
   ): Promise<void> {
     try {
       await navigator.clipboard.writeText(current.access.returnUrl);
-      const message =
-        current.kind === "pickup_order"
-          ? cafeInterfaceCopy(this.cafeLanguage).linkCopied
-          : "Order link copied.";
+      const message = CHECKOUT_PAGE_COPY[this.cafeLanguage].linkCopied;
       this.setState({ ...current, feedback: { kind: "notice", message } });
     } catch {
       this.setState({
@@ -720,7 +698,7 @@ export const storefrontCheckoutFlow = {
     ) {
       this.setState({
         ...current,
-        order: result.value,
+        order: { ...result.value, summary: current.order.summary },
         feedback: { kind: "none" },
       });
       return;
@@ -731,7 +709,7 @@ export const storefrontCheckoutFlow = {
     ) {
       this.setState({
         ...current,
-        order: result.value,
+        order: { ...result.value, summary: current.order.summary },
         feedback: { kind: "none" },
       });
       return;

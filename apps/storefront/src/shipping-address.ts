@@ -9,6 +9,8 @@ import {
   type CommerceBuyerShippingAddressV1,
 } from "@kiji-kinetics/commerce-client";
 import { assertNever } from "@kiji-kinetics/std";
+import type { Language } from "@kiji-kinetics/std/language";
+import { CHECKOUT_FIELD_COPY } from "./checkout-copy.ts";
 import type {
   BuyerContactDraft,
   BuyerContactPolicy,
@@ -21,25 +23,17 @@ import { hasText, shippingCountryCopy } from "./storefront-basket.tsx";
 export type ShippingCountryCopy = Readonly<{
   name: string;
   heroDetail: string;
-  deliveryHeading: string;
-  deliveryDetail: string;
-  destinationDetail: string;
   noServices: string;
-  correctionDetail: string;
-  localityLabel: string;
-  areaLabel: string;
   postalLabel: string;
   postalInputMode: "numeric" | undefined;
   /** An HTML pattern; absent where postal codes have letters. */
   postalPattern: string | undefined;
   postalHint: string;
-  quoteEyebrow: string;
-  quoteTitle: string;
-  quoteDetail: string;
-  orderEyebrow: string;
 }>;
 
-export function parseShippingCountry(value: string): ShippingCountryCode | undefined {
+export function parseShippingCountry(
+  value: string,
+): ShippingCountryCode | undefined {
   return value === "JP" ||
     value === "SG" ||
     isCommerceInternationalShippingCountry(value)
@@ -186,12 +180,24 @@ export function shippingAddressForCountry(
   }
 }
 
-export function shippingAddressSummary(address: ShippingAddressDraft): string {
+/** The address as its country writes it, one part on each line. */
+export function shippingAddressLines(
+  address: ShippingAddressDraft,
+): readonly string[] {
   switch (address.countryCode) {
     case "JP":
-      return `${address.recipientName}, ${address.addressLine1}, ${address.locality}, ${address.administrativeArea} ${address.postalCode}`;
+      return [
+        `〒${address.postalCode}`,
+        `${address.administrativeArea} ${address.locality}`,
+        address.addressLine1,
+        address.recipientName,
+      ];
     case "SG":
-      return `${address.recipientName}, ${address.addressLine1}, ${address.locality} ${address.postalCode}`;
+      return [
+        address.recipientName,
+        address.addressLine1,
+        `${address.locality} ${address.postalCode}`,
+      ];
     default:
       return [
         address.recipientName,
@@ -200,8 +206,12 @@ export function shippingAddressSummary(address: ShippingAddressDraft): string {
         [address.administrativeArea, address.postalCode]
           .filter(hasText)
           .join(" "),
-      ].join(", ");
+      ];
   }
+}
+
+export function shippingAddressSummary(address: ShippingAddressDraft): string {
+  return shippingAddressLines(address).join(", ");
 }
 
 export function normalizedBuyerContact(
@@ -228,18 +238,18 @@ export function contactFieldError(
   field: keyof BuyerContactDraft,
   value: string,
   policy: BuyerContactPolicy,
+  language: Language,
 ): string | undefined {
   if (!submitted) return undefined;
+  const copy = CHECKOUT_FIELD_COPY[language];
   const normalized = value.trim();
-  if (field === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(normalized)) {
-    return "Enter an email address.";
-  }
+  if (field === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(normalized))
+    return copy.emailError;
   if (field === "phone") {
     if (policy === "email_and_phone_required" && normalized.length === 0)
-      return "Enter a phone number.";
-    if (normalized.length > 0 && !/^\+[1-9]\d{7,14}$/u.test(normalized)) {
-      return "Use international format, such as +819012345678.";
-    }
+      return copy.phoneMissing;
+    if (normalized.length > 0 && !/^\+[1-9]\d{7,14}$/u.test(normalized))
+      return copy.phoneError;
   }
   return undefined;
 }
@@ -255,56 +265,62 @@ export function shippingFieldError(
   submitted: boolean,
   field: ShippingAddressField,
   address: ShippingAddressDraft,
+  language: Language,
 ): string | undefined {
   if (!submitted) return undefined;
-  if (field === "recipientName" && address.recipientName.trim().length === 0)
-    return "Enter a recipient name.";
-  if (field === "addressLine1" && address.addressLine1.trim().length === 0)
-    return "Enter a street address.";
+  const copy = CHECKOUT_FIELD_COPY[language];
+  switch (field) {
+    case "recipientName":
+      return address.recipientName.trim().length === 0
+        ? copy.recipientError
+        : undefined;
+    case "addressLine1":
+      return address.addressLine1.trim().length === 0
+        ? copy.addressError
+        : undefined;
+    case "locality":
+      return address.countryCode !== "SG" &&
+        address.locality.trim().length === 0
+        ? copy.localityError
+        : undefined;
+    case "administrativeArea":
+      return address.countryCode !== "SG" &&
+        (address.countryCode === "JP" ||
+          commerceAddressNeedsState(address.countryCode)) &&
+        (address.administrativeArea ?? "").trim().length === 0
+        ? copy.areaError
+        : undefined;
+    case "postalCode":
+      return postalCodeIsValid(address)
+        ? undefined
+        : (copy.postalError ??
+            shippingCountryCopy(address.countryCode).postalHint);
+    default:
+      return assertNever(field, "Unhandled address field");
+  }
+}
+
+function postalCodeIsValid(address: ShippingAddressDraft): boolean {
+  const postalCode = address.postalCode.trim();
   switch (address.countryCode) {
     case "JP":
-      if (field === "locality" && address.locality.trim().length === 0)
-        return "Enter a city or ward.";
-      if (
-        field === "administrativeArea" &&
-        address.administrativeArea.trim().length === 0
-      )
-        return "Enter a prefecture.";
-      if (
-        field === "postalCode" &&
-        !/^\d{3}-?\d{4}$/u.test(address.postalCode.trim())
-      )
-        return "Enter a seven-digit Japanese postal code.";
-      return undefined;
+      return /^\d{3}-?\d{4}$/u.test(postalCode);
     case "SG":
-      if (field === "postalCode" && !/^\d{6}$/u.test(address.postalCode.trim()))
-        return "Enter a six-digit Singapore postal code.";
-      return undefined;
+      return /^\d{6}$/u.test(postalCode);
     default:
-      if (field === "locality" && address.locality.trim().length === 0)
-        return "Enter a city.";
-      if (
-        field === "administrativeArea" &&
-        commerceAddressNeedsState(address.countryCode) &&
-        (address.administrativeArea ?? "").trim().length === 0
-      )
-        return "Enter a state.";
-      if (
-        field === "postalCode" &&
-        !isCommercePostalCode(address.countryCode, address.postalCode)
-      )
-        return shippingCountryCopy(address.countryCode).postalHint;
-      return undefined;
+      return isCommercePostalCode(address.countryCode, address.postalCode);
   }
 }
 
 export function focusFirstInvalidField(form: HTMLFormElement): void {
-  form.querySelector<HTMLInputElement>(":invalid")?.focus();
+  // A fieldset with an invalid field is invalid too, and takes no focus.
+  form
+    .querySelector<HTMLElement>(":is(input, select, textarea):invalid")
+    ?.focus();
 }
 
 export function quoteHasExpired(
-  quote:
-    CommerceBuyerQuotedCheckoutV1 | CommerceBuyerQuotedShippingCheckoutV1,
+  quote: CommerceBuyerQuotedCheckoutV1 | CommerceBuyerQuotedShippingCheckoutV1,
 ): boolean {
   return Date.parse(quote.quote.expiresAt) <= Date.now();
 }

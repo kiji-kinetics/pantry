@@ -124,11 +124,17 @@ export function routeMethods(
     method: CommercePaymentMethodV1;
     paymentProviderBindingId: string;
   }>[],
+  storefrontId: string = STOREFRONT,
 ): Promise<Readonly<{ published: Answer; activated: Answer | undefined }>> {
-  return publishPaymentPolicy(cafe, name, {
-    kind: "method_routes",
-    routes: [...routes],
-  });
+  return publishPaymentPolicy(
+    cafe,
+    name,
+    {
+      kind: "method_routes",
+      routes: [...routes],
+    },
+    storefrontId,
+  );
 }
 
 /**
@@ -139,12 +145,13 @@ export async function publishPaymentPolicy(
   cafe: KomojuCafe,
   name: string,
   paymentPolicy: CheckoutProfile["configuration"]["paymentPolicy"],
+  storefrontId: string = STOREFRONT,
 ): Promise<Readonly<{ published: Answer; activated: Answer | undefined }>> {
   const { backend } = cafe;
   const active = await admin(
     backend,
     "GET",
-    `storefronts/${STOREFRONT}/checkout-profile-activation`,
+    `storefronts/${storefrontId}/checkout-profile-activation`,
   );
   const profile = (active.body as { profile: CheckoutProfile }).profile;
   const checkoutProfileId = `checkout_profile_${name}`;
@@ -175,11 +182,11 @@ export async function publishPaymentPolicy(
   const activated = await admin(
     backend,
     "PUT",
-    `storefronts/${STOREFRONT}/checkout-profile-activation`,
+    `storefronts/${storefrontId}/checkout-profile-activation`,
     {
       schemaVersion: "commerce.activate-checkout-profile.v1",
       merchantId,
-      storefrontId: STOREFRONT,
+      storefrontId,
       checkoutProfileId,
       checkoutProfileRevision: 1,
       activatedAt: cafe.now(),

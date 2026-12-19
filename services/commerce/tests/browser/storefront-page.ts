@@ -16,14 +16,27 @@ export async function openStorefront(shop: Shop): Promise<void> {
   await shop.page.goto(`${KIJI_PAGE}/store/cafe`);
 }
 
-/** A buyer with a financier in the cart, at the quote. */
+/** A buyer with a financier in the cart, at the payment. */
 export async function checkOut(page: Page, email: string): Promise<void> {
   await page.getByRole("button", { name: "Add one Taro financier" }).click();
-  await page.locator("#cafeEmail").fill(email);
   await page.getByRole("button", { name: "Checkout" }).click();
-  await payButton(page).waitFor();
+  await page.locator("#cafeEmail").fill(email);
+  await toPayment(page);
 }
 
+/** From the menu with a basket and a contact, to the payment again. */
+export async function checkOutAgain(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Checkout" }).click();
+  await toPayment(page);
+}
+
+/** From the details of the checkout page to its payment. */
+export async function toPayment(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Continue to payment" }).click();
+  await heading(page, "Payment");
+}
+
+/** The way to the payment when it did not open by itself. */
 export function payButton(page: Page) {
   return page.getByRole("button", { name: /^Pay securely/u });
 }

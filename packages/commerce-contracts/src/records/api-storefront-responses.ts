@@ -563,6 +563,27 @@ const buyerRefundStatusSchema = Type.Union([
   }),
 ]);
 
+/** What the buyer ordered, as the accepted quote froze it. */
+const buyerOrderSummarySchema = ReadonlyOpenObject({
+  lines: ImmutableArray(
+    ReadonlyOpenObject({
+      /** Null: the line is older than the titles that a quote keeps. */
+      title: Type.Union([displayText, Type.Null()]),
+      modifiers: ImmutableArray(displayText),
+      quantity: PositiveInteger,
+      /** Before the discount, which the totals hold. */
+      total: money,
+      imageUrl: Type.Union([text, Type.Null()]),
+    }),
+  ),
+  totals: parsedQuoteTotalsSchema,
+  /** Null: the buyer picks the order up. */
+  deliveryService: Type.Union([carrierServiceRecordSchema, Type.Null()]),
+});
+export type CommerceBuyerOrderSummaryV1 = Static<
+  typeof buyerOrderSummarySchema
+>;
+
 const buyerOrder = {
   schemaVersion: Type.Literal("commerce.buyer-order.v1"),
   checkoutId: text,
@@ -576,6 +597,8 @@ const buyerOrder = {
     hasDistinctDisputes,
     disputesError,
   ),
+  /** Only when the page asks for it (`?include=summary`). */
+  summary: Type.Optional(buyerOrderSummarySchema),
 };
 
 const pickupOrder = {

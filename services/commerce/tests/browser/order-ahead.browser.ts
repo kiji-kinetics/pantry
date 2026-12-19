@@ -19,7 +19,7 @@ import {
   enter,
   heading,
   openStorefront,
-  payButton,
+  toPayment,
 } from "./storefront-page.ts";
 import type { Page } from "./playwright.ts";
 
@@ -28,7 +28,6 @@ const SATURDAY_0800 = "2026-08-14T23:00:00.000Z";
 const SATURDAY_0830 = "2026-08-14T23:30:00.000Z";
 
 async function payByCard(page: Page): Promise<void> {
-  await payButton(page).click();
   await heading(page, "Payment");
   const frame = frameOf(page);
   await frame.getByLabel("Card", { exact: true }).check();
@@ -80,6 +79,7 @@ inEachBrowser("Order ahead on Kiji's storefront", (browser, engine) => {
       await page
         .getByRole("button", { name: "Add one Taro financier" })
         .click();
+      await page.getByRole("button", { name: "Checkout" }).click();
       await page
         .getByText("The shop is closed now. Choose a pickup time.")
         .waitFor();
@@ -91,13 +91,12 @@ inEachBrowser("Order ahead on Kiji's storefront", (browser, engine) => {
       await time.selectOption(SATURDAY_0830);
       await page.locator("#cafeEmail").fill("mio@example.test");
       await picture(page, engine, "order-ahead-pickup-time");
-      await page.getByRole("button", { name: "Checkout" }).click();
-      await payButton(page).waitFor();
+      await toPayment(page);
 
-      // She goes back and the page still holds her time.
-      await page.getByRole("button", { name: "Edit order" }).click();
+      // She changes it from the payment, and the page still holds her time.
+      await page.getByRole("button", { name: "Change: Pick up" }).click();
       expect(await time.inputValue()).toBe(SATURDAY_0830);
-      await page.getByRole("button", { name: "Checkout" }).click();
+      await toPayment(page);
       await payByCard(page);
       expect(await chosenTimes()).toEqual([SATURDAY_0830]);
 

@@ -7,6 +7,7 @@ import type { BuyerRoute } from "../../http-routes.ts";
 import { errorMessage } from "@kiji-kinetics/std";
 import { verifyOrderRecoveryAccess } from "../buyer-access.ts";
 import type { HttpRouteContext } from "../context.ts";
+import { mediaBaseUrl } from "./buyer-catalog.ts";
 import { bearerToken, readJsonBody } from "../request-body.ts";
 import { jsonResponse } from "../responses.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -157,7 +158,17 @@ export async function readBuyerOrderRoute(
     order?.orderId !== recoveryVerification.claims.orderId
       ? undefined
       : order;
-  return authorizedOrder === undefined
-    ? jsonResponse(404, { message: "Order not found" })
-    : jsonResponse(200, authorizedOrder);
+  if (authorizedOrder === undefined)
+    return jsonResponse(404, { message: "Order not found" });
+  const url = new URL(request.url);
+  if (url.searchParams.get("include") !== "summary")
+    return jsonResponse(200, authorizedOrder);
+  return jsonResponse(200, {
+    ...authorizedOrder,
+    summary: ctx.authority.readBuyerOrderSummary(
+      route.merchantId,
+      route.checkoutId,
+      mediaBaseUrl(ctx, url.origin, route),
+    ),
+  });
 }

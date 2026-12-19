@@ -208,8 +208,23 @@ of the provider, and no script of a provider runs on the page.
   the buyer routes without one) and `verifyWebhook`. A browser result is `paid`,
   `pending`, `cancelled` or `failed`, and the shop's server learns the order from the
   engine or a signed webhook.
+- **The checkout page** (`checkout-page.tsx`, `storefront-checkout-views.tsx`). "Checkout"
+  in the basket opens a full-screen page with two columns: the steps on the left, and
+  the order with pictures and totals on the right. On a phone the order is a bar that
+  opens. The buyer gives the contact, then the pickup time, or the address and the
+  delivery method. "Continue to payment" makes the quote and opens the payment on the
+  same page, under the answers. "Change" opens an answer again. A checkout keeps its
+  contact, so a new contact makes a new checkout with the same basket. The browser's
+  Back leads to the menu, but not while a payment waits. An address correction shows
+  under the address. All of it is in English and Japanese.
+- **The order page** (`order-page.tsx`, `storefront-order-views.tsx`) has the same two
+  columns: the status and the order details, then the lines and the totals. Another
+  device reads the lines from the engine (`include=summary`). The contact and the
+  address show only on the device that placed the order, and a kiosk keeps neither. A
+  parcel of Yamato or Japan Post links to the carrier's page (`carrier-tracking.ts`).
 - **The storefront** (`storefront-payment.tsx`, `payment-view.tsx`) shows the frame in
-  its payment step. After a reload it shows the payment again, or the order that a
+  its payment step. If the payment cannot open, the page says why beside "Pay securely"
+  and holds the quote. After a reload it shows the payment again, or the order that a
   notification placed meanwhile. "Edit order" ends a payment that is not paid. A shop
   whose cards go to Square gets a button "Pay by card" beside the frame, with Square's
   fields on the page (`square-card.tsx`). While a payment waits, both buttons say that

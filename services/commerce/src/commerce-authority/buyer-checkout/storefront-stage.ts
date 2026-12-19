@@ -15,9 +15,9 @@ import {
   shippingVariantIsEligible,
 } from "../checkout-planning.ts";
 import { findResource, variantIsSellable } from "../checkout-shared.ts";
-import { variantMedia } from "../../plugins/media/index.ts";
 import { pluginActive } from "../../plugins/plugin-state.ts";
 import { buyerCatalogStorefront } from "./carts.ts";
+import { buyerVariantMedia } from "./variant-media.ts";
 import { requireIdentity } from "../command-guards.ts";
 import type { BuyerStorefrontContext } from "./types.ts";
 import { BuyerCheckoutBase } from "./base.ts";
@@ -151,19 +151,12 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
         compareAtPrice: offer.compareAtPrice,
         handle: product.handle,
         options: variant.options,
-        media: [
-          ...(mediaBaseUrl === undefined
-            ? []
-            : variantMedia(this.options.database, merchantId, variant).map(
-                (media) => ({
-                  kind: "image" as const,
-                  // The digest in the link lets caches keep the bytes for long.
-                  url: `${mediaBaseUrl}${encodeURIComponent(media.id)}?v=${media.sha256.slice(0, 16)}`,
-                  altText: media.altText,
-                }),
-              )),
-          ...variant.media,
-        ],
+        media: buyerVariantMedia(
+          this.options.database,
+          merchantId,
+          variant,
+          mediaBaseUrl,
+        ),
         availability: buyerVariantIsAvailable(
           this.options.database,
           merchantId,
