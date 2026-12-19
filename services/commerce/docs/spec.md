@@ -210,6 +210,11 @@ configuration of a counter.
   after-sale (cancellation and refund policies and refund governance) and
   presentation. Staff edit a draft, publish it, and activate one published
   revision on a storefront.
+- The presentation policy can hold the `design` of the checkout page: the
+  accent, the corners, the font, the pictures of the order, the fill from
+  the postal code, what an address problem does (`ignore`, `warn`, `block`)
+  and the track button. A profile without it keeps the default design and
+  its digest. An accent needs a contrast of 4.5:1 with white.
 - Refund governance, in a checkout profile and in a counter policy, is
   `approval_required` only: every refund waits for a merchant approval.
   Schema 93 rewrote each stored `automatic_up_to` (a threshold under which a
@@ -585,7 +590,9 @@ Worker keeps in its assets. It compares names without their way of writing
 not have, or the code of another place, answers `correction_required` with
 the entered address: a problem, and no correction. An address in Latin
 letters has no town check. The buyer can keep the entered address
-(`accepted_as_entered`), so the check warns and stops no order. A saved
+(`accepted_as_entered`), so the check warns and stops no order. When the
+active profile's design has `addressProblem: "block"`, the engine refuses to
+keep an address with a problem. A saved
 address that needs a correction is typed again. No address goes to an
 outside service. `GET …/postal-codes/:postalCode` gives the places of a
 code, with no session and from no merchant object.
@@ -1106,7 +1113,8 @@ from the same order revision).
   buyer session or an order recovery token (90 days). With
   `?include=summary` the buyer's view adds `summary`: the lines (title,
   modifiers, quantity, total before a discount, picture), the totals of the
-  paid quote and the delivery service. It holds no contact and no address.
+  paid quote, the delivery service and the design of the checkout page. It
+  holds no contact and no address.
   Without the parameter the answer is as before, because an older client
   refuses an unknown field.
 

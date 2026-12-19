@@ -44,8 +44,10 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   takes the adjustments of the same option in the latest Commerce revision of its group
   (none when Commerce has no such option), and the flag is set, in one update. A draft
   with the flag never reads for this again.
-- The Menu Designer page (`menus`) opens on the board canvas. **Menu items** and **Screens** open sheets in
-  the `SideDrawer`. The Menu items sheet edits the draft, publishes it, sets the serving
+- The Menu Designer page (`menus`) opens on the board canvas. **Menu items**, **Screens**,
+  **Google Maps** and **Checkout** (`?tab=checkout`) open sheets in the `SideDrawer`. The
+  Checkout sheet is the checkout builder of Commerce (COM-04). The Portal passes it to the
+  page, so Café imports nothing of Commerce. The Menu items sheet edits the draft, publishes it, sets the serving
   hours and the shop name, and shows the order page address.
 - An owner or an admin publishes the draft revision that they saw. Pantry checks each
   item against the stock snapshot: the product needs a `listed` offer in the café sales

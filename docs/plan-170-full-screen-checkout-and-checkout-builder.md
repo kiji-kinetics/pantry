@@ -1,8 +1,10 @@
 # Plan 170 — Full-screen checkout, address check and checkout builder
 
 Status: phases 1 and 2 are built (19 December 2026): the checkout page, the order page
-and the address check for Japan, in COM-04 and the commerce spec (section 11). Phases 3
-and 4 are not built. The facts below are from before phase 1, from `dev`, `HEAD`
+and the address check for Japan, in COM-04 and the commerce spec (section 11). Of phase 3
+the design in the profile and the builder are built; the agent tool is not. The builder
+has no logo (no upload for it), no note to the shop (an order has no such field) and no
+name order (the address has one name field). Phase 4 is not built. The facts below are from before phase 1, from `dev`, `HEAD`
 `3abca094f`. The mockups are in
 [reference/checkout-builder/mockups.html](reference/checkout-builder/mockups.html).
 

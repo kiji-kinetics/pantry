@@ -14,6 +14,7 @@
       "default": "./ui/*.ts"
     },
     "./ui/features/bank-payouts/route": "./ui/features/bank-payouts/route.tsx",
+    "./ui/features/checkout-builder/builder": "./ui/features/checkout-builder/builder.tsx",
     "./ui/features/checkout-profiles/route": "./ui/features/checkout-profiles/route.tsx",
     "./ui/features/commerce/description-draft/control": "./ui/features/commerce/description-draft/control.tsx",
     "./ui/features/commerce/description-draft/editor": "./ui/features/commerce/description-draft/editor.tsx",

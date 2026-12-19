@@ -64,7 +64,7 @@ import { CAFE_MESSAGES } from "../cafe-messages";
  */
 const MESSAGES = defineMessages({
   en: {
-    sheets: { items: "Menu items", screens: "Screens", "google-maps": "Google Maps" },
+    sheets: { items: "Menu items", screens: "Screens", "google-maps": "Google Maps", checkout: "Checkout" },
     leaveMenuDraft: "Leave this menu draft?",
     menuViews: "Menu views",
     menuTitle: "Menu title",
@@ -162,7 +162,7 @@ const MESSAGES = defineMessages({
     removeItem: (item: string) => `Remove ${item}`,
   },
   ja: {
-    sheets: { items: "メニュー項目", screens: "画面", "google-maps": "Google マップ" },
+    sheets: { items: "メニュー項目", screens: "画面", "google-maps": "Google マップ", checkout: "チェックアウト" },
     leaveMenuDraft: "このメニューの下書きを離れますか？",
     menuViews: "メニューの表示",
     menuTitle: "メニュー名",
@@ -338,15 +338,20 @@ const INITIAL_MENU_VIEW: MenuDraftView = {
  * The address names the open sheet as `?tab=items` or `?tab=screens`, as
  * the Menus tabs of before did, and the gallery of every board as
  * `?tab=all-menus`. `?tab=google-maps` is the shop's Google profile beside
- * what Pantry has (Plan 105). `?menu=<board id>` names the board that the
+ * what Pantry has (Plan 105). `?tab=checkout` is the checkout builder of
+ * Commerce, which the Portal gives to this page (Plan 170). `?menu=<board id>` names the board that the
  * editor shows; with no board, the page shows the home with every design.
  */
-type MenuSheet = "items" | "screens" | "google-maps";
+type MenuSheet = "items" | "screens" | "google-maps" | "checkout";
 
-const MENU_SHEETS: readonly MenuSheet[] = ["items", "screens", "google-maps"];
+const MENU_SHEETS: readonly MenuSheet[] = ["items", "screens", "google-maps", "checkout"];
 
 export function MenuDraftRoute(
-  props: Readonly<{ organisationId: string }>,
+  props: Readonly<{
+    organisationId: string;
+    /** The checkout builder for the shop's page; absent: no such sheet. */
+    checkoutBuilder?: (shopUrl: string | null) => React.ReactNode;
+  }>,
 ): React.ReactNode {
   const client = React.useRef<MenuDraftClient | null>(null);
   const blocker = useBlocker(hasUnsyncedMenu.bind(null, client));
@@ -359,7 +364,8 @@ export function MenuDraftRoute(
   const search = new URLSearchParams(page.search);
   const requested = search.get("tab");
   const boardId = search.get("menu");
-  const sheet: MenuSheet | null = MENU_SHEETS.find((id) => id === requested) ?? null;
+  const sheets = MENU_SHEETS.filter((id) => id !== "checkout" || props.checkoutBuilder !== undefined);
+  const sheet: MenuSheet | null = sheets.find((id) => id === requested) ?? null;
   // A move keeps the other part of the address: a sheet keeps the open
   // board, and a board closes the sheet or the gallery over it.
   const go = (change: (next: URLSearchParams) => void): void => {
@@ -379,7 +385,7 @@ export function MenuDraftRoute(
     });
   // The canvas is the Menu Designer page; these open the sheets over it.
   const links = <nav className="menu-tabs menu-tabs-segmented menu-board-menu-links" aria-label={messages.menuViews}>
-    {MENU_SHEETS.map((id) => <button
+    {sheets.map((id) => <button
       key={id}
       type="button"
       aria-pressed={sheet === id}
@@ -402,6 +408,8 @@ export function MenuDraftRoute(
         ? <MenuDraftEditor organisationId={props.organisationId} client={client} />
         : sheet === "screens"
           ? <MenuScreensPanel organisationId={props.organisationId} />
+          : sheet === "checkout"
+          ? <CheckoutBuilderSheet organisationId={props.organisationId} builder={props.checkoutBuilder} />
           : <GoogleProfilePanel
               organisationId={props.organisationId}
               returnPath={`${page.pathname}?tab=google-maps`}
@@ -427,6 +435,19 @@ export function MenuDraftRoute(
       ) : null}
     </div>
   );
+}
+
+/** The checkout builder with the address of the shop's order page. */
+function CheckoutBuilderSheet(
+  props: Readonly<{
+    organisationId: string;
+    builder: ((shopUrl: string | null) => React.ReactNode) | undefined;
+  }>,
+): React.ReactNode {
+  const [options, setOptions] = React.useState<CafeMenuOptions>({ kind: "loading" });
+  React.useEffect(loadCafeMenuOptions.bind(null, props.organisationId, setOptions), [props.organisationId]);
+  if (options.kind === "loading") return null;
+  return props.builder?.(options.kind === "ready" ? options.shopUrl : null);
 }
 
 function hasUnsyncedMenu(

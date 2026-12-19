@@ -1,0 +1,126 @@
+.checkout-builder {
+  display: grid;
+  grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem 2rem;
+}
+.checkout-builder > .checkout-builder-row {
+  grid-column: 1 / -1;
+}
+.checkout-builder-settings {
+  display: grid;
+  gap: 1.5rem;
+}
+.checkout-builder-settings > fieldset {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.checkout-builder-settings > fieldset > legend {
+  margin-block-end: 0.6rem;
+  padding: 0;
+  font-weight: 600;
+}
+.checkout-builder-field {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+}
+.checkout-builder-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.checkout-builder-accents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.checkout-builder-accent,
+.checkout-builder-accents input {
+  width: 2rem;
+  height: 2rem;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+}
+/* The shop's own colour has no one value here, so it shows as a slash. */
+.checkout-builder-accent:not([style]) {
+  background: linear-gradient(
+    135deg,
+    transparent 47%,
+    currentcolor 47% 53%,
+    transparent 53%
+  );
+}
+.checkout-builder-accent[aria-pressed="true"] {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
+}
+.checkout-builder-accents input {
+  overflow: hidden;
+  appearance: none;
+  background: none;
+}
+.checkout-builder-accents input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.checkout-builder-accents input::-webkit-color-swatch {
+  border: 0;
+}
+.checkout-builder-room {
+  min-width: 0;
+}
+.checkout-builder-result,
+.checkout-builder-preview {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+}
+.checkout-builder-result p,
+.checkout-builder-empty {
+  margin: 0;
+  color: var(--ink);
+}
+.checkout-builder p.checkout-builder-error {
+  margin: 0;
+  color: var(--danger-text);
+}
+.checkout-builder-actions,
+.checkout-builder-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+.checkout-builder-actions > [role="status"] {
+  margin-inline-end: auto;
+  color: var(--ink);
+}
+.checkout-builder-preview-bar {
+  justify-content: space-between;
+}
+.checkout-builder-frame {
+  max-inline-size: 100%;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+}
+.checkout-builder-frame iframe {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+}
+@media (max-width: 52rem) {
+  .checkout-builder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -26,7 +26,6 @@ type PreviewView = "checkout" | "order";
 export class CheckoutPreview extends StorefrontApp {
   #design: CheckoutDesign = DEFAULT_CHECKOUT_DESIGN;
   #view: PreviewView = "checkout";
-  #prepared = false;
 
   override checkoutDesign(): CheckoutDesign {
     return this.#design;
@@ -49,9 +48,9 @@ export class CheckoutPreview extends StorefrontApp {
     state: StorefrontState,
   ): void {
     super.componentDidUpdate(props, state);
-    if (this.#prepared || this.state.kind !== "catalog") return;
-    this.#prepared = true;
-    // Two products of the menu, as a buyer's order.
+    if (this.state.kind !== "catalog") return;
+    // Two products of the menu, as a buyer's order. Each start of the page
+    // gives a new, empty basket, so the basket itself says what to do.
     const { config } = this.props;
     const selection =
       config.kind === "cafe"
@@ -59,7 +58,11 @@ export class CheckoutPreview extends StorefrontApp {
         : undefined;
     const products = selection?.ok === true ? selection.value.products : [];
     const { basket } = this.state.context;
-    if (basket.kind === "cafe" && products.length > 0)
+    if (
+      basket.kind === "cafe" &&
+      basket.items.length === 0 &&
+      products.length > 0
+    )
       this.updateBasket(this.state, {
         ...basket,
         items: products.slice(0, 2).map((product, index) => ({
@@ -68,7 +71,7 @@ export class CheckoutPreview extends StorefrontApp {
           modifierOptionIds: [],
         })),
       });
-    this.showCheckout();
+    if (!this.checkoutOpen) this.showCheckout();
   }
 
   #receive = (event: MessageEvent<unknown>): void => {

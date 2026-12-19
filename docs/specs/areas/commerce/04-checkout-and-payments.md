@@ -29,6 +29,12 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
   | `afterSalePolicy`    | A cancellation policy, a refund policy, and refund governance: `approval_required`, so every refund waits for a merchant approval                                                                                    |
   | `presentationPolicy` | Locale, merchant display name, terms and privacy policy ids, support contact                                                                                                                                         |
 
+- `presentationPolicy.design` is optional: `accentColor` (`#rrggbb` or null), `corners`
+  (`square`, `soft`, `round`), `font` (`sans`, `serif`, `rounded`), `orderPictures`,
+  `postalCodeFill`, `addressProblem` (`ignore`, `warn`, `block`) and `trackButton`. A
+  profile without it has `DEFAULT_CHECKOUT_DESIGN`
+  (`packages/commerce-contracts/src/checkout-design.ts`), and its digest stays the same.
+  The parser refuses an accent on which white text has a contrast below 4.5:1.
 - The parser (`parseCheckoutProfileConfiguration`) refuses an unknown key, a method
   with two routes, and a cart policy where `maximumLines` or `maximumTotalQuantity` is
   below `minimumLines`. `paymentPolicyBindingId(policy, method)` gives the binding of a
@@ -218,8 +224,16 @@ of the provider, and no script of a provider runs on the page.
   Back leads to the menu, but not while a payment waits. For Japan the postal
   code fills the prefecture, the city and the town. The page asks one time for a missing
   block number. A correction shows under the address, and the buyer uses it or keeps the
-  entered address: a problem warns and stops no order. All of it is in English and
-  Japanese.
+  entered address: a problem warns and stops no order. With `addressProblem: "block"`
+  the buyer cannot keep it, and the engine refuses it too; with `"ignore"` the page says
+  nothing. All of it is in English and Japanese.
+- **The checkout builder** (`areas/commerce/ui/features/checkout-builder/`) sets the design
+  in the Menu Designer (CAFE-01). Only an owner or an admin can change it. Publish makes a
+  new profile from the live one with the design, publishes it and activates it; a retry
+  goes on from the last step. The preview is the shop's own page in a frame with
+  `?checkout-preview` (`checkout-preview.tsx`): it shows the shop's menu with a sample
+  order and the design that the Portal posts. Its controls are off. It makes no cart,
+  checkout or payment, and it keeps and reads nothing in the browser.
 - **The order page** (`order-page.tsx`, `storefront-order-views.tsx`) has the same two
   columns: the status and the order details, then the lines and the totals. Another
   device reads the lines from the engine (`include=summary`). The contact and the

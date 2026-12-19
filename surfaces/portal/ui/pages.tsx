@@ -21,6 +21,7 @@ import {
   BillingRoute,
   BooksRoute,
   BrainRoute,
+  CheckoutBuilder,
   CheckoutProfilesRoute,
   CommerceEntityPlaneRoute,
   CostsPage,
@@ -327,10 +328,19 @@ function renderAgents(page: PageContext): React.ReactNode {
 }
 
 function renderMenus(page: PageContext): React.ReactNode {
-  const { state } = page;
+  const { state, canManage } = page;
+  const { organisationId } = state.organisation.organisation;
   return (
     <MenuDraftRoute
-      organisationId={state.organisation.organisation.organisationId}
+      organisationId={organisationId}
+      checkoutBuilder={(shopUrl) => (
+        <CheckoutBuilder
+          organisationId={organisationId}
+          canManage={canManage}
+          mutate={checkoutProfileControlMutation}
+          shopUrl={shopUrl}
+        />
+      )}
     />
   );
 }
