@@ -578,10 +578,15 @@ def add_station_assembly(sid: str, skind: str, x: float, z: float, rot_y: float,
         import_glb_at(MUJOCO_DIR / "maruzen-hmhs-054" / "maruzen-hmhs-054.glb", station_root, (1.12, 0.06, 0.45))
     elif skind == "beverage":
         import_glb_at(table_maple, station_root)
-        import_glb_at(MUJOCO_DIR / "wpm-kd-330x" / "wpm-kd-330x.glb", station_root, (-0.34, -0.02, counter_z))
-        import_glb_at(MUJOCO_DIR / "wpm-zd-17od" / "wpm-zd-17od.glb", station_root, (-0.04, -0.04, counter_z))
-        import_glb_at(MUJOCO_DIR / "option-o-lagom-casa" / "option-o-lagom-casa.glb", station_root, (0.18, -0.04, counter_z))
-        import_glb_at(MUJOCO_DIR / "severin-sm-3587" / "severin-sm-3587.glb", station_root, (0.42, -0.06, counter_z))
+        # The two-group Linea is 693 mm wide: it takes the left half of the bar (as factory-stations.ts).
+        import_glb_at(
+            MUJOCO_DIR / "la-marzocco-linea-classic-s-2g" / "la-marzocco-linea-classic-s-2g.glb",
+            station_root,
+            (-0.32, 0.02, counter_z),
+        )
+        import_glb_at(MUJOCO_DIR / "miicoffee-df64-gen2" / "miicoffee-df64-gen2.glb", station_root, (0.11, -0.04, counter_z))
+        import_glb_at(MUJOCO_DIR / "option-o-lagom-casa" / "option-o-lagom-casa.glb", station_root, (0.28, -0.04, counter_z))
+        import_glb_at(MUJOCO_DIR / "severin-sm-3587" / "severin-sm-3587.glb", station_root, (0.5, -0.06, counter_z))
         import_glb_at(MUJOCO_DIR / "hoshizaki-im-25p" / "hoshizaki-im-25p.glb", station_root, (0.94, -0.02, 0.0))
         add_three_box(f"{sid}_cobot_base", (0.14, 0.44, 0.14), (-0.26, counter_z + 0.22, 0.0), mats["frame"], parent=station_root)
         add_three_box(f"{sid}_cobot_arm", (0.32, 0.07, 0.07), (-0.16, counter_z + 0.42, 0.0), mats["steel"], parent=station_root)

@@ -47,7 +47,6 @@ const GrinderModelSchema = Type.Union([
   Type.Literal("timemore-bricks-01s"),
   Type.Literal("fellow-opus-2"),
   Type.Literal("miicoffee-df64-gen2"),
-  Type.Literal("wpm-zd-17od"),
 ]);
 export type GrinderModel = Static<typeof GrinderModelSchema>;
 

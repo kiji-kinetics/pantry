@@ -1,5 +1,5 @@
 // Plan 107 Track B Phase 3 (plus Track A bundle items): parametric & data-driven
-// MuJoCo cells, oven shelf selection, custom pour-over/espresso recipes, all 13
+// MuJoCo cells, oven shelf selection, custom pour-over/espresso recipes, all 11
 // newly wired native.xml appliances, runtime robot limits, and Native vs WASM
 // parity.
 //
@@ -71,42 +71,6 @@ const NEW_APPLIANCES = [
       { kind: "door", open: false, right: false },
       { kind: "start", program: { kind: "refrigerate" } },
       { kind: "advance", seconds: 1 },
-    ],
-  },
-  {
-    name: "wpm-kd-330x",
-    actions: [
-      { kind: "lid", open: true },
-      { kind: "advance", seconds: 0.5 },
-      { kind: "lid", open: false },
-      {
-        kind: "start",
-        program: { kind: "espresso-warmup", coffee_c: 93, steam_c: 125 },
-      },
-      { kind: "advance", seconds: 1 },
-    ],
-  },
-  {
-    name: "wpm-zd-17od",
-    actions: [
-      { kind: "grind-dial", radians: 0.8 },
-      {
-        kind: "set-contents",
-        contents: {
-          kind: "loaded",
-          batch: {
-            identity: "zd17-beans",
-            mass_kg: 0.018,
-            temperature_c: 20,
-            specific_heat: 1500,
-            density_kg_l: 0.5,
-            resistance: 0.2,
-          },
-        },
-      },
-      { kind: "start", program: { kind: "grind", duration_s: 2 } },
-      { kind: "advance", seconds: 2.4 },
-      { kind: "remove-contents" },
     ],
   },
   {
@@ -415,7 +379,7 @@ async function runBackend(name, host) {
         kettleWaterG: 450,
         drainage: "nominal",
         fault: "none",
-        grinder: "wpm-zd-17od",
+        grinder: "miicoffee-df64-gen2",
       },
     });
     assert.equal(
@@ -427,14 +391,14 @@ async function runBackend(name, host) {
     result.multiRobotDefinitions.push(robot);
   }
 
-  // 5. Custom espresso recipe (right group, 20 g dose, 10 s @ 2.5 g/s = 25 g) + wpm-zd-17od.
+  // 5. Custom espresso recipe (right group, 20 g dose, 10 s @ 2.5 g/s = 25 g) + miicoffee-df64-gen2.
   const espDef = await host.send({
     op: "define",
     definition: {
       fixture: "espresso",
       cell: "esp-right",
       appliance: "linea",
-      grinder: "wpm-zd-17od",
+      grinder: "miicoffee-df64-gen2",
       recipe: {
         group: "right",
         doseG: 20,
@@ -526,7 +490,7 @@ async function runBackend(name, host) {
   );
   result.refusals.espressoOverCapacity = badEsp.message;
 
-  // 6. Custom 2-pour pour-over on universal-robots-ur5e + wpm-zd-17od.
+  // 6. Custom 2-pour pour-over on universal-robots-ur5e + miicoffee-df64-gen2.
   const poDef = await host.send({
     op: "define",
     definition: {
@@ -538,7 +502,7 @@ async function runBackend(name, host) {
       coffeeG: 18,
       drainage: "nominal",
       fault: "none",
-      grinder: "wpm-zd-17od",
+      grinder: "miicoffee-df64-gen2",
       recipe: {
         pours: [
           { startS: 0, targetG: 40, laps: 2 },
@@ -630,7 +594,7 @@ async function runBackend(name, host) {
   );
   result.refusals.pourOverOverKettle = badPo.message;
 
-  // 7. All 13 newly wired appliances + SetContents refusal on !hasPayload fixture.
+  // 7. All 11 newly wired appliances + SetContents refusal on !hasPayload fixture.
   for (const app of NEW_APPLIANCES) {
     const rep = await host.send({
       op: "appliance",

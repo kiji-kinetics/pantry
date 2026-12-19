@@ -28,8 +28,8 @@ import hitachiUrl from "../../../../../../assets/bakery-mujoco/hitachi-r-hws47xl
 import hoshizakiRtUrl from "../../../../../../assets/bakery-mujoco/hoshizaki-rt-120snj/hoshizaki-rt-120snj.glb?url";
 import winterhalterUrl from "../../../../../../assets/bakery-mujoco/winterhalter-uc-l/winterhalter-uc-l.glb?url";
 import severinUrl from "../../../../../../assets/bakery-mujoco/severin-sm-3587/severin-sm-3587.glb?url";
-import wpmEspressoUrl from "../../../../../../assets/bakery-mujoco/wpm-kd-330x/wpm-kd-330x.glb?url";
-import wpmGrinderUrl from "../../../../../../assets/bakery-mujoco/wpm-zd-17od/wpm-zd-17od.glb?url";
+import lineaUrl from "../../../../../../assets/bakery-mujoco/la-marzocco-linea-classic-s-2g/la-marzocco-linea-classic-s-2g.glb?url";
+import df64Url from "../../../../../../assets/bakery-mujoco/miicoffee-df64-gen2/miicoffee-df64-gen2.glb?url";
 import lagomCasaUrl from "../../../../../../assets/bakery-mujoco/option-o-lagom-casa/option-o-lagom-casa.glb?url";
 import im25pUrl from "../../../../../../assets/bakery-mujoco/hoshizaki-im-25p/hoshizaki-im-25p.glb?url";
 import squareRegisterUrl from "../../../../../../assets/bakery-mujoco/square-register-2g/square-register-2g.glb?url";
@@ -244,10 +244,11 @@ function parts(model: FactoryStationModel): readonly PartPlacement[] {
     case "beverage-frother-station":
       return [
         { url: mapleUrl, scale: BAR_TABLE_SCALE },
-        { url: wpmEspressoUrl, dx: -0.34, y: COUNTER, dz: 0.02 },
-        { url: wpmGrinderUrl, dx: -0.04, y: COUNTER, dz: 0.04 },
-        { url: lagomCasaUrl, dx: 0.18, y: COUNTER, dz: 0.04 },
-        { url: severinUrl, dx: 0.42, y: COUNTER, dz: 0.06 },
+        // The two-group Linea is 693 mm wide: it takes the left half of the bar.
+        { url: lineaUrl, dx: -0.32, y: COUNTER, dz: -0.02 },
+        { url: df64Url, dx: 0.11, y: COUNTER, dz: 0.04 },
+        { url: lagomCasaUrl, dx: 0.28, y: COUNTER, dz: 0.04 },
+        { url: severinUrl, dx: 0.5, y: COUNTER, dz: 0.06 },
         { url: im25pUrl, dx: 0.94, dz: 0.02 },
       ];
     default:

@@ -1,4 +1,4 @@
-// Complete catalog of all 24 commercial Kitchen appliances
+// Complete catalog of all 22 commercial Kitchen appliances
 // with verified GLB URLs, Cycles studio renders, joint axes, and specs.
 
 import mbco4Glb from "../../../../assets/bakery-mujoco/maruzen-mbco-4me/maruzen-mbco-4me.glb?url";
@@ -67,20 +67,6 @@ import e1pOpen from "../../../../assets/bakery-mujoco/victoria-arduino-e1-prima/
 import e1pFront from "../../../../assets/bakery-mujoco/victoria-arduino-e1-prima/studio-front.png?url";
 import e1pRight from "../../../../assets/bakery-mujoco/victoria-arduino-e1-prima/studio-right.png?url";
 import e1pRear from "../../../../assets/bakery-mujoco/victoria-arduino-e1-prima/studio-rear.png?url";
-
-import kd330Glb from "../../../../assets/bakery-mujoco/wpm-kd-330x/wpm-kd-330x.glb?url";
-import kd330Main from "../../../../assets/bakery-mujoco/wpm-kd-330x/studio-main.png?url";
-import kd330Active from "../../../../assets/bakery-mujoco/wpm-kd-330x/studio-active.png?url";
-import kd330Open from "../../../../assets/bakery-mujoco/wpm-kd-330x/studio-open.png?url";
-import kd330Front from "../../../../assets/bakery-mujoco/wpm-kd-330x/studio-front.png?url";
-import kd330Right from "../../../../assets/bakery-mujoco/wpm-kd-330x/studio-right.png?url";
-
-import zd17Glb from "../../../../assets/bakery-mujoco/wpm-zd-17od/wpm-zd-17od.glb?url";
-import zd17Main from "../../../../assets/bakery-mujoco/wpm-zd-17od/studio-main.png?url";
-import zd17Active from "../../../../assets/bakery-mujoco/wpm-zd-17od/studio-active.png?url";
-import zd17Open from "../../../../assets/bakery-mujoco/wpm-zd-17od/studio-open.png?url";
-import zd17Front from "../../../../assets/bakery-mujoco/wpm-zd-17od/studio-front.png?url";
-import zd17Right from "../../../../assets/bakery-mujoco/wpm-zd-17od/studio-right.png?url";
 
 import casaGlb from "../../../../assets/bakery-mujoco/option-o-lagom-casa/option-o-lagom-casa.glb?url";
 import casaMain from "../../../../assets/bakery-mujoco/option-o-lagom-casa/studio-main.png?url";
@@ -553,84 +539,7 @@ export const APPLIANCE_CATALOG: readonly ApplianceEntry[] = [
       { id: "e1p_drip_tray_slide", label: "Diamond-perforated drip tray slide", body: "e1p_drip_tray", kind: "slide", visualAxis: [0, -1, 0], min: 0, max: 0.16 },
       { id: "e1p_pf_pull", label: "58 mm angled portafilter (6-DOF)", body: "e1p_portafilter", kind: "slide", visualAxis: [0, -1, 0], min: 0, max: 0.18, isDetachableAccessory: true },
     ],
-    lineupPositionM: [-2.74, 0.0],
-  },
-  {
-    id: "wpm-kd-330x",
-    title: "WPM KD-330X 1-Group Espresso",
-    manufacturer: "WPM (Welhome Pro)",
-    sku: "KD-330X (JP 200V)",
-    station: "Espresso & Cold Chain",
-    isNewPackage: true,
-    envelopeMm: [320, 460, 480],
-    massKg: 22.8,
-    accessoryNote: "+ 0.52 kg 58 mm double-spout portafilter",
-    utilitySummary: "1Ph 200 V AC · 1,850 W · 2.5 L internal reservoir",
-    keySpecs: [
-      { label: "Pump", value: "Commercial gear pump · 7-stage pressure P1–P7" },
-      { label: "Thermal path", value: "0.8 L boiler + PID brew block + super-steam block" },
-      { label: "Group & UI", value: "E61-style 58 mm chrome group · round LCD · 0–16 bar gauge" },
-      { label: "Valves & drip", value: "Left 3-hole steam + right hot-water · wire-grate drip tray" },
-    ],
-    maxPosErrNm: 12.7,
-    maxRotErrUrad: 0.042,
-    r2Documents: ["instruction-manual-2023.pdf (cover CAD, pp. 3–4)", "instruction-manual.pdf"],
-    glbUrl: kd330Glb,
-    heroRenderUrl: kd330Main,
-    renders: [
-      { label: "Studio 3/4", url: kd330Main },
-      { label: "Active Extraction", url: kd330Active },
-      { label: "Service Open", url: kd330Open },
-      { label: "Front", url: kd330Front },
-      { label: "Right", url: kd330Right },
-    ],
-    joints: [
-      { id: "kd330_steam_wand_swing", label: "Left 360° 3-hole steam wand swing", body: "kd330_steam_wand", kind: "hinge", visualAxis: [1, 0, 0], min: -0.35, max: 0.55 },
-      { id: "kd330_steam_lever_hinge", label: "E61-style manual brew lever", body: "kd330_steam_lever", kind: "hinge", visualAxis: [-1, 0, 0], min: 0, max: 0.85 },
-      { id: "kd330_tank_lid_hinge", label: "Top 2.5 L reservoir hinged cover", body: "kd330_tank_lid", kind: "hinge", visualAxis: [-1, 0, 0], min: 0, max: 1.05 },
-      { id: "kd330_drip_tray_slide", label: "Pull-out wire-grate drip tray", body: "kd330_drip_tray", kind: "slide", visualAxis: [0, -1, 0], min: 0, max: 0.16 },
-      { id: "kd330_gauge_hinge", label: "0–16 bar brew manometer needle", body: "kd330_gauge_needle", kind: "hinge", visualAxis: [0, 1, 0], min: 0, max: 3.8 },
-      { id: "kd330_pf_pull", label: "58 mm chrome portafilter (6-DOF)", body: "kd330_portafilter", kind: "slide", visualAxis: [0, -1, 0], min: 0, max: 0.18, isDetachableAccessory: true },
-    ],
-    lineupPositionM: [-2.15, 0.0],
-  },
-  {
-    id: "wpm-zd-17od",
-    title: "WPM ZD-17OD Espresso Grinder",
-    manufacturer: "WPM (Welhome Pro)",
-    sku: "ZD-17OD (JP 100V)",
-    station: "Espresso & Cold Chain",
-    isNewPackage: true,
-    envelopeMm: [125, 235, 410],
-    massKg: 3.8,
-    accessoryNote: "+ 0.48 kg 58 mm portafilter on fork",
-    utilitySummary: "1Ph 100 V AC · 130 W · belt-driven DC motor",
-    keySpecs: [
-      { label: "Burrs", value: "40 mm hardened stainless conical burrs (~450 rpm)" },
-      { label: "Adjustment", value: "Stepless 30-division knurled alloy collar" },
-      { label: "Hopper & output", value: "450 g UV-clear hopper · 1.5–2.0 g/s dosing" },
-      { label: "Dosing UI", value: "Touch LCD (1-CUP / 2-CUP / MANUAL) + fork trigger" },
-    ],
-    maxPosErrNm: 10.7,
-    maxRotErrUrad: 0.042,
-    r2Documents: ["instruction-manual.pdf"],
-    glbUrl: zd17Glb,
-    heroRenderUrl: zd17Main,
-    renders: [
-      { label: "Studio 3/4", url: zd17Main },
-      { label: "Active Dosing", url: zd17Active },
-      { label: "Hopper Open", url: zd17Open },
-      { label: "Front", url: zd17Front },
-      { label: "Right", url: zd17Right },
-    ],
-    joints: [
-      { id: "zd17_collar_dial", label: "Stepless 30-div grind collar", body: "zd17_collar", kind: "hinge", visualAxis: [0, 0, 1], min: 0, max: 5.236 },
-      { id: "zd17_lid_lift", label: "Smoked SAN bean hopper lid", body: "zd17_hopper_lid", kind: "slide", visualAxis: [0, 0, 1], min: 0, max: 0.06 },
-      { id: "zd17_trigger_press", label: "Portafilter fork microswitch", body: "zd17_pf_trigger", kind: "slide", visualAxis: [0, 1, 0], min: 0, max: 0.006 },
-      { id: "zd17_burr_spin", label: "40 mm conical burr rotor", body: "zd17_burr_rotor", kind: "hinge", visualAxis: [0, 0, 1], min: -6.283, max: 6.283, continuousSpinSpeedRadPerSec: 16.0 },
-      { id: "zd17_pf_pull", label: "58 mm portafilter on fork (6-DOF)", body: "zd17_portafilter", kind: "slide", visualAxis: [0, -1, 0], min: 0, max: 0.16, isDetachableAccessory: true },
-    ],
-    lineupPositionM: [-1.66, 0.0],
+    lineupPositionM: [-1.85, 0.0],
   },
   {
     id: "option-o-lagom-casa",

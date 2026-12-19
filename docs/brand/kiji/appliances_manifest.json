@@ -306,12 +306,12 @@
       "image": "appliances-images/08-espresso-grinder.jpg",
       "bullets": [
         {
-          "ja": "WPM KD-330X、1グループ、単相200 V（約39万円）",
-          "en": "WPM KD-330X, 1 group, single-phase 200 V (about ¥385,000)"
+          "ja": "ラ・マルゾッコ Linea Classic S、2グループ、単相200 V（中古、約50万円）",
+          "en": "La Marzocco Linea Classic S, 2 groups, single-phase 200 V (used, about ¥500,000)"
         },
         {
-          "ja": "WPM ZD-17OD オンデマンドグラインダー × 1（約8万円）",
-          "en": "One WPM ZD-17OD on-demand grinder (about ¥76,000)"
+          "ja": "ラ・チンバリ Enea オンデマンドグラインダー × 1（約28万円）",
+          "en": "One La Cimbali Enea On Demand grinder (about ¥275,000)"
         },
         {
           "ja": "グラインダーは1台。デカフェでは挽き目を変えます",
@@ -464,10 +464,10 @@
       "layout": "budget-table",
       "category": null,
       "kicker": "予算 · BUDGET",
-      "title_ja": "概算予算：約300万円",
-      "title_en": "Rough budget: about ¥3.0M",
-      "lead_ja": "上限の目安です。新品、税込みで、見積もりではありません。設置、電気、配管、ダクト工事は含みません。",
-      "lead_en": "Top range: new, tax included. These are estimates, not quotes. Installation, electrical work, plumbing and ducting are not included.",
+      "title_ja": "概算予算：約350万円",
+      "title_en": "Rough budget: about ¥3.5M",
+      "lead_ja": "上限の目安です（税込み）。エスプレッソマシンのみ中古です。設置、電気、配管、ダクト工事は含みません。",
+      "lead_en": "Top range, tax included. Only the espresso machine is used. Installation, electrical work, plumbing and ducting are not included.",
       "rows": [
         {
           "cat_ja": "ベーカリー",
@@ -480,10 +480,10 @@
         {
           "cat_ja": "コーヒー",
           "cat_en": "Coffee",
-          "items_ja": "WPM KD-330X 39万円・WPM ZD-17OD 8万円",
-          "items_en": "WPM KD-330X ¥0.39M · WPM ZD-17OD grinder ¥0.08M",
-          "amount_ja": "47万円",
-          "amount_en": "¥0.47M"
+          "items_ja": "Linea Classic S（中古）50万円・Eneaグラインダー28万円・ケトルとスケール10万円",
+          "items_en": "Linea Classic S (used) ¥0.5M · Enea grinder ¥0.28M · kettles and scales ¥0.1M",
+          "amount_ja": "88万円",
+          "amount_en": "¥0.88M"
         },
         {
           "cat_ja": "冷蔵",
@@ -508,17 +508,23 @@
           "items_en": "Square Register or iPad and stand, printer, cash drawer",
           "amount_ja": "20万円",
           "amount_en": "¥0.2M"
+        },
+        {
+          "cat_ja": "小物",
+          "cat_en": "Small equipment",
+          "items_ja": "焼き型・調理小物・食器",
+          "items_en": "Baking tins, small tools and tableware",
+          "amount_ja": "10万円",
+          "amount_en": "¥0.1M"
         }
       ],
       "total": {
         "label_ja": "合計",
         "label_en": "Total",
-        "note_ja": "MBCO-5Eなら約330万円。中古のオーブン・台・シンク・棚なら約230万円",
-        "note_en": "With the MBCO-5E: about ¥3.3M. With a used oven, tables, sinks and shelves: about ¥2.3M",
-        "capex_ja": "資金計画（Financial Plan）：機器250万円＋内装250万円＋保証金・礼金175万円＝初期投資計675万円",
-        "capex_en": "Financial Plan (source of truth): ¥2.5M equipment + ¥2.5M fit-out + ¥1.75M deposit & key money = ¥6.75M total",
-        "amount_ja": "約300万円",
-        "amount_en": "about ¥3.0M"
+        "note_ja": "MBCO-5Eなら約380万円。中古のオーブン・台・シンク・棚なら約280万円",
+        "note_en": "With the MBCO-5E: about ¥3.8M. With a used oven, tables, sinks and shelves: about ¥2.8M",
+        "amount_ja": "約350万円",
+        "amount_en": "about ¥3.5M"
       }
     }
   ]

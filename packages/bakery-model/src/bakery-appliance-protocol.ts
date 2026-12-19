@@ -31,8 +31,6 @@ export type ApplianceName =
   | "maruzen-mbco-4me"
   | "hoshizaki-im-25p"
   | "hitachi-r-hws47xl"
-  | "wpm-kd-330x"
-  | "wpm-zd-17od"
   | "aicohsha-kpl9000s"
   | "maruzen-bps30-12b"
   | "maruzen-bs2-126n"
@@ -514,8 +512,6 @@ function parseName(raw: unknown): ApplianceName {
     case "maruzen-mbco-4me":
     case "hoshizaki-im-25p":
     case "hitachi-r-hws47xl":
-    case "wpm-kd-330x":
-    case "wpm-zd-17od":
     case "aicohsha-kpl9000s":
     case "maruzen-bps30-12b":
     case "maruzen-bs2-126n":
