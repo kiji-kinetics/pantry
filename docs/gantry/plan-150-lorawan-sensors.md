@@ -5,7 +5,9 @@ Status: proposed on 15 December 2026. Phases 0 and 1 are done: the adapter went 
 faults that the demo found went live the same day. On 16 December the owner chose Wi-Fi
 sensors first (`D5`): Phase 1b went live on 17 December 2026. The LoRaWAN hardware
 waits until the owner buys it. Phase 2 (sensor alerts) went live on 18 December 2026.
-Phases 3 to 6 are open. The decisions `D2–D4` wait for the owner; each has a default.
+Phase 5 (limits on the Devices page) and Phase 5b (a Wi-Fi sensor with no file edit)
+are built on 19 December 2026 and not released. Phases 3, 4 and 6 are open. The decisions `D3` and `D4` wait for the owner; each has a
+default.
 
 Connects to: [DEV-01 — Devices](../specs/areas/devices/01-devices.md) (the section
 "Sensors: Wi-Fi and LoRaWAN" and its open work), the gateway README
@@ -137,11 +139,36 @@ With this plan:
    the future. The library then reports the stored offline readings with their times.
    An older gateway sends no `at` and keeps working. The journey proves that readings
    sent during a lost socket land at their own minutes.
-5. **Limits on the Devices page, and for the agent.** An admin sets each sensor's
-   limits in its drawer. Pantry sends them to the gateway (a new protocol message), and
-   the gateway keeps them in its folder. `sensors.json` keeps only the broker and the
-   sensor list. A Sous Chef tool reads the latest readings and the limits, and a second
-   tool proposes a limit change for a person's approval (FND-09). See `D2`.
+5. **Limits on the Devices page, and for the agent.** Built on 19 December 2026, not
+   released. An admin sets each sensor's limits in its **Limits** on the Devices page.
+   Pantry holds them and sends them to the gateway (`sensor_limits_set`), which keeps
+   them in `sensor-limits.json` in its folder and reports the limits that it uses
+   (`sensor_limits`), so the page says when they are in force. After a hello Pantry
+   asks for the gateway's limits (`sensor_limits_read`) and sends its own again when
+   they differ, so a replaced gateway computer gets them back. The limits of an older
+   `sensors.json` stay in force and show on the page until a person changes them.
+   The agent's `device_read` gives each reading and the limits, and `device_propose`
+   stages new limits for an admin's confirmation (FND-09). The release needs the
+   regional D1 patch `plan-150-sensor-limits-d1-patch.sql` BEFORE the Platform upload,
+   and new gateway builds (`bash services/shop-gateway/build.sh`); an installed gateway
+   takes limits from the page only after it is installed again. See `D2`.
+
+   **5b. A Wi-Fi sensor with no file edit.** Built on 19 December 2026, not released.
+   The gateway's broker finds each ESPHome board that connects with its user name and
+   password and sends a state. The gateway keeps the board in `found-sensors.json` and
+   sends a new hello, so the board waits on the Devices page under its node name, with
+   its readings, until an admin confirms it. Each measure that the board sends is one
+   of its readings, in the order in which they first came. `sensors.json` then holds
+   only the broker's user name and password (and each LoRaWAN sensor). When a person
+   removes a sensor on the page, Pantry tells the gateway (`sensor_forget`), which
+   leaves a board that it found unread from then on, also after a start. Pantry keeps
+   no sample of a removed device. The journey `device-sensor-discovery` proves it with
+   the real gateway. The release needs new gateway builds and no database patch; an
+   installed gateway finds boards only after it is installed again. Not built: a
+   LoRaWAN sensor still needs its entry in `sensors.json`, because its model decides
+   how its bytes are read; and a removed sensor cannot return under the same node
+   name.
+
 6. **Field test in the café.** Install the M2, the S2107 with its probes, the EM300-MCS
    and one S2101. Check the radio in the cold room, compare each probe with a reference
    thermometer for one week, and record the battery level. Write the evidence in
@@ -172,9 +199,8 @@ Each phase delivers value alone. Phases 2 and 4 matter most for food safety.
 - **D1. When does a sensor fault reach Slack?** Built with the default on 18 December
   2026: at once, at any hour, because a fridge that fails at night is the case that
   costs the most stock. The cost is a possible card at night.
-- **D2. Where do the limits live?** Recommended: on the Devices page (Phase 5), because
-  a shop owner should not edit a JSON file. The cost is one protocol message and one
-  drawer form. Default: in `sensors.json` until Phase 5.
+- **D2. Where do the limits live?** Built on 19 December 2026 as recommended: on the
+  Devices page (Phase 5), because a shop owner should not edit a JSON file.
 - **D3. Add a `sensor` device kind?** Recommended: yes. The cost is one regional D1
   patch with a table rebuild. Default: yes, in Phase 3.
 - **D4. Keep the stored offline readings?** Recommended: yes, so that the record has

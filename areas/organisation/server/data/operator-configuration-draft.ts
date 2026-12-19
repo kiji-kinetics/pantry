@@ -18,6 +18,7 @@ import type {
   ControlSessionId,
   OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
+import { parseSensorLimits } from "@kiji-kinetics/control-api";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { runAgentOperation } from "@kiji-kinetics/conversation/data/agent-operation-runner";
 import {
@@ -915,7 +916,9 @@ async function applyClaimedDeviceCommand(
     command:
       command.kind === "device_restrict"
         ? { kind: "restrict", reason: command.reason }
-        : { kind: "resume" },
+        : command.kind === "device_limits"
+          ? { kind: "limits", limits: command.limits }
+          : { kind: "resume" },
     actor: { kind: "person", id: stored.actorUserId },
     idempotencyKey: stored.mutationId,
     now,
@@ -1739,6 +1742,10 @@ function parseDeviceDraftCommand(raw: unknown): DeviceDraftCommand | null {
   if (typeof deviceId !== "string" || typeof deviceName !== "string")
     return null;
   if (kind === "device_resume") return { kind, deviceId, deviceName };
+  if (kind === "device_limits") {
+    const limits = parseSensorLimits(raw.limits);
+    return limits === null ? null : { kind, deviceId, deviceName, limits };
+  }
   return kind === "device_restrict" && typeof reason === "string"
     ? { kind, deviceId, deviceName, reason }
     : null;

@@ -108,8 +108,8 @@ to the spec of its area.
   stay in the memory of the open page. A reload loses each change that the server did
   not accept.
 - With changes that the server did not accept, the page shows the leave warning of the
-  browser. For navigation in the Portal, a dialog asks first. Its default is **Keep
-  editing**.
+  browser. For navigation in the Portal, a dialog asks first (`LeaveGuard` of
+  `foundation/ui`). Its default is **Keep editing**.
 - A `failure` frame ends the connection of a text draft. The field becomes read-only,
   the text stays on the page for a copy, and the client submits nothing more.
 - A room can name a document generation in its `sync_response`. When the generation
@@ -407,7 +407,7 @@ has no document, no sync and no storage.
 - **Portal.** `packages/collaboration/portal/`: `document-client.ts`,
   `presence-client.ts`, `text-client.ts`, `socket-liveness.ts`, `pointer-tracker.ts`,
   `participant-colors.ts`, `draft-presence.tsx`, `sheet-presence.tsx`, `sheet-room.tsx`,
-  `sheet-follow.tsx`, `agent-cursors.tsx` and `draft-leave-dialog.tsx`. The description editor and its Slack thread control
+  `sheet-follow.tsx` and `agent-cursors.tsx`. The description editor and its Slack thread control
   (`slack-thread-control.tsx`, with its requests in `requests.ts`) are in
   `areas/commerce/ui/features/commerce/description-draft/`.
 - **Layers.** In `scripts/layers.json`, the module is `foundation/collaboration`:

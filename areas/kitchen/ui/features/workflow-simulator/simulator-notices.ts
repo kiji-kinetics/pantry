@@ -55,6 +55,10 @@ const NOTICES = defineMessages({
     nameAndNote:
       "Enter a scenario name and timing note with at least one non-space character.",
     confirmScenario: "Discard unrun assumptions and load the saved scenario?",
+    leaveTitle: "Leave the Simulator?",
+    leaveDraft: "The assumptions that you did not run are lost.",
+    leaveRun:
+      "The run in this browser stops, and its steps that are not saved are lost.",
     confirmSample: "Discard unrun assumptions and load the workspace sample?",
     confirmProcedure: "Discard unrun assumptions and load the saved procedure?",
     confirmLocalSample: "Discard unrun assumptions and use the local sample?",
@@ -128,6 +132,10 @@ const NOTICES = defineMessages({
       "シナリオ名と時間のメモに、空白以外の文字を1文字以上入力してください。",
     confirmScenario:
       "実行していない前提を破棄して、保存したシナリオを読み込みますか？",
+    leaveTitle: "シミュレーターを離れますか？",
+    leaveDraft: "実行していない前提は失われます。",
+    leaveRun:
+      "このブラウザでの実行は止まり、保存していないステップは失われます。",
     confirmSample:
       "実行していない前提を破棄して、ワークスペースのサンプルを読み込みますか？",
     confirmProcedure:

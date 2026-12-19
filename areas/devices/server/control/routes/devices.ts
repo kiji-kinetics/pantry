@@ -3,6 +3,7 @@ import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capabili
 import {
   parseDeviceAlertSetting,
   parseDeviceStationId,
+  parseSensorLimits,
   type DeviceActivity,
   type DeviceAlertSetting,
   type DeviceConnection,
@@ -436,6 +437,13 @@ function commandFrom(
       return reason.length === 0 || reason.length > REASON_LIMIT
         ? null
         : { kind, reason };
+    }
+    case "limits": {
+      const limits = parseSensorLimits({
+        limits: fields.limits,
+        doorOpenMinutes: fields.doorOpenMinutes ?? null,
+      });
+      return limits === null ? null : { kind, limits };
     }
     case "lift":
     case "pause":

@@ -20,7 +20,9 @@ type OtherKind = Exclude<DeviceKind, "kitchen_device">;
 type ConnectionState = DeviceView["connection"]["state"];
 type Readiness = KitchenDeviceView["readiness"];
 type BlockedReason = Variant<Readiness, "blocked">["reason"];
-type AnswerKey = Exclude<Readiness["kind"], "blocked"> | BlockedReason;
+/** `pendingSensor` is `pending` for a device that only reports. */
+type AnswerKey =
+  Exclude<Readiness["kind"], "blocked"> | BlockedReason | "pendingSensor";
 type CredentialProblem = Exclude<
   Variant<DeviceView, "payment_terminal">["credentialHealth"],
   "active"
@@ -170,6 +172,8 @@ export const DEVICES_MESSAGES = defineMessages({
       busy: "This device has a task now. It can take the next task when this one ends.",
       pending:
         "The gateway found this device. It takes no work until a person confirms it.",
+      pendingSensor:
+        "The gateway found this sensor. Kiji Pantry sends no alert for it until a person confirms it.",
       restricted:
         "A person restricted this device. Kiji Pantry sends it no new task until an admin lifts this.",
       revoked: "This device has no access, and Kiji Pantry sends it no task.",
@@ -247,6 +251,7 @@ export const DEVICES_MESSAGES = defineMessages({
       revokeDevice: "revoke a device",
       liftRestriction: "lift a restriction",
       restrictDevice: "restrict a device",
+      setLimits: "set a sensor's limits",
       seeSnapshots: "see camera snapshots",
       turnOnSnapshots: "turn on snapshots",
       turnOffSnapshots: "turn off snapshots",
@@ -296,6 +301,12 @@ export const DEVICES_MESSAGES = defineMessages({
         `Check the serial number on the machine before you confirm it.${
           serial === null ? "" : ` It should read ${serial}.`
         }`,
+      checkSensor: (serial: string | null) =>
+        `Check that this is your sensor before you confirm it.${
+          serial === null
+            ? ""
+            : ` Its board name or serial number is ${serial}.`
+        }`,
       confirmDevice: "Confirm device",
       active: (name: string) => `${name} is active.`,
       nameAndStation: "Name and station",
@@ -310,6 +321,8 @@ export const DEVICES_MESSAGES = defineMessages({
           "Its connection closes and Kiji Pantry refuses its credential within 5 seconds. Its devices lose access too.",
         device:
           "Kiji Pantry sends it no more work. A task that runs now becomes result unknown.",
+        sensor:
+          "Kiji Pantry keeps no more readings of it, and its alerts stop. You cannot undo this. To use a Wi-Fi board again, give it a new node name.",
         confirm: "Revoke access",
         done: (name: string) => `${name} has no access now.`,
       },
@@ -372,6 +385,30 @@ export const DEVICES_MESSAGES = defineMessages({
       faultAt: (time: string) => `Fault, ${time}`,
       chartLabel: (name: string, from: string, to: string) =>
         `${name} from ${from} to ${to}`,
+    },
+    limits: {
+      title: "Limits",
+      none: "No limit. A reading raises no fault.",
+      above: (measure: string, value: string, wait: string) =>
+        `${measure}: above ${value}${wait}`,
+      below: (measure: string, value: string, wait: string) =>
+        `${measure}: below ${value}${wait}`,
+      door: (wait: string) => `Door: open${wait}`,
+      wait: (minutes: number) => (minutes === 0 ? "" : ` for ${minutes} min`),
+      notInForce: "The gateway does not use these limits yet.",
+      change: "Change limits",
+      aboveLabel: "Above",
+      belowLabel: "Below",
+      doorLabel: "Door open",
+      forLabel: "for",
+      minutesLabel: "min",
+      valueOf: (measure: string, side: string) => `${measure}, ${side}`,
+      minutesOf: (measure: string, side: string) =>
+        `${measure}, ${side}, minutes`,
+      invalid: "Give each limit as a number.",
+      tooMany: (count: number) => `One sensor takes ${count} limits.`,
+      saveLimits: "Save limits",
+      saved: "The limits are saved.",
     },
     manage: {
       manageIn: (page: string) => `Manage in ${page}`,
@@ -557,6 +594,8 @@ export const DEVICES_MESSAGES = defineMessages({
       busy: "このデバイスは今タスクを実行中です。このタスクが終わると、次のタスクを受けられます。",
       pending:
         "ゲートウェイがこのデバイスを見つけました。担当者が確定するまで、作業を受けません。",
+      pendingSensor:
+        "ゲートウェイがこのセンサーを見つけました。担当者が確定するまで、Kiji Pantry はアラートを送りません。",
       restricted:
         "担当者がこのデバイスを制限しました。管理者が解除するまで、Kiji Pantry は新しいタスクを送りません。",
       revoked:
@@ -633,6 +672,7 @@ export const DEVICES_MESSAGES = defineMessages({
       revokeDevice: "デバイスのアクセスを取り消す",
       liftRestriction: "制限を解除する",
       restrictDevice: "デバイスを制限する",
+      setLimits: "センサーのしきい値を設定する",
       seeSnapshots: "カメラのスナップショットを見る",
       turnOnSnapshots: "スナップショットをオンにする",
       turnOffSnapshots: "スナップショットをオフにする",
@@ -682,6 +722,12 @@ export const DEVICES_MESSAGES = defineMessages({
         `確定する前に、機械のシリアル番号を確認してください。${
           serial === null ? "" : `「${serial}」と表示されているはずです。`
         }`,
+      checkSensor: (serial) =>
+        `確定する前に、ご自分のセンサーであることを確認してください。${
+          serial === null
+            ? ""
+            : `ボード名またはシリアル番号は「${serial}」です。`
+        }`,
       confirmDevice: "デバイスを確定",
       active: (name) => `${name}を有効にしました。`,
       nameAndStation: "名前と持ち場",
@@ -695,6 +741,8 @@ export const DEVICES_MESSAGES = defineMessages({
           "接続が閉じ、Kiji Pantry は5秒以内にその認証情報を拒否します。配下のデバイスもアクセスを失います。",
         device:
           "Kiji Pantry はこれ以上作業を送りません。実行中のタスクは結果不明になります。",
+        sensor:
+          "Kiji Pantry はこのセンサーの計測値を今後保存せず、アラートも止まります。この操作は元に戻せません。Wi-Fi ボードをもう一度使うには、新しいノード名を付けてください。",
         confirm: "アクセスを取り消す",
         done: (name) => `${name}のアクセスを取り消しました。`,
       },
@@ -756,6 +804,27 @@ export const DEVICES_MESSAGES = defineMessages({
       readingAt: (value, time) => `${time}時点 ${value}`,
       faultAt: (time) => `故障 ${time}`,
       chartLabel: (name, from, to) => `${name} ${from}〜${to}`,
+    },
+    limits: {
+      title: "しきい値",
+      none: "しきい値はありません。計測値で故障になりません。",
+      above: (measure, value, wait) => `${measure}：${value} を超える${wait}`,
+      below: (measure, value, wait) => `${measure}：${value} を下回る${wait}`,
+      door: (wait) => `ドア：開いたまま${wait}`,
+      wait: (minutes) => (minutes === 0 ? "" : `（${minutes}分以上）`),
+      notInForce: "ゲートウェイはまだこのしきい値を使っていません。",
+      change: "しきい値を変える",
+      aboveLabel: "上限",
+      belowLabel: "下限",
+      doorLabel: "ドアが開いたまま",
+      forLabel: "継続",
+      minutesLabel: "分",
+      valueOf: (measure, side) => `${measure}、${side}`,
+      minutesOf: (measure, side) => `${measure}、${side}、分`,
+      invalid: "しきい値は数値で入力してください。",
+      tooMany: (count) => `1つのセンサーのしきい値は${count}件までです。`,
+      saveLimits: "しきい値を保存",
+      saved: "しきい値を保存しました。",
     },
     manage: {
       manageIn: (page) => `${page}で管理`,

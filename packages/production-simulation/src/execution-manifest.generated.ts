@@ -3,13 +3,13 @@
 export const PRODUCTION_EXECUTION_MANIFEST = {
   "schemaVersion": 1,
   "bundle": {
-    "id": "dd355f1c3729448e5619630fbeb023192a77f8fd5790ca5230472e51b0ab82df",
+    "id": "7315c8225d86d4be49a35e7efdb1ef42cbc98797d4bdcaea68fb49ebc310c93b",
     "backend": "browser",
     "protocolVersion": 7,
     "checkpointSchemaVersion": 4,
-    "controllerSourceHash": "7993333612fe064dd11928d2c63a9eb21c30ff3efe6668b08586cdedad9be790",
-    "controllerHash": "e3ee005c8c8194cbb2faa47f5987e6ba0f824275b306ca1a266614f0bd0caa82",
-    "runtimeHash": "2fa61dfebf97d8d5b097ebfa636683692d68099b7d7a4c0e980cb3354e8a41b3",
+    "controllerSourceHash": "f44b2173c549260daab4e7e3930a8548241d3065d50b4277c1e558317073486d",
+    "controllerHash": "c78e8f666f760703e0b8ea28c5ef5e713cf98019ebdd198e6ebf72a99973088b",
+    "runtimeHash": "3bf8289731c81b627f73fd66163621dc9f725034433f05762eb6230e6867aba1",
     "engineHash": "71dad07d92a05c50aac9b403c4162d373c571194bc5d55ee796dbcc3bd6b82e4"
   },
   "engine": {
@@ -18,7 +18,7 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
     "byteLength": 872974
   },
   "runtime": {
-    "id": "1f5248f45ca7433bf7a373d32601891f951c8a2e28a79f9bf544a1588e896925",
+    "id": "ee79c5f34a5f2c85e43588fcb85289ec0ea2fb5d92825eb3d599581d867ad090",
     "files": [
       {
         "file": "bakery-native.js",
@@ -27,8 +27,8 @@ export const PRODUCTION_EXECUTION_MANIFEST = {
       },
       {
         "file": "bakery_native.wasm",
-        "sha256": "f700ebd52ac02dee5b18afa872b8830a73fed0b4a3dd59fb27cd45407fc93f75",
-        "byteLength": 7680879
+        "sha256": "ae4e616cdb461c964a4f94ed7a564b3908d28a51671a99333d527ec4940b306d",
+        "byteLength": 7680888
       },
       {
         "file": "models.json",

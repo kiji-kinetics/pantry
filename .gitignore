@@ -140,10 +140,10 @@ services/shop-gateway/dist/
 /docs/evidence/plan-55/pi-durable-native.json
 /docs/evidence/plan-55d/preparation-w4-control-native.json
 /docs/evidence/plan-55e/worker-ingress/w4-control-native.json
-/apps/portal/public/bakery-physics/bundles/1f5248f45ca7433bf7a373d32601891f951c8a2e28a79f9bf544a1588e896925/
-/apps/portal/public/bakery-physics/bundles/32b6e76007d5c479a0c88a9b0c020d692ebc3a666a986e0557dca68f360fc6f8/
-/apps/portal/public/bakery-physics/executions/bc0471cfa00090ff3b148097b361baeba4898ff5873a54e3d5ba53d886e272a6/
-/apps/portal/public/bakery-physics/executions/dd355f1c3729448e5619630fbeb023192a77f8fd5790ca5230472e51b0ab82df/
+/apps/portal/public/bakery-physics/bundles/07a2242b34e3306ee893c79583d946a37a311b13fd2074cc025cc332f13ae9aa/
+/apps/portal/public/bakery-physics/bundles/ee79c5f34a5f2c85e43588fcb85289ec0ea2fb5d92825eb3d599581d867ad090/
+/apps/portal/public/bakery-physics/executions/28db37849c235e64724fc9a39947d5ead3b45f8b35069a93e34e937bc2a97f6a/
+/apps/portal/public/bakery-physics/executions/7315c8225d86d4be49a35e7efdb1ef42cbc98797d4bdcaea68fb49ebc310c93b/
 /assets/bakery-living/
 /assets/bakery-mujoco/
 /assets/bakery-robots/

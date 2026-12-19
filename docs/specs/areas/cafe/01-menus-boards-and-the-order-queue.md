@@ -420,7 +420,9 @@ days across, so a person sees the roster of the whole week at a glance. The **Da
 shows one day as time lines on one axis. A click on a cell or a bar opens its editor
 under it, as a popover (owner, 17 December 2026). Each change has an **Undo** and a
 **Redo** in the bar (⌘Z and ⇧⌘Z), also after the removal of a person or of a special
-day. The route segment stays `shop-hours`, so the links of phase 1 stay valid.
+day. With changes that are not saved, a link to another page asks first, and a reload
+gets the question of the browser (`LeaveGuard`). Suggested hours that nobody edited are
+not a change. The route segment stays `shop-hours`, so the links of phase 1 stay valid.
 
 The shop hours:
 

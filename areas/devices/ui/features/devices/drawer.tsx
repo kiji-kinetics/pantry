@@ -30,6 +30,7 @@ import {
   type DevicesWords,
   type RoleAction,
 } from "./devices-messages";
+import { LimitsSection, takesLimits } from "./limits";
 import {
   readDeviceActivity,
   readDeviceSnapshots,
@@ -55,6 +56,7 @@ import {
   modelLabel,
   stationItems,
   readingText,
+  reportsOnly,
   sampleName,
   stationLabel,
   type DeviceDay,
@@ -95,7 +97,7 @@ type DrawerProps = Readonly<{
 }>;
 
 /** What the parts of the drawer need to send a command for one device. */
-type DeviceTools = Readonly<{
+export type DeviceTools = Readonly<{
   device: DeviceView;
   busy: boolean;
   /** The text of the drawer, in the Portal's language. */
@@ -201,6 +203,16 @@ function DrawerBody(
       )}
       {activity.kind === "ready" ? (
         <Readings activity={activity.value} />
+      ) : null}
+      {device.kind === "kitchen_device" && takesLimits(device) ? (
+        <LimitsSection
+          key={JSON.stringify(device.limits)}
+          tools={tools}
+          device={device}
+          measures={
+            activity.kind === "ready" ? measuresOf(activity.value.samples) : []
+          }
+        />
       ) : null}
       <dl className="devices-facts">
         {deviceFacts(device, words).map((fact) => (
@@ -462,7 +474,11 @@ function ConfirmDeviceForm(
         })();
       }}
     >
-      <p>{drawer.checkSerial(device.serial)}</p>
+      <p>
+        {reportsOnly(device)
+          ? drawer.checkSensor(device.serial)
+          : drawer.checkSerial(device.serial)}
+      </p>
       <NameField value={name} change={setName} />
       <StationField value={stationId} change={setStationId} />
       <div className="devices-panel-actions">
@@ -543,7 +559,13 @@ function AccessSection(
       need="admin"
       label={revoking.label}
       question={revoking.question(device.name)}
-      consequence={kitchen === null ? revoking.gateway : revoking.device}
+      consequence={
+        kitchen === null
+          ? revoking.gateway
+          : reportsOnly(kitchen)
+            ? revoking.sensor
+            : revoking.device
+      }
       confirmLabel={revoking.confirm}
       busy={tools.busy}
       onConfirm={() => {

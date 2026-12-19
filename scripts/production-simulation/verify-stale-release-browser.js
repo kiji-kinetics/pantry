@@ -44,14 +44,11 @@ async function release(page, to) {
 
 /**
  * Runs in the tab from the first paint, so that a click on the sidebar that
- * cannot land says why. Between 12 December 2026, 10:00 UTC, and 13
- * December, 04:00 UTC, four CI runs failed here: the Register link left the
- * page again and again for 120 s. The same commits passed before and after,
- * a Mac never failed (also with SwiftShader and a CPU 20 times slower), and
- * the demo asks no other server. The cause is not known. A failed click
- * reports each load of the tab, each time that the link left the page (the
- * element that took it, and the links after it), the changes of the page and
- * the place of the link in each second, and the first errors of the page.
+ * cannot land says why. It reports each load of the tab, each time that the
+ * link left the page (the element that took it, and the links after it), the
+ * changes of the page and the place of the link in each second, and the first
+ * errors of the page. This report gave the cause of two CI failures of
+ * December 2026: see `demoTab`.
  */
 function watchSidebar() {
   if (window !== window.top) return;
@@ -113,7 +110,13 @@ function watchSidebar() {
   }).observe(document, { childList: true, subtree: true });
 }
 
-/** A tab on the demo's first page, with the count of its page loads. */
+/**
+ * A tab on the demo's first page, with the count of its page loads. The
+ * voice button is the last part that the page loads: its code comes after
+ * the heading shows. Without the wait, `codeOf` counted that code as code of
+ * the Register. On a slow runner, missing-file then took it away before the
+ * click: the first page itself became the error page, without a sidebar.
+ */
 async function demoTab(page) {
   const context = await page.context().browser().newContext();
   // A new context starts at Playwright's 30 s. Give it the wait of the
@@ -130,6 +133,7 @@ async function demoTab(page) {
   await tab.setViewportSize({ width: 1440, height: 1000 });
   await tab.goto(`${globalThis.bakeryBase}${DEMO}`);
   await tab.getByRole("heading", { level: 1, name: "Today" }).waitFor();
+  await tab.getByRole("button", { name: /^Voice control stopped/u }).waitFor();
   return { context, tab, state };
 }
 

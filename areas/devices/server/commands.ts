@@ -14,10 +14,12 @@ import {
 import {
   eventStatement,
   hasAssignedTask,
+  limitsStatement,
   listGatewayDevices,
   readDevice,
   readEventByIdempotencyKey,
   readGateway,
+  takesTasks,
   type DeviceRecord,
   type GatewayRecord,
 } from "./store";
@@ -43,6 +45,7 @@ export const DEVICE_COMMAND_ROLE: Readonly<
   resume: "operator",
   settle: "operator",
   revoke: "admin",
+  limits: "admin",
 };
 
 export async function runDeviceCommand(
@@ -279,6 +282,30 @@ async function runKitchenDeviceCommand(
       await closeResultUnknownAlert(run.env, scope, device, now);
       return done(receiptId);
     }
+    case "limits": {
+      // Limits are for a confirmed device that only reports. A device that
+      // takes tasks has its own checks in each task.
+      if (device.enrollment === "pending" || takesTasks(device))
+        return conflict();
+      await db.batch([
+        limitsStatement(db, {
+          organisationId,
+          deviceId: device.deviceId,
+          limits: command.limits,
+          inForce: false,
+          now,
+        }),
+        event(run, device.deviceId, "limits_changed", receiptId, {
+          limits: command.limits,
+        }),
+      ]);
+      // A gateway with no socket gets the limits at its next hello.
+      const fleet = await fleetOfDevice(run, device);
+      await fleet?.stub
+        .sensorLimitsChanged(fleet.gatewayId, device.sourceKey, command.limits)
+        .catch(() => undefined);
+      return done(receiptId);
+    }
     case "revoke": {
       const inFlight = hasAssignedTask(device);
       await db.batch([
@@ -351,14 +378,17 @@ async function fleetOfDevice(run: Run, device: DeviceRecord) {
   return stub === null ? null : { stub, gatewayId: gateway.gatewayId };
 }
 
-/** A bake run that uses the device holds at once (Plan 24 S6). */
+/**
+ * A bake run that uses the device holds at once (Plan 24 S6). The gateway of
+ * a device that only reports can forget it.
+ */
 async function tellFleetOfRevoke(
   run: Run,
   device: DeviceRecord,
 ): Promise<void> {
   const fleet = await fleetOfDevice(run, device);
   await fleet?.stub
-    .deviceRevoked(fleet.gatewayId, device.sourceKey)
+    .deviceRevoked(fleet.gatewayId, device.sourceKey, !takesTasks(device))
     .catch(() => undefined);
 }
 

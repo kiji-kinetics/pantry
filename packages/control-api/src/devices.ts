@@ -13,6 +13,7 @@ import {
   deviceCapabilitySchema,
   deviceHealthSchema,
   deviceKindSchema,
+  sensorLimitsSchema,
 } from "./device-gateway.ts";
 import { strict } from "./device-shapes.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -220,6 +221,13 @@ const deviceViewSchema = Type.Union([
       pauseConfirmed: Type.Boolean(),
       work: deviceWorkSchema,
       readiness: deviceReadinessSchema,
+      /**
+       * The limits of a device that only reports, such as a sensor. Null when
+       * Pantry has none on record, and for a viewer.
+       */
+      limits: Type.Union([Type.Null(), sensorLimitsSchema]),
+      /** The device's gateway reported that it uses these limits. */
+      limitsInForce: Type.Boolean(),
     },
     strict,
   ),

@@ -52,6 +52,8 @@ const kitchen = (
   pauseConfirmed: false,
   work: { state: "idle" },
   readiness: { kind: "ready" },
+  limits: null,
+  limitsInForce: false,
   ...overrides,
 });
 let devices: DeviceList["devices"] = [
@@ -124,6 +126,17 @@ let devices: DeviceList["devices"] = [
   }),
   kitchen("dev_new", "Found relay", null, {
     hardware: "relay",
+    needsAttention: true,
+    enrollment: "pending",
+    readiness: { kind: "blocked", reason: "pending" },
+  }),
+  // A Wi-Fi sensor that the gateway's broker found: no file names it.
+  kitchen("dev_found_sensor", "Kiji fridge", null, {
+    hardware: "other",
+    model: "ESPHome (Wi-Fi)",
+    serial: "kiji-fridge",
+    firmwareVersion: null,
+    capabilities: [],
     needsAttention: true,
     enrollment: "pending",
     readiness: { kind: "blocked", reason: "pending" },

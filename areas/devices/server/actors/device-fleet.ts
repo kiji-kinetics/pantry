@@ -16,6 +16,7 @@ import {
   type PlatformGatewayMessage,
   type PrinterTask,
   type ReceiptLayout,
+  type SensorLimits,
 } from "@kiji-kinetics/control-api";
 
 import {
@@ -33,6 +34,7 @@ import { pruneDeviceSnapshots, requestFaultSnapshots } from "../snapshots";
 import {
   applyGatewayHello,
   applyHealthReports,
+  applyLimitReports,
   listGatewayDevices,
   listGateways,
   pruneDeviceEvents,
@@ -669,11 +671,37 @@ export class DeviceFleetActor
     unwatchCobotRun(this.#sql, runActorId);
   }
 
-  /** S6: a person revoked a device; each run that watches it holds. */
-  deviceRevoked(gatewayId: string, sourceKey: string): void {
+  /**
+   * S6: a person revoked a device; each run that watches it holds. The
+   * gateway of a device that only reports learns of it now, or at its next
+   * hello: a sensor that it found itself leaves its list.
+   */
+  deviceRevoked(
+    gatewayId: string,
+    sourceKey: string,
+    reportsOnly: boolean,
+  ): void {
     const at = Date.now();
     for (const runActorId of watchingRuns(this.#sql, gatewayId, [sourceKey]))
       this.#forward(runActorId, { kind: "device_revoked", sourceKey, at });
+    if (reportsOnly)
+      this.sendToGateway(gatewayId, { type: "sensor_forget", sourceKey });
+  }
+
+  /**
+   * A person changed a sensor's limits. A connected gateway gets them now;
+   * another one gets them after its next hello, when its report differs.
+   */
+  sensorLimitsChanged(
+    gatewayId: string,
+    sourceKey: string,
+    limits: SensorLimits,
+  ): void {
+    this.sendToGateway(gatewayId, {
+      type: "sensor_limits_set",
+      sourceKey,
+      ...limits,
+    });
   }
 
   /** A task began or changed on one of this gateway's devices. */
@@ -759,7 +787,7 @@ export class DeviceFleetActor
       case "heartbeat":
         return;
       case "hello": {
-        await applyGatewayHello(scope.database, {
+        const removed = await applyGatewayHello(scope.database, {
           organisationId,
           gatewayId,
           serviceVersion: message.serviceVersion,
@@ -767,6 +795,11 @@ export class DeviceFleetActor
           now,
         });
         this.#send(socket, { type: "welcome", gatewayId });
+        for (const sourceKey of removed)
+          this.#send(socket, { type: "sensor_forget", sourceKey });
+        // A device with no capability only reports, and can have limits.
+        if (message.devices.some((device) => device.capabilities.length === 0))
+          this.#send(socket, { type: "sensor_limits_read" });
         this.#sendOpenCommands(socket, gatewayId, now);
         for (const job of reopenPrinterJobs(this.#sql, gatewayId, now))
           this.#sendRawTo(socket, job.messageJson);
@@ -801,6 +834,24 @@ export class DeviceFleetActor
       case "health":
         await this.#applyHealth(scope, socket, gatewayId, message.reports, now);
         return;
+      case "sensor_limits": {
+        const again = await applyLimitReports(scope.database, {
+          organisationId,
+          gatewayId,
+          reports: message.reports,
+          now,
+        });
+        // Only the answer to Pantry's read gets limits again. A gateway that
+        // reports other limits after a set would get them without end.
+        if (message.after === "read")
+          for (const { sourceKey, limits } of again)
+            this.#send(socket, {
+              type: "sensor_limits_set",
+              sourceKey,
+              ...limits,
+            });
+        return;
+      }
       case "samples":
         await this.#applySamples(
           scope,
@@ -1087,21 +1138,23 @@ export class DeviceFleetActor
     samples: readonly DeviceSampleReport[],
     now: number,
   ): Promise<void> {
-    const known = new Set(
+    // True for a device that a person removed: its samples are not kept.
+    const known = new Map(
       (
         await listGatewayDevices(
           scope.database,
           scope.organisationId,
           gatewayId,
         )
-      ).map((device) => device.sourceKey),
+      ).map((device) => [device.sourceKey, device.enrollment === "revoked"]),
     );
     const bucket = Math.floor(now / SAMPLE_BUCKET_MS);
     // The place of each measure among its device's measures in this message:
     // a gateway names the most important measure of a device first.
     const positions = new Map<string, Map<string, number>>();
     for (const sample of samples) {
-      if (!known.has(sample.sourceKey)) {
+      const removed = known.get(sample.sourceKey);
+      if (removed === undefined) {
         this.#send(socket, {
           type: "refused",
           reason: "unknown_device",
@@ -1109,6 +1162,7 @@ export class DeviceFleetActor
         });
         continue;
       }
+      if (removed) continue;
       const names =
         positions.get(sample.sourceKey) ?? new Map<string, number>();
       positions.set(sample.sourceKey, names);

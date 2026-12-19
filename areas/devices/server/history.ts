@@ -126,15 +126,18 @@ function historySpans(
   return spans;
 }
 
+type DeviceReading = NonNullable<DeviceHistoryEntry["reading"]>;
+
 /**
- * The measure that the gateway names first in its newest message: a gateway
- * names a device's most important measure first. Among equals (an older
- * gateway gives each measure its own message), the measure with the most
- * samples, then the first name.
+ * Each measure of one device's samples. The first one is the measure that
+ * the gateway names first in its newest message: a gateway names a device's
+ * most important measure first. Among equals (an older gateway gives each
+ * measure its own message), the measure with the most samples comes first,
+ * then the first name.
  */
-function readingOf(
+function readingsOf(
   samples: readonly DeviceSourceSample[],
-): DeviceHistoryEntry["reading"] {
+): readonly DeviceReading[] {
   // A gateway sends the name and the unit. The contract takes 1 to 255 letters.
   const fits = (text: string): boolean => text.length > 0 && text.length <= 255;
   const byName = new Map<string, DeviceSourceSample[]>();
@@ -143,22 +146,33 @@ function readingOf(
       byName.set(sample.name, [...(byName.get(sample.name) ?? []), sample]);
   const positionOf = (list: readonly DeviceSourceSample[]): number =>
     list[list.length - 1]?.position ?? 0;
-  const [name, chosen] =
-    [...byName].sort(
+  return [...byName]
+    .sort(
       ([nameA, a], [nameB, b]) =>
         positionOf(a) - positionOf(b) ||
         b.length - a.length ||
         nameA.localeCompare(nameB),
-    )[0] ?? [];
-  const latest = chosen?.[chosen.length - 1];
-  if (name === undefined || chosen === undefined || latest === undefined)
-    return null;
-  return {
-    name,
-    unit: latest.unit,
-    points: chosen.map((sample) => ({ at: sample.at, value: sample.value })),
-  };
+    )
+    .flatMap(([name, chosen]) => {
+      const latest = chosen[chosen.length - 1];
+      return latest === undefined
+        ? []
+        : [
+            {
+              name,
+              unit: latest.unit,
+              points: chosen.map(({ at, value }) => ({ at, value })),
+            },
+          ];
+    });
 }
+
+/** The last 24 hours, and each measure of each device in the last hour. */
+type DeviceDays = Readonly<{
+  history: DeviceHistory;
+  /** By device id, the most important measure first. */
+  readings: ReadonlyMap<string, readonly DeviceReading[]>;
+}>;
 
 export async function readDeviceHistory(
   env: Env,
@@ -169,6 +183,22 @@ export async function readDeviceHistory(
     views?: KitchenDeviceViews;
   }>,
 ): Promise<DeviceHistory> {
+  return (await readDeviceDays(env, scope, input)).history;
+}
+
+/**
+ * The history of the Devices page, with every measure of each device: the
+ * page shows one measure on a device's row, and the agent reads each one.
+ */
+export async function readDeviceDays(
+  env: Env,
+  scope: OrganisationExecutionScope,
+  input: Readonly<{
+    now: number;
+    /** The views of `now`, from a caller that read them already. */
+    views?: KitchenDeviceViews;
+  }>,
+): Promise<DeviceDays> {
   const { now } = input;
   const from = now - HISTORY_MS;
   const db = scope.database;
@@ -191,7 +221,11 @@ export async function readDeviceHistory(
     ...views.gateways.map((gateway) => gateway.deviceId),
     ...views.devices.map((device) => device.deviceId),
   ];
-  if (subjectIds.length === 0) return { ok: true, from, to: now, devices: [] };
+  if (subjectIds.length === 0)
+    return {
+      history: { ok: true, from, to: now, devices: [] },
+      readings: new Map(),
+    };
   const [events, samples] = await Promise.all([
     listDeviceEventsSince(db, scope.organisationId, {
       subjectIds,
@@ -230,6 +264,7 @@ export async function readDeviceHistory(
     ]),
   );
 
+  const readings = new Map<string, readonly DeviceReading[]>();
   const devices: DeviceHistoryEntry[] = views.gateways.map((gateway) => ({
     deviceId: gateway.deviceId,
     spans: historySpans({
@@ -260,6 +295,15 @@ export async function readDeviceHistory(
             before: firstHealth.createdAt,
           })) === "health_fault";
     const record = records.get(device.deviceId);
+    const measured =
+      record === undefined
+        ? []
+        : readingsOf(
+            (samplesOf.get(device.gatewayId) ?? []).filter(
+              (sample) => sample.sourceKey === record.sourceKey,
+            ),
+          );
+    readings.set(device.deviceId, measured);
     devices.push({
       deviceId: device.deviceId,
       spans: historySpans({
@@ -279,15 +323,8 @@ export async function readDeviceHistory(
           null,
         ),
       }),
-      reading:
-        record === undefined
-          ? null
-          : readingOf(
-              (samplesOf.get(device.gatewayId) ?? []).filter(
-                (sample) => sample.sourceKey === record.sourceKey,
-              ),
-            ),
+      reading: measured[0] ?? null,
     });
   }
-  return { ok: true, from, to: now, devices };
+  return { history: { ok: true, from, to: now, devices }, readings };
 }

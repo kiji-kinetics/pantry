@@ -14,6 +14,8 @@ type ConfirmDialogProps = {
   readonly facts?: readonly (readonly [label: string, value: string])[];
   /** The button that runs the action, for example "Close the month". */
   readonly confirmLabel: string;
+  /** The button that keeps things as they are; by default "Cancel". */
+  readonly cancelLabel?: string;
   readonly busy: boolean;
   /** The words of a refused action; the dialog stays open with them. */
   readonly error?: string | null;
@@ -42,7 +44,7 @@ export function ConfirmDialog(props: ConfirmDialogProps): React.ReactNode {
             disabled={props.busy}
             onClick={props.close}
           >
-            {common.cancel}
+            {props.cancelLabel ?? common.cancel}
           </Button>
           <Button
             variant="primary"

@@ -202,6 +202,68 @@ const sampleSchema = Type.Object(
 );
 export type DeviceSampleReport = Static<typeof sampleSchema>;
 
+const limitSide = Type.Union([Type.Literal("above"), Type.Literal("below")]);
+const measureName = textLimit(Type.String({ minLength: 1, maxLength: 40 }));
+/** One sensor has at most this many limits. */
+export const SENSOR_LIMIT_COUNT = 8;
+const LIMIT_MINUTES_MAXIMUM = 1440;
+
+/**
+ * The limits of a device that only reports, such as a sensor (Plan 150). A
+ * reading past a limit for its minutes is a fault, and so is a door open for
+ * `doorOpenMinutes`. A person sets them on the Devices page. The gateway
+ * judges them, also while Pantry is not connected.
+ */
+export const sensorLimitsSchema = Type.Object(
+  {
+    limits: Type.Array(
+      Type.Object(
+        {
+          measure: measureName,
+          side: limitSide,
+          value: Type.Number({ minimum: -1000, maximum: 10_000 }),
+          minutes: Type.Number({ minimum: 0, maximum: LIMIT_MINUTES_MAXIMUM }),
+        },
+        strict,
+      ),
+      { maxItems: SENSOR_LIMIT_COUNT },
+    ),
+    doorOpenMinutes: Type.Union([
+      Type.Null(),
+      Type.Number({ minimum: 0, maximum: LIMIT_MINUTES_MAXIMUM }),
+    ]),
+  },
+  strict,
+);
+export type SensorLimits = Static<typeof sensorLimitsSchema>;
+export type SensorLimit = SensorLimits["limits"][number];
+
+/**
+ * A sensor's limits as its gateway holds them. The gateway's own file can
+ * give more than the Devices page takes, so this shape is wider: a report
+ * that the page cannot hold is not taken, and it does not end the connection.
+ */
+const sensorLimitsReportSchema = Type.Object(
+  {
+    sourceKey,
+    limits: Type.Array(
+      Type.Object(
+        {
+          measure: shortText,
+          side: limitSide,
+          value: Type.Number(),
+          minutes: Type.Number(),
+        },
+        strict,
+      ),
+      { maxItems: 64 },
+    ),
+    doorOpenMinutes: Type.Union([Type.Null(), Type.Number()]),
+  },
+  strict,
+);
+export type SensorLimitsReport = Static<typeof sensorLimitsReportSchema>;
+
 const gatewayMessageSchema = Type.Union([
   Type.Object(
     {
@@ -231,6 +293,21 @@ const gatewayMessageSchema = Type.Union([
     {
       type: Type.Literal("samples"),
       samples: Type.Array(sampleSchema, { minItems: 1, maxItems: 256 }),
+    },
+    strict,
+  ),
+  /**
+   * Each sensor's limits in force: the answer to `sensor_limits_read`, and
+   * the one sensor's limits after a `sensor_limits_set`.
+   */
+  Type.Object(
+    {
+      type: Type.Literal("sensor_limits"),
+      /** What this report answers. */
+      after: Type.Union([Type.Literal("read"), Type.Literal("set")]),
+      reports: Type.Array(sensorLimitsReportSchema, {
+        maxItems: DEVICE_GATEWAY_DEVICE_LIMIT,
+      }),
     },
     strict,
   ),
@@ -303,6 +380,26 @@ const platformGatewayMessageSchema = Type.Union([
     },
     strict,
   ),
+  /**
+   * Asks for each sensor's limits in force. A gateway that does not know the
+   * message ignores it, and its limits stay those of its own file.
+   */
+  Type.Object({ type: Type.Literal("sensor_limits_read") }, strict),
+  /** The limits that a person set for one sensor on the Devices page. */
+  Type.Object(
+    {
+      type: Type.Literal("sensor_limits_set"),
+      sourceKey,
+      ...sensorLimitsSchema.properties,
+    },
+    strict,
+  ),
+  /**
+   * A person removed a device that only reports, such as a sensor. A gateway
+   * that found the sensor itself forgets it and leaves its board unread. A
+   * gateway that does not know the message ignores it.
+   */
+  Type.Object({ type: Type.Literal("sensor_forget"), sourceKey }, strict),
   /** A report about a device that this gateway does not hold. */
   Type.Object(
     {
@@ -390,6 +487,13 @@ const deviceGatewayEnrollResponseSchema = Type.Object(
 export type DeviceGatewayEnrollResponse = Static<
   typeof deviceGatewayEnrollResponseSchema
 >;
+
+/** The limits of a request body or a stored row. One measure has one limit on each side. */
+export function parseSensorLimits(raw: unknown): SensorLimits | null {
+  if (!Value.Check(sensorLimitsSchema, raw)) return null;
+  const sides = raw.limits.map((limit) => `${limit.side}:${limit.measure}`);
+  return new Set(sides).size === sides.length ? raw : null;
+}
 
 export function parseGatewayMessage(raw: unknown): GatewayMessage | null {
   return Value.Check(gatewayMessageSchema, raw) ? raw : null;

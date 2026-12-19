@@ -48,6 +48,10 @@ import {
   setTileCoordinates,
   wallOutwardLocalZSign,
 } from "./fujii-exterior";
+import {
+  buildDukeScalaExteriorContext,
+  createDukeScalaExteriorMaterials,
+} from "./duke-scala-exterior";
 import { enableShadowMeshes } from "../../scene/shadow-meshes";
 
 // The two wall runs share a centre-line endpoint. Cut every layer on the
@@ -349,6 +353,16 @@ export function createFloorPlanShell(
     spec.id === "mukojima-fujii-102"
       ? createFujiiExteriorMaterials(textures)
       : null;
+  const dukeScalaMats =
+    spec.id === "suitengumae-duke-scala"
+      ? createDukeScalaExteriorMaterials(textures)
+      : null;
+  const roomOutline: readonly (readonly [number, number])[] = spec.polygon ?? [
+    [-spec.width * 0.5, -spec.depth * 0.5],
+    [spec.width * 0.5, -spec.depth * 0.5],
+    [spec.width * 0.5, spec.depth * 0.5],
+    [-spec.width * 0.5, spec.depth * 0.5],
+  ];
 
   for (const wall of spec.walls) {
     if (wall.id.startsWith("glass-oven-")) continue;
@@ -398,10 +412,12 @@ export function createFloorPlanShell(
         (seg.z0 + seg.z1) * 0.5,
       );
       wallGroup.rotation.y = -Math.atan2(dz, dx);
-      if (fujiiMats !== null && wall.exterior && spec.polygon !== undefined) {
+
+      if ((fujiiMats !== null || dukeScalaMats !== null) && wall.exterior) {
         if (
-          wall.id === "wall-south-storefront" ||
-          wall.id === "wall-east-storefront"
+          fujiiMats !== null &&
+          (wall.id === "wall-south-storefront" ||
+            wall.id === "wall-east-storefront")
         ) {
           continue;
         }
@@ -410,16 +426,27 @@ export function createFloorPlanShell(
           seg.z0,
           seg.x1,
           seg.z1,
-          spec.polygon,
+          roomOutline,
         );
         const halfThick = wall.thickness * 0.5;
-        const isWhiteTile = isFujiiWhiteTileWall(wall.id);
         const outerGeo = new THREE.BoxGeometry(len, h, halfThick + 0.004);
-        if (isWhiteTile) setTileCoordinates(outerGeo);
-        const outerMesh = new THREE.Mesh(
-          outerGeo,
-          isWhiteTile ? fujiiMats.whiteTileMat : fujiiMats.navyRcMat,
-        );
+        let outerFinish: THREE.Material;
+        let capFinish: THREE.Material;
+        if (fujiiMats !== null) {
+          const isWhiteTile = isFujiiWhiteTileWall(wall.id);
+          if (isWhiteTile) setTileCoordinates(outerGeo);
+          outerFinish = isWhiteTile
+            ? fujiiMats.whiteTileMat
+            : fujiiMats.navyRcMat;
+          capFinish = fujiiMats.navyDarkMat;
+        } else {
+          if (!sillOnly) setTileCoordinates(outerGeo, 0.5);
+          outerFinish = sillOnly
+            ? dukeScalaMats!.mahoganyMat
+            : dukeScalaMats!.stoneTileMat;
+          capFinish = dukeScalaMats!.stoneDarkMat;
+        }
+        const outerMesh = new THREE.Mesh(outerGeo, outerFinish);
         outerMesh.position.set(0, h * 0.5, outSign * (halfThick * 0.5));
         outerMesh.castShadow = true;
         outerMesh.receiveShadow = true;
@@ -503,13 +530,13 @@ export function createFloorPlanShell(
               0.024,
               wall.thickness + 0.02,
             ),
-            fujiiMats.navyDarkMat,
+            capFinish,
           );
           cap.position.set(capExtension * shift, h + 0.012, 0);
           wallGroup.add(cap);
         }
 
-        if (subSegments.length === 1)
+        if (fujiiMats !== null && subSegments.length === 1)
           joinFujiiWalls(wallGroup, wall, spec.walls, outSign);
         root.add(wallGroup);
         continue;
@@ -606,10 +633,19 @@ export function createFloorPlanShell(
     colGroup.position.set(cx, 0, cz);
 
     const geometry = new THREE.BoxGeometry(w, h, d);
-    let finish = columnMat;
+    let finish: THREE.Material = columnMat;
+    let colPlinthMat: THREE.Material = plinthMat;
+    let colCapMat: THREE.Material = capMat;
+    const isDukePier =
+      dukeScalaMats !== null && col.id === "column-southeast-pier";
     if (fujiiMats !== null && col.id === "column-sw-pier") {
       setTileCoordinates(geometry);
       finish = fujiiMats.whiteTileMat;
+    } else if (isDukePier) {
+      setTileCoordinates(geometry, 0.5);
+      finish = dukeScalaMats.stoneTileMat;
+      colPlinthMat = dukeScalaMats.stoneDarkMat;
+      colCapMat = dukeScalaMats.stoneDarkMat;
     }
     const mesh = new THREE.Mesh(geometry, finish);
     mesh.position.y = h * 0.5;
@@ -619,17 +655,19 @@ export function createFloorPlanShell(
 
     const colPlinth = new THREE.Mesh(
       new THREE.BoxGeometry(w + 0.02, 0.09, d + 0.02),
-      plinthMat,
+      colPlinthMat,
     );
     colPlinth.position.y = 0.045;
     colGroup.add(colPlinth);
 
-    const colCap = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.018, 0.024, d + 0.018),
-      capMat,
-    );
-    colCap.position.y = h + 0.012;
-    colGroup.add(colCap);
+    if (!isDukePier || effectiveWallMode !== "full") {
+      const colCap = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.018, 0.024, d + 0.018),
+        colCapMat,
+      );
+      colCap.position.y = h + 0.012;
+      colGroup.add(colCap);
+    }
 
     root.add(colGroup);
   }
@@ -660,6 +698,7 @@ export function createFloorPlanShell(
     glassMat,
     brassMat,
     fixturePalette.doorLeafColor,
+    dukeScalaMats ?? undefined,
   );
   root.add(openings.root);
 
@@ -727,14 +766,23 @@ export function createFloorPlanShell(
           ceramicMat,
           effectiveWallHeightMode,
         )
-      : buildExteriorStorefrontThreshold(
-          spec,
-          textures,
-          plinthMat,
-          brassMat,
-          wainscotMat,
-          ceramicMat,
-        ),
+      : dukeScalaMats !== null
+        ? buildDukeScalaExteriorContext(
+            spec,
+            dukeScalaMats,
+            brassMat,
+            wainscotMat,
+            ceramicMat,
+            effectiveWallHeightMode,
+          )
+        : buildExteriorStorefrontThreshold(
+            spec,
+            textures,
+            plinthMat,
+            brassMat,
+            wainscotMat,
+            ceramicMat,
+          ),
   );
 
   // 8. Overhead lighting fixtures & stainless canopy ventilation hood

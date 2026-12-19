@@ -13,15 +13,15 @@
 #   yellow -> G22 (the probe's data)
 #   white  -> not connected
 #
-# It publishes the probe every minute. Its entry in the gateway's
-# sensors.json, with the probe's name as its measure:
-#
-#   { "esphome": "kiji-fridge", "name": "Fridge", "probes": ["fridge"],
-#     "limits": [{ "measure": "fridge", "above": 10, "minutes": 15 }] }
+# It publishes the probe every minute, with the probe's name as its measure.
+# The gateway finds it at its first reading, and it then waits on the Devices
+# page under its node name ("Kiji fridge"). An admin confirms it there and
+# sets its limit (above 10 °C for 15 minutes, for example). It needs no entry
+# in the gateway's sensors.json.
 #
 # Flash it with `esphome run kiji-fridge.yaml` after you fill in secrets.yaml
 # (from secrets.example.yaml). For a second unit, give it its own node and
-# probe name, the same as its sensors.json entry, on each run:
+# probe name on each run:
 #
 #   esphome -s node kiji-freezer -s probe freezer run kiji-fridge.yaml
 substitutions:

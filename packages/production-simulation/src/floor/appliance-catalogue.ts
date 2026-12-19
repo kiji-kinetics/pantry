@@ -422,6 +422,78 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
     },
     "decor-planter": { id: "decor-planter", x: -2.1, z: 1.87, rotY: 0 },
   },
+
+  "suitengumae-duke-scala": {
+    ...kitchenSinks,
+    // Rehearsal / Workflow Simulator — 1F Kakigaracho streetfront (5.12 × 6.55 m, 33.53 m²)
+    stage: { id: "stage", x: -2.06, z: -1.96, rotY: HALF_PI },
+    portion: { id: "portion", x: -2.06, z: -0.62, rotY: HALF_PI },
+    bake: { id: "bake", x: 1.96, z: -0.82, rotY: -HALF_PI },
+    cool: { id: "cool", x: 2.02, z: 0.26, rotY: -HALF_PI },
+    pack: { id: "pack", x: -0.35, z: 1.65, rotY: 0 },
+    "robot-cell": { id: "robot-cell", x: -0.45, z: -0.78, rotY: 0 },
+
+    // Morning Shift
+    "station-wash": { id: "station-wash", x: -1.05, z: -2.26, rotY: 0 },
+    "station-scale": { id: "station-scale", x: -2.06, z: -1.96, rotY: HALF_PI },
+    "station-mixer": { id: "station-mixer", x: -2.06, z: -0.62, rotY: HALF_PI },
+    "station-hob": { id: "station-hob", x: -0.68, z: -1.48, rotY: 0 },
+    "station-sesame-prep": {
+      id: "station-sesame-prep",
+      x: 0.65,
+      z: -1.08,
+      rotY: 0,
+    },
+    "station-oven": { id: "station-oven", x: 1.96, z: -0.82, rotY: -HALF_PI },
+    "station-chiller": {
+      id: "station-chiller",
+      x: 1.96,
+      z: 0.42,
+      rotY: -HALF_PI,
+    },
+    "station-beverage-bar": {
+      id: "station-beverage-bar",
+      x: -0.35,
+      z: 1.65,
+      rotY: 0,
+    },
+    "espresso-cell": { id: "espresso-cell", x: -0.61, z: 1.69, rotY: 0 },
+    "pour-over-cell": {
+      id: "pour-over-cell",
+      x: -1.48,
+      z: 1.65,
+      rotY: 0,
+    },
+    "tea-pan-cell": { id: "tea-pan-cell", x: 0.05, z: -0.1, rotY: 0 },
+    "cell-1": { id: "cell-1", x: -0.58, z: -0.42, rotY: 0 },
+    "cell-2": { id: "cell-2", x: -0.58, z: 0.68, rotY: 0 },
+
+    // Financier Factory
+    "station-preparation": {
+      id: "station-preparation",
+      x: -2.06,
+      z: -1.96,
+      rotY: HALF_PI,
+    },
+    "station-mould-cooling": {
+      id: "station-mould-cooling",
+      x: -2.06,
+      z: -0.62,
+      rotY: HALF_PI,
+    },
+    "station-cooling-rack": {
+      id: "station-cooling-rack",
+      x: 2.02,
+      z: 0.26,
+      rotY: -HALF_PI,
+    },
+    "station-packing": { id: "station-packing", x: -0.35, z: 1.65, rotY: 0 },
+
+    // Interior furnishings behind the mahogany French-door storefront & east seating wall
+    "decor-vitrine": { id: "decor-vitrine", x: -0.2, z: 2.74, rotY: 0 },
+    "decor-bench": { id: "decor-bench", x: 2.16, z: 1.88, rotY: -HALF_PI },
+    "decor-planter": { id: "decor-planter", x: -1.96, z: 2.74, rotY: 0 },
+  },
 };
 
 export const FUJII_SINKS = ["prep-sink", "hand-basin"] as const;

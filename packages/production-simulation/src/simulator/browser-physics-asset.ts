@@ -30,6 +30,11 @@ const FILES = {
     sha256: "1fe57f57dececca83b4c1149f57d6569db00953e3a0078f694cac1f38fdf4d14",
     byteLength: 2088682,
   },
+  f_2bda7d90a549: {
+    file: "bakery_native.wasm",
+    sha256: "2bda7d90a549f9138f55a26528d76fb862ecabf11d9c96e544af51ed20ae413f",
+    byteLength: 7662976,
+  },
   f_3ad8e26ac8f8: {
     file: "models-fanuc-crx10ial.pack",
     sha256: "3ad8e26ac8f8daf848765d0220bdc4140965f41b4d23caf751288e88726098a5",
@@ -70,6 +75,11 @@ const FILES = {
     sha256: "a9bac9756167d6f9f92135cc69214cd9113171b6f3da7dde513697c3abe2acdc",
     byteLength: 101550,
   },
+  f_ae4e616cdb46: {
+    file: "bakery_native.wasm",
+    sha256: "ae4e616cdb461c964a4f94ed7a564b3908d28a51671a99333d527ec4940b306d",
+    byteLength: 7680888,
+  },
   f_b4f306c7255c: {
     file: "models.json",
     sha256: "b4f306c7255cafd9b2786d9109160c76fa9e03ce74b10cb62082d50f2d56d6e3",
@@ -79,16 +89,6 @@ const FILES = {
     file: "models-fairino-fr5.pack",
     sha256: "e48c5db6c54a4ddba9196062c2cea7c3565834e34b012b393cb3b2e4cc26bdac",
     byteLength: 1249492,
-  },
-  f_ef4ea4daa59f: {
-    file: "bakery_native.wasm",
-    sha256: "ef4ea4daa59f6f963b4c9adea9d0440b616903f88476030a58196074c5481bbd",
-    byteLength: 7680881,
-  },
-  f_f700ebd52ac0: {
-    file: "bakery_native.wasm",
-    sha256: "f700ebd52ac02dee5b18afa872b8830a73fed0b4a3dd59fb27cd45407fc93f75",
-    byteLength: 7680879,
   },
   f_fba36bfcdea6: {
     file: "models-core.pack",
@@ -102,23 +102,23 @@ const FILES = {
   },
 } as const;
 const EXECUTIONS = {
-  e_2fa61dfebf97: {
+  e_2803caf49a28: {
     backend: "browser",
     controllerSourceHash:
-      "7993333612fe064dd11928d2c63a9eb21c30ff3efe6668b08586cdedad9be790",
+      "937685b20ecb332f250ff3e511c6185c948f9379da77d72f878e1719fe2f0b56",
     controllerHash:
-      "e3ee005c8c8194cbb2faa47f5987e6ba0f824275b306ca1a266614f0bd0caa82",
+      "b12a2ae4991bc175eb0304b7d3d0d42bc280a6d31bbd809ed6bfc628e6ca0bb2",
     runtimeHash:
-      "2fa61dfebf97d8d5b097ebfa636683692d68099b7d7a4c0e980cb3354e8a41b3",
+      "2803caf49a28a1cd7416fc945c31e9031348ea918a84509c4630e7b21ed8caf0",
   },
-  e_c1dfe3d64540: {
+  e_3bf8289731c8: {
     backend: "browser",
     controllerSourceHash:
-      "d5cda82eba96a4b05d59769b5492fd20d6c075eaaaa8bf2d9a09eea94d97d249",
+      "f44b2173c549260daab4e7e3930a8548241d3065d50b4277c1e558317073486d",
     controllerHash:
-      "50eb3108afbc51e931a4b381ad447a0a6e68324aa1de45957bbcf0932cfd3f0a",
+      "c78e8f666f760703e0b8ea28c5ef5e713cf98019ebdd198e6ebf72a99973088b",
     runtimeHash:
-      "c1dfe3d64540ad3536770fac5cd8e26d0c635fa1957635c71cc8f3dbe58e2965",
+      "3bf8289731c81b627f73fd66163621dc9f725034433f05762eb6230e6867aba1",
   },
 } as const;
 const PACK_SETS = {
@@ -152,92 +152,92 @@ const PACK_SETS = {
   },
 } as const;
 const BUNDLES = {
-  "1f5248f45ca7433bf7a373d32601891f951c8a2e28a79f9bf544a1588e896925": {
-    id: "1f5248f45ca7433bf7a373d32601891f951c8a2e28a79f9bf544a1588e896925",
+  "07a2242b34e3306ee893c79583d946a37a311b13fd2074cc025cc332f13ae9aa": {
+    id: "07a2242b34e3306ee893c79583d946a37a311b13fd2074cc025cc332f13ae9aa",
     schemaVersion: 2,
     files: {
       module: FILES.f_1a1d72dc9996,
-      wasm: FILES.f_f700ebd52ac0,
-      ...PACK_SETS.p_1d9ae4c45aae,
+      wasm: FILES.f_2bda7d90a549,
+      ...PACK_SETS.p_e796e4f0d76b,
     },
   },
-  "32b6e76007d5c479a0c88a9b0c020d692ebc3a666a986e0557dca68f360fc6f8": {
-    id: "32b6e76007d5c479a0c88a9b0c020d692ebc3a666a986e0557dca68f360fc6f8",
+  ee79c5f34a5f2c85e43588fcb85289ec0ea2fb5d92825eb3d599581d867ad090: {
+    id: "ee79c5f34a5f2c85e43588fcb85289ec0ea2fb5d92825eb3d599581d867ad090",
     schemaVersion: 2,
     files: {
       module: FILES.f_1a1d72dc9996,
-      wasm: FILES.f_ef4ea4daa59f,
-      ...PACK_SETS.p_e796e4f0d76b,
+      wasm: FILES.f_ae4e616cdb46,
+      ...PACK_SETS.p_1d9ae4c45aae,
     },
   },
 } as const;
 export const BAKERY_BROWSER_BUNDLE =
-  BUNDLES["1f5248f45ca7433bf7a373d32601891f951c8a2e28a79f9bf544a1588e896925"];
+  BUNDLES["ee79c5f34a5f2c85e43588fcb85289ec0ea2fb5d92825eb3d599581d867ad090"];
 export const BAKERY_APPLIANCE_BUILDS = [
   {
     appliance: "la-marzocco-linea-classic-s-2g",
     modelHash:
       "e7d518fcc222667d95334783f61cf3812ece6a36f0652a2c05005438f86efde7",
-    execution: EXECUTIONS.e_2fa61dfebf97,
+    execution: EXECUTIONS.e_2803caf49a28,
     visual: FILES.f_142fac26dd1f,
     bundle:
       BUNDLES[
-        "1f5248f45ca7433bf7a373d32601891f951c8a2e28a79f9bf544a1588e896925"
+        "07a2242b34e3306ee893c79583d946a37a311b13fd2074cc025cc332f13ae9aa"
       ],
   },
   {
     appliance: "victoria-arduino-eagle-one-2g",
     modelHash:
       "d5fd10178284c2926342455d562c21bbee3d295ead7c09115c72297fcea0a40c",
-    execution: EXECUTIONS.e_2fa61dfebf97,
+    execution: EXECUTIONS.e_2803caf49a28,
     visual: FILES.f_a2e90975a743,
     bundle:
       BUNDLES[
-        "1f5248f45ca7433bf7a373d32601891f951c8a2e28a79f9bf544a1588e896925"
+        "07a2242b34e3306ee893c79583d946a37a311b13fd2074cc025cc332f13ae9aa"
       ],
   },
   {
     appliance: "victoria-arduino-e1-prima",
     modelHash:
       "b161658694ea70885fe423194107c7ae3077571d36e2e8d12c57cdd0b9c00244",
-    execution: EXECUTIONS.e_2fa61dfebf97,
+    execution: EXECUTIONS.e_2803caf49a28,
     visual: FILES.f_0bed3ac84f7f,
     bundle:
       BUNDLES[
-        "1f5248f45ca7433bf7a373d32601891f951c8a2e28a79f9bf544a1588e896925"
+        "07a2242b34e3306ee893c79583d946a37a311b13fd2074cc025cc332f13ae9aa"
       ],
   },
   {
     appliance: "la-marzocco-linea-classic-s-2g",
     modelHash:
       "e7d518fcc222667d95334783f61cf3812ece6a36f0652a2c05005438f86efde7",
-    execution: EXECUTIONS.e_c1dfe3d64540,
+    execution: EXECUTIONS.e_3bf8289731c8,
     visual: FILES.f_142fac26dd1f,
     bundle:
       BUNDLES[
-        "32b6e76007d5c479a0c88a9b0c020d692ebc3a666a986e0557dca68f360fc6f8"
+        "ee79c5f34a5f2c85e43588fcb85289ec0ea2fb5d92825eb3d599581d867ad090"
       ],
   },
   {
     appliance: "victoria-arduino-eagle-one-2g",
     modelHash:
       "d5fd10178284c2926342455d562c21bbee3d295ead7c09115c72297fcea0a40c",
-    execution: EXECUTIONS.e_c1dfe3d64540,
+    execution: EXECUTIONS.e_3bf8289731c8,
     visual: FILES.f_a2e90975a743,
     bundle:
       BUNDLES[
-        "32b6e76007d5c479a0c88a9b0c020d692ebc3a666a986e0557dca68f360fc6f8"
+        "ee79c5f34a5f2c85e43588fcb85289ec0ea2fb5d92825eb3d599581d867ad090"
       ],
   },
   {
     appliance: "victoria-arduino-e1-prima",
     modelHash:
       "b161658694ea70885fe423194107c7ae3077571d36e2e8d12c57cdd0b9c00244",
-    execution: EXECUTIONS.e_c1dfe3d64540,
+    execution: EXECUTIONS.e_3bf8289731c8,
     visual: FILES.f_0bed3ac84f7f,
     bundle:
       BUNDLES[
-        "32b6e76007d5c479a0c88a9b0c020d692ebc3a666a986e0557dca68f360fc6f8"
+        "ee79c5f34a5f2c85e43588fcb85289ec0ea2fb5d92825eb3d599581d867ad090"
       ],
   },
 ] as const;

@@ -36,6 +36,7 @@ import { fileURLToPath } from "node:url";
 import { Response, type Request } from "miniflare";
 
 import {
+  BrokerRefused,
   connectEsphomeNode,
   connectNetworkServer,
   type EsphomeNode,
@@ -353,11 +354,22 @@ async function sessionRequest(
         throw new Error(`No sensor session in ${home}`);
       const node = shortName(body.node, "An ESPHome node");
       session.nodes.get(node)?.drop();
-      session.nodes.set(
-        node,
-        await connectEsphomeNode({ ...session.broker, node }),
-      );
-      return Response.json({ ok: true });
+      session.nodes.delete(node);
+      // A board with another password than the broker's is refused.
+      const password =
+        typeof body.password === "string"
+          ? body.password
+          : session.broker.password;
+      try {
+        session.nodes.set(
+          node,
+          await connectEsphomeNode({ ...session.broker, password, node }),
+        );
+      } catch (error) {
+        if (!(error instanceof BrokerRefused)) throw error;
+        return Response.json({ ok: true, refused: true });
+      }
+      return Response.json({ ok: true, refused: false });
     }
     case "/esphome/state": {
       const value = body.value === "nan" ? Number.NaN : Number(body.value);
@@ -434,7 +446,9 @@ async function sessionRequest(
  * `POST /sensors/start {home, sensors}` starts a sensor session with that
  * `sensors.json` (its broker port and user are added), `/lorawan/uplink
  * {home, devEui, deviceName, hex, time}` publishes one uplink event,
- * `/esphome/connect {home, node}` connects an ESPHome node, `/esphome/state
+ * `/esphome/connect {home, node, password}` connects an ESPHome node (with
+ * the broker's password when it gives none; `refused` says that the broker
+ * did not take it), `/esphome/state
  * {home, node, measure, value}` publishes one state (`value` "nan" for a
  * sensor that cannot read), and `/esphome/drop
  * {home, node}` ends its connection without DISCONNECT. For either session,

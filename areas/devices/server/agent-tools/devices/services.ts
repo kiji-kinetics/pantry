@@ -1,3 +1,4 @@
+import type { SensorLimits } from "@kiji-kinetics/control-api";
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
@@ -24,11 +25,13 @@ type DevicePauseTool = (
   operationId: string,
 ) => Promise<PreparedEffect>;
 
-export type DeviceProposeRequest = Readonly<{
-  deviceId: string;
-  action: "restrict" | "resume";
-  reason: string | null;
-}>;
+export type DeviceProposeRequest =
+  | Readonly<{
+      deviceId: string;
+      action: "restrict" | "resume";
+      reason: string | null;
+    }>
+  | Readonly<{ deviceId: string; action: "set_limits"; limits: SensorLimits }>;
 
 type DeviceProposeTool = (request: DeviceProposeRequest) => Promise<unknown>;
 

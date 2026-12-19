@@ -154,7 +154,8 @@ function packetReader(socket: Socket): () => Promise<Packet> {
   };
 }
 
-class Refused extends Error {}
+/** The broker refused a client: its user name or password is wrong. */
+export class BrokerRefused extends Error {}
 
 async function connectOnce(host: string, port: number, client: Client) {
   const socket = connect(port, host);
@@ -167,7 +168,7 @@ async function connectOnce(host: string, port: number, client: Client) {
   const connack = await next();
   if (connack.kind !== 2 || connack.body[1] !== 0) {
     socket.destroy();
-    throw new Refused(
+    throw new BrokerRefused(
       `The broker refused the connection (${connack.body[1]}).`,
     );
   }
@@ -202,7 +203,7 @@ async function connectClient(
       });
       break;
     } catch (error) {
-      if (error instanceof Refused || Date.now() - started > waitMs)
+      if (error instanceof BrokerRefused || Date.now() - started > waitMs)
         throw error;
       await delay(200);
     }

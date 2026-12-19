@@ -43,14 +43,6 @@ function recoveryControlFocused(button) {
   return button === document.activeElement;
 }
 
-function waitForAnimations(element) {
-  return Promise.all(
-    element
-      .getAnimations()
-      .map((animation) => animation.finished.catch(() => {})),
-  );
-}
-
 async function recoveryWorld(run) {
   const { canonicalJson } = await import("/@id/@kiji-kinetics/std");
   const { identity, commands, events, position, ...world } = run;
@@ -224,10 +216,7 @@ async function verifyRecoveryJourneyBrowser(page) {
   const failedTrace = page
     .locator(`.operations-trace [data-task-id^=${JSON.stringify(failedOrder)}]`)
     .filter({ hasText: "Recovery required" });
-  await failedTrace.getByRole("button", { name: /Recovery required/ }).click();
-  await failedTrace
-    .locator(".pantry-trace-collapsible-content")
-    .evaluate(waitForAnimations);
+  // The row of a failed task opens by itself: a click on it closes it.
   await failedTrace
     .getByRole("button", { name: "Review recovery", exact: true })
     .click();

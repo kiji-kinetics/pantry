@@ -57,10 +57,13 @@ for (const raw of documents) {
   });
 }
 assert.equal(documents.length, 3);
-assert.deepEqual(
-  snapshots.map(snapshotTime),
-  [31_000_000, 38_000_000, 86_198_000],
-);
+// The journey saves at 31 s and 38 s. The interrupted run must end when the
+// uninterrupted run ended; that time follows from the robot's motion.
+assert.deepEqual(snapshots.map(snapshotTime), [
+  31_000_000,
+  38_000_000,
+  archive.reference.run.position.time,
+]);
 const final = value(
   await engine.openResumable(archive.interrupted.document, "browser", [bundle]),
 );

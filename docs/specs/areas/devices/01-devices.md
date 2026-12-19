@@ -155,20 +155,31 @@ a Square problem.
   its events to the protocol.
 - A Wi-Fi sensor runs ESPHome firmware (`services/shop-gateway/esphome/`) and publishes
   each sensor's state on `<node>/sensor/<measure>/state`, and its connection on
-  `<node>/status` (`online`; `offline` as its will and at its shutdown). The broker keeps
-  only the topics of the nodes of `sensors.json`, and delivers a node's will when the
-  node goes away without DISCONNECT. A node's temperature probe publishes under its
+  `<node>/status` (`online`; `offline` as its will and at its shutdown). The broker
+  delivers a node's will when the node goes away without DISCONNECT. A node's temperature probe publishes under its
   `probes` name; a probe that cannot read sends `nan`, which is not a reading, so the
   sensor turns `SILENT` after its silence. A node sends each measure in its own message, so the
   library waits until all its measures came or two seconds passed, and then reports them
   in the order of `sensors.json`.
+- **A Wi-Fi sensor needs no entry in `sensors.json`.** The broker takes the messages of
+  each node that connects with its user name and password. A node that no file names is
+  found at its first state: the library keeps it in `found-sensors.json` in the gateway's
+  folder (at most 32, each with at most 8 measures), and the gateway sends a new hello,
+  so the sensor waits on the Devices page under its node name ("Kiji fridge" for
+  `kiji-fridge`). Its reports wait for Pantry's welcome to that hello. Each measure that
+  the node sends is one of its readings, in the order in which they first came:
+  `humidity` in %, `pressure` in hPa, each other one a temperature in °C. A start of the
+  gateway knows the found sensors before they send, so a board that stays silent is
+  `SILENT`. An entry of `sensors.json` for the same node replaces a found sensor.
+  `"discover": false` in `sensors.json` stops it, and a broker with no user name finds
+  no sensor.
 - A LoRaWAN sensor sends by radio to the shop's LoRaWAN gateway. Its network server
   (ChirpStack, for example on a SenseCAP M2) publishes the uplink events
   (`application/+/device/+/event/up`) to the same broker. The library decodes each
   uplink's bytes itself, so the network server needs no codec. It decodes the SenseCAP
   S2101 and S2107 and the Milesight EM300-TH and EM300-MCS, as the makers' own decoders
   do.
-- Each sensor of `sensors.json` is a device of kind `other`. A Wi-Fi sensor has the model
+- Each sensor of `sensors.json` and each found sensor is a device of kind `other`. A Wi-Fi sensor has the model
   "ESPHome (Wi-Fi)" and its node name as the serial (`esphome:<node>` as its source key);
   a LoRaWAN sensor has its model and its DevEUI as the serial (`lorawan:<deveui>`). A
   person confirms it as any other device. Each reading becomes a sample, the most
@@ -183,6 +194,25 @@ a Square problem.
   warning at once (`OFFLINE`). A sensor silent for its silence (5 minutes for Wi-Fi, 35 for
   LoRaWAN, or its own `silentMinutes`) is a warning (`SILENT`), and a battery under 20 %
   is a warning (`BATTERY_LOW`).
+- **Limits.** An admin sets the limits of a confirmed device that takes no task in its
+  **Limits** on the Devices page: for each measure a value above or below with the
+  minutes that a reading must stay past it (at most 8, one for each side of a measure),
+  and for a door the minutes that it may stay open. Pantry holds them
+  (`device_enrollment.limits_json`) and sends them to the device's gateway
+  (`sensor_limits_set`), at once and again after a hello when the gateway reports other
+  limits. The gateway keeps them in `sensor-limits.json` in its folder and judges with
+  them, also while Pantry is not connected. The page says that the limits are not in
+  force until the gateway reports them (`sensor_limits`); an older gateway never does.
+  A gateway's `sensors.json` can give a sensor its first limits: Pantry asks for them
+  after its welcome (`sensor_limits_read`) and takes them as the record when it holds
+  none, so the page shows each limit that is in force. Limits that the page cannot hold
+  stay the gateway's own. An operator reads the limits, and a viewer does not: a limit
+  names a measure in the gateway's words.
+- **A removed sensor.** When a person revokes a device that takes no task, Pantry tells
+  its gateway (`sensor_forget`), at once and again after each hello that still names the
+  device. The gateway forgets a sensor that it found: it leaves the board unread, also
+  after a start, so the board is not found again. A sensor of `sensors.json` stays until
+  a person takes it out of the file. The Actor keeps no sample of a revoked device.
 - A fault shows on the Devices page as **Needs attention**, and it reaches the
   operations Slack channel at once, at each hour (`device_fault`). A warning reaches
   Slack when it stands for 5 minutes (`device_warning`), so a Wi-Fi sensor that drops
@@ -191,7 +221,8 @@ a Square problem.
 - `pnpm --filter @kiji-kinetics/iot-sensors-simulator demo` plays the network server and
   one ESPHome node on the gateway's computer, with no radio and no board (the gateway
   README). The journeys `device-lorawan-sensors` and `device-wifi-sensors` prove both
-  paths through the real gateway.
+  paths through the real gateway, and `device-sensor-discovery` proves a Wi-Fi sensor
+  with no entry in `sensors.json`.
 
 ### Cameras
 
@@ -210,12 +241,12 @@ a Square problem.
 The tools are in `areas/devices/server/agent-tools/devices/`. A turn offers a tool when
 it holds the capability. No image reaches a model.
 
-| Tool                   | Capability           | Effect   | What it does                                                                                                                                                                                                                                                            |
-| ---------------------- | -------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `device_read`          | `device.read`        | Read     | Gateways, kitchen devices and shop Macs, as the page shows them. Fault text (`deviceSaid`), the spans of the last 24 hours (`last24Hours`) and one measure of the last hour (`reading`) only when the person who asked is an operator or higher. No Mac network address |
-| `device_snapshot_read` | `device.camera.read` | Read     | The time and reason of each snapshot, with no image. The person who asked must be an operator or higher                                                                                                                                                                 |
-| `device_pause`         | `device.pause`       | Receipt  | Stops new work on one device and asks its gateway to pause. The person who asked must be an operator or higher                                                                                                                                                          |
-| `device_propose`       | `device.read`        | Proposal | Stages a restriction or a resume as a `device_command` configuration draft. The person who asked must be an operator or higher, and confirms it on a card in the chat                                                                                                   |
+| Tool                   | Capability           | Effect   | What it does                                                                                                                                                                                                                                                                                 |
+| ---------------------- | -------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `device_read`          | `device.read`        | Read     | Gateways, kitchen devices and shop Macs, as the page shows them. Fault text (`deviceSaid`), the spans of the last 24 hours (`last24Hours`), each measure of the last hour (`readings`) and a sensor's limits only when the person who asked is an operator or higher. No Mac network address |
+| `device_snapshot_read` | `device.camera.read` | Read     | The time and reason of each snapshot, with no image. The person who asked must be an operator or higher                                                                                                                                                                                      |
+| `device_pause`         | `device.pause`       | Receipt  | Stops new work on one device and asks its gateway to pause. The person who asked must be an operator or higher                                                                                                                                                                               |
+| `device_propose`       | `device.read`        | Proposal | Stages a restriction, a resume or a sensor's new limits (`set_limits`) as a `device_command` configuration draft. The person who asked must be an operator or higher, and confirms it on a card in the chat. New limits are setup of the shop: an admin or the owner confirms them           |
 
 ## Contracts
 
@@ -234,8 +265,11 @@ it holds the capability. No image reaches a model.
   Portal build without the three builds, or with builds whose record (`source.json`)
   names other gateway source than the release (`check-pack.mjs`, `builds.mjs`).
 - The gateway protocol (`device-gateway.ts`) has no shell, no file transfer and no raw
-  motion command. This area owns `hello`, `heartbeat`, `health`, `samples` and `ack`
-  from the gateway, and `welcome`, `pause`, `resume`, `snapshot` and `refused` to it.
+  motion command. This area owns `hello`, `heartbeat`, `health`, `samples`, `ack` and
+  `sensor_limits` from the gateway, and `welcome`, `pause`, `resume`, `snapshot`,
+  `refused`, `sensor_limits_read`, `sensor_limits_set` and `sensor_forget` to it. A
+  gateway ignores a message type that it does not know, and it reports its limits only
+  when Pantry asks.
   Plan 90 owns the `terminal_*`, `printer_result`, `receipt_print` and `cash_drawer_kick`
   messages. Plan 24 owns the `cobot_*` messages and `stop`.
 - A message is at most 64 KiB, and a `hello` lists at most 64 devices. A message that
@@ -258,7 +292,7 @@ The control routes (`areas/devices/server/control/routes/devices.ts`) are under
 | `POST /:id/snapshot`, `GET /:id/snapshots`, `GET /snapshots/:snapshotId` | Operator with snapshot access | Ask for, list and read images                                                                        |
 | `GET /history`                                                           | Operator                      | For each gateway and kitchen device: the spans of the last 24 hours and one measure of the last hour |
 | `GET /:id/activity`                                                      | Operator                      | The newest 50 events and 240 samples                                                                 |
-| `POST /:id/:command`                                                     | The role of the command       | `confirm`, `rename`, `move`, `restrict`, `lift`, `pause`, `resume`, `settle`, `revoke`               |
+| `POST /:id/:command`                                                     | The role of the command       | `confirm`, `rename`, `move`, `restrict`, `lift`, `pause`, `resume`, `settle`, `revoke`, `limits`     |
 
 `runDeviceCommand` (`devices/commands.ts`) is the one command path for the control
 routes, the agent tools, the configuration drafts (the `deviceCommands` port) and the
@@ -284,6 +318,7 @@ agent read enters the turn under the `device_fleet` information-flow source labe
 | Confirm or move a device, lift a restriction      | No     | No                                | Yes                      | No                                                            |
 | Start a gateway enrollment                        | No     | No                                | Yes                      | No                                                            |
 | Revoke a gateway or a device                      | No     | No                                | Yes, with a confirmation | No                                                            |
+| Set a sensor's limits                             | No     | No (reads them)                   | Yes                      | Proposal only, and an admin or the owner confirms it          |
 | Set alert times, turn snapshots on or off         | No     | No                                | Yes                      | No                                                            |
 | Ask for and see a camera snapshot                 | No     | With a `device.camera.read` grant | Yes                      | Time and reason only                                          |
 | Raw motion, safety functions, emergency stop      | No     | No                                | No                       | No                                                            |
@@ -303,8 +338,8 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
   names, models, labels and fault text that a gateway sends. Sample names and units go
   into Actor SQLite as sent. A fault code is at most 16 characters (`A-Z`, `0-9`, `_`,
   `-`), and a fault text 500. The page shows fault text in quotation marks, and a viewer
-  never reads it. `device_read` marks the name, the model, `deviceSaid`
-  and the name and unit of a reading as untrusted. `device_propose` tells the agent to act only when a person asks.
+  never reads it. `device_read` marks the name, the model, `deviceSaid`,
+  the name and unit of a reading and the measure of a limit as untrusted. `device_propose` tells the agent to act only when a person asks.
 - **Revocation.** A revoke of a gateway also revokes its devices. A reserved or running
   task becomes `result_unknown`. The revoke clears the credential hash, so each new
   connection is refused. Pantry asks the Actor to close the socket at once. If that call
@@ -345,8 +380,12 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
   minute.
 - An offline gateway outside shop hours tells nobody, also when its sensors watch a
   fridge: a power cut at night reaches Slack only when the shop opens.
+- A person adds a LoRaWAN sensor in the gateway's `sensors.json`, not on the Devices
+  page: its model decides how its bytes are read.
+- A revoked device cannot return under the same source key behind its gateway. A person
+  gives a removed Wi-Fi board a new node name to use it again.
 - [Plan 150](../../../gantry/plan-150-lorawan-sensors.md) plans a `sensor` kind, sample
-  times, limits on the Devices page and a field test.
+  times and a field test.
 - Only `station_bakery` and `station_bar` exist. A location is a name of at most 64
   letters, digits, spaces, `_` and `-`, with no location table.
 - The drawer names the run with no link, and the `task_result_unknown` card links only

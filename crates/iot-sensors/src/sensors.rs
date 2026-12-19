@@ -1,9 +1,23 @@
-//! The sensors of `sensors.json`: their readings and their health.
+//! The sensors of `sensors.json` and the Wi-Fi sensors that the broker finds:
+//! their readings and their health.
 //!
 //! A sensor is a LoRaWAN sensor (`devEui` and `model`), whose network server
 //! publishes its uplinks, or a Wi-Fi sensor with ESPHome firmware
 //! (`esphome`, the node's name), which publishes its own readings. Both send
 //! to the same broker, with the same user name and password.
+//!
+//! A Wi-Fi sensor needs no entry in the file. A board that connects with the
+//! broker's user name and password and sends a state is found
+//! ([`Event::Found`]): it is the sensor `esphome:<node>`, and each measure
+//! that it sends is one of its readings, in the order in which they first
+//! came. A found sensor has no limits until the program sets them
+//! ([`Sensors::set_limits`]). The library keeps the found sensors in
+//! `found-sensors.json` beside `sensors.json`, so that a start knows them
+//! before they send. The program can forget one ([`Sensors::forget`]): the
+//! broker then leaves its board unread, also after a start. An entry of
+//! `sensors.json` for the same node replaces a found sensor. `"discover":
+//! false` in the file stops the broker from finding sensors, and so does a
+//! broker with no user name.
 //!
 //! Each uplink or node update becomes readings, the most important first:
 //! `door` for a door contact (1 open, 0 closed, unit `open`), then
@@ -40,22 +54,30 @@
 //! }
 //! ```
 //!
+//! The limits of a sensor (`limits` and `doorOpenMinutes`) can also come from
+//! the program: [`Sensors::set_limits`] replaces them and keeps them in
+//! `sensor-limits.json` beside the file, so they hold after a restart. For a
+//! sensor with an entry there, the limits of `sensors.json` are not read.
+//!
 //! `listen` holds the broker's user name and password, which the network
 //! server's and each node's MQTT settings repeat; it may also give `host`
 //! (default every address), `port` (1883) and `topic` (the network server's).
 //! A Wi-Fi sensor's `readings` are `temperature` (°C), `humidity` (%) and
-//! `pressure` (hPa); its `probes` are temperature probes (°C). A sensor may
+//! `pressure` (hPa); its `probes` are temperature probes (°C). A found
+//! sensor's measures follow the same names: `humidity` is in %, `pressure` in
+//! hPa, and each other measure is a temperature in °C. A sensor may
 //! give its own `silentMinutes` (default 35 for LoRaWAN and 5 for Wi-Fi, or
 //! the file's `silentMinutes`). `lorawan.json`, the file's old name, is read
 //! when there is no `sensors.json`.
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 
 use crate::broker::{self, Delivery, Listen};
 use crate::esphome::{self, Message};
@@ -63,6 +85,12 @@ use crate::payload::{Model, decode};
 use crate::uplink;
 
 const FILE: &str = "sensors.json";
+/// The limits that the program set, by sensor id. They replace a sensor's
+/// limits of `FILE`.
+const LIMITS_FILE: &str = "sensor-limits.json";
+/// The Wi-Fi sensors that the broker found, by node name, with those that the
+/// program told the library to forget.
+const FOUND_FILE: &str = "found-sensors.json";
 /// The file's name before Wi-Fi sensors, read when there is no `FILE`.
 const OLD_FILE: &str = "lorawan.json";
 /// ChirpStack v4 publishes each uplink of each application here.
@@ -81,6 +109,13 @@ const SETTLE: Duration = Duration::from_secs(2);
 const LOW_BATTERY_PERCENT: f64 = 20.0;
 /// The measures that a Wi-Fi sensor may name in `readings`.
 const WIFI_READINGS: [&str; 3] = ["temperature", "humidity", "pressure"];
+/// The broker reads at most this many found sensors.
+const MOST_FOUND: usize = 32;
+/// A found sensor has at most this many measures.
+const MOST_MEASURES: usize = 8;
+/// A found sensor's node name and each of its measure names are at most this
+/// long.
+const LONGEST_NAME: usize = 40;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -90,6 +125,9 @@ struct SensorsFile {
     #[serde(default)]
     sensors: Vec<SensorFile>,
     silent_minutes: Option<f64>,
+    /// False stops the broker from finding Wi-Fi sensors that the file does
+    /// not name. A broker with no user name finds none.
+    discover: Option<bool>,
 }
 
 #[derive(Default, Deserialize)]
@@ -127,15 +165,87 @@ struct SensorFile {
     silent_minutes: Option<f64>,
 }
 
-#[derive(Clone, Deserialize)]
+impl SensorFile {
+    /// The entry that a found Wi-Fi sensor stands for: its node name as its
+    /// name ("Kiji fridge" for `kiji-fridge`), and no limits.
+    fn found(node: &str) -> Self {
+        Self {
+            dev_eui: None,
+            model: None,
+            esphome: Some(node.to_string()),
+            name: capitalised(&node.replace('-', " ")),
+            probes: Vec::new(),
+            readings: Vec::new(),
+            limits: Vec::new(),
+            door_open_minutes: None,
+            silent_minutes: None,
+        }
+    }
+}
+
+/// A Wi-Fi sensor that the broker found: no entry of `sensors.json` names it.
+#[derive(Clone, Default, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Limit {
-    measure: String,
-    above: Option<f64>,
-    below: Option<f64>,
+struct FoundNode {
+    /// Its measures, in the order in which they first came.
+    #[serde(default)]
+    measures: Vec<String>,
+    /// The program told the library to forget this sensor: its board stays
+    /// unread.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    forgotten: bool,
+}
+
+/// One limit of one measure: a reading past it for its minutes is a fault.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Limit {
+    pub measure: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub above: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub below: Option<f64>,
     /// How long the reading must stay past the limit. 0 judges each reading.
     #[serde(default)]
-    minutes: f64,
+    pub minutes: f64,
+}
+
+/// The limits of one sensor.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SensorLimits {
+    #[serde(default)]
+    pub limits: Vec<Limit>,
+    /// A door open for this long is a fault.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub door_open_minutes: Option<f64>,
+}
+
+impl SensorLimits {
+    /// Why these limits cannot hold, if they cannot.
+    fn fault(&self) -> Option<String> {
+        for limit in &self.limits {
+            if limit.measure.is_empty() {
+                return Some("a limit names no measure".to_string());
+            }
+            let bounds = [limit.above, limit.below];
+            if bounds.iter().all(Option::is_none) {
+                return Some(format!("the limit of {} gives no bound", limit.measure));
+            }
+            if bounds.iter().flatten().any(|bound| !bound.is_finite())
+                || !limit.minutes.is_finite()
+                || limit.minutes < 0.0
+            {
+                return Some(format!("the limit of {} has a wrong number", limit.measure));
+            }
+        }
+        match self.door_open_minutes {
+            Some(minutes) if !minutes.is_finite() || minutes < 0.0 => {
+                Some("the door's minutes are a wrong number".to_string())
+            }
+            _ => None,
+        }
+    }
 }
 
 /// Where a sensor's readings come from.
@@ -215,11 +325,12 @@ impl Source {
     }
 }
 
-/// A sensor as `sensors.json` names it.
+/// A sensor as `sensors.json` names it, or as the broker found it.
 #[derive(Clone, Debug)]
 pub struct SensorInfo {
-    /// `lorawan:<deveui>` or `esphome:<node>`, unique in the file.
+    /// `lorawan:<deveui>` or `esphome:<node>`, unique among the sensors.
     pub id: String,
+    /// The name of the file, or a found sensor's node name in plain words.
     pub name: String,
     /// The maker's model, or "ESPHome (Wi-Fi)".
     pub model: &'static str,
@@ -273,6 +384,9 @@ pub enum Event {
     },
     /// A sensor's health changed.
     Health { sensor: String, health: Health },
+    /// The broker found a Wi-Fi sensor that no file names. [`Sensors::sensors`]
+    /// holds it from now on, and its first readings follow.
+    Found { sensor: String },
     /// A message that is not a reading, and why.
     Skipped { topic: String, reason: String },
 }
@@ -307,6 +421,8 @@ struct Sensor {
     file: SensorFile,
     source: Source,
     id: String,
+    /// The limits in force: those of the file, or those that the program set.
+    limits: SensorLimits,
     /// The last reading's arrival, for a silent sensor.
     last_heard: Option<Instant>,
     /// For each limit, the uplinks since when it has been past.
@@ -321,6 +437,46 @@ struct Sensor {
     pending_since: Option<Instant>,
     /// The health of the last event, or of the last `health_now`.
     told: Option<Health>,
+    /// The broker found this Wi-Fi sensor: no file names it, and it learns its
+    /// measures from the node.
+    found: bool,
+    /// A found sensor's current update brought a measure that is new, so the
+    /// update may hold more of them.
+    grew: bool,
+}
+
+impl Sensor {
+    fn new(file: SensorFile, source: Source, limits: SensorLimits, found: bool) -> Self {
+        Self {
+            id: source.id(),
+            file,
+            source,
+            limits,
+            last_heard: None,
+            past: BTreeMap::new(),
+            open: None,
+            battery: None,
+            offline: false,
+            pending: BTreeMap::new(),
+            pending_since: None,
+            told: None,
+            found,
+            grew: false,
+        }
+    }
+
+    /// A Wi-Fi sensor that the broker found, with the measures that it knows.
+    fn found(node: &str, measures: Vec<String>) -> Self {
+        Self::new(
+            SensorFile::found(node),
+            Source::Esphome {
+                node: node.to_string(),
+                measures,
+            },
+            SensorLimits::default(),
+            true,
+        )
+    }
 }
 
 pub struct Sensors {
@@ -329,6 +485,15 @@ pub struct Sensors {
     started: Instant,
     /// The file's own silence for every sensor, if it gives one.
     silent_minutes: Option<f64>,
+    /// Where the limits that the program set are kept; none with no folder.
+    limits_path: Option<PathBuf>,
+    /// The broker takes each Wi-Fi sensor that connects with its password.
+    discover: bool,
+    /// The found sensors and the forgotten ones, by node name, as their file
+    /// holds them.
+    found: BTreeMap<String, FoundNode>,
+    /// Where the found sensors are kept; none with no folder.
+    found_path: Option<PathBuf>,
 }
 
 impl Sensors {
@@ -339,9 +504,11 @@ impl Sensors {
             let path = folder.join(name);
             match fs::read_to_string(&path) {
                 Ok(text) => {
-                    return Self::start(&text)
-                        .map(Some)
-                        .map_err(|error| format!("{}: {error}", path.display()));
+                    let mut sensors = Self::start(&text)
+                        .map_err(|error| format!("{}: {error}", path.display()))?;
+                    sensors.read_found(folder.join(FOUND_FILE))?;
+                    sensors.read_set_limits(folder.join(LIMITS_FILE))?;
+                    return Ok(Some(sensors));
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                 Err(error) => return Err(format!("{}: {error}", path.display())),
@@ -353,34 +520,40 @@ impl Sensors {
     /// Starts the broker of one `sensors.json` text.
     pub fn start(json: &str) -> Result<Self, String> {
         let file: SensorsFile = serde_json::from_str(json).map_err(|error| error.to_string())?;
+        // A board needs the broker's password to be found. With no user name,
+        // each computer on the LAN could add a sensor.
+        let discover = match (file.discover, file.listen.username.is_some()) {
+            (Some(true), false) => {
+                return Err("discover needs a user name in listen".to_string());
+            }
+            (wanted, named) => wanted.unwrap_or(true) && named,
+        };
         let mut sensors: Vec<Sensor> = Vec::new();
         let mut topics = vec![
             file.listen
                 .topic
                 .unwrap_or_else(|| DEFAULT_TOPIC.to_string()),
         ];
+        if discover {
+            topics.extend(esphome::every_node_topics());
+        }
         for sensor in file.sensors {
             let source = Source::of(&sensor)?;
             let id = source.id();
             if sensors.iter().any(|known| known.id == id) {
                 return Err(format!("{id} is in the file twice"));
             }
-            if let Source::Esphome { node, .. } = &source {
+            if let (Source::Esphome { node, .. }, false) = (&source, discover) {
                 topics.extend(esphome::topics(node));
             }
-            sensors.push(Sensor {
-                file: sensor,
-                source,
-                id,
-                last_heard: None,
-                past: BTreeMap::new(),
-                open: None,
-                battery: None,
-                offline: false,
-                pending: BTreeMap::new(),
-                pending_since: None,
-                told: None,
-            });
+            let limits = SensorLimits {
+                limits: sensor.limits.clone(),
+                door_open_minutes: sensor.door_open_minutes,
+            };
+            if let Some(fault) = limits.fault() {
+                return Err(format!("{}: {fault}", sensor.name));
+            }
+            sensors.push(Sensor::new(sensor, source, limits, false));
         }
         if file.listen.username.is_none() {
             eprintln!(
@@ -403,7 +576,143 @@ impl Sensors {
             deliveries,
             started: Instant::now(),
             silent_minutes: file.silent_minutes,
+            limits_path: None,
+            discover,
+            found: BTreeMap::new(),
+            found_path: None,
         })
+    }
+
+    /// The Wi-Fi sensors that the broker found before this start. A broker
+    /// that finds none reads none.
+    fn read_found(&mut self, path: PathBuf) -> Result<(), String> {
+        if !self.discover {
+            return Ok(());
+        }
+        let found: BTreeMap<String, FoundNode> = read_keyed_file(&path)?;
+        for (node, entry) in &found {
+            if let Some(fault) = found_fault(node, &entry.measures) {
+                return Err(format!("{}: {fault}", path.display()));
+            }
+            // An entry of sensors.json for the same node replaces a found one.
+            let named = format!("esphome:{node}");
+            if !entry.forgotten && !self.sensors.iter().any(|known| known.id == named) {
+                self.sensors
+                    .push(Sensor::found(node, entry.measures.clone()));
+            }
+        }
+        self.found = found;
+        self.found_path = Some(path);
+        Ok(())
+    }
+
+    /// Keeps one found sensor's entry for the next start. An entry that is
+    /// the same writes nothing.
+    fn keep_found(&mut self, node: &str, entry: FoundNode) -> Result<(), String> {
+        if self.found.get(node) == Some(&entry) {
+            return Ok(());
+        }
+        let mut found = self.found.clone();
+        found.insert(node.to_string(), entry);
+        if let Some(path) = &self.found_path {
+            write_keyed_file(path, &found)?;
+        }
+        self.found = found;
+        Ok(())
+    }
+
+    /// Takes a Wi-Fi sensor that no file names, and returns its place.
+    fn find(&mut self, node: &str, events: &mut Vec<Event>) -> Result<usize, String> {
+        if let Some(fault) = found_fault(node, &[]) {
+            return Err(fault);
+        }
+        let read = self.sensors.iter().filter(|sensor| sensor.found).count();
+        if read >= MOST_FOUND {
+            return Err(format!(
+                "the esphome node {node} is new, and the broker reads {MOST_FOUND} found sensors already"
+            ));
+        }
+        self.keep_found(node, FoundNode::default())?;
+        let sensor = Sensor::found(node, Vec::new());
+        events.push(Event::Found {
+            sensor: sensor.id.clone(),
+        });
+        self.sensors.push(sensor);
+        Ok(self.sensors.len() - 1)
+    }
+
+    /// Forgets a Wi-Fi sensor that the broker found: its readings stop, and
+    /// the broker does not find its board again. A sensor of `sensors.json`
+    /// stays, because only its file takes it out. False when no sensor has
+    /// this id.
+    pub fn forget(&mut self, sensor: &str) -> Result<bool, String> {
+        let Some(index) = self.sensors.iter().position(|known| known.id == sensor) else {
+            return Ok(false);
+        };
+        let (true, Source::Esphome { node, measures }) = (
+            self.sensors[index].found,
+            self.sensors[index].source.clone(),
+        ) else {
+            return Err(format!(
+                "the sensor {sensor} is in sensors.json: take it out of the file"
+            ));
+        };
+        self.keep_found(
+            &node,
+            FoundNode {
+                measures,
+                forgotten: true,
+            },
+        )?;
+        self.sensors.remove(index);
+        Ok(true)
+    }
+
+    /// Each sensor's limits in force, by its [`SensorInfo::id`].
+    pub fn limits(&self) -> Vec<(String, SensorLimits)> {
+        self.sensors
+            .iter()
+            .map(|sensor| (sensor.id.clone(), sensor.limits.clone()))
+            .collect()
+    }
+
+    /// Replaces the limits of one sensor, and keeps them for the next start.
+    /// Each limit counts again from the sensor's next reading.
+    pub fn set_limits(&mut self, sensor: &str, limits: SensorLimits) -> Result<(), String> {
+        if let Some(fault) = limits.fault() {
+            return Err(fault);
+        }
+        let Some(known) = self.sensors.iter_mut().find(|known| known.id == sensor) else {
+            return Err(format!("the broker has no sensor {sensor}"));
+        };
+        if known.limits == limits {
+            return Ok(());
+        }
+        let Some(path) = &self.limits_path else {
+            known.take_limits(limits);
+            return Ok(());
+        };
+        let mut set: BTreeMap<String, SensorLimits> = read_keyed_file(path)?;
+        set.insert(sensor.to_string(), limits.clone());
+        write_keyed_file(path, &set)?;
+        known.take_limits(limits);
+        Ok(())
+    }
+
+    /// The limits that the program set before this start replace the file's.
+    fn read_set_limits(&mut self, path: PathBuf) -> Result<(), String> {
+        let set: BTreeMap<String, SensorLimits> = read_keyed_file(&path)?;
+        for (sensor, limits) in set {
+            if let Some(fault) = limits.fault() {
+                return Err(format!("{}: {sensor}: {fault}", path.display()));
+            }
+            // An entry of a sensor that left stays in the file.
+            if let Some(known) = self.sensors.iter_mut().find(|known| known.id == sensor) {
+                known.limits = limits;
+            }
+        }
+        self.limits_path = Some(path);
+        Ok(())
     }
 
     pub fn sensors(&self) -> Vec<SensorInfo> {
@@ -476,28 +785,67 @@ impl Sensors {
     /// message or a LoRaWAN uplink event.
     fn apply(&mut self, delivery: &Delivery, events: &mut Vec<Event>) -> Result<(), String> {
         match esphome::parse(&delivery.topic, &delivery.payload) {
-            Some((node, message)) => self.apply_node(&node, message?),
+            // A forgotten sensor's board may send on: nothing reads it.
+            Some((node, _)) if self.forgot(&node) => Ok(()),
+            Some((node, message)) => self.apply_node(&node, message?, events),
             None => self.apply_uplink(&delivery.payload, events),
         }
     }
 
-    /// A node's state waits in its update until the update settles.
-    fn apply_node(&mut self, node: &str, message: Message) -> Result<(), String> {
-        let Some(sensor) = self.sensors.iter_mut().find(
+    /// The place of the Wi-Fi sensor of a node.
+    fn place_of(&self, node: &str) -> Option<usize> {
+        self.sensors.iter().position(
             |sensor| matches!(&sensor.source, Source::Esphome { node: known, .. } if known == node),
-        ) else {
-            return Err(format!("the esphome node {node} is not in sensors.json"));
+        )
+    }
+
+    /// True for the node of a forgotten sensor. An entry of `sensors.json`
+    /// for the node brings it back.
+    fn forgot(&self, node: &str) -> bool {
+        self.found.get(node).is_some_and(|entry| entry.forgotten) && self.place_of(node).is_none()
+    }
+
+    /// A node's state waits in its update until the update settles. A broker
+    /// that finds sensors takes a node that no file names at its first state.
+    fn apply_node(
+        &mut self,
+        node: &str,
+        message: Message,
+        events: &mut Vec<Event>,
+    ) -> Result<(), String> {
+        let index = match (self.place_of(node), &message) {
+            (Some(index), _) => index,
+            (None, Message::State { .. }) if self.discover => self.find(node, events)?,
+            // It says that it is online before its first state.
+            (None, Message::Status(_)) if self.discover => return Ok(()),
+            (None, _) => return Err(format!("the esphome node {node} is not in sensors.json")),
         };
+        let sensor = &mut self.sensors[index];
+        let mut learned = None;
         match message {
             Message::Status(online) => sensor.offline = !online,
             Message::State { measure, value } => {
-                let Source::Esphome { measures, .. } = &sensor.source else {
+                let Source::Esphome { measures, .. } = &mut sensor.source else {
                     unreachable!("found by its node")
                 };
                 if !measures.contains(&measure) {
-                    return Err(format!(
-                        "the node {node} sends {measure}, which sensors.json does not name"
-                    ));
+                    if !sensor.found {
+                        return Err(format!(
+                            "the node {node} sends {measure}, which sensors.json does not name"
+                        ));
+                    }
+                    if measures.len() >= MOST_MEASURES {
+                        return Err(format!(
+                            "the node {node} sends {measure}, and a found sensor has at most {MOST_MEASURES} measures"
+                        ));
+                    }
+                    measures.push(measure.clone());
+                    if let Some(fault) = found_fault(node, measures) {
+                        measures.pop();
+                        return Err(fault);
+                    }
+                    sensor.grew = true;
+                    learned = Some(measures.clone());
                 }
                 let now = Instant::now();
                 sensor.pending.insert(measure, value);
@@ -506,7 +854,16 @@ impl Sensors {
                 sensor.offline = false;
             }
         }
-        Ok(())
+        match learned {
+            Some(measures) => self.keep_found(
+                node,
+                FoundNode {
+                    measures,
+                    forgotten: false,
+                },
+            ),
+            None => Ok(()),
+        }
     }
 
     fn apply_uplink(&mut self, json: &[u8], events: &mut Vec<Event>) -> Result<(), String> {
@@ -560,9 +917,14 @@ impl Sensors {
 }
 
 impl Sensor {
+    fn take_limits(&mut self, limits: SensorLimits) {
+        self.limits = limits;
+        self.past.clear();
+    }
+
     /// Keeps each limit's span of readings past it, in reading time (seconds).
     fn judge(&mut self, measure: &str, value: f64, at: f64) {
-        for (index, limit) in self.file.limits.iter().enumerate() {
+        for (index, limit) in self.limits.limits.iter().enumerate() {
             if limit.measure != measure {
                 continue;
             }
@@ -586,9 +948,12 @@ impl Sensor {
         let Some(since) = self.pending_since else {
             return;
         };
-        if self.pending.len() < measures.len() && now.duration_since(since) < SETTLE {
+        // An update that brought a new measure of a found sensor may hold more.
+        if (self.grew || self.pending.len() < measures.len()) && now.duration_since(since) < SETTLE
+        {
             return;
         }
+        self.grew = false;
         let at = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0.0, |elapsed| elapsed.as_secs_f64());
@@ -610,7 +975,7 @@ impl Sensor {
     }
 
     fn health(&self, now: Instant, started: Instant, silent_minutes: Option<f64>) -> Health {
-        for (index, limit) in self.file.limits.iter().enumerate() {
+        for (index, limit) in self.limits.limits.iter().enumerate() {
             let Some(span) = self.past.get(&index).copied() else {
                 continue;
             };
@@ -633,7 +998,7 @@ impl Sensor {
                 ),
             );
         }
-        if let (Some(span), Some(minutes)) = (self.open, self.file.door_open_minutes)
+        if let (Some(span), Some(minutes)) = (self.open, self.limits.door_open_minutes)
             && span.minutes() + 1e-9 >= minutes
         {
             return fault(
@@ -684,6 +1049,44 @@ impl Sensor {
             text: None,
         }
     }
+}
+
+/// Why a found sensor's node name or one of its measure names cannot stand,
+/// if one cannot.
+fn found_fault(node: &str, measures: &[String]) -> Option<String> {
+    let stands = |name: &str| esphome::valid_name(name) && name.len() <= LONGEST_NAME;
+    // Its name in plain words must hold a letter or a digit.
+    if !stands(node) || !node.starts_with(|first: char| first.is_ascii_alphanumeric()) {
+        return Some(format!(
+            "the esphome node {node:?} needs at most {LONGEST_NAME} lower-case letters, digits, - or _, and a letter or a digit first"
+        ));
+    }
+    measures
+        .iter()
+        .find(|measure| !stands(measure))
+        .map(|measure| format!("the node {node} sends {measure:?}, which is no measure name"))
+}
+
+/// A file of the library's own, by key: the limits that the program set, or
+/// the found sensors. No file means none.
+fn read_keyed_file<T: DeserializeOwned>(path: &Path) -> Result<BTreeMap<String, T>, String> {
+    match fs::read_to_string(path) {
+        Ok(text) => {
+            serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
+        Err(error) => Err(format!("{}: {error}", path.display())),
+    }
+}
+
+/// Writes the whole file beside itself, then moves it into place, so that a
+/// stop in the middle leaves the old file.
+fn write_keyed_file<T: Serialize>(path: &Path, set: &BTreeMap<String, T>) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(set).map_err(|error| error.to_string())?;
+    let draft = path.with_extension("json.new");
+    fs::write(&draft, text)
+        .and_then(|()| fs::rename(&draft, path))
+        .map_err(|error| format!("{}: {error}", path.display()))
 }
 
 /// The unit of a measure name: every measure is a temperature, except the
