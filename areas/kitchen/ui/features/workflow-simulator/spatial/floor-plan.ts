@@ -700,6 +700,20 @@ export class FloorPlan<Selection> {
       fGroup.append(title, rect);
       const cx = (fix.x0 + fix.x1) / 2;
       const cz = (fix.z0 + fix.z1) / 2;
+      if (fix.kind === "ice-maker") {
+        title.textContent = floorPlanText().iceMaker(fix.label);
+        const flake = svgElement("path", "spatial-room-fixture-basin");
+        flake.setAttribute(
+          "d",
+          "M0 -.13V.13 M-.113 -.065L.113 .065 M-.113 .065L.113 -.065",
+        );
+        flake.setAttribute("transform", `translate(${cx} ${cz})`);
+        flake.setAttribute("stroke", "currentColor");
+        flake.setAttribute("stroke-width", "0.024");
+        fGroup.append(flake);
+        this.customArchGroup.append(fGroup);
+        continue;
+      }
       const basin = svgElement("circle", "spatial-room-fixture-basin");
       basin.setAttribute("cx", String(cx));
       basin.setAttribute("cy", String(cz));

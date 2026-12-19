@@ -1,4 +1,4 @@
-import { dukeStations } from "./duke-scala.ts";
+import { dukeDiningLayout, dukeStations } from "./duke-scala.ts";
 import { fridge, counterPose, benchPose, benchLength } from "./fujii-layout.ts";
 import type { BakeryFloorPlanId } from "./bakery-room.ts";
 
@@ -511,10 +511,10 @@ export function applianceFootprint(
   if (planId === "nihonbashi-duke-scala" && id === "decor-bench") {
     return {
       id,
-      label: "Dining tables and chairs",
-      halfWidth: 1.73,
-      halfDepth: 0.5,
-      handoffOffset: [0, 0.8],
+      label: "Banquette and four tables (8 seats)",
+      halfWidth: dukeDiningLayout.length / 2,
+      halfDepth: dukeDiningLayout.depth / 2,
+      handoffOffset: [0, 1.04],
       ratedKw: 0,
     };
   }

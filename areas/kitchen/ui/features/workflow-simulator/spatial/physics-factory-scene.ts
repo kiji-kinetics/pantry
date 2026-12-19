@@ -217,7 +217,6 @@ export class PhysicsFactoryScene {
       );
       const lighting = setupBakeryLightingAndPost(renderer, scene, camera, {
         shadowFrustumHalfSize: 8.8,
-        exteriorShadowPlaneY: -0.092,
       });
       lighting.setDarkTheme(
         document.documentElement.dataset.portalTheme === "dark",
@@ -719,7 +718,7 @@ export class PhysicsFactoryScene {
       this.roomPlanKey = nextRoomKey;
       this.floorShell?.dispose();
       this.floorShell = null;
-      scene.lighting.setExteriorPlaneY(-0.092);
+      scene.lighting.setFloorPlan(nextPlan);
       this.floorShell = createFloorPlanShell(
         nextPlan,
         "station-oven",

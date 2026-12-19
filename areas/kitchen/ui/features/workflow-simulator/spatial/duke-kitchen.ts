@@ -132,7 +132,7 @@ export function dukeSteel(textures: FloorPlanTextures) {
   );
   return new THREE.MeshStandardMaterial({
     map: splashMap,
-    color: 0xc4cacc,
+    color: 0xd4cfc6,
     roughness: 0.46,
     metalness: 0.4,
   });
@@ -421,7 +421,7 @@ export function dukeKitchen(
   fit(inox, rearWidth, railHeight, 0.355, rearCentre, railCentre, -2.99);
 
   for (const z of [-1.6, -0.56, 0.46]) {
-    const glow = new THREE.PointLight(0xffda9e, 0.105, 1.15, 1.7);
+    const glow = new THREE.PointLight(0xffcf95, 0.18, 1.15, 1.3);
     glow.position.set(-2.244, 1.679, z);
     group.add(glow);
   }

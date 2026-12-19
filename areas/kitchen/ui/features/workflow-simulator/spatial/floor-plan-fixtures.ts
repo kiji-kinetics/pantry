@@ -17,6 +17,7 @@ import {
   withLivingAssets,
   type LivingAssetTemplates,
 } from "./living-asset-loader";
+import im25pUrl from "../../../../../../assets/bakery-mujoco/hoshizaki-im-25p/hoshizaki-im-25p.glb?url";
 import bs2SinkUrl from "../../../../../../assets/bakery-mujoco/maruzen-bs2-126n/maruzen-bs2-126n.glb?url";
 import sugicoSprayUrl from "../../../../../../assets/bakery-mujoco/sugico-to-600n/sugico-to-600n.glb?url";
 import hmhsSinkUrl from "../../../../../../assets/bakery-mujoco/maruzen-hmhs-054/maruzen-hmhs-054.glb?url";
@@ -287,6 +288,32 @@ export function buildKitchenSink(pose: AppliancePose, steel: THREE.Material) {
   return group;
 }
 
+let iceMakerTemplate: Promise<THREE.Group> | null = null;
+
+async function loadIceMaker() {
+  const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+  const model = await new GLTFLoader().loadAsync(im25pUrl);
+  return model.scene;
+}
+
+async function mountIceMaker(group: THREE.Group, placeholder: THREE.Mesh) {
+  if (typeof fetch !== "function") return;
+  iceMakerTemplate ??= loadIceMaker();
+  try {
+    const template = await iceMakerTemplate;
+    if (isAncestorDisposed(group)) return;
+    const machine = cloneOwnedFixtureSubtree(template);
+    machine.name = "hoshizaki-im-25p";
+    machine.position.y = 0.005;
+    group.remove(placeholder);
+    placeholder.geometry.dispose();
+    group.add(machine);
+  } catch {
+    // Retain the closed cabinet if the model is unavailable.
+    iceMakerTemplate = null;
+  }
+}
+
 export function buildPlumbingFixtures(
   spec: BakeryFloorPlanSpec,
   textures: FloorPlanTextures,
@@ -340,6 +367,29 @@ export function buildPlumbingFixtures(
     const cx = (fix.x0 + fix.x1) * 0.5;
     const cz = (fix.z0 + fix.z1) * 0.5;
     switch (fix.kind) {
+      case "ice-maker": {
+        const group = new THREE.Group();
+        group.name = `fixture:${fix.id}`;
+        group.position.set(cx, 0, cz);
+        group.rotation.y = Math.PI / 2;
+        // The unscaled IM-25P sits on the tile. A stainless cap brings the
+        // work surface level with the adjacent bench, clear of the bin door.
+        const cabinetTop = 0.775;
+        const cover = new THREE.Mesh(
+          new RoundedBoxGeometry(w, fix.height - cabinetTop, d, 2, 0.005),
+          steelMat,
+        );
+        cover.position.y = (fix.height + cabinetTop) / 2;
+        const placeholder = new THREE.Mesh(
+          new THREE.BoxGeometry(w, 0.77, 0.45),
+          basinMat,
+        );
+        placeholder.position.y = 0.39;
+        group.add(cover, placeholder);
+        root.add(group);
+        void mountIceMaker(group, placeholder);
+        break;
+      }
       case "sink-counter": {
         const group = new THREE.Group();
         group.name = `fixture:${fix.id}`;
@@ -728,6 +778,22 @@ export function buildOverheadLightingAndHood(
         const pointLight = new THREE.PointLight(0xfff1d0, 0.28, 4.8, 2.0);
         pointLight.name = `overhead-point-light:${i}`;
         pointLight.position.set(0, -0.05, 0);
+        if (spec.id === "nihonbashi-duke-scala") {
+          // Reuse the track lights for the oven and high window fills.
+          pointLight.color.setHex(0xffdfb7);
+          pointLight.intensity = 0.94;
+          pointLight.decay = 1.35;
+          pointLight.distance = 3.9;
+          if (i === 0) {
+            pointLight.position.set(-0.1, -0.21, -0.46);
+            pointLight.intensity = 1.9;
+          } else if (i === 1) {
+            pointLight.position.set(1, 0.02, 0.5);
+            pointLight.color.setHex(0xfff6ed);
+            pointLight.intensity = 2.35;
+            pointLight.distance = 5;
+          }
+        }
         lamp.add(bar, endCaps, glowStrip, pointLight);
         break;
       }

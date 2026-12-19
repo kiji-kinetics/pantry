@@ -360,6 +360,9 @@ export function createFloorPlanShell(
     roughness: 0.44,
     metalness: 0.16,
   });
+  const panelTop = duke
+    ? spec.walls.find((wall) => wall.id === "counter-long")?.height
+    : undefined;
   const diningWindow = duke
     ? spec.windows.find((win) => win.id === "window-east")
     : undefined;
@@ -568,7 +571,8 @@ export function createFloorPlanShell(
 
       // Interior timber/boiserie wainscot on full wall sections (never over windows)
       if ((!sillOnly || duke) && h >= 0.95) {
-        const wainscotHeight = Math.min(0.76, h - 0.14);
+        const base = duke ? 0.08 : 0.085;
+        const wainscotHeight = Math.min((panelTop ?? 0.845) - base, h - 0.14);
         const wainscot = new THREE.Mesh(
           new THREE.BoxGeometry(
             Math.max(0.04, len - 0.02),
@@ -583,19 +587,21 @@ export function createFloorPlanShell(
           const repeats = len / (diningWindow.z1 - diningWindow.z0);
           for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * repeats);
         }
-        wainscot.position.y = 0.085 + wainscotHeight * 0.5;
+        wainscot.position.y = base + wainscotHeight * 0.5;
         wallGroup.add(wainscot);
 
-        const dadoRail = new THREE.Mesh(
-          new THREE.BoxGeometry(
-            Math.max(0.04, len - 0.01),
-            0.018,
-            wall.thickness + 0.022,
-          ),
-          brassMat,
-        );
-        dadoRail.position.y = 0.085 + wainscotHeight + 0.009;
-        wallGroup.add(dadoRail);
+        if (!duke) {
+          const dadoRail = new THREE.Mesh(
+            new THREE.BoxGeometry(
+              Math.max(0.04, len - 0.01),
+              0.018,
+              wall.thickness + 0.022,
+            ),
+            brassMat,
+          );
+          dadoRail.position.y = base + wainscotHeight + 0.009;
+          wallGroup.add(dadoRail);
+        }
       }
 
       // Architectural top cap rail on cutaway walls and window sills
@@ -757,7 +763,15 @@ export function createFloorPlanShell(
     2.0,
   );
   storefrontDaylight.name = "storefront-daylight-fill";
-  storefrontDaylight.position.set(daylightX, 1.48, daylightZ);
+  if (duke) {
+    storefrontDaylight.position.set(-0.6, 2.36, spec.depth / 2 + 0.615);
+    storefrontDaylight.color.setHex(0xffebd3);
+    storefrontDaylight.intensity = 10;
+    storefrontDaylight.decay = 1.7;
+    storefrontDaylight.distance = 7;
+  } else {
+    storefrontDaylight.position.set(daylightX, 1.48, daylightZ);
+  }
   root.add(storefrontDaylight);
 
   const fixtures = buildPlumbingFixtures(

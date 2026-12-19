@@ -1,3 +1,4 @@
+import { dukeDiningLayout } from "@kiji-kinetics/production-simulation/floor/duke-scala";
 import { syncFridgeDoors } from "./sliding-fridge";
 import { syncFujiiOven } from "./fujii-furniture";
 import type { StrictUnion } from "@kiji-kinetics/type-utils";
@@ -556,7 +557,11 @@ export class BakeryScene {
       this.scene.add(label);
       this.workerLabels.push(label);
     }
-    for (let i = 0; i < FUJII_SEATS.length; i++) {
+    const visitorCount = Math.max(
+      FUJII_SEATS.length,
+      dukeDiningLayout.tableOffsets.length,
+    );
+    for (let i = 0; i < visitorCount; i++) {
       const customer = buildArticulatedCustomerVisitor(i);
       customer.root.visible = false;
       this.scene.add(customer.root);
@@ -964,10 +969,7 @@ export class BakeryScene {
         ),
       );
     }
-    const banquette = planId === "mukojima-fujii-102";
-    const seats = banquette ? FUJII_SEATS : BENCH_SEAT_LATERAL_OFFSETS;
-    const facingSign = banquette ? 1 : -1;
-    const seatDepth = banquette ? FUJII_SEAT_Z : BENCH_SEAT_LOCAL_Z;
+    const { seats, seatDepth, facingSign } = customerSeating(planId);
     const customerStates = customerRoomStatesAt(
       orders,
       frame.time,
@@ -2196,7 +2198,7 @@ export class BakeryScene {
       this.customFloorShell.dispose();
       this.customFloorShell = null;
     }
-    this.lighting.setExteriorPlaneY(-0.092);
+    this.lighting.setFloorPlan(id);
     this.customFloorShell = createFloorPlanShell(
       id,
       "bake",
@@ -2483,6 +2485,25 @@ function workerObstacles(planId: BakeryFloorPlanId): readonly ApplianceId[] {
  */
 const BENCH_SEAT_LATERAL_OFFSETS: readonly [number, number] = [-0.255, 0.255];
 const BENCH_SEAT_LOCAL_Z = -0.045;
+
+function customerSeating(planId: BakeryFloorPlanId) {
+  switch (planId) {
+    case "nihonbashi-duke-scala":
+      return {
+        seats: dukeDiningLayout.tableOffsets,
+        seatDepth: dukeDiningLayout.seatZ,
+        facingSign: 1,
+      };
+    case "mukojima-fujii-102":
+      return { seats: FUJII_SEATS, seatDepth: FUJII_SEAT_Z, facingSign: 1 };
+    default:
+      return {
+        seats: BENCH_SEAT_LATERAL_OFFSETS,
+        seatDepth: BENCH_SEAT_LOCAL_Z,
+        facingSign: -1,
+      };
+  }
+}
 
 type HeadGlance = Readonly<{
   lookAtYawRad: number;

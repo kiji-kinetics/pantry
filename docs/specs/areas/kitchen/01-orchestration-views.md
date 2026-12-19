@@ -147,10 +147,17 @@ track. The shift and rehearsal use the same opening state. The 1,200 × 600 ×
 800 mm cabinet and 350 mm opening follow [drawing D38193](https://www.epoch88.com/wp-content/item_spec/RT-120SNJ-S.pdf).
 The track depths are estimates. The separate RT-120SNJ appliance lab
 still represents a hinged unit. The coffee machine and grinder move
-with the packing bench beside the sink.
+with the packing bench beside the sink. A Hoshizaki IM-25P ice machine
+stands under a stainless worktop beside the portioning fridge, opposite
+the coffee station. The floor plan reserves the cabinet footprint.
+The simulator shows the bin closed and does not simulate ice production.
 The glass case stays on the fixed counter. Its shelf and lid follow the
 same rounded edge. The long side has four stools at 690 mm centres, with
-about 280 mm of knee space. The dining tables move together.
+about 280 mm of knee space. The east wall has a 3.6 m oak banquette
+with a padded indigo back. Four round 550 mm tables sit at 900 mm centres.
+Each has one bench place and one loose stool. The dining furniture moves
+as a group. The model shows 12 places including the counter. Up to four
+animated customers use the bench. The model does not establish occupancy.
 The blue tiled base follows the curve of the worktop. Both straight runs
 have the same setback.
 A recessed light follows the worktop edge across the front and above
@@ -158,7 +165,11 @@ the seats. A second strip under the tiles lights the oak floor along
 both sides and around the curved corner. The diffuser
 leaves 180 mm above the seats at the lip. The default finishes include
 wide natural oak boards, matte indigo lower walls, and ivory cabinets and tables.
-The light oak chairs have blue seat pads and backrest inlays.
+The counter stools have blue seat pads and backrest inlays.
+The blue wall finish stops at worktop height without a brass rail.
+Duke Scala uses warm storefront light, softer shadows and AgX tone mapping
+to preserve detail in bright oak and glass. The shift and physics views use
+the same light settings. Other rooms use ACES tone mapping.
 The smart cutaway and full height show the stainless backsplash, shelf
 and illuminated upper cabinets. The brushed steel wraps the rear corner.
 The hood spans the 1,100 mm oven bench. The cabinets on both sides leave

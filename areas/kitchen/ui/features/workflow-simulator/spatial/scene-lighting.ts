@@ -1,3 +1,4 @@
+import type { BakeryFloorPlanId } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import * as THREE from "three";
 import {
   createStationPostPipeline,
@@ -13,14 +14,13 @@ export type BakeryLightingRig = Readonly<{
   sun: THREE.DirectionalLight;
   exteriorShadowPlane: THREE.Mesh<THREE.PlaneGeometry, THREE.ShadowMaterial>;
   render: (camera?: THREE.Camera) => void;
-  setExteriorPlaneY: (y: number) => void;
+  setFloorPlan: (plan: BakeryFloorPlanId) => void;
   setDarkTheme: (dark: boolean) => void;
   dispose: () => void;
 }>;
 
 type BakeryLightingOptions = Readonly<{
   shadowFrustumHalfSize?: number;
-  exteriorShadowPlaneY?: number;
 }>;
 
 /** Configures renderer shadow maps, tone mapping, lowered fill lights, exterior shadow plane, and GTAOPass. */
@@ -33,26 +33,23 @@ export function setupBakeryLightingAndPost(
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
   const hdri = createWarmBakeryHdriTexture();
   const environment = pmrem.fromEquirectangular(hdri);
   scene.environment = environment.texture;
-  scene.environmentIntensity = 0.54;
+
   hdri.dispose();
   pmrem.dispose();
 
-  const hemisphere = new THREE.HemisphereLight(0xeff6ff, 0x746151, 0.42);
+  const hemisphere = new THREE.HemisphereLight();
   hemisphere.name = "hemisphere-fill-light";
   scene.add(hemisphere);
 
-  const sun = new THREE.DirectionalLight(0xfff2df, 2.15);
+  const sun = new THREE.DirectionalLight();
   sun.name = "key-sun-light";
-  sun.position.set(7.8, 8.6, 2.2);
+
   sun.castShadow = true;
   const half = options.shadowFrustumHalfSize ?? 8.2;
   sun.shadow.camera.left = -half;
@@ -65,10 +62,10 @@ export function setupBakeryLightingAndPost(
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.00025;
   sun.shadow.normalBias = 0.014;
-  sun.shadow.radius = 2.4;
+
   scene.add(sun);
 
-  const skyFill = new THREE.DirectionalLight(0xd6e8ff, 0.48);
+  const skyFill = new THREE.DirectionalLight();
   skyFill.name = "sky-rim-fill-light";
   skyFill.position.set(-5.6, 6.2, -3.4);
   scene.add(skyFill);
@@ -82,7 +79,7 @@ export function setupBakeryLightingAndPost(
   });
   const exteriorShadowPlane = new THREE.Mesh(shadowPlaneGeo, shadowPlaneMat);
   exteriorShadowPlane.name = "exterior-shadow-plane";
-  exteriorShadowPlane.position.y = options.exteriorShadowPlaneY ?? -0.092;
+  exteriorShadowPlane.position.y = -0.092;
   exteriorShadowPlane.receiveShadow = true;
   exteriorShadowPlane.userData.excludeFromAo = true;
   exteriorShadowPlane.raycast = noopRaycast;
@@ -109,18 +106,48 @@ export function setupBakeryLightingAndPost(
     },
   );
 
-  return {
+  let currentPlan: BakeryFloorPlanId | null = null;
+  let dark = false;
+
+  // AgX preserves the highlights on light oak and glass. Aim the shadow
+  // light through the shopfront and leave the local fixtures to fill the room.
+  const rig: BakeryLightingRig = {
     environment,
     sun,
     exteriorShadowPlane,
     render: (camera?: THREE.Camera): void => post.render(camera),
-    setExteriorPlaneY(y: number): void {
-      exteriorShadowPlane.position.y = y;
+    setFloorPlan(plan) {
+      if (currentPlan === plan) return;
+      currentPlan = plan;
+      const duke = plan === "nihonbashi-duke-scala";
+      renderer.toneMapping = duke
+        ? THREE.AgXToneMapping
+        : THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = duke ? 1.25 : 1;
+      renderer.shadowMap.type = duke
+        ? THREE.PCFShadowMap
+        : THREE.PCFSoftShadowMap;
+      sun.shadow.radius = duke ? 3 : 2.4;
+      if (duke) sun.position.set(2.3, 6.2, 7.1);
+      else sun.position.set(7.8, 8.6, 2.2);
+      sun.color.setHex(duke ? 0xffe8cf : 0xfff2df);
+      sun.intensity = duke ? 1.15 : 2.15;
+      skyFill.color.setHex(duke ? 0xffe8d6 : 0xd6e8ff);
+      skyFill.intensity = duke ? 0.11 : 0.48;
+      hemisphere.color.setHex(duke ? 0xffede0 : 0xeff6ff);
+      hemisphere.groundColor.setHex(duke ? 0xf7c9a2 : 0x746151);
+      rig.setDarkTheme(dark);
     },
-    setDarkTheme(dark: boolean): void {
+    setDarkTheme(enabled) {
+      dark = enabled;
       shadowPlaneMat.opacity = dark ? 0.38 : 0.25;
-      hemisphere.intensity = dark ? 0.34 : 0.42;
-      scene.environmentIntensity = dark ? 0.38 : 0.54;
+      if (currentPlan === "nihonbashi-duke-scala") {
+        hemisphere.intensity = dark ? 0.24 : 0.3;
+        scene.environmentIntensity = dark ? 0.15 : 0.21;
+      } else {
+        hemisphere.intensity = dark ? 0.34 : 0.42;
+        scene.environmentIntensity = dark ? 0.38 : 0.54;
+      }
     },
     dispose(): void {
       post.dispose();
@@ -129,4 +156,5 @@ export function setupBakeryLightingAndPost(
       shadowPlaneMat.dispose();
     },
   };
+  return rig;
 }

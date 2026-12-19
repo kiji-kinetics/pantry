@@ -99,8 +99,8 @@ export function tiledFront(
   const rise = height / rows;
   const glaze = new THREE.MeshPhysicalMaterial({
     color: indigo ? 0xffffff : 0x1b344e,
-    roughness: indigo ? 0.22 : 0.3,
-    clearcoat: 0.58,
+    roughness: indigo ? 0.38 : 0.3,
+    clearcoat: indigo ? 0.25 : 0.58,
     clearcoatRoughness: 0.19,
   });
   glaze.name = finish + " glazed tile";
@@ -153,6 +153,8 @@ export function warmLightWash(geometry: THREE.PlaneGeometry, colors: number[]) {
       transparent: true,
       depthWrite: false,
       vertexColors: true,
+      // Linear light before tone mapping. Keep the falloff in the vertex alpha.
+      color: new THREE.Color(6.7, 4.8, 3.1),
       blending: THREE.AdditiveBlending,
     }),
   );

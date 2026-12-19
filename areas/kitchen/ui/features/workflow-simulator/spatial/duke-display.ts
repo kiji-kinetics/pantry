@@ -182,7 +182,7 @@ export function dukeDisplay(x: number, z: number, height: number) {
   const glass = new THREE.MeshPhysicalMaterial({
     color: 0xc8ebed,
     transparent: true,
-    opacity: 0.14,
+    opacity: 0.065,
     roughness: 0.03,
     depthWrite: false,
     side: THREE.DoubleSide,

@@ -234,6 +234,17 @@ export const dukeScala: BakeryFloorPlanSpec = {
   ],
   fixtures: [
     {
+      id: "fixture-ice",
+      label: "Hoshizaki IM-25P",
+      kind: "ice-maker",
+      x0: -2.46,
+      z0: 0.42,
+      x1: -1.99,
+      z1: 0.815,
+      height: 0.85,
+      facing: "east",
+    },
+    {
       id: "fixture-toilet",
       label: "WC",
       kind: "toilet",
@@ -273,16 +284,24 @@ function pose(id: ApplianceId, x: number, z: number, rotY = 0): AppliancePose {
   return { id, x, z, rotY };
 }
 
+// Bench-local X runs along the east wall. Positive Z faces the aisle.
+export const dukeDiningLayout = {
+  length: 3.6,
+  depth: 1.32,
+  seatZ: -0.38,
+  tableOffsets: [-1.35, -0.45, 0.45, 1.35],
+} as const;
+
 export const dukeStations: Record<ApplianceId, AppliancePose> = {
   "prep-sink": pose("prep-sink", -0.72, -0.41, -quarter),
   "hand-basin": pose("hand-basin", 0.43, -2.985),
   stage: pose("stage", -2.135, -1.43, quarter),
-  portion: pose("portion", -2.135, -0.13, quarter),
+  portion: pose("portion", -2.135, -0.2, quarter),
   bake: pose("bake", -1.54, -2.68),
   cool: pose("cool", -0.725, -1.25, -quarter),
   pack: pose("pack", -0.72, 0.8, quarter),
   "robot-cell": pose("robot-cell", -1.54, -2.6),
-  "decor-bench": pose("decor-bench", 1.94, 0.73, -quarter),
+  "decor-bench": pose("decor-bench", 1.83, 0.52, -quarter),
   "decor-vitrine": pose("decor-vitrine", -1.35, 1.9),
   "decor-planter": pose("decor-planter", 2.18, 2.7),
   "station-wash": pose("station-wash", -1.54, -2.68),

@@ -82,7 +82,7 @@ export type FloorPlanWindow = Readonly<{
 type FloorPlanFixture = Readonly<{
   id: string;
   label: string;
-  kind: "sink-counter" | "toilet" | "pipe-shaft";
+  kind: "sink-counter" | "toilet" | "pipe-shaft" | "ice-maker";
   x0: number;
   z0: number;
   x1: number;

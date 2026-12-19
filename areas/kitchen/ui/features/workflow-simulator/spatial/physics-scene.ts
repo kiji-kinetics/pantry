@@ -1,3 +1,4 @@
+import { floorPlanWorkspace } from "../floor-plan-workspace";
 import type { PhysicsSceneReplay } from "@kiji-kinetics/production-simulation/recipes/bakery/physics-playback";
 import { createBakeryGrid } from "./bakery-grid";
 import {
@@ -190,10 +191,8 @@ export class PhysicsScene {
       this.host.renderer,
       this.scene,
       this.camera,
-      {
-        exteriorShadowPlaneY: -0.092,
-      },
     );
+    this.lighting.setFloorPlan(floorPlanWorkspace.getActivePlan());
     this.lighting.setDarkTheme(
       document.documentElement.dataset.portalTheme === "dark",
     );
@@ -342,7 +341,7 @@ export class PhysicsScene {
   }
 
   private updateFloorPlan(): void {
-    this.lighting.setExteriorPlaneY(-0.092);
+    this.lighting.setFloorPlan(floorPlanWorkspace.getActivePlan());
     this.taskGuide.refreshAnchors();
     const selection = this.inspectedSelection;
     if (selection === null) this.highlight.visible = false;

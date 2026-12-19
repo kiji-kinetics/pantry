@@ -79,6 +79,11 @@ export function applianceName(
   id: ApplianceId,
   planId: BakeryFloorPlanId,
 ): string {
+  if (planId === "nihonbashi-duke-scala" && id === "decor-bench") {
+    return portalLanguage() === "ja"
+      ? "壁際のベンチとテーブル4卓（8席）"
+      : applianceFootprint(planId, id).label;
+  }
   if (planId === "mukojima-fujii-102" && id === "decor-bench") {
     return portalLanguage() === "ja"
       ? "窓際のベンチとテーブル（3席）"
