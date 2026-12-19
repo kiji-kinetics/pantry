@@ -1,6 +1,7 @@
 # Plan 170 — Full-screen checkout, address check and checkout builder
 
-Status: proposed, 18 December 2026. Nothing is built. The facts are from `dev`, `HEAD`
+Status: phase 1 is built (19 December 2026): the checkout page and the order page, in
+COM-04. Phases 2 to 4 are not built. The facts below are from before phase 1, from `dev`, `HEAD`
 `3abca094f`. The mockups are in
 [reference/checkout-builder/mockups.html](reference/checkout-builder/mockups.html).
 

@@ -5,6 +5,8 @@ import {
 } from "@kiji-kinetics/checkout/client";
 import { CheckoutHost } from "@kiji-kinetics/checkout/react";
 import type { Language } from "@kiji-kinetics/std/language";
+import { CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
+import { CheckoutSection } from "./checkout-page.tsx";
 import { SquareCardPayment } from "./square-card.tsx";
 import type {
   BuyerContext,
@@ -20,7 +22,6 @@ const COPY: Readonly<
   Record<
     Language,
     Readonly<{
-      heading: string;
       card: string;
       edit: string;
       /** While a payment waits, both end it. */
@@ -30,14 +31,12 @@ const COPY: Readonly<
   >
 > = {
   en: {
-    heading: "Payment",
     card: "Pay by card",
     edit: "Edit order",
     cardInstead: "Cancel this payment and pay by card",
     editInstead: "Cancel this payment and edit the order",
   },
   ja: {
-    heading: "お支払い",
     card: "クレジットカードで支払う",
     edit: "注文内容を変更",
     cardInstead: "このお支払いを取り消して、クレジットカードで支払う",
@@ -51,6 +50,9 @@ type PaymentViewProps = Readonly<{
   quote: QuotedCheckout;
   collection: PaymentCollection;
   language: Language;
+  /** A payment waits for the buyer: each way back cancels it. */
+  pending: boolean;
+  onPending: (pending: boolean) => void;
   onResult: (result: CheckoutResult) => void;
   /** Square takes the card of this shop. */
   onSquareCard: () => void;
@@ -59,11 +61,7 @@ type PaymentViewProps = Readonly<{
 }>;
 
 /** The payment step: the payment frame of Kiji, or Square's card. */
-export class PaymentView extends React.Component<
-  PaymentViewProps,
-  Readonly<{ pending: boolean }>
-> {
-  state = { pending: false };
+export class PaymentView extends React.Component<PaymentViewProps> {
   readonly #checkout = createCheckout({
     merchantId: this.props.config.merchantId,
     storefrontId: this.props.config.storefrontId,
@@ -74,20 +72,14 @@ export class PaymentView extends React.Component<
 
   readonly #theme = frameTheme();
 
-  setPending = (pending: boolean): void => this.setState({ pending });
-
   render(): React.ReactNode {
-    const { collection, context, language, quote } = this.props;
+    const { collection, context, language, pending, quote } = this.props;
     const copy = COPY[language];
-    const { pending } = this.state;
     return (
-      <section
-        className="checkout-card payment-card"
-        aria-labelledby="payment-heading"
+      <CheckoutSection
+        id="payment-heading"
+        heading={CHECKOUT_PAGE_COPY[language].payment}
       >
-        <h1 id="payment-heading" tabIndex={-1}>
-          {copy.heading}
-        </h1>
         {collection.kind === "square" ? (
           <SquareCardPayment
             key={quote.quote.quoteDigest}
@@ -115,7 +107,7 @@ export class PaymentView extends React.Component<
               payer={payerOf(context)}
               theme={this.#theme}
               onResult={this.props.onResult}
-              onPending={this.setPending}
+              onPending={this.props.onPending}
             />
           </>
         )}
@@ -128,7 +120,7 @@ export class PaymentView extends React.Component<
             {pending ? copy.editInstead : copy.edit}
           </button>
         )}
-      </section>
+      </CheckoutSection>
     );
   }
 }
@@ -157,5 +149,5 @@ function frameTheme() {
   const accent = [...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)]
     .map((part) => part.toString(16).padStart(2, "0"))
     .join("");
-  return { accent: `#${accent}`, radius: 12, buttonHeight: 52 };
+  return { accent: `#${accent}`, radius: 10, buttonHeight: 52 };
 }

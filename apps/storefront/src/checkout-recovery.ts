@@ -46,6 +46,7 @@ import {
   cafeInterfaceCopy,
   cafeReviewLineDetail,
   cafeSelection,
+  fullLineTotal,
   hasCafeBasketItemId,
   hasCafeProductSelectionId,
   hasShippingBasketItemVariantId,
@@ -110,7 +111,7 @@ export function orderQrSvg(url: string): string {
   return svg;
 }
 
-export type StoredReceiptLineV1 = Readonly<{
+type StoredReceiptLineV1 = Readonly<{
   label: string;
   detail?: string;
   quantity: number;
@@ -125,6 +126,14 @@ export type StoredReceiptV1 = Readonly<{
   fulfillment: "pickup" | "shipping";
   savedAt: string;
   lines: readonly StoredReceiptLineV1[];
+  /**
+   * What the guest typed, for the order page on this device only: the order
+   * that the shop answers never holds it. A kiosk keeps none.
+   */
+  buyer?: Readonly<{
+    contact: BuyerContactDraft;
+    address?: ShippingAddressDraft;
+  }>;
 }>;
 
 const RECEIPT_STORAGE_PREFIX = "pantry.order-receipt.";
@@ -146,7 +155,9 @@ export function saveOrderReceipt(receipt: StoredReceiptV1): void {
   }
 }
 
-export function readOrderReceipt(checkoutId: string): StoredReceiptV1 | undefined {
+export function readOrderReceipt(
+  checkoutId: string,
+): StoredReceiptV1 | undefined {
   try {
     const raw = window.localStorage.getItem(receiptStorageKey(checkoutId));
     if (raw === null) return undefined;
@@ -217,7 +228,7 @@ export function pickupReceipt(
         label: item.title,
         detail: cafeReviewLineDetail(item.modifiers, item.preparation, copy),
         quantity: line.quantity,
-        totalMinor: line.lineTotal.amountMinor,
+        totalMinor: fullLineTotal(line).amountMinor,
         currency: line.lineTotal.currency,
         imageUrl: item.imageUrl,
       };
@@ -225,7 +236,7 @@ export function pickupReceipt(
     return {
       label: language === "ja" ? "カフェ商品" : "Café item",
       quantity: line.quantity,
-      totalMinor: line.lineTotal.amountMinor,
+      totalMinor: fullLineTotal(line).amountMinor,
       currency: line.lineTotal.currency,
     };
   });
@@ -247,9 +258,8 @@ export function shippingReceipt(
     const listing = uniqueListing(context.catalog.listings, line.variantId);
     lines.push({
       label: listing?.title ?? "Cookie gift box",
-      detail: listing?.description,
       quantity: line.quantity,
-      totalMinor: line.lineTotal.amountMinor,
+      totalMinor: fullLineTotal(line).amountMinor,
       currency: line.lineTotal.currency,
       imageUrl: shippingListingImage(listing).imageUrl,
     });
@@ -474,9 +484,7 @@ export function readStoredCheckoutRecovery(
   config: StorefrontConfiguration,
 ): StoredCheckoutRecovery | undefined {
   try {
-    const raw = window.sessionStorage.getItem(
-      checkoutStorageKey(config),
-    );
+    const raw = window.sessionStorage.getItem(checkoutStorageKey(config));
     if (raw === null) return undefined;
     const parsed = parseStoredCheckoutRecovery(JSON.parse(raw), config);
     if (parsed !== undefined) return parsed;

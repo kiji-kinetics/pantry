@@ -14,10 +14,12 @@ import { CARD } from "./provider-scripts.ts";
 import {
   ORDER,
   checkOut,
+  checkOutAgain,
   enter,
   heading,
   openStorefront,
   payButton,
+  toPayment,
 } from "./storefront-page.ts";
 import { frameOf, frameWindow, openShop, screen, until } from "./shop.ts";
 
@@ -32,8 +34,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
     try {
       await openStorefront(shop);
       await checkOut(page, "aya@example.test");
-      await payButton(page).click();
-      await heading(page, "Payment");
       const frame = frameOf(page);
       await frame.getByLabel("Card", { exact: true }).check();
       const card = frame.getByLabel("Card number");
@@ -70,8 +70,7 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
         .first()
         .click();
       expect(cafe.komoju.sessionStatus("sess_fake_1")).toBe("cancelled");
-      await page.getByRole("button", { name: "Checkout" }).click();
-      await payButton(page).click();
+      await checkOutAgain(page);
       await frame.getByLabel("Card", { exact: true }).check();
       await enter(card, CARD.declined);
       await frame.getByRole("button", { name: /^Pay/u }).click();
@@ -103,7 +102,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
     try {
       await openStorefront(shop);
       await checkOut(page, "sora@example.test");
-      await payButton(page).click();
       const frame = frameOf(page);
       await frame.getByLabel("PayPay").check();
       await frame.getByRole("button", { name: /^Pay/u }).click();
@@ -142,8 +140,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await page.goto("about:blank");
       await page.goto(`${KIJI_PAGE}/store/cafe`);
       await checkOut(page, "hana@example.test");
-      await payButton(page).click();
-      await heading(page, "Payment");
       await page.locator("select").selectOption("ja");
       await heading(page, "お支払い");
       await frame.getByLabel("クレジットカード").check();
@@ -153,7 +149,7 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await bank.getByText("Bank check").waitFor();
       cafe.komoju.cardPayment("sess_fake_1", "captured");
       await bank.getByText("Approve").click();
-      await heading(page, /ご注文|お作りして/u);
+      await heading(page, /お作りして/u);
       expect(await orderCount(cafe)).toBe(2);
       expectClean(shop);
     } finally {
@@ -167,7 +163,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
     try {
       await openStorefront(shop);
       await checkOut(page, "emi@example.test");
-      await payButton(page).click();
       const frame = frameOf(page);
       // The frame offers what it can take, and loads nothing of Square.
       await frame.getByLabel("PayPay").waitFor();
@@ -199,8 +194,7 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await heading(page, "The payment was declined");
       expect(cafe.square.payments.size).toBe(0);
       await page.getByRole("button", { name: "Start a new order" }).click();
-      await page.getByRole("button", { name: "Checkout" }).click();
-      await payButton(page).click();
+      await toPayment(page);
       await byCard.click();
       // The answer about her card does not come, so she goes on at its fields.
       shop.settings.lost = /\/reconcile$/u;
@@ -215,8 +209,7 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await card.waitFor();
       shop.settings.lost = null;
       await page.getByRole("button", { name: "Edit order" }).click();
-      await page.getByRole("button", { name: "Checkout" }).click();
-      await payButton(page).click();
+      await checkOutAgain(page);
       await frame.getByLabel("PayPay").waitFor();
       await byCard.click();
       // Her bank is slow, so she edits the order. The bank's late answer pays
@@ -228,8 +221,7 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
         .getByRole("button", { name: "Add one Taro financier" })
         .first()
         .click();
-      await page.getByRole("button", { name: "Checkout" }).click();
-      await payButton(page).click();
+      await checkOutAgain(page);
       await byCard.click();
       await page.getByRole("button", { name: "Pay ¥1,100" }).waitFor();
       await page.evaluate(() =>
@@ -265,10 +257,8 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
     const { cafe, page } = shop;
     try {
       await openStorefront(shop);
-      await checkOut(page, "ume@example.test");
       shop.settings.offline = true;
-      await payButton(page).click();
-      await heading(page, "Payment");
+      await checkOut(page, "ume@example.test");
       await page
         .getByText("The payment page did not open. Try again.")
         .waitFor({ timeout: 25_000 });
@@ -283,7 +273,9 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
         "the quote can be made again",
         async () =>
           (await page
-            .getByRole("button", { name: /^(?:Refresh quote|Checkout)$/u })
+            .getByRole("button", {
+              name: /^(?:Refresh quote|Continue to payment)$/u,
+            })
             .count()) === 1,
         20_000,
       );
@@ -301,7 +293,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       // The app's payment ended, and the app took the money after all.
       await openStorefront(shop);
       await checkOut(page, "kai@example.test");
-      await payButton(page).click();
       const frame = frameOf(page);
       await frame.getByLabel("PayPay").check();
       await frame.getByRole("button", { name: /^Pay/u }).click();
@@ -324,7 +315,6 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await page.evaluate(() => sessionStorage.clear());
       await page.reload();
       await checkOut(page, "rin@example.test");
-      await payButton(page).click();
       await frame.getByLabel("PayPay").waitFor();
       cafe.advance(40 * 60_000);
       await page
@@ -333,8 +323,7 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
         .waitFor({ timeout: 20_000 });
       expect(await page.locator("iframe").count()).toBe(0);
       // The order that Rin made is still in the basket.
-      await page.getByRole("button", { name: "Checkout" }).click();
-      await payButton(page).waitFor();
+      await checkOutAgain(page);
       expect(shop.strays).toEqual([]);
     } finally {
       await shop.close();

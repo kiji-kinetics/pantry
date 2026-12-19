@@ -1079,7 +1079,12 @@ from the same order revision).
   staff refund it.
 - Reads: the order (live or archived), its changes and its balance
   (`outstanding` and `refundDue`), and the buyer's order view through the
-  buyer session or an order recovery token (90 days).
+  buyer session or an order recovery token (90 days). With
+  `?include=summary` the buyer's view adds `summary`: the lines (title,
+  modifiers, quantity, total before a discount, picture), the totals of the
+  paid quote and the delivery service. It holds no contact and no address.
+  Without the parameter the answer is as before, because an older client
+  refuses an unknown field.
 
 Gaps (Planned): edits of shipping orders and food-service lines; custom
 lines; balance collection in person; partial pickups and split shipments (the

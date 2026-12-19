@@ -2,12 +2,10 @@ import React from "react";
 import type {
   CommerceBuyerCatalogListingV1,
   CommerceBuyerCatalogV1,
-  CommerceBuyerShippingServiceV1,
 } from "@kiji-kinetics/commerce-client";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { OrderMenu, type OrderMenuSection } from "./order-menu.tsx";
 import {
-  PickupTimeField,
   UsualBar,
   nextFreePickupTime,
   orderForLaterStatus,
@@ -48,7 +46,6 @@ import {
   cafeSelection,
   initialCafeBasket,
   initialShippingBasket,
-  isAvailableShippingService,
   money,
   publishedMenuSections,
   shippingBasketItem,
@@ -59,34 +56,17 @@ import {
   shippingOrderLines,
   shippingOrderSummaryLines,
   shippingSelection,
-  shippingServiceSelection,
-  shippingServicesForCountry,
 } from "./storefront-basket.tsx";
-import {
-  buyerContactPolicy,
-  buyerContactPolicyCopy,
-  buyerPhoneIsRequired,
-  buyerPhoneIsVisible,
-} from "./order-presentation.ts";
 import {
   CafeFlavorMenu,
   CafeMenuItem,
   CafeModifierControls,
   EmptyCatalog,
   FeedbackView,
-  FormField,
   MobileCheckoutBar,
 } from "./storefront-views.tsx";
 import { CAFE_FLAVOR_MENU_COPY } from "./cafe-copy.ts";
 import { shopHoursNotice, type ShopHoursNotice } from "./shop-hours-status.ts";
-import {
-  contactFieldError,
-  normalizedShippingAddress,
-  shippingAddressForCountry,
-  shippingAddressSummary,
-  shippingCountryOptions,
-  shippingFieldError,
-} from "./shipping-address.ts";
 
 export const storefrontCatalogViews = {
   renderCafeCatalog(
@@ -94,7 +74,11 @@ export const storefrontCatalogViews = {
     state: Variant<StorefrontState, "catalog">,
     config: CafeConfiguration,
   ): React.ReactNode {
-    const selection = cafeSelection(state.context.catalog, config, this.cafeLanguage);
+    const selection = cafeSelection(
+      state.context.catalog,
+      config,
+      this.cafeLanguage,
+    );
     const basket =
       state.context.basket.kind === "cafe"
         ? state.context.basket
@@ -106,7 +90,6 @@ export const storefrontCatalogViews = {
     const copy = servingNow
       ? openCopy
       : { ...openCopy, pickupOpen: orderForLaterStatus(this.cafeLanguage) };
-    const contactPolicy = buyerContactPolicy(state.context.session);
     const shopName = config.showcase
       ? config.name
       : state.context.session.checkoutProfileConfiguration.presentationPolicy
@@ -311,71 +294,17 @@ export const storefrontCatalogViews = {
                     </strong>
                   </div>
                 ) : null}
-                <form
-                  id="cafe-checkout-contact"
-                  noValidate
-                  onSubmit={this.createCafeQuote}
+                <button
+                  className="primary-button"
+                  type="button"
+                  disabled={!hasItems || closed}
+                  onClick={this.openCheckout}
                 >
-                  <PickupTimeField
-                    times={this.pickupTimes}
-                    choice={this.heldPickupAt(state.context)}
-                    servingNow={servingNow}
-                    language={this.cafeLanguage}
-                    onChoose={this.choosePickupTime}
-                  />
-                  <p className="basket-footnote">
-                    {buyerContactPolicyCopy(contactPolicy, this.cafeLanguage)}
-                  </p>
-                  <FormField
-                    id="cafeEmail"
-                    label={copy.emailLabel}
-                    type="email"
-                    autoComplete="email"
-                    placeholder="name@example.com"
-                    error={contactFieldError(
-                      this.cafeContactSubmitted,
-                      "email",
-                      basket.buyerContact.email,
-                      contactPolicy,
-                    )}
-                    value={basket.buyerContact.email}
-                    onChange={this.changeBuyerEmail}
-                  />
-                  {buyerPhoneIsVisible(contactPolicy) ? (
-                    <FormField
-                      id="cafePhone"
-                      label={
-                        buyerPhoneIsRequired(contactPolicy)
-                          ? copy.phoneLabel
-                          : copy.phoneOptionalLabel
-                      }
-                      type="tel"
-                      autoComplete="tel"
-                      pattern="\+[1-9][0-9]{7,14}"
-                      placeholder="+819012345678"
-                      hint={copy.phoneHint}
-                      error={contactFieldError(
-                        this.cafeContactSubmitted,
-                        "phone",
-                        basket.buyerContact.phone,
-                        contactPolicy,
-                      )}
-                      value={basket.buyerContact.phone}
-                      onChange={this.changeBuyerPhone}
-                      required={buyerPhoneIsRequired(contactPolicy)}
-                    />
-                  ) : null}
-                  <button
-                    className="primary-button"
-                    type="submit"
-                    disabled={!hasItems || closed}
-                  >
-                    {copy.checkout}
-                  </button>
-                  <p className="basket-footnote">
-                    {closed ? hours?.text : copy.checkoutDetail}
-                  </p>
-                </form>
+                  {copy.checkout}
+                </button>
+                <p className="basket-footnote">
+                  {closed ? hours?.text : copy.checkoutDetail}
+                </p>
               </aside>,
             )}
             {hasItems && !this.cartOpen ? (
@@ -643,17 +572,10 @@ export const storefrontCatalogViews = {
         ? state.context.basket
         : initialShippingBasket(catalog);
     const selection = shippingSelection(catalog, basket);
-    const serviceSelection = shippingServiceSelection(catalog, basket);
-    const shippingServices = shippingServicesForCountry(
-      catalog,
-      basket.address.countryCode,
-    );
-    const deliveryAvailable = shippingServices.some(isAvailableShippingService);
     const orderLines = selection.ok
       ? shippingOrderLines(selection.value, basket)
       : [];
     const countryCopy = shippingCountryCopy(basket.address.countryCode);
-    const contactPolicy = buyerContactPolicy(state.context.session);
     return (
       <div className="shipping-store">
         <section className="shipping-hero">
@@ -714,182 +636,39 @@ export const storefrontCatalogViews = {
                 <li>Contains wheat, dairy, egg, and almond</li>
               </ul>
             </section>
-            <form
+            <aside
               className="address-form"
-              id="shipping-delivery"
-              aria-labelledby="shipping-delivery-heading"
-              noValidate
-              onSubmit={this.createShippingQuote}
+              aria-labelledby="shipping-order-heading"
             >
-              <div>
-                <p className="eyebrow">Checkout</p>
-                <h2 id="shipping-delivery-heading">
-                  {countryCopy.deliveryHeading}
-                </h2>
-                <p>{countryCopy.deliveryDetail}</p>
-              </div>
+              <h2 id="shipping-order-heading">Your gift boxes</h2>
               {selection.ok ? (
-                <div className="shipping-order-lines">{orderLines}</div>
+                <>
+                  <div className="shipping-order-lines">{orderLines}</div>
+                  <div className="basket-total">
+                    <span>Items subtotal</span>
+                    <strong>
+                      {money(shippingBasketSubtotal(selection.value, basket))}
+                    </strong>
+                  </div>
+                </>
               ) : (
                 <p className="shipping-order-empty">{selection.message}</p>
               )}
-              <div className="shipping-destination-summary">
-                <label htmlFor="shippingCountry">Delivery country</label>
-                <select
-                  id="shippingCountry"
-                  name="shippingCountry"
-                  value={basket.address.countryCode}
-                  onChange={this.changeShippingCountry}
-                >
-                  {shippingCountryOptions(
-                    catalog,
-                    basket.address.countryCode,
-                  ).map((country) => (
-                    <option key={country} value={country}>
-                      {shippingCountryCopy(country).name}
-                    </option>
-                  ))}
-                </select>
-                <small>{countryCopy.destinationDetail}</small>
-              </div>
-              {shippingServices.length > 0 ? (
-                <fieldset className="shipping-service-options">
-                  <legend>Delivery service</legend>
-                  <p>
-                    {deliveryAvailable
-                      ? "Select how this order should ship. Your quote confirms the price and delivery dates."
-                      : "Delivery is temporarily unavailable. Try again later."}
-                  </p>
-                  <div>
-                    {this.renderShippingServiceOptions(
-                      shippingServices,
-                      basket.shippingServiceCode,
-                    )}
-                  </div>
-                </fieldset>
-              ) : (
-                <p className="shipping-order-empty">{countryCopy.noServices}</p>
-              )}
-              {deliveryAvailable ? (
-                <>
-                  <p className="basket-footnote">
-                    {buyerContactPolicyCopy(contactPolicy, this.cafeLanguage)}
-                  </p>
-                  <FormField
-                    id="shippingEmail"
-                    label="Email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="name@example.com"
-                    error={contactFieldError(
-                      this.shippingFormSubmitted,
-                      "email",
-                      basket.buyerContact.email,
-                      contactPolicy,
-                    )}
-                    value={basket.buyerContact.email}
-                    onChange={this.changeBuyerEmail}
-                  />
-                  {buyerPhoneIsVisible(contactPolicy) ? (
-                    <FormField
-                      id="shippingPhone"
-                      label={
-                        buyerPhoneIsRequired(contactPolicy)
-                          ? "Phone"
-                          : "Phone (optional)"
-                      }
-                      type="tel"
-                      autoComplete="tel"
-                      pattern="\+[1-9][0-9]{7,14}"
-                      placeholder="+819012345678"
-                      hint="Include + and the country code."
-                      error={contactFieldError(
-                        this.shippingFormSubmitted,
-                        "phone",
-                        basket.buyerContact.phone,
-                        contactPolicy,
-                      )}
-                      value={basket.buyerContact.phone}
-                      onChange={this.changeBuyerPhone}
-                      required={buyerPhoneIsRequired(contactPolicy)}
-                    />
-                  ) : null}
-                  <FormField
-                    id="recipientName"
-                    label="Recipient name"
-                    autoComplete="shipping name"
-                    error={shippingFieldError(
-                      this.shippingFormSubmitted,
-                      "recipientName",
-                      basket.address,
-                    )}
-                    value={basket.address.recipientName}
-                    onChange={this.changeRecipientName}
-                  />
-                  <FormField
-                    id="addressLine1"
-                    label="Street address"
-                    autoComplete="shipping address-line1"
-                    error={shippingFieldError(
-                      this.shippingFormSubmitted,
-                      "addressLine1",
-                      basket.address,
-                    )}
-                    value={basket.address.addressLine1}
-                    onChange={this.changeAddressLine1}
-                  />
-                  {basket.address.countryCode !== "SG" ? (
-                    <FormField
-                      id="shippingLocality"
-                      label={countryCopy.localityLabel}
-                      autoComplete="shipping address-level2"
-                      error={shippingFieldError(
-                        this.shippingFormSubmitted,
-                        "locality",
-                        basket.address,
-                      )}
-                      value={basket.address.locality}
-                      onChange={this.changeShippingLocality}
-                    />
-                  ) : null}
-                  {basket.address.administrativeArea !== undefined ? (
-                    <FormField
-                      id="shippingAdministrativeArea"
-                      label={countryCopy.areaLabel}
-                      autoComplete="shipping address-level1"
-                      error={shippingFieldError(
-                        this.shippingFormSubmitted,
-                        "administrativeArea",
-                        basket.address,
-                      )}
-                      value={basket.address.administrativeArea}
-                      onChange={this.changeShippingAdministrativeArea}
-                    />
-                  ) : null}
-                  <FormField
-                    id="postalCode"
-                    label={countryCopy.postalLabel}
-                    autoComplete="shipping postal-code"
-                    inputMode={countryCopy.postalInputMode}
-                    pattern={countryCopy.postalPattern}
-                    hint={countryCopy.postalHint}
-                    error={shippingFieldError(
-                      this.shippingFormSubmitted,
-                      "postalCode",
-                      basket.address,
-                    )}
-                    value={basket.address.postalCode}
-                    onChange={this.changePostalCode}
-                  />
-                  <button className="primary-button" type="submit">
-                    Continue to delivery quote
-                  </button>
-                </>
-              ) : null}
-            </form>
+              <button
+                className="primary-button"
+                type="button"
+                disabled={!selection.ok}
+                onClick={this.openCheckout}
+              >
+                Checkout
+              </button>
+              <p className="basket-footnote">
+                Shipping, duty and tax show before you pay.
+              </p>
+            </aside>
           </div>
         )}
-        {selection.ok && serviceSelection.ok ? (
+        {selection.ok ? (
           <aside
             className="shipping-mobile-summary"
             aria-label="Selected gift boxes"
@@ -905,69 +684,15 @@ export const storefrontCatalogViews = {
             </div>
             <button
               className="primary-button"
-              type="submit"
-              form="shipping-delivery"
+              type="button"
+              onClick={this.openCheckout}
             >
-              Continue
+              Checkout
             </button>
           </aside>
         ) : null}
         <FeedbackView feedback={state.feedback} />
       </div>
-    );
-  },
-
-  renderShippingAddressCorrection(
-    this: StorefrontApp,
-    state: Variant<StorefrontState, "shipping_address_correction">,
-  ): React.ReactNode {
-    if (state.context.basket.kind !== "shipping") return null;
-    const entered = normalizedShippingAddress(state.context.basket.address);
-    const proposed = shippingAddressForCountry(
-      state.validation.proposedAddress,
-      state.context.basket.address.countryCode,
-    );
-    if (proposed === undefined) return null;
-    const countryCopy = shippingCountryCopy(
-      state.context.basket.address.countryCode,
-    );
-    return (
-      <section
-        className="status-card"
-        aria-labelledby="address-correction-heading"
-      >
-        <p className="eyebrow">Review delivery address</p>
-        <h1 id="address-correction-heading" tabIndex={-1}>
-          Use the suggested address?
-        </h1>
-        <p>{countryCopy.correctionDetail}</p>
-        <div className="address-correction-comparison">
-          <section aria-labelledby="entered-address-heading">
-            <h2 id="entered-address-heading">As entered</h2>
-            <address>{shippingAddressSummary(entered)}</address>
-          </section>
-          <section aria-labelledby="suggested-address-heading">
-            <h2 id="suggested-address-heading">Suggested address</h2>
-            <address>{shippingAddressSummary(proposed)}</address>
-          </section>
-        </div>
-        <div className="status-actions">
-          <button
-            className="primary-button"
-            type="button"
-            onClick={this.acceptShippingAddressCorrection}
-          >
-            Use suggested address
-          </button>
-          <button
-            className="secondary-button"
-            type="button"
-            onClick={this.editShippingAddressCorrection}
-          >
-            Edit address
-          </button>
-        </div>
-      </section>
     );
   },
 
@@ -980,35 +705,6 @@ export const storefrontCatalogViews = {
     for (const listing of catalog.listings)
       items.push(this.renderShippingListing(listing, basket));
     return items;
-  },
-
-  renderShippingServiceOptions(
-    this: StorefrontApp,
-    services: readonly CommerceBuyerShippingServiceV1[],
-    selectedServiceCode: string | undefined,
-  ): readonly React.ReactNode[] {
-    const options: React.ReactNode[] = [];
-    for (const service of services) {
-      const available = isAvailableShippingService(service);
-      options.push(
-        <label key={`${service.destinationCountry}:${service.service.code}`}>
-          <input
-            type="radio"
-            name="shippingServiceCode"
-            value={service.service.code}
-            checked={service.service.code === selectedServiceCode}
-            onChange={this.changeShippingService}
-            disabled={!available}
-          />
-          <span>
-            {available
-              ? service.service.name
-              : `${service.service.name} — Temporarily unavailable`}
-          </span>
-        </label>,
-      );
-    }
-    return options;
   },
 
   renderShippingListing(

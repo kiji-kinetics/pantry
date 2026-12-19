@@ -63,7 +63,7 @@ async (opener) => {
     await target.evaluate(() => localStorage.clear());
     await target.reload();
     await target
-      .locator(".cafe-menu-item")
+      .locator(".order-menu-item:not(.skeleton *)")
       .first()
       .waitFor({ timeout: 30_000 });
   }
@@ -72,8 +72,8 @@ async (opener) => {
     // 1. The café's page: its name, its sections and items, no demo copy.
     await openMenu(page, CAFE_SITE);
     const cafeName = (await page.locator("h1").first().innerText()).trim();
-    const cafeSections = await texts(page, ".cafe-menu-group h3");
-    const cafeItems = await texts(page, ".cafe-menu-item h4");
+    const cafeSections = await texts(page, ".order-menu-heading h2");
+    const cafeItems = await texts(page, ".order-menu-item h3");
     const cafeText = await page.locator("body").innerText();
     check(
       "the café page names the shop",
@@ -104,10 +104,9 @@ async (opener) => {
     await capture(page, "01-cafe-menu-desktop");
 
     // 2. The buyer adds two items; Commerce quotes them.
-    const firstItem = page.locator(".cafe-menu-item-available").first();
-    const firstTitle = (await firstItem.locator("h4").innerText()).trim();
-    const secondItem = page.locator(".cafe-menu-item-available").nth(1);
-    const secondTitle = (await secondItem.locator("h4").innerText()).trim();
+    const available = page.locator(".order-menu-item:not([data-sold-out]) h3");
+    const firstTitle = (await available.first().textContent()).trim();
+    const secondTitle = (await available.nth(1).textContent()).trim();
     await page
       .getByRole("button", { name: `Add one ${firstTitle}` })
       .first()
@@ -116,7 +115,8 @@ async (opener) => {
       .getByRole("button", { name: `Add one ${secondTitle}` })
       .first()
       .click();
-    const basket = page.locator(".cafe-basket");
+    await page.locator(".patisserie-sections-cart").click();
+    const basket = page.getByRole("dialog", { name: "Cart" });
     await basket.getByText(secondTitle).waitFor();
     check(
       "the cart lists both items",
@@ -125,10 +125,11 @@ async (opener) => {
       await basket.innerText(),
     );
     await capture(page, "02-cafe-cart");
-    await basket.getByPlaceholder("name@example.com").fill("buyer@example.com");
     await basket.getByRole("button", { name: "Checkout", exact: true }).click();
+    await page.getByPlaceholder("name@example.com").fill("buyer@example.com");
+    await page.getByRole("button", { name: "Continue to payment" }).click();
     await page
-      .getByText("Ready to send", { exact: false })
+      .getByRole("button", { name: "Change: Contact" })
       .waitFor({ timeout: 30_000 });
     const review = await page.locator("main").innerText();
     check(
@@ -141,7 +142,6 @@ async (opener) => {
       /Total\s+[¥$]/u.test(review),
       review.slice(0, 800),
     );
-    await page.waitForTimeout(600); // the review card fades in
     await capture(page, "03-cafe-quote");
 
     // 3. The second shop's page: its own items, none of the café's.
@@ -156,8 +156,8 @@ async (opener) => {
     });
     await second.setViewportSize({ width: 1440, height: 1000 });
     await openMenu(second, PATISSERIE_SITE);
-    const patisserieItems = await texts(second, ".cafe-menu-item h4");
-    const patisserieSections = await texts(second, ".cafe-menu-group h3");
+    const patisserieItems = await texts(second, ".order-menu-item h3");
+    const patisserieSections = await texts(second, ".order-menu-heading h2");
     check(
       "the second page shows its twenty-four pâtisserie items",
       patisserieItems.length === 24,

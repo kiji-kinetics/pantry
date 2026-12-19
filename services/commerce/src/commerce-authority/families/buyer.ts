@@ -7,6 +7,7 @@ import {
   type CommerceBuyerQuotedCheckoutV1,
   type CommerceBuyerQuotedShippingCheckoutV1,
   type ReconcileCommerceBuyerPaymentV1,
+  type CommerceBuyerOrderSummaryV1,
   type CommerceBuyerOrderV1,
 } from "@kiji-kinetics/commerce-client";
 import { BuyerCheckoutAuthority } from "../buyer-checkout.ts";
@@ -274,6 +275,18 @@ export abstract class BuyerFamily extends PaymentFamily {
       orderId,
       paymentId,
       fulfillmentId,
+    );
+  }
+
+  readBuyerOrderSummary(
+    merchantId: string,
+    checkoutId: string,
+    mediaBaseUrl: string | undefined,
+  ): CommerceBuyerOrderSummaryV1 | undefined {
+    return this.buyerCheckout.readBuyerOrderSummary(
+      merchantId,
+      checkoutId,
+      mediaBaseUrl,
     );
   }
 

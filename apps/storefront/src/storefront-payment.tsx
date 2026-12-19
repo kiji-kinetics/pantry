@@ -118,11 +118,23 @@ export const storefrontPayment = {
   ): Promise<void> {
     const config = this.props.config;
     this.setState(payingState(context, quote));
-    saveOrderReceipt(
-      quote.schemaVersion === "commerce.buyer-quoted-checkout.v1"
+    const { basket } = context;
+    saveOrderReceipt({
+      ...(quote.schemaVersion === "commerce.buyer-quoted-checkout.v1"
         ? pickupReceipt(quote, context, config, this.cafeLanguage)
-        : shippingReceipt(quote, context),
-    );
+        : shippingReceipt(quote, context)),
+      // Many guests use a kiosk, so it keeps nothing of one.
+      ...(this.kioskMode
+        ? {}
+        : {
+            buyer: {
+              contact: basket.buyerContact,
+              ...(basket.kind === "shipping"
+                ? { address: basket.address }
+                : {}),
+            },
+          }),
+    });
     const payment = await this.client.readCheckoutPayment(
       config.merchantId,
       config.storefrontId,
@@ -528,6 +540,7 @@ export const storefrontPayment = {
       config.storefrontId,
       quote.checkoutId,
       access.token,
+      { include: "summary" },
     );
     if (
       !result.ok ||

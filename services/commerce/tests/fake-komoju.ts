@@ -34,6 +34,7 @@ type Session = {
   amount: number;
   externalOrderNum: string;
   status: string;
+  returnUrl: string;
   payments: string[];
 };
 
@@ -102,6 +103,15 @@ export class FakeKomoju {
     const session = this.#sessions.get(id);
     if (session === undefined) throw new Error(`No KOMOJU session ${id}`);
     return session.status;
+  }
+
+  /** Where KOMOJU sends the buyer after the card or the bank's check. */
+  sessionReturn(id: string): string {
+    const session = this.#sessions.get(id);
+    if (session === undefined) throw new Error(`No KOMOJU session ${id}`);
+    const address = new URL(session.returnUrl);
+    address.searchParams.set("session_id", id);
+    return address.href;
   }
 
   paymentsOf(externalOrderNum: string): readonly Readonly<Payment>[] {
@@ -340,6 +350,7 @@ export class FakeKomoju {
       amount: Number(body.amount),
       externalOrderNum: String(data?.external_order_num),
       status: "pending",
+      returnUrl: String(body.return_url),
       payments: [],
     };
     this.#sessions.set(session.id, session);

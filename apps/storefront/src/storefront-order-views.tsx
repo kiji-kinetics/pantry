@@ -1,50 +1,54 @@
 import React from "react";
-import { commercePickupCode } from "@kiji-kinetics/commerce-client";
+import {
+  commercePickupCode,
+  type CommerceBuyerOrderV1,
+} from "@kiji-kinetics/commerce-client";
+import type { Language } from "@kiji-kinetics/std/language";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { StorefrontApp } from "./storefront.tsx";
-import { readOrderReceipt, readOrderStatusUrl } from "./checkout-recovery.ts";
-import type { StorefrontState } from "./storefront-types.ts";
+import { carrierTrackingUrl } from "./carrier-tracking.ts";
+import { CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
 import {
-  cafeCheckoutCopy,
-  cafeCheckoutReviewLines,
-  cafeInterfaceCopy,
-  cafeOrderViewCopy,
-  cafeSelection,
-  shippingCheckoutCopy,
-  shippingCheckoutReviewLines,
-  shippingCountryCopy,
-} from "./storefront-basket.tsx";
+  CheckoutOrder,
+  type CheckoutReviewLine,
+  type CheckoutTotals,
+} from "./checkout-page.tsx";
 import {
-  CheckoutView,
-  OrderView,
-  ShippingQuoteEvidence,
-  StatusView,
-} from "./storefront-views.tsx";
-import type {
-  OrderStatusPresentation,
-  OrderViewCopy,
-} from "./storefront-views.tsx";
+  readOrderReceipt,
+  readOrderStatusUrl,
+  type StoredReceiptV1,
+} from "./checkout-recovery.ts";
+import {
+  OrderPage,
+  type OrderFact,
+  type OrderHandoff,
+  type OrderStatusPresentation,
+} from "./order-page.tsx";
 import {
   buyerOrderLastUpdated,
   cafeOrderTitle,
   formatDateRange,
-  formatPickupMoment,
+  pickupMomentLabel,
   orderTimelineWithPaymentReview,
   paymentReviewPresentation,
   pickupOrderDetail,
   pickupOrderNextAction,
   pickupOrderTimeline,
-  shippingOrderDetail,
-  shippingOrderNextAction,
-  shippingOrderTimeline,
-  shippingOrderTitle,
+  shippingOrderStatus,
 } from "./order-presentation.ts";
 import {
-  normalizedShippingAddress,
   parseShippingCountry,
-  shippingAddressForCountry,
-  shippingAddressSummary,
+  shippingAddressLines,
 } from "./shipping-address.ts";
+import {
+  cafeInterfaceCopy,
+  hasText,
+  money,
+  shippingCountryName,
+} from "./storefront-basket.tsx";
+import type { StorefrontState } from "./storefront-types.ts";
+
+type OrderState = Variant<StorefrontState, "pickup_order" | "shipping_order">;
 
 export const storefrontOrderViews = {
   orderStatusHref(this: StorefrontApp): string | undefined {
@@ -55,123 +59,10 @@ export const storefrontOrderViews = {
     return readOrderStatusUrl(this.props.config);
   },
 
-  renderPickupQuote(
-    this: StorefrontApp,
-    state: Variant<StorefrontState, "pickup_quote">,
-  ): React.ReactNode {
-    const copy = cafeInterfaceCopy(this.cafeLanguage);
-    const merchantDisplayName =
-      state.context.session.checkoutProfileConfiguration.presentationPolicy
-        .merchantDisplayName;
-    const selection =
-      this.props.config.kind === "cafe"
-        ? cafeSelection(state.context.catalog, this.props.config, this.cafeLanguage)
-        : { ok: false as const, message: "The café set is unavailable." };
-    if (!selection.ok || state.context.basket.kind !== "cafe") {
-      return (
-        <StatusView
-          title="The order could not be reviewed"
-          detail={
-            selection.ok ? "The café basket is unavailable." : selection.message
-          }
-          actionLabel={copy.editOrder}
-          onAction={this.editBasket}
-        />
-      );
-    }
-    return (
-      <CheckoutView
-        eyebrow={copy.reviewEyebrow}
-        title={copy.reviewHeading}
-        detail={copy.reviewDetail}
-        facts={[
-          {
-            label: copy.pickupAt.replace("{name}", merchantDisplayName),
-            value: formatPickupMoment(
-              state.quote.quote.pickup.readyAt,
-              this.cafeLanguage,
-            ),
-          },
-        ]}
-        reviewLines={cafeCheckoutReviewLines(
-          state.quote,
-          state.context.catalog,
-          this.props.config,
-          copy,
-          this.cafeLanguage,
-        )}
-        totals={state.quote.quote.totals}
-        expired={state.expired}
-        expiresAt={state.quote.quote.expiresAt}
-        holdLabel={copy.quoteHold}
-        copy={cafeCheckoutCopy(copy, state.quote.quote.totals.total)}
-        feedback={state.feedback}
-        onEdit={this.editBasket}
-        onRefresh={this.refreshQuote}
-        onPay={this.pay}
-      />
-    );
-  },
-
-  renderShippingQuote(
-    this: StorefrontApp,
-    state: Variant<StorefrontState, "shipping_quote">,
-  ): React.ReactNode {
-    const quote = state.quote.quote;
-    const countryCode = parseShippingCountry(quote.shipping.destinationCountry);
-    if (countryCode === undefined) return null;
-    const address =
-      state.context.basket.kind === "shipping"
-        ? shippingAddressForCountry(
-            normalizedShippingAddress(state.context.basket.address),
-            countryCode,
-          )
-        : undefined;
-    const countryCopy = shippingCountryCopy(countryCode);
-    const facts = [
-      ...(address === undefined
-        ? []
-        : [
-            {
-              label: "Deliver to",
-              value: shippingAddressSummary(address),
-            },
-          ]),
-      {
-        label: "Estimated delivery",
-        value: formatDateRange(
-          quote.shipping.estimatedDelivery.earliest,
-          quote.shipping.estimatedDelivery.latest,
-          countryCode,
-        ),
-      },
-      {
-        label: "Import duties",
-        value: shippingDutyMessage(quote.shipping.dutyTerms.incoterm),
-      },
-    ];
-    return (
-      <CheckoutView
-        eyebrow={countryCopy.quoteEyebrow}
-        title={countryCopy.quoteTitle}
-        detail={`${quote.shipping.service.name} · ${countryCopy.quoteDetail}`}
-        facts={facts}
-        evidence={<ShippingQuoteEvidence quote={state.quote} />}
-        reviewLines={shippingCheckoutReviewLines(
-          state.quote,
-          state.context.catalog.listings,
-        )}
-        totals={quote.totals}
-        expired={state.expired}
-        expiresAt={quote.expiresAt}
-        holdLabel="Price and stock held"
-        copy={shippingCheckoutCopy(quote.totals.total)}
-        feedback={state.feedback}
-        onEdit={this.editBasket}
-        onRefresh={this.refreshQuote}
-        onPay={this.pay}
-      />
-    );
+  renderOrderSteps(this: StorefrontApp, state: OrderState): React.ReactNode {
+    return state.kind === "pickup_order"
+      ? this.renderPickupOrder(state)
+      : this.renderShippingOrder(state);
   },
 
   renderPickupOrder(
@@ -179,65 +70,41 @@ export const storefrontOrderViews = {
     state: Variant<StorefrontState, "pickup_order">,
   ): React.ReactNode {
     const copy = cafeInterfaceCopy(this.cafeLanguage);
-    const basePresentation: OrderStatusPresentation = {
-      title: cafeOrderTitle(state.order.state, copy),
-      detail: pickupOrderDetail(state.order, this.cafeLanguage),
-      nextAction: pickupOrderNextAction(state.order, this.cafeLanguage),
-      timeline: pickupOrderTimeline(state.order, this.cafeLanguage),
-      complete: state.order.state === "completed",
-    };
-    const paymentReview = paymentReviewPresentation(
-      state.order.paymentDisputes,
-      this.cafeLanguage,
-    );
-    return (
-      <OrderView
-        eyebrow={copy.pickupEyebrow}
-        title={basePresentation.title}
-        detail={basePresentation.detail}
-        orderCode={{
-          label: copy.pickupCodeLabel,
-          value: commercePickupCode(state.order.orderId),
-        }}
-        total={state.order.total}
-        complete={
-          basePresentation.complete && !(paymentReview?.active ?? false)
-        }
-        lastUpdated={
-          basePresentation.lastUpdated ??
-          buyerOrderLastUpdated(state.order, this.cafeLanguage)
-        }
-        nextAction={basePresentation.nextAction}
-        timeline={orderTimelineWithPaymentReview(
-          basePresentation,
-          paymentReview,
-          this.cafeLanguage,
-        )}
-        paymentReview={paymentReview}
-        receipt={readOrderReceipt(state.access.checkoutId)}
-        receiptHeading={copy.orderSummary}
-        returnUrl={state.access.returnUrl}
-        qrDetail={copy.qrDetail}
-        feedback={state.feedback}
-        onRefresh={this.refreshOrder}
-        onCopyLink={this.copyOrderLink}
-        copy={cafeOrderViewCopy(copy)}
-        handoff={
-          this.kioskMode
-            ? {
-                kind: "pickup_kiosk",
-                heading: copy.kioskHeading,
-                detail: copy.kioskDetail,
-                clearLabel: copy.clearKiosk,
-                confirmHeading: copy.kioskConfirmHeading,
-                confirmDetail: copy.kioskConfirmDetail,
-                confirmClear: copy.kioskConfirmClear,
-                confirmKeep: copy.kioskConfirmKeep,
-                onClear: this.clearPickupKiosk,
-              }
-            : { kind: "standard" }
-        }
-      />
+    const { order } = state;
+    return this.renderOrderPage(
+      state,
+      {
+        title: cafeOrderTitle(order.state, copy),
+        detail: pickupOrderDetail(order, this.cafeLanguage),
+        nextAction: pickupOrderNextAction(order, this.cafeLanguage),
+        timeline: pickupOrderTimeline(order, this.cafeLanguage),
+        complete: order.state === "completed",
+      },
+      {
+        eyebrow: copy.pickupEyebrow,
+        codeLabel: copy.pickupCodeLabel,
+        facts: [
+          {
+            label: CHECKOUT_PAGE_COPY[this.cafeLanguage].pickup,
+            lines: [
+              pickupMomentLabel(order.pickup.expectedBy, this.cafeLanguage),
+            ],
+          },
+        ],
+        handoff: this.kioskMode
+          ? {
+              kind: "pickup_kiosk",
+              heading: copy.kioskHeading,
+              detail: copy.kioskDetail,
+              clearLabel: copy.clearKiosk,
+              confirmHeading: copy.kioskConfirmHeading,
+              confirmDetail: copy.kioskConfirmDetail,
+              confirmClear: copy.kioskConfirmClear,
+              confirmKeep: copy.kioskConfirmKeep,
+              onClear: this.clearPickupKiosk,
+            }
+          : { kind: "standard" },
+      },
     );
   },
 
@@ -245,98 +112,173 @@ export const storefrontOrderViews = {
     this: StorefrontApp,
     state: Variant<StorefrontState, "shipping_order">,
   ): React.ReactNode {
-    const order = state.order;
-    const countryCode = parseShippingCountry(order.shipping.destinationCountry);
-    if (countryCode === undefined) return null;
-    const countryCopy = shippingCountryCopy(countryCode);
-    const receipt = readOrderReceipt(state.access.checkoutId);
-    const facts = [
-      ...(order.shipping.estimatedDelivery.kind === "window"
-        ? [
-            {
-              label: "Estimated delivery",
-              value: formatDateRange(
-                order.shipping.estimatedDelivery.earliest,
-                order.shipping.estimatedDelivery.latest,
-                countryCode,
-              ),
-            },
-          ]
-        : []),
-      ...(order.state === "ready"
-        ? []
-        : [{ label: "Tracking number", value: order.trackingNumber }]),
-    ];
-    const basePresentation: OrderStatusPresentation = {
-      title: shippingOrderTitle(order.state, countryCopy.name),
-      detail: shippingOrderDetail(order),
-      nextAction: shippingOrderNextAction(order),
-      timeline: shippingOrderTimeline(order),
-      complete: order.state === "delivered",
-    };
-    const paymentReview = paymentReviewPresentation(
+    const language = this.cafeLanguage;
+    const copy = CHECKOUT_PAGE_COPY[language];
+    const { order } = state;
+    const country = parseShippingCountry(order.shipping.destinationCountry);
+    if (country === undefined) return null;
+    const address = readOrderReceipt(state.access.checkoutId)?.buyer?.address;
+    const service = order.summary?.deliveryService ?? undefined;
+    const { estimatedDelivery } = order.shipping;
+    const trackingNumber =
+      order.state === "ready" ? undefined : order.trackingNumber;
+    const method = [
+      service?.name,
+      estimatedDelivery.kind === "window"
+        ? formatDateRange(
+            estimatedDelivery.earliest,
+            estimatedDelivery.latest,
+            country,
+            language,
+          )
+        : undefined,
+    ].filter(hasText);
+    return this.renderOrderPage(
+      state,
+      shippingOrderStatus(
+        order,
+        shippingCountryName(country, language),
+        language,
+      ),
+      {
+        eyebrow: shippingCountryName(country, language),
+        codeLabel: copy.orderReference,
+        facts: [
+          {
+            label: copy.deliverTo,
+            lines:
+              address === undefined
+                ? [shippingCountryName(country, language)]
+                : shippingAddressLines(address),
+          },
+          { label: copy.deliveryMethod, lines: method },
+          ...(trackingNumber === undefined
+            ? []
+            : [{ label: copy.trackingNumber, lines: [trackingNumber] }]),
+        ],
+        trackingUrl:
+          trackingNumber === undefined || service === undefined
+            ? undefined
+            : carrierTrackingUrl(service.code, trackingNumber),
+        handoff: { kind: "standard" },
+      },
+    );
+  },
+
+  renderOrderPage(
+    this: StorefrontApp,
+    state: OrderState,
+    base: OrderStatusPresentation,
+    page: Readonly<{
+      eyebrow: string;
+      codeLabel: string;
+      facts: readonly OrderFact[];
+      trackingUrl?: string | undefined;
+      handoff: OrderHandoff;
+    }>,
+  ): React.ReactNode {
+    const { order } = state;
+    const copy = CHECKOUT_PAGE_COPY[this.cafeLanguage];
+    const review = paymentReviewPresentation(
       order.paymentDisputes,
       this.cafeLanguage,
     );
+    const contact = readOrderReceipt(state.access.checkoutId)?.buyer?.contact;
     return (
-      <OrderView
-        eyebrow={countryCopy.orderEyebrow}
-        title={basePresentation.title}
-        detail={basePresentation.detail}
+      <OrderPage
+        copy={copy}
+        eyebrow={page.eyebrow}
+        status={{
+          ...base,
+          complete: base.complete && !(review?.active ?? false),
+          timeline: orderTimelineWithPaymentReview(
+            base,
+            review,
+            this.cafeLanguage,
+          ),
+        }}
         orderCode={{
-          label: "Order reference",
+          label: page.codeLabel,
           value: commercePickupCode(order.orderId),
         }}
-        total={order.total}
-        complete={
-          basePresentation.complete && !(paymentReview?.active ?? false)
-        }
         lastUpdated={buyerOrderLastUpdated(order, this.cafeLanguage)}
-        nextAction={basePresentation.nextAction}
-        timeline={orderTimelineWithPaymentReview(
-          basePresentation,
-          paymentReview,
-          this.cafeLanguage,
-        )}
-        paymentReview={paymentReview}
-        facts={facts}
-        receipt={receipt}
-        receiptHeading="Order summary"
+        paymentReview={review}
+        facts={[
+          ...page.facts,
+          ...(contact === undefined
+            ? []
+            : [
+                {
+                  label: copy.contact,
+                  lines: [contact.email, contact.phone].filter(hasText),
+                },
+              ]),
+          {
+            label: copy.payment,
+            lines: [`${copy.paid} ${money(order.total)}`],
+          },
+        ]}
+        trackingUrl={page.trackingUrl}
         returnUrl={state.access.returnUrl}
-        qrDetail="Scan with your phone to keep your order status with you."
+        homeHref={this.homeHref()}
         feedback={state.feedback}
         onRefresh={this.refreshOrder}
         onCopyLink={this.copyOrderLink}
-        copy={shippingOrderViewCopy()}
-        handoff={{ kind: "standard" }}
+        handoff={page.handoff}
+      />
+    );
+  },
+
+  /**
+   * The lines of a placed order. This device's own receipt has the names and
+   * the pictures that the guest saw; another device reads them from the shop.
+   */
+  renderPlacedOrder(this: StorefrontApp, state: OrderState): React.ReactNode {
+    const { order } = state;
+    return (
+      <CheckoutOrder
+        copy={CHECKOUT_PAGE_COPY[this.cafeLanguage]}
+        lines={placedOrderLines(
+          order,
+          readOrderReceipt(state.access.checkoutId),
+          this.cafeLanguage,
+        )}
+        totals={placedOrderTotals(order)}
       />
     );
   },
 };
 
-function shippingDutyMessage(
-  incoterm: "not_applicable" | "ddp" | "dap",
-): string {
-  switch (incoterm) {
-    case "not_applicable":
-      return "No import duties";
-    case "ddp":
-      return "Included in the checkout total";
-    case "dap":
-      return "Pay the carrier when the shipment arrives";
-  }
+function placedOrderLines(
+  order: CommerceBuyerOrderV1,
+  receipt: StoredReceiptV1 | undefined,
+  language: Language,
+): readonly CheckoutReviewLine[] {
+  if (receipt !== undefined && receipt.lines.length > 0)
+    return receipt.lines.map((line, index) => ({
+      key: `receipt_${index}`,
+      label: line.label,
+      detail: line.detail ?? "",
+      quantity: line.quantity,
+      total: { amountMinor: line.totalMinor, currency: line.currency },
+      imageUrl: line.imageUrl,
+    }));
+  return (order.summary?.lines ?? []).map((line, index) => ({
+    key: `line_${index}`,
+    label: line.title ?? CHECKOUT_PAGE_COPY[language].line,
+    detail: line.modifiers.join(", "),
+    quantity: line.quantity,
+    total: line.total,
+    imageUrl: line.imageUrl ?? undefined,
+  }));
 }
 
-function shippingOrderViewCopy(): OrderViewCopy {
-  return {
-    paid: "Paid",
-    nextAction: "Next action",
-    lastUpdated: "Last updated",
-    progress: "Order progress",
-    returnUrl: "Private order link",
-    returnUrlDetail:
-      "Save this link to check the order from this device or another one.",
-    copyLink: "Copy order link",
-    refresh: "Refresh status",
-  };
+function placedOrderTotals(order: CommerceBuyerOrderV1): CheckoutTotals {
+  return order.summary === undefined
+    ? { kind: "paid", total: order.total }
+    : {
+        kind: "quote",
+        totals: order.summary.totals,
+        shipping: order.fulfillment === "shipping",
+      };
 }

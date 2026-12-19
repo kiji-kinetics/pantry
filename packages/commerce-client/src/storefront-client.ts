@@ -35,7 +35,10 @@ import {
   parseCommerceBuyerQuotedShippingCheckoutV1 as parseCommerceBuyerQuotedShippingCheckoutV1Record,
   parseCommerceBuyerShippingAddressValidationV1 as parseCommerceBuyerShippingAddressValidationV1Record,
   parseCommerceOrderBalanceCheckoutV1 as parseCommerceOrderBalanceCheckoutV1Record,
+  type CommerceBuyerOrderSummaryV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-storefront-responses";
+
+export type { CommerceBuyerOrderSummaryV1 };
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import {
   parsePickupTimes,
@@ -596,6 +599,9 @@ export type CommerceBuyerPaymentResultV1 =
       reconcileAfter: CommerceEngineTimestamp;
     }>;
 
+/** `summary`: also the lines and the totals that the buyer ordered. */
+type CommerceBuyerOrderReadOptions = Readonly<{ include?: "summary" }>;
+
 type CommerceBuyerOrderBaseV1 = Readonly<{
   schemaVersion: "commerce.buyer-order.v1";
   checkoutId: string;
@@ -605,6 +611,8 @@ type CommerceBuyerOrderBaseV1 = Readonly<{
   placedAt: CommerceEngineTimestamp;
   total: Readonly<{ amountMinor: number; currency: string }>;
   paymentDisputes: readonly CommerceBuyerPaymentDisputeStatusV1[];
+  /** Only in an answer to a read with `include: "summary"`. */
+  summary?: CommerceBuyerOrderSummaryV1;
 }>;
 
 export type CommerceBuyerRefundStatusV1 =
@@ -1403,12 +1411,13 @@ export class CommerceStorefrontClient {
     storefrontId: string,
     checkoutId: string,
     sessionToken: string,
+    options: CommerceBuyerOrderReadOptions = {},
   ): Promise<CommerceClientResult<CommerceBuyerOrderV1>> {
     return this.#request(
       publicStorefrontPath(
         merchantId,
         storefrontId,
-        `/checkouts/${encodeURIComponent(requireText(checkoutId, "checkoutId"))}/order`,
+        `/checkouts/${encodeURIComponent(requireText(checkoutId, "checkoutId"))}/order${options.include === undefined ? "" : `?include=${options.include}`}`,
       ),
       {
         method: "GET",
@@ -1423,8 +1432,15 @@ export class CommerceStorefrontClient {
     storefrontId: string,
     checkoutId: string,
     recoveryToken: string,
+    options: CommerceBuyerOrderReadOptions = {},
   ): Promise<CommerceClientResult<CommerceBuyerOrderV1>> {
-    return this.readOrder(merchantId, storefrontId, checkoutId, recoveryToken);
+    return this.readOrder(
+      merchantId,
+      storefrontId,
+      checkoutId,
+      recoveryToken,
+      options,
+    );
   }
 
   async #request<T>(
