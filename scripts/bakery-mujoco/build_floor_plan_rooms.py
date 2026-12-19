@@ -8,16 +8,29 @@ import subprocess
 import sys
 from pathlib import Path
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from blender_builder_kit import look_at
+from fujii_cycles_kit import (
+    add_edge_bevel,
+    build_blender_olive_rosemary_planter,
+    build_mitered_ribbon_polygon,
+    make_asphalt_pbr,
+    make_porch_tile_pbr,
+    make_rc_slate_pbr,
+    make_tokyo_address_plate_material,
+    make_white_grid_tile_pbr,
+    offset_polyline_xz,
+)
+from fujii_street_facade import build_and_render_fujii_street_facade
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 OUTPUT_DIR = REPO_ROOT / "assets" / "bakery-rooms"
-MODELS_DIR = REPO_ROOT / "apps" / "portal" / "src" / "features" / "production-run" / "models"
+MODELS_DIR = REPO_ROOT / "areas" / "kitchen" / "ui" / "features" / "production-run" / "models"
 MUJOCO_DIR = REPO_ROOT / "assets" / "bakery-mujoco"
 
 # Per-room gallery interior presets matching docs & Portal studio renders
@@ -109,7 +122,7 @@ def load_floor_plans() -> tuple[list[dict], dict, dict]:
 import { BAKERY_FLOOR_PLANS, BAKERY_FLOOR_PLAN_ORDER } from './packages/production-simulation/src/floor/bakery-room.ts';
 import { DEFAULT_ROOM_APPLIANCE_LAYOUTS } from './packages/production-simulation/src/floor/appliance-catalogue.ts';
 import { splitWallByWindows } from './packages/production-simulation/src/floor/architecture.ts';
-import { STORE_INTERIOR_PRESETS } from './apps/portal/src/features/workflow-simulator/store-interior-design.ts';
+import { STORE_INTERIOR_PRESETS } from './areas/kitchen/ui/features/workflow-simulator/store-interior-design.ts';
 const plans = [];
 for (const id of BAKERY_FLOOR_PLAN_ORDER) {
   const spec = BAKERY_FLOOR_PLANS[id];
@@ -142,7 +155,7 @@ process.stdout.write(JSON.stringify({
 }));
 """
     result = subprocess.run(
-        ["node", "--input-type=module", "-e", source],
+        ["npx", "tsx", "-e", source],
         cwd=REPO_ROOT,
         check=True,
         capture_output=True,
@@ -428,6 +441,41 @@ def add_three_box(
     return obj
 
 
+def add_three_polygon_prism(
+    name: str,
+    polygon_xz: list[list[float]],
+    y_bottom: float,
+    height: float,
+    mat: bpy.types.Material,
+    world_uv_per_m: float | None = None,
+) -> bpy.types.Object:
+    bm = bmesh.new()
+    # Three.js (x, y, z) -> Blender (x, -z, y); flip CW XZ loop to CCW XY loop for +Z top normal
+    bot_verts = [bm.verts.new((pt[0], -pt[1], y_bottom)) for pt in reversed(polygon_xz)]
+    bm.verts.ensure_lookup_table()
+    face = bm.faces.new(bot_verts)
+    extruded = bmesh.ops.extrude_face_region(bm, geom=[face])
+    top_verts = [g for g in extruded["geom"] if isinstance(g, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, verts=top_verts, vec=(0.0, 0.0, height))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    uv_scale = world_uv_per_m if world_uv_per_m is not None else 1.0
+    for f in bm.faces:
+        for loop in f.loops:
+            co = loop.vert.co
+            loop[uv_layer].uv = (co.x * uv_scale, -co.y * uv_scale)
+
+    mesh = bpy.data.meshes.new(f"{name}_mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
 def add_three_cylinder(
     name: str,
     r_top: float,
@@ -597,7 +645,7 @@ def add_station_assembly(sid: str, skind: str, x: float, z: float, rot_y: float,
         add_three_box(f"{sid}_cobot_arm", (0.36, 0.07, 0.07), (0.0, counter_z + 0.42, 0.0), mats["steel"], parent=station_root)
 
 
-def build_window_opening(win: dict, mats: dict) -> None:
+def build_window_opening(win: dict, mats: dict, is_fujii: bool = False) -> None:
     win_id = win["id"]
     x0, z0, x1, z1 = win["x0"], win["z0"], win["x1"], win["z1"]
     sill = win["sillHeight"]
@@ -611,6 +659,55 @@ def build_window_opening(win: dict, mats: dict) -> None:
     gh = max(0.28, head - sill)
     rot_y = -math.atan2(dz, dx)
     group = create_empty(f"window_{win_id}", (x0 + x1) * 0.5, sill + gh * 0.5, (z0 + z1) * 0.5, rot_y)
+
+    if is_fujii and win.get("storefront"):
+        # Build BOTH Fujii corner picture windows once as ONE continuous mitered L-shaped sill/head/glass assembly
+        if win_id != "window-south-storefront":
+            return
+        corner_line = [[x0, z0], [1.40, 3.60], [2.12, 0.54]]
+        root_grp = create_empty("window_fujii_se_corner_picture", 0.0, 0.0, 0.0)
+        # Continuous mitered dark anodized bottom sill & top head channels (zero notch at SE corner!)
+        for idx, y_bot in enumerate((sill - 0.018, head - 0.018)):
+            chan = add_three_polygon_prism_tiled(
+                f"window_fujii_corner_channel_{idx}",
+                build_mitered_ribbon_polygon(corner_line, 0.036, -0.036),
+                y_bot,
+                0.036,
+                mats["frame"],
+                uv_per_m=1.0,
+            )
+            chan.parent = root_grp
+        # Two outer wall jamb posts at the non-corner ends (south left & east NE)
+        for j_idx, (jx, jz, jrot) in enumerate((
+            (x0, z0, -math.atan2(3.60 - z0, 1.40 - x0)),
+            (2.12, 0.54, -math.atan2(3.60 - 0.54, 1.40 - 2.12)),
+        )):
+            add_three_box(
+                f"window_fujii_corner_jamb_{j_idx}",
+                (0.038, gh + 0.036, 0.072),
+                (jx, sill + gh * 0.5, jz),
+                mats["frame"],
+                parent=root_grp,
+                rot_y=jrot,
+            )
+        # Single continuous mitered glass-to-glass L-sheet + hairline silicone corner seam
+        glass_obj = add_three_polygon_prism_tiled(
+            "window_fujii_corner_glass",
+            build_mitered_ribbon_polygon(corner_line, 0.008, -0.008),
+            sill + 0.016,
+            gh - 0.032,
+            mats["glass"],
+            uv_per_m=0.5,
+        )
+        glass_obj.parent = root_grp
+        add_three_box(
+            "window_fujii_corner_seam",
+            (0.010, gh - 0.024, 0.010),
+            (1.40, sill + gh * 0.5, 3.60),
+            mats["frame"],
+            parent=root_grp,
+        )
+        return
 
     has_transom = gh > 0.95
     transom_y = gh * 0.24 if has_transom else gh * 0.5
@@ -655,7 +752,7 @@ def door_closed_angle_three(door: dict) -> float:
     return open_ang + door["swingRad"]
 
 
-def build_door_opening(door: dict, mats: dict) -> None:
+def build_door_opening(door: dict, mats: dict, is_fujii: bool = False) -> None:
     did = door["id"]
     hx, hz = door["hingeX"], door["hingeZ"]
     width = door["width"]
@@ -676,9 +773,12 @@ def build_door_opening(door: dict, mats: dict) -> None:
         add_three_box(f"door_{did}_leaf", (width - 0.012, dh - 0.016, 0.042), (0.0, 0.0, 0.0), mats["door"], parent=frame_group)
         add_three_box(f"door_{did}_lever", (0.09, 0.018, 0.09), (width * 0.36, -0.06, 0.0), mats["brass"], parent=frame_group)
     else:
+        is_fujii_oak = is_fujii and did == "door-front-entry" and "fujii_oak_door" in mats
+        leaf_trim_mat = mats["fujii_oak_door"] if is_fujii_oak else mats["frame"]
+        leaf_kick_mat = mats["fujii_oak_door"] if is_fujii_oak else mats["door"]
         stile_w = 0.065
         top_rail_h = 0.065
-        bot_rail_h = 0.22
+        bot_rail_h = 0.28 if is_fujii_oak else 0.22
         glass_w = max(0.12, width - stile_w * 2.0)
         glass_h = max(0.2, dh - top_rail_h - bot_rail_h)
         for sign, suffix in ((-1.0, "left"), (1.0, "right")):
@@ -686,11 +786,11 @@ def build_door_opening(door: dict, mats: dict) -> None:
                 f"door_{did}_stile_{suffix}",
                 (stile_w, dh - 0.016, 0.044),
                 (sign * (width * 0.5 - stile_w * 0.5), 0.0, 0.0),
-                mats["frame"],
+                leaf_trim_mat,
                 parent=frame_group,
             )
-        add_three_box(f"door_{did}_rail_top", (glass_w, top_rail_h, 0.044), (0.0, dh * 0.5 - top_rail_h * 0.5, 0.0), mats["frame"], parent=frame_group)
-        add_three_box(f"door_{did}_rail_bot", (glass_w, bot_rail_h, 0.044), (0.0, -dh * 0.5 + bot_rail_h * 0.5, 0.0), mats["door"], parent=frame_group)
+        add_three_box(f"door_{did}_rail_top", (glass_w, top_rail_h, 0.044), (0.0, dh * 0.5 - top_rail_h * 0.5, 0.0), leaf_trim_mat, parent=frame_group)
+        add_three_box(f"door_{did}_rail_bot", (glass_w, bot_rail_h, 0.044), (0.0, -dh * 0.5 + bot_rail_h * 0.5, 0.0), leaf_kick_mat, parent=frame_group)
         add_three_box(
             f"door_{did}_glass",
             (glass_w, glass_h, 0.014),
@@ -1127,7 +1227,7 @@ def build_exterior_threshold(plan: dict, mats: dict) -> None:
     d = plan["depth"]
     front_z = d * 0.5
     has_south_opening = any(abs(dr["hingeZ"] - front_z) < 0.3 for dr in plan["doors"]) or any(
-        abs(win["z0"] - front_z) < 0.3 for win in plan["windows"]
+        abs(win["z0"] - front_z) < 0.3 or abs(win["z1"] - front_z) < 0.3 for win in plan["windows"]
     )
     if not has_south_opening:
         foyer_door = next(
@@ -1192,13 +1292,30 @@ def build_exterior_threshold(plan: dict, mats: dict) -> None:
             )
         return
 
+    south_storefront_windows = (
+        [
+            win
+            for win in plan["windows"]
+            if abs(win["z0"] - front_z) < 0.55 and abs(win["z1"] - front_z) < 0.55
+        ]
+        if plan.get("polygon")
+        else []
+    )
     front_zones = (
         [z for z in plan["zones"] if abs(max(z["z0"], z["z1"]) - front_z) < 0.05]
         if plan.get("voids")
         else []
     )
-    front_min_x = min(min(z["x0"], z["x1"]) for z in front_zones) if front_zones else -w * 0.5
-    front_max_x = max(max(z["x0"], z["x1"]) for z in front_zones) if front_zones else w * 0.5
+    front_min_x = (
+        min(min(win["x0"], win["x1"]) for win in south_storefront_windows) - 0.2
+        if south_storefront_windows
+        else (min(min(z["x0"], z["x1"]) for z in front_zones) if front_zones else -w * 0.5)
+    )
+    front_max_x = (
+        max(max(win["x0"], win["x1"]) for win in south_storefront_windows) + 0.2
+        if south_storefront_windows
+        else (max(max(z["x0"], z["x1"]) for z in front_zones) if front_zones else w * 0.5)
+    )
     front_center_x = (front_min_x + front_max_x) * 0.5
     apron_w = (front_max_x - front_min_x) + 0.44
     apron_d = 0.92
@@ -1223,36 +1340,52 @@ def build_exterior_threshold(plan: dict, mats: dict) -> None:
         plan["doors"][0] if plan["doors"] else None,
     )
     door_w = front_door["width"] if front_door else 0.88
+    front_door_angle = door_closed_angle_three(front_door) if front_door else 0.0
+    front_door_faces_south = front_door is None or abs(math.sin(front_door_angle)) < 0.35
     door_center_x = (
-        front_door["hingeX"] + math.cos(door_closed_angle_three(front_door)) * (door_w * 0.5)
+        front_door["hingeX"] + math.cos(front_door_angle) * (door_w * 0.5)
         if front_door
         else -w * 0.28
+    )
+    door_center_z = (
+        front_door["hingeZ"] + math.sin(front_door_angle) * (door_w * 0.5)
+        if front_door
+        else front_z
     )
 
     step_w = door_w + 0.26
     step_d = 0.38
-    step_z = front_z + 0.26
-    add_three_box("storefront_entry_step", (step_w, 0.018, step_d), (door_center_x, -0.011, step_z), mats["curb"], parent=group)
+    step_x = door_center_x if front_door_faces_south else door_center_x + 0.26
+    step_z = door_center_z + 0.26 if front_door_faces_south else door_center_z
+    step_group = create_empty(
+        "storefront_entry_step_group",
+        step_x,
+        0.0,
+        step_z,
+        0.0 if front_door_faces_south else math.pi * 0.5,
+        parent=group,
+    )
+    add_three_box("storefront_entry_step", (step_w, 0.018, step_d), (0.0, -0.011, 0.0), mats["curb"], parent=step_group)
     add_three_box(
         "storefront_step_nosing",
         (step_w + 0.006, 0.006, 0.016),
-        (door_center_x, -0.002, step_z + step_d * 0.5 - 0.006),
+        (0.0, -0.002, step_d * 0.5 - 0.006),
         mats["brass"],
-        parent=group,
+        parent=step_group,
     )
 
     mat_w = max(0.48, door_w - 0.06)
     mat_d = 0.26
-    mat_z = step_z - 0.01
-    add_three_box("storefront_mat_frame", (mat_w + 0.024, 0.005, mat_d + 0.024), (door_center_x, -0.001, mat_z), mats["brass"], parent=group)
-    add_three_box("storefront_mat_body", (mat_w, 0.007, mat_d), (door_center_x, 0.0005, mat_z), mats["coir_mat"], parent=group)
+    mat_z = -0.01
+    add_three_box("storefront_mat_frame", (mat_w + 0.024, 0.005, mat_d + 0.024), (0.0, -0.001, mat_z), mats["brass"], parent=step_group)
+    add_three_box("storefront_mat_body", (mat_w, 0.007, mat_d), (0.0, 0.0005, mat_z), mats["coir_mat"], parent=step_group)
     for idx, r_off in enumerate((-0.08, -0.04, 0.0, 0.04, 0.08)):
         add_three_box(
             f"storefront_mat_rib_{idx}",
             (mat_w - 0.03, 0.002, 0.01),
-            (door_center_x, 0.0045, mat_z + r_off),
+            (0.0, 0.0045, mat_z + r_off),
             mats["plinth"],
-            parent=group,
+            parent=step_group,
         )
 
     planter_xs = (
@@ -1294,6 +1427,320 @@ def build_exterior_threshold(plan: dict, mats: dict) -> None:
             rot_x=z_sign * -0.18,
         )
     add_three_cylinder("menu_hinge_rod", 0.01, 0.01, 0.40, (0.0, 0.59, 0.0), mats["brass"], parent=menu_board, axis="X", vertices=12)
+
+
+def make_white_grid_tile_texture() -> bpy.types.Image:
+    size = 512
+    yy, xx = np.mgrid[0:size, 0:size]
+    img = np.broadcast_to(hex_srgb_vec(0xEEF1F3), (size, size, 4)).copy()
+    step = 64
+    grout = ((xx % step) < 4) | ((yy % step) < 4)
+    img[grout] = hex_srgb_vec(0x48525D)
+    rng = np.random.default_rng(1986)
+    speck = rng.uniform(-0.012, 0.012, size=(size, size, 1)).astype(np.float32)
+    img[:, :, :3] = np.clip(img[:, :, :3] + speck, 0.0, 1.0)
+    return create_packed_image("tex_fujii_white_grid_tile", img)
+
+
+def make_rc_slate_texture() -> bpy.types.Image:
+    size = 512
+    yy, xx = np.mgrid[0:size, 0:size]
+    img = np.broadcast_to(hex_srgb_vec(0x3B4B5E), (size, size, 4)).copy()
+    rng = np.random.default_rng(4070)
+    noise = rng.uniform(-0.020, 0.020, size=(size, size, 1)).astype(np.float32)
+    band = 0.010 * np.sin(yy * 0.09)
+    img[:, :, :3] = np.clip(img[:, :, :3] + noise + band[..., None], 0.0, 1.0)
+    return create_packed_image("tex_fujii_rc_slate", img)
+
+
+FUJII_WHITE_TILE_WALL_IDS = {
+    "wall-south-tile-pier",
+    "wall-sw-notch-v",
+    "wall-sw-notch-h",
+    "wall-sw-notch-h-west",
+    "wall-sw-notch-h-east",
+}
+
+
+def point_in_polygon_xz(px: float, pz: float, polygon: list[list[float]]) -> bool:
+    inside = False
+    n = len(polygon)
+    j = n - 1
+    for i in range(n):
+        ax, az = polygon[i]
+        bx, bz = polygon[j]
+        if (az > pz) != (bz > pz) and px < (bx - ax) * (pz - az) / (bz - az) + ax:
+            inside = not inside
+        j = i
+    return inside
+
+
+def wall_outward_local_z_sign(x0: float, z0: float, x1: float, z1: float, polygon: list[list[float]]) -> float:
+    dx = x1 - x0
+    dz = z1 - z0
+    length = math.hypot(dx, dz)
+    if length < 1e-4:
+        return 1.0
+    nx = -dz / length
+    nz = dx / length
+    mx = (x0 + x1) * 0.5
+    mz = (z0 + z1) * 0.5
+    return -1.0 if point_in_polygon_xz(mx + nx * 0.25, mz + nz * 0.25, polygon) else 1.0
+
+
+def build_fujii_cutaway_exterior(plan: dict, mats: dict) -> None:
+    """Build Fujii Bldg 102 PBR slate-navy RC pier, tiled porch, angled white-tiled planter, botanical flora & corner road."""
+    group = create_empty("storefront_threshold", 0.0, 0.0, 0.0)
+    rc_mat = mats["fujii_navy_rc"]
+    rc_dark = mats["fujii_navy_dark"]
+    tile_mat = mats["fujii_white_tile"]
+    porch_mat = mats["fujii_porch_tile"]
+    asphalt_mat = mats["fujii_asphalt"]
+    road_line_mat = make_material("FujiiCutawayRoadLine", hex_rgba(0xE8E5DC), roughness=0.78)
+    addr_blue_mat = make_tokyo_address_plate_material("FujiiCutawayAddrBlue")
+    curb_mat = make_material("FujiiCutawayCurb", hex_rgba(0x909397), roughness=0.82)
+    ramp_mat = make_material("FujiiCutawayRamp", hex_rgba(0x52483C), roughness=0.58, metallic=0.48)
+    grate_mat = make_material("FujiiCutawayGrate", hex_rgba(0x646B72), roughness=0.38, metallic=0.82)
+    s_rot_y = -math.atan2(3.60 - 3.12, 1.40 - (-1.05))
+
+    # 1. Unified L-shaped corner Tokyo asphalt road & white lane stripe (zero coplanar Z-fighting!)
+    road_poly = [
+        [-3.26, 3.36],
+        [-1.05, 3.18],
+        [ 1.36, 3.55],
+        [ 2.48, -1.22],
+        [ 3.86, -0.88],
+        [ 2.42, 5.31],
+        [-3.42, 4.16],
+    ]
+    road_obj = add_three_polygon_prism("storefront_corner_road", road_poly, -0.092, 0.068, asphalt_mat, world_uv_per_m=0.45)
+    road_obj.parent = group
+    road_line_poly = [
+        [-3.23, 3.88],
+        [ 2.184, 4.946],
+        [ 3.52, -0.80],
+        [ 3.61, -0.78],
+        [ 2.252, 5.051],
+        [-3.25, 3.97],
+    ]
+    line_obj = add_three_polygon_prism("storefront_corner_road_line", road_line_poly, -0.024, 0.005, road_line_mat)
+    line_obj.parent = group
+
+    # 2. Recessed SW dark-gray PBR-tiled entry porch + curb + ramp plates + drain grate + beveled left navy pier
+    add_three_box("storefront_porch_floor", (1.56, 0.064, 1.04), (-1.82, -0.022, 2.99), porch_mat, parent=group, uv_repeat=(1.56 * 1.15, 1.04 * 1.15))
+    add_three_box("storefront_porch_door_apron", (0.90, 0.064, 0.35), (-0.60, -0.022, 3.335), porch_mat, parent=group, uv_repeat=(1.0, 0.4))
+    add_edge_bevel(add_three_box("storefront_porch_curb", (2.46, 0.066, 0.10), (-1.37, -0.025, 3.52), curb_mat, parent=group), width=0.006)
+    for r_i, rx in enumerate((-2.22, -1.56)):
+        add_three_box(f"storefront_curb_ramp_{r_i}", (0.52, 0.022, 0.16), (rx, -0.017, 3.63), ramp_mat, parent=group, rot_x=0.14)
+    add_three_box("storefront_drain_grate", (0.32, 0.008, 0.22), (-1.08, -0.021, 3.92), grate_mat, parent=group, rot_y=s_rot_y)
+
+    # Offset 6 mm below cutaway wall height & 5 mm north of z=2.40 so SW corner seals cleanly with zero Z-fighting
+    add_edge_bevel(add_three_box("storefront_left_navy_pier", (0.28, 1.274, 0.98), (-2.54, 0.638, 2.885), rc_mat, parent=group, uv_repeat=(0.4, 0.85)), width=0.006)
+    add_edge_bevel(add_three_box("storefront_left_navy_pier_cap", (0.296, 0.022, 0.996), (-2.54, 1.285, 2.885), rc_dark, parent=group), width=0.003)
+
+    # Monolithic mitered L-shaped SE corner RC spandrel synced to bakery-room.ts!
+    se_corner_poly = [[0.56, 3.33], [1.40, 3.60], [2.14, 0.45]]
+    se_ext = add_edge_bevel(
+        add_three_polygon_prism_tiled(
+            "storefront_se_spandrel_ext",
+            build_mitered_ribbon_polygon(se_corner_poly, 0.084, 0.0),
+            0.0,
+            0.92,
+            rc_mat,
+            uv_per_m=0.65,
+            triangulate=False,
+        ),
+        width=0.005,
+    )
+    se_ext.parent = group
+    se_int = add_three_polygon_prism_tiled(
+        "storefront_se_spandrel_int",
+        build_mitered_ribbon_polygon(se_corner_poly, 0.0, -0.080),
+        0.0,
+        0.92,
+        mats["wall_int"],
+        uv_per_m=0.65,
+    )
+    se_int.parent = group
+    se_plinth = add_three_polygon_prism_tiled(
+        "storefront_se_spandrel_plinth",
+        build_mitered_ribbon_polygon(se_corner_poly, -0.080, -0.094),
+        0.0,
+        0.08,
+        mats["plinth"],
+        uv_per_m=1.0,
+    )
+    se_plinth.parent = group
+    se_cap = add_three_polygon_prism_tiled(
+        "storefront_se_spandrel_cap",
+        build_mitered_ribbon_polygon(se_corner_poly, 0.094, -0.090),
+        0.92,
+        0.024,
+        rc_dark,
+        uv_per_m=1.0,
+    )
+    se_cap.parent = group
+    add_three_box("storefront_mat_frame", (0.84, 0.006, 0.34), (-0.59, 0.012, 3.33), mats["brass"], parent=group)
+    add_three_box("storefront_mat_body", (0.80, 0.008, 0.30), (-0.59, 0.014, 3.33), mats["coir_mat"], parent=group)
+
+    # 3. Built-in angled two-facet white-tiled corner planter box synced to bakery-room.ts column-sw-pier!
+    planter_poly = [
+        [-0.10, 3.73],
+        [ 0.57, 3.73],
+        [ 1.36, 3.62],
+        [ 1.40, 3.99],
+        [ 0.55, 4.20],
+        [-0.10, 4.12],
+    ]
+    p_obj = add_edge_bevel(
+        add_three_polygon_prism_tiled("storefront_fujii_planter", planter_poly, 0.0, 0.72, tile_mat, uv_per_m=1.25, triangulate=False),
+        width=0.005,
+    )
+    p_obj.parent = group
+    soil_poly = [
+        [-0.05, 3.78],
+        [ 0.57, 3.78],
+        [ 1.31, 3.68],
+        [ 1.34, 3.95],
+        [ 0.55, 4.14],
+        [-0.05, 4.07],
+    ]
+    s_obj = add_three_polygon_prism("storefront_fujii_planter_soil", soil_poly, 0.66, 0.07, mats["soil"])
+    s_obj.parent = group
+    flora_grp = create_empty("storefront_fujii_flora_root", 0.90, 0.0, 0.25, 0.0, parent=group)
+    build_blender_olive_rosemary_planter("storefront_fujii_flora", mats["trunk"], parent=flora_grp, high_detail=False)
+
+    # 4. Blue Tokyo address plate flush on the mitered south corner spandrel + timber A-frame menu board
+    se_outer_cut = offset_polyline_xz(se_corner_poly, 0.084)[1]
+    s_len_cut = math.hypot(1.40 - (-0.12), 3.60 - 3.30)
+    s_tx_cut, s_tz_cut = (1.40 - (-0.12)) / s_len_cut, (3.60 - 3.30) / s_len_cut
+    s_nx_cut, s_nz_cut = -s_tz_cut, s_tx_cut
+    add_three_box(
+        "storefront_addr_blue",
+        (0.08, 0.36, 0.016),
+        (se_outer_cut[0] - 0.055 * s_tx_cut + 0.010 * s_nx_cut, 0.72, se_outer_cut[1] - 0.055 * s_tz_cut + 0.010 * s_nz_cut),
+        addr_blue_mat,
+        parent=group,
+        rot_y=s_rot_y,
+        uv_repeat=(1.0, 1.0),
+    )
+    menu_board = create_empty("storefront_menu_board", -2.92, -0.024, 3.74, 0.22, parent=group)
+    for idx, z_sign in enumerate((-1.0, 1.0)):
+        add_three_box(f"menu_panel_{idx}", (0.38, 0.58, 0.022), (0.0, 0.31, z_sign * 0.09), mats["wainscot"], parent=menu_board, rot_x=z_sign * -0.18)
+        add_three_box(f"menu_card_{idx}", (0.31, 0.42, 0.006), (0.0, 0.32, z_sign * 0.104), mats["ceramic"], parent=menu_board, rot_x=z_sign * -0.18)
+    add_three_cylinder("menu_hinge_rod", 0.01, 0.01, 0.40, (0.0, 0.59, 0.0), mats["brass"], parent=menu_board, axis="X", vertices=12)
+
+
+def add_three_polygon_prism_tiled(
+    name: str,
+    polygon_xz: list[list[float]],
+    y_bottom: float,
+    height: float,
+    mat: bpy.types.Material,
+    uv_per_m: float = 1.25,
+    triangulate: bool = True,
+) -> bpy.types.Object:
+    """Extrude a 2D XZ polygon vertically with true world-meter UVs on side & top faces (for tiled masonry)."""
+    bm = bmesh.new()
+    bot_verts = [bm.verts.new((pt[0], -pt[1], y_bottom)) for pt in reversed(polygon_xz)]
+    bm.verts.ensure_lookup_table()
+    face = bm.faces.new(bot_verts)
+    extruded = bmesh.ops.extrude_face_region(bm, geom=[face])
+    top_verts = [g for g in extruded["geom"] if isinstance(g, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, verts=top_verts, vec=(0.0, 0.0, height))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if triangulate:
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        nx, ny, nz = f.normal.x, f.normal.y, f.normal.z
+        if abs(nz) > 0.7:
+            for loop in f.loops:
+                co = loop.vert.co
+                loop[uv_layer].uv = (co.x * uv_per_m, -co.y * uv_per_m)
+        else:
+            # Project along horizontal tangent of this side face so square tiles stay true 1:1 on angled faces
+            tx, ty = -ny, nx
+            tlen = math.hypot(tx, ty)
+            if tlen > 1e-6:
+                tx /= tlen
+                ty /= tlen
+            for loop in f.loops:
+                co = loop.vert.co
+                u = (co.x * tx + co.y * ty) * uv_per_m
+                v = (co.z - y_bottom) * uv_per_m
+                loop[uv_layer].uv = (u, v)
+
+    mesh = bpy.data.meshes.new(f"{name}_mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def add_sloped_wall_prism(
+    name: str,
+    profile_xz_y: list[tuple[float, float]],
+    thickness: float,
+    origin_three: tuple[float, float, float],
+    rot_y: float,
+    mat: bpy.types.Material,
+    parent: bpy.types.Object | None = None,
+    uv_per_m: float = 0.65,
+) -> bpy.types.Object:
+    """Build a solid sloped wall from a 2D (local_x, local_y_height) profile extruded along local_z thickness."""
+    bm = bmesh.new()
+    ht = thickness * 0.5
+    # In Blender local coords: X = local_x, Y = -local_z, Z = local_y
+    front_verts = [bm.verts.new((px, -ht, py)) for px, py in profile_xz_y]
+    bm.verts.ensure_lookup_table()
+    face = bm.faces.new(front_verts)
+    extruded = bmesh.ops.extrude_face_region(bm, geom=[face])
+    back_verts = [g for g in extruded["geom"] if isinstance(g, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, verts=back_verts, vec=(0.0, thickness, 0.0))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
+
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        for loop in f.loops:
+            co = loop.vert.co
+            loop[uv_layer].uv = (co.x * uv_per_m, co.z * uv_per_m)
+
+    mesh = bpy.data.meshes.new(f"{name}_mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    attach_local(obj, parent, origin_three[0], origin_three[1], origin_three[2], (0.0, 0.0, rot_y))
+    return obj
+
+
+def add_fujii_street_facade_and_render_front(
+    plan: dict,
+    plan_dir: Path,
+    mats: dict,
+    scene: bpy.types.Scene,
+) -> tuple[Path, Path]:
+    return build_and_render_fujii_street_facade(
+        plan,
+        plan_dir,
+        mats,
+        scene,
+        create_empty=create_empty,
+        add_three_box=add_three_box,
+        add_three_cylinder=add_three_cylinder,
+        add_three_sphere=add_three_sphere,
+        add_three_polygon_prism=add_three_polygon_prism,
+        add_three_polygon_prism_tiled=add_three_polygon_prism_tiled,
+        add_sloped_wall_prism=add_sloped_wall_prism,
+        attach_local=attach_local,
+        make_material=make_material,
+    )
 
 
 def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
@@ -1371,13 +1818,23 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
         "curb": make_material("GraniteCurb", hex_rgba(0xA8A39A), roughness=0.56, metallic=0.06, coat=0.14),
         "coir_mat": make_material("WelcomeCoirMat", hex_rgba(0x332E2A), roughness=0.92, metallic=0.02),
     }
+    is_fujii = plan["id"] == "mukojima-fujii-102"
+    if is_fujii:
+        mats["fujii_navy_rc"] = make_rc_slate_pbr("FujiiCutawayNavyRC")
+        mats["fujii_navy_dark"] = make_material("FujiiCutawayNavyDark", hex_rgba(0x2A3542), roughness=0.74, metallic=0.10)
+        mats["fujii_white_tile"] = make_white_grid_tile_pbr("FujiiCutawayWhiteTile")
+        mats["fujii_porch_tile"] = make_porch_tile_pbr("FujiiCutawayPorchTile")
+        mats["fujii_asphalt"] = make_asphalt_pbr("FujiiCutawayAsphalt")
+        mats["fujii_oak_door"] = make_material("FujiiCutawayOakDoor", hex_rgba(0xB38354), roughness=0.40, coat=0.26)
 
     w = plan["width"]
     d = plan["depth"]
     ceiling_h = plan["ceilingHeight"]
 
     # 1. Sub-slab
-    if plan.get("voids"):
+    if plan.get("polygon"):
+        add_three_polygon_prism("floor_slab", plan["polygon"], -0.092, 0.08, mats["slab"])
+    elif plan.get("voids"):
         for zone in plan["zones"]:
             zw = abs(zone["x1"] - zone["x0"])
             zd = abs(zone["z1"] - zone["z0"])
@@ -1392,7 +1849,7 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
     else:
         add_three_box("floor_slab", (w + 0.28, 0.08, d + 0.28), (0.0, -0.052, 0.0), mats["slab"])
 
-    # 2. Floor zones (including Ebisu northeast alcove) + brass wet threshold strip
+    # 2. Floor zones (including Ebisu northeast alcove & polygonal corner plans) + brass wet threshold strip
     for zone in plan["zones"]:
         zid = zone["id"]
         zkind = zone["kind"]
@@ -1401,13 +1858,16 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
         cx = (zone["x0"] + zone["x1"]) * 0.5
         cz = (zone["z0"] + zone["z1"]) * 0.5
         rep = 0.85 if zkind == "main" else 1.25
-        add_three_box(
-            f"zone_{zid}",
-            (zw - 0.008, 0.022, zd - 0.008),
-            (cx, -0.006, cz),
-            mats[zkind],
-            world_uv_per_m=rep,
-        )
+        if zone.get("polygon"):
+            add_three_polygon_prism(f"zone_{zid}", zone["polygon"], -0.017, 0.022, mats[zkind], world_uv_per_m=rep)
+        else:
+            add_three_box(
+                f"zone_{zid}",
+                (zw - 0.008, 0.022, zd - 0.008),
+                (cx, -0.006, cz),
+                mats[zkind],
+                world_uv_per_m=rep,
+            )
         if zkind == "wet":
             add_three_box(
                 f"zone_{zid}_brass_strip",
@@ -1427,7 +1887,9 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
         is_ext = seg["exterior"]
         sill_only = seg["kind"] == "sill"
         is_ns = abs(dz) > abs(dx)
-        is_backdrop = (not is_ext) or (abs(dz) < 0.05 and (seg["z0"] + seg["z1"]) * 0.5 < -1.1)
+        is_backdrop = (not is_ext) or (
+            abs(dz) <= max(0.05, abs(dx) * 0.25) and (seg["z0"] + seg["z1"]) * 0.5 < -1.1
+        )
 
         h = seg["segHeight"]
         if not sill_only:
@@ -1441,6 +1903,64 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
         thick = seg["thickness"] - (0.0015 if is_ns else 0.0)
         rot_y = -math.atan2(dz, dx)
         w_group = create_empty(f"wall_{wid}", (seg["x0"] + seg["x1"]) * 0.5, 0.0, (seg["z0"] + seg["z1"]) * 0.5, rot_y)
+
+        if is_fujii and is_ext and plan.get("polygon"):
+            # South & east SE corner spandrels are built as ONE seamless mitered L-monolith in build_fujii_cutaway_exterior
+            if seg["wallId"] in ("wall-south-storefront", "wall-east-storefront"):
+                continue
+            out_sign = wall_outward_local_z_sign(seg["x0"], seg["z0"], seg["x1"], seg["z1"], plan["polygon"])
+            half_t = thick * 0.5
+            is_white_tile = seg["wallId"] in FUJII_WHITE_TILE_WALL_IDS
+            outer_mat = mats["fujii_white_tile"] if is_white_tile else mats["fujii_navy_rc"]
+            add_three_box(
+                f"wall_{wid}_ext_skin",
+                (length, h_adj, half_t + 0.004),
+                (0.0, h_adj * 0.5, out_sign * half_t * 0.5),
+                outer_mat,
+                parent=w_group,
+                uv_repeat=(length * 1.25, h_adj * 1.25) if is_white_tile else (length * 0.65, h_adj * 0.65),
+            )
+            add_three_box(
+                f"wall_{wid}_int_skin",
+                (length, h_adj, half_t),
+                (0.0, h_adj * 0.5, -out_sign * half_t * 0.5),
+                mats["wall_int"],
+                parent=w_group,
+            )
+            if h_adj >= 0.25:
+                add_three_box(
+                    f"wall_{wid}_plinth",
+                    (length + 0.002, 0.08, 0.014),
+                    (0.0, 0.04, -out_sign * (half_t + 0.006)),
+                    mats["plinth"],
+                    parent=w_group,
+                )
+            if (not sill_only) and h_adj >= 0.95:
+                wh = min(0.76, h_adj - 0.14)
+                add_three_box(
+                    f"wall_{wid}_wainscot",
+                    (max(0.04, length - 0.024), wh, 0.012),
+                    (0.0, 0.085 + wh * 0.5, -out_sign * (half_t + 0.005)),
+                    mats["wainscot"],
+                    parent=w_group,
+                    uv_repeat=(length * 1.4, 1.0),
+                )
+                add_three_box(
+                    f"wall_{wid}_dado",
+                    (max(0.04, length - 0.014), 0.018, 0.020),
+                    (0.0, 0.085 + wh + 0.009, -out_sign * (half_t + 0.009)),
+                    mats["brass"],
+                    parent=w_group,
+                )
+            if h_adj >= 0.12:
+                add_three_box(
+                    f"wall_{wid}_cap",
+                    (length + 0.006, 0.024, thick + 0.018),
+                    (0.0, h_adj + 0.012, 0.0),
+                    mats["fujii_navy_dark"],
+                    parent=w_group,
+                )
+            continue
 
         add_three_box(f"wall_{wid}_body", (length, h_adj, thick), (0.0, h_adj * 0.5, 0.0), mats["wall_ext" if is_ext else "wall_int"], parent=w_group)
         if h_adj >= 0.25:
@@ -1474,15 +1994,22 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
         cz = (col["z0"] + col["z1"]) * 0.5
         col_h = col.get("height", ceiling_h)
         ch = min(col_h, min(ceiling_h, 2.35) if cz < 0 else 2.25) + 0.004
-        add_three_box(f"column_{cid}", (cw + 0.004, ch, cd + 0.004), (cx, ch * 0.5, cz), mats["column"])
+        col_mat = mats["fujii_white_tile"] if (is_fujii and cid == "column-sw-pier") else mats["column"]
+        add_three_box(
+            f"column_{cid}",
+            (cw + 0.004, ch, cd + 0.004),
+            (cx, ch * 0.5, cz),
+            col_mat,
+            uv_repeat=(cw * 1.25, ch * 1.25) if (is_fujii and cid == "column-sw-pier") else None,
+        )
         add_three_box(f"column_{cid}_plinth", (cw + 0.022, 0.09, cd + 0.022), (cx, 0.045, cz), mats["plinth"])
         add_three_box(f"column_{cid}_cap", (cw + 0.020, 0.024, cd + 0.020), (cx, ch + 0.012, cz), mats["cap"])
 
     # 5. Windows & doors
     for win in plan["windows"]:
-        build_window_opening(win, mats)
+        build_window_opening(win, mats, is_fujii=is_fujii)
     for door in plan["doors"]:
-        build_door_opening(door, mats)
+        build_door_opening(door, mats, is_fujii=is_fujii)
 
     # 6. Plumbing fixtures (sink-counter, toilet, pipe-shaft) & staircases
     for fix in plan["fixtures"]:
@@ -1491,7 +2018,10 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
         build_floor_plan_stair(stair, 1.72, mats)
 
     # 7. Exterior storefront sidewalk apron, curb, welcome mat, planters & menu board
-    build_exterior_threshold(plan, mats)
+    if is_fujii:
+        build_fujii_cutaway_exterior(plan, mats)
+    else:
+        build_exterior_threshold(plan, mats)
 
     # 8. Overhead lighting & stainless canopy ventilation hood
     build_overhead_and_hood(plan, design["lightingStyle"], placements["station-oven"], mats)
@@ -1547,8 +2077,11 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
     look_at(iso_cam, (0.0, -0.45, 0.55))
     scene.camera = iso_cam
 
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - Base Contrast"
+    scene.view_settings.exposure = 0.0
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 32
+    scene.cycles.samples = 48
     scene.cycles.use_denoising = True
     scene.render.resolution_x = 1200
     scene.render.resolution_y = 900
@@ -1575,8 +2108,13 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
     if blend_backup.exists():
         blend_backup.unlink()
 
+    front_png: Path | None = None
+    storefront_png: Path | None = None
+    if plan["id"] == "mukojima-fujii-102":
+        front_png, storefront_png = add_fujii_street_facade_and_render_front(plan, plan_dir, mats, scene)
+
     mesh_count = sum(1 for o in scene.objects if o.type == "MESH")
-    return {
+    entry = {
         "id": plan["id"],
         "label": plan["label"],
         "interior_preset": preset_id,
@@ -1589,6 +2127,11 @@ def build_plan(plan: dict, placements: dict, presets: dict) -> dict:
         "iso_render": str(iso_png.relative_to(REPO_ROOT)),
         "top_render": str(top_png.relative_to(REPO_ROOT)),
     }
+    if front_png is not None:
+        entry["front_render"] = str(front_png.relative_to(REPO_ROOT))
+    if storefront_png is not None:
+        entry["storefront_render"] = str(storefront_png.relative_to(REPO_ROOT))
+    return entry
 
 
 def main() -> None:

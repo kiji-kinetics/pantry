@@ -284,14 +284,22 @@ const STORAGE_KEY = "pantry:bakery-interior-design:v1";
 
 const FUJII_KEY = STORAGE_KEY + ":mukojima-fujii-102";
 function designKey() {
-  return floorPlanWorkspace.getActivePlan() === "mukojima-fujii-102"
-    ? FUJII_KEY
-    : STORAGE_KEY;
+  const plan = floorPlanWorkspace.getActivePlan();
+  return plan === "asakusabashi-t101940"
+    ? STORAGE_KEY
+    : STORAGE_KEY + ":" + plan;
 }
 function loadInitialInteriorDesign(key: string): StoreInteriorDesign {
-  const fallback =
-    STORE_INTERIOR_PRESETS[key === FUJII_KEY ? "fujii-navy" : "kuramae-artisan"]
-      .design;
+  let fallback = STORE_INTERIOR_PRESETS["kuramae-artisan"].design;
+  if (key === FUJII_KEY) fallback = STORE_INTERIOR_PRESETS["fujii-navy"].design;
+  if (key === STORAGE_KEY + ":nihonbashi-duke-scala") {
+    fallback = {
+      ...fallback,
+      preset: "custom",
+      floorMaterial: "smoked-cedar",
+      lightingStyle: "atelier-track",
+    };
+  }
   if (typeof window === "undefined") return fallback;
   try {
     const raw = window.localStorage.getItem(key);

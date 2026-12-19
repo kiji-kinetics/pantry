@@ -1,3 +1,10 @@
+import {
+  dukeCounter,
+  dukeDining,
+  dukeFront,
+  joinDukeWall,
+  dukeWindowWall,
+} from "./duke-scala";
 import { buildBanquette, buildFujiiTerrace } from "../fujii-furniture";
 import { extrudeFloorPolygon, planFootprint } from "./floor-plan-geometry";
 import { splitWallByWindows } from "@kiji-kinetics/production-simulation/floor/architecture";
@@ -78,8 +85,12 @@ function joinFujiiWalls(
       const cross = ux * dz - uz * dx;
       if (Math.abs(cross) < 1e-6) continue;
       const slope = (ux * dx + uz * dz - side * Math.hypot(dx, dz)) / cross;
-      // Recesses have their own inside returns. Only extend outside corners.
-      if (side * slope * outward <= 0) continue;
+      // The entrance has separate returns. The sink corner needs both ends
+      // cut on the same plane, including the plaster, trim and cap.
+      const sinkCorner =
+        (wall.id === "wall-ne-stairs" && other.id === "wall-east-upper") ||
+        (wall.id === "wall-east-upper" && other.id === "wall-ne-stairs");
+      if (!sinkCorner && side * slope * outward <= 0) continue;
       for (const mesh of group.children) {
         if (
           !(mesh instanceof THREE.Mesh) ||
@@ -132,6 +143,7 @@ export function createFloorPlanShell(
   }> = {},
 ): FloorPlanShell {
   const spec = BAKERY_FLOOR_PLANS[planId];
+  const duke = spec.id === "nihonbashi-duke-scala";
   const design = options.design ?? getStoreInteriorDesign();
   const textures = new FloorPlanTextures();
   const root = new THREE.Group();
@@ -349,6 +361,9 @@ export function createFloorPlanShell(
     roughness: 0.44,
     metalness: 0.16,
   });
+  const diningWindow = duke
+    ? spec.windows.find((win) => win.id === "window-east")
+    : undefined;
   const fujiiMats =
     spec.id === "mukojima-fujii-102"
       ? createFujiiExteriorMaterials(textures)
@@ -365,8 +380,13 @@ export function createFloorPlanShell(
   ];
 
   for (const wall of spec.walls) {
+    if (duke && wall.id.startsWith("counter-")) continue;
     if (wall.id.startsWith("glass-oven-")) continue;
-    const subSegments = splitWallByWindows(wall, spec.windows);
+    const highWindow = wall.id === "wall-east" ? diningWindow : undefined;
+    const subSegments = splitWallByWindows(
+      wall,
+      highWindow ? [] : spec.windows,
+    );
     for (let subIdx = 0; subIdx < subSegments.length; subIdx += 1) {
       const seg = subSegments[subIdx]!;
       const dx = seg.x1 - seg.x0;
@@ -542,6 +562,7 @@ export function createFloorPlanShell(
         continue;
       }
 
+      if (highWindow) h = highWindow.sillHeight;
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(len, h, wall.thickness),
         wall.exterior ? exteriorWallMat : interiorWallMat,
@@ -562,7 +583,7 @@ export function createFloorPlanShell(
       }
 
       // Interior timber/boiserie wainscot on full wall sections (never over windows)
-      if (!sillOnly && h >= 0.95) {
+      if ((!sillOnly || duke) && h >= 0.95) {
         const wainscotHeight = Math.min(0.76, h - 0.14);
         const wainscot = new THREE.Mesh(
           new THREE.BoxGeometry(
@@ -572,6 +593,12 @@ export function createFloorPlanShell(
           ),
           wainscotMat,
         );
+        if (diningWindow) {
+          // Use the same slat spacing on short returns and long walls.
+          const uv = wainscot.geometry.getAttribute("uv");
+          const repeats = len / (diningWindow.z1 - diningWindow.z0);
+          for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * repeats);
+        }
         wainscot.position.y = 0.085 + wainscotHeight * 0.5;
         wallGroup.add(wainscot);
 
@@ -588,7 +615,11 @@ export function createFloorPlanShell(
       }
 
       // Architectural top cap rail on cutaway walls and window sills
-      if (h >= 0.12 && (sillOnly || effectiveWallMode !== "full")) {
+      if (
+        !highWindow &&
+        h >= 0.12 &&
+        (sillOnly || effectiveWallMode !== "full")
+      ) {
         const cap = new THREE.Mesh(
           new THREE.BoxGeometry(len + 0.008, 0.022, wall.thickness + 0.018),
           capMat,
@@ -597,6 +628,18 @@ export function createFloorPlanShell(
         wallGroup.add(cap);
       }
 
+      if (duke) joinDukeWall(wallGroup, wall, spec);
+      if (highWindow)
+        dukeWindowWall(
+          wallGroup,
+          wall,
+          highWindow,
+          effectiveWallMode === "full"
+            ? spec.ceilingHeight
+            : highWindow.headHeight,
+          exteriorWallMat,
+          capMat,
+        );
       root.add(wallGroup);
     }
   }
@@ -692,6 +735,18 @@ export function createFloorPlanShell(
     depthWrite: false,
   });
 
+  if (duke) {
+    if (
+      design.preset === "custom" &&
+      design.wallMaterial === "limewash-hinoki"
+    ) {
+      wainscotMat.color.setHex(0x73402e);
+      capMat.color.setHex(0x71432d);
+    }
+    frameMat.color.setHex(0x703c28);
+    frameMat.metalness = 0.06;
+    root.add(dukeCounter(spec, design.showFurnishings));
+  }
   const openings = buildFloorPlanOpenings(
     spec,
     frameMat,
@@ -756,34 +811,44 @@ export function createFloorPlanShell(
   // 7b. Exterior street-front sidewalk apron, granite curb, welcome mat & planters
   const effectiveWallHeightMode =
     options.fullHeightWalls === true ? "full" : design.wallHeightMode;
-  root.add(
-    fujiiMats !== null
-      ? buildFujiiCutawayExteriorContext(
-          spec,
-          fujiiMats,
-          brassMat,
-          wainscotMat,
-          ceramicMat,
-          effectiveWallHeightMode,
-        )
-      : dukeScalaMats !== null
-        ? buildDukeScalaExteriorContext(
-            spec,
-            dukeScalaMats,
-            brassMat,
-            wainscotMat,
-            ceramicMat,
-            effectiveWallHeightMode,
-          )
-        : buildExteriorStorefrontThreshold(
-            spec,
-            textures,
-            plinthMat,
-            brassMat,
-            wainscotMat,
-            ceramicMat,
-          ),
-  );
+  if (duke) {
+    root.add(
+      dukeFront(spec, frameMat, glassMat, effectiveWallHeightMode === "full"),
+    );
+  } else if (fujiiMats) {
+    root.add(
+      buildFujiiCutawayExteriorContext(
+        spec,
+        fujiiMats,
+        brassMat,
+        wainscotMat,
+        ceramicMat,
+        effectiveWallHeightMode,
+      ),
+    );
+  } else if (dukeScalaMats) {
+    root.add(
+      buildDukeScalaExteriorContext(
+        spec,
+        dukeScalaMats,
+        brassMat,
+        wainscotMat,
+        ceramicMat,
+        effectiveWallHeightMode,
+      ),
+    );
+  } else {
+    root.add(
+      buildExteriorStorefrontThreshold(
+        spec,
+        textures,
+        plinthMat,
+        brassMat,
+        wainscotMat,
+        ceramicMat,
+      ),
+    );
+  }
 
   // 8. Overhead lighting fixtures & stainless canopy ventilation hood
   const overhead = buildOverheadLightingAndHood(
@@ -808,13 +873,18 @@ export function createFloorPlanShell(
       terrace.visible = workspace.getFujiiOptions().showTerrace;
       decorGroup.add(terrace);
     }
-    furnishings.set(
-      "decor-bench",
-      fujiiMats
-        ? buildBanquette(seatPose, brassMat, frameMat)
-        : buildCustomerBenchMesh(seatPose, wainscotMat, brassMat, frameMat),
-    );
-    if (!fujiiMats) {
+    if (duke) {
+      furnishings.set("decor-bench", dukeDining(seatPose, frameMat));
+    } else if (fujiiMats) {
+      furnishings.set(
+        "decor-bench",
+        buildBanquette(seatPose, brassMat, frameMat),
+      );
+    } else {
+      furnishings.set(
+        "decor-bench",
+        buildCustomerBenchMesh(seatPose, wainscotMat, brassMat, frameMat),
+      );
       furnishings.set(
         "decor-vitrine",
         buildPastryVitrineMesh(

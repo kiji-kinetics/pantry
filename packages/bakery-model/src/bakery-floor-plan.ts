@@ -382,6 +382,7 @@ export const BAKERY_FLOOR_PLAN_ORDER = [
   "asakusabashi-t101940",
   "mukojima-fujii-102",
   "suitengumae-duke-scala",
+  "nihonbashi-duke-scala",
 ] as const;
 
 export type BakeryFloorPlanId = (typeof BAKERY_FLOOR_PLAN_ORDER)[number];

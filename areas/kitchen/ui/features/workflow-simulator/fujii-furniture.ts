@@ -1,3 +1,4 @@
+import { block, finish } from "./spatial/furniture-parts";
 import {
   points,
   seatPitch,
@@ -28,25 +29,6 @@ import {
 import fridgeUrl from "../../../../../assets/bakery-mujoco/hoshizaki-rt-120snj/hoshizaki-rt-120snj.glb?url";
 import primaUrl from "../../../../../assets/bakery-mujoco/victoria-arduino-e1-prima/victoria-arduino-e1-prima.glb?url";
 
-function finish(color: number, metalness = 0, roughness = 0.48) {
-  return new THREE.MeshStandardMaterial({ color, metalness, roughness });
-}
-function block(
-  parent: THREE.Group,
-  material: THREE.Material,
-  w: number,
-  h: number,
-  d: number,
-  x: number,
-  y: number,
-  z: number,
-  r = 0.002,
-) {
-  const mesh = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, r), material);
-  mesh.position.set(x, y, z);
-  parent.add(mesh);
-  return mesh;
-}
 async function appliance(
   parent: THREE.Group,
   loader: GLTFLoader,

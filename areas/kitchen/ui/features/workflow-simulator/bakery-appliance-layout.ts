@@ -117,6 +117,9 @@ function getWashSinkStandPoint(planId: BakeryFloorPlanId): Readonly<{
   if (sink !== undefined) {
     const cx = Number(((sink.x0 + sink.x1) * 0.5).toFixed(3));
     const cz = Number(((sink.z0 + sink.z1) * 0.5).toFixed(3));
+    if (sink.facing === "west") {
+      return { point: [sink.x0 - 0.36, cz], facingTarget: [cx, cz] };
+    }
     const standZ = Number((Math.max(sink.z0, sink.z1) + 0.42).toFixed(3));
     const margin = 0.25;
     return {
@@ -249,7 +252,8 @@ function getColdStorageStandPoint(planId: BakeryFloorPlanId): Readonly<{
   point: readonly [number, number];
   facingTarget: readonly [number, number];
 }> {
-  const coldStorage = planId === "mukojima-fujii-102" ? "stage" : "robot-cell";
+  const coldStorage =
+    planId !== "asakusabashi-t101940" ? "stage" : "robot-cell";
   const rawPt = getApplianceHandoffPoint(planId, coldStorage);
   const pose = floorPlanWorkspace.getPose(planId, coldStorage);
   const pt = resolveWorkerObstaclePoint(
@@ -334,7 +338,7 @@ function getRoomStaticObstacles(planId: BakeryFloorPlanId): readonly Box2D[] {
     );
   }
   for (const fix of spec.fixtures) {
-    if (fix.kind === "sink-counter" && planId !== "mukojima-fujii-102")
+    if (fix.kind === "sink-counter" && planId === "asakusabashi-t101940")
       continue;
     boxes.push({ x0: fix.x0, z0: fix.z0, x1: fix.x1, z1: fix.z1 });
   }
@@ -354,7 +358,7 @@ function buildObstacleList(
   for (const peerId of peerIds) {
     if (peerId === movingId) continue;
     if (
-      planId === "mukojima-fujii-102" &&
+      planId !== "asakusabashi-t101940" &&
       (peerId === "decor-planter" || peerId === "decor-vitrine")
     )
       continue;
@@ -495,6 +499,11 @@ export type WorkerPlacementRequest = Readonly<{
 const WORKER_READY_SLOTS: Readonly<
   Record<BakeryFloorPlanId, readonly (readonly [number, number])[]>
 > = {
+  "nihonbashi-duke-scala": [
+    [-1.46, -0.65],
+    [-1.46, -1.65],
+    [-1.46, 0.8],
+  ],
   "asakusabashi-t101940": [
     [-0.55, 0.22],
     [0.18, 0.38],
@@ -611,6 +620,17 @@ function isSegmentClear(
 const ROOM_PASSAGE_WAYPOINTS: Readonly<
   Record<BakeryFloorPlanId, readonly (readonly [number, number])[]>
 > = {
+  "nihonbashi-duke-scala": [
+    [-1.46, 1.34],
+    [-1.46, 0.4],
+    [-1.46, -0.64],
+    [-1.46, -1.88],
+    [-0.57, -1.94],
+    [0.41, -1.94],
+    [0.79, -1.05],
+    [0.79, 1.2],
+    [0.79, 2.6],
+  ],
   "asakusabashi-t101940": [
     [-1.15, -1.15],
     [-1.15, -1.68],
