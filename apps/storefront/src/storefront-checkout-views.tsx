@@ -11,6 +11,7 @@ import {
   CheckoutOrder,
   CheckoutSection,
   CheckoutWait,
+  DiscountCodeField,
   type CheckoutAnswer,
   type CheckoutReviewLine,
   type CheckoutTotals,
@@ -154,6 +155,7 @@ export const storefrontCheckoutViews = {
         return (
           <>
             {this.renderCheckoutAnswers(state.context, state.quote, true)}
+            {this.renderDiscountCode(state, "steps")}
             <CheckoutSection id="payment-heading" heading={copy.payment}>
               <FeedbackView feedback={state.feedback} />
               {state.expired ? (
@@ -202,6 +204,7 @@ export const storefrontCheckoutViews = {
               state.quote,
               !this.checkoutHolds(),
             )}
+            {this.renderDiscountCode(state, "steps")}
             <PaymentView
               key={state.quote.checkoutId}
               config={this.props.config}
@@ -434,6 +437,7 @@ export const storefrontCheckoutViews = {
               </p>
             )}
           </CheckoutSection>
+          {this.renderDiscountCode(state, "steps")}
           {state.kind === "catalog" ? (
             <FeedbackView feedback={state.feedback} />
           ) : null}
@@ -595,6 +599,7 @@ export const storefrontCheckoutViews = {
               <p className="checkout-note">{copy.deliveryUnavailable}</p>
             )}
           </CheckoutSection>
+          {this.renderDiscountCode(state, "steps")}
           {state.kind === "catalog" ? (
             <FeedbackView feedback={state.feedback} />
           ) : null}
@@ -705,6 +710,35 @@ export const storefrontCheckoutViews = {
         copy={CHECKOUT_PAGE_COPY[this.cafeLanguage]}
         lines={lines}
         totals={totals}
+        code={this.renderDiscountCode(state, "order")}
+      />
+    );
+  },
+
+  /**
+   * The field of a discount code, when the shop has it. It is in the order,
+   * and on a phone, where the order is closed, in the steps.
+   */
+  renderDiscountCode(
+    this: StorefrontApp,
+    state: CheckoutState,
+    place: "order" | "steps",
+  ): React.ReactNode {
+    const quoted = "quote" in state;
+    if (
+      !this.checkoutDesign().discountCode ||
+      state.kind === "declined" ||
+      (quoted && this.checkoutHolds())
+    )
+      return null;
+    return (
+      <DiscountCodeField
+        copy={CHECKOUT_PAGE_COPY[this.cafeLanguage]}
+        code={state.context.basket.discountCode}
+        unchecked={!quoted}
+        disabled={!quoted && state.kind !== "catalog"}
+        place={place}
+        onChange={this.changeDiscountCode}
       />
     );
   },

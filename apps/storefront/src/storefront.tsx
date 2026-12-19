@@ -817,6 +817,10 @@ export class StorefrontApp extends React.Component<
     this.setState({ ...current, context, feedback: { kind: "none" } });
   }
 
+  changeDiscountCode = (code: string | undefined): void => {
+    void storefrontCheckoutFlow.changeDiscountCode.call(this, code);
+  };
+
   changeRecipientName = (event: React.ChangeEvent<HTMLInputElement>): void => {
     this.updateShippingAddress("recipientName", event.currentTarget.value);
   };
@@ -951,6 +955,18 @@ export class StorefrontApp extends React.Component<
     ...args: Parameters<typeof storefrontCheckoutFlow.submitShippingRefresh>
   ) {
     return storefrontCheckoutFlow.submitShippingRefresh.apply(this, args);
+  }
+
+  openNewCheckout(
+    ...args: Parameters<typeof storefrontCheckoutFlow.openNewCheckout>
+  ) {
+    return storefrontCheckoutFlow.openNewCheckout.apply(this, args);
+  }
+
+  withoutRefusedCode(
+    ...args: Parameters<typeof storefrontCheckoutFlow.withoutRefusedCode>
+  ) {
+    return storefrontCheckoutFlow.withoutRefusedCode.apply(this, args);
   }
 
   submitCafeQuote(
@@ -1674,6 +1690,12 @@ export class StorefrontApp extends React.Component<
     ...args: Parameters<typeof storefrontCheckoutViews.renderAddressCorrection>
   ) {
     return storefrontCheckoutViews.renderAddressCorrection.apply(this, args);
+  }
+
+  renderDiscountCode(
+    ...args: Parameters<typeof storefrontCheckoutViews.renderDiscountCode>
+  ) {
+    return storefrontCheckoutViews.renderDiscountCode.apply(this, args);
   }
 
   renderCheckoutOrder(

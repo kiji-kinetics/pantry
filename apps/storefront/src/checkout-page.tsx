@@ -2,7 +2,11 @@
 // two columns, the steps on the left and the order on the right. On a phone
 // the order is a bar at the top that opens.
 import React from "react";
-import type { CommerceBuyerQuotedCheckoutV1 } from "@kiji-kinetics/commerce-client";
+import {
+  isDiscountCode,
+  normalizeDiscountCode,
+  type CommerceBuyerQuotedCheckoutV1,
+} from "@kiji-kinetics/commerce-client";
 import type { CheckoutPageCopy } from "./checkout-copy.ts";
 import { money } from "./storefront-basket.tsx";
 
@@ -139,6 +143,8 @@ export function CheckoutOrder(
     lines: readonly CheckoutReviewLine[];
     totals: CheckoutTotals;
     pictures: boolean;
+    /** The field of a discount code, above the totals. */
+    code?: React.ReactNode;
     children?: React.ReactNode;
   }>,
 ): React.ReactNode {
@@ -167,12 +173,101 @@ export function CheckoutOrder(
             <ul className="checkout-lines">
               {props.lines.map(renderCheckoutLine.bind(null, props.pictures))}
             </ul>
+            {props.code}
             <CheckoutTotalsList copy={copy} totals={totals} />
             {props.children}
           </div>
         </div>
       </div>
     </aside>
+  );
+}
+
+/**
+ * One discount code: a field to apply it, then the code with a way to remove
+ * it. It can be inside the form of a step, so it is no form of its own.
+ */
+export function DiscountCodeField(
+  props: Readonly<{
+    copy: CheckoutPageCopy;
+    code: string | undefined;
+    /** The quote does not exist yet, so nobody checked the code. */
+    unchecked: boolean;
+    disabled: boolean;
+    place: "order" | "steps";
+    onChange: (code: string | undefined) => void;
+  }>,
+): React.ReactNode {
+  const { copy, code } = props;
+  const [draft, setDraft] = React.useState("");
+  const [invalid, setInvalid] = React.useState(false);
+  const id = React.useId();
+  const apply = (): void => {
+    const valid = isDiscountCode(draft);
+    setInvalid(!valid && draft.trim().length > 0);
+    if (!valid) return;
+    setDraft("");
+    props.onChange(normalizeDiscountCode(draft));
+  };
+  return (
+    <div className="checkout-code" data-place={props.place}>
+      {code === undefined ? (
+        <div className="field">
+          <label htmlFor={id}>{copy.discountCode}</label>
+          <span className="checkout-code-row">
+            <input
+              id={id}
+              type="text"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={40}
+              disabled={props.disabled}
+              aria-invalid={invalid ? "true" : undefined}
+              aria-describedby={invalid ? `${id}-error` : undefined}
+              value={draft}
+              onChange={(event) => {
+                setDraft(event.currentTarget.value);
+                setInvalid(false);
+              }}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.nativeEvent.isComposing)
+                  return;
+                event.preventDefault();
+                apply();
+              }}
+            />
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={props.disabled}
+              onClick={apply}
+            >
+              {copy.applyCode}
+            </button>
+          </span>
+          {invalid ? (
+            <small className="field-error" id={`${id}-error`} role="alert">
+              {copy.codeInvalid}
+            </small>
+          ) : null}
+        </div>
+      ) : (
+        <p className="checkout-code-applied">
+          <span>{copy.discountCode}</span>
+          <strong>{code}</strong>
+          <button
+            type="button"
+            disabled={props.disabled}
+            aria-label={copy.removeCode.replace("{code}", code)}
+            onClick={() => props.onChange(undefined)}
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+          {props.unchecked ? <small>{copy.codeLater}</small> : null}
+        </p>
+      )}
+    </div>
   );
 }
 

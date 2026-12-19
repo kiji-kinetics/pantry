@@ -709,3 +709,7 @@ export {
   parseCheckoutDesign,
   type CheckoutDesign,
 } from "@kiji-kinetics/commerce-contracts/checkout-design";
+export {
+  isDiscountCode,
+  normalizeDiscountCode,
+} from "@kiji-kinetics/commerce-contracts/discount-code";

@@ -303,6 +303,9 @@ export async function refreshBuyerCheckoutRoute(
           ...(command.pickupAt === undefined
             ? {}
             : { pickupAt: command.pickupAt }),
+          ...(command.discountCodes === undefined
+            ? {}
+            : { discountCodes: command.discountCodes }),
         },
       });
       return refreshed.kind === "rejected"
@@ -336,6 +339,9 @@ export async function refreshBuyerCheckoutRoute(
         lines: command.lines,
         shippingServiceCode: command.shippingServiceCode,
         shippingDestination,
+        ...(command.discountCodes === undefined
+          ? {}
+          : { discountCodes: command.discountCodes }),
       },
     });
     return refreshed.kind === "rejected"

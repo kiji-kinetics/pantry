@@ -323,6 +323,8 @@ export type CafeBasket = Readonly<{
   kind: "cafe";
   buyerContact: BuyerContactDraft;
   items: readonly CafeBasketItem[];
+  /** The discount code that the buyer applied. */
+  discountCode?: string | undefined;
 }>;
 
 export type CafeBasketItem = Readonly<{
@@ -341,6 +343,8 @@ export type ShippingBasket = Readonly<{
   items: readonly ShippingBasketItem[];
   shippingServiceCode: string | undefined;
   address: ShippingAddressDraft;
+  /** The discount code that the buyer applied. */
+  discountCode?: string | undefined;
 }>;
 
 export type ShippingBasketItem = Readonly<{

@@ -41,7 +41,11 @@ import { mutationHeaders } from "./access-route-support";
 const PROPOSE = "commerce_propose_checkout_design";
 const TOOLS = `commerce_payment_routes_read ${PROPOSE}`;
 const OPERATOR_THREAD = "1710000300.000100";
-const CHANGE = { accentColor: "#a23b2a", addressProblem: "block" } as const;
+const CHANGE = {
+  accentColor: "#a23b2a",
+  addressProblem: "block",
+  discountCode: true,
+} as const;
 
 it(
   "reads the checkout's design, proposes a new one, and changes the live page only after an owner approves; an operator cannot propose",

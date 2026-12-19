@@ -445,20 +445,45 @@ export class Buyer {
     pickupAt?: string | null,
   ): Promise<Quoted> {
     return required(
-      this.#client.refreshPickupCheckout(
-        merchantId,
-        STOREFRONT,
-        checkout.checkoutId,
-        this.#token,
-        {
-          schemaVersion: "commerce.refresh-buyer-pickup-checkout.v1",
-          idempotencyKey: this.#key("refresh"),
-          checkoutRevision: checkout.revision,
-          quoteDigest: checkout.quote.quoteDigest,
-          lines,
-          ...(pickupAt === undefined ? {} : { pickupAt }),
-        },
+      this.#refresh(
+        checkout,
+        lines,
+        pickupAt === undefined ? {} : { pickupAt },
       ),
+    );
+  }
+
+  /** A refresh that names the codes of the new quote: the quote, or why not. */
+  async refreshCodes(
+    checkout: Quoted,
+    lines: readonly CommerceBuyerCartLineV1[],
+    discountCodes: readonly string[],
+  ) {
+    const refreshed = await this.#refresh(checkout, lines, { discountCodes });
+    return refreshed.ok ? refreshed.value : rejectionOf(refreshed);
+  }
+
+  #refresh(
+    checkout: Quoted,
+    lines: readonly CommerceBuyerCartLineV1[],
+    change: Readonly<{
+      pickupAt?: string | null;
+      discountCodes?: readonly string[];
+    }>,
+  ) {
+    return this.#client.refreshPickupCheckout(
+      merchantId,
+      STOREFRONT,
+      checkout.checkoutId,
+      this.#token,
+      {
+        schemaVersion: "commerce.refresh-buyer-pickup-checkout.v1",
+        idempotencyKey: this.#key("refresh"),
+        checkoutRevision: checkout.revision,
+        quoteDigest: checkout.quote.quoteDigest,
+        lines,
+        ...change,
+      },
     );
   }
 

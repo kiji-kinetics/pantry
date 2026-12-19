@@ -1,5 +1,6 @@
 import qrcode from "qrcode-generator";
 import {
+  isDiscountCode,
   parseCommerceBuyerSessionV4,
   type CommerceClientError,
   type CommerceBuyerCatalogV1,
@@ -400,6 +401,7 @@ type StoredCafeBasket = Readonly<{
     quantity: number;
     modifierOptionIds: readonly string[];
   }>[];
+  discountCode?: string | undefined;
 }>;
 
 type StoredShippingBasket = Readonly<{
@@ -408,6 +410,7 @@ type StoredShippingBasket = Readonly<{
   items: readonly Readonly<{ variantId: string; quantity: number }>[];
   shippingServiceCode: string | undefined;
   address: ShippingAddressDraft;
+  discountCode?: string | undefined;
 }>;
 
 export function saveStoredCheckoutContext(
@@ -463,6 +466,7 @@ export function storedBasket(
       kind: "cafe",
       buyerContact: basket.buyerContact,
       items: basket.items,
+      discountCode: basket.discountCode,
     };
   }
   return {
@@ -471,6 +475,7 @@ export function storedBasket(
     items: basket.items,
     shippingServiceCode: basket.shippingServiceCode,
     address: basket.address,
+    discountCode: basket.discountCode,
   };
 }
 
@@ -589,14 +594,34 @@ export function restoredBasket(
   return restoredShippingBasket(stored, catalog, contactPolicy) ?? fallback;
 }
 
+/** A stored basket apart from its discount code, which can be absent. */
+function storedBasketParts(stored: unknown):
+  | Readonly<{
+      fields: Readonly<Record<string, unknown>>;
+      discountCode: string | undefined;
+    }>
+  | undefined {
+  if (!isRecord(stored)) return undefined;
+  const { discountCode, ...fields } = stored;
+  return {
+    fields,
+    discountCode:
+      typeof discountCode === "string" && isDiscountCode(discountCode)
+        ? discountCode
+        : undefined,
+  };
+}
+
 function restoredCafeBasket(
-  stored: unknown,
+  storedBasket: unknown,
   catalog: CommerceBuyerCatalogV1,
   config: CafeConfiguration,
   contactPolicy: BuyerContactPolicy,
 ): CafeBasket | undefined {
+  const parts = storedBasketParts(storedBasket);
+  if (parts === undefined) return undefined;
+  const { fields: stored, discountCode } = parts;
   if (
-    !isRecord(stored) ||
     !hasExactFields(stored, ["kind", "buyerContact", "items"]) ||
     stored.kind !== "cafe" ||
     !Array.isArray(stored.items)
@@ -637,7 +662,7 @@ function restoredCafeBasket(
     if (items.some(hasCafeBasketItemId.bind(undefined, menuEntryId))) continue;
     items.push({ menuEntryId, quantity, modifierOptionIds });
   }
-  return { kind: "cafe", buyerContact, items };
+  return { kind: "cafe", buyerContact, items, discountCode };
 }
 
 function modifierGroupOptionIds(
@@ -653,12 +678,14 @@ function readModifierOptionId(
 }
 
 function restoredShippingBasket(
-  stored: unknown,
+  storedBasket: unknown,
   catalog: CommerceBuyerCatalogV1,
   contactPolicy: BuyerContactPolicy,
 ): ShippingBasket | undefined {
+  const parts = storedBasketParts(storedBasket);
+  if (parts === undefined) return undefined;
+  const { fields: stored, discountCode } = parts;
   if (
-    !isRecord(stored) ||
     stored.kind !== "shipping" ||
     !hasExactFields(stored, [
       "kind",
@@ -697,6 +724,7 @@ function restoredShippingBasket(
     items,
     shippingServiceCode,
     address,
+    discountCode,
   };
 }
 

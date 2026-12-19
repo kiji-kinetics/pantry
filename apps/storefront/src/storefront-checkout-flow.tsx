@@ -3,12 +3,14 @@ import type {
   CommerceBuyerOrderV1,
   CommerceBuyerQuotedShippingCheckoutV1,
   CommerceBuyerShippingAddressAcceptanceV1,
+  CommerceClientError,
 } from "@kiji-kinetics/commerce-client";
 import { japanPostalCode } from "@kiji-kinetics/checkout/postal-codes";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import {
   buyerClientError,
+  discountCodeError,
   isQuoteExpiredError,
   shippingCheckoutError,
 } from "./checkout-errors.ts";
@@ -22,6 +24,7 @@ import type {
   CafeSelection,
   Feedback,
   PreparedBuyerCart,
+  QuotedCheckout,
   ShippingAddressCorrectionContinuation,
   ShippingAddressDraft,
   StorefrontState,
@@ -52,7 +55,121 @@ import {
   saveStoredCheckoutContext,
 } from "./checkout-recovery.ts";
 
+/** The buyer's request with this code, or with none. */
+function withDiscountCode(
+  context: BuyerContext,
+  discountCode: string | undefined,
+): BuyerContext {
+  return {
+    ...context,
+    basket: { ...context.basket, discountCode },
+    // Another request needs another idempotency key.
+    runId: newRunId(),
+  };
+}
+
+/** A refresh names the buyer's code, or that there is none. */
+function refreshedCodes({
+  basket,
+}: BuyerContext): Readonly<{ discountCodes: readonly string[] }> {
+  return {
+    discountCodes:
+      basket.discountCode === undefined ? [] : [basket.discountCode],
+  };
+}
+
+/** A new checkout names the buyer's code only when there is one. */
+function newCodes({
+  basket,
+}: BuyerContext): Readonly<{ discountCodes?: readonly string[] }> {
+  return basket.discountCode === undefined
+    ? {}
+    : { discountCodes: [basket.discountCode] };
+}
+
 export const storefrontCheckoutFlow = {
+  /**
+   * Applies or removes the buyer's discount code. A quote is priced again at
+   * once, so a payment that is open and not paid ends first. Without a quote,
+   * the engine checks the code at the next step.
+   */
+  async changeDiscountCode(
+    this: StorefrontApp,
+    code: string | undefined,
+  ): Promise<void> {
+    const current = this.state;
+    if (current.kind === "catalog") {
+      this.updateBasket(current, {
+        ...current.context.basket,
+        discountCode: code,
+      });
+      return;
+    }
+    if (
+      current.kind !== "pickup_quote" &&
+      current.kind !== "shipping_quote" &&
+      current.kind !== "payment_pickup" &&
+      current.kind !== "payment_shipping"
+    )
+      return;
+    if (this.checkoutHolds()) return;
+    const context = withDiscountCode(current.context, code);
+    let { quote } = current;
+    this.cancelQuoteTimer();
+    this.setState({ kind: "quoting", context: current.context });
+    if (
+      current.kind === "payment_pickup" ||
+      current.kind === "payment_shipping"
+    ) {
+      if (!(await this.endPayment(current.context, quote))) return;
+      const fresh = await this.readQuote(current.context, quote);
+      if (fresh === undefined) {
+        this.restartOrder(context, { kind: "none" });
+        return;
+      }
+      quote = fresh;
+    }
+    saveStoredCheckoutContext(this.props.config, context);
+    const expired = quoteHasExpired(quote);
+    const feedback: Feedback = { kind: "none" };
+    if (quote.schemaVersion === "commerce.buyer-quoted-checkout.v1")
+      await this.refreshPickupQuote({
+        kind: "pickup_quote",
+        context,
+        quote,
+        expired,
+        feedback,
+      });
+    else
+      await this.refreshShippingQuote({
+        kind: "shipping_quote",
+        context,
+        quote,
+        expired,
+        feedback,
+      });
+  },
+
+  /**
+   * After a refused discount code: the buyer's request without the code, and
+   * the reason. Undefined: the engine refused something else.
+   */
+  withoutRefusedCode(
+    this: StorefrontApp,
+    context: BuyerContext,
+    error: CommerceClientError,
+  ): Readonly<{ context: BuyerContext; feedback: Feedback }> | undefined {
+    const message = discountCodeError(
+      error,
+      context.basket.discountCode,
+      this.cafeLanguage,
+    );
+    if (message === undefined) return undefined;
+    const next = withDiscountCode(context, undefined);
+    saveStoredCheckoutContext(this.props.config, next);
+    return { context: next, feedback: { kind: "error", message } };
+  },
+
   async refreshPickupQuote(
     this: StorefrontApp,
     current: Variant<StorefrontState, "pickup_quote">,
@@ -89,6 +206,7 @@ export const storefrontCheckoutFlow = {
         ...(this.pickupTimes?.state === "open"
           ? { pickupAt: this.heldPickupAt(current.context) ?? null }
           : {}),
+        ...refreshedCodes(current.context),
       },
     );
     if (!result.ok) {
@@ -117,6 +235,8 @@ export const storefrontCheckoutFlow = {
           kind: "error",
           message: buyerClientError(result.error),
         },
+        // The quote on the engine stays as it was, without the refused code.
+        ...this.withoutRefusedCode(current.context, result.error),
       });
       return;
     }
@@ -203,6 +323,7 @@ export const storefrontCheckoutFlow = {
           address: normalizedShippingAddress(address),
           acceptance,
         },
+        ...refreshedCodes(context),
       },
     );
     if (!result.ok) {
@@ -225,6 +346,7 @@ export const storefrontCheckoutFlow = {
           kind: "error",
           message: shippingCheckoutError(result.error),
         },
+        ...this.withoutRefusedCode(context, result.error),
       });
       return;
     }
@@ -286,6 +408,7 @@ export const storefrontCheckoutFlow = {
           ),
         },
         ...(pickupAt === undefined ? {} : { pickupAt }),
+        ...newCodes(prepared.context),
       },
     );
     if (!result.ok) {
@@ -306,16 +429,26 @@ export const storefrontCheckoutFlow = {
             ) ??
             buyerClientError(result.error),
         },
+        ...this.withoutRefusedCode(prepared.context, result.error),
       });
       return;
     }
-    const submittedContext = contextWithSubmittedCart(
+    await this.openNewCheckout(prepared, result.value);
+  },
+
+  /** A new checkout takes the cart, and its payment opens. */
+  async openNewCheckout(
+    this: StorefrontApp,
+    prepared: Extract<PreparedBuyerCart, { ok: true }>,
+    quote: QuotedCheckout,
+  ): Promise<void> {
+    const context = contextWithSubmittedCart(
       prepared.context,
       prepared.cart,
-      result.value.checkoutId,
+      quote.checkoutId,
     );
-    saveStoredCheckoutContext(config, submittedContext);
-    await this.openPayment(submittedContext, result.value);
+    saveStoredCheckoutContext(this.props.config, context);
+    await this.openPayment(context, quote);
   },
 
   async prepareBuyerCart(
@@ -678,6 +811,7 @@ export const storefrontCheckoutFlow = {
           address: normalizedShippingAddress(address),
           acceptance,
         },
+        ...newCodes(prepared.context),
       },
     );
     if (!result.ok) {
@@ -689,16 +823,11 @@ export const storefrontCheckoutFlow = {
           kind: "error",
           message: shippingCheckoutError(result.error),
         },
+        ...this.withoutRefusedCode(prepared.context, result.error),
       });
       return;
     }
-    const submittedContext = contextWithSubmittedCart(
-      prepared.context,
-      prepared.cart,
-      result.value.checkoutId,
-    );
-    saveStoredCheckoutContext(config, submittedContext);
-    await this.openPayment(submittedContext, result.value);
+    await this.openNewCheckout(prepared, result.value);
   },
 
   showOrder(

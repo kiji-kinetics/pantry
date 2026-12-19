@@ -28,6 +28,7 @@ export function CheckoutDesignDetails(input: {
     postalCodeFill: builder.postalCodeFill,
     addressProblem: builder.addressProblem,
     trackButton: builder.trackButton,
+    discountCode: builder.discountCode,
   };
   const value = (design: CheckoutDesign, field: keyof CheckoutDesign) => {
     if (field === "accentColor")

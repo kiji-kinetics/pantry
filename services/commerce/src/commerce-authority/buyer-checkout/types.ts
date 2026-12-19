@@ -126,9 +126,7 @@ export type BuyerCheckoutAuthorityOptions = Readonly<{
   database: CommerceDatabase;
   now: () => string;
   readMerchant: (merchantId: string) => BuyerMerchantRow | undefined;
-  readSnapshot: (
-    merchantId: string,
-  ) => CommerceMerchantSnapshotV1 | undefined;
+  readSnapshot: (merchantId: string) => CommerceMerchantSnapshotV1 | undefined;
   readFoodServiceResources: (
     merchantId: string,
   ) => CommerceFoodServiceResourcesV1;
@@ -156,4 +154,9 @@ export type BuyerCheckoutAuthorityOptions = Readonly<{
   ) => void;
   /** The merchant's customer for a guest email, if there is one. */
   findCustomerId: (merchantId: string, email: string) => string | null;
+  /** The customer that a checkout belongs to, if there is one. */
+  customerIdOfCheckout: (
+    merchantId: string,
+    checkoutId: string,
+  ) => string | null;
 }>;

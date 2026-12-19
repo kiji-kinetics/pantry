@@ -139,6 +139,8 @@ export const checkoutDesignSchema = OpenObject({
   ]),
   /** The order page links a parcel to the carrier's page. */
   trackButton: Type.Boolean(),
+  /** The page has a field for a discount code. */
+  discountCode: Type.Boolean(),
 });
 export type CheckoutDesign = Static<typeof checkoutDesignSchema>;
 

@@ -57,6 +57,7 @@ import {
   ReadonlyStrictObject,
   wireRecordParser,
 } from "./wire-objects.ts";
+import { isDiscountCode, normalizeDiscountCode } from "../discount-code.ts";
 
 const text = normalizedTextSchema;
 const timestamp = utcTimestampSchema;
@@ -379,16 +380,8 @@ export const discountCodeSchema = Type.Codec(
   .Decode(normalizeDiscountCode)
   .Encode(sameText);
 
-function normalizeDiscountCode(value: string): string {
-  return value.trim().toUpperCase();
-}
-
 function sameText(value: string): string {
   return value;
-}
-
-function isDiscountCode(value: string): boolean {
-  return /^[A-Z0-9_-]{3,40}$/u.test(normalizeDiscountCode(value));
 }
 
 function discountCodeError(): string {

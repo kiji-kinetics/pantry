@@ -388,29 +388,23 @@ export function assignHeldDiscounts(
     .run(customerId, merchantId, checkoutId);
 }
 
-/** The code discounts a checkout holds, and the buyer they were held for. */
+/** The code discounts that a checkout holds. */
 export function heldCodeDiscounts(
   database: CommerceDatabase,
   merchantId: string,
   checkoutId: string,
-): Readonly<{ discountIds: readonly string[]; customerId: string | null }> {
-  const rows = database
+): readonly string[] {
+  return database
     .prepare(
-      `SELECT r.discount_id AS discountId, r.customer_id AS customerId
+      `SELECT r.discount_id AS discountId
        FROM discount_redemption r
        JOIN discount d ON d.merchant_id = r.merchant_id AND d.discount_id = r.discount_id
        WHERE r.merchant_id = ? AND r.checkout_id = ? AND r.state = 'held'
          AND d.method_kind = 'code'
        ORDER BY r.discount_id`,
     )
-    .all<Readonly<{ discountId: string; customerId: string | null }>>(
-      merchantId,
-      checkoutId,
-    );
-  return {
-    discountIds: rows.map((row) => row.discountId),
-    customerId: rows.find((row) => row.customerId !== null)?.customerId ?? null,
-  };
+    .all<Readonly<{ discountId: string }>>(merchantId, checkoutId)
+    .map((row) => row.discountId);
 }
 
 /** At placement: the held uses count, and they belong to the buyer. */

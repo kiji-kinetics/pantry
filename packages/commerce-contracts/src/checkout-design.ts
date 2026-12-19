@@ -18,6 +18,7 @@ export const DEFAULT_CHECKOUT_DESIGN: CheckoutDesign = {
   postalCodeFill: true,
   addressProblem: "warn",
   trackButton: true,
+  discountCode: false,
 };
 
 /** The contrast that white text needs on the accent (WCAG 2.2, 1.4.3). */

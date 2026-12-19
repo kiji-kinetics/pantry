@@ -27,6 +27,11 @@ export type CheckoutPageCopy = Readonly<{
   hideOrder: string;
   subtotal: string;
   discount: string;
+  discountCode: string;
+  applyCode: string;
+  removeCode: string;
+  codeLater: string;
+  codeInvalid: string;
   delivery: string;
   deliveryLater: string;
   duty: string;
@@ -99,6 +104,11 @@ export const CHECKOUT_PAGE_COPY: Readonly<Record<Language, CheckoutPageCopy>> =
       hideOrder: "Hide order",
       subtotal: "Subtotal",
       discount: "Discount",
+      discountCode: "Discount code",
+      applyCode: "Apply",
+      removeCode: "Remove the code {code}",
+      codeLater: "We check it at the next step.",
+      codeInvalid: "A code has 3 to 40 letters, numbers, - or _.",
       delivery: "Delivery",
       deliveryLater: "At the next step",
       duty: "Import duty",
@@ -172,6 +182,11 @@ export const CHECKOUT_PAGE_COPY: Readonly<Record<Language, CheckoutPageCopy>> =
       hideOrder: "注文内容を閉じる",
       subtotal: "小計",
       discount: "割引",
+      discountCode: "割引コード",
+      applyCode: "適用",
+      removeCode: "コード「{code}」を削除",
+      codeLater: "次の画面で確認します。",
+      codeInvalid: "コードは3〜40文字の英数字と「-」「_」です。",
       delivery: "送料",
       deliveryLater: "次の画面で計算します",
       duty: "関税",

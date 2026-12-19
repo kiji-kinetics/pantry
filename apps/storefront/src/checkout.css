@@ -481,6 +481,63 @@
 .checkout-line-total {
   font-variant-numeric: tabular-nums;
 }
+/* A discount code: in the order, and on a phone in the steps. */
+.checkout-code {
+  margin-block-start: 1.4rem;
+}
+.checkout-code[data-place="steps"] {
+  display: none;
+  margin-block-start: 0;
+}
+.checkout-code-row {
+  display: flex;
+  gap: 0.6rem;
+}
+.checkout-code-row input {
+  flex: 1;
+  min-width: 0;
+  text-transform: uppercase;
+}
+.checkout-page .checkout-code-row button {
+  flex: none;
+  width: auto;
+  min-height: 3rem;
+}
+/* At the payment, the code is between two sections. */
+.checkout-answers + .checkout-code {
+  margin-block-end: 2rem;
+}
+.checkout-code-applied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.6rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.checkout-code-applied strong {
+  border-radius: var(--checkout-radius);
+  padding: 0.3rem 0.7rem;
+  background: color-mix(in oklch, var(--checkout-accent) 10%, #fff);
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.checkout-code-applied button {
+  /* 44 px to touch, without a taller row. */
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.6rem -0.6rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.checkout-code-applied small {
+  flex-basis: 100%;
+}
 .checkout-totals {
   display: grid;
   gap: 0.6rem;
@@ -636,6 +693,12 @@
 }
 
 @media (max-width: 56rem) {
+  .checkout-code[data-place="steps"] {
+    display: block;
+  }
+  .checkout-code[data-place="order"] {
+    display: none;
+  }
   .checkout-head {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 1rem;

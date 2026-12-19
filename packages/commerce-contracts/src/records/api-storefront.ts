@@ -111,6 +111,11 @@ const replaceBuyerCartCommandSchema = ReadonlyStrictObject({
   lines: buyerLines,
 });
 
+/** The codes of the new quote. Absent: the quote keeps the codes it holds. */
+const refreshedDiscountCodes = Type.Optional(
+  ImmutableArray(discountCodeSchema, { maxItems: 5 }),
+);
+
 const refreshBuyerPickupCheckoutCommandSchema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.refresh-buyer-pickup-checkout.v1"),
   idempotencyKey: text,
@@ -122,12 +127,11 @@ const refreshBuyerPickupCheckoutCommandSchema = ReadonlyStrictObject({
    * the time that it has.
    */
   pickupAt: Type.Optional(Type.Union([utcTimestampSchema, Type.Null()])),
+  discountCodes: refreshedDiscountCodes,
 });
 
 const placeBuyerStoredValueCheckoutCommandSchema = ReadonlyStrictObject({
-  schemaVersion: Type.Literal(
-    "commerce.place-buyer-stored-value-checkout.v1",
-  ),
+  schemaVersion: Type.Literal("commerce.place-buyer-stored-value-checkout.v1"),
   idempotencyKey: text,
   checkoutRevision: PositiveInteger,
   quoteDigest: text,
@@ -590,6 +594,7 @@ const refreshBuyerShippingCheckoutCommandSchema = ReadonlyStrictObject({
   lines: shippingCheckoutLines,
   shippingServiceCode: text,
   shippingDestination: buyerShippingDestinationSchema,
+  discountCodes: refreshedDiscountCodes,
 });
 
 // The client types of the records above.

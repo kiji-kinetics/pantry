@@ -141,10 +141,6 @@ export function statePresentsPageHeading(state: StorefrontState): boolean {
   }
 }
 
-export function focusPageHeading(): void {
-  window.requestAnimationFrame(focusRenderedHeading);
-}
-
 export function scrollToLocationAnchor(): void {
   if (
     window.location.hash.length <= 1 ||
@@ -163,7 +159,12 @@ function scrollToRenderedAnchor(): void {
   }
 }
 
-function focusRenderedHeading(): void {
+/**
+ * Moves the focus to the heading of a new page. A caller calls it after the
+ * page is drawn. It does not wait for a frame: the focus would then leave a
+ * field that the buyer already chose.
+ */
+export function focusPageHeading(): void {
   window.scrollTo(0, 0);
   document
     .querySelector<HTMLElement>("main h1")

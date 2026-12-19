@@ -3,6 +3,7 @@
 // home in Tokyo. A third orders on the shop's tablet. Both pages keep the steps on the left and the order on the
 // right; on a phone the order is a bar that opens.
 import { expect, it } from "vitest";
+import { DEFAULT_CHECKOUT_DESIGN } from "@kiji-kinetics/commerce-client";
 
 import { KIJI_PAGE } from "../checkout-desk.ts";
 import { STOREFRONT, merchantId, required } from "../journey-support.ts";
@@ -22,6 +23,7 @@ import {
   enter,
   heading,
   openStorefront,
+  payButton,
   toPayment,
 } from "./storefront-page.ts";
 
@@ -172,6 +174,7 @@ inEachBrowser("The checkout page", (browser, engine) => {
       postalCodeFill: true,
       addressProblem: "block",
       trackButton: true,
+      discountCode: false,
     } as const;
     const look = (target: Page) =>
       target.evaluate(() => {
@@ -288,6 +291,110 @@ inEachBrowser("The checkout page", (browser, engine) => {
       expect(
         await page.getByRole("button", { name: "Keep my address" }).count(),
       ).toBe(0);
+      expectClean(shop);
+    } finally {
+      await shop.close();
+    }
+  });
+
+  it("takes a discount code before and at the payment", async () => {
+    const shop = await openShop(browser(), { width: 390 });
+    const { cafe, page } = shop;
+    const total = page.locator(".checkout-order-bar strong");
+    const code = page.getByRole("textbox", { name: "Discount code" });
+    const apply = page.getByRole("button", { name: "Apply" });
+    const remove = page.getByRole("button", {
+      name: "Remove the code SPRING10",
+    });
+    const shows = (amount: string) =>
+      until(
+        `the total is ${amount}`,
+        async () => (await total.textContent()) === amount,
+      );
+    try {
+      const { profile } = await required(
+        cafe.backend.admin.readActiveCheckoutProfile(merchantId, STOREFRONT),
+      );
+      expect(
+        await required(
+          cafe.backend.admin.createDiscount({
+            merchantId,
+            idempotencyKey: "browser_spring10",
+            discountId: "discount_spring",
+            title: "Spring",
+            method: { kind: "code", codes: ["SPRING10"] },
+            rule: {
+              kind: "amount_off_order",
+              value: { kind: "percentage", basisPoints: 1_000 },
+            },
+            conditions: {
+              minimumSubtotal: null,
+              startsAt: cafe.now(),
+              endsAt: null,
+              usageLimit: null,
+              oncePerCustomer: false,
+            },
+          }),
+        ),
+      ).toMatchObject({ outcome: "applied" });
+      const { presentationPolicy } = profile.configuration;
+      const { activated } = await publishProfile(cafe, "code_shop", {
+        presentationPolicy: {
+          ...presentationPolicy,
+          design: { ...DEFAULT_CHECKOUT_DESIGN, discountCode: true },
+        },
+      });
+      expect(activated?.status).toBe(200);
+      await page.waitForTimeout(5_200);
+      await openStorefront(shop);
+      await page
+        .getByRole("button", { name: "Add one Taro financier" })
+        .click();
+      await page.getByRole("button", { name: "Checkout" }).click();
+      await page.locator("#cafeEmail").fill("rin@example.test");
+
+      // A wrong code: the engine says so at the next step, and it goes away.
+      await code.fill("no");
+      await apply.click();
+      await page.getByText("A code has 3 to 40 letters").waitFor();
+      await code.fill("winter");
+      await code.press("Enter");
+      await page.getByText("We check it at the next step.").first().waitFor();
+      await page.getByRole("button", { name: "Continue to payment" }).click();
+      await page.getByText("We do not know the code WINTER.").waitFor();
+      await picture(page, engine, "checkout-code-refused-390");
+
+      // At the payment, a code prices the order again, and so does its end.
+      await toPayment(page);
+      await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
+      const full = await total.textContent();
+      expect(full).toBe("¥550");
+      await code.fill("spring10");
+      await apply.click();
+      await shows("¥495");
+      await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
+      await expectFits(page);
+      await picture(page, engine, "checkout-code-390");
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.locator('.checkout-code[data-place="order"] strong').waitFor();
+      await picture(page, engine, "checkout-code-1280");
+      await page.setViewportSize({ width: 390, height: 844 });
+      await remove.click();
+      await shows("¥550");
+      await code.fill("SPRING10");
+      await apply.click();
+      await shows("¥495");
+
+      // A reload keeps the code. The buyer pays the lower price.
+      await frameOf(page).getByLabel("Card", { exact: true }).waitFor();
+      await page.reload();
+      await remove.first().waitFor();
+      await payButton(page).click();
+      await payByCard(page);
+      await heading(page, ORDER);
+      const { orders } = await sales(cafe);
+      expect(orders.length).toBe(1);
+      expect(JSON.stringify(orders)).toContain("495");
       expectClean(shop);
     } finally {
       await shop.close();

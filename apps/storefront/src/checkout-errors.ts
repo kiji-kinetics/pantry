@@ -44,3 +44,43 @@ export function isQuoteExpiredError(error: CommerceClientError): boolean {
     error.kind === "rejected" && error.error.code === "checkout_quote_expired"
   );
 }
+
+const REFUSED_CODE: Readonly<
+  Record<string, Readonly<Record<Language, string>>>
+> = {
+  "discount.code.unknown": {
+    en: "We do not know the code {code}.",
+    ja: "コード「{code}」が見つかりません。",
+  },
+  "discount.code.unavailable": {
+    en: "The code {code} is not valid now.",
+    ja: "コード「{code}」は現在ご利用いただけません。",
+  },
+  "discount.code.conditions": {
+    en: "The code {code} does not apply to this order.",
+    ja: "コード「{code}」は、このご注文にはご利用いただけません。",
+  },
+  "discount.code.exhausted": {
+    en: "The code {code} is used up.",
+    ja: "コード「{code}」は、ご利用の上限に達しました。",
+  },
+  "discount.code.used": {
+    en: "You already used the code {code}.",
+    ja: "コード「{code}」は、すでにご利用済みです。",
+  },
+};
+
+/** Why the engine refused the buyer's discount code; undefined: it did not. */
+export function discountCodeError(
+  error: CommerceClientError,
+  code: string | undefined,
+  language: Language,
+): string | undefined {
+  if (
+    code === undefined ||
+    error.kind !== "rejected" ||
+    !("field" in error.error)
+  )
+    return undefined;
+  return REFUSED_CODE[error.error.field]?.[language].replace("{code}", code);
+}

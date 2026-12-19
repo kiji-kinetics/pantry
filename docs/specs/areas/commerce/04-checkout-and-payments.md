@@ -31,7 +31,8 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
 
 - `presentationPolicy.design` is optional: `accentColor` (`#rrggbb` or null), `corners`
   (`square`, `soft`, `round`), `font` (`sans`, `serif`, `rounded`), `orderPictures`,
-  `postalCodeFill`, `addressProblem` (`ignore`, `warn`, `block`) and `trackButton`. A
+  `postalCodeFill`, `addressProblem` (`ignore`, `warn`, `block`), `trackButton` and
+  `discountCode` (default off). A
   profile without it has `DEFAULT_CHECKOUT_DESIGN`
   (`packages/commerce-contracts/src/checkout-design.ts`), and its digest stays the same.
   The parser refuses an accent on which white text has a contrast below 4.5:1.
@@ -227,6 +228,11 @@ of the provider, and no script of a provider runs on the page.
   entered address: a problem warns and stops no order. With `addressProblem: "block"`
   the buyer cannot keep it, and the engine refuses it too; with `"ignore"` the page says
   nothing. All of it is in English and Japanese.
+- **The discount code** (design field `discountCode`). The page takes one code: in the
+  order, and on a phone in the steps. Before the payment the engine checks it when the
+  buyer continues. At the payment, a code that the buyer applies or removes ends the
+  payment that is not paid and refreshes the quote, so the total changes at once. A
+  refused code goes away, with the reason, and the quote stays as it was.
 - **The checkout builder** (`areas/commerce/ui/features/checkout-builder/`) sets the design
   in the Menu Designer (CAFE-01). Only an owner or an admin can change it. Publish makes a
   new profile from the live one with the design, publishes it and activates it; a retry

@@ -1,9 +1,9 @@
 # Plan 190 — Checkout options: delivery date, gift message and noshi, discount code, billing address
 
-Status: proposed, 18 December 2026. Built on the branch
-`plan-190-discounts` (19 December 2026, not released): Phase 3 without the storefront. Open
-in Phase 3: the code field on the checkout page and its setting. The facts are from `dev`, `HEAD`
-`d9a6365c0`. This plan builds on
+Status: proposed, 18 December 2026. Phase 3, the discount code, is built (19 December
+2026, not released): the engine, the Portal, the agent tools, and the code field of the
+checkout page with its setting. Phases 1 and 2 are not built. The facts are from `dev`,
+`HEAD` `d9a6365c0`. This plan builds on
 [Plan 170](plan-170-full-screen-checkout-and-checkout-builder.md) (the `CheckoutPage`, the
 thank-you page and the `checkoutDesignV1` block), which is also not built.
 
@@ -253,19 +253,20 @@ is for a day and the shop bakes for the ship date; then the gift; then the code.
 
 - **Engine (built on 19 December 2026, branch `plan-190-discounts`, not released).**
   `free_shipping` (D15) and the guest fix (D16), with commerce spec section 10.
-- **Checkout page.** A "Discount code" field with **Apply** in the right column, above the
-  totals; on a phone, above the pay button. An applied code shows as a chip with
-  **Remove**; the discount line names it. A refused code shows one sentence under the
-  field.
-- **Thank-you page.** The discount line with the code.
+- **Checkout page (built).** A "Discount code" field with **Apply** in the right column,
+  above the totals; on a phone, above the pay button. An applied code shows as a chip that
+  the buyer can remove. A refused code shows one sentence in the steps. The quote refresh
+  takes the codes, so a code works at the payment too.
+- **Thank-you page (built).** The discount line. It does not name the code.
 - **Portal (built).** Products › Discounts (`areas/commerce/ui/features/discounts/`): the
   list with the limits, the state and the number of orders, a drawer that makes a
   discount, and **Turn off**. The drawer makes discounts for the whole order; the agent can
-  also name products. When the setting exists, the drawer offers "Show the code field at
-  checkout".
+  also name products. Open: the drawer does not yet offer "Show the code field at
+  checkout"; the owner turns the field on in the Checkout tab.
 - **Release.** Release the page with the code field of the checkout page, or after it. Before
   that, a buyer has no place for a code. An automatic discount works at once.
-- **Setting.** `options.discountCode`, default `off`.
+- **Setting (built).** `design.discountCode`, default off, in the Checkout tab and in
+  `commerce_propose_checkout_design`.
 - **Agent (built).** `discounts_read`, `discount_create` and `discount_turn_off`. The two
   changes need the capability `commerce.discount.manage` and an admin. Apply
   `scripts/capability-policy-backfill-sql.mjs` before the release.

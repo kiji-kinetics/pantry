@@ -11,6 +11,7 @@ const FIELDS: Readonly<Record<keyof CheckoutDesign, string>> = {
   postalCodeFill: "Address from the postal code",
   addressProblem: "Address problem",
   trackButton: "Track button",
+  discountCode: "Discount code field",
 };
 
 /** A design change in words, such as "Corners: soft → round". */

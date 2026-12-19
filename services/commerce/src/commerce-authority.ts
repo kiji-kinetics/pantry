@@ -241,6 +241,8 @@ export class CommerceAuthority extends BuyerFamily {
         this.customers,
       ),
       findCustomerId: this.customers.findCustomerId.bind(this.customers),
+      customerIdOfCheckout: (merchantId, checkoutId) =>
+        this.customers.customerIdFor(merchantId, "checkout", checkoutId),
     });
     this.orderEdits = new OrderEditCommandAuthority({
       database: this.database,

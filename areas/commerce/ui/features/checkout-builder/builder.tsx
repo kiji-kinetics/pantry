@@ -262,6 +262,12 @@ function DesignEditor(
             disabled={disabled}
             onChange={(orderPictures) => set({ orderPictures })}
           />
+          <SwitchRow
+            label={text.discountCode}
+            checked={design.discountCode}
+            disabled={disabled}
+            onChange={(discountCode) => set({ discountCode })}
+          />
         </fieldset>
         <fieldset disabled={disabled}>
           <legend>{text.address}</legend>

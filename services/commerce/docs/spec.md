@@ -212,8 +212,8 @@ configuration of a counter.
   revision on a storefront.
 - The presentation policy can hold the `design` of the checkout page: the
   accent, the corners, the font, the pictures of the order, the fill from
-  the postal code, what an address problem does (`ignore`, `warn`, `block`)
-  and the track button. A profile without it keeps the default design and
+  the postal code, what an address problem does (`ignore`, `warn`, `block`),
+  the track button and the field for a discount code. A profile without it keeps the default design and
   its digest. An accent needs a contrast of 4.5:1 with white.
 - Refund governance, in a checkout profile and in a counter policy, is
   `approval_required` only: every refund waits for a merchant approval.
@@ -551,6 +551,10 @@ Rules:
 7. One use for each customer counts a guest by email. The checkout of a new
    guest makes the customer, and the held uses then belong to that customer,
    so a second open checkout of the same guest is refused.
+
+8. A refresh of a quote can name its codes (`discountCodes`): they replace
+   the codes that the quote holds, and an empty list removes them. A refresh
+   that names none keeps them. A refused code leaves the quote as it was.
 
 Gaps (Planned): buy X get Y; order edits through the
 evaluator; collection and customer scopes; combination classes. A
