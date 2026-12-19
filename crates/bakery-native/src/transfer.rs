@@ -1354,6 +1354,12 @@ pub(crate) const SOLVER_BUDGET: u64 = 6_000_000;
 /// A door rests within this of its angle, slower than this.
 const DOOR_TOLERANCE_RAD: f64 = 0.02;
 const DOOR_REST_RADPS: f64 = 0.02;
+/// An arm that returned to its ready pose rests below this joint speed. Joint
+/// friction is a soft constraint in MuJoCo: a joint that friction holds still
+/// creeps toward its servo target. The FR10 arrives within 0.5 mm of the pose
+/// and then creeps at 1e-4 to 2e-4 rad/s for seconds, so a limit of 1e-4
+/// refused an arm that stood still. 1e-3 rad/s is 1 mm/s at 1 m of reach.
+const ARM_REST_RADPS: f64 = 1e-3;
 
 /// Why a bounded advance returned.
 #[derive(Debug, PartialEq)]
@@ -2169,7 +2175,7 @@ impl Operation {
                 self.evidence = observation;
                 let returned = kind == PhaseKind::RecoverySettled
                     && (engine.grasp_site() - position).norm() < 0.01
-                    && engine.arm_speed() < 1e-4
+                    && engine.arm_speed() < ARM_REST_RADPS
                     && engine.jaw_opening() > 0.02;
                 // A door rests when it is at its angle and still.
                 let door_rests = kind == PhaseKind::DoorSettled

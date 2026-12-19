@@ -147,7 +147,10 @@ values come from a vendor simulation file, so they are not a rating.
   size up to the pack limit (16 MiB), so a refusal always ends.
 - A failed operation holds the cell. The cell refuses new work until an explicit
   `recover` command, which ends with the `recovered` outcome. A recovery records the
-  events `carrier-removed` and `recovery-completed`.
+  events `carrier-removed` and `recovery-completed`. The arm is back when, for one
+  second, its grasp point is within 10 mm of the ready pose, each joint is slower than
+  0.001 rad/s (`ARM_REST_RADPS` in `transfer.rs`) and the clamp is open. The limit
+  allows the slow creep of a joint that friction holds still.
 - A recovery that fails releases what it held: the human in place, a worker who has
   not finished, and the place on the destination. The failed task keeps its own held
   claims and its reservation. If the carrier is still in the cell, a new `recover`
