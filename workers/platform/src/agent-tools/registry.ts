@@ -35,6 +35,11 @@ import { paymentsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/co
 import { salesRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/sales";
 import { bankPayoutsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/bank-payouts";
 import {
+  discountCreate,
+  discountTurnOff,
+  discountsRead,
+} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/shop-discounts";
+import {
   captureResolutionProposal,
   ordersReviewRead,
   providerRefundProposal,
@@ -279,6 +284,9 @@ export const TOOLS = [
   shopDayClosePropose,
   orderAheadRead,
   orderAheadSet,
+  discountsRead,
+  discountCreate,
+  discountTurnOff,
   googleProfileRead,
   shopHoursRead,
   shopHoursPropose,

@@ -72,6 +72,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
   "Change the order-ahead settings": "事前注文の設定を変更する",
   "Turn order ahead on or off, change its days, slots and cut-off, or pause it until the shop's next midnight, as a person does on the Menu items sheet. Only for a person who may do this on the page.":
     "「メニュー項目」のシートで行うように、事前注文のオンとオフを切り替え、曜日、時間枠、締め切りを変更し、またはショップの次の深夜0時まで一時停止します。このページでこの操作ができる人だけが使えます。",
+  "Make and turn off discounts": "割引を作成・停止する",
+  "Make a discount code or an automatic discount, or turn one off, as an admin does on the Discounts page. Only for a person who may do this on the page.":
+    "管理者が「割引」のページで行うように、割引コードまたは自動の割引を作成し、または停止します。このページでこの操作ができる人だけが使えます。",
   "Create and edit recipes": "レシピを作成・編集する",
   "Add a recipe, or save a new revision of one, as staff do on the Recipes page. Earlier production keeps its revision. Only for a person who may do this on the page.":
     "スタッフが「レシピ」のページで行うように、レシピを追加するか、新しいバージョンを保存します。以前の製造は、そのときのバージョンのままです。このページでこの操作ができる人だけが使えます。",

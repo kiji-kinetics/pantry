@@ -10,7 +10,11 @@ import type {
 import type { OrderRefundLineRequest } from "../../order-refund-action";
 import type { UnplacedCaptureResolutionRequest } from "../../unplaced-capture-action";
 import type { ProviderRefundProposalRequest } from "../../actors/harness-order-review";
-import type { OrdersNeedingReview } from "@kiji-kinetics/control-api";
+import type {
+  OrdersNeedingReview,
+  ShopDiscount,
+  ShopDiscountDraft,
+} from "@kiji-kinetics/control-api";
 import type { PaymentsToolRead } from "../../payments-read";
 import type { SalesToolRead } from "../../sales-read";
 import type { BankPayoutsToolRead } from "../../bank-payouts-read";
@@ -130,6 +134,17 @@ export type CommerceToolServices = {
   readonly readSales: SalesReadTool;
   readonly readBankPayouts: BankPayoutsReadTool;
   readonly readPaymentRoutes: PaymentRoutesRead;
+  readonly readDiscounts: () => Promise<
+    Readonly<{ discounts: readonly ShopDiscount[] }>
+  >;
+  readonly createDiscount: (
+    draft: ShopDiscountDraft,
+    operationId: string,
+  ) => Promise<PreparedEffect>;
+  readonly turnOffDiscount: (
+    discountId: string,
+    operationId: string,
+  ) => Promise<PreparedEffect>;
   readonly readProductDescriptionDraft: ProductDescriptionDraftRead;
   readonly editProductDescriptionDraft: ProductDescriptionDraftEdit;
   readonly proposeCommerceAction: CommerceActionProposal;

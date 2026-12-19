@@ -58,6 +58,11 @@ import {
   readOrderAheadForEmbeddedHarness,
   setOrderAheadForEmbeddedHarness,
 } from "./order-ahead-handlers";
+import {
+  createDiscountForEmbeddedHarness,
+  readDiscountsForEmbeddedHarness,
+  turnOffDiscountForEmbeddedHarness,
+} from "./shop-discounts-handlers";
 import type { CommerceToolReads } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 import { readNamedCommerceQuery } from "../../entity-plane/context-read";
 import { parseCommerceGraphQuery } from "../../entity-plane/routes";
@@ -95,6 +100,9 @@ export function commerceToolServices(
     readSales: tool(readSalesForEmbeddedHarness),
     readBankPayouts: tool(readBankPayoutsForEmbeddedHarness),
     readPaymentRoutes: tool(readPaymentRoutesForEmbeddedHarness),
+    readDiscounts: tool(readDiscountsForEmbeddedHarness),
+    createDiscount: tool(createDiscountForEmbeddedHarness),
+    turnOffDiscount: tool(turnOffDiscountForEmbeddedHarness),
     proposeCommerceAction: tool(proposeCommerceActionForHarness),
     proposeOrderRefund: tool(proposeOrderRefundForHarness),
     readOrdersNeedingReview: tool(readOrdersNeedingReviewForEmbeddedHarness),

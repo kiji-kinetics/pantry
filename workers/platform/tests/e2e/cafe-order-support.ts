@@ -116,7 +116,12 @@ export async function placePickupOrder(
   merchantId: string,
   storefrontId: string,
   lines: readonly PickupOrderLine[],
-  order: Readonly<{ key: string; email: string; pickupAt?: string }>,
+  order: Readonly<{
+    key: string;
+    email: string;
+    pickupAt?: string;
+    discountCodes?: readonly string[];
+  }>,
 ) {
   const buyer = new CommerceStorefrontClient({
     baseUrl: "http://commerce.test",
@@ -150,6 +155,9 @@ export async function placePickupOrder(
         contact: { kind: "email", email: order.email },
       },
       ...(order.pickupAt === undefined ? {} : { pickupAt: order.pickupAt }),
+      ...(order.discountCodes === undefined
+        ? {}
+        : { discountCodes: order.discountCodes }),
     }),
   );
   const payment = await required(

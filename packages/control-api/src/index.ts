@@ -162,6 +162,7 @@ export {
 export * from "./payments.ts";
 export * from "./order-review.ts";
 export * from "./bank-payouts.ts";
+export * from "./shop-discounts.ts";
 export * from "./order-queue.ts";
 export * from "./sales-timeline.ts";
 export * from "./shop-hours.ts";

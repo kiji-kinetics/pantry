@@ -346,6 +346,21 @@ of the provider, and no script of a provider runs on the page.
   button. The Point of Sale callback URL belongs to Kiji's Square application, so the
   page does not show it to the shop.
 
+### Discounts
+
+- `GET …/commerce/discounts` lists the discounts of the shop, the newest start first.
+  `POST …/commerce/discounts` makes one, and `POST …/commerce/discounts/:discountId/off`
+  turns one off. Each change records a commerce mutation receipt. The chat agent runs the
+  same commands (`areas/commerce/server/shop-discounts.ts`).
+- The route has the short form of a discount (`ShopDiscount`): one code or none, and one
+  offer, which is a percent, an amount in yen or free shipping inside Japan. The engine
+  has more (its spec, section 10).
+- A discount works at once and nobody can edit it. A code belongs to one discount for
+  ever, also when the discount is off (`discount_code_taken`, 409).
+- The idempotency key names the discount, so a repeated request makes no second one.
+- An amount comes off the listed prices. If the shop adds tax to its prices, the tax
+  falls too.
+
 ### Receipts and payment reads
 
 - For each paid online order of a feed delivery, Pantry posts one Slack receipt to the
@@ -371,6 +386,9 @@ of the provider, and no script of a provider runs on the page.
 | `payments_read`           | `commerce.entity_plane.context` | Read     | The payments of a window of at most 32 days, with a count of runs: paid first try, recovered after a decline, not recovered. The person who asked must be an operator or higher                                                                                                                                                                                                                |
 | `sales_read`              | `commerce.entity_plane.context` | Read     | The sales of a window of at most 32 days, as the Sales today and Busy hours cards of Today count them: the orders that are not cancelled, in total and for each half hour, at the counter, online, from a marketplace and by an agent (`ordersByChannel`). The day of the shop starts at midnight in the zone that `shop_hours_read` gives. The person who asked must be an operator or higher |
 | `bank_payouts_read`       | `commerce.entity_plane.context` | Read     | The bank payouts of Square that arrive in a window of at most 32 calendar days, as the Payouts page lists them, with a total of the payouts on their way and of the payouts that arrived. The engine asks the providers at the call. The person who asked must be an operator or higher                                                                                                        |
+| `discounts_read`          | `commerce.entity_plane.context` | Read     | The discounts as the discounts route gives them: the code, the offer, the limits, the state and how many orders used each. It names no buyer                                                                                                                                                                                                                                                   |
+| `discount_create`         | `commerce.discount.manage`      | Receipt  | Makes one discount that works at once. The person who asked must be an admin or the owner                                                                                                                                                                                                                                                                                                      |
+| `discount_turn_off`       | `commerce.discount.manage`      | Receipt  | Turns off one discount. Nobody can turn it on again                                                                                                                                                                                                                                                                                                                                            |
 | `commerce_propose_refund` | `commerce.action.propose`       | Proposal | Stages a refund of a whole order or of named lines. An owner or an admin approves the exact amount on its card, with a step-up                                                                                                                                                                                                                                                                 |
 
 No agent tool reads or changes a checkout profile, a payment account or a terminal
@@ -448,6 +466,8 @@ Organisation's database (`recordCommerceMutationReceipt`). The main Platform fil
 | Retire a counter's assignment                                          | No     | Yes      | Yes                             | No                                                                                       |
 | Read payments, failed payments and payouts                             | No     | Yes      | Yes                             | `payments_read`, `bank_payouts_read`                                                     |
 | Read the sales of a window                                             | No     | Yes      | Yes                             | `sales_read`                                                                             |
+| Read the discounts                                                     | No     | Yes      | Yes                             | `discounts_read`                                                                         |
+| Make a discount or turn one off                                        | No     | No       | Yes                             | `discount_create`, `discount_turn_off`, if the person is an admin or the owner           |
 | Approve a refund that an agent proposed                                | No     | No       | Yes, with a step-up             | `commerce_propose_refund`, proposal only                                                 |
 | Read Orders › Needs review and an order's payments                     | No     | Yes      | Yes                             | `orders_review_read`                                                                     |
 | Resolve an unplaced capture, record a KOMOJU refund                    | No     | No       | Propose; approve with a step-up | `commerce_propose_capture_resolution`, `commerce_propose_provider_refund`, proposal only |
