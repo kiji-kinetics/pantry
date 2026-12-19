@@ -200,6 +200,7 @@ export class ShippingAddressValidationService {
       buyerSessionDigest: string;
       address: CommerceBuyerShippingAddressV1;
       acceptance: CommerceBuyerShippingAddressAcceptanceV1;
+      blocksAddressProblem?: boolean;
     }>,
   ): AcceptedProvidedShippingAddress | undefined {
     const attempt = readAddressValidationAttempt(
@@ -217,11 +218,12 @@ export class ShippingAddressValidationService {
     const digest = addressDigest(input.address);
     switch (input.acceptance.kind) {
       case "accepted_as_entered":
-        // A problem warns the buyer and does not stop the order: the buyer
-        // can keep the address that the check would correct.
+        // A problem warns the buyer and does not stop the order, unless the
+        // shop chose that: the buyer can keep the address as entered.
         return (attempt.state === "accepted" &&
           attempt.acceptedAddressDigest === digest) ||
           (attempt.state === "correction_required" &&
+            input.blocksAddressProblem !== true &&
             attempt.inputAddressDigest === digest)
           ? {
               address: input.address,

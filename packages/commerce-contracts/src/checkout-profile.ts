@@ -1,3 +1,4 @@
+import { parseCheckoutDesign } from "./checkout-design.ts";
 import type {
   BuyerContactPolicy,
   CheckoutAfterSalePolicy,
@@ -541,9 +542,16 @@ function parseCheckoutPresentationPolicy(
       "termsPolicyId",
       "privacyPolicyId",
       "supportContact",
+      ...(policy.value.design === undefined ? [] : ["design"]),
     ])
   )
     return invalidProfile("configuration.presentationPolicy");
+  const design =
+    policy.value.design === undefined
+      ? undefined
+      : parseCheckoutDesign(policy.value.design);
+  if (design?.ok === false)
+    return invalidProfile(`configuration.presentationPolicy.${design.field}`);
   const locale = readIdentity(
     policy.value.locale,
     "configuration.presentationPolicy.locale",
@@ -577,6 +585,7 @@ function parseCheckoutPresentationPolicy(
           termsPolicyId: termsPolicyId.value,
           privacyPolicyId: privacyPolicyId.value,
           supportContact: supportContact.value,
+          ...(design === undefined ? {} : { design: design.value }),
         },
       }
     : supportContact;

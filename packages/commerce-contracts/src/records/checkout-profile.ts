@@ -110,12 +110,46 @@ const checkoutPaymentPolicySchema = Type.Union([
 ]);
 export type CheckoutPaymentPolicy = Static<typeof checkoutPaymentPolicySchema>;
 
+/** The look and the help of the checkout page and the order page (Plan 170). */
+export const checkoutDesignSchema = OpenObject({
+  /** `#rrggbb`, or null: the colour that the shop's own buttons have. */
+  accentColor: Type.Union([Type.String(), Type.Null()]),
+  corners: Type.Union([
+    Type.Literal("square"),
+    Type.Literal("soft"),
+    Type.Literal("round"),
+  ]),
+  font: Type.Union([
+    Type.Literal("sans"),
+    Type.Literal("serif"),
+    Type.Literal("rounded"),
+  ]),
+  /** The pictures of the products beside the lines of the order. */
+  orderPictures: Type.Boolean(),
+  /** A postal code of Japan fills the prefecture, the city and the town. */
+  postalCodeFill: Type.Boolean(),
+  /**
+   * An address that does not agree with its postal code: the page says
+   * nothing, warns, or stops the order.
+   */
+  addressProblem: Type.Union([
+    Type.Literal("ignore"),
+    Type.Literal("warn"),
+    Type.Literal("block"),
+  ]),
+  /** The order page links a parcel to the carrier's page. */
+  trackButton: Type.Boolean(),
+});
+export type CheckoutDesign = Static<typeof checkoutDesignSchema>;
+
 const checkoutPresentationPolicySchema = OpenObject({
   locale: Type.String(),
   merchantDisplayName: Type.String(),
   termsPolicyId: resourceIdSchema,
   privacyPolicyId: resourceIdSchema,
   supportContact: Type.String(),
+  /** Absent: the default design. */
+  design: Type.Optional(checkoutDesignSchema),
 });
 export type CheckoutPresentationPolicy = Static<
   typeof checkoutPresentationPolicySchema

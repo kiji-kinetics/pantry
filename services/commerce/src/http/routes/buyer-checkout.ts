@@ -20,7 +20,10 @@ import { verifyBuyerAccess } from "../buyer-access.ts";
 import type { HttpRouteContext } from "../context.ts";
 import { readJsonBody } from "../request-body.ts";
 import { jsonResponse } from "../responses.ts";
-import { resolveShippingDestination } from "./buyer-cart.ts";
+import {
+  blocksAddressProblem,
+  resolveShippingDestination,
+} from "./buyer-cart.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 export async function createBuyerCheckoutRoute(
@@ -81,6 +84,7 @@ export async function createBuyerCheckoutRoute(
     ctx.addressValidations,
     access.claims,
     command.shippingDestination,
+    blocksAddressProblem(ctx, access.claims),
   );
   if (shippingDestination === undefined) {
     return jsonResponse(409, {
@@ -314,6 +318,7 @@ export async function refreshBuyerCheckoutRoute(
       ctx.addressValidations,
       access.claims,
       command.shippingDestination,
+      blocksAddressProblem(ctx, access.claims),
     );
     if (shippingDestination === undefined) {
       return jsonResponse(409, {

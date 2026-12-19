@@ -5,6 +5,8 @@ import {
 } from "@kiji-kinetics/checkout/client";
 import { CheckoutHost } from "@kiji-kinetics/checkout/react";
 import type { Language } from "@kiji-kinetics/std/language";
+import type { CheckoutDesign } from "@kiji-kinetics/commerce-client";
+import { checkoutFrameDesign } from "./checkout-design.ts";
 import { CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
 import { CheckoutSection } from "./checkout-page.tsx";
 import { SquareCardPayment } from "./square-card.tsx";
@@ -50,6 +52,7 @@ type PaymentViewProps = Readonly<{
   quote: QuotedCheckout;
   collection: PaymentCollection;
   language: Language;
+  design: CheckoutDesign;
   /** A payment waits for the buyer: each way back cancels it. */
   pending: boolean;
   onPending: (pending: boolean) => void;
@@ -70,7 +73,7 @@ export class PaymentView extends React.Component<PaymentViewProps> {
       : {}),
   });
 
-  readonly #theme = frameTheme();
+  readonly #theme = frameTheme(this.props.design);
 
   render(): React.ReactNode {
     const { collection, context, language, pending, quote } = this.props;
@@ -134,7 +137,7 @@ function payerOf(context: BuyerContext) {
 }
 
 /** The shop's own look: the colour and the font of its buttons. */
-function frameTheme() {
+function frameTheme(design: CheckoutDesign) {
   const button = document.createElement("button");
   button.className = "primary-button";
   button.hidden = true;
@@ -142,12 +145,13 @@ function frameTheme() {
   const { backgroundColor } = getComputedStyle(button);
   button.remove();
   const pen = document.createElement("canvas").getContext("2d");
-  if (pen === null) return {};
+  const look = { ...checkoutFrameDesign(design), buttonHeight: 52 };
+  if (pen === null) return look;
   // The theme has colours of another form than the frame takes.
   pen.fillStyle = backgroundColor;
   pen.fillRect(0, 0, 1, 1);
   const accent = [...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)]
     .map((part) => part.toString(16).padStart(2, "0"))
     .join("");
-  return { accent: `#${accent}`, radius: 10, buttonHeight: 52 };
+  return { accent: `#${accent}`, ...look };
 }

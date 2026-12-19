@@ -87,7 +87,9 @@ import { storefrontCheckoutFlow } from "./storefront-checkout-flow.tsx";
 import { storefrontPayment } from "./storefront-payment.tsx";
 import { storefrontOrderViews } from "./storefront-order-views.tsx";
 import { StatusView } from "./storefront-views.tsx";
+import type { CheckoutDesign } from "@kiji-kinetics/commerce-client";
 import { CHECKOUT_FIELD_COPY, CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
+import { checkoutDesignStyle, designOfState } from "./checkout-design.ts";
 import { CheckoutLayout } from "./checkout-page.tsx";
 import { storefrontCheckoutViews } from "./storefront-checkout-views.tsx";
 import { storefrontCatalogViews } from "./storefront-catalog-views.tsx";
@@ -831,6 +833,7 @@ export class StorefrontApp extends React.Component<
     const { state } = this;
     if (
       postalCode !== undefined &&
+      this.checkoutDesign().postalCodeFill &&
       state.kind === "catalog" &&
       state.context.basket.kind === "shipping" &&
       state.context.basket.address.countryCode === "JP"
@@ -1294,6 +1297,10 @@ export class StorefrontApp extends React.Component<
     }
   }
 
+  checkoutDesign(): CheckoutDesign {
+    return designOfState(this.state);
+  }
+
   merchantDisplayName(): string {
     return "context" in this.state
       ? this.state.context.session.checkoutProfileConfiguration
@@ -1331,6 +1338,7 @@ export class StorefrontApp extends React.Component<
     return (
       <div
         className={`storefront storefront-${config.kind} checkout-page${shop ? " checkout-page-shop" : ""}`}
+        style={checkoutDesignStyle(this.checkoutDesign())}
         lang={this.cafeLanguage}
       >
         <a className="skip-link" href="#main">

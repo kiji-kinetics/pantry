@@ -445,6 +445,18 @@ export const storefrontCheckoutFlow = {
           });
           return;
         }
+        if (this.checkoutDesign().addressProblem === "ignore") {
+          this.continueWithValidatedShippingAddress(
+            context,
+            continuation,
+            context.basket.address,
+            {
+              kind: "accepted_as_entered",
+              addressValidationReference: result.value.validationReference,
+            },
+          );
+          return;
+        }
         this.setState({
           kind: "shipping_address_correction",
           context,

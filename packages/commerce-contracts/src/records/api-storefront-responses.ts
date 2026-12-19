@@ -4,6 +4,7 @@
 // payment results and orders. Each schema follows its hand-written reader:
 // exact keys where the reader requires them, and each cross-field rule of the
 // reader as a refinement.
+import { checkoutDesignSchema } from "./checkout-profile.ts";
 import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
@@ -594,6 +595,8 @@ const buyerOrderSummarySchema = ReadonlyOpenObject({
   totals: parsedQuoteTotalsSchema,
   /** Null: the buyer picks the order up. */
   deliveryService: Type.Union([carrierServiceRecordSchema, Type.Null()]),
+  /** The design of the checkout that placed the order; null: the default. */
+  design: Type.Union([checkoutDesignSchema, Type.Null()]),
 });
 export type CommerceBuyerOrderSummaryV1 = Static<
   typeof buyerOrderSummarySchema

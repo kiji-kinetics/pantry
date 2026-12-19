@@ -157,7 +157,9 @@ export const storefrontOrderViews = {
             : [{ label: copy.trackingNumber, lines: [trackingNumber] }]),
         ],
         trackingUrl:
-          trackingNumber === undefined || service === undefined
+          trackingNumber === undefined ||
+          service === undefined ||
+          !this.checkoutDesign().trackButton
             ? undefined
             : carrierTrackingUrl(service.code, trackingNumber),
         handoff: { kind: "standard" },
@@ -237,6 +239,7 @@ export const storefrontOrderViews = {
     const { order } = state;
     return (
       <CheckoutOrder
+        pictures={this.checkoutDesign().orderPictures}
         copy={CHECKOUT_PAGE_COPY[this.cafeLanguage]}
         lines={placedOrderLines(
           order,

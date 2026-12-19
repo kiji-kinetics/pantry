@@ -137,14 +137,24 @@ export function routeMethods(
   );
 }
 
-/**
- * A new profile from the active one with this payment policy, published,
- * then active on the storefront when the publication passes.
- */
-export async function publishPaymentPolicy(
+/** A new profile from the active one with this payment policy. */
+export function publishPaymentPolicy(
   cafe: KomojuCafe,
   name: string,
   paymentPolicy: CheckoutProfile["configuration"]["paymentPolicy"],
+  storefrontId: string = STOREFRONT,
+): Promise<Readonly<{ published: Answer; activated: Answer | undefined }>> {
+  return publishProfile(cafe, name, { paymentPolicy }, storefrontId);
+}
+
+/**
+ * A new profile from the active one with this change, published, then active
+ * on the storefront when the publication passes.
+ */
+export async function publishProfile(
+  cafe: KomojuCafe,
+  name: string,
+  change: Partial<CheckoutProfile["configuration"]>,
   storefrontId: string = STOREFRONT,
 ): Promise<Readonly<{ published: Answer; activated: Answer | undefined }>> {
   const { backend } = cafe;
@@ -160,7 +170,7 @@ export async function publishPaymentPolicy(
     merchantId,
     checkoutProfileId,
     name,
-    configuration: { ...profile.configuration, paymentPolicy },
+    configuration: { ...profile.configuration, ...change },
     createdAt: cafe.now(),
   });
   if (created.status !== 200)
