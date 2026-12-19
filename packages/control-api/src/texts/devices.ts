@@ -30,6 +30,9 @@ export const DEVICE_TEXTS = defineServerTexts({
     "{who}が制限しました。理由：{reason}。",
   "Restriction lifted by {who}.": "{who}が制限を解除しました。",
   "Access revoked by {who}.": "{who}がアクセスを取り消しました。",
+  "Limits changed by {who}.": "{who}がしきい値を変えました。",
+  "The gateway reported the limits of its own file.":
+    "ゲートウェイが自身のファイルのしきい値を報告しました。",
 
   // Work.
   "Pause requested by {who}. New work stopped.":

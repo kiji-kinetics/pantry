@@ -9,6 +9,7 @@ import type {
   PlatformGatewayMessage,
   PrinterTask,
   ReceiptLayout,
+  SensorLimits,
   TerminalPaymentMethod,
 } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
@@ -183,6 +184,12 @@ export interface DeviceFleetRpc extends Rpc.DurableObjectBranded {
   ): void;
   unwatchCobotRun(runActorId: string): void;
   deviceRevoked(gatewayId: string, sourceKey: string): void;
+  /** A person changed a sensor's limits: its gateway gets them now. */
+  sensorLimitsChanged(
+    gatewayId: string,
+    sourceKey: string,
+    limits: SensorLimits,
+  ): void;
   refresh(): Promise<void>;
   samples(
     gatewayId: string,

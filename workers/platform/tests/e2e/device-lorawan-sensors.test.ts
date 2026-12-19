@@ -109,6 +109,25 @@ describe("LoRaWAN sensors through the shop gateway", () => {
       ["Spare probe", SPARE, "Milesight EM300-TH", "station_bar"],
     ]);
     const { device, latest } = sensorReads(organisationId, staff, confirmed);
+    // The limits of sensors.json hold in the relay. It reports them, so the
+    // Devices page shows each limit that is in force (Phase 5).
+    await expect
+      .poll(() => device("Cold units"))
+      .toMatchObject({
+        limits: {
+          limits: [
+            { measure: "fridge", side: "above", value: 10, minutes: 15 },
+            { measure: "freezer", side: "above", value: -15, minutes: 15 },
+          ],
+          doorOpenMinutes: null,
+        },
+        limitsInForce: true,
+      });
+    expect(await device("Fridge door")).toMatchObject({
+      limits: { limits: [], doorOpenMinutes: 5 },
+      limitsInForce: true,
+    });
+    expect((await device("Prep room")).limits).toBeNull();
 
     // 3. The makers' published examples, decoded as the makers decode them.
     //    S2101 (S210x frames with a CRC-16/KERMIT): 26.8 °C, 62.6 %RH.

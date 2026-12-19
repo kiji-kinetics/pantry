@@ -11,6 +11,9 @@ import {
   type DeviceHealthReport,
   type DeviceStationId,
   type FoundDevice,
+  parseSensorLimits,
+  type SensorLimits,
+  type SensorLimitsReport,
 } from "@kiji-kinetics/control-api";
 import { encodeBase64Url, sha256Hex } from "@kiji-kinetics/std";
 
@@ -60,6 +63,13 @@ export type DeviceRecord = Readonly<{
   work: DeviceWorkState;
   /** When its gateway first reported it. */
   createdAt: number;
+  /**
+   * The limits on record for a device that only reports, such as a sensor.
+   * Null until a person sets them or the gateway reports its own.
+   */
+  limits: SensorLimits | null;
+  /** The gateway reported that it uses the limits on record. */
+  limitsInForce: boolean;
 }>;
 
 /**
@@ -111,6 +121,8 @@ type DeviceRow = Readonly<{
   work_task_ref: string | null;
   work_run_ref: string | null;
   work_label: string | null;
+  limits_json: string | null;
+  limits_in_force_at: number | null;
 }>;
 
 const GATEWAY_COLUMNS = `gateway_id, location_id, name, state, service_version,
@@ -119,7 +131,7 @@ const DEVICE_COLUMNS = `device_id, gateway_id, source_key, name, device_kind,
   model, serial, firmware_version, station_id, capabilities_json, revision,
   state, restrict_reason, revoked_at, health, fault_code, fault_text, paused_at,
   pause_acknowledged_at, created_at, work_state, work_task_ref, work_run_ref,
-  work_label`;
+  work_label, limits_json, limits_in_force_at`;
 
 /** The columns of a list, each named through a table alias. */
 function columnsOf(alias: string, columns: string): string {
@@ -174,7 +186,19 @@ function deviceFromRow(row: DeviceRow): DeviceRecord {
             label: row.work_label ?? row.work_task_ref,
           },
     createdAt: row.created_at,
+    limits: storedLimits(row.limits_json),
+    limitsInForce: row.limits_json !== null && row.limits_in_force_at !== null,
   };
+}
+
+/** A stored value that the contract no longer holds reads as no limits. */
+function storedLimits(json: string | null): SensorLimits | null {
+  if (json === null) return null;
+  try {
+    return parseSensorLimits(JSON.parse(json));
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -606,6 +630,129 @@ export async function applyHealthReports(
   }
   if (statements.length > 0) await db.batch(statements);
   return { changes, refused };
+}
+
+/** The fields of each limit in one order, so that two texts compare. */
+function limitsText(limits: SensorLimits): string {
+  return JSON.stringify({
+    limits: limits.limits.map(({ measure, side, value, minutes }) => ({
+      measure,
+      side,
+      value,
+      minutes,
+    })),
+    doorOpenMinutes: limits.doorOpenMinutes,
+  });
+}
+
+function sameLimits(left: SensorLimits, right: SensorLimits): boolean {
+  return limitsText(left) === limitsText(right);
+}
+
+function hasLimits(limits: SensorLimits): boolean {
+  return limits.limits.length > 0 || limits.doorOpenMinutes !== null;
+}
+
+/**
+ * Writes the limits of one device. `inForce` says that its gateway already
+ * uses them; a person's change is not in force until the gateway reports it.
+ */
+export function limitsStatement(
+  db: OrganisationDatabase,
+  input: Readonly<{
+    organisationId: OrganisationId;
+    deviceId: string;
+    limits: SensorLimits;
+    inForce: boolean;
+    now: number;
+  }>,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE device_enrollment
+          SET limits_json = ?, limits_at = ?, limits_in_force_at = ?
+        WHERE device_id = ? AND organisation_id = ?`,
+    )
+    .bind(
+      limitsText(input.limits),
+      input.now,
+      input.inForce ? input.now : null,
+      input.deviceId,
+      input.organisationId,
+    );
+}
+
+/**
+ * Takes a gateway's report of the limits that it uses, and returns the
+ * limits that it must get again, by source key.
+ *
+ * - Pantry holds no limits for the device: the gateway's own limits (of its
+ *   file) become the record, so that the page shows each limit in force.
+ * - The report equals the record: the record is in force.
+ * - The report differs: the gateway lost Pantry's limits (a new computer, a
+ *   lost file) or did not take them. The record stays, and it goes again.
+ *
+ * A report that changes nothing writes nothing.
+ */
+export async function applyLimitReports(
+  db: OrganisationDatabase,
+  input: Readonly<{
+    organisationId: OrganisationId;
+    gatewayId: string;
+    reports: readonly SensorLimitsReport[];
+    now: number;
+  }>,
+): Promise<readonly Readonly<{ sourceKey: string; limits: SensorLimits }>[]> {
+  if (input.reports.length === 0) return [];
+  const known = await listGatewayDevices(
+    db,
+    input.organisationId,
+    input.gatewayId,
+  );
+  const again: { sourceKey: string; limits: SensorLimits }[] = [];
+  const statements: D1PreparedStatement[] = [];
+  for (const { sourceKey, ...reported } of input.reports) {
+    const device = known.find((item) => item.sourceKey === sourceKey);
+    if (device === undefined || device.enrollment === "revoked") continue;
+    const target = {
+      organisationId: input.organisationId,
+      deviceId: device.deviceId,
+      now: input.now,
+    };
+    if (device.limits === null) {
+      // The page takes fewer and smaller limits than a gateway's file can
+      // give. Limits that it cannot hold stay the gateway's own.
+      const limits = parseSensorLimits(reported);
+      if (limits === null || !hasLimits(limits)) continue;
+      statements.push(
+        limitsStatement(db, { ...target, limits, inForce: true }),
+        eventStatement(db, {
+          organisationId: input.organisationId,
+          subjectId: device.deviceId,
+          kind: "limits_changed",
+          actor: { kind: "gateway", id: input.gatewayId },
+          detail: { limits },
+          idempotencyKey: null,
+          now: input.now,
+        }),
+      );
+    } else if (!sameLimits(device.limits, reported)) {
+      again.push({ sourceKey, limits: device.limits });
+      if (device.limitsInForce) statements.push(inForce(null));
+    } else if (!device.limitsInForce) {
+      statements.push(inForce(input.now));
+    }
+    function inForce(at: number | null): D1PreparedStatement {
+      return db
+        .prepare(
+          `UPDATE device_enrollment SET limits_in_force_at = ?
+            WHERE device_id = ? AND organisation_id = ?`,
+        )
+        .bind(at, target.deviceId, target.organisationId);
+    }
+  }
+  if (statements.length > 0) await db.batch(statements);
+  return again;
 }
 
 export async function recordGatewayHeard(

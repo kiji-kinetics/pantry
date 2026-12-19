@@ -126,30 +126,19 @@ old name, when there is no `sensors.json`.
     {
       "esphome": "kiji-bench",
       "name": "Bench",
-      "readings": ["temperature", "humidity"],
-      "limits": [{ "measure": "temperature", "above": 26, "minutes": 10 }]
+      "readings": ["temperature", "humidity"]
     },
-    {
-      "esphome": "kiji-fridge",
-      "name": "Fridge",
-      "probes": ["fridge"],
-      "limits": [{ "measure": "fridge", "above": 10, "minutes": 15 }]
-    },
+    { "esphome": "kiji-fridge", "name": "Fridge", "probes": ["fridge"] },
     {
       "devEui": "2CF7F1C0610000A1",
       "model": "sensecap-s2107",
       "name": "Cold units",
-      "probes": ["fridge", "freezer"],
-      "limits": [
-        { "measure": "fridge", "above": 10, "minutes": 15 },
-        { "measure": "freezer", "above": -15, "minutes": 15 }
-      ]
+      "probes": ["fridge", "freezer"]
     },
     {
       "devEui": "24E124136B000001",
       "model": "milesight-em300-mcs",
-      "name": "Fridge door",
-      "doorOpenMinutes": 5
+      "name": "Fridge door"
     }
   ]
 }
@@ -167,8 +156,17 @@ old name, when there is no `sensors.json`.
 - The gateway sends a sensor's readings in order, the most important first,
   and the Devices page shows the first one on the sensor's row: the door's
   state (`door`, 1 open, 0 closed), the first probe, or the temperature.
-- A limit has `above` or `below` and the minutes that a reading must stay
-  past it. A Wi-Fi sensor that loses its connection is a warning at once
+- An admin sets each sensor's limits on the Devices page, in the sensor's
+  **Limits**: for each reading a value above or below, and the minutes that
+  the reading must stay past it; for a door, the minutes that it may stay
+  open. Pantry sends them to the gateway, which keeps them in
+  `sensor-limits.json` in its folder and judges with them, also while Pantry
+  is not connected. Do not edit that file.
+- The file can still give a sensor its first limits (`limits`, each with a
+  `measure`, `above` or `below` and `minutes`, and `doorOpenMinutes`). The
+  gateway reports them, so the Devices page shows them. After the first
+  change on the page, the file's limits of that sensor are not read.
+- A Wi-Fi sensor that loses its connection is a warning at once
   (`OFFLINE`). A sensor that sends nothing for its silence (5 minutes for
   Wi-Fi, 35 for LoRaWAN, or its own `silentMinutes`) is a warning, and so is
   a battery under 20 %. `listen` may also set `host`, `port` and `topic` (the

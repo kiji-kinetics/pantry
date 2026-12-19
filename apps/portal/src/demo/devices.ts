@@ -109,6 +109,8 @@ function kitchenDevice(
     pauseConfirmed: false,
     work: { state: "idle" },
     readiness: { kind: "ready" },
+    limits: null,
+    limitsInForce: false,
     ...rest,
   };
 }
@@ -190,6 +192,15 @@ function devices(shop: DemoShop): DeviceList {
         firmwareVersion: null,
         capabilities: [],
         readiness: { kind: "not_applicable" },
+        // A person set the limits on this page, and the gateway uses them.
+        limits: {
+          limits: [
+            { measure: TEXT.fridge, side: "above", value: 8, minutes: 15 },
+            { measure: TEXT.freezer, side: "above", value: -15, minutes: 15 },
+          ],
+          doorOpenMinutes: null,
+        },
+        limitsInForce: true,
       }),
       kitchenDevice(FRIDGE_DOOR, TEXT.fridgeDoor, "station_bakery", {
         hardware: "other",
@@ -201,6 +212,8 @@ function devices(shop: DemoShop): DeviceList {
         faultCode: "BATTERY_LOW",
         faultText: TEXT.batteryLow,
         readiness: { kind: "not_applicable" },
+        limits: { limits: [], doorOpenMinutes: 5 },
+        limitsInForce: true,
       }),
       ...MENU_SCREENS.map(({ name }, index) => ({
         kind: "menu_screen" as const,

@@ -4040,6 +4040,11 @@ CREATE TABLE device_enrollment (
   work_label TEXT,
   work_at INTEGER,
   created_at INTEGER NOT NULL CHECK (created_at >= 0),
+  -- The limits of a device that only reports, such as a sensor (Plan 150):
+  -- what a person set, when, and when its gateway reported them in force.
+  limits_json TEXT CHECK (limits_json IS NULL OR json_valid(limits_json)),
+  limits_at INTEGER,
+  limits_in_force_at INTEGER,
   UNIQUE (gateway_id, source_key),
   CHECK ((state = 'restricted') = (restrict_reason IS NOT NULL)),
   CHECK ((state = 'revoked') = (revoked_at IS NOT NULL)),

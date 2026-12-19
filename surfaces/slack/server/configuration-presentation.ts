@@ -461,6 +461,32 @@ function presentWorkflowChange(
 function presentDeviceCommand(
   command: DeviceDraftCommand,
 ): ConfigurationCommandPresentation {
+  if (command.kind === "device_limits") {
+    const { limits, doorOpenMinutes } = command.limits;
+    const wait = (minutes: number): string =>
+      minutes === 0 ? "" : ` for ${minutes} minutes`;
+    const lines = [
+      ...limits.map(
+        (limit) =>
+          `${limit.measure} ${limit.side} ${limit.value}${wait(limit.minutes)}`,
+      ),
+      ...(doorOpenMinutes === null
+        ? []
+        : [`door open${wait(doorOpenMinutes)}`]),
+    ];
+    return {
+      summary:
+        lines.length === 0
+          ? `Remove every limit of ${command.deviceName}.`
+          : `Set the limits of ${command.deviceName}: ${lines.join("; ")}.`,
+      actionLabel: "Set limits",
+      consequence:
+        lines.length === 0
+          ? "No reading of this sensor raises a fault after this."
+          : "These limits replace the sensor's limits. A reading past a limit for its minutes is a fault, and the shop's Slack channel gets a card.",
+      portalSection: "overview",
+    };
+  }
   return command.kind === "device_restrict"
     ? {
         summary: `Restrict ${command.deviceName}. Reason: ${command.reason}.`,

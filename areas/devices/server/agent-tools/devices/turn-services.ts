@@ -4,7 +4,7 @@ import {
 } from "@kiji-kinetics/agent/actors/session/proposal-staging";
 import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 import { roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
-import { readDevice } from "../../store";
+import { readDevice, takesTasks } from "../../store";
 import {
   withToolContext,
   type SessionToolContext,
@@ -37,8 +37,8 @@ export function deviceToolServices(
 }
 
 /**
- * Stages a restriction or a resume of one device, for the person who asked
- * to confirm on a card. Only a person changes a device's access.
+ * Stages a restriction or a resume of one device, or the limits of a sensor,
+ * for a person to confirm on a card. Only a person changes a device.
  */
 async function proposeDeviceForEmbeddedHarness(
   context: SessionToolContext,
@@ -63,26 +63,31 @@ async function proposeDeviceForEmbeddedHarness(
     throw new ToolRequestError(
       "That device does not exist. Nothing changed. Call device_read for the list.",
     );
+  // The same check as the Devices page: limits are for a confirmed device
+  // that only reports.
+  if (
+    request.action === "set_limits" &&
+    (device.enrollment === "pending" ||
+      device.enrollment === "revoked" ||
+      takesTasks(device))
+  )
+    throw new ToolRequestError(
+      "That device takes no limits: only a confirmed sensor does. Nothing changed. Call device_read for the list.",
+    );
   const staging = await beginProposalStaging(context, "device proposal", {
     portalChat: true,
   });
+  const named = { deviceId: device.deviceId, deviceName: device.name };
   return stageConfigurationDraft(
     staging,
     {
       family: "device_command",
       command:
-        request.action === "restrict"
-          ? {
-              kind: "device_restrict",
-              deviceId: device.deviceId,
-              deviceName: device.name,
-              reason: request.reason,
-            }
-          : {
-              kind: "device_resume",
-              deviceId: device.deviceId,
-              deviceName: device.name,
-            },
+        request.action === "set_limits"
+          ? { kind: "device_limits", ...named, limits: request.limits }
+          : request.action === "restrict"
+            ? { kind: "device_restrict", ...named, reason: request.reason }
+            : { kind: "device_resume", ...named },
     },
     {},
   );

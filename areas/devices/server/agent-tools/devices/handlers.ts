@@ -1,5 +1,5 @@
 import { runDeviceCommand } from "../../commands";
-import { readDeviceHistory } from "../../history";
+import { readDeviceDays } from "../../history";
 import { listStoredSnapshots, snapshotsAreEnabled } from "../../snapshots";
 import { listDevices } from "../../store";
 import { readKitchenDeviceViews } from "../../views";
@@ -47,35 +47,53 @@ export function readDevicesForEmbeddedHarness(
         now,
       });
       // The history is for an operator, as it is on the Devices page.
-      const history = roleMayOperate(member.role)
-        ? new Map(
-            (await readDeviceHistory(env, scope, { now, views })).devices.map(
-              (entry) => [entry.deviceId, entry],
-            ),
-          )
+      const days = roleMayOperate(member.role)
+        ? await readDeviceDays(env, scope, { now, views })
         : null;
+      const history = new Map(
+        (days?.history.devices ?? []).map((entry) => [entry.deviceId, entry]),
+      );
       const historyOf = (
         deviceId: string,
       ): Readonly<Record<string, unknown>> => {
-        const entry = history?.get(deviceId);
+        const entry = history.get(deviceId);
         if (entry === undefined) return {};
-        const values = entry.reading?.points.map((point) => point.value) ?? [];
-        const latest = values[values.length - 1];
+        const readings = (days?.readings.get(deviceId) ?? []).flatMap(
+          (reading) => {
+            const values = reading.points.map((point) => point.value);
+            const latest = values[values.length - 1];
+            return latest === undefined
+              ? []
+              : [
+                  {
+                    name: untrustedDeviceText(reading.name),
+                    unit: untrustedDeviceText(reading.unit),
+                    latest,
+                    lowest: Math.min(...values),
+                    highest: Math.max(...values),
+                  },
+                ];
+          },
+        );
         return {
           last24Hours: entry.spans,
-          ...(entry.reading === null || latest === undefined
-            ? {}
-            : {
-                reading: {
-                  name: untrustedDeviceText(entry.reading.name),
-                  unit: untrustedDeviceText(entry.reading.unit),
-                  latest,
-                  lowest: Math.min(...values),
-                  highest: Math.max(...values),
-                },
-              }),
+          ...(readings.length === 0 ? {} : { readings }),
         };
       };
+      // The views give the limits to an operator only, as the page does.
+      const limitsOf = (
+        device: (typeof views.devices)[number],
+      ): Readonly<Record<string, unknown>> =>
+        device.limits === null
+          ? {}
+          : {
+              limits: device.limits.limits.map((limit) => ({
+                ...limit,
+                measure: untrustedDeviceText(limit.measure),
+              })),
+              doorOpenMinutes: device.limits.doorOpenMinutes,
+              limitsInForce: device.limitsInForce,
+            };
       const macs = await shopMacDevices
         .use()
         .readShopMacDevices(env, scope.database, scope.organisationId, {
@@ -111,6 +129,7 @@ export function readDevicesForEmbeddedHarness(
           work: device.work,
           needsAttention: device.needsAttention,
           ...historyOf(device.deviceId),
+          ...limitsOf(device),
         })),
         // Pantry names each Mac, and the engine ids come from the catalogue, so a
         // row holds no text that the Mac wrote.

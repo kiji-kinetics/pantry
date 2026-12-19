@@ -30,6 +30,7 @@ import {
   type DevicesWords,
   type RoleAction,
 } from "./devices-messages";
+import { LimitsSection, takesLimits } from "./limits";
 import {
   readDeviceActivity,
   readDeviceSnapshots,
@@ -95,7 +96,7 @@ type DrawerProps = Readonly<{
 }>;
 
 /** What the parts of the drawer need to send a command for one device. */
-type DeviceTools = Readonly<{
+export type DeviceTools = Readonly<{
   device: DeviceView;
   busy: boolean;
   /** The text of the drawer, in the Portal's language. */
@@ -201,6 +202,16 @@ function DrawerBody(
       )}
       {activity.kind === "ready" ? (
         <Readings activity={activity.value} />
+      ) : null}
+      {device.kind === "kitchen_device" && takesLimits(device) ? (
+        <LimitsSection
+          key={JSON.stringify(device.limits)}
+          tools={tools}
+          device={device}
+          measures={
+            activity.kind === "ready" ? measuresOf(activity.value.samples) : []
+          }
+        />
       ) : null}
       <dl className="devices-facts">
         {deviceFacts(device, words).map((fact) => (

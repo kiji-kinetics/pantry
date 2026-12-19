@@ -667,6 +667,21 @@ fn answer(
             eprintln!("Kiji Pantry refused a report: {text}");
             Ok(false)
         }
+        // Pantry asks for the sensors' limits after its welcome. A Pantry
+        // that does not know this message never asks, so it never gets one.
+        Some("sensor_limits_read") => {
+            if let Some(report) = adapters.sensors.limits_now() {
+                platform.send(&report)?;
+            }
+            Ok(false)
+        }
+        Some("sensor_limits_set") => {
+            match adapters.sensors.set_limits(&message) {
+                Ok(report) => platform.send(&report)?,
+                Err(error) => eprintln!("Kiji Pantry sent limits that cannot hold: {error}"),
+            }
+            Ok(false)
+        }
         _ => Ok(false),
     }
 }

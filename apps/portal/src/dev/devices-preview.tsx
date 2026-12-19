@@ -52,6 +52,8 @@ const kitchen = (
   pauseConfirmed: false,
   work: { state: "idle" },
   readiness: { kind: "ready" },
+  limits: null,
+  limitsInForce: false,
   ...overrides,
 });
 let devices: DeviceList["devices"] = [
