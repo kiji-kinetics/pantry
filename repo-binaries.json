@@ -123,6 +123,82 @@
     }
   },
   "folders": {
+    "apps/portal/public/bakery-physics/bundles/1f5248f45ca7433bf7a373d32601891f951c8a2e28a79f9bf544a1588e896925/": {
+      "files": {
+        "LICENSE": {
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "bytes": 11358
+        },
+        "THIRD_PARTY_NOTICES": {
+          "sha256": "40279fe9ca235d7448aafc47deb0f3d6b7ac423176847356686eff3b02d9404e",
+          "bytes": 232233
+        },
+        "bakery-native.js": {
+          "sha256": "1a1d72dc999626d2be2da9e8651b8fd66c7595b6f486fd3d0bd69e559d05cdb4",
+          "bytes": 65863
+        },
+        "bakery_native.wasm": {
+          "sha256": "f700ebd52ac02dee5b18afa872b8830a73fed0b4a3dd59fb27cd45407fc93f75",
+          "bytes": 7680879
+        },
+        "bundle.json": {
+          "sha256": "9483dacf058507d193667f83c1cd58f9fe2c1922b8d0fe8f3f60ee6350e11eff",
+          "bytes": 2702
+        },
+        "models-aicoh-ms-30.pack": {
+          "sha256": "a288e7bdd6a7a66e5d06996a0054b59b1550fc8e558e7882be76944e2baa4486",
+          "bytes": 4901622
+        },
+        "models-core.pack": {
+          "sha256": "74a1dd7a30ffd11006d3a2fa02a50177316b0759b760bc2dedade42a1f4d8a56",
+          "bytes": 1191028
+        },
+        "models-dobot-cr10.pack": {
+          "sha256": "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
+          "bytes": 3979004
+        },
+        "models-fairino-fr10.pack": {
+          "sha256": "48f468feba103585ca95ac8d8ad39d4039e8c3f500dcd7c94a1664fd0981f676",
+          "bytes": 1808655
+        },
+        "models-fairino-fr5.pack": {
+          "sha256": "e48c5db6c54a4ddba9196062c2cea7c3565834e34b012b393cb3b2e4cc26bdac",
+          "bytes": 1249492
+        },
+        "models-fanuc-crx10ial.pack": {
+          "sha256": "3ad8e26ac8f8daf848765d0220bdc4140965f41b4d23caf751288e88726098a5",
+          "bytes": 1808930
+        },
+        "models-gantry-workcell.pack": {
+          "sha256": "1f44be98c95098a4f7765380eb2fe99bfdd494bf70b59ce3e12bc43dc04229a7",
+          "bytes": 70830
+        },
+        "models-hobart-hl200.pack": {
+          "sha256": "150349381de20e78fc56e379cc2ecc8f6ccaf4a3cf6bda388c5a977c2a752436",
+          "bytes": 3248600
+        },
+        "models-two-arm-workcell.pack": {
+          "sha256": "a9bac9756167d6f9f92135cc69214cd9113171b6f3da7dde513697c3abe2acdc",
+          "bytes": 101550
+        },
+        "models-universal-robots-ur5e.pack": {
+          "sha256": "1fe57f57dececca83b4c1149f57d6569db00953e3a0078f694cac1f38fdf4d14",
+          "bytes": 2088682
+        },
+        "models-winterhalter-uc-l.pack": {
+          "sha256": "8d8c226efa4877349d864606367d1ac573d2e60c461cb7b5529ca9f67995a51f",
+          "bytes": 205158
+        },
+        "models.json": {
+          "sha256": "fdd5b5c994b6d756822a252d093331fd196d8d08044ab6a7adb732aa22b4b99e",
+          "bytes": 30046
+        },
+        "package.json": {
+          "sha256": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
+          "bytes": 18
+        }
+      }
+    },
     "apps/portal/public/bakery-physics/bundles/32b6e76007d5c479a0c88a9b0c020d692ebc3a666a986e0557dca68f360fc6f8/": {
       "files": {
         "LICENSE": {
@@ -199,82 +275,6 @@
         }
       }
     },
-    "apps/portal/public/bakery-physics/bundles/95f5a14a195572d9e240c681bee2b484cc524a224b65d83e1a18df7eb413122c/": {
-      "files": {
-        "LICENSE": {
-          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-          "bytes": 11358
-        },
-        "THIRD_PARTY_NOTICES": {
-          "sha256": "40279fe9ca235d7448aafc47deb0f3d6b7ac423176847356686eff3b02d9404e",
-          "bytes": 232233
-        },
-        "bakery-native.js": {
-          "sha256": "1a1d72dc999626d2be2da9e8651b8fd66c7595b6f486fd3d0bd69e559d05cdb4",
-          "bytes": 65863
-        },
-        "bakery_native.wasm": {
-          "sha256": "fa6ccf09642276bb0f46933be2e34ab77a8009a06159441956b72acdbd354252",
-          "bytes": 7662976
-        },
-        "bundle.json": {
-          "sha256": "29d15cde13e718c9906744d066551b0d1fa799015abfd369e5b4cec909f6b8ee",
-          "bytes": 2702
-        },
-        "models-aicoh-ms-30.pack": {
-          "sha256": "a288e7bdd6a7a66e5d06996a0054b59b1550fc8e558e7882be76944e2baa4486",
-          "bytes": 4901622
-        },
-        "models-core.pack": {
-          "sha256": "fba36bfcdea67851ae75504a2dfd9071df67c6de366fc9fbe7b4d808cb295f4f",
-          "bytes": 1216327
-        },
-        "models-dobot-cr10.pack": {
-          "sha256": "95216bff36b657a1202ba3d2e301aefd3f78a2e9ed2e27edc7aa803d59391bb3",
-          "bytes": 3979004
-        },
-        "models-fairino-fr10.pack": {
-          "sha256": "48f468feba103585ca95ac8d8ad39d4039e8c3f500dcd7c94a1664fd0981f676",
-          "bytes": 1808655
-        },
-        "models-fairino-fr5.pack": {
-          "sha256": "e48c5db6c54a4ddba9196062c2cea7c3565834e34b012b393cb3b2e4cc26bdac",
-          "bytes": 1249492
-        },
-        "models-fanuc-crx10ial.pack": {
-          "sha256": "3ad8e26ac8f8daf848765d0220bdc4140965f41b4d23caf751288e88726098a5",
-          "bytes": 1808930
-        },
-        "models-gantry-workcell.pack": {
-          "sha256": "1f44be98c95098a4f7765380eb2fe99bfdd494bf70b59ce3e12bc43dc04229a7",
-          "bytes": 70830
-        },
-        "models-hobart-hl200.pack": {
-          "sha256": "150349381de20e78fc56e379cc2ecc8f6ccaf4a3cf6bda388c5a977c2a752436",
-          "bytes": 3248600
-        },
-        "models-two-arm-workcell.pack": {
-          "sha256": "a9bac9756167d6f9f92135cc69214cd9113171b6f3da7dde513697c3abe2acdc",
-          "bytes": 101550
-        },
-        "models-universal-robots-ur5e.pack": {
-          "sha256": "1fe57f57dececca83b4c1149f57d6569db00953e3a0078f694cac1f38fdf4d14",
-          "bytes": 2088682
-        },
-        "models-winterhalter-uc-l.pack": {
-          "sha256": "8d8c226efa4877349d864606367d1ac573d2e60c461cb7b5529ca9f67995a51f",
-          "bytes": 205158
-        },
-        "models.json": {
-          "sha256": "b4f306c7255cafd9b2786d9109160c76fa9e03ce74b10cb62082d50f2d56d6e3",
-          "bytes": 30214
-        },
-        "package.json": {
-          "sha256": "1239d4d885dcad42201a27ed9324f8f0f760b78700d8db9ced39a511cffe7eae",
-          "bytes": 18
-        }
-      }
-    },
     "apps/portal/public/bakery-physics/executions/bc0471cfa00090ff3b148097b361baeba4898ff5873a54e3d5ba53d886e272a6/": {
       "files": {
         "execution.json": {
@@ -287,15 +287,15 @@
         }
       }
     },
-    "apps/portal/public/bakery-physics/executions/d3f7335f69a180109011e3f37797173735d7503023b6ef21d13b5f4bd69a9499/": {
+    "apps/portal/public/bakery-physics/executions/dd355f1c3729448e5619630fbeb023192a77f8fd5790ca5230472e51b0ab82df/": {
       "files": {
         "execution.json": {
-          "sha256": "016527c4a2bad112cc9280c62ee9d85b639b195153fa228a859b315a8e5f7eff",
+          "sha256": "f3e075d89bcc7050163143345d3c212ebce5909681741b48755bf37da7f85df2",
           "bytes": 3301
         },
         "production-engine.mjs": {
-          "sha256": "1ca7a1f5d99118a18ac187c9b7f49abc9cd7b65c8869df2d092bb80e35aeaa84",
-          "bytes": 873013
+          "sha256": "71dad07d92a05c50aac9b403c4162d373c571194bc5d55ee796dbcc3bd6b82e4",
+          "bytes": 872974
         }
       }
     },
@@ -802,8 +802,8 @@
           "bytes": 437
         },
         "appliances.json": {
-          "sha256": "079479b8b27b55116ed259cb5bf3604d256ffd56acf25c5b5af986a21ed54028",
-          "bytes": 54059
+          "sha256": "f83a0576f377852a6c29c201a36ce83455afd152b40ef3c89ad4ef5ebc12722a",
+          "bytes": 50618
         },
         "arm-lab.xml": {
           "sha256": "60b4359b83b19566ed33ba5edd9616491afc1aff5d74266180b26844b5db7bfb",
@@ -2634,8 +2634,8 @@
           "bytes": 228286
         },
         "fr10-workcell/native/assets.json": {
-          "sha256": "75c6c594c53cdf805680df59f242d365f3ccec4083d20eff95efaff917f4ad19",
-          "bytes": 47830
+          "sha256": "5962df95512961d100b6c91a97cb2350a11d950a6778201c94cf61cbeaf53879",
+          "bytes": 47474
         },
         "fr10-workcell/native/dobot-cr10/combined-blocked-rack-nominal.json": {
           "sha256": "4e4a7e286b4f32a23ba4ed6f42e9b6e64a7f7484422a9334a33c762563f61561",
@@ -3474,19 +3474,19 @@
           "bytes": 227697
         },
         "fr10-workcell/recordings/nominal.json": {
-          "sha256": "2ca909a599a0408d66b537f647e93b8465155fc064253ecdce307079a783329a",
+          "sha256": "c7f0f71e643eec00accc9aee68b57a9f5a530f6a448c5eafcc4742a4ca5fddb2",
           "bytes": 537500
         },
         "fr10-workcell/recordings/oven-cycle.json": {
-          "sha256": "de62c73cdf48e108394abfe2775a9e0f0306cf2622da733fb6370d91c4b3d547",
+          "sha256": "e6491d523870464002dbfd041446b4db6125bee44e38b8eafa3b1acec631ff7d",
           "bytes": 1454776
         },
         "fr10-workcell/recordings/oven-loading.json": {
-          "sha256": "b91adbb65883741694e654fbbd112a1ae1f28fc630887d6ff4d144d660b0956e",
+          "sha256": "2de5821d219935cd593e9d7e420c0f811d5fa71f04f8e64add241f79e5a5ce33",
           "bytes": 714895
         },
         "fr10-workcell/recordings/oven-rack-cycle.json": {
-          "sha256": "18e22398e789de4bbc9d6bcfeb7db7121b824b32b223855213db42d0ab512490",
+          "sha256": "4e523da18f94a8bb202ca737d654ce00f0468960b10af10592f5e5c24b801603",
           "bytes": 2011263
         },
         "fr10-workcell/source.png": {
@@ -10600,474 +10600,6 @@
         "winterhalter-uc-l/winterhalter-uc-l.glb": {
           "sha256": "853425fea907ed7c49a75030b7e4fbc161133c05519917a83618c8ebc31fa289",
           "bytes": 6576336
-        },
-        "wpm-kd-330x/README.md": {
-          "sha256": "0bf1047849b4f2c1520d727fbe627ffb740cc21cefb8717491f04952ea8f5a6f",
-          "bytes": 3585
-        },
-        "wpm-kd-330x/active-state-evidence/frames-report.json": {
-          "sha256": "5c2b3aae5ec4da6d46a8fdf86254aef054c93f86a35e7fc95131a64a3157e341",
-          "bytes": 1674
-        },
-        "wpm-kd-330x/active-state-evidence/motion-report.json": {
-          "sha256": "9f9fa9766b87af068fcd93fc291a085667c81e24a1dfe210ef68cc73ca0a7be7",
-          "bytes": 2149
-        },
-        "wpm-kd-330x/active-state-evidence/report.json": {
-          "sha256": "a1f1ec075f551c229ebfee6ec2e17b0156fbc9ce85e27dc0f247a6c7903289fe",
-          "bytes": 4350
-        },
-        "wpm-kd-330x/active-state-evidence/trace.csv": {
-          "sha256": "2e97f0e6888eed6ca76c6c4325f8a013ac515b79635c1deadd79e8c54c90f568",
-          "bytes": 10091
-        },
-        "wpm-kd-330x/active-states.json": {
-          "sha256": "a1f1ec075f551c229ebfee6ec2e17b0156fbc9ce85e27dc0f247a6c7903289fe",
-          "bytes": 4350
-        },
-        "wpm-kd-330x/active-states.md": {
-          "sha256": "dd182102db286c928302d36bba44c3d0f077de3294a80c0e08211188fc85d49a",
-          "bytes": 2026
-        },
-        "wpm-kd-330x/appliance.xml": {
-          "sha256": "b70e31eea143a317e1a35c0fc06fe451762137f4d7a67d0ba1f25b6f4f3d07dc",
-          "bytes": 14024
-        },
-        "wpm-kd-330x/build-report.json": {
-          "sha256": "c873fb7f5bc658768f646dcb8d6460a391f28ed4975fca5880f5614325cd8878",
-          "bytes": 1263
-        },
-        "wpm-kd-330x/inspection-report.json": {
-          "sha256": "bb4e57db50a3fdd9d6b2617c46a4f82339418994a1dd4cc7ae6bd696e0833ae0",
-          "bytes": 998
-        },
-        "wpm-kd-330x/kd330-gauge-dial.png": {
-          "sha256": "78891002652a6dad9c520b554204e701e030e7804e1bf076ca93a4cd3c86f101",
-          "bytes": 20173
-        },
-        "wpm-kd-330x/kd330-lcd-screen.png": {
-          "sha256": "0c41c0c26bddf72d4ac81fbf56aff7b2f5777ae9f57d2c9457eb2024d8ce5cea",
-          "bytes": 16943
-        },
-        "wpm-kd-330x/meshes/kd330_body_kd330_backlit_keycap.obj": {
-          "sha256": "3295d33b72ab3cf5e8c10b106b749306320f72a928af03dfcf21185ed96d76b9",
-          "bytes": 229590
-        },
-        "wpm-kd-330x/meshes/kd330_body_kd330_badge_ink_dark.obj": {
-          "sha256": "77c029c84a7217c656ebde0507dd68fdda7626d0e8de1158c799f800e359f002",
-          "bytes": 1208478
-        },
-        "wpm-kd-330x/meshes/kd330_body_kd330_epdm_elastomer.obj": {
-          "sha256": "d560db5e4bc27983d4a3ef4056a05195a9633ad253384c3bdda3f1894caafaf3",
-          "bytes": 551558
-        },
-        "wpm-kd-330x/meshes/kd330_body_kd330_gauge_crystal.obj": {
-          "sha256": "cd290ab0dccfe25e1813d6c13dc81f02e7e5d2c9fc71baa7917dbbcdfed1f3f5",
-          "bytes": 114388
-        },
-        "wpm-kd-330x/meshes/kd330_body_kd330_gunmetal_chassis.obj": {
-          "sha256": "5523b149636deaab04b81563a32809cb89e51449942cd7b2cab50bd13bb812f5",
-          "bytes": 1423360
-        },
-        "wpm-kd-330x/meshes/kd330_body_kd330_matte_black_polymer.obj": {
-          "sha256": "5264b6f1c2616fa37b5c99792fc617dc32f990278ffed2e94caca8ddd762245b",
-          "bytes": 1106138
-        },
-        "wpm-kd-330x/meshes/kd330_body_kd330_mirror_chrome.obj": {
-          "sha256": "0650330e2cd1acddc38a05890068ad73498bc69351272b61c252d3ecfdec1b28",
-          "bytes": 2553718
-        },
-        "wpm-kd-330x/meshes/kd330_body_kd330_pressure_gauge_dial.obj": {
-          "sha256": "fcc24eba485eb220b3dc185ae1ab7e15c519a19608d73c130a6ba57d6aadd49d",
-          "bytes": 60171
-        },
-        "wpm-kd-330x/meshes/kd330_body_kd330_red_pointer_enamel.obj": {
-          "sha256": "42709f5f86d67bc2b568f155838d449d3631c4c3e8336f2bb758c29ac8ccfe00",
-          "bytes": 1405
-        },
-        "wpm-kd-330x/meshes/kd330_body_kd330_reservoir_san_blue.obj": {
-          "sha256": "a72d96f693009e62189d1ea9551fb453d6423c983b9954e3c6385e4215d80706",
-          "bytes": 44757
-        },
-        "wpm-kd-330x/meshes/kd330_body_kd330_round_lcd_panel.obj": {
-          "sha256": "092c4ba20253cee7f5e9429d081463982d426f0cf3e5bfd52aa3a793264a4a9e",
-          "bytes": 52511
-        },
-        "wpm-kd-330x/meshes/kd330_body_kd330_stainless_brushed.obj": {
-          "sha256": "b0ca0e83971536daf4e5fdfa57d4b230593068a09313a78eb167703f7b0e4dd6",
-          "bytes": 652852
-        },
-        "wpm-kd-330x/meshes/kd330_drip_tray_kd330_badge_silkscreen.obj": {
-          "sha256": "b1ed875fe4b1d4ebdc344830ea8db0d057e4ae232b326c10c6f3c7a361f90492",
-          "bytes": 174377
-        },
-        "wpm-kd-330x/meshes/kd330_drip_tray_kd330_gunmetal_chassis.obj": {
-          "sha256": "9ced3de53f0f0d18b9aec49f0bbddf33cf653795e41f4fd47edc37b1f22e511f",
-          "bytes": 44901
-        },
-        "wpm-kd-330x/meshes/kd330_drip_tray_kd330_matte_black_polymer.obj": {
-          "sha256": "6ddda1717e23408d160bbe46a4185068823308592420e165120d11cb1515a41a",
-          "bytes": 31827
-        },
-        "wpm-kd-330x/meshes/kd330_drip_tray_kd330_mirror_chrome.obj": {
-          "sha256": "bf992b30d32fae70f7ec204eee0ab62e16258c11933d4a42f6d6a52f6a74cd72",
-          "bytes": 1318287
-        },
-        "wpm-kd-330x/meshes/kd330_drip_tray_kd330_stainless_brushed.obj": {
-          "sha256": "14631935ebfbaa473d997f56a2f8b5d95608e7b40dcbedb61f14f1354d7a6a67",
-          "bytes": 184216
-        },
-        "wpm-kd-330x/meshes/kd330_gauge_needle_kd330_mirror_chrome.obj": {
-          "sha256": "46d791b7d772fc7e32a556cde230dec3b7d8c679a741890a45349e49e59a55d7",
-          "bytes": 91712
-        },
-        "wpm-kd-330x/meshes/kd330_gauge_needle_kd330_red_pointer_enamel.obj": {
-          "sha256": "05779c54625a42aae124cd1888209e983a7935499d6614cf41402aa4e24ffd47",
-          "bytes": 2872
-        },
-        "wpm-kd-330x/meshes/kd330_portafilter_kd330_badge_ink_dark.obj": {
-          "sha256": "2475b6544f6c90444d5b913fcd9afad70b0c80bf2c1bbade4db47c4a81250df1",
-          "bytes": 40141
-        },
-        "wpm-kd-330x/meshes/kd330_portafilter_kd330_matte_black_polymer.obj": {
-          "sha256": "9ac3e945e81d889c22d0c3b6e8dc259071a2d918ebe9e65e8d4a542252e2e9b2",
-          "bytes": 59282
-        },
-        "wpm-kd-330x/meshes/kd330_portafilter_kd330_mirror_chrome.obj": {
-          "sha256": "3870ddaa213a06d6989137614f851abc60ba7c0dfe0d3e4397607da09a38306a",
-          "bytes": 1010649
-        },
-        "wpm-kd-330x/meshes/kd330_portafilter_kd330_stainless_brushed.obj": {
-          "sha256": "e0fe6cf8d2307f245ba3c725a2d7c95d3caebe464d50e89134de6bb5d3de20df",
-          "bytes": 44575
-        },
-        "wpm-kd-330x/meshes/kd330_steam_lever_kd330_matte_black_polymer.obj": {
-          "sha256": "7de28bed8995b7b11029c881a6f2cee89bae5c08caaecfa44146160b797280b1",
-          "bytes": 48465
-        },
-        "wpm-kd-330x/meshes/kd330_steam_lever_kd330_mirror_chrome.obj": {
-          "sha256": "64760d11aa13a92b5c5fb10c56b991bc2dde02e3b37dae8d00edb649b6920649",
-          "bytes": 324195
-        },
-        "wpm-kd-330x/meshes/kd330_steam_wand_kd330_epdm_elastomer.obj": {
-          "sha256": "bfe1aa7518ce0fa9ef8d40cb7c37259ffc76f22bb4c69de3034369fcda679cc4",
-          "bytes": 155501
-        },
-        "wpm-kd-330x/meshes/kd330_steam_wand_kd330_mirror_chrome.obj": {
-          "sha256": "4232b54cc51647df1f61d69b38dc0143ce6751fa5e2c7fc47d1c089344d26fe3",
-          "bytes": 493178
-        },
-        "wpm-kd-330x/meshes/kd330_tank_lid_kd330_gunmetal_chassis.obj": {
-          "sha256": "f58435a082c48af374c5e06b51ac7eb753437bc1fec2a59f0d426e2262cb4d63",
-          "bytes": 90716
-        },
-        "wpm-kd-330x/meshes/kd330_tank_lid_kd330_stainless_brushed.obj": {
-          "sha256": "39a2e3cbb6f02fe8caa69673adede70db3d437ba4ea23ac6e6ecd6fe5291ed8f",
-          "bytes": 44917
-        },
-        "wpm-kd-330x/model.xml": {
-          "sha256": "1760b152184f9fbee2a828adbf5b8b95d03f4b1f764ae13e4c30a26c0b28ac5d",
-          "bytes": 10479
-        },
-        "wpm-kd-330x/native.xml": {
-          "sha256": "67651316a3fb61d8d4893e9f8150c8539d1ee182494254e6e11862ec2a0f7bff",
-          "bytes": 12341
-        },
-        "wpm-kd-330x/physics-export.json": {
-          "sha256": "5e7b225e89597cb21855272a86eb9cefb54e1725734d9ef2fe5526b154feff52",
-          "bytes": 1137
-        },
-        "wpm-kd-330x/portafilter_model.xml": {
-          "sha256": "021d51ed98ff3becaaed8b8e0f49c886e7a0a88a6cbcd8da4e06ce83c1302be5",
-          "bytes": 2646
-        },
-        "wpm-kd-330x/scene.xml": {
-          "sha256": "604ab284b7769127ada67cf270131e36e6f544329cf7e4424b4cb39d7fa5d9f4",
-          "bytes": 283
-        },
-        "wpm-kd-330x/studio-active.png": {
-          "sha256": "7b2fced906fa4917b1fa580e36606a969a7b03f2602839f195256f3be3318910",
-          "bytes": 1921826
-        },
-        "wpm-kd-330x/studio-front.png": {
-          "sha256": "75637b53c2a058252bd4125ef3137f33014909cda02c2cebea276603ac06d633",
-          "bytes": 1728166
-        },
-        "wpm-kd-330x/studio-main.png": {
-          "sha256": "6c2c43e02f1e3ad6cfcc86588ee0e3d55c41b7e62450947cb20065f19eca6fd2",
-          "bytes": 1876232
-        },
-        "wpm-kd-330x/studio-open.png": {
-          "sha256": "ca1fbb038ebe1ba07263aa16c21e9b9b5993b3a9e0c0a0eb4cb9934d43ac4844",
-          "bytes": 1835946
-        },
-        "wpm-kd-330x/studio-right.png": {
-          "sha256": "f9571c89119cf2909b916ffae7a9b904b8dbd617d9ee680a707831c1c93ec690",
-          "bytes": 1634578
-        },
-        "wpm-kd-330x/visual_assets.xml": {
-          "sha256": "1783cc8b6a2f412c4a5263cbfc3b1e0857734231e963372b7c88dd228ed86284",
-          "bytes": 7199
-        },
-        "wpm-kd-330x/visual_kd330_body.xml": {
-          "sha256": "085b754217a2355e3de460bc2ae4111a8361d816e042111921ea1a88d2c30535",
-          "bytes": 2571
-        },
-        "wpm-kd-330x/visual_kd330_drip_tray.xml": {
-          "sha256": "48d12f12250acd5fba865ec4de42bb23d5fa5a8c068e3a96b7e9c95d090bdfd1",
-          "bytes": 1146
-        },
-        "wpm-kd-330x/visual_kd330_gauge_needle.xml": {
-          "sha256": "f5552617444ebb6d0d5da8f9f03c54a97a8c265cccd9497622341907b1beb846",
-          "bytes": 486
-        },
-        "wpm-kd-330x/visual_kd330_portafilter.xml": {
-          "sha256": "6be8409f019baa227eafb1854cc504bf1b4d78ab08245f489463c693b6c83c4c",
-          "bytes": 934
-        },
-        "wpm-kd-330x/visual_kd330_steam_lever.xml": {
-          "sha256": "de2f2c69e153d586d3f6d6642a75dac597f59bfc46d5ef8295a7fc605101dd4d",
-          "bytes": 485
-        },
-        "wpm-kd-330x/visual_kd330_steam_wand.xml": {
-          "sha256": "c59dc6589d43261b07f70b55138c31388879e4aac5e9735f689cf95b3b5285c9",
-          "bytes": 466
-        },
-        "wpm-kd-330x/visual_kd330_tank_lid.xml": {
-          "sha256": "8b02512137fba89ed1fd6c7bd965aba2310963104c8917aaf578925736336504",
-          "bytes": 476
-        },
-        "wpm-kd-330x/wpm-kd-330x-portafilter.glb": {
-          "sha256": "343230abc2fa62605d4034efd3da788b86b776de08b7a14eda5cff1756bdd0e2",
-          "bytes": 141808
-        },
-        "wpm-kd-330x/wpm-kd-330x.blend": {
-          "sha256": "423dd7c481f43a37bf4f5a9c0dc1b2411b2a95f439f806b811c57273b94ecb30",
-          "bytes": 752424
-        },
-        "wpm-kd-330x/wpm-kd-330x.glb": {
-          "sha256": "1a5567c5d6e2ce7caa624f8a06f976e9f3623085d00e026903afb17cba611a0e",
-          "bytes": 1491168
-        },
-        "wpm-zd-17od/README.md": {
-          "sha256": "83272723b9d69e2f09ce6ffd27fd87768b162bd9c20069a165f5faff92c0c300",
-          "bytes": 2848
-        },
-        "wpm-zd-17od/active-state-evidence/frames-report.json": {
-          "sha256": "114cedbd7251d0b7906baba0aad3668b9aa97a0a13bac7fb75365cd50f70c3ae",
-          "bytes": 1492
-        },
-        "wpm-zd-17od/active-state-evidence/motion-report.json": {
-          "sha256": "95e376748f2eff1c34c2d68e5335afc060f70c6d748caff918acbf1b348803af",
-          "bytes": 1799
-        },
-        "wpm-zd-17od/active-state-evidence/report.json": {
-          "sha256": "5523180406b1febba7c890bc104fedd210b33cf1bd24aefa5e30b523072b9c67",
-          "bytes": 3236
-        },
-        "wpm-zd-17od/active-state-evidence/trace.csv": {
-          "sha256": "bd47c3c4af4ac26485d5f07302d627f0fec5421e46908cfb46aeee7cd43fcd24",
-          "bytes": 8156
-        },
-        "wpm-zd-17od/active-states.json": {
-          "sha256": "5523180406b1febba7c890bc104fedd210b33cf1bd24aefa5e30b523072b9c67",
-          "bytes": 3236
-        },
-        "wpm-zd-17od/active-states.md": {
-          "sha256": "c5bedd2848e90655e4ab136260a91ecfe14ea9abc64b15715d75e6e190cf0fc6",
-          "bytes": 1829
-        },
-        "wpm-zd-17od/appliance.xml": {
-          "sha256": "6c9d32844c692ef14a49b921e8cb722a62d34e280cefb42205f9b1d55d61c890",
-          "bytes": 10234
-        },
-        "wpm-zd-17od/build-report.json": {
-          "sha256": "a75916b9ec57e34d2b765a2ae8607823cd48c4ef3dbf44e4c8435e677571483b",
-          "bytes": 1280
-        },
-        "wpm-zd-17od/inspection-report.json": {
-          "sha256": "de54e95c227070b891f85fcf2332c7df3e142b6688a9988d2b38baa2cde2c8fb",
-          "bytes": 922
-        },
-        "wpm-zd-17od/meshes/zd17_burr_rotor_zd17_hardened_burr_steel.obj": {
-          "sha256": "5d921baf11397937048ba75c7761d6cf2f2c3c35e130221cc4506d30899120b2",
-          "bytes": 179616
-        },
-        "wpm-zd-17od/meshes/zd17_burr_rotor_zd17_polished_chrome.obj": {
-          "sha256": "1c33d9a9c73d6fe78fc444e426b48f15f0f6bf4b852dcef802b27116d5ea01c7",
-          "bytes": 394945
-        },
-        "wpm-zd-17od/meshes/zd17_collar_zd17_knurled_alloy.obj": {
-          "sha256": "82ababc3cd65e25546fd63ba285c35a90f9f9c0a9e28914528e8c61f4c2f6b54",
-          "bytes": 262029
-        },
-        "wpm-zd-17od/meshes/zd17_collar_zd17_matte_black_polymer.obj": {
-          "sha256": "8a98f6552514f9584c4c6c489ceeb696b357e26f7adcbdb3278268220d0496a3",
-          "bytes": 296195
-        },
-        "wpm-zd-17od/meshes/zd17_collar_zd17_polished_chrome.obj": {
-          "sha256": "6165c9b28d095c3c5822ee34b742c28514762de7e4eab72bfff2ec8d4416fdeb",
-          "bytes": 247019
-        },
-        "wpm-zd-17od/meshes/zd17_grinder_zd17_anti_slip_elastomer.obj": {
-          "sha256": "5200de819360f15d811c44e8f256812b318582d27ff6e5342350eec5ee170648",
-          "bytes": 188060
-        },
-        "wpm-zd-17od/meshes/zd17_grinder_zd17_capacitive_black_glass.obj": {
-          "sha256": "eb271f4a9d3dfae97fad27d6a301da6628b4d2a52395786fc936acfb56d33c92",
-          "bytes": 44854
-        },
-        "wpm-zd-17od/meshes/zd17_grinder_zd17_chute_task_led.obj": {
-          "sha256": "dd1ff7bce8e1fa6cde5bdfd80c4a28d106dd65e276ebcd12e0b8f43b68643cb3",
-          "bytes": 21711
-        },
-        "wpm-zd-17od/meshes/zd17_grinder_zd17_clear_hopper_san.obj": {
-          "sha256": "2d57dc4c864c17624107f2ccd7110cffd6eea6f707c72464a434ee94b45b252a",
-          "bytes": 329552
-        },
-        "wpm-zd-17od/meshes/zd17_grinder_zd17_dark_scale_ink.obj": {
-          "sha256": "28b676e4922cd5518d3e133821a4731d7eef8b06f46892c2d63882c2bc0e183b",
-          "bytes": 43030
-        },
-        "wpm-zd-17od/meshes/zd17_grinder_zd17_gunmetal_trim.obj": {
-          "sha256": "eb3d92b733c17948747b65c2308553a14633d1b9875e68de475db605e1654df9",
-          "bytes": 835901
-        },
-        "wpm-zd-17od/meshes/zd17_grinder_zd17_matte_black_polymer.obj": {
-          "sha256": "3b60149e655837758dd75659c915c9b30685f2ee2f8fa9f928718fded7e4b2c8",
-          "bytes": 1196350
-        },
-        "wpm-zd-17od/meshes/zd17_grinder_zd17_polished_chrome.obj": {
-          "sha256": "55fbf64a262c1c042838c53a32d97ad026ff94ff4b3b9ec12e4014a343fb1a72",
-          "bytes": 581385
-        },
-        "wpm-zd-17od/meshes/zd17_grinder_zd17_red_index_anodised.obj": {
-          "sha256": "44fb809e7ea5d547511934893bff1943ba3b6e28621357632f9bc5eb0e44c1f9",
-          "bytes": 122882
-        },
-        "wpm-zd-17od/meshes/zd17_grinder_zd17_roasted_arabica.obj": {
-          "sha256": "c76de3c21f83b8b73543ad86da618ac04e7a261f436b5fc8de32b938d8ad111e",
-          "bytes": 163784
-        },
-        "wpm-zd-17od/meshes/zd17_grinder_zd17_stainless_brushed.obj": {
-          "sha256": "6ba5b127159cae9ec68c867b24d7f3d56e9f89309ef751f3746557139f972a6b",
-          "bytes": 1457209
-        },
-        "wpm-zd-17od/meshes/zd17_grinder_zd17_touch_lcd_display.obj": {
-          "sha256": "115743c02f8467f91b7502c35cb33932dc57cdef139febff7ab1ced208107471",
-          "bytes": 2888
-        },
-        "wpm-zd-17od/meshes/zd17_hopper_lid_zd17_smoked_hopper_lid.obj": {
-          "sha256": "1d0bd864ca3596a72d1b4f1f628943cf4cbce782c92efd1cd745cac48772342f",
-          "bytes": 284131
-        },
-        "wpm-zd-17od/meshes/zd17_pf_trigger_zd17_matte_black_polymer.obj": {
-          "sha256": "8387bf5f621c86708c5daa24cf6ffcc3be1b13fbc1428741c0d0e013a270802d",
-          "bytes": 123102
-        },
-        "wpm-zd-17od/meshes/zd17_pf_trigger_zd17_polished_chrome.obj": {
-          "sha256": "5b452f5f8ceaf1f696ed54349a0cd7b364ffc4dad37797d46a802b878e7f92de",
-          "bytes": 123143
-        },
-        "wpm-zd-17od/meshes/zd17_portafilter_zd17_matte_black_polymer.obj": {
-          "sha256": "d3175f1bda1977c9b820c3c95c43db3f734a75b0ae3507f40add0a25e5ccf958",
-          "bytes": 139430
-        },
-        "wpm-zd-17od/meshes/zd17_portafilter_zd17_polished_chrome.obj": {
-          "sha256": "b92bb07be70eec2df57c056a4e560c31e970ee8004b5ac89231c60997da48b16",
-          "bytes": 992259
-        },
-        "wpm-zd-17od/meshes/zd17_portafilter_zd17_stainless_brushed.obj": {
-          "sha256": "c25591c4c7f10544856830f553e271926ad966d633844237d7d2fa507deda545",
-          "bytes": 44533
-        },
-        "wpm-zd-17od/model.xml": {
-          "sha256": "0799f00cb0cb7df5d6e7d02af2a45ef57827fdacc9406e63c2d49f514e6f47d8",
-          "bytes": 7229
-        },
-        "wpm-zd-17od/native.xml": {
-          "sha256": "1c6c21f394e784f81106f1349b0a239292b31ac7906b686fe4dd8a822bfda07c",
-          "bytes": 8875
-        },
-        "wpm-zd-17od/physics-export.json": {
-          "sha256": "7563f2248a1750d4088d54afa627c92ba6a5cbbe835711ad5e5c1337ce422bf5",
-          "bytes": 868
-        },
-        "wpm-zd-17od/portafilter_model.xml": {
-          "sha256": "697608284e0ac6e9114c28682fbb1e4707f5ceff5837cd09a02ef1b4b6d0e317",
-          "bytes": 2235
-        },
-        "wpm-zd-17od/scene.xml": {
-          "sha256": "bd0ee10854b99f62c34654dd83c09189a6fc8d6ff318042b04cf8238cc6eaba6",
-          "bytes": 283
-        },
-        "wpm-zd-17od/studio-active.png": {
-          "sha256": "909b2706e4e7ad71f14601bff69bfbb3e18c8a542ae42aa9cd698d5138f844ec",
-          "bytes": 1803361
-        },
-        "wpm-zd-17od/studio-front.png": {
-          "sha256": "3a63f435fbc1049e3ff11a8c0787a2360f8069e33533aab04b0e9fd7930072b2",
-          "bytes": 1622424
-        },
-        "wpm-zd-17od/studio-main.png": {
-          "sha256": "0ad0449d3fd3cf0b9fadd972e85703334cda25fbdcb56b30fcbbe279fed3897a",
-          "bytes": 1721696
-        },
-        "wpm-zd-17od/studio-open.png": {
-          "sha256": "1b1de36c73d7bf3ada01a2862098847ffd25c1f58798c99a8f498820f3d75505",
-          "bytes": 1700133
-        },
-        "wpm-zd-17od/studio-right.png": {
-          "sha256": "a9b2a86bfeb9f0c3841951a1721e0e25933f33ae97f6e1a99407716d34ee24d4",
-          "bytes": 1598827
-        },
-        "wpm-zd-17od/visual_assets.xml": {
-          "sha256": "dfdab593975bbaa17b6c32e563559ca86b5e135928f8ff08a7d0aaf1d84cb68a",
-          "bytes": 6534
-        },
-        "wpm-zd-17od/visual_zd17_burr_rotor.xml": {
-          "sha256": "5356ac86bcac23f741c9487cdb9e1b42e9ec58a6e01040bb794f34ed9a595ed5",
-          "bytes": 477
-        },
-        "wpm-zd-17od/visual_zd17_collar.xml": {
-          "sha256": "6f79bfb74f9c305816f90276de6fdfdb699525c5733df653f87524dd0acaff48",
-          "bytes": 663
-        },
-        "wpm-zd-17od/visual_zd17_grinder.xml": {
-          "sha256": "91f9d19577a2f79be8a22c1e2aef44cf7b9371f105915f59140543bc3179fc5a",
-          "bytes": 2610
-        },
-        "wpm-zd-17od/visual_zd17_hopper_lid.xml": {
-          "sha256": "5d596d003c06c6200183aff28869ef64f61c116e22e21d89d8a4aadde1043121",
-          "bytes": 255
-        },
-        "wpm-zd-17od/visual_zd17_pf_trigger.xml": {
-          "sha256": "6c327a836ea99579b785eda31f6dc3a2f4ad519c6f8523b80c332db0a2da4675",
-          "bytes": 477
-        },
-        "wpm-zd-17od/visual_zd17_portafilter.xml": {
-          "sha256": "0f7c2ea6bf7cebaf76b7c6abda0c3502c4ee8d68c9d9236d5023fc1448504c5f",
-          "bytes": 705
-        },
-        "wpm-zd-17od/wpm-zd-17od-portafilter.glb": {
-          "sha256": "67f747d5f698617e826300833088cee8dec4dbf1153812041971482a4275d1eb",
-          "bytes": 143620
-        },
-        "wpm-zd-17od/wpm-zd-17od.blend": {
-          "sha256": "f47db642b7582c182a29b25bda315ace285999408a373f2b215fed3f6a1e1c98",
-          "bytes": 607033
-        },
-        "wpm-zd-17od/wpm-zd-17od.glb": {
-          "sha256": "6ebabc7b8747a78531c3a6f7b8539e7fd385e243831d54b689657577ac135a38",
-          "bytes": 1061976
-        },
-        "wpm-zd-17od/zd17-lcd-panel.png": {
-          "sha256": "0d83ef8811a83c920b765e7789ed07cbd326f5bc4e00b00f6e9170f5460c3401",
-          "bytes": 13491
-        },
-        "wpm-zd-17od/zd17-lcd-screen.png": {
-          "sha256": "0d83ef8811a83c920b765e7789ed07cbd326f5bc4e00b00f6e9170f5460c3401",
-          "bytes": 13491
         }
       }
     },
@@ -12362,8 +11894,8 @@
     "docs/equipment/": {
       "files": {
         "README.md": {
-          "sha256": "8132484671d5909728b5e738b95dc93e2124b6064e47ca98056ddaa7eca356e0",
-          "bytes": 19323
+          "sha256": "935a6cfc8f95868777848aa602505b9e5c553d5daa0e38efaed0ef7e4acdb68d",
+          "bytes": 18345
         },
         "aicoh-ms-30/README.md": {
           "sha256": "2d14331e5f410482219c1fa45981667f40e513e22f2a955fca8f29e92eeed0f6",
@@ -14208,34 +13740,6 @@
         "winterhalter-uc-l/specifications/japan-manual.pdf": {
           "sha256": "6becc95138b0463512647048e010d6d8e2e423eace99e5aaa19e7bd1ced0cb69",
           "bytes": 3132966
-        },
-        "wpm-kd-330x/README.md": {
-          "sha256": "45b97f9c58cb7ee17c753ceea38e5bd576c89c23376c993f09b701a4d9152ed0",
-          "bytes": 5764
-        },
-        "wpm-kd-330x/specifications/instruction-manual-2023.pdf": {
-          "sha256": "a861be95cd769d81836ec131ee13f3399608525dd2d64ecf30af5ce14c6d9c3d",
-          "bytes": 1929040
-        },
-        "wpm-kd-330x/specifications/instruction-manual.pdf": {
-          "sha256": "28fb536a2647aefab08e16c6865cdc856ed7b3fd8f59c1a047c26cad60f13cdc",
-          "bytes": 1890015
-        },
-        "wpm-kd-330x/specifications/sources.json": {
-          "sha256": "4b394e5de99fc6b884105edba658929846cc67b8624546226426cd3ff78a25b7",
-          "bytes": 945
-        },
-        "wpm-zd-17od/README.md": {
-          "sha256": "180cac3820890d6989c96505744d0a3f86f0f0e0d6967728fd0913e112d1f55b",
-          "bytes": 4310
-        },
-        "wpm-zd-17od/specifications/instruction-manual.pdf": {
-          "sha256": "7762fa5eef9a3412b85cf57bd7e7f1a942bb4d530111925d43c90e6892058420",
-          "bytes": 713247
-        },
-        "wpm-zd-17od/specifications/sources.json": {
-          "sha256": "203b22c0fe1694dc8efad9194f45fbdbf7ffb3175f34c36de3edecb1636b7bec",
-          "bytes": 565
         },
         "yaskawa-hc10dtfp/README.md": {
           "sha256": "796dbdef22dfc45d7cfb96e857af3231363beec8eae3ec4c18a4a4c26ae8ee59",
