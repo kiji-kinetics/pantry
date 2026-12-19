@@ -263,6 +263,7 @@ export type HarnessCapabilityName =
   | typeof CAPABILITY_KEYS.commerceSoldOutMark
   | typeof CAPABILITY_KEYS.commerceOrderAheadManage
   | typeof CAPABILITY_KEYS.commerceDiscountManage
+  | typeof CAPABILITY_KEYS.commerceDeliveryScheduleManage
   | typeof CAPABILITY_KEYS.commerceRecipeSave
   | typeof CAPABILITY_KEYS.commerceSupplyCostSave
   | typeof CAPABILITY_KEYS.commerceSupplierCreate

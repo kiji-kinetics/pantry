@@ -692,7 +692,7 @@ Rules:
      for as soon as possible. The plan is checked at the quote: a payment that
      takes longer does not move the ship day.
    - The order has the attributes `ship_on`, `delivery_date` and
-     `delivery_slot` in the entity plane. A label purchase gives the carrier
+     `delivery_slot` (the hours, such as `14-16`) in the entity plane. A label purchase gives the carrier
      the chosen date and slot (`requestedDelivery`).
    - `read_buyer_delivery_dates` (`countryCode`, `serviceCode`) gives a buyer
      session `soonest`, the slots and the days (`open` or `full`), and

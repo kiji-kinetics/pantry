@@ -60,6 +60,10 @@ import {
   setOrderAheadForEmbeddedHarness,
 } from "./order-ahead-handlers";
 import {
+  readDeliveryScheduleForEmbeddedHarness,
+  setDeliveryScheduleForEmbeddedHarness,
+} from "./delivery-schedule-handlers";
+import {
   createDiscountForEmbeddedHarness,
   readDiscountsForEmbeddedHarness,
   turnOffDiscountForEmbeddedHarness,
@@ -101,6 +105,8 @@ export function commerceToolServices(
     readSales: tool(readSalesForEmbeddedHarness),
     readBankPayouts: tool(readBankPayoutsForEmbeddedHarness),
     readPaymentRoutes: tool(readPaymentRoutesForEmbeddedHarness),
+    readDeliverySchedule: tool(readDeliveryScheduleForEmbeddedHarness),
+    setDeliverySchedule: tool(setDeliveryScheduleForEmbeddedHarness),
     readDiscounts: tool(readDiscountsForEmbeddedHarness),
     createDiscount: tool(createDiscountForEmbeddedHarness),
     turnOffDiscount: tool(turnOffDiscountForEmbeddedHarness),

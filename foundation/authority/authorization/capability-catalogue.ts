@@ -33,6 +33,7 @@ export const CAPABILITY_KEYS = {
   commerceSoldOutMark: "commerce.sold_out.mark",
   commerceOrderAheadManage: "commerce.order_ahead.manage",
   commerceDiscountManage: "commerce.discount.manage",
+  commerceDeliveryScheduleManage: "commerce.delivery_schedule.manage",
   commerceRecipeSave: "commerce.recipe.save",
   commerceSupplyCostSave: "commerce.supply_cost.save",
   commerceSupplierCreate: "commerce.supplier.create",
@@ -355,6 +356,17 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Make and turn off discounts"),
     description: capabilityText(
       "Make a discount code or an automatic discount, or turn one off, as an admin does on the Discounts page. Only for a person who may do this on the page.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.commerceDeliveryScheduleManage]: {
+    label: capabilityText("Change the days that the shop ships"),
+    description: capabilityText(
+      "Turn delivery dates on or off, or change the preparation days, the cut-off, the ship days and the limits, as an admin does on the Orders page. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",

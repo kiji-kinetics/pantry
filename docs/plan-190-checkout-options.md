@@ -2,15 +2,17 @@
 
 Status: proposed, 18 December 2026. Phase 3, the discount code, is built (19 December
 2026, not released): the engine, the Portal, the agent tools, and the code field of the
-checkout page with its setting. Phases 1 and 2 are not built. The facts are from `dev`,
+checkout page with its setting. Phase 1, the delivery date, is built in the engine, the
+Portal and the agent tools (20 December 2026, not released); the date field of the checkout
+page is not built. Phase 2 is not built. The facts are from `dev`,
 `HEAD` `d9a6365c0`. This plan builds on
 [Plan 170](plan-170-full-screen-checkout-and-checkout-builder.md) (the `CheckoutPage`, the
 thank-you page and the `checkoutDesignV1` block), which is also not built.
 
 Owner: three parts. Commerce (`services/commerce`, `packages/commerce-contracts`,
 `packages/commerce-client`, `apps/storefront`, `areas/commerce`) owns the contracts, the
-engine checks, the checkout page and the Portal pages. Café (`areas/cafe`) owns the order
-ticket and the delivery schedule panel next to Plan 104's order-ahead panel.
+engine checks, the checkout page and the Portal pages, also the delivery schedule. Café
+(`areas/cafe`) owns the order ticket.
 
 ## Goal
 
@@ -117,25 +119,26 @@ owner turns it on, so a shop that changes nothing keeps the Plan 170 page.
 
 ### Shared
 
-- **D1. One `orderDetails` block** on the buyer checkout commands, the quote and the order:
-  `{ note?, gift?, delivery? }`. The quote digest covers it, a refresh keeps it, and
-  placement copies it to the order. The order note of Plan 170 (D11) uses the same block,
-  so the field is built once, in the plan that ships first.
+- **D1. Each choice rides on the quote.** The quote digest covers it, a refresh keeps it,
+  and placement copies it to the order. The delivery date is a part of the shipping quote
+  (`fulfillment.quote.deliveryPlan`: `shipOn`, `date`, `slot`), because the carrier service
+  decides which dates are possible. The command takes `delivery: { date, slot }`. The gift
+  and the order note of Plan 170 (D11) use one `orderDetails` block, `{ note?, gift? }`.
 - **D2. Buyer text is outside-written content** (Plan 89). A card message, a noshi name and
   a note pass the IFC boundary as buyer text. The agent reads them as data. The engine
   stores NFC text, trims it and refuses control characters.
-- **D3. One setting for each option** in `checkoutDesignV1.options`, all default `off`:
-  `deliveryDate` (`off`, `date`, `date_and_slot`), `gift` (`off`, `message`,
-  `message_and_noshi`) and `discountCode` (`off`, `on`). The Checkout tab shows them in one
-  "Options" panel with the live preview. The rules of the delivery date are in the
-  storefront's schedule (D7), because they change often and must end no buyer session.
+- **D3. One switch for each option,** all default off. The gift (`off`, `message`,
+  `message_and_noshi`) and the discount code are in the checkout design, and the Checkout
+  tab shows them with the live preview. The delivery date has no design field: its one
+  switch is the `state` of the storefront's schedule (D7). The schedule changes often and
+  must end no buyer session, and two switches for one field could disagree.
 - **D4. Both languages.** Each label, hint, refusal and slot name is in English and Japanese
   (`cafe-copy.ts` for the storefront, `defineMessages` for the Portal). The noshi words stay
   in Japanese on both pages, with an English gloss.
 - **D21. Express pay.** [Plan 180](plan-180-apple-pay-and-google-pay.md) adds an express row
   at the top of the page, and its sheet cannot ask for a date or a gift. A shipping checkout
-  hides the express row when `deliveryDate` or `gift` is on, and a pickup checkout hides it
-  when `gift` is on. The same wallets stay in the Payment section, below these fields. A
+  hides the express row when the delivery schedule or `gift` is on, and a pickup checkout
+  hides it when `gift` is on. The same wallets stay in the Payment section, below these fields. A
   discount code does not hide the row: the sheet quote reads the applied code. Table orders
   do not change.
 
@@ -214,23 +217,26 @@ is for a day and the shop bakes for the ship date; then the gift; then the code.
 
 ### Phase 1 — Delivery date and time slot
 
-- **Contract and engine.** `orderDetails.delivery: { date, slot }` on the shipping checkout
-  commands and the quote; the `storefront_delivery_schedule` table and its two routes; the
-  slot lists in `carrier-rates.ts`; D6 to D9; `read_buyer_delivery_dates` (days with
-  `open` or `full`, and the slots of the chosen service); `requestedDelivery` on the label
-  purchase. One patch script for the new table.
-- **Checkout page.** In the delivery method section, below the carrier choice: a date field
-  with the free days, and the slot choices of that carrier. The default is "As soon as
-  possible", with the earliest date in the text.
-- **Thank-you page.** "Delivery: Sat 20 Dec, 14〜16時" in place of the estimated window.
-- **Shop.** The order page and the Today "to pack" row show "Ship on 18 Dec" and sort by
-  `shipOn`. The schedule panel sits in Café next to order ahead.
-- **Setting.** `options.deliveryDate`, default `off`.
-- **Agent.** `delivery_schedule_read` and `delivery_schedule_set`, by the family of the
-  order-ahead tools (`areas/cafe/server/agent-tools/commerce/order-ahead.ts`), with their
-  capability-catalogue entries and the backfill script. The order read of the agent adds
-  the date, the slot and `shipOn`.
-- **Specs.** `services/commerce/docs/spec.md` sections 11 and 14, COM-04, CAFE-01.
+- **Contract and engine (built on 20 December 2026, not released).** `delivery: { date,
+slot }` on the shipping checkout commands and `deliveryPlan` on the quote (D1); the
+  `storefront_delivery_schedule` table (schema 107) and its two routes; the slot lists in
+  `carrier-rates.ts`; D6 to D9; the buyer read `delivery-dates` (days with `open` or
+  `full`, and the slots of the chosen service); `requestedDelivery` on the label purchase.
+- **Checkout page (not built).** In the delivery method section, below the carrier choice:
+  a date field with the free days, and the slot choices of that carrier. The default is
+  "As soon as possible", with the earliest date in the text. The page shows the field when
+  the buyer read answers `state: "open"`.
+- **Thank-you page (not built).** "Delivery: Sat 20 Dec, 14〜16時" in place of the
+  estimated window.
+- **Shop (built).** An order has the ship day, the delivery date and the time slot, on its
+  page and as columns of the list. The Pack row of Today names the parcel that ships first.
+- **Setting (built).** Orders › **Delivery dates**
+  (`areas/commerce/ui/features/orders/delivery-schedule.tsx`), for an admin of a shop that
+  ships. Default off. No Portal page makes a storefront that ships yet; a setup script does.
+- **Agent (built).** `delivery_schedule_read` and `delivery_schedule_set`. The change needs
+  the capability `commerce.delivery_schedule.manage` and an admin. Apply
+  `scripts/capability-policy-backfill-sql.mjs` before the release.
+- **Specs.** `services/commerce/docs/spec.md` section 11 and the route table, COM-04, PRT-01.
 
 ### Phase 2 — Gift message and noshi
 
@@ -310,7 +316,9 @@ company buyer often asks for. It is not in this plan.
 
 - Phase 1: `pnpm commerce:test` with a new `delivery-date-journey.test.ts`: a cut-off at
   12:00, a closed special day, a full ship day, a refresh after the date passed, and the
-  `requestedDelivery` that the label fixture records. Storefront E2E: choose a date and a
+  `requestedDelivery` that the label fixture records. Platform E2E
+  `delivery-schedule.test.ts`: the owner and the agent change the schedule, and staff see
+  the ship day. Both are built. Storefront E2E (not built): choose a date and a
   slot, pay, see them on the thank-you page, in both languages, at desktop and phone width.
 - Phase 2: a commerce journey that places a pickup gift and a shipped gift and reads both
   orders; Platform E2E: the ticket shows the gift, and the packing slip of a gift has no

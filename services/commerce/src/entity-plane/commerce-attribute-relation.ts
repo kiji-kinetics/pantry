@@ -1,3 +1,7 @@
+import {
+  deliverySlotHours,
+  type DeliverySlot,
+} from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
 import type {
   AttributeDefinition,
   AttributeValue,
@@ -998,7 +1002,7 @@ function readOrderAttributeRows(
         currency: string | null;
         shipOn: string | null;
         deliveryDate: string | null;
-        deliverySlot: string | null;
+        deliverySlot: DeliverySlot | null;
       }>
     >(merchantId, orderId);
   if (row === undefined) return [];
@@ -1014,7 +1018,9 @@ function readOrderAttributeRows(
       scalarTextAttributeRow("delivery_date", "date", row.deliveryDate),
     );
   if (row.deliverySlot !== null)
-    rows.push(textAttributeRow("delivery_slot", row.deliverySlot));
+    rows.push(
+      textAttributeRow("delivery_slot", deliverySlotHours(row.deliverySlot)),
+    );
   return rows;
 }
 

@@ -276,6 +276,7 @@ function capabilityFromResourceScope(
     case CAPABILITY_KEYS.commerceSoldOutMark:
     case CAPABILITY_KEYS.commerceOrderAheadManage:
     case CAPABILITY_KEYS.commerceDiscountManage:
+    case CAPABILITY_KEYS.commerceDeliveryScheduleManage:
     case CAPABILITY_KEYS.commerceRecipeSave:
     case CAPABILITY_KEYS.commerceSupplyCostSave:
     case CAPABILITY_KEYS.commerceSupplierCreate:

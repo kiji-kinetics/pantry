@@ -40,3 +40,8 @@ export const deliveryPlanSchema = OpenObject({
   slot: Type.Union([deliverySlotSchema, Type.Null()]),
 });
 export type DeliveryPlan = Readonly<Static<typeof deliveryPlanSchema>>;
+
+/** The hours of a slot, the same in each language: `14-16`; `morning` is `8-12`. */
+export function deliverySlotHours(slot: DeliverySlot): string {
+  return slot === "morning" ? "8-12" : slot.replace("_", "-");
+}

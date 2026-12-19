@@ -205,7 +205,7 @@ async function deliveryDates(): Promise<void> {
       [kenOrder.orderId]: {
         ship_on: "2026-08-18",
         delivery_date: "2026-08-20",
-        delivery_slot: "14_16",
+        delivery_slot: "14-16",
       },
       [akiOrder.orderId]: { ship_on: "2026-08-17" },
     });

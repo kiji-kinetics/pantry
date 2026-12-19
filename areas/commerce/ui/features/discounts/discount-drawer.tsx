@@ -12,6 +12,7 @@ import {
 } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { DISCOUNT_MESSAGES } from "./discount-messages";
+import "../shop-form.css";
 
 type Offer = ShopDiscountDraft["offer"]["kind"];
 
@@ -104,7 +105,7 @@ export function DiscountDrawer(
     label: string,
     limits: Readonly<{ required?: boolean; max?: number }>,
   ) => (
-    <label className="discount-field">
+    <label className="shop-form-field">
       <span>{label}</span>
       <input
         type="number"
@@ -136,14 +137,14 @@ export function DiscountDrawer(
     >
       <form
         id={formId}
-        className="side-drawer-body discount-form"
+        className="side-drawer-body shop-form"
         onSubmit={(event) => {
           event.preventDefault();
           setChecked(true);
           if (draft !== null) props.save(draft);
         }}
       >
-        <label className="discount-field">
+        <label className="shop-form-field">
           <span>{text.title}</span>
           <input
             required
@@ -153,7 +154,7 @@ export function DiscountDrawer(
           />
           <small>{text.titleHint}</small>
         </label>
-        <div className="discount-field">
+        <div className="shop-form-field">
           <span aria-hidden="true">{text.method}</span>
           <SegmentedChoice
             label={text.method}
@@ -166,7 +167,7 @@ export function DiscountDrawer(
           />
         </div>
         {fields.method === "code" ? (
-          <label className="discount-field">
+          <label className="shop-form-field">
             <span>{text.code}</span>
             <input
               required
@@ -182,7 +183,7 @@ export function DiscountDrawer(
             <small>{text.codeHint}</small>
           </label>
         ) : null}
-        <div className="discount-field">
+        <div className="shop-form-field">
           <span aria-hidden="true">{text.offer}</span>
           <SegmentedChoice
             label={text.offer}
@@ -196,7 +197,7 @@ export function DiscountDrawer(
           />
         </div>
         {fields.offer === "free_shipping" ? (
-          <p className="discount-note">{text.shippingNote}</p>
+          <p className="shop-form-note">{text.shippingNote}</p>
         ) : (
           numberField(
             "value",
@@ -208,7 +209,7 @@ export function DiscountDrawer(
         )}
         {numberField("minimum", text.minimum, {})}
         {numberField("usageLimit", text.usageLimit, {})}
-        <div className="discount-field">
+        <div className="shop-form-field">
           <span aria-hidden="true">{text.end}</span>
           <DateField
             label={text.end}
@@ -218,7 +219,7 @@ export function DiscountDrawer(
             onChange={(lastDay) => set({ lastDay })}
           />
         </div>
-        <label className="discount-once">
+        <label className="shop-form-check">
           <input
             type="checkbox"
             checked={fields.oncePerCustomer}
@@ -226,7 +227,7 @@ export function DiscountDrawer(
           />
           <span>{text.once}</span>
         </label>
-        <p className="discount-note">{text.finalNote}</p>
+        <p className="shop-form-note">{text.finalNote}</p>
         {failure === null ? null : (
           <p ref={showWhole} className="error-text" role="alert">
             {failure}
