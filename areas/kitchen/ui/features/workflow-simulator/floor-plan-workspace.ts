@@ -380,6 +380,20 @@ export class FloorPlanWorkspace {
     });
   }
 
+  private openingLimit(
+    opening: FloorPlanOpening,
+    start: number,
+    target: 0 | 1,
+  ): number {
+    if (opening.kind === "window" || opening.kind === "slider") return target;
+    return maxUnobstructedDoorProgress(
+      opening,
+      start,
+      target,
+      this.applianceBoxes(opening.planId),
+    );
+  }
+
   private reconcileOpenings(planId: BakeryFloorPlanId): void {
     let boxes: readonly Box2D[] | null = null;
     let snapped = false;
@@ -388,7 +402,10 @@ export class FloorPlanWorkspace {
       typeof requestAnimationFrame !== "function" ||
       matchMedia("(prefers-reduced-motion: reduce)").matches;
     for (const state of this.openings.values()) {
-      if (state.opening.planId !== planId || state.opening.kind !== "door") {
+      if (
+        state.opening.planId !== planId ||
+        (state.opening.kind !== "door" && state.opening.kind !== "ice-bin")
+      ) {
         continue;
       }
       if (state.target === 0 && state.progress === 0 && state.limit === 0) {
@@ -397,9 +414,9 @@ export class FloorPlanWorkspace {
       boxes ??= this.applianceBoxes(planId);
       const nextLimit =
         state.target === 1
-          ? maxUnobstructedDoorProgress(state.opening.door, 0, 1, boxes)
+          ? maxUnobstructedDoorProgress(state.opening, 0, 1, boxes)
           : maxUnobstructedDoorProgress(
-              state.opening.door,
+              state.opening,
               state.progress,
               0,
               boxes,
@@ -443,15 +460,7 @@ export class FloorPlanWorkspace {
     const previous = this.openings.get(key);
     const prevTarget: 0 | 1 = previous?.target ?? 0;
     const start = target === 1 ? 0 : (previous?.progress ?? 0);
-    const limit =
-      opening.kind === "door"
-        ? maxUnobstructedDoorProgress(
-            opening.door,
-            start,
-            target,
-            this.applianceBoxes(opening.planId),
-          )
-        : target;
+    const limit = this.openingLimit(opening, start, target);
     this.openings.set(key, { opening, target, limit, progress: limit });
     this.saveToStorage();
     this.notifyOpenings(opening.planId);
@@ -470,15 +479,7 @@ export class FloorPlanWorkspace {
     const prevTarget: 0 | 1 = previous?.target ?? 0;
     const target: 0 | 1 = prevTarget === 1 ? 0 : 1;
     const progress = previous?.progress ?? 0;
-    const limit =
-      opening.kind === "door"
-        ? maxUnobstructedDoorProgress(
-            opening.door,
-            progress,
-            target,
-            this.applianceBoxes(opening.planId),
-          )
-        : target;
+    const limit = this.openingLimit(opening, progress, target);
     this.openings.set(key, { opening, target, limit, progress });
     this.recordHistory({
       label: openingHistoryLabel(opening, target),
@@ -573,15 +574,11 @@ export class FloorPlanWorkspace {
         ) {
           continue;
         }
-        const limit =
-          opening.kind === "door"
-            ? maxUnobstructedDoorProgress(
-                opening.door,
-                entry.target === 1 ? 0 : entry.progress,
-                entry.target,
-                this.applianceBoxes(rawPlanId),
-              )
-            : entry.target;
+        const limit = this.openingLimit(
+          opening,
+          entry.target === 1 ? 0 : entry.progress,
+          entry.target,
+        );
         const progress =
           entry.target === 1
             ? Math.min(entry.progress, limit)
@@ -699,7 +696,7 @@ function urlFloorPlan(): BakeryFloorPlanId | null {
 /** The edit history's name for opening or closing a door or a window. */
 function openingHistoryLabel(opening: FloorPlanOpening, target: 0 | 1): string {
   const history = floorPlanText().history;
-  const kind = opening.kind === "slider" ? "door" : opening.kind;
+  const kind = opening.kind === "window" ? "window" : "door";
   return target === 1 ? history.open(kind) : history.close(kind);
 }
 

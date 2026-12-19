@@ -1,6 +1,7 @@
 import {
-  fridgeOpenings,
-  type FridgeOpening,
+  coldStorageOpenings,
+  openingId,
+  type ColdStorageOpening,
 } from "@kiji-kinetics/production-simulation/floor/openings";
 import { floorPlanWorkspace } from "../floor-plan-workspace";
 import { applyFloorPlanCommand } from "../floor-plan-commands";
@@ -50,7 +51,8 @@ const MESSAGES = defineMessages({
       Readonly<{ name: string; detail: string }>
     >,
     view: "3D view",
-    fridges: "Sliding fridge doors",
+    coldStorage: "Cold storage doors",
+    iceBin: "Ice machine bin",
     stage: "Wall fridge",
     ingredients: "Ingredient fridge",
     dough: "Dough fridge",
@@ -86,7 +88,8 @@ const MESSAGES = defineMessages({
       off: { name: "オフ", detail: "3Dシーンのラベルをすべて隠す" },
     },
     view: "3D表示",
-    fridges: "冷蔵庫の引き戸",
+    coldStorage: "冷蔵設備の扉",
+    iceBin: "製氷機の貯氷庫",
     stage: "壁側の冷蔵庫",
     ingredients: "材料用冷蔵庫",
     dough: "生地用冷蔵庫",
@@ -126,13 +129,14 @@ type Props = Readonly<{
   >;
 }>;
 
-function toggleFridge(fridge: FridgeOpening): void {
-  floorPlanWorkspace.toggleOpening(fridge);
+function toggleColdStorage(opening: ColdStorageOpening): void {
+  floorPlanWorkspace.toggleOpening(opening);
 }
 
-function fridgeLabel(fridge: FridgeOpening) {
-  if (fridge.planId === "mukojima-fujii-102") return fridge.station;
-  switch (fridge.station) {
+function coldStorageLabel(opening: ColdStorageOpening) {
+  if (opening.kind === "ice-bin") return "iceBin";
+  if (opening.planId === "mukojima-fujii-102") return opening.station;
+  switch (opening.station) {
     case "stage":
       return "ingredients";
     case "portion":
@@ -142,12 +146,12 @@ function fridgeLabel(fridge: FridgeOpening) {
   }
 }
 
-function FridgeControls({
+function ColdStorageControls({
   ready,
-  fridges,
+  coldStorage,
 }: {
   ready: boolean;
-  fridges: readonly FridgeOpening[];
+  coldStorage: readonly ColdStorageOpening[];
 }): React.ReactNode {
   const messages = useMessages(MESSAGES);
   React.useSyncExternalStore(
@@ -157,7 +161,7 @@ function FridgeControls({
   );
   return (
     <ActionMenu
-      label={messages.fridges}
+      label={messages.coldStorage}
       side="top"
       align="end"
       trigger={
@@ -165,23 +169,23 @@ function FridgeControls({
           type="button"
           className="workflow-labels-trigger"
           disabled={!ready}
-          aria-label={messages.fridges}
-          data-tooltip={messages.fridges}
+          aria-label={messages.coldStorage}
+          data-tooltip={messages.coldStorage}
         >
           <Refrigerator aria-hidden="true" />
         </button>
       }
       sections={[
         {
-          id: "sliders",
-          items: fridges.map((fridge) => ({
-            id: fridge.station,
-            label: messages[fridgeLabel(fridge)],
+          id: "cold-storage",
+          items: coldStorage.map((opening) => ({
+            id: openingId(opening),
+            label: messages[coldStorageLabel(opening)],
             description:
-              floorPlanWorkspace.progress(fridge) >= 0.5
+              floorPlanWorkspace.progress(opening) >= 0.5
                 ? messages.closeFridge
                 : messages.openFridge,
-            onSelect: toggleFridge.bind(null, fridge),
+            onSelect: toggleColdStorage.bind(null, opening),
           })),
         },
       ]}
@@ -226,7 +230,7 @@ export function SceneViewControls(props: Props): React.ReactNode {
     getShowFloorMeasurements,
     getShowFloorMeasurements,
   );
-  const fridges = fridgeOpenings(floorPlanId);
+  const coldStorage = coldStorageOpenings(floorPlanId);
   const currentFloorPlan = BAKERY_FLOOR_PLANS[floorPlanId];
   const current =
     messages.labels[
@@ -321,8 +325,8 @@ export function SceneViewControls(props: Props): React.ReactNode {
         >
           <Ruler aria-hidden="true" />
         </button>
-        {fridges.length > 0 && (
-          <FridgeControls ready={ready} fridges={fridges} />
+        {coldStorage.length > 0 && (
+          <ColdStorageControls ready={ready} coldStorage={coldStorage} />
         )}
         <BakeryAppearanceControl />
         <StoreInteriorDesignControl disabled={!ready} />

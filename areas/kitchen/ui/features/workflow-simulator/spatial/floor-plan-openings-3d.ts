@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import type { BakeryFloorPlanSpec } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import {
+  iceBin,
+  iceBinAngle,
   doorOpening,
   windowOpening,
   openingId,
@@ -18,6 +20,12 @@ import {
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 type OpeningVisual =
+  | Readonly<{
+      kind: "ice-bin";
+      opening: typeof iceBin;
+      pivot: THREE.Object3D;
+      panel?: never;
+    }>
   | Readonly<{
       kind: "door";
       opening: Variant<FloorPlanOpening, "door">;
@@ -60,6 +68,9 @@ export function updateOpeningVisuals(
   for (const visual of bindings) {
     const progress = workspace.progress(visual.opening);
     switch (visual.kind) {
+      case "ice-bin":
+        visual.pivot.rotation.x = iceBinAngle(progress);
+        break;
       case "door":
         visual.pivot.rotation.y = -doorAngle(visual.opening.door, progress);
         break;
@@ -68,6 +79,17 @@ export function updateOpeningVisuals(
         break;
     }
   }
+}
+
+export function bindIceBin(
+  bindings: OpeningVisual[],
+  workspace: FloorPlanWorkspace,
+  pivot: THREE.Object3D,
+) {
+  openingObjects.set(pivot, iceBin);
+  bindings.push({ kind: "ice-bin", opening: iceBin, pivot });
+  // The model can finish loading after a restored opening was applied.
+  pivot.rotation.x = iceBinAngle(workspace.progress(iceBin));
 }
 
 export function buildFloorPlanOpenings(

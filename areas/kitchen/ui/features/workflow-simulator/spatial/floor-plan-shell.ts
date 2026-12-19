@@ -40,6 +40,7 @@ import {
   wainscotPbrRecipe,
 } from "./floor-plan-materials";
 import {
+  bindIceBin,
   buildFloorPlanOpenings,
   updateOpeningVisuals,
 } from "./floor-plan-openings-3d";
@@ -780,6 +781,7 @@ export function createFloorPlanShell(
     plinthMat,
     brassMat,
     columnMat,
+    bindIceBin.bind(null, openings.bindings, workspace),
   );
   root.add(fixtures.root);
   const { steelMat, basinMat, ceramicMat } = fixtures;

@@ -1,7 +1,7 @@
 import { APPLIANCE_FOOTPRINTS } from "@kiji-kinetics/production-simulation/floor/appliance-catalogue";
 import * as THREE from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { fridgeOpenings } from "@kiji-kinetics/production-simulation/floor/openings";
+import { coldStorageOpenings } from "@kiji-kinetics/production-simulation/floor/openings";
 import { floorPlanWorkspace } from "./floor-plan-workspace";
 import { block, finish } from "./spatial/furniture-parts";
 import { disposeObject } from "../scene/dispose";
@@ -170,7 +170,8 @@ export function syncFridgeDoors(stations: ReadonlyMap<string, THREE.Group>) {
   const plan = floorPlanWorkspace.getActivePlan();
   const track =
     plan === "nihonbashi-duke-scala" ? tracks.hoshizaki : tracks.fujii;
-  for (const fridge of fridgeOpenings(plan)) {
+  for (const fridge of coldStorageOpenings(plan)) {
+    if (fridge.kind !== "slider") continue;
     const side = fridge.station === "stage" ? -1 : 1;
     const panel = stations
       .get(fridge.station)

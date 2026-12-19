@@ -12,6 +12,8 @@ import {
   doorAngle,
   doorOpening,
   doorObstacleBoxes,
+  iceBin,
+  iceBinBounds,
   doorThresholdWaypoints,
   isDoorOpen,
 } from "@kiji-kinetics/production-simulation/floor/openings";
@@ -346,6 +348,10 @@ function getRoomStaticObstacles(planId: BakeryFloorPlanId): readonly Box2D[] {
     if (fix.kind === "sink-counter" && planId === "asakusabashi-t101940")
       continue;
     boxes.push({ x0: fix.x0, z0: fix.z0, x1: fix.x1, z1: fix.z1 });
+  }
+  if (planId === iceBin.planId) {
+    const bin = iceBinBounds(floorPlanWorkspace.progress(iceBin));
+    if (bin.z1 > bin.z0) boxes.push(bin);
   }
   for (const door of spec.doors) {
     const progress = floorPlanWorkspace.progress(doorOpening(planId, door));

@@ -148,9 +148,14 @@ track. The shift and rehearsal use the same opening state. The 1,200 × 600 ×
 The track depths are estimates. The separate RT-120SNJ appliance lab
 still represents a hinged unit. The coffee machine and grinder move
 with the packing bench beside the sink. A Hoshizaki IM-25P ice machine
-stands under a stainless worktop beside the portioning fridge, opposite
-the coffee station. The floor plan reserves the cabinet footprint.
-The simulator shows the bin closed and does not simulate ice production.
+stands under a stainless worktop at the front end of the prep bench.
+The bin opens toward the front counter, perpendicular to the staff aisle. The floor plan reserves the cabinet footprint.
+The Cold storage doors menu, floor plan and 3D door control the bin.
+The door tilts forward up to 52° and its projection enters the routing
+obstacles. The default layout leaves about 679 mm from the open door to
+the front counter. Two 560 mm worker envelopes fit on the scoop and
+oven-to-checkout routes. The operator blocks access through the side door
+during scooping. The simulator does not model ice production or arm reach.
 The glass case stays on the fixed counter. Its shelf and lid follow the
 same rounded edge. The long side has four stools at 690 mm centres, with
 about 280 mm of knee space. The east wall has a 3.6 m oak banquette

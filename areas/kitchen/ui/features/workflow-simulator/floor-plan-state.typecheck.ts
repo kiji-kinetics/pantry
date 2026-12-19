@@ -41,5 +41,12 @@ export function floorPlanTypeChecks(
     station: "stage",
     label: "Wall fridge",
   };
-  void [identity, blocked, opening, idle, asserted, slider];
+  const bin = {
+    kind: "ice-bin",
+    label: "Ice machine bin",
+    planId: "nihonbashi-duke-scala",
+  } as const;
+  // @ts-expect-error The fixed ice bin cannot take a sliding fridge station.
+  const mixedBin: FloorPlanOpening = { ...bin, station: "stage" };
+  void [identity, blocked, opening, idle, asserted, slider, mixedBin];
 }

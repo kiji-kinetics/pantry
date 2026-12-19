@@ -91,6 +91,7 @@ function readOpening(id) {
   let progress = null;
   for (const visual of shell.openings) {
     const opening = visual.opening;
+    if (opening.kind === "ice-bin") continue;
     const key =
       opening.kind === "door"
         ? `door:${opening.door.id}`
@@ -240,6 +241,37 @@ function readDukePanels() {
     panels.push({ id, x, z });
   }
   return panels;
+}
+
+function iceDoorPosition() {
+  const { scene } = window.storeLayoutProbe;
+  const door = scene.customFloorShell.root.getObjectByName("im25_door");
+  door.updateWorldMatrix(true, true);
+  const bounds = scene.dragOutline.box.clone().setFromObject(door, true);
+  const counter = scene.customFloorShell.root.getObjectByName("duke-oak-top");
+  const vertices = counter.geometry.getAttribute("position");
+  let returnEdge = Infinity;
+  for (let i = 0; i < vertices.count; i++) {
+    const point = counter.localToWorld(
+      counter.position.clone().fromBufferAttribute(vertices, i),
+    );
+    if (point.x <= bounds.max.x) returnEdge = Math.min(returnEdge, point.z);
+  }
+  const pack = scene.stationModels.get("pack");
+  const opposite = scene.dragOutline.box.clone().setFromObject(pack, true);
+  return {
+    front: bounds.max.z,
+    operatorSpace: returnEdge - bounds.max.z,
+    aisle: opposite.min.x - bounds.max.x,
+  };
+}
+
+async function toggleColdStorage(page, name) {
+  await page.getByRole("button", { name: "Cold storage doors" }).click();
+  await page.getByRole("menuitem", { name: new RegExp(name) }).click();
+  await page.waitForFunction(
+    () => !window.storeLayoutProbe.workspace.isAnimating(),
+  );
 }
 
 async function selectStoreRoom(page, label) {
@@ -446,6 +478,8 @@ async function verifyStoreLayoutBrowser(page) {
     const { scene } = window.storeLayoutProbe;
     return (
       scene.customFloorShell.root.getObjectByName("duke-register") &&
+      scene.customFloorShell.root.getObjectByName("im25_door") &&
+      scene.stationModels.get("pack")?.getObjectByName("duke-espresso") &&
       ["stage", "portion", "pack"].every((id) =>
         scene.stationModels.get(id)?.getObjectByName("duke-fridge-" + id),
       )
@@ -454,11 +488,24 @@ async function verifyStoreLayoutBrowser(page) {
   // The serving aisle must stay clear while each station accesses cold storage.
   const fridgePanels = await page.evaluate(readDukePanels);
   for (const name of ["Ingredient fridge", "Dough fridge", "Milk fridge"]) {
-    await page.getByRole("button", { name: "Sliding fridge doors" }).click();
-    await page.getByRole("menuitem", { name: new RegExp(name) }).click();
-    await page.waitForFunction(
-      () => !window.storeLayoutProbe.workspace.isAnimating(),
-    );
+    await toggleColdStorage(page, name);
+  }
+  const binClosed = await page.evaluate(iceDoorPosition);
+  await toggleColdStorage(page, "Ice machine bin");
+  const binOpen = await page.evaluate(iceDoorPosition);
+  if (
+    binOpen.front - binClosed.front < 0.29 ||
+    !Number.isFinite(binOpen.operatorSpace) ||
+    binOpen.operatorSpace < 0.56 ||
+    binOpen.aisle < 0.56
+  ) {
+    throw new Error("Ice bin did not open fully with room for one worker.");
+  }
+  await page.screenshot({ path: `${evidence}/ice-bin-open.png` });
+  await toggleColdStorage(page, "Ice machine bin");
+  const binRestored = await page.evaluate(iceDoorPosition);
+  if (Math.abs(binRestored.front - binClosed.front) > 0.001) {
+    throw new Error("Ice bin did not close flush.");
   }
   const openPanels = await page.evaluate(readDukePanels);
   for (const before of fridgePanels) {
@@ -957,6 +1004,7 @@ async function verifyStoreLayoutBrowser(page) {
       checkout,
       fridgePanels,
       openPanels,
+      iceBin: { binClosed, binOpen, binRestored },
     },
     fujiiCheck,
     fujiiDoors: { entrance, service },

@@ -7,6 +7,18 @@ const wall = { thickness: 0.12, height: 1.15, exterior: true };
 const partition = { thickness: 0.09, height: 1.15, exterior: false };
 const counter = { thickness: 0.22, height: 0.82, exterior: false };
 
+export const dukeIceMaker = {
+  id: "fixture-ice",
+  label: "Hoshizaki IM-25P",
+  kind: "ice-maker",
+  x0: -2.39,
+  z0: 0.235,
+  x1: -1.995,
+  z1: 0.705,
+  height: 0.85,
+  facing: "south",
+} as const;
+
 export const dukeScala: BakeryFloorPlanSpec = {
   id: "nihonbashi-duke-scala",
   label: "Duke Scala Nihonbashi 1F · Estimated bakery fit-out (33.53 m²)",
@@ -233,17 +245,7 @@ export const dukeScala: BakeryFloorPlanSpec = {
     },
   ],
   fixtures: [
-    {
-      id: "fixture-ice",
-      label: "Hoshizaki IM-25P",
-      kind: "ice-maker",
-      x0: -2.46,
-      z0: 0.42,
-      x1: -1.99,
-      z1: 0.815,
-      height: 0.85,
-      facing: "east",
-    },
+    dukeIceMaker,
     {
       id: "fixture-toilet",
       label: "WC",
@@ -295,8 +297,8 @@ export const dukeDiningLayout = {
 export const dukeStations: Record<ApplianceId, AppliancePose> = {
   "prep-sink": pose("prep-sink", -0.72, -0.41, -quarter),
   "hand-basin": pose("hand-basin", 0.43, -2.985),
-  stage: pose("stage", -2.135, -1.43, quarter),
-  portion: pose("portion", -2.135, -0.2, quarter),
+  stage: pose("stage", -2.135, -1.61, quarter),
+  portion: pose("portion", -2.135, -0.39, quarter),
   bake: pose("bake", -1.54, -2.68),
   cool: pose("cool", -0.725, -1.25, -quarter),
   pack: pose("pack", -0.72, 0.8, quarter),
@@ -305,8 +307,8 @@ export const dukeStations: Record<ApplianceId, AppliancePose> = {
   "decor-vitrine": pose("decor-vitrine", -1.35, 1.9),
   "decor-planter": pose("decor-planter", 2.18, 2.7),
   "station-wash": pose("station-wash", -1.54, -2.68),
-  "station-scale": pose("station-scale", -2.135, -1.43, quarter),
-  "station-mixer": pose("station-mixer", -2.135, -0.13, quarter),
+  "station-scale": pose("station-scale", -2.135, -1.61, quarter),
+  "station-mixer": pose("station-mixer", -2.135, -0.39, quarter),
   "station-sesame-prep": pose("station-sesame-prep", -0.72, 0.8, -quarter),
   "station-hob": pose("station-hob", -0.72, -1.62, -quarter),
   "station-oven": pose("station-oven", 1.97, -0.8, -quarter),
@@ -315,9 +317,9 @@ export const dukeStations: Record<ApplianceId, AppliancePose> = {
   "espresso-cell": pose("espresso-cell", 1.94, 1.98, -quarter),
   "pour-over-cell": pose("pour-over-cell", 1.94, 0.46, -quarter),
   "tea-pan-cell": pose("tea-pan-cell", 1.94, -0.8, -quarter),
-  "cell-1": pose("cell-1", -2.135, -1.42, quarter),
-  "cell-2": pose("cell-2", -2.135, -0.13, quarter),
-  "station-preparation": pose("station-preparation", -2.135, -1.43, quarter),
+  "cell-1": pose("cell-1", -2.135, -1.61, quarter),
+  "cell-2": pose("cell-2", -2.135, -0.39, quarter),
+  "station-preparation": pose("station-preparation", -2.135, -1.61, quarter),
   "station-mould-cooling": pose(
     "station-mould-cooling",
     -2.135,

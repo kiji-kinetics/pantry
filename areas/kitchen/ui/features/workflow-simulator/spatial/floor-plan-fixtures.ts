@@ -296,13 +296,19 @@ async function loadIceMaker() {
   return model.scene;
 }
 
-async function mountIceMaker(group: THREE.Group, placeholder: THREE.Mesh) {
+async function mountIceMaker(
+  group: THREE.Group,
+  placeholder: THREE.Mesh,
+  bindDoor: (pivot: THREE.Object3D) => void,
+) {
   if (typeof fetch !== "function") return;
   iceMakerTemplate ??= loadIceMaker();
   try {
     const template = await iceMakerTemplate;
     if (isAncestorDisposed(group)) return;
     const machine = cloneOwnedFixtureSubtree(template);
+    const door = machine.getObjectByName("im25_door");
+    if (door) bindDoor(door);
     machine.name = "hoshizaki-im-25p";
     machine.position.y = 0.005;
     group.remove(placeholder);
@@ -320,6 +326,7 @@ export function buildPlumbingFixtures(
   plinthMat: THREE.Material,
   brassMat: THREE.Material,
   columnMat: THREE.Material,
+  bindIceDoor: (pivot: THREE.Object3D) => void,
 ) {
   const root = new THREE.Group();
   // 7. Upgraded plumbing fixtures (commercial sink counter & Japanese washroom)
@@ -371,7 +378,6 @@ export function buildPlumbingFixtures(
         const group = new THREE.Group();
         group.name = `fixture:${fix.id}`;
         group.position.set(cx, 0, cz);
-        group.rotation.y = Math.PI / 2;
         // The unscaled IM-25P sits on the tile. A stainless cap brings the
         // work surface level with the adjacent bench, clear of the bin door.
         const cabinetTop = 0.775;
@@ -387,7 +393,7 @@ export function buildPlumbingFixtures(
         placeholder.position.y = 0.39;
         group.add(cover, placeholder);
         root.add(group);
-        void mountIceMaker(group, placeholder);
+        void mountIceMaker(group, placeholder, bindIceDoor);
         break;
       }
       case "sink-counter": {
