@@ -1,3 +1,4 @@
+import { japanPostalCode } from "@kiji-kinetics/checkout/postal-codes";
 import {
   isCommerceInternationalShippingCountry,
   isCommercePostalCode,
@@ -120,6 +121,10 @@ export function shippingAddressWithField(
   }
 }
 
+function oneSpaced(value: string): string {
+  return value.trim().replace(/\s+/gu, " ");
+}
+
 export function normalizedShippingAddress(
   address: ShippingAddressDraft,
 ): CommerceBuyerShippingAddressV1 {
@@ -127,26 +132,26 @@ export function normalizedShippingAddress(
     case "JP":
       return {
         countryCode: "JP",
-        recipientName: address.recipientName.trim(),
-        addressLine1: address.addressLine1.trim(),
-        locality: address.locality.trim(),
-        administrativeArea: address.administrativeArea.trim(),
+        recipientName: oneSpaced(address.recipientName),
+        addressLine1: oneSpaced(address.addressLine1),
+        locality: oneSpaced(address.locality),
+        administrativeArea: oneSpaced(address.administrativeArea),
         postalCode: normalizedJapanesePostalCode(address.postalCode),
       };
     case "SG":
       return {
         countryCode: "SG",
-        recipientName: address.recipientName.trim(),
-        addressLine1: address.addressLine1.trim(),
+        recipientName: oneSpaced(address.recipientName),
+        addressLine1: oneSpaced(address.addressLine1),
         locality: "Singapore",
         postalCode: address.postalCode.trim(),
       };
     default:
       return {
         countryCode: address.countryCode,
-        recipientName: address.recipientName.trim(),
-        addressLine1: address.addressLine1.trim(),
-        locality: address.locality.trim(),
+        recipientName: oneSpaced(address.recipientName),
+        addressLine1: oneSpaced(address.addressLine1),
+        locality: oneSpaced(address.locality),
         ...(address.administrativeArea === undefined
           ? {}
           : {
@@ -160,10 +165,10 @@ export function normalizedShippingAddress(
 }
 
 function normalizedJapanesePostalCode(value: string): string {
-  const digits = value.trim().replace("-", "");
-  return /^\d{7}$/u.test(digits)
-    ? `${digits.slice(0, 3)}-${digits.slice(3)}`
-    : value.trim();
+  const digits = japanPostalCode(value);
+  return digits === undefined
+    ? value.trim()
+    : `${digits.slice(0, 3)}-${digits.slice(3)}`;
 }
 
 export function shippingAddressForCountry(
@@ -304,7 +309,7 @@ function postalCodeIsValid(address: ShippingAddressDraft): boolean {
   const postalCode = address.postalCode.trim();
   switch (address.countryCode) {
     case "JP":
-      return /^\d{3}-?\d{4}$/u.test(postalCode);
+      return japanPostalCode(postalCode) !== undefined;
     case "SG":
       return /^\d{6}$/u.test(postalCode);
     default:

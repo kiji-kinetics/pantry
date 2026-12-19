@@ -157,6 +157,14 @@
   /* 16 px: iOS zooms into a field with smaller text. */
   font-size: 1rem;
 }
+/* Safari gives its own select no height, so the page draws the arrow. */
+.checkout-page .field select {
+  appearance: none;
+  padding-inline-end: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23555' stroke-width='1.6'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E");
+  background-position: right 0.95rem center;
+  background-repeat: no-repeat;
+}
 .checkout-page .field input:focus-visible,
 .checkout-page .field select:focus-visible,
 .order-link-copy input:focus-visible {

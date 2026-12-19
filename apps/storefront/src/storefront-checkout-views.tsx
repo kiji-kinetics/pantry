@@ -1,6 +1,7 @@
 // The checkout page (Plan 170): which steps and which order the state of the
 // storefront shows. checkout-page.tsx draws the parts.
 import React from "react";
+import { hasBlockNumber } from "@kiji-kinetics/checkout/postal-codes";
 import { assertNever } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { StorefrontApp } from "./storefront.tsx";
@@ -517,7 +518,12 @@ export const storefrontCheckoutViews = {
                 autoComplete="shipping postal-code"
                 inputMode={countryCopy.postalInputMode}
                 pattern={countryCopy.postalPattern}
-                error={error("postalCode")}
+                error={
+                  error("postalCode") ??
+                  (japan && this.unknownPostalCode !== null
+                    ? fields.postalUnknown
+                    : undefined)
+                }
                 value={address.postalCode}
                 onChange={this.changePostalCode}
               />
@@ -546,7 +552,14 @@ export const storefrontCheckoutViews = {
               id="addressLine1"
               label={japan ? fields.addressLine1Japan : fields.addressLine1}
               autoComplete="shipping address-line1"
-              error={error("addressLine1")}
+              error={
+                error("addressLine1") ??
+                (japan &&
+                this.askedBlockNumber === address.addressLine1 &&
+                !hasBlockNumber(address.addressLine1)
+                  ? fields.blockNumberMissing
+                  : undefined)
+              }
               value={address.addressLine1}
               onChange={this.changeAddressLine1}
             />
@@ -610,43 +623,66 @@ export const storefrontCheckoutViews = {
       basket.address.countryCode,
     );
     if (proposed === undefined) return null;
+    const entered = normalizedShippingAddress(basket.address);
+    // A proposal that equals the address means: a problem, no correction.
+    const corrected =
+      shippingAddressSummary(proposed) !== shippingAddressSummary(entered);
     return (
       <section
         className="checkout-suggestion"
         aria-labelledby="address-correction-heading"
         role="alert"
       >
-        <h3 id="address-correction-heading">{copy.addressCorrection}</h3>
-        <dl>
-          <div>
-            <dt>{copy.addressAsEntered}</dt>
-            <dd>
-              {shippingAddressSummary(
-                normalizedShippingAddress(basket.address),
-              )}
-            </dd>
-          </div>
-          <div>
-            <dt>{copy.addressSuggested}</dt>
-            <dd>{shippingAddressSummary(proposed)}</dd>
-          </div>
-        </dl>
+        <h3 id="address-correction-heading">
+          {corrected ? copy.addressCorrection : copy.addressDisagrees}
+        </h3>
+        {corrected ? (
+          <dl>
+            <div>
+              <dt>{copy.addressAsEntered}</dt>
+              <dd>{shippingAddressSummary(entered)}</dd>
+            </div>
+            <div>
+              <dt>{copy.addressSuggested}</dt>
+              <dd>{shippingAddressSummary(proposed)}</dd>
+            </div>
+          </dl>
+        ) : null}
         <div className="checkout-suggestion-actions">
-          <button
-            className="primary-button"
-            type="button"
-            onClick={this.acceptShippingAddressCorrection}
-          >
-            {copy.useSuggested}
-          </button>
+          {corrected ? (
+            <button
+              className="primary-button"
+              type="button"
+              onClick={this.acceptShippingAddressCorrection}
+            >
+              {copy.useSuggested}
+            </button>
+          ) : (
+            <button
+              className="primary-button"
+              type="button"
+              onClick={this.editShippingAddressCorrection}
+            >
+              {copy.editAddress}
+            </button>
+          )}
           <button
             className="secondary-button"
+            type="button"
+            onClick={this.keepShippingAddress}
+          >
+            {copy.keepAddress}
+          </button>
+        </div>
+        {corrected ? (
+          <button
+            className="text-button"
             type="button"
             onClick={this.editShippingAddressCorrection}
           >
             {copy.editAddress}
           </button>
-        </div>
+        ) : null}
       </section>
     );
   },

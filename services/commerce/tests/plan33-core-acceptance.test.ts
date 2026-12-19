@@ -57,7 +57,7 @@ import {
   type MerchantPaymentReconciliationCommand,
 } from "../src/payments/provider.ts";
 import { initializeCommerceSchema } from "../src/schema.ts";
-import { createLocalShippingAddressValidationService } from "../src/shipping-address-validation.ts";
+import { createShippingAddressValidationService } from "../src/shipping-address-validation.ts";
 import { configurePlan23FlavoredCatalog } from "../scripts/configure-plan23-flavored-catalog.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
@@ -1807,7 +1807,7 @@ function createShippingFixture(
       secret: "plan33_shipping_buyer_session_secret",
       now: () => SHIPPING_NOW,
     }),
-    addressValidations: createLocalShippingAddressValidationService(
+    addressValidations: createShippingAddressValidationService(
       database,
       () => SHIPPING_NOW,
     ),
@@ -2221,8 +2221,7 @@ function firstPartyShipmentById(
   resources: CommerceResourcesV1,
   shipmentId: string,
 ):
-  | Variant<CommerceResourcesV1["shipments"][number], "first_party">
-  | undefined {
+  Variant<CommerceResourcesV1["shipments"][number], "first_party"> | undefined {
   const shipment = resources.shipments.find(
     (candidate) => candidate.id === shipmentId,
   );

@@ -14,11 +14,14 @@ import type { KomojuPaymentAccounts } from "../payments/komoju/komoju-accounts.t
 import type { FeedConsumers } from "../feed-consumers.ts";
 import type { ShopNameRegistry } from "../shop-names.ts";
 
+import type { PostalCodeReader } from "@kiji-kinetics/checkout/postal-codes";
+
 /** What the route functions of the HTTP API read (Refactor 14). */
 export type HttpRouteContext = Readonly<{
   authority: CommerceAuthority;
   buyerSessions: BuyerSessionAuthority;
   addressValidations: ShippingAddressValidationService | undefined;
+  postalCodes: PostalCodeReader | undefined;
   serviceToken: string;
   access: ApiAccess | undefined;
   squareAccounts: SquarePaymentAccounts | undefined;

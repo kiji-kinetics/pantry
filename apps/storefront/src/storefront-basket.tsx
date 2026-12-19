@@ -1293,7 +1293,8 @@ const SHIPPING_COUNTRY_COPY: Readonly<
       "No delivery services are published for Japan. Check again later.",
     postalLabel: "Postal code",
     postalInputMode: "numeric",
-    postalPattern: "[0-9]{3}-?[0-9]{4}",
+    // A Japanese keyboard writes wide digits and several kinds of line.
+    postalPattern: "\\s*[0-9０-９]{3}[\\-‐−－ー]?[0-9０-９]{4}\\s*",
     postalHint: "Use a seven-digit Japanese postal code.",
   },
   SG: {

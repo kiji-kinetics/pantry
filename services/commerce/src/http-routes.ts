@@ -183,6 +183,12 @@ export type CommerceRoute =
       storefrontId: string;
     }>
   | Readonly<{
+      kind: "read_postal_code";
+      merchantId: string;
+      storefrontId: string;
+      postalCode: string;
+    }>
+  | Readonly<{
       kind: "create_buyer_checkout";
       merchantId: string;
       storefrontId: string;
@@ -569,6 +575,7 @@ const BUYER_ROUTE_KINDS = [
   "read_buyer_cart",
   "replace_buyer_cart",
   "validate_buyer_shipping_address",
+  "read_postal_code",
   "create_buyer_checkout",
   "read_buyer_checkout",
   "create_buyer_payment_session",
@@ -647,6 +654,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "POST",
     "/v1/public/merchants/:merchantId/storefronts/:storefrontId/address-validations",
     "validate_buyer_shipping_address",
+  ),
+  route(
+    "GET",
+    "/v1/public/merchants/:merchantId/storefronts/:storefrontId/postal-codes/:postalCode",
+    "read_postal_code",
   ),
   route(
     "POST",

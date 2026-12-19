@@ -1,7 +1,8 @@
 # Plan 170 — Full-screen checkout, address check and checkout builder
 
-Status: phase 1 is built (19 December 2026): the checkout page and the order page, in
-COM-04. Phases 2 to 4 are not built. The facts below are from before phase 1, from `dev`, `HEAD`
+Status: phases 1 and 2 are built (19 December 2026): the checkout page, the order page
+and the address check for Japan, in COM-04 and the commerce spec (section 11). Phases 3
+and 4 are not built. The facts below are from before phase 1, from `dev`, `HEAD`
 `3abca094f`. The mockups are in
 [reference/checkout-builder/mockups.html](reference/checkout-builder/mockups.html).
 
@@ -151,7 +152,9 @@ preview. The design in the mockups is the default. A shop that changes nothing g
 - Idle shop: $0. No timer and no stored row until the owner changes the design.
 - One checkout: one or two static reads for the postal code, one validation attempt row
   (this exists today).
-- The postal data refresh is one platform job each month, not one for each shop.
+- The postal data is a file in the repository. To refresh it, get the list from Japan
+  Post, run `packages/checkout/scripts/build-postal-codes.mjs` and release. No job does
+  this by itself. The list has no codes of single companies, so such a code warns.
 
 ## Not in this plan
 

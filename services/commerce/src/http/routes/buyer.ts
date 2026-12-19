@@ -14,6 +14,7 @@ import {
   buyerCartRoute,
   validateBuyerShippingAddressRoute,
 } from "./buyer-cart.ts";
+import { postalCodeRoute } from "./postal-codes.ts";
 import {
   buyerCatalogRoute,
   buyerPickupTimesRoute,
@@ -132,6 +133,8 @@ export async function handleBuyerRoute(
       return buyerCartRoute(ctx, request, route);
     case "validate_buyer_shipping_address":
       return validateBuyerShippingAddressRoute(ctx, request, route);
+    case "read_postal_code":
+      return postalCodeRoute(ctx.postalCodes, route);
     case "create_buyer_checkout":
       return createBuyerCheckoutRoute(ctx, request, route);
     case "read_buyer_checkout":
