@@ -47,6 +47,7 @@ import {
   readSoldOutForEmbeddedHarness,
 } from "./handlers";
 import {
+  proposeCheckoutDesignForHarness,
   proposePaymentRoutesForHarness,
   readPaymentRoutesForEmbeddedHarness,
 } from "./payment-routes-handlers";
@@ -111,6 +112,7 @@ export function commerceToolServices(
     proposeStockAction: tool(proposeStockActionForHarness),
     proposeCafeMenuPublication: tool(proposeCafeMenuPublicationForHarness),
     proposePaymentRoutes: tool(proposePaymentRoutesForHarness),
+    proposeCheckoutDesign: tool(proposeCheckoutDesignForHarness),
     proposeConfiguration: proposeConfigurationForEmbeddedHarness.bind(
       null,
       turn,

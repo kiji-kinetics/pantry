@@ -9,6 +9,7 @@ import type {
 } from "@kiji-kinetics/commerce-client";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { CheckoutPaymentMethodRoute } from "@kiji-kinetics/commerce-contracts";
+import type { CheckoutDesign } from "@kiji-kinetics/commerce-contracts/checkout-design";
 
 export type OrderRefundLine = Readonly<{
   orderLineId: string;
@@ -57,20 +58,32 @@ export type ResolveUnplacedCaptureAction = Readonly<{
 }>;
 
 /**
- * A new payment route for each method of a storefront's checkout (Plan 98).
- * The approval writes the routes into a new draft of the active profile,
- * publishes it and activates it, as the Checkout page does.
+ * The live checkout of a storefront, as a proposal read it. The approval
+ * writes the change into a new draft of this profile, publishes it and
+ * activates it, as the Portal does. A later revision is refused.
  */
-export type ChangeCheckoutPaymentRoutesAction = Readonly<{
-  kind: "change_checkout_payment_routes";
+export type LiveCheckoutTarget = Readonly<{
   storefrontId: string;
-  /** The active profile revision that the proposal read; a later one is refused. */
   checkoutProfileId: string;
   checkoutProfileRevision: number;
   profileName: string;
-  before: readonly CheckoutPaymentMethodRoute[];
-  after: readonly CheckoutPaymentMethodRoute[];
 }>;
+
+/** A new payment route for each method of a storefront's checkout (Plan 98). */
+export type ChangeCheckoutPaymentRoutesAction = LiveCheckoutTarget &
+  Readonly<{
+    kind: "change_checkout_payment_routes";
+    before: readonly CheckoutPaymentMethodRoute[];
+    after: readonly CheckoutPaymentMethodRoute[];
+  }>;
+
+/** A new design of a storefront's checkout page (Plan 170). */
+export type ChangeCheckoutDesignAction = LiveCheckoutTarget &
+  Readonly<{
+    kind: "change_checkout_design";
+    before: CheckoutDesign;
+    after: CheckoutDesign;
+  }>;
 
 export type MenuPriceMoney = Readonly<{
   amountMinor: number;
@@ -149,6 +162,7 @@ export type CommerceActionRequest =
   | OrderRefundAction
   | ResolveUnplacedCaptureAction
   | ChangeCheckoutPaymentRoutesAction
+  | ChangeCheckoutDesignAction
   | StockOperationAction
   | {
       readonly kind: "publish_catalog_listing";

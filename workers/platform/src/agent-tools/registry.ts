@@ -45,6 +45,7 @@ import {
   providerRefundProposal,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/order-review";
 import {
+  checkoutDesignProposal,
   paymentRoutesProposal,
   paymentRoutesRead,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/payment-routes";
@@ -257,6 +258,7 @@ export const TOOLS = [
   paymentRoutesProposal,
   captureResolutionProposal,
   providerRefundProposal,
+  checkoutDesignProposal,
   fileSearch,
   fileRead,
   workspaceQuery,

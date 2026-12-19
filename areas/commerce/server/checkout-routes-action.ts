@@ -1,14 +1,17 @@
 // The governed action that changes which payment account takes each method
 // of a storefront's checkout (Plan 98 Slice 3). The proposal freezes the
 // active profile revision and the routes before and after, so that the
-// approval signs that exact change. The approved action writes the routes
-// into a new draft of that profile, publishes it and activates it, with the
-// same engine commands and the same payment check as the Checkout page.
-import { isRecord, sha256Hex } from "@kiji-kinetics/std";
+// approval signs that exact change. The approved action has the same payment
+// check as the Checkout page (`checkout-profile-change.ts` runs it).
+import { isRecord } from "@kiji-kinetics/std";
 import type {
   CheckoutPaymentMethodRoute,
   CheckoutProfile,
 } from "@kiji-kinetics/commerce-contracts";
+import {
+  DEFAULT_CHECKOUT_DESIGN,
+  type CheckoutDesign,
+} from "@kiji-kinetics/commerce-contracts/checkout-design";
 import type {
   CommerceAdminClient,
   CommerceCheckoutProfileActivationV1,
@@ -24,7 +27,6 @@ import {
   type CheckoutPaymentBinding,
 } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
 
-import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { ChangeCheckoutPaymentRoutesAction } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import {
@@ -36,16 +38,18 @@ import {
   parseDefinitionActionPath,
 } from "./definition-path";
 import {
-  failedEngineCall,
-  settledEngineRecord,
-  type EngineChangeOutcome,
-} from "./engine-receipt";
+  CheckoutChangeRequestError,
+  isCheckoutIdentity,
+  parseCheckoutChange,
+  readActiveCheckoutProfile,
+  readCheckoutToChange,
+  runCheckoutProfileChange,
+  type CheckoutChangeRun,
+} from "./checkout-profile-change";
+import type { EngineChangeOutcome } from "./engine-receipt";
 
 export const CHECKOUT_ROUTES_CHANGE_VERB =
   "commerce.checkout.change_payment_routes";
-
-/** A refusal that the agent can act on, returned as the tool's words. */
-class CheckoutRoutesRequestError extends ToolRequestError {}
 
 /** What the agent asks: a storefront (or the only one) and its new routes. */
 export type CheckoutRoutesChangeRequest = Readonly<{
@@ -54,18 +58,6 @@ export type CheckoutRoutesChangeRequest = Readonly<{
 }>;
 
 type ParseError = Readonly<{ code: "commerce_action_invalid"; field: string }>;
-
-function invalid(field: string): Result<never, ParseError> {
-  return { ok: false, error: { code: "commerce_action_invalid", field } };
-}
-
-function identity(value: unknown): value is string {
-  return typeof value === "string" && /^[A-Za-z0-9_:.-]{1,255}$/u.test(value);
-}
-
-function positiveInteger(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
-}
 
 /** Routes with each method once, each naming a binding; null otherwise. */
 export function parseCheckoutRoutes(
@@ -78,7 +70,7 @@ export function parseCheckoutRoutes(
       !isRecord(item) ||
       Object.keys(item).length !== 2 ||
       !isPaymentMethod(item.method) ||
-      !identity(item.paymentProviderBindingId) ||
+      !isCheckoutIdentity(item.paymentProviderBindingId) ||
       routes.some((route) => route.method === item.method)
     )
       return null;
@@ -93,44 +85,16 @@ export function parseCheckoutRoutes(
 export function parseChangeCheckoutRoutesAction(
   raw: Record<string, unknown>,
 ): Result<ChangeCheckoutPaymentRoutesAction, ParseError> {
-  const keys = [
-    "kind",
-    "storefrontId",
-    "checkoutProfileId",
-    "checkoutProfileRevision",
-    "profileName",
-    "before",
-    "after",
-  ];
-  for (const key of Object.keys(raw))
-    if (!keys.includes(key) && raw[key] !== null && raw[key] !== undefined)
-      return invalid(key);
-  if (!identity(raw.storefrontId)) return invalid("storefrontId");
-  if (!identity(raw.checkoutProfileId)) return invalid("checkoutProfileId");
-  if (!positiveInteger(raw.checkoutProfileRevision))
-    return invalid("checkoutProfileRevision");
-  if (
-    typeof raw.profileName !== "string" ||
-    raw.profileName.length === 0 ||
-    raw.profileName.length > 255
-  )
-    return invalid("profileName");
-  const before = parseCheckoutRoutes(raw.before);
-  if (before === null) return invalid("before");
-  const after = parseCheckoutRoutes(raw.after);
-  if (after === null || after.length === 0) return invalid("after");
-  return {
-    ok: true,
-    value: {
-      kind: "change_checkout_payment_routes",
-      storefrontId: raw.storefrontId,
-      checkoutProfileId: raw.checkoutProfileId,
-      checkoutProfileRevision: raw.checkoutProfileRevision,
-      profileName: raw.profileName,
-      before,
-      after,
-    },
-  };
+  const change = parseCheckoutChange(raw, (routes, side) => {
+    const parsed = parseCheckoutRoutes(routes);
+    return side === "after" && parsed?.length === 0 ? null : parsed;
+  });
+  return change.ok
+    ? {
+        ok: true,
+        value: { kind: "change_checkout_payment_routes", ...change.value },
+      }
+    : change;
 }
 
 function checkoutRoutesPathname(
@@ -166,6 +130,8 @@ type StorefrontRouting = Readonly<{
   checkoutProfileId: string;
   checkoutProfileRevision: number;
   profileName: string;
+  /** The look and the help of the checkout page (Plan 170). */
+  design: CheckoutDesign;
   routes: readonly Readonly<{
     method: CheckoutPaymentMethodRoute["method"];
     methodLabel: string;
@@ -203,7 +169,11 @@ export async function readCheckoutPaymentRouting(
     throw new Error("payment routes unavailable");
   const storefronts: StorefrontRouting[] = [];
   for (const activation of activations.value) {
-    const profile = await readActiveProfile(client, merchantId, activation);
+    const profile = await readActiveCheckoutProfile(
+      client,
+      merchantId,
+      activation,
+    );
     storefronts.push(storefrontRouting(activation, profile, bindings.value));
   }
   return {
@@ -231,6 +201,9 @@ function storefrontRouting(
     checkoutProfileId: profile.checkoutProfileId,
     checkoutProfileRevision: profile.revision,
     profileName: profile.name,
+    design:
+      profile.configuration.presentationPolicy.design ??
+      DEFAULT_CHECKOUT_DESIGN,
     routes: routes.map((route) => {
       const binding = bindings.find(
         (candidate) =>
@@ -256,20 +229,6 @@ function storefrontRouting(
   };
 }
 
-async function readActiveProfile(
-  client: CommerceAdminClient,
-  merchantId: string,
-  activation: CommerceCheckoutProfileActivationV1,
-): Promise<CheckoutProfile> {
-  const profile = await client.readCheckoutProfile(
-    merchantId,
-    activation.checkoutProfileId,
-    activation.checkoutProfileRevision,
-  );
-  if (!profile.ok) throw new Error("active checkout profile unavailable");
-  return profile.value;
-}
-
 /**
  * Freezes a routing change of one storefront's active checkout. It refuses,
  * in words the agent can act on, a storefront that it cannot name, routes
@@ -280,27 +239,12 @@ export async function planCheckoutRoutesChange(
   merchantId: string,
   request: CheckoutRoutesChangeRequest,
 ): Promise<ChangeCheckoutPaymentRoutesAction> {
-  const [activations, bindings] = await Promise.all([
-    client.listCheckoutProfileActivations(merchantId),
+  const [{ target, profile }, bindings] = await Promise.all([
+    readCheckoutToChange(client, merchantId, request.storefrontId),
     readCheckoutPaymentBindings(client, merchantId),
   ]);
-  if (!activations.ok || !bindings.ok)
+  if (!bindings.ok)
     throw new Error("checkout routes proposal: Commerce unavailable");
-  const activation =
-    request.storefrontId === null
-      ? activations.value.length === 1
-        ? activations.value[0]
-        : undefined
-      : activations.value.find(
-          (candidate) => candidate.storefrontId === request.storefrontId,
-        );
-  if (activation === undefined)
-    throw new CheckoutRoutesRequestError(
-      activations.value.length === 0
-        ? "No storefront has a live checkout. A person sets one up on the Checkout page first."
-        : `Name the storefront: ${activations.value.map((candidate) => candidate.storefrontId).join(", ")}. Read them with commerce_payment_routes_read.`,
-    );
-  const profile = await readActiveProfile(client, merchantId, activation);
   const after = sortedPaymentRoutes(request.routes);
   const refusal = checkoutPaymentRoutingRefusal(
     {
@@ -310,130 +254,41 @@ export async function planCheckoutRoutesChange(
     bindings.value,
   );
   if (refusal !== null)
-    throw new CheckoutRoutesRequestError(
+    throw new CheckoutChangeRequestError(
       `${refusal.detail} Read the accounts with commerce_payment_routes_read, and route each method to an account that takes it.`,
     );
   const before = sortedPaymentRoutes(
     checkoutPaymentRoutes(profile.configuration.paymentPolicy, bindings.value),
   );
   if (JSON.stringify(before) === JSON.stringify(after))
-    throw new CheckoutRoutesRequestError(
+    throw new CheckoutChangeRequestError(
       "The checkout already routes the methods that way. Nothing needs approval.",
     );
-  return {
-    kind: "change_checkout_payment_routes",
-    storefrontId: activation.storefrontId,
-    checkoutProfileId: profile.checkoutProfileId,
-    checkoutProfileRevision: profile.revision,
-    profileName: profile.name,
-    before,
-    after,
-  };
+  return { kind: "change_checkout_payment_routes", ...target, before, after };
 }
 
-/**
- * Runs the change that the approval signed, or, in `reconcile` mode, only
- * reads whether it ran. The new profile's id comes from the action, so a
- * second run finds the draft or the revision of the first and goes on from
- * there. A storefront whose live checkout changed since the proposal is
- * refused, and so are routes that could not go live now.
- */
-export async function runCheckoutRoutesChange(
+/** Runs the approved routes; routes that could not go live now are refused. */
+export function runCheckoutRoutesChange(
   client: CommerceAdminClient,
-  input: Readonly<{
-    merchantId: string;
-    action: ChangeCheckoutPaymentRoutesAction;
-    actionNonce: string;
-    /** The person who approved the change; the engine names them. */
-    actor: string;
-    now: number;
-    mode: "execute" | "reconcile";
-  }>,
+  action: ChangeCheckoutPaymentRoutesAction,
+  run: CheckoutChangeRun,
 ): Promise<EngineChangeOutcome> {
-  const { merchantId, action } = input;
-  const profileId = `checkout_routes_${(await sha256Hex(input.actionNonce)).slice(0, 20)}`;
-  const activations = await client.listCheckoutProfileActivations(merchantId);
-  if (!activations.ok) return { kind: "indeterminate" };
-  const live = activations.value.find(
-    (candidate) => candidate.storefrontId === action.storefrontId,
-  );
-  if (live?.checkoutProfileId === profileId)
-    return settled(client, merchantId, live, profileId);
-  if (
-    input.mode === "reconcile" ||
-    live === undefined ||
-    live.checkoutProfileId !== action.checkoutProfileId ||
-    live.checkoutProfileRevision !== action.checkoutProfileRevision
-  )
-    return { kind: "absent" };
-  const at = new Date(input.now).toISOString();
-  let profile = await client.readCheckoutProfile(merchantId, profileId, 1);
-  if (!profile.ok) {
-    if (profile.error.kind !== "http" || profile.error.status !== 404)
-      return { kind: "indeterminate" };
-    const base = await client.readCheckoutProfile(
-      merchantId,
-      action.checkoutProfileId,
-      action.checkoutProfileRevision,
-    );
-    if (!base.ok) return { kind: "indeterminate" };
-    profile = await client.createCheckoutProfileDraft({
-      schemaVersion: "commerce.create-checkout-profile-draft.v1",
-      merchantId,
-      checkoutProfileId: profileId,
-      name: base.value.name,
-      configuration: {
-        ...base.value.configuration,
-        paymentPolicy: { kind: "method_routes", routes: [...action.after] },
-      },
-      createdAt: at,
-    });
-    if (!profile.ok) return failedEngineCall(profile.error);
-  }
-  if (profile.value.lifecycle.state === "draft") {
-    const bindings = await readCheckoutPaymentBindings(client, merchantId);
-    if (!bindings.ok) return { kind: "indeterminate" };
-    if (
-      checkoutPaymentRoutingRefusal(
-        profile.value.configuration,
-        bindings.value,
-      ) !== null
-    )
-      return { kind: "absent" };
-    profile = await client.publishCheckoutProfile({
-      schemaVersion: "commerce.publish-checkout-profile.v1",
-      merchantId,
-      checkoutProfileId: profileId,
-      expectedRevision: 1,
-      publishedAt: at,
-      publishedBy: input.actor,
-    });
-    if (!profile.ok) return failedEngineCall(profile.error);
-  }
-  if (profile.value.lifecycle.state !== "published") return { kind: "absent" };
-  const activated = await client.activateCheckoutProfile({
-    schemaVersion: "commerce.activate-checkout-profile.v1",
-    merchantId,
-    storefrontId: action.storefrontId,
-    checkoutProfileId: profileId,
-    checkoutProfileRevision: 1,
-    activatedAt: at,
-    activatedBy: input.actor,
-  });
-  if (!activated.ok) return failedEngineCall(activated.error);
-  return settled(client, merchantId, activated.value.activation, profileId);
-}
-
-function settled(
-  client: CommerceAdminClient,
-  merchantId: string,
-  activation: CommerceCheckoutProfileActivationV1,
-  profileId: string,
-): Promise<EngineChangeOutcome> {
-  return settledEngineRecord(client, merchantId, {
-    receiptId: `checkout_routes_${activation.storefrontId}_${profileId}`,
-    resourceId: profileId,
-    revision: activation.checkoutProfileRevision,
-    committedAt: activation.activatedAt,
+  return runCheckoutProfileChange(client, {
+    ...run,
+    target: action,
+    idPrefix: "checkout_routes",
+    change: (configuration) => ({
+      ...configuration,
+      paymentPolicy: { kind: "method_routes", routes: [...action.after] },
+    }),
+    admit: async (configuration) => {
+      const bindings = await readCheckoutPaymentBindings(
+        client,
+        run.merchantId,
+      );
+      return bindings.ok
+        ? checkoutPaymentRoutingRefusal(configuration, bindings.value) === null
+        : null;
+    },
   });
 }

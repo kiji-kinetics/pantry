@@ -26,6 +26,7 @@ const MESSAGES = defineMessages({
       "commerce.unplaced_capture.resolve": "Resolve a payment with no order",
       "commerce.checkout.change_payment_routes":
         "Change the checkout's payment methods",
+      "commerce.checkout.change_design": "Change the checkout's design",
       "commerce.stock.receive": "Receive stock",
       "commerce.stock.count": "Correct stock",
       "commerce.production_request.create": "Request production",
@@ -58,6 +59,7 @@ const MESSAGES = defineMessages({
       "commerce.unplaced_capture.resolve": "注文のない決済を処理",
       "commerce.checkout.change_payment_routes":
         "チェックアウトの支払い方法を変更",
+      "commerce.checkout.change_design": "チェックアウトのデザインを変更",
       "commerce.stock.receive": "入荷を記録",
       "commerce.stock.count": "在庫を修正",
       "commerce.production_request.create": "製造を依頼",

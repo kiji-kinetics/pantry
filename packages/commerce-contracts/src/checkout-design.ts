@@ -37,6 +37,16 @@ export function isCheckoutAccent(value: string): boolean {
   return 1.05 / (luminance + 0.05) >= ACCENT_CONTRAST;
 }
 
+/** The fields that differ between two designs, in the order of the builder. */
+export function changedDesignFields(
+  before: CheckoutDesign,
+  after: CheckoutDesign,
+): readonly (keyof CheckoutDesign)[] {
+  return (
+    Object.keys(DEFAULT_CHECKOUT_DESIGN) as (keyof CheckoutDesign)[]
+  ).filter((field) => before[field] !== after[field]);
+}
+
 /** A design, or the field that is wrong. */
 export function parseCheckoutDesign(
   raw: unknown,

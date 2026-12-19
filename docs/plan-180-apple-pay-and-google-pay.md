@@ -209,7 +209,7 @@ Checked on 18 December 2026. "Not confirmed" marks a fact that no official page 
   sheet line labels (小計, 送料, 合計), the address errors in the sheet, and the builder
   setting. Apple and Google translate their own buttons; the page passes the locale.
 - **D13. Agent access.** The builder setting goes through the Plan 170 tool
-  `checkout_design_update`. Wallet routes go through `commerce_propose_payment_routes`,
+  `commerce_propose_checkout_design`. Wallet routes go through `commerce_propose_payment_routes`,
   whose method list grows. No new tool and no new capability. A guest payment has no
   agent path.
 

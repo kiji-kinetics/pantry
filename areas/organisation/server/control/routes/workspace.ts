@@ -221,6 +221,8 @@ function homeWorkTitle(resourceKey: string): string {
     return homeText("Resolve a payment with no order");
   if (resourceKey.includes(":change_checkout_payment_routes:"))
     return homeText("Change the checkout's payment methods");
+  if (resourceKey.includes(":change_checkout_design:"))
+    return homeText("Change the checkout's design");
   if (resourceKey.includes(":stock_operation:"))
     return homeText("Review stock change");
   return homeText("Review governed change");

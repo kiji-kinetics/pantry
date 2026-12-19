@@ -19,6 +19,7 @@ import type { PaymentsToolRead } from "../../payments-read";
 import type { SalesToolRead } from "../../sales-read";
 import type { BankPayoutsToolRead } from "../../bank-payouts-read";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import type { CheckoutDesignChangeRequest } from "../../checkout-design-action";
 import type {
   CheckoutPaymentRoutingRead,
   CheckoutRoutesChangeRequest,
@@ -75,6 +76,11 @@ type PaymentRoutesRead = () => Promise<CheckoutPaymentRoutingRead>;
 
 type PaymentRoutesProposal = (
   request: CheckoutRoutesChangeRequest,
+  origin?: CommerceActionProposalOrigin,
+) => Promise<unknown>;
+
+type CheckoutDesignProposal = (
+  request: CheckoutDesignChangeRequest,
   origin?: CommerceActionProposalOrigin,
 ) => Promise<unknown>;
 
@@ -155,6 +161,7 @@ export type CommerceToolServices = {
   readonly proposeStockAction: StockActionProposal;
   readonly proposeCafeMenuPublication: CafeMenuPublicationProposal;
   readonly proposePaymentRoutes: PaymentRoutesProposal;
+  readonly proposeCheckoutDesign: CheckoutDesignProposal;
   /**
    * The staging tool. Required on purpose: it shipped advertised to the
    * model but never wired, because an optional field lets a host omit it

@@ -11,6 +11,7 @@ const ENGINE_ACTION_KINDS = [
   "refund_order",
   "resolve_unplaced_capture",
   "change_checkout_payment_routes",
+  "change_checkout_design",
   "stock_operation",
   // A product description, a listing, an offer price, an order cancellation
   // and a tracking attachment.

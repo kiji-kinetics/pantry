@@ -60,6 +60,7 @@ import {
   submitOrderRefund,
 } from "./order-refund-action";
 import { runCaptureResolution } from "./unplaced-capture-action";
+import { runCheckoutDesignChange } from "./checkout-design-action";
 import { runCheckoutRoutesChange } from "./checkout-routes-action";
 import { stockOperationResourceId } from "@kiji-kinetics/area-kitchen-contract/server/stock-action";
 import { costsPagesChanged } from "@kiji-kinetics/area-kitchen-contract/server/costs-pages";
@@ -226,6 +227,7 @@ function commerceActionPathCapability(
     case "refund_order":
     case "resolve_unplaced_capture":
     case "change_checkout_payment_routes":
+    case "change_checkout_design":
     case "stock_operation":
       return "core";
     case "submit_supplier_payout":
@@ -855,16 +857,19 @@ function runApprovedEngineAction(
         runCaptureResolution(client, id, path, mode),
       );
     case "change_checkout_payment_routes":
-      return runApprovedEngineCall(input, "checkout_profile", (client, id) =>
-        runCheckoutRoutesChange(client, {
+    case "change_checkout_design":
+      return runApprovedEngineCall(input, "checkout_profile", (client, id) => {
+        const run = {
           merchantId: id,
-          action: path,
           actionNonce: input.action.action.nonce.value,
           actor: String(input.action.approval.principal.personId),
           now: input.now,
           mode,
-        }),
-      );
+        };
+        return path.kind === "change_checkout_design"
+          ? runCheckoutDesignChange(client, path, run)
+          : runCheckoutRoutesChange(client, path, run);
+      });
     case "update_product_description":
     case "publish_catalog_listing":
     case "adjust_offer_price":

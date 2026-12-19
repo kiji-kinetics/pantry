@@ -15,6 +15,7 @@ export const HOME_TEXTS = defineServerTexts({
   "Refund customer order": "お客様の注文を返金",
   "Resolve a payment with no order": "注文のない決済を解決",
   "Change the checkout's payment methods": "チェックアウトの決済方法を変更",
+  "Change the checkout's design": "チェックアウトのデザインを変更",
   "Review stock change": "在庫の変更を確認",
   "Review governed change": "承認が必要な変更を確認",
   "A governed change needs recovery.": "承認が必要な変更に復旧が必要です。",

@@ -31,6 +31,7 @@ the change (FND-06). The kinds are in `CommerceActionRequest`
 | `change_menu_price`                                        | `menu_board_propose_price`                           | Engine (CAFE-01)    | Yes            |
 | `refund_order`                                             | `commerce_propose_refund`                            | Engine (COM-04)     | No             |
 | `change_checkout_payment_routes`                           | `commerce_propose_payment_routes`                    | Engine (COM-04)     | No             |
+| `change_checkout_design`                                   | `commerce_propose_checkout_design`                   | Engine (COM-04)     | No             |
 | `stock_operation`                                          | `commerce_propose_stock_action`                      | Engine              | No             |
 | `submit_supplier_payout`, `resume_supplier_payout_funding` | The control route                                    | The payout provider | No             |
 
@@ -247,6 +248,13 @@ publishes it and activates it on the storefront, with the payment check of the C
 page. A storefront whose live profile changed after the proposal is refused. A second
 run finds the profile of the first and goes on; the receipt has the kind
 `checkout_profile`.
+
+**Checkout design (Plan 170).** `commerce_payment_routes_read` also gives the design of
+each storefront's checkout page. `commerce_propose_checkout_design` proposes
+`change_checkout_design` (`checkout-design-action.ts`) with the rules above, and its
+profile is `checkout_design_<digest of the nonce>`. Both changes run through
+`checkout-profile-change.ts`. The checkout builder of the Portal (COM-04) publishes a
+design without an approval, because an owner or an admin does it on the page.
 
 **Pantry's webhook.** The engine posts the shop's events to Pantry through the
 subscription `pantry` (`webhooks.ts`, engine spec section 18). Refactor 19 step 8 removed

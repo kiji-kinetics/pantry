@@ -10,6 +10,7 @@ import {
   OrderRefundDetails,
 } from "./order-refund-details";
 import { StockOperationCard } from "./stock-operation-details";
+import { CheckoutDesignDetails } from "./checkout-design-details";
 import { CheckoutRoutesDetails } from "./checkout-routes-details";
 import type {
   CommerceActionDetails,
@@ -270,6 +271,7 @@ export function commerceActionDetailSummary(
     case "publish_cafe_menu":
     case "change_menu_price":
     case "change_checkout_payment_routes":
+    case "change_checkout_design":
     case "stock_operation":
       return summary[details.kind];
     default:
@@ -447,6 +449,8 @@ export function renderCommerceActionChange(
       return <CaptureResolutionDetails details={details} />;
     case "change_checkout_payment_routes":
       return <CheckoutRoutesDetails details={details} />;
+    case "change_checkout_design":
+      return <CheckoutDesignDetails details={details} />;
     case "stock_operation":
       return <StockOperationCard details={details} />;
     case "adjust_offer_price":

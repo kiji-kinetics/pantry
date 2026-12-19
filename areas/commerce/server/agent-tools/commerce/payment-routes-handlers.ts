@@ -1,13 +1,22 @@
-// The handlers of the payment routes tools (Plan 98 Slice 3). The read asks
-// what the Checkout page asks of a viewer; a proposal asks for an admin, the
-// role that edits the routes on the page, and its approval for an owner or an
+// The handlers of the tools of the online checkout: the payment routes (Plan 98
+// Slice 3) and the design (Plan 170). The read asks what the Checkout page
+// asks of a viewer; a proposal asks for an admin, the role that edits them, and its approval for an owner or an
 // admin with a step-up sign-in.
 import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import type { CommerceActionProposalOrigin } from "@kiji-kinetics/agent-tools/catalog/types";
+import type {
+  ChangeCheckoutDesignAction,
+  ChangeCheckoutPaymentRoutesAction,
+} from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 
-import { buildCheckoutRoutesActionDraft } from "../../action-model";
+import { buildCheckoutChangeActionDraft } from "../../action-model";
 import { recordBuiltinCommerceProposal } from "../../actors/harness-commerce-proposal";
+import {
+  planCheckoutDesignChange,
+  type CheckoutDesignChangeRequest,
+} from "../../checkout-design-action";
 import {
   planCheckoutRoutesChange,
   readCheckoutPaymentRouting,
@@ -55,15 +64,48 @@ export async function readPaymentRoutesForEmbeddedHarness(
   return value;
 }
 
-/**
- * Proposes new routes for one storefront's checkout. It reads the live
- * profile and the payment accounts now and freezes the exact change, so that
- * the card shows what the approval signs. Nothing changes here.
- */
-export async function proposePaymentRoutesForHarness(
+/** Proposes new routes for one storefront's checkout. */
+export function proposePaymentRoutesForHarness(
   context: SessionToolContext,
   request: CheckoutRoutesChangeRequest,
   origin?: CommerceActionProposalOrigin,
+): Promise<unknown> {
+  return proposeCheckoutChange(
+    context,
+    "payment routes change",
+    (client, merchantId) =>
+      planCheckoutRoutesChange(client, merchantId, request),
+    origin,
+  );
+}
+
+/** Proposes a new design for one storefront's checkout page (Plan 170). */
+export function proposeCheckoutDesignForHarness(
+  context: SessionToolContext,
+  request: CheckoutDesignChangeRequest,
+  origin?: CommerceActionProposalOrigin,
+): Promise<unknown> {
+  return proposeCheckoutChange(
+    context,
+    "checkout design change",
+    (client, merchantId) =>
+      planCheckoutDesignChange(client, merchantId, request),
+    origin,
+  );
+}
+
+/**
+ * Reads the live checkout now and freezes the exact change, so that the card
+ * shows what the approval signs. Nothing changes here.
+ */
+async function proposeCheckoutChange(
+  context: SessionToolContext,
+  subject: string,
+  plan: (
+    client: CommerceAdminClient,
+    merchantId: string,
+  ) => Promise<ChangeCheckoutPaymentRoutesAction | ChangeCheckoutDesignAction>,
+  origin: CommerceActionProposalOrigin | undefined,
 ): Promise<unknown> {
   const { env, execution, lease, assignment } = context;
   const work = await prepareStaffPageWork(
@@ -72,19 +114,15 @@ export async function proposePaymentRoutesForHarness(
     lease,
     assignment,
     "order",
-    "payment routes change",
+    subject,
     "admin",
   );
   await requireSessionExecution(execution, lease);
-  const action = await planCheckoutRoutesChange(
-    work.context.client,
-    work.context.merchantId,
-    request,
-  );
+  const action = await plan(work.context.client, work.context.merchantId);
   await requireSessionExecution(execution, lease);
   return recordBuiltinCommerceProposal(context, origin, {
     request: action,
     resourceId: action.storefrontId,
-    buildDraft: () => buildCheckoutRoutesActionDraft(action),
+    buildDraft: () => buildCheckoutChangeActionDraft(action),
   });
 }

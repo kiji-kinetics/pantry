@@ -6,6 +6,7 @@ import React from "react";
 import { toast } from "sonner";
 import {
   DEFAULT_CHECKOUT_DESIGN,
+  changedDesignFields,
   isCheckoutAccent,
   type CheckoutDesign,
 } from "@kiji-kinetics/commerce-contracts/checkout-design";
@@ -174,7 +175,7 @@ function DesignEditor(
     publish.reset("design");
     setDesign((current) => ({ ...current, ...change }));
   };
-  const changes = countChanges(saved, design);
+  const changes = changedDesignFields(saved, design).length;
   const accentFits =
     design.accentColor === null || isCheckoutAccent(design.accentColor);
   const submit = async (): Promise<void> => {
@@ -298,7 +299,8 @@ function DesignEditor(
           <span role="status">{text.changes(changes)}</span>
           <Button
             disabled={
-              disabled || countChanges(DEFAULT_CHECKOUT_DESIGN, design) === 0
+              disabled ||
+              changedDesignFields(DEFAULT_CHECKOUT_DESIGN, design).length === 0
             }
             onClick={() => set(DEFAULT_CHECKOUT_DESIGN)}
           >
@@ -325,12 +327,6 @@ function DesignEditor(
       </div>
     </>
   );
-}
-
-function countChanges(before: CheckoutDesign, after: CheckoutDesign): number {
-  return (
-    Object.keys(DEFAULT_CHECKOUT_DESIGN) as (keyof CheckoutDesign)[]
-  ).filter((field) => before[field] !== after[field]).length;
 }
 
 function AccentChoice(

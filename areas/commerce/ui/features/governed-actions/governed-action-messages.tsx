@@ -69,6 +69,8 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
         "Record that staff made the order for this payment by hand.",
       change_checkout_payment_routes:
         "Publish and activate a checkout that sends each payment method to this account.",
+      change_checkout_design:
+        "Publish this design on the checkout page that buyers see.",
       stock_operation: "Change this stock or purchasing record.",
     },
     facts: {
@@ -243,6 +245,18 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       optionPrices: "Option prices",
       newOption: "new",
     },
+    design: {
+      on: "On",
+      off: "Off",
+      heading: (
+        profile: React.ReactNode,
+        storefront: React.ReactNode,
+      ): React.ReactNode => (
+        <>
+          Design of {profile} on {storefront}
+        </>
+      ),
+    },
     routes: {
       off: "Off",
       heading: (
@@ -309,6 +323,8 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
         "スタッフがこの決済の注文を手作業で作ったことを記録します。",
       change_checkout_payment_routes:
         "各支払い方法をこのアカウントで受け付けるチェックアウトを公開し、有効にします。",
+      change_checkout_design:
+        "このデザインを、お客様が見るチェックアウトページに公開します。",
       stock_operation: "この在庫または仕入れの記録を変更します。",
     },
     facts: {
@@ -477,6 +493,15 @@ export const GOVERNED_ACTION_MESSAGES = defineMessages({
       optionGroups: "変更されるオプション",
       optionPrices: "オプションの価格",
       newOption: "新規",
+    },
+    design: {
+      on: "オン",
+      off: "オフ",
+      heading: (profile, storefront) => (
+        <>
+          {storefront} の {profile} のデザイン
+        </>
+      ),
     },
     routes: {
       off: "オフ",

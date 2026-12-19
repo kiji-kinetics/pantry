@@ -1,11 +1,12 @@
 # Plan 170 — Full-screen checkout, address check and checkout builder
 
-Status: phases 1 and 2 are built (19 December 2026): the checkout page, the order page
-and the address check for Japan, in COM-04 and the commerce spec (section 11). Of phase 3
-the design in the profile and the builder are built; the agent tool is not. The builder
-has no logo (no upload for it), no note to the shop (an order has no such field) and no
-name order (the address has one name field). Phase 4 is not built. The facts below are from before phase 1, from `dev`, `HEAD`
-`3abca094f`. The mockups are in
+Status: phases 1 to 3 are built (19 December 2026): the checkout page, the order page,
+the address check for Japan, the design in the profile, the builder and the agent tool
+`commerce_propose_checkout_design`. They are in COM-04, COM-05, CAFE-01, FND-09 and the
+commerce spec (sections 4 and 11). The builder has no logo (no upload for it), no note
+to the shop (an order has no such field) and no name order (the address has one name
+field). Phase 4 is not built. The facts below are from before phase 1, from `dev`,
+`HEAD` `3abca094f`. The mockups are in
 [reference/checkout-builder/mockups.html](reference/checkout-builder/mockups.html).
 
 Owner: two parts. Commerce (`areas/commerce`, `services/commerce`, `apps/storefront`) owns
@@ -122,7 +123,7 @@ preview. The design in the mockups is the default. A shop that changes nothing g
 - **D14. Styles go in a new `checkout.css`.** `styles.css` has 2,694 of 3,000 lines.
 - **D15. All new text is in English and Japanese.** The English-only shipping and
   correction text gets Japanese in the same change.
-- **D16. One agent tool,** `checkout_design_update`, with its capability-catalogue entry.
+- **D16. One agent tool,** `commerce_propose_checkout_design`, with its capability-catalogue entry.
 
 ## Phases
 
