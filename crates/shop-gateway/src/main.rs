@@ -559,9 +559,14 @@ fn serve(platform: &mut dyn Platform, simulation: &Simulation, adapters: &mut Ad
     let mut last_heartbeat = Instant::now();
     let mut last_sample: Option<Instant> = None;
     let mut sent_events = vec![false; simulation.events.len()];
-    // The Platform records the hello first, so a report waits for its welcome.
-    let mut welcomed = false;
+    // The Platform records a hello first, so a report waits for its welcome:
+    // each report for the first one, and the sensors' reports for the hello
+    // that names a sensor that the broker found.
+    let mut hellos = 1u32;
+    let mut welcomes = 0u32;
+    let mut sensors_after = 1u32;
     loop {
+        let welcomed = welcomes > 0;
         if last_heartbeat.elapsed() >= heartbeat {
             if let Err(error) = platform.send(&json!({ "type": "heartbeat" })) {
                 return RunEnd::Dropped(error);
@@ -592,11 +597,22 @@ fn serve(platform: &mut dyn Platform, simulation: &Simulation, adapters: &mut Ad
         }
         if welcomed {
             let mut messages = adapters.cobots.tick();
-            // A controller that reported a new device changes the hello.
-            if adapters.cobots.take_devices_changed() {
-                messages.insert(0, hello(simulation, adapters));
+            // A controller that reported a new device changes the hello, and
+            // so does a sensor that the broker found.
+            let mut changed = adapters.cobots.take_devices_changed();
+            let mut from_sensors = Vec::new();
+            if welcomes >= sensors_after {
+                from_sensors = adapters.sensors.tick();
+                if adapters.sensors.take_found() {
+                    changed = true;
+                    sensors_after = hellos + 1;
+                }
             }
-            messages.extend(adapters.sensors.tick());
+            if changed {
+                messages.insert(0, hello(simulation, adapters));
+                hellos += 1;
+            }
+            messages.extend(from_sensors);
             for message in &messages {
                 if let Err(error) = platform.send(message) {
                     return RunEnd::Dropped(error);
@@ -605,12 +621,14 @@ fn serve(platform: &mut dyn Platform, simulation: &Simulation, adapters: &mut Ad
         }
         match platform.receive() {
             Ok(Some(text)) => match answer(platform, &text, simulation, adapters) {
-                Ok(true) if !welcomed => {
-                    welcomed = true;
-                    // Pantry may have missed reports while it was away.
-                    adapters.cobots.reopen();
+                Ok(true) => {
+                    welcomes += 1;
+                    if welcomes == 1 {
+                        // Pantry may have missed reports while it was away.
+                        adapters.cobots.reopen();
+                    }
                 }
-                Ok(_) => {}
+                Ok(false) => {}
                 Err(error) => return RunEnd::Dropped(error),
             },
             Ok(None) => {}
@@ -680,6 +698,11 @@ fn answer(
                 Ok(report) => platform.send(&report)?,
                 Err(error) => eprintln!("Kiji Pantry sent limits that cannot hold: {error}"),
             }
+            Ok(false)
+        }
+        // A person removed a device on the Devices page.
+        Some("sensor_forget") => {
+            adapters.sensors.forget(&message);
             Ok(false)
         }
         _ => Ok(false),

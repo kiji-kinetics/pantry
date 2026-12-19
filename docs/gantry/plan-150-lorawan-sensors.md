@@ -5,8 +5,8 @@ Status: proposed on 15 December 2026. Phases 0 and 1 are done: the adapter went 
 faults that the demo found went live the same day. On 16 December the owner chose Wi-Fi
 sensors first (`D5`): Phase 1b went live on 17 December 2026. The LoRaWAN hardware
 waits until the owner buys it. Phase 2 (sensor alerts) went live on 18 December 2026.
-Phase 5 (limits on the Devices page) is built on 19 December 2026 and not released.
-Phases 3, 4 and 6 are open. The decisions `D3` and `D4` wait for the owner; each has a
+Phase 5 (limits on the Devices page) and Phase 5b (a Wi-Fi sensor with no file edit)
+are built on 19 December 2026 and not released. Phases 3, 4 and 6 are open. The decisions `D3` and `D4` wait for the owner; each has a
 default.
 
 Connects to: [DEV-01 — Devices](../specs/areas/devices/01-devices.md) (the section
@@ -151,8 +151,24 @@ With this plan:
    stages new limits for an admin's confirmation (FND-09). The release needs the
    regional D1 patch `plan-150-sensor-limits-d1-patch.sql` BEFORE the Platform upload,
    and new gateway builds (`bash services/shop-gateway/build.sh`); an installed gateway
-   takes limits from the page only after it is installed again. Not built: a person
-   still adds a sensor in `sensors.json`. See `D2`.
+   takes limits from the page only after it is installed again. See `D2`.
+
+   **5b. A Wi-Fi sensor with no file edit.** Built on 19 December 2026, not released.
+   The gateway's broker finds each ESPHome board that connects with its user name and
+   password and sends a state. The gateway keeps the board in `found-sensors.json` and
+   sends a new hello, so the board waits on the Devices page under its node name, with
+   its readings, until an admin confirms it. Each measure that the board sends is one
+   of its readings, in the order in which they first came. `sensors.json` then holds
+   only the broker's user name and password (and each LoRaWAN sensor). When a person
+   removes a sensor on the page, Pantry tells the gateway (`sensor_forget`), which
+   leaves a board that it found unread from then on, also after a start. Pantry keeps
+   no sample of a removed device. The journey `device-sensor-discovery` proves it with
+   the real gateway. The release needs new gateway builds and no database patch; an
+   installed gateway finds boards only after it is installed again. Not built: a
+   LoRaWAN sensor still needs its entry in `sensors.json`, because its model decides
+   how its bytes are read; and a removed sensor cannot return under the same node
+   name.
+
 6. **Field test in the café.** Install the M2, the S2107 with its probes, the EM300-MCS
    and one S2101. Check the radio in the cold room, compare each probe with a reference
    thermometer for one week, and record the battery level. Write the evidence in

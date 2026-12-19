@@ -61,6 +61,11 @@ export class GatewayRelayPump {
     return this.#forward;
   }
 
+  /** Resolves when the relay's input holds each Platform message so far. */
+  async forwarded(): Promise<void> {
+    await this.#forward;
+  }
+
   async #pump(): Promise<void> {
     while (!this.#stopped) {
       const { messages } = await shopGatewayAdapter("relay/drain", this.home, {

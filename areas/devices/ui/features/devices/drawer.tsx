@@ -56,6 +56,7 @@ import {
   modelLabel,
   stationItems,
   readingText,
+  reportsOnly,
   sampleName,
   stationLabel,
   type DeviceDay,
@@ -473,7 +474,11 @@ function ConfirmDeviceForm(
         })();
       }}
     >
-      <p>{drawer.checkSerial(device.serial)}</p>
+      <p>
+        {reportsOnly(device)
+          ? drawer.checkSensor(device.serial)
+          : drawer.checkSerial(device.serial)}
+      </p>
       <NameField value={name} change={setName} />
       <StationField value={stationId} change={setStationId} />
       <div className="devices-panel-actions">
@@ -554,7 +559,13 @@ function AccessSection(
       need="admin"
       label={revoking.label}
       question={revoking.question(device.name)}
-      consequence={kitchen === null ? revoking.gateway : revoking.device}
+      consequence={
+        kitchen === null
+          ? revoking.gateway
+          : reportsOnly(kitchen)
+            ? revoking.sensor
+            : revoking.device
+      }
       confirmLabel={revoking.confirm}
       busy={tools.busy}
       onConfirm={() => {

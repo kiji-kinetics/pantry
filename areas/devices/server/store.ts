@@ -429,7 +429,9 @@ export async function readDevice(
 
 /**
  * Records what a gateway found. A new device stays pending, and a change of
- * capabilities on a known device starts a new revision.
+ * capabilities on a known device starts a new revision. Returns the source
+ * keys of the hello that a person removed, for each device that only reports:
+ * its gateway can forget it.
  */
 export async function applyGatewayHello(
   db: OrganisationDatabase,
@@ -440,7 +442,8 @@ export async function applyGatewayHello(
     devices: readonly FoundDevice[];
     now: number;
   }>,
-): Promise<void> {
+): Promise<readonly string[]> {
+  const removed: string[] = [];
   const known = await listGatewayDevices(
     db,
     input.organisationId,
@@ -514,7 +517,10 @@ export async function applyGatewayHello(
       );
       continue;
     }
-    if (existing.enrollment === "revoked") continue;
+    if (existing.enrollment === "revoked") {
+      if (!takesTasks(existing)) removed.push(existing.sourceKey);
+      continue;
+    }
     const changed = JSON.stringify(existing.capabilities) !== capabilities;
     statements.push(
       db
@@ -548,6 +554,7 @@ export async function applyGatewayHello(
       );
   }
   await db.batch(statements);
+  return removed;
 }
 
 type HealthChange = Readonly<{

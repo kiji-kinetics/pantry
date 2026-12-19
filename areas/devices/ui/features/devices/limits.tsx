@@ -8,7 +8,7 @@ import {
 
 import { Button } from "@kiji-kinetics/ui/index";
 import type { DeviceTools } from "./drawer";
-import { readingText, sampleName } from "./status";
+import { readingText, reportsOnly, sampleName } from "./status";
 
 /**
  * The limits of a device that only reports, such as a sensor (Plan 150): a
@@ -25,11 +25,10 @@ const NO_LIMITS: SensorLimits = { limits: [], doorOpenMinutes: null };
 type Words = DeviceTools["words"]["limits"];
 type Side = SensorLimit["side"];
 
-/** A device with no capability only reports. A camera has no reading. */
+/** A confirmed device that only reports can have limits. */
 export function takesLimits(device: KitchenDeviceView): boolean {
   return (
-    device.capabilities.length === 0 &&
-    device.hardware !== "camera" &&
+    reportsOnly(device) &&
     (device.enrollment === "active" || device.enrollment === "restricted")
   );
 }

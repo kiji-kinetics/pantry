@@ -23,6 +23,12 @@ pub fn topics(node: &str) -> [String; 2] {
     [format!("{node}/sensor/+/state"), format!("{node}/status")]
 }
 
+/// The topic filters of every node's messages, for a broker that finds the
+/// nodes that connect to it.
+pub fn every_node_topics() -> [String; 2] {
+    topics("+")
+}
+
 /// True for a node name or a measure name that can stand as one topic level:
 /// lower-case letters, digits, `-` and `_`, as ESPHome names them.
 pub fn valid_name(name: &str) -> bool {

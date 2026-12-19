@@ -394,6 +394,12 @@ const platformGatewayMessageSchema = Type.Union([
     },
     strict,
   ),
+  /**
+   * A person removed a device that only reports, such as a sensor. A gateway
+   * that found the sensor itself forgets it and leaves its board unread. A
+   * gateway that does not know the message ignores it.
+   */
+  Type.Object({ type: Type.Literal("sensor_forget"), sourceKey }, strict),
   /** A report about a device that this gateway does not hold. */
   Type.Object(
     {

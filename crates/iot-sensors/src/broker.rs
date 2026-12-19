@@ -26,7 +26,8 @@ const READ_TICK: Duration = Duration::from_millis(500);
 const CONNECT_WAIT: Duration = Duration::from_secs(10);
 /// The wait for a client that asked for no keep-alive.
 const LONGEST_SILENCE: Duration = Duration::from_secs(300);
-const MOST_CLIENTS: usize = 8;
+/// The network server and each Wi-Fi sensor hold one connection.
+const MOST_CLIENTS: usize = 48;
 /// A message larger than this closes the connection.
 const LARGEST_PACKET: usize = 256 * 1024;
 
@@ -81,6 +82,7 @@ pub fn spawn(listen: Listen, deliveries: Sender<Delivery>) {
         for stream in listener.incoming() {
             let Ok(stream) = stream else { continue };
             if clients.load(Ordering::SeqCst) >= MOST_CLIENTS {
+                eprintln!("The sensor broker has {MOST_CLIENTS} clients and takes no more.");
                 continue;
             }
             clients.fetch_add(1, Ordering::SeqCst);

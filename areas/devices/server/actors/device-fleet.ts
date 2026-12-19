@@ -671,11 +671,21 @@ export class DeviceFleetActor
     unwatchCobotRun(this.#sql, runActorId);
   }
 
-  /** S6: a person revoked a device; each run that watches it holds. */
-  deviceRevoked(gatewayId: string, sourceKey: string): void {
+  /**
+   * S6: a person revoked a device; each run that watches it holds. The
+   * gateway of a device that only reports learns of it now, or at its next
+   * hello: a sensor that it found itself leaves its list.
+   */
+  deviceRevoked(
+    gatewayId: string,
+    sourceKey: string,
+    reportsOnly: boolean,
+  ): void {
     const at = Date.now();
     for (const runActorId of watchingRuns(this.#sql, gatewayId, [sourceKey]))
       this.#forward(runActorId, { kind: "device_revoked", sourceKey, at });
+    if (reportsOnly)
+      this.sendToGateway(gatewayId, { type: "sensor_forget", sourceKey });
   }
 
   /**
@@ -777,7 +787,7 @@ export class DeviceFleetActor
       case "heartbeat":
         return;
       case "hello": {
-        await applyGatewayHello(scope.database, {
+        const removed = await applyGatewayHello(scope.database, {
           organisationId,
           gatewayId,
           serviceVersion: message.serviceVersion,
@@ -785,6 +795,8 @@ export class DeviceFleetActor
           now,
         });
         this.#send(socket, { type: "welcome", gatewayId });
+        for (const sourceKey of removed)
+          this.#send(socket, { type: "sensor_forget", sourceKey });
         // A device with no capability only reports, and can have limits.
         if (message.devices.some((device) => device.capabilities.length === 0))
           this.#send(socket, { type: "sensor_limits_read" });
@@ -1126,21 +1138,23 @@ export class DeviceFleetActor
     samples: readonly DeviceSampleReport[],
     now: number,
   ): Promise<void> {
-    const known = new Set(
+    // True for a device that a person removed: its samples are not kept.
+    const known = new Map(
       (
         await listGatewayDevices(
           scope.database,
           scope.organisationId,
           gatewayId,
         )
-      ).map((device) => device.sourceKey),
+      ).map((device) => [device.sourceKey, device.enrollment === "revoked"]),
     );
     const bucket = Math.floor(now / SAMPLE_BUCKET_MS);
     // The place of each measure among its device's measures in this message:
     // a gateway names the most important measure of a device first.
     const positions = new Map<string, Map<string, number>>();
     for (const sample of samples) {
-      if (!known.has(sample.sourceKey)) {
+      const removed = known.get(sample.sourceKey);
+      if (removed === undefined) {
         this.#send(socket, {
           type: "refused",
           reason: "unknown_device",
@@ -1148,6 +1162,7 @@ export class DeviceFleetActor
         });
         continue;
       }
+      if (removed) continue;
       const names =
         positions.get(sample.sourceKey) ?? new Map<string, number>();
       positions.set(sample.sourceKey, names);

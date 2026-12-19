@@ -1,14 +1,12 @@
 # A Kiji bench sensor: an M5Stack ATOM Lite with the ENV III unit (SHT30 and
 # QMP6988) on its Grove port. It publishes the bench temperature and humidity
-# every minute. Its entry in the gateway's sensors.json:
-#
-#   { "esphome": "kiji-bench", "name": "Bench",
-#     "readings": ["temperature", "humidity"] }
+# every minute. The gateway finds it at its first reading, and it then waits
+# on the Devices page under its node name ("Kiji bench"). An admin confirms it
+# there. It needs no entry in the gateway's sensors.json.
 #
 # Flash it with `esphome run kiji-bench.yaml` after you fill in secrets.yaml
-# (from secrets.example.yaml). For a second bench, give it its own node name,
-# the same as its sensors.json entry, on each run:
-# `esphome -s node kiji-bench-2 run kiji-bench.yaml`.
+# (from secrets.example.yaml). For a second bench, give it its own node name
+# on each run: `esphome -s node kiji-bench-2 run kiji-bench.yaml`.
 substitutions:
   node: kiji-bench
 

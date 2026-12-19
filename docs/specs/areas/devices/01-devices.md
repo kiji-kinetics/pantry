@@ -155,20 +155,31 @@ a Square problem.
   its events to the protocol.
 - A Wi-Fi sensor runs ESPHome firmware (`services/shop-gateway/esphome/`) and publishes
   each sensor's state on `<node>/sensor/<measure>/state`, and its connection on
-  `<node>/status` (`online`; `offline` as its will and at its shutdown). The broker keeps
-  only the topics of the nodes of `sensors.json`, and delivers a node's will when the
-  node goes away without DISCONNECT. A node's temperature probe publishes under its
+  `<node>/status` (`online`; `offline` as its will and at its shutdown). The broker
+  delivers a node's will when the node goes away without DISCONNECT. A node's temperature probe publishes under its
   `probes` name; a probe that cannot read sends `nan`, which is not a reading, so the
   sensor turns `SILENT` after its silence. A node sends each measure in its own message, so the
   library waits until all its measures came or two seconds passed, and then reports them
   in the order of `sensors.json`.
+- **A Wi-Fi sensor needs no entry in `sensors.json`.** The broker takes the messages of
+  each node that connects with its user name and password. A node that no file names is
+  found at its first state: the library keeps it in `found-sensors.json` in the gateway's
+  folder (at most 32, each with at most 8 measures), and the gateway sends a new hello,
+  so the sensor waits on the Devices page under its node name ("Kiji fridge" for
+  `kiji-fridge`). Its reports wait for Pantry's welcome to that hello. Each measure that
+  the node sends is one of its readings, in the order in which they first came:
+  `humidity` in %, `pressure` in hPa, each other one a temperature in °C. A start of the
+  gateway knows the found sensors before they send, so a board that stays silent is
+  `SILENT`. An entry of `sensors.json` for the same node replaces a found sensor.
+  `"discover": false` in `sensors.json` stops it, and a broker with no user name finds
+  no sensor.
 - A LoRaWAN sensor sends by radio to the shop's LoRaWAN gateway. Its network server
   (ChirpStack, for example on a SenseCAP M2) publishes the uplink events
   (`application/+/device/+/event/up`) to the same broker. The library decodes each
   uplink's bytes itself, so the network server needs no codec. It decodes the SenseCAP
   S2101 and S2107 and the Milesight EM300-TH and EM300-MCS, as the makers' own decoders
   do.
-- Each sensor of `sensors.json` is a device of kind `other`. A Wi-Fi sensor has the model
+- Each sensor of `sensors.json` and each found sensor is a device of kind `other`. A Wi-Fi sensor has the model
   "ESPHome (Wi-Fi)" and its node name as the serial (`esphome:<node>` as its source key);
   a LoRaWAN sensor has its model and its DevEUI as the serial (`lorawan:<deveui>`). A
   person confirms it as any other device. Each reading becomes a sample, the most
@@ -197,6 +208,11 @@ a Square problem.
   none, so the page shows each limit that is in force. Limits that the page cannot hold
   stay the gateway's own. An operator reads the limits, and a viewer does not: a limit
   names a measure in the gateway's words.
+- **A removed sensor.** When a person revokes a device that takes no task, Pantry tells
+  its gateway (`sensor_forget`), at once and again after each hello that still names the
+  device. The gateway forgets a sensor that it found: it leaves the board unread, also
+  after a start, so the board is not found again. A sensor of `sensors.json` stays until
+  a person takes it out of the file. The Actor keeps no sample of a revoked device.
 - A fault shows on the Devices page as **Needs attention**, and it reaches the
   operations Slack channel at once, at each hour (`device_fault`). A warning reaches
   Slack when it stands for 5 minutes (`device_warning`), so a Wi-Fi sensor that drops
@@ -205,7 +221,8 @@ a Square problem.
 - `pnpm --filter @kiji-kinetics/iot-sensors-simulator demo` plays the network server and
   one ESPHome node on the gateway's computer, with no radio and no board (the gateway
   README). The journeys `device-lorawan-sensors` and `device-wifi-sensors` prove both
-  paths through the real gateway.
+  paths through the real gateway, and `device-sensor-discovery` proves a Wi-Fi sensor
+  with no entry in `sensors.json`.
 
 ### Cameras
 
@@ -250,8 +267,9 @@ it holds the capability. No image reaches a model.
 - The gateway protocol (`device-gateway.ts`) has no shell, no file transfer and no raw
   motion command. This area owns `hello`, `heartbeat`, `health`, `samples`, `ack` and
   `sensor_limits` from the gateway, and `welcome`, `pause`, `resume`, `snapshot`,
-  `refused`, `sensor_limits_read` and `sensor_limits_set` to it. A gateway ignores a
-  message type that it does not know, and it reports its limits only when Pantry asks.
+  `refused`, `sensor_limits_read`, `sensor_limits_set` and `sensor_forget` to it. A
+  gateway ignores a message type that it does not know, and it reports its limits only
+  when Pantry asks.
   Plan 90 owns the `terminal_*`, `printer_result`, `receipt_print` and `cash_drawer_kick`
   messages. Plan 24 owns the `cobot_*` messages and `stop`.
 - A message is at most 64 KiB, and a `hello` lists at most 64 devices. A message that
@@ -362,7 +380,10 @@ at least one time a day for this work. A heartbeat writes only the 5-minute D1 s
   minute.
 - An offline gateway outside shop hours tells nobody, also when its sensors watch a
   fridge: a power cut at night reaches Slack only when the shop opens.
-- A person adds a sensor in the gateway's `sensors.json`, not on the Devices page.
+- A person adds a LoRaWAN sensor in the gateway's `sensors.json`, not on the Devices
+  page: its model decides how its bytes are read.
+- A revoked device cannot return under the same source key behind its gateway. A person
+  gives a removed Wi-Fi board a new node name to use it again.
 - [Plan 150](../../../gantry/plan-150-lorawan-sensors.md) plans a `sensor` kind, sample
   times and a field test.
 - Only `station_bakery` and `station_bar` exist. A location is a name of at most 64
