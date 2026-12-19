@@ -1,3 +1,4 @@
+import { dukeStations } from "./duke-scala.ts";
 import { fridge, counterPose, benchPose, benchLength } from "./fujii-layout.ts";
 import type { BakeryFloorPlanId } from "./bakery-room.ts";
 
@@ -273,6 +274,7 @@ const kitchenSinks = {
 export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
   Record<BakeryFloorPlanId, Readonly<Record<ApplianceId, AppliancePose>>>
 > = {
+  "nihonbashi-duke-scala": { ...dukeStations, ...kitchenSinks },
   "asakusabashi-t101940": {
     ...kitchenSinks,
     // Rehearsal / Workflow Simulator — perimeter wall stations around a clear central kitchen aisle
@@ -424,6 +426,7 @@ export const DEFAULT_ROOM_APPLIANCE_LAYOUTS: Readonly<
   },
 };
 
+const DINING_FURNITURE = ["decor-bench"] as const;
 export const FUJII_SINKS = ["prep-sink", "hand-basin"] as const;
 const FUJII_FURNISHINGS = ["decor-bench", ...FUJII_SINKS] as const;
 export function storeDecorIds(
@@ -432,7 +435,8 @@ export function storeDecorIds(
 ) {
   if (!showFurnishings)
     return planId === "mukojima-fujii-102" ? FUJII_SINKS : ([] as const);
-  return planId === "mukojima-fujii-102" ? FUJII_FURNISHINGS : STORE_DECOR_IDS;
+  if (planId === "mukojima-fujii-102") return FUJII_FURNISHINGS;
+  return planId !== "asakusabashi-t101940" ? DINING_FURNITURE : STORE_DECOR_IDS;
 }
 
 const SHIFT_STATIONS = ["stage", "portion", "bake", "cool", "pack"] as const;
@@ -446,11 +450,16 @@ const FUJII_STATIONS: readonly ApplianceId[] = [
   ...SHIFT_STATIONS,
   ...FUJII_FURNISHINGS,
 ];
+const COUNTER_STATIONS: readonly ApplianceId[] = [
+  ...SHIFT_STATIONS,
+  ...DINING_FURNITURE,
+];
 export function shiftApplianceIds(
   planId: BakeryFloorPlanId,
 ): readonly ApplianceId[] {
-  return planId === "mukojima-fujii-102"
-    ? FUJII_STATIONS
+  if (planId === "mukojima-fujii-102") return FUJII_STATIONS;
+  return planId !== "asakusabashi-t101940"
+    ? COUNTER_STATIONS
     : REHEARSAL_APPLIANCE_IDS;
 }
 
@@ -512,6 +521,16 @@ export function applianceFootprint(
   planId: BakeryFloorPlanId,
   id: ApplianceId,
 ): ApplianceFootprint {
+  if (planId === "nihonbashi-duke-scala" && id === "decor-bench") {
+    return {
+      id,
+      label: "Dining tables and chairs",
+      halfWidth: 1.73,
+      halfDepth: 0.5,
+      handoffOffset: [0, 0.8],
+      ratedKw: 0,
+    };
+  }
   if (planId === "mukojima-fujii-102")
     return FUJII_FOOTPRINTS[id] ?? APPLIANCE_FOOTPRINTS[id];
   return APPLIANCE_FOOTPRINTS[id];

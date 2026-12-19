@@ -381,6 +381,7 @@ export function floorPlanCoordinateMm(value: unknown): value is number {
 export const BAKERY_FLOOR_PLAN_ORDER = [
   "asakusabashi-t101940",
   "mukojima-fujii-102",
+  "nihonbashi-duke-scala",
 ] as const;
 
 export type BakeryFloorPlanId = (typeof BAKERY_FLOOR_PLAN_ORDER)[number];

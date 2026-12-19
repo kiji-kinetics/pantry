@@ -170,7 +170,9 @@ export function buildFloorPlanOpenings(
       continue;
     }
 
-    const hasTransom = gh > 0.95;
+    const timberShopfront =
+      spec.id === "nihonbashi-duke-scala" && win.storefront;
+    const hasTransom = gh > 0.95 && !timberShopfront;
     const transomY = hasTransom ? gh * 0.24 : gh * 0.5;
     const lowerTopY = hasTransom ? transomY - 0.012 : gh * 0.5 - 0.016;
     const lowerBotY = -gh * 0.5 + 0.016;
@@ -232,6 +234,8 @@ export function buildFloorPlanOpenings(
       );
       sashPane.position.x = localCenterX;
       sashPivot.add(sashPane);
+      if (timberShopfront)
+        addGlazingBars(sashPivot, frameMat, sashW, sashH, localCenterX, 0);
 
       // Sash perimeter frame rails & stiles
       for (const sy of [-sashH * 0.5 + 0.012, sashH * 0.5 - 0.012]) {
@@ -340,8 +344,7 @@ export function buildFloorPlanOpenings(
     leafGroup.position.x = len * 0.5;
 
     const isToiletDoor = door.id.includes("toilet");
-    const serviceDoor =
-      spec.id === "mukojima-fujii-102" && door.id === "door-ne-service";
+    const serviceDoor = door.id === "door-service";
     if (isToiletDoor || serviceDoor) {
       const leaf = new THREE.Mesh(
         new THREE.BoxGeometry(len, dh, 0.042),
@@ -396,6 +399,16 @@ export function buildFloorPlanOpenings(
       );
       doorGlass.position.y = (botRailH - topRailH) * 0.5;
       leafGroup.add(topRail, botRail, doorGlass);
+      if (spec.id === "nihonbashi-duke-scala") {
+        addGlazingBars(
+          leafGroup,
+          frameMat,
+          glassW,
+          glassH,
+          0,
+          doorGlass.position.y,
+        );
+      }
     }
 
     // Vertical brass pull handles on both faces
@@ -434,4 +447,28 @@ export function buildFloorPlanOpenings(
 
   enableShadowMeshes(root);
   return { root, bindings };
+}
+
+function addGlazingBars(
+  parent: THREE.Group,
+  material: THREE.Material,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+) {
+  const centre = new THREE.Mesh(
+    new THREE.BoxGeometry(0.032, height, 0.034),
+    material,
+  );
+  centre.position.set(x, y, 0);
+  parent.add(centre);
+  for (const row of [-1, 0, 1]) {
+    const rail = new THREE.Mesh(
+      new THREE.BoxGeometry(width, 0.032, 0.034),
+      material,
+    );
+    rail.position.set(x, y + (row * height) / 4, 0);
+    parent.add(rail);
+  }
 }

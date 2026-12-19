@@ -196,10 +196,11 @@ const floorPlanPanelId = "workflow-dock-floorPlan";
 const cameraTarget = new THREE.Vector3(0, 0.9, 0);
 const standardCamera = new THREE.Vector3(9.6, 9.6, 11.5);
 const windowCamera = new THREE.Vector3(5.3, 13.2, 11.6);
+const dukeCamera = new THREE.Vector3(4.1, 18.9, 11.5);
 function homeCamera(): THREE.Vector3 {
-  return floorPlanWorkspace.getActivePlan() === "mukojima-fujii-102"
-    ? windowCamera
-    : standardCamera;
+  const plan = floorPlanWorkspace.getActivePlan();
+  if (plan === "nihonbashi-duke-scala") return dukeCamera;
+  return plan === "mukojima-fujii-102" ? windowCamera : standardCamera;
 }
 const topCamera = new THREE.Vector3(0, 17.8, 0.01);
 const CAMERA_FOV = 25;

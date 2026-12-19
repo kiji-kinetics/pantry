@@ -415,7 +415,7 @@ async function verifyStoreLayoutBrowser(page) {
     .getByRole("menuitemradio")
     .allTextContents();
   if (
-    roomMenuLabels.length !== 2 ||
+    !roomMenuLabels.some((label) => label.includes("Duke Scala")) ||
     roomMenuLabels.some((label) =>
       /Hongo|Reference|Kinshicho|Machiya/i.test(label),
     )
@@ -424,7 +424,25 @@ async function verifyStoreLayoutBrowser(page) {
       `Unexpected floor plan room menu options: ${JSON.stringify(roomMenuLabels)}`,
     );
   }
-  await page.getByRole("menuitemradio", { name: /Fujii 102/ }).click();
+  await page.getByRole("menuitemradio", { name: /Duke Scala/ }).click();
+  await map.locator('[data-opening="door:door-service"]').waitFor();
+  const dukeEntrance = await openStoreDoor(page, map, "door:door-front-entry");
+  const dukeService = await openStoreDoor(page, map, "door:door-service");
+  const dukeRoutes = await page.evaluate(() => {
+    const { layout, workspace } = window.storeLayoutProbe;
+    return layout.getLiveStationWalkLegs(workspace.getActivePlan());
+  });
+  if (
+    dukeRoutes.length !== 4 ||
+    dukeRoutes.some((leg) => leg.distanceMeters <= 0) ||
+    (await map
+      .locator('[data-state="blocked"], [data-state="unchecked"]')
+      .count())
+  ) {
+    throw new Error("The Duke Scala shift has a blocked station or route.");
+  }
+  await page.screenshot({ path: `${evidence}/nihonbashi-duke-scala.png` });
+  await selectStoreRoom(page, "Fujii 102");
   const fujiiCheck = await page.evaluate(() => {
     const { workspace, layout, plans } = window.storeLayoutProbe;
     const spec = plans["mukojima-fujii-102"];
@@ -482,10 +500,10 @@ async function verifyStoreLayoutBrowser(page) {
   }
   await page.screenshot({ path: `${evidence}/mukojima-fujii-102.png` });
   const entrance = await openStoreDoor(page, map, "door:door-front-entry");
-  const service = await openStoreDoor(page, map, "door:door-ne-service");
-  if (entrance.leaves[0].z <= 3.6 || service.leaves[0].x >= 1.16) {
+  const doorCount = await map.locator('[data-opening^="door:"]').count();
+  if (entrance.leaves[0].z <= 3.6 || doorCount !== 2) {
     throw new Error(
-      "The Fujii entrance must open out and the service door must open in.",
+      "Fujii must have an outward-opening entrance and one restroom door.",
     );
   }
   await page.screenshot({ path: `${evidence}/fujii-open-doors.png` });
@@ -866,8 +884,9 @@ async function verifyStoreLayoutBrowser(page) {
     unclampedCorridorDoor,
     reclampedCorridorDoor,
     storageAndSurfaceCheck,
+    dukeScala: { dukeEntrance, dukeService, dukeRoutes },
     fujiiCheck,
-    fujiiDoors: { entrance, service },
+    fujiiDoors: { entrance, doorCount },
     roomMenuLabels,
     doorWalkRoutes: {
       closedCorridorRoute,

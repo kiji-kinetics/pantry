@@ -1,3 +1,4 @@
+import { dukeScala } from "./duke-scala.ts";
 import { coffeeWall, walls as fujiiCounterWalls } from "./fujii-layout.ts";
 import {
   BAKERY_FLOOR_PLAN_ORDER,
@@ -134,6 +135,7 @@ export type BakeryFloorPlanSpec = Readonly<{
 export const BAKERY_FLOOR_PLANS: Readonly<
   Record<BakeryFloorPlanId, BakeryFloorPlanSpec>
 > = {
+  "nihonbashi-duke-scala": dukeScala,
   "asakusabashi-t101940": {
     id: "asakusabashi-t101940",
     label: "Asakusabashi t101940 · Higashi-Kanda Naito Bldg 1F (34.71 m²)",
@@ -518,21 +520,11 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         height: 1.15,
         exterior: true,
       },
-      // Northeast recessed entry wall above and below the service door.
+      // The exterior stairs run beside a continuous wall.
       {
-        id: "wall-ne-door-top",
+        id: "wall-ne-stairs",
         x0: 1.16,
         z0: -3.37,
-        x1: 1.16,
-        z1: -2.46,
-        thickness: 0.16,
-        height: 1.15,
-        exterior: true,
-      },
-      {
-        id: "wall-ne-door-bot",
-        x0: 1.16,
-        z0: -1.7,
         x1: 1.16,
         z1: -1.64,
         thickness: 0.16,
@@ -625,17 +617,6 @@ export const BAKERY_FLOOR_PLANS: Readonly<
         leafX: -0.24,
         leafZ: 3.9,
         width: 0.74,
-        height: 2.15,
-        swingRad: Math.PI / 2,
-      },
-      {
-        id: "door-ne-service",
-        label: "Northeast recessed side door",
-        hingeX: 1.16,
-        hingeZ: -1.7,
-        leafX: 0.4,
-        leafZ: -1.7,
-        width: 0.76,
         height: 2.15,
         swingRad: Math.PI / 2,
       },

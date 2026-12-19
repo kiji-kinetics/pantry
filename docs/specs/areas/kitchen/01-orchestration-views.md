@@ -129,13 +129,24 @@ Saves of scenarios and runs stay with the person, who confirms each one on the p
   Organisation id and no save transport. `apps/portal/workflow-preview.html` is a dev
   fixture.
 
+### Duke Scala Nihonbashi 1F
+
+The room selector and the `floorPlan=nihonbashi-duke-scala` link open a
+bakery fit-out of the former restaurant. The listing gives 33.53 m².
+The 5.15 × 6.51 m footprint, 2.65 m ceiling, door swings and fixture
+locations are estimates from the plan and nine photos. The curved counter
+and the WC partitions constrain the walk routes. The dining tables move
+together. Full height adds the awning, transom, ceiling and glass baffle.
+The five stations represent a proposed bakery shift. The room uses the
+existing appliance models and does not certify clearances or utility capacity.
+
 ### Fujii Bldg 102
 
 The 27.84 m² listing plan places the outward-opening entrance beside the
-tiled pier. The service door opens inward from the south end of its opening.
-Both views use the same hinges and door sweeps. The entrance leaf is
-0.74 m wide and the service leaf is 0.76 m wide. Both turn 90°. The listing
-gives no dimensions for the doors. The widths, the wall lengths and the
+tiled pier. The site visit confirmed that the wall beside the exterior
+stairs has no door. The front entrance is the only exterior door.
+Both views show the entrance and the restroom door. The entrance leaf
+turns 90° outward. Its 0.74 m width, the wall lengths and the
 2.65 m ceiling are estimates. Full-height mode adds the exterior stairs,
 the upper façade and a ceiling that shades the room. The cutaway omits them.
 The second-floor window band has two front panes, one angled corner pane
