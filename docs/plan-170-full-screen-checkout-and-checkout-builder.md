@@ -163,6 +163,8 @@ preview. The design in the mockups is the default. A shop that changes nothing g
 
 ## Decisions for the owner
 
+The owner accepted the five defaults on 19 December 2026.
+
 1. **Place of the builder.** Default: a new tab in the Menu Designer (D12). The other
    option: add the design settings to the current Checkout page.
 2. **Address problem.** Default: warn and let the guest continue (D8).
