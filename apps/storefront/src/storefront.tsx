@@ -4,6 +4,10 @@ import {
   type CommerceBuyerCatalogV1,
   type CommerceBuyerSessionV4,
 } from "@kiji-kinetics/commerce-client";
+import {
+  hasBlockNumber,
+  japanPostalCode,
+} from "@kiji-kinetics/checkout/postal-codes";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
 import {
@@ -83,7 +87,7 @@ import { storefrontCheckoutFlow } from "./storefront-checkout-flow.tsx";
 import { storefrontPayment } from "./storefront-payment.tsx";
 import { storefrontOrderViews } from "./storefront-order-views.tsx";
 import { StatusView } from "./storefront-views.tsx";
-import { CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
+import { CHECKOUT_FIELD_COPY, CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
 import { CheckoutLayout } from "./checkout-page.tsx";
 import { storefrontCheckoutViews } from "./storefront-checkout-views.tsx";
 import { storefrontCatalogViews } from "./storefront-catalog-views.tsx";
@@ -212,6 +216,16 @@ export class StorefrontApp extends React.Component<
   });
   cafeLanguage = readCafeLanguage();
   kioskMode = false;
+  /** A postal code that the list does not have, until the buyer changes it. */
+  unknownPostalCode: string | null = null;
+  /** What the last postal code filled, which the next one can replace. */
+  filledAddress: Readonly<{
+    administrativeArea: string;
+    locality: string;
+    addressLine1: string;
+  }> | null = null;
+  /** The street for which the page asked for a block number. */
+  askedBlockNumber: string | null = null;
   cafeContactSubmitted = false;
   /** The cart drawer of a shop's own pages. */
   cartOpen = false;
@@ -810,7 +824,18 @@ export class StorefrontApp extends React.Component<
   };
 
   changePostalCode = (event: React.ChangeEvent<HTMLInputElement>): void => {
-    this.updateShippingAddress("postalCode", event.currentTarget.value);
+    const { value } = event.currentTarget;
+    this.unknownPostalCode = null;
+    this.updateShippingAddress("postalCode", value);
+    const postalCode = japanPostalCode(value);
+    const { state } = this;
+    if (
+      postalCode !== undefined &&
+      state.kind === "catalog" &&
+      state.context.basket.kind === "shipping" &&
+      state.context.basket.address.countryCode === "JP"
+    )
+      void storefrontCheckoutFlow.fillFromPostalCode.call(this, postalCode);
   };
 
   changeShippingLocality = (
@@ -951,6 +976,19 @@ export class StorefrontApp extends React.Component<
       return;
     }
     this.shippingFormSubmitted = false;
+    // The carrier needs the block number, but some addresses have none: the
+    // page asks one time, and the buyer can go on.
+    const { address } = current.context.basket;
+    if (
+      address.countryCode === "JP" &&
+      !hasBlockNumber(address.addressLine1) &&
+      this.askedBlockNumber !== address.addressLine1
+    ) {
+      this.askedBlockNumber = address.addressLine1;
+      form.querySelector<HTMLInputElement>("#addressLine1")?.focus();
+      this.setState({ ...current, feedback: { kind: "none" } });
+      return;
+    }
     const selection = shippingSelection(
       current.context.catalog,
       current.context.basket,
@@ -1006,7 +1044,7 @@ export class StorefrontApp extends React.Component<
     if (address === undefined) {
       this.restoreShippingCatalog(current.context, current.continuation, {
         kind: "error",
-        message: "Address validation returned another destination.",
+        message: CHECKOUT_FIELD_COPY[this.cafeLanguage].otherDestination,
       });
       return;
     }
@@ -1016,6 +1054,24 @@ export class StorefrontApp extends React.Component<
       address,
       {
         kind: "accepted_correction",
+        addressValidationReference: current.validation.validationReference,
+      },
+    );
+  };
+
+  keepShippingAddress = (): void => {
+    const current = this.state;
+    if (
+      current.kind !== "shipping_address_correction" ||
+      current.context.basket.kind !== "shipping"
+    )
+      return;
+    this.continueWithValidatedShippingAddress(
+      current.context,
+      current.continuation,
+      current.context.basket.address,
+      {
+        kind: "accepted_as_entered",
         addressValidationReference: current.validation.validationReference,
       },
     );

@@ -10,7 +10,7 @@ import { PARCEL_SHOP } from "../parcel-buyer.ts";
 import { expectClean, inEachBrowser, picture } from "./journeys.ts";
 import type { Page } from "./playwright.ts";
 import { CARD } from "./provider-scripts.ts";
-import { frameOf, openShop } from "./shop.ts";
+import { frameOf, openShop, until } from "./shop.ts";
 import {
   ORDER,
   enter,
@@ -173,18 +173,45 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await page.locator("#shippingCountry").selectOption("JP");
       await page.locator("#shippingEmail").fill("hana@example.test");
       await page.locator("#recipientName").fill("佐藤 花");
-      await page.locator("#postalCode").fill("131-0045");
-      await page.locator("#shippingAdministrativeArea").fill("東京都");
-      await page.locator("#shippingLocality").fill("墨田区");
+      // The list of postal codes does not have the first code. The next one
+      // fills the prefecture, the city and the town.
+      const next = page.getByRole("button", { name: "お支払いへ進む" });
+      const street = page.locator("#addressLine1");
+      await page.locator("#postalCode").fill("131-0099");
+      await page.getByText("この郵便番号が見つかりません。").waitFor();
+      await page.locator("#postalCode").fill("１３１－００４５");
+      await until(
+        "the postal code fills the address",
+        async () => (await street.inputValue()) === "押上",
+      );
+      expect(await page.locator("#shippingLocality").inputValue()).toBe(
+        "墨田区",
+      );
+      expect(
+        await page.locator("#shippingAdministrativeArea").inputValue(),
+      ).toBe("東京都");
+      await next.click();
+      await page.getByText("番地を入力してください").waitFor();
       await picture(page, engine, "checkout-shipping");
-      await page.getByRole("button", { name: "お支払いへ進む" }).click();
-      await page.getByText("住所を入力してください。").waitFor();
-      // Two spaces: the address check suggests one.
-      await page.locator("#addressLine1").fill("押上  1-1-2");
-      await page.getByRole("button", { name: "お支払いへ進む" }).click();
-      await page.getByRole("button", { name: "候補の住所を使う" }).waitFor();
+
+      // One wrong letter in the town: the page suggests the right one.
+      await street.fill("押下  1-1-2");
+      await next.click();
+      const suggested = page.getByRole("button", { name: "候補の住所を使う" });
+      await suggested.waitFor();
+      await suggested.scrollIntoViewIfNeeded();
       await picture(page, engine, "checkout-address-suggestion");
-      await page.getByRole("button", { name: "候補の住所を使う" }).click();
+      await suggested.click();
+      await heading(page, "お支払い");
+      await page.getByText("押上 1-1-2").waitFor();
+
+      // She sends it to another town and is sure of her address: the page
+      // warns, and does not stop her.
+      await page.getByRole("button", { name: "お届け先を変更" }).click();
+      await street.fill("錦糸1-2-3");
+      await next.click();
+      await page.getByText("郵便番号とご住所が一致しません。").waitFor();
+      await page.getByRole("button", { name: "入力した住所を使う" }).click();
       await heading(page, "お支払い");
       const frame = frameOf(page);
       await frame.getByLabel("クレジットカード").check();
@@ -192,7 +219,7 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await picture(page, engine, "checkout-shipping-payment");
       await frame.getByRole("button", { name: /を支払う$/u }).click();
       await heading(page, "発送の準備をしています");
-      await page.getByText("佐藤 花").waitFor();
+      await page.getByText("錦糸1-2-3").waitFor();
       await picture(page, engine, "order-page-shipping");
       expectClean(shop);
     } finally {

@@ -210,7 +210,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 140    | KIT-04      | [plan-140-japan-indicator-ingredient-catalogue.md](../plan-140-japan-indicator-ingredient-catalogue.md)                   |        0 |
 | Plan 150    | A plan      | [plan-150-lorawan-sensors.md](../gantry/plan-150-lorawan-sensors.md)                                                      |        0 |
 | Plan 160    | A plan      | [plan-160-fairino-fr5-bridge.md](../gantry/plan-160-fairino-fr5-bridge.md)                                                |        0 |
-| Plan 170    | A plan      | [plan-170-full-screen-checkout-and-checkout-builder.md](../plan-170-full-screen-checkout-and-checkout-builder.md)         |        6 |
+| Plan 170    | COM-04      | [plan-170-full-screen-checkout-and-checkout-builder.md](../plan-170-full-screen-checkout-and-checkout-builder.md)         |        8 |
 | Plan 190    | A plan      | [plan-190-checkout-options.md](../plan-190-checkout-options.md)                                                           |        5 |
 | Refactor 1  | The archive | —                                                                                                                         |        6 |
 | Refactor 2  | The archive | —                                                                                                                         |        5 |

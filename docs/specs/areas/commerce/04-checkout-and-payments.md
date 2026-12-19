@@ -215,8 +215,11 @@ of the provider, and no script of a provider runs on the page.
   delivery method. "Continue to payment" makes the quote and opens the payment on the
   same page, under the answers. "Change" opens an answer again. A checkout keeps its
   contact, so a new contact makes a new checkout with the same basket. The browser's
-  Back leads to the menu, but not while a payment waits. An address correction shows
-  under the address. All of it is in English and Japanese.
+  Back leads to the menu, but not while a payment waits. For Japan the postal
+  code fills the prefecture, the city and the town. The page asks one time for a missing
+  block number. A correction shows under the address, and the buyer uses it or keeps the
+  entered address: a problem warns and stops no order. All of it is in English and
+  Japanese.
 - **The order page** (`order-page.tsx`, `storefront-order-views.tsx`) has the same two
   columns: the status and the order details, then the lines and the totals. Another
   device reads the lines from the engine (`include=summary`). The contact and the

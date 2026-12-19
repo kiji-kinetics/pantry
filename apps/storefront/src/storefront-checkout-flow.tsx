@@ -4,6 +4,7 @@ import type {
   CommerceBuyerQuotedShippingCheckoutV1,
   CommerceBuyerShippingAddressAcceptanceV1,
 } from "@kiji-kinetics/commerce-client";
+import { japanPostalCode } from "@kiji-kinetics/checkout/postal-codes";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import {
@@ -11,7 +12,7 @@ import {
   isQuoteExpiredError,
   shippingCheckoutError,
 } from "./checkout-errors.ts";
-import { CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
+import { CHECKOUT_FIELD_COPY, CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
 import { shopClosedError, shopHoursNotice } from "./shop-hours-status.ts";
 import type { StorefrontApp } from "./storefront.tsx";
 import { pickupTimeError } from "./order-ahead.tsx";
@@ -43,7 +44,6 @@ import {
 import {
   buyerContactPolicy,
   configurationFulfillment,
-  formatDate,
 } from "./order-presentation.ts";
 import {
   activeCartForSession,
@@ -417,7 +417,7 @@ export const storefrontCheckoutFlow = {
         if (address === undefined) {
           this.restoreShippingCatalog(context, continuation, {
             kind: "error",
-            message: "Address validation returned another destination.",
+            message: CHECKOUT_FIELD_COPY[this.cafeLanguage].otherDestination,
           });
           return;
         }
@@ -441,7 +441,7 @@ export const storefrontCheckoutFlow = {
         ) {
           this.restoreShippingCatalog(context, continuation, {
             kind: "error",
-            message: "Address validation returned another destination.",
+            message: CHECKOUT_FIELD_COPY[this.cafeLanguage].otherDestination,
           });
           return;
         }
@@ -461,16 +461,73 @@ export const storefrontCheckoutFlow = {
       case "indeterminate":
         this.restoreShippingCatalog(context, continuation, {
           kind: "notice",
-          message: `Address validation is still being checked. Try again after ${formatDate(
-            result.value.retryAfter,
-            "shipping",
-            this.cafeLanguage,
-          )}.`,
+          message: CHECKOUT_FIELD_COPY[this.cafeLanguage].addressStillChecked,
         });
         return;
       default:
         return assertNever(result.value, "Unhandled storefront state");
     }
+  },
+
+  /**
+   * Fills what the postal code of Japan says. It writes only in an empty
+   * field, or over a name that an earlier code filled.
+   */
+  async fillFromPostalCode(
+    this: StorefrontApp,
+    postalCode: string,
+  ): Promise<void> {
+    const { merchantId, storefrontId } = this.props.config;
+    const read = await this.client.readPostalCode(
+      merchantId,
+      storefrontId,
+      postalCode,
+    );
+    const current = this.state;
+    if (
+      !read.ok ||
+      current.kind !== "catalog" ||
+      current.context.basket.kind !== "shipping"
+    )
+      return;
+    const { basket } = current.context;
+    const { address } = basket;
+    // The buyer changed the code or the country meanwhile.
+    if (
+      address.countryCode !== "JP" ||
+      japanPostalCode(address.postalCode) !== postalCode
+    )
+      return;
+    const { places } = read.value;
+    this.unknownPostalCode = places.length === 0 ? postalCode : null;
+    const [place] = places;
+    if (place === undefined || places.length > 1) {
+      this.forceUpdate();
+      return;
+    }
+    const filled = this.filledAddress;
+    const fill = (
+      field: "administrativeArea" | "locality" | "addressLine1",
+      value: string,
+    ) =>
+      address[field].trim().length === 0 || address[field] === filled?.[field]
+        ? value
+        : address[field];
+    const next = {
+      administrativeArea: place.administrativeArea,
+      locality: place.locality,
+      addressLine1: place.towns.length === 1 ? (place.towns[0] ?? "") : "",
+    };
+    this.filledAddress = next;
+    this.updateBasket(current, {
+      ...basket,
+      address: {
+        ...address,
+        administrativeArea: fill("administrativeArea", next.administrativeArea),
+        locality: fill("locality", next.locality),
+        addressLine1: fill("addressLine1", next.addressLine1),
+      },
+    });
   },
 
   continueWithValidatedShippingAddress(
@@ -488,7 +545,7 @@ export const storefrontCheckoutFlow = {
     if (selectedAddress === undefined) {
       this.restoreShippingCatalog(context, continuation, {
         kind: "error",
-        message: "Address validation returned another destination.",
+        message: CHECKOUT_FIELD_COPY[this.cafeLanguage].otherDestination,
       });
       return;
     }

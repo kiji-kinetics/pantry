@@ -41,7 +41,9 @@ export type CheckoutPageCopy = Readonly<{
   addressCorrection: string;
   addressAsEntered: string;
   addressSuggested: string;
+  addressDisagrees: string;
   useSuggested: string;
+  keepAddress: string;
   editAddress: string;
   orderReference: string;
   details: string;
@@ -112,7 +114,10 @@ export const CHECKOUT_PAGE_COPY: Readonly<Record<Language, CheckoutPageCopy>> =
       addressCorrection: "Check your address. We found a close match.",
       addressAsEntered: "You entered",
       addressSuggested: "Suggested",
+      addressDisagrees:
+        "The postal code and the address do not agree. Check both.",
       useSuggested: "Use suggested address",
+      keepAddress: "Keep my address",
       editAddress: "Edit address",
       orderReference: "Order reference",
       details: "Order details",
@@ -182,7 +187,10 @@ export const CHECKOUT_PAGE_COPY: Readonly<Record<Language, CheckoutPageCopy>> =
       addressCorrection: "ご住所をご確認ください。近い住所が見つかりました。",
       addressAsEntered: "ご入力の住所",
       addressSuggested: "候補の住所",
+      addressDisagrees:
+        "郵便番号とご住所が一致しません。両方をご確認ください。",
       useSuggested: "候補の住所を使う",
+      keepAddress: "入力した住所を使う",
       editAddress: "住所を修正する",
       orderReference: "注文番号",
       details: "ご注文の詳細",
@@ -234,6 +242,10 @@ export type CheckoutFieldCopy = Readonly<{
   phoneError: string;
   recipientError: string;
   addressError: string;
+  blockNumberMissing: string;
+  postalUnknown: string;
+  otherDestination: string;
+  addressStillChecked: string;
   localityError: string;
   areaError: string;
   /** Null: the hint of the country says it. */
@@ -262,6 +274,12 @@ export const CHECKOUT_FIELD_COPY: Readonly<
     phoneError: "Use international format, such as +819012345678.",
     recipientError: "Enter a recipient name.",
     addressError: "Enter a street address.",
+    blockNumberMissing:
+      "Add the block number, for example 1-2-3. If there is none, continue.",
+    postalUnknown: "We do not know this postal code. Check it.",
+    otherDestination:
+      "The address check answered for another country. Try again.",
+    addressStillChecked: "We could not check the address yet. Try again soon.",
     localityError: "Enter a city.",
     areaError: "Enter a state or prefecture.",
     postalError: null,
@@ -285,6 +303,13 @@ export const CHECKOUT_FIELD_COPY: Readonly<
     phoneError: "+819012345678のように、国番号から入力してください。",
     recipientError: "お届け先のお名前を入力してください。",
     addressError: "住所を入力してください。",
+    blockNumberMissing:
+      "番地を入力してください（例：1-2-3）。番地がない場合は、このまま進んでください。",
+    postalUnknown: "この郵便番号が見つかりません。番号をご確認ください。",
+    otherDestination:
+      "別の国の住所として確認されました。もう一度お試しください。",
+    addressStillChecked:
+      "住所をまだ確認できません。しばらくしてから、もう一度お試しください。",
     localityError: "市区町村を入力してください。",
     areaError: "都道府県または州を入力してください。",
     postalError: "郵便番号を正しく入力してください。",

@@ -34,6 +34,7 @@ import {
   routeMethods,
   type KomojuCafe,
 } from "./komoju-desk.ts";
+import { postalCodesFromDisk } from "./postal-codes.ts";
 
 export const CHECKOUT_ORIGIN = "https://checkout.test";
 /** A page of Kiji, which every storefront may be on. */
@@ -85,10 +86,20 @@ export async function startCheckoutCafe(
     COMMERCE_BUYER_SESSION_SECRET: "catalog_editing_buyer_session_secret",
     CHECKOUT_ORIGIN,
     CHECKOUT_ASSETS: {
-      fetch: async () =>
-        new Response(options.script ?? "", {
+      fetch: async (request: Request) => {
+        const prefix = /^\/postal\/jp\/(\d{3})\.json$/u.exec(
+          new URL(request.url).pathname,
+        )?.[1];
+        if (prefix !== undefined) {
+          const file = await postalCodesFromDisk(prefix);
+          return file === null
+            ? new Response(null, { status: 404 })
+            : Response.json(file);
+        }
+        return new Response(options.script ?? "", {
           headers: { "content-type": "text/javascript" },
-        }),
+        });
+      },
     },
     COMMERCE_MERCHANT: {
       getByName: () => ({

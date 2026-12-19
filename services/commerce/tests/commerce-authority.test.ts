@@ -80,11 +80,7 @@ import {
   DurableCheckoutChargeQuoteProvider,
 } from "../src/checkout-charge-attempt.ts";
 import { quoteShippingWithAttempt } from "../src/shipping-quote-attempt.ts";
-import {
-  createLocalShippingAddressValidationService,
-  localAddressValidationProvider,
-  ShippingAddressValidationService,
-} from "../src/shipping-address-validation.ts";
+import { createShippingAddressValidationService } from "../src/shipping-address-validation.ts";
 import {
   writeFulfillment,
   writeOrder,
@@ -177,12 +173,10 @@ class RecordingCarrierRateQuoteProvider implements CarrierRateQuoteProvider {
 it("keeps address validation acceptance session-scoped and time-bounded", async () => {
   const fixture = createFixture();
   try {
-    const service = new ShippingAddressValidationService({
-      database: fixture.database,
-      provider: localAddressValidationProvider,
-      now: readAddressValidationTestTime,
-      validitySeconds: 60,
-    });
+    const service = createShippingAddressValidationService(
+      fixture.database,
+      readAddressValidationTestTime,
+    );
     const address = {
       countryCode: "SG" as const,
       recipientName: "Nuki Demo Buyer",
@@ -201,7 +195,7 @@ it("keeps address validation acceptance session-scoped and time-bounded", async 
     const validation = await service.validate(input);
     expect(validation).toMatchObject({
       kind: "resolved",
-      value: { state: "accepted", expiresAt: "2026-08-14T09:31:00.000Z" },
+      value: { state: "accepted", expiresAt: "2026-08-14T10:00:00.000Z" },
     });
     if (
       validation.kind !== "resolved" ||
@@ -231,9 +225,9 @@ it("keeps address validation acceptance session-scoped and time-bounded", async 
       }),
     ).toBeUndefined();
 
-    addressValidationTestTime = "2026-08-14T09:30:30.000Z";
+    addressValidationTestTime = "2026-08-14T09:59:59.000Z";
     expect(await service.validate(input)).toEqual(validation);
-    addressValidationTestTime = "2026-08-14T09:31:00.000Z";
+    addressValidationTestTime = "2026-08-14T10:00:00.000Z";
     expect(service.accept({ ...input, acceptance })).toBeUndefined();
   } finally {
     addressValidationTestTime = NOW;
@@ -747,9 +741,13 @@ it("updates a product description through the signed mutation boundary", async (
   const fixture = createFixture();
   try {
     seedCatalog(fixture.authority, "description_update");
-    const initialProducts = fixture.authority.readSnapshot("merchant_demo")?.resources.products ?? [];
+    const initialProducts =
+      fixture.authority.readSnapshot("merchant_demo")?.resources.products ?? [];
     const initialProduct = initialProducts[0];
-    if (initialProduct === undefined || initialProduct.id !== "product_cookie_box") {
+    if (
+      initialProduct === undefined ||
+      initialProduct.id !== "product_cookie_box"
+    ) {
       throw new Error("Description update fixture product is missing");
     }
     const command: UpdateCommerceProductDescriptionV1 = {
@@ -758,7 +756,8 @@ it("updates a product description through the signed mutation boundary", async (
       expectedMerchantRevision: 2,
       productId: "product_cookie_box",
       expectedProductRevision: 1,
-      description: "Six assorted cookies, freshly baked for browser acceptance.",
+      description:
+        "Six assorted cookies, freshly baked for browser acceptance.",
       idempotencyKey: "description_update_product",
       requestedAt: NOW,
     };
@@ -783,14 +782,16 @@ it("updates a product description through the signed mutation boundary", async (
       value: { outcome: "replayed" },
     });
     const afterApply = fixture.authority.readSnapshot("merchant_demo");
-    if (afterApply === undefined) throw new Error("Description update snapshot is missing");
+    if (afterApply === undefined)
+      throw new Error("Description update snapshot is missing");
     const updatedProduct = afterApply.resources.products[0];
     expect(updatedProduct).toEqual({
       ...initialProduct,
       revision: initialProduct.revision + 1,
       description: command.description,
     });
-    const deliveriesAfterApply = fixture.authority.pendingDeliveries("merchant_demo");
+    const deliveriesAfterApply =
+      fixture.authority.pendingDeliveries("merchant_demo");
     const conflict = await client.updateProductDescription({
       ...clientInput(command),
       description: "A conflicting description must not replay.",
@@ -799,7 +800,10 @@ it("updates a product description through the signed mutation boundary", async (
       ok: true,
       value: {
         outcome: "rejected",
-        error: { code: "idempotency_conflict", idempotencyKey: command.idempotencyKey },
+        error: {
+          code: "idempotency_conflict",
+          idempotencyKey: command.idempotencyKey,
+        },
       },
     });
     const stale = await client.updateProductDescription({
@@ -821,24 +825,34 @@ it("updates a product description through the signed mutation boundary", async (
       },
     });
     expect(fixture.authority.readSnapshot("merchant_demo")).toEqual(afterApply);
-    expect(fixture.authority.pendingDeliveries("merchant_demo")).toEqual(deliveriesAfterApply);
+    expect(fixture.authority.pendingDeliveries("merchant_demo")).toEqual(
+      deliveriesAfterApply,
+    );
     expect(fixture.authority.readSnapshot("merchant_demo")).toMatchObject({
       merchantRevision: 3,
       resources: {
-        products: [{ id: "product_cookie_box", revision: 2, description: command.description }],
+        products: [
+          {
+            id: "product_cookie_box",
+            revision: 2,
+            description: command.description,
+          },
+        ],
       },
     });
     expect(fixture.authority.pendingDeliveries("merchant_demo")).toContainEqual(
       expect.objectContaining({
         merchantRevision: 3,
-        observations: [{
-          kind: "product",
-          resource: expect.objectContaining({
-            id: "product_cookie_box",
-            revision: 2,
-            description: command.description,
-          }),
-        }],
+        observations: [
+          {
+            kind: "product",
+            resource: expect.objectContaining({
+              id: "product_cookie_box",
+              revision: 2,
+              description: command.description,
+            }),
+          },
+        ],
       }),
     );
   } finally {
@@ -1100,9 +1114,7 @@ it("routes the typed cafe resource slice through HTTP with authoritative relatio
     );
     expect(menuDelivery).toBeDefined();
     expect(menuDelivery?.signer.signature).toBe(
-      new DigestSigner().sign(
-        commerceDeliverySignaturePayload(menuDelivery!),
-      ),
+      new DigestSigner().sign(commerceDeliverySignaturePayload(menuDelivery!)),
     );
   } finally {
     fixture.close();
@@ -1801,7 +1813,7 @@ it("creates an item and position, then receives one lot atomically", async () =>
           quantity: { amount: 8_000, scale: 0, unit: "milliliter" },
           reason: {
             kind: "receipt",
-        purchase: { kind: "unlinked" },
+            purchase: { kind: "unlinked" },
             receiptId: "receipt_oat_milk",
             receiptLineId: "receipt_line_oat_milk_accepted",
           },
@@ -2288,7 +2300,10 @@ it("configures the Plan 23 flavored catalog and quotes per-flavor customs facts"
   const fixture = createFixture(false);
   try {
     const client = createClient(fixture.authority);
-    const identity = { organisationId: "organisation_demo", merchantId: "merchant_demo" };
+    const identity = {
+      organisationId: "organisation_demo",
+      merchantId: "merchant_demo",
+    };
     await rebuildPhase3Cafe(client, identity);
     await configurePhase4Shipping(client, identity);
     const configured = await configurePlan23FlavoredCatalog(client, identity);
@@ -2653,8 +2668,8 @@ function createFixture(
       "pantry-plan22-japan-post-ems-test-key",
     ),
     shipping: createJapanExportShipping(
-        "pantry-plan22-japan-post-ems-test-key",
-      ),
+      "pantry-plan22-japan-post-ems-test-key",
+    ),
     checkoutCapabilityHealthProvider,
   });
   if (provision) provisionMerchant(authority);
@@ -2717,7 +2732,7 @@ function createStorefrontClient(fixture: Fixture) {
   const api = new CommerceHttpApi({
     authority: fixture.authority,
     buyerSessions: testBuyerSessions(),
-    addressValidations: createLocalShippingAddressValidationService(
+    addressValidations: createShippingAddressValidationService(
       fixture.database,
       fixedNow,
     ),

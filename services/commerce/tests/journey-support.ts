@@ -64,7 +64,8 @@ import type { WebhookSender } from "../src/webhooks.ts";
 import type { ArchiveStore } from "../src/archive.ts";
 import type { MediaStore } from "../src/plugins/media/index.ts";
 import { initializeCommerceSchema } from "../src/schema.ts";
-import { createLocalShippingAddressValidationService } from "../src/shipping-address-validation.ts";
+import { postalCodesFromDisk } from "./postal-codes.ts";
+import { createShippingAddressValidationService } from "../src/shipping-address-validation.ts";
 import {
   LOCAL_COMMERCE_MERCHANT,
   seedLocalCommerce,
@@ -705,10 +706,12 @@ export async function startBackend(
       now,
       newSessionId: () => `session_catalog_editing_${(sessions += 1)}`,
     }),
-    addressValidations: createLocalShippingAddressValidationService(
+    addressValidations: createShippingAddressValidationService(
       database,
       now,
+      postalCodesFromDisk,
     ),
+    postalCodes: postalCodesFromDisk,
     serviceToken: SERVICE_TOKEN,
     access,
     feedConsumers: new FeedConsumers({ database, now }),

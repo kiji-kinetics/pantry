@@ -9,6 +9,7 @@ import { isBuyerRoute, matchRoute } from "./http-routes.ts";
 import { BuyerSessionAuthority } from "./buyer-session.ts";
 import type { BuyerAccountGateway } from "./buyer-account.ts";
 import { ShippingAddressValidationService } from "./shipping-address-validation.ts";
+import type { PostalCodeReader } from "@kiji-kinetics/checkout/postal-codes";
 import { EntityPlaneService } from "./entity-plane/service.ts";
 import type { ApiAccess } from "./api-access.ts";
 import type { BankPayouts } from "./payments/bank-payouts.ts";
@@ -33,6 +34,8 @@ type CommerceHttpApiOptions = Readonly<{
   authority: CommerceAuthority;
   buyerSessions: BuyerSessionAuthority;
   addressValidations?: ShippingAddressValidationService;
+  /** The postal codes of Japan; without them no code is known. */
+  postalCodes?: PostalCodeReader;
   serviceToken: string;
   /**
    * API keys and app installations of this merchant database. Without it,
@@ -103,6 +106,7 @@ export class CommerceHttpApi {
       authority: this.#authority,
       buyerSessions: this.#buyerSessions,
       addressValidations: this.#addressValidations,
+      postalCodes: options.postalCodes,
       serviceToken: this.#serviceToken,
       access: this.#access,
       squareAccounts: this.#squareAccounts,

@@ -8,7 +8,8 @@
   "exports": {
     "./client": "./src/client/index.ts",
     "./react": "./src/react/index.ts",
-    "./frame-origin": "./src/frame-origin.ts"
+    "./frame-origin": "./src/frame-origin.ts",
+    "./postal-codes": "./src/postal-codes.ts"
   },
   "scripts": {
     "build": "pnpm build:frame && pnpm build:sdk",

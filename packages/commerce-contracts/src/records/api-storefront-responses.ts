@@ -432,6 +432,22 @@ const commerceBuyerShippingAddressValidationV1Schema = Type.Union([
   }),
 ]);
 
+/** The places of a postal code; none for a code that the list does not have. */
+const commercePostalCodeV1Schema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.postal-code.v1"),
+  countryCode: Type.Literal("JP"),
+  postalCode: text,
+  places: Type.Array(
+    ReadonlyStrictObject({
+      administrativeArea: text,
+      locality: text,
+      /** None for a code of the rest of a city, or of a floor of a tower. */
+      towns: Type.Array(text),
+    }),
+  ),
+});
+export type CommercePostalCodeV1 = Static<typeof commercePostalCodeV1Schema>;
+
 const buyerCheckoutPaymentProgressSchema = Type.Union([
   ReadonlyStrictObject({
     state: Type.Union([Type.Literal("pending"), Type.Literal("captured")]),
@@ -927,6 +943,9 @@ export const parseCommerceOrderBalanceCheckoutV1 = wireRecordParser(
 );
 export const parseCommerceBuyerShippingAddressValidationV1 = wireRecordParser(
   commerceBuyerShippingAddressValidationV1Schema,
+);
+export const parseCommercePostalCodeV1 = wireRecordParser(
+  commercePostalCodeV1Schema,
 );
 export const parseCommerceBuyerCheckoutRecoveryV1 = wireRecordParser(
   commerceBuyerCheckoutRecoveryV1Schema,

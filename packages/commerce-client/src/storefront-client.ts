@@ -34,11 +34,13 @@ import {
   parseCommerceBuyerQuotedCheckoutV1 as parseCommerceBuyerQuotedCheckoutV1Record,
   parseCommerceBuyerQuotedShippingCheckoutV1 as parseCommerceBuyerQuotedShippingCheckoutV1Record,
   parseCommerceBuyerShippingAddressValidationV1 as parseCommerceBuyerShippingAddressValidationV1Record,
+  parseCommercePostalCodeV1 as parseCommercePostalCodeV1Record,
+  type CommercePostalCodeV1,
   parseCommerceOrderBalanceCheckoutV1 as parseCommerceOrderBalanceCheckoutV1Record,
   type CommerceBuyerOrderSummaryV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-storefront-responses";
 
-export type { CommerceBuyerOrderSummaryV1 };
+export type { CommerceBuyerOrderSummaryV1, CommercePostalCodeV1 };
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import {
   parsePickupTimes,
@@ -1199,6 +1201,23 @@ export class CommerceStorefrontClient {
         body: JSON.stringify(parseValidateBuyerShippingAddressCommand(command)),
       },
       parseBuyerShippingAddressValidation,
+    );
+  }
+
+  /** The prefecture, the city and the towns of a postal code of Japan. */
+  async readPostalCode(
+    merchantId: string,
+    storefrontId: string,
+    postalCode: string,
+  ): Promise<CommerceClientResult<CommercePostalCodeV1>> {
+    return this.#request(
+      publicStorefrontPath(
+        merchantId,
+        storefrontId,
+        `/postal-codes/${encodeURIComponent(requireText(postalCode, "postalCode"))}`,
+      ),
+      { method: "GET" },
+      (value) => decodeRecord(parseCommercePostalCodeV1Record, value),
     );
   }
 

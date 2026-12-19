@@ -577,6 +577,19 @@ Checkout kinds:
   balance of an order (section 13).
 - In person: a counter checkout paid on a Square Terminal.
 
+The address check: for Japan the engine compares the postal code with the
+prefecture, the city and the town, from Japan Post's public list, which the
+Worker keeps in its assets. It compares names without their way of writing
+(wide digits, ケ and ヶ, 大字, kanji numbers). A small error answers
+`correction_required` with the corrected address. A code that the list does
+not have, or the code of another place, answers `correction_required` with
+the entered address: a problem, and no correction. An address in Latin
+letters has no town check. The buyer can keep the entered address
+(`accepted_as_entered`), so the check warns and stops no order. A saved
+address that needs a correction is typed again. No address goes to an
+outside service. `GET …/postal-codes/:postalCode` gives the places of a
+code, with no session and from no merchant object.
+
 Rules:
 
 1. A quote expires after the storefront's quote time. Payment starts only
@@ -1814,6 +1827,7 @@ and `GET /v1/public/shop-names/:name` (§4) outside the route table.
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/carts/:cartId`                                   | `read_buyer_cart`                          | buyer              |                                                  | §11     |
 | `PUT`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/carts/:cartId`                                   | `replace_buyer_cart`                       | buyer              |                                                  | §11     |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/address-validations`                             | `validate_buyer_shipping_address`          | buyer              |                                                  | §11     |
+| `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/postal-codes/:postalCode`                        | `read_postal_code`                         | buyer              |                                                  | §11     |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts`                                       | `create_buyer_checkout`                    | buyer              |                                                  | §11     |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId`                           | `read_buyer_checkout`                      | buyer              |                                                  | §11     |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment-sessions`          | `create_buyer_payment_session`             | buyer              |                                                  | §12     |

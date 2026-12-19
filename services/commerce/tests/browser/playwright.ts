@@ -17,6 +17,7 @@ type Locator = {
   selectOption(value: string): Promise<unknown>;
   textContent(): Promise<string | null>;
   inputValue(): Promise<string>;
+  scrollIntoViewIfNeeded(): Promise<void>;
   getAttribute(name: string): Promise<string | null>;
   waitFor(options?: object): Promise<void>;
   count(): Promise<number>;
