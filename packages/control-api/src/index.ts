@@ -247,6 +247,7 @@ export {
   DEVICE_GATEWAY_MESSAGE_BYTES,
   DEVICE_STATIONS,
   RECEIPT_COLUMNS,
+  SENSOR_LIMIT_COUNT,
   deviceGatewayVersionIsCurrent,
   parseDeviceActivity,
   parseDeviceHistory,
@@ -257,6 +258,7 @@ export {
   parseDeviceSnapshotList,
   parseDeviceStationId,
   parseGatewayMessage,
+  parseSensorLimits,
   type DeviceActivity,
   type DeviceHistory,
   type DeviceHistoryEntry,
@@ -285,6 +287,9 @@ export {
   type PrinterTask,
   type ReceiptLayout,
   type ReceiptLine,
+  type SensorLimit,
+  type SensorLimits,
+  type SensorLimitsReport,
   type TerminalPaymentMethod,
 } from "./devices.ts";
 export {

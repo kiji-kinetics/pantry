@@ -581,3 +581,42 @@
     padding: 16px;
   }
 }
+
+/* The limits of a sensor: one row for each side of each measure. */
+.devices-limit {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.devices-limit legend {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.devices-limit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.devices-limit-row > span:first-child {
+  min-width: 48px;
+}
+
+.devices-limit-row input {
+  width: 72px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--pantry-hairline);
+  border-radius: var(--pantry-radius-control);
+  color: var(--ink);
+  background: var(--paper);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}

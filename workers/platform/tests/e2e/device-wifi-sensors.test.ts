@@ -21,7 +21,9 @@ import { shopGatewayAdapter } from "./gateway-relay-support";
  * sends its probe under the probe's name, and `nan` when the probe cannot
  * read. The shop's Slack channel gets a card for the bench's fault at once,
  * no card for a Wi-Fi connection that returns, and a card for the fridge that
- * stays silent (Plan 150, Phase 2).
+ * stays silent (Plan 150, Phase 2). The bench's limit is not in `sensors.json`:
+ * the owner sets it on the Devices page, and the relay judges with it (Phase
+ * 5).
  *
  * The artifact is output/wifi/device-wifi-sensors.json.
  */
@@ -37,12 +39,7 @@ const FRIDGE_SILENT_MS = 12_000;
 
 const SENSORS = {
   sensors: [
-    {
-      esphome: BENCH,
-      name: "Bench",
-      readings: ["temperature", "humidity"],
-      limits: [{ measure: "temperature", above: 26, minutes: 0.1 }],
-    },
+    { esphome: BENCH, name: "Bench", readings: ["temperature", "humidity"] },
     {
       esphome: FRIDGE,
       name: "Fridge",
@@ -51,6 +48,12 @@ const SENSORS = {
     },
     { devEui: PREP_ROOM, model: "sensecap-s2101", name: "Prep room" },
   ],
+};
+
+/** The limit that the owner sets for the bench on the Devices page. */
+const BENCH_LIMITS = {
+  limits: [{ measure: "temperature", side: "above", value: 26, minutes: 0.1 }],
+  doorOpenMinutes: null,
 };
 
 /** One ESPHome state message: a number, or `nan` when the sensor cannot read. */
@@ -114,6 +117,22 @@ describe("Wi-Fi sensors through the shop gateway", () => {
         .poll(() => latest("Prep room"))
         .toEqual({ temperature: "26.8 °C", humidity: "62.6 %" });
       await expect.poll(async () => (await device("Bench")).health).toBe("ok");
+
+      // The bench has no limit: sensors.json names none. The owner sets one
+      // on the Devices page. The relay takes it and reports it, so the page
+      // shows it in force.
+      expect((await device("Bench")).limits).toBeNull();
+      const set = await send(
+        `${base}/devices/${confirmed.Bench}/limits`,
+        owner.session,
+        "POST",
+        BENCH_LIMITS,
+      );
+      expect(set.status, JSON.stringify(set.body)).toBe(200);
+      await expect
+        .poll(() => device("Bench"))
+        .toMatchObject({ limits: BENCH_LIMITS, limitsInForce: true });
+      evidence.limits = await device("Bench");
 
       // 4. The bench warms past 26 °C. One reading past the limit is not a
       //    fault; readings past it for the limit's 6 seconds are.

@@ -232,6 +232,9 @@ function kitchenDeviceView(
     pauseConfirmed: device.pauseConfirmed,
     work: device.work,
     readiness,
+    // A limit names a measure in the gateway's words, as a reading does.
+    limits: mayReadFaultText ? device.limits : null,
+    limitsInForce: device.limitsInForce,
   };
 }
 
@@ -282,6 +285,10 @@ export function describeDeviceEvent(event: DeviceEventRecord): string {
       return deviceText("Task result checked by {who}.", { who });
     case "revoked":
       return deviceText("Access revoked by {who}.", { who });
+    case "limits_changed":
+      return event.actorKind === "gateway"
+        ? deviceText("The gateway reported the limits of its own file.")
+        : deviceText("Limits changed by {who}.", { who });
     case "gateway_done":
       return deviceText("The gateway confirmed the request.");
     case "gateway_refused":

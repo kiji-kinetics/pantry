@@ -16,6 +16,7 @@ import {
   type PlatformGatewayMessage,
   type PrinterTask,
   type ReceiptLayout,
+  type SensorLimits,
 } from "@kiji-kinetics/control-api";
 
 import {
@@ -33,6 +34,7 @@ import { pruneDeviceSnapshots, requestFaultSnapshots } from "../snapshots";
 import {
   applyGatewayHello,
   applyHealthReports,
+  applyLimitReports,
   listGatewayDevices,
   listGateways,
   pruneDeviceEvents,
@@ -676,6 +678,22 @@ export class DeviceFleetActor
       this.#forward(runActorId, { kind: "device_revoked", sourceKey, at });
   }
 
+  /**
+   * A person changed a sensor's limits. A connected gateway gets them now;
+   * another one gets them after its next hello, when its report differs.
+   */
+  sensorLimitsChanged(
+    gatewayId: string,
+    sourceKey: string,
+    limits: SensorLimits,
+  ): void {
+    this.sendToGateway(gatewayId, {
+      type: "sensor_limits_set",
+      sourceKey,
+      ...limits,
+    });
+  }
+
   /** A task began or changed on one of this gateway's devices. */
   async refresh(): Promise<void> {
     await this.#armAlarm(Date.now());
@@ -767,6 +785,9 @@ export class DeviceFleetActor
           now,
         });
         this.#send(socket, { type: "welcome", gatewayId });
+        // A device with no capability only reports, and can have limits.
+        if (message.devices.some((device) => device.capabilities.length === 0))
+          this.#send(socket, { type: "sensor_limits_read" });
         this.#sendOpenCommands(socket, gatewayId, now);
         for (const job of reopenPrinterJobs(this.#sql, gatewayId, now))
           this.#sendRawTo(socket, job.messageJson);
@@ -801,6 +822,24 @@ export class DeviceFleetActor
       case "health":
         await this.#applyHealth(scope, socket, gatewayId, message.reports, now);
         return;
+      case "sensor_limits": {
+        const again = await applyLimitReports(scope.database, {
+          organisationId,
+          gatewayId,
+          reports: message.reports,
+          now,
+        });
+        // Only the answer to Pantry's read gets limits again. A gateway that
+        // reports other limits after a set would get them without end.
+        if (message.after === "read")
+          for (const { sourceKey, limits } of again)
+            this.#send(socket, {
+              type: "sensor_limits_set",
+              sourceKey,
+              ...limits,
+            });
+        return;
+      }
       case "samples":
         await this.#applySamples(
           scope,

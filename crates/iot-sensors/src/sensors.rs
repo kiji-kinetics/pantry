@@ -40,6 +40,11 @@
 //! }
 //! ```
 //!
+//! The limits of a sensor (`limits` and `doorOpenMinutes`) can also come from
+//! the program: [`Sensors::set_limits`] replaces them and keeps them in
+//! `sensor-limits.json` beside the file, so they hold after a restart. For a
+//! sensor with an entry there, the limits of `sensors.json` are not read.
+//!
 //! `listen` holds the broker's user name and password, which the network
 //! server's and each node's MQTT settings repeat; it may also give `host`
 //! (default every address), `port` (1883) and `topic` (the network server's).
@@ -51,11 +56,11 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::broker::{self, Delivery, Listen};
 use crate::esphome::{self, Message};
@@ -63,6 +68,9 @@ use crate::payload::{Model, decode};
 use crate::uplink;
 
 const FILE: &str = "sensors.json";
+/// The limits that the program set, by sensor id. They replace a sensor's
+/// limits of `FILE`.
+const LIMITS_FILE: &str = "sensor-limits.json";
 /// The file's name before Wi-Fi sensors, read when there is no `FILE`.
 const OLD_FILE: &str = "lorawan.json";
 /// ChirpStack v4 publishes each uplink of each application here.
@@ -127,15 +135,56 @@ struct SensorFile {
     silent_minutes: Option<f64>,
 }
 
-#[derive(Clone, Deserialize)]
+/// One limit of one measure: a reading past it for its minutes is a fault.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Limit {
-    measure: String,
-    above: Option<f64>,
-    below: Option<f64>,
+pub struct Limit {
+    pub measure: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub above: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub below: Option<f64>,
     /// How long the reading must stay past the limit. 0 judges each reading.
     #[serde(default)]
-    minutes: f64,
+    pub minutes: f64,
+}
+
+/// The limits of one sensor.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SensorLimits {
+    #[serde(default)]
+    pub limits: Vec<Limit>,
+    /// A door open for this long is a fault.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub door_open_minutes: Option<f64>,
+}
+
+impl SensorLimits {
+    /// Why these limits cannot hold, if they cannot.
+    fn fault(&self) -> Option<String> {
+        for limit in &self.limits {
+            if limit.measure.is_empty() {
+                return Some("a limit names no measure".to_string());
+            }
+            let bounds = [limit.above, limit.below];
+            if bounds.iter().all(Option::is_none) {
+                return Some(format!("the limit of {} gives no bound", limit.measure));
+            }
+            if bounds.iter().flatten().any(|bound| !bound.is_finite())
+                || !limit.minutes.is_finite()
+                || limit.minutes < 0.0
+            {
+                return Some(format!("the limit of {} has a wrong number", limit.measure));
+            }
+        }
+        match self.door_open_minutes {
+            Some(minutes) if !minutes.is_finite() || minutes < 0.0 => {
+                Some("the door's minutes are a wrong number".to_string())
+            }
+            _ => None,
+        }
+    }
 }
 
 /// Where a sensor's readings come from.
@@ -307,6 +356,8 @@ struct Sensor {
     file: SensorFile,
     source: Source,
     id: String,
+    /// The limits in force: those of the file, or those that the program set.
+    limits: SensorLimits,
     /// The last reading's arrival, for a silent sensor.
     last_heard: Option<Instant>,
     /// For each limit, the uplinks since when it has been past.
@@ -329,6 +380,8 @@ pub struct Sensors {
     started: Instant,
     /// The file's own silence for every sensor, if it gives one.
     silent_minutes: Option<f64>,
+    /// Where the limits that the program set are kept; none with no folder.
+    limits_path: Option<PathBuf>,
 }
 
 impl Sensors {
@@ -339,9 +392,10 @@ impl Sensors {
             let path = folder.join(name);
             match fs::read_to_string(&path) {
                 Ok(text) => {
-                    return Self::start(&text)
-                        .map(Some)
-                        .map_err(|error| format!("{}: {error}", path.display()));
+                    let mut sensors = Self::start(&text)
+                        .map_err(|error| format!("{}: {error}", path.display()))?;
+                    sensors.read_set_limits(folder.join(LIMITS_FILE))?;
+                    return Ok(Some(sensors));
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                 Err(error) => return Err(format!("{}: {error}", path.display())),
@@ -368,10 +422,18 @@ impl Sensors {
             if let Source::Esphome { node, .. } = &source {
                 topics.extend(esphome::topics(node));
             }
+            let limits = SensorLimits {
+                limits: sensor.limits.clone(),
+                door_open_minutes: sensor.door_open_minutes,
+            };
+            if let Some(fault) = limits.fault() {
+                return Err(format!("{}: {fault}", sensor.name));
+            }
             sensors.push(Sensor {
                 file: sensor,
                 source,
                 id,
+                limits,
                 last_heard: None,
                 past: BTreeMap::new(),
                 open: None,
@@ -403,7 +465,54 @@ impl Sensors {
             deliveries,
             started: Instant::now(),
             silent_minutes: file.silent_minutes,
+            limits_path: None,
         })
+    }
+
+    /// Each sensor's limits in force, by its [`SensorInfo::id`].
+    pub fn limits(&self) -> Vec<(String, SensorLimits)> {
+        self.sensors
+            .iter()
+            .map(|sensor| (sensor.id.clone(), sensor.limits.clone()))
+            .collect()
+    }
+
+    /// Replaces the limits of one sensor, and keeps them for the next start.
+    /// Each limit counts again from the sensor's next reading.
+    pub fn set_limits(&mut self, sensor: &str, limits: SensorLimits) -> Result<(), String> {
+        if let Some(fault) = limits.fault() {
+            return Err(fault);
+        }
+        let Some(known) = self.sensors.iter_mut().find(|known| known.id == sensor) else {
+            return Err(format!("the sensor {sensor} is not in sensors.json"));
+        };
+        if known.limits == limits {
+            return Ok(());
+        }
+        let Some(path) = &self.limits_path else {
+            known.take_limits(limits);
+            return Ok(());
+        };
+        let mut set = read_limits_file(path)?;
+        set.insert(sensor.to_string(), limits.clone());
+        write_limits_file(path, &set)?;
+        known.take_limits(limits);
+        Ok(())
+    }
+
+    /// The limits that the program set before this start replace the file's.
+    fn read_set_limits(&mut self, path: PathBuf) -> Result<(), String> {
+        for (sensor, limits) in read_limits_file(&path)? {
+            if let Some(fault) = limits.fault() {
+                return Err(format!("{}: {sensor}: {fault}", path.display()));
+            }
+            // An entry of a sensor that left sensors.json stays in the file.
+            if let Some(known) = self.sensors.iter_mut().find(|known| known.id == sensor) {
+                known.limits = limits;
+            }
+        }
+        self.limits_path = Some(path);
+        Ok(())
     }
 
     pub fn sensors(&self) -> Vec<SensorInfo> {
@@ -560,9 +669,14 @@ impl Sensors {
 }
 
 impl Sensor {
+    fn take_limits(&mut self, limits: SensorLimits) {
+        self.limits = limits;
+        self.past.clear();
+    }
+
     /// Keeps each limit's span of readings past it, in reading time (seconds).
     fn judge(&mut self, measure: &str, value: f64, at: f64) {
-        for (index, limit) in self.file.limits.iter().enumerate() {
+        for (index, limit) in self.limits.limits.iter().enumerate() {
             if limit.measure != measure {
                 continue;
             }
@@ -610,7 +724,7 @@ impl Sensor {
     }
 
     fn health(&self, now: Instant, started: Instant, silent_minutes: Option<f64>) -> Health {
-        for (index, limit) in self.file.limits.iter().enumerate() {
+        for (index, limit) in self.limits.limits.iter().enumerate() {
             let Some(span) = self.past.get(&index).copied() else {
                 continue;
             };
@@ -633,7 +747,7 @@ impl Sensor {
                 ),
             );
         }
-        if let (Some(span), Some(minutes)) = (self.open, self.file.door_open_minutes)
+        if let (Some(span), Some(minutes)) = (self.open, self.limits.door_open_minutes)
             && span.minutes() + 1e-9 >= minutes
         {
             return fault(
@@ -684,6 +798,27 @@ impl Sensor {
             text: None,
         }
     }
+}
+
+/// The limits that the program set, by sensor id. No file means none.
+fn read_limits_file(path: &Path) -> Result<BTreeMap<String, SensorLimits>, String> {
+    match fs::read_to_string(path) {
+        Ok(text) => {
+            serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
+        Err(error) => Err(format!("{}: {error}", path.display())),
+    }
+}
+
+/// Writes the whole file beside itself, then moves it into place, so that a
+/// stop in the middle leaves the old file.
+fn write_limits_file(path: &Path, set: &BTreeMap<String, SensorLimits>) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(set).map_err(|error| error.to_string())?;
+    let draft = path.with_extension("json.new");
+    fs::write(&draft, text)
+        .and_then(|()| fs::rename(&draft, path))
+        .map_err(|error| format!("{}: {error}", path.display()))
 }
 
 /// The unit of a measure name: every measure is a temperature, except the

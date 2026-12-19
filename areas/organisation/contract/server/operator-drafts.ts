@@ -1,6 +1,6 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import type { ShopHoursChange } from "@kiji-kinetics/control-api";
+import type { SensorLimits, ShopHoursChange } from "@kiji-kinetics/control-api";
 import type {
   BooksAssetDraft,
   BooksBillPayDraft,
@@ -128,7 +128,9 @@ export type OperatorDraftCommand =
  */
 export function isStaffDraft(command: OperatorDraftCommand): boolean {
   return (
-    command.family === "device_command" ||
+    // A sensor's limits are setup of the shop, as on the Devices page.
+    (command.family === "device_command" &&
+      command.command.kind !== "device_limits") ||
     command.family === "hand_bake" ||
     command.family === "shop_hours" ||
     command.family === "shop_day_close"
@@ -147,6 +149,13 @@ export type DeviceDraftCommand =
       kind: "device_resume";
       deviceId: string;
       deviceName: string;
+    }>
+  /** Every limit that a sensor has after the change. */
+  | Readonly<{
+      kind: "device_limits";
+      deviceId: string;
+      deviceName: string;
+      limits: SensorLimits;
     }>;
 
 export type OperatorDraftError =

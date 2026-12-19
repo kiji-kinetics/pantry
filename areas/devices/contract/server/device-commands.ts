@@ -1,4 +1,4 @@
-import type { DeviceStationId } from "@kiji-kinetics/control-api";
+import type { DeviceStationId, SensorLimits } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { definePort } from "@kiji-kinetics/kernel/port";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
@@ -17,7 +17,9 @@ export type DeviceCommand =
   | Readonly<{ kind: "pause" }>
   | Readonly<{ kind: "resume" }>
   | Readonly<{ kind: "settle" }>
-  | Readonly<{ kind: "revoke" }>;
+  | Readonly<{ kind: "revoke" }>
+  /** The limits of a device that only reports, such as a sensor. */
+  | Readonly<{ kind: "limits"; limits: SensorLimits }>;
 
 export type DeviceCommandResult =
   | Readonly<{ ok: true; receiptId: string; replayed: boolean }>
