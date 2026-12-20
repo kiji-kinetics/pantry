@@ -6,8 +6,8 @@ faults that the demo found went live the same day. On 16 December the owner chos
 sensors first (`D5`): Phase 1b went live on 17 December 2026. The LoRaWAN hardware
 waits until the owner buys it. Phase 2 (sensor alerts) went live on 18 December 2026.
 Phase 5 (limits on the Devices page) and Phase 5b (a Wi-Fi sensor with no file edit)
-are built on 19 December 2026 and not released. Phases 3, 4 and 6 are open. The decisions `D3` and `D4` wait for the owner; each has a
-default.
+went live on 20 December 2026. No real sensor ran them yet. Phases 3, 4 and 6 are open.
+The decisions `D3` and `D4` wait for the owner; each has a default.
 
 Connects to: [DEV-01 — Devices](../specs/areas/devices/01-devices.md) (the section
 "Sensors: Wi-Fi and LoRaWAN" and its open work), the gateway README
@@ -139,32 +139,34 @@ With this plan:
    the future. The library then reports the stored offline readings with their times.
    An older gateway sends no `at` and keeps working. The journey proves that readings
    sent during a lost socket land at their own minutes.
-5. **Limits on the Devices page, and for the agent.** Built on 19 December 2026, not
-   released. An admin sets each sensor's limits in its **Limits** on the Devices page.
-   Pantry holds them and sends them to the gateway (`sensor_limits_set`), which keeps
+5. **Limits on the Devices page, and for the agent.** Done. It went live on
+   20 December 2026. An admin sets each sensor's limits in its **Limits** on the Devices
+   page. Pantry holds them and sends them to the gateway (`sensor_limits_set`), which keeps
    them in `sensor-limits.json` in its folder and reports the limits that it uses
    (`sensor_limits`), so the page says when they are in force. After a hello Pantry
    asks for the gateway's limits (`sensor_limits_read`) and sends its own again when
    they differ, so a replaced gateway computer gets them back. The limits of an older
    `sensors.json` stay in force and show on the page until a person changes them.
    The agent's `device_read` gives each reading and the limits, and `device_propose`
-   stages new limits for an admin's confirmation (FND-09). The release needs the
-   regional D1 patch `plan-150-sensor-limits-d1-patch.sql` BEFORE the Platform upload,
-   and new gateway builds (`bash services/shop-gateway/build.sh`); an installed gateway
-   takes limits from the page only after it is installed again. See `D2`.
+   stages new limits for an admin's confirmation (FND-09). The release applied the
+   regional D1 patch `plan-150-sensor-limits-d1-patch.sql` before the Platform upload,
+   and it shipped new gateway builds; an installed gateway takes limits from the page
+   only after it is installed again. Not checked yet: a real sensor in production. No
+   gateway is connected there, so no limit from the page reached a gateway. See `D2`.
 
-   **5b. A Wi-Fi sensor with no file edit.** Built on 19 December 2026, not released.
-   The gateway's broker finds each ESPHome board that connects with its user name and
-   password and sends a state. The gateway keeps the board in `found-sensors.json` and
-   sends a new hello, so the board waits on the Devices page under its node name, with
-   its readings, until an admin confirms it. Each measure that the board sends is one
-   of its readings, in the order in which they first came. `sensors.json` then holds
-   only the broker's user name and password (and each LoRaWAN sensor). When a person
-   removes a sensor on the page, Pantry tells the gateway (`sensor_forget`), which
-   leaves a board that it found unread from then on, also after a start. Pantry keeps
-   no sample of a removed device. The journey `device-sensor-discovery` proves it with
-   the real gateway. The release needs new gateway builds and no database patch; an
-   installed gateway finds boards only after it is installed again. Not built: a
+   **5b. A Wi-Fi sensor with no file edit.** Done. It went live on 20 December 2026, in
+   the release of Phase 5. The gateway's broker finds each ESPHome board that connects
+   with its user name and password and sends a state. The gateway keeps the board in
+   `found-sensors.json` and sends a new hello, so the board waits on the Devices page
+   under its node name, with its readings, until an admin confirms it. Each measure
+   that the board sends is one of its readings, in the order in which they first came.
+   `sensors.json` then holds only the broker's user name and password (and each LoRaWAN
+   sensor). When a person removes a sensor on the page, Pantry tells the gateway
+   (`sensor_forget`), which leaves a board that it found unread from then on, also
+   after a start. Pantry keeps no sample of a removed device. The journey
+   `device-sensor-discovery` proves it with the real gateway. The release needed no
+   database patch; an installed gateway finds boards only after it is installed again.
+   Not checked yet: a real ESPHome board, and a gateway in production. Not built: a
    LoRaWAN sensor still needs its entry in `sensors.json`, because its model decides
    how its bytes are read; and a removed sensor cannot return under the same node
    name.
