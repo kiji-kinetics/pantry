@@ -187,6 +187,29 @@ The cabinet doors are static in the preview. Full height adds the awning, transo
 ceiling and glass baffle. Room and appliance
 simulations do not certify construction clearances or utility capacity.
 
+#### Local 3D kitchen layout preview
+
+Start the Portal dev server on 127.0.0.1 port 5285. Run
+`python scripts/bakery-robots/duke_clearance.py` with MuJoCo 4.0.0 and NumPy.
+Open `/workflow-preview.html?floorPlan=nihonbashi-duke-scala&editKitchen=1`.
+Drag a station or fixture in the 3D shift view. The equipment menu also
+selects items under the cabinets. Arrow keys move the selection 10 mm.
+Shift plus an arrow moves it 100 mm. The customer counter stays fixed.
+
+The galley starts with the oven, prep fridge, portion bench and ice machine
+along the left wall. The rack stays at the rear. The sink, dishwasher,
+milk fridge and coffee bench face them across the aisle. Saved positions
+in the browser override the defaults. The preview stores the two
+sinks, ice machine, dishwasher and milk fridge separately in this browser.
+The 600 × 650 mm milk fridge carries a stainless worktop and a Maruzen
+MIH-02C induction hob. They move together. The hob is a visual model.
+Changes to those fixtures apply only to the local layout preview.
+MuJoCo checks rectangular floor envelopes and the space in front of each
+unit up to 2 m. It reserves space for the side entrance and WC approach.
+The dishwasher measures 600 × 650 mm in this model. The translucent panel
+shows the estimated 550 mm door projection. These static checks exclude
+people, overhead obstacles, utilities, door motion and robot paths.
+
 ### Fujii Bldg 102
 
 The 27.84 m² listing plan places the outward-opening entrance beside the

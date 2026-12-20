@@ -90,6 +90,21 @@ type Animation =
   | { kind: "idle"; frame?: never; time?: never }
   | { kind: "active"; frame: number; time: number };
 
+export const dukeKitchenPreview =
+  import.meta.env.DEV &&
+  typeof window !== "undefined" &&
+  window.location.pathname === "/workflow-preview.html" &&
+  new URLSearchParams(window.location.search).get("editKitchen") === "1";
+
+const quarterTurn = Math.PI / 2;
+const galleyStations: Partial<Record<ApplianceId, AppliancePose>> = {
+  bake: { id: "bake", x: -2.05, z: -2.605, rotY: quarterTurn },
+  stage: { id: "stage", x: -2.19, z: -1.45, rotY: quarterTurn },
+  portion: { id: "portion", x: -2.19, z: -0.21, rotY: quarterTurn },
+  cool: { id: "cool", x: -0.5783645306545271, z: -2.892, rotY: -quarterTurn },
+  pack: { id: "pack", x: -0.68, z: 1.08, rotY: quarterTurn },
+};
+
 /** Owns shared room geometry, appliance placements and door openings for the Portal workspace. */
 export class FloorPlanWorkspace {
   private organisationId: string | null = null;
@@ -260,6 +275,9 @@ export class FloorPlanWorkspace {
     }
     return (
       this.placements.get(planId)?.get(id) ??
+      (dukeKitchenPreview && planId === "nihonbashi-duke-scala"
+        ? galleyStations[id]
+        : undefined) ??
       DEFAULT_ROOM_APPLIANCE_LAYOUTS[planId][id]
     );
   }

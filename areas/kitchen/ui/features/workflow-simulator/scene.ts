@@ -5,7 +5,7 @@ import type { StrictUnion } from "@kiji-kinetics/type-utils";
 import type { FloorPlanOpening } from "@kiji-kinetics/production-simulation/floor/openings";
 import { pickFloorPlanOpening } from "./spatial/floor-plan-openings-3d";
 import { viewTakesKey } from "./spatial/view-keys";
-import { floorPlanWorkspace } from "./floor-plan-workspace";
+import { dukeKitchenPreview, floorPlanWorkspace } from "./floor-plan-workspace";
 import {
   buildArticulatedCustomerVisitor,
   buildArticulatedHumanWorker,
@@ -239,6 +239,8 @@ function fittedFov(aspect: number): number {
 }
 
 export class BakeryScene {
+  private layoutPreview:
+    import("./duke-layout-preview").DukeLayoutPreview | null = null;
   private readonly scene = new THREE.Scene();
   /** The one owner of the renderer, its frames and its size. */
   private readonly host: SceneHost;
@@ -508,6 +510,7 @@ export class BakeryScene {
     this.unsubscribePlacements = floorPlanWorkspace.subscribePlacements(() => {
       if (this.life === "disposed") return;
       this.syncStationPlacements(floorPlanWorkspace.getActivePlan());
+      void this.layoutPreview?.check();
       this.update(this.frame);
     });
     this.unsubscribeInterior = subscribeStoreInteriorDesign(() => {
@@ -626,6 +629,25 @@ export class BakeryScene {
   }
   async load(): Promise<void> {
     await Promise.all(stations.map(this.loadStation.bind(this)));
+    await this.mountLayoutPreview();
+  }
+  private async mountLayoutPreview() {
+    if (dukeKitchenPreview) {
+      const { DukeLayoutPreview } = await import("./duke-layout-preview");
+      if (
+        this.life !== "disposed" &&
+        floorPlanWorkspace.getActivePlan() === "nihonbashi-duke-scala"
+      ) {
+        this.layoutPreview?.dispose();
+        this.layoutPreview = new DukeLayoutPreview(
+          this.renderer.domElement,
+          this.camera,
+          this.scene,
+          this.stationModels,
+          this.host.requestFrame.bind(this.host),
+        );
+      }
+    }
   }
   private async loadStation(item: (typeof stations)[number]): Promise<void> {
     const planId = floorPlanWorkspace.getActivePlan();
@@ -2194,6 +2216,10 @@ export class BakeryScene {
     );
   }
   private applyFloorPlan(id: BakeryFloorPlanId): void {
+    const remount =
+      this.layoutPreview !== null && this.customFloorShell?.planId === id;
+    this.layoutPreview?.dispose();
+    this.layoutPreview = null;
     if (this.customFloorShell !== null) {
       this.customFloorShell.dispose();
       this.customFloorShell = null;
@@ -2207,6 +2233,7 @@ export class BakeryScene {
     );
     this.scene.add(this.customFloorShell.root);
     this.syncStationPlacements(id);
+    if (remount) void this.mountLayoutPreview();
   }
   private syncStationPlacements(planId: BakeryFloorPlanId): void {
     for (const item of stations) {
@@ -2265,6 +2292,7 @@ export class BakeryScene {
   }
   dispose(): void {
     if (this.life === "disposed") return;
+    this.layoutPreview?.dispose();
     this.life = "disposed";
     window.removeEventListener("keydown", this.onWindowKeyDown);
     this.unsubscribeFloorPlan();
