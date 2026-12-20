@@ -1,5 +1,6 @@
 import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
 import { parseSetCommerceStorefrontShopNameV1 } from "@kiji-kinetics/commerce-contracts/records/api-shop-names";
+import { parseSetCommerceStorefrontDeliveryScheduleV1 } from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
 import { parseSetCommerceStorefrontPickupAheadV1 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-ahead";
 import { errorMessage } from "@kiji-kinetics/std";
 import { refusePantryWrite } from "../admission.ts";
@@ -62,7 +63,7 @@ export async function handleFrameAncestors(
 }
 
 /** The order-ahead policy of a pickup storefront: read or set it (Plan 104). */
-export async function handlePickupAhead(
+export function handlePickupAhead(
   ctx: HttpRouteContext,
   request: Request,
   route: Variant<
@@ -70,34 +71,75 @@ export async function handlePickupAhead(
     "read_storefront_pickup_ahead" | "set_storefront_pickup_ahead"
   >,
 ): Promise<Response> {
+  const { merchantId, storefrontId } = route;
+  return handleStorefrontPolicy(ctx, request, route, {
+    sets: route.kind === "set_storefront_pickup_ahead",
+    fulfillment: "pickup",
+    invalid: {
+      message: "The order-ahead policy is not valid for this storefront",
+      code: "pickup_ahead_invalid",
+    },
+    read: () => ctx.authority.readPickupAhead(merchantId, storefrontId),
+    parse: parseSetCommerceStorefrontPickupAheadV1,
+    set: (input) =>
+      ctx.authority.setPickupAhead(merchantId, storefrontId, input),
+  });
+}
+
+/** The delivery schedule of a shipping storefront: read or set it (Plan 190). */
+export function handleDeliverySchedule(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Variant<
+    CommerceRoute,
+    "read_storefront_delivery_schedule" | "set_storefront_delivery_schedule"
+  >,
+): Promise<Response> {
+  const { merchantId, storefrontId } = route;
+  return handleStorefrontPolicy(ctx, request, route, {
+    sets: route.kind === "set_storefront_delivery_schedule",
+    fulfillment: "shipping",
+    invalid: {
+      message: "The delivery schedule is not valid for this storefront",
+      code: "delivery_schedule_invalid",
+    },
+    read: () => ctx.authority.readDeliverySchedule(merchantId, storefrontId),
+    parse: parseSetCommerceStorefrontDeliveryScheduleV1,
+    set: (input) =>
+      ctx.authority.setDeliverySchedule(merchantId, storefrontId, input),
+  });
+}
+
+/** A policy beside the storefront record: read it, or take a new one. */
+async function handleStorefrontPolicy<Input>(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Readonly<{ merchantId: string; storefrontId: string }>,
+  policy: Readonly<{
+    sets: boolean;
+    fulfillment: "pickup" | "shipping";
+    invalid: Readonly<{ message: string; code: string }>;
+    read: () => unknown;
+    parse: (
+      body: unknown,
+    ) => Readonly<{ ok: true; value: Input }> | Readonly<{ ok: false }>;
+    set: (input: Input) => unknown;
+  }>,
+): Promise<Response> {
   const storefront = ctx.authority.readStorefront(
     route.merchantId,
     route.storefrontId,
   );
   if (storefront === undefined)
     return jsonResponse(404, { message: "Storefront not found" });
-  if (route.kind === "read_storefront_pickup_ahead")
-    return jsonResponse(
-      200,
-      ctx.authority.readPickupAhead(route.merchantId, route.storefrontId),
-    );
+  if (!policy.sets) return jsonResponse(200, policy.read());
   const body = await readJsonBody(request);
   if (!body.ok) return body.response;
-  const input = parseSetCommerceStorefrontPickupAheadV1(body.value);
-  if (!input.ok || storefront.fulfillment.kind !== "pickup")
-    return jsonResponse(400, {
-      message: "The order-ahead policy is not valid for this storefront",
-      code: "pickup_ahead_invalid",
-    });
+  const input = policy.parse(body.value);
+  if (!input.ok || storefront.fulfillment.kind !== policy.fulfillment)
+    return jsonResponse(400, policy.invalid);
   // A stale policy is an answer for the caller to show, not an error.
-  return jsonResponse(
-    200,
-    ctx.authority.setPickupAhead(
-      route.merchantId,
-      route.storefrontId,
-      input.value,
-    ),
-  );
+  return jsonResponse(200, policy.set(input.value));
 }
 
 export async function closeMerchantRoute(

@@ -39,6 +39,13 @@ const CART = [
   catalogLine("variant_gift_box"),
 ];
 
+/** The quote of a refresh that the engine took. */
+function quotedOf(answer: Awaited<ReturnType<Buyer["refreshCodes"]>>) {
+  if (answer === undefined || !("quote" in answer))
+    throw new Error(`Refused: ${JSON.stringify(answer)}`);
+  return answer;
+}
+
 it(
   "applies code and automatic discounts with limits, tax after discount and net refunds",
   { timeout: 60_000 },
@@ -54,17 +61,28 @@ async function discountsAtCheckout(): Promise<void> {
     await staff.createTea();
     await staff.listGiftBox();
     expect(
-      await staff.create("discount_tea_300", "300 yen off tea", { kind: "automatic" }, {
-        kind: "amount_off_products",
-        value: { kind: "fixed_amount", amount: jpy(300) },
-        productIds: [PRODUCT],
-      }),
-    ).toMatchObject({ outcome: "applied", receipt: { commandKind: "create_discount" } });
+      await staff.create(
+        "discount_tea_300",
+        "300 yen off tea",
+        { kind: "automatic" },
+        {
+          kind: "amount_off_products",
+          value: { kind: "fixed_amount", amount: jpy(300) },
+          productIds: [PRODUCT],
+        },
+      ),
+    ).toMatchObject({
+      outcome: "applied",
+      receipt: { commandKind: "create_discount" },
+    });
     await staff.create(
       "discount_welcome",
       "Welcome",
       { kind: "code", codes: ["WELCOME10"] },
-      { kind: "amount_off_order", value: { kind: "percentage", basisPoints: 1_000 } },
+      {
+        kind: "amount_off_order",
+        value: { kind: "percentage", basisPoints: 1_000 },
+      },
       { usageLimit: 2, oncePerCustomer: true },
     );
     // A code names one discount.
@@ -73,7 +91,10 @@ async function discountsAtCheckout(): Promise<void> {
         "discount_again",
         "Again",
         { kind: "code", codes: ["welcome10"] },
-        { kind: "amount_off_order", value: { kind: "fixed_amount", amount: jpy(100) } },
+        {
+          kind: "amount_off_order",
+          value: { kind: "fixed_amount", amount: jpy(100) },
+        },
       ),
     ).toMatchObject(rejectedWith({ field: "discount.code.taken" }));
 
@@ -88,7 +109,11 @@ async function discountsAtCheckout(): Promise<void> {
       quoted.quote.lines.map((line) =>
         line.kind === "order_balance"
           ? null
-          : [line.variantId, line.lineTotal.amountMinor, line.discount?.amountMinor],
+          : [
+              line.variantId,
+              line.lineTotal.amountMinor,
+              line.discount?.amountMinor,
+            ],
       ),
     ).toEqual([
       ["variant_tea_small_sencha", 1_890, 510],
@@ -104,8 +129,13 @@ async function discountsAtCheckout(): Promise<void> {
     });
     const anaOrder = await ana.pay(quoted);
     const order = await staff.order(anaOrder);
-    expect(order.totals).toMatchObject({ discount: jpy(760), total: jpy(4_554) });
-    expect(order.lineItems.map((line) => [line.sku, line.discount.amountMinor])).toEqual([
+    expect(order.totals).toMatchObject({
+      discount: jpy(760),
+      total: jpy(4_554),
+    });
+    expect(
+      order.lineItems.map((line) => [line.sku, line.discount.amountMinor]),
+    ).toEqual([
       ["TEA-S-SENCHA", 510],
       ["GIFT-BOX", 250],
     ]);
@@ -114,13 +144,19 @@ async function discountsAtCheckout(): Promise<void> {
     const again = await Buyer.signedIn(buyer, "ana_again", anaAccess);
     again.discountCodes = ["WELCOME10"];
     await again.fillCart([catalogLine("variant_gift_box")]);
-    expect(await again.tryCheckout()).toMatchObject({ field: "discount.code.used" });
+    expect(await again.tryCheckout()).toMatchObject({
+      field: "discount.code.used",
+    });
     again.discountCodes = ["NOPE10"];
-    expect(await again.tryCheckout()).toMatchObject({ field: "discount.code.unknown" });
+    expect(await again.tryCheckout()).toMatchObject({
+      field: "discount.code.unknown",
+    });
 
     // Without the code, Ana still gets the automatic tea discount.
     again.discountCodes = [];
-    const automaticOnly = await again.quote([catalogLine("variant_tea_small_sencha")]);
+    const automaticOnly = await again.quote([
+      catalogLine("variant_tea_small_sencha"),
+    ]);
     expect(automaticOnly.quote.totals).toMatchObject({
       subtotal: jpy(900),
       discount: jpy(300),
@@ -133,21 +169,100 @@ async function discountsAtCheckout(): Promise<void> {
     const cy = await Buyer.start(buyer, "cy");
     cy.discountCodes = ["WELCOME10"];
     await cy.fillCart([catalogLine("variant_gift_box")]);
-    expect(await cy.tryCheckout()).toMatchObject({ field: "discount.code.exhausted" });
+    expect(await cy.tryCheckout()).toMatchObject({
+      field: "discount.code.exhausted",
+    });
     const discounts = await required(admin.listDiscounts(merchantId));
-    expect(discounts.map((discount) => [discount.id, discount.redeemed])).toEqual([
+    expect(
+      discounts.map((discount) => [discount.id, discount.redeemed]),
+    ).toEqual([
       ["discount_tea_300", 1],
       ["discount_welcome", 2],
     ]);
+
+    // Eli is a new guest who opens the shop in two tabs. The first tab holds
+    // Eli's one use of the code, so the second tab cannot hold another.
+    await staff.create(
+      "discount_first_order",
+      "First order",
+      { kind: "code", codes: ["FIRST"] },
+      {
+        kind: "amount_off_order",
+        value: { kind: "percentage", basisPoints: 2_000 },
+      },
+      { oncePerCustomer: true },
+    );
+    const eli = await Buyer.start(buyer, "eli");
+    eli.discountCodes = ["FIRST"];
+    const firstTab = await eli.quote([catalogLine("variant_gift_box")]);
+    const eliAgain = await Buyer.start(buyer, "eli");
+    eliAgain.discountCodes = ["FIRST"];
+    await eliAgain.fillCart([catalogLine("variant_gift_box")]);
+    expect(await eliAgain.tryCheckout()).toMatchObject({
+      field: "discount.code.used",
+    });
+    await eli.pay(firstTab);
+    // Another guest still has a use.
+    const fay = await Buyer.start(buyer, "fay");
+    fay.discountCodes = ["FIRST"];
+    await fay.buyLines([catalogLine("variant_gift_box")]);
+
+    // Gus enters a code when the price is there already. The refresh takes
+    // the codes that it names; one that names none keeps what the quote has.
+    // A refused code leaves the quote as it was, and Gus has one use as well.
+    await staff.create(
+      "discount_late",
+      "At the payment",
+      { kind: "code", codes: ["LATE"] },
+      {
+        kind: "amount_off_order",
+        value: { kind: "percentage", basisPoints: 1_000 },
+      },
+      { oncePerCustomer: true },
+    );
+    const box = [catalogLine("variant_gift_box")];
+    const gus = await Buyer.start(buyer, "gus");
+    const priced = await gus.quote(box);
+    expect(priced.quote.totals.discount).toBeUndefined();
+    expect(await gus.refreshCodes(priced, box, ["NOPE10"])).toMatchObject({
+      field: "discount.code.unknown",
+    });
+    const taken = quotedOf(await gus.refreshCodes(priced, box, ["late"]));
+    expect(taken.quote.totals.discount).toEqual(jpy(250));
+    const gusAgain = await Buyer.start(buyer, "gus");
+    const otherTab = await gusAgain.quote(box);
+    expect(await gusAgain.refreshCodes(otherTab, box, ["LATE"])).toMatchObject({
+      field: "discount.code.used",
+    });
+    const kept = await gus.refresh(taken, box);
+    expect(kept.quote.totals.discount).toEqual(jpy(250));
+    const removed = quotedOf(await gus.refreshCodes(kept, box, []));
+    expect(removed.quote.totals.discount).toBeUndefined();
+    const freed = quotedOf(
+      await gusAgain.refreshCodes(otherTab, box, ["LATE"]),
+    );
+    expect(freed.quote.totals.discount).toEqual(jpy(250));
 
     // A refund of the gift line gives back what Ana paid for it, not more.
     const gift = order.lineItems.find((line) => line.sku === "GIFT-BOX");
     if (gift === undefined) throw new Error("Ana's order has no gift line");
     expect(
-      await staff.refund(anaOrder, gift.id, 2_500, gift.tax.amountMinor, "list"),
+      await staff.refund(
+        anaOrder,
+        gift.id,
+        2_500,
+        gift.tax.amountMinor,
+        "list",
+      ),
     ).toMatchObject(rejectedWith({ field: "refund.relationships" }));
     expect(
-      await staff.refund(anaOrder, gift.id, gift.lineTotal.amountMinor, gift.tax.amountMinor, "net"),
+      await staff.refund(
+        anaOrder,
+        gift.id,
+        gift.lineTotal.amountMinor,
+        gift.tax.amountMinor,
+        "net",
+      ),
     ).toMatchObject({ outcome: "applied" });
 
     Object.assign(evidence, {
@@ -177,10 +292,15 @@ async function signIn(
   if (code === undefined) throw new Error("The sign-in email has no code");
   return (
     await required(
-      buyer.verifyCustomerSignIn(merchantId, STOREFRONT, challenge.challengeId, {
-        schemaVersion: "commerce.verify-customer-sign-in.v1",
-        code,
-      }),
+      buyer.verifyCustomerSignIn(
+        merchantId,
+        STOREFRONT,
+        challenge.challengeId,
+        {
+          schemaVersion: "commerce.verify-customer-sign-in.v1",
+          code,
+        },
+      ),
     )
   ).customerAccessToken;
 }
@@ -191,7 +311,9 @@ class DiscountStaff extends StaffDesk {
   }
 
   async order(orderId: string) {
-    const order = (await this.snapshot()).orders.find((item) => item.id === orderId);
+    const order = (await this.snapshot()).orders.find(
+      (item) => item.id === orderId,
+    );
     if (order === undefined) throw new Error(`${orderId} is missing`);
     return order;
   }

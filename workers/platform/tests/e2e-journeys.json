@@ -206,6 +206,7 @@
         "checkout-payment-routes",
         "home-payment-failures",
         "komoju-*",
+        "pi-checkout-design",
         "pi-payment-routes",
         "portal-supplier-payout-read",
         "slack-supplier-payout-audience",

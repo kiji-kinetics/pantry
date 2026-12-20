@@ -1,3 +1,4 @@
+import type { DeliveryChoice } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
 import { selectInventoryConsumptionPlan } from "@kiji-kinetics/commerce-contracts";
 import {
   convertPrice,
@@ -81,7 +82,10 @@ import {
   resolveCheckoutProfileForQuote,
 } from "../checkout-profile-resolution.ts";
 import { marketUnitPrice, readMarket } from "../plugins/markets/index.ts";
-import type { CheckoutDiscountRequest, DiscountHold } from "../plugins/discounts/index.ts";
+import type {
+  CheckoutDiscountRequest,
+  DiscountHold,
+} from "../plugins/discounts/index.ts";
 import type { CheckoutStoredValueRequest } from "../plugins/stored-value/index.ts";
 import {
   discountAndTaxStage,
@@ -89,6 +93,7 @@ import {
   storedValueStage,
 } from "./checkout-pipeline.ts";
 import { pluginActive } from "../plugins/plugin-state.ts";
+import { deliveryShop, planDelivery } from "../delivery-schedule.ts";
 import { chosenPickupVerdict } from "../pickup-ahead.ts";
 import { MERCHANT_TAX_AUTHORITY_REFERENCE } from "../checkout-charge-provider.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -150,6 +155,8 @@ export type BuyerShippingCheckoutCommand = Readonly<{
   storedValue?: CheckoutStoredValueRequest;
   /** The buyer's market, which must have a converted rate. */
   marketId?: string;
+  /** The delivery date and slot; without one, as soon as possible. */
+  delivery?: DeliveryChoice;
 }>;
 
 export type BuyerShippingDestinationAuthority =
@@ -458,12 +465,13 @@ export function planShippingCheckout(
     request: command.discount,
     at: command.requestedAt,
     currency,
+    destinationCountry: command.shippingDestination.address.countryCode,
     lines: plannedLines.map(asQuoteLine),
     variants: resources.variants,
   });
   if (discounted.kind === "rejected")
     return checkoutPlanRejected(discounted.field);
-  const { discountTotal } = discounted.value;
+  const { discountTotal, freeShippingId } = discounted.value;
   const discountedLines = plannedLines.map((planned, index) => {
     const line = discounted.value.lines[index];
     if (line === undefined) throw new Error("A discounted line is missing");
@@ -485,11 +493,36 @@ export function planShippingCheckout(
     routeBinding,
     taxCalculation,
     storefront.checkout.quoteTtlSeconds,
+    freeShippingId !== null,
   );
   if (quoteResult.kind !== "quoted") {
     return checkoutPlanRejected(quoteResult.field);
   }
-  const shippingQuote = quoteResult.quote;
+  const carrierDelivery = shipping.deliveryOf(
+    profile.routes,
+    command.shippingDestination.address.countryCode,
+    command.shippingServiceCode,
+  );
+  if (carrierDelivery === undefined)
+    return checkoutPlanRejected("checkout.shippingRoute");
+  const delivery = planDelivery(
+    deliveryShop({
+      database,
+      merchantId: command.merchantId,
+      storefrontId: command.storefrontId,
+      carrierTimeZone: shipping.timeZone,
+      now: command.requestedAt,
+    }),
+    carrierDelivery,
+    command.delivery,
+    quoteResult.quote.estimatedDelivery,
+  );
+  if (delivery.kind === "refused") return checkoutPlanRejected(delivery.field);
+  const { kind: _planned, ...planned } = delivery;
+  const shippingQuote: ShippingQuoteSnapshot = {
+    ...quoteResult.quote,
+    ...planned,
+  };
   if (
     shippingQuote.itemSubtotal.amountMinor !== subtotal ||
     shippingQuote.itemSubtotal.currency !== currency
@@ -616,13 +649,27 @@ export function planShippingCheckout(
       positions: [...nextPositions.values()],
       // Always written, so that a refresh drops the holds it no longer uses.
       discountHolds: {
-        holds: discounted.value.holds,
+        holds: [
+          ...discounted.value.holds,
+          ...freeShippingHold(freeShippingId, shippingQuote),
+        ],
         customerId: discounted.value.customerId,
         expiresAt: shippingQuote.expiresAt,
       },
       storedValueHolds: storedValue.value.tenders,
     },
   };
+}
+
+/** Free shipping uses its discount when the carrier asks for money. */
+function freeShippingHold(
+  discountId: string | null,
+  quote: ShippingQuoteSnapshot,
+): readonly DiscountHold[] {
+  const amountMinor = quote.waivedShipping?.amountMinor ?? 0;
+  return discountId === null || amountMinor === 0
+    ? []
+    : [{ discountId, amountMinor }];
 }
 
 function planShippingLine(
@@ -753,6 +800,7 @@ function quoteShippingCheckout(
   routeBinding: ShippingRouteBinding,
   taxCalculation: ShippingQuoteRequest["taxCalculation"],
   quoteTtlSeconds: number,
+  waiveShipping: boolean,
 ): ShippingQuoteResult {
   const destination = command.shippingDestination;
   return quoteShippingWithAttempt({
@@ -771,6 +819,7 @@ function quoteShippingCheckout(
       packageId: `package_${sha256(`${command.checkoutId}:package`)}`,
       taxCalculation,
       lines: lines.map(shippingQuoteLine),
+      ...(waiveShipping ? { waiveShipping: true as const } : {}),
       addressAuthority:
         destination.kind === "saved_address"
           ? {
@@ -1169,8 +1218,12 @@ export function planPickupCheckout(
     }
     shopCurrency = offer.price.currency;
     currency = market?.currency ?? offer.price.currency;
-    const shopLineTotal = safeMultiply(offer.price.amountMinor, line.quantity.amount);
-    if (shopLineTotal === undefined) return checkoutPlanRejected("checkout.lineTotal");
+    const shopLineTotal = safeMultiply(
+      offer.price.amountMinor,
+      line.quantity.amount,
+    );
+    if (shopLineTotal === undefined)
+      return checkoutPlanRejected("checkout.lineTotal");
     shopSubtotal += shopLineTotal;
     const marketPrice =
       market === undefined
@@ -1279,7 +1332,9 @@ export function planPickupCheckout(
             marketRevision: market.revision,
             shopCurrency,
             rate:
-              market.pricing.kind === "converted" ? market.pricing.rate.value : null,
+              market.pricing.kind === "converted"
+                ? market.pricing.rate.value
+                : null,
             shopSubtotal: { amountMinor: shopSubtotal, currency: shopCurrency },
           },
         }),
@@ -1486,7 +1541,8 @@ export function resolveCheckoutSelection(
     };
   }
   // A paused food service plugin sells no menu line.
-  return menus === undefined || !pluginActive(database, merchantId, "food_service")
+  return menus === undefined ||
+    !pluginActive(database, merchantId, "food_service")
     ? selectionRejected("checkout.menu")
     : menus.select({
         database,
@@ -1805,7 +1861,6 @@ export function shippingVariantIsEligible(
     specification.eligibility.kind === "physical"
   );
 }
-
 
 export function refreshOperationLineIdMatches(
   operationDigest: string,

@@ -51,6 +51,7 @@ export const storefrontRecovery = {
   async bootstrap(this: StorefrontApp, kept?: BuyerBasket): Promise<void> {
     this.cafeContactSubmitted = false;
     this.shippingFormSubmitted = false;
+    this.checkoutOpen = false;
     this.setState({ kind: "booting" });
     const config = this.props.config;
     const recovery = recoveryFromLocation(window.location);
@@ -78,6 +79,7 @@ export const storefrontRecovery = {
         config.storefrontId,
         recovery.checkoutId,
         recovery.token,
+        { include: "summary" },
       );
       if (!order.ok) {
         if (isTerminalOrderAccessError(order.error)) {

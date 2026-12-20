@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import "./styles.css";
 import "./patisserie.css";
 import "./order-menu.css";
+import "./checkout.css";
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("Storefront root is missing");

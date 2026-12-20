@@ -979,26 +979,6 @@
 }
 
 /* The checkout review in the same style. */
-.storefront-shop .checkout-card {
-  border: 1px solid var(--pat-rule);
-  border-radius: 6px;
-  background: var(--pat-ground);
-  box-shadow: none;
-}
-.storefront-shop .checkout-card h1 {
-  font-family: var(--pat-serif);
-  font-weight: 500;
-  letter-spacing: 0.01em;
-}
-.storefront-shop .checkout-review li,
-.storefront-shop .totals {
-  border-color: var(--pat-rule);
-}
-.storefront-shop .checkout-facts {
-  border: 1px solid var(--pat-rule);
-  border-radius: 6px;
-  background: var(--pat-band);
-}
 
 @media (max-width: 47rem) {
   .storefront-shop .store-nav {
@@ -1031,10 +1011,6 @@
   .patisserie-drawer-panel {
     transition: none;
   }
-}
-.patisserie-drawer #cafe-checkout-contact {
-  display: grid;
-  gap: 0.9rem;
 }
 .storefront-shop .basket-footnote {
   margin: 0;
@@ -1171,46 +1147,6 @@
   border-radius: 12px;
 }
 /* A skeleton shows at once; the real card fades in when it replaces it. */
-.checkout-card.skeleton {
-  animation: none;
-}
-.skeleton-checkout {
-  display: grid;
-  gap: 0.9rem;
-}
-.skeleton-review {
-  display: grid;
-  margin-block: 0.9rem 0.3rem;
-  border-block-start: 1px solid var(--border);
-}
-.skeleton-review-line {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  padding-block: 0.85rem;
-  border-block-end: 1px solid var(--border);
-}
-.skeleton-thumb {
-  width: 3rem;
-  height: 3rem;
-  flex: none;
-  border-radius: 10px;
-}
-.skeleton-review-copy {
-  display: grid;
-  flex: 1;
-  gap: 0.45rem;
-}
-.skeleton-totals {
-  display: grid;
-  justify-items: end;
-  gap: 0.55rem;
-  margin-block-end: 0.6rem;
-}
-.storefront-shop .skeleton-review,
-.storefront-shop .skeleton-review-line {
-  border-color: var(--pat-rule);
-}
 
 /* The language menu of the pâtisserie site: a quiet pill in the header,
    and where the browser allows it (appearance: base-select), a cream list

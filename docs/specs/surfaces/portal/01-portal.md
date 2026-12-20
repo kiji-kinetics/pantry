@@ -62,7 +62,7 @@ puts 28 of them in the thirteen entries of the sidebar, in four groups:
 | Pantry    | Hours & roster | Hours & roster `shop-hours`                                                                                                                                                                  |
 | Pantry    | Bakes          | Bakes `bakes`, Production requests `production-requests`                                                                                                                                     |
 | Pantry    | Menu Designer  | Menu Designer `menus`                                                                                                                                                                        |
-| Pantry    | Products       | Products `products`, Recipes `recipes`, Costs & margins `costs`                                                                                                                              |
+| Pantry    | Products       | Products `products`, Recipes `recipes`, Costs & margins `costs`, Discounts `discounts`                                                                                                       |
 | Pantry    | Ingredients    | Stock levels `inventory`, Purchasing `suppliers`                                                                                                                                             |
 | Gantry    | Simulator      | Simulator `workflow-simulator`                                                                                                                                                               |
 | Gantry    | Devices        | Devices `devices`                                                                                                                                                                            |
@@ -228,7 +228,8 @@ kinds come in this order.
    unit of the item. More items are one row with their number and their names. The row
    opens Purchasing. Products that are low or out are one last row, which opens Products.
 4. **Pack**: one row with the number of the customer orders that are not fulfilled and
-   not cancelled. Its note names the order that waited longest. With one order the row
+   not cancelled. Its note names the parcel with the first ship day, or the order that
+   waited longest if it was placed before that day. With one order the row
    opens that order, and with more it opens Orders. Today reads one page of 50 orders and
    sorts it by the placed time. With more than 50
    open orders, the row says "More than 50".

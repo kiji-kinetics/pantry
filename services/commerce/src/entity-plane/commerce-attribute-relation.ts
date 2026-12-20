@@ -1,3 +1,7 @@
+import {
+  deliverySlotHours,
+  type DeliverySlot,
+} from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
 import type {
   AttributeDefinition,
   AttributeValue,
@@ -391,6 +395,7 @@ export function readCommerceCanonicalSystemAttributeAssignments(
         AND list_id = '' AND entry_id = ''
         AND attribute_id IN (
           'lifecycle', 'low_stock', 'order_id', 'expected_by', 'placed_at', 'total',
+          'ship_on', 'delivery_date', 'delivery_slot',
           'fulfillment_id', 'tracking_number', 'failed_at', 'failure_reason',
           'captured_at', 'price', 'price_policy', 'price_policy_revision',
           'price_minimum', 'price_maximum'
@@ -461,6 +466,14 @@ export function canonicalSystemAttributeDefinitions(
     definitions.push(
       canonicalTextDefinition(typeId, "placed_at", "Placed", "timestamp"),
       canonicalMoneyDefinition(typeId, "total", "Total"),
+      canonicalTextDefinition(typeId, "ship_on", "Ship on", "date"),
+      canonicalTextDefinition(typeId, "delivery_date", "Delivery date", "date"),
+      canonicalTextDefinition(
+        typeId,
+        "delivery_slot",
+        "Delivery slot",
+        "short_text",
+      ),
     );
   }
   if (typeId === "payment") {
@@ -556,7 +569,7 @@ function canonicalTextDefinition(
   typeId: SystemKind,
   id: string,
   label: string,
-  kind: "short_text" | "timestamp",
+  kind: "short_text" | "date" | "timestamp",
 ): unknown {
   return {
     id,
@@ -959,7 +972,10 @@ function canonicalSystemAttributeRows(
   return rows;
 }
 
-/** When the buyer placed the order and its total, for the order list. */
+/**
+ * When the buyer placed the order and its total, for the order list, and the
+ * ship day, the delivery date and the slot of a shipped order (Plan 190).
+ */
 function readOrderAttributeRows(
   database: CommerceDatabase,
   merchantId: string,
@@ -969,8 +985,14 @@ function readOrderAttributeRows(
     .prepare(
       `SELECT ${ORDER_PLACED_AT_SQL} AS placedAt,
             json_extract(o.order_snapshot_json, '$.totals.total.amountMinor') AS amountMinor,
-            json_extract(o.order_snapshot_json, '$.totals.total.currency') AS currency
+            json_extract(o.order_snapshot_json, '$.totals.total.currency') AS currency,
+            json_extract(c.checkout_json, '$.lifecycle.quote.fulfillment.quote.deliveryPlan.shipOn') AS shipOn,
+            json_extract(c.checkout_json, '$.lifecycle.quote.fulfillment.quote.deliveryPlan.date') AS deliveryDate,
+            json_extract(c.checkout_json, '$.lifecycle.quote.fulfillment.quote.deliveryPlan.slot') AS deliverySlot
        FROM commerce_order o
+       LEFT JOIN buyer_checkout c
+         ON c.merchant_id = o.merchant_id
+        AND c.checkout_id = json_extract(o.order_snapshot_json, '$.origin.checkoutId')
       WHERE o.merchant_id = ? AND o.resource_id = ?`,
     )
     .get<
@@ -978,6 +1000,9 @@ function readOrderAttributeRows(
         placedAt: string | null;
         amountMinor: number | null;
         currency: string | null;
+        shipOn: string | null;
+        deliveryDate: string | null;
+        deliverySlot: DeliverySlot | null;
       }>
     >(merchantId, orderId);
   if (row === undefined) return [];
@@ -986,6 +1011,16 @@ function readOrderAttributeRows(
     rows.push(timestampAttributeRow("placed_at", row.placedAt));
   if (row.amountMinor !== null && row.currency !== null)
     rows.push(moneyAttributeRow("total", row.amountMinor, row.currency));
+  if (row.shipOn !== null)
+    rows.push(scalarTextAttributeRow("ship_on", "date", row.shipOn));
+  if (row.deliveryDate !== null)
+    rows.push(
+      scalarTextAttributeRow("delivery_date", "date", row.deliveryDate),
+    );
+  if (row.deliverySlot !== null)
+    rows.push(
+      textAttributeRow("delivery_slot", deliverySlotHours(row.deliverySlot)),
+    );
   return rows;
 }
 
@@ -1350,7 +1385,7 @@ function timestampAttributeRow(
 
 function scalarTextAttributeRow(
   attributeId: string,
-  valueKind: "short_text" | "timestamp",
+  valueKind: "short_text" | "date" | "timestamp",
   value: string,
 ): EntityAttributeRow {
   return {
@@ -1362,7 +1397,7 @@ function scalarTextAttributeRow(
     integerValue: null,
     decimalValue: null,
     booleanValue: null,
-    dateValue: null,
+    dateValue: valueKind === "date" ? value : null,
     timestampValue: valueKind === "timestamp" ? value : null,
     statusValue: null,
     choiceValue: null,

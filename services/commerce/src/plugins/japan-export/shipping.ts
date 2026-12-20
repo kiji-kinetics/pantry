@@ -51,7 +51,10 @@ import type {
   ShippingLabelRateResult,
   ShippingTrackingEventInput,
 } from "../../shipping-gateway.ts";
-import { DeterministicJapanCarrierRateQuoteProvider } from "./carrier-rates.ts";
+import {
+  DeterministicJapanCarrierRateQuoteProvider,
+  japanCarrierDelivery,
+} from "./carrier-rates.ts";
 import { DeterministicJapanCheckoutChargeQuoteProvider } from "./charges.ts";
 
 type JapanShippingQuoteRequestBase = Omit<
@@ -265,6 +268,28 @@ function publishedJapanShippingServices(
   return published;
 }
 
+function japanShippingDelivery(
+  routes: readonly ShippingRouteBinding[],
+  destinationCountry: string,
+  serviceCode: string,
+): ReturnType<RegionalShipping["deliveryOf"]> {
+  const binding = resolveJapanShippingRouteBinding(routes, destinationCountry);
+  const route =
+    binding === undefined
+      ? undefined
+      : resolveCompiledJapanShippingRoute(binding, serviceCode);
+  const country = route?.destinationCountries.find(
+    (candidate) => candidate === destinationCountry,
+  );
+  return route === undefined || country === undefined
+    ? undefined
+    : japanCarrierDelivery({
+        providerAccountReference: route.carrierAccountReference,
+        destinationCountry: country,
+        selectedServiceCode: serviceCode,
+      });
+}
+
 function publishedServiceAvailability(
   routeBinding: ShippingRouteBinding,
   route: JapanShippingRoute,
@@ -439,11 +464,17 @@ function quoteJapanShippingRoute(
       field: "shippingRoute.carrierRateBinding",
     };
   }
+  // With free shipping the buyer pays 0, so the tax and the total leave the
+  // shipping out. The quote keeps the carrier's price beside it.
+  const carrierRate =
+    request.waiveShipping === true
+      ? waivedCarrierRate(carrierRateResult.rate)
+      : carrierRateResult.rate;
   const taxResult = providers.chargeQuoteProvider.quoteTax(
     taxQuoteProviderRequest(
       request,
       destinationCountry,
-      carrierRateResult.rate.shippingAmount.amountMinor,
+      carrierRate.shippingAmount.amountMinor,
       addressDigest,
       expiresAt,
     ),
@@ -485,7 +516,7 @@ function quoteJapanShippingRoute(
   }
   const totalAmountMinor = shippingQuoteTotal(
     itemSubtotal.amountMinor,
-    carrierRateResult.rate.shippingAmount.amountMinor,
+    carrierRate.shippingAmount.amountMinor,
     taxResult.quote.taxAmount.amountMinor,
     dutyResult.quote.dutyAmount.amountMinor,
   );
@@ -497,6 +528,7 @@ function quoteJapanShippingRoute(
       addressDigest,
       packagePlanDigest,
       carrierRateInputDigest: carrierRateResult.inputDigest,
+      waiveShipping: request.waiveShipping,
       itemSubtotal,
     }),
   );
@@ -505,7 +537,10 @@ function quoteJapanShippingRoute(
     quote: {
       shippingQuoteId: request.shippingQuoteId,
       routeBinding: request.routeBinding,
-      carrierRate: carrierRateResult.rate,
+      carrierRate,
+      ...(request.waiveShipping === true
+        ? { waivedShipping: carrierRateResult.rate.shippingAmount }
+        : {}),
       taxQuote: taxResult.quote,
       dutyQuote: dutyResult.quote,
       itemSubtotal,
@@ -560,6 +595,23 @@ function taxQuoteMatchesCalculation(
     default:
       return assertNever(calculation, "Unsupported shipping tax calculation");
   }
+}
+
+function waivedCarrierRate(
+  rate: ShippingQuoteSnapshot["carrierRate"],
+): ShippingQuoteSnapshot["carrierRate"] {
+  const free = (amount: typeof rate.shippingAmount) => ({
+    ...amount,
+    amountMinor: 0,
+  });
+  return {
+    ...rate,
+    shippingAmount: free(rate.shippingAmount),
+    lineAllocations: rate.lineAllocations.map((allocation) => ({
+      ...allocation,
+      amount: free(allocation.amount),
+    })),
+  };
 }
 
 function acceptedCarrierRateMatches(
@@ -961,6 +1013,10 @@ function purchaseJapanShippingLabel(
       labelAttemptId: input.labelAttemptId,
       rateReference: input.rateReference,
       purchasedAt: input.purchasedAt,
+      // Only a label with a chosen date names it.
+      ...(input.requestedDelivery === undefined
+        ? {}
+        : { requestedDelivery: input.requestedDelivery }),
     }),
   );
   return {
@@ -1180,6 +1236,8 @@ export function createJapanExportShipping(
     charges: new DeterministicJapanCheckoutChargeQuoteProvider(),
     routeFor: resolveJapanShippingRouteBinding,
     publishedServices: publishedJapanShippingServices,
+    timeZone: "Asia/Tokyo",
+    deliveryOf: japanShippingDelivery,
     quote: (request, providers) => {
       const routed = routeRequest(request);
       return routed === undefined

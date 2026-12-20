@@ -6,7 +6,7 @@
 export const COMPONENT_PACKS = {
   "scenes/fr10-workcell-baked": {
     kind: "scenes",
-    digest: "2029e531934a7369549795ad03cf419a597a9353c86ba33d09ea0c7703783626",
+    digest: "f7751b4a6522127337e2d9239e37b043f752f698e12d09bd644dc8cb1c3b0a1f",
   },
   "robot/fairino-fr10": {
     kind: "robot",

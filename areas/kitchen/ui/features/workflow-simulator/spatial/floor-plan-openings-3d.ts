@@ -366,14 +366,13 @@ export function buildFloorPlanOpenings(
     leafGroup.position.x = len * 0.5;
 
     const isToiletDoor = door.id.includes("toilet");
-    const serviceDoor =
-      door.id === "door-service" || door.id === "door-ne-service";
+    const serviceDoor = door.id === "door-service";
     if (isToiletDoor || serviceDoor) {
       const leaf = new THREE.Mesh(
         new THREE.BoxGeometry(len, dh, 0.042),
         serviceDoor
           ? new THREE.MeshStandardMaterial({
-              color: spec.id === "nihonbashi-duke-scala" ? 0x46668a : 0x253448,
+              color: 0x46668a,
               roughness: 0.72,
             })
           : doorMat,

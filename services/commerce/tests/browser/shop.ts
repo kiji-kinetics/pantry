@@ -158,7 +158,7 @@ export async function openShop(
         if (url.pathname === "/3ds")
           return answer(
             route,
-            `<!doctype html><title>Bank</title><p>Bank check</p><a href="${CHECKOUT_ORIGIN}/frame/${merchantId}/${STOREFRONT}/return?${url.searchParams.toString()}">Approve</a>`,
+            `<!doctype html><title>Bank</title><p>Bank check</p><a href="${cafe.komoju.sessionReturn(url.searchParams.get("session_id") ?? "")}">Approve</a>`,
             "text/html",
           );
         // The wallet's own page.
@@ -178,7 +178,10 @@ export async function openShop(
     if (url.pathname.startsWith("/v1/")) return engineAnswer(route, url);
     const asset = url.pathname.startsWith("/assets/");
     const file = `${STOREFRONT_DIST}${asset ? url.pathname.slice(1) : "index.html"}`;
-    if (url.pathname.startsWith("/products/")) return route.abort();
+    if (url.pathname.startsWith("/products/"))
+      return route.fulfill({
+        path: `${STOREFRONT_DIST}${url.pathname.slice(1)}`,
+      });
     return answer(
       route,
       readFileSync(file, "utf8"),
@@ -256,7 +259,7 @@ export async function openShop(
     // The bank charges the card, and the browser loses KOMOJU's answer.
     if (sent.card === CARD.lost) return route.abort();
     return json(route, {
-      redirect: `${CHECKOUT_ORIGIN}/frame/${merchantId}/${STOREFRONT}/return?session_id=${sent.session}`,
+      redirect: cafe.komoju.sessionReturn(sent.session),
     });
   }
 

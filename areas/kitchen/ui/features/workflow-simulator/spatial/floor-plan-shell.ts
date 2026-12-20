@@ -89,8 +89,12 @@ function joinFujiiWalls(
       const cross = ux * dz - uz * dx;
       if (Math.abs(cross) < 1e-6) continue;
       const slope = (ux * dx + uz * dz - side * Math.hypot(dx, dz)) / cross;
-      // Recesses have their own inside returns. Only extend outside corners.
-      if (side * slope * outward <= 0) continue;
+      // The entrance has separate returns. The sink corner needs both ends
+      // cut on the same plane, including the plaster, trim and cap.
+      const sinkCorner =
+        (wall.id === "wall-ne-stairs" && other.id === "wall-east-upper") ||
+        (wall.id === "wall-east-upper" && other.id === "wall-ne-stairs");
+      if (!sinkCorner && side * slope * outward <= 0) continue;
       for (const mesh of group.children) {
         if (
           !(mesh instanceof THREE.Mesh) ||

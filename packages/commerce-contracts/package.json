@@ -15,6 +15,8 @@
       "types": "./src/commerce-relationship-references.ts",
       "default": "./src/commerce-relationship-references.ts"
     },
+    "./checkout-design": "./src/checkout-design.ts",
+    "./discount-code": "./src/discount-code.ts",
     "./percentage-tax": "./src/percentage-tax.ts",
     "./unicode": "./src/unicode.ts",
     "./commerce-boundary": "./src/commerce-boundary.ts",

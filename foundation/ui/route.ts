@@ -225,6 +225,16 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
     group: "kitchen",
     resource: { kind: "none" },
   },
+  discounts: {
+    page: "discounts",
+    segment: "discounts",
+    navigationLabel: PORTAL_PAGE_LABELS.discounts,
+    title: "Discounts",
+    description:
+      "Codes that customers enter, and offers that apply by themselves.",
+    group: "commerce",
+    resource: { kind: "none" },
+  },
   payouts: {
     page: "payouts",
     segment: "payouts",
@@ -529,7 +539,7 @@ export const WORKSPACE_NAVIGATION: readonly WorkspaceNavigationSection[] = [
           id: "products",
           label: "Products",
           icon: "products",
-          pages: ["products", "recipes", "costs"],
+          pages: ["products", "recipes", "costs", "discounts"],
         },
         // What the shop buys: the stock of each ingredient and supply, and
         // its purchasing. The stock of a product is on Products and Bakes.

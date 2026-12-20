@@ -125,7 +125,15 @@ function protocolSource(text, table) {
 /** The asset list with its appliance entries and descriptor table written from the table. */
 function assetListSource(root, text, table) {
   const files = JSON.parse(text);
+  // A folder with its own native.xml is an appliance. Its entries leave the
+  // list here, also when its row left the table; the rows come back below.
   const folders = new Set(table.rows.map((row) => row.name));
+  for (const path of Object.keys(files)) {
+    const folder = /^assets\/bakery-mujoco\/([^/]+)\/native\.xml$/u.exec(
+      path,
+    )?.[1];
+    if (folder !== undefined) folders.add(folder);
+  }
   for (const path of Object.keys(files)) {
     const folder = /^assets\/bakery-mujoco\/([^/]+)\//u.exec(path)?.[1];
     if (folders.has(folder)) delete files[path];

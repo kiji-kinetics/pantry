@@ -4,11 +4,13 @@
 // payment results and orders. Each schema follows its hand-written reader:
 // exact keys where the reader requires them, and each cross-field rule of the
 // reader as a refinement.
+import { checkoutDesignSchema } from "./checkout-profile.ts";
 import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
   PositiveInteger,
 } from "@kiji-kinetics/contract-schema";
+import { deliveryPlanSchema } from "./delivery-plan.ts";
 import {
   countryCodeTextSchema,
   normalizedTextSchema,
@@ -338,11 +340,13 @@ const buyerShippingQuoteSchema = ReadonlyStrictObject({
     earliest: utcTimestampSchema,
     latest: utcTimestampSchema,
   }),
+  deliveryPlan: Type.Optional(deliveryPlanSchema),
   carrierQuote: ReadonlyStrictObject({
     rateReference: text,
     shippingAmount: money,
     lineAllocations: chargeAllocationsSchema,
   }),
+  waivedShipping: Type.Optional(money),
   taxQuote: ReadonlyStrictObject({
     registrationPolicyReference: text,
     quoteReference: text,
@@ -431,6 +435,22 @@ const commerceBuyerShippingAddressValidationV1Schema = Type.Union([
   }),
 ]);
 
+/** The places of a postal code; none for a code that the list does not have. */
+const commercePostalCodeV1Schema = ReadonlyStrictObject({
+  schemaVersion: Type.Literal("commerce.postal-code.v1"),
+  countryCode: Type.Literal("JP"),
+  postalCode: text,
+  places: Type.Array(
+    ReadonlyStrictObject({
+      administrativeArea: text,
+      locality: text,
+      /** None for a code of the rest of a city, or of a floor of a tower. */
+      towns: Type.Array(text),
+    }),
+  ),
+});
+export type CommercePostalCodeV1 = Static<typeof commercePostalCodeV1Schema>;
+
 const buyerCheckoutPaymentProgressSchema = Type.Union([
   ReadonlyStrictObject({
     state: Type.Union([Type.Literal("pending"), Type.Literal("captured")]),
@@ -498,6 +518,7 @@ const placedPaymentResult = {
 const buyerShipping = {
   destinationCountry: countryCodeTextSchema,
   estimatedDelivery: estimatedDeliverySnapshotSchema,
+  deliveryPlan: Type.Optional(deliveryPlanSchema),
 };
 
 /** `parseBuyerPaymentResult`: the reader keeps its own fields and drops the rest. */
@@ -562,6 +583,29 @@ const buyerRefundStatusSchema = Type.Union([
   }),
 ]);
 
+/** What the buyer ordered, as the accepted quote froze it. */
+const buyerOrderSummarySchema = ReadonlyOpenObject({
+  lines: ImmutableArray(
+    ReadonlyOpenObject({
+      /** Null: the line is older than the titles that a quote keeps. */
+      title: Type.Union([displayText, Type.Null()]),
+      modifiers: ImmutableArray(displayText),
+      quantity: PositiveInteger,
+      /** Before the discount, which the totals hold. */
+      total: money,
+      imageUrl: Type.Union([text, Type.Null()]),
+    }),
+  ),
+  totals: parsedQuoteTotalsSchema,
+  /** Null: the buyer picks the order up. */
+  deliveryService: Type.Union([carrierServiceRecordSchema, Type.Null()]),
+  /** The design of the checkout that placed the order; null: the default. */
+  design: Type.Union([checkoutDesignSchema, Type.Null()]),
+});
+export type CommerceBuyerOrderSummaryV1 = Static<
+  typeof buyerOrderSummarySchema
+>;
+
 const buyerOrder = {
   schemaVersion: Type.Literal("commerce.buyer-order.v1"),
   checkoutId: text,
@@ -575,6 +619,8 @@ const buyerOrder = {
     hasDistinctDisputes,
     disputesError,
   ),
+  /** Only when the page asks for it (`?include=summary`). */
+  summary: Type.Optional(buyerOrderSummarySchema),
 };
 
 const pickupOrder = {
@@ -903,6 +949,9 @@ export const parseCommerceOrderBalanceCheckoutV1 = wireRecordParser(
 );
 export const parseCommerceBuyerShippingAddressValidationV1 = wireRecordParser(
   commerceBuyerShippingAddressValidationV1Schema,
+);
+export const parseCommercePostalCodeV1 = wireRecordParser(
+  commercePostalCodeV1Schema,
 );
 export const parseCommerceBuyerCheckoutRecoveryV1 = wireRecordParser(
   commerceBuyerCheckoutRecoveryV1Schema,

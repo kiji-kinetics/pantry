@@ -10,7 +10,7 @@ async (opener) => {
   // can quote it only from its recipe's stocked ingredients. Commerce
   // prices the order with 8% tax inside the listed prices. The shop has no
   // payment account yet, so Commerce offers no payment method, and the buyer
-  // reads under the pay button that no order was placed. On a phone the page has no sideways scroll, and on a
+  // reads over the pay button that no order was placed. On a phone the page has no sideways scroll, and on a
   // 320px phone every item name stays on the screen.
   //
   // The same shop's QR order page shows its published menu with the sections
@@ -267,16 +267,23 @@ async (opener) => {
       outside.length === 0,
       outside,
     );
-    // 5. Commerce quotes the order.
-    await drawer.getByPlaceholder("name@example.com").fill("buyer@example.com");
-    slowCommerce = true;
+    // 5. The checkout page opens, and Commerce quotes the order. The shop has
+    // no payment account, as shop.purin.io had none on 25 November 2026, so
+    // Commerce offers no payment method and the payment does not open.
+    let paymentSessions = 0;
+    page.on("request", (request) => {
+      if (request.url().includes("/payment-sessions")) paymentSessions += 1;
+    });
     await drawer.getByRole("button", { name: "Checkout", exact: true }).click();
-    await page.locator(".checkout-card.skeleton").waitFor();
-    await capture("04-quote-skeleton");
+    await page.getByPlaceholder("name@example.com").fill("buyer@example.com");
+    await capture("04-checkout-details");
+    slowCommerce = true;
+    await page.getByRole("button", { name: "Continue to payment" }).click();
+    await page.locator('form[aria-busy="true"]').waitFor();
+    await capture("04-checkout-busy");
     slowCommerce = false;
-    await page
-      .getByText("Ready to send", { exact: false })
-      .waitFor({ timeout: 20_000 });
+    const pay = page.getByRole("button", { name: /^Pay securely/u });
+    await pay.waitFor({ timeout: 20_000 });
     const review = await page.locator("main").innerText();
     check(
       "the quote lists the three items",
@@ -286,7 +293,7 @@ async (opener) => {
     );
     check(
       "the quote prices the items at ¥2,800",
-      /Items\s+¥2,800/u.test(review),
+      /Subtotal\s+¥2,800/u.test(review),
       review.slice(0, 600),
     );
     // 8% inside ¥2,800 is ¥2,800 × 8 / 108 = ¥207.41, so ¥207.
@@ -297,14 +304,9 @@ async (opener) => {
     );
     await capture("04-quote");
 
-    // 5b. The shop has no payment account, as shop.purin.io had none on 25
-    // November 2026: Commerce offers no payment method. The buyer reads why,
-    // under the button, and that no order was placed. No payment starts.
-    let paymentSessions = 0;
-    page.on("request", (request) => {
-      if (request.url().includes("/payment-sessions")) paymentSessions += 1;
-    });
-    await page.getByRole("button", { name: /Pay securely/u }).click();
+    // 5b. The buyer reads why the payment did not open, over the button, and
+    // that no order was placed. A second try starts no payment either.
+    await pay.click();
     const refusal = page.getByRole("alert");
     await refusal.waitFor({ timeout: 20_000 });
     const refusalText = await refusal.innerText();
@@ -315,7 +317,7 @@ async (opener) => {
       refusalText,
     );
     check(
-      "the refusal shows on the screen under the pay button",
+      "the refusal shows on the screen, beside the pay button",
       await refusal.evaluate((node) => {
         const box = node.getBoundingClientRect();
         const button = [...document.querySelectorAll("button")].find((item) =>
@@ -323,7 +325,8 @@ async (opener) => {
         );
         return (
           button !== undefined &&
-          box.top >= button.getBoundingClientRect().bottom &&
+          button.getBoundingClientRect().top - box.bottom < 40 &&
+          box.top >= 0 &&
           box.bottom <= window.innerHeight
         );
       }),
@@ -332,18 +335,6 @@ async (opener) => {
       "no payment starts, and no payment frame opens",
       paymentSessions === 0 && (await page.locator("iframe").count()) === 0,
       { paymentSessions },
-    );
-    // The review card fades in again after the refusal; a looping motion
-    // never ends and a replaced one is cancelled, so neither is waited for.
-    await page.evaluate(() =>
-      Promise.all(
-        document
-          .getAnimations()
-          .filter(
-            (motion) => motion.effect?.getTiming().iterations !== Infinity,
-          )
-          .map((motion) => motion.finished.catch(() => null)),
-      ),
     );
     await capture("04b-payment-refused");
 
@@ -472,14 +463,14 @@ async (opener) => {
     await order.screenshot({ path: `${ARTIFACTS}/09-order-drawer-phone.png` });
     captures.push("09-order-drawer-phone.png");
     await orderDrawer
-      .getByPlaceholder("name@example.com")
-      .fill("buyer@example.com");
-    await orderDrawer
       .getByRole("button", { name: "Checkout", exact: true })
       .click();
+    await order.getByPlaceholder("name@example.com").fill("buyer@example.com");
+    await order.getByRole("button", { name: "Continue to payment" }).click();
     await order
-      .getByText("Ready to send", { exact: false })
+      .getByRole("button", { name: /^Pay securely/u })
       .waitFor({ timeout: 20_000 });
+    await order.getByRole("button", { name: /^Show order/u }).click();
     const orderReview = await order.locator("main").innerText();
     check(
       "the order page gets a quote at the menu's prices",

@@ -3,16 +3,25 @@ import type {
   CommerceBuyerOrderV1,
   CommerceBuyerQuotedShippingCheckoutV1,
   CommerceBuyerShippingAddressAcceptanceV1,
+  CommerceClientError,
 } from "@kiji-kinetics/commerce-client";
+import { japanPostalCode } from "@kiji-kinetics/checkout/postal-codes";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import {
   buyerClientError,
+  discountCodeError,
   isQuoteExpiredError,
   shippingCheckoutError,
 } from "./checkout-errors.ts";
+import { CHECKOUT_FIELD_COPY, CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
 import { shopClosedError, shopHoursNotice } from "./shop-hours-status.ts";
 import type { StorefrontApp } from "./storefront.tsx";
+import {
+  deliveryDateError,
+  deliveryService,
+  sameCarrierService,
+} from "./delivery-date.tsx";
 import { pickupTimeError } from "./order-ahead.tsx";
 import type {
   BuyerContext,
@@ -20,13 +29,13 @@ import type {
   CafeSelection,
   Feedback,
   PreparedBuyerCart,
+  QuotedCheckout,
   ShippingAddressCorrectionContinuation,
   ShippingAddressDraft,
   StorefrontState,
 } from "./storefront-types.ts";
 import {
   cafeCheckoutLines,
-  cafeInterfaceCopy,
   cafeSelection,
   shippingBasketCartLines,
   shippingBasketCheckoutLines,
@@ -43,7 +52,6 @@ import {
 import {
   buyerContactPolicy,
   configurationFulfillment,
-  formatDate,
 } from "./order-presentation.ts";
 import {
   activeCartForSession,
@@ -52,7 +60,169 @@ import {
   saveStoredCheckoutContext,
 } from "./checkout-recovery.ts";
 
+/** The buyer's request with this code, or with none. */
+function withDiscountCode(
+  context: BuyerContext,
+  discountCode: string | undefined,
+): BuyerContext {
+  return {
+    ...context,
+    basket: { ...context.basket, discountCode },
+    // Another request needs another idempotency key.
+    runId: newRunId(),
+  };
+}
+
+/** A refresh names the buyer's code, or that there is none. */
+function refreshedCodes({
+  basket,
+}: BuyerContext): Readonly<{ discountCodes: readonly string[] }> {
+  return {
+    discountCodes:
+      basket.discountCode === undefined ? [] : [basket.discountCode],
+  };
+}
+
+/** A new checkout names the buyer's code only when there is one. */
+function newCodes({
+  basket,
+}: BuyerContext): Readonly<{ discountCodes?: readonly string[] }> {
+  return basket.discountCode === undefined
+    ? {}
+    : { discountCodes: [basket.discountCode] };
+}
+
 export const storefrontCheckoutFlow = {
+  /**
+   * Reads the delivery dates of the carrier service that the open form shows:
+   * once for each service, and again after each step, because a day can fill.
+   * A failure leaves the last answer of the service.
+   */
+  async loadDeliveryDates(this: StorefrontApp): Promise<void> {
+    const { state } = this;
+    const context =
+      state.kind === "catalog" && this.checkoutOpen ? state.context : undefined;
+    const service =
+      context === undefined ? undefined : deliveryService(context.basket);
+    if (sameCarrierService(service, this.deliveryDatesAsked)) return;
+    this.deliveryDatesAsked = service;
+    if (context === undefined || service === undefined) return;
+    const { merchantId, storefrontId } = this.props.config;
+    const dates = await this.client.readDeliveryDates(
+      merchantId,
+      storefrontId,
+      context.session.token,
+      service,
+    );
+    if (!dates.ok || this.deliveryDatesAsked !== service) return;
+    this.deliveryDates = { service, dates: dates.value };
+    this.forceUpdate();
+  },
+
+  /** A refused delivery date: back to the form, where the buyer sees why. */
+  refusedDelivery(
+    this: StorefrontApp,
+    context: BuyerContext,
+    error: CommerceClientError,
+    continuation: Variant<StorefrontState, "catalog">["continuation"],
+  ): Variant<StorefrontState, "catalog"> | undefined {
+    const message = deliveryDateError(
+      error,
+      this.heldDelivery(context),
+      this.cafeLanguage,
+    );
+    return message === undefined
+      ? undefined
+      : {
+          kind: "catalog",
+          context,
+          continuation,
+          feedback: { kind: "error", message },
+        };
+  },
+
+  /**
+   * Applies or removes the buyer's discount code. A quote is priced again at
+   * once, so a payment that is open and not paid ends first. Without a quote,
+   * the engine checks the code at the next step.
+   */
+  async changeDiscountCode(
+    this: StorefrontApp,
+    code: string | undefined,
+  ): Promise<void> {
+    const current = this.state;
+    if (current.kind === "catalog") {
+      this.updateBasket(current, {
+        ...current.context.basket,
+        discountCode: code,
+      });
+      return;
+    }
+    if (
+      current.kind !== "pickup_quote" &&
+      current.kind !== "shipping_quote" &&
+      current.kind !== "payment_pickup" &&
+      current.kind !== "payment_shipping"
+    )
+      return;
+    if (this.checkoutHolds()) return;
+    const context = withDiscountCode(current.context, code);
+    let { quote } = current;
+    this.cancelQuoteTimer();
+    this.setState({ kind: "quoting", context: current.context });
+    if (
+      current.kind === "payment_pickup" ||
+      current.kind === "payment_shipping"
+    ) {
+      if (!(await this.endPayment(current.context, quote))) return;
+      const fresh = await this.readQuote(current.context, quote);
+      if (fresh === undefined) {
+        this.restartOrder(context, { kind: "none" });
+        return;
+      }
+      quote = fresh;
+    }
+    saveStoredCheckoutContext(this.props.config, context);
+    const expired = quoteHasExpired(quote);
+    const feedback: Feedback = { kind: "none" };
+    if (quote.schemaVersion === "commerce.buyer-quoted-checkout.v1")
+      await this.refreshPickupQuote({
+        kind: "pickup_quote",
+        context,
+        quote,
+        expired,
+        feedback,
+      });
+    else
+      await this.refreshShippingQuote({
+        kind: "shipping_quote",
+        context,
+        quote,
+        expired,
+        feedback,
+      });
+  },
+
+  /**
+   * After a refused discount code: the buyer's request without the code, and
+   * the reason. Undefined: the engine refused something else.
+   */
+  withoutRefusedCode(
+    this: StorefrontApp,
+    context: BuyerContext,
+    error: CommerceClientError,
+  ): Readonly<{ context: BuyerContext; feedback: Feedback }> | undefined {
+    const message = discountCodeError(
+      error,
+      context.basket.discountCode,
+      this.cafeLanguage,
+    );
+    if (message === undefined) return undefined;
+    const next = withDiscountCode(context, undefined);
+    saveStoredCheckoutContext(this.props.config, next);
+    return { context: next, feedback: { kind: "error", message } };
+  },
+
   async refreshPickupQuote(
     this: StorefrontApp,
     current: Variant<StorefrontState, "pickup_quote">,
@@ -60,7 +230,11 @@ export const storefrontCheckoutFlow = {
     const config = this.props.config;
     if (config.kind !== "cafe" || current.context.basket.kind !== "cafe")
       return;
-    const selection = cafeSelection(current.context.catalog, config, this.cafeLanguage);
+    const selection = cafeSelection(
+      current.context.catalog,
+      config,
+      this.cafeLanguage,
+    );
     if (!selection.ok) {
       this.setState({
         ...current,
@@ -85,6 +259,7 @@ export const storefrontCheckoutFlow = {
         ...(this.pickupTimes?.state === "open"
           ? { pickupAt: this.heldPickupAt(current.context) ?? null }
           : {}),
+        ...refreshedCodes(current.context),
       },
     );
     if (!result.ok) {
@@ -113,15 +288,12 @@ export const storefrontCheckoutFlow = {
           kind: "error",
           message: buyerClientError(result.error),
         },
+        // The quote on the engine stays as it was, without the refused code.
+        ...this.withoutRefusedCode(current.context, result.error),
       });
       return;
     }
-    this.setState({
-      ...current,
-      quote: result.value,
-      expired: false,
-      feedback: { kind: "none" },
-    });
+    await this.openPayment(current.context, result.value);
   },
 
   async refreshShippingQuote(
@@ -187,6 +359,7 @@ export const storefrontCheckoutFlow = {
       return;
     }
     this.setState({ kind: "quoting", context });
+    const delivery = this.heldDelivery(context);
     const result = await this.client.refreshShippingCheckout(
       config.merchantId,
       config.storefrontId,
@@ -204,9 +377,24 @@ export const storefrontCheckoutFlow = {
           address: normalizedShippingAddress(address),
           acceptance,
         },
+        // With no answer about the dates and no choice, the quote keeps its
+        // own. Null: as soon as possible, also for a shop with no dates.
+        ...(this.deliveryDatesOf(context) === undefined &&
+        delivery === undefined
+          ? {}
+          : { delivery: delivery ?? null }),
+        ...refreshedCodes(context),
       },
     );
     if (!result.ok) {
+      const refused = this.refusedDelivery(context, result.error, {
+        kind: "shipping",
+        quote,
+      });
+      if (refused !== undefined) {
+        this.setState(refused);
+        return;
+      }
       if (isQuoteExpiredError(result.error)) {
         this.setState({
           kind: "shipping_quote",
@@ -226,16 +414,11 @@ export const storefrontCheckoutFlow = {
           kind: "error",
           message: shippingCheckoutError(result.error),
         },
+        ...this.withoutRefusedCode(context, result.error),
       });
       return;
     }
-    this.setState({
-      kind: "shipping_quote",
-      context,
-      quote: result.value,
-      expired: false,
-      feedback: { kind: "none" },
-    });
+    await this.openPayment(context, result.value);
   },
 
   async submitCafeQuote(
@@ -293,6 +476,7 @@ export const storefrontCheckoutFlow = {
           ),
         },
         ...(pickupAt === undefined ? {} : { pickupAt }),
+        ...newCodes(prepared.context),
       },
     );
     if (!result.ok) {
@@ -313,22 +497,26 @@ export const storefrontCheckoutFlow = {
             ) ??
             buyerClientError(result.error),
         },
+        ...this.withoutRefusedCode(prepared.context, result.error),
       });
       return;
     }
-    const submittedContext = contextWithSubmittedCart(
+    await this.openNewCheckout(prepared, result.value);
+  },
+
+  /** A new checkout takes the cart, and its payment opens. */
+  async openNewCheckout(
+    this: StorefrontApp,
+    prepared: Extract<PreparedBuyerCart, { ok: true }>,
+    quote: QuotedCheckout,
+  ): Promise<void> {
+    const context = contextWithSubmittedCart(
       prepared.context,
       prepared.cart,
-      result.value.checkoutId,
+      quote.checkoutId,
     );
-    saveStoredCheckoutContext(config, submittedContext);
-    this.setState({
-      kind: "pickup_quote",
-      context: submittedContext,
-      quote: result.value,
-      expired: false,
-      feedback: { kind: "none" },
-    });
+    saveStoredCheckoutContext(this.props.config, context);
+    await this.openPayment(context, quote);
   },
 
   async prepareBuyerCart(
@@ -430,7 +618,7 @@ export const storefrontCheckoutFlow = {
         if (address === undefined) {
           this.restoreShippingCatalog(context, continuation, {
             kind: "error",
-            message: "Address validation returned another destination.",
+            message: CHECKOUT_FIELD_COPY[this.cafeLanguage].otherDestination,
           });
           return;
         }
@@ -454,8 +642,20 @@ export const storefrontCheckoutFlow = {
         ) {
           this.restoreShippingCatalog(context, continuation, {
             kind: "error",
-            message: "Address validation returned another destination.",
+            message: CHECKOUT_FIELD_COPY[this.cafeLanguage].otherDestination,
           });
+          return;
+        }
+        if (this.checkoutDesign().addressProblem === "ignore") {
+          this.continueWithValidatedShippingAddress(
+            context,
+            continuation,
+            context.basket.address,
+            {
+              kind: "accepted_as_entered",
+              addressValidationReference: result.value.validationReference,
+            },
+          );
           return;
         }
         this.setState({
@@ -474,16 +674,73 @@ export const storefrontCheckoutFlow = {
       case "indeterminate":
         this.restoreShippingCatalog(context, continuation, {
           kind: "notice",
-          message: `Address validation is still being checked. Try again after ${formatDate(
-            result.value.retryAfter,
-            "shipping",
-            this.cafeLanguage,
-          )}.`,
+          message: CHECKOUT_FIELD_COPY[this.cafeLanguage].addressStillChecked,
         });
         return;
       default:
         return assertNever(result.value, "Unhandled storefront state");
     }
+  },
+
+  /**
+   * Fills what the postal code of Japan says. It writes only in an empty
+   * field, or over a name that an earlier code filled.
+   */
+  async fillFromPostalCode(
+    this: StorefrontApp,
+    postalCode: string,
+  ): Promise<void> {
+    const { merchantId, storefrontId } = this.props.config;
+    const read = await this.client.readPostalCode(
+      merchantId,
+      storefrontId,
+      postalCode,
+    );
+    const current = this.state;
+    if (
+      !read.ok ||
+      current.kind !== "catalog" ||
+      current.context.basket.kind !== "shipping"
+    )
+      return;
+    const { basket } = current.context;
+    const { address } = basket;
+    // The buyer changed the code or the country meanwhile.
+    if (
+      address.countryCode !== "JP" ||
+      japanPostalCode(address.postalCode) !== postalCode
+    )
+      return;
+    const { places } = read.value;
+    this.unknownPostalCode = places.length === 0 ? postalCode : null;
+    const [place] = places;
+    if (place === undefined || places.length > 1) {
+      this.forceUpdate();
+      return;
+    }
+    const filled = this.filledAddress;
+    const fill = (
+      field: "administrativeArea" | "locality" | "addressLine1",
+      value: string,
+    ) =>
+      address[field].trim().length === 0 || address[field] === filled?.[field]
+        ? value
+        : address[field];
+    const next = {
+      administrativeArea: place.administrativeArea,
+      locality: place.locality,
+      addressLine1: place.towns.length === 1 ? (place.towns[0] ?? "") : "",
+    };
+    this.filledAddress = next;
+    this.updateBasket(current, {
+      ...basket,
+      address: {
+        ...address,
+        administrativeArea: fill("administrativeArea", next.administrativeArea),
+        locality: fill("locality", next.locality),
+        addressLine1: fill("addressLine1", next.addressLine1),
+      },
+    });
   },
 
   continueWithValidatedShippingAddress(
@@ -501,7 +758,7 @@ export const storefrontCheckoutFlow = {
     if (selectedAddress === undefined) {
       this.restoreShippingCatalog(context, continuation, {
         kind: "error",
-        message: "Address validation returned another destination.",
+        message: CHECKOUT_FIELD_COPY[this.cafeLanguage].otherDestination,
       });
       return;
     }
@@ -600,6 +857,7 @@ export const storefrontCheckoutFlow = {
       });
       return;
     }
+    const delivery = this.heldDelivery(prepared.context);
     const result = await this.client.createShippingCheckout(
       config.merchantId,
       config.storefrontId,
@@ -622,6 +880,8 @@ export const storefrontCheckoutFlow = {
           address: normalizedShippingAddress(address),
           acceptance,
         },
+        ...(delivery === undefined ? {} : { delivery }),
+        ...newCodes(prepared.context),
       },
     );
     if (!result.ok) {
@@ -633,22 +893,14 @@ export const storefrontCheckoutFlow = {
           kind: "error",
           message: shippingCheckoutError(result.error),
         },
+        ...this.withoutRefusedCode(prepared.context, result.error),
+        ...this.refusedDelivery(prepared.context, result.error, {
+          kind: "new",
+        }),
       });
       return;
     }
-    const submittedContext = contextWithSubmittedCart(
-      prepared.context,
-      prepared.cart,
-      result.value.checkoutId,
-    );
-    saveStoredCheckoutContext(config, submittedContext);
-    this.setState({
-      kind: "shipping_quote",
-      context: submittedContext,
-      quote: result.value,
-      expired: false,
-      feedback: { kind: "none" },
-    });
+    await this.openNewCheckout(prepared, result.value);
   },
 
   showOrder(
@@ -679,10 +931,7 @@ export const storefrontCheckoutFlow = {
   ): Promise<void> {
     try {
       await navigator.clipboard.writeText(current.access.returnUrl);
-      const message =
-        current.kind === "pickup_order"
-          ? cafeInterfaceCopy(this.cafeLanguage).linkCopied
-          : "Order link copied.";
+      const message = CHECKOUT_PAGE_COPY[this.cafeLanguage].linkCopied;
       this.setState({ ...current, feedback: { kind: "notice", message } });
     } catch {
       this.setState({
@@ -720,7 +969,7 @@ export const storefrontCheckoutFlow = {
     ) {
       this.setState({
         ...current,
-        order: result.value,
+        order: { ...result.value, summary: current.order.summary },
         feedback: { kind: "none" },
       });
       return;
@@ -731,7 +980,7 @@ export const storefrontCheckoutFlow = {
     ) {
       this.setState({
         ...current,
-        order: result.value,
+        order: { ...result.value, summary: current.order.summary },
         feedback: { kind: "none" },
       });
       return;

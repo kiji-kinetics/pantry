@@ -17,6 +17,15 @@ import type {
   CommerceStorefrontPickupAheadV1,
   SetCommerceStorefrontPickupAheadV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-ahead";
+import type {
+  CommerceStorefrontDeliveryScheduleChangeV1,
+  CommerceStorefrontDeliveryScheduleV1,
+  SetCommerceStorefrontDeliveryScheduleV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
+import {
+  readDeliverySchedule,
+  setDeliverySchedule,
+} from "../../delivery-schedule.ts";
 import { readPickupAhead, setPickupAhead } from "../../pickup-ahead.ts";
 import { PromotionFamily } from "./promotions.ts";
 
@@ -104,6 +113,28 @@ export abstract class IntegrationFamily extends PromotionFamily {
     input: SetCommerceStorefrontPickupAheadV1,
   ): CommerceStorefrontPickupAheadChangeV1 {
     return setPickupAhead(
+      this.database,
+      merchantId,
+      storefrontId,
+      input,
+      this.now(),
+    );
+  }
+
+  /** The delivery schedule of a shipping storefront (Plan 190). */
+  readDeliverySchedule(
+    merchantId: string,
+    storefrontId: string,
+  ): CommerceStorefrontDeliveryScheduleV1 {
+    return readDeliverySchedule(this.database, merchantId, storefrontId);
+  }
+
+  setDeliverySchedule(
+    merchantId: string,
+    storefrontId: string,
+    input: SetCommerceStorefrontDeliveryScheduleV1,
+  ): CommerceStorefrontDeliveryScheduleChangeV1 {
+    return setDeliverySchedule(
       this.database,
       merchantId,
       storefrontId,

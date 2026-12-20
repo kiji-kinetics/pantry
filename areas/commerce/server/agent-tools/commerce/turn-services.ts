@@ -47,6 +47,7 @@ import {
   readSoldOutForEmbeddedHarness,
 } from "./handlers";
 import {
+  proposeCheckoutDesignForHarness,
   proposePaymentRoutesForHarness,
   readPaymentRoutesForEmbeddedHarness,
 } from "./payment-routes-handlers";
@@ -58,6 +59,15 @@ import {
   readOrderAheadForEmbeddedHarness,
   setOrderAheadForEmbeddedHarness,
 } from "./order-ahead-handlers";
+import {
+  readDeliveryScheduleForEmbeddedHarness,
+  setDeliveryScheduleForEmbeddedHarness,
+} from "./delivery-schedule-handlers";
+import {
+  createDiscountForEmbeddedHarness,
+  readDiscountsForEmbeddedHarness,
+  turnOffDiscountForEmbeddedHarness,
+} from "./shop-discounts-handlers";
 import type { CommerceToolReads } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 import { readNamedCommerceQuery } from "../../entity-plane/context-read";
 import { parseCommerceGraphQuery } from "../../entity-plane/routes";
@@ -95,6 +105,11 @@ export function commerceToolServices(
     readSales: tool(readSalesForEmbeddedHarness),
     readBankPayouts: tool(readBankPayoutsForEmbeddedHarness),
     readPaymentRoutes: tool(readPaymentRoutesForEmbeddedHarness),
+    readDeliverySchedule: tool(readDeliveryScheduleForEmbeddedHarness),
+    setDeliverySchedule: tool(setDeliveryScheduleForEmbeddedHarness),
+    readDiscounts: tool(readDiscountsForEmbeddedHarness),
+    createDiscount: tool(createDiscountForEmbeddedHarness),
+    turnOffDiscount: tool(turnOffDiscountForEmbeddedHarness),
     proposeCommerceAction: tool(proposeCommerceActionForHarness),
     proposeOrderRefund: tool(proposeOrderRefundForHarness),
     readOrdersNeedingReview: tool(readOrdersNeedingReviewForEmbeddedHarness),
@@ -103,6 +118,7 @@ export function commerceToolServices(
     proposeStockAction: tool(proposeStockActionForHarness),
     proposeCafeMenuPublication: tool(proposeCafeMenuPublicationForHarness),
     proposePaymentRoutes: tool(proposePaymentRoutesForHarness),
+    proposeCheckoutDesign: tool(proposeCheckoutDesignForHarness),
     proposeConfiguration: proposeConfigurationForEmbeddedHarness.bind(
       null,
       turn,

@@ -7,11 +7,11 @@
       "files": [
         {
           "path": "assets/bakery-mujoco/fr10-workcell/native/assets.json",
-          "sha256": "75c6c594c53cdf805680df59f242d365f3ccec4083d20eff95efaff917f4ad19"
+          "sha256": "5962df95512961d100b6c91a97cb2350a11d950a6778201c94cf61cbeaf53879"
         }
       ],
       "parameters": {},
-      "digest": "2029e531934a7369549795ad03cf419a597a9353c86ba33d09ea0c7703783626"
+      "digest": "f7751b4a6522127337e2d9239e37b043f752f698e12d09bd644dc8cb1c3b0a1f"
     },
     {
       "id": "robot/fairino-fr10",

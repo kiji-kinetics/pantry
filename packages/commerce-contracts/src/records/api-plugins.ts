@@ -109,9 +109,7 @@ const commercePluginListV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.plugins.v1"),
   plugins: ImmutableArray(commercePluginV1Schema),
 });
-export type CommercePluginListV1 = Static<
-  typeof commercePluginListV1Schema
->;
+export type CommercePluginListV1 = Static<typeof commercePluginListV1Schema>;
 
 const commercePluginChangeV1Schema = Type.Union([
   Type.Literal("pause"),
@@ -191,16 +189,10 @@ function pluginCommand<Version extends string>(schemaVersion: Version) {
   );
 }
 
-const pauseCommercePluginV1Schema = pluginCommand(
-  "commerce.pause-plugin.v1",
-);
-export type PauseCommercePluginV1 = Static<
-  typeof pauseCommercePluginV1Schema
->;
+const pauseCommercePluginV1Schema = pluginCommand("commerce.pause-plugin.v1");
+export type PauseCommercePluginV1 = Static<typeof pauseCommercePluginV1Schema>;
 
-const resumeCommercePluginV1Schema = pluginCommand(
-  "commerce.resume-plugin.v1",
-);
+const resumeCommercePluginV1Schema = pluginCommand("commerce.resume-plugin.v1");
 export type ResumeCommercePluginV1 = Static<
   typeof resumeCommercePluginV1Schema
 >;

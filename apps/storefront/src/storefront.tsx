@@ -4,6 +4,10 @@ import {
   type CommerceBuyerCatalogV1,
   type CommerceBuyerSessionV4,
 } from "@kiji-kinetics/commerce-client";
+import {
+  hasBlockNumber,
+  japanPostalCode,
+} from "@kiji-kinetics/checkout/postal-codes";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
 import {
@@ -16,7 +20,6 @@ import {
 } from "@kiji-kinetics/std/language";
 import {
   CatalogSkeleton,
-  CheckoutSkeleton,
   OrderMenuSkeleton,
   PatisserieMenuSkeleton,
 } from "./skeletons.tsx";
@@ -46,7 +49,6 @@ import {
   buyerPhoneIsVisible,
   failureViewCopy,
   focusPageHeading,
-  formatDate,
   orderNeedsPolling,
   scrollToLocationAnchor,
   statePresentsPageHeading,
@@ -85,7 +87,11 @@ import { storefrontCheckoutFlow } from "./storefront-checkout-flow.tsx";
 import { storefrontPayment } from "./storefront-payment.tsx";
 import { storefrontOrderViews } from "./storefront-order-views.tsx";
 import { StatusView } from "./storefront-views.tsx";
-import { PaymentView } from "./payment-view.tsx";
+import type { CheckoutDesign } from "@kiji-kinetics/commerce-client";
+import { CHECKOUT_FIELD_COPY, CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
+import { checkoutDesignStyle, designOfState } from "./checkout-design.ts";
+import { CheckoutLayout } from "./checkout-page.tsx";
+import { storefrontCheckoutViews } from "./storefront-checkout-views.tsx";
 import { storefrontCatalogViews } from "./storefront-catalog-views.tsx";
 import {
   forgetUsual,
@@ -95,7 +101,17 @@ import {
   shopServesNow,
   type StoredUsual,
 } from "./order-ahead.tsx";
-import type { CommercePickupTimesV1 } from "@kiji-kinetics/commerce-client";
+import type {
+  CommerceDeliveryDatesV1,
+  CommercePickupTimesV1,
+  DeliveryChoice,
+} from "@kiji-kinetics/commerce-client";
+import {
+  deliveryService,
+  heldDeliveryChoice,
+  sameCarrierService,
+  type CarrierService,
+} from "./delivery-date.tsx";
 export {
   orderNeedsPolling,
   profileAllowsFulfillment,
@@ -194,6 +210,14 @@ function languageOption(language: Language): React.ReactNode {
   );
 }
 
+/** Marks the history entry of the checkout page. */
+const CHECKOUT_ENTRY = "kijiCheckout";
+
+function historyHoldsCheckout(): boolean {
+  const entry: unknown = window.history.state;
+  return isRecord(entry) && entry[CHECKOUT_ENTRY] === true;
+}
+
 export class StorefrontApp extends React.Component<
   StorefrontAppProps,
   StorefrontState
@@ -204,14 +228,34 @@ export class StorefrontApp extends React.Component<
   });
   cafeLanguage = readCafeLanguage();
   kioskMode = false;
+  /** A postal code that the list does not have, until the buyer changes it. */
+  unknownPostalCode: string | null = null;
+  /** What the last postal code filled, which the next one can replace. */
+  filledAddress: Readonly<{
+    administrativeArea: string;
+    locality: string;
+    addressLine1: string;
+  }> | null = null;
+  /** The street for which the page asked for a block number. */
+  askedBlockNumber: string | null = null;
   cafeContactSubmitted = false;
   /** The cart drawer of a shop's own pages. */
   cartOpen = false;
+  /** The checkout page is open over the menu. A quote keeps it open. */
+  checkoutOpen = false;
+  /** The payment frame waits for the buyer: a voucher, a transfer or an app. */
+  paymentPending = false;
   shippingFormSubmitted = false;
   /** Order ahead: the times that the shop offers; undefined: not read yet. */
   pickupTimes: CommercePickupTimesV1 | undefined;
   /** The pickup time that the buyer chose; undefined: as soon as possible. */
   pickupChoice: string | undefined;
+  /** The delivery dates of a carrier service, as the shop last gave them. */
+  deliveryDates:
+    | Readonly<{ service: CarrierService; dates: CommerceDeliveryDatesV1 }>
+    | undefined;
+  /** The service that the form asked about; undefined: the form is closed. */
+  deliveryDatesAsked: CarrierService | undefined;
   /** The last order that this phone keeps, for "my usual". */
   usual: StoredUsual | undefined;
   private hasPresentedPage = false;
@@ -256,8 +300,7 @@ export class StorefrontApp extends React.Component<
         : navigator.languages.length > 0
           ? navigator.languages
           : [navigator.language];
-    const chosen =
-      menuLanguageFromLocales(browser, languages) ?? languages[0];
+    const chosen = menuLanguageFromLocales(browser, languages) ?? languages[0];
     if (chosen === undefined) return;
     this.cafeLanguage = chosen;
     if (typeof document !== "undefined")
@@ -290,8 +333,78 @@ export class StorefrontApp extends React.Component<
         ? readUsual(this.props.config)
         : undefined;
     window.addEventListener("hashchange", this.handleHashChange);
+    window.addEventListener("popstate", this.handlePopState);
     void this.bootstrap();
   }
+
+  /** The browser's Back closes the checkout page, as a page of its own. */
+  handlePopState = (): void => {
+    const held = historyHoldsCheckout();
+    if (held && this.state.kind === "catalog") this.showCheckout();
+    if (held || this.checkoutState() === undefined) return;
+    if (this.checkoutHolds())
+      window.history.pushState({ [CHECKOUT_ENTRY]: true }, "");
+    else this.closeCheckout();
+  };
+
+  openCheckout = (): void => {
+    if (this.state.kind !== "catalog") return;
+    if (!historyHoldsCheckout())
+      window.history.pushState({ [CHECKOUT_ENTRY]: true }, "");
+    this.showCheckout();
+  };
+
+  showCheckout(): void {
+    this.checkoutOpen = true;
+    this.forceUpdate(focusPageHeading);
+  }
+
+  /** The way back to the menu: a payment that is not paid ends first. */
+  backToMenu = (): void => {
+    if (historyHoldsCheckout()) window.history.replaceState(null, "");
+    this.closeCheckout();
+  };
+
+  closeCheckout(): void {
+    this.checkoutOpen = false;
+    switch (this.state.kind) {
+      case "pickup_quote":
+      case "shipping_quote":
+        this.editBasket();
+        return;
+      case "payment_pickup":
+      case "payment_shipping":
+        this.leavePayment();
+        return;
+      case "shipping_address_correction":
+        this.editShippingAddressCorrection();
+        return;
+      case "declined":
+        this.restartOrder(this.state.context, { kind: "none" });
+        return;
+      // Any other step ends by itself; the menu shows after it.
+      default:
+        this.forceUpdate(focusPageHeading);
+    }
+  }
+
+  /** From the payment back to the contact, the pickup or the address. */
+  changeCheckoutDetails = (): void => {
+    this.checkoutOpen = true;
+    this.editBasket();
+    this.leavePayment();
+  };
+
+  /** A checkout keeps its contact, so another contact needs a new one. */
+  changeBuyerContact = (): void => {
+    if (this.state.kind === "catalog")
+      this.restartOrder(this.state.context, { kind: "none" });
+  };
+
+  setPaymentPending = (pending: boolean): void => {
+    this.paymentPending = pending;
+    this.forceUpdate();
+  };
 
   handleHashChange = (): void => {
     const current = this.state;
@@ -349,6 +462,7 @@ export class StorefrontApp extends React.Component<
     // Each return to the menu reads the times again: a slot can fill.
     if (previousState.kind !== "catalog" && this.state.kind === "catalog")
       void this.loadPickupTimes();
+    void storefrontCheckoutFlow.loadDeliveryDates.call(this);
   }
 
   /** Reads the pickup times of a café. A failure leaves the last answer. */
@@ -397,6 +511,41 @@ export class StorefrontApp extends React.Component<
       this.updateBasket(current, current.context.basket);
   };
 
+  /** The dates of the service in the basket; undefined: no answer yet. */
+  deliveryDatesOf({
+    basket,
+  }: BuyerContext): CommerceDeliveryDatesV1 | undefined {
+    const read = this.deliveryDates;
+    return sameCarrierService(read?.service, deliveryService(basket))
+      ? read?.dates
+      : undefined;
+  }
+
+  /** The delivery date that an order asks for; undefined: none. */
+  heldDelivery(context: BuyerContext): DeliveryChoice | undefined {
+    return context.basket.kind === "shipping"
+      ? heldDeliveryChoice(
+          this.deliveryDatesOf(context),
+          context.basket.delivery,
+        )
+      : undefined;
+  }
+
+  refusedDelivery(
+    ...args: Parameters<typeof storefrontCheckoutFlow.refusedDelivery>
+  ) {
+    return storefrontCheckoutFlow.refusedDelivery.apply(this, args);
+  }
+
+  chooseDelivery = (delivery: DeliveryChoice | undefined): void => {
+    const current = this.state;
+    if (
+      current.kind === "catalog" &&
+      current.context.basket.kind === "shipping"
+    )
+      this.updateBasket(current, { ...current.context.basket, delivery });
+  };
+
   /** One tap: the last order, at the next free time, to the review step. */
   orderUsual = (): void => {
     const current = this.state;
@@ -409,7 +558,11 @@ export class StorefrontApp extends React.Component<
       current.continuation.kind !== "new"
     )
       return;
-    const selection = cafeSelection(current.context.catalog, config, this.cafeLanguage);
+    const selection = cafeSelection(
+      current.context.catalog,
+      config,
+      this.cafeLanguage,
+    );
     if (!selection.ok) return;
     const typed = current.context.basket.buyerContact;
     const context: BuyerContext = {
@@ -422,6 +575,7 @@ export class StorefrontApp extends React.Component<
       },
     };
     this.pickupChoice = undefined;
+    this.checkoutOpen = true;
     saveStoredCheckoutContext(config, context);
     void this.submitCafeQuote(context, selection.value);
   };
@@ -435,6 +589,7 @@ export class StorefrontApp extends React.Component<
 
   componentWillUnmount(): void {
     window.removeEventListener("hashchange", this.handleHashChange);
+    window.removeEventListener("popstate", this.handlePopState);
     this.cancelPoll();
     this.cancelQuoteTimer();
   }
@@ -472,7 +627,11 @@ export class StorefrontApp extends React.Component<
       return;
     }
     this.cafeContactSubmitted = false;
-    const selection = cafeSelection(current.context.catalog, this.props.config, this.cafeLanguage);
+    const selection = cafeSelection(
+      current.context.catalog,
+      this.props.config,
+      this.cafeLanguage,
+    );
     if (!selection.ok) {
       this.setState({
         ...current,
@@ -559,7 +718,11 @@ export class StorefrontApp extends React.Component<
       this.props.config.kind !== "cafe"
     )
       return undefined;
-    const selection = cafeSelection(current.context.catalog, this.props.config, this.cafeLanguage);
+    const selection = cafeSelection(
+      current.context.catalog,
+      this.props.config,
+      this.cafeLanguage,
+    );
     return selection.ok &&
       selection.value.products.some(
         hasCafeProductSelectionId.bind(undefined, value),
@@ -569,7 +732,6 @@ export class StorefrontApp extends React.Component<
   }
 
   changeCafeLanguage = (event: React.ChangeEvent<HTMLSelectElement>): void => {
-    if (this.props.config.kind !== "cafe") return;
     const language = event.currentTarget.value;
     if (!isLanguage(language)) return;
     this.cafeLanguage = language;
@@ -707,6 +869,10 @@ export class StorefrontApp extends React.Component<
     this.setState({ ...current, context, feedback: { kind: "none" } });
   }
 
+  changeDiscountCode = (code: string | undefined): void => {
+    void storefrontCheckoutFlow.changeDiscountCode.call(this, code);
+  };
+
   changeRecipientName = (event: React.ChangeEvent<HTMLInputElement>): void => {
     this.updateShippingAddress("recipientName", event.currentTarget.value);
   };
@@ -716,7 +882,19 @@ export class StorefrontApp extends React.Component<
   };
 
   changePostalCode = (event: React.ChangeEvent<HTMLInputElement>): void => {
-    this.updateShippingAddress("postalCode", event.currentTarget.value);
+    const { value } = event.currentTarget;
+    this.unknownPostalCode = null;
+    this.updateShippingAddress("postalCode", value);
+    const postalCode = japanPostalCode(value);
+    const { state } = this;
+    if (
+      postalCode !== undefined &&
+      this.checkoutDesign().postalCodeFill &&
+      state.kind === "catalog" &&
+      state.context.basket.kind === "shipping" &&
+      state.context.basket.address.countryCode === "JP"
+    )
+      void storefrontCheckoutFlow.fillFromPostalCode.call(this, postalCode);
   };
 
   changeShippingLocality = (
@@ -745,6 +923,7 @@ export class StorefrontApp extends React.Component<
     const basket: ShippingBasket = {
       ...current.context.basket,
       address: initialShippingAddress(countryCode),
+      delivery: undefined,
       shippingServiceCode: resolvedShippingServiceCode(
         current.context.catalog,
         countryCode,
@@ -831,6 +1010,18 @@ export class StorefrontApp extends React.Component<
     return storefrontCheckoutFlow.submitShippingRefresh.apply(this, args);
   }
 
+  openNewCheckout(
+    ...args: Parameters<typeof storefrontCheckoutFlow.openNewCheckout>
+  ) {
+    return storefrontCheckoutFlow.openNewCheckout.apply(this, args);
+  }
+
+  withoutRefusedCode(
+    ...args: Parameters<typeof storefrontCheckoutFlow.withoutRefusedCode>
+  ) {
+    return storefrontCheckoutFlow.withoutRefusedCode.apply(this, args);
+  }
+
   submitCafeQuote(
     ...args: Parameters<typeof storefrontCheckoutFlow.submitCafeQuote>
   ) {
@@ -857,6 +1048,19 @@ export class StorefrontApp extends React.Component<
       return;
     }
     this.shippingFormSubmitted = false;
+    // The carrier needs the block number, but some addresses have none: the
+    // page asks one time, and the buyer can go on.
+    const { address } = current.context.basket;
+    if (
+      address.countryCode === "JP" &&
+      !hasBlockNumber(address.addressLine1) &&
+      this.askedBlockNumber !== address.addressLine1
+    ) {
+      this.askedBlockNumber = address.addressLine1;
+      form.querySelector<HTMLInputElement>("#addressLine1")?.focus();
+      this.setState({ ...current, feedback: { kind: "none" } });
+      return;
+    }
     const selection = shippingSelection(
       current.context.catalog,
       current.context.basket,
@@ -912,7 +1116,7 @@ export class StorefrontApp extends React.Component<
     if (address === undefined) {
       this.restoreShippingCatalog(current.context, current.continuation, {
         kind: "error",
-        message: "Address validation returned another destination.",
+        message: CHECKOUT_FIELD_COPY[this.cafeLanguage].otherDestination,
       });
       return;
     }
@@ -922,6 +1126,24 @@ export class StorefrontApp extends React.Component<
       address,
       {
         kind: "accepted_correction",
+        addressValidationReference: current.validation.validationReference,
+      },
+    );
+  };
+
+  keepShippingAddress = (): void => {
+    const current = this.state;
+    if (
+      current.kind !== "shipping_address_correction" ||
+      current.context.basket.kind !== "shipping"
+    )
+      return;
+    this.continueWithValidatedShippingAddress(
+      current.context,
+      current.continuation,
+      current.context.basket.address,
+      {
+        kind: "accepted_as_entered",
         addressValidationReference: current.validation.validationReference,
       },
     );
@@ -1040,8 +1262,9 @@ export class StorefrontApp extends React.Component<
 
   startNewOrder = (): void => {
     const current = this.state;
-    if (current.kind === "declined")
-      this.restartOrder(current.context, { kind: "none" });
+    if (current.kind !== "declined") return;
+    this.checkoutOpen = true;
+    this.restartOrder(current.context, { kind: "none" });
   };
 
   restartOrder(...args: Parameters<typeof storefrontPayment.restartOrder>) {
@@ -1125,18 +1348,124 @@ export class StorefrontApp extends React.Component<
     this.quoteTimer = undefined;
   }
 
+  /** Where the shop's own name leads. */
+  homeHref(): string {
+    const { config } = this.props;
+    if (config.kind === "shipping") return "/store/shipping";
+    switch (config.presentation) {
+      // An order page (`menu.<domain>/<shop name>/` or `/shops/<merchantId>`)
+      // links to its own path.
+      case "menu":
+        return window.location.pathname;
+      case "patisserie":
+        return "/";
+      case "nuki":
+        return "/store/cafe";
+      default:
+        return assertNever(config.presentation, "Unhandled presentation");
+    }
+  }
+
+  checkoutDesign(): CheckoutDesign {
+    return designOfState(this.state);
+  }
+
+  merchantDisplayName(): string {
+    return "context" in this.state
+      ? this.state.context.session.checkoutProfileConfiguration
+          .presentationPolicy.merchantDisplayName
+      : this.props.config.name;
+  }
+
+  renderLanguageSelect(): React.ReactNode {
+    const label = cafeInterfaceCopy(this.cafeLanguage).languageLabel;
+    return (
+      <label className="language-select">
+        <span className="sr-only">{label}</span>
+        <select
+          aria-label={label}
+          value={this.cafeLanguage}
+          onChange={this.changeCafeLanguage}
+        >
+          {this.cafeLanguageChoices().map(languageOption)}
+        </select>
+      </label>
+    );
+  }
+
+  /** The checkout and the order fill the screen: no menu header, no footer. */
+  renderFullScreen(
+    page: Readonly<{
+      steps: React.ReactNode;
+      order: React.ReactNode;
+      checkout: boolean;
+    }>,
+  ): React.ReactNode {
+    const { config } = this.props;
+    const copy = CHECKOUT_PAGE_COPY[this.cafeLanguage];
+    const shop = config.kind === "cafe" && config.presentation !== "nuki";
+    return (
+      <div
+        className={`storefront storefront-${config.kind} checkout-page${shop ? " checkout-page-shop" : ""}`}
+        style={checkoutDesignStyle(this.checkoutDesign())}
+        lang={this.cafeLanguage}
+      >
+        <a className="skip-link" href="#main">
+          {cafeInterfaceCopy(this.cafeLanguage).skipLink}
+        </a>
+        <CheckoutLayout
+          shopName={this.merchantDisplayName()}
+          homeHref={this.homeHref()}
+          title={page.checkout ? copy.title : undefined}
+          back={
+            page.checkout && !this.checkoutHolds()
+              ? {
+                  label:
+                    config.kind === "cafe" ? copy.backToMenu : copy.backToShop,
+                  onBack: this.backToMenu,
+                }
+              : undefined
+          }
+          tools={this.renderLanguageSelect()}
+          order={page.order}
+        >
+          {page.steps}
+        </CheckoutLayout>
+        <div className="sr-only" role="status">
+          {statusMessage(this.state)}
+        </div>
+      </div>
+    );
+  }
+
   render(): React.ReactNode {
+    // The cart drawer belongs to the menu; a checkout or an order closes it.
+    if (this.state.kind !== "catalog" || this.checkoutOpen)
+      this.cartOpen = false;
+    if (
+      this.state.kind !== "payment_pickup" &&
+      this.state.kind !== "payment_shipping"
+    )
+      this.paymentPending = false;
+    const checkout = this.checkoutState();
+    if (checkout !== undefined)
+      return this.renderFullScreen({
+        steps: this.renderCheckoutSteps(checkout),
+        order: this.renderCheckoutOrder(checkout),
+        checkout: true,
+      });
+    if (
+      this.state.kind === "pickup_order" ||
+      this.state.kind === "shipping_order"
+    )
+      return this.renderFullScreen({
+        steps: this.renderOrderSteps(this.state),
+        order: this.renderPlacedOrder(this.state),
+        checkout: false,
+      });
     const orderStatusHref = this.orderStatusHref();
     const cafeCopy = cafeInterfaceCopy(this.cafeLanguage);
-    const showingOrderStatus =
-      this.state.kind === "pickup_order" ||
-      this.state.kind === "shipping_order";
-    const context = "context" in this.state ? this.state.context : undefined;
-    const merchantDisplayName =
-      context === undefined
-        ? this.props.config.name
-        : context.session.checkoutProfileConfiguration.presentationPolicy
-            .merchantDisplayName;
+    const merchantDisplayName = this.merchantDisplayName();
     const patisserie =
       this.props.config.kind === "cafe" &&
       this.props.config.presentation === "patisserie";
@@ -1150,17 +1479,7 @@ export class StorefrontApp extends React.Component<
     const orderMenu =
       orderPage &&
       (this.state.kind === "catalog" || this.state.kind === "booting");
-    // The cart drawer belongs to the menu; a checkout or an order closes it.
-    if (this.state.kind !== "catalog") this.cartOpen = false;
-    // An order page (`menu.<domain>/<shop name>/` or `/shops/<merchantId>`)
-    // links to its own path.
-    const homeHref = orderPage
-      ? window.location.pathname
-      : patisserie
-        ? "/"
-        : this.props.config.kind === "cafe"
-          ? "/store/cafe"
-          : "/store/shipping";
+    const homeHref = this.homeHref();
     return (
       <div
         className={`storefront storefront-${this.props.config.kind}${shopPage ? " storefront-shop" : ""}${orderMenu ? " storefront-order-menu" : ""}`}
@@ -1192,34 +1511,19 @@ export class StorefrontApp extends React.Component<
             </a>
           )}
           <div className="site-actions">
-            {this.props.config.kind === "cafe" ? (
-              <label className="language-select">
-                <span className="sr-only">{cafeCopy.languageLabel}</span>
-                <select
-                  aria-label={cafeCopy.languageLabel}
-                  value={this.cafeLanguage}
-                  onChange={this.changeCafeLanguage}
-                >
-                  {this.cafeLanguageChoices().map(languageOption)}
-                </select>
-              </label>
-            ) : null}
+            {this.props.config.kind === "cafe"
+              ? this.renderLanguageSelect()
+              : null}
             {orderMenu ||
             (patisserie && this.state.kind === "catalog") ? null : (
               <nav aria-label="Store" className="store-nav">
-                <a
-                  aria-current={showingOrderStatus ? undefined : "page"}
-                  href={homeHref}
-                >
+                <a aria-current="page" href={homeHref}>
                   {this.props.config.kind === "cafe"
                     ? cafeCopy.menuNav
                     : "Shop"}
                 </a>
                 {orderStatusHref === undefined ? null : (
-                  <a
-                    aria-current={showingOrderStatus ? "page" : undefined}
-                    href={orderStatusHref}
-                  >
+                  <a href={orderStatusHref}>
                     {this.props.config.kind === "cafe"
                       ? cafeCopy.orderStatusNav
                       : "Order status"}
@@ -1319,72 +1623,9 @@ export class StorefrontApp extends React.Component<
         return this.props.config.kind === "cafe"
           ? this.renderCafeCatalog(this.state, this.props.config)
           : this.renderShippingCatalog(this.state);
-      case "quoting":
-        return (
-          <CheckoutSkeleton
-            label={
-              this.cafeLanguage === "ja"
-                ? "ご注文の内容を準備しています"
-                : "Preparing your order"
-            }
-          />
-        );
-      case "shipping_address_correction":
-        return this.renderShippingAddressCorrection(this.state);
-      case "pickup_quote":
-        return this.renderPickupQuote(this.state);
-      case "shipping_quote":
-        return this.renderShippingQuote(this.state);
-      case "paying_pickup":
-      case "paying_shipping":
-        return (
-          <StatusView
-            title="Placing your order"
-            detail="Confirming payment securely and reserving stock."
-            busy
-          />
-        );
-      case "payment_pickup":
-      case "payment_shipping":
-        return (
-          <PaymentView
-            key={this.state.quote.checkoutId}
-            config={this.props.config}
-            context={this.state.context}
-            quote={this.state.quote}
-            collection={this.state.collection}
-            language={this.cafeLanguage}
-            onResult={this.finishPayment}
-            onSquareCard={this.openSquareCard}
-            onSquareToken={this.paySquareCard}
-            onEdit={this.leavePayment}
-          />
-        );
-      case "declined":
-        return (
-          <StatusView
-            title="The payment was declined"
-            detail={`Reason: ${this.state.reasonCode}. Start a new order to try again.`}
-            actionLabel="Start a new order"
-            onAction={this.startNewOrder}
-          />
-        );
-      case "indeterminate_pickup":
-      case "indeterminate_shipping":
-        return (
-          <StatusView
-            title="Payment is still being checked"
-            detail={`Try again after ${formatDate(this.state.reconcileAfter, this.props.config.kind, this.cafeLanguage)}. The same payment request will be reconciled safely.`}
-            actionLabel="Check payment again"
-            onAction={this.pay}
-          />
-        );
-      case "pickup_order":
-        return this.renderPickupOrder(this.state);
-      case "shipping_order":
-        return this.renderShippingOrder(this.state);
+      // renderFullScreen shows every other state.
       default:
-        return assertNever(this.state, "Unhandled storefront state");
+        return null;
     }
   }
 
@@ -1444,32 +1685,10 @@ export class StorefrontApp extends React.Component<
     return storefrontCatalogViews.renderShippingCatalog.apply(this, args);
   }
 
-  renderShippingAddressCorrection(
-    ...args: Parameters<
-      typeof storefrontCatalogViews.renderShippingAddressCorrection
-    >
-  ) {
-    return storefrontCatalogViews.renderShippingAddressCorrection.apply(
-      this,
-      args,
-    );
-  }
-
   renderShippingListings(
     ...args: Parameters<typeof storefrontCatalogViews.renderShippingListings>
   ) {
     return storefrontCatalogViews.renderShippingListings.apply(this, args);
-  }
-
-  renderShippingServiceOptions(
-    ...args: Parameters<
-      typeof storefrontCatalogViews.renderShippingServiceOptions
-    >
-  ) {
-    return storefrontCatalogViews.renderShippingServiceOptions.apply(
-      this,
-      args,
-    );
   }
 
   renderShippingListing(
@@ -1478,16 +1697,78 @@ export class StorefrontApp extends React.Component<
     return storefrontCatalogViews.renderShippingListing.apply(this, args);
   }
 
-  renderPickupQuote(
-    ...args: Parameters<typeof storefrontOrderViews.renderPickupQuote>
+  checkoutState(
+    ...args: Parameters<typeof storefrontCheckoutViews.checkoutState>
   ) {
-    return storefrontOrderViews.renderPickupQuote.apply(this, args);
+    return storefrontCheckoutViews.checkoutState.apply(this, args);
   }
 
-  renderShippingQuote(
-    ...args: Parameters<typeof storefrontOrderViews.renderShippingQuote>
+  checkoutHolds(
+    ...args: Parameters<typeof storefrontCheckoutViews.checkoutHolds>
   ) {
-    return storefrontOrderViews.renderShippingQuote.apply(this, args);
+    return storefrontCheckoutViews.checkoutHolds.apply(this, args);
+  }
+
+  renderCheckoutSteps(
+    ...args: Parameters<typeof storefrontCheckoutViews.renderCheckoutSteps>
+  ) {
+    return storefrontCheckoutViews.renderCheckoutSteps.apply(this, args);
+  }
+
+  renderCheckoutAnswers(
+    ...args: Parameters<typeof storefrontCheckoutViews.renderCheckoutAnswers>
+  ) {
+    return storefrontCheckoutViews.renderCheckoutAnswers.apply(this, args);
+  }
+
+  renderContactFields(
+    ...args: Parameters<typeof storefrontCheckoutViews.renderContactFields>
+  ) {
+    return storefrontCheckoutViews.renderContactFields.apply(this, args);
+  }
+
+  renderPickupForm(
+    ...args: Parameters<typeof storefrontCheckoutViews.renderPickupForm>
+  ) {
+    return storefrontCheckoutViews.renderPickupForm.apply(this, args);
+  }
+
+  renderShippingForm(
+    ...args: Parameters<typeof storefrontCheckoutViews.renderShippingForm>
+  ) {
+    return storefrontCheckoutViews.renderShippingForm.apply(this, args);
+  }
+
+  renderAddressCorrection(
+    ...args: Parameters<typeof storefrontCheckoutViews.renderAddressCorrection>
+  ) {
+    return storefrontCheckoutViews.renderAddressCorrection.apply(this, args);
+  }
+
+  renderDiscountCode(
+    ...args: Parameters<typeof storefrontCheckoutViews.renderDiscountCode>
+  ) {
+    return storefrontCheckoutViews.renderDiscountCode.apply(this, args);
+  }
+
+  renderCheckoutOrder(
+    ...args: Parameters<typeof storefrontCheckoutViews.renderCheckoutOrder>
+  ) {
+    return storefrontCheckoutViews.renderCheckoutOrder.apply(this, args);
+  }
+
+  quotedOrder(...args: Parameters<typeof storefrontCheckoutViews.quotedOrder>) {
+    return storefrontCheckoutViews.quotedOrder.apply(this, args);
+  }
+
+  basketOrder(...args: Parameters<typeof storefrontCheckoutViews.basketOrder>) {
+    return storefrontCheckoutViews.basketOrder.apply(this, args);
+  }
+
+  renderOrderSteps(
+    ...args: Parameters<typeof storefrontOrderViews.renderOrderSteps>
+  ) {
+    return storefrontOrderViews.renderOrderSteps.apply(this, args);
   }
 
   renderPickupOrder(
@@ -1500,5 +1781,17 @@ export class StorefrontApp extends React.Component<
     ...args: Parameters<typeof storefrontOrderViews.renderShippingOrder>
   ) {
     return storefrontOrderViews.renderShippingOrder.apply(this, args);
+  }
+
+  renderOrderPage(
+    ...args: Parameters<typeof storefrontOrderViews.renderOrderPage>
+  ) {
+    return storefrontOrderViews.renderOrderPage.apply(this, args);
+  }
+
+  renderPlacedOrder(
+    ...args: Parameters<typeof storefrontOrderViews.renderPlacedOrder>
+  ) {
+    return storefrontOrderViews.renderPlacedOrder.apply(this, args);
   }
 }

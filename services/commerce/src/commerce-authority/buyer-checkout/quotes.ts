@@ -129,9 +129,10 @@ export function buyerPickupCheckoutRefreshRequestDigest(
       command.checkoutRevision,
       command.quoteDigest,
       command.lines,
-      // Only a refresh that changes the pickup time names it, so the digest
-      // of every other refresh stays as it was.
+      // Only a refresh that changes the pickup time or the codes names them,
+      // so the digest of every other refresh stays as it was.
       ...(command.pickupAt === undefined ? [] : [command.pickupAt]),
+      ...namedDiscountCodes(command),
     ]),
   );
 }
@@ -147,8 +148,18 @@ export function buyerShippingCheckoutRefreshRequestDigest(
       command.lines,
       command.shippingServiceCode,
       command.shippingDestination,
+      ...(command.delivery === undefined
+        ? []
+        : [{ delivery: command.delivery }]),
+      ...namedDiscountCodes(command),
     ]),
   );
+}
+
+function namedDiscountCodes({
+  discountCodes,
+}: Readonly<{ discountCodes?: readonly string[] }>): readonly object[] {
+  return discountCodes === undefined ? [] : [{ discountCodes }];
 }
 
 export function refreshCheckoutLineId(

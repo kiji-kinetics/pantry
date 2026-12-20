@@ -44,8 +44,10 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   takes the adjustments of the same option in the latest Commerce revision of its group
   (none when Commerce has no such option), and the flag is set, in one update. A draft
   with the flag never reads for this again.
-- The Menu Designer page (`menus`) opens on the board canvas. **Menu items** and **Screens** open sheets in
-  the `SideDrawer`. The Menu items sheet edits the draft, publishes it, sets the serving
+- The Menu Designer page (`menus`) opens on the board canvas. **Menu items**, **Screens**,
+  **Google Maps** and **Checkout** (`?tab=checkout`) open sheets in the `SideDrawer`. The
+  Checkout sheet is the checkout builder of Commerce (COM-04). The Portal passes it to the
+  page, so Café imports nothing of Commerce. The Menu items sheet edits the draft, publishes it, sets the serving
   hours and the shop name, and shows the order page address.
 - An owner or an admin publishes the draft revision that they saw. Pantry checks each
   item against the stock snapshot: the product needs a `listed` offer in the café sales
@@ -406,7 +408,7 @@ decides each time (COM-02): the order page and an agent get the same answer.
   step of the day, as "sold out today" is, so an operator can do it. With no serving
   hours the pause is refused (`order_ahead_no_hours`). The buyer still orders for now.
 - A change that changes nothing writes nothing, and its revision stays.
-- The order page shows **Pickup time** in the order drawer and "Order my usual" for a
+- The checkout page shows **Pickup time**. The order page shows "Order my usual" for a
   buyer whose phone holds a last order. The order queue shows a chosen time as "For
   15:00".
 
@@ -535,7 +537,7 @@ and the page `/shops/<merchantId>`. It shows the shop's published menu in its ow
 sections, with each listing's title, description and first image. The page has the look
 of the shop site: a bar of the sections marks the section that the buyer reads, and the
 order opens as a drawer, from a bar at the bottom of a phone and from the section bar on
-a wide screen. A section with one item fills the width. A listing holds no allergens, so
+a wide screen. "Checkout" in the drawer opens the full-screen checkout page (COM-04). A section with one item fills the width. A listing holds no allergens, so
 the footer tells the buyer to ask the staff. A shop's own menu names each option by its
 own name in the buyer's language; only the demo presentation names its oat milk with its
 own text (Plan 108 D6). On the order page

@@ -1,7 +1,10 @@
 // Plan 78 step 2: the order edit records that packages/commerce-client
 // reads in src/order-edits.ts. Each schema follows its hand-written reader.
 import { Type, type Static, type TProperties } from "typebox";
-import { NonNegativeInteger, PositiveInteger } from "@kiji-kinetics/contract-schema";
+import {
+  NonNegativeInteger,
+  PositiveInteger,
+} from "@kiji-kinetics/contract-schema";
 import {
   boundedTextSchema,
   normalizedTextSchema,
@@ -138,9 +141,7 @@ export type RecordCommerceOrderManualPaymentV1 = Static<
   typeof recordCommerceOrderManualPaymentV1Schema
 >;
 
-export {
-  type CommerceOrderBalanceCheckoutV1,
-} from "./api-storefront-responses.ts";
+export { type CommerceOrderBalanceCheckoutV1 } from "./api-storefront-responses.ts";
 
 const commerceOrderBalanceV1Schema = ReadonlyStrictObject({
   total: wireMoneySchema,
@@ -236,9 +237,7 @@ export const commerceOrderChangeV1Schema = Type.Union([
   commerceOrderExchangeV1Schema,
   commerceOrderPaymentChangeV1Schema,
 ]);
-export type CommerceOrderChangeV1 = Static<
-  typeof commerceOrderChangeV1Schema
->;
+export type CommerceOrderChangeV1 = Static<typeof commerceOrderChangeV1Schema>;
 
 const commerceOrderChangesV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.order-changes.v1"),

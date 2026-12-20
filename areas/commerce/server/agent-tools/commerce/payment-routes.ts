@@ -1,6 +1,6 @@
-// The payment routes tools (Plan 98 Slice 3): the agent reads which payment
-// account takes each method of the shop's checkout, and proposes a change of
-// the routes. A change waits for an owner's or an admin's approval, as the
+// The tools of the online checkout: the agent reads which payment account takes
+// each method of the shop's checkout (Plan 98 Slice 3) and the design of its
+// page (Plan 170), and proposes a change of either. A change waits for an owner's or an admin's approval, as the
 // Checkout page's publish and activate do.
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
@@ -8,6 +8,8 @@ import { isRecord } from "@kiji-kinetics/std";
 import { textLimit } from "@kiji-kinetics/contract-schema";
 
 import { PAYMENT_METHODS } from "@kiji-kinetics/commerce-control-api/portal/checkout-payment-routes";
+import type { CheckoutDesignChangeRequest } from "../../checkout-design-action";
+import { parseNamedStorefront } from "../../checkout-profile-change";
 import {
   parseCheckoutRoutes,
   type CheckoutRoutesChangeRequest,
@@ -19,6 +21,7 @@ export const paymentRoutesRead = defineCommerceTool({
   description:
     "Read the payment methods of the shop's online checkout, as the Checkout page shows them: for each storefront, its live checkout profile and the payment account that takes each method (card, konbini, bank transfer, PayPay and others). " +
     "accounts lists the shop's payment accounts (Square, KOMOJU): each with its binding id, whether it takes payments now, and the methods that it takes. A route with a problem says why it cannot take a payment now. " +
+    "design is the look of the storefront's checkout page: commerce_propose_checkout_design changes it. " +
     "It names no key and no buyer.",
   input: jsonSchema({
     type: "object",
@@ -92,17 +95,84 @@ export const paymentRoutesProposal = defineCommerceTool({
 });
 
 function parsePaymentRoutesProposal(raw: unknown): CheckoutRoutesChangeRequest {
+  const named = parseNamedStorefront(raw);
   const routes = isRecord(raw) ? parseCheckoutRoutes(raw.routes) : null;
   if (
     !isRecord(raw) ||
     Object.keys(raw).length !== 2 ||
+    named === null ||
     routes === null ||
-    routes.length === 0 ||
-    (raw.storefrontId !== null &&
-      (typeof raw.storefrontId !== "string" || raw.storefrontId.length === 0))
+    routes.length === 0
   )
     throw new TypeError(
       "commerce_propose_payment_routes arguments are invalid",
     );
-  return { storefrontId: raw.storefrontId, routes };
+  return { ...named, routes };
+}
+
+export const checkoutDesignProposal = defineCommerceTool({
+  name: "commerce_propose_checkout_design",
+  description:
+    "Propose a new design for a storefront's online checkout page, as the Checkout sheet of the Menu Designer sets it. " +
+    "Read the design now with commerce_payment_routes_read. design holds only the fields that change: accentColor (#rrggbb, dark enough for white text, or null for the shop's own colour), corners, font (serif is Mincho), orderPictures (product pictures in the order), postalCodeFill (the Japanese postal code fills the address), addressProblem (a wrong address: ignore it, warn the buyer, or block the order) trackButton (the carrier's tracking button on the order page) and discountCode (a field where the buyer enters a discount code; a code from discount_create needs it). " +
+    "storefrontId names the storefront; null when the shop has one. " +
+    "This records a proposal for approval and changes nothing. An owner or admin approves it on its card, with a step-up sign-in; then Pantry publishes and activates the design. " +
+    "Never say that the design changed before the approval.",
+  input: jsonSchema({
+    type: "object",
+    properties: {
+      storefrontId: textLimit({
+        type: ["string", "null"],
+        minLength: 1,
+        maxLength: 255,
+      }),
+      design: {
+        type: "object",
+        properties: {
+          accentColor: textLimit({
+            type: ["string", "null"],
+            minLength: 7,
+            maxLength: 7,
+          }),
+          corners: { type: "string", enum: ["square", "soft", "round"] },
+          font: { type: "string", enum: ["sans", "serif", "rounded"] },
+          orderPictures: { type: "boolean" },
+          postalCodeFill: { type: "boolean" },
+          addressProblem: { type: "string", enum: ["ignore", "warn", "block"] },
+          trackButton: { type: "boolean" },
+          discountCode: { type: "boolean" },
+        },
+        minProperties: 1,
+        additionalProperties: false,
+      },
+    },
+    required: ["storefrontId", "design"],
+    additionalProperties: false,
+  }),
+  decodeOnly: true,
+  decode: (input) => parseCheckoutDesignProposal(input),
+  effect: "proposal",
+  ...COMMERCE_PROPOSAL,
+  unavailable: "checkout design proposal is unavailable",
+  handler: ({ proposeCheckoutDesign }) =>
+    proposeCheckoutDesign === undefined
+      ? undefined
+      : (request, call) =>
+          proposeCheckoutDesign(request, { toolCallId: call.callId }),
+});
+
+function parseCheckoutDesignProposal(
+  raw: unknown,
+): CheckoutDesignChangeRequest {
+  const named = parseNamedStorefront(raw);
+  if (
+    !isRecord(raw) ||
+    Object.keys(raw).length !== 2 ||
+    named === null ||
+    !isRecord(raw.design)
+  )
+    throw new TypeError(
+      "commerce_propose_checkout_design arguments are invalid",
+    );
+  return { ...named, change: raw.design };
 }

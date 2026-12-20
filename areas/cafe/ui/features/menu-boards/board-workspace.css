@@ -872,6 +872,11 @@
   inline-size: min(600px, 100vw);
 }
 
+/* The checkout builder has its settings beside a preview of the page. */
+.side-drawer.menu-board-sheet-drawer.menu-board-sheet-checkout[open] {
+  inline-size: min(1180px, 100vw);
+}
+
 .menu-board-sheet-body {
   font-size: 14px;
 }

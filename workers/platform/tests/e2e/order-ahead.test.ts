@@ -7,7 +7,7 @@
 // the person's own route and receipt. Only the model answers from a script.
 // The artifact is `output/plan-104/order-ahead.json`.
 import { env } from "cloudflare:workers";
-import { http, type HttpResponseResolver } from "msw";
+import { http } from "msw";
 import { expect, it } from "vitest";
 import { CommerceStorefrontClient } from "@kiji-kinetics/commerce-client";
 import { newConversationId } from "@kiji-kinetics/control-api";
@@ -19,11 +19,6 @@ import {
   publishCafeMenu,
   required,
 } from "./cafe-order-support";
-import {
-  lastCalledTool,
-  pausedRequest,
-  resumeChat,
-} from "./chat-permission-support";
 import { connectCommerceFixture } from "./commerce-support";
 import { send } from "./device-fleet-support";
 import {
@@ -31,24 +26,16 @@ import {
   joinMember,
   post,
   type Member,
-  type MemoryFixture,
 } from "./memory-support";
 import { network } from "./network";
-import { allowAsPortal } from "./permission-request-support";
 import { providerClient } from "./pi-sdk-effect-support";
+import { agentReceipts, chatDirect } from "./chat-journey-support";
 import {
-  offeredToolNames,
-  openRouterText,
-  openRouterToolCall,
-  requireLastToolOutput,
-} from "./slack-journey-support";
-import {
-  agentReceipts,
-  chatDirect,
-  finished,
-  messageWord,
-  startChat,
-} from "./chat-journey-support";
+  chatThrough,
+  replyToModel,
+  type ChatScript,
+  type ScriptedChat,
+} from "./chat-script-support";
 
 const MERCHANT_ID = "merchant_order_ahead";
 const BUYER_EMAIL = "buyer-private@example.test";
@@ -72,17 +59,6 @@ function tomorrowAt(clock: string): string {
   ).toISOString();
 }
 
-/** What the model does for one chat message, found by a word in the message. */
-type Script = Readonly<{
-  tool: string;
-  args: Record<string, unknown>;
-  /** What the agent asks for when the tool is not in its catalogue. */
-  ask?: Readonly<{
-    capabilityIds: readonly string[];
-    entityTypeReads: readonly string[];
-  }>;
-}>;
-
 /** Each input field of `order_ahead_set`; null keeps the setting. */
 function change(fields: Record<string, unknown>): Record<string, unknown> {
   return {
@@ -96,7 +72,7 @@ function change(fields: Record<string, unknown>): Record<string, unknown> {
   };
 }
 
-const SCRIPTS: Readonly<Record<string, Script>> = {
+const SCRIPTS: Readonly<Record<string, ChatScript>> = {
   READAHEAD: { tool: "order_ahead_read", args: {} },
   PAUSEAHEAD: {
     tool: "order_ahead_set",
@@ -111,12 +87,6 @@ const SCRIPTS: Readonly<Record<string, Script>> = {
     args: change({ slotCapacity: 5 }),
   },
   NINETYDAYS: { tool: "order_ahead_set", args: change({ daysAhead: 90 }) },
-};
-
-type Journey = {
-  /** The output of each message's tool, by the message's word. */
-  readonly outputs: Record<string, string>;
-  modelRequests: number;
 };
 
 it(
@@ -154,11 +124,11 @@ async function orderAheadJourney(): Promise<void> {
       },
     ],
   });
-  const journey: Journey = { outputs: {}, modelRequests: 0 };
+  const journey: ScriptedChat = { outputs: {}, modelRequests: 0 };
   network.use(
     http.post(
       "https://openrouter.ai/api/v1/chat/completions",
-      replyToModel.bind(null, journey),
+      replyToModel.bind(null, journey, SCRIPTS),
     ),
   );
 
@@ -405,91 +375,4 @@ async function orderPage() {
   return required(
     buyer.readPickupTimes(MERCHANT_ID, CAFE_STOREFRONT_ID, session.token),
   );
-}
-
-/**
- * One chat message that pauses on a request. The owner allows it in place, and
- * the same step runs again.
- */
-async function chatThrough(
-  fixture: MemoryFixture,
-  person: Member,
-  word: string,
-  action?: string,
-): Promise<void> {
-  const conversationId = await startChat(fixture, person, word);
-  const pause = await pausedRequest(person, fixture.paths.chat, conversationId);
-  if (action !== undefined) expect(pause.permission).toMatchObject({ action });
-  const allowed = await allowAsPortal(
-    person.organisationId,
-    person.session,
-    pause.id,
-  );
-  expect(allowed.status, await allowed.clone().text()).toBe(200);
-  const resumed = await resumeChat(
-    person,
-    fixture.paths.chat,
-    conversationId,
-    pause.id,
-  );
-  expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
-  await finished(person, conversationId);
-}
-
-async function replyToModel(
-  journey: Journey,
-  { request }: Parameters<HttpResponseResolver>[0],
-): Promise<Response> {
-  const body: unknown = await request.json();
-  if (!isRecord(body)) throw new Error("Invalid model request");
-  journey.modelRequests += 1;
-  const id = `ahead_${String(journey.modelRequests)}`;
-  const reply = (text: string): Response =>
-    openRouterText(JSON.stringify({ kind: "reply", text }), id);
-  const called = lastCalledTool(body);
-  const word = messageWord(body, ["GETREADY", ...Object.keys(SCRIPTS)]);
-  if (word === "GETREADY")
-    return called === null
-      ? openRouterToolCall(
-          "request_permission",
-          {
-            capabilityIds: ["commerce.entity_plane.context"],
-            entityTypeReads: [],
-          },
-          `call_${id}`,
-        )
-      : reply("Ready.");
-  const script = SCRIPTS[word];
-  if (script === undefined) throw new Error(`No script for ${word}`);
-  const callTool = (): Response =>
-    openRouterToolCall(script.tool, script.args, `call_${id}`);
-  if (called === null)
-    return offeredToolNames(body).includes(script.tool)
-      ? callTool()
-      : openRouterToolCall(
-          "tool_search",
-          { query: script.tool, limit: 1 },
-          `call_${id}`,
-        );
-  const output = requireLastToolOutput(body);
-  switch (called) {
-    case "tool_search":
-      if (offeredToolNames(body).includes(script.tool)) return callTool();
-      if (script.ask === undefined)
-        throw new Error(`${word} found no ${script.tool}: ${output}`);
-      return openRouterToolCall("request_permission", script.ask, `call_${id}`);
-    case "request_permission":
-      expect(output).toContain("Allow prompt");
-      return reply("I asked for permission.");
-    case script.tool: {
-      if (output.includes("Allow prompt")) {
-        expect(output).not.toContain("access controls");
-        return reply("I asked for permission.");
-      }
-      journey.outputs[word] = output;
-      return reply(`Finished ${word}.`);
-    }
-    default:
-      throw new Error(`Unexpected tool ${called} for ${word}`);
-  }
 }

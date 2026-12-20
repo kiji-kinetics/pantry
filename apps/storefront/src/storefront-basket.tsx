@@ -40,12 +40,8 @@ import type {
   ShippingSelectionResult,
   StorefrontConfiguration,
 } from "./storefront-types.ts";
-import type {
-  CheckoutReviewLine,
-  CheckoutViewCopy,
-  OrderViewCopy,
-  QuantityStepperProps,
-} from "./storefront-views.tsx";
+import type { CheckoutReviewLine } from "./checkout-page.tsx";
+import type { QuantityStepperProps } from "./storefront-views.tsx";
 import {
   CAFE_INTERFACE_COPY,
   CAFE_PRODUCT_CONFIGURATIONS,
@@ -195,7 +191,8 @@ export function cafeSelection(
   config: CafeConfiguration,
   language?: Language,
 ): CafeSelectionResult {
-  const catalog = language === undefined ? source : localizedCatalog(source, language);
+  const catalog =
+    language === undefined ? source : localizedCatalog(source, language);
   if (config.storefrontId !== catalog.storefront.storefrontId) {
     return {
       ok: false,
@@ -213,7 +210,11 @@ export function cafeSelection(
   }
   const first = products[0];
   if (first === undefined)
-    return { ok: false, message: "The café menu is not serving now. Check the shop’s hours and try again." };
+    return {
+      ok: false,
+      message:
+        "The café menu is not serving now. Check the shop’s hours and try again.",
+    };
   return { ok: true, value: { products: [first, ...products.slice(1)] } };
 }
 
@@ -622,10 +623,12 @@ export function shippingListingImage(
   listing: CommerceBuyerCatalogListingV1 | undefined,
 ): ShippingListingImage {
   const media = listing?.media.find((item) => item.kind === "image");
-  if (media !== undefined) return { imageUrl: media.url, imageAlt: media.altText };
+  if (media !== undefined)
+    return { imageUrl: media.url, imageAlt: media.altText };
   return (
-    (listing === undefined ? undefined : SHIPPING_LISTING_IMAGES[listing.sku]) ??
-    DEFAULT_SHIPPING_LISTING_IMAGE
+    (listing === undefined
+      ? undefined
+      : SHIPPING_LISTING_IMAGES[listing.sku]) ?? DEFAULT_SHIPPING_LISTING_IMAGE
   );
 }
 
@@ -737,7 +740,10 @@ function sumCafeBasketQuantity(total: number, item: CafeBasketItem): number {
   return total + item.quantity;
 }
 
-export function cafeBasketQuantity(basket: CafeBasket, menuEntryId: string): number {
+export function cafeBasketQuantity(
+  basket: CafeBasket,
+  menuEntryId: string,
+): number {
   return (
     basket.items.find(hasCafeBasketItemId.bind(undefined, menuEntryId))
       ?.quantity ?? 0
@@ -887,6 +893,64 @@ export function cafeCheckoutLines(
   return lines;
 }
 
+type Money = Readonly<{ amountMinor: number; currency: string }>;
+
+/** What a line costs before its discount, which the totals show once. */
+export function fullLineTotal(
+  line: Readonly<{ lineTotal: Money; discount?: Money }>,
+): Money {
+  return {
+    ...line.lineTotal,
+    amountMinor: line.lineTotal.amountMinor + (line.discount?.amountMinor ?? 0),
+  };
+}
+
+/** The order before its quote: the basket's own lines and prices. */
+export function cafeBasketReviewLines(
+  basket: CafeBasket,
+  selection: CafeSelection,
+  language: Language,
+): readonly CheckoutReviewLine[] {
+  return selection.products.flatMap((product) => {
+    const item = basket.items.find(
+      hasCafeBasketItemId.bind(undefined, product.config.menuEntryId),
+    );
+    return item === undefined
+      ? []
+      : [
+          {
+            key: product.config.menuEntryId,
+            label: cafeItemCopy(language, product.config).title,
+            detail: cafeBasketItemDetail(item, product, language) ?? "",
+            quantity: item.quantity,
+            total: cafeLineTotal(item, product),
+            imageUrl: product.config.imageUrl,
+          },
+        ];
+  });
+}
+
+export function shippingBasketReviewLines(
+  listings: readonly CommerceBuyerCatalogListingV1[],
+  basket: ShippingBasket,
+): readonly CheckoutReviewLine[] {
+  return listings.flatMap((listing) => {
+    const item = shippingBasketItem(basket, listing.variantId);
+    return item === undefined
+      ? []
+      : [
+          {
+            key: listing.variantId,
+            label: listing.title,
+            detail: "",
+            quantity: item.quantity,
+            total: shippingLineSubtotal(listing, item.quantity),
+            imageUrl: shippingListingImage(listing).imageUrl,
+          },
+        ];
+  });
+}
+
 export function cafeCheckoutReviewLines(
   quote: CommerceBuyerQuotedCheckoutV1,
   catalog: CommerceBuyerCatalogV1,
@@ -902,7 +966,7 @@ export function cafeCheckoutReviewLines(
           label: language === "ja" ? "カフェ商品" : "Café item",
           detail: copy.readyNow,
           quantity: line.quantity,
-          total: line.lineTotal,
+          total: fullLineTotal(line),
         };
       case "menu": {
         const item = menuLineItem(line, catalog, config, language);
@@ -911,7 +975,7 @@ export function cafeCheckoutReviewLines(
           label: item.title,
           detail: cafeReviewLineDetail(item.modifiers, item.preparation, copy),
           quantity: line.quantity,
-          total: line.lineTotal,
+          total: fullLineTotal(line),
           imageUrl: item.imageUrl,
         };
       }
@@ -1132,7 +1196,10 @@ export function cafeProductPreparation(
   }
 }
 
-export function cafeMenuItemCount(copy: CafeInterfaceCopy, count: number): string {
+export function cafeMenuItemCount(
+  copy: CafeInterfaceCopy,
+  count: number,
+): string {
   return copy.htmlLanguage === "ja"
     ? `${count}商品`
     : `${count} ${count === 1 ? "item" : "items"}`;
@@ -1206,65 +1273,13 @@ export function shippingCheckoutReviewLines(
     lines.push({
       key: `catalog:${line.variantId}:${lineNumber}`,
       label: listing?.title ?? "Cookie gift box",
-      detail: listing?.description ?? "Baked in Japan",
+      detail: "",
       quantity: line.quantity,
-      total: line.lineTotal,
+      total: fullLineTotal(line),
       imageUrl: shippingListingImage(listing).imageUrl,
     });
   }
   return lines;
-}
-
-export function cafeCheckoutCopy(
-  copy: CafeInterfaceCopy,
-  total: Readonly<{ amountMinor: number; currency: string }>,
-): CheckoutViewCopy {
-  return {
-    items: copy.items,
-    shipping: "Shipping",
-    duty: "Duty",
-    tax: copy.tax,
-    taxIncluded: copy.taxIncluded,
-    total: copy.total,
-    expired: copy.quoteExpired,
-    refresh: copy.refreshQuote,
-    pay: `${copy.pay} · ${money(total)}`,
-    edit: copy.editOrder,
-    paymentNote: copy.paymentNote,
-  };
-}
-
-export function shippingCheckoutCopy(
-  total: Readonly<{ amountMinor: number; currency: string }>,
-): CheckoutViewCopy {
-  return {
-    items: "Items",
-    shipping: "Shipping",
-    duty: "Duty",
-    tax: "Tax",
-    taxIncluded: "Includes tax",
-    total: "Total",
-    expired:
-      "This quote expired. Refresh it to confirm current stock, shipping, duty, and tax.",
-    refresh: "Refresh quote",
-    pay: `Pay securely · ${money(total)}`,
-    edit: "Edit basket and address",
-    paymentNote:
-      "Payment details are collected securely by the payment provider selected by this store.",
-  };
-}
-
-export function cafeOrderViewCopy(copy: CafeInterfaceCopy): OrderViewCopy {
-  return {
-    paid: copy.paid,
-    nextAction: copy.nextAction,
-    lastUpdated: copy.lastUpdated,
-    progress: copy.orderProgress,
-    returnUrl: copy.returnUrl,
-    returnUrlDetail: copy.returnUrlDetail,
-    copyLink: copy.copyLink,
-    refresh: copy.refreshStatus,
-  };
 }
 
 const SHIPPING_COUNTRY_COPY: Readonly<
@@ -1274,51 +1289,39 @@ const SHIPPING_COUNTRY_COPY: Readonly<
     name: "Japan",
     heroDetail:
       "Our neko cookies are baked in Japan and packed for delivery within Japan.",
-    deliveryHeading: "Delivery to Japan",
-    deliveryDetail: "Enter the address to calculate a domestic carrier quote.",
-    destinationDetail: "Delivery quotes are calculated for Japan addresses.",
     noServices:
       "No delivery services are published for Japan. Check again later.",
-    correctionDetail:
-      "The address provider found a formatting correction for Japan. Review both versions before continuing.",
-    localityLabel: "City or ward",
-    areaLabel: "Prefecture",
     postalLabel: "Postal code",
     postalInputMode: "numeric",
-    postalPattern: "[0-9]{3}-?[0-9]{4}",
+    // A Japanese keyboard writes wide digits and several kinds of line.
+    postalPattern: "\\s*[0-9０-９]{3}[\\-‐−－ー]?[0-9０-９]{4}\\s*",
     postalHint: "Use a seven-digit Japanese postal code.",
-    quoteEyebrow: "Domestic delivery quote",
-    quoteTitle: "Ready to send within Japan",
-    quoteDetail: "tracked delivery within Japan from Tokyo.",
-    orderEyebrow: "Japan domestic delivery",
   },
   SG: {
     name: "Singapore",
     heroDetail:
       "Our neko cookies are baked in Japan and packed for international delivery to Singapore.",
-    deliveryHeading: "Delivery to Singapore",
-    deliveryDetail:
-      "Enter the address to calculate an international carrier quote.",
-    destinationDetail:
-      "Delivery quotes are calculated for Singapore addresses.",
     noServices:
       "No delivery services are published for Singapore. Check again later.",
-    correctionDetail:
-      "The address provider found a formatting correction for Singapore. Review both versions before continuing.",
-    localityLabel: "City",
-    areaLabel: "Region",
     postalLabel: "Postal code",
     postalInputMode: "numeric",
     postalPattern: "[0-9]{6}",
     postalHint: "Use a six-digit Singapore postal code.",
-    quoteEyebrow: "International delivery quote",
-    quoteTitle: "Ready to send to Singapore",
-    quoteDetail: "tracked delivery from Tokyo.",
-    orderEyebrow: "Japan to Singapore",
   },
 };
 
 const REGION_NAMES = new Intl.DisplayNames(["en"], { type: "region" });
+const JAPANESE_REGION_NAMES = new Intl.DisplayNames(["ja"], { type: "region" });
+
+/** The destination's name, in the language of the page. */
+export function shippingCountryName(
+  countryCode: ShippingCountryCode,
+  language: Language,
+): string {
+  return language === "ja"
+    ? (JAPANESE_REGION_NAMES.of(countryCode) ?? countryCode)
+    : shippingCountryCopy(countryCode).name;
+}
 
 /** Copy for a destination of a general international route. */
 function internationalCountryCopy(
@@ -1330,14 +1333,7 @@ function internationalCountryCopy(
   return {
     name,
     heroDetail: `Our neko cookies are baked in Japan and packed for international delivery to ${name}.`,
-    deliveryHeading: `Delivery to ${name}`,
-    deliveryDetail:
-      "Enter the address to calculate an international carrier quote.",
-    destinationDetail: `Delivery quotes are calculated for ${name} addresses.`,
     noServices: `No delivery services are published for ${name}. Check again later.`,
-    correctionDetail: `The address provider found a formatting correction for ${name}. Review both versions before continuing.`,
-    localityLabel: australia ? "Suburb or city" : "City",
-    areaLabel: "State",
     postalLabel: unitedStates
       ? "ZIP code"
       : australia
@@ -1354,10 +1350,6 @@ function internationalCountryCopy(
       : australia
         ? "Use a four-digit postcode."
         : `Use the postal code of ${name}.`,
-    quoteEyebrow: "International delivery quote",
-    quoteTitle: `Ready to send to ${name}`,
-    quoteDetail: "tracked delivery from Tokyo.",
-    orderEyebrow: `Japan to ${name}`,
   };
 }
 
@@ -1412,14 +1404,25 @@ export function cafeInterfaceCopy(language: Language): CafeInterfaceCopy {
   return CAFE_INTERFACE_COPY[language];
 }
 
-export function money(
-  value: Readonly<{ amountMinor: number; currency: string }>,
-): string {
-  const digits = CURRENCY_MINOR_UNITS[value.currency] ?? 2;
+function minorDigits(currency: string): number {
+  return CURRENCY_MINOR_UNITS[currency] ?? 2;
+}
+
+export function money(value: Money): string {
+  const digits = minorDigits(value.currency);
   return new Intl.NumberFormat("en", {
     style: "currency",
     currency: value.currency,
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   }).format(value.amountMinor / 10 ** digits);
+}
+
+/**
+ * The amount in the main unit of its currency, as a payment provider's
+ * browser SDK reads it: ¥1,620 is "1620", $16.20 is "16.20".
+ */
+export function decimalAmount(value: Money): string {
+  const digits = minorDigits(value.currency);
+  return (value.amountMinor / 10 ** digits).toFixed(digits);
 }

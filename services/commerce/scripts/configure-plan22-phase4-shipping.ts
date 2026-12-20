@@ -270,6 +270,13 @@ export function shippingStorefront(
           dutyCapabilityId: "duty_singapore_test",
           incoterm: "ddp",
         },
+        {
+          kind: "domestic_japan",
+          routeId: "route_jp_domestic_yamato",
+          zoneId: "zone_domestic_japan",
+          carrierRateCapabilityId: "carrier_rate_yamato_test",
+          serviceCodes: ["takkyubin_test", "takkyubin_priority_test"],
+        },
       ],
       lifecycle: { state: "active", activeAt: REQUESTED_AT },
     },

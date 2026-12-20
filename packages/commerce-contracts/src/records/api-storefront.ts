@@ -7,6 +7,7 @@ import { Type, type Static } from "typebox";
 import type { CheckoutProfileConfiguration } from "../commerce-domain.ts";
 import { parseCheckoutProfileConfiguration } from "../checkout-profile.ts";
 import { PositiveInteger } from "@kiji-kinetics/contract-schema";
+import { deliveryChoiceSchema, type DeliveryChoice } from "./delivery-plan.ts";
 import { normalizedTextSchema, utcTimestampSchema } from "./fields.ts";
 import {
   discountCodeSchema,
@@ -111,6 +112,11 @@ const replaceBuyerCartCommandSchema = ReadonlyStrictObject({
   lines: buyerLines,
 });
 
+/** The codes of the new quote. Absent: the quote keeps the codes it holds. */
+const refreshedDiscountCodes = Type.Optional(
+  ImmutableArray(discountCodeSchema, { maxItems: 5 }),
+);
+
 const refreshBuyerPickupCheckoutCommandSchema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.refresh-buyer-pickup-checkout.v1"),
   idempotencyKey: text,
@@ -122,12 +128,11 @@ const refreshBuyerPickupCheckoutCommandSchema = ReadonlyStrictObject({
    * the time that it has.
    */
   pickupAt: Type.Optional(Type.Union([utcTimestampSchema, Type.Null()])),
+  discountCodes: refreshedDiscountCodes,
 });
 
 const placeBuyerStoredValueCheckoutCommandSchema = ReadonlyStrictObject({
-  schemaVersion: Type.Literal(
-    "commerce.place-buyer-stored-value-checkout.v1",
-  ),
+  schemaVersion: Type.Literal("commerce.place-buyer-stored-value-checkout.v1"),
   idempotencyKey: text,
   checkoutRevision: PositiveInteger,
   quoteDigest: text,
@@ -495,6 +500,8 @@ type WireCreateBuyerShippingCheckout = Readonly<{
   storeCredit?: boolean;
   /** The buyer's market, which must have a converted rate. */
   marketId?: string;
+  /** The delivery date; absent: as soon as possible. */
+  delivery?: DeliveryChoice;
 }> &
   (
     | Readonly<{
@@ -527,6 +534,7 @@ const createBuyerShippingCheckoutCommandSchema =
           shippingDestination: buyerShippingDestinationSchema,
           ...checkoutCodes,
           marketId: Type.Optional(text),
+          delivery: Type.Optional(deliveryChoiceSchema),
         }),
         isGuestWithAddress,
         guestAddressError,
@@ -590,6 +598,12 @@ const refreshBuyerShippingCheckoutCommandSchema = ReadonlyStrictObject({
   lines: shippingCheckoutLines,
   shippingServiceCode: text,
   shippingDestination: buyerShippingDestinationSchema,
+  discountCodes: refreshedDiscountCodes,
+  /**
+   * A new delivery date; null: as soon as possible. Absent: the quote keeps
+   * the date that it has.
+   */
+  delivery: Type.Optional(Type.Union([deliveryChoiceSchema, Type.Null()])),
 });
 
 // The client types of the records above.

@@ -1,3 +1,4 @@
+import type { DeliveryChoice } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
 import { env } from "cloudflare:workers";
 import { CommerceStorefrontClient } from "@kiji-kinetics/commerce-client";
 
@@ -116,22 +117,107 @@ export async function placePickupOrder(
   merchantId: string,
   storefrontId: string,
   lines: readonly PickupOrderLine[],
-  order: Readonly<{ key: string; email: string; pickupAt?: string }>,
+  order: Readonly<{
+    key: string;
+    email: string;
+    pickupAt?: string;
+    discountCodes?: readonly string[];
+  }>,
+) {
+  const visit = await startVisit(merchantId, storefrontId, order.key, lines);
+  const checkout = await required(
+    visit.buyer.createPickupCheckout(merchantId, storefrontId, visit.token, {
+      schemaVersion: "commerce.create-buyer-pickup-checkout.v1",
+      idempotencyKey: `checkout-${order.key}`,
+      cartId: visit.cart.cartId,
+      cartRevision: visit.cart.revision,
+      buyer: {
+        kind: "guest",
+        contact: { kind: "email", email: order.email },
+      },
+      ...(order.pickupAt === undefined ? {} : { pickupAt: order.pickupAt }),
+      ...(order.discountCodes === undefined
+        ? {}
+        : { discountCodes: order.discountCodes }),
+    }),
+  );
+  return payCheckout(visit, checkout);
+}
+
+/** One paid order of a guest buyer that ships inside Japan, for a chosen date. */
+export async function placeParcelOrder(
+  merchantId: string,
+  storefrontId: string,
+  lines: readonly PickupOrderLine[],
+  order: Readonly<{
+    key: string;
+    email: string;
+    serviceCode: string;
+    delivery: DeliveryChoice;
+  }>,
+) {
+  const visit = await startVisit(merchantId, storefrontId, order.key, lines);
+  const validation = await required(
+    visit.buyer.validateShippingAddress(merchantId, storefrontId, visit.token, {
+      schemaVersion: "commerce.validate-buyer-shipping-address.v1",
+      idempotencyKey: `address-${order.key}`,
+      address: {
+        countryCode: "JP",
+        recipientName: "Ken Sato",
+        addressLine1: "1-1 Marunouchi",
+        locality: "Chiyoda-ku",
+        administrativeArea: "Tokyo",
+        postalCode: "100-0005",
+      },
+    }),
+  );
+  if (validation.state !== "accepted") throw new Error("Address not accepted");
+  const checkout = await required(
+    visit.buyer.createShippingCheckout(merchantId, storefrontId, visit.token, {
+      schemaVersion: "commerce.create-buyer-shipping-checkout.v1",
+      idempotencyKey: `checkout-${order.key}`,
+      cartId: visit.cart.cartId,
+      cartRevision: visit.cart.revision,
+      buyer: {
+        kind: "guest",
+        contact: { kind: "email", email: order.email },
+      },
+      shippingServiceCode: order.serviceCode,
+      shippingDestination: {
+        kind: "provided_address",
+        address: validation.address,
+        acceptance: {
+          kind: "accepted_as_entered",
+          addressValidationReference: validation.validationReference,
+        },
+      },
+      delivery: order.delivery,
+    }),
+  );
+  return payCheckout(visit, checkout);
+}
+
+/** A guest buyer's session with a filled cart. */
+async function startVisit(
+  merchantId: string,
+  storefrontId: string,
+  key: string,
+  lines: readonly PickupOrderLine[],
 ) {
   const buyer = new CommerceStorefrontClient({
     baseUrl: "http://commerce.test",
     fetch: env.COMMERCE.fetch.bind(env.COMMERCE),
   });
-  const session = await required(
+  const { token } = await required(
     buyer.createSession(merchantId, storefrontId, {
       schemaVersion: "commerce.create-buyer-session.v1",
       buyer: { kind: "guest" },
     }),
   );
   const cart = await required(
-    buyer.createCart(merchantId, storefrontId, session.token, {
+    buyer.createCart(merchantId, storefrontId, token, {
       schemaVersion: "commerce.create-buyer-cart.v1",
-      idempotencyKey: `cart-${order.key}`,
+      idempotencyKey: `cart-${key}`,
       lines: lines.map((line) =>
         line.kind === "menu"
           ? { ...line, modifierOptionIds: [...line.modifierOptionIds] }
@@ -139,28 +225,28 @@ export async function placePickupOrder(
       ),
     }),
   );
-  const checkout = await required(
-    buyer.createPickupCheckout(merchantId, storefrontId, session.token, {
-      schemaVersion: "commerce.create-buyer-pickup-checkout.v1",
-      idempotencyKey: `checkout-${order.key}`,
-      cartId: cart.cartId,
-      cartRevision: cart.revision,
-      buyer: {
-        kind: "guest",
-        contact: { kind: "email", email: order.email },
-      },
-      ...(order.pickupAt === undefined ? {} : { pickupAt: order.pickupAt }),
-    }),
-  );
+  return { buyer, token, cart, merchantId, storefrontId, key };
+}
+
+/** The buyer pays the quote, and the order is placed. */
+async function payCheckout(
+  visit: Awaited<ReturnType<typeof startVisit>>,
+  checkout: Readonly<{
+    checkoutId: string;
+    revision: number;
+    quote: Readonly<{ quoteDigest: string }>;
+  }>,
+) {
+  const { buyer, token, merchantId, storefrontId, key } = visit;
   const payment = await required(
     buyer.createPaymentSession(
       merchantId,
       storefrontId,
       checkout.checkoutId,
-      session.token,
+      token,
       {
         schemaVersion: "commerce.create-buyer-payment-session.v1",
-        idempotencyKey: `payment-${order.key}`,
+        idempotencyKey: `payment-${key}`,
         checkoutRevision: checkout.revision,
         quoteDigest: checkout.quote.quoteDigest,
         returnUrl: "https://commerce.test/return",
@@ -173,10 +259,10 @@ export async function placePickupOrder(
       merchantId,
       storefrontId,
       checkout.checkoutId,
-      session.token,
+      token,
       {
         schemaVersion: "commerce.reconcile-buyer-payment.v1",
-        idempotencyKey: `payment-${order.key}`,
+        idempotencyKey: `payment-${key}`,
         checkoutRevision: payment.checkoutRevision,
         quoteDigest: checkout.quote.quoteDigest,
         confirmation: { kind: "provider_ui_completed" },

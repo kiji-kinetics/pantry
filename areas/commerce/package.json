@@ -14,6 +14,7 @@
       "default": "./ui/*.ts"
     },
     "./ui/features/bank-payouts/route": "./ui/features/bank-payouts/route.tsx",
+    "./ui/features/checkout-builder/builder": "./ui/features/checkout-builder/builder.tsx",
     "./ui/features/checkout-profiles/route": "./ui/features/checkout-profiles/route.tsx",
     "./ui/features/commerce/description-draft/control": "./ui/features/commerce/description-draft/control.tsx",
     "./ui/features/commerce/description-draft/editor": "./ui/features/commerce/description-draft/editor.tsx",
@@ -36,6 +37,7 @@
     "./ui/features/governed-actions/order-refund-details": "./ui/features/governed-actions/order-refund-details.tsx",
     "./ui/features/governed-actions/stock-operation-details": "./ui/features/governed-actions/stock-operation-details.tsx",
     "./ui/features/payment-accounts/setup-parts": "./ui/features/payment-accounts/setup-parts.ts",
+    "./ui/features/discounts/route": "./ui/features/discounts/route.tsx",
     "./ui/features/orders/order-time-lanes": "./ui/features/orders/order-time-lanes.tsx",
     "./ui/features/commerce/entity-plane/order-payments": "./ui/features/commerce/entity-plane/order-payments.tsx",
     "./ui/features/payments/payment-lanes": "./ui/features/payments/payment-lanes.tsx",

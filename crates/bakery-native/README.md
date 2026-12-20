@@ -230,7 +230,7 @@ the `controller_files` list of `build.rs` changes and the pinned browser bundle
 was not rebuilt.
 
 The appliance and robot registries are data-driven: `assets/bakery-mujoco/appliances.json`
-(schema version 2, 35 models including descriptors and safety bounds) and
+(schema version 2, 33 models including descriptors and safety bounds) and
 `assets/bakery-robots/robots.json` (plus per-robot `joints.json` limits) are loaded at
 runtime from the verified model pack. `node scripts/bakery-robots/appliance-registry.mjs`
 writes the TypeScript `ApplianceName` union and updates the appliance entries of

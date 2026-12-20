@@ -4,7 +4,10 @@
 // an order record belong to the resource readers of commerce-resources.ts,
 // which are not ported yet; until then their schemas check only the shape.
 import { Type, type Static } from "typebox";
-import { NonNegativeInteger, PositiveInteger } from "@kiji-kinetics/contract-schema";
+import {
+  NonNegativeInteger,
+  PositiveInteger,
+} from "@kiji-kinetics/contract-schema";
 import {
   commerceFulfillmentV1Schema,
   commerceOrderV1Schema,
@@ -33,9 +36,7 @@ const commerceArchiveFileV1Schema = ReadonlyStrictObject({
   sha256: sha256HexSchema,
   written: Type.Boolean(),
 });
-export type CommerceArchiveFileV1 = Static<
-  typeof commerceArchiveFileV1Schema
->;
+export type CommerceArchiveFileV1 = Static<typeof commerceArchiveFileV1Schema>;
 
 const commerceArchiveLocationV1Schema = ReadonlyStrictObject({
   fileKey: text,
@@ -53,9 +54,7 @@ const commerceArchiveRunV1Schema = ReadonlyStrictObject({
   orders: NonNegativeInteger,
   events: NonNegativeInteger,
 });
-export type CommerceArchiveRunV1 = Static<
-  typeof commerceArchiveRunV1Schema
->;
+export type CommerceArchiveRunV1 = Static<typeof commerceArchiveRunV1Schema>;
 
 const commerceOrderRecordV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.order-record.v1"),
@@ -69,9 +68,7 @@ const commerceOrderRecordV1Schema = ReadonlyStrictObject({
   refundAttempts: ImmutableArray(wireRefundAttemptSchema),
   changes: ImmutableArray(commerceOrderChangeV1Schema),
 });
-export type CommerceOrderRecordV1 = Static<
-  typeof commerceOrderRecordV1Schema
->;
+export type CommerceOrderRecordV1 = Static<typeof commerceOrderRecordV1Schema>;
 
 // Parsers of the client API types (Plan 78 step 2).
 export const parseCommerceArchiveRunV1 = wireRecordParser(

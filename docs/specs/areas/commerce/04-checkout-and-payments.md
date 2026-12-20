@@ -29,6 +29,13 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
   | `afterSalePolicy`    | A cancellation policy, a refund policy, and refund governance: `approval_required`, so every refund waits for a merchant approval                                                                                    |
   | `presentationPolicy` | Locale, merchant display name, terms and privacy policy ids, support contact                                                                                                                                         |
 
+- `presentationPolicy.design` is optional: `accentColor` (`#rrggbb` or null), `corners`
+  (`square`, `soft`, `round`), `font` (`sans`, `serif`, `rounded`), `orderPictures`,
+  `postalCodeFill`, `addressProblem` (`ignore`, `warn`, `block`), `trackButton` and
+  `discountCode` (default off). A
+  profile without it has `DEFAULT_CHECKOUT_DESIGN`
+  (`packages/commerce-contracts/src/checkout-design.ts`), and its digest stays the same.
+  The parser refuses an accent on which white text has a contrast below 4.5:1.
 - The parser (`parseCheckoutProfileConfiguration`) refuses an unknown key, a method
   with two routes, and a cart policy where `maximumLines` or `maximumTotalQuantity` is
   below `minimumLines`. `paymentPolicyBindingId(policy, method)` gives the binding of a
@@ -208,8 +215,48 @@ of the provider, and no script of a provider runs on the page.
   the buyer routes without one) and `verifyWebhook`. A browser result is `paid`,
   `pending`, `cancelled` or `failed`, and the shop's server learns the order from the
   engine or a signed webhook.
+- **The checkout page** (`checkout-page.tsx`, `storefront-checkout-views.tsx`). "Checkout"
+  in the basket opens a full-screen page with two columns: the steps on the left, and
+  the order with pictures and totals on the right. On a phone the order is a bar that
+  opens. The buyer gives the contact, then the pickup time, or the address and the
+  delivery method. "Continue to payment" makes the quote and opens the payment on the
+  same page, under the answers. "Change" opens an answer again. A checkout keeps its
+  contact, so a new contact makes a new checkout with the same basket. The browser's
+  Back leads to the menu, but not while a payment waits. For Japan the postal
+  code fills the prefecture, the city and the town. The page asks one time for a missing
+  block number. A correction shows under the address, and the buyer uses it or keeps the
+  entered address: a problem warns and stops no order. With `addressProblem: "block"`
+  the buyer cannot keep it, and the engine refuses it too; with `"ignore"` the page says
+  nothing. When the engine refuses a step, the page moves to the reason. All of it is
+  in English and Japanese.
+- **The discount code** (design field `discountCode`). The page takes one code: in the
+  order, and on a phone in the steps. Before the payment the engine checks it when the
+  buyer continues. At the payment, a code that the buyer applies or removes ends the
+  payment that is not paid and refreshes the quote, so the total changes at once. A
+  refused code goes away, with the reason, and the quote stays as it was.
+- **The delivery date** (`delivery-date.tsx`). When the shop has a delivery schedule and
+  the chosen carrier service takes dates, the delivery method has a date field: "As soon
+  as possible" with the day of arrival, or a free day. A full day shows and cannot be
+  chosen. A chosen day opens the time slots of the carrier. The page reads the days for
+  each service, and again after each step. A day that the engine refuses goes away, with
+  the reason. If each ship day is full, the buyer cannot go on. The payment step and the
+  order page show the chosen day and time in place of the estimate. The schedule is the
+  only switch: the design has no field for it.
+- **The checkout builder** (`areas/commerce/ui/features/checkout-builder/`) sets the design
+  in the Menu Designer (CAFE-01). Only an owner or an admin can change it. Publish makes a
+  new profile from the live one with the design, publishes it and activates it; a retry
+  goes on from the last step. The preview is the shop's own page in a frame with
+  `?checkout-preview` (`checkout-preview.tsx`): it shows the shop's menu with a sample
+  order and the design that the Portal posts. Its controls are off. It makes no cart,
+  checkout or payment, and it keeps and reads nothing in the browser.
+- **The order page** (`order-page.tsx`, `storefront-order-views.tsx`) has the same two
+  columns: the status and the order details, then the lines and the totals. Another
+  device reads the lines from the engine (`include=summary`). The contact and the
+  address show only on the device that placed the order, and a kiosk keeps neither. A
+  parcel of Yamato or Japan Post links to the carrier's page (`carrier-tracking.ts`).
 - **The storefront** (`storefront-payment.tsx`, `payment-view.tsx`) shows the frame in
-  its payment step. After a reload it shows the payment again, or the order that a
+  its payment step. If the payment cannot open, the page says why beside "Pay securely"
+  and holds the quote. After a reload it shows the payment again, or the order that a
   notification placed meanwhile. "Edit order" ends a payment that is not paid. A shop
   whose cards go to Square gets a button "Pay by card" beside the frame, with Square's
   fields on the page (`square-card.tsx`). While a payment waits, both buttons say that
@@ -346,6 +393,38 @@ of the provider, and no script of a provider runs on the page.
   button. The Point of Sale callback URL belongs to Kiji's Square application, so the
   page does not show it to the shop.
 
+### Discounts
+
+- `GET …/commerce/discounts` lists the discounts of the shop, the newest start first.
+  `POST …/commerce/discounts` makes one, and `POST …/commerce/discounts/:discountId/off`
+  turns one off. Each change records a commerce mutation receipt. The chat agent runs the
+  same commands (`areas/commerce/server/shop-discounts.ts`).
+- The route has the short form of a discount (`ShopDiscount`): one code or none, and one
+  offer, which is a percent, an amount in yen or free shipping inside Japan. The engine
+  has more (its spec, section 10).
+- A discount works at once and nobody can edit it. A code belongs to one discount for
+  ever, also when the discount is off (`discount_code_taken`, 409).
+- The idempotency key names the discount, so a repeated request makes no second one.
+- An amount comes off the listed prices. If the shop adds tax to its prices, the tax
+  falls too.
+
+### Delivery dates
+
+- A shop that ships has one delivery schedule: on or off, the days to prepare an order,
+  the cut-off, the days that the shop ships, how many days ahead a buyer can choose, the
+  orders of one ship day, and the time slots. The engine owns the rule (its spec,
+  section 11, rule 9). The default is off.
+- `GET …/commerce/delivery-schedule` gives the schedule, or `schedule: null` for a shop
+  with no active storefront that ships. `PUT` writes the whole policy at the revision that
+  the page read. A change by another person answers 409 `delivery_schedule_changed`, and a
+  wrong value 422 `delivery_schedule_invalid`. Each storefront that ships gets the same
+  schedule. A change records a commerce mutation receipt. The chat agent runs the same
+  command (`areas/commerce/server/delivery-schedule.ts`).
+- Orders › **Delivery dates** opens the form. Only an admin of a shop that ships sees the
+  button. After a refused save the form keeps its values and its revision.
+- An order that ships has `ship_on`, and `delivery_date` and `delivery_slot` (such as
+  `14-16`) if the buyer chose them. A changed schedule does not move a placed order.
+
 ### Receipts and payment reads
 
 - For each paid online order of a feed delivery, Pantry posts one Slack receipt to the
@@ -366,12 +445,17 @@ of the provider, and no script of a provider runs on the page.
 
 ### Agents
 
-| Tool                      | Capability                      | Effect   | What it does                                                                                                                                                                                                                                                                                                                                                                                   |
-| ------------------------- | ------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `payments_read`           | `commerce.entity_plane.context` | Read     | The payments of a window of at most 32 days, with a count of runs: paid first try, recovered after a decline, not recovered. The person who asked must be an operator or higher                                                                                                                                                                                                                |
-| `sales_read`              | `commerce.entity_plane.context` | Read     | The sales of a window of at most 32 days, as the Sales today and Busy hours cards of Today count them: the orders that are not cancelled, in total and for each half hour, at the counter, online, from a marketplace and by an agent (`ordersByChannel`). The day of the shop starts at midnight in the zone that `shop_hours_read` gives. The person who asked must be an operator or higher |
-| `bank_payouts_read`       | `commerce.entity_plane.context` | Read     | The bank payouts of Square that arrive in a window of at most 32 calendar days, as the Payouts page lists them, with a total of the payouts on their way and of the payouts that arrived. The engine asks the providers at the call. The person who asked must be an operator or higher                                                                                                        |
-| `commerce_propose_refund` | `commerce.action.propose`       | Proposal | Stages a refund of a whole order or of named lines. An owner or an admin approves the exact amount on its card, with a step-up                                                                                                                                                                                                                                                                 |
+| Tool                      | Capability                          | Effect   | What it does                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------- | ----------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `payments_read`           | `commerce.entity_plane.context`     | Read     | The payments of a window of at most 32 days, with a count of runs: paid first try, recovered after a decline, not recovered. The person who asked must be an operator or higher                                                                                                                                                                                                                |
+| `sales_read`              | `commerce.entity_plane.context`     | Read     | The sales of a window of at most 32 days, as the Sales today and Busy hours cards of Today count them: the orders that are not cancelled, in total and for each half hour, at the counter, online, from a marketplace and by an agent (`ordersByChannel`). The day of the shop starts at midnight in the zone that `shop_hours_read` gives. The person who asked must be an operator or higher |
+| `bank_payouts_read`       | `commerce.entity_plane.context`     | Read     | The bank payouts of Square that arrive in a window of at most 32 calendar days, as the Payouts page lists them, with a total of the payouts on their way and of the payouts that arrived. The engine asks the providers at the call. The person who asked must be an operator or higher                                                                                                        |
+| `discounts_read`          | `commerce.entity_plane.context`     | Read     | The discounts as the discounts route gives them: the code, the offer, the limits, the state and how many orders used each. It names no buyer                                                                                                                                                                                                                                                   |
+| `discount_create`         | `commerce.discount.manage`          | Receipt  | Makes one discount that works at once. The person who asked must be an admin or the owner                                                                                                                                                                                                                                                                                                      |
+| `discount_turn_off`       | `commerce.discount.manage`          | Receipt  | Turns off one discount. Nobody can turn it on again                                                                                                                                                                                                                                                                                                                                            |
+| `delivery_schedule_read`  | `commerce.entity_plane.context`     | Read     | The delivery schedule, or null for a shop that does not ship. It names no buyer                                                                                                                                                                                                                                                                                                                |
+| `delivery_schedule_set`   | `commerce.delivery_schedule.manage` | Receipt  | Changes the named parts of the delivery schedule. The checkout page offers the new dates at once. The person who asked must be an admin or the owner                                                                                                                                                                                                                                           |
+| `commerce_propose_refund` | `commerce.action.propose`           | Proposal | Stages a refund of a whole order or of named lines. An owner or an admin approves the exact amount on its card, with a step-up                                                                                                                                                                                                                                                                 |
 
 No agent tool reads or changes a checkout profile, a payment account or a terminal
 assignment. No agent tool starts a collection.
@@ -448,6 +532,10 @@ Organisation's database (`recordCommerceMutationReceipt`). The main Platform fil
 | Retire a counter's assignment                                          | No     | Yes      | Yes                             | No                                                                                       |
 | Read payments, failed payments and payouts                             | No     | Yes      | Yes                             | `payments_read`, `bank_payouts_read`                                                     |
 | Read the sales of a window                                             | No     | Yes      | Yes                             | `sales_read`                                                                             |
+| Read the discounts                                                     | No     | Yes      | Yes                             | `discounts_read`                                                                         |
+| Make a discount or turn one off                                        | No     | No       | Yes                             | `discount_create`, `discount_turn_off`, if the person is an admin or the owner           |
+| Read the delivery schedule                                             | No     | Yes      | Yes                             | `delivery_schedule_read`                                                                 |
+| Change the delivery schedule                                           | No     | No       | Yes                             | `delivery_schedule_set`, if the person is an admin or the owner                          |
 | Approve a refund that an agent proposed                                | No     | No       | Yes, with a step-up             | `commerce_propose_refund`, proposal only                                                 |
 | Read Orders › Needs review and an order's payments                     | No     | Yes      | Yes                             | `orders_review_read`                                                                     |
 | Resolve an unplaced capture, record a KOMOJU refund                    | No     | No       | Propose; approve with a step-up | `commerce_propose_capture_resolution`, `commerce_propose_provider_refund`, proposal only |

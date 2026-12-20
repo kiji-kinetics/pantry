@@ -24,12 +24,12 @@ import { TODAY_MESSAGES, type TodayText } from "./today-messages";
 /**
  * The Pack row of the To do list of Today: the customer orders that are not
  * fulfilled and not cancelled, as one row with their number. The note names
- * the order that waited longest. With one order the row opens that order;
- * with more it opens Orders.
+ * the parcel that ships first, else the order that waited longest. With one
+ * order the row opens that order; with more it opens Orders.
  *
  * A page of the list comes newest first. So the source reads one page and
- * sorts it here by the placed time: with more than 50 open orders, the oldest
- * are only on Orders.
+ * sorts it here by the ship day, then by the placed time: with more than 50
+ * open orders, the oldest are only on Orders.
  *
  * The source reads again each minute while the page is on screen.
  */
@@ -80,12 +80,13 @@ function ordersContent(
 ): WorkListContent {
   if (loaded.kind === "loading") return { kind: "loading" };
   if (loaded.kind === "failed") return { kind: "unavailable" };
-  const orders = [...loaded.value.entities].sort(byPlacedTime);
-  const oldest = orders[0];
-  if (oldest === undefined) return { kind: "ready", rows: [] };
+  const orders = [...loaded.value.entities].sort(byShipDay);
+  const first = orders[0];
+  if (first === undefined) return { kind: "ready", rows: [] };
   const more = loaded.value.nextCursor !== null;
-  const placed = commerceEntityAttributeValue("placed_at", oldest);
-  const name = commerceEntityName(oldest);
+  const placed = commerceEntityAttributeValue("placed_at", first);
+  const shipOn = commerceEntityAttributeValue("ship_on", first);
+  const name = commerceEntityName(first);
   return {
     kind: "ready",
     rows: [
@@ -94,8 +95,10 @@ function ordersContent(
         title: messages.orders.toPack(orders.length, more),
         note:
           orders.length === 1 && !more
-            ? orderNote(oldest, name, messages)
-            : messages.orders.oldest(name, placed),
+            ? orderNote(first, name, messages)
+            : shipOn === null
+              ? messages.orders.oldest(name, placed)
+              : messages.orders.shipsFirst(name, shipOn),
         amount: null,
         quiet: false,
         action: {
@@ -103,7 +106,7 @@ function ordersContent(
           label: messages.open,
           to:
             orders.length === 1 && !more
-              ? orderHref(String(oldest.reference.entityId))
+              ? orderHref(String(first.reference.entityId))
               : ordersHref,
         },
         problem: null,
@@ -112,11 +115,20 @@ function ordersContent(
   };
 }
 
-/** Oldest first. An order with no placed time comes after the others. */
-function byPlacedTime(left: CommerceEntity, right: CommerceEntity): number {
-  return placedTime(left) - placedTime(right);
+/**
+ * The order to pack first: by the ship day, then by the placed time. An order
+ * with no ship day waits since it was placed, so that day is its day.
+ */
+function byShipDay(left: CommerceEntity, right: CommerceEntity): number {
+  return dueTime(left) - dueTime(right) || placedTime(left) - placedTime(right);
 }
 
+function dueTime(entity: CommerceEntity): number {
+  const value = findEntityAttribute(entity, "ship_on")?.value;
+  return value?.kind === "date" ? Date.parse(value.value) : placedTime(entity);
+}
+
+/** An order with no placed time comes after the others. */
 function placedTime(entity: CommerceEntity): number {
   const value = findEntityAttribute(entity, "placed_at")?.value;
   return value?.kind === "timestamp"
@@ -131,6 +143,8 @@ function orderNote(
   messages: TodayText,
 ): string {
   const facts = [name];
+  const shipOn = commerceEntityAttributeValue("ship_on", entity);
+  if (shipOn !== null) facts.push(messages.orders.shipOn(shipOn));
   for (const attributeId of ["total", "placed_at"]) {
     const value = commerceEntityAttributeValue(attributeId, entity);
     if (value !== null) facts.push(value);

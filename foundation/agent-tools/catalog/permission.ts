@@ -91,6 +91,12 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.commerceOrderAheadManage)
         ? ` When the work changes or pauses the shop's order-ahead settings, ask for ${CAPABILITY_KEYS.commerceOrderAheadManage}.`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.commerceDiscountManage)
+        ? ` When the work makes a discount or turns one off, ask for ${CAPABILITY_KEYS.commerceDiscountManage} and name "product".`
+        : "") +
+      (missing.includes(CAPABILITY_KEYS.commerceDeliveryScheduleManage)
+        ? ` When the work changes the days that the shop ships or the delivery dates, ask for ${CAPABILITY_KEYS.commerceDeliveryScheduleManage}.`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.commerceRecipeSave)
         ? ` When the work adds or edits a recipe, ask for ${CAPABILITY_KEYS.commerceRecipeSave}.`
         : "") +

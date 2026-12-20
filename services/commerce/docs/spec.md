@@ -210,6 +210,11 @@ configuration of a counter.
   after-sale (cancellation and refund policies and refund governance) and
   presentation. Staff edit a draft, publish it, and activate one published
   revision on a storefront.
+- The presentation policy can hold the `design` of the checkout page: the
+  accent, the corners, the font, the pictures of the order, the fill from
+  the postal code, what an address problem does (`ignore`, `warn`, `block`),
+  the track button and the field for a discount code. A profile without it keeps the default design and
+  its digest. An accent needs a contrast of 4.5:1 with white.
 - Refund governance, in a checkout profile and in a counter policy, is
   `approval_required` only: every refund waits for a merchant approval.
   Schema 93 rewrote each stored `automatic_up_to` (a threshold under which a
@@ -517,7 +522,8 @@ free shipping). Status: **Partial** (pickup and shipping checkouts).
 
 Records: `discount` (title; method `code` with its codes or `automatic`;
 rule `amount_off_products` or `amount_off_order` with a percentage or a
-fixed amount; conditions: minimum subtotal, start and end, a total use
+fixed amount, or `free_shipping` with the countries that it ships to;
+conditions: minimum subtotal, start and end, a total use
 limit and one use for each customer; status `active` or `inactive`) and its
 redemptions.
 
@@ -536,13 +542,27 @@ Rules:
    cannot pass a use limit together.
 5. An order line keeps its discount, so a refund of the line is capped at
    the discounted amount.
+6. Free shipping applies only when the order ships to one of its countries. A
+   code for it is refused at a pickup, at the counter and for another country
+   with `discount.code.conditions`. The buyer pays 0 for the carrier rate, so
+   tax is on the lines only. The quote keeps the carrier's price as
+   `waivedShipping` (shop currency), which is also the amount of the use. One
+   free shipping applies to an order, the buyer's code first.
+7. One use for each customer counts a guest by email. The checkout of a new
+   guest makes the customer, and the held uses then belong to that customer,
+   so a second open checkout of the same guest is refused.
 
-Gaps (Planned): buy X get Y; free shipping; order edits through the
+8. A refresh of a quote can name its codes (`discountCodes`): they replace
+   the codes that the quote holds, and an empty list removes them. A refresh
+   that names none keeps them. A refused code leaves the quote as it was.
+
+Gaps (Planned): buy X get Y; order edits through the
 evaluator; collection and customer scopes; combination classes. A
 counter sale takes discount codes (`discountCodes`) and holds their uses
 like an online checkout.
 
-Proof: `discount-journey.test.ts`, `shipping-tenders-journey.test.ts`.
+Proof: `discount-journey.test.ts`, `free-shipping-journey.test.ts`,
+`shipping-tenders-journey.test.ts`.
 
 ## 11. Carts and checkout
 
@@ -565,6 +585,21 @@ Checkout kinds:
 - Balance: a checkout with one `order_balance` line pays the outstanding
   balance of an order (section 13).
 - In person: a counter checkout paid on a Square Terminal.
+
+The address check: for Japan the engine compares the postal code with the
+prefecture, the city and the town, from Japan Post's public list, which the
+Worker keeps in its assets. It compares names without their way of writing
+(wide digits, ケ and ヶ, 大字, kanji numbers). A small error answers
+`correction_required` with the corrected address. A code that the list does
+not have, or the code of another place, answers `correction_required` with
+the entered address: a problem, and no correction. An address in Latin
+letters has no town check. The buyer can keep the entered address
+(`accepted_as_entered`), so the check warns and stops no order. When the
+active profile's design has `addressProblem: "block"`, the engine refuses to
+keep an address with a problem. A saved
+address that needs a correction is typed again. No address goes to an
+outside service. `GET …/postal-codes/:postalCode` gives the places of a
+code, with no session and from no merchant object.
 
 Rules:
 
@@ -626,6 +661,44 @@ Rules:
    21). A repeat of a checkout that the shop took while it was open answers
    as before. A staff pickup checkout and a shipping checkout are not
    refused, and a shop with no hours takes every pickup.
+9. Delivery dates (Plan 190). A shipping storefront has one policy beside its
+   record (table `storefront_delivery_schedule`; schema 107): `state` (`off`
+   or `on`), `preparationDays` (0 to 14, default 1), `cutoff` (a time of the
+   day, default 12:00, or none), `shipWeekdays` (0 is Monday; null is each day
+   that the shop is open), `daysAhead` (1 to 60, default 30),
+   `shipDayCapacity` (1 to 500 orders, or no limit) and `timeSlots`.
+   `set_storefront_delivery_schedule` replaces it as rule 7 does (400
+   `delivery_schedule_invalid`), and `read_storefront_delivery_schedule`
+   reads it. With `off`, a checkout has no ship day and a date is refused.
+   - The first ship day: today on the shop's clock, plus one day at or after
+     the `cutoff`, plus the preparation days, then the next day that the shop
+     ships. A special day that closes the shop (section 21) ships nothing.
+     `shipWeekdays` replaces the weekly closing days. The clock is the time
+     zone of the shop hours, or of the carriers when no hours are set.
+   - A checkout with no date ships on the first ship day with a free place.
+     Its `estimatedDelivery` counts from that day.
+   - A checkout can name `delivery` (`date`, and `slot` or null). The parcel
+     ships the carrier's longest transit before the date, or on the last ship
+     day before that. The date must be within `daysAhead`, its ship day must
+     not be before the first one, and the carrier must hold the parcel that
+     long (Yamato: 7 days after the ship day). Else `checkout.deliveryDate` is
+     refused; a slot that the service does not have, `checkout.deliverySlot`;
+     a full ship day, `checkout.deliveryFull`. Only the services inside Japan
+     take a date. `estimatedDelivery` is then that day.
+   - The shipping quote keeps `deliveryPlan` (`shipOn`, `date`, `slot`), so the
+     quote digest covers it and the order, its fulfillment and the buyer's
+     order read have it. `expectedBy` is the end of the chosen date. A refresh
+     keeps a chosen date and checks it again; it can name a new date, or null
+     for as soon as possible. The plan is checked at the quote: a payment that
+     takes longer does not move the ship day.
+   - The order has the attributes `ship_on`, `delivery_date` and
+     `delivery_slot` (the hours, such as `14-16`) in the entity plane. A label purchase gives the carrier
+     the chosen date and slot (`requestedDelivery`).
+   - `read_buyer_delivery_dates` (`countryCode`, `serviceCode`) gives a buyer
+     session `soonest`, the slots and the days (`open` or `full`), and
+     `state`: `off`, `no_dates` or `open`. The capacity counts placed orders
+     that are not cancelled, so two buyers who pay at the same moment can pass
+     it by one. Proof: `delivery-date-journey.test.ts`.
 
 Gaps (Planned): stored value at the counter; a buy-now checkout with its lines inline (one request
 instead of two), when a production sale keeps the merchant's object busy
@@ -635,6 +708,7 @@ Proof: `checkout-persistence.test.ts`,
 `plan33-core-acceptance.test.ts`, `flash-sale-journey.test.ts`,
 `lapsed-hold-journey.test.ts`, `shipping-tenders-journey.test.ts`,
 `order-ahead-journey.test.ts` (chosen pickup times),
+`delivery-date-journey.test.ts` (chosen delivery dates),
 `shop-hours-journey.test.ts` (opening hours).
 
 ## 12. Payments
@@ -1079,7 +1153,13 @@ from the same order revision).
   staff refund it.
 - Reads: the order (live or archived), its changes and its balance
   (`outstanding` and `refundDue`), and the buyer's order view through the
-  buyer session or an order recovery token (90 days).
+  buyer session or an order recovery token (90 days). With
+  `?include=summary` the buyer's view adds `summary`: the lines (title,
+  modifiers, quantity, total before a discount, picture), the totals of the
+  paid quote, the delivery service and the design of the checkout page. It
+  holds no contact and no address.
+  Without the parameter the answer is as before, because an older client
+  refuses an unknown field.
 
 Gaps (Planned): edits of shipping orders and food-service lines; custom
 lines; balance collection in person; partial pickups and split shipments (the
@@ -1794,10 +1874,12 @@ and `GET /v1/public/shop-names/:name` (§4) outside the route table.
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/catalog`                                         | `read_buyer_catalog`                       | buyer              |                                                  | §7      |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/catalog/search`                                  | `search_buyer_catalog`                     | buyer              |                                                  | §7      |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/pickup-times`                                    | `read_buyer_pickup_times`                  | buyer              |                                                  | §7      |
+| `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/delivery-dates`                                  | `read_buyer_delivery_dates`                | buyer              |                                                  | §11     |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/carts`                                           | `create_buyer_cart`                        | buyer              |                                                  | §11     |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/carts/:cartId`                                   | `read_buyer_cart`                          | buyer              |                                                  | §11     |
 | `PUT`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/carts/:cartId`                                   | `replace_buyer_cart`                       | buyer              |                                                  | §11     |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/address-validations`                             | `validate_buyer_shipping_address`          | buyer              |                                                  | §11     |
+| `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/postal-codes/:postalCode`                        | `read_postal_code`                         | buyer              |                                                  | §11     |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts`                                       | `create_buyer_checkout`                    | buyer              |                                                  | §11     |
 | `GET`    | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId`                           | `read_buyer_checkout`                      | buyer              |                                                  | §11     |
 | `POST`   | `/v1/public/merchants/:merchantId/storefronts/:storefrontId/checkouts/:checkoutId/payment-sessions`          | `create_buyer_payment_session`             | buyer              |                                                  | §12     |
@@ -1823,6 +1905,8 @@ and `GET /v1/public/shop-names/:name` (§4) outside the route table.
 | `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/shop-name`                                        | `set_storefront_shop_name`                 | settings:write     |                                                  | §4      |
 | `GET`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/pickup-ahead`                                     | `read_storefront_pickup_ahead`             | settings:read      |                                                  | §4      |
 | `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/pickup-ahead`                                     | `set_storefront_pickup_ahead`              | settings:write     |                                                  | §4      |
+| `GET`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/delivery-schedule`                                | `read_storefront_delivery_schedule`        | settings:read      |                                                  | §11     |
+| `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/delivery-schedule`                                | `set_storefront_delivery_schedule`         | settings:write     |                                                  | §11     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/draft`                                 | `replace_checkout_profile_draft`           | settings:write     |                                                  | §4      |
 | `POST`   | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/publication`                           | `publish_checkout_profile`                 | settings:write     |                                                  | §4      |
 | `POST`   | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/retirement`                            | `retire_checkout_profile`                  | settings:write     |                                                  | §4      |

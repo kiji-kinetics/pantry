@@ -1,3 +1,7 @@
+import {
+  previewCheckoutMutation,
+  previewCheckoutProfiles,
+} from "./checkout-preview-store";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
@@ -7,16 +11,13 @@ import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace
 import type { WorkspaceDetailPage } from "@kiji-kinetics/ui/route";
 // The pages come through page-code, as the Portal loads them.
 import {
+  CheckoutBuilder,
   MenuDraftRoute,
   OrderQueueRoute,
   RegisterRoute,
   TerminalOperationsPanel,
 } from "@kiji-kinetics/surface-portal/ui/page-code";
-import {
-  CAFE_MENU,
-  PREVIEW_MENU,
-  previewPhoto,
-} from "./cafe-preview-menus";
+import { CAFE_MENU, PREVIEW_MENU, previewPhoto } from "./cafe-preview-menus";
 import {
   installPreviewRooms,
   previewBoardPicture,
@@ -142,8 +143,7 @@ function boardTitle(boardId: string): string {
 
 /** The gallery's Delete (an archive) or Restore, as the Worker answers it. */
 function setBoardArchived(boardId: string, body: unknown): Promise<Response> {
-  const archived =
-    typeof body === "string" && body.includes('"archived":true');
+  const archived = typeof body === "string" && body.includes('"archived":true');
   const board = BOARDS.find((candidate) => candidate.boardId === boardId);
   const gone = ARCHIVED.find((candidate) => candidate.boardId === boardId);
   if (archived && board !== undefined) {
@@ -208,7 +208,10 @@ function menuPublication(): unknown {
       { id: "item_espresso_beans", name: "Espresso beans", unit: "gram" },
     ],
     hours: null,
-    shopUrl: "https://kissa-kiji.order.kiji.sh/",
+    // `?shop=<address>` names a local storefront for the checkout preview.
+    shopUrl:
+      new URLSearchParams(window.location.search).get("shop") ??
+      "https://kissa-kiji.order.kiji.sh/",
     shopName: {
       name: "kissa-kiji",
       prefix: "https://",
@@ -255,9 +258,8 @@ function orderQueue(): unknown {
     quantity,
     modifiers,
     image:
-      Object.values(REGISTER_PHOTOS).find(
-        (photo) => photo.altText === title,
-      ) ?? null,
+      Object.values(REGISTER_PHOTOS).find((photo) => photo.altText === title) ??
+      null,
   });
   const placed = (minutes: number) => ({
     since: minutesAgo(minutes),
@@ -347,7 +349,10 @@ const REGISTER_PHOTOS: Readonly<
   item_matcha: registerPhoto("drink_matcha_latte", "Matcha latte"),
   item_hojicha: registerPhoto("drink_houjicha_latte", "Hojicha latte"),
   item_financier: registerPhoto("financier_hazelnut", "Brown butter financier"),
-  item_apple: registerPhoto("financier_apple_cinnamon", "Apple cinnamon hotcake financier"),
+  item_apple: registerPhoto(
+    "financier_apple_cinnamon",
+    "Apple cinnamon hotcake financier",
+  ),
 };
 
 /** A counter with no terminal, as `?pay=none` shows it. */
@@ -457,7 +462,11 @@ function registerSnapshot(): unknown {
               entry("item_pain", "Pain au chocolat", "pastries"),
               entry("item_financier", "Brown butter financier", "pastries"),
               entry("item_canele", "Canelé", "pastries"),
-              entry("item_apple", "Apple cinnamon hotcake financier", "pastries"),
+              entry(
+                "item_apple",
+                "Apple cinnamon hotcake financier",
+                "pastries",
+              ),
             ],
           },
         ],
@@ -552,6 +561,7 @@ const ANSWERS: readonly (readonly [RegExp, () => unknown])[] = [
   [/\/menu-screens$/u, screens],
   [/\/collaboration\/menu-draft$/u, () => ({ ok: true, value: savedMenu() })],
   [/\/commerce\/menu-publication$/u, menuPublication],
+  [/\/commerce\/checkout-profiles$/u, previewCheckoutProfiles],
   [
     /\/commerce\/media$/u,
     () => ({ ok: true, images: [], mediaBase: "/v1/screens/media/preview/" }),
@@ -640,7 +650,17 @@ function CafePage(): React.ReactNode {
       />
       <React.Suspense fallback={null}>
         {page === "menus" ? (
-          <MenuDraftRoute organisationId={ORGANISATION} />
+          <MenuDraftRoute
+            organisationId={ORGANISATION}
+            checkoutBuilder={(shopUrl) => (
+              <CheckoutBuilder
+                organisationId={ORGANISATION}
+                canManage
+                mutate={previewCheckoutMutation}
+                shopUrl={shopUrl}
+              />
+            )}
+          />
         ) : null}
         {page === "order-queue" ? (
           <OrderQueueRoute organisationId={ORGANISATION} />

@@ -19,6 +19,12 @@ import {
   resolveUnplacedCaptureActionPath,
 } from "./unplaced-capture-action";
 import {
+  CHECKOUT_DESIGN_CHANGE_VERB,
+  checkoutDesignActionPath,
+  parseChangeCheckoutDesignAction,
+  parseCheckoutDesignActionPath,
+} from "./checkout-design-action";
+import {
   CHECKOUT_ROUTES_CHANGE_VERB,
   checkoutRoutesActionPath,
   parseChangeCheckoutRoutesAction,
@@ -70,6 +76,7 @@ import type {
   OrderRefundAction,
   PublishCafeMenuAction,
   ResolveUnplacedCaptureAction,
+  ChangeCheckoutDesignAction,
   ChangeCheckoutPaymentRoutesAction,
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import {
@@ -142,6 +149,9 @@ export function parseCommerceActionRequest(
   }
   if (raw.kind === "change_checkout_payment_routes") {
     return parseChangeCheckoutRoutesAction(raw);
+  }
+  if (raw.kind === "change_checkout_design") {
+    return parseChangeCheckoutDesignAction(raw);
   }
   if (raw.kind === "stock_operation") {
     return parseStockOperationAction(raw);
@@ -430,9 +440,9 @@ export async function buildOrderRefundActionDraft(
   return { ok: true, value: { ...draft.value, amount } };
 }
 
-/** A routing change moves no money; it names the accounts of later payments. */
-export function buildCheckoutRoutesActionDraft(
-  request: ChangeCheckoutPaymentRoutesAction,
+/** A change of the checkout moves no money. */
+export function buildCheckoutChangeActionDraft(
+  request: ChangeCheckoutPaymentRoutesAction | ChangeCheckoutDesignAction,
 ): Promise<Result<CanonicalActionDraft, CommerceActionError>> {
   return buildActionRequestDraft(request);
 }
@@ -534,6 +544,11 @@ export function parseCommerceActionPath(
   if (routes !== null)
     return routes.ok
       ? routes
+      : { ok: false, error: { code: "commerce_action_path_invalid" } };
+  const design = parseCheckoutDesignActionPath(action.verb, url);
+  if (design !== null)
+    return design.ok
+      ? design
       : { ok: false, error: { code: "commerce_action_path_invalid" } };
   const resolution = parseResolveUnplacedCaptureActionPath(action.verb, url);
   if (resolution !== null)
@@ -1098,6 +1113,7 @@ export function commerceActionExpectedRevision(
     case "resolve_unplaced_capture":
       return path.expectedRevision;
     case "change_checkout_payment_routes":
+    case "change_checkout_design":
       return path.checkoutProfileRevision;
     case "stock_operation":
       return stockOperationExpectedRevision(path.operation);
@@ -1131,6 +1147,8 @@ function actionPath(
     return { ok: true, value: resolveUnplacedCaptureActionPath(request) };
   if (request.kind === "change_checkout_payment_routes")
     return { ok: true, value: checkoutRoutesActionPath(request) };
+  if (request.kind === "change_checkout_design")
+    return { ok: true, value: checkoutDesignActionPath(request) };
   if (request.kind === "stock_operation")
     return { ok: true, value: stockOperationActionPath(request) };
   if (request.kind === "publish_catalog_listing") {
@@ -1384,6 +1402,7 @@ export function actionResourceId(
     case "resolve_unplaced_capture":
       return input.paymentAttemptId;
     case "change_checkout_payment_routes":
+    case "change_checkout_design":
       return input.storefrontId;
     case "stock_operation":
       return stockOperationResourceId(input.operation);
@@ -1418,6 +1437,8 @@ function actionVerb(
       return RESOLVE_UNPLACED_CAPTURE_VERB;
     case "change_checkout_payment_routes":
       return CHECKOUT_ROUTES_CHANGE_VERB;
+    case "change_checkout_design":
+      return CHECKOUT_DESIGN_CHANGE_VERB;
     case "stock_operation":
       return stockOperationVerb(input.operation);
     case "publish_catalog_listing":

@@ -15,9 +15,13 @@ and
 
 ![Hero staff and visitor crowd lineup](./crowd-lineup.png)
 
-### Open vs. Ghibli Blink Close-Ups
+### Faces from the front and above
 
-![Open versus blink close-up portraits](./blink-portraits.png)
+The hair and apron meshes store highlights and folds in the `_TONE` vertex attribute.
+The simulator applies this paint to each character’s hair and apron colours.
+The brass studs share the apron rig. The hair uses its surface normals for the outline.
+
+![Front, overhead and blink portraits in the simulator renderer](./blink-portraits.png)
 
 ### Walk Stride (`apron_front`) & Seated Café Bench Poses
 
@@ -48,7 +52,7 @@ and
 ### Bone Hierarchy (`human_armature`)
 
 ```text
-pelvis (root; walk drop -|sin(phase)| * 0.018 m; seated Y = 0.534 m male / 0.544 m female)
+pelvis (root; walk drop -|sin(phase)| * 0.018 m; seated Y = 0.508 m male / 0.528 m female)
 ├── spine
 │   ├── neck (40% slerp of neckPivot glance/nod)
 │   │   └── head (60% slerp of neckPivot glance/nod)
@@ -66,15 +70,17 @@ pelvis (root; walk drop -|sin(phase)| * 0.018 m; seated Y = 0.534 m male / 0.544
 | **17th bone (`apron_front`)** | `forwardHipX = min(leftHipX, rightHipX, 0)` with piecewise follow (`0.90x` in walk ramping to `1.00x` in sit)                                    | Moves the entire front apron skirt and pocket as one flat cloth panel ahead of whichever thigh swings forward — zero pocket shear or thigh poke-through. |
 | **Smooth pose blending**      | Exponential quaternion `slerp` with `tau = 60 ms` (~180 ms to 95% settle) for limbs and `tau = 55 ms` for facing yaw                             | Eliminates hard snapping across walk, work, carry, idle, and seated bench transitions.                                                                   |
 | **40% / 60% cervical split**  | `neck` receives `slerp(I, neckPivot, 0.4)` and `head` receives `slerp(I, neckPivot, 0.6)` (clamped to `±0.45 rad` yaw, `±0.25 rad` pitch)        | Prevents stiff doll-like head pivots during station glances and café seating.                                                                            |
-| **Per-model offsets**         | `CARRY_OFFSET_BY_MODEL` (`+18.7 mm` male / `-1.4 mm` female) and `SIT_PELVIS_Y_BY_MODEL` (`0.534 m` / `0.544 m`)                                 | Centers carried vessels between each model's hands and keeps soles flat at `y = 0` on café benches despite the 18.8 mm height difference.                |
+| **Per-model offsets**         | `CARRY_OFFSET_BY_MODEL` (`+111.6 mm` male / `+28.8 mm` female) and `SIT_PELVIS_Y_BY_MODEL` (`0.508 m` / `0.528 m`)                                 | Centers carried vessels between each model's hands and keeps soles flat at `y = 0` on café benches despite the 10 cm height difference.                |
 | **Ghibli face blinking**      | Deterministic per-figure cadence (`3.2–5.5 s` interval, `120–140 ms` closed) toggling `mesh_face` + `mesh_lash_ink` off and `mesh_face_blink` on | Adds lifelike cadence with zero extra bones or morph targets; pauses cleanly under `reducedMotion` or simulation pause.                                  |
 
 ## Shipped Asset Metrics
 
+The male baker measures 1.75 m and the female baker measures 1.65 m from the soles to the hair. The beret adds about 2 cm.
+
 | Asset                                             | File size           | Triangles | Bones                        | Face rig                         | SHA-256 (R2 pin)      |
 | ------------------------------------------------- | ------------------- | --------- | ---------------------------- | -------------------------------- | --------------------- |
-| `assets/bakery-living/human-patissier-male.glb`   | 0.86 MB (863,916 B) | 22,097    | 17 (16 core + `apron_front`) | Open + Blink (`mesh_face_blink`) | `72e1d3103a9e6c3b...` |
-| `assets/bakery-living/human-patissier-female.glb` | 0.97 MB (969,700 B) | 24,777    | 17 (16 core + `apron_front`) | Open + Blink (`mesh_face_blink`) | `4f9fa81126f43bb2...` |
+| `assets/bakery-living/human-patissier-male.glb`   | 0.92 MB (922,528 B) | 23,601    | 17 (16 core + `apron_front`) | Open + Blink (`mesh_face_blink`) | `f62166e95161b6b6...` |
+| `assets/bakery-living/human-patissier-female.glb` | 0.98 MB (984,196 B) | 25,969    | 17 (16 core + `apron_front`) | Open + Blink (`mesh_face_blink`) | `ed6e1c45cfbd0dc5...` |
 
 ## Saved Character Variants
 

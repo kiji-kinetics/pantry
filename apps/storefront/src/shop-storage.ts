@@ -31,3 +31,15 @@ export function usualStorageKey(shop: StorageShop): string {
 function shopStorageKey(kind: string, shop: StorageShop): string {
   return `pantry.${kind}.${shop.merchantId}.${shop.storefrontId}`;
 }
+
+/**
+ * Whether the Portal shows this page in the frame of its checkout builder.
+ * Such a page is no buyer's: it keeps no session, basket or order, and reads
+ * none.
+ */
+export function isCheckoutPreview(): boolean {
+  return (
+    window.parent !== window &&
+    new URLSearchParams(window.location.search).has("checkout-preview")
+  );
+}

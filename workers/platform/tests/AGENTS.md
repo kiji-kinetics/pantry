@@ -242,6 +242,17 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   midnight and not the one just before, the marketplace orders count apart, and
   `sales_read` of the same day gives the same counts. The artifact is
   `output/plan-110/commerce-sales-shop-day.json`.
+- `e2e/shop-discounts.test.ts` follows the discounts (Plan 190 phase 3): an owner makes a
+  code and a buyer of the café pays 10% less. Staff read the discounts and cannot make
+  one, and a viewer is refused. The Portal chat agent makes a code after one prompt, reads
+  how many orders used each code and turns one off, with one receipt for each change. The
+  artifact is `output/plan-190/shop-discounts.json`.
+- `e2e/delivery-schedule.test.ts` follows the delivery dates (Plan 190 phase 1): a café
+  that does not ship has no schedule. When it ships, staff read the schedule and cannot
+  change it, and the owner turns it on. A buyer in Tokyo asks for a date, and the Orders
+  list says when the parcel ships. The Portal chat agent changes the days to prepare after
+  one prompt, with one receipt, and an earlier date is then refused. The artifact is
+  `output/plan-190/delivery-schedule.json`.
 - `e2e/order-ahead.test.ts` follows order ahead (Plan 104): an owner turns it
   on from the Menu items sheet, and the buyer API takes two orders for one slot
   of tomorrow and refuses the third. An operator pauses and cannot change a

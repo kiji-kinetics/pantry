@@ -32,6 +32,8 @@ export const CAPABILITY_KEYS = {
   commerceOrderQueueAdvance: "commerce.order_queue.advance",
   commerceSoldOutMark: "commerce.sold_out.mark",
   commerceOrderAheadManage: "commerce.order_ahead.manage",
+  commerceDiscountManage: "commerce.discount.manage",
+  commerceDeliveryScheduleManage: "commerce.delivery_schedule.manage",
   commerceRecipeSave: "commerce.recipe.save",
   commerceSupplyCostSave: "commerce.supply_cost.save",
   commerceSupplierCreate: "commerce.supplier.create",
@@ -343,6 +345,28 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Change the order-ahead settings"),
     description: capabilityText(
       "Turn order ahead on or off, change its days, slots and cut-off, or pause it until the shop's next midnight, as a person does on the Menu items sheet. Only for a person who may do this on the page.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.commerceDiscountManage]: {
+    label: capabilityText("Make and turn off discounts"),
+    description: capabilityText(
+      "Make a discount code or an automatic discount, or turn one off, as an admin does on the Discounts page. Only for a person who may do this on the page.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.commerceDeliveryScheduleManage]: {
+    label: capabilityText("Change the days that the shop ships"),
+    description: capabilityText(
+      "Turn delivery dates on or off, or change the preparation days, the cut-off, the ship days and the limits, as an admin does on the Orders page. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",

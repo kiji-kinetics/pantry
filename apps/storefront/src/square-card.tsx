@@ -1,7 +1,7 @@
 import React from "react";
 import type { CommercePaymentPublicSessionV1 } from "@kiji-kinetics/commerce-client";
 import type { Variant, VariantBy } from "@kiji-kinetics/type-utils";
-import { money } from "./storefront-basket.tsx";
+import { decimalAmount, money } from "./storefront-basket.tsx";
 
 type SquareError = Readonly<{ message?: string }>;
 
@@ -111,7 +111,7 @@ export class SquareCardPayment extends React.Component<
     try {
       const { total } = this.props;
       const answer = await this.#card.tokenize({
-        amount: (total.amountMinor / 100).toFixed(2),
+        amount: decimalAmount(total),
         currencyCode: total.currency,
         intent: "CHARGE",
       });

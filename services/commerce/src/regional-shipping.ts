@@ -19,6 +19,7 @@ import type {
   CheckoutChargeQuoteProvider,
   TaxCalculation,
 } from "./checkout-charge-provider.ts";
+import type { CarrierDelivery } from "./delivery-schedule.ts";
 import type { ShippingGateway } from "./shipping-gateway.ts";
 
 export type ShippingAddressAuthority<
@@ -69,6 +70,8 @@ export type ShippingQuoteRequest = Readonly<{
   taxCalculation: TaxCalculation &
     Readonly<{ providerAccountReference: string }>;
   lines: readonly ShippingQuoteLine[];
+  /** A discount gives free shipping: the buyer pays 0 for the carrier rate. */
+  waiveShipping?: true;
   quotedAt: string;
   quoteTtlSeconds: number;
 }>;
@@ -148,6 +151,14 @@ export type RegionalShipping = Readonly<{
       healthProvider: CheckoutProviderCapabilityHealthProvider;
     }>,
   ): readonly PublishedShippingService[] | undefined;
+  /** The clock of the place that the parcels leave, for a shop with no hours. */
+  timeZone: string;
+  /** How a service of `routes` delivers, or undefined when none serves it. */
+  deliveryOf(
+    routes: readonly ShippingRouteBinding[],
+    destinationCountry: string,
+    serviceCode: string,
+  ): CarrierDelivery | undefined;
   quote(
     request: ShippingQuoteRequest,
     providers: ShippingQuoteProviders,

@@ -1,5 +1,5 @@
 {
-  "total": {"copies":491,"lines":7946},
+  "total": {"copies":490,"lines":7927},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -230,7 +230,7 @@
     "services/commerce/src/commerce-authority/catalog.ts = services/commerce/src/commerce-authority/catalog.ts": {"copies":6,"lines":114},
     "services/commerce/src/commerce-authority/checkout-commands.ts = services/commerce/src/commerce-authority/checkout-commands.ts": {"copies":2,"lines":34},
     "services/commerce/src/commerce-authority/checkout-payment-planning.ts = services/commerce/src/commerce-authority/checkout-payment-planning.ts": {"copies":1,"lines":22},
-    "services/commerce/src/commerce-authority/checkout-planning.ts = services/commerce/src/commerce-authority/checkout-planning.ts": {"copies":2,"lines":50},
+    "services/commerce/src/commerce-authority/checkout-planning.ts = services/commerce/src/commerce-authority/checkout-planning.ts": {"copies":1,"lines":31},
     "services/commerce/src/commerce-authority/checkout-planning.ts = services/commerce/src/commerce-authority/checkout-shared.ts": {"copies":1,"lines":10},
     "services/commerce/src/commerce-authority/fulfillment-planning.ts = services/commerce/src/commerce-authority/fulfillment-planning.ts": {"copies":1,"lines":14},
     "services/commerce/src/commerce-authority/ledger.ts = services/commerce/src/commerce-authority/ledger.ts": {"copies":1,"lines":15},

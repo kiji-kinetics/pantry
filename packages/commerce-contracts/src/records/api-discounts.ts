@@ -2,12 +2,16 @@
 // reads in src/discounts.ts. Each schema follows its hand-written reader:
 // exact keys, and codes trimmed and in upper case, each code once.
 import { Type, type Static } from "typebox";
-import { NonNegativeInteger, PositiveInteger } from "@kiji-kinetics/contract-schema";
+import {
+  NonNegativeInteger,
+  PositiveInteger,
+} from "@kiji-kinetics/contract-schema";
 import {
   boundedTextSchema,
   normalizedTextSchema,
   utcTimestampSchema,
 } from "./fields.ts";
+import { commerceShippingCountrySchema } from "./api-international-addresses.ts";
 import {
   Nullable,
   positiveWireMoneySchema,
@@ -19,6 +23,7 @@ import {
   ReadonlyStrictObject,
   wireRecordParser,
 } from "./wire-objects.ts";
+import { isDiscountCode, normalizeDiscountCode } from "../discount-code.ts";
 
 const text = normalizedTextSchema;
 const exactKeys = { unevaluatedProperties: false } as const;
@@ -29,14 +34,6 @@ const discountCodeSchema = Type.Codec(
 )
   .Decode(normalizeDiscountCode)
   .Encode(sameText);
-
-function normalizeDiscountCode(value: string): string {
-  return value.trim().toUpperCase();
-}
-
-function isDiscountCode(value: string): boolean {
-  return /^[A-Z0-9_-]{3,40}$/.test(normalizeDiscountCode(value));
-}
 
 function discountCodeError(): string {
   return "must be 3 to 40 letters, digits, - or _";
@@ -92,6 +89,12 @@ const commerceDiscountRuleV1Schema = Type.Union([
     kind: Type.Literal("amount_off_products"),
     value: commerceDiscountValueV1Schema,
     productIds: ImmutableArray(text, { minItems: 1 }),
+  }),
+  ReadonlyStrictObject({
+    kind: Type.Literal("free_shipping"),
+    countryCodes: ImmutableArray(commerceShippingCountrySchema, {
+      minItems: 1,
+    }),
   }),
 ]);
 export type CommerceDiscountRuleV1 = Static<
@@ -189,9 +192,7 @@ function discountsOf(list: DiscountList): readonly CommerceDiscountV1[] {
   return list.discounts;
 }
 
-function discountList(
-  discounts: readonly CommerceDiscountV1[],
-): DiscountList {
+function discountList(discounts: readonly CommerceDiscountV1[]): DiscountList {
   return { schemaVersion: "commerce.discounts.v1", discounts };
 }
 

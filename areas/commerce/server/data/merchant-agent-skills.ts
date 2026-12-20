@@ -118,7 +118,9 @@ type MerchantAgentSkill = Readonly<{
   markdownBody: string;
 }>;
 
-export function merchantAgentSkill(name: MerchantAgentSkillName): MerchantAgentSkill {
+export function merchantAgentSkill(
+  name: MerchantAgentSkillName,
+): MerchantAgentSkill {
   switch (name) {
     case "performance_insights":
       return {
@@ -201,8 +203,19 @@ export function merchantAgentSkill(name: MerchantAgentSkillName): MerchantAgentS
           "The change is checked again against the configured movement limit and the offer's current",
           "revision when it executes.",
           "",
-          "One offer, one immediate change per proposal. Scheduled windows, automatic reversion, coupons,",
-          "segments, and stacking do not exist yet. You may discuss them; you have no tool to apply them.",
+          "One offer, one immediate change per proposal. A price with a start or an end and segments do",
+          "not exist yet. You may discuss them; you have no tool to apply them.",
+          "",
+          "A discount code, an automatic discount and free shipping inside Japan are not price changes. Read",
+          "them with `discounts_read`. Make one with `discount_create` and turn one off with",
+          "`discount_turn_off`. A discount works at once and nobody can edit it, so repeat the offer, the",
+          "code, the limits and the dates to the person first, and suggest a use limit and an end.",
+          "",
+          "## Delivery dates",
+          "",
+          "Read the days that the shop ships and the dates that a buyer can choose with",
+          "`delivery_schedule_read`, and change them with `delivery_schedule_set`. An order that ships has",
+          "the attributes ship_on (the day to ship), delivery_date and delivery_slot (the buyer's choice).",
           "",
           "## Café menu prices, deals and boards",
           "",

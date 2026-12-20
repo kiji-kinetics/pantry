@@ -27,8 +27,6 @@ import scaleUrl from "../../../../../../assets/bakery-mujoco/ohaus-ranger-3000/o
 import rackUrl from "../models/cooling-rack-16.glb?url";
 import lineaUrl from "../../../../../../assets/bakery-mujoco/la-marzocco-linea-classic-s-2g/la-marzocco-linea-classic-s-2g.glb?url";
 import eagleUrl from "../../../../../../assets/bakery-mujoco/victoria-arduino-eagle-one-2g/victoria-arduino-eagle-one-2g.glb?url";
-import wpmEspressoUrl from "../../../../../../assets/bakery-mujoco/wpm-kd-330x/wpm-kd-330x.glb?url";
-import wpmGrinderUrl from "../../../../../../assets/bakery-mujoco/wpm-zd-17od/wpm-zd-17od.glb?url";
 import df64Url from "../../../../../../assets/bakery-mujoco/miicoffee-df64-gen2/miicoffee-df64-gen2.glb?url";
 import lagomUrl from "../../../../../../assets/bakery-mujoco/option-o-lagom-casa/option-o-lagom-casa.glb?url";
 import bricksUrl from "../../../../../../assets/bakery-mujoco/timemore-bricks-01s/timemore-bricks-01s.glb?url";
@@ -104,8 +102,6 @@ type CafeShiftParts = Readonly<
     | "steelTableScene"
     | "mapleTableScene"
     | "im25pScene"
-    | "wpmEspressoScene"
-    | "wpmGrinderScene"
     | "squareRegisterScene"
     | "starPrinterScene"
     | "starDrawerScene"
@@ -686,8 +682,6 @@ export class CafeShiftScene extends StationScene<
       steelTableScene,
       mapleTableScene,
       im25pScene,
-      wpmEspressoScene,
-      wpmGrinderScene,
       squareRegisterScene,
       starPrinterScene,
       starDrawerScene,
@@ -704,8 +698,6 @@ export class CafeShiftScene extends StationScene<
       loadGltf(steelTableUrl),
       loadGltf(mapleTableUrl),
       loadGltf(im25pUrl),
-      loadGltf(wpmEspressoUrl),
-      loadGltf(wpmGrinderUrl),
       loadGltf(squareRegisterUrl),
       loadGltf(starPrinterUrl),
       loadGltf(starDrawerUrl),
@@ -723,8 +715,6 @@ export class CafeShiftScene extends StationScene<
       steelTableScene,
       mapleTableScene,
       im25pScene,
-      wpmEspressoScene,
-      wpmGrinderScene,
       squareRegisterScene,
       starPrinterScene,
       starDrawerScene,
@@ -745,8 +735,6 @@ export class CafeShiftScene extends StationScene<
       steelTableScene,
       mapleTableScene,
       im25pScene,
-      wpmEspressoScene,
-      wpmGrinderScene,
       squareRegisterScene,
       starPrinterScene,
       starDrawerScene,
@@ -784,14 +772,6 @@ export class CafeShiftScene extends StationScene<
     scaleScene.position.set(-0.14, 0.0, 0.24);
     scaleScene.scale.setScalar(0.92);
     enableShadows(scaleScene);
-
-    wpmEspressoScene.position.set(1.02, 0.0, -0.02);
-    wpmEspressoScene.scale.setScalar(0.86);
-    enableShadows(wpmEspressoScene);
-
-    wpmGrinderScene.position.set(0.86, 0.0, -0.06);
-    wpmGrinderScene.scale.setScalar(0.88);
-    enableShadows(wpmGrinderScene);
 
     starDrawerScene.position.set(0.08, 0.0, -0.12);
     starDrawerScene.scale.setScalar(0.82);
@@ -847,8 +827,6 @@ export class CafeShiftScene extends StationScene<
       hitachiScene,
       rackScene,
       scaleScene,
-      wpmEspressoScene,
-      wpmGrinderScene,
       starDrawerScene,
       squareRegisterScene,
       starPrinterScene,

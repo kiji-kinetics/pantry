@@ -30,15 +30,14 @@ async function cafeJourney(page) {
     .locator(".basket-total strong")
     .filter({ hasText: "¥1,750" })
     .waitFor();
-  await page.getByLabel("Email", { exact: true }).fill("buyer@example.test");
   await cart.getByRole("button", { name: "Checkout" }).click();
-  await page
-    .getByRole("heading", { name: "Ready to send to the café" })
-    .waitFor();
+  await page.getByLabel("Email", { exact: true }).fill("buyer@example.test");
+  await page.getByRole("button", { name: "Continue to payment" }).click();
+  await page.getByRole("button", { name: "Change: Contact" }).waitFor();
   const quoteTotal = (
-    (await page.locator(".totals .total-row dd").textContent()) ?? ""
+    (await page.locator(".checkout-total dd").textContent()) ?? ""
   ).trim();
-  await page.getByRole("button", { name: "Edit order" }).click();
+  await page.getByRole("button", { name: "Back to the menu" }).click();
   await page
     .getByRole("heading", { name: "French pâtisserie, Taiwanese comfort" })
     .waitFor();

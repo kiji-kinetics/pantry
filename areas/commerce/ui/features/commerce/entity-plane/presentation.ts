@@ -109,6 +109,9 @@ const PRESENTATION_MESSAGES = defineMessages<PresentationText>({
     attributes: {
       placed_at: "注文日時",
       total: "合計",
+      ship_on: "発送日",
+      delivery_date: "お届け日",
+      delivery_slot: "時間帯",
       lifecycle: "状態",
       buyer: "購入者",
       title: "商品名",

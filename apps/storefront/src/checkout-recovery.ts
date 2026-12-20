@@ -1,6 +1,8 @@
 import qrcode from "qrcode-generator";
 import {
+  isDiscountCode,
   parseCommerceBuyerSessionV4,
+  parseDeliveryChoice,
   type CommerceClientError,
   type CommerceBuyerCatalogV1,
   type CommerceBuyerCartLineV1,
@@ -9,11 +11,13 @@ import {
   type CommerceBuyerQuotedCheckoutV1,
   type CommerceBuyerQuotedShippingCheckoutV1,
   type CommerceBuyerSessionV4,
+  type DeliveryChoice,
 } from "@kiji-kinetics/commerce-client";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever, isRecord } from "@kiji-kinetics/std";
 import {
   checkoutStorageKey,
+  isCheckoutPreview,
   kioskStorageKey,
   orderStatusStorageKey,
   type StorageShop,
@@ -46,6 +50,7 @@ import {
   cafeInterfaceCopy,
   cafeReviewLineDetail,
   cafeSelection,
+  fullLineTotal,
   hasCafeBasketItemId,
   hasCafeProductSelectionId,
   hasShippingBasketItemVariantId,
@@ -110,7 +115,7 @@ export function orderQrSvg(url: string): string {
   return svg;
 }
 
-export type StoredReceiptLineV1 = Readonly<{
+type StoredReceiptLineV1 = Readonly<{
   label: string;
   detail?: string;
   quantity: number;
@@ -125,6 +130,14 @@ export type StoredReceiptV1 = Readonly<{
   fulfillment: "pickup" | "shipping";
   savedAt: string;
   lines: readonly StoredReceiptLineV1[];
+  /**
+   * What the guest typed, for the order page on this device only: the order
+   * that the shop answers never holds it. A kiosk keeps none.
+   */
+  buyer?: Readonly<{
+    contact: BuyerContactDraft;
+    address?: ShippingAddressDraft;
+  }>;
 }>;
 
 const RECEIPT_STORAGE_PREFIX = "pantry.order-receipt.";
@@ -146,7 +159,9 @@ export function saveOrderReceipt(receipt: StoredReceiptV1): void {
   }
 }
 
-export function readOrderReceipt(checkoutId: string): StoredReceiptV1 | undefined {
+export function readOrderReceipt(
+  checkoutId: string,
+): StoredReceiptV1 | undefined {
   try {
     const raw = window.localStorage.getItem(receiptStorageKey(checkoutId));
     if (raw === null) return undefined;
@@ -217,7 +232,7 @@ export function pickupReceipt(
         label: item.title,
         detail: cafeReviewLineDetail(item.modifiers, item.preparation, copy),
         quantity: line.quantity,
-        totalMinor: line.lineTotal.amountMinor,
+        totalMinor: fullLineTotal(line).amountMinor,
         currency: line.lineTotal.currency,
         imageUrl: item.imageUrl,
       };
@@ -225,7 +240,7 @@ export function pickupReceipt(
     return {
       label: language === "ja" ? "カフェ商品" : "Café item",
       quantity: line.quantity,
-      totalMinor: line.lineTotal.amountMinor,
+      totalMinor: fullLineTotal(line).amountMinor,
       currency: line.lineTotal.currency,
     };
   });
@@ -247,9 +262,8 @@ export function shippingReceipt(
     const listing = uniqueListing(context.catalog.listings, line.variantId);
     lines.push({
       label: listing?.title ?? "Cookie gift box",
-      detail: listing?.description,
       quantity: line.quantity,
-      totalMinor: line.lineTotal.amountMinor,
+      totalMinor: fullLineTotal(line).amountMinor,
       currency: line.lineTotal.currency,
       imageUrl: shippingListingImage(listing).imageUrl,
     });
@@ -389,6 +403,7 @@ type StoredCafeBasket = Readonly<{
     quantity: number;
     modifierOptionIds: readonly string[];
   }>[];
+  discountCode?: string | undefined;
 }>;
 
 type StoredShippingBasket = Readonly<{
@@ -397,12 +412,15 @@ type StoredShippingBasket = Readonly<{
   items: readonly Readonly<{ variantId: string; quantity: number }>[];
   shippingServiceCode: string | undefined;
   address: ShippingAddressDraft;
+  delivery?: DeliveryChoice | undefined;
+  discountCode?: string | undefined;
 }>;
 
 export function saveStoredCheckoutContext(
   config: StorefrontConfiguration,
   context: BuyerContext,
 ): void {
+  if (isCheckoutPreview()) return;
   try {
     window.sessionStorage.setItem(
       checkoutStorageKey(config),
@@ -451,6 +469,7 @@ export function storedBasket(
       kind: "cafe",
       buyerContact: basket.buyerContact,
       items: basket.items,
+      discountCode: basket.discountCode,
     };
   }
   return {
@@ -459,10 +478,13 @@ export function storedBasket(
     items: basket.items,
     shippingServiceCode: basket.shippingServiceCode,
     address: basket.address,
+    delivery: basket.delivery,
+    discountCode: basket.discountCode,
   };
 }
 
 export function clearStoredCheckoutContext(shop: StorageShop): void {
+  if (isCheckoutPreview()) return;
   try {
     window.sessionStorage.removeItem(checkoutStorageKey(shop));
   } catch {
@@ -473,10 +495,9 @@ export function clearStoredCheckoutContext(shop: StorageShop): void {
 export function readStoredCheckoutRecovery(
   config: StorefrontConfiguration,
 ): StoredCheckoutRecovery | undefined {
+  if (isCheckoutPreview()) return undefined;
   try {
-    const raw = window.sessionStorage.getItem(
-      checkoutStorageKey(config),
-    );
+    const raw = window.sessionStorage.getItem(checkoutStorageKey(config));
     if (raw === null) return undefined;
     const parsed = parseStoredCheckoutRecovery(JSON.parse(raw), config);
     if (parsed !== undefined) return parsed;
@@ -577,14 +598,34 @@ export function restoredBasket(
   return restoredShippingBasket(stored, catalog, contactPolicy) ?? fallback;
 }
 
+/** A stored basket apart from its discount code, which can be absent. */
+function storedBasketParts(stored: unknown):
+  | Readonly<{
+      fields: Readonly<Record<string, unknown>>;
+      discountCode: string | undefined;
+    }>
+  | undefined {
+  if (!isRecord(stored)) return undefined;
+  const { discountCode, ...fields } = stored;
+  return {
+    fields,
+    discountCode:
+      typeof discountCode === "string" && isDiscountCode(discountCode)
+        ? discountCode
+        : undefined,
+  };
+}
+
 function restoredCafeBasket(
-  stored: unknown,
+  storedBasket: unknown,
   catalog: CommerceBuyerCatalogV1,
   config: CafeConfiguration,
   contactPolicy: BuyerContactPolicy,
 ): CafeBasket | undefined {
+  const parts = storedBasketParts(storedBasket);
+  if (parts === undefined) return undefined;
+  const { fields: stored, discountCode } = parts;
   if (
-    !isRecord(stored) ||
     !hasExactFields(stored, ["kind", "buyerContact", "items"]) ||
     stored.kind !== "cafe" ||
     !Array.isArray(stored.items)
@@ -625,7 +666,7 @@ function restoredCafeBasket(
     if (items.some(hasCafeBasketItemId.bind(undefined, menuEntryId))) continue;
     items.push({ menuEntryId, quantity, modifierOptionIds });
   }
-  return { kind: "cafe", buyerContact, items };
+  return { kind: "cafe", buyerContact, items, discountCode };
 }
 
 function modifierGroupOptionIds(
@@ -641,12 +682,15 @@ function readModifierOptionId(
 }
 
 function restoredShippingBasket(
-  stored: unknown,
+  storedBasket: unknown,
   catalog: CommerceBuyerCatalogV1,
   contactPolicy: BuyerContactPolicy,
 ): ShippingBasket | undefined {
+  const parts = storedBasketParts(storedBasket);
+  if (parts === undefined) return undefined;
+  const { discountCode } = parts;
+  const { delivery, ...stored } = parts.fields;
   if (
-    !isRecord(stored) ||
     stored.kind !== "shipping" ||
     !hasExactFields(stored, [
       "kind",
@@ -679,12 +723,15 @@ function restoredShippingBasket(
   ) {
     return undefined;
   }
+  const chosen = parseDeliveryChoice(delivery);
   return {
     kind: "shipping",
     buyerContact,
     items,
     shippingServiceCode,
     address,
+    delivery: chosen.ok ? chosen.value : undefined,
+    discountCode,
   };
 }
 

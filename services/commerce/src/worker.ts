@@ -33,10 +33,11 @@ import {
   checkoutOriginRequest,
   komojuThemeStylesheet,
 } from "@kiji-kinetics/checkout/frame-origin";
+import { createShippingAddressValidationService } from "./shipping-address-validation.ts";
 import {
-  localAddressValidationProvider,
-  ShippingAddressValidationService,
-} from "./shipping-address-validation.ts";
+  assetPostalCodes,
+  postalCodeRoute,
+} from "./http/routes/postal-codes.ts";
 import { errorMessage, isNormalizedText, isRecord } from "@kiji-kinetics/std";
 import {
   CloudflareEmailGateway,
@@ -469,18 +470,19 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       shipping,
       webhookAddressAllowed: (url) => this.webhookAddressAllowed(url),
     });
+    const postalCodes = assetPostalCodes(this.#env.CHECKOUT_ASSETS);
     return new CommerceHttpApi({
       authority,
       buyerSessions: new BuyerSessionAuthority({
         secret: this.#env.COMMERCE_BUYER_SESSION_SECRET,
         now,
       }),
-      addressValidations: new ShippingAddressValidationService({
-        database: this.#database,
-        provider: localAddressValidationProvider,
+      addressValidations: createShippingAddressValidationService(
+        this.#database,
         now,
-        validitySeconds: 1_800,
-      }),
+        postalCodes,
+      ),
+      ...(postalCodes === undefined ? {} : { postalCodes }),
       serviceToken: this.#env.COMMERCE_SERVICE_TOKEN,
       access: this.#access,
       feedConsumers: new FeedConsumers({ database: this.#database, now }),
@@ -565,6 +567,9 @@ export default {
     const buyerRoute = parseRoute(url.pathname, request.method);
     if (buyerPreflight || namesASite(request, url))
       return merchantObjectAnswer(request, url, env);
+    // Public data of the Worker: the merchant object does not wake for it.
+    if (buyerRoute?.kind === "read_postal_code")
+      return postalCodeRoute(assetPostalCodes(env.CHECKOUT_ASSETS), buyerRoute);
     if (
       buyerRoute?.kind === "read_buyer_catalog" ||
       buyerRoute?.kind === "search_buyer_catalog" ||

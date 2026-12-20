@@ -319,17 +319,17 @@ descriptors, safety bounds, and optional `fixture` joint actuator config.
 `crates/bakery-native` loads `appliances.json` (and `assets/bakery-robots/robots.json`
 plus `joints.json`) at runtime from the verified model pack; `scripts/bakery-robots/appliance-registry.mjs`
 generates the TypeScript `ApplianceName` union and updates the appliance entries of
-`assets.json`. It has 35 models:
+`assets.json`. It has 33 models:
 
 | Kind                          | Model names                                                                                                                        |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Espresso machines             | `la-marzocco-linea-classic-s-2g`, `victoria-arduino-eagle-one-2g`, `victoria-arduino-e1-prima`, `wpm-kd-330x`                      |
+| Espresso machines             | `la-marzocco-linea-classic-s-2g`, `victoria-arduino-eagle-one-2g`, `victoria-arduino-e1-prima`                                     |
 | Hobs and stove                | `maruzen-mih-02c`, `vollrath-59500p`, `panasonic-kz-ck1402`, `rinnai-rsb-150pj`                                                    |
 | Cold storage, ice             | `hoshizaki-rt-120snj`, `hitachi-r-hws47xl`, `hoshizaki-im-35p`, `hoshizaki-im-25p`                                                 |
 | Ovens                         | `maruzen-mbco-5e`, `maruzen-mbco-4me`                                                                                              |
 | Mixers, blender, grinder      | `aicoh-ms-30`, `aicohsha-kpl9000s`, `hobart-hl200`, `vitamix-quiet-one`, `waring-wsg60`                                            |
 | Milk mixer, scale, dishwasher | `severin-sm-3587`, `ohaus-ranger-3000`, `winterhalter-uc-l`                                                                        |
-| Coffee grinders               | `option-o-lagom-casa`, `timemore-bricks-01s`, `fellow-opus-2`, `miicoffee-df64-gen2`, `wpm-zd-17od`                                |
+| Coffee grinders               | `option-o-lagom-casa`, `timemore-bricks-01s`, `fellow-opus-2`, `miicoffee-df64-gen2`                                               |
 | Pastry                        | `pastry-bench`                                                                                                                     |
 | Fixtures and POS              | `maruzen-bps30-12b`, `maruzen-bs2-126n`, `maruzen-hmhs-054`, `sugico-to-600n`, `square-register-2g`, `star-mcp31lb`, `star-mjd36m` |
 

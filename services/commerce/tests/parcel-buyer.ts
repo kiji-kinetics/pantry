@@ -1,13 +1,19 @@
 // A guest buyer of the Japan cookie shop who ships two boxes to Singapore,
 // or to another address, for the shipping journeys of Plan 77.
 import type {
+  CommerceAdminClient,
   CommerceBuyerQuotedShippingCheckoutV1,
+  CommerceDeliveryDatesV1,
   CommerceStorefrontClient,
 } from "@kiji-kinetics/commerce-client";
 
-import { merchantId, required } from "./journey-support.ts";
+import type { DeliveryChoice } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
+
+import { shippingStorefront } from "../scripts/configure-plan22-phase4-shipping.ts";
+import { merchantId, organisationId, required } from "./journey-support.ts";
 
 export const PARCEL_SHOP = "storefront_cookie_store_sg";
+export const DOMESTIC_SHOP = "storefront_cookie_store_jp";
 
 /** A shipping address as the buyer types it. */
 export type ParcelAddress = Parameters<
@@ -38,12 +44,58 @@ type ParcelCart = Readonly<{
   serviceCode: string;
 }>;
 
+export const TOKYO: ParcelAddress = {
+  countryCode: "JP",
+  recipientName: "Ken Sato",
+  addressLine1: "1-1 Marunouchi",
+  locality: "Chiyoda-ku",
+  administrativeArea: "Tokyo",
+  postalCode: "100-0005",
+};
+
+/** Staff quote and buy the carrier's label of a shipment. */
+export async function buyLabel(
+  staff: CommerceAdminClient,
+  shipmentId: string,
+): Promise<void> {
+  const before = await required(staff.readSnapshot(merchantId));
+  const shipment = before.resources.shipments.find(
+    (item) => item.id === shipmentId,
+  );
+  if (shipment === undefined) throw new Error(`${shipmentId} is missing`);
+  const rate = await required(
+    staff.quoteShipmentLabelRate({
+      merchantId,
+      idempotencyKey: `rate_${shipmentId}`,
+      shipmentId,
+      shipmentRevision: shipment.revision,
+    }),
+  );
+  if (rate.outcome !== "quoted") throw new Error(JSON.stringify(rate));
+  await required(
+    staff.purchaseShippingLabel({
+      merchantId,
+      expectedMerchantRevision: before.merchantRevision,
+      idempotencyKey: `label_${shipmentId}`,
+      shipmentId,
+      shipmentRevision: shipment.revision,
+      labelRateId: rate.rate.labelRateId,
+      labelAttemptId: `label_${shipmentId}_attempt`,
+    }),
+  );
+}
+
 /** A guest buyer who ships two boxes of cookies to Singapore. */
 export class ParcelBuyer {
   readonly #client: CommerceStorefrontClient;
   readonly #name: string;
   readonly #token: string;
   readonly #shop: string;
+  /** Discount codes this buyer enters at checkout. */
+  discountCodes: readonly string[] = [];
+  /** The delivery date this buyer chooses; without one, as soon as possible. */
+  delivery: DeliveryChoice | undefined;
+  #steps = 0;
 
   private constructor(
     client: CommerceStorefrontClient,
@@ -81,6 +133,19 @@ export class ParcelBuyer {
     return result.ok ? "open" : result.error.kind;
   }
 
+  /** The delivery dates that the page offers for the carrier of a cart. */
+  async deliveryDates({
+    validation,
+    serviceCode,
+  }: ParcelCart): Promise<CommerceDeliveryDatesV1> {
+    return required(
+      this.#client.readDeliveryDates(merchantId, this.#shop, this.#token, {
+        countryCode: validation.address.countryCode,
+        serviceCode,
+      }),
+    );
+  }
+
   /** The quote, or the refusal of a market. */
   async quote(
     marketId?: string,
@@ -112,7 +177,7 @@ export class ParcelBuyer {
     const cart = await required(
       this.#client.createCart(merchantId, this.#shop, this.#token, {
         schemaVersion: "commerce.create-buyer-cart.v1",
-        idempotencyKey: `${this.#name}_cart`,
+        idempotencyKey: this.#key("cart"),
         lines: [{ kind: "catalog", variantId: listing.variantId, quantity: 2 }],
       }),
     );
@@ -123,7 +188,7 @@ export class ParcelBuyer {
         this.#token,
         {
           schemaVersion: "commerce.validate-buyer-shipping-address.v1",
-          idempotencyKey: `${this.#name}_address`,
+          idempotencyKey: this.#key("address"),
           address,
         },
       ),
@@ -144,7 +209,7 @@ export class ParcelBuyer {
       this.#token,
       {
         schemaVersion: "commerce.create-buyer-shipping-checkout.v1",
-        idempotencyKey: `${this.#name}_checkout`,
+        idempotencyKey: this.#key("checkout"),
         cartId: cart.cartId,
         cartRevision: cart.revision,
         buyer: {
@@ -161,12 +226,56 @@ export class ParcelBuyer {
           },
         },
         ...(marketId === undefined ? {} : { marketId }),
+        ...(this.discountCodes.length === 0
+          ? {}
+          : { discountCodes: this.discountCodes }),
+        ...(this.delivery === undefined ? {} : { delivery: this.delivery }),
       },
     );
-    if (result.ok) return { outcome: "quoted", checkout: result.value };
-    if (result.error.kind === "rejected")
-      return { outcome: "rejected", error: result.error.error };
-    throw new Error(JSON.stringify(result.error));
+    return parcelQuote(result);
+  }
+
+  #key(step: string): string {
+    return `${this.#name}_${step}_${(this.#steps += 1)}`;
+  }
+
+  /**
+   * A new quote of the checkout for the same address and lines. It keeps the
+   * delivery date, unless `delivery` names another, or null for none.
+   */
+  async refresh(
+    checkout: CommerceBuyerQuotedShippingCheckoutV1,
+    { validation, serviceCode }: ParcelCart,
+    delivery?: DeliveryChoice | null,
+  ): Promise<ParcelQuote> {
+    return parcelQuote(
+      await this.#client.refreshShippingCheckout(
+        merchantId,
+        this.#shop,
+        checkout.checkoutId,
+        this.#token,
+        {
+          schemaVersion: "commerce.refresh-buyer-shipping-checkout.v1",
+          idempotencyKey: this.#key("refresh"),
+          ...(delivery === undefined ? {} : { delivery }),
+          checkoutRevision: checkout.revision,
+          quoteDigest: checkout.quote.quoteDigest,
+          lines: checkout.quote.lines.map((line) => ({
+            variantId: line.variantId,
+            quantity: line.quantity,
+          })),
+          shippingServiceCode: serviceCode,
+          shippingDestination: {
+            kind: "provided_address",
+            address: validation.address,
+            acceptance: {
+              kind: "accepted_as_entered",
+              addressValidationReference: validation.validationReference,
+            },
+          },
+        },
+      ),
+    );
   }
 
   async pay(checkout: CommerceBuyerQuotedShippingCheckoutV1) {
@@ -204,4 +313,98 @@ export class ParcelBuyer {
       ),
     );
   }
+}
+
+function parcelQuote(
+  result: Awaited<
+    ReturnType<CommerceStorefrontClient["createShippingCheckout"]>
+  >,
+): ParcelQuote {
+  if (result.ok) return { outcome: "quoted", checkout: result.value };
+  if (result.error.kind === "rejected")
+    return { outcome: "rejected", error: result.error.error };
+  throw new Error(JSON.stringify(result.error));
+}
+
+/** The checkout of a quote that must not be refused. */
+export function quotedParcel(
+  quote: ParcelQuote,
+): CommerceBuyerQuotedShippingCheckoutV1 {
+  if (quote.outcome !== "quoted") throw new Error(JSON.stringify(quote.error));
+  return quote.checkout;
+}
+
+/** A second storefront of the shop that ships the cookies inside Japan. */
+export async function openDomesticShop(
+  staff: CommerceAdminClient,
+): Promise<void> {
+  const snapshot = await required(staff.readSnapshot(merchantId));
+  const base = shippingStorefront(
+    { merchantId, organisationId },
+    snapshot.merchantRevision,
+  );
+  const channelId = "channel_cookie_store_jp";
+  const variantId = "variant_cookie_box_jp";
+  const profileId = "shipping_profile_jp";
+  const configured = await required(
+    staff.configureShippingStorefront({
+      ...base,
+      idempotencyKey: "domestic_storefront",
+      salesChannel: {
+        ...base.salesChannel,
+        id: channelId,
+        name: "Japan cookie store",
+      },
+      product: { ...base.product, id: "product_cookie_box_jp" },
+      variant: {
+        ...base.variant,
+        id: variantId,
+        productId: "product_cookie_box_jp",
+        sku: "COOKIE-BOX-6-JP",
+      },
+      offer: {
+        ...base.offer,
+        id: "offer_cookie_box_jp",
+        variantId,
+        salesChannelId: channelId,
+      },
+      storefront: {
+        ...base.storefront,
+        storefrontId: DOMESTIC_SHOP,
+        name: "Japan cookie store",
+        salesChannelId: channelId,
+        fulfillment: {
+          kind: "shipping",
+          originLocationId: "location_tokyo_fulfillment",
+          shippingProfileId: profileId,
+        },
+      },
+      consumptionPlan: {
+        ...base.consumptionPlan,
+        consumptionPlanId: "consumption_plan_cookie_box_jp",
+        variantId,
+      },
+      shippingProfile: {
+        ...base.shippingProfile,
+        shippingProfileId: profileId,
+        name: "Japan",
+        routes: [
+          {
+            kind: "domestic_japan",
+            routeId: "route_jp_domestic_yamato",
+            zoneId: "zone_domestic_japan",
+            carrierRateCapabilityId: "carrier_rate_yamato_test",
+            serviceCodes: ["takkyubin_test"],
+          },
+        ],
+      },
+      shippingSpecification: {
+        ...base.shippingSpecification,
+        variantId,
+        shippingProfileId: profileId,
+      },
+    }),
+  );
+  if (configured.outcome !== "applied")
+    throw new Error("The domestic storefront was not configured");
 }

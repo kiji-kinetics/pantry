@@ -23,6 +23,7 @@ import type {
   CommerceActionRequest,
   MenuPriceSide,
 } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
+import { checkoutDesignChangeText } from "@kiji-kinetics/area-commerce-contract/server/checkout-design-text";
 import { menuPriceChangeKind } from "@kiji-kinetics/control-api/portal/menu-price-details";
 import { paymentRoutesText } from "@kiji-kinetics/control-api/portal/payment-accounts";
 import type { CommerceChangeFacts } from "@kiji-kinetics/area-commerce/server/contract/approval-card-texts";
@@ -106,6 +107,11 @@ export function commerceChangeSummary(
       return summaryText(
         `Change the payment methods of the checkout "${change.profileName}"`,
         `${paymentRoutesText(change.before)} → ${paymentRoutesText(change.after)}`,
+      );
+    case "change_checkout_design":
+      return summaryText(
+        `Change the design of the checkout "${change.profileName}"`,
+        checkoutDesignChangeText(change.before, change.after),
       );
     case "publish_cafe_menu":
       return summaryText(

@@ -12,7 +12,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use std::{fmt, str::FromStr};
 
 /// Validated kebab-case espresso machine wire alias or canonical appliance slug
-/// (e.g. `"linea"`, `"eagle-one"`, `"e1-prima"`, `"wpm-kd-330x"`).
+/// (e.g. `"linea"`, `"eagle-one"`, `"e1-prima"`).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
 pub struct Model(String);

@@ -1,3 +1,4 @@
+import type { DeliveryChoice } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
 import {
   checkoutProfileOf,
   parseFulfillment,
@@ -56,7 +57,11 @@ import {
 } from "./checkout-shared.ts";
 import type { ShippingLabelRateRequest } from "../shipping-gateway.ts";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { orderMatchesAccepted, readAcceptedOrder, type AcceptedOrder } from "./order-changes.ts";
+import {
+  orderMatchesAccepted,
+  readAcceptedOrder,
+  type AcceptedOrder,
+} from "./order-changes.ts";
 import { orderBalance } from "../payments/position.ts";
 import { commandHistory } from "./command-history.ts";
 
@@ -151,9 +156,7 @@ export function planPickupReady(
   );
   if (!pickupReady.allowed)
     return { kind: "rejected", error: pickupReady.refusal };
-  if (
-    !timestampAtOrBefore(pickupReady.from.requestedAt, command.requestedAt)
-  ) {
+  if (!timestampAtOrBefore(pickupReady.from.requestedAt, command.requestedAt)) {
     return {
       kind: "rejected",
       error: {
@@ -286,8 +289,7 @@ export function planPickupCompletion(
       fulfillment.lifecycle,
       "complete",
     );
-    if (!handOver.allowed)
-      return { kind: "rejected", error: handOver.refusal };
+    if (!handOver.allowed) return { kind: "rejected", error: handOver.refusal };
   }
   if (
     !pickupCompletionRelationshipsAreValid(
@@ -368,7 +370,8 @@ export function planPickupCompletion(
   for (const acceptedLine of accepted.lines) {
     const orderLineId = acceptedLine.orderLineId;
     // Lines an earlier fulfillment handed over keep their committed stock.
-    if (!fulfillment.lineItems.some((item) => item.lineItemId === orderLineId)) continue;
+    if (!fulfillment.lineItems.some((item) => item.lineItemId === orderLineId))
+      continue;
     for (const allocationId of acceptedLine.allocationIds) {
       if (!allocationIds.add(allocationId)) {
         return pickupCompletionRejected("pickupCompletion.allocationIds");
@@ -642,7 +645,9 @@ function fulfilledOrder(
 ): CommerceOrderV1 | CommerceInvalidTransition<"order"> {
   const lineItems: CommerceOrderV1["lineItems"][number][] = [];
   for (const line of order.lineItems) {
-    const handedOver = fulfillment.lineItems.some((item) => item.lineItemId === line.id);
+    const handedOver = fulfillment.lineItems.some(
+      (item) => item.lineItemId === line.id,
+    );
     lineItems.push({
       id: line.id,
       source: line.source,
@@ -686,7 +691,9 @@ function fulfilledOrder(
           state: move.to,
           since: occurredAt,
           fulfilledLineItemIds: lineItems
-            .filter((line) => line.fulfilledQuantity.amount === line.quantity.amount)
+            .filter(
+              (line) => line.fulfilledQuantity.amount === line.quantity.amount,
+            )
             .map((line) => line.id),
         },
     occurredAt,
@@ -759,6 +766,8 @@ type ShipmentLabelRatePlanResult =
 type ShipmentShippingRouteAuthority = Readonly<{
   routeBinding: ShippingRouteBinding;
   acceptedCarrierRate: ShippingQuoteSnapshot["carrierRate"];
+  /** The date and the slot that the buyer chose. */
+  requestedDelivery?: DeliveryChoice;
   packagePlanDigest: string;
 }>;
 
@@ -794,9 +803,11 @@ export function resolveShipmentShippingRoute(
     };
   }
   const quote = checkout.lifecycle.quote.fulfillment.quote;
+  const { date = null, slot = null } = quote.deliveryPlan ?? {};
   return {
     kind: "resolved",
     value: {
+      ...(date === null ? {} : { requestedDelivery: { date, slot } }),
       routeBinding: quote.routeBinding,
       acceptedCarrierRate: quote.carrierRate,
       packagePlanDigest: quote.packagePlan.packagePlanDigest,

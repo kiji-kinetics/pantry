@@ -281,9 +281,7 @@ const commerceCollectionV1Schema = ReadonlyStrictObject({
   productIds: ImmutableArray(text),
   occurredAt: utcTimestampSchema,
 });
-export type CommerceCollectionV1 = Static<
-  typeof commerceCollectionV1Schema
->;
+export type CommerceCollectionV1 = Static<typeof commerceCollectionV1Schema>;
 
 type CollectionList = Readonly<{
   schemaVersion: "commerce.collections.v1";
@@ -302,9 +300,7 @@ const collectionListSchema = Type.Unsafe<readonly CommerceCollectionV1[]>(
     .Encode(collectionList),
 );
 
-function collectionsOf(
-  list: CollectionList,
-): readonly CommerceCollectionV1[] {
+function collectionsOf(list: CollectionList): readonly CommerceCollectionV1[] {
   return list.collections;
 }
 

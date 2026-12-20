@@ -1,3 +1,4 @@
+import type { CommerceDeliveryDatesV1 } from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
 import type { CommercePickupTimesV1 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-ahead";
 import {
   type CommerceBuyerCatalogV1,
@@ -7,6 +8,7 @@ import {
   type CommerceBuyerQuotedCheckoutV1,
   type CommerceBuyerQuotedShippingCheckoutV1,
   type ReconcileCommerceBuyerPaymentV1,
+  type CommerceBuyerOrderSummaryV1,
   type CommerceBuyerOrderV1,
 } from "@kiji-kinetics/commerce-client";
 import { BuyerCheckoutAuthority } from "../buyer-checkout.ts";
@@ -63,6 +65,18 @@ export abstract class BuyerFamily extends PaymentFamily {
     storefrontId: string,
   ): CommercePickupTimesV1 | undefined {
     return this.buyerCheckout.readPickupTimes(merchantId, storefrontId);
+  }
+
+  readDeliveryDates(
+    merchantId: string,
+    storefrontId: string,
+    service: Readonly<{ countryCode: string; serviceCode: string }>,
+  ): CommerceDeliveryDatesV1 | undefined {
+    return this.buyerCheckout.readDeliveryDates(
+      merchantId,
+      storefrontId,
+      service,
+    );
   }
 
   createBuyerCart(
@@ -274,6 +288,20 @@ export abstract class BuyerFamily extends PaymentFamily {
       orderId,
       paymentId,
       fulfillmentId,
+    );
+  }
+
+  readBuyerOrderSummary(
+    merchantId: string,
+    checkoutId: string,
+    mediaBaseUrl: string | undefined,
+  ): CommerceBuyerOrderSummaryV1 | undefined {
+    return this.buyerCheckout.readBuyerOrderSummary(
+      merchantId,
+      checkoutId,
+      mediaBaseUrl,
+      ({ checkoutProfileId, revision }) =>
+        this.readCheckoutProfile(merchantId, checkoutProfileId, revision),
     );
   }
 

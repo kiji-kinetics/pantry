@@ -8,6 +8,7 @@ import { expect, it } from "vitest";
 import { merchantId, required } from "../journey-support.ts";
 import { expectClean, inEachBrowser, picture } from "./journeys.ts";
 import { openShop, openStorefrontPage, until } from "./shop.ts";
+import { toPayment } from "./storefront-page.ts";
 import type { Page } from "./playwright.ts";
 
 const WEEKDAY = { closed: false, opensAtMinute: 480, closesAtMinute: 1080 };
@@ -92,11 +93,12 @@ inEachBrowser("The QR order page and the shop hours", (browser, engine) => {
         .getByRole("button", { name: /View order/u })
         .first()
         .click();
-      await page.locator("#cafeEmail").fill("mio@example.test");
       expect(await checkout(page).isDisabled()).toBe(false);
-      await checkout(page).click();
-      await page.getByRole("button", { name: /^Pay securely/u }).waitFor();
       await picture(page, engine, "order-page-open");
+      await checkout(page).click();
+      await page.locator("#cafeEmail").fill("mio@example.test");
+      await toPayment(page);
+      await picture(page, engine, "order-page-payment");
       expectClean(shop);
     } finally {
       await shop.close();

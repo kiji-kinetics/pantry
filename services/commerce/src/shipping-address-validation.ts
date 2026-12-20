@@ -6,6 +6,12 @@ import type {
   CommerceBuyerShippingAddressValidationV1,
 } from "@kiji-kinetics/commerce-client";
 
+import {
+  checkJapanAddress,
+  readPostalCode,
+  type PostalCodeReader,
+} from "@kiji-kinetics/checkout/postal-codes";
+
 import type { CommerceDatabase } from "./database.ts";
 import { assertNever, isNormalizedText, isRecord } from "@kiji-kinetics/std";
 
@@ -178,12 +184,9 @@ export class ShippingAddressValidationService {
         existing?.expiresAt ??
         timestampAfterSeconds(createdAt, this.#validitySeconds),
     });
-    if (existing !== undefined && !attemptReplayMatches(existing, attempt)) {
-      throw new Error(
-        "Address validation provider changed an idempotent attempt",
-      );
-    }
-    writeAddressValidationAttempt(this.#database, attempt);
+    // A new edition of the postal codes can answer a replay in another way.
+    if (JSON.stringify(existing) !== JSON.stringify(attempt))
+      writeAddressValidationAttempt(this.#database, attempt);
     return {
       kind: "resolved",
       value: toBuyerAddressValidation(attempt, providerResult),
@@ -197,6 +200,7 @@ export class ShippingAddressValidationService {
       buyerSessionDigest: string;
       address: CommerceBuyerShippingAddressV1;
       acceptance: CommerceBuyerShippingAddressAcceptanceV1;
+      blocksAddressProblem?: boolean;
     }>,
   ): AcceptedProvidedShippingAddress | undefined {
     const attempt = readAddressValidationAttempt(
@@ -214,8 +218,13 @@ export class ShippingAddressValidationService {
     const digest = addressDigest(input.address);
     switch (input.acceptance.kind) {
       case "accepted_as_entered":
-        return attempt.state === "accepted" &&
-          attempt.acceptedAddressDigest === digest
+        // A problem warns the buyer and does not stop the order, unless the
+        // shop chose that: the buyer can keep the address as entered.
+        return (attempt.state === "accepted" &&
+          attempt.acceptedAddressDigest === digest) ||
+          (attempt.state === "correction_required" &&
+            input.blocksAddressProblem !== true &&
+            attempt.inputAddressDigest === digest)
           ? {
               address: input.address,
               addressValidationReference: attempt.attemptId,
@@ -238,39 +247,54 @@ export class ShippingAddressValidationService {
   }
 }
 
-export const localAddressValidationProvider: AddressValidationProvider = {
-  providerAccountReference: "commerce_local_address_validation_v1",
-  validate: validateLocalAddress,
-};
-
-export function createLocalShippingAddressValidationService(
+/**
+ * The check of an address: the spaces, and for Japan the postal code against
+ * the list of Japan Post. Without the list it checks the spaces only.
+ */
+export function createShippingAddressValidationService(
   database: CommerceDatabase,
   now: () => string,
+  postalCodes?: PostalCodeReader,
 ): ShippingAddressValidationService {
   return new ShippingAddressValidationService({
     database,
-    provider: localAddressValidationProvider,
+    provider: {
+      providerAccountReference: "commerce_address_validation_v2",
+      validate: (input) => validateAddress(input, postalCodes),
+    },
     now,
     validitySeconds: 1_800,
   });
 }
 
-async function validateLocalAddress(
+async function validateAddress(
   input: Readonly<{
     attemptId: string;
     address: CommerceBuyerShippingAddressV1;
   }>,
+  postalCodes: PostalCodeReader | undefined,
 ): Promise<AddressValidationProviderResult> {
-  const proposedAddress = normalizeAddressWhitespace(input.address);
+  const address = normalizeAddressWhitespace(input.address);
+  let agrees = addressDigest(address) === addressDigest(input.address);
+  let proposedAddress = address;
+  if (address.countryCode === "JP" && postalCodes !== undefined) {
+    // The check helps the buyer: when the list does not answer, it is left out.
+    const places = await readPostalCode(postalCodes, address.postalCode).catch(
+      () => undefined,
+    );
+    const checked =
+      places === undefined ? undefined : checkJapanAddress(places, address);
+    agrees &&= checked === undefined || checked.kind === "agrees";
+    if (checked?.kind === "correction")
+      proposedAddress = { ...address, ...checked.address };
+  }
   const providerValidationReference = `local_${sha256(
     JSON.stringify([input.attemptId, addressDigest(proposedAddress)]),
   )}`;
-  return addressDigest(proposedAddress) === addressDigest(input.address)
-    ? {
-        state: "accepted",
-        providerValidationReference,
-        address: proposedAddress,
-      }
+  // A proposal that equals the entered address says that the check found a
+  // problem and knows no correction.
+  return agrees
+    ? { state: "accepted", providerValidationReference, address }
     : {
         state: "correction_required",
         providerValidationReference,
@@ -366,11 +390,6 @@ function toAddressValidationAttempt(
       const proposedAddressDigest = addressDigest(
         input.providerResult.proposedAddress,
       );
-      if (proposedAddressDigest === input.inputAddressDigest) {
-        throw new Error(
-          "Address validation provider proposed the original address",
-        );
-      }
       return {
         ...base,
         state: "correction_required",
@@ -558,15 +577,6 @@ function attemptScopeMatches(
     attempt.storefrontId === input.storefrontId &&
     attempt.buyerSessionDigest === input.buyerSessionDigest
   );
-}
-
-function attemptReplayMatches(
-  existing: AddressValidationAttempt,
-  next: AddressValidationAttempt,
-): boolean {
-  if (existing.state === "indeterminate")
-    return attemptInputMatches(existing, next, next.inputAddressDigest);
-  return JSON.stringify(existing) === JSON.stringify(next);
 }
 
 function addressValidationAttemptId(

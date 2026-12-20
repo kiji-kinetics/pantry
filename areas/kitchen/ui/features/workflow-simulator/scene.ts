@@ -1167,7 +1167,11 @@ export class BakeryScene {
         false,
         glance,
       );
-      entry.label.position.set(entry.point[0], 1.72, entry.point[1]);
+      entry.label.position.set(
+        entry.point[0],
+        entry.worker.standingLabelY,
+        entry.point[1],
+      );
       actors.push({
         id: entry.resource.id,
         kind: "worker",
@@ -1210,7 +1214,7 @@ export class BakeryScene {
       if (entry.label !== undefined) {
         entry.label.position.set(
           entry.point[0],
-          THREE.MathUtils.lerp(1.68, 1.38, entry.seatBlend),
+          entry.customer.standingLabelY - 0.33 * entry.seatBlend,
           entry.point[1],
         );
       }

@@ -26,6 +26,7 @@ import {
   quantityRecordSchema,
   uniqueValuesError,
 } from "./commerce-fields.ts";
+import { deliveryPlanSchema } from "./delivery-plan.ts";
 import {
   countryCodeTextSchema,
   currencyCodeTextSchema,
@@ -484,12 +485,17 @@ const shippingQuoteSnapshotSchema = Type.Refine(
   OpenObject({
     shippingQuoteId: recordTextSchema,
     routeBinding: shippingRouteBindingSchema,
+    /** The rate as the buyer pays it. Free shipping makes its amount 0. */
     carrierRate: carrierRateSnapshotSchema,
+    /** The carrier's price that free shipping took off `carrierRate`. */
+    waivedShipping: Type.Optional(recordMoneySchema),
     taxQuote: taxQuoteSnapshotSchema,
     dutyQuote: dutyQuoteSnapshotSchema,
     itemSubtotal: recordMoneySchema,
     total: recordMoneySchema,
     estimatedDelivery: estimatedDeliverySnapshotSchema,
+    /** The ship day, while the shop has a delivery schedule (Plan 190). */
+    deliveryPlan: Type.Optional(deliveryPlanSchema),
     address: protectedShippingAddressSchema,
     packagePlan: packagePlanSnapshotSchema,
     inputDigest: sha256HexSchema,

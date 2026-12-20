@@ -1,12 +1,18 @@
+import { buyerDeliveryPlan } from "./quote-views.ts";
 import {
   checkoutProfileOf,
   requireCheckoutProfile,
+  type CommerceBuyerOrderSummaryV1,
   type CommerceBuyerOrderV1,
   type CommerceBuyerPaymentResultV1,
   checkoutOnlineSource,
   type PlaceCommerceBuyerStoredValueCheckoutV1,
 } from "@kiji-kinetics/commerce-client";
-import { type PaymentDispute } from "@kiji-kinetics/commerce-contracts";
+import type {
+  CheckoutProfile,
+  CheckoutProfileReference,
+  PaymentDispute,
+} from "@kiji-kinetics/commerce-contracts";
 import { buyerSessionDigest } from "../../buyer-session.ts";
 import {
   readCheckout,
@@ -17,7 +23,13 @@ import {
   listRefundAttemptsForOrder,
 } from "../../payments/payment-records.ts";
 import { readHistory } from "../command-history.ts";
-import { checkoutOrderProfileMatches, sameMoney } from "../checkout-shared.ts";
+import {
+  checkoutOrderProfileMatches,
+  findResource,
+  sameMoney,
+} from "../checkout-shared.ts";
+import { listVariants } from "../../commerce-persistence.ts";
+import { buyerVariantMedia } from "./variant-media.ts";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 import { balanceCheckoutOrder, readPaymentChange } from "../order-changes.ts";
 import { storedValuePaymentId } from "../../plugins/stored-value/index.ts";
@@ -300,7 +312,62 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
           checkout.lifecycle.quote.fulfillment.quote.address.destinationCountry,
         estimatedDelivery:
           checkout.lifecycle.quote.fulfillment.quote.estimatedDelivery,
+        ...buyerDeliveryPlan(checkout.lifecycle.quote.fulfillment.quote),
       },
+    };
+  }
+
+  /** The lines and totals of the quote that the order accepted. */
+  readBuyerOrderSummary(
+    merchantId: string,
+    checkoutId: string,
+    mediaBaseUrl: string | undefined,
+    readProfile: (
+      reference: CheckoutProfileReference,
+    ) => CheckoutProfile | undefined,
+  ): CommerceBuyerOrderSummaryV1 | undefined {
+    const { database } = this.options;
+    const checkout = readCheckout(database, merchantId, checkoutId);
+    if (checkout?.lifecycle.state !== "accepted") return undefined;
+    const { lines, totals, fulfillment } = checkout.lifecycle.quote;
+    const variants = listVariants(database, merchantId);
+    const profile = checkoutProfileOf(checkout);
+    return {
+      design:
+        (profile === undefined ? undefined : readProfile(profile))
+          ?.configuration.presentationPolicy.design ?? null,
+      lines: lines.map(({ source, title, quantity, lineTotal, discount }) => {
+        const variant =
+          source.kind === "order_balance"
+            ? undefined
+            : findResource(variants, source.variantId);
+        return {
+          title: title ?? null,
+          modifiers:
+            source.kind === "food_service"
+              ? source.modifiers.map(({ name }) => name)
+              : [],
+          quantity: quantity.amount,
+          total: {
+            ...lineTotal,
+            amountMinor: lineTotal.amountMinor + (discount?.amountMinor ?? 0),
+          },
+          imageUrl:
+            variant === undefined
+              ? null
+              : (buyerVariantMedia(
+                  database,
+                  merchantId,
+                  variant,
+                  mediaBaseUrl,
+                ).find(({ kind }) => kind === "image")?.url ?? null),
+        };
+      }),
+      totals,
+      deliveryService:
+        fulfillment.kind === "shipping"
+          ? fulfillment.quote.carrierRate.service
+          : null,
     };
   }
 
@@ -489,6 +556,7 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
       shipping: {
         destinationCountry: shipping.address.destinationCountry,
         estimatedDelivery: shipping.estimatedDelivery,
+        ...buyerDeliveryPlan(shipping),
       },
     };
     switch (shipment.lifecycle.state) {

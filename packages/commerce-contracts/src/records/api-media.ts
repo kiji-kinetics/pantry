@@ -3,7 +3,10 @@
 // keys, SHA-256 digests, image types without SVG, and alt text of at most 512
 // characters, which may be empty.
 import { Type, type Static } from "typebox";
-import { NonNegativeInteger, PositiveInteger } from "@kiji-kinetics/contract-schema";
+import {
+  NonNegativeInteger,
+  PositiveInteger,
+} from "@kiji-kinetics/contract-schema";
 import {
   boundedTextSchema,
   normalizedTextSchema,
@@ -76,9 +79,7 @@ const createCommerceMediaV1Schema = Type.Intersect(
   ],
   exactKeys,
 );
-export type CreateCommerceMediaV1 = Static<
-  typeof createCommerceMediaV1Schema
->;
+export type CreateCommerceMediaV1 = Static<typeof createCommerceMediaV1Schema>;
 
 const updateCommerceMediaV1Schema = Type.Intersect(
   [
@@ -92,9 +93,7 @@ const updateCommerceMediaV1Schema = Type.Intersect(
   ],
   exactKeys,
 );
-export type UpdateCommerceMediaV1 = Static<
-  typeof updateCommerceMediaV1Schema
->;
+export type UpdateCommerceMediaV1 = Static<typeof updateCommerceMediaV1Schema>;
 
 const deleteCommerceMediaV1Schema = Type.Intersect(
   [
@@ -107,9 +106,7 @@ const deleteCommerceMediaV1Schema = Type.Intersect(
   ],
   exactKeys,
 );
-export type DeleteCommerceMediaV1 = Static<
-  typeof deleteCommerceMediaV1Schema
->;
+export type DeleteCommerceMediaV1 = Static<typeof deleteCommerceMediaV1Schema>;
 
 function hasUniqueMedia(
   items: readonly Readonly<{ mediaId: string }>[],
@@ -186,9 +183,7 @@ const commerceMediaUploadV1Schema = ReadonlyStrictObject({
   contentType: commerceMediaContentTypeSchema,
   byteSize: PositiveInteger,
 });
-export type CommerceMediaUploadV1 = Static<
-  typeof commerceMediaUploadV1Schema
->;
+export type CommerceMediaUploadV1 = Static<typeof commerceMediaUploadV1Schema>;
 
 // Parsers of the client API types (Plan 78 step 2).
 export const parseCreateCommerceMediaV1 = wireRecordParser(

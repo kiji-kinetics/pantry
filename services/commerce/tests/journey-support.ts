@@ -64,7 +64,8 @@ import type { WebhookSender } from "../src/webhooks.ts";
 import type { ArchiveStore } from "../src/archive.ts";
 import type { MediaStore } from "../src/plugins/media/index.ts";
 import { initializeCommerceSchema } from "../src/schema.ts";
-import { createLocalShippingAddressValidationService } from "../src/shipping-address-validation.ts";
+import { postalCodesFromDisk } from "./postal-codes.ts";
+import { createShippingAddressValidationService } from "../src/shipping-address-validation.ts";
 import {
   LOCAL_COMMERCE_MERCHANT,
   seedLocalCommerce,
@@ -444,20 +445,45 @@ export class Buyer {
     pickupAt?: string | null,
   ): Promise<Quoted> {
     return required(
-      this.#client.refreshPickupCheckout(
-        merchantId,
-        STOREFRONT,
-        checkout.checkoutId,
-        this.#token,
-        {
-          schemaVersion: "commerce.refresh-buyer-pickup-checkout.v1",
-          idempotencyKey: this.#key("refresh"),
-          checkoutRevision: checkout.revision,
-          quoteDigest: checkout.quote.quoteDigest,
-          lines,
-          ...(pickupAt === undefined ? {} : { pickupAt }),
-        },
+      this.#refresh(
+        checkout,
+        lines,
+        pickupAt === undefined ? {} : { pickupAt },
       ),
+    );
+  }
+
+  /** A refresh that names the codes of the new quote: the quote, or why not. */
+  async refreshCodes(
+    checkout: Quoted,
+    lines: readonly CommerceBuyerCartLineV1[],
+    discountCodes: readonly string[],
+  ) {
+    const refreshed = await this.#refresh(checkout, lines, { discountCodes });
+    return refreshed.ok ? refreshed.value : rejectionOf(refreshed);
+  }
+
+  #refresh(
+    checkout: Quoted,
+    lines: readonly CommerceBuyerCartLineV1[],
+    change: Readonly<{
+      pickupAt?: string | null;
+      discountCodes?: readonly string[];
+    }>,
+  ) {
+    return this.#client.refreshPickupCheckout(
+      merchantId,
+      STOREFRONT,
+      checkout.checkoutId,
+      this.#token,
+      {
+        schemaVersion: "commerce.refresh-buyer-pickup-checkout.v1",
+        idempotencyKey: this.#key("refresh"),
+        checkoutRevision: checkout.revision,
+        quoteDigest: checkout.quote.quoteDigest,
+        lines,
+        ...change,
+      },
     );
   }
 
@@ -575,6 +601,10 @@ export class EmailOutbox implements NotificationGateway {
 
 const CUSTOMER_DATA_ROOT = "journey_customer_data_root_secret_32b";
 
+type LabelPurchase = Parameters<
+  ReturnType<typeof createJapanShippingGateway>["purchaseLabel"]
+>[0];
+
 export async function startBackend(
   options: Readonly<{
     customers?: boolean;
@@ -609,6 +639,8 @@ export async function startBackend(
     media?: MediaStore;
     /** Kiji's own pages, which may embed the payment frame of every shop. */
     firstPartyOrigins?: readonly string[];
+    /** Records each label that the shop buys from the carrier. */
+    labels?: LabelPurchase[];
   }> = {},
 ) {
   const directory = mkdtempSync(join(tmpdir(), "commerce-catalog-editing-"));
@@ -617,6 +649,7 @@ export async function startBackend(
   );
   initializeCommerceSchema(database, NOW);
   const now = options.now ?? (() => NOW);
+  const carrier = createJapanShippingGateway("catalog-editing-carrier-key");
   const squareAccounts =
     options.square === undefined
       ? undefined
@@ -684,7 +717,13 @@ export async function startBackend(
           }),
         }),
     now,
-    shippingGateway: createJapanShippingGateway("catalog-editing-carrier-key"),
+    shippingGateway: {
+      ...carrier,
+      purchaseLabel: (label) => {
+        options.labels?.push(label);
+        return carrier.purchaseLabel(label);
+      },
+    },
     shipping: createJapanExportShipping("catalog-editing-carrier-key"),
     ...(options.customers === true
       ? { customerDataRoot: CUSTOMER_DATA_ROOT }
@@ -705,10 +744,12 @@ export async function startBackend(
       now,
       newSessionId: () => `session_catalog_editing_${(sessions += 1)}`,
     }),
-    addressValidations: createLocalShippingAddressValidationService(
+    addressValidations: createShippingAddressValidationService(
       database,
       now,
+      postalCodesFromDisk,
     ),
+    postalCodes: postalCodesFromDisk,
     serviceToken: SERVICE_TOKEN,
     access,
     feedConsumers: new FeedConsumers({ database, now }),

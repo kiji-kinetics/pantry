@@ -54,6 +54,10 @@ const portalFixture = join(
   "scripts/frontend-foundation/portal-fixture.js",
 );
 const cafeJourney = join(root, "scripts/frontend-foundation/cafe-journey.js");
+const checkoutBuilderJourney = join(
+  root,
+  "scripts/frontend-foundation/checkout-builder-journey.js",
+);
 const storeJourney = join(root, "scripts/frontend-foundation/store-journey.js");
 const storeSoldoutFixture = join(
   root,
@@ -233,6 +237,18 @@ async function main() {
     );
 
     runCli("screenshot", ["--filename", join(artifactDir, "cafe.png")]);
+    runCli("goto", [
+      `${portalUrl}/cafe-preview.html?page=menus&shop=${encodeURIComponent(`${storefrontUrl}/store/cafe`)}`,
+    ]);
+    const builder = runCli("run-code", ["--filename", checkoutBuilderJourney]);
+    assertCheck(
+      builder.preview.backgroundColor === "rgb(162, 59, 42)" &&
+        builder.preview.borderRadius === "22px" &&
+        builder.paleRefused &&
+        builder.published &&
+        builder.phoneFits,
+      "the checkout builder previews a design on the shop's page, refuses a pale accent and publishes",
+    );
     runCli("goto", [`${storefrontUrl}/store/shipping`]);
     const store = runCli("run-code", ["--filename", storeJourney]);
     assertCheck(
@@ -291,7 +307,16 @@ async function main() {
     writeFileSync(
       join(artifactDir, "report.json"),
       JSON.stringify(
-        { result: "passed", cafe, store, soldout, empty, accountSetup, portal },
+        {
+          result: "passed",
+          cafe,
+          builder,
+          store,
+          soldout,
+          empty,
+          accountSetup,
+          portal,
+        },
         null,
         2,
       ),

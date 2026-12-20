@@ -19,7 +19,7 @@ import type {
 } from "./storefront-types.ts";
 import { locationHasOrderAccessIntent } from "./checkout-recovery.ts";
 import { cafeInterfaceCopy, money } from "./storefront-basket.tsx";
-import type { OrderStatusPresentation } from "./storefront-views.tsx";
+import type { OrderStatusPresentation } from "./order-page.tsx";
 
 export function configurationFulfillment(
   config: StorefrontConfiguration,
@@ -55,34 +55,6 @@ export function buyerContactPolicy(
   session: CommerceBuyerSessionV4,
 ): BuyerContactPolicy {
   return session.checkoutProfileConfiguration.buyerPolicy.requiredContact;
-}
-
-export function buyerContactPolicyCopy(
-  policy: BuyerContactPolicy,
-  language: Language,
-): string {
-  if (language === "ja") {
-    switch (policy) {
-      case "email_required":
-        return "メールアドレスは必須です。電話番号は収集しません。";
-      case "email_required_phone_optional":
-        return "メールアドレスは必須です。電話番号は任意です。";
-      case "email_and_phone_required":
-        return "メールアドレスと電話番号は必須です。";
-      default:
-        return assertNever(policy, "Unhandled storefront state");
-    }
-  }
-  switch (policy) {
-    case "email_required":
-      return "Email is required. Phone is not collected.";
-    case "email_required_phone_optional":
-      return "Email is required. Phone is optional.";
-    case "email_and_phone_required":
-      return "Email and phone are required.";
-    default:
-      return assertNever(policy, "Unhandled storefront state");
-  }
 }
 
 export function buyerPhoneIsVisible(policy: BuyerContactPolicy): boolean {
@@ -128,7 +100,9 @@ export function invalidOrderAccessMessage(
     : "This order link is invalid or has expired.";
 }
 
-export function isTerminalOrderAccessError(error: CommerceClientError): boolean {
+export function isTerminalOrderAccessError(
+  error: CommerceClientError,
+): boolean {
   switch (error.kind) {
     case "http":
       return error.status >= 400 && error.status < 500;
@@ -167,10 +141,6 @@ export function statePresentsPageHeading(state: StorefrontState): boolean {
   }
 }
 
-export function focusPageHeading(): void {
-  window.requestAnimationFrame(focusRenderedHeading);
-}
-
 export function scrollToLocationAnchor(): void {
   if (
     window.location.hash.length <= 1 ||
@@ -189,8 +159,22 @@ function scrollToRenderedAnchor(): void {
   }
 }
 
-function focusRenderedHeading(): void {
+/**
+ * Moves the focus to the heading of a new page, or to the reason why the
+ * buyer is back at a step: in a long form it is far below the heading. A
+ * caller calls it after the page is drawn. It does not wait for a frame: the
+ * focus would then leave a field that the buyer already chose.
+ */
+export function focusPageHeading(): void {
   window.scrollTo(0, 0);
+  const reason = document.querySelector<HTMLElement>(
+    ".checkout-page .error-message, .checkout-page .checkout-suggestion",
+  );
+  if (reason !== null) {
+    reason.focus({ preventScroll: true });
+    reason.scrollIntoView({ block: "center" });
+    return;
+  }
   document
     .querySelector<HTMLElement>("main h1")
     ?.focus({ preventScroll: true });
@@ -200,8 +184,8 @@ function dateTimeLocale(
   kind: StorefrontConfiguration["kind"],
   language: Language,
 ): string {
-  if (kind === "shipping") return "en-SG";
-  return language === "ja" ? "ja-JP" : "en-JP";
+  if (language === "ja") return "ja-JP";
+  return kind === "shipping" ? "en-SG" : "en-JP";
 }
 
 function storefrontTimeZone(kind: StorefrontConfiguration["kind"]): string {
@@ -235,8 +219,10 @@ export function formatDateRange(
   earliest: string,
   latest: string,
   countryCode: ShippingCountryCode,
+  language: Language,
 ): string {
-  return new Intl.DateTimeFormat(`en-${countryCode}`, {
+  const locale = language === "ja" ? "ja-JP" : `en-${countryCode}`;
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeZone: destinationTimeZone(countryCode),
   }).formatRange(new Date(earliest), new Date(latest));
@@ -277,7 +263,7 @@ function calendarDayInTokyo(value: Date): string {
   }).format(value);
 }
 
-export function formatPickupMoment(value: string, language: Language): string {
+function formatPickupMoment(value: string, language: Language): string {
   const moment = new Date(value);
   if (calendarDayInTokyo(moment) === calendarDayInTokyo(new Date())) {
     return cafeInterfaceCopy(language).todayAt.replace(
@@ -286,6 +272,12 @@ export function formatPickupMoment(value: string, language: Language): string {
     );
   }
   return formatDate(value, "cafe", language);
+}
+
+/** The pickup time as a fact of its own, not inside a sentence. */
+export function pickupMomentLabel(value: string, language: Language): string {
+  const moment = formatPickupMoment(value, language);
+  return `${moment.charAt(0).toUpperCase()}${moment.slice(1)}`;
 }
 
 export function cafeOrderTitle(
@@ -353,35 +345,104 @@ function cancelledPickupOrderDetail(
   }
 }
 
-export function shippingOrderTitle(
-  state: VariantBy<CommerceBuyerOrderV1, "fulfillment", "shipping">["state"],
-  destinationName: string,
-): string {
-  switch (state) {
-    case "ready":
-      return "Preparing the shipment";
-    case "label_purchased":
-      return "Waiting for carrier pickup";
-    case "in_transit":
-      return `On the way to ${destinationName}`;
-    case "delivered":
-      return "Delivered";
-  }
-}
+type ShippingOrder = VariantBy<CommerceBuyerOrderV1, "fulfillment", "shipping">;
 
-export function shippingOrderDetail(
-  order: VariantBy<CommerceBuyerOrderV1, "fulfillment", "shipping">,
-): string {
-  switch (order.state) {
-    case "ready":
-      return "The cookie box is packed. Carrier booking is next.";
-    case "label_purchased":
-      return "The shipping label is ready. The carrier collects the package next.";
-    case "in_transit":
-      return `Handed to the carrier ${formatDate(order.handedOverAt, "shipping")}.`;
-    case "delivered":
-      return `Delivered ${formatDate(order.deliveredAt, "shipping")}.`;
-  }
+type ShippingOrderCopy = Readonly<{
+  /** `{name}`: the destination. `{time}`: when the parcel moved. */
+  title: Readonly<Record<ShippingOrder["state"], string>>;
+  detail: Readonly<Record<ShippingOrder["state"], string>>;
+  nextAction: Readonly<Record<ShippingOrder["state"], string>>;
+  timeline: readonly string[];
+}>;
+
+const SHIPPING_ORDER_COPY: Readonly<Record<Language, ShippingOrderCopy>> = {
+  en: {
+    title: {
+      ready: "Preparing the shipment",
+      label_purchased: "Waiting for carrier pickup",
+      in_transit: "On the way to {name}",
+      delivered: "Delivered",
+    },
+    detail: {
+      ready: "The shop packs your order. Carrier booking is next.",
+      label_purchased:
+        "The shipping label is ready. The carrier collects the package next.",
+      in_transit: "Handed to the carrier {time}.",
+      delivered: "Delivered {time}.",
+    },
+    nextAction: {
+      ready: "Wait for the shop to book the carrier.",
+      label_purchased: "Wait for the carrier to collect the package.",
+      in_transit: "Follow the tracking number for delivery updates.",
+      delivered: "No action needed. Delivery is complete.",
+    },
+    timeline: [
+      "Order placed",
+      "Shipping label ready",
+      "In transit",
+      "Delivered",
+    ],
+  },
+  ja: {
+    title: {
+      ready: "発送の準備をしています",
+      label_purchased: "配送会社の集荷を待っています",
+      in_transit: "{name}へ配送中です",
+      delivered: "お届けしました",
+    },
+    detail: {
+      ready: "お店で商品を梱包しています。次に配送を手配します。",
+      label_purchased: "送り状ができました。次に配送会社が集荷します。",
+      in_transit: "{time}に配送会社へ引き渡しました。",
+      delivered: "{time}にお届けしました。",
+    },
+    nextAction: {
+      ready: "お店が配送を手配するまでお待ちください。",
+      label_purchased: "配送会社が集荷するまでお待ちください。",
+      in_transit: "お問い合わせ番号で配送状況をご確認ください。",
+      delivered: "お届けは完了しました。お手続きはありません。",
+    },
+    timeline: [
+      "ご注文を受け付けました",
+      "発送準備完了",
+      "配送中",
+      "お届け済み",
+    ],
+  },
+};
+
+const SHIPPING_ORDER_STATES: readonly ShippingOrder["state"][] = [
+  "ready",
+  "label_purchased",
+  "in_transit",
+  "delivered",
+];
+
+export function shippingOrderStatus(
+  order: ShippingOrder,
+  destinationName: string,
+  language: Language,
+): OrderStatusPresentation {
+  const copy = SHIPPING_ORDER_COPY[language];
+  const movedAt =
+    order.state === "in_transit"
+      ? order.handedOverAt
+      : order.state === "delivered"
+        ? order.deliveredAt
+        : undefined;
+  return {
+    title: copy.title[order.state].replace("{name}", destinationName),
+    detail: copy.detail[order.state].replace(
+      "{time}",
+      movedAt === undefined ? "" : formatDate(movedAt, "shipping", language),
+    ),
+    nextAction: copy.nextAction[order.state],
+    timeline: timelineItems(
+      copy.timeline,
+      SHIPPING_ORDER_STATES.indexOf(order.state),
+    ),
+    complete: order.state === "delivered",
+  };
 }
 
 export function buyerOrderLastUpdated(
@@ -403,29 +464,14 @@ export function buyerOrderLastUpdated(
     case "shipping":
       switch (order.state) {
         case "ready":
-          return formatDate(order.placedAt, "shipping");
+          return formatDate(order.placedAt, "shipping", language);
         case "label_purchased":
-          return formatDate(order.purchasedAt, "shipping");
+          return formatDate(order.purchasedAt, "shipping", language);
         case "in_transit":
-          return formatDate(order.handedOverAt, "shipping");
+          return formatDate(order.handedOverAt, "shipping", language);
         case "delivered":
-          return formatDate(order.deliveredAt, "shipping");
+          return formatDate(order.deliveredAt, "shipping", language);
       }
-  }
-}
-
-export function shippingOrderNextAction(
-  order: VariantBy<CommerceBuyerOrderV1, "fulfillment", "shipping">,
-): string {
-  switch (order.state) {
-    case "ready":
-      return "Wait for the merchant to book the carrier.";
-    case "label_purchased":
-      return "Wait for the carrier to collect the package.";
-    case "in_transit":
-      return "Follow the tracking number for delivery updates.";
-    case "delivered":
-      return "No action needed. Delivery is complete.";
   }
 }
 
@@ -725,23 +771,6 @@ function completeTimelineItems(
   const completed: BuyerTimelineItem[] = [];
   for (const item of timeline) completed.push({ ...item, state: "complete" });
   return completed;
-}
-
-export function shippingOrderTimeline(
-  order: VariantBy<CommerceBuyerOrderV1, "fulfillment", "shipping">,
-): readonly BuyerTimelineItem[] {
-  const currentIndex =
-    order.state === "ready"
-      ? 0
-      : order.state === "label_purchased"
-        ? 1
-        : order.state === "in_transit"
-          ? 2
-          : 3;
-  return timelineItems(
-    ["Order placed", "Shipping label ready", "In transit", "Delivered"],
-    currentIndex,
-  );
 }
 
 function timelineItems(

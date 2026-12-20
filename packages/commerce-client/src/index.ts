@@ -443,11 +443,15 @@ export {
   type CommerceBuyerPaymentResultV1,
   type CommerceBuyerRefundStatusV1,
   type CommerceBuyerPaymentDisputeStatusV1,
+  type CommerceBuyerOrderSummaryV1,
+  type CommercePostalCodeV1,
   type CommerceBuyerOrderV1,
   parsePlaceBuyerStoredValueCheckoutCommand,
   type PlaceCommerceBuyerStoredValueCheckoutV1,
 } from "./storefront-client.ts";
 export type {
+  CommerceDeliveryDatesV1,
+  CommerceDeliverySchedulePolicyV1,
   CommercePickupAheadPolicyV1,
   CommercePickupTimesV1,
 } from "./storefront-settings.ts";
@@ -702,3 +706,18 @@ export {
 } from "./patisserie-menu.ts";
 
 export { buyerMenuLanguages, localizeBuyerMenu } from "./menu-language.ts";
+export {
+  DEFAULT_CHECKOUT_DESIGN,
+  parseCheckoutDesign,
+  type CheckoutDesign,
+} from "@kiji-kinetics/commerce-contracts/checkout-design";
+export {
+  deliverySlotHours,
+  parseDeliveryChoice,
+  type DeliveryChoice,
+  type DeliverySlot,
+} from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
+export {
+  isDiscountCode,
+  normalizeDiscountCode,
+} from "@kiji-kinetics/commerce-contracts/discount-code";

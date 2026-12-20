@@ -1,6 +1,6 @@
 // The settings of a storefront that the admin client reads and sets beside the
-// storefront record: its shop name and its order-ahead policy (Plan 40B and
-// Plan 104).
+// storefront record: its shop name, its order-ahead policy and its delivery
+// schedule (Plans 40B, 104 and 190).
 import {
   parseCommerceStorefrontShopNameChangeV1,
   parseCommerceStorefrontShopNameV1,
@@ -19,10 +19,26 @@ import {
   type SetCommerceStorefrontPickupAheadV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-ahead";
 
+import {
+  parseCommerceDeliveryDatesV1,
+  parseCommerceStorefrontDeliveryScheduleChangeV1,
+  parseCommerceStorefrontDeliveryScheduleV1,
+  type CommerceDeliveryDatesV1,
+  type CommerceDeliverySchedulePolicyV1,
+  type CommerceStorefrontDeliveryScheduleChangeV1,
+  type CommerceStorefrontDeliveryScheduleV1,
+  type SetCommerceStorefrontDeliveryScheduleV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
+
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import { requireText } from "./wire-readers.ts";
 
 export type {
+  CommerceDeliveryDatesV1,
+  CommerceDeliverySchedulePolicyV1,
+  CommerceStorefrontDeliveryScheduleChangeV1,
+  CommerceStorefrontDeliveryScheduleV1,
+  SetCommerceStorefrontDeliveryScheduleV1,
   CommercePickupAheadPolicyV1,
   CommercePickupTimesV1,
   CommerceStorefrontPickupAheadChangeV1,
@@ -35,7 +51,7 @@ export type {
 export function storefrontSettingPath(
   merchantId: string,
   storefrontId: string,
-  setting: "shop-name" | "pickup-ahead",
+  setting: "shop-name" | "pickup-ahead" | "delivery-schedule",
 ): string {
   return `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/storefronts/${encodeURIComponent(requireText(storefrontId, "storefrontId"))}/${setting}`;
 }
@@ -66,4 +82,20 @@ export function parseStorefrontPickupAheadChange(
 
 export function parsePickupTimes(value: unknown): CommercePickupTimesV1 {
   return decodeRecord(parseCommercePickupTimesV1, value);
+}
+
+export function parseStorefrontDeliverySchedule(
+  value: unknown,
+): CommerceStorefrontDeliveryScheduleV1 {
+  return decodeRecord(parseCommerceStorefrontDeliveryScheduleV1, value);
+}
+
+export function parseStorefrontDeliveryScheduleChange(
+  value: unknown,
+): CommerceStorefrontDeliveryScheduleChangeV1 {
+  return decodeRecord(parseCommerceStorefrontDeliveryScheduleChangeV1, value);
+}
+
+export function parseDeliveryDates(value: unknown): CommerceDeliveryDatesV1 {
+  return decodeRecord(parseCommerceDeliveryDatesV1, value);
 }

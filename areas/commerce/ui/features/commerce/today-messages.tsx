@@ -116,6 +116,9 @@ export const TODAY_MESSAGES = defineMessages({
           : `${more ? "More than " : ""}${count} orders to pack`,
       oldest: (name: string, placed: string | null) =>
         `The oldest is ${name}${placed === null ? "" : `, from ${placed}`}`,
+      shipsFirst: (name: string, day: string) =>
+        `Ship first: ${name}, on ${day}`,
+      shipOn: (day: string) => `Ship on ${day}`,
     },
     mix: {
       title: "What sold today",
@@ -224,6 +227,8 @@ export const TODAY_MESSAGES = defineMessages({
       toPack: (count, more) => `梱包する注文 ${count}件${more ? "超" : ""}`,
       oldest: (name, placed) =>
         `最も古い注文: ${name}${placed === null ? "" : `（${placed}）`}`,
+      shipsFirst: (name, day) => `最初に発送: ${name}（${day}）`,
+      shipOn: (day) => `発送日 ${day}`,
     },
     mix: {
       title: "今日売れた商品",

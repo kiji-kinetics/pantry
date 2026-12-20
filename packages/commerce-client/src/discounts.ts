@@ -4,6 +4,7 @@
 // on the discounted amounts. A code use is held by the checkout and counted
 // when the order is placed.
 import type { CommerceEngineTimestamp } from "./commerce-resources.ts";
+import type { CommerceShippingCountry } from "./international-addresses.ts";
 import { parseCreateCommerceDiscountV1 as parseCreateCommerceDiscountV1Record, parseDeactivateCommerceDiscountV1 as parseDeactivateCommerceDiscountV1Record, parseCommerceDiscountV1 as parseCommerceDiscountV1Record, parseCommerceDiscountsV1 as parseCommerceDiscountsV1Record } from "@kiji-kinetics/commerce-contracts/records/api-discounts";
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 
@@ -19,6 +20,11 @@ export type CommerceDiscountRuleV1 =
       kind: "amount_off_products";
       value: CommerceDiscountValueV1;
       productIds: readonly string[];
+    }>
+  /** The shop pays the carrier for an order that ships to these countries. */
+  | Readonly<{
+      kind: "free_shipping";
+      countryCodes: readonly CommerceShippingCountry[];
     }>;
 
 export type CommerceDiscountMethodV1 =

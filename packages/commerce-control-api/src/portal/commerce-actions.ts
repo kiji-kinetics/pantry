@@ -24,6 +24,10 @@ import {
   type MenuPriceDetails,
 } from "@kiji-kinetics/control-api/portal/menu-price-details";
 import type { CheckoutPaymentMethodRoute } from "@kiji-kinetics/commerce-contracts";
+import {
+  parseCheckoutDesign,
+  type CheckoutDesign,
+} from "@kiji-kinetics/commerce-contracts/checkout-design";
 import { isPaymentMethod } from "./checkout-payment-routes.ts";
 import type { CommerceActionSlackNotice } from "../commerce.ts";
 
@@ -170,6 +174,15 @@ export type CommerceActionDetails =
       readonly profileName: string;
       readonly before: readonly CheckoutPaymentMethodRoute[];
       readonly after: readonly CheckoutPaymentMethodRoute[];
+    }
+  | {
+      readonly kind: "change_checkout_design";
+      readonly storefrontId: string;
+      readonly checkoutProfileId: string;
+      readonly checkoutProfileRevision: number;
+      readonly profileName: string;
+      readonly before: CheckoutDesign;
+      readonly after: CheckoutDesign;
     }
   | StockOperationDetails
   | MenuPriceDetails
@@ -510,6 +523,28 @@ function parseCommerceActionDetails(raw: unknown): CommerceActionDetails {
         after,
       };
     }
+    case "change_checkout_design": {
+      const before = parseCheckoutDesign(raw.before);
+      const after = parseCheckoutDesign(raw.after);
+      if (
+        !nonEmptyText(raw.storefrontId) ||
+        !nonEmptyText(raw.checkoutProfileId) ||
+        !isPositiveInteger(raw.checkoutProfileRevision) ||
+        !nonEmptyText(raw.profileName) ||
+        !before.ok ||
+        !after.ok
+      )
+        throw new Error("Checkout design details are invalid.");
+      return {
+        kind: raw.kind,
+        storefrontId: raw.storefrontId,
+        checkoutProfileId: raw.checkoutProfileId,
+        checkoutProfileRevision: raw.checkoutProfileRevision,
+        profileName: raw.profileName,
+        before: before.value,
+        after: after.value,
+      };
+    }
     case "stock_operation":
       return parseStockOperationDetails(raw);
     default:
@@ -692,7 +727,10 @@ function parseOptionPriceChange(raw: unknown): CafeOptionPriceChangeDetails {
     before:
       raw.before === null
         ? null
-        : { amountMinor: raw.before.amountMinor, currency: raw.before.currency },
+        : {
+            amountMinor: raw.before.amountMinor,
+            currency: raw.before.currency,
+          },
     after: { amountMinor: raw.after.amountMinor, currency: raw.after.currency },
   };
 }

@@ -104,11 +104,28 @@ export async function validateBuyerShippingAddressRoute(
     : jsonResponse(200, result.value);
 }
 
+/** Whether the checkout profile of a session stops an address problem. */
+export function blocksAddressProblem(
+  ctx: HttpRouteContext,
+  claims: BuyerSessionClaims,
+): boolean {
+  const { checkoutProfileId, revision } = claims.checkoutProfile;
+  return (
+    ctx.authority.readCheckoutProfile(
+      claims.merchantId,
+      checkoutProfileId,
+      revision,
+    )?.configuration.presentationPolicy.design?.addressProblem === "block"
+  );
+}
+
 export async function resolveShippingDestination(
   gateway: BuyerAccountGateway,
   addressValidations: ShippingAddressValidationService | undefined,
   claims: BuyerSessionClaims,
   destination: CommerceBuyerShippingDestinationV1,
+  /** The shop stops an order with an address problem (`checkoutDesign`). */
+  blocksAddressProblem: boolean,
 ): Promise<BuyerShippingDestinationAuthority | undefined> {
   switch (destination.kind) {
     case "provided_address": {
@@ -119,6 +136,7 @@ export async function resolveShippingDestination(
         buyerSessionDigest: buyerSessionDigest(claims.sessionId),
         address: destination.address,
         acceptance: destination.acceptance,
+        blocksAddressProblem,
       });
       return accepted === undefined
         ? undefined

@@ -35,11 +35,21 @@ import { paymentsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/co
 import { salesRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/sales";
 import { bankPayoutsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/bank-payouts";
 import {
+  deliveryScheduleRead,
+  deliveryScheduleSet,
+} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/delivery-schedule";
+import {
+  discountCreate,
+  discountTurnOff,
+  discountsRead,
+} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/shop-discounts";
+import {
   captureResolutionProposal,
   ordersReviewRead,
   providerRefundProposal,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/order-review";
 import {
+  checkoutDesignProposal,
   paymentRoutesProposal,
   paymentRoutesRead,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/payment-routes";
@@ -252,6 +262,7 @@ export const TOOLS = [
   paymentRoutesProposal,
   captureResolutionProposal,
   providerRefundProposal,
+  checkoutDesignProposal,
   fileSearch,
   fileRead,
   workspaceQuery,
@@ -279,6 +290,11 @@ export const TOOLS = [
   shopDayClosePropose,
   orderAheadRead,
   orderAheadSet,
+  discountsRead,
+  discountCreate,
+  discountTurnOff,
+  deliveryScheduleRead,
+  deliveryScheduleSet,
   googleProfileRead,
   shopHoursRead,
   shopHoursPropose,

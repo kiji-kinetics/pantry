@@ -20,6 +20,7 @@ const PAGE_NAMES = {
   Recipes: "レシピ",
   "Costs & margins": "原価と利益率",
   "Stock levels": "在庫",
+  Discounts: "割引",
   Payouts: "入金",
   Payments: "決済",
   Orders: "注文",

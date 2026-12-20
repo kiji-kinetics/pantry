@@ -24,7 +24,10 @@ Search **ONLY** these six zones:
 - **Floor:** Street-level **1F ONLY** (reject B1F, 2F-only, piloti parking setback, and ceilings under `2.4 m`).
 - **Use:** Western pastry, bakery, café, or light F&B permitted or consultable (`洋菓子・パン・カフェ・軽飲食可・飲食相談`). Reject explicit `飲食店不可` and salon-only units.
 - **Size:** **No minimum size floor** (include micro-shops `< 22 m²` through `~80 m²` so the user judges layout fit).
-- **Price & Buyouts:** **≤ ¥300,000/mo headline total** (`rent + mgmt + tax`), **including units with fixture buyouts (`造作譲渡`)**. Still compute and display the exact buyout and **true 3-year effective monthly cost** (`(36 × total monthly rent + lost deposit cut + key money + planning fee + brokerage + guarantor + Yr-2 renewal + buyout) ÷ 36`), and **auto-flag deceptive remarks** (e.g., blank `造作譲渡` field hiding a buyout in `備考`).
+- **Price & Buyouts (Two-Tier True 3-Year Cost Rule):**
+  - **Standard target:** **`≤ ¥250,000/mo` true 3-year effective monthly cost** (`rent + mgmt + tax` plus amortized non-refundable fees and buyout).
+  - **Stretch tier (`¥250,000–¥300,000/mo` true 3-year effective cost):** Include **ONLY** if both **layout** (wide flush street-level glass, clean 1F footprint) and **location** (strong foot traffic, short commute) are standout.
+  - **Hard ceiling:** Reject anything **over `¥300,000/mo` true 3-year effective cost** (including hidden buyouts or deposit cuts). Still include buyout units (`造作譲渡`) if their true 3-year effective cost stays within these caps, and auto-flag deceptive remarks (`備考`).
 - **Commute / Walk Cap:** Total combined walk across the entire door-to-door commute from Taihei 3 must stay **`≤ 15 min`** (no `~20–25 min` total-walk commutes, including walks to Kinshicho Sta. + transfer walks + walk to the store).
 - **Quality gate:** Reject adjacent love hotels, narrow single-door tubes with no glass potential, deceptive remarks (`備考` hidden buyouts/fees), and obvious stale occupied listings (always verify `ielove`-only units on Google Maps).
 

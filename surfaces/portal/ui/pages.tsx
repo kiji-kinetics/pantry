@@ -17,9 +17,11 @@ import {
   AgentOperationsRoute,
   AgentsRoute,
   BankPayoutsRoute,
+  DiscountsRoute,
   BillingRoute,
   BooksRoute,
   BrainRoute,
+  CheckoutBuilder,
   CheckoutProfilesRoute,
   CommerceEntityPlaneRoute,
   CostsPage,
@@ -154,6 +156,7 @@ export const PAGES: Record<WorkspaceDetailPage, PageEntry> = {
   payments: { render: (page) => renderPayments(page) },
   books: { render: (page) => renderBooks(page) },
   payouts: { render: (page) => renderPayouts(page) },
+  discounts: { render: (page) => renderDiscounts(page) },
   suppliers: { render: (page) => renderOrders(page) },
   "workflow-simulator": { render: (page) => renderWorkflowSimulator(page) },
   devices: { render: (page) => renderDevices(page) },
@@ -325,10 +328,19 @@ function renderAgents(page: PageContext): React.ReactNode {
 }
 
 function renderMenus(page: PageContext): React.ReactNode {
-  const { state } = page;
+  const { state, canManage } = page;
+  const { organisationId } = state.organisation.organisation;
   return (
     <MenuDraftRoute
-      organisationId={state.organisation.organisation.organisationId}
+      organisationId={organisationId}
+      checkoutBuilder={(shopUrl) => (
+        <CheckoutBuilder
+          organisationId={organisationId}
+          canManage={canManage}
+          mutate={checkoutProfileControlMutation}
+          shopUrl={shopUrl}
+        />
+      )}
     />
   );
 }
@@ -354,6 +366,17 @@ function renderPayouts(page: PageContext): React.ReactNode {
         state.workspace.workspaceHandle,
         "integrations",
       )}
+    />
+  );
+}
+
+function renderDiscounts(page: PageContext): React.ReactNode {
+  const { state, canManage } = page;
+  return (
+    <DiscountsRoute
+      key={state.organisation.organisation.organisationId}
+      organisationId={state.organisation.organisation.organisationId}
+      canManage={canManage}
     />
   );
 }

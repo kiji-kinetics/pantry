@@ -29,6 +29,8 @@ export const PERMISSION_REQUESTABLE = [
   CAPABILITY_KEYS.commerceOrderQueueAdvance,
   CAPABILITY_KEYS.commerceSoldOutMark,
   CAPABILITY_KEYS.commerceOrderAheadManage,
+  CAPABILITY_KEYS.commerceDiscountManage,
+  CAPABILITY_KEYS.commerceDeliveryScheduleManage,
   CAPABILITY_KEYS.commerceRecipeSave,
   CAPABILITY_KEYS.commerceSupplyCostSave,
   CAPABILITY_KEYS.commerceSupplierCreate,

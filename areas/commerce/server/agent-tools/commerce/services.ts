@@ -10,11 +10,16 @@ import type {
 import type { OrderRefundLineRequest } from "../../order-refund-action";
 import type { UnplacedCaptureResolutionRequest } from "../../unplaced-capture-action";
 import type { ProviderRefundProposalRequest } from "../../actors/harness-order-review";
-import type { OrdersNeedingReview } from "@kiji-kinetics/control-api";
+import type {
+  OrdersNeedingReview,
+  ShopDiscount,
+  ShopDiscountDraft,
+} from "@kiji-kinetics/control-api";
 import type { PaymentsToolRead } from "../../payments-read";
 import type { SalesToolRead } from "../../sales-read";
 import type { BankPayoutsToolRead } from "../../bank-payouts-read";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import type { CheckoutDesignChangeRequest } from "../../checkout-design-action";
 import type {
   CheckoutPaymentRoutingRead,
   CheckoutRoutesChangeRequest,
@@ -30,6 +35,10 @@ import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import type { StockActionProposal } from "./proposals";
 import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
+import type {
+  DeliverySchedulePatch,
+  ShopDeliverySchedule,
+} from "../../delivery-schedule";
 
 type CommerceActionProposal = (
   request: CommerceActionRequest,
@@ -71,6 +80,11 @@ type PaymentRoutesRead = () => Promise<CheckoutPaymentRoutingRead>;
 
 type PaymentRoutesProposal = (
   request: CheckoutRoutesChangeRequest,
+  origin?: CommerceActionProposalOrigin,
+) => Promise<unknown>;
+
+type CheckoutDesignProposal = (
+  request: CheckoutDesignChangeRequest,
   origin?: CommerceActionProposalOrigin,
 ) => Promise<unknown>;
 
@@ -130,6 +144,24 @@ export type CommerceToolServices = {
   readonly readSales: SalesReadTool;
   readonly readBankPayouts: BankPayoutsReadTool;
   readonly readPaymentRoutes: PaymentRoutesRead;
+  readonly readDiscounts: () => Promise<
+    Readonly<{ discounts: readonly ShopDiscount[] }>
+  >;
+  readonly createDiscount: (
+    draft: ShopDiscountDraft,
+    operationId: string,
+  ) => Promise<PreparedEffect>;
+  readonly turnOffDiscount: (
+    discountId: string,
+    operationId: string,
+  ) => Promise<PreparedEffect>;
+  readonly readDeliverySchedule: () => Promise<
+    Readonly<{ schedule: ShopDeliverySchedule | null }>
+  >;
+  readonly setDeliverySchedule: (
+    patch: DeliverySchedulePatch,
+    operationId: string,
+  ) => Promise<PreparedEffect>;
   readonly readProductDescriptionDraft: ProductDescriptionDraftRead;
   readonly editProductDescriptionDraft: ProductDescriptionDraftEdit;
   readonly proposeCommerceAction: CommerceActionProposal;
@@ -140,6 +172,7 @@ export type CommerceToolServices = {
   readonly proposeStockAction: StockActionProposal;
   readonly proposeCafeMenuPublication: CafeMenuPublicationProposal;
   readonly proposePaymentRoutes: PaymentRoutesProposal;
+  readonly proposeCheckoutDesign: CheckoutDesignProposal;
   /**
    * The staging tool. Required on purpose: it shipped advertised to the
    * model but never wired, because an optional field lets a host omit it

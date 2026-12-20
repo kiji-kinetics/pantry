@@ -605,7 +605,7 @@ async function verifyPortalInterface(page) {
     Register: [],
     Bakes: ["Bakes", "Production requests"],
     "Menu Designer": [],
-    Products: ["Products", "Recipes", "Costs & margins"],
+    Products: ["Products", "Recipes", "Costs & margins", "Discounts"],
     Ingredients: ["Stock levels", "Purchasing"],
     Devices: [],
     Inbox: [],

@@ -183,6 +183,12 @@ export type CommerceRoute =
       storefrontId: string;
     }>
   | Readonly<{
+      kind: "read_postal_code";
+      merchantId: string;
+      storefrontId: string;
+      postalCode: string;
+    }>
+  | Readonly<{
       kind: "create_buyer_checkout";
       merchantId: string;
       storefrontId: string;
@@ -394,6 +400,21 @@ export type CommerceRoute =
       storefrontId: string;
     }>
   | Readonly<{
+      kind: "read_storefront_delivery_schedule";
+      merchantId: string;
+      storefrontId: string;
+    }>
+  | Readonly<{
+      kind: "set_storefront_delivery_schedule";
+      merchantId: string;
+      storefrontId: string;
+    }>
+  | Readonly<{
+      kind: "read_buyer_delivery_dates";
+      merchantId: string;
+      storefrontId: string;
+    }>
+  | Readonly<{
       kind: "read_buyer_pickup_times";
       merchantId: string;
       storefrontId: string;
@@ -565,10 +586,12 @@ const BUYER_ROUTE_KINDS = [
   "read_buyer_catalog",
   "search_buyer_catalog",
   "read_buyer_pickup_times",
+  "read_buyer_delivery_dates",
   "create_buyer_cart",
   "read_buyer_cart",
   "replace_buyer_cart",
   "validate_buyer_shipping_address",
+  "read_postal_code",
   "create_buyer_checkout",
   "read_buyer_checkout",
   "create_buyer_payment_session",
@@ -629,6 +652,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "read_buyer_pickup_times",
   ),
   route(
+    "GET",
+    "/v1/public/merchants/:merchantId/storefronts/:storefrontId/delivery-dates",
+    "read_buyer_delivery_dates",
+  ),
+  route(
     "POST",
     "/v1/public/merchants/:merchantId/storefronts/:storefrontId/carts",
     "create_buyer_cart",
@@ -647,6 +675,11 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "POST",
     "/v1/public/merchants/:merchantId/storefronts/:storefrontId/address-validations",
     "validate_buyer_shipping_address",
+  ),
+  route(
+    "GET",
+    "/v1/public/merchants/:merchantId/storefronts/:storefrontId/postal-codes/:postalCode",
+    "read_postal_code",
   ),
   route(
     "POST",
@@ -772,6 +805,16 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "PUT",
     "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/pickup-ahead",
     "set_storefront_pickup_ahead",
+  ),
+  route(
+    "GET",
+    "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/delivery-schedule",
+    "read_storefront_delivery_schedule",
+  ),
+  route(
+    "PUT",
+    "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/delivery-schedule",
+    "set_storefront_delivery_schedule",
   ),
   {
     method: "GET",

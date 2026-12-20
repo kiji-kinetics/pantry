@@ -1,3 +1,4 @@
+import type { DeliveryPlan } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
 import type { MenuLanguage } from "@kiji-kinetics/std/language";
 import type {
   CommerceMenuEntryTranslationV1,
@@ -34,11 +35,18 @@ import {
   parseCommerceBuyerQuotedCheckoutV1 as parseCommerceBuyerQuotedCheckoutV1Record,
   parseCommerceBuyerQuotedShippingCheckoutV1 as parseCommerceBuyerQuotedShippingCheckoutV1Record,
   parseCommerceBuyerShippingAddressValidationV1 as parseCommerceBuyerShippingAddressValidationV1Record,
+  parseCommercePostalCodeV1 as parseCommercePostalCodeV1Record,
+  type CommercePostalCodeV1,
   parseCommerceOrderBalanceCheckoutV1 as parseCommerceOrderBalanceCheckoutV1Record,
+  type CommerceBuyerOrderSummaryV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-storefront-responses";
+
+export type { CommerceBuyerOrderSummaryV1, CommercePostalCodeV1 };
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import {
+  parseDeliveryDates,
   parsePickupTimes,
+  type CommerceDeliveryDatesV1,
   type CommercePickupTimesV1,
 } from "./storefront-settings.ts";
 import {
@@ -442,7 +450,14 @@ export type CommerceBuyerQuotedShippingCheckoutV1 = Readonly<{
         earliest: CommerceEngineTimestamp;
         latest: CommerceEngineTimestamp;
       }>;
+      /** The ship day and the chosen date, while the shop plans them. */
+      deliveryPlan?: DeliveryPlan;
       carrierQuote: CommerceBuyerCarrierQuoteV1;
+      /**
+       * The carrier's price, in the shop currency, when a discount gives free
+       * shipping. The buyer does not pay it.
+       */
+      waivedShipping?: Readonly<{ amountMinor: number; currency: string }>;
       taxQuote: CommerceBuyerTaxQuoteV1;
       dutyQuote: CommerceBuyerDutyQuoteV1;
       packagePlan: ShippingQuoteSnapshot["packagePlan"];
@@ -540,6 +555,13 @@ type CommerceBuyerOrderRecoveryV1 = Readonly<{
   expiresAt: CommerceEngineTimestamp;
 }>;
 
+/** The destination and the delivery that a buyer sees of a shipment. */
+type CommerceBuyerShippingV1 = Readonly<{
+  destinationCountry: CountryCode;
+  estimatedDelivery: ShippingQuoteSnapshot["estimatedDelivery"];
+  deliveryPlan?: DeliveryPlan;
+}>;
+
 export type CommerceBuyerPaymentResultV1 =
   | Readonly<{
       schemaVersion: "commerce.buyer-payment-result.v1";
@@ -571,10 +593,7 @@ export type CommerceBuyerPaymentResultV1 =
       orderRecovery: CommerceBuyerOrderRecoveryV1;
       placedAt: CommerceEngineTimestamp;
       total: Readonly<{ amountMinor: number; currency: string }>;
-      shipping: Readonly<{
-        destinationCountry: CountryCode;
-        estimatedDelivery: ShippingQuoteSnapshot["estimatedDelivery"];
-      }>;
+      shipping: CommerceBuyerShippingV1;
       pickup?: never;
     }>
   | Readonly<{
@@ -596,6 +615,9 @@ export type CommerceBuyerPaymentResultV1 =
       reconcileAfter: CommerceEngineTimestamp;
     }>;
 
+/** `summary`: also the lines and the totals that the buyer ordered. */
+type CommerceBuyerOrderReadOptions = Readonly<{ include?: "summary" }>;
+
 type CommerceBuyerOrderBaseV1 = Readonly<{
   schemaVersion: "commerce.buyer-order.v1";
   checkoutId: string;
@@ -605,6 +627,8 @@ type CommerceBuyerOrderBaseV1 = Readonly<{
   placedAt: CommerceEngineTimestamp;
   total: Readonly<{ amountMinor: number; currency: string }>;
   paymentDisputes: readonly CommerceBuyerPaymentDisputeStatusV1[];
+  /** Only in an answer to a read with `include: "summary"`. */
+  summary?: CommerceBuyerOrderSummaryV1;
 }>;
 
 export type CommerceBuyerRefundStatusV1 =
@@ -733,10 +757,7 @@ export type CommerceBuyerOrderV1 =
         fulfillment: "shipping";
         state: "ready";
         shipmentId: string;
-        shipping: Readonly<{
-          destinationCountry: CountryCode;
-          estimatedDelivery: ShippingQuoteSnapshot["estimatedDelivery"];
-        }>;
+        shipping: CommerceBuyerShippingV1;
         pickup?: never;
         readyAt?: never;
         completedAt?: never;
@@ -753,10 +774,7 @@ export type CommerceBuyerOrderV1 =
         shipmentId: string;
         trackingNumber: string;
         purchasedAt: CommerceEngineTimestamp;
-        shipping: Readonly<{
-          destinationCountry: CountryCode;
-          estimatedDelivery: ShippingQuoteSnapshot["estimatedDelivery"];
-        }>;
+        shipping: CommerceBuyerShippingV1;
         pickup?: never;
         readyAt?: never;
         completedAt?: never;
@@ -771,10 +789,7 @@ export type CommerceBuyerOrderV1 =
         shipmentId: string;
         trackingNumber: string;
         handedOverAt: CommerceEngineTimestamp;
-        shipping: Readonly<{
-          destinationCountry: CountryCode;
-          estimatedDelivery: ShippingQuoteSnapshot["estimatedDelivery"];
-        }>;
+        shipping: CommerceBuyerShippingV1;
         pickup?: never;
         readyAt?: never;
         completedAt?: never;
@@ -790,10 +805,7 @@ export type CommerceBuyerOrderV1 =
         trackingNumber: string;
         handedOverAt: CommerceEngineTimestamp;
         deliveredAt: CommerceEngineTimestamp;
-        shipping: Readonly<{
-          destinationCountry: CountryCode;
-          estimatedDelivery: ShippingQuoteSnapshot["estimatedDelivery"];
-        }>;
+        shipping: CommerceBuyerShippingV1;
         pickup?: never;
         readyAt?: never;
         completedAt?: never;
@@ -983,6 +995,27 @@ export class CommerceStorefrontClient {
         sessionToken: requireText(sessionToken, "sessionToken"),
       },
       parsePickupTimes,
+    );
+  }
+
+  /** The delivery dates that a carrier service offers now (Plan 190). */
+  async readDeliveryDates(
+    merchantId: string,
+    storefrontId: string,
+    sessionToken: string,
+    service: Readonly<{ countryCode: string; serviceCode: string }>,
+  ): Promise<CommerceClientResult<CommerceDeliveryDatesV1>> {
+    return this.#request(
+      publicStorefrontPath(
+        merchantId,
+        storefrontId,
+        `/delivery-dates?${new URLSearchParams(service).toString()}`,
+      ),
+      {
+        method: "GET",
+        sessionToken: requireText(sessionToken, "sessionToken"),
+      },
+      parseDeliveryDates,
     );
   }
 
@@ -1186,6 +1219,23 @@ export class CommerceStorefrontClient {
         body: JSON.stringify(parseValidateBuyerShippingAddressCommand(command)),
       },
       parseBuyerShippingAddressValidation,
+    );
+  }
+
+  /** The prefecture, the city and the towns of a postal code of Japan. */
+  async readPostalCode(
+    merchantId: string,
+    storefrontId: string,
+    postalCode: string,
+  ): Promise<CommerceClientResult<CommercePostalCodeV1>> {
+    return this.#request(
+      publicStorefrontPath(
+        merchantId,
+        storefrontId,
+        `/postal-codes/${encodeURIComponent(requireText(postalCode, "postalCode"))}`,
+      ),
+      { method: "GET" },
+      (value) => decodeRecord(parseCommercePostalCodeV1Record, value),
     );
   }
 
@@ -1403,12 +1453,13 @@ export class CommerceStorefrontClient {
     storefrontId: string,
     checkoutId: string,
     sessionToken: string,
+    options: CommerceBuyerOrderReadOptions = {},
   ): Promise<CommerceClientResult<CommerceBuyerOrderV1>> {
     return this.#request(
       publicStorefrontPath(
         merchantId,
         storefrontId,
-        `/checkouts/${encodeURIComponent(requireText(checkoutId, "checkoutId"))}/order`,
+        `/checkouts/${encodeURIComponent(requireText(checkoutId, "checkoutId"))}/order${options.include === undefined ? "" : `?include=${options.include}`}`,
       ),
       {
         method: "GET",
@@ -1423,8 +1474,15 @@ export class CommerceStorefrontClient {
     storefrontId: string,
     checkoutId: string,
     recoveryToken: string,
+    options: CommerceBuyerOrderReadOptions = {},
   ): Promise<CommerceClientResult<CommerceBuyerOrderV1>> {
-    return this.readOrder(merchantId, storefrontId, checkoutId, recoveryToken);
+    return this.readOrder(
+      merchantId,
+      storefrontId,
+      checkoutId,
+      recoveryToken,
+      options,
+    );
   }
 
   async #request<T>(

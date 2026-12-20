@@ -1,3 +1,4 @@
+import type { DeliveryChoice } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
 import {
   parseInventoryAllocation,
   requireCheckoutProfile,
@@ -33,7 +34,10 @@ import {
   type PickupCheckoutPlan,
 } from "../checkout-planning.ts";
 import { planCheckoutAllocationRelease } from "../checkout-payment-planning.ts";
-import { heldCodeDiscounts } from "../../plugins/discounts/index.ts";
+import {
+  heldCodeDiscounts,
+  type CheckoutDiscountRequest,
+} from "../../plugins/discounts/index.ts";
 import { heldStoredValueAccounts } from "../../plugins/stored-value/index.ts";
 import {
   buyerCheckoutRefreshIdempotencyConflict,
@@ -99,12 +103,9 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
         },
       };
     }
-    // The refreshed quote keeps the buyer's market and the codes it holds.
-    const held = heldCodeDiscounts(
-      this.options.database,
-      input.claims.merchantId,
-      prepared.checkout.checkoutId,
-    );
+    // The refreshed quote keeps the buyer's market, and the codes it holds
+    // when the refresh names no other.
+    const discount = this.#refreshedDiscount(input, prepared.checkout);
     const marketId = prepared.checkout.lifecycle.quote.market?.marketId;
     const keptAccountIds = heldStoredValueAccounts(
       this.options.database,
@@ -133,24 +134,14 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
       schemaVersion: "commerce.create-pickup-checkout.v1",
       merchantId: input.claims.merchantId,
       expectedMerchantRevision: prepared.merchant.revision,
-      discount: {
-        codes: [],
-        customerId:
-          input.claims.buyer.kind === "identified_customer"
-            ? input.claims.buyer.protectedCustomerReference
-            : held.customerId,
-        keptDiscountIds: held.discountIds,
-      },
+      discount,
       ...(marketId === undefined ? {} : { marketId }),
       ...(keptAccountIds.length === 0
         ? {}
         : {
             storedValue: {
               giftCardCodes: [],
-              customerId:
-                input.claims.buyer.kind === "identified_customer"
-                  ? input.claims.buyer.protectedCustomerReference
-                  : held.customerId,
+              customerId: discount.customerId,
               storeCredit: false,
               keptAccountIds,
             },
@@ -255,23 +246,21 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
     ) {
       return buyerShippingCapabilityUnavailable();
     }
-    // The refreshed quote keeps the buyer's market and the codes and
-    // accounts that it holds.
+    // The refreshed quote keeps the buyer's market and the accounts that it
+    // holds, and its codes when the refresh names no other.
     const marketId = prepared.checkout.lifecycle.quote.market?.marketId;
-    const held = heldCodeDiscounts(
-      this.options.database,
-      input.claims.merchantId,
-      prepared.checkout.checkoutId,
-    );
+    const discount = this.#refreshedDiscount(input, prepared.checkout);
     const keptAccountIds = heldStoredValueAccounts(
       this.options.database,
       input.claims.merchantId,
       prepared.checkout.checkoutId,
     );
-    const customerId =
-      input.claims.buyer.kind === "identified_customer"
-        ? input.claims.buyer.protectedCustomerReference
-        : held.customerId;
+    // It takes the delivery date that the refresh names, else it keeps the
+    // date that the buyer chose; the planner checks the date again.
+    const delivery =
+      input.command.delivery === undefined
+        ? chosenDelivery(prepared.checkout)
+        : (input.command.delivery ?? undefined);
     const command: BuyerShippingCheckoutCommand = {
       schemaVersion: "commerce.create-buyer-shipping-checkout.internal.v1",
       merchantId: input.claims.merchantId,
@@ -301,14 +290,15 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
       })),
       shippingServiceCode: input.command.shippingServiceCode,
       shippingDestination: input.command.shippingDestination,
-      discount: { codes: [], customerId, keptDiscountIds: held.discountIds },
+      ...(delivery === undefined ? {} : { delivery }),
+      discount,
       ...(marketId === undefined ? {} : { marketId }),
       ...(keptAccountIds.length === 0
         ? {}
         : {
             storedValue: {
               giftCardCodes: [],
-              customerId,
+              customerId: discount.customerId,
               storeCredit: false,
               keptAccountIds,
             },
@@ -445,6 +435,29 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
     return { kind: "created", checkout };
   }
 
+  /** The codes that a refresh names replace the codes that the quote holds. */
+  #refreshedDiscount(
+    input: Readonly<{
+      claims: BuyerCheckoutProfileClaims;
+      command: Readonly<{ discountCodes?: readonly string[] }>;
+    }>,
+    { checkoutId }: Checkout,
+  ): CheckoutDiscountRequest {
+    const { merchantId, buyer } = input.claims;
+    const codes = input.command.discountCodes;
+    return {
+      codes: codes ?? [],
+      customerId:
+        buyer.kind === "identified_customer"
+          ? buyer.protectedCustomerReference
+          : this.options.customerIdOfCheckout(merchantId, checkoutId),
+      keptDiscountIds:
+        codes === undefined
+          ? heldCodeDiscounts(this.options.database, merchantId, checkoutId)
+          : [],
+    };
+  }
+
   protected prepareBuyerCheckoutRefresh(
     input: Readonly<{
       claims: BuyerCheckoutProfileClaims;
@@ -579,6 +592,14 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
       },
     };
   }
+}
+
+/** The delivery date that the buyer chose for the quote of a checkout. */
+function chosenDelivery(checkout: Checkout): DeliveryChoice | undefined {
+  const { fulfillment } = checkout.lifecycle.quote;
+  if (fulfillment.kind !== "shipping") return undefined;
+  const { date = null, slot = null } = fulfillment.quote.deliveryPlan ?? {};
+  return date === null ? undefined : { date, slot };
 }
 
 /**

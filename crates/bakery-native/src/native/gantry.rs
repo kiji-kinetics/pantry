@@ -136,7 +136,6 @@ pub struct GantryEngine {
     tray_dof: [usize; MAX_TRAYS],
     ee_site: usize,
     ee_body: usize,
-    oven_touch_adrs: [usize; MAX_TRAYS],
     wrist_force_adr: usize,
     wrist_torque_adr: usize,
     obstacle_mocap: usize,
@@ -234,15 +233,6 @@ impl GantryEngine {
 
         let ee_site = id(&model, Object::Site, "arm/grip/cell_grasp")?;
         let ee_body = model.site_bodyid()[ee_site] as usize;
-        let mut oven_touch_adrs = [0usize; MAX_TRAYS];
-        for (rail_idx, adr) in oven_touch_adrs.iter_mut().enumerate() {
-            let touch_sensor = id(
-                &model,
-                Object::Sensor,
-                &format!("oven/mbco4_rail{}_touch", rail_idx + 1),
-            )?;
-            *adr = model.sensor_adr()[touch_sensor] as usize;
-        }
 
         let wrist_force_sensor = id(&model, Object::Sensor, "arm/grip/wrist_force")?;
         let wrist_force_adr = model.sensor_adr()[wrist_force_sensor] as usize;
@@ -280,7 +270,6 @@ impl GantryEngine {
             tray_dof,
             ee_site,
             ee_body,
-            oven_touch_adrs,
             wrist_force_adr,
             wrist_torque_adr,
             obstacle_mocap,
@@ -694,11 +683,10 @@ impl GantryEngine {
             tray_speeds_m_s[idx] = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
         }
 
+        // Sum normal contact forces directly from each rail's left/right ledge
+        // geoms rather than MuJoCo's stacked box `mjSENS_TOUCH` sensors on
+        // `oven/mbco4_oven`, which accumulate forces from lower rails vertically.
         let mut oven_rail_touch_n = [0.0; MAX_TRAYS];
-        for (slot, &adr) in oven_rail_touch_n.iter_mut().zip(&self.oven_touch_adrs) {
-            *slot = self.live.sensordata()[adr];
-        }
-
         let mut tray_oven_contacts = [[0usize; MAX_TRAYS]; MAX_TRAYS];
         let mut tray_prep_contacts = [0usize; MAX_TRAYS];
         let mut rack_slot_contacts = [0usize; MAX_TRAYS];
@@ -707,7 +695,12 @@ impl GantryEngine {
         let mut obstacle_contacts = 0usize;
         let mut unexpected_arm_contacts = 0usize;
 
-        for (g1, g2) in GeomNames::penetrating(&self.live) {
+        for (index, contact) in self.live.contacts().iter().enumerate() {
+            if contact.dist >= 0.0 || contact.geom1 < 0 || contact.geom2 < 0 {
+                continue;
+            }
+            let g1 = contact.geom1 as usize;
+            let g2 = contact.geom2 as usize;
             let n1 = self.names.geometry[g1].as_str();
             let n2 = self.names.geometry[g2].as_str();
 
@@ -726,6 +719,10 @@ impl GantryEngine {
                 let other = if tray_index_of(n1).is_some() { n2 } else { n1 };
                 if let Some(r_idx) = oven_rail_index_of(other) {
                     tray_oven_contacts[t_idx][r_idx] += 1;
+                    let force = self.model.contact_force(&self.live, index);
+                    if force[0].is_finite() {
+                        oven_rail_touch_n[r_idx] += force[0].max(0.0);
+                    }
                 }
                 if is_prep_cradle_rail(other) {
                     tray_prep_contacts[t_idx] += 1;

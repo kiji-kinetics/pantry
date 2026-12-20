@@ -4,7 +4,10 @@
 // timestamp as `Date.toISOString` writes it, and check that a resource's
 // provenance names the resource itself.
 import { Type, type Static, type TSchema } from "typebox";
-import { NonNegativeInteger, PositiveInteger } from "@kiji-kinetics/contract-schema";
+import {
+  NonNegativeInteger,
+  PositiveInteger,
+} from "@kiji-kinetics/contract-schema";
 import type {
   InventoryRequirementAdjustment,
   MenuScope,
@@ -159,7 +162,13 @@ const menuValiditySchema = As<MenuValidity>(
         ReadonlyOpenObject({
           days: ImmutableArray(
             Type.Union([
-              Type.Literal("mon"), Type.Literal("tue"), Type.Literal("wed"), Type.Literal("thu"), Type.Literal("fri"), Type.Literal("sat"), Type.Literal("sun"),
+              Type.Literal("mon"),
+              Type.Literal("tue"),
+              Type.Literal("wed"),
+              Type.Literal("thu"),
+              Type.Literal("fri"),
+              Type.Literal("sat"),
+              Type.Literal("sun"),
             ]),
           ),
           startsAt: text,
@@ -599,18 +608,17 @@ export const recipeRevisionResourceSchema = namedResource<RecipeRevision>(
   }),
 );
 
-const preparationStationResourceSchema =
-  namedResource<PreparationStation>(
-    "stationId",
-    ReadonlyOpenObject({
-      provenance: provenanceSchema("preparation_station"),
-      stationId: text,
-      locationId: text,
-      revision: PositiveInteger,
-      name: text,
-      lifecycle: activeOrInactive,
-    }),
-  );
+const preparationStationResourceSchema = namedResource<PreparationStation>(
+  "stationId",
+  ReadonlyOpenObject({
+    provenance: provenanceSchema("preparation_station"),
+    stationId: text,
+    locationId: text,
+    revision: PositiveInteger,
+    name: text,
+    lifecycle: activeOrInactive,
+  }),
+);
 
 const preparationTicketResourceSchema = namedResource<PreparationTicket>(
   "ticketId",

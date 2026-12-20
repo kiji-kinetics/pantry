@@ -152,6 +152,11 @@ approval and the receipt of the person's own action on that page.
   `commerce.checkout.change_payment_routes`). An owner or admin approves it with a
   step-up; then Pantry creates, publishes and activates a new revision of that profile
   with the routes, with the checks of the Checkout page (COM-04). No new capability.
+- `commerce_propose_checkout_design` (capability `commerce.action.propose`) has the same
+  rules for the design of the checkout page: `commerce_payment_routes_read` shows the
+  design of each storefront, the call names only the fields that change, and the kind is
+  `change_checkout_design`, verb `commerce.checkout.change_design`. It refuses an accent
+  that white text does not show on, and a change of nothing.
 - `supplier_invoice_registration_set` sets or clears a supplier's T-number (COM-05).
   It needs an admin or owner at the call, as the route of the page does, and the
   capability `commerce.supplier.create`. It refuses a number that is not "T" and 13

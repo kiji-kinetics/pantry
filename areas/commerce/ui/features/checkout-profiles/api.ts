@@ -7,6 +7,7 @@ import {
   parseStorefrontIds,
   type CommerceCheckoutProfileActivationV1,
 } from "@kiji-kinetics/commerce-client";
+import type { CheckoutDesign } from "@kiji-kinetics/commerce-contracts/checkout-design";
 import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 import {
@@ -84,20 +85,35 @@ export async function readCheckoutProfiles(
 export async function createCheckoutProfileDraft(
   organisationId: string,
   source: PublishedCheckoutProfileSummary,
-  input: Readonly<{ checkoutProfileId: string; name: string }>,
+  input: Readonly<{
+    checkoutProfileId: string;
+    name: string;
+    /** Absent: the design of the source. */
+    design?: CheckoutDesign;
+  }>,
   mutate: CheckoutProfileMutationTransport,
   paymentBindings: readonly CheckoutPaymentBinding[] = [],
 ): Promise<DraftCheckoutProfileSummary> {
+  const configuration = editableConfiguration(
+    source.profile.configuration,
+    paymentBindings,
+  );
   const raw = await mutate(
     checkoutProfilesPath(organisationId),
     "POST",
     {
       checkoutProfileId: input.checkoutProfileId,
       name: input.name,
-      configuration: editableConfiguration(
-        source.profile.configuration,
-        paymentBindings,
-      ),
+      configuration:
+        input.design === undefined
+          ? configuration
+          : {
+              ...configuration,
+              presentationPolicy: {
+                ...configuration.presentationPolicy,
+                design: input.design,
+              },
+            },
     },
     `checkout-profile-create:${source.profile.checkoutProfileId}:${source.profile.revision}:${input.checkoutProfileId}`,
   );
@@ -202,6 +218,43 @@ export async function activateCheckoutProfile(
   return { profile: requirePublishedSummary(summary), activation };
 }
 
+/**
+ * Puts a design on the live checkout of a storefront: a new profile from the
+ * live one with the design, published and activated. `checkoutProfileId`
+ * names the new profile, so a second try with the same id goes on from where
+ * the first one stopped.
+ */
+export async function publishCheckoutDesign(
+  organisationId: string,
+  input: Readonly<{
+    storefrontId: string;
+    source: PublishedCheckoutProfileSummary;
+    design: CheckoutDesign;
+    checkoutProfileId: string;
+    paymentBindings: readonly CheckoutPaymentBinding[];
+  }>,
+  mutate: CheckoutProfileMutationTransport,
+): Promise<void> {
+  const draft = await createCheckoutProfileDraft(
+    organisationId,
+    input.source,
+    {
+      checkoutProfileId: input.checkoutProfileId,
+      name: input.source.profile.name,
+      design: input.design,
+    },
+    mutate,
+    input.paymentBindings,
+  );
+  const published = await publishCheckoutProfile(organisationId, draft, mutate);
+  await activateCheckoutProfile(
+    organisationId,
+    input.storefrontId,
+    published,
+    mutate,
+  );
+}
+
 function requireDraftSummary(
   summary: CheckoutProfileSummary,
 ): DraftCheckoutProfileSummary {
@@ -235,7 +288,7 @@ function isDraftSummary(
   return summary.profile.lifecycle.state === "draft";
 }
 
-function isPublishedSummary(
+export function isPublishedSummary(
   summary: CheckoutProfileSummary,
 ): summary is PublishedCheckoutProfileSummary {
   return summary.profile.lifecycle.state === "published";

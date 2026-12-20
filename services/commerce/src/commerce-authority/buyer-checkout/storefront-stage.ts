@@ -1,3 +1,6 @@
+import type { CommerceDeliveryDatesV1 } from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
+import { deliveryShop, readDeliveryDates } from "../../delivery-schedule.ts";
+import { readShippingProfile } from "../catalog.ts";
 import {
   type CommerceBuyerCatalogListingV1,
   type CommerceBuyerCatalogV1,
@@ -15,9 +18,9 @@ import {
   shippingVariantIsEligible,
 } from "../checkout-planning.ts";
 import { findResource, variantIsSellable } from "../checkout-shared.ts";
-import { variantMedia } from "../../plugins/media/index.ts";
 import { pluginActive } from "../../plugins/plugin-state.ts";
 import { buyerCatalogStorefront } from "./carts.ts";
+import { buyerVariantMedia } from "./variant-media.ts";
 import { requireIdentity } from "../command-guards.ts";
 import type { BuyerStorefrontContext } from "./types.ts";
 import { BuyerCheckoutBase } from "./base.ts";
@@ -72,6 +75,40 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
       this.options.readFoodServiceResources(merchantId).menus,
       this.options.now(),
     );
+  }
+
+  /** The delivery dates that a carrier service offers now (Plan 190). */
+  readDeliveryDates(
+    merchantId: string,
+    storefrontId: string,
+    service: Readonly<{ countryCode: string; serviceCode: string }>,
+  ): CommerceDeliveryDatesV1 | undefined {
+    const { database, now } = this.options;
+    const fulfillment = this.readBuyerStorefrontContext(
+      merchantId,
+      storefrontId,
+    )?.storefront.fulfillment;
+    const shipping = this.options.shipping(merchantId);
+    if (fulfillment?.kind !== "shipping" || shipping === undefined)
+      return undefined;
+    const carrier = shipping.deliveryOf(
+      readShippingProfile(database, merchantId, fulfillment.shippingProfileId)
+        ?.routes ?? [],
+      service.countryCode,
+      service.serviceCode,
+    );
+    return carrier === undefined
+      ? undefined
+      : readDeliveryDates(
+          deliveryShop({
+            database,
+            merchantId,
+            storefrontId,
+            carrierTimeZone: shipping.timeZone,
+            now: now(),
+          }),
+          carrier,
+        );
   }
 
   /**
@@ -151,19 +188,12 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
         compareAtPrice: offer.compareAtPrice,
         handle: product.handle,
         options: variant.options,
-        media: [
-          ...(mediaBaseUrl === undefined
-            ? []
-            : variantMedia(this.options.database, merchantId, variant).map(
-                (media) => ({
-                  kind: "image" as const,
-                  // The digest in the link lets caches keep the bytes for long.
-                  url: `${mediaBaseUrl}${encodeURIComponent(media.id)}?v=${media.sha256.slice(0, 16)}`,
-                  altText: media.altText,
-                }),
-              )),
-          ...variant.media,
-        ],
+        media: buyerVariantMedia(
+          this.options.database,
+          merchantId,
+          variant,
+          mediaBaseUrl,
+        ),
         availability: buyerVariantIsAvailable(
           this.options.database,
           merchantId,
