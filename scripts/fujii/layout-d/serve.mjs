@@ -38,10 +38,9 @@ function transform(code, id) {
   const result = resolveApplianceRotation(`,
         ) +
       "\n" +
-      source("./sink-placement.ts").replace(
-        "WASH_SCREEN",
-        JSON.stringify(geometry.washScreen),
-      )
+      source("./sink-placement.ts")
+        .replace("DISHWASHER", JSON.stringify(geometry.dishwasher))
+        .replace("WASH_SCREEN", JSON.stringify(geometry.washScreen))
     );
   }
   if (id.endsWith("/floor/fujii-layout.ts")) {
@@ -152,7 +151,9 @@ function transform(code, id) {
       .replace("  points,", "  contour,points,")
       .replace(
         "export async function serviceCounter(",
-        source("finishes.ts") +
+        source("storage.ts") +
+          "\n" +
+          source("finishes.ts") +
           "\n" +
           source("counter.ts")
             .replace("E_CUT", String(geometry.cut))
@@ -220,6 +221,12 @@ function transform(code, id) {
     return code.replace(
       "  shelf.position.set(x, 1.42, -0.15);",
       `
+  // The proposed sink has two short shelves to leave a central floor bay.
+  if (group.name === "fixture:prep-sink") {
+    for (const piece of sink.getObjectsByProperty("isMesh",true)) {
+      if (piece.name.startsWith("Undershelf_")) piece.visible=false;
+    }
+  }
   const rackBounds = new THREE.Box3().setFromObject(shelf,true);
   const fitWidth = 1.17 / (rackBounds.max.x-rackBounds.min.x);
   shelf.scale.x *= fitWidth;
@@ -301,7 +308,11 @@ function transform(code, id) {
       )
       .replace(
         "buildBanquette, buildFujiiTerrace",
-        "buildBanquette, fitCafe, tileLowerWalls, buildFujiiTerrace",
+        "buildBanquette, sinkStorage, fitCafe, tileLowerWalls, buildFujiiTerrace",
+      )
+      .replace(
+        "const sink = buildKitchenSink(workspace.getPose(planId, id), steelMat);",
+        '$& if (id === "prep-sink") sinkStorage(sink);',
       )
       .replace(
         "decorGroup.add(terrace);",
@@ -321,7 +332,15 @@ function transform(code, id) {
       )
       .replace(
         "map.set(id, { id, x: pose.x",
-        'if(planId==="mukojima-fujii-102" && id==="prep-sink" && parsed.prepSinkWidth !== 1.2) continue; if(planId==="mukojima-fujii-102" && id==="hand-basin"  && pose.x===1.4 && pose.z===-1.286) continue; map.set(id, { id, x: pose.x',
+        `if (planId === "mukojima-fujii-102" && (id === "prep-sink" || id === "hand-basin")) {
+          if (id === "prep-sink" && parsed.prepSinkWidth !== 1.2) continue;
+          if (id === "hand-basin" && pose.x === 1.4 && pose.z === -1.286) continue;
+          const washer = ${JSON.stringify(geometry.dishwasher)};
+          const sink = getApplianceBox(planId, id, pose.x, pose.z, pose.rotY);
+          if (sink.x1 > washer.x - washer.width / 2 - 0.0099 && sink.x0 < washer.x + washer.width / 2 + 0.0099 &&
+              sink.z1 > washer.z - washer.depth / 2 && sink.z0 < washer.z - washer.depth / 2 + washer.openDepth) continue;
+        }
+        map.set(id, { id, x: pose.x`,
       );
   if (id.endsWith("/workflow-simulator/scene.ts"))
     return (

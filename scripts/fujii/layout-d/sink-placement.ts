@@ -27,7 +27,11 @@ function separateSink(sink,other,clearance=0.02){
   return true;
 }
 function sinkObstacles(plan,id,peers){
-  const obstacles=[];
+  const washer = DISHWASHER;
+  const doorTravel = washer.openDepth - washer.depth;
+  const bay = planRect(washer.x, washer.z + doorTravel/2, washer.width/2 + 0.01, washer.openDepth/2, 0);
+  bay.flush = true;
+  const obstacles = [bay];
   if (new URL(location.href).searchParams.get("screen") !== "off") {
     const screen = WASH_SCREEN;
     const panel = planRect(screen.x, screen.z, screen.width / 2, screen.depth / 2, screen.rotY);

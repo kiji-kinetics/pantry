@@ -13,14 +13,22 @@ export const ovenX = -1.13,
   ovenZ = -1.81;
 export const sinkCorner = {
   id: "prep-sink",
-  x: 0.752,
+  x: 0.77,
   z: -2.2,
   rotY: -Math.PI / 2,
 };
+// JWE-300TB centred within the 470 mm gap. Reserve the full door sweep.
+export const dishwasher = {
+  x: (sinkCorner.x - 0.3) / 2,
+  z: -3.035,
+  width: 0.45,
+  depth: 0.45,
+  openDepth: 0.758,
+};
 // Span the full sink depth and continue into the adjoining angled wall.
-const sinkFront = sinkCorner.x - 0.30;
+const sinkFront = sinkCorner.x - 0.3;
 const wallEnd = 1.29;
-const sinkEnd = sinkCorner.z + 0.60;
+const sinkEnd = sinkCorner.z + 0.6;
 const screenFace = -1.509;
 export const washScreen = {
   width: wallEnd - sinkFront,
@@ -29,9 +37,9 @@ export const washScreen = {
   z: (sinkEnd + screenFace) / 2,
   depth: screenFace - sinkEnd,
 };
-// Align the basin with the rear wall, just west of the structural column.
+// Align the basin with the rear wall, left of the dishwasher.
 const rearAngle = Math.atan2(0.23, 3.68);
-const basinX = 0.3;
+const basinX = -0.255;
 export const basinHome = {
   id: "hand-basin",
   x: basinX,
@@ -44,11 +52,11 @@ export const basinHome = {
 export const counterX = 0,
   counterZ = 0;
 export const start = west + doughLength,
-  knee = start + 1.30,
+  knee = start + 1.3,
   angle = Math.atan(0.3025);
 // Both edges turn at the same X so the pie shelves stay rectangular.
 // Project the vertical divider onto the normal of the angled counter.
-export const radius = (frontZ - rearZ) * Math.cos(angle) / 2;
+export const radius = ((frontZ - rearZ) * Math.cos(angle)) / 2;
 export function point(t, offset = 0) {
   const depth = radius - offset;
   return [
@@ -57,7 +65,7 @@ export function point(t, offset = 0) {
   ];
 }
 export const coffeeSplit = 0.34;
-export const reach = coffeeSplit + 0.50;
+export const reach = coffeeSplit + 0.5;
 const [cx, cz] = point(reach);
 export const endCurve = Array.from({ length: 49 }, (_, i) => {
   const a = angle + Math.PI / 2 - (i * Math.PI) / 48;

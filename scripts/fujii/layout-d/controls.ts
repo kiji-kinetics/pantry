@@ -1,5 +1,14 @@
+import { findFloorPlanOpening } from "@kiji-kinetics/production-simulation/floor/openings";
 const passage = OVEN_GAP_SERIES;
 const views = {
+  Floor: [[-0.45, 1.63, 3.01], [-0.2, 0.38, 0.8], 69],
+  Storage: [[-1.49, 1.15, -0.55], [-1.55, 0.41, -1.59], 79],
+  Doors: [[0, 28, -2.55], [0, 0.5, -2.551], 4.05],
+  Clearance: [[-0.04, 4.8, -2.45], [-0.04, 0.25, -2.451], 29],
+  Dishwasher: [[-0.245, 1.26, -1.67], [0.025, 0.6, -2.97], 55],
+  Booster: [[-0.12, 0.375, -2.18], [0.77, 0.295, -2.2], 51],
+  Waste: [[-0.42, 0.58, -2.07], [0.75, 0.42, -2.2], 67],
+
   Banquette: [[-0.94, 1.49, 1.24], [1.12, 0.76, 1.99], 65],
   Dining: [[0.55, 1.55, 2.08], [-1.82, 1.25, 1.08], 66],
   Cafe: [[-0.26, 1.43, 3.065], [-0.35, 1.255, -0.45], 69],
@@ -31,7 +40,7 @@ const views = {
   Oven: [[-1.15, 4.85, -1.45], [-1.15, 0.82, -1.451], 38],
   Wash: [[1.04, 1.57, -0.86], [0.74, 0.84, -1.98], 74],
   Sink: [[-0.39, 2.41, -1.02], [0.49, 0.82, -2.49], 58],
-  Basin: [[0.04, 1.6, -2.21], [0.3, 0.75, -3.18], 45],
+  Basin: [[-0.12, 1.44, -2.13], [-0.25, 0.77, -3.18], 53],
   Window: [[0.94, 5.2, 2.22], [0.94, 0.47, 1.94], 43],
   Seating: [[0.08, 4.37, 2.62], [0, 0.46, 1.51], 60],
   Ice: [[-1.97, 0.83, -0.81], [-2.19, 0.44, -1.61], 58],
@@ -144,6 +153,7 @@ function mountStudy(s) {
   bar.append(screen);
   mountTables(s, bar, params, dining);
   mountIceBin(s, bar, params);
+  mountFitout(s, bar, params);
   const stock = new PieDisplay(s, bar);
   const rowCount = Number(params.get("rows"));
   stock.select([2, 3].includes(rowCount) ? rowCount : stock.rows.length);
@@ -154,6 +164,15 @@ function mountStudy(s) {
       "border:0;border-radius:5px;padding:7px 9px;font:inherit;color:inherit;cursor:pointer";
     b.dataset.view = name;
     b.onclick = () => {
+      if (name === "Doors") {
+        const toilet = findFloorPlanOpening(
+          floorPlanWorkspace.getActivePlan(),
+          "door:door-toilet",
+        );
+        if (toilet && floorPlanWorkspace.progress(toilet) < 1)
+          floorPlanWorkspace.setOpeningTarget(toilet, 1);
+        selectFitout(s, bar, "pull", "Dishwasher");
+      }
       dining.guide.visible = name === "Aisle";
       const url = new URL(location.href);
       url.searchParams.set("view", name);
@@ -653,5 +672,118 @@ class Occupancy {
     this.label.title =
       "Approximate wider-side gap at the tightest queue position. Each standing customer occupies a 50 cm circle.";
     this.scene.scene.userData.queueGaps = gaps;
+  }
+}
+
+function ivoryTerrazzo(original) {
+  const canvas = document.createElement("canvas");
+  canvas.width = original.image.width;
+  canvas.height = original.image.height;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(original.image, 0, 0);
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const data = pixels.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const value = (data[i] + 2 * data[i + 1] + data[i + 2]) / 4;
+    const contrast = value - 241;
+    data[i] = 234 + contrast * 0.52;
+    data[i + 1] = 217 + contrast * 0.57;
+    data[i + 2] = 192 + contrast * 0.59;
+  }
+  ctx.putImageData(pixels, 0, 0);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = original.colorSpace;
+  map.wrapS = original.wrapS;
+  map.wrapT = original.wrapT;
+  map.anisotropy = original.anisotropy;
+  map.repeat.copy(original.repeat);
+  return map;
+}
+
+function selectFitout(scene, bar, key, value) {
+  const url = new URL(location.href);
+  url.searchParams.set(key, value);
+  history.replaceState(history.state, "", url);
+  for (const button of bar.querySelectorAll('[data-setting="' + key + '"]')) {
+    const active = button.value === value;
+    button.setAttribute("aria-pressed", String(active));
+    button.style.background = active ? "#17354c" : "#edf2ef";
+    button.style.color = active ? "white" : "#163951";
+  }
+  if (key === "floor") {
+    const mat =
+      scene.customFloorShell.root.getObjectByName("zone:main-floor").material;
+    const warm = value === "ivory";
+    mat.map = warm ? scene.ivoryMap : scene.originalMap;
+    mat.clearcoat = warm ? 0.06 : scene.originalCoat;
+    mat.roughnessMap = warm ? null : scene.originalRoughnessMap;
+    mat.roughness = warm ? 0.76 : scene.originalRoughness;
+    mat.needsUpdate = true;
+  } else {
+    for (const name of [
+      "Freezer top",
+      "Freezer base",
+      "Flour",
+      "Sugar",
+      "Scales",
+    ]) {
+      const drawer = scene.scene.getObjectByName(name);
+      drawer.userData.closedZ ??= drawer.position.z;
+      drawer.position.z = drawer.userData.closedZ + (name === value ? 0.39 : 0);
+    }
+    scene.scene.getObjectByName("Dishwasher door").rotation.x =
+      value === "Dishwasher" ? Math.PI / 2 : 0;
+    scene.scene.getObjectByName("Dish rack").position.z =
+      value === "Dishwasher" ? 0.349 : 0;
+  }
+  scene.host.requestFrame();
+}
+
+function mountFitout(scene, bar, params) {
+  const mat =
+    scene.customFloorShell.root.getObjectByName("zone:main-floor").material;
+  scene.originalMap = mat.map;
+  scene.ivoryMap = ivoryTerrazzo(mat.map);
+  scene.originalCoat = mat.clearcoat;
+  scene.originalRoughnessMap = mat.roughnessMap;
+  scene.originalRoughness = mat.roughness;
+  for (const [key, label, options] of [
+    ["floor", "Floor", ["original", "ivory"]],
+    [
+      "pull",
+      "Open",
+      [
+        "Closed",
+        "Freezer top",
+        "Freezer base",
+        "Flour",
+        "Sugar",
+        "Scales",
+        "Dishwasher",
+      ],
+    ],
+  ]) {
+    const group = document.createElement("section");
+    group.style.cssText =
+      "display:flex;align-items:center;flex-wrap:wrap;gap:4px";
+    group.append(label);
+    bar.append(group);
+    for (const value of options) {
+      const button = document.createElement("button");
+      button.value = value;
+      button.dataset.setting = key;
+      button.textContent = value[0].toUpperCase() + value.slice(1);
+      button.style.cssText =
+        "border:0;border-radius:5px;padding:6px;cursor:pointer;font:inherit";
+      button.onclick = selectFitout.bind(null, scene, bar, key, value);
+      group.append(button);
+    }
+    const selected = params.get(key);
+    selectFitout(
+      scene,
+      bar,
+      key,
+      options.includes(selected) ? selected : options[0],
+    );
   }
 }

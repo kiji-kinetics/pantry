@@ -5,12 +5,8 @@ function ovenStand(parent:THREE.Group){
  parent.add(base);
  block(base,steel,.84,.035,.80,0,.8325,0);
  for(const x of [-.38,.38])for(const z of [-.355,.355])block(base,steel,.036,.81,.036,x,.405,z);
- block(base,steel,.77,.024,.72,0,.125,0);
- for(let i=0;i<5;i++){
-   const y=.22+i*.108;
-   for(const x of [-.347,.347])block(base,steel,.065,.016,.687,x,y,0);
-   if(i%2===0)block(base,steel,.675,.022,.62,0,y+.02,0);
- }
+ drawerFreezer(base,steel);
+
 }
 const tileBase = .123;
 function litPlinth(parent, length, x, z, yaw, bottom=0) {
@@ -312,9 +308,8 @@ async function checkoutD(parent, loader, grinderUrl, registerUrl) {
   block(room, steel, 0.86, 0.04, 0.79, -1.991, 0.83, -1.81, 0.004);
   for (const x of [-2.404, -1.576])
     block(room, steel, 0.025, 0.798, 0.76, x, 0.406, -1.81, 0.003);
-  block(room, steel, 0.33, 0.75, 0.64, -1.761, 0.423, -1.755, 0.004);
-  for (const y of [0.25, 0.49, 0.73])
-    block(room, navyHandle(), 0.185, 0.018, 0.028, -1.764, y, -1.426, 0.003);
+  dryStorage(room, steel);
+  compactDishwasher(room, steel);
   await fitIceMachine(room, loader, -2.166, -1.645, 0);
 }
 function navyHandle() {
