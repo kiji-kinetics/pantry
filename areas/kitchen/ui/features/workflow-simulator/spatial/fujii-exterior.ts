@@ -1,9 +1,120 @@
 import { extrudeFloorPolygon } from "./floor-plan-geometry";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { BakeryFloorPlanSpec } from "@kiji-kinetics/production-simulation/floor/bakery-room";
 import { FloorPlanTextures } from "./floor-plan-materials";
+
+function shopSign(
+  width: number,
+  height: number,
+  background: string,
+  lines: readonly (readonly [string, number, number, string])[],
+  pie = false,
+) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d")!;
+  if (background) {
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, width, height);
+  }
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = pie ? "#202d42" : "#fff1ce";
+  if (!background) {
+    ctx.shadowColor = "#ffad50";
+    ctx.shadowBlur = 22;
+  }
+  for (const [text, x, y, font] of lines) {
+    ctx.font = font;
+    ctx.fillText(text, x, y);
+  }
+  if (pie) {
+    ctx.translate(0, height - width);
+    ctx.scale(width / 400, width / 400);
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = "#1b2e44";
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.stroke(
+      new Path2D(
+        "M90 200 Q95 177 120 180 Q160 138 200 155 Q240 138 280 180 Q305 177 310 200 Q310 218 287 214 L268 275 Q200 287 132 275 L113 214 Q90 218 90 200 M113 214 Q130 199 150 214 T190 214 T230 214 T270 214 L287 214 M165 125 C180 109 149 99 165 80 M200 122 C215 105 184 95 200 71 M235 125 C250 109 219 99 235 80",
+      ),
+    );
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  return new THREE.MeshBasicMaterial({
+    map,
+    transparent: !background,
+    toneMapped: false,
+  });
+}
+function addKijiSigns(
+  group: THREE.Group,
+  roof: THREE.Group,
+  brass: THREE.Material,
+  frame: THREE.Material,
+  edge: number,
+) {
+  const rodZ = edge - 0.39;
+  addFacadeBox(roof, brass, [1.97, 0.026, 0.026], [-0.985, 2.414, rodZ]);
+  for (const [x, label, font] of [
+    [-1.46, "Kiji", "154px Georgia, serif"],
+    [-0.51, "焼きたてパイと珈琲", "78px serif"],
+  ] as const) {
+    const ink = shopSign(1100, 320, "#18263b", [[label, 550, 165, font]]);
+    addFacadeBox(roof, ink, [0.935, 0.32, 0.009], [x, 2.236, rodZ]);
+    for (let i = -2; i <= 2; i++)
+      addFacadeBox(
+        roof,
+        frame,
+        [0.04, 0.068, 0.034],
+        [x + i * 0.203, 2.402, rodZ],
+      );
+  }
+  const menu = shopSign(
+    400,
+    720,
+    "#ffeac1",
+    [
+      ["本日のパイ", 200, 89, "49px serif"],
+      ["ビーフパイ　¥650", 200, 205, "38px serif"],
+      ["チキンパイ　¥600", 200, 283, "38px serif"],
+    ],
+    true,
+  );
+  addFacadeBox(group, brass, [0.355, 0.627, 0.048], [0.175, 1.46, 3.745]);
+  addFacadeBox(group, menu, [0.338, 0.61, 0.005], [0.175, 1.46, 3.772]);
+  const badge = new THREE.Group();
+  badge.position.set(0.44, 2.24, 4.07);
+  badge.rotation.y = 0.48;
+  addFacadeBox(group, frame, [0.055, 0.137, 0.35], [0.44, 2.24, 3.89]);
+  const rim = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.233, 0.233, 0.094, 64),
+    frame,
+  );
+  rim.rotation.x = Math.PI / 2;
+  badge.add(rim);
+  const emblem = shopSign(512, 512, "#ffeac1", [], true);
+  for (const side of [-1, 1]) {
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.217, 64), emblem);
+    face.position.z = side * 0.048;
+    if (side < 0) face.rotation.y = Math.PI;
+    badge.add(face);
+  }
+  group.add(badge);
+  const fascia = shopSign(2400, 340, "", [
+    ["Kiji", 387, 154, "262px Georgia, serif"],
+    ["焼きたてパイと珈琲", 1500, 165, "155px serif"],
+  ]);
+  const letters = new THREE.Mesh(new THREE.PlaneGeometry(2.86, 0.405), fascia);
+  letters.rotation.y = Math.atan2(3.15, 0.74);
+  letters.position.set(1.77 + 0.093, 2.4, 2.025 + 0.022);
+  group.add(letters);
+}
 
 const FUJII_NAVY_DARK_HEX = 0x2a3542;
 
@@ -770,7 +881,7 @@ function addFacadeBox(
   material: THREE.Material,
   size: readonly [number, number, number],
   center: readonly [number, number, number],
-): THREE.Mesh {
+): THREE.Mesh<THREE.BoxGeometry> {
   const geometry = new THREE.BoxGeometry(...size);
   if (material instanceof THREE.MeshPhysicalMaterial && material.map !== null) {
     setTileCoordinates(geometry);
@@ -2036,8 +2147,7 @@ function addFujiiStreetElevation(
     [0.9, 0.36, 0.16],
     [-0.61, 2.33, 3.16],
   );
-  addFacadeBox(group, mats.navyRcMat, [0.16, 0.5, 0.76], [1.16, 2.4, -2.08]);
-  addExteriorStairs(group, mats, rail, -2.68, 3.39, 0);
+
   addExteriorStairs(group, mats, rail, 3.04, -3.68, Math.atan2(3.15, 0.65));
   addStreetContext(group, mats, frames, rail);
 }
@@ -2064,9 +2174,10 @@ export function buildFujiiMiteredCornerSpandrel(
   extMesh.castShadow = true;
   extMesh.receiveShadow = true;
 
+  const lining = [...FUJII_CORNER, [2.52, -1.18]] as const;
   const intMesh = new THREE.Mesh(
     buildTiledPolygonPrism(
-      buildMiteredRibbonPolygon(FUJII_CORNER, 0, -0.08),
+      buildMiteredRibbonPolygon(lining, 0, -0.083),
       0.92,
       0.65,
     ),
@@ -2086,7 +2197,7 @@ export function buildFujiiMiteredCornerSpandrel(
 
   const capMesh = new THREE.Mesh(
     buildTiledPolygonPrism(
-      buildMiteredRibbonPolygon(FUJII_CORNER, 0.094, -0.09),
+      buildMiteredRibbonPolygon(lining, 0.094, -0.094),
       0.024,
       1.0,
     ),
@@ -2109,12 +2220,36 @@ export function buildFujiiCutawayExteriorContext(
   spec: BakeryFloorPlanSpec,
   fujiiMats: FujiiExteriorMaterials,
   brassMat: THREE.Material,
-  wainscotMat: THREE.Material,
-  ceramicMat: THREE.Material,
   wallHeightMode: "cutaway" | "smart-cutaway" | "full",
 ): THREE.Group {
   const group = new THREE.Group();
+
   group.name = "storefront-threshold";
+  if (wallHeightMode !== "full") {
+    const head = spec.windows.find(
+      (win) => win.id === "window-east-storefront",
+    )!.headHeight;
+    const header = new THREE.Mesh(
+      buildTiledPolygonPrism(
+        buildMiteredRibbonPolygon(FUJII_CORNER, 0.084, -0.08),
+        spec.ceilingHeight - head - 0.024,
+        0.65,
+      ),
+      fujiiMats.navyRcMat,
+    );
+    header.name = "Window header";
+    header.position.y = head;
+    const cap = new THREE.Mesh(
+      buildTiledPolygonPrism(
+        buildMiteredRibbonPolygon(FUJII_CORNER, 0.094, -0.09),
+        0.024,
+        1,
+      ),
+      fujiiMats.navyDarkMat,
+    );
+    cap.position.y = spec.ceilingHeight - 0.024;
+    group.add(header, cap);
+  }
 
   const roadLineMat = new THREE.MeshStandardMaterial({
     color: 0xb5b9b9,
@@ -2124,11 +2259,6 @@ export function buildFujiiCutawayExteriorContext(
     color: 0x8e9195,
     roughness: 0.82,
     metalness: 0.04,
-  });
-  const rampPlateMat = new THREE.MeshStandardMaterial({
-    color: 0x574c3f,
-    roughness: 0.62,
-    metalness: 0.48,
   });
   const grateMat = new THREE.MeshStandardMaterial({
     color: 0x626970,
@@ -2148,10 +2278,6 @@ export function buildFujiiCutawayExteriorContext(
     roughness: 0.32,
     clearcoat: 0.48,
   });
-  const walnutMat = new THREE.MeshStandardMaterial({
-    color: 0x483121,
-    roughness: 0.46,
-  });
   const warmGlowMat = new THREE.MeshStandardMaterial({
     color: 0xfff0cc,
     emissive: 0xffc76e,
@@ -2160,8 +2286,6 @@ export function buildFujiiCutawayExteriorContext(
   });
 
   const sRotY = -Math.atan2(0.27, 0.84);
-  const eRotY = -Math.atan2(3.6 - -1.18, 1.4 - 2.52);
-
   // 1. Unified L-shaped corner Tokyo asphalt road & white lane stripe (zero coplanar Z-fighting!)
   const roadPoly: readonly (readonly [number, number])[] = [
     [-5.32, 2.38],
@@ -2173,161 +2297,254 @@ export function buildFujiiCutawayExteriorContext(
     [1.15, -3.58],
     [4.45, -3.58],
     [2.42, 5.31],
-    [-5.32, 4.16],
+    [-5.32, 5.31],
   ];
   const cornerRoad = new THREE.Mesh(
     buildTiledPolygonPrism(roadPoly, 0.068, 0.45),
     fujiiMats.asphaltMat,
   );
   cornerRoad.name = "fujii-corner-road";
-  cornerRoad.position.y = -0.092;
+  cornerRoad.position.y = -0.163;
   cornerRoad.receiveShadow = true;
 
   const roadLinePoly: readonly (readonly [number, number])[] = [
-    [-3.23, 3.88],
+    [-3.23, 4.9],
     [1.94, 4.9],
     [2.16, 4.84],
     [3.52, -0.8],
     [3.61, -0.78],
     [2.23, 4.92],
     [1.95, 5.0],
-    [-3.25, 3.97],
+    [-3.25, 5.0],
   ];
   const cornerRoadLine = new THREE.Mesh(
     buildTiledPolygonPrism(roadLinePoly, 0.005, 0.5),
     roadLineMat,
   );
   cornerRoadLine.name = "fujii-corner-road-line";
-  cornerRoadLine.position.y = -0.024;
+  cornerRoadLine.position.y = -0.095;
   group.add(cornerRoad, cornerRoadLine);
 
-  // 2. Recessed SW dark-gray PBR-tiled entry porch + curb + ramp plates + drain grate
-  const porchFloor = new THREE.Mesh(
-    new THREE.BoxGeometry(1.56, 0.064, 1.04),
-    fujiiMats.porchTileMat,
-  );
-  porchFloor.name = "fujii-sw-porch-floor";
-  porchFloor.position.set(-1.82, -0.022, 2.99);
-  porchFloor.receiveShadow = true;
-
-  const porchCurb = new THREE.Mesh(
-    new RoundedBoxGeometry(2.46, 0.066, 0.1, 2, 0.008),
-    concreteCurbMat,
-  );
-  porchCurb.position.set(-1.37, -0.025, 3.52);
-  porchCurb.receiveShadow = true;
-  group.add(porchFloor, porchCurb);
-  addFacadeBox(
-    group,
-    fujiiMats.porchTileMat,
-    [0.9, 0.064, 0.35],
-    [-0.6, -0.022, 3.335],
-  );
-
-  // Two metal/rubber curb ramp plates along the SW porch street lip (exact Street View detail)
-  for (const rx of [-2.22, -1.56]) {
-    const ramp = new THREE.Mesh(
-      new THREE.BoxGeometry(0.52, 0.022, 0.16),
-      rampPlateMat,
-    );
-    ramp.position.set(rx, -0.017, 3.63);
-    ramp.rotation.x = 0.14;
-    ramp.receiveShadow = true;
-    for (const dx of [-0.19, -0.063, 0.063, 0.19]) {
-      const rib = addFacadeBox(
-        group,
-        concreteCurbMat,
-        [0.009, 0.011, 0.144],
-        [rx + dx, -0.004, 3.63],
-      );
-      rib.rotation.x = ramp.rotation.x;
-    }
-    group.add(ramp);
-  }
-  // Storm drainage grate tucked right beside the white-tiled planter corner
-  const drainGrate = new THREE.Mesh(
-    new THREE.BoxGeometry(0.32, 0.008, 0.22),
-    grateMat,
-  );
-  drainGrate.position.set(-1.08, -0.021, 3.92);
-  drainGrate.rotation.y = sRotY;
-  group.add(drainGrate);
-
-  const pierH = wallHeightMode === "full" ? spec.ceilingHeight : 1.274;
-  const leftPier = new THREE.Mesh(
-    new RoundedBoxGeometry(0.28, pierH, 0.98, 2, 0.008),
-    fujiiMats.navyRcMat,
-  );
-  leftPier.name = "fujii-sw-left-navy-pier";
-  leftPier.position.set(-2.54, pierH * 0.5 + 0.001, 2.885);
-  leftPier.castShadow = true;
-  leftPier.receiveShadow = true;
-  group.add(leftPier);
-
-  // Warm recessed porch sconce lamp & gentle warm fill light on the white-tiled alcove
-  const sconceY = wallHeightMode === "full" ? 2.08 : 1.12;
-  const sconceGlobe = new THREE.Mesh(
-    new THREE.SphereGeometry(0.044, 14, 12),
-    warmGlowMat,
-  );
-  sconceGlobe.position.set(-1.19, sconceY, 3.04);
-  const alcoveLight = new THREE.PointLight(0xffab51, 2.7, 2.8, 2.0);
-  alcoveLight.name = "fujii-alcove-warm-light";
-  alcoveLight.position.set(-1.23, sconceY - 0.06, 3.14);
-  group.add(sconceGlobe, alcoveLight);
-
-  // Recessed porch dark charcoal welcome mat in front of door-front-entry
-  const matFrame = new THREE.Mesh(
-    new THREE.BoxGeometry(0.84, 0.006, 0.34),
-    brassMat,
-  );
-  matFrame.position.set(-0.59, 0.012, 3.33);
-  const matBody = new THREE.Mesh(
-    new THREE.BoxGeometry(0.8, 0.008, 0.3),
-    fujiiMats.navyDarkMat,
-  );
-  matBody.position.set(-0.59, 0.014, 3.33);
-  group.add(matFrame, matBody);
-
-  // The front edge turns back towards the window corner. Keep the jamb clear.
-  const planterPoly = [
-    [0.22, 3.73],
-    [0.65, 3.73],
-    [1.43, 3.63],
-    [1.54, 3.87],
-    [0.74, 4.23],
-    [0.22, 4.14],
-  ] as const;
-  const planterMesh = new THREE.Mesh(
-    buildTiledPolygonPrism(planterPoly, 0.62, 1),
-    fujiiMats.whiteTileMat,
-  );
-  planterMesh.name = "fujii-white-tiled-planter";
-  const footing = new THREE.Mesh(
-    buildTiledPolygonPrism(planterPoly, 0.065, 1),
-    concreteCurbMat,
-  );
-  footing.position.y = -0.024;
-  planterMesh.position.y = 0.041;
-  const soilMesh = new THREE.Mesh(
+  // Site-photo estimate: about fourteen 100 mm courses from the door to the kerb.
+  const door = spec.doors.find((item) => item.id === "door-front-entry")!;
+  const edge = door.hingeZ + 1.4;
+  const rear = 2.47 + 0.08;
+  const floorY = 0.01;
+  const left = -1.95;
+  const right = 0.56;
+  const outerPier = left;
+  const faceZ = 3.72;
+  const navy = fujiiMats.navyRcMat;
+  const dark = fujiiMats.navyDarkMat;
+  const white = fujiiMats.whiteTileMat;
+  const floorPattern = document.createElement("canvas");
+  floorPattern.width = floorPattern.height = 128;
+  const paint = floorPattern.getContext("2d")!;
+  paint.fillStyle = "#b0acaa";
+  paint.fillRect(0, 0, 128, 128);
+  paint.fillStyle = "#817f7f";
+  paint.fillRect(1, 1, 126, 126);
+  paint.fillStyle = "#737273";
+  paint.fillRect(3, 3, 122, 122);
+  const floorMap = new THREE.CanvasTexture(floorPattern);
+  floorMap.colorSpace = THREE.SRGBColorSpace;
+  floorMap.wrapS = floorMap.wrapT = THREE.RepeatWrapping;
+  floorMap.anisotropy = 8;
+  const pavers = new THREE.MeshStandardMaterial({
+    map: floorMap,
+    roughness: 0.84,
+  });
+  const landing = new THREE.Mesh(
     buildTiledPolygonPrism(
       [
-        [0.27, 3.78],
-        [0.65, 3.78],
-        [1.39, 3.69],
-        [1.46, 3.84],
-        [0.73, 4.17],
-        [0.27, 4.09],
+        [left, rear],
+        [-0.97, rear],
+        [-0.97, door.hingeZ],
+        [-0.16, door.hingeZ],
+        [-0.16, faceZ],
+        [right, faceZ],
+        [right, edge],
+        [-3.38, edge],
+        [-3.38, 3.4],
+        [left, 3.4],
       ],
-      0.025,
+      0.105,
+      10,
+    ),
+    pavers,
+  );
+  landing.name = "fujii-sw-porch-floor";
+  landing.position.y = floorY - 0.105;
+  landing.receiveShadow = true;
+  group.add(landing);
+  const coping = addFacadeBox(
+    group,
+    pavers,
+    [3.94, 0.105, 0.094],
+    [-1.41, -0.042, edge + 0.047],
+  );
+  setTileCoordinates(coping.geometry, 10);
+  for (let i = 0; i < 4; i++)
+    addFacadeBox(
+      group,
+      concreteCurbMat,
+      [3.94, 0.002, 0.004],
+      [-1.41, 0.011, edge + 0.016 + i * 0.016],
+    );
+  // The second door faces across the alcove. Its use and exact opening are unconfirmed.
+  addFacadeBox(
+    group,
+    navy,
+    [0.28, spec.ceilingHeight, edge - rear - 0.08],
+    [outerPier - 0.14, spec.ceilingHeight / 2, (edge + rear - 0.08) / 2],
+  );
+  const sideDoor = addFacadeBox(
+    group,
+    dark,
+    [0.034, 1.91, 0.74],
+    [left + 0.017, 0.965, rear + 0.39],
+  );
+  sideDoor.name = "Left alcove door";
+  addFacadeBox(
+    group,
+    grateMat,
+    [0.014, 1.855, 0.689],
+    [left + 0.041, 0.964, rear + 0.39],
+  );
+  for (const y of [0.21, 0.96, 1.71]) {
+    addFacadeBox(
+      group,
+      grateMat,
+      [0.022, 0.087, 0.022],
+      [left + 0.044, y, rear + 0.032],
+    );
+  }
+  addFacadeBox(
+    group,
+    dark,
+    [0.018, 0.13, 0.026],
+    [left + 0.06, 0.94, rear + 0.69],
+  );
+  for (let i = 0; i < 6; i++) {
+    const step = addFacadeBox(
+      group,
+      pavers,
+      [1.14, 0.16 * (i + 1), 0.28],
+      [-2.8, 0.08 * (i + 1), 4.24 - i * 0.28],
+    );
+    setTileCoordinates(step.geometry, 10);
+  }
+  const vent = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.085, 0.085, 0.019, 36),
+    grateMat,
+  );
+  vent.rotation.x = Math.PI / 2;
+  vent.position.set(-1.45, 0.315, rear + 0.013);
+  group.add(vent);
+  for (let i = -4; i <= 4; i++)
+    addFacadeBox(
+      group,
+      dark,
+      [2 * Math.sqrt(0.075 ** 2 - (i * 0.015) ** 2), 0.005, 0.007],
+      [-1.45, 0.315 + i * 0.015, rear + 0.024],
+    );
+  addFacadeBox(group, grateMat, [0.21, 0.005, 0.21], [0.18, 0.014, 3.94]);
+  const porchRoof = new THREE.Group();
+  porchRoof.name = "Frontage canopy";
+  group.add(porchRoof);
+  const soffit = new THREE.MeshStandardMaterial({
+    color: 0xe5e2da,
+    roughness: 0.84,
+  });
+  addFacadeBox(porchRoof, white, [2.24, 0.44, 0.56], [-1.28, 2.43, 3.44]);
+  addFacadeBox(porchRoof, white, [1.43, 0.44, 0.61], [-1.685, 2.43, 2.855]);
+  addFacadeBox(
+    porchRoof,
+    navy,
+    [2.79, 0.16, edge - faceZ],
+    [-0.835, 2.57, (edge + faceZ) / 2],
+  );
+  addFacadeBox(
+    porchRoof,
+    soffit,
+    [2.51, 0.018, edge - faceZ],
+    [-0.695, 2.483, (edge + faceZ) / 2],
+  );
+  addFacadeBox(
+    porchRoof,
+    dark,
+    [2.79, 0.048, 0.04],
+    [-0.835, 2.483, edge - 0.016],
+  );
+  for (let i = 0; i < 71; i++)
+    addFacadeBox(
+      porchRoof,
+      soffit,
+      [0.013, 0.009, 0.804],
+      [-1.92 + i * 0.035, 2.471, 4.13],
+    );
+  addFacadeBox(
+    porchRoof,
+    navy,
+    [0.28, 0.25, 0.12],
+    [outerPier - 0.14, 2.43, edge - 0.106],
+  );
+  for (const x of [-1.32, -0.07]) {
+    const spot = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.062, 0.062, 0.018, 32),
+      warmGlowMat,
+    );
+    spot.position.set(x, 2.463, edge - 0.23);
+    porchRoof.add(spot);
+    const downlight = new THREE.PointLight(0xffd7a1, 1.4, 2.6);
+    downlight.position.set(x, 2.36, edge - 0.21);
+    porchRoof.add(downlight);
+  }
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.052, 20, 14),
+    warmGlowMat,
+  );
+  bulb.position.set(-1.42, 1.985, rear + 0.085);
+  group.add(bulb);
+  const porchLight = new THREE.PointLight(0xffce92, 1.9, 2.4);
+  porchLight.position.set(-1.42, 1.985, rear + 0.17);
+  group.add(porchLight);
+  const planterPoly = [
+    [0.49, faceZ],
+    [0.61, faceZ],
+    [1.43, 3.63],
+    [1.56, 3.9],
+    [0.84, edge + 0.094],
+    [0.49, edge + 0.094],
+  ] as const;
+  const planter = new THREE.Mesh(
+    buildTiledPolygonPrism(planterPoly, 0.65, 1),
+    white,
+  );
+  planter.name = "fujii-white-tiled-planter";
+  group.add(planter);
+  const soil = new THREE.Mesh(
+    buildTiledPolygonPrism(
+      [
+        [0.56, 3.78],
+        [1.4, 3.69],
+        [1.48, 3.89],
+        [0.8, edge + 0.026],
+        [0.56, edge + 0.026],
+      ],
+      0.018,
       1,
     ),
     soilMat,
   );
-  soilMesh.position.y = 0.64;
-  group.add(footing, planterMesh, soilMesh, buildCornerShrubs(trunkMat));
+  soil.position.y = 0.64;
+  group.add(soil);
+  const shrubs = buildCornerShrubs(trunkMat);
+  shrubs.scale.set(0.76, 1, 1.12);
+  shrubs.position.set(0.29, 0, -0.36);
+  group.add(shrubs);
 
-  // 4. Blue Tokyo address plate flush on the mitered south corner spandrel + walnut/brass sign + spotlights + A-frame
+  // 4. Blue Tokyo address plate flush on the mitered south corner spandrel
   const seOuterCorner = offsetPolylineXZ(FUJII_CORNER, 0.084)[1]!;
   const sTx = Math.cos(sRotY);
   const sTz = -Math.sin(sRotY);
@@ -2370,70 +2587,8 @@ export function buildFujiiCutawayExteriorContext(
       ceiling.name = "fujii-ceiling";
       group.add(ceiling);
     }
-    const signGroup = new THREE.Group();
-    signGroup.position.set(0.75, 2.4, 3.51);
-    signGroup.rotation.y = sRotY;
-    const signBack = new THREE.Mesh(
-      new RoundedBoxGeometry(0.28, 0.48, 0.036, 2, 0.005),
-      walnutMat,
-    );
-    const signFace = new THREE.Mesh(
-      new THREE.BoxGeometry(0.2, 0.36, 0.012),
-      ceramicMat,
-    );
-    signFace.position.z = 0.022;
-    signGroup.add(signBack, signFace);
-    group.add(signGroup);
-
-    // Two brass exterior spotlights above the east corner window
-    for (const offset of [-0.45, 0.58]) {
-      const spotGroup = new THREE.Group();
-      const t = 0.5 + offset / 3.25;
-      spotGroup.position.set(
-        2.14 + (1.4 - 2.14) * t + 0.14,
-        2.3,
-        0.45 + (3.6 - 0.45) * t + 0.04,
-      );
-      spotGroup.rotation.y = eRotY;
-      const hood = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.028, 0.058, 0.095, 14),
-        brassMat,
-      );
-      hood.position.set(0, -0.04, -0.06);
-      const bulb = new THREE.Mesh(
-        new THREE.SphereGeometry(0.024, 10, 8),
-        warmGlowMat,
-      );
-      bulb.position.set(0, -0.08, -0.06);
-      spotGroup.add(hood, bulb);
-      group.add(spotGroup);
-    }
   }
-
-  if (wallHeightMode !== "full") {
-    const menuBoard = new THREE.Group();
-    menuBoard.name = "storefront-menu-board";
-    menuBoard.position.set(-2.7, -0.024, 3.75);
-    menuBoard.rotation.y = 0.22;
-    for (const zSign of [-1, 1]) {
-      const panel = new THREE.Mesh(
-        new RoundedBoxGeometry(0.38, 0.58, 0.022, 2, 0.004),
-        wainscotMat,
-      );
-      panel.position.set(0, 0.31, zSign * 0.09);
-      panel.rotation.x = zSign * -0.18;
-      panel.castShadow = true;
-      const card = new THREE.Mesh(
-        new THREE.BoxGeometry(0.31, 0.42, 0.006),
-        ceramicMat,
-      );
-      card.position.set(0, 0.32, zSign * 0.104);
-      card.rotation.x = zSign * -0.18;
-      menuBoard.add(panel, card);
-    }
-    group.add(menuBoard);
-  }
-
+  addKijiSigns(group, porchRoof, brassMat, dark, edge);
   for (const node of group.getObjectsByProperty("isObject3D", true)) {
     if (node instanceof THREE.Mesh) node.raycast = noopRaycast;
   }

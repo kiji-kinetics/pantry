@@ -143,10 +143,10 @@ existing appliance models and does not certify clearances or utility capacity.
 ### Fujii Bldg 102
 
 The 27.84 m² listing plan places the outward-opening entrance beside the
-tiled pier. The service door opens inward from the south end of its opening.
-Both views use the same hinges and door sweeps. The entrance leaf is
-0.74 m wide and the service leaf is 0.76 m wide. Both turn 90°. The listing
-gives no dimensions for the doors. The widths, the wall lengths and the
+tiled pier. The site visit confirmed that the wall beside the exterior
+stairs has no door. The front entrance is the only exterior door.
+Both views show the entrance and the restroom door. The entrance leaf
+turns 90° outward. Its 0.74 m width, the wall lengths and the
 2.65 m ceiling are estimates. Full-height mode adds the exterior stairs,
 the upper façade and a ceiling that shades the room. The cutaway omits them.
 The second-floor window band has two front panes, one angled corner pane
@@ -158,7 +158,11 @@ the shop layout and do not define collision geometry.
 In full-height mode, Three.js captures the modelled street once when it
 builds the room. Window reflections use that capture and the current camera
 angle. The sky, stains and shade under the entrance canopy are illustrative.
-The planter follows the corner beside the door. The camera fits the workcell
+The recessed porch extends an estimated 1.4 m from the shop door to the step.
+The separate door and vent in the alcove remain clear. A navy noren hangs
+over the entry. The tiled pier carries a menu and a round pie sign.
+The corner window has clear glass, inset lights at the head and sill, and
+illuminated Kiji lettering above it. The planter follows the corner beside the door. The camera fits the workcell
 without the street or sky. The equipment views use directional steel reflections.
 The scene does not predict daylight at a particular time.
 

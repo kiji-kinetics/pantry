@@ -500,10 +500,10 @@ async function verifyStoreLayoutBrowser(page) {
   }
   await page.screenshot({ path: `${evidence}/mukojima-fujii-102.png` });
   const entrance = await openStoreDoor(page, map, "door:door-front-entry");
-  const service = await openStoreDoor(page, map, "door:door-ne-service");
-  if (entrance.leaves[0].z <= 3.6 || service.leaves[0].x >= 1.16) {
+  const doorCount = await map.locator('[data-opening^="door:"]').count();
+  if (entrance.leaves[0].z <= 3.6 || doorCount !== 2) {
     throw new Error(
-      "The Fujii entrance must open out and the service door must open in.",
+      "Fujii must have an outward-opening entrance and one restroom door.",
     );
   }
   await page.screenshot({ path: `${evidence}/fujii-open-doors.png` });
@@ -886,7 +886,7 @@ async function verifyStoreLayoutBrowser(page) {
     storageAndSurfaceCheck,
     dukeScala: { dukeEntrance, dukeService, dukeRoutes },
     fujiiCheck,
-    fujiiDoors: { entrance, service },
+    fujiiDoors: { entrance, doorCount },
     roomMenuLabels,
     doorWalkRoutes: {
       closedCorridorRoute,
