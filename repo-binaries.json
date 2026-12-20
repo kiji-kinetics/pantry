@@ -13,6 +13,14 @@
       "sha256": "f62166e95161b6b646ef2766fb037533a93c4e5a116301a4f233208d9c187f3f",
       "bytes": 922528
     },
+    "docs/duke-scala-nihonbashi-local-activity.pdf": {
+      "sha256": "8100b7f6ec5202f5cc4c1a09116b477b2827a226252f325a7a24c251ca231091",
+      "bytes": 32417076
+    },
+    "docs/duke-scala-vs-mukojima-traffic-comparison.pdf": {
+      "sha256": "d98bf0a6ee95a11f63225a9a6aeb692c76dec30f49488cb599c0f4e1c4aab3f2",
+      "bytes": 2286185
+    },
     "docs/evidence/experiment-1/sdk-adoption/actor-recovery-results.json": {
       "sha256": "2b6ae00ad78cc05e7fe084cbdab396cb08f0ab85d7bf94dae8670c12567a2ab4",
       "bytes": 1126571
@@ -120,6 +128,14 @@
     "docs/evidence/plan-55e/worker-ingress/w4-control-native.json": {
       "sha256": "f3c260da8bc1cac2ea149428c86e92c9e6384171080a2262a5ac856f4d2fefbe",
       "bytes": 8173065
+    },
+    "docs/fujii-bldg-bus-timetables-ue26-t08.pdf": {
+      "sha256": "b90696872ba7ad8672dbfb8075e8665ff1d5a06a53a08079da11b1e895a9e621",
+      "bytes": 891236
+    },
+    "docs/site-visit-hours-fujii-vs-duke-scala.pdf": {
+      "sha256": "333200b4da421d6ed95970932633451bb137a7f93a2c67fc03e6f5db856d4292",
+      "bytes": 1206937
     }
   },
   "folders": {
