@@ -1362,6 +1362,44 @@
   outline: 1.5px solid var(--pat-ink);
   outline-offset: 3px;
 }
+/* An iPhone zooms the page when a list with text under 16 px takes the
+   focus. So on a phone the list has 16 px text, and the page draws it at
+   three quarters of its size: it looks as it did. A transform does not change
+   the layout, so the name of the language, which nobody sees, gives the pill
+   its size, and the list lies on it. A browser that draws the cream list
+   below (appearance: base-select) opens no system list, and keeps the list
+   as it is. */
+@media (pointer: coarse) {
+  @supports not (appearance: base-select) {
+    .storefront-shop .language-select[data-language-name]::before {
+      visibility: hidden;
+      min-height: 2.75rem;
+      padding-inline: 0.9rem 1.9rem;
+      content: attr(data-language-name);
+      font-size: var(--pat-label);
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .storefront-shop .language-select[data-language-name] select {
+      --drawn: 0.75;
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-end: 0;
+      width: calc(100% / var(--drawn));
+      min-height: calc(2.75rem / var(--drawn));
+      padding-inline: calc(0.9rem / var(--drawn)) calc(1.9rem / var(--drawn));
+      font-size: 1rem;
+      transform: scale(var(--drawn));
+      transform-origin: 100% 0;
+    }
+    .storefront-shop .language-select[data-language-name] select:focus-visible {
+      outline-width: calc(1.5px / var(--drawn));
+      outline-offset: calc(3px / var(--drawn));
+    }
+  }
+}
 @supports (appearance: base-select) {
   .storefront-shop .language-select select,
   .storefront-shop .language-select select::picker(select) {
