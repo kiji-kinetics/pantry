@@ -76,13 +76,15 @@ export function PatisserieMenuSkeleton(
               </div>
             </div>
             <div className="patisserie-hotcake">
-              <Bone className="patisserie-hotcake-arch" />
-              <div className="patisserie-hotcake-copy">
-                <Bone width="6rem" height="0.8rem" />
-                <Bone width="min(20rem, 90%)" height="2.6rem" />
-                <Bone width="100%" height="0.8rem" />
-                <Bone width="80%" height="0.8rem" />
-                <Bone width="9rem" height="2.75rem" className="skeleton-pill" />
+              <div className="patisserie-hotcake-inner">
+                <Bone className="patisserie-hotcake-arch" />
+                <div className="patisserie-hotcake-copy">
+                  <Bone width="6rem" height="0.8rem" />
+                  <Bone width="min(20rem, 90%)" height="2.6rem" />
+                  <Bone width="100%" height="0.8rem" />
+                  <Bone width="80%" height="0.8rem" />
+                  <Bone width="9rem" height="2.5rem" className="skeleton-pill" />
+                </div>
               </div>
             </div>
             <div className="patisserie-pies">

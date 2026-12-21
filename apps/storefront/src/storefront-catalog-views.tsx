@@ -133,7 +133,7 @@ export const storefrontCatalogViews = {
           <>
             {cartDrawer ? usualBar : null}
             {config.presentation === "patisserie" ? (
-              this.renderPatisserieMenu(selection.value, basket, shopName)
+              this.renderPatisserieMenu(selection.value, basket, shopName, hours)
             ) : config.presentation === "menu" ? (
               this.renderPublishedMenu(
                 selection.value,
@@ -353,6 +353,7 @@ export const storefrontCatalogViews = {
     selection: CafeSelection,
     basket: CafeBasket,
     shopName: string,
+    hours?: ShopHoursNotice,
   ): React.ReactNode {
     const items: PatisserieMenuItem[] = [];
     for (const product of selection.products) {
@@ -377,6 +378,15 @@ export const storefrontCatalogViews = {
             {shopName}
           </h1>
           <p>{patisserieMastheadDetail(this.cafeLanguage)}</p>
+          {hours === undefined ? null : (
+            <span
+              className="patisserie-hours-pill"
+              data-open={hours.open ? "true" : "false"}
+            >
+              <span className="patisserie-hours-dot" aria-hidden="true" />
+              {hours.text}
+            </span>
+          )}
         </header>
         <PatisserieMenu
           language={this.cafeLanguage}
