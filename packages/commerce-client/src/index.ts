@@ -719,11 +719,7 @@ export {
 } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
 /**
  * The gift of an order (Plan 190 phase 2): its words, its limits and its
- * text rule.
- *
- * @public The checkout page (`apps/storefront`) and the order pages of the
- * Portal (`areas/commerce/ui`, `areas/cafe/ui`) read these names. They are
- * built beside the engine; remove this tag when they import them.
+ * text rule, for the checkout page and the order pages of the Portal.
  */
 export {
   GIFT_MESSAGE_MAX_CHARACTERS,

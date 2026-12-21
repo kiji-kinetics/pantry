@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowLeft } from "lucide-react";
 import type { OrderPackingSlip } from "@kiji-kinetics/control-api";
+import type { Variant } from "@kiji-kinetics/type-utils";
 
 import { orderGiftFactRows } from "@kiji-kinetics/area-commerce-contract/ui/features/orders/order-gift";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
@@ -224,7 +225,7 @@ function slipFacts(slip: OrderPackingSlip, text: SlipText): SlipFact[] {
 }
 
 function deliveryText(
-  handover: Extract<OrderPackingSlip["handover"], { kind: "shipping" }>,
+  handover: Variant<NonNullable<OrderPackingSlip["handover"]>, "shipping">,
   text: SlipText,
 ): string {
   if (handover.date === null) return text.deliveryAnyDay;

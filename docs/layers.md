@@ -296,13 +296,14 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/commerce/contract
 
-- Folders: 7
+- Folders: 8
   - `areas/commerce/contract/server/`
   - `areas/commerce/contract/ui/features/checkout-profiles/`
   - `areas/commerce/contract/ui/features/commerce/`
   - `areas/commerce/contract/ui/features/commerce/description-draft/`
   - `areas/commerce/contract/ui/features/commerce/entity-plane/`
   - `areas/commerce/contract/ui/features/governed-actions/`
+  - `areas/commerce/contract/ui/features/orders/`
   - `areas/commerce/contract/ui/features/payouts/`
 - Packages: `areas/commerce/contract`
 

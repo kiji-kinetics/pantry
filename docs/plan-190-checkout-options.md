@@ -4,8 +4,10 @@ Status: proposed, 18 December 2026. Phase 3, the discount code, is built (19 Dec
 2026, not released): the engine, the Portal, the agent tools, and the code field of the
 checkout page with its setting. Phase 1, the delivery date, is built too
 (20 December 2026, not released): the engine, the Portal, the agent tools and the date field
-of the checkout page. Open in phase 1: the express row of Plan 180 must hide (D21). Phase 2
-is not built. The facts are from `dev`,
+of the checkout page. Phase 2, the gift message and the noshi, is built too
+(21 December 2026, not released): the engine, the checkout page with its setting, the order
+page, the order ticket, the packing slip and the agent's read. Open: the express row of
+Plan 180 must hide when it is built (D21). The facts are from `dev`,
 `HEAD` `d9a6365c0`. This plan builds on
 [Plan 170](plan-170-full-screen-checkout-and-checkout-builder.md) (the `CheckoutPage`, the
 thank-you page and the `checkoutDesignV1` block), which is also not built.
@@ -241,20 +243,28 @@ slot }` on the shipping checkout commands and `deliveryPlan` on the quote (D1); 
 
 ### Phase 2 — Gift message and noshi
 
-- **Contract and engine.** `orderDetails.gift` (D10, D11) on the pickup and shipping
-  checkout commands, the quote and the order. Copy to the order read and to the feed event
-  of the order.
-- **Checkout page.** After the address (shipping) or the contact (pickup): "This is a gift".
-  It opens the card message with a character count, then the noshi choice and the name
-  (with `message_and_noshi`). A preview of the card shows the text as the shop prints it.
-- **Thank-you page.** A gift box with the message and the noshi.
-- **Shop.** The order page, the `OrderTicket` gift line, and the new packing slip page
-  (`/orders/:id/packing-slip`, print CSS, no prices for a gift, "Print card").
-- **Setting.** `options.gift`, default `off`.
-- **Agent.** No new tool: the order read of the agent adds the gift fields as buyer text
-  (D2). The design tool of Plan 170 (`checkout_design_update`) sets the option.
-- **Specs.** Commerce spec section 11 and the order record (section 13), COM-04, CAFE-01
-  (the ticket), PRT-01 (the new page and its Japanese name in `page-names.ts`).
+- **Contract and engine (built on 21 December 2026, not released).** `orderDetails.gift`
+  (D10, D11) on the pickup and shipping checkout commands, the quote and the order
+  (`packages/commerce-contracts/src/records/order-details.ts`). The order read, the feed
+  event of the order, the entity-plane attributes and the pickup queue entry have it. The
+  engine refuses a gift that the design of the buyer session does not offer
+  (`checkout.gift`). A session keeps the design that it started with, as it does for the
+  other design fields.
+- **Checkout page (built).** After the address (shipping) or the contact (pickup): "This is a
+  gift". It opens the card message with a count of characters and lines, then the noshi
+  choice and the name (with `message_and_noshi`). A preview of the card shows the text as
+  the shop prints it, and a small drawing shows the noshi.
+- **Thank-you page (built).** A gift panel with the message and the noshi, also at the payment.
+- **Shop (built).** The Gift section of the order page, the Gift column of Orders, the gift
+  line of the `OrderTicket`, and the packing slip page (`/orders/:id/packing-slip`, print
+  CSS for A4, "Print card" at 100 mm × 148 mm). The server removes each price from the slip
+  of a gift.
+- **Setting (built).** `design.gift`, default `off`, in the Checkout tab ("Gift options").
+- **Agent (built).** No new tool: `commerce_entity_context` and `order_queue_read` give the
+  gift. A read with the card message or the noshi name records the writer `outside` (D2).
+  `commerce_propose_checkout_design` sets the option.
+- **Specs.** Commerce spec sections 4, 11, 13 and 21, COM-04, CAFE-01, PRT-01 (the new page,
+  納品書 in `page-names.ts`), FND-07.
 
 ### Phase 3 — Discount code
 
@@ -324,9 +334,11 @@ company buyer often asks for. It is not in this plan.
   `checkout-page.browser.ts`, Chromium and WebKit): choose a date and a slot, learn that the
   date is gone, choose another, pay, see it on the thank-you page; the next buyer finds that
   day full. In both languages, at desktop and phone width.
-- Phase 2: a commerce journey that places a pickup gift and a shipped gift and reads both
-  orders; Platform E2E: the ticket shows the gift, and the packing slip of a gift has no
-  price (a PDF of the print page as the artifact).
+- Phase 2 (built): `gift-journey.test.ts` places a pickup gift and a shipped gift and reads
+  both orders. Platform E2E `order-gift.test.ts`: the ticket shows the gift, the packing
+  slip of a gift has no price, and an instruction in a card message does not move the
+  agent. Storefront E2E `gift.browser.ts` (Chromium and WebKit). The PDF of the print page
+  comes from `scripts/frontend-foundation/browser-journeys.mjs --packing-slip`.
 - Phase 3: `free-shipping-journey.test.ts` (Japan, Singapore, pickup, a new quote, an
   automatic offer) and `discount-journey.test.ts` (a new guest with two open checkouts).
   Platform chat journey: the agent creates a code, a buyer uses it, and a person without

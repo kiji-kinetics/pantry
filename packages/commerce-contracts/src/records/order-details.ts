@@ -20,12 +20,7 @@ export const NOSHI_OMOTEGAKI = [
   "soshina",
 ] as const;
 
-/**
- * @public The contract of Plan 190 phase 2 names it for the checkout page and
- * the Portal, which are built beside the engine. Remove the `export` if
- * neither imports it.
- */
-export const noshiOmotegakiSchema = Type.Enum(NOSHI_OMOTEGAKI);
+const noshiOmotegakiSchema = Type.Enum(NOSHI_OMOTEGAKI);
 export type NoshiOmotegaki = Static<typeof noshiOmotegakiSchema>;
 
 /** The words as the shop prints them, with what they mean in English. */
@@ -131,12 +126,8 @@ const noshiSchema = ReadonlyOpenObject({
  * A gift as a quote and an order keep it. Both fields null: a gift with
  * wrapping only. The objects are open, so a later field needs no release
  * order.
- *
- * @public The contract of Plan 190 phase 2 names it for the checkout page and
- * the Portal, which are built beside the engine. Remove the `export` if
- * neither imports it.
  */
-export const orderGiftSchema = ReadonlyOpenObject({
+const orderGiftSchema = ReadonlyOpenObject({
   /** The text of the card; null: no card. */
   message: Type.Union([
     Type.Refine(
