@@ -9,14 +9,17 @@
 //   node scripts/repo-binaries.mjs fetch [--jobs N] [path-prefix]
 //                                                        download missing or changed files
 //   node scripts/repo-binaries.mjs check                 report files that are missing or changed
-//   node scripts/repo-binaries.mjs upload [--dry-run] [--jobs N] <path>...
+//   node scripts/repo-binaries.mjs upload [--dry-run] [--again] [--jobs N] <path>...
 //                                                        upload files or folders and add them to the manifest;
-//                                                        --dry-run lists what an upload sends and contacts nothing
+//                                                        --dry-run lists what an upload sends and contacts nothing;
+//                                                        --again also sends files that the manifest already names
 //   node scripts/repo-binaries.mjs ignore                write the .gitignore block from the manifest
 //
-// Upload uses Wrangler with the Cloudflare sign-in of this machine, and only in the
-// account of scripts/repo-files/wrangler.jsonc. In a GitHub job that may ask for an
-// identity token, fetch reads through the Worker of scripts/repo-files, with no key.
+// Upload uses Wrangler, and only in the account of scripts/repo-files/wrangler.jsonc.
+// Wrangler signs in as a production deployment does (wranglerEnvironment): with the
+// token of .env.local.kiji, or else with the Cloudflare sign-in of this machine. In a
+// GitHub job that may ask for an identity token, fetch reads through the Worker of
+// scripts/repo-files, with no key.
 // It uses the R2 S3 API when R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_ENDPOINT
 // are set (`node --env-file=.env.local.production ...`), and Wrangler otherwise.
 //
@@ -25,7 +28,7 @@
 // (REPO_BINARIES_CACHE, default ~/.cache/repo-binaries). A fetch copies a cached
 // file (a copy-on-write clone where the disk supports it), so a new worktree on
 // the same machine downloads nothing again.
-import { execFile, execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { createHash, createHmac } from "node:crypto";
 import {
   constants,
@@ -144,20 +147,16 @@ function describe(arg) {
   return { path: `${path}/`, folder: true, files };
 }
 
-function wrangler(args) {
-  execFileSync("pnpm", ["-s", "exec", "wrangler", ...args], {
-    cwd: join(root, "workers/platform"),
-    stdio: ["ignore", "ignore", "inherit"],
-  });
-}
-
 const execFileAsync = promisify(execFile);
 
 /** One Wrangler command that runs beside others. Its error carries Wrangler's own message. */
 async function wranglerAsync(args) {
+  // Loaded here, because a fetch from the cache or in a GitHub job needs no installed packages.
+  const { wranglerEnvironment } = await import("./worker-environment.mjs");
   try {
     await execFileAsync("pnpm", ["-s", "exec", "wrangler", ...args], {
       cwd: join(root, "workers/platform"),
+      env: wranglerEnvironment("production"),
       maxBuffer: 16 * 1024 * 1024,
     });
   } catch (error) {
@@ -414,12 +413,17 @@ function state(path, entry) {
 /**
  * Uploads each file whose key the bucket may not hold yet: a hash that the
  * manifest already names, or that an earlier file of this upload had, is sent
- * one time only. A dry run prints the same list and sends nothing.
+ * one time only. A dry run prints the same list and sends nothing. `again`
+ * also sends a hash that the manifest names, for an entry whose upload is missing.
  */
-async function upload(manifest, args, dryRun, jobs) {
+async function upload(manifest, args, { dryRun, again, jobs }) {
   if (args.length === 0) throw new Error("name at least one file or folder");
   const described = args.map(describe);
-  const known = new Set(manifestEntries(manifest).map(([, e]) => e.sha256));
+  const named = new Set(
+    again ? [] : manifestEntries(manifest).map(([, e]) => e.sha256),
+  );
+  const known = new Set(named);
+  let notSent = 0;
   let sent = 0;
   let bytes = 0;
   let files = 0;
@@ -427,6 +431,7 @@ async function upload(manifest, args, dryRun, jobs) {
     const sends = [];
     for (const file of item.files) {
       files += 1;
+      if (named.has(file.sha256)) notSent += 1;
       if (known.has(file.sha256)) {
         if (dryRun)
           console.log(`same key   sha256/${file.sha256} ${file.path}`);
@@ -475,12 +480,18 @@ async function upload(manifest, args, dryRun, jobs) {
         bytes: item.files[0].bytes,
       };
     writeManifest(manifest);
-    console.log(`uploaded ${item.path}`);
+    console.log(
+      `${sends.length > 0 ? "uploaded" : "nothing to send for"} ${item.path}`,
+    );
   }
   const folders = described.filter((item) => item.folder).length;
   console.log(
     `repo binaries: ${dryRun ? "a dry run; nothing was sent. An upload would send" : "sent"} ${sent} of ${files} files, ${bytes} bytes (${(bytes / 1048576).toFixed(1)} MiB), in ${folders} folders and ${described.length - folders} files`,
   );
+  if (notSent > 0)
+    console.log(
+      `repo binaries: ${notSent} files not sent, because the manifest already names them; use --again to send them`,
+    );
 }
 
 async function main() {
@@ -492,12 +503,14 @@ async function main() {
   const rest = options.filter((_, index) => jobsAt < 0 || (index !== jobsAt && index !== jobsAt + 1));
   const manifest = readManifest();
   if (command === "upload") {
-    const dryRun = rest.includes("--dry-run");
     await upload(
       manifest,
-      rest.filter((arg) => arg !== "--dry-run"),
-      dryRun,
-      jobs,
+      rest.filter((arg) => arg !== "--dry-run" && arg !== "--again"),
+      {
+        dryRun: rest.includes("--dry-run"),
+        again: rest.includes("--again"),
+        jobs,
+      },
     );
   } else if (command === "fetch") {
     const prefix = rest[0] ?? "";
@@ -555,7 +568,7 @@ async function main() {
     if (bad.some(([, result]) => result === "changed")) process.exit(1);
   } else {
     console.error(
-      "usage: node scripts/repo-binaries.mjs fetch [prefix] | check | ignore | upload [--dry-run] <path>...",
+      "usage: node scripts/repo-binaries.mjs fetch [prefix] | check | ignore | upload [--dry-run] [--again] <path>...",
     );
     process.exit(2);
   }
