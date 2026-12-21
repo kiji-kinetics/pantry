@@ -13,6 +13,7 @@ import {
 import type { Language } from "@kiji-kinetics/std/language";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 import { CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
+import { refusedField } from "./checkout-errors.ts";
 import { formatDateRange } from "./order-presentation.ts";
 import type { BuyerBasket, ShippingCountryCode } from "./storefront-types.ts";
 
@@ -261,9 +262,8 @@ export function deliveryDateError(
   choice: DeliveryChoice | undefined,
   language: Language,
 ): string | undefined {
-  if (error.kind !== "rejected" || !("field" in error.error)) return undefined;
   const copy = DELIVERY_DATE_COPY[language];
-  switch (error.error.field) {
+  switch (refusedField(error)) {
     case "checkout.deliveryFull":
       return choice === undefined ? copy.allFull : copy.dateFull;
     case "checkout.deliveryDate":

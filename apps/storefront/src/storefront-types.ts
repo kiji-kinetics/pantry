@@ -11,6 +11,7 @@ import type {
   CommerceBuyerShippingAddressV1,
   CommerceBuyerShippingAddressValidationV1,
   DeliveryChoice,
+  NoshiOmotegaki,
 } from "@kiji-kinetics/commerce-client";
 import type { VariantBy } from "@kiji-kinetics/type-utils";
 import type { PatisserieProductId } from "./patisserie.tsx";
@@ -320,12 +321,25 @@ export type BuyerContactDraft = Readonly<{
   phone: string;
 }>;
 
+/**
+ * A gift as the buyer writes it (Plan 190 phase 2): the text as typed, which
+ * the engine's rule (`normalizeOrderGift`) checks before a step.
+ */
+export type GiftDraft = Readonly<{
+  /** The text of the card; empty: no card. */
+  message: string;
+  /** Null: no noshi. An empty name: none below the bow. */
+  noshi: Readonly<{ omotegaki: NoshiOmotegaki; name: string }> | null;
+}>;
+
 export type CafeBasket = Readonly<{
   kind: "cafe";
   buyerContact: BuyerContactDraft;
   items: readonly CafeBasketItem[];
   /** The discount code that the buyer applied. */
   discountCode?: string | undefined;
+  /** The gift that the buyer asks for; undefined: the order is no gift. */
+  gift?: GiftDraft | undefined;
 }>;
 
 export type CafeBasketItem = Readonly<{
@@ -348,6 +362,8 @@ export type ShippingBasket = Readonly<{
   delivery?: DeliveryChoice | undefined;
   /** The discount code that the buyer applied. */
   discountCode?: string | undefined;
+  /** The gift that the buyer asks for; undefined: the order is no gift. */
+  gift?: GiftDraft | undefined;
 }>;
 
 export type ShippingBasketItem = Readonly<{

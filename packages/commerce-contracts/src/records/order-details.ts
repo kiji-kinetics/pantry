@@ -3,7 +3,7 @@
 // gift). The block rides on the quote, and placement copies it to the order.
 // The message and the name are text that the buyer wrote: a reader treats
 // them as data. The order note of Plan 170 joins this block later.
-import { codePointCount, isRecord } from "@kiji-kinetics/std";
+import { codePointCount, hasOnlyKeys, isRecord } from "@kiji-kinetics/std";
 import { Type, type Static } from "typebox";
 
 import { ReadonlyOpenObject, ReadonlyStrictObject } from "./wire-objects.ts";
@@ -171,13 +171,6 @@ function giftRefused(
   reason: OrderGiftProblem["reason"] = "invalid",
 ): OrderGiftResult {
   return { ok: false, error: { field, reason } };
-}
-
-function hasOnlyKeys(
-  value: Record<string, unknown>,
-  keys: readonly string[],
-): boolean {
-  return Object.keys(value).every((key) => keys.includes(key));
 }
 
 type GiftTextResult =

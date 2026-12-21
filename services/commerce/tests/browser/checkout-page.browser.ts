@@ -21,29 +21,14 @@ import { frameOf, openShop, until } from "./shop.ts";
 import {
   ORDER,
   enter,
+  expectFits,
   heading,
   openStorefront,
   payButton,
+  payByCard,
+  shipToTokyo,
   toPayment,
 } from "./storefront-page.ts";
-
-async function payByCard(page: Page): Promise<void> {
-  const frame = frameOf(page);
-  await frame.getByLabel("Card", { exact: true }).check();
-  await enter(frame.getByLabel("Card number"), CARD.good);
-  await frame.getByRole("button", { name: /^Pay/u }).click();
-}
-
-/** The page is never wider than the screen. */
-async function expectFits(page: Page): Promise<void> {
-  expect(
-    await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth -
-        document.documentElement.clientWidth,
-    ),
-  ).toBeLessThanOrEqual(0);
-}
 
 inEachBrowser("The checkout page", (browser, engine) => {
   it("takes a pickup order on a phone, and opens it on another device", async () => {
@@ -241,6 +226,34 @@ inEachBrowser("The checkout page", (browser, engine) => {
           })) === designed.backgroundColor,
       );
       await picture(page, engine, "checkout-preview");
+
+      // The owner offers a gift. Nobody can type in the preview, so it shows
+      // the fields of a gift with a card and a noshi that are filled in.
+      await page.evaluate(
+        (design) =>
+          document
+            .querySelector("iframe")
+            ?.contentWindow?.postMessage(
+              { type: "kiji.checkout-preview", view: "checkout", design },
+              "*",
+            ),
+        { ...design, gift: "message_and_noshi" },
+      );
+      await until(
+        "the preview shows a gift",
+        async () =>
+          (await inFrame(
+            () =>
+              document.querySelector<HTMLTextAreaElement>("#giftMessage")
+                ?.value ?? null,
+          )) === "Happy birthday, Yuki!\nEnjoy the sweets.",
+      );
+      expect(
+        await inFrame(
+          () => document.querySelector(".checkout-noshi")?.textContent,
+        ),
+      ).toBe("御祝Tanaka");
+      await picture(page, engine, "checkout-preview-gift");
       expect(
         shop.calls.filter(({ path }) => /cart|checkout/u.test(path)),
       ).toEqual([]);
@@ -275,18 +288,7 @@ inEachBrowser("The checkout page", (browser, engine) => {
       await picture(page, engine, "checkout-designed");
 
       // This shop stops an address that does not agree with its code.
-      await page.goto(`${KIJI_PAGE}/store/shipping`);
-      await page.getByRole("button", { name: "Checkout" }).first().click();
-      await page.locator("#shippingCountry").selectOption("JP");
-      await page.locator("#shippingEmail").fill("hana@example.test");
-      await page.locator("#recipientName").fill("佐藤 花");
-      await page.locator("#postalCode").fill("131-0045");
-      const street = page.locator("#addressLine1");
-      await until(
-        "the postal code fills the address",
-        async () => (await street.inputValue()) === "押上",
-      );
-      await street.fill("錦糸1-2-3");
+      await shipToTokyo(page, "hana@example.test", "錦糸1-2-3");
       await page.getByRole("button", { name: "Continue to payment" }).click();
       await page.getByText("do not agree").waitFor();
       expect(
@@ -438,18 +440,7 @@ inEachBrowser("The checkout page", (browser, engine) => {
         ),
       ).toMatchObject({ outcome: "set" });
     const orderTo = async (email: string) => {
-      await page.goto(`${KIJI_PAGE}/store/shipping`);
-      await page.getByRole("button", { name: "Checkout" }).first().click();
-      await page.locator("#shippingCountry").selectOption("JP");
-      await page.locator("#shippingEmail").fill(email);
-      await page.locator("#recipientName").fill("佐藤 花");
-      await page.locator("#postalCode").fill("131-0045");
-      const street = page.locator("#addressLine1");
-      await until(
-        "the postal code fills the address",
-        async () => (await street.inputValue()) === "押上",
-      );
-      await street.fill("押上1-1-2");
+      await shipToTokyo(page, email);
       await date.waitFor();
     };
     try {

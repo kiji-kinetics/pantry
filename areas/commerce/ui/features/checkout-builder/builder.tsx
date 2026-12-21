@@ -146,6 +146,9 @@ function DesignEditor(
     setDesign((current) => ({ ...current, ...change }));
   };
   const changes = changedDesignFields(saved, design).length;
+  const gifts = (["off", "message", "message_and_noshi"] as const).map(
+    (value) => ({ value, label: text[value] }),
+  );
   const accentFits =
     design.accentColor === null || isCheckoutAccent(design.accentColor);
   const submit = async (): Promise<void> => {
@@ -238,6 +241,22 @@ function DesignEditor(
             disabled={disabled}
             onChange={(discountCode) => set({ discountCode })}
           />
+          <div className="checkout-builder-row">
+            <span>{text.gift}</span>
+            <Select.Root
+              items={gifts}
+              value={design.gift}
+              disabled={disabled}
+              onValueChange={(gift) => {
+                if (gift !== null) set({ gift });
+              }}
+            >
+              <Select.Trigger aria-label={text.gift}>
+                <Select.Value />
+              </Select.Trigger>
+              <Select.ItemsPopup items={gifts} />
+            </Select.Root>
+          </div>
         </fieldset>
         <fieldset disabled={disabled}>
           <legend>{text.address}</legend>

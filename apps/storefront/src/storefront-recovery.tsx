@@ -52,6 +52,8 @@ export const storefrontRecovery = {
     this.cafeContactSubmitted = false;
     this.shippingFormSubmitted = false;
     this.checkoutOpen = false;
+    // A new start reads the design again, so it forgets what a shop refused.
+    this.giftLimit = "message_and_noshi";
     this.setState({ kind: "booting" });
     const config = this.props.config;
     const recovery = recoveryFromLocation(window.location);

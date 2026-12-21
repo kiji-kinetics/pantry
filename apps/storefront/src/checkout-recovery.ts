@@ -38,6 +38,7 @@ import type {
   CafeBasket,
   CafeBasketItem,
   CafeConfiguration,
+  GiftDraft,
   ShippingAddressDraft,
   ShippingBasket,
   ShippingBasketItem,
@@ -60,6 +61,7 @@ import {
   shippingListingImage,
   uniqueListing,
 } from "./storefront-basket.tsx";
+import { restoredGift } from "./gift.tsx";
 import { parseShippingCountry } from "./shipping-address.ts";
 
 const CAFE_LANGUAGE_STORAGE_KEY = "pantry.storefront.cafe.language";
@@ -404,6 +406,7 @@ type StoredCafeBasket = Readonly<{
     modifierOptionIds: readonly string[];
   }>[];
   discountCode?: string | undefined;
+  gift?: GiftDraft | undefined;
 }>;
 
 type StoredShippingBasket = Readonly<{
@@ -414,6 +417,7 @@ type StoredShippingBasket = Readonly<{
   address: ShippingAddressDraft;
   delivery?: DeliveryChoice | undefined;
   discountCode?: string | undefined;
+  gift?: GiftDraft | undefined;
 }>;
 
 export function saveStoredCheckoutContext(
@@ -470,6 +474,7 @@ export function storedBasket(
       buyerContact: basket.buyerContact,
       items: basket.items,
       discountCode: basket.discountCode,
+      gift: basket.gift,
     };
   }
   return {
@@ -480,6 +485,7 @@ export function storedBasket(
     address: basket.address,
     delivery: basket.delivery,
     discountCode: basket.discountCode,
+    gift: basket.gift,
   };
 }
 
@@ -598,21 +604,27 @@ export function restoredBasket(
   return restoredShippingBasket(stored, catalog, contactPolicy) ?? fallback;
 }
 
-/** A stored basket apart from its discount code, which can be absent. */
+/**
+ * A stored basket apart from its discount code and its gift, which can be
+ * absent. A code or a gift that the engine would refuse does not come back.
+ */
 function storedBasketParts(stored: unknown):
   | Readonly<{
       fields: Readonly<Record<string, unknown>>;
-      discountCode: string | undefined;
+      options: Pick<BuyerBasket, "discountCode" | "gift">;
     }>
   | undefined {
   if (!isRecord(stored)) return undefined;
-  const { discountCode, ...fields } = stored;
+  const { discountCode, gift, ...fields } = stored;
   return {
     fields,
-    discountCode:
-      typeof discountCode === "string" && isDiscountCode(discountCode)
-        ? discountCode
-        : undefined,
+    options: {
+      discountCode:
+        typeof discountCode === "string" && isDiscountCode(discountCode)
+          ? discountCode
+          : undefined,
+      gift: restoredGift(gift),
+    },
   };
 }
 
@@ -624,7 +636,7 @@ function restoredCafeBasket(
 ): CafeBasket | undefined {
   const parts = storedBasketParts(storedBasket);
   if (parts === undefined) return undefined;
-  const { fields: stored, discountCode } = parts;
+  const { fields: stored, options } = parts;
   if (
     !hasExactFields(stored, ["kind", "buyerContact", "items"]) ||
     stored.kind !== "cafe" ||
@@ -666,7 +678,7 @@ function restoredCafeBasket(
     if (items.some(hasCafeBasketItemId.bind(undefined, menuEntryId))) continue;
     items.push({ menuEntryId, quantity, modifierOptionIds });
   }
-  return { kind: "cafe", buyerContact, items, discountCode };
+  return { kind: "cafe", buyerContact, items, ...options };
 }
 
 function modifierGroupOptionIds(
@@ -688,7 +700,6 @@ function restoredShippingBasket(
 ): ShippingBasket | undefined {
   const parts = storedBasketParts(storedBasket);
   if (parts === undefined) return undefined;
-  const { discountCode } = parts;
   const { delivery, ...stored } = parts.fields;
   if (
     stored.kind !== "shipping" ||
@@ -731,7 +742,7 @@ function restoredShippingBasket(
     shippingServiceCode,
     address,
     delivery: chosen.ok ? chosen.value : undefined,
-    discountCode,
+    ...parts.options,
   };
 }
 
