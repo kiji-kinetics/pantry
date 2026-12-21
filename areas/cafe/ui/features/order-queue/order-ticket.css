@@ -54,6 +54,41 @@
   font-size: var(--ticket-label);
 }
 
+/* A gift: what staff wrap and write. The line has the ink of the items; the
+   card message is the buyer's text, with the line breaks that the buyer made. */
+.order-ticket-gift {
+  display: grid;
+  flex: none;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: calc(var(--ticket-radius) - 6px);
+  background: color-mix(in oklab, var(--pantry-ink) 6%, var(--pantry-paper));
+  font-size: var(--ticket-label);
+  line-height: 1.35;
+}
+
+.order-ticket-gift strong {
+  font-size: var(--ticket-line);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.order-ticket-gift span {
+  color: var(--pantry-ink-muted);
+}
+
+.order-ticket-gift p {
+  --ticket-gift-lines: 8;
+  display: -webkit-box;
+  margin: 4px 0 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--ticket-gift-lines);
+  line-clamp: var(--ticket-gift-lines);
+}
+
 .order-ticket[data-new] {
   border-color: var(--pantry-ink);
 }

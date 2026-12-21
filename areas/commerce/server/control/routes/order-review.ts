@@ -2,18 +2,20 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { resolveMerchantControlContext } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import { readOrderPackingSlip } from "../../order-packing-slip";
 import { readOrderPayments, readOrdersNeedingReview } from "../../order-review";
 
 /**
  * The Orders reads of Plan 98: the items that need review, and the payments
- * of one order. Staff who work the orders may read them, and a viewer may
- * not, as with the Payments page. A change goes through the commerce actions
- * route and waits for an owner or admin approval.
+ * of one order. The packing slip of one order is here too (Plan 190 phase 2).
+ * Staff who work the orders may read them, and a viewer may not, as with the
+ * Payments page. A change goes through the commerce actions route and waits
+ * for an owner or admin approval.
  */
 export type OrderReviewControlRoute =
   | Readonly<{ kind: "ordersNeedingReview"; organisationIdRaw: string }>
   | Readonly<{
-      kind: "orderPayments";
+      kind: "orderPayments" | "orderPackingSlip";
       organisationIdRaw: string;
       orderId: string;
     }>;
@@ -27,16 +29,16 @@ export function matchOrderReviewControlRoute(
     );
   if (review !== null)
     return { kind: "ordersNeedingReview", organisationIdRaw: review[1] ?? "" };
-  const payments =
-    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/orders\/([^/]+)\/payments$/u.exec(
+  const order =
+    /^\/v1\/control\/organisations\/([^/]+)\/commerce\/orders\/([^/]+)\/(payments|packing-slip)$/u.exec(
       pathname,
     );
-  return payments === null
+  return order === null
     ? null
     : {
-        kind: "orderPayments",
-        organisationIdRaw: payments[1] ?? "",
-        orderId: decodeURIComponent(payments[2] ?? ""),
+        kind: order[3] === "payments" ? "orderPayments" : "orderPackingSlip",
+        organisationIdRaw: order[1] ?? "",
+        orderId: decodeURIComponent(order[2] ?? ""),
       };
 }
 
@@ -59,11 +61,11 @@ export async function handleOrderReviewControlRoute(
   const read =
     route.kind === "ordersNeedingReview"
       ? await readOrdersNeedingReview(context.client, context.merchantId)
-      : await readOrderPayments(
-          context.client,
-          context.merchantId,
-          route.orderId,
-        );
+      : await (
+          route.kind === "orderPayments"
+            ? readOrderPayments
+            : readOrderPackingSlip
+        )(context.client, context.merchantId, route.orderId);
   if (!read.ok)
     return controlError(
       read.error.code,

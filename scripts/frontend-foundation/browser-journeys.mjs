@@ -25,6 +25,11 @@ const languagesOnly = process.argv.includes("--languages");
 // `--language-sweep` lists the English that each demo page still shows in
 // Japanese, in output/portal-japanese/sweep.json. It is a measure, not a check.
 const languageSweepOnly = process.argv.includes("--language-sweep");
+// `--packing-slip` runs only the gift order journey of Plan 190 on the demo:
+// the ticket, the order page, and the packing slip and the card as PDF files
+// in output/plan-190.
+const packingSlipOnly = process.argv.includes("--packing-slip");
+const packingSlipDir = join(root, "output/plan-190");
 const storefrontUrl = (
   process.env.PANTRY_STOREFRONT_URL ?? "http://cafe.localhost:3001"
 ).replace(/\/$/u, "");
@@ -41,7 +46,9 @@ const artifactDir = join(
         ? "output/playwright/demo"
         : languagesOnly || languageSweepOnly
           ? "output/portal-japanese"
-          : "output/playwright/frontend-foundation",
+          : packingSlipOnly
+            ? "output/plan-190/browser"
+            : "output/playwright/frontend-foundation",
 );
 const daemonDir = join(artifactDir, "daemon");
 const session = `frontend-foundation-${process.pid}`;
@@ -92,6 +99,10 @@ const portalUiJourney = join(
   "scripts/frontend-foundation/portal-ui-journey.js",
 );
 const demoJourney = join(root, "scripts/frontend-foundation/demo-journey.js");
+const packingSlipJourney = join(
+  root,
+  "scripts/frontend-foundation/packing-slip-journey.js",
+);
 const costsChangesJourney = join(
   root,
   "scripts/frontend-foundation/costs-changes-journey.js",
@@ -131,7 +142,8 @@ async function main() {
       !portalOnly &&
       !demoOnly &&
       !languagesOnly &&
-      !languageSweepOnly
+      !languageSweepOnly &&
+      !packingSlipOnly
     )
       await assertTargetAvailable(
         `${storefrontUrl}/store/cafe`,
@@ -168,6 +180,19 @@ async function main() {
         ),
       );
       process.stdout.write("Demo browser journey passed.\n");
+      return;
+    }
+    if (packingSlipOnly) {
+      process.stdout.write(
+        `[frontend] packing slip journey targets ${portalUrl}\n`,
+      );
+      runCli("goto", [`${portalUrl}/portal`]);
+      const packingSlip = checkPackingSlip();
+      writeFileSync(
+        join(packingSlipDir, "packing-slip-journey.json"),
+        JSON.stringify({ result: "passed", portalUrl, packingSlip }, null, 2),
+      );
+      process.stdout.write("Packing slip browser journey passed.\n");
       return;
     }
     if (languageSweepOnly) {
@@ -415,9 +440,19 @@ function checkPortal() {
   );
   for (const check of ui.checks) process.stdout.write(`  - ${check}\n`);
   const demo = checkDemo();
+  const packingSlip = checkPackingSlip();
   const costsChanges = checkCostsChanges();
   const languages = checkLanguages();
-  return { work: portal, navigation, pages, ui, demo, costsChanges, languages };
+  return {
+    work: portal,
+    navigation,
+    pages,
+    ui,
+    demo,
+    packingSlip,
+    costsChanges,
+    languages,
+  };
 }
 
 /** The demo of a presentation, in its own browser context. */
@@ -429,6 +464,41 @@ function checkDemo() {
     "the demo: each page is full, no read goes unanswered, a sale and a bake show on the other pages, and no request leaves the tab",
   );
   return demo;
+}
+
+/**
+ * A gift order on the demo (Plan 190 phase 2): the ticket, the order page, and
+ * the packing slip and the card as the PDF files that the browser prints.
+ */
+function checkPackingSlip() {
+  mkdirSync(packingSlipDir, { recursive: true });
+  const slip = runCli("run-code", ["--filename", packingSlipJourney]);
+  for (const problem of slip.problems) process.stdout.write(`  - ${problem}\n`);
+  assertCheck(
+    slip.status === "passed",
+    "the gift order: the ticket and the order page show the gift, the packing slip of a gift prints no price, the card prints the message alone, and another order's slip prints its total",
+  );
+  // The paper of each PDF file, in points: A4 and a Japanese postcard.
+  const pages = {};
+  for (const [name, width, height] of [
+    ["gift-packing-slip", 595, 842],
+    ["gift-packing-slip-ja", 595, 842],
+    ["packing-slip", 595, 842],
+    ["gift-card", 283, 420],
+  ]) {
+    const file = join(packingSlipDir, `${name}.pdf`);
+    const boxes = [
+      ...readFileSync(file, "latin1").matchAll(
+        /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/gu,
+      ),
+    ].map((box) => [Math.round(Number(box[1])), Math.round(Number(box[2]))]);
+    pages[name] = { file, boxes };
+    assertCheck(
+      boxes.length === 1 && boxes[0][0] === width && boxes[0][1] === height,
+      `${name}.pdf is one page of ${width} × ${height} points`,
+    );
+  }
+  return { ...slip, pages };
 }
 
 /** The demo's Costs page while a second person saves (KIT-04). */

@@ -4,9 +4,12 @@ import {
   isRecord,
 } from "@kiji-kinetics/std";
 
+import { parseOrderGiftView, type OrderGiftView } from "./order-gift.ts";
+
 /**
  * The shop's open pickups (Plan 40B phase 3). Staff work through them in the
- * Portal, and a pickup board shows their codes. Neither names a buyer.
+ * Portal, and a pickup board shows their codes. Neither names a buyer. A gift
+ * order shows staff its card message and its noshi, which the buyer wrote.
  */
 
 /** The first photo of a line's product; null when the product has none. */
@@ -122,6 +125,8 @@ export type OrderQueueEntry = Readonly<{
     modifiers: readonly string[];
     image: OrderLineImage;
   }>[];
+  /** What staff wrap and write for a gift order; null: not a gift. */
+  gift: OrderGiftView | null;
 }>;
 
 /**
@@ -318,6 +323,7 @@ function parseEntry(raw: unknown): OrderQueueEntry | null {
     pickupChosen: raw.pickupChosen,
     preparation: raw.preparation as OrderQueuePreparation,
     lines,
+    gift: parseOrderGiftView(raw.gift),
   };
 }
 

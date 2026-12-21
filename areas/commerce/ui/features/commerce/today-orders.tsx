@@ -13,10 +13,13 @@ import {
   useLatestRead,
   type WorkListContent,
 } from "@kiji-kinetics/ui/index";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { orderGiftLine } from "@kiji-kinetics/area-commerce-contract/ui/features/orders/order-gift";
+import type { Language } from "@kiji-kinetics/std/language";
+import { useLanguage } from "@kiji-kinetics/ui/language";
 import {
   commerceEntityAttributeValue,
   findEntityAttribute,
+  orderGiftOfEntity,
 } from "./entity-plane/entity-attribute-columns";
 import { commerceEntityName } from "./entity-plane/entity-plane-shared";
 import { TODAY_MESSAGES, type TodayText } from "./today-messages";
@@ -24,8 +27,9 @@ import { TODAY_MESSAGES, type TodayText } from "./today-messages";
 /**
  * The Pack row of the To do list of Today: the customer orders that are not
  * fulfilled and not cancelled, as one row with their number. The note names
- * the parcel that ships first, else the order that waited longest. With one
- * order the row opens that order; with more it opens Orders.
+ * the parcel that ships first, else the order that waited longest, and says
+ * how many of the orders are gifts (Plan 190). With one order the row opens
+ * that order; with more it opens Orders.
  *
  * A page of the list comes newest first. So the source reads one page and
  * sorts it here by the ship day, then by the placed time: with more than 50
@@ -57,7 +61,8 @@ export function TodayOrders(
     everyMs: REFRESH_MS,
     pauseWhenHidden: true,
   });
-  const messages = useMessages(TODAY_MESSAGES);
+  const language = useLanguage();
+  const messages = TODAY_MESSAGES[language];
   return (
     <WorkRows
       kind={messages.orders.kind}
@@ -67,6 +72,7 @@ export function TodayOrders(
         props.ordersHref,
         props.orderHref,
         messages,
+        language,
       )}
     />
   );
@@ -77,6 +83,7 @@ function ordersContent(
   ordersHref: string,
   orderHref: (orderId: string) => string,
   messages: TodayText,
+  language: Language,
 ): WorkListContent {
   if (loaded.kind === "loading") return { kind: "loading" };
   if (loaded.kind === "failed") return { kind: "unavailable" };
@@ -87,6 +94,12 @@ function ordersContent(
   const placed = commerceEntityAttributeValue("placed_at", first);
   const shipOn = commerceEntityAttributeValue("ship_on", first);
   const name = commerceEntityName(first);
+  // A gift needs wrapping and a noshi, so the row says how many there are.
+  const gifts = orders.filter(isGift).length;
+  const firstToPack =
+    shipOn === null
+      ? messages.orders.oldest(name, placed)
+      : messages.orders.shipsFirst(name, shipOn);
   return {
     kind: "ready",
     rows: [
@@ -95,10 +108,10 @@ function ordersContent(
         title: messages.orders.toPack(orders.length, more),
         note:
           orders.length === 1 && !more
-            ? orderNote(first, name, messages)
-            : shipOn === null
-              ? messages.orders.oldest(name, placed)
-              : messages.orders.shipsFirst(name, shipOn),
+            ? orderNote(first, name, messages, language)
+            : gifts === 0
+              ? firstToPack
+              : messages.list([firstToPack, messages.orders.gifts(gifts)]),
         amount: null,
         quiet: false,
         action: {
@@ -136,13 +149,20 @@ function placedTime(entity: CommerceEntity): number {
     : Number.MAX_SAFE_INTEGER;
 }
 
-/** The name, the total and the time of the one open order. */
+function isGift(entity: CommerceEntity): boolean {
+  return orderGiftOfEntity(entity) !== null;
+}
+
+/** The name, the gift, the total and the time of the one open order. */
 function orderNote(
   entity: CommerceEntity,
   name: string,
   messages: TodayText,
+  language: Language,
 ): string {
   const facts = [name];
+  const gift = orderGiftOfEntity(entity);
+  if (gift !== null) facts.push(orderGiftLine(gift, language));
   const shipOn = commerceEntityAttributeValue("ship_on", entity);
   if (shipOn !== null) facts.push(messages.orders.shipOn(shipOn));
   for (const attributeId of ["total", "placed_at"]) {

@@ -432,6 +432,39 @@ of the provider, and no script of a provider runs on the page.
 - An order that ships has `ship_on`, and `delivery_date` and `delivery_slot` (such as
   `14-16`) if the buyer chose them. A changed schedule does not move a placed order.
 
+### Gift orders in Pantry
+
+- A gift order ([Plan 190](../../../plan-190-checkout-options.md) phase 2) has the order
+  attributes `gift` (true), `gift_message` (the card), `gift_noshi` (the code of the words
+  of the noshi, such as `oseibo`) and `gift_noshi_name`. An order with `gift` alone gets
+  wrapping only. The card message and the name are text that the buyer wrote.
+- Staff read the gift as `OrderGiftView` (`packages/control-api/src/order-gift.ts`): the
+  message, and for a noshi its words as the shop prints them (御歳暮), what they mean in
+  English, the name and where the noshi goes. `presentOrderGift`
+  (`areas/commerce/contract/server/order-gift.ts`) makes it from the engine's
+  `orderDetails.gift`: a parcel gets the noshi under the wrapping (`inside`, 内のし), and
+  each other order on the wrapping (`outside`, 外のし). The Order queue entry carries it
+  (CAFE-01), and `orders/order-gift.ts` of the commerce contract words it for each page,
+  in English and Japanese.
+- `GET …/commerce/orders/:orderId/packing-slip` (operator; a viewer is refused) gives
+  the packing slip of one order (`areas/commerce/server/order-packing-slip.ts`,
+  `OrderPackingSlip`): the shop name of the order's storefront, when the buyer placed
+  it, the parcel (`shipOn`, `date` and the hours of the `slot`) or the pickup (its time
+  and its code), the lines with their quantities and choices, and the gift. For an order
+  that is no gift, each line has its unit price and its total, and `totals` has the
+  subtotal, the discount, the shipping, the tax and the total. For a gift order each
+  line `price` and `totals` are null, so no price reaches the paper that goes into the
+  box (D12). An unknown order answers 404 `commerce_order_not_found`. PRT-01 describes
+  the page.
+- The agent has no gift tool. `commerce_entity_context` gives the gift attributes of an
+  order when the request names them. A read that returns `gift_message` or
+  `gift_noshi_name` records its observation with the writer `outside`
+  (`entity-plane/buyer-text.ts`, FND-07), so a later step of that Session that changes
+  something asks the person who asked. `order_queue_read` gives a gift as
+  `{ noshi, card, noshiName }`, with no text of the buyer, so a queue move after it does
+  not ask. The merchant skill "Pricing and promotions" says what a gift order is, and
+  that the packing slip of a gift has no price.
+
 ### Receipts and payment reads
 
 - For each paid online order of a feed delivery, Pantry posts one Slack receipt to the

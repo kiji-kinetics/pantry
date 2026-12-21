@@ -1,6 +1,12 @@
 import React from "react";
 import type { OrderQueueEntry } from "@kiji-kinetics/control-api";
+import {
+  orderGiftCardLabel,
+  orderGiftLine,
+  orderGiftNoshiNote,
+} from "@kiji-kinetics/area-commerce-contract/ui/features/orders/order-gift";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
+import { useLanguage } from "@kiji-kinetics/ui/language";
 import type { OrderQueueMessages } from "./order-queue-messages";
 import type { OrderTime } from "./order-times";
 import "./order-ticket.css";
@@ -9,6 +15,8 @@ import "./order-ticket.css";
  * One order as a ticket, on the order queue page and on its full screen: the
  * code, the wait, the lines and the buttons that the caller gives. A modifier
  * has the ink of its item, because a missed "oat milk" is the costly error.
+ * A gift order has a gift line under its head, such as "Gift · 御礼 · Tanaka",
+ * with where the noshi goes and the card message that the buyer wrote.
  * The place of the ticket sets its sizes (`--ticket-*` in order-ticket.css).
  */
 export function OrderTicket(
@@ -45,6 +53,7 @@ export function OrderTicket(
       {props.meta == null ? null : (
         <div className="order-ticket-meta">{props.meta}</div>
       )}
+      {entry.gift === null ? null : <TicketGift gift={entry.gift} />}
       <ul className="order-ticket-lines">
         {entry.lines.map((line, index) => (
           <li key={index}>
@@ -67,6 +76,24 @@ export function OrderTicket(
       </ul>
       {props.children}
     </li>
+  );
+}
+
+/** What staff wrap and write for a gift order. */
+function TicketGift(
+  props: Readonly<{ gift: NonNullable<OrderQueueEntry["gift"]> }>,
+): React.ReactNode {
+  const language = useLanguage();
+  const { gift } = props;
+  const note = orderGiftNoshiNote(gift, language);
+  return (
+    <div className="order-ticket-gift">
+      <strong>{orderGiftLine(gift, language)}</strong>
+      {note === null ? null : <span>{note}</span>}
+      {gift.message === null ? null : (
+        <p aria-label={orderGiftCardLabel(language)}>{gift.message}</p>
+      )}
+    </div>
   );
 }
 

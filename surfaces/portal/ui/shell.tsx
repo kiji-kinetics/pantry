@@ -14,6 +14,7 @@ import {
   workspaceNavigationEntry,
   workspacePageDescriptor,
   workspacePagePath,
+  type ResourceView,
   type WorkspaceDetailPage,
 } from "@kiji-kinetics/ui/route";
 import { useBrainItemsToReview } from "@kiji-kinetics/area-brain/ui/brain-summary";
@@ -478,6 +479,8 @@ export function WorkspaceLayout(props: {
   readonly sidebarFooter: React.ReactNode;
   /** The record that the page shows, if it shows one. */
   readonly resourceId: string | null;
+  /** The second page of that record, such as a packing slip. */
+  readonly resourceView?: ResourceView | null;
   /** In place of the heading that the page has. */
   readonly heading?: WorkspaceHeadingKind;
   readonly status: React.ReactNode;
@@ -513,6 +516,7 @@ export function WorkspaceLayout(props: {
       page: props.chatOpen ? "chat" : props.activePage,
       workspaceName: props.workspace.name,
       resourceId: props.chatOpen ? null : props.resourceId,
+      resourceView: props.resourceView ?? null,
     }),
     [language],
   );
@@ -606,6 +610,7 @@ function retitleInLanguage(
     page: WorkspaceDetailPage;
     workspaceName: string;
     resourceId: string | null;
+    resourceView: ResourceView | null;
   }>,
 ): void {
   if (titledLanguage.current === language) return;
@@ -615,6 +620,7 @@ function retitleInLanguage(
     page.workspaceName,
     page.resourceId,
     language,
+    page.resourceView,
   );
 }
 

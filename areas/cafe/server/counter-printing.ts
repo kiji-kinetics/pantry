@@ -5,6 +5,7 @@ import type {
   PrinterTask,
 } from "@kiji-kinetics/control-api";
 
+import { orderLineSummary } from "@kiji-kinetics/area-commerce-contract/server/order-lines";
 import { locationHasActiveReceiptPrinter } from "@kiji-kinetics/area-devices-contract/server/receipt-printers";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
@@ -313,14 +314,11 @@ function locationHasReceiptPrinter(
 }
 
 function receiptLine(line: OrderLine): CounterReceiptLine {
-  const quantity = line.quantity.amount / 10 ** line.quantity.scale;
+  const { title, quantity, choices } = orderLineSummary(line);
   return {
-    title: line.title,
+    title,
     quantity,
-    modifiers:
-      line.source.kind === "food_service"
-        ? line.source.modifiers.map((modifier) => modifier.name)
-        : [],
+    modifiers: choices,
     lineTotalMinor: line.lineTotal.amountMinor,
     taxMinor: line.tax.amountMinor,
   };

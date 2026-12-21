@@ -112,6 +112,7 @@ const PRESENTATION_MESSAGES = defineMessages<PresentationText>({
       ship_on: "発送日",
       delivery_date: "お届け日",
       delivery_slot: "時間帯",
+      gift: "ギフト",
       lifecycle: "状態",
       buyer: "購入者",
       title: "商品名",
@@ -356,11 +357,29 @@ export function formatCommerceAttributeValue(
  * full identifier stays on the record's page.
  */
 export function commerceRecordLabel(displayName: string): string {
+  const record = hashNamedRecord(displayName);
+  if (record === null) return displayName;
+  const word = knownType(record.type)?.one ?? record.type;
+  return `${word.slice(0, 1).toLocaleUpperCase()}${word.slice(1)} ${record.number}`;
+}
+
+/**
+ * The number of a record on a paper that already says what the record is,
+ * such as "Order number" on a packing slip: "D2AF70", the number in the
+ * record's label. A name that a person can read stays as it is.
+ */
+export function commerceRecordNumber(displayName: string): string {
+  return hashNamedRecord(displayName)?.number ?? displayName;
+}
+
+/** The type and the short number of a name that is a long hash identifier. */
+function hashNamedRecord(
+  displayName: string,
+): Readonly<{ type: string; number: string }> | null {
   const match = /^([a-z]+)_([0-9a-f]{16,})$/u.exec(displayName);
-  if (match === null) return displayName;
+  if (match === null) return null;
   const [, type = "", hash = ""] = match;
-  const word = knownType(type)?.one ?? type;
-  return `${word.slice(0, 1).toLocaleUpperCase()}${word.slice(1)} ${hash.slice(0, 6).toLocaleUpperCase()}`;
+  return { type, number: hash.slice(0, 6).toLocaleUpperCase() };
 }
 
 /**
@@ -502,7 +521,7 @@ export function commerceSourceLabel(source: string): string {
  * Date parser would read them as UTC midnight and shift the day backwards for
  * any viewer west of Greenwich, so the parts are placed in local time.
  */
-function formatCommerceDate(value: string): string {
+export function formatCommerceDate(value: string): string {
   const parts = /^(\d{4})-(\d{2})-(\d{2})/u.exec(value);
   if (parts === null) return value;
   const local = new Date(

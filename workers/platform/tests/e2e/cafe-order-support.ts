@@ -1,6 +1,11 @@
 import type { DeliveryChoice } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
 import { env } from "cloudflare:workers";
-import { CommerceStorefrontClient } from "@kiji-kinetics/commerce-client";
+import {
+  CommerceStorefrontClient,
+  DEFAULT_CHECKOUT_DESIGN,
+  type GiftOption,
+  type OrderDetails,
+} from "@kiji-kinetics/commerce-client";
 
 import {
   CAFE_STOREFRONT_ID,
@@ -122,6 +127,8 @@ export async function placePickupOrder(
     email: string;
     pickupAt?: string;
     discountCodes?: readonly string[];
+    /** A gift with a card message and a noshi (Plan 190 phase 2). */
+    orderDetails?: OrderDetails;
   }>,
 ) {
   const visit = await startVisit(merchantId, storefrontId, order.key, lines);
@@ -139,6 +146,9 @@ export async function placePickupOrder(
       ...(order.discountCodes === undefined
         ? {}
         : { discountCodes: order.discountCodes }),
+      ...(order.orderDetails === undefined
+        ? {}
+        : { orderDetails: order.orderDetails }),
     }),
   );
   return payCheckout(visit, checkout);
@@ -154,6 +164,7 @@ export async function placeParcelOrder(
     email: string;
     serviceCode: string;
     delivery: DeliveryChoice;
+    orderDetails?: OrderDetails;
   }>,
 ) {
   const visit = await startVisit(merchantId, storefrontId, order.key, lines);
@@ -192,9 +203,70 @@ export async function placeParcelOrder(
         },
       },
       delivery: order.delivery,
+      ...(order.orderDetails === undefined
+        ? {}
+        : { orderDetails: order.orderDetails }),
     }),
   );
   return payCheckout(visit, checkout);
+}
+
+/**
+ * The owner publishes a checkout design that offers `gift` and makes it the
+ * live design of the storefront, as the Checkout tab does after its approval.
+ */
+export async function offerGift(
+  merchantId: string,
+  storefrontId: string,
+  gift: GiftOption,
+): Promise<void> {
+  const admin = providerClient();
+  const { profile } = await required(
+    admin.readActiveCheckoutProfile(merchantId, storefrontId),
+  );
+  const { presentationPolicy } = profile.configuration;
+  const checkoutProfileId = `checkout_profile_${storefrontId}_gift_${gift}`;
+  const now = new Date().toISOString();
+  const draft = await required(
+    admin.createCheckoutProfileDraft({
+      schemaVersion: "commerce.create-checkout-profile-draft.v1",
+      merchantId,
+      checkoutProfileId,
+      name: `Gift ${gift}`,
+      configuration: {
+        ...profile.configuration,
+        presentationPolicy: {
+          ...presentationPolicy,
+          design: {
+            ...(presentationPolicy.design ?? DEFAULT_CHECKOUT_DESIGN),
+            gift,
+          },
+        },
+      },
+      createdAt: now,
+    }),
+  );
+  const published = await required(
+    admin.publishCheckoutProfile({
+      schemaVersion: "commerce.publish-checkout-profile.v1",
+      merchantId,
+      checkoutProfileId,
+      expectedRevision: draft.revision,
+      publishedAt: now,
+      publishedBy: "staff_owner",
+    }),
+  );
+  await required(
+    admin.activateCheckoutProfile({
+      schemaVersion: "commerce.activate-checkout-profile.v1",
+      merchantId,
+      storefrontId,
+      checkoutProfileId,
+      checkoutProfileRevision: published.revision,
+      activatedAt: now,
+      activatedBy: "staff_owner",
+    }),
+  );
 }
 
 /** A guest buyer's session with a filled cart. */
@@ -346,6 +418,26 @@ export async function declineCafeOrder(merchantId: string): Promise<string> {
   if (declined.outcome !== "applied")
     throw new Error(`Decline ${declined.outcome}`);
   return payment.paymentAttemptId;
+}
+
+/** Runs a named seed of the Commerce fixture Worker for one shop. */
+export async function commerceScenario(
+  merchantId: string,
+  name: string,
+  input: Record<string, unknown>,
+): Promise<void> {
+  const response = await env.COMMERCE.fetch(
+    `http://commerce.test/v1/admin/merchants/${merchantId}/test-fixture`,
+    {
+      method: "POST",
+      headers: {
+        authorization: "Bearer commerce-e2e-token",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ kind: name, ...input }),
+    },
+  );
+  if (!response.ok) throw new Error(`${name}: ${await response.text()}`);
 }
 
 export async function required<T>(

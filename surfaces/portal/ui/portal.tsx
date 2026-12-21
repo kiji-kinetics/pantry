@@ -63,10 +63,7 @@ import {
   type WorkspaceRouteTarget,
 } from "@kiji-kinetics/area-organisation/ui/pages/workspaces";
 import type { AccountSetupListing } from "@kiji-kinetics/area-organisation-contract/ui/pages/organisations";
-import {
-  startShellReads,
-  startWorkspacePageReads,
-} from "./early-reads";
+import { startShellReads, startWorkspacePageReads } from "./early-reads";
 import {
   type CommerceActionRecord,
   parseCommerceActionRecordResponse,
@@ -88,9 +85,7 @@ import {
   writePendingCommerceApproval,
   type PendingCommerceApproval,
 } from "@kiji-kinetics/area-commerce/ui/portal-commerce-approval";
-import {
-  commerceEntityPlaneControlMutation,
-} from "./portal-mutations";
+import { commerceEntityPlaneControlMutation } from "./portal-mutations";
 import {
   canManageOrganisation,
   findMembershipByOrganisationHandle,
@@ -103,7 +98,23 @@ import {
   resumeLink,
   selectPreferredWorkspace,
 } from "./portal-projection";
-import { archiveOwnerlessLegacyOrganisation, currentOrganisationLifecycle, emitOnboardingStageViewed, fetchCommerceSystem, fetchControlSession, fetchOperatorOrganisationCase, fetchOrganisationSnapshotIfChanged, fetchReadiness, fetchShellOrganisationSnapshot, loadOrganisationChoices, loadPortalOrganisation, loadPortalOrganisations, organisationProjectionEtag, projectionStage, toWorkspaceChoice } from "./portal-reads";
+import {
+  archiveOwnerlessLegacyOrganisation,
+  currentOrganisationLifecycle,
+  emitOnboardingStageViewed,
+  fetchCommerceSystem,
+  fetchControlSession,
+  fetchOperatorOrganisationCase,
+  fetchOrganisationSnapshotIfChanged,
+  fetchReadiness,
+  fetchShellOrganisationSnapshot,
+  loadOrganisationChoices,
+  loadPortalOrganisation,
+  loadPortalOrganisations,
+  organisationProjectionEtag,
+  projectionStage,
+  toWorkspaceChoice,
+} from "./portal-reads";
 import { parseCommerceApprovalResponse } from "@kiji-kinetics/control-api/portal/portal-reads";
 import {
   type WorkspaceRouteSelection,
@@ -129,7 +140,11 @@ import {
   ACCESS_ROUTE_TRANSPORT,
   ORGANISATION_ACTIONS,
 } from "./portal-transports";
-import type { Membership, OrganisationSnapshot, OrganisationWorkspace } from "@kiji-kinetics/control-api/portal/portal-types";
+import type {
+  Membership,
+  OrganisationSnapshot,
+  OrganisationWorkspace,
+} from "@kiji-kinetics/control-api/portal/portal-types";
 import type { PortalState, SessionSnapshot } from "./portal-types";
 import { PAGES, ProductPhotosProvider } from "./pages";
 import { DEMO_HOME, demoOrganisation } from "./demo-organisation";
@@ -203,6 +218,13 @@ function renderWorkspaceRoute(
       {descriptor.resource.kind === "detail" ? (
         <Route
           path={`${descriptor.resource.detailSegment}/:resourceId`}
+          element={<PortalRouteLeaf />}
+        />
+      ) : null}
+      {descriptor.resource.kind === "detail" &&
+      descriptor.resource.views !== undefined ? (
+        <Route
+          path={`${descriptor.resource.detailSegment}/:resourceId/:resourceView`}
           element={<PortalRouteLeaf />}
         />
       ) : null}
@@ -676,7 +698,12 @@ export class ControlPortalApp extends React.Component<
       // The chat stays open and the page beside it changes.
       startWorkspacePageReads(besideChat.page, besideChat.organisationId);
       this.setState(
-        { ...this.state, page: besideChat.page, commerceAction: null, error: null },
+        {
+          ...this.state,
+          page: besideChat.page,
+          commerceAction: null,
+          error: null,
+        },
         this.loadCurrentWorkspaceRoute,
       );
       return;
@@ -738,6 +765,7 @@ export class ControlPortalApp extends React.Component<
       this.state.workspace.name,
       selection.resourceId,
       portalLanguage(),
+      selection.resourceView,
     );
     if (selection.page === "overview") {
       return;
@@ -1261,7 +1289,10 @@ export class ControlPortalApp extends React.Component<
           this.inspectLegacyOrganisation,
           this.archiveLegacyOrganisation,
         )}
-        demo={{ name: demoOrganisation(portalLanguage()).name, href: DEMO_HOME }}
+        demo={{
+          name: demoOrganisation(portalLanguage()).name,
+          href: DEMO_HOME,
+        }}
         glance={renderOrganisationGlance}
         resume={resumeLink(state.memberships)}
       />
@@ -1289,9 +1320,9 @@ export class ControlPortalApp extends React.Component<
       pageDescriptor,
       routeSelection.resourceId,
       portalLanguage(),
+      routeSelection.resourceView,
     );
-    const workspacePageContent =
-      PAGES[state.page].render({
+    const workspacePageContent = PAGES[state.page].render({
       state,
       canManage,
       routeSelection,
@@ -1315,23 +1346,25 @@ export class ControlPortalApp extends React.Component<
               >
                 {/* A drink or bake workflow shows the photo of its product. */}
                 <ProductPhotosProvider
-                  organisationId={state.organisation.organisation.organisationId}
+                  organisationId={
+                    state.organisation.organisation.organisationId
+                  }
                 >
-                <WorkflowSimulatorRoute
-                  key={`${state.organisation.organisation.organisationId}:${state.workspace.workspaceHandle}`}
-                  connection={{
-                    kind: "workspace",
-                    organisationId:
-                      state.organisation.organisation.organisationId,
-                    canManage,
-                    mutate: commerceEntityPlaneControlMutation,
-                    chatPath: workspacePagePath(
-                      state.organisation.membership.organisationHandle,
-                      state.workspace.workspaceHandle,
-                      "chat",
-                    ),
-                  }}
-                />
+                  <WorkflowSimulatorRoute
+                    key={`${state.organisation.organisation.organisationId}:${state.workspace.workspaceHandle}`}
+                    connection={{
+                      kind: "workspace",
+                      organisationId:
+                        state.organisation.organisation.organisationId,
+                      canManage,
+                      mutate: commerceEntityPlaneControlMutation,
+                      chatPath: workspacePagePath(
+                        state.organisation.membership.organisationHandle,
+                        state.workspace.workspaceHandle,
+                        "chat",
+                      ),
+                    }}
+                  />
                 </ProductPhotosProvider>
               </React.Suspense>
             }
@@ -1454,6 +1487,7 @@ export class ControlPortalApp extends React.Component<
           }
           sidebarFooter={<WorkspaceSidebarFooter state={state} />}
           resourceId={routeSelection.resourceId}
+          resourceView={routeSelection.resourceView}
           status={
             <>
               {state.error === null ||
@@ -1521,7 +1555,8 @@ export class ControlPortalApp extends React.Component<
       return;
     const nonce = this.state.commerceAction.nonce;
     const stepUp = (error: unknown): boolean =>
-      error instanceof ControlApiError && error.kind === "approval_step_up_required";
+      error instanceof ControlApiError &&
+      error.kind === "approval_step_up_required";
     try {
       try {
         await this.approveCommerceAction(organisationId, nonce);

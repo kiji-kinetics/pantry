@@ -178,7 +178,7 @@ it holds the capability.
 
 | Tool                            | Capability                      | Effect   | What it does                                                                                                                                                                            |
 | ------------------------------- | ------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `commerce_entity_context`       | `commerce.entity_plane.context` | Read     | A graph query, depth at most 4 and at most 100 results                                                                                                                                  |
+| `commerce_entity_context`       | `commerce.entity_plane.context` | Read     | A graph query, depth at most 4 and at most 100 results. A read with the card message or the noshi name of a gift order carries the writer `outside` (COM-04)                            |
 | `commerce_merchant_report`      | `commerce.entity_plane.context` | Read     | `open_orders`, `low_stock_exposure`, `payment_failures`, `fulfillment_exceptions`, `product_sales`. `low_stock_exposure` uses the rows of the inventory views                           |
 | `commerce_propose_stock_action` | `commerce.action.propose`       | Proposal | `receive_stock`, `count_stock`, `adjust_stock`, `request_production`, `advance_production_request`, `update_purchase_request`. It runs the same engine commands after approval (COM-05) |
 

@@ -1,8 +1,10 @@
 import {
+  parseOrderPackingSlip,
   parseOrderPaymentsView,
   parseOrdersNeedingReview,
   parseOrderTimes,
   parseSalesTimeline,
+  type OrderPackingSlip,
   type OrderPaymentsView,
   type OrdersNeedingReview,
   type OrderTimesWindow,
@@ -72,13 +74,32 @@ export async function readOrderPayments(
   signal: AbortSignal,
 ): Promise<OrderPaymentsView> {
   return parseOrderPaymentsView(
+    await controlRead(orderPath(organisationId, orderId, "payments"), signal),
+  );
+}
+
+/** What goes into the box of one order; a gift order has no price. */
+export async function readOrderPackingSlip(
+  organisationId: string,
+  orderId: string,
+  signal: AbortSignal,
+): Promise<OrderPackingSlip> {
+  return parseOrderPackingSlip(
     await controlRead(
-      controlPath(
-        organisationId,
-        `commerce/orders/${encodeURIComponent(orderId)}/payments`,
-      ),
+      orderPath(organisationId, orderId, "packing-slip"),
       signal,
     ),
+  );
+}
+
+function orderPath(
+  organisationId: string,
+  orderId: string,
+  read: "payments" | "packing-slip",
+): string {
+  return controlPath(
+    organisationId,
+    `commerce/orders/${encodeURIComponent(orderId)}/${read}`,
   );
 }
 

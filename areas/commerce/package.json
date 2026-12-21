@@ -39,6 +39,7 @@
     "./ui/features/payment-accounts/setup-parts": "./ui/features/payment-accounts/setup-parts.ts",
     "./ui/features/discounts/route": "./ui/features/discounts/route.tsx",
     "./ui/features/orders/order-time-lanes": "./ui/features/orders/order-time-lanes.tsx",
+    "./ui/features/orders/packing-slip": "./ui/features/orders/packing-slip.tsx",
     "./ui/features/commerce/entity-plane/order-payments": "./ui/features/commerce/entity-plane/order-payments.tsx",
     "./ui/features/payments/payment-lanes": "./ui/features/payments/payment-lanes.tsx",
     "./ui/features/payments/route": "./ui/features/payments/route.tsx",

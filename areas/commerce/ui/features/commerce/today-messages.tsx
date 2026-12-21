@@ -119,6 +119,7 @@ export const TODAY_MESSAGES = defineMessages({
       shipsFirst: (name: string, day: string) =>
         `Ship first: ${name}, on ${day}`,
       shipOn: (day: string) => `Ship on ${day}`,
+      gifts: (count: number) => (count === 1 ? "1 gift" : `${count} gifts`),
     },
     mix: {
       title: "What sold today",
@@ -229,6 +230,7 @@ export const TODAY_MESSAGES = defineMessages({
         `最も古い注文: ${name}${placed === null ? "" : `（${placed}）`}`,
       shipsFirst: (name, day) => `最初に発送: ${name}（${day}）`,
       shipOn: (day) => `発送日 ${day}`,
+      gifts: (count) => `ギフト ${count}件`,
     },
     mix: {
       title: "今日売れた商品",

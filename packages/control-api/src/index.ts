@@ -161,6 +161,11 @@ export {
 } from "./failed-payments.ts";
 export * from "./payments.ts";
 export * from "./order-review.ts";
+export {
+  parseOrderPackingSlip,
+  type OrderGiftView,
+  type OrderPackingSlip,
+} from "./order-gift.ts";
 export * from "./bank-payouts.ts";
 export * from "./shop-discounts.ts";
 export * from "./order-queue.ts";

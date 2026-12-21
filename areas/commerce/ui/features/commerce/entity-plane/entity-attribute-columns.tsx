@@ -3,9 +3,15 @@ import type {
   AttributeValue,
   CommerceEntity,
 } from "@kiji-kinetics/commerce-contracts";
+import { NOSHI_OMOTEGAKI, NOSHI_WORDS } from "@kiji-kinetics/commerce-client";
+import {
+  orderGiftSummary,
+  type OrderGiftFacts,
+} from "@kiji-kinetics/area-commerce-contract/ui/features/orders/order-gift";
 import { StatusChip } from "@kiji-kinetics/ui/page-components";
 import type { CrmColumn } from "@kiji-kinetics/ui/index";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import {
   COMMERCE_VALUE_ABSENT,
   commerceAttributeLabel,
@@ -33,6 +39,14 @@ export function commerceEntityAttributeColumn(
     width: columnWidth(first),
     render: renderCommerceEntityAttribute.bind(null, attributeId),
   };
+  if (attributeId === ORDER_GIFT_ATTRIBUTE)
+    return {
+      ...base,
+      align: "start",
+      kind: "text",
+      value: orderGiftCell,
+      render: renderOrderGiftCell,
+    };
   const currency = singleCurrency(values);
   if (currency !== null)
     return {
@@ -58,7 +72,8 @@ export function commerceEntityAttributeColumn(
 /**
  * The attributes present on a page, in the order that the records declare
  * them, with the state (`lifecycle`) last: a row reads from its facts to the
- * state that it is in, whatever order a source lists them in.
+ * state that it is in, whatever order a source lists them in. The parts of a
+ * gift have no column of their own: the Gift column says them.
  */
 export function entityTableAttributeIds(
   entities: readonly CommerceEntity[],
@@ -67,7 +82,7 @@ export function entityTableAttributeIds(
   for (const entity of entities) {
     for (const attribute of entity.attributes) {
       const id = String(attribute.attributeId);
-      if (!ids.includes(id)) ids.push(id);
+      if (!ids.includes(id) && !ORDER_GIFT_PARTS.has(id)) ids.push(id);
     }
   }
   const state = ids.indexOf("lifecycle");
@@ -84,6 +99,73 @@ export function findEntityAttribute(
     if (attribute.attributeId === attributeId) return attribute;
   }
   return undefined;
+}
+
+/** The mark of a gift order (Plan 190): `true`, absent when not a gift. */
+const ORDER_GIFT_ATTRIBUTE = "gift";
+/** The card message, the code of the noshi words and the noshi name. */
+const ORDER_GIFT_PARTS: ReadonlySet<string> = new Set([
+  "gift_message",
+  "gift_noshi",
+  "gift_noshi_name",
+]);
+
+/** True for the mark of a gift and for each of its parts. */
+export function isOrderGiftAttribute(attributeId: string): boolean {
+  return (
+    attributeId === ORDER_GIFT_ATTRIBUTE || ORDER_GIFT_PARTS.has(attributeId)
+  );
+}
+
+/**
+ * The gift of an order record, or null when the order is not a gift. A record
+ * does not say how the order reaches the buyer, so the place of the noshi is
+ * absent; the packing slip read has it.
+ */
+export function orderGiftOfEntity(
+  entity: CommerceEntity,
+): OrderGiftFacts | null {
+  if (findEntityAttribute(entity, ORDER_GIFT_ATTRIBUTE) === undefined)
+    return null;
+  const code = entityText(entity, "gift_noshi");
+  const known = NOSHI_OMOTEGAKI.find((candidate) => candidate === code);
+  // A code that this page does not know yet shows as it is.
+  const words =
+    known === undefined
+      ? { ja: code ?? "", en: code ?? "" }
+      : NOSHI_WORDS[known];
+  return {
+    message: entityText(entity, "gift_message"),
+    noshi:
+      code === null
+        ? null
+        : {
+            words: words.ja,
+            meaning: words.en,
+            name: entityText(entity, "gift_noshi_name"),
+            placement: null,
+          },
+  };
+}
+
+function entityText(
+  entity: CommerceEntity,
+  attributeId: string,
+): string | null {
+  const value = findEntityAttribute(entity, attributeId)?.value;
+  return value?.kind === "short_text" || value?.kind === "long_text"
+    ? value.value
+    : null;
+}
+
+/** "御歳暮 · 田中", "Card message" or "Wrapping only"; null: not a gift. */
+function orderGiftCell(entity: CommerceEntity): string | null {
+  const gift = orderGiftOfEntity(entity);
+  return gift === null ? null : orderGiftSummary(gift, portalLanguage());
+}
+
+function renderOrderGiftCell(entity: CommerceEntity): React.ReactNode {
+  return orderGiftCell(entity) ?? COMMERCE_VALUE_ABSENT;
 }
 
 /** Narrow columns for short values, so a five-column table fits 920 pixels. */

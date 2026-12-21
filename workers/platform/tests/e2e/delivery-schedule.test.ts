@@ -13,7 +13,7 @@ import { expect, it } from "vitest";
 import { COMMERCE_DELIVERY_SCHEDULE_DEFAULT } from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
 import type { DeliveryChoice } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
 
-import { placeParcelOrder } from "./cafe-order-support";
+import { commerceScenario, placeParcelOrder } from "./cafe-order-support";
 import { agentReceipts, chatDirect } from "./chat-journey-support";
 import {
   chatThrough,
@@ -35,6 +35,8 @@ const STOREFRONT = "storefront_cookie_store_sg";
 const BUYER_EMAIL = "parcel-private@example.test";
 const ORIGIN = "https://localhost";
 const THURSDAY_1000 = "2026-12-17T01:00:00.000Z";
+
+const scenario = commerceScenario.bind(null, MERCHANT_ID);
 
 const SCRIPTS: Record<string, ChatScript> = {
   READDATES: { tool: "delivery_schedule_read", args: {} },
@@ -232,25 +234,6 @@ async function deliveryScheduleJourney(): Promise<void> {
     },
   );
   expect(artifact.status).toBe(200);
-}
-
-/** Runs a named seed of the Commerce fixture Worker for this shop. */
-async function scenario(
-  name: string,
-  input: Record<string, unknown>,
-): Promise<void> {
-  const response = await env.COMMERCE.fetch(
-    `http://commerce.test/v1/admin/merchants/${MERCHANT_ID}/test-fixture`,
-    {
-      method: "POST",
-      headers: {
-        authorization: "Bearer commerce-e2e-token",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ kind: name, ...input }),
-    },
-  );
-  if (!response.ok) throw new Error(`${name}: ${await response.text()}`);
 }
 
 /** The delivery attributes of the one order of a page of the Orders list. */

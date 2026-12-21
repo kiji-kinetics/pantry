@@ -50,9 +50,10 @@ import type {
  * Records one commerce read as trusted observation evidence for this turn, so
  * a later proposal can only target a resource this session actually observed.
  *
- * Each commerce read names no buyer today, so its label states no writer. A
- * read that returns a buyer's name or a customer's note gives this function
- * `outsideWrittenFlowLabel(prepared.label)` as its label (Plan 89).
+ * A commerce read names no buyer, so its label states no writer. A read that
+ * returns text that a buyer wrote gives this function
+ * `outsideWrittenFlowLabel(prepared.label)` as its label (Plan 89): the order
+ * read does so for the card message and the noshi name of a gift (Plan 190).
  */
 export async function admitCommerceReadObservation(
   storage: DurableObjectStorage,

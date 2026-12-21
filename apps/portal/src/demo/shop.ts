@@ -1,3 +1,5 @@
+import { NOSHI_WORDS } from "@kiji-kinetics/commerce-client";
+import type { OrderGiftView } from "@kiji-kinetics/control-api";
 import {
   parseHandBakeInput,
   type BakeHandRecordView,
@@ -33,10 +35,39 @@ export type UnpaidCheckout = Readonly<{
 /** The minutes that an order takes from the placed time to the hand-over. */
 const SERVED_AFTER = 11;
 
+/**
+ * The gifts of the demo (Plan 190): a thank-you gift with a noshi, a name and
+ * a card, and a gift with a card only. A buyer carries each one from the
+ * counter, so the noshi goes on the wrapping.
+ */
+const GIFTS: readonly OrderGiftView[] = [
+  {
+    message: localText(
+      "Thank you for all your help this year.\nPlease enjoy these with your family.",
+      "今年も大変お世話になりました。\nご家族の皆様でお召し上がりください。",
+    ),
+    noshi: {
+      words: NOSHI_WORDS.orei.ja,
+      meaning: NOSHI_WORDS.orei.en,
+      name: localText("Tanaka", "田中"),
+      placement: "outside",
+    },
+  },
+  {
+    message: localText(
+      "Happy birthday, Mio!\nSee you on Sunday.",
+      "みおさん、お誕生日おめでとう！\n日曜日に会いましょう。",
+    ),
+    noshi: null,
+  },
+];
+
 export class DemoShop {
   /** The sales that a person made at the Register of the demo. */
   readonly added: Sale[] = [];
   readonly open: OpenOrder[] = [];
+  /** What staff wrap and write for each gift order, by the order's id. */
+  readonly gifts = new Map<string, OrderGiftView>();
   /** The shop holds the pieces of an unpaid checkout until its time ends. */
   readonly unpaid: UnpaidCheckout[] = [];
   readonly soldOut = new Map<string, number>();
@@ -228,6 +259,18 @@ export class DemoShop {
         since: ready ? now - (2 + fromEnd - 4) * MINUTE : sale.at,
         expectedBy: sale.at + (sale.online ? 20 : 10) * MINUTE,
       });
+    });
+    // The newest orders with a bake are the gifts, an online order first: a
+    // buyer asks for a gift on the order page. A drink is no gift.
+    const boxes = [...this.open]
+      .reverse()
+      .filter((order) => order.sale.lines.some((line) => line.item.stocked))
+      .sort(
+        (left, right) => Number(right.sale.online) - Number(left.sale.online),
+      );
+    GIFTS.forEach((gift, index) => {
+      const order = boxes[index];
+      if (order !== undefined) this.gifts.set(order.sale.orderId, gift);
     });
   }
 

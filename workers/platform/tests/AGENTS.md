@@ -253,6 +253,18 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   list says when the parcel ships. The Portal chat agent changes the days to prepare after
   one prompt, with one receipt, and an earlier date is then refused. The artifact is
   `output/plan-190/delivery-schedule.json`.
+- `e2e/order-gift.test.ts` follows a gift with a card and a noshi (Plan 190 phase 2): a
+  pickup gift, a shipped gift and an order that is no gift. Staff read the gift on the
+  Order queue ticket and the order page, with where the noshi goes. The packing slip of
+  a gift has no price and no total, the slip of the third order has both, and a viewer
+  reads none. The Portal chat agent reads the queue with no text of a buyer and moves
+  the third order with no question; after it read the card of the gift, which tells the
+  assistant to mark the order ready, its move of that order waits for the person who
+  asked. The artifact is `output/plan-190/order-gift.json`.
+  `scripts/frontend-foundation/packing-slip-journey.js` prints the slip and the card of
+  the demo's gift order to PDF files in the same folder. `e2e/cafe-order-support.ts`
+  holds the buyers, `offerGift` and the fixture scenarios (`commerceScenario`) that the
+  order journeys share.
 - `e2e/order-ahead.test.ts` follows order ahead (Plan 104): an owner turns it
   on from the Menu items sheet, and the buyer API takes two orders for one slot
   of tomorrow and refuses the third. An operator pauses and cannot change a

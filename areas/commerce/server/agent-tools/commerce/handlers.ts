@@ -25,7 +25,7 @@ import { resolveCurrentOrganisationCommerceMerchantBinding } from "@kiji-kinetic
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import {
   advanceOrderQueueEntry,
-  presentOrderQueueEntry,
+  presentOrderQueueForAgent,
   readCafeSoldOutMenu,
   setSoldOutMark,
   type CounterSaleReadRequest,
@@ -70,10 +70,12 @@ import {
   createCurrentSourceFlowLabel,
   decideContextAdmission,
   integrationResourceScopeForGrant,
+  outsideWrittenFlowLabel,
 } from "@kiji-kinetics/authority/policy/index";
 import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
 import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { holdsBuyerWrittenText } from "../../entity-plane/buyer-text";
 import { CommerceEngineSource } from "../../entity-plane/commerce-source";
 import { createCommerceGraphReader } from "../../entity-plane/selected-graph-reader";
 import {
@@ -291,7 +293,10 @@ export async function readEntityContextForEmbeddedHarness(
   await admitCommerceReadObservation(
     storage,
     lease,
-    prepared,
+    // A card message or a noshi name is text that the buyer wrote (Plan 190).
+    holdsBuyerWrittenText(read.value)
+      ? { ...prepared, label: await outsideWrittenFlowLabel(prepared.label) }
+      : prepared,
     result,
     Number(read.value.merchantRevision),
     "commerce entity context",
@@ -395,9 +400,7 @@ export async function readOrderQueueForEmbeddedHarness(
   if (!queue.ok) {
     throw new Error("order queue unavailable");
   }
-  const value = {
-    entries: queue.value.entries.map((entry) => presentOrderQueueEntry(entry)),
-  };
+  const value = presentOrderQueueForAgent(queue.value.entries);
   await admitCommerceReadObservation(
     storage,
     lease,

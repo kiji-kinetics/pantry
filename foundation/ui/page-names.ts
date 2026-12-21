@@ -5,6 +5,7 @@ import {
   workspacePageDescriptor,
   type NavigationEntryId,
   type NavigationSectionId,
+  type ResourceView,
   type WorkspaceNavigationEntry,
   type WorkspaceNavigationGroupName,
   type WorkspacePageDescriptor,
@@ -227,6 +228,17 @@ const JAPANESE_PAGES: Readonly<Record<PortalPage, JapanesePage>> = {
   },
 };
 
+/** The second pages of a record: the packing slip of an order. */
+const JAPANESE_RESOURCE_VIEWS: Readonly<
+  Record<ResourceView, Readonly<{ title: string; description: string }>>
+> = {
+  packing_slip: {
+    title: "納品書",
+    description:
+      "この注文の箱に入れる内容と、ギフトのメッセージカードを印刷します。",
+  },
+};
+
 const JAPANESE_ENTRIES: Readonly<Record<NavigationEntryId, string>> = {
   today: "今日",
   orders: "注文",
@@ -276,12 +288,14 @@ export function workspacePageText(
 
 /**
  * The head of a page: its title, and its description unless the page shows
- * its title alone. A page that shows one record has the record's head.
+ * its title alone. A page that shows one record has the record's head, and a
+ * second page of a record, such as a packing slip, has its own.
  */
 export function workspacePageHeader(
   descriptor: WorkspacePageDescriptor,
   resourceId: string | null,
   language: Language,
+  view: ResourceView | null = null,
 ): { readonly title: string; readonly description: string | null } {
   const text = workspacePageText(descriptor.page, language);
   if (resourceId === null || descriptor.resource.kind === "none")
@@ -289,6 +303,14 @@ export function workspacePageHeader(
       title: text.title,
       description: descriptor.titleOnly === true ? null : text.description,
     };
+  const viewText =
+    view === null
+      ? undefined
+      : language === "ja"
+        ? JAPANESE_RESOURCE_VIEWS[view]
+        : descriptor.resource.views?.[view];
+  if (viewText !== undefined)
+    return { title: viewText.title, description: viewText.description };
   const detail =
     language === "ja" ? JAPANESE_PAGES[descriptor.page].detail : undefined;
   return (
@@ -304,8 +326,9 @@ export function workspacePageDocumentTitle(
   workspaceName: string,
   resourceId: string | null,
   language: Language,
+  view: ResourceView | null = null,
 ): string {
-  return `${workspacePageHeader(descriptor, resourceId, language).title} · ${workspaceName} · Kiji Pantry`;
+  return `${workspacePageHeader(descriptor, resourceId, language, view).title} · ${workspaceName} · Kiji Pantry`;
 }
 
 export function workspaceEntryLabel(

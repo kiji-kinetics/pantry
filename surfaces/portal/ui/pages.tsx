@@ -35,6 +35,7 @@ import {
   MailboxSettingsRoute,
   MailInboxRoute,
   MenuDraftRoute,
+  OrderPackingSlipRoute,
   OrderQueueRoute,
   PaymentsRoute,
   RecipesPage,
@@ -729,6 +730,24 @@ function renderInventory(page: PageContext): React.ReactNode {
 function renderOrders(page: PageContext): React.ReactNode {
   const { state, canManage, routeSelection, app } = page;
   if (!isCommercePage(state.page)) return null;
+  if (
+    state.page === "orders" &&
+    routeSelection.resourceId !== null &&
+    routeSelection.resourceView === "packing_slip"
+  )
+    return (
+      <OrderPackingSlipRoute
+        organisationId={state.organisation.organisation.organisationId}
+        orderId={routeSelection.resourceId}
+        orderHref={commerceResourceHref(
+          state.organisation.membership.organisationHandle,
+          state.workspace.workspaceHandle,
+          routeSelection.resourceId,
+          "order",
+        )}
+        shopName={state.organisation.organisation.name}
+      />
+    );
   return (
     <PagePhotos
       organisationId={state.organisation.organisation.organisationId}

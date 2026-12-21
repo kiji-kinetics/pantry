@@ -105,8 +105,11 @@ step that has its own review. A new capability asks until a person adds it.
 A handler gives `toolEffectPassesExit` its `action`, so that the prompt shows
 the operation and its values, and one Allow covers that exact action. Only the
 person who asked sees the request. A Portal chat keeps the writer in its
-later messages. A commerce read names no buyer today, and Slack ingress admits
-only a member, so neither sets the writer. A new read that returns a buyer's
+later messages. A commerce read names no buyer, and Slack ingress admits
+only a member, so neither sets the writer. The commerce order read is the
+exception: when its result holds the card message or the noshi name of a gift
+order, it records the observation with the writer `outside`
+(`holdsBuyerWrittenText`, Plan 190). A new read that returns a buyer's
 name, an order or customer note, or a message of a person with no membership
 calls `outsideWrittenFlowLabel` on its label before it records the
 observation; `admitCommerceReadObservation` is the one place for a commerce
@@ -240,6 +243,6 @@ prompt.
 
 Run `pnpm lint:ifc-boundaries`, the platform type checks and the affected journeys.
 `tests/e2e/slack-held-output.test.ts` and `slack-held-effect.test.ts` are the
-reference journeys, and `outside-written-effect.test.ts` and
-`outside-written-link.test.ts` for the writer rule. Change this guide when the kernel, a sink or a rule for every
+reference journeys, and `outside-written-effect.test.ts`,
+`outside-written-link.test.ts` and `order-gift.test.ts` for the writer rule. Change this guide when the kernel, a sink or a rule for every
 surface changes.

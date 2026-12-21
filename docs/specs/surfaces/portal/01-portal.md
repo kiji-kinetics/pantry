@@ -24,6 +24,7 @@ address shows the sign-in page. In the table, `W` is
 | `/portal/:organisationHandle`                       | Today of the workspace that this browser used last, or of the first workspace             |
 | `W`, `W/<segment>`                                  | Today, or the page of that segment                                                        |
 | `W/products/:id`, `W/orders/:id`, `W/suppliers/:id` | The detail page of one record                                                             |
+| `W/orders/:id/packing-slip`                         | The packing slip of one order. Another segment after a record is "Page not found"         |
 | `W/access/capabilities`, `W/access/data-flow`       | The two subviews of Access and data flow                                                  |
 | `W/commerce`, `W/content`, `W/operations`           | Today. These pages are retired, and their old links stay valid                            |
 | `W/takings`                                         | A replacement redirect to `W/payouts`                                                     |
@@ -229,7 +230,8 @@ kinds come in this order.
    opens Purchasing. Products that are low or out are one last row, which opens Products.
 4. **Pack**: one row with the number of the customer orders that are not fulfilled and
    not cancelled. Its note names the parcel with the first ship day, or the order that
-   waited longest if it was placed before that day. With one order the row
+   waited longest if it was placed before that day, and says how many of the orders are
+   gifts. The note of one gift order has its gift line. With one order the row
    opens that order, and with more it opens Orders. Today reads one page of 50 orders and
    sorts it by the placed time. With more than 50
    open orders, the row says "More than 50".
@@ -377,6 +379,31 @@ sent for approval. Both proposals use `POST …/commerce/actions` through the re
 module of the Orders feature (`orders/requests.ts`), and each waits for an owner or admin
 approval with a step-up (COM-04).
 
+A gift order ([Plan 190](../../../plan-190-checkout-options.md) phase 2) shows in three
+places. The list has one **Gift** column: the words of the noshi and the name ("御歳暮 ·
+田中"), "Card message" or "Wrapping only"; the parts of a gift have no column of their own
+(`entity-plane/entity-attribute-columns.tsx`). The order page has a **Gift** section
+(`orders/order-gift-section.tsx`): the words of the noshi, with what they mean in the
+English Portal, the name, where the noshi goes, and the card message with its line
+breaks. Details leaves the gift out. The record gives the gift at once; the line for the
+place of the noshi comes from the packing slip read, so only staff who work the orders
+get it. The Order queue ticket has the gift line (CAFE-01).
+
+**Packing slip** on the page of a Kiji Checkout order opens `W/orders/:id/packing-slip`
+(`orders/packing-slip.tsx`, `GET …/commerce/orders/:orderId/packing-slip`, operator):
+the paper that goes into the box. It shows the shop name, the order number and date,
+the delivery date and time slot or the pickup code and time, and the lines with their
+quantities. The slip of an order that is no gift shows the unit price and the amount of
+each line, and the subtotal, a discount, the shipping, the tax and the total. The slip
+of a gift order shows no price and no total: the read gives none (`price` and `totals`
+are null, COM-04). It shows the gift instructions for the packer instead, and the page
+shows the card beside the slip. **Print** prints the slip on A4, and **Print card**
+prints the buyer's message alone on a card of 100 mm × 148 mm. Both call
+`window.print()`: the page marks the paper to print (`data-printed`), and the print
+styles of `orders/packing-slip.css` leave only that paper on the page, with the named
+pages `packing-slip` and `packing-slip-card`. The browser's own Print command prints the
+slip. The page has its own tab title, "Packing slip" or 納品書.
+
 ### Payment setup
 
 - **KOMOJU on Integrations** (Plan 98). For a Kiji Checkout shop, an owner or admin
@@ -430,6 +457,9 @@ approval with a step-up (COM-04).
   `<html lang>` and the language of the formatters. The device keeps the last language
   (`pantry:portal-language`), so the frame of the account load and the startup script of
   `apps/portal/index.html` use it before the account's choice loads.
+- A second page of one record, such as the packing slip of an order, is a
+  `ResourceView` of `foundation/ui/route.ts`. Its Japanese name is in
+  `JAPANESE_RESOURCE_VIEWS` of `page-names.ts`, and a view without one stops the build.
 - Each page of the Portal has its text in both languages: the shell, the page bodies,
   their dialogs, drawers and toasts, the chat panel, the sign-in and the error pages.
   Data (product names, people, server errors, agent answers) stays as it is.
@@ -541,7 +571,8 @@ leaves it. Only the preferences are saved, in the tab's storage, so a theme or a
 language stays after a reload. The example shop starts in the demo person's language;
 a language change loads the tab again, so that each record has one language. A sale, a bake or a hand-over changes the shop of the
 tab until the page loads again. The clock starts at 14:20 of the day. No label marks the
-demo. The chat answers from the shop, and no model runs. A link to a page
+demo. Two of its open orders are gifts: one with a noshi, a name and a card, and one
+with a card only. The chat answers from the shop, and no model runs. A link to a page
 below `/portal/demo-patisserie` starts the demo too, and no organisation gets that
 handle. `/demo/exit` ends it.
 The code is `apps/portal/src/demo/`, a chunk that only a demo loads. Its README gives
@@ -771,3 +802,8 @@ drawer. It shares the theme tokens.
   `frontend-foundation/portal-menu-journey.mjs`,
   `frontend-foundation/chat-trace-journey.js`, `frontend-foundation/trace-journey.js`
   and `permission-toasts/browser-permission-toasts.js`.
+  `frontend-foundation/packing-slip-journey.js` (`pnpm frontend:journeys --packing-slip`,
+  and a part of `--portal`) follows a gift order of the demo from the ticket to the
+  order page, and prints the packing slip and the card to PDF files in `output/plan-190/`:
+  the slip of the gift has no price, the card is one page of 100 mm × 148 mm, and the
+  slip of another order has its total.

@@ -335,7 +335,15 @@ costs only the next timed read.
   A ticket shows its pickup code (`F-062` form, from
   `commercePickupCode`), its wait since the buyer placed it or the time that the buyer
   chose ("For 15:00"), where it was sold ("QR order", "Counter", "Marketplace" or "Agent
-  order"), "Started", and its lines with modifiers. A
+  order"), "Started", and its lines with modifiers. The ticket of a gift order
+  ([Plan 190](../../../plan-190-checkout-options.md), D13) has a gift line under its head,
+  such as "Gift · 御礼 · Tanaka": the words of the noshi and the name on it, or "Card
+  message" or "Wrapping only" for a gift with no noshi. Below it are where the noshi
+  goes (外のし, on the wrapping, because the buyer carries a pickup order) with what the
+  words mean in the English Portal, and the card message with the line breaks of the
+  buyer. `presentOrderQueueEntry` makes the gift from the `orderDetails` of the engine's
+  queue entry (`presentOrderGift`, `OrderGiftView` of `@kiji-kinetics/control-api`), and
+  `orderGiftLine` of the commerce contract words it, as on the order page. A
   late ticket has a pastel edge and a pastel label with the word "late"
   (`--pantry-state-warn`), as on the full screen, and it keeps the paper of the others. An order
   for a chosen time takes its place 15 minutes before that time. A read ends after 10 s
@@ -365,7 +373,8 @@ costs only the next timed read.
   The screen shows the orders at once, with no start page. The tap on **Full screen**
   gives the full screen, the sound and a screen that does not sleep, because a browser
   gives them only after a touch; a screen that opened from its address gets them at its
-  first touch. A ticket shows the code, the wait, the lines and **Ready**. It shows no
+  first touch. A ticket shows the code, the wait, the lines and **Ready**, and for a
+  gift order the gift line with two lines of the card message. It shows no
   price and no buyer. **Exit** goes back to the page.
 - A move on the full screen is held for 5 s, with **Undo**, because the engine has no
   move back from `ready_for_pickup`. Pantry sends it when the 5 s end, or at once when
@@ -612,7 +621,7 @@ does not add, rename, remove or restore a person. The capabilities are `cafe.ros
 | `menu_board_create`                 | `commerce.menu_draft.edit`      | Draft    | A new board from a layout and a start                                                                                                                                                                                                                                                                                                                                                    |
 | `menu_board_archive`                | `commerce.menu_draft.edit`      | Draft    | Archive or restore; the person who asked must be an owner or admin                                                                                                                                                                                                                                                                                                                       |
 | `menu_board_propose_price`          | `commerce.action.propose`       | Proposal | A `change_menu_price` proposal for one item                                                                                                                                                                                                                                                                                                                                              |
-| `order_queue_read`, `sold_out_read` | `commerce.entity_plane.context` | Read     | The open pickups, or the menu items and their marks                                                                                                                                                                                                                                                                                                                                      |
+| `order_queue_read`, `sold_out_read` | `commerce.entity_plane.context` | Read     | The open pickups, or the menu items and their marks. A gift order has `gift: { noshi, card, noshiName }`: the words of its noshi and two marks, with no text of the buyer                                                                                                                                                                                                                |
 | `order_queue_advance`               | `commerce.order_queue.advance`  | Receipt  | `start`, `ready` or `hand_over`                                                                                                                                                                                                                                                                                                                                                          |
 | `sold_out_mark`                     | `commerce.sold_out.mark`        | Receipt  | Marks or clears one item; the agent gives the IANA time zone                                                                                                                                                                                                                                                                                                                             |
 | `order_ahead_read`                  | `commerce.entity_plane.context` | Read     | The order-ahead settings, and for each day the open orders for a chosen time: the count, the total of each product and the count of each time                                                                                                                                                                                                                                            |

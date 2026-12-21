@@ -1,6 +1,9 @@
 import { COMMERCE_DELIVERY_SCHEDULE_DEFAULT } from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
+import { NOSHI_OMOTEGAKI, NOSHI_WORDS } from "@kiji-kinetics/commerce-client";
 import type {
   BankPayoutsWindow,
+  OrderGiftView,
+  OrderPackingSlip,
   ShopDiscount,
   OrderTimesWindow,
   PaymentsDay,
@@ -24,7 +27,7 @@ import type { Sale } from "./generate/orders";
 import { demoText } from "./language";
 import { salesBetween, salesTimeline } from "./sales";
 import { DEMO_BAKER, DEMO_PERSON, fulfillmentOf, type DemoShop } from "./shop";
-import { ORGANISATION_ID } from "./workspace";
+import { ORGANISATION_ID, ORGANISATION_NAME } from "./workspace";
 
 /* Orders, payments, payouts and the commerce graph of the demo shop. */
 
@@ -252,6 +255,26 @@ function entity(
   };
 }
 
+/** The gift of an order as the engine's order record has it (Plan 190). */
+function giftAttributes(gift: OrderGiftView | undefined): readonly Attribute[] {
+  if (gift === undefined) return [];
+  const text = (attributeId: string, value: string | null | undefined) =>
+    value == null
+      ? []
+      : [{ attributeId, value: { kind: "short_text", value } }];
+  return [
+    { attributeId: "gift", value: { kind: "boolean", value: true } },
+    ...text("gift_message", gift.message),
+    ...text(
+      "gift_noshi",
+      NOSHI_OMOTEGAKI.find(
+        (code) => NOSHI_WORDS[code].ja === gift.noshi?.words,
+      ),
+    ),
+    ...text("gift_noshi_name", gift.noshi?.name),
+  ];
+}
+
 function orderEntity(shop: DemoShop, sale: Sale): object {
   const finished = shop.stageOf(sale).stage === "finished";
   return entity("order", sale.orderId, TEXT.order(sale.code), sale.at, [
@@ -263,6 +286,7 @@ function orderEntity(shop: DemoShop, sale: Sale): object {
       attributeId: "total",
       value: { kind: "money", value: yen(sale.amountMinor) },
     },
+    ...giftAttributes(shop.gifts.get(sale.orderId)),
     {
       attributeId: "lifecycle",
       value: {
@@ -395,6 +419,52 @@ function orderPayments(shop: DemoShop, orderId: string): object | null {
         ],
         providerRefunds: [],
       };
+}
+
+/** What goes into the box of one order; a gift has no price (Plan 190). */
+function orderPackingSlip(
+  shop: DemoShop,
+  orderId: string,
+): OrderPackingSlip | null {
+  const sale = shop.salesToday().find((found) => found.orderId === orderId);
+  if (sale === undefined) return null;
+  const gift = shop.gifts.get(orderId) ?? null;
+  const open = shop.open.find((order) => order.sale.orderId === orderId);
+  return {
+    orderId,
+    shopName: ORGANISATION_NAME,
+    placedAt: iso(sale.at),
+    handover: {
+      kind: "pickup",
+      at: iso(open?.expectedBy ?? sale.at + 10 * MINUTE),
+      code: sale.code,
+    },
+    lines: sale.lines.map((line) => ({
+      title: line.item.title,
+      quantity: line.quantity,
+      choices: [...line.modifiers],
+      price:
+        gift === null
+          ? {
+              unit: yen(line.item.priceMinor),
+              total: yen(line.item.priceMinor * line.quantity),
+            }
+          : null,
+    })),
+    totals:
+      gift === null
+        ? {
+            subtotal: yen(sale.amountMinor),
+            discount: yen(0),
+            shipping: yen(0),
+            // The prices of the demo include 8% tax.
+            tax: yen(Math.floor((sale.amountMinor * 8) / 108)),
+            total: yen(sale.amountMinor),
+            taxIncluded: true,
+          }
+        : null,
+    gift,
+  };
 }
 
 /** What happened to one record: its changes, newest first. */
@@ -544,12 +614,16 @@ export const commerceArea: DemoArea = (request) => {
     case "/invitations":
       return ok({ invitations: [] });
     default: {
-      const order = /^\/commerce\/orders\/([^/]+)\/payments$/u.exec(path)?.[1];
-      const payments =
-        order === undefined
-          ? null
-          : orderPayments(shop, decodeURIComponent(order));
-      return payments === null ? null : ok(payments);
+      const [, order, read] =
+        /^\/commerce\/orders\/([^/]+)\/(payments|packing-slip)$/u.exec(path) ??
+        [];
+      if (order === undefined) return null;
+      const orderId = decodeURIComponent(order);
+      const answer =
+        read === "payments"
+          ? orderPayments(shop, orderId)
+          : orderPackingSlip(shop, orderId);
+      return answer === null ? null : ok(answer);
     }
   }
 };

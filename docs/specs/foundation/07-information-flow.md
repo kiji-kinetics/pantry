@@ -140,8 +140,10 @@ the exit decides.
   documentation read (`read_documentation`) does the same for each page that a later
   step's prompt carries: the step's Case command names each page by its address and
   digest, and `admitChatInput` adds an item with the chat input's label and the writer
-  `outside` to the turn's context, so the Session records it before inference. No
-  other source sets the writer.
+  `outside` to the turn's context, so the Session records it before inference. The
+  commerce order read (`commerce_entity_context`) sets it when its result holds text
+  that a buyer wrote: the card message or the noshi name of a gift order
+  (`holdsBuyerWrittenText`, COM-04). No other source sets the writer.
 - A join keeps the writer. Only `acceptedByPersonFlowLabel` removes it, when a turn
   reads an accepted Memory. The stored label keeps it. A model summary removes nothing.
 - The rule runs after the level rule and the Organisation's rules. A tool effect of
@@ -448,7 +450,8 @@ planner and interpreter; a second policy engine.
   Slack thread, before a WhatsApp reply to a fake Meta.
   `outside-written-documentation.test.ts` reads one through the documentation read of a
   Portal chat, before a change of the order-ahead settings. Both use fake services, and
-  they read no mailbox. No file in `workers/platform/tests/` holds the reason code
+  they read no mailbox. `order-gift.test.ts` reads the card of a real gift order through
+  the order read of a Portal chat, before a move of the order queue. No file in `workers/platform/tests/` holds the reason code
   `aifc.other_recipient`.
 - The Slack stream calls and `chat.update` send no preview flag. Their link preview
   was not checked on real Slack.

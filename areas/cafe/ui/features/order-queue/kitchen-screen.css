@@ -143,6 +143,12 @@
   --ticket-modifier: 20px;
 }
 
+/* A ticket of the full screen shows two lines of a gift's card message; the
+   order queue page and the packing slip show all of it. */
+.kitchen-screen .order-ticket-gift p {
+  --ticket-gift-lines: 2;
+}
+
 .kitchen-screen .order-ticket button.pantry-button[data-variant="primary"] {
   flex: none;
   min-block-size: 64px;

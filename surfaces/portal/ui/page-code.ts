@@ -48,6 +48,7 @@ export const TodayProductMix = React.lazy(loadTodayProductMix);
 export const CommerceEntityPlaneRoute = React.lazy(
   loadCommerceEntityPlaneRoute,
 );
+export const OrderPackingSlipRoute = React.lazy(loadOrderPackingSlipRoute);
 export const CheckoutProfilesRoute = React.lazy(loadCheckoutProfilesRoute);
 export const CheckoutBuilder = React.lazy(loadCheckoutBuilder);
 export const MenuDraftRoute = React.lazy(loadMenuDraftRoute);
@@ -255,6 +256,12 @@ async function loadBakesRoute() {
   const { BakesRoute } =
     await import("@kiji-kinetics/area-kitchen/ui/features/bakes/route");
   return { default: BakesRoute };
+}
+
+async function loadOrderPackingSlipRoute() {
+  const { OrderPackingSlipRoute } =
+    await import("@kiji-kinetics/area-commerce/ui/features/orders/packing-slip");
+  return { default: OrderPackingSlipRoute };
 }
 
 async function loadOrderQueueRoute() {

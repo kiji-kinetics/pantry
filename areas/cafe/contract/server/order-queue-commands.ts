@@ -13,6 +13,12 @@ import type {
 } from "@kiji-kinetics/commerce-client";
 
 import {
+  orderGiftMark,
+  presentOrderGift,
+  type OrderGiftMark,
+} from "@kiji-kinetics/area-commerce-contract/server/order-gift";
+
+import {
   CAFE_MENU_ID,
   cafeVariantPhotos,
   type CafeVariantPhotos,
@@ -108,6 +114,27 @@ export function presentOrderQueueEntry(
           ? null
           : (photos.get(line.variantId) ?? null),
     })),
+    gift:
+      entry.orderDetails?.gift === undefined
+        ? null
+        : presentOrderGift(entry.orderDetails.gift, "pickup"),
+  };
+}
+
+/**
+ * The queue as the Portal chat agent reads it. A gift order keeps its mark
+ * and the fixed words of its noshi. The card message and the noshi name are
+ * text that the buyer wrote, so they stay out of this read; the order read
+ * carries them under the outside-written label (Plan 89).
+ */
+export function presentOrderQueueForAgent(
+  entries: readonly CommercePickupQueueEntryV2[],
+): OrderQueueToolRead {
+  return {
+    entries: entries.map((entry) => {
+      const { gift, ...rest } = presentOrderQueueEntry(entry);
+      return { ...rest, gift: gift === null ? null : orderGiftMark(gift) };
+    }),
   };
 }
 
@@ -433,7 +460,8 @@ export type CounterSaleToolRead = Readonly<{
 }>;
 
 export type OrderQueueToolRead = Readonly<{
-  entries: readonly OrderQueueEntry[];
+  entries: readonly (Omit<OrderQueueEntry, "gift"> &
+    Readonly<{ gift: OrderGiftMark | null }>)[];
 }>;
 
 export type OrderQueueAdvanceRequest = Readonly<{

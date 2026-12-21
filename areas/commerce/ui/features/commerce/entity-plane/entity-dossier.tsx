@@ -6,6 +6,7 @@ import { ProductDescriptionDraftControl } from "../description-draft/control";
 import { ProductSaleDetails } from "./product-sale-details";
 import type { ProductDescriptionActionTransport } from "@kiji-kinetics/area-commerce-contract/ui/features/commerce/description-draft/action";
 import { PageLink } from "@kiji-kinetics/ui/page-link";
+import { ButtonLink } from "@kiji-kinetics/ui/index";
 import type {
   AttributeValue,
   CommerceEntity,
@@ -54,6 +55,9 @@ import {
 import { OrderCancellationControl } from "./order-cancellation";
 import { OrderPaymentsSection } from "./order-payments";
 import { ENTITY_PLANE_MESSAGES } from "./entity-plane-messages";
+import { isOrderGiftAttribute } from "./entity-attribute-columns";
+import { OrderGiftSection } from "../../orders/order-gift-section";
+import { ORDERS_MESSAGES } from "../../orders/orders-messages";
 
 export function CommerceEntityDossier(
   props: Readonly<{
@@ -162,6 +166,18 @@ function CommerceEntityDossierView(
   const source = supplier ? null : commerceDossierSource(props.model);
   const from = source === null ? null : text.from(source);
   const relationships = seedIncidentRelationships(props.model);
+  // The order's own id in Commerce, for the reads of a Kiji Checkout order.
+  const commerceOrderId =
+    props.page === "orders" &&
+    "provenance" in props.model.entity &&
+    props.model.entity.provenance?.source === "commerce"
+      ? props.model.entity.provenance.resourceId
+      : null;
+  // The Gift section shows the gift of an order, so Details leaves it out.
+  const facts =
+    props.page === "orders"
+      ? props.model.entity.attributes.filter(isNoGiftAttribute)
+      : props.model.entity.attributes;
   // A section with nothing in it is left out.
   const items =
     relationships.length === 0 ? null : (
@@ -220,6 +236,19 @@ function CommerceEntityDossierView(
         {from === null ? null : <p>{from}</p>}
       </div>
       <DossierFreshnessNotice entity={props.model.entity} />
+      {commerceOrderId !== null && props.canOperate ? (
+        <div className="commerce-dossier-actions">
+          <ButtonLink
+            to={props.resourceHref(
+              props.model.entity.reference.entityId,
+              "order",
+              "packing_slip",
+            )}
+          >
+            {ORDERS_MESSAGES[language].slip.title}
+          </ButtonLink>
+        </div>
+      ) : null}
       <OrderCancellationControl
         organisationId={props.organisationId}
         page={props.page}
@@ -258,7 +287,7 @@ function CommerceEntityDossierView(
               <p className="empty-state commerce-empty">{text.noDetails}</p>
             ) : (
               <dl className="commerce-facts">
-                {props.model.entity.attributes.map(renderEntityAttribute)}
+                {facts.map(renderEntityAttribute)}
                 {labelIsDisplayName ? null : (
                   <div className="commerce-fact-prose">
                     <dt>{text.id}</dt>
@@ -268,13 +297,18 @@ function CommerceEntityDossierView(
               </dl>
             )}
           </section>
-          {props.page === "orders" &&
-          props.canOperate &&
-          "provenance" in props.model.entity &&
-          props.model.entity.provenance?.source === "commerce" ? (
+          {props.page === "orders" ? (
+            <OrderGiftSection
+              organisationId={props.organisationId}
+              orderId={commerceOrderId}
+              entity={props.model.entity}
+              canOperate={props.canOperate}
+            />
+          ) : null}
+          {commerceOrderId !== null && props.canOperate ? (
             <OrderPaymentsSection
               organisationId={props.organisationId}
-              orderId={props.model.entity.provenance.resourceId}
+              orderId={commerceOrderId}
               canRecord={props.canPropose}
               onActionProposed={props.onActionProposed}
             />
@@ -367,6 +401,12 @@ function renderRelationship(
       )}
     </li>
   );
+}
+
+function isNoGiftAttribute(
+  attribute: CommerceEntity["attributes"][number],
+): boolean {
+  return !isOrderGiftAttribute(String(attribute.attributeId));
 }
 
 function renderEntityAttribute(

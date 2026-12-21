@@ -24,15 +24,18 @@ import type { CommerceOperationsTransport } from "@kiji-kinetics/area-commerce-c
 import type { CommerceActionRecord } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import type { CommerceActivityRouteState } from "./activity-panel";
 import type { PermissionRequired } from "@kiji-kinetics/control-api";
+import type { ResourceView } from "@kiji-kinetics/ui/route";
 import type { CommerceGraphPage } from "./route";
 
 export type CommerceEntityPlaneRouteProps = Readonly<{
   organisationId: string;
   page: CommerceGraphPage;
   resourceId: string | null;
+  /** The page of a record, or a second page of it, such as a packing slip. */
   resourceHref: (
     resourceId: string,
     kind: "product" | "order" | "supplier",
+    view?: ResourceView,
   ) => string;
   /**
    * Opens the page's collection again. `search` is the query without its "?"
@@ -61,7 +64,9 @@ export type CommerceEntityPlaneRouteProps = Readonly<{
    * The panel reports whether this person may read them, and how many wait on
    * someone, for the tab and its mark.
    */
-  payouts?: (report: (status: CommercePayoutsTabStatus) => void) => React.ReactNode;
+  payouts?: (
+    report: (status: CommercePayoutsTabStatus) => void,
+  ) => React.ReactNode;
 }>;
 
 export type CommercePayoutsTabStatus = Readonly<{

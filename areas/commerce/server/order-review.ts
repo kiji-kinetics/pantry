@@ -17,7 +17,7 @@ import {
   takesProviderRefundRecord,
 } from "./order-refund-action";
 
-type ReadError = Readonly<{
+export type OrderReadError = Readonly<{
   code: "commerce_unavailable" | "commerce_order_not_found";
 }>;
 
@@ -25,7 +25,7 @@ type ReadError = Readonly<{
 export async function readOrdersNeedingReview(
   client: CommerceAdminClient,
   merchantId: string,
-): Promise<Result<OrdersNeedingReview, ReadError>> {
+): Promise<Result<OrdersNeedingReview, OrderReadError>> {
   const [captures, disputes] = await Promise.all([
     client.listUnplacedCaptures(merchantId),
     client.listPaymentDisputes(merchantId),
@@ -83,23 +83,33 @@ export async function readOrdersNeedingReview(
   };
 }
 
+/** One order with its payments and fulfilments, or why the read failed. */
+export async function readOrderRecord(
+  client: CommerceAdminClient,
+  merchantId: string,
+  orderId: string,
+): Promise<Result<CommerceOrderRecordV1, OrderReadError>> {
+  const record = await client.readOrderRecord(merchantId, orderId);
+  if (record.ok) return record;
+  return {
+    ok: false,
+    error: {
+      code:
+        record.error.kind === "http" && record.error.status === 404
+          ? "commerce_order_not_found"
+          : "commerce_unavailable",
+    },
+  };
+}
+
 /** The payments of one order, with the method that the buyer paid with. */
 export async function readOrderPayments(
   client: CommerceAdminClient,
   merchantId: string,
   orderId: string,
-): Promise<Result<OrderPaymentsView, ReadError>> {
-  const record = await client.readOrderRecord(merchantId, orderId);
-  if (!record.ok)
-    return {
-      ok: false,
-      error: {
-        code:
-          record.error.kind === "http" && record.error.status === 404
-            ? "commerce_order_not_found"
-            : "commerce_unavailable",
-      },
-    };
+): Promise<Result<OrderPaymentsView, OrderReadError>> {
+  const record = await readOrderRecord(client, merchantId, orderId);
+  if (!record.ok) return record;
   return {
     ok: true,
     value: {

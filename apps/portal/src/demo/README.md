@@ -20,6 +20,9 @@ Organisation, for the demo and for the real Portal.
   socket never opens.
 - `shop.ts` is the one state of the shop: the orders, the counter stock and
   the bakes. A sale at the Register changes Today, Orders and the counter.
+  Two of the open orders are gifts (`gifts`): one with a noshi, a name and a
+  card, and one with a card only. The Order queue, Orders and the packing
+  slip of each order read them.
 - `catalogue.ts` is the menu, the recipes and the supplier prices of
   `PATISSERIE_ITEMS`, the same records that `configure:patisserie-menu` writes.
 - `parts.ts` is the parts of the shop: the shortcrust, a recipe that the five

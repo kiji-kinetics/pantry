@@ -13,6 +13,18 @@ export type WorkspaceNavigationGroupName =
 
 export type AccessSubview = "access" | "capabilities" | "data_flow";
 
+/**
+ * A second page of one record, below the address of the record: the packing
+ * slip of an order. `page-names.ts` names each one in Japanese.
+ */
+export type ResourceView = "packing_slip";
+
+type ResourceViewDescriptor = {
+  readonly segment: string;
+  readonly title: string;
+  readonly description: string;
+};
+
 type WorkspacePageResource =
   | { readonly kind: "none" }
   | {
@@ -21,6 +33,8 @@ type WorkspacePageResource =
       readonly detailSegment: string;
       readonly title: string;
       readonly description: string;
+      /** The second pages that a record of this kind has. */
+      readonly views?: Readonly<Record<ResourceView, ResourceViewDescriptor>>;
     };
 
 export type WorkspacePageDescriptor = {
@@ -280,6 +294,14 @@ const WORKSPACE_PAGE_DESCRIPTORS: Record<
       title: "Order detail",
       description:
         "See this order's status, payment, fulfillment, and recent changes.",
+      views: {
+        packing_slip: {
+          segment: "packing-slip",
+          title: "Packing slip",
+          description:
+            "Print what goes into the box of this order, and the card of a gift.",
+        },
+      },
     },
   },
   suppliers: {
@@ -650,6 +672,8 @@ export type PortalRoute =
             readonly kind: "resource";
             readonly page: "products" | "orders" | "suppliers";
             readonly resourceId: string;
+            /** Null: the page of the record itself. */
+            readonly view: ResourceView | null;
           };
     };
 
@@ -705,6 +729,7 @@ export function workspaceResourcePath(
   workspaceHandle: string,
   resource: "product" | "customer_order" | "supplier",
   resourceId: string,
+  view: ResourceView | null = null,
 ): string {
   const page =
     resource === "product"
@@ -716,7 +741,23 @@ export function workspaceResourcePath(
   if (descriptor.resource.kind !== "detail") {
     return `${workspacePagePath(organisationHandle, workspaceHandle, page)}/${encodeResourceRouteSegment(resourceId)}`;
   }
-  return `${organisationPath(organisationHandle)}/${encodeURIComponent(workspaceHandle)}/${descriptor.resource.detailSegment}/${encodeResourceRouteSegment(resourceId)}`;
+  const record = `${organisationPath(organisationHandle)}/${encodeURIComponent(workspaceHandle)}/${descriptor.resource.detailSegment}/${encodeResourceRouteSegment(resourceId)}`;
+  const segment =
+    view === null ? undefined : descriptor.resource.views?.[view].segment;
+  return segment === undefined ? record : `${record}/${segment}`;
+}
+
+/** The second page of a record that a path segment names, or undefined. */
+function resourceViewOfSegment(
+  descriptor: WorkspacePageDescriptor,
+  segment: string,
+): ResourceView | undefined {
+  if (descriptor.resource.kind !== "detail") return undefined;
+  const views = descriptor.resource.views;
+  if (views === undefined) return undefined;
+  for (const [view, described] of Object.entries(views))
+    if (described.segment === segment) return view as ResourceView;
+  return undefined;
 }
 
 /** The current path of a renamed page, or null when the path is current. */
@@ -802,8 +843,18 @@ export function readPortalRoute(pathname: string): PortalRoute {
         organisationHandle.value,
         workspaceHandle.value,
         match[4],
+        match[5] === undefined
+          ? null
+          : resourceViewOfSegment(descriptor, match[5]),
       );
     case "none":
+      if (match[5] !== undefined) {
+        return {
+          kind: "not_found",
+          organisationHandle: organisationHandle.value,
+          workspaceHandle: workspaceHandle.value,
+        };
+      }
       if (page === "access") {
         return readAccessSubviewRoute(
           organisationHandle.value,
@@ -860,7 +911,12 @@ function readResourceRoute(
   organisationHandle: string,
   workspaceHandle: string,
   rawResourceId: string | undefined,
+  /** Undefined: the path names a second page that the record does not have. */
+  view: ResourceView | null | undefined,
 ): PortalRoute {
+  if (view === undefined) {
+    return { kind: "not_found", organisationHandle, workspaceHandle };
+  }
   if (rawResourceId === undefined) {
     return {
       kind: "workspace",
@@ -894,6 +950,7 @@ function readResourceRoute(
             ? "orders"
             : "suppliers",
       resourceId: resourceId.value,
+      view,
     },
   };
 }
@@ -966,7 +1023,7 @@ function buildWorkspaceRoutePattern(
     .map(escapeRegularExpression)
     .join("|");
   return new RegExp(
-    `^/portal/([^/]+)(?:/([^/]+)(?:/(${segments})(?:/([^/]+))?)?)?/?$`,
+    `^/portal/([^/]+)(?:/([^/]+)(?:/(${segments})(?:/([^/]+)(?:/([^/]+))?)?)?)?/?$`,
     "u",
   );
 }

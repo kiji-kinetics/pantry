@@ -83,6 +83,10 @@
 .commerce-record .commerce-fact-prose dd {
   max-width: 70ch;
 }
+/* The card message of a gift keeps the line breaks that the buyer made. */
+.commerce-order-gift .commerce-fact-prose dd {
+  white-space: pre-line;
+}
 /* A supplier's page: the facts in framed groups and each list framed, with
    space and no rule between the sections. */
 .supplier-record {

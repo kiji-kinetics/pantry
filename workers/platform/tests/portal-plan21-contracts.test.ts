@@ -62,6 +62,7 @@ describe("Café Plan 21 contracts", () => {
         kind: "resource",
         page: "products",
         resourceId: "gid://commerce/Product/42",
+        view: null,
       },
     });
     expect(
@@ -72,6 +73,28 @@ describe("Café Plan 21 contracts", () => {
         "order/42",
       ),
     ).toBe("/portal/pantry-cafes/cafe-central/orders/order%252F42");
+    // The packing slip is a second page of an order (Plan 190 phase 2).
+    const slipPath = workspaceResourcePath(
+      ORGANISATION_HANDLE,
+      WORKSPACE_HANDLE,
+      "customer_order",
+      "order/42",
+      "packing_slip",
+    );
+    expect(slipPath).toBe(
+      "/portal/pantry-cafes/cafe-central/orders/order%252F42/packing-slip",
+    );
+    expect(readPortalRoute(slipPath)).toEqual({
+      kind: "workspace",
+      organisationHandle: ORGANISATION_HANDLE,
+      workspaceHandle: WORKSPACE_HANDLE,
+      destination: {
+        kind: "resource",
+        page: "orders",
+        resourceId: "order/42",
+        view: "packing_slip",
+      },
+    });
     expect(
       workspaceResourcePath(
         ORGANISATION_HANDLE,

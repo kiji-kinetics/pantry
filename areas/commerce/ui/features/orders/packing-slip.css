@@ -1,0 +1,303 @@
+/* The packing slip of an order, and the card of a gift. On screen each paper
+   is a sheet on the page; in print only the marked paper is on the page. The
+   colours on screen are the Portal tokens; the paper prints black on white. */
+.packing-slip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 760px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.packing-slip-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.packing-slip-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 13px;
+  text-decoration: none;
+  transition: background-color 120ms ease;
+}
+
+.packing-slip-back:hover {
+  background: color-mix(in srgb, var(--ink) 10%, var(--paper));
+}
+
+.packing-slip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.packing-slip-paper {
+  box-sizing: border-box;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+}
+
+.packing-slip-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  padding: clamp(20px, 5vw, 48px);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.packing-slip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid currentColor;
+}
+
+.packing-slip-head h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.packing-slip-shop {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.packing-slip-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 28px;
+  margin: 0;
+}
+
+.packing-slip-facts > div {
+  display: contents;
+}
+
+.packing-slip-facts dt {
+  color: var(--ink-2);
+}
+
+.packing-slip-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The card message keeps the line breaks that the buyer made. */
+.packing-slip-facts [data-prose] dd {
+  white-space: pre-line;
+}
+
+.packing-slip-lines {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.packing-slip-lines caption {
+  padding-bottom: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: start;
+}
+
+.packing-slip-lines :is(th, td) {
+  padding: 8px 0 8px 16px;
+  border-bottom: 1px solid var(--hairline);
+  font-weight: 400;
+  text-align: start;
+  vertical-align: top;
+}
+
+.packing-slip-lines :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+.packing-slip-lines thead th {
+  border-bottom-color: currentColor;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.packing-slip-lines [data-numeric] {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.packing-slip-lines small {
+  display: block;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+
+.packing-slip-totals {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  justify-content: end;
+  gap: 4px 32px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.packing-slip-totals > div {
+  display: contents;
+}
+
+.packing-slip-totals dt {
+  color: var(--ink-2);
+}
+
+.packing-slip-totals dd {
+  margin: 0;
+  text-align: end;
+}
+
+.packing-slip-totals [data-total] :is(dt, dd) {
+  padding-top: 6px;
+  color: inherit;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.packing-slip-gift {
+  padding: 16px 18px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+}
+
+.packing-slip-gift h2,
+.packing-slip-card-preview h2 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.packing-slip-note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.packing-slip-card-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  justify-items: start;
+}
+
+/* A Japanese postcard, 100 mm × 148 mm, with the message in its middle. */
+.packing-slip-card {
+  display: grid;
+  place-items: center;
+  inline-size: min(100%, 100mm);
+  aspect-ratio: 100 / 148;
+  padding: 12mm 10mm;
+  font-family: var(
+    --pantry-font-serif,
+    "Hiragino Mincho ProN",
+    "Yu Mincho",
+    serif
+  );
+}
+
+.packing-slip-card p {
+  margin: 0;
+  font-size: 13pt;
+  line-height: 2;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-wrap: balance;
+  white-space: pre-line;
+}
+
+@page packing-slip {
+  size: A4;
+  margin: 16mm;
+}
+
+@page packing-slip-card {
+  size: 100mm 148mm;
+  margin: 0;
+}
+
+@media print {
+  /* Only the marked paper prints: the Portal frame, the buttons and the
+     other paper leave the page, and each box around the paper is plain. */
+  body:has(.packing-slip-paper[data-printed])
+    :not(
+      :has(.packing-slip-paper[data-printed]),
+      .packing-slip-paper[data-printed],
+      .packing-slip-paper[data-printed] *
+    ) {
+    display: none !important;
+  }
+
+  :is(html, body, body *):has(.packing-slip-paper[data-printed]) {
+    display: block !important;
+    position: static !important;
+    inline-size: auto !important;
+    max-inline-size: none !important;
+    block-size: auto !important;
+    min-block-size: 0 !important;
+    max-block-size: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+
+  .packing-slip-paper[data-printed] {
+    border: 0;
+    border-radius: 0;
+    background: white;
+    box-shadow: none;
+    color: black;
+  }
+
+  .packing-slip-sheet[data-printed] {
+    page: packing-slip;
+    padding: 0;
+    font-size: 10.5pt;
+  }
+
+  .packing-slip-sheet[data-printed] :is(dt, small, caption, thead th) {
+    color: black;
+  }
+
+  .packing-slip-sheet[data-printed] :is(tr, .packing-slip-gift) {
+    break-inside: avoid;
+  }
+
+  .packing-slip-card[data-printed] {
+    page: packing-slip-card;
+    inline-size: 100mm;
+    block-size: 148mm;
+    aspect-ratio: auto;
+    break-inside: avoid;
+  }
+}

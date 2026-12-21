@@ -115,7 +115,10 @@ function menu(shop: DemoShop): CounterRegisterMenu {
   };
 }
 
-function queueEntry(order: OpenOrder): OrderQueueEntry | null {
+function queueEntry(
+  gifts: DemoShop["gifts"],
+  order: OpenOrder,
+): OrderQueueEntry | null {
   if (order.stage === "finished") return null;
   const { sale } = order;
   const drinks = sale.lines.some((line) => !line.item.stocked);
@@ -142,11 +145,12 @@ function queueEntry(order: OpenOrder): OrderQueueEntry | null {
       modifiers: line.modifiers,
       image: line.item.image,
     })),
+    gift: gifts.get(sale.orderId) ?? null,
   };
 }
 
 function queue(shop: DemoShop): readonly OrderQueueEntry[] {
-  return shop.open.flatMap((order) => queueEntry(order) ?? []);
+  return shop.open.flatMap((order) => queueEntry(shop.gifts, order) ?? []);
 }
 
 function register(shop: DemoShop): CounterRegisterSnapshot {

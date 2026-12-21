@@ -9,15 +9,14 @@ import {
   workspaceResourcePath,
   type AccessSubview,
   type PortalRoute,
+  type ResourceView,
   type WorkspaceDetailPage,
 } from "@kiji-kinetics/ui/route";
 import {
   MutationLedger,
   type OrganisationMutation,
 } from "@kiji-kinetics/control/portal/mutation-state";
-import type {
-  CommerceActionRecord,
-} from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
+import type { CommerceActionRecord } from "@kiji-kinetics/commerce-control-api/portal/commerce-actions";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 
@@ -25,6 +24,8 @@ export type WorkspaceRouteSelection = {
   readonly organisationId: string;
   readonly page: WorkspaceDetailPage;
   readonly resourceId: string | null;
+  /** A second page of the record, such as the packing slip of an order. */
+  readonly resourceView: ResourceView | null;
   readonly accessSubview: AccessSubview;
 };
 
@@ -35,7 +36,9 @@ export function mutationKindActive(
   return mutations.toArray().some(mutationHasKind.bind(null, kind));
 }
 
-export function commerceActionRefreshKey(action: CommerceActionRecord | null): string {
+export function commerceActionRefreshKey(
+  action: CommerceActionRecord | null,
+): string {
   return action === null ? "none" : `${action.nonce}:${action.state}`;
 }
 
@@ -56,6 +59,7 @@ export function workspaceRouteSelection(
         organisationId,
         page: route.destination.page,
         resourceId: null,
+        resourceView: null,
         accessSubview: "access",
       };
     case "access_subview":
@@ -63,6 +67,7 @@ export function workspaceRouteSelection(
         organisationId,
         page: "access",
         resourceId: null,
+        resourceView: null,
         accessSubview: route.destination.subview,
       };
     case "resource":
@@ -70,6 +75,7 @@ export function workspaceRouteSelection(
         organisationId,
         page: route.destination.page,
         resourceId: route.destination.resourceId,
+        resourceView: route.destination.view,
         accessSubview: "access",
       };
     default:
@@ -84,15 +90,20 @@ export function currentWorkspaceRouteSelection(
   workspaceHandle: string,
   page: WorkspaceDetailPage,
 ): WorkspaceRouteSelection {
-  if (route.kind !== "workspace") {
-    return { organisationId, page, resourceId: null, accessSubview: "access" };
-  }
+  const pageAlone: WorkspaceRouteSelection = {
+    organisationId,
+    page,
+    resourceId: null,
+    resourceView: null,
+    accessSubview: "access",
+  };
+  if (route.kind !== "workspace") return pageAlone;
   const selection = workspaceRouteSelection(route, organisationId);
   return route.organisationHandle === organisationHandle &&
     route.workspaceHandle === workspaceHandle &&
     selection.page === page
     ? selection
-    : { organisationId, page, resourceId: null, accessSubview: "access" };
+    : pageAlone;
 }
 
 export function isCommercePage(
@@ -125,6 +136,7 @@ export function commerceResourceHref(
   workspaceHandle: string,
   resourceId: string,
   kind: "product" | "order" | "supplier",
+  view: ResourceView | null = null,
 ): string {
   return workspaceResourcePath(
     organisationHandle,
@@ -135,5 +147,6 @@ export function commerceResourceHref(
         ? "customer_order"
         : "supplier",
     resourceId,
+    view,
   );
 }
