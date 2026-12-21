@@ -48,6 +48,10 @@ export const DISCOUNT_MESSAGES = defineMessages({
       byItself: "By itself",
       code: "Code",
       codeHint: "3 to 40 letters, digits, - or _. You cannot use a code again.",
+      codeFieldOff: (shops: string) =>
+        `Customers cannot enter this code yet. The checkout page of ${shops} has no field for a code.`,
+      codeFieldTurnOn: (page: string) =>
+        `Turn on the field in ${page} › Checkout`,
       offer: "Offer",
       percent: "Percent",
       amount: "Amount",
@@ -123,6 +127,10 @@ export const DISCOUNT_MESSAGES = defineMessages({
       code: "コード",
       codeHint:
         "半角英数字、-、_ で3〜40文字。一度使ったコードは再利用できません。",
+      codeFieldOff: (shops) =>
+        `${shops}のチェックアウトページに割引コードの入力欄がないため、お客様はまだこのコードを入力できません。`,
+      codeFieldTurnOn: (page) =>
+        `${page}の「チェックアウト」タブで入力欄をオンにする`,
       offer: "内容",
       percent: "割合",
       amount: "金額",

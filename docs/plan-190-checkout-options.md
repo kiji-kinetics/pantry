@@ -268,8 +268,9 @@ slot }` on the shipping checkout commands and `deliveryPlan` on the quote (D1); 
 - **Portal (built).** Products › Discounts (`areas/commerce/ui/features/discounts/`): the
   list with the limits, the state and the number of orders, a drawer that makes a
   discount, and **Turn off**. The drawer makes discounts for the whole order; the agent can
-  also name products. Open: the drawer does not yet offer "Show the code field at
-  checkout"; the owner turns the field on in the Checkout tab.
+  also name products. When a live checkout page has no field for a code, the drawer
+  says so for a new code and links to Menu Designer › Checkout, where the owner turns the
+  field on (21 December 2026).
 - **Release.** Release the page with the code field of the checkout page, or after it. Before
   that, a buyer has no place for a code. An automatic discount works at once.
 - **Setting (built).** `design.discountCode`, default off, in the Checkout tab and in

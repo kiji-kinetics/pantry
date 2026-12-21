@@ -4,3 +4,9 @@
   letter-spacing: 0.02em;
   text-transform: uppercase;
 }
+
+/* The reminder that the checkout page has no field for a code. */
+.discount-code-field-off a {
+  color: var(--pantry-link);
+  text-decoration: underline;
+}

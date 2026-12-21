@@ -320,6 +320,54 @@ async function demoJourney(page) {
         await shows(filled[name]),
         `${name}: the page does not show "${filled[name]}".`,
       );
+    if (name === "discounts") {
+      // The demo checkout has no field for a code, so a new code reminds the
+      // owner and links to the Checkout tab. An automatic offer needs no field.
+      await tab
+        .getByRole("button", { name: "Add discount", exact: true })
+        .first()
+        .click();
+      const reminder = tab
+        .getByRole("note")
+        .filter({ hasText: "Customers cannot enter this code yet." });
+      const reminded = await reminder.waitFor({ timeout: 10_000 }).then(
+        () => true,
+        () => false,
+      );
+      expect(
+        reminded &&
+          (await reminder.innerText()).includes(
+            "The checkout page of Demo Pâtisserie has no field for a code.",
+          ),
+        "discounts: the form does not say that the checkout has no code field.",
+      );
+      await tab.screenshot({ path: `${artifacts}/discounts-code-field.png` });
+      await tab.getByRole("radio", { name: "By itself", exact: true }).check();
+      expect(
+        (await reminder.count()) === 0,
+        "discounts: an automatic offer still asks for the code field.",
+      );
+      await tab
+        .getByRole("radio", { name: "With a code", exact: true })
+        .check();
+      await reminder
+        .getByRole("link", {
+          name: "Turn on the field in Menu Designer › Checkout",
+        })
+        .click();
+      const builder = await tab
+        .getByRole("switch", { name: "Field for a discount code" })
+        .or(tab.getByRole("checkbox", { name: "Field for a discount code" }))
+        .waitFor({ timeout: 15_000 })
+        .then(
+          () => true,
+          () => false,
+        );
+      expect(
+        builder && new URL(tab.url()).search === "?tab=checkout",
+        "discounts: the link does not open the Checkout tab with the code field.",
+      );
+    }
     if (name === "recipes") {
       // The eight financiers are one recipe with eight flavours, a pie uses
       // the shortcrust recipe as a part and shows its timeline, and the card

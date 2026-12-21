@@ -8,6 +8,11 @@ import {
   controlRead,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import {
+  liveCheckoutName,
+  liveCheckouts,
+  readCheckoutProfiles,
+} from "../checkout-profiles/api";
 
 /** The Discounts page's calls to the Platform (Plan 190 phase 3). */
 
@@ -22,6 +27,26 @@ export async function readDiscounts(
   return parseShopDiscounts(
     await controlRead(discountsPath(organisationId), signal),
   );
+}
+
+/**
+ * The shops whose live checkout page has no field for a code
+ * (`design.discountCode` off): there a buyer cannot enter one.
+ */
+export async function readShopsWithoutCodeField(
+  organisationId: string,
+  signal: AbortSignal,
+): Promise<readonly string[]> {
+  const collection = await readCheckoutProfiles(organisationId, (path) =>
+    controlRead(path, signal),
+  );
+  return liveCheckouts(collection)
+    .filter(
+      ({ profile }) =>
+        profile.profile.configuration.presentationPolicy.design
+          ?.discountCode !== true,
+    )
+    .map(liveCheckoutName);
 }
 
 /** Makes a discount, or turns off the one that `turnOff` names. */

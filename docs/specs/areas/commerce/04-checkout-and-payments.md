@@ -405,6 +405,10 @@ of the provider, and no script of a provider runs on the page.
 - A discount works at once and nobody can edit it. A code belongs to one discount for
   ever, also when the discount is off (`discount_code_taken`, 409).
 - The idempotency key names the discount, so a repeated request makes no second one.
+- The form of Products › Discounts warns when a live checkout page has no field for a
+  code (`design.discountCode` off): a buyer cannot enter the new code there. The warning
+  names each such shop and links to Menu Designer › Checkout. It reads the checkout
+  profiles each time the form opens, and says nothing when that read fails.
 - An amount comes off the listed prices. If the shop adds tax to its prices, the tax
   falls too.
 

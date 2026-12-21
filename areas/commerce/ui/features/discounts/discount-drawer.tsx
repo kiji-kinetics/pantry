@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router";
 import {
   DISCOUNT_TITLE_LIMIT,
   parseShopDiscountDraft,
@@ -10,7 +11,9 @@ import {
   SegmentedChoice,
   SideDrawer,
 } from "@kiji-kinetics/ui/index";
-import { useMessages } from "@kiji-kinetics/ui/language";
+import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { portalLocale } from "@kiji-kinetics/ui/language-state";
+import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import { DISCOUNT_MESSAGES } from "./discount-messages";
 import "../shop-form.css";
 
@@ -79,12 +82,17 @@ export function DiscountDrawer(
     busy: boolean;
     /** Why the last save was refused, or null. */
     failure: string | null;
+    /** The shops whose checkout page has no field for a code yet. */
+    shopsWithoutCodeField: readonly string[];
+    /** The Checkout tab, where the owner turns that field on. */
+    checkoutHref: string;
     save: (draft: ShopDiscountDraft) => void;
     close: () => void;
   }>,
 ): React.ReactNode {
   const messages = useMessages(DISCOUNT_MESSAGES);
   const text = messages.form;
+  const language = useLanguage();
   const formId = React.useId();
   const [fields, setFields] = React.useState(EMPTY);
   const [checked, setChecked] = React.useState(false);
@@ -182,6 +190,18 @@ export function DiscountDrawer(
             />
             <small>{text.codeHint}</small>
           </label>
+        ) : null}
+        {fields.method === "code" && props.shopsWithoutCodeField.length > 0 ? (
+          <p className="shop-form-note discount-code-field-off" role="note">
+            {text.codeFieldOff(
+              new Intl.ListFormat(portalLocale()).format(
+                props.shopsWithoutCodeField,
+              ),
+            )}{" "}
+            <Link to={props.checkoutHref}>
+              {text.codeFieldTurnOn(workspacePageText("menus", language).title)}
+            </Link>
+          </p>
         ) : null}
         <div className="shop-form-field">
           <span aria-hidden="true">{text.offer}</span>
