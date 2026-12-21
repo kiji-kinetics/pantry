@@ -1418,7 +1418,11 @@ export class StorefrontApp extends React.Component<
   renderLanguageSelect(): React.ReactNode {
     const label = cafeInterfaceCopy(this.cafeLanguage).languageLabel;
     return (
-      <label className="language-select">
+      // The name of the language sizes the list of the shop page on an iPhone.
+      <label
+        className="language-select"
+        data-language-name={LANGUAGE_NAMES[this.cafeLanguage]}
+      >
         <span className="sr-only">{label}</span>
         <select
           aria-label={label}
