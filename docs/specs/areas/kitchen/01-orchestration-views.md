@@ -228,7 +228,11 @@ the shop layout and do not define collision geometry.
 In full-height mode, Three.js captures the modelled street once when it
 builds the room. Window reflections use that capture and the current camera
 angle. The sky, stains and shade under the entrance canopy are illustrative.
-The planter follows the corner beside the door. The camera fits the workcell
+The recessed porch extends an estimated 1.4 m from the shop door to the step.
+The separate door and vent in the alcove remain clear. A navy noren hangs
+over the entry. The tiled pier carries a menu and a round pie sign.
+The corner window has clear glass, inset lights at the head and sill, and
+illuminated Kiji lettering above it. The planter follows the corner beside the door. The camera fits the workcell
 without the street or sky. The equipment views use directional steel reflections.
 The scene does not predict daylight at a particular time.
 

@@ -1,0 +1,11 @@
+const contour=F_GEOMETRY;
+export const benchEndSlope=0;
+export const benchLength=contour.benchLength;
+export const seatPitch=contour.pitch;
+export const seatOffsets=Array.from({length:contour.seats},(_,i)=>(i-(contour.seats-1)/2)*seatPitch);
+export const benchPose={id:"decor-bench",x:contour.seatX,z:contour.seatZ,rotY:contour.seatYaw};
+export const counterPose={id:"pack",x:contour.counterX,z:contour.counterZ,rotY:0};
+export const fridge={id:"portion",...contour.coffeePose};
+export {contour};
+const limits=contour.perimeter;
+export const walls=limits.slice(1).map(([x1,z1],i)=>({id:"glass-oven-"+i,x0:limits[i][0],z0:limits[i][1],x1,z1,height:.92,thickness:.02,exterior:false}));

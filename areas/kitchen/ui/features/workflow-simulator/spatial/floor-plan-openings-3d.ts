@@ -129,7 +129,7 @@ export function buildFloorPlanOpenings(
       const cornerLine: readonly (readonly [number, number])[] = [
         [win.x0, win.z0],
         [1.4, 3.6],
-        [2.12, 0.54],
+        [2.14, 0.45],
       ];
       const cornerGroup = new THREE.Group();
       cornerGroup.name = openingKey;
@@ -147,9 +147,31 @@ export function buildFloorPlanOpenings(
         channel.position.y = yBot;
         cornerGroup.add(channel);
       }
+      for (const [level, intensity] of [
+        [head - 0.041, 1.9],
+        [sill + 0.034, 0.72],
+      ] as const) {
+        const diffuser = new THREE.Mesh(
+          buildTiledPolygonPrism(
+            buildMiteredRibbonPolygon(cornerLine, -0.012, -0.052),
+            0.015,
+            1,
+          ),
+          new THREE.MeshStandardMaterial({
+            color: 0x513314,
+            emissive: 0xffa54b,
+            emissiveIntensity: intensity,
+          }),
+        );
+        diffuser.position.y = level;
+        cornerGroup.add(diffuser);
+        const wash = new THREE.PointLight(0xffd6a0, intensity, 2.05);
+        wash.position.set(1.58, level, 1.98);
+        cornerGroup.add(wash);
+      }
       const jambSpecs: readonly (readonly [number, number, number])[] = [
         [win.x0, win.z0, -Math.atan2(dz, dx)],
-        [2.12, 0.54, -Math.atan2(3.6 - 0.54, 1.4 - 2.12)],
+        [2.14, 0.45, -Math.atan2(3.6 - 0.45, 1.4 - 2.14)],
       ];
       for (const [jx, jz, jrot] of jambSpecs) {
         const wallJamb = new THREE.Mesh(
@@ -162,10 +184,10 @@ export function buildFloorPlanOpenings(
       }
       const pictureGlass = new THREE.MeshPhysicalMaterial({
         name: "fujii-street-glass",
-        color: 0x728998,
-        metalness: 0.91,
+        color: 0xc4d0d5,
+        metalness: 0.12,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.21,
         roughness: 0.043,
         ior: 1.52,
         reflectivity: 0.55,
@@ -303,8 +325,8 @@ export function buildFloorPlanOpenings(
     roughness: 0.5,
     metalness: 0.12,
   });
-  const entryEnamel = new THREE.MeshPhysicalMaterial({
-    color: 0x929d9f,
+  const entryOak = new THREE.MeshPhysicalMaterial({
+    color: 0xb78654,
     roughness: 0.42,
     metalness: 0.04,
     clearcoat: 0.24,
@@ -382,12 +404,12 @@ export function buildFloorPlanOpenings(
       // Framed glass café entrance door: stiles, rails, bottom kickplate, and clear glass pane
       const isFujiiEntry =
         spec.id === "mukojima-fujii-102" && door.id === "door-front-entry";
-      const leafTrimMat = isFujiiEntry ? entryEnamel : frameMat;
+      const leafTrimMat = isFujiiEntry ? entryOak : frameMat;
       const leafKickMat =
         spec.id === "asakusabashi-t101940" ? brassMat : leafTrimMat;
-      const stileW = isFujiiEntry ? 0.14 : 0.065;
+      const stileW = 0.065;
       const topRailH = 0.065;
-      const botRailH = isFujiiEntry ? 0.28 : 0.18;
+      const botRailH = 0.18;
       const glassW = Math.max(0.12, len - stileW * 2);
       const glassH = Math.max(0.2, dh - topRailH - botRailH);
 
@@ -417,7 +439,7 @@ export function buildFloorPlanOpenings(
               name: "fujii-street-glass",
               metalness: 0.76,
               transparent: true,
-              opacity: 0.88,
+              opacity: 0.22,
               depthWrite: false,
               roughness: 0.18,
             })

@@ -657,8 +657,9 @@ export function createFloorPlanShell(
     const cz = (col.z0 + col.z1) * 0.5;
     const effectiveWallMode =
       options.fullHeightWalls === true ? "full" : design.wallHeightMode;
+    const isEntryPier = fujiiMats !== null && col.id === "column-sw-pier";
     const h =
-      effectiveWallMode === "full"
+      effectiveWallMode === "full" || isEntryPier
         ? spec.ceilingHeight
         : effectiveWallMode === "smart-cutaway"
           ? cz < 0
@@ -676,7 +677,7 @@ export function createFloorPlanShell(
       setTileCoordinates(geometry, 0.5);
       finish = dukeMats.stoneTileMat;
     }
-    if (fujiiMats !== null && col.id === "column-sw-pier") {
+    if (isEntryPier) {
       setTileCoordinates(geometry);
       finish = fujiiMats.whiteTileMat;
     }
@@ -836,8 +837,6 @@ export function createFloorPlanShell(
         spec,
         fujiiMats,
         brassMat,
-        wainscotMat,
-        ceramicMat,
         effectiveWallHeightMode,
       ),
     );
