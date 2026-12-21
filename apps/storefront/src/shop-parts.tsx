@@ -4,7 +4,7 @@ import React from "react";
 
 const FONT_STYLESHEET_ID = "shop-fonts";
 const FONT_STYLESHEET =
-  "https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+JP:wght@400;500&display=swap";
+  "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+JP:wght@400;500&display=swap";
 
 /** The fonts load only on a shop's own pages, not on the Nuki demo. */
 export function useShopFonts(): void {

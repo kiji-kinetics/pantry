@@ -1479,10 +1479,14 @@ export class StorefrontApp extends React.Component<
     const orderMenu =
       orderPage &&
       (this.state.kind === "catalog" || this.state.kind === "booting");
+    const patisserieMenu =
+      patisserie &&
+      (this.state.kind === "catalog" || this.state.kind === "booting");
+    const mastheadOwnsTitle = orderMenu || patisserieMenu;
     const homeHref = this.homeHref();
     return (
       <div
-        className={`storefront storefront-${this.props.config.kind}${shopPage ? " storefront-shop" : ""}${orderMenu ? " storefront-order-menu" : ""}`}
+        className={`storefront storefront-${this.props.config.kind}${shopPage ? " storefront-shop" : ""}${orderMenu ? " storefront-order-menu" : ""}${patisserieMenu ? " storefront-patisserie-menu" : ""}`}
       >
         <a className="skip-link" href="#main">
           {this.props.config.kind === "cafe"
@@ -1490,8 +1494,8 @@ export class StorefrontApp extends React.Component<
             : "Skip to shopping"}
         </a>
         <header className="site-header">
-          {/* On an order page's menu the masthead holds the shop's name. */}
-          {orderMenu ? null : (
+          {/* On a shop menu page the centered masthead holds the shop's name. */}
+          {mastheadOwnsTitle ? null : (
             <a className="wordmark" href={homeHref}>
               {shopPage ? null : (
                 <span aria-hidden="true" className="wordmark-mark">

@@ -8,17 +8,18 @@
    cross-sections, and the QR order pages (order-menu.css). Both share this
    ground, the section bar, the cart drawer and the checkout. */
 .storefront-shop {
-  --pat-ground: #fbfaf7;
-  --pat-band: #f0ece5;
-  --pat-ink: #1e1b18;
-  --pat-muted: #5e5850;
-  --pat-rule: #dcd7cf;
+  --pat-ground: #f8f5ef;
+  --pat-band: #efe9df;
+  --pat-ink: #2a211c;
+  --pat-muted: #6c6258;
+  --pat-rule: #dfd8cc;
   /* A line that must stand out from the ground: 3.5:1 on it (WCAG 1.4.11
      asks 3:1 for the edge of a field). */
-  --pat-edge: #8c857b;
+  --pat-edge: #91867b;
+  --pat-sage: #5c725b;
+  --pat-amber: #a87654;
   --pat-serif: "Cormorant Garamond", Georgia, serif;
   --pat-japanese: "Noto Serif JP", serif;
-  --pat-hand: Caveat, cursive;
   /* Two small text steps: tracked capitals and notes, and running text. */
   --pat-label: 0.75rem;
   --pat-small: 0.875rem;
@@ -38,8 +39,12 @@
   color: var(--pat-ink);
 }
 .storefront-shop .site-header {
-  background: rgb(251 250 247 / 94%);
+  background: rgb(248 245 239 / 95%);
   border-block-end-color: var(--pat-rule);
+}
+.storefront-patisserie-menu .site-header {
+  justify-content: flex-end;
+  padding-block: 0.35rem;
 }
 .storefront-shop .wordmark-copy strong {
   font-family: var(--pat-serif);
@@ -71,18 +76,18 @@
 .patisserie-masthead {
   display: grid;
   justify-items: center;
-  gap: 0.6rem;
-  padding: clamp(1.5rem, 4vw, 3rem) 1rem clamp(1.5rem, 3vw, 2.5rem);
+  gap: 0.7rem;
+  padding: clamp(1.75rem, 4vw, 3rem) 1rem clamp(1.75rem, 3.5vw, 2.75rem);
   border-block-end: 1px solid var(--pat-rule);
   text-align: center;
 }
 .storefront-shop .patisserie-masthead h1 {
   margin: 0;
   font-family: var(--pat-serif);
-  font-size: clamp(2.4rem, 5vw, 3.3rem);
+  font-size: clamp(2.4rem, 5vw, 3.4rem);
   font-style: italic;
   font-weight: 500;
-  letter-spacing: 0;
+  letter-spacing: -0.01em;
   line-height: 1;
 }
 .patisserie-masthead p {
@@ -91,6 +96,28 @@
   font-size: var(--pat-label);
   letter-spacing: 0.2em;
   text-transform: uppercase;
+}
+.patisserie-hours-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-block-start: 0.35rem;
+  padding: 0.3rem 0.85rem;
+  border: 1px solid var(--pat-rule);
+  border-radius: 999px;
+  background: var(--pat-band);
+  color: var(--pat-ink);
+  font-size: var(--pat-label);
+  letter-spacing: 0.04em;
+}
+.patisserie-hours-dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--pat-sage);
+}
+.patisserie-hours-pill[data-open="false"] .patisserie-hours-dot {
+  background: var(--pat-amber);
 }
 .patisserie-menu {
   display: grid;
@@ -115,7 +142,7 @@
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
   border-block-end: 1px solid var(--pat-rule);
-  background: rgb(251 250 247 / 95%);
+  background: rgb(248 245 239 / 95%);
   backdrop-filter: blur(8px);
 }
 .patisserie-sections-links {
@@ -133,6 +160,7 @@
   letter-spacing: 0.16em;
   text-decoration: none;
   text-transform: uppercase;
+  transition: background-color 160ms ease;
 }
 .patisserie-sections-cart {
   min-width: 0;
@@ -150,11 +178,13 @@
 }
 .patisserie-sections :is(a, button):hover,
 .patisserie-sections-cart[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--pat-band), transparent 45%);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 @media (max-width: 47rem) {
-  /* A phone keeps the cart in view and scrolls the other links. */
+  /* A phone keeps the cart cleanly anchored on the right without colliding
+     with scrolled category tabs. */
   .patisserie-sections {
     display: flex;
   }
@@ -167,38 +197,82 @@
   }
   .patisserie-sections-links a {
     flex: 1 0 auto;
-    padding-inline: 1rem;
+    padding-inline: 0.45rem;
+    font-size: 0.65rem;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
   }
-  /* A link past the edge of the scrolling row shows as a fade at that
-     edge (patisserie.tsx marks the edges), so the last link is never out
-     of view without a sign. */
   .patisserie-sections-links[data-more-after] {
     mask-image: linear-gradient(
       to right,
-      #000 calc(100% - 2.5rem),
+      #000 calc(100% - 1.5rem),
       transparent
     );
   }
   .patisserie-sections-links[data-more-before] {
-    mask-image: linear-gradient(to right, transparent, #000 2.5rem);
+    mask-image: linear-gradient(to right, transparent, #000 1.5rem);
   }
   .patisserie-sections-links[data-more-before][data-more-after] {
     mask-image: linear-gradient(
       to right,
       transparent,
-      #000 2.5rem,
-      #000 calc(100% - 2.5rem),
+      #000 1.5rem,
+      #000 calc(100% - 1.5rem),
       transparent
     );
   }
   .patisserie-sections-cart {
+    position: relative;
+    z-index: 1;
     flex: none;
-    padding-inline: 1rem;
+    padding-inline: 0.65rem;
     border-inline-start: 1px solid var(--pat-rule);
+    background: rgb(248 245 239 / 98%);
+    font-size: 0.65rem;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
   }
   .patisserie-sections > .skeleton-tab {
     flex: 1;
   }
+}
+.patisserie-filter-bar {
+  display: flex;
+  justify-content: center;
+  padding-block-start: 1.5rem;
+}
+.patisserie-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--pat-rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pat-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--pat-label);
+  letter-spacing: 0.08em;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+.patisserie-filter-chip:hover,
+.patisserie-filter-chip[aria-pressed="true"] {
+  border-color: var(--pat-ink);
+  color: var(--pat-ink);
+}
+.patisserie-filter-chip[aria-pressed="true"] {
+  background: var(--pat-band);
+}
+.patisserie-filter-dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: var(--pat-rule);
+}
+.patisserie-filter-chip[aria-pressed="true"] .patisserie-filter-dot {
+  background: var(--pat-sage);
 }
 .patisserie-menu section {
   scroll-margin-top: 3.5rem;
@@ -234,99 +308,140 @@
 .patisserie-chart {
   display: grid;
   justify-items: center;
-  gap: 2.5rem;
-  padding: clamp(2.5rem, 5vw, 4rem) 0 clamp(2.5rem, 5vw, 4.5rem);
+  gap: 2.25rem;
+  padding: clamp(2.25rem, 4.5vw, 3.5rem) 0 clamp(2.5rem, 4.5vw, 4rem);
 }
 .patisserie-chart-heading {
   display: grid;
   justify-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
   text-align: center;
 }
 .patisserie-chart-heading span {
   color: var(--pat-muted);
   font-family: var(--pat-japanese);
+  font-size: var(--pat-label);
+  letter-spacing: 0.16em;
 }
 .storefront-shop .patisserie-chart-heading h2 {
-  font-size: clamp(2.4rem, 6vw, 4.6rem);
+  font-size: clamp(2.1rem, 4.8vw, 3.4rem);
+  line-height: 0.98;
 }
-/* Each financier shows its photograph over its name, so a long name or
-   allergen line never squeezes beside the photograph. */
+/* Each financier shows its oak-bench photograph above an italic serif title,
+   Japanese subtitle, quiet allergen note and price row. */
 .patisserie-chart-grid {
   display: grid;
   width: 100%;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 3rem 2rem;
-  padding-block: 3rem;
+  gap: 2.5rem 1.75rem;
+  padding-block: 2.5rem;
   border-block: 1px solid var(--pat-rule);
 }
 .patisserie-chart-item {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  text-align: center;
+  gap: 0.7rem;
+  text-align: start;
+  transition: opacity 200ms ease;
+}
+.patisserie-chart-item[data-available="false"],
+.patisserie-pie[data-available="false"],
+.patisserie-pastry[data-available="false"],
+.patisserie-drink[data-available="false"] {
+  opacity: 0.68;
 }
 .patisserie-chart-art {
+  position: relative;
   display: flex;
   width: 100%;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--pat-band);
 }
+.patisserie-photo-badge {
+  position: absolute;
+  inset-block-start: 0.55rem;
+  inset-inline-start: 0.55rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgb(248 245 239 / 90%);
+  color: var(--pat-ink);
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
 .patisserie-chart-copy {
-  display: grid;
+  display: flex;
+  flex: 1;
   min-width: 0;
-  justify-items: center;
+  flex-direction: column;
   gap: 0.3rem;
 }
+.patisserie-chart-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
 .patisserie-chart-copy .patisserie-price-row {
-  justify-content: center;
+  justify-content: space-between;
+  margin-block-start: auto;
+  padding-block-start: 0.55rem;
+  border-block-start: 1px solid color-mix(in srgb, var(--pat-rule), transparent 28%);
 }
 .storefront-shop .patisserie-chart-copy h3 {
   margin: 0;
-  font-family: var(--pat-hand);
-  font-size: 2rem;
+  font-family: var(--pat-serif);
+  font-size: clamp(1.3rem, 2vw, 1.55rem);
+  font-style: italic;
   font-weight: 500;
   letter-spacing: 0;
-  line-height: 0.95;
+  line-height: 1.1;
 }
-.patisserie-chart-copy span[lang="ja"] {
+.patisserie-chart-title-row span[lang="ja"] {
+  flex: none;
   color: var(--pat-muted);
   font-family: var(--pat-japanese);
-  font-size: var(--pat-label);
+  font-size: 0.72rem;
 }
 .patisserie-chart-note {
   margin: 0;
-  color: #4a453e;
+  color: #574e45;
   font-family: var(--pat-serif);
-  font-size: 1.5rem;
+  font-size: 1.35rem;
   font-style: italic;
 }
 
 /* Add controls */
 .patisserie-add {
-  min-height: 2.75rem;
-  border: 1px solid var(--pat-ink);
+  min-height: 2.35rem;
+  border: 1px solid color-mix(in srgb, var(--pat-ink), transparent 25%);
   border-radius: 999px;
   background: transparent;
   color: var(--pat-ink);
   cursor: pointer;
   font-size: var(--pat-label);
-  letter-spacing: 0.08em;
-  padding-inline: 1.1rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding-inline: 1rem;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
 }
 .patisserie-add-solid {
+  border-color: var(--pat-ink);
   background: var(--pat-ink);
   color: var(--pat-ground);
 }
 /* A touch screen keeps :hover after a tap, so only a mouse fills the pill. */
 @media (hover: hover) {
   .patisserie-add:hover {
+    border-color: var(--pat-ink);
     background: var(--pat-ink);
     color: var(--pat-ground);
+  }
+  .patisserie-add-solid:hover {
+    background: #1c1511;
   }
 }
 .patisserie-stepper {
@@ -334,97 +449,120 @@
   align-items: center;
   border: 1px solid var(--pat-ink);
   border-radius: 999px;
+  background: var(--pat-ground);
 }
 .patisserie-stepper button {
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.35rem;
+  height: 2.35rem;
   border: 0;
   background: transparent;
   color: var(--pat-ink);
   cursor: pointer;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
 }
 .patisserie-stepper button:disabled {
   color: var(--pat-rule);
   cursor: default;
 }
 .patisserie-stepper output {
-  min-width: 1.5rem;
+  min-width: 1.4rem;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
 .patisserie-sold-out {
   color: var(--pat-muted);
-  font-size: var(--pat-label);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-family: var(--pat-serif);
+  font-size: 0.9rem;
+  font-style: italic;
+  letter-spacing: 0.02em;
 }
 
 /* Hotcake band */
 .patisserie-hotcake {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: clamp(1.5rem, 4vw, 3rem);
-  padding: clamp(2rem, 5vw, 4rem) clamp(1rem, 3vw, 2rem);
+  margin-inline: calc(50% - 50vw);
+  padding: clamp(2.5rem, 5vw, 4.25rem) clamp(1.25rem, 4vw, 2.5rem);
+  border-block: 1px solid var(--pat-rule);
   background: var(--pat-band);
+}
+.patisserie-hotcake-inner {
+  display: grid;
+  max-width: 66rem;
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: clamp(1.75rem, 4.5vw, 3.75rem);
 }
 .patisserie-arch {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 999px 999px 0 0;
-  background: var(--pat-band);
+  border-radius: 999px 999px 10px 10px;
+  background: color-mix(in srgb, var(--pat-band), var(--pat-ink) 5%);
 }
 .patisserie-hotcake-arch {
-  flex: 1 1 18rem;
-  height: clamp(16rem, 30vw, 23rem);
-  border-radius: 15rem 15rem 0 0;
-  background: var(--pat-ground);
+  width: 100%;
+  aspect-ratio: 4 / 3.5;
+  border-radius: 999px 999px 10px 10px;
 }
 .patisserie-hotcake-copy {
   display: grid;
-  flex: 1 1 18rem;
-  gap: 1rem;
+  gap: 0.9rem;
 }
 .patisserie-hotcake-copy > span[lang="ja"] {
   color: var(--pat-muted);
   font-family: var(--pat-japanese);
+  font-size: var(--pat-label);
+  letter-spacing: 0.14em;
 }
 .storefront-shop .patisserie-hotcake-copy h2 {
-  font-size: clamp(2.6rem, 5vw, 4rem);
+  font-size: clamp(2.3rem, 4.5vw, 3.4rem);
+  line-height: 1.02;
+  text-transform: none;
+}
+.storefront-shop .patisserie-hotcake-copy h2 > span {
+  font-style: italic;
 }
 .patisserie-hotcake-copy p {
-  max-width: 26rem;
+  max-width: 28rem;
   margin: 0;
-  color: #4a453e;
+  color: #574e45;
+  line-height: 1.6;
 }
 
 /* Pies */
 .patisserie-pies {
-  padding-block: clamp(2.5rem, 5vw, 4rem);
+  padding-block: clamp(2.75rem, 5vw, 4.25rem);
 }
 .patisserie-section-heading {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 1rem;
-  padding-block-end: 0.75rem;
+  padding-block-end: 1.1rem;
 }
-.storefront-shop .patisserie-section-heading h2 {
-  font-size: clamp(3rem, 7vw, 5.5rem);
-}
-.patisserie-section-heading span {
+.patisserie-section-kicker {
+  display: block;
+  margin-block-end: 0.35rem;
   color: var(--pat-muted);
+  font-family: var(--pat-japanese);
   font-size: var(--pat-label);
   letter-spacing: 0.16em;
+}
+.storefront-shop .patisserie-section-heading h2 {
+  font-size: clamp(2.1rem, 4.5vw, 3.1rem);
+  line-height: 1;
+}
+.patisserie-section-sub {
+  color: var(--pat-muted);
+  font-size: var(--pat-label);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 .patisserie-pie {
   position: relative;
   display: grid;
   grid-template-areas: "japanese disc section copy";
-  grid-template-columns: auto auto auto minmax(10rem, 1fr);
+  grid-template-columns: auto 15.5rem minmax(14rem, 1fr) auto;
   align-items: center;
   gap: 1.75rem;
   padding-block: 1.75rem;
@@ -434,114 +572,134 @@
   inset-inline: 0;
   inset-block-start: 0;
   height: 1px;
-  background: #cfc9c0;
+  background: var(--pat-rule);
   content: "";
 }
 .patisserie-pie-japanese {
   grid-area: japanese;
+  color: color-mix(in srgb, var(--pat-ink), transparent 15%);
   font-family: var(--pat-japanese);
-  font-size: 1.4rem;
-  letter-spacing: 0.08em;
+  font-size: 1.1rem;
+  letter-spacing: 0.12em;
   line-height: 1.2;
   writing-mode: vertical-rl;
 }
 .patisserie-pie-disc {
+  position: relative;
   display: flex;
-  width: 10.5rem;
-  height: 10.5rem;
+  width: 15.5rem;
+  aspect-ratio: 4 / 3;
   grid-area: disc;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  border-radius: 10px;
   background: var(--pat-band);
 }
 .patisserie-cross-section {
-  --pat-cut-width: 17rem;
   display: flex;
   grid-area: section;
   align-items: center;
+  gap: 1.1rem;
 }
 .patisserie-cross-section-cut {
-  width: var(--pat-cut-width);
+  width: 6.25rem;
   height: auto;
   flex: none;
-  align-self: center;
-  aspect-ratio: 480 / 155;
+  color: color-mix(in srgb, var(--pat-ink), transparent 22%);
 }
 .patisserie-cross-section-labels {
   display: grid;
-  /* The rows follow the layers of the photograph: lid, filling, base. */
-  height: calc(var(--pat-cut-width) * 155 / 480);
-  grid-template-rows: minmax(0, 36fr) minmax(0, 54fr) minmax(0, 10fr);
+  gap: 0.3rem;
   margin: 0;
   padding: 0;
-  color: #4a453e;
+  color: var(--pat-muted);
   font-size: var(--pat-label);
-  line-height: 1.25;
+  line-height: 1.35;
   list-style: none;
 }
 .patisserie-cross-section-labels li {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  max-width: 14rem;
+  max-width: 18rem;
+}
+.patisserie-cross-section-filling {
+  color: var(--pat-ink);
+  font-weight: 500;
 }
 .patisserie-cross-section-labels li::before {
-  width: 1.5rem;
+  width: 0.9rem;
   height: 1px;
   flex: none;
   background: var(--pat-edge);
   content: "";
 }
+.patisserie-cross-section-filling::before {
+  background: var(--pat-ink);
+}
 .patisserie-pie-copy {
   display: grid;
   grid-area: copy;
   justify-items: end;
-  gap: 0.75rem;
+  gap: 0.65rem;
   text-align: end;
 }
 .storefront-shop .patisserie-pie-copy h3,
 .storefront-shop .patisserie-pastry h3 {
   margin: 0;
   font-family: var(--pat-serif);
-  font-size: clamp(1.5rem, 2.6vw, 2.2rem);
+  font-size: clamp(1.45rem, 2.4vw, 1.95rem);
   font-weight: 500;
-  letter-spacing: 0.02em;
-  line-height: 1;
+  letter-spacing: 0.01em;
+  line-height: 1.05;
   text-transform: uppercase;
 }
 
-/* Pastries: the pies' round photographs, titles and buttons in the ruled
-   grid of the financier chart. */
+/* Pastries: warm linen band with arched triptych frames echoing the hotcake arch. */
 .patisserie-pastries {
-  padding-block: clamp(2.5rem, 5vw, 4rem);
+  margin-inline: calc(50% - 50vw);
+  padding: clamp(2.75rem, 5vw, 4.25rem) clamp(1.25rem, 4vw, 2.5rem);
+  border-block: 1px solid var(--pat-rule);
+  background: color-mix(in srgb, var(--pat-band), var(--pat-ground) 38%);
+}
+.patisserie-pastries-inner {
+  max-width: 78rem;
+  margin-inline: auto;
 }
 .patisserie-pastry-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2rem;
-  padding-block: 2.5rem;
-  border-block: 1px solid var(--pat-rule);
+  gap: 2.25rem;
+  padding-block-start: 2.25rem;
+  border-block-start: 1px solid var(--pat-rule);
 }
 .patisserie-pastry {
   display: flex;
   min-width: 0;
   flex-direction: column;
   align-items: center;
-  gap: 1.25rem;
+  gap: 1.15rem;
   text-align: center;
 }
 .patisserie-pastry .patisserie-pie-disc {
   flex: none;
+  width: 100%;
+  max-width: 17.5rem;
+  aspect-ratio: 4 / 3.6;
+  border-radius: 150px 150px 8px 8px;
 }
-/* A whole tart fits the disc, so its photograph keeps its size. */
+.patisserie-pastry .patisserie-photo-badge {
+  inset-block-start: auto;
+  inset-block-end: 0.6rem;
+  inset-inline-start: 0.6rem;
+}
 .patisserie-pastry .patisserie-pie-disc .patisserie-photo {
   transform: none;
 }
 .patisserie-pastry-copy {
   display: grid;
   justify-items: center;
-  gap: 0.6rem;
+  gap: 0.5rem;
 }
 .patisserie-pastry-copy > span[lang="ja"] {
   color: var(--pat-muted);
@@ -659,7 +817,10 @@
   }
   .patisserie-pie {
     grid-template-areas: "japanese disc copy" "japanese section section";
-    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-columns: auto 13.5rem minmax(0, 1fr);
+  }
+  .patisserie-pie-disc {
+    width: 13.5rem;
   }
   .patisserie-pie-copy {
     justify-items: start;
@@ -672,27 +833,40 @@
     grid-template-areas: "menu";
     grid-template-columns: minmax(0, 1fr);
   }
+  .patisserie-hotcake-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .patisserie-section-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+  }
   .patisserie-chart-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.75rem 0.75rem;
+    gap: 1.75rem 0.9rem;
     padding-block: 1.75rem;
   }
   .patisserie-chart-item {
-    gap: 0.25rem;
+    gap: 0.45rem;
+  }
+  .patisserie-chart-title-row {
+    flex-direction: column;
+    gap: 0.1rem;
   }
   .storefront-shop .patisserie-chart-copy h3 {
-    font-size: 1.6rem;
+    font-size: 1.25rem;
   }
   .patisserie-chart-note {
-    font-size: 1.2rem;
+    font-size: 1.15rem;
     text-align: center;
   }
   .patisserie-pie {
-    gap: 0.9rem 0.9rem;
+    grid-template-columns: auto 7.5rem minmax(0, 1fr);
+    gap: 0.9rem 0.85rem;
     padding-block: 1.4rem;
   }
   .patisserie-pie-japanese {
-    font-size: 1rem;
+    font-size: 0.95rem;
   }
   /* The pie name shares its row with the photograph, so it scales with
      its column: "Taiwanese braised beef" fits a 320px screen. */
@@ -700,46 +874,46 @@
     container-type: inline-size;
   }
   .storefront-shop .patisserie-pie-copy h3 {
-    font-size: clamp(1.125rem, 12.5cqi, 1.5rem);
+    font-size: clamp(1.05rem, 11cqi, 1.45rem);
     overflow-wrap: anywhere;
   }
   .patisserie-pie-disc {
-    width: 6.25rem;
-    height: 6.25rem;
+    width: 7.5rem;
   }
-  /* A phone has no room beside the photograph, so the layers are listed
-     under it, from the lid down. */
   .patisserie-cross-section {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.6rem;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
   }
   .patisserie-cross-section-cut {
-    width: 100%;
+    width: 4.5rem;
   }
   .patisserie-cross-section-labels {
-    height: auto;
-    grid-template-rows: none;
-    gap: 0.3rem;
+    gap: 0.2rem;
   }
   .patisserie-cross-section-labels li {
     max-width: none;
   }
   .patisserie-cross-section-labels li::before {
-    width: 0.75rem;
+    width: 0.65rem;
   }
-  /* A phone lists the pastries as rows, as it lists the pies. */
+  /* A phone lists the pastries as clean horizontal rows with soft-arch thumbnails. */
   .patisserie-pastry-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
-    padding-block: 0;
-    border-block-end: 0;
+    padding-block-start: 0;
   }
   .patisserie-pastry {
     flex-direction: row;
-    gap: 0.9rem;
+    align-items: flex-start;
+    gap: 1rem;
     padding-block: 1.4rem;
     text-align: start;
+  }
+  .patisserie-pastry .patisserie-pie-disc {
+    width: 6.5rem;
+    max-width: 6.5rem;
+    border-radius: 60px 60px 8px 8px;
   }
   .patisserie-pastry + .patisserie-pastry {
     border-block-start: 1px solid var(--pat-rule);
@@ -804,8 +978,14 @@
   inset: 0;
   pointer-events: none;
 }
+.patisserie-drawer[data-state="closed"] {
+  visibility: hidden;
+  transition: visibility 0s linear 320ms;
+}
 .patisserie-drawer[data-state="open"] {
+  visibility: visible;
   pointer-events: auto;
+  transition: visibility 0s linear 0s;
 }
 .patisserie-drawer-shade {
   position: absolute;
@@ -959,7 +1139,7 @@
 }
 .storefront-shop .primary-button:hover:not(:disabled),
 .storefront-shop .cafe-basket .primary-button:hover:not(:disabled) {
-  background: #000;
+  background: #1c1511;
 }
 .storefront-shop .primary-button:disabled {
   border: 1px solid var(--pat-rule);
@@ -1016,12 +1196,26 @@
   margin: 0;
 }
 
-/* Item photographs: each fills its frame, cropped to the item. */
+/* Item photographs: each fills its frame cleanly with subtle hover zoom. */
 .patisserie-photo {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (hover: hover) {
+  .patisserie-chart-item:hover .patisserie-photo,
+  .patisserie-pie:hover .patisserie-photo,
+  .patisserie-pastry:hover .patisserie-photo,
+  .patisserie-drink:hover .patisserie-photo {
+    transform: scale(1.03);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .patisserie-photo {
+    transition: none;
+  }
 }
 .patisserie-hotcake-arch {
   overflow: hidden;
@@ -1030,7 +1224,7 @@
   overflow: hidden;
 }
 .patisserie-pie-disc .patisserie-photo {
-  transform: scale(1.25);
+  transform: none;
 }
 
 /* Skeleton blocks: the page's own layout with grey bones in place of the
@@ -1106,7 +1300,7 @@
   writing-mode: horizontal-tb;
 }
 .skeleton .patisserie-pie-disc {
-  border-radius: 50%;
+  border-radius: 10px;
 }
 .skeleton .patisserie-cross-section {
   gap: 1rem;
