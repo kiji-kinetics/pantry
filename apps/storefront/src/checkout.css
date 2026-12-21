@@ -445,7 +445,8 @@
 }
 .checkout-answer-change button {
   /* 44 px to touch, without a taller row. */
-  margin: -0.75rem -0.5rem;
+  min-block-size: 2.75rem;
+  margin: -0.8125rem -0.5rem;
   border: 0;
   padding: 0.75rem 0.5rem;
   background: none;
