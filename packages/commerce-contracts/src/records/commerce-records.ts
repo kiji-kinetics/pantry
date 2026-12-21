@@ -27,6 +27,7 @@ import {
   uniqueValuesError,
 } from "./commerce-fields.ts";
 import { deliveryPlanSchema } from "./delivery-plan.ts";
+import { orderDetailsSchema } from "./order-details.ts";
 import {
   countryCodeTextSchema,
   currencyCodeTextSchema,
@@ -1400,7 +1401,11 @@ const checkoutQuoteSnapshotSchema = Type.Refine(
      * The merchant plugin functions that checked a quote before engine
      * schema 99. The quote digest covers them; no new quote has them.
      */,
-    pluginRuns: Type.Optional(Type.Array(checkoutPluginRunSchema)),
+    pluginRuns: Type.Optional(Type.Array(checkoutPluginRunSchema)) /**
+     * The gift of a buyer checkout (Plan 190). The quote digest covers it,
+     * and placement copies it to the order.
+     */,
+    orderDetails: Type.Optional(orderDetailsSchema),
   }),
   checkoutQuoteIsConsistent,
   checkoutQuoteError,

@@ -31,10 +31,13 @@ outside the engine. A `gmo_stera` collection runs through the Platform `DeviceFl
 
 - `presentationPolicy.design` is optional: `accentColor` (`#rrggbb` or null), `corners`
   (`square`, `soft`, `round`), `font` (`sans`, `serif`, `rounded`), `orderPictures`,
-  `postalCodeFill`, `addressProblem` (`ignore`, `warn`, `block`), `trackButton` and
-  `discountCode` (default off). A
+  `postalCodeFill`, `addressProblem` (`ignore`, `warn`, `block`), `trackButton`,
+  `discountCode` (default off) and `gift` (`off`, `message` or `message_and_noshi`;
+  default `off`). The engine refuses a gift that the design does not offer
+  (`checkout.gift`). A
   profile without it has `DEFAULT_CHECKOUT_DESIGN`
   (`packages/commerce-contracts/src/checkout-design.ts`), and its digest stays the same.
+  A design from before `discountCode` or `gift` reads with their defaults.
   The parser refuses an accent on which white text has a contrast below 4.5:1.
 - The parser (`parseCheckoutProfileConfiguration`) refuses an unknown key, a method
   with two routes, and a cart policy where `maximumLines` or `maximumTotalQuantity` is

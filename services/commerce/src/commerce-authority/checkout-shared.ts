@@ -48,27 +48,43 @@ export function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
 
+/**
+ * The parts of a quote that its digest covers, in the order that the digest
+ * hashes them. A part that a quote does not have is absent, so the digest of
+ * an older quote does not change.
+ */
+function digestedQuote(
+  input: Omit<CheckoutQuoteSnapshot, "quoteDigest">,
+): Omit<CheckoutQuoteSnapshot, "quoteDigest"> {
+  return {
+    checkoutRevision: input.checkoutRevision,
+    lines: input.lines,
+    totals: input.totals,
+    fulfillment: input.fulfillment,
+    quotedAt: input.quotedAt,
+    expiresAt: input.expiresAt,
+    ...(input.market === undefined ? {} : { market: input.market }),
+    ...(input.storedValue === undefined
+      ? {}
+      : { storedValue: input.storedValue }),
+    ...(input.pluginRuns === undefined ? {} : { pluginRuns: input.pluginRuns }),
+    ...(input.orderDetails === undefined
+      ? {}
+      : { orderDetails: input.orderDetails }),
+  };
+}
+
 export function checkoutQuoteDigest(
   input: Omit<CheckoutQuoteSnapshot, "quoteDigest">,
 ): string {
-  return `quote_${sha256(
-    JSON.stringify({
-      checkoutRevision: input.checkoutRevision,
-      lines: input.lines,
-      totals: input.totals,
-      fulfillment: input.fulfillment,
-      quotedAt: input.quotedAt,
-      expiresAt: input.expiresAt,
-      // Older quotes have no market, so their digests do not change.
-      ...(input.market === undefined ? {} : { market: input.market }),
-      ...(input.storedValue === undefined
-        ? {}
-        : { storedValue: input.storedValue }),
-      ...(input.pluginRuns === undefined
-        ? {}
-        : { pluginRuns: input.pluginRuns }),
-    }),
-  )}`;
+  return `quote_${sha256(JSON.stringify(digestedQuote(input)))}`;
+}
+
+/** A quote with its digest: the parts that the digest covers, and no other. */
+export function buildCheckoutQuote(
+  input: Omit<CheckoutQuoteSnapshot, "quoteDigest">,
+): CheckoutQuoteSnapshot {
+  return { quoteDigest: checkoutQuoteDigest(input), ...digestedQuote(input) };
 }
 
 /** What a payment provider must collect: the total less stored value. */
@@ -154,15 +170,19 @@ export function orderLineIdFor(
 
 /**
  * The optional order facts that no later revision changes: the market of a
- * market-currency order and the time that the buyer placed it. A builder that
- * lists the order's fields one by one spreads these, so that none is lost.
+ * market-currency order, the time that the buyer placed it and its gift. A
+ * builder that lists the order's fields one by one spreads these, so that
+ * none is lost.
  */
 export function orderFactsKept(
   order: CommerceOrderV1,
-): Pick<CommerceOrderV1, "market" | "placedAt"> {
+): Pick<CommerceOrderV1, "market" | "placedAt" | "orderDetails"> {
   return {
     ...(order.market === undefined ? {} : { market: order.market }),
     ...(order.placedAt === undefined ? {} : { placedAt: order.placedAt }),
+    ...(order.orderDetails === undefined
+      ? {}
+      : { orderDetails: order.orderDetails }),
   };
 }
 

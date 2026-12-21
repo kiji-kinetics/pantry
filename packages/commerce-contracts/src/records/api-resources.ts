@@ -10,6 +10,7 @@ import {
 } from "./api-markets.ts";
 import type { OrderLineInventory } from "../commerce-domain.ts";
 import { commercePaymentMethodSchema } from "./payment-bindings.ts";
+import { orderDetailsSchema } from "./order-details.ts";
 import {
   NonNegativeInteger,
   PositiveInteger,
@@ -383,6 +384,11 @@ export const commerceOrderV1Schema = ReadonlyOpenObject({
   placedAt: Type.Optional(utcTimestampSchema),
   /** For an order in a market currency: the shop currency and the rate. */
   market: Type.Optional(commerceOrderMarketV1Schema),
+  /**
+   * The gift of the order (Plan 190), as the buyer's quote had it. Its
+   * message and its noshi name are text that the buyer wrote.
+   */
+  orderDetails: Type.Optional(orderDetailsSchema),
 });
 export type CommerceOrderV1 = Static<typeof commerceOrderV1Schema>;
 

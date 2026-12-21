@@ -24,6 +24,7 @@ import type {
   ResolvedCreateBuyerShippingCheckoutV1,
 } from "./types.ts";
 import { BuyerQuoteStage } from "./quote-stage.ts";
+import { namedOrderDetails } from "./quote-views.ts";
 
 /**
  * Stage 4 of a buyer checkout: pickup, draft and shipping checkouts from a cart.
@@ -116,6 +117,7 @@ export abstract class BuyerCheckoutCreationStage extends BuyerQuoteStage {
       ...(input.command.pickupAt === undefined
         ? {}
         : { pickupAt: input.command.pickupAt }),
+      ...namedOrderDetails(input.command),
     });
     if (result.outcome === "rejected")
       return { kind: "rejected", error: result.error };
@@ -214,6 +216,7 @@ export abstract class BuyerCheckoutCreationStage extends BuyerQuoteStage {
       ...(input.command.delivery === undefined
         ? {}
         : { delivery: input.command.delivery }),
+      ...namedOrderDetails(input.command),
       ...this.#checkoutOffers(input.claims, input.command),
     };
     const result = this.submitBuyerShippingCheckout(command);

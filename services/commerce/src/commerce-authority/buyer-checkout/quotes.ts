@@ -10,6 +10,7 @@ import type {
   CheckoutFulfillmentQuoteSnapshot,
   Storefront,
 } from "@kiji-kinetics/commerce-contracts";
+import type { OrderDetails } from "@kiji-kinetics/commerce-contracts/records/order-details";
 import { protectBuyerContact } from "../../buyer-contact.ts";
 import type { CheckoutTaxHealthBinding } from "../../regional-shipping.ts";
 import type {
@@ -20,6 +21,7 @@ import { sha256 } from "../checkout-shared.ts";
 import { assertNever } from "@kiji-kinetics/std";
 import { buyerCartMatchesClaims } from "./carts.ts";
 import { retainedBuyerContactAuthority } from "./placements.ts";
+import { namedOrderDetails } from "./quote-views.ts";
 import type {
   BuyerCheckoutProfileClaims,
   BuyerShippingCheckoutCreation,
@@ -133,6 +135,7 @@ export function buyerPickupCheckoutRefreshRequestDigest(
       // so the digest of every other refresh stays as it was.
       ...(command.pickupAt === undefined ? [] : [command.pickupAt]),
       ...namedDiscountCodes(command),
+      ...namedGiftChange(command),
     ]),
   );
 }
@@ -152,6 +155,7 @@ export function buyerShippingCheckoutRefreshRequestDigest(
         ? []
         : [{ delivery: command.delivery }]),
       ...namedDiscountCodes(command),
+      ...namedGiftChange(command),
     ]),
   );
 }
@@ -160,6 +164,26 @@ function namedDiscountCodes({
   discountCodes,
 }: Readonly<{ discountCodes?: readonly string[] }>): readonly object[] {
   return discountCodes === undefined ? [] : [{ discountCodes }];
+}
+
+/** A refresh that changes the gift names it; null takes the gift away. */
+function namedGiftChange({
+  orderDetails,
+}: Readonly<{ orderDetails?: OrderDetails | null }>): readonly object[] {
+  return orderDetails === undefined ? [] : [{ orderDetails }];
+}
+
+/**
+ * The gift of a refreshed quote: what the refresh names (null: not a gift),
+ * else what the quote has. The planner checks it against the design again.
+ */
+export function refreshedOrderDetails(
+  command: Readonly<{ orderDetails?: OrderDetails | null }>,
+  checkout: Checkout,
+): Readonly<{ orderDetails?: OrderDetails }> {
+  return namedOrderDetails(
+    command.orderDetails === undefined ? checkout.lifecycle.quote : command,
+  );
 }
 
 export function refreshCheckoutLineId(

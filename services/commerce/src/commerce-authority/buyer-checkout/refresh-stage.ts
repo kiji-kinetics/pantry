@@ -49,6 +49,7 @@ import {
   buyerShippingServiceIsAvailable,
   refreshCheckoutBuyerAuthority,
   refreshCheckoutLineId,
+  refreshedOrderDetails,
 } from "./quotes.ts";
 import type {
   BuyerCheckoutCreation,
@@ -129,7 +130,7 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
     const command: CreateCommercePickupCheckoutV1 &
       Pick<
         BuyerPickupCheckoutCommand,
-        "discount" | "marketId" | "storedValue" | "pickupAt"
+        "discount" | "marketId" | "storedValue" | "pickupAt" | "orderDetails"
       > = {
       schemaVersion: "commerce.create-pickup-checkout.v1",
       merchantId: input.claims.merchantId,
@@ -147,6 +148,7 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
             },
           }),
       ...(pickupAt === undefined ? {} : { pickupAt }),
+      ...refreshedOrderDetails(input.command, prepared.checkout),
       idempotencyKey: `buyer_checkout_refresh_${identityDigest}`,
       requestedAt: this.options.now(),
       storefrontId: input.claims.storefrontId,
@@ -291,6 +293,7 @@ export abstract class BuyerCheckoutRefreshStage extends BuyerCheckoutCreationSta
       shippingServiceCode: input.command.shippingServiceCode,
       shippingDestination: input.command.shippingDestination,
       ...(delivery === undefined ? {} : { delivery }),
+      ...refreshedOrderDetails(input.command, prepared.checkout),
       discount,
       ...(marketId === undefined ? {} : { marketId }),
       ...(keptAccountIds.length === 0

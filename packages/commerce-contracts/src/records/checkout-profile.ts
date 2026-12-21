@@ -6,6 +6,7 @@ import { resourceIdSchema } from "./identifiers.ts";
 import { currencyCodeSchema } from "./money.ts";
 import { commerceTimestampSchema } from "./provenance.ts";
 import { commercePaymentMethodSchema } from "./payment-bindings.ts";
+import { giftOptionSchema } from "./order-details.ts";
 
 const buyerContactPolicySchema = Type.Union([
   Type.Literal("email_required"),
@@ -141,6 +142,12 @@ export const checkoutDesignSchema = OpenObject({
   trackButton: Type.Boolean(),
   /** The page has a field for a discount code. */
   discountCode: Type.Boolean(),
+  /**
+   * What the page offers for a gift (Plan 190): nothing, a card message, or
+   * a card message and a noshi. The engine refuses what the page does not
+   * offer.
+   */
+  gift: giftOptionSchema,
 });
 export type CheckoutDesign = Static<typeof checkoutDesignSchema>;
 

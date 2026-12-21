@@ -1,4 +1,4 @@
-import { buyerDeliveryPlan } from "./quote-views.ts";
+import { buyerDeliveryPlan, namedOrderDetails } from "./quote-views.ts";
 import {
   checkoutProfileOf,
   requireCheckoutProfile,
@@ -262,6 +262,7 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
       fulfillmentId,
       placedAt: checkout.lifecycle.acceptedAt,
       total: checkout.lifecycle.quote.totals.total,
+      ...namedOrderDetails(order),
     } as const;
     if (checkout.lifecycle.quote.fulfillment.kind === "pickup") {
       if (
@@ -458,6 +459,7 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
       placedAt: checkout.lifecycle.acceptedAt,
       total: order.totals.total,
       paymentDisputes,
+      ...namedOrderDetails(order),
     };
     if (checkout.lifecycle.quote.fulfillment.kind === "pickup") {
       if (

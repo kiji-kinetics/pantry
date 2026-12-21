@@ -3,6 +3,10 @@
 // payment gateway as the only provider fake. Staff use the admin client and
 // buyers the storefront client, both through the HTTP API.
 import type { OnlinePaymentBinding } from "@kiji-kinetics/commerce-contracts";
+import type {
+  GiftOption,
+  OrderDetails,
+} from "@kiji-kinetics/commerce-contracts/records/order-details";
 import {
   createHash,
   createPrivateKey,
@@ -16,7 +20,9 @@ import { join } from "node:path";
 
 import {
   CommerceAdminClient,
+  CommerceEntityPlaneClient,
   CommerceStorefrontClient,
+  DEFAULT_CHECKOUT_DESIGN,
   type CommerceApiScope,
   type CommerceBuyerCartLineV1,
   type CommerceClientResult,
@@ -287,6 +293,8 @@ export class Buyer {
   storeCredit = false;
   /** The pickup time this buyer chooses; the lead time applies without one. */
   pickupAt: string | undefined;
+  /** The gift that this buyer makes of the order (Plan 190). */
+  orderDetails: OrderDetails | undefined;
   /** The order this buyer placed last, with its recovery token. */
   lastPlacement:
     | Readonly<{ orderId: string; checkoutId: string; recoveryToken: string }>
@@ -459,17 +467,23 @@ export class Buyer {
     lines: readonly CommerceBuyerCartLineV1[],
     discountCodes: readonly string[],
   ) {
-    const refreshed = await this.#refresh(checkout, lines, { discountCodes });
+    return this.refreshWith(checkout, lines, { discountCodes });
+  }
+
+  /** A refresh that names what changes: the quote, or why not. */
+  async refreshWith(
+    checkout: Quoted,
+    lines: readonly CommerceBuyerCartLineV1[],
+    change: QuoteChange,
+  ) {
+    const refreshed = await this.#refresh(checkout, lines, change);
     return refreshed.ok ? refreshed.value : rejectionOf(refreshed);
   }
 
   #refresh(
     checkout: Quoted,
     lines: readonly CommerceBuyerCartLineV1[],
-    change: Readonly<{
-      pickupAt?: string | null;
-      discountCodes?: readonly string[];
-    }>,
+    change: QuoteChange,
   ) {
     return this.#client.refreshPickupCheckout(
       merchantId,
@@ -542,6 +556,9 @@ export class Buyer {
           : { giftCardCodes: this.giftCardCodes }),
         ...(this.storeCredit ? { storeCredit: true } : {}),
         ...(this.pickupAt === undefined ? {} : { pickupAt: this.pickupAt }),
+        ...(this.orderDetails === undefined
+          ? {}
+          : { orderDetails: this.orderDetails }),
       },
     );
   }
@@ -588,6 +605,13 @@ export class Buyer {
 }
 
 export type Quoted = Awaited<ReturnType<Buyer["quote"]>>;
+
+/** What a refresh can name; a field that it does not name stays. */
+type QuoteChange = Readonly<{
+  pickupAt?: string | null;
+  discountCodes?: readonly string[];
+  orderDetails?: OrderDetails | null;
+}>;
 
 /** A fake email provider: it only records what Commerce sends. */
 export class EmailOutbox implements NotificationGateway {
@@ -990,6 +1014,101 @@ export async function installApp(
     }),
   );
   return installed.token;
+}
+
+/**
+ * The owner publishes a checkout design that offers `gift`, and makes it the
+ * live design of the storefront. A buyer session from before it ends.
+ */
+export async function offerGift(
+  admin: CommerceAdminClient,
+  storefrontId: string,
+  gift: GiftOption,
+): Promise<void> {
+  const { profile } = await required(
+    admin.readActiveCheckoutProfile(merchantId, storefrontId),
+  );
+  const { presentationPolicy } = profile.configuration;
+  const checkoutProfileId = `checkout_profile_${storefrontId}_gift_${gift}`;
+  const draft = await required(
+    admin.createCheckoutProfileDraft({
+      schemaVersion: "commerce.create-checkout-profile-draft.v1",
+      merchantId,
+      checkoutProfileId,
+      name: `Gift ${gift}`,
+      configuration: {
+        ...profile.configuration,
+        presentationPolicy: {
+          ...presentationPolicy,
+          design: {
+            ...(presentationPolicy.design ?? DEFAULT_CHECKOUT_DESIGN),
+            gift,
+          },
+        },
+      },
+      createdAt: NOW,
+    }),
+  );
+  const published = await required(
+    admin.publishCheckoutProfile({
+      schemaVersion: "commerce.publish-checkout-profile.v1",
+      merchantId,
+      checkoutProfileId,
+      expectedRevision: draft.revision,
+      publishedAt: NOW,
+      publishedBy: "staff_owner",
+    }),
+  );
+  await required(
+    admin.activateCheckoutProfile({
+      schemaVersion: "commerce.activate-checkout-profile.v1",
+      merchantId,
+      storefrontId,
+      checkoutProfileId,
+      checkoutProfileRevision: published.revision,
+      activatedAt: NOW,
+      activatedBy: "staff_owner",
+    }),
+  );
+}
+
+/**
+ * The attributes of each order whose name matches, as the Orders page reads
+ * them from the entity plane.
+ */
+export async function orderAttributes(
+  fetcher: typeof fetch,
+  names: RegExp,
+): Promise<Record<string, Record<string, string | boolean>>> {
+  const graph = new CommerceEntityPlaneClient({
+    baseUrl: BASE_URL,
+    serviceToken: SERVICE_TOKEN,
+    fetch: fetcher,
+  });
+  const result = await graph.query(merchantId, {
+    kind: "entity_type_page",
+    entityTypeId: { origin: "system", typeId: "order" },
+    filter: { kind: "all" },
+    sorts: [],
+    pagination: { limit: 20, cursor: null },
+    traversal: { maxDepth: 0, resultLimit: 20 },
+  });
+  if (!result.ok) throw new Error(result.error.message);
+  return Object.fromEntries(
+    result.value.entities.map((order) => [
+      order.reference.entityId,
+      Object.fromEntries(
+        order.attributes.flatMap(({ attributeId, value }) =>
+          names.test(attributeId) &&
+          (value.kind === "date" ||
+            value.kind === "short_text" ||
+            value.kind === "boolean")
+            ? [[attributeId, value.value]]
+            : [],
+        ),
+      ),
+    ]),
+  );
 }
 
 export function writeEvidence(

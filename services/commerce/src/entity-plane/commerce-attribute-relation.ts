@@ -396,6 +396,7 @@ export function readCommerceCanonicalSystemAttributeAssignments(
         AND attribute_id IN (
           'lifecycle', 'low_stock', 'order_id', 'expected_by', 'placed_at', 'total',
           'ship_on', 'delivery_date', 'delivery_slot',
+          'gift', 'gift_message', 'gift_noshi', 'gift_noshi_name',
           'fulfillment_id', 'tracking_number', 'failed_at', 'failure_reason',
           'captured_at', 'price', 'price_policy', 'price_policy_revision',
           'price_minimum', 'price_maximum'
@@ -451,16 +452,9 @@ export function canonicalSystemAttributeDefinitions(
           },
         ];
   if (typeId === "stock_policy") {
-    definitions.push({
-      id: "low_stock",
-      scope: { kind: "system", entityTypeId: typeId, schemaRevision: 1 },
-      label: "Low stock",
-      helpText: null,
-      required: false,
-      sensitivity: "internal",
-      kind: { kind: "boolean" },
-      revision: 1,
-    });
+    definitions.push(
+      canonicalBooleanDefinition(typeId, "low_stock", "Low stock"),
+    );
   }
   if (typeId === "order") {
     definitions.push(
@@ -472,6 +466,22 @@ export function canonicalSystemAttributeDefinitions(
         typeId,
         "delivery_slot",
         "Delivery slot",
+        "short_text",
+      ),
+      // The gift of an order (Plan 190). The message and the name are text
+      // that the buyer wrote; `gift_noshi` is the code of the words.
+      canonicalBooleanDefinition(typeId, "gift", "Gift"),
+      canonicalTextDefinition(
+        typeId,
+        "gift_message",
+        "Gift message",
+        "short_text",
+      ),
+      canonicalTextDefinition(typeId, "gift_noshi", "Noshi", "short_text"),
+      canonicalTextDefinition(
+        typeId,
+        "gift_noshi_name",
+        "Noshi name",
         "short_text",
       ),
     );
@@ -579,6 +589,23 @@ function canonicalTextDefinition(
     required: false,
     sensitivity: "internal",
     kind: kind === "short_text" ? { kind, maxLength: 256 } : { kind },
+    revision: 1,
+  };
+}
+
+function canonicalBooleanDefinition(
+  typeId: SystemKind,
+  id: string,
+  label: string,
+): unknown {
+  return {
+    id,
+    scope: { kind: "system", entityTypeId: typeId, schemaRevision: 1 },
+    label,
+    helpText: null,
+    required: false,
+    sensitivity: "internal",
+    kind: { kind: "boolean" },
     revision: 1,
   };
 }
@@ -973,8 +1000,9 @@ function canonicalSystemAttributeRows(
 }
 
 /**
- * When the buyer placed the order and its total, for the order list, and the
- * ship day, the delivery date and the slot of a shipped order (Plan 190).
+ * When the buyer placed the order and its total, for the order list, the
+ * ship day, the delivery date and the slot of a shipped order, and the gift
+ * of a gift order (Plan 190).
  */
 function readOrderAttributeRows(
   database: CommerceDatabase,
@@ -988,7 +1016,11 @@ function readOrderAttributeRows(
             json_extract(o.order_snapshot_json, '$.totals.total.currency') AS currency,
             json_extract(c.checkout_json, '$.lifecycle.quote.fulfillment.quote.deliveryPlan.shipOn') AS shipOn,
             json_extract(c.checkout_json, '$.lifecycle.quote.fulfillment.quote.deliveryPlan.date') AS deliveryDate,
-            json_extract(c.checkout_json, '$.lifecycle.quote.fulfillment.quote.deliveryPlan.slot') AS deliverySlot
+            json_extract(c.checkout_json, '$.lifecycle.quote.fulfillment.quote.deliveryPlan.slot') AS deliverySlot,
+            json_type(o.order_snapshot_json, '$.orderDetails.gift') AS gift,
+            json_extract(o.order_snapshot_json, '$.orderDetails.gift.message') AS giftMessage,
+            json_extract(o.order_snapshot_json, '$.orderDetails.gift.noshi.omotegaki') AS giftNoshi,
+            json_extract(o.order_snapshot_json, '$.orderDetails.gift.noshi.name') AS giftNoshiName
        FROM commerce_order o
        LEFT JOIN buyer_checkout c
          ON c.merchant_id = o.merchant_id
@@ -1003,6 +1035,10 @@ function readOrderAttributeRows(
         shipOn: string | null;
         deliveryDate: string | null;
         deliverySlot: DeliverySlot | null;
+        gift: string | null;
+        giftMessage: string | null;
+        giftNoshi: string | null;
+        giftNoshiName: string | null;
       }>
     >(merchantId, orderId);
   if (row === undefined) return [];
@@ -1021,6 +1057,13 @@ function readOrderAttributeRows(
     rows.push(
       textAttributeRow("delivery_slot", deliverySlotHours(row.deliverySlot)),
     );
+  if (row.gift !== null) rows.push(booleanAttributeRow("gift", true));
+  if (row.giftMessage !== null)
+    rows.push(textAttributeRow("gift_message", row.giftMessage));
+  if (row.giftNoshi !== null)
+    rows.push(textAttributeRow("gift_noshi", row.giftNoshi));
+  if (row.giftNoshiName !== null)
+    rows.push(textAttributeRow("gift_noshi_name", row.giftNoshiName));
   return rows;
 }
 

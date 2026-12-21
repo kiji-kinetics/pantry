@@ -129,6 +129,9 @@ function queueEntry(
         : lifecycle.readyAt,
     ...times,
     expectedBy: fulfillment.expectedBy,
+    ...(order.orderDetails === undefined
+      ? {}
+      : { orderDetails: order.orderDetails }),
     payment,
     lines: lines.map((line) => ({
       title: line.title,

@@ -1,6 +1,7 @@
 // The pickup queue (Plan 40B phase 3): the open pickups of a merchant, oldest
 // first, as staff work through them and as a pickup board shows them. It
 // names no buyer: an order's code and its lines are enough at the counter.
+// A gift order adds the card message and the noshi that staff prepare.
 import { Type, type Static } from "typebox";
 import {
   NonNegativeInteger,
@@ -8,6 +9,7 @@ import {
 } from "@kiji-kinetics/contract-schema";
 import { normalizedTextSchema, utcTimestampSchema } from "./fields.ts";
 import { orderChannelSchema } from "./order-channel.ts";
+import { orderDetailsSchema } from "./order-details.ts";
 import {
   ImmutableArray,
   ReadonlyOpenObject,
@@ -102,6 +104,11 @@ const commercePickupQueueEntryV2Schema = ReadonlyOpenObject({
   expectedBy: Type.Union([utcTimestampSchema, Type.Null()]),
   /** True when the buyer chose the time, such as 15:00. */
   pickupChosen: Type.Boolean(),
+  /**
+   * The gift of the order (Plan 190), so that staff wrap it; absent: none.
+   * Its message and its noshi name are text that the buyer wrote.
+   */
+  orderDetails: Type.Optional(orderDetailsSchema),
 });
 export type CommercePickupQueueEntryV2 = Static<
   typeof commercePickupQueueEntryV2Schema

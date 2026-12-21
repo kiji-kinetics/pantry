@@ -8,17 +8,13 @@
 // parcel ships. A parcel to Singapore takes no date.
 // Set DELIVERY_DATE_ARTIFACT_DIR to keep the run's evidence; the file repeats
 // byte for byte for the same commit.
-import {
-  CommerceEntityPlaneClient,
-  type CommerceDeliverySchedulePolicyV1,
-} from "@kiji-kinetics/commerce-client";
+import type { CommerceDeliverySchedulePolicyV1 } from "@kiji-kinetics/commerce-client";
 import type { ShopHours } from "@kiji-kinetics/contract-schema/shop-hours";
 import { expect, it } from "vitest";
 
 import {
-  BASE_URL,
-  SERVICE_TOKEN,
   merchantId,
+  orderAttributes,
   required,
   startBackend,
   writeEvidence,
@@ -200,7 +196,7 @@ async function deliveryDates(): Promise<void> {
     ]);
 
     // The order list says when each parcel ships.
-    const list = await orderList(backend.fetch);
+    const list = await orderAttributes(backend.fetch, /^(ship_on|delivery_)/u);
     expect(list).toEqual({
       [kenOrder.orderId]: {
         ship_on: "2026-08-18",
@@ -243,37 +239,4 @@ async function deliveryDates(): Promise<void> {
     writeEvidence("DELIVERY_DATE_ARTIFACT_DIR", "delivery-date", evidence);
     backend.close();
   }
-}
-
-/** The delivery attributes of each order, as the Orders page reads them. */
-async function orderList(
-  fetcher: typeof fetch,
-): Promise<Record<string, Record<string, string>>> {
-  const graph = new CommerceEntityPlaneClient({
-    baseUrl: BASE_URL,
-    serviceToken: SERVICE_TOKEN,
-    fetch: fetcher,
-  });
-  const result = await graph.query(merchantId, {
-    kind: "entity_type_page",
-    entityTypeId: { origin: "system", typeId: "order" },
-    filter: { kind: "all" },
-    sorts: [],
-    pagination: { limit: 20, cursor: null },
-    traversal: { maxDepth: 0, resultLimit: 20 },
-  });
-  if (!result.ok) throw new Error(result.error.message);
-  return Object.fromEntries(
-    result.value.entities.map((order) => [
-      order.reference.entityId,
-      Object.fromEntries(
-        order.attributes.flatMap(({ attributeId, value }) =>
-          /^(ship_on|delivery_)/u.test(attributeId) &&
-          (value.kind === "date" || value.kind === "short_text")
-            ? [[attributeId, value.value]]
-            : [],
-        ),
-      ),
-    ]),
-  );
 }

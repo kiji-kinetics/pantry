@@ -1,4 +1,5 @@
 import type { DeliveryPlan } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
+import type { OrderDetails } from "@kiji-kinetics/commerce-contracts/records/order-details";
 import type { MenuLanguage } from "@kiji-kinetics/std/language";
 import type {
   CommerceMenuEntryTranslationV1,
@@ -392,6 +393,8 @@ export type CommerceBuyerQuotedCheckoutV1 = Readonly<{
     expiresAt: CommerceEngineTimestamp;
     /** Gift cards and store credit that pay; `due` is left for the card. */
     storedValue?: CheckoutStoredValue;
+    /** The gift of the checkout (Plan 190); absent: not a gift. */
+    orderDetails?: OrderDetails;
   }>;
 }>;
 
@@ -471,6 +474,8 @@ export type CommerceBuyerQuotedShippingCheckoutV1 = Readonly<{
      * converted at the rate with the market's rounding.
      */
     market?: CommerceBuyerShippingMarketV1;
+    /** The gift of the checkout (Plan 190); absent: not a gift. */
+    orderDetails?: OrderDetails;
   }>;
 }>;
 
@@ -574,6 +579,8 @@ export type CommerceBuyerPaymentResultV1 =
       orderRecovery: CommerceBuyerOrderRecoveryV1;
       placedAt: CommerceEngineTimestamp;
       total: Readonly<{ amountMinor: number; currency: string }>;
+      /** The gift of the order (Plan 190); absent: not a gift. */
+      orderDetails?: OrderDetails;
       pickup: Readonly<{
         locationId: string;
         expectedBy: CommerceEngineTimestamp;
@@ -593,6 +600,7 @@ export type CommerceBuyerPaymentResultV1 =
       orderRecovery: CommerceBuyerOrderRecoveryV1;
       placedAt: CommerceEngineTimestamp;
       total: Readonly<{ amountMinor: number; currency: string }>;
+      orderDetails?: OrderDetails;
       shipping: CommerceBuyerShippingV1;
       pickup?: never;
     }>
@@ -629,6 +637,8 @@ type CommerceBuyerOrderBaseV1 = Readonly<{
   paymentDisputes: readonly CommerceBuyerPaymentDisputeStatusV1[];
   /** Only in an answer to a read with `include: "summary"`. */
   summary?: CommerceBuyerOrderSummaryV1;
+  /** The gift of the order (Plan 190); absent: not a gift. */
+  orderDetails?: OrderDetails;
 }>;
 
 export type CommerceBuyerRefundStatusV1 =

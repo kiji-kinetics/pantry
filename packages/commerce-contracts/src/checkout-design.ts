@@ -19,7 +19,17 @@ export const DEFAULT_CHECKOUT_DESIGN: CheckoutDesign = {
   addressProblem: "warn",
   trackButton: true,
   discountCode: false,
+  gift: "off",
 };
+
+/**
+ * The fields that came after the first design. A design that a profile
+ * stored before a field has no such key, and reads as the default.
+ */
+const LATER_FIELDS = {
+  discountCode: DEFAULT_CHECKOUT_DESIGN.discountCode,
+  gift: DEFAULT_CHECKOUT_DESIGN.gift,
+} satisfies Partial<CheckoutDesign>;
 
 /** The contrast that white text needs on the accent (WCAG 2.2, 1.4.3). */
 const ACCENT_CONTRAST = 4.5;
@@ -48,7 +58,10 @@ export function changedDesignFields(
   ).filter((field) => before[field] !== after[field]);
 }
 
-/** A design, or the field that is wrong. */
+/**
+ * A design, or the field that is wrong. A field of `LATER_FIELDS` that the
+ * design does not have takes its default.
+ */
 export function parseCheckoutDesign(
   raw: unknown,
 ):
@@ -58,15 +71,18 @@ export function parseCheckoutDesign(
   const fields = Object.keys(DEFAULT_CHECKOUT_DESIGN);
   const unknown = Object.keys(raw).find((key) => !fields.includes(key));
   if (unknown !== undefined) return { ok: false, field: `design.${unknown}` };
-  if (!Value.Check(checkoutDesignSchema, raw)) {
+  const design: Record<string, unknown> = { ...raw };
+  for (const [field, value] of Object.entries(LATER_FIELDS))
+    if (!(field in design)) design[field] = value;
+  if (!Value.Check(checkoutDesignSchema, design)) {
     const { properties } = checkoutDesignSchema;
     const wrong = fields.find(
       (key) =>
-        !Value.Check(properties[key as keyof typeof properties], raw[key]),
+        !Value.Check(properties[key as keyof typeof properties], design[key]),
     );
     return { ok: false, field: `design.${wrong ?? ""}` };
   }
-  return raw.accentColor === null || isCheckoutAccent(raw.accentColor)
-    ? { ok: true, value: { ...raw } }
+  return design.accentColor === null || isCheckoutAccent(design.accentColor)
+    ? { ok: true, value: design }
     : { ok: false, field: "design.accentColor" };
 }

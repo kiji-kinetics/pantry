@@ -11,6 +11,7 @@ import {
   PositiveInteger,
 } from "@kiji-kinetics/contract-schema";
 import { deliveryPlanSchema } from "./delivery-plan.ts";
+import { orderDetailsSchema } from "./order-details.ts";
 import {
   countryCodeTextSchema,
   normalizedTextSchema,
@@ -305,6 +306,9 @@ const quotedCheckout = {
   state: Type.Literal("quoted"),
 };
 
+/** The gift of a buyer checkout and of its order (Plan 190); absent: none. */
+const buyerOrderDetails = { orderDetails: Type.Optional(orderDetailsSchema) };
+
 const commerceBuyerQuotedCheckoutV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.buyer-quoted-checkout.v1"),
   ...quotedCheckout,
@@ -319,6 +323,7 @@ const commerceBuyerQuotedCheckoutV1Schema = ReadonlyStrictObject({
       }),
       expiresAt: utcTimestampSchema,
       storedValue: Type.Optional(buyerStoredValueSchema),
+      ...buyerOrderDetails,
     }),
     quoteMatchesTotals,
     quoteTotalsError,
@@ -385,6 +390,7 @@ const commerceBuyerQuotedShippingCheckoutV1Schema = ReadonlyStrictObject({
       expiresAt: utcTimestampSchema,
       storedValue: Type.Optional(buyerStoredValueSchema),
       market: Type.Optional(buyerShippingMarketSchema),
+      ...buyerOrderDetails,
     }),
     shippingQuoteMatches,
     shippingQuoteError,
@@ -512,6 +518,7 @@ const placedPaymentResult = {
   }),
   placedAt: utcTimestampSchema,
   total: money,
+  ...buyerOrderDetails,
 };
 
 /** The destination and delivery estimate that a buyer sees of a shipment. */
@@ -621,6 +628,7 @@ const buyerOrder = {
   ),
   /** Only when the page asks for it (`?include=summary`). */
   summary: Type.Optional(buyerOrderSummarySchema),
+  ...buyerOrderDetails,
 };
 
 const pickupOrder = {

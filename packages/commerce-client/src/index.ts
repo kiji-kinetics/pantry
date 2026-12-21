@@ -717,6 +717,30 @@ export {
   type DeliveryChoice,
   type DeliverySlot,
 } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
+/**
+ * The gift of an order (Plan 190 phase 2): its words, its limits and its
+ * text rule.
+ *
+ * @public The checkout page (`apps/storefront`) and the order pages of the
+ * Portal (`areas/commerce/ui`, `areas/cafe/ui`) read these names. They are
+ * built beside the engine; remove this tag when they import them.
+ */
+export {
+  GIFT_MESSAGE_MAX_CHARACTERS,
+  GIFT_MESSAGE_MAX_LINES,
+  NOSHI_NAME_MAX_CHARACTERS,
+  NOSHI_OMOTEGAKI,
+  NOSHI_WORDS,
+  countGiftCharacters,
+  normalizeOrderGift,
+  noshiPlacement,
+  shopTakesGift,
+  type GiftOption,
+  type NoshiOmotegaki,
+  type OrderDetails,
+  type OrderGift,
+  type OrderGiftProblem,
+} from "@kiji-kinetics/commerce-contracts/records/order-details";
 export {
   isDiscountCode,
   normalizeDiscountCode,

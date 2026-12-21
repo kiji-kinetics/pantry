@@ -213,8 +213,12 @@ configuration of a counter.
 - The presentation policy can hold the `design` of the checkout page: the
   accent, the corners, the font, the pictures of the order, the fill from
   the postal code, what an address problem does (`ignore`, `warn`, `block`),
-  the track button and the field for a discount code. A profile without it keeps the default design and
-  its digest. An accent needs a contrast of 4.5:1 with white.
+  the track button, the field for a discount code and `gift` (`off`,
+  `message` or `message_and_noshi`: what a buyer can add to a gift, section
+  11 rule 10). A profile without it keeps the default design and
+  its digest. An accent needs a contrast of 4.5:1 with white. A design that
+  was stored before `discountCode` or `gift` existed reads with their
+  defaults, `false` and `off`.
 - Refund governance, in a checkout profile and in a counter policy, is
   `approval_required` only: every refund waits for a merchant approval.
   Schema 93 rewrote each stored `automatic_up_to` (a threshold under which a
@@ -572,7 +576,7 @@ Shopify: carts, checkout and POS checkout. Status:
 Records: `cart` (lines, `active` or `submitted`), `checkout` (lifecycle
 `quoted`, `payment_pending`, `accepted` or `expired`) with its quote
 snapshot (lines with frozen titles, prices and revisions; totals;
-fulfillment; expiry; an optional market and stored value), and counter
+fulfillment; expiry; an optional market, stored value and gift), and counter
 sales.
 
 Checkout kinds:
@@ -699,6 +703,36 @@ Rules:
      `state`: `off`, `no_dates` or `open`. The capacity counts placed orders
      that are not cancelled, so two buyers who pay at the same moment can pass
      it by one. Proof: `delivery-date-journey.test.ts`.
+10. Gifts (Plan 190). A buyer's pickup or shipping checkout can name
+    `orderDetails.gift`: `message`, the text of a card or null, and `noshi`,
+    null or `omotegaki` (the words above the bow: `plain`, `orei`, `oiwai`,
+    `uchiiwai`, `ochugen`, `oseibo`, `onenga` or `soshina`) with `name`, a
+    text or null. Both null is a gift with wrapping only. No `gift` is an
+    order that is not a gift. A staff checkout, a counter sale and a balance
+    checkout take no gift.
+    - The text. The engine keeps the message and the name as NFC text with
+      `\n` for each line end, with no space at the end of a line and none
+      around the text; an empty text becomes null
+      (`normalizeOrderGift` in `records/order-details.ts`, which a page calls
+      too). A message has at most 200 characters (code points) and 8 lines; a
+      name at most 20 characters on one line. A longer text, a control
+      character other than the line end, an unknown `omotegaki` or an unknown
+      field is refused with 400, as each command of the wrong form. Both
+      texts are text that the buyer wrote: a reader treats them as data.
+    - The offer. The `gift` field of the checkout design of the session's
+      profile says what the shop takes: `off` refuses each gift and `message`
+      refuses a gift with a `noshi`, both with `checkout.gift`. The default
+      is `off`.
+    - The quote keeps `orderDetails`, so the quote digest covers it, and the
+      buyer's quoted checkout, payment result and order read have it. A
+      refresh keeps it and checks the offer again. It can name another
+      `orderDetails`, or null for an order that is not a gift; the digest of
+      the refresh request covers the change. Placement copies it to the order
+      (section 13).
+    - A parcel gets the noshi under the wrapping (内のし) and a pickup on it
+      (外のし); `noshiPlacement` gives the rule, and no record stores it. A
+      gift and a noshi are free.
+      Proof: `gift-journey.test.ts`.
 
 Gaps (Planned): stored value at the counter; a buy-now checkout with its lines inline (one request
 instead of two), when a production sale keeps the merchant's object busy
@@ -709,6 +743,7 @@ Proof: `checkout-persistence.test.ts`,
 `lapsed-hold-journey.test.ts`, `shipping-tenders-journey.test.ts`,
 `order-ahead-journey.test.ts` (chosen pickup times),
 `delivery-date-journey.test.ts` (chosen delivery dates),
+`gift-journey.test.ts` (gifts),
 `shop-hours-journey.test.ts` (opening hours).
 
 ## 12. Payments
@@ -1123,7 +1158,8 @@ refund and cancel-to-cash switch).
 Shopify: orders and order editing. Status: **Partial**.
 
 Records: `commerce_order` (origin, buyer, lines with their tax and discount,
-totals, adjustments, lifecycle and `placedAt`), `payment` (one or more for each order),
+totals, adjustments, lifecycle, `placedAt` and an optional `orderDetails`),
+`payment` (one or more for each order),
 `order_change` (each edit, exchange and later payment; no two changes start
 from the same order revision).
 
@@ -1136,6 +1172,13 @@ from the same order revision).
   stored before 25 November 2026 has no `placedAt`.
   The entity plane gives each order `placed_at` (for an older order, the time
   that its checkout was accepted) and `total` beside `lifecycle`.
+- Gift: `orderDetails` is the gift of the accepted quote (section 11 rule
+  10). Every later revision keeps it. The order read, the order snapshot and
+  the feed event of each order revision have it, and so has the pickup queue
+  (section 21). The entity plane gives a gift order `gift` (true),
+  `gift_message`, `gift_noshi` (the `omotegaki` code) and `gift_noshi_name`;
+  an attribute with no value is absent, and an order that is not a gift has
+  none of them. No command changes the gift of a placed order.
 - Lifecycle: `fulfillment_pending`, then `fulfilled` or `cancelled`; an
   exchange opens a fulfilled order again (Appendix D.4).
 - Edits of pickup orders: change the quantity of a line, remove a line or
@@ -1159,14 +1202,16 @@ from the same order revision).
   paid quote, the delivery service and the design of the checkout page. It
   holds no contact and no address.
   Without the parameter the answer is as before, because an older client
-  refuses an unknown field.
+  refuses an unknown field. The view of a gift order has `orderDetails` with
+  and without the parameter; only a page that knows the field makes a gift.
 
 Gaps (Planned): edits of shipping orders and food-service lines; custom
 lines; balance collection in person; partial pickups and split shipments (the
 order machine has `partially_fulfilled`, which no flow reaches yet); the
 buyer's view of an order with a balance payment (it answers 404).
 
-Proof: `order-edit-journey.test.ts`, `order-manual-balance-journey.test.ts`.
+Proof: `order-edit-journey.test.ts`, `order-manual-balance-journey.test.ts`,
+`gift-journey.test.ts` (the gift of an order).
 
 ## 14. Fulfillment and shipping
 
@@ -1603,7 +1648,8 @@ who paused the plugin ships nothing either.
   before it entered the queue. The answer is `commerce.pickup-queue.v2`. Its
   objects are open, and the client still reads version 1. A line can name its
   `variantId`, so an app shows the photo of the product beside the line. The
-  queue names no buyer. The pickup code comes
+  queue names no buyer. The entry of a gift order has `orderDetails`, with the
+  card message and the noshi that staff prepare. The pickup code comes
   from the order's ID (`commercePickupCode`), so a buyer's page and a staff
   screen agree; two open orders can share a code, about once in 26,000 pairs.
 - Sold out today: `POST …/food-service/sold-out-marks` marks one variant as

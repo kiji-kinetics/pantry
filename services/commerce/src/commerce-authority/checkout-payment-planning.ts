@@ -855,6 +855,9 @@ function planOrderPlacement(
     occurredAt: command.requestedAt,
     placedAt: command.requestedAt,
     ...(quote.market === undefined ? {} : { market: quote.market }),
+    ...(quote.orderDetails === undefined
+      ? {}
+      : { orderDetails: quote.orderDetails }),
   });
   const storedValuePayments = (quote.storedValue?.tenders ?? []).map((tender) =>
     parsePayment({

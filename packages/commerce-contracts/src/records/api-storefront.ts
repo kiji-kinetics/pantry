@@ -9,6 +9,7 @@ import { parseCheckoutProfileConfiguration } from "../checkout-profile.ts";
 import { PositiveInteger } from "@kiji-kinetics/contract-schema";
 import { deliveryChoiceSchema, type DeliveryChoice } from "./delivery-plan.ts";
 import { normalizedTextSchema, utcTimestampSchema } from "./fields.ts";
+import { orderDetailsInputSchema, type OrderDetails } from "./order-details.ts";
 import {
   discountCodeSchema,
   wireCheckoutProfileReferenceSchema,
@@ -117,6 +118,14 @@ const refreshedDiscountCodes = Type.Optional(
   ImmutableArray(discountCodeSchema, { maxItems: 5 }),
 );
 
+/**
+ * The gift of the new quote; null: the order is not a gift. Absent: the quote
+ * keeps what it has.
+ */
+const refreshedOrderDetails = Type.Optional(
+  Type.Union([orderDetailsInputSchema, Type.Null()]),
+);
+
 const refreshBuyerPickupCheckoutCommandSchema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.refresh-buyer-pickup-checkout.v1"),
   idempotencyKey: text,
@@ -129,6 +138,7 @@ const refreshBuyerPickupCheckoutCommandSchema = ReadonlyStrictObject({
    */
   pickupAt: Type.Optional(Type.Union([utcTimestampSchema, Type.Null()])),
   discountCodes: refreshedDiscountCodes,
+  orderDetails: refreshedOrderDetails,
 });
 
 const placeBuyerStoredValueCheckoutCommandSchema = ReadonlyStrictObject({
@@ -241,6 +251,8 @@ const createBuyerPickupCheckoutCommandSchema = Type.Codec(
     ...checkoutCodes,
     marketId: Type.Optional(text),
     pickupAt: Type.Optional(utcTimestampSchema),
+    /** A gift (Plan 190); the shop's checkout design must offer it. */
+    orderDetails: Type.Optional(orderDetailsInputSchema),
   }),
 )
   .Decode((command) => withoutStoreCreditFalse(command))
@@ -502,6 +514,8 @@ type WireCreateBuyerShippingCheckout = Readonly<{
   marketId?: string;
   /** The delivery date; absent: as soon as possible. */
   delivery?: DeliveryChoice;
+  /** A gift (Plan 190); the shop's checkout design must offer it. */
+  orderDetails?: OrderDetails;
 }> &
   (
     | Readonly<{
@@ -535,6 +549,7 @@ const createBuyerShippingCheckoutCommandSchema =
           ...checkoutCodes,
           marketId: Type.Optional(text),
           delivery: Type.Optional(deliveryChoiceSchema),
+          orderDetails: Type.Optional(orderDetailsInputSchema),
         }),
         isGuestWithAddress,
         guestAddressError,
@@ -604,6 +619,7 @@ const refreshBuyerShippingCheckoutCommandSchema = ReadonlyStrictObject({
    * the date that it has.
    */
   delivery: Type.Optional(Type.Union([deliveryChoiceSchema, Type.Null()])),
+  orderDetails: refreshedOrderDetails,
 });
 
 // The client types of the records above.

@@ -61,6 +61,9 @@ export async function createBuyerCheckoutRoute(
           ...(command.pickupAt === undefined
             ? {}
             : { pickupAt: command.pickupAt }),
+          ...(command.orderDetails === undefined
+            ? {}
+            : { orderDetails: command.orderDetails }),
         },
       });
       return creation.kind === "rejected"
@@ -110,6 +113,9 @@ export async function createBuyerCheckoutRoute(
       ...(command.storeCredit === true ? { storeCredit: true } : {}),
       ...(command.marketId === undefined ? {} : { marketId: command.marketId }),
       ...(command.delivery === undefined ? {} : { delivery: command.delivery }),
+      ...(command.orderDetails === undefined
+        ? {}
+        : { orderDetails: command.orderDetails }),
     },
   });
   return creation.kind === "rejected"
@@ -307,6 +313,9 @@ export async function refreshBuyerCheckoutRoute(
           ...(command.discountCodes === undefined
             ? {}
             : { discountCodes: command.discountCodes }),
+          ...(command.orderDetails === undefined
+            ? {}
+            : { orderDetails: command.orderDetails }),
         },
       });
       return refreshed.kind === "rejected"
@@ -346,6 +355,9 @@ export async function refreshBuyerCheckoutRoute(
         ...(command.discountCodes === undefined
           ? {}
           : { discountCodes: command.discountCodes }),
+        ...(command.orderDetails === undefined
+          ? {}
+          : { orderDetails: command.orderDetails }),
       },
     });
     return refreshed.kind === "rejected"

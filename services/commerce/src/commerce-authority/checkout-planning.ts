@@ -1,4 +1,9 @@
+import { DEFAULT_CHECKOUT_DESIGN } from "@kiji-kinetics/commerce-contracts/checkout-design";
 import type { DeliveryChoice } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
+import {
+  shopTakesGift,
+  type OrderDetails,
+} from "@kiji-kinetics/commerce-contracts/records/order-details";
 import { selectInventoryConsumptionPlan } from "@kiji-kinetics/commerce-contracts";
 import {
   convertPrice,
@@ -48,7 +53,7 @@ import type {
 } from "@kiji-kinetics/commerce-contracts";
 
 import {
-  checkoutQuoteDigest,
+  buildCheckoutQuote,
   findResource,
   sha256,
   variantIsSellable,
@@ -122,6 +127,8 @@ export type BuyerPickupCheckoutCommand = Readonly<{
   storedValue?: CheckoutStoredValueRequest;
   /** The pickup time the buyer chose; the lead time applies without one. */
   pickupAt?: string;
+  /** The buyer's gift, which the design of the checkout page must offer. */
+  orderDetails?: OrderDetails;
 }>;
 
 /** The furthest ahead that a buyer can choose a pickup time. */
@@ -157,6 +164,8 @@ export type BuyerShippingCheckoutCommand = Readonly<{
   marketId?: string;
   /** The delivery date and slot; without one, as soon as possible. */
   delivery?: DeliveryChoice;
+  /** The buyer's gift, which the design of the checkout page must offer. */
+  orderDetails?: OrderDetails;
 }>;
 
 export type BuyerShippingDestinationAuthority =
@@ -364,6 +373,11 @@ export function planShippingCheckout(
     destinationAuthority: command.shippingDestination.kind,
   });
   if (checkoutProfile.kind === "rejected") return checkoutProfile;
+  const orderDetails = offeredOrderDetails(
+    checkoutProfile.profile.configuration,
+    command.orderDetails,
+  );
+  if (orderDetails === "refused") return checkoutPlanRejected("checkout.gift");
   const buyerContact = checkoutBuyerContact(
     database,
     command.merchantId,
@@ -609,24 +623,13 @@ export function planShippingCheckout(
     ...(storedValue.value.quote === undefined
       ? {}
       : { storedValue: storedValue.value.quote }),
+    ...orderDetails,
   };
-  const quote = buildCheckoutQuote(quoteBase);
-  const checkout = parseCheckout({
-    checkoutId: command.checkoutId,
-    source: {
-      kind: "online",
-      storefrontId: command.storefrontId,
-      cartId: command.cartId,
-      buyerSessionDigest: command.buyerSessionDigest,
-      buyerContact,
-      checkoutProfile: command.checkoutProfile,
-    },
-    revision: context.checkoutRevision,
-    lifecycle: {
-      state: "quoted",
-      quote,
-    },
-  });
+  const checkout = quotedOnlineCheckout(
+    command,
+    buyerContact,
+    buildCheckoutQuote(quoteBase),
+  );
   const cart = parseCart({
     cartId: command.cartId,
     storefrontId: command.storefrontId,
@@ -1148,6 +1151,11 @@ export function planPickupCheckout(
     destinationAuthority: "pickup",
   });
   if (profile.kind === "rejected") return profile;
+  const orderDetails = offeredOrderDetails(
+    profile.profile.configuration,
+    "orderDetails" in command ? command.orderDetails : undefined,
+  );
+  if (orderDetails === "refused") return checkoutPlanRejected("checkout.gift");
   const buyerContact = checkoutBuyerContact(
     database,
     command.merchantId,
@@ -1341,24 +1349,13 @@ export function planPickupCheckout(
     ...(storedValue.value.quote === undefined
       ? {}
       : { storedValue: storedValue.value.quote }),
+    ...orderDetails,
   };
-  const quote = buildCheckoutQuote(quoteBase);
-  const checkout = parseCheckout({
-    checkoutId: command.checkoutId,
-    source: {
-      kind: "online",
-      storefrontId: command.storefrontId,
-      cartId: command.cartId,
-      buyerSessionDigest: command.buyerSessionDigest,
-      buyerContact,
-      checkoutProfile: command.checkoutProfile,
-    },
-    revision: context.checkoutRevision,
-    lifecycle: {
-      state: "quoted",
-      quote,
-    },
-  });
+  const checkout = quotedOnlineCheckout(
+    command,
+    buyerContact,
+    buildCheckoutQuote(quoteBase),
+  );
   const cart = parseCart({
     cartId: command.cartId,
     storefrontId: command.storefrontId,
@@ -1435,22 +1432,42 @@ function checkoutBuyerContact(
   }
 }
 
-export function buildCheckoutQuote(
-  input: Omit<CheckoutQuoteSnapshot, "quoteDigest">,
-): CheckoutQuoteSnapshot {
-  return {
-    quoteDigest: checkoutQuoteDigest(input),
-    checkoutRevision: input.checkoutRevision,
-    lines: input.lines,
-    totals: input.totals,
-    fulfillment: input.fulfillment,
-    quotedAt: input.quotedAt,
-    expiresAt: input.expiresAt,
-    ...(input.market === undefined ? {} : { market: input.market }),
-    ...(input.storedValue === undefined
-      ? {}
-      : { storedValue: input.storedValue }),
-  };
+/** The quoted checkout of a buyer's cart, at the revision of its quote. */
+function quotedOnlineCheckout(
+  command: PickupCheckoutPlanningCommand | BuyerShippingCheckoutCommand,
+  buyerContact: CommerceProtectedBuyerContactV1,
+  quote: CheckoutQuoteSnapshot,
+): Checkout {
+  return parseCheckout({
+    checkoutId: command.checkoutId,
+    source: {
+      kind: "online",
+      storefrontId: command.storefrontId,
+      cartId: command.cartId,
+      buyerSessionDigest: command.buyerSessionDigest,
+      buyerContact,
+      checkoutProfile: command.checkoutProfile,
+    },
+    revision: quote.checkoutRevision,
+    lifecycle: { state: "quoted", quote },
+  });
+}
+
+/**
+ * The gift of a buyer checkout as its quote keeps it: nothing for an order
+ * that is not a gift. `refused`: the checkout page of the shop does not offer
+ * what the buyer asks for (the `gift` field of the design, Plan 190).
+ */
+function offeredOrderDetails(
+  configuration: CheckoutProfileConfiguration,
+  details: OrderDetails | undefined,
+): Pick<CheckoutQuoteSnapshot, "orderDetails"> | "refused" {
+  const gift = details?.gift;
+  if (gift === undefined) return {};
+  const { design = DEFAULT_CHECKOUT_DESIGN } = configuration.presentationPolicy;
+  return shopTakesGift(design.gift, gift)
+    ? { orderDetails: { gift } }
+    : "refused";
 }
 
 type CheckoutSelection = Readonly<{

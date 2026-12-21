@@ -520,6 +520,11 @@ export function commandDigest(command: MutationCommand): string {
         ...(command.pickupAt === undefined
           ? {}
           : { pickupAt: command.pickupAt }),
+        // Only a command with a gift names it, so that the digest of every
+        // other command stays as it was.
+        ...(command.orderDetails === undefined
+          ? {}
+          : { orderDetails: command.orderDetails }),
       }),
     );
   }
@@ -546,6 +551,14 @@ export function commandDigest(command: MutationCommand): string {
         ...(command.marketId === undefined
           ? {}
           : { marketId: command.marketId }),
+        // Only a command with a delivery date or a gift names it, so that the
+        // digest of every other command stays as it was.
+        ...(command.delivery === undefined
+          ? {}
+          : { delivery: command.delivery }),
+        ...(command.orderDetails === undefined
+          ? {}
+          : { orderDetails: command.orderDetails }),
       }),
     );
   }

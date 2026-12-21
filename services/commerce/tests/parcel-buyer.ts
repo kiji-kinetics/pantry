@@ -8,6 +8,7 @@ import type {
 } from "@kiji-kinetics/commerce-client";
 
 import type { DeliveryChoice } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
+import type { OrderDetails } from "@kiji-kinetics/commerce-contracts/records/order-details";
 
 import { shippingStorefront } from "../scripts/configure-plan22-phase4-shipping.ts";
 import { merchantId, organisationId, required } from "./journey-support.ts";
@@ -95,6 +96,8 @@ export class ParcelBuyer {
   discountCodes: readonly string[] = [];
   /** The delivery date this buyer chooses; without one, as soon as possible. */
   delivery: DeliveryChoice | undefined;
+  /** The gift that this buyer makes of the parcel (Plan 190). */
+  orderDetails: OrderDetails | undefined;
   #steps = 0;
 
   private constructor(
@@ -230,6 +233,9 @@ export class ParcelBuyer {
           ? {}
           : { discountCodes: this.discountCodes }),
         ...(this.delivery === undefined ? {} : { delivery: this.delivery }),
+        ...(this.orderDetails === undefined
+          ? {}
+          : { orderDetails: this.orderDetails }),
       },
     );
     return parcelQuote(result);
@@ -241,12 +247,14 @@ export class ParcelBuyer {
 
   /**
    * A new quote of the checkout for the same address and lines. It keeps the
-   * delivery date, unless `delivery` names another, or null for none.
+   * delivery date, unless `delivery` names another, or null for none, and the
+   * gift in the same way.
    */
   async refresh(
     checkout: CommerceBuyerQuotedShippingCheckoutV1,
     { validation, serviceCode }: ParcelCart,
     delivery?: DeliveryChoice | null,
+    orderDetails?: OrderDetails | null,
   ): Promise<ParcelQuote> {
     return parcelQuote(
       await this.#client.refreshShippingCheckout(
@@ -258,6 +266,7 @@ export class ParcelBuyer {
           schemaVersion: "commerce.refresh-buyer-shipping-checkout.v1",
           idempotencyKey: this.#key("refresh"),
           ...(delivery === undefined ? {} : { delivery }),
+          ...(orderDetails === undefined ? {} : { orderDetails }),
           checkoutRevision: checkout.revision,
           quoteDigest: checkout.quote.quoteDigest,
           lines: checkout.quote.lines.map((line) => ({

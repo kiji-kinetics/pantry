@@ -46,12 +46,16 @@ import type { CommerceDatabase } from "../database.ts";
 import { readInventoryPositionForItemLocation } from "../inventory-persistence.ts";
 import { allocateTaxAcrossLines } from "./checkout-payment-planning.ts";
 import {
-  buildCheckoutQuote,
   resolveCheckoutSelection,
   scaleCheckoutRequirement,
   timestampAfterSeconds,
 } from "./checkout-planning.ts";
-import { findResource, orderLineIdFor, sha256 } from "./checkout-shared.ts";
+import {
+  buildCheckoutQuote,
+  findResource,
+  orderLineIdFor,
+  sha256,
+} from "./checkout-shared.ts";
 import {
   accountedPositionCanRelease,
   isAccountedPosition,

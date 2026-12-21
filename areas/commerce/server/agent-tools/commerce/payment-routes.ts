@@ -114,7 +114,7 @@ export const checkoutDesignProposal = defineCommerceTool({
   name: "commerce_propose_checkout_design",
   description:
     "Propose a new design for a storefront's online checkout page, as the Checkout sheet of the Menu Designer sets it. " +
-    "Read the design now with commerce_payment_routes_read. design holds only the fields that change: accentColor (#rrggbb, dark enough for white text, or null for the shop's own colour), corners, font (serif is Mincho), orderPictures (product pictures in the order), postalCodeFill (the Japanese postal code fills the address), addressProblem (a wrong address: ignore it, warn the buyer, or block the order) trackButton (the carrier's tracking button on the order page) and discountCode (a field where the buyer enters a discount code; a code from discount_create needs it). " +
+    "Read the design now with commerce_payment_routes_read. design holds only the fields that change: accentColor (#rrggbb, dark enough for white text, or null for the shop's own colour), corners, font (serif is Mincho), orderPictures (product pictures in the order), postalCodeFill (the Japanese postal code fills the address), addressProblem (a wrong address: ignore it, warn the buyer, or block the order), trackButton (the carrier's tracking button on the order page), discountCode (a field where the buyer enters a discount code; a code from discount_create needs it) and gift (what a buyer can add to a gift order: off, message for a card message, or message_and_noshi for a card message and a noshi band with a name). " +
     "storefrontId names the storefront; null when the shop has one. " +
     "This records a proposal for approval and changes nothing. An owner or admin approves it on its card, with a step-up sign-in; then Pantry publishes and activates the design. " +
     "Never say that the design changed before the approval.",
@@ -141,6 +141,10 @@ export const checkoutDesignProposal = defineCommerceTool({
           addressProblem: { type: "string", enum: ["ignore", "warn", "block"] },
           trackButton: { type: "boolean" },
           discountCode: { type: "boolean" },
+          gift: {
+            type: "string",
+            enum: ["off", "message", "message_and_noshi"],
+          },
         },
         minProperties: 1,
         additionalProperties: false,

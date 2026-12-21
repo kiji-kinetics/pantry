@@ -175,6 +175,7 @@ inEachBrowser("The checkout page", (browser, engine) => {
       addressProblem: "block",
       trackButton: true,
       discountCode: false,
+      gift: "off",
     } as const;
     const look = (target: Page) =>
       target.evaluate(() => {

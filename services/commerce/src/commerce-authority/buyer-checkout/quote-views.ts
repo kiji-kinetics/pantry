@@ -1,4 +1,5 @@
 import type { DeliveryPlan } from "@kiji-kinetics/commerce-contracts/records/delivery-plan";
+import type { OrderDetails } from "@kiji-kinetics/commerce-contracts/records/order-details";
 import {
   isCommerceInternationalShippingCountry,
   type CommerceBuyerCheckoutPaymentProgressV1,
@@ -150,6 +151,7 @@ export function toBuyerQuotedPickupCheckout(
       ...(checkout.lifecycle.quote.storedValue === undefined
         ? {}
         : { storedValue: checkout.lifecycle.quote.storedValue }),
+      ...namedOrderDetails(checkout.lifecycle.quote),
     },
   };
 }
@@ -161,6 +163,18 @@ export function buyerDeliveryPlan({
   deliveryPlan?: DeliveryPlan;
 } {
   return deliveryPlan === undefined ? {} : { deliveryPlan };
+}
+
+/**
+ * The gift of a command, a quote or an order, as one optional field of a
+ * command or an answer. A record with no gift has no such field.
+ */
+export function namedOrderDetails({
+  orderDetails,
+}: Readonly<{ orderDetails?: OrderDetails | null }>): Readonly<{
+  orderDetails?: OrderDetails;
+}> {
+  return orderDetails?.gift === undefined ? {} : { orderDetails };
 }
 
 export function toBuyerQuotedShippingCheckout(
@@ -243,6 +257,7 @@ export function toBuyerQuotedShippingCheckout(
               roundingIncrement: market.roundingIncrement,
             },
           }),
+      ...namedOrderDetails(checkout.lifecycle.quote),
     },
   };
 }
