@@ -377,6 +377,11 @@ function renderDiscounts(page: PageContext): React.ReactNode {
       key={state.organisation.organisation.organisationId}
       organisationId={state.organisation.organisation.organisationId}
       canManage={canManage}
+      checkoutHref={`${workspacePagePath(
+        state.organisation.membership.organisationHandle,
+        state.workspace.workspaceHandle,
+        "menus",
+      )}?tab=checkout`}
     />
   );
 }

@@ -23,11 +23,12 @@ import { useLatestRead } from "@kiji-kinetics/ui/use-latest-read";
 import { useMutation } from "@kiji-kinetics/ui/use-mutation";
 
 import {
-  isPublishedSummary,
+  liveCheckoutName,
+  liveCheckouts,
   publishCheckoutDesign,
   readCheckoutProfiles,
   type CheckoutProfileCollection,
-  type PublishedCheckoutProfileSummary,
+  type LiveCheckout,
 } from "../checkout-profiles/api";
 import { BUILDER_MESSAGES } from "./builder-messages";
 import { CheckoutPreview } from "./preview";
@@ -39,12 +40,6 @@ type BuilderProps = Readonly<{
   mutate: CheckoutProfileMutationTransport;
   /** The shop's order page, which shows the preview; null: it has none. */
   shopUrl: string | null;
-}>;
-
-/** A storefront with the profile that its checkout uses now. */
-type LiveCheckout = Readonly<{
-  storefrontId: string;
-  profile: PublishedCheckoutProfileSummary;
 }>;
 
 export function CheckoutBuilder(props: BuilderProps): React.ReactNode {
@@ -70,9 +65,9 @@ export function CheckoutBuilder(props: BuilderProps): React.ReactNode {
     checkouts[0];
   if (live === undefined)
     return <p className="checkout-builder-empty">{text.noCheckout}</p>;
-  const shops = checkouts.map(({ storefrontId, profile }) => ({
-    value: storefrontId,
-    label: profile.profile.configuration.presentationPolicy.merchantDisplayName,
+  const shops = checkouts.map((checkout) => ({
+    value: checkout.storefrontId,
+    label: liveCheckoutName(checkout),
   }));
   return (
     <div className="checkout-builder">
@@ -99,31 +94,6 @@ export function CheckoutBuilder(props: BuilderProps): React.ReactNode {
         onPublished={reload}
       />
     </div>
-  );
-}
-
-/** The checkouts that are live, the pickup shop first: the preview shows it. */
-function liveCheckouts(
-  collection: CheckoutProfileCollection,
-): readonly LiveCheckout[] {
-  return collection.activations
-    .flatMap((activation) => {
-      const profile = collection.profiles.find(
-        (candidate) =>
-          candidate.profile.checkoutProfileId ===
-            activation.checkoutProfileId &&
-          candidate.profile.revision === activation.checkoutProfileRevision,
-      );
-      return profile !== undefined && isPublishedSummary(profile)
-        ? [{ storefrontId: activation.storefrontId, profile }]
-        : [];
-    })
-    .sort((left, right) => Number(shipsOnly(left)) - Number(shipsOnly(right)));
-}
-
-function shipsOnly({ profile }: LiveCheckout): boolean {
-  return (
-    profile.profile.configuration.fulfillmentPolicy.kind === "shipping_only"
   );
 }
 

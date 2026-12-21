@@ -24,6 +24,7 @@ import { DISCOUNT_MESSAGES, type DiscountText } from "./discount-messages";
 import {
   changeDiscounts,
   readDiscounts,
+  readShopsWithoutCodeField,
   type DiscountChange,
 } from "./requests";
 import "./styles.css";
@@ -43,7 +44,12 @@ const STATE_TONE = {
  * by themselves. Staff read it. An admin makes one and turns one off.
  */
 export function DiscountsRoute(
-  props: Readonly<{ organisationId: string; canManage: boolean }>,
+  props: Readonly<{
+    organisationId: string;
+    canManage: boolean;
+    /** The Checkout tab, where the owner shows the field for a code. */
+    checkoutHref: string;
+  }>,
 ): React.ReactNode {
   const { organisationId, canManage } = props;
   const text = useMessages(DISCOUNT_MESSAGES);
@@ -53,13 +59,24 @@ export function DiscountsRoute(
     [organisationId],
   );
   const { read, retry, reload } = useLatestRead(reader);
+  const [adding, setAdding] = React.useState(false);
+  // Only a person who can add a discount opens the form.
+  const codeFieldReader = React.useCallback(
+    async (signal: AbortSignal): Promise<readonly string[]> =>
+      canManage ? readShopsWithoutCodeField(organisationId, signal) : [],
+    [organisationId, canManage],
+  );
+  // Read again when the form opens: the owner can have turned the field on
+  // in another tab. The form only reminds, so a failed read says nothing.
+  const { read: codeField } = useLatestRead(codeFieldReader, {
+    reloadOn: adding,
+  });
   const change = useMutation<"create" | "turnOff", DiscountChange, void>(
     (input, key) => changeDiscounts(organisationId, input, key),
     async () => {
       await reload();
     },
   );
-  const [adding, setAdding] = React.useState(false);
   const [ending, setEnding] = React.useState<ShopDiscount | null>(null);
   const failureOf = (key: "create" | "turnOff"): string | null => {
     const state = change.state(key);
@@ -127,6 +144,10 @@ export function DiscountsRoute(
         open={adding}
         busy={change.busy}
         failure={failureOf("create")}
+        shopsWithoutCodeField={
+          codeField.kind === "ready" ? codeField.value : []
+        }
+        checkoutHref={props.checkoutHref}
         save={(draft) => void run("create", { draft }, () => setAdding(false))}
         close={() => setAdding(false)}
       />

@@ -288,10 +288,46 @@ function isDraftSummary(
   return summary.profile.lifecycle.state === "draft";
 }
 
-export function isPublishedSummary(
+function isPublishedSummary(
   summary: CheckoutProfileSummary,
 ): summary is PublishedCheckoutProfileSummary {
   return summary.profile.lifecycle.state === "published";
+}
+
+/** A storefront with the profile that its checkout uses now. */
+export type LiveCheckout = Readonly<{
+  storefrontId: string;
+  profile: PublishedCheckoutProfileSummary;
+}>;
+
+/** The checkouts that are live, the pickup shop first. */
+export function liveCheckouts(
+  collection: CheckoutProfileCollection,
+): readonly LiveCheckout[] {
+  return collection.activations
+    .flatMap((activation) => {
+      const profile = collection.profiles.find(
+        (candidate) =>
+          candidate.profile.checkoutProfileId ===
+            activation.checkoutProfileId &&
+          candidate.profile.revision === activation.checkoutProfileRevision,
+      );
+      return profile !== undefined && isPublishedSummary(profile)
+        ? [{ storefrontId: activation.storefrontId, profile }]
+        : [];
+    })
+    .sort((left, right) => Number(shipsOnly(left)) - Number(shipsOnly(right)));
+}
+
+function shipsOnly({ profile }: LiveCheckout): boolean {
+  return (
+    profile.profile.configuration.fulfillmentPolicy.kind === "shipping_only"
+  );
+}
+
+/** The name of the shop that a live checkout shows to the buyer. */
+export function liveCheckoutName({ profile }: LiveCheckout): string {
+  return profile.profile.configuration.presentationPolicy.merchantDisplayName;
 }
 
 function isRetiredSummary(
