@@ -1,8 +1,10 @@
 # Plan 113 — The year end and the tax return that the shop files itself
 
 Status: in work. Proposed on 12 December 2026. Phase 1 is on `dev` (13 December 2026).
-Phases 2 to 7 and 9 are on `dev` (14 December 2026, `df470f8a9`), not released; the
-fixes of the review of 14 December 2026 are on the branch `plan-113-fixes`; "Proof"
+Phases 2 to 7 and 9 are on `dev` (14 December 2026, `df470f8a9`), with the fixes of the
+review of 14 December 2026. They are in production (checked on 22 December 2026: the
+release of `dev` `21e336b50`, 21 December 2026, 06:30 UTC, holds them, and the live Portal
+shows the year end pages); "Proof"
 gives the state of each proof; see "Phases" for what each one holds and what is left. Phase 8 waits for a test
 request to the tax office, and phase 10 for decision D5. The facts
 of the code are from `origin/dev` `c55386fe0`. Each tax fact was read at its source on 13

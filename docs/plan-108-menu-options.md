@@ -2,8 +2,9 @@
 
 Status: proposed on 5 December 2026; the owner accepted its decisions on the
 same day. Phases 1 and 2 are live since 5 December 2026 (release of `dev`
-`f1bd0a55f`, 07:04 UTC). Phase 3 is built on branch `plan-108`, not pushed
-(6 December 2026).
+`f1bd0a55f`, 07:04 UTC). Phase 3 is built (6 December 2026). It is on `dev` and
+in production (checked on 22 December 2026: the release of `dev` `21e336b50`,
+21 December 2026, 06:30 UTC, holds it).
 
 ## Goal
 

@@ -5,7 +5,8 @@ the address check for Japan, the design in the profile, the builder and the agen
 `commerce_propose_checkout_design`. They are in COM-04, COM-05, CAFE-01, FND-09 and the
 commerce spec (sections 4 and 11). The builder has no logo (no upload for it), no note
 to the shop (an order has no such field) and no name order (the address has one name
-field). Phase 4 is not built. The facts below are from before phase 1, from `dev`,
+field). Phases 1 to 3 are in production (checked on 22 December 2026: the release of
+`dev` `21e336b50`, 21 December 2026, 06:30 UTC, holds them). Phase 4 is not built. The facts below are from before phase 1, from `dev`,
 `HEAD` `3abca094f`. The mockups are in
 [reference/checkout-builder/mockups.html](reference/checkout-builder/mockups.html).
 

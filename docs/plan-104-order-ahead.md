@@ -1,7 +1,9 @@
 # Plan 104 — Order ahead and pick up, with "my usual"
 
 Status: phases 1 and 2 are built on branch `plan-104-order-ahead` (4 December 2026), from
-`origin/dev` `38920b516`. Nothing is pushed, released or deployed. The owner asked for the
+`origin/dev` `38920b516`. Both phases are on `dev` and in production (checked on 22 December
+2026: the release of `dev` `21e336b50`, 21 December 2026, 06:30 UTC, holds them, and the live Portal shows the
+Order ahead settings). The owner asked for the
 build on the same day, through the market research session. Each decision below has a
 default, and the build uses it.
 

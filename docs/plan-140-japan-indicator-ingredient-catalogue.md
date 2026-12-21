@@ -2,7 +2,9 @@
 
 Status: accepted by the owner on 14 December 2026, with the default of each decision
 (`D1–D5`). Phase 1 is built and proven (`workers/platform/tests/e2e/market-indicator-costs.test.ts`),
-not yet committed or released. The release needs the global D1 patch
+on `dev` (`586579eec`) and in production (checked on 22 December 2026: the release of
+`dev` `21e336b50`, 21 December 2026, 06:30 UTC, holds it, and the secret is set). The
+release needed the global D1 patch
 `workers/platform/scripts/plan-140-market-indicators-global-d1-patch.sql`, the regional
 D1 patch `workers/platform/scripts/plan-140-market-indicator-links-regional-d1-patch.sql`,
 and the Wrangler secret `MARKET_SCRAPER_TOKEN` (at least 32 characters). Phases 2 and 3

@@ -1,6 +1,6 @@
 # Plan 109 — Costs & margins as one chain
 
-Status: in progress (started 2026-12-07). Owner: the Kitchen area. Spec to update: [KIT-04](specs/areas/kitchen/04-costs-and-margins.md).
+Status: done. The four phases are on `dev` and in production (checked on 22 December 2026: the release of `dev` `21e336b50`, 21 December 2026, 06:30 UTC, holds them). Owner: the Kitchen area. Spec to update: [KIT-04](specs/areas/kitchen/04-costs-and-margins.md).
 
 ## Why
 
@@ -79,7 +79,9 @@ true`): the best price, its units and its profit, with the sensitivity used. Eac
 3. The price test, the sensitivity cell, the engine function and `costs_read`. Done.
 4. KIT-04, the Japanese text and the E2E journey of the save (`costs-and-margins.test.ts`:
    the agent edits a recipe quantity and a sales fall level, and Save changes saves both).
-   Done. Open: a browser journey of the page, and a check of the Japanese text on screen.
+   Done. The demo journey (`pnpm frontend:journeys --demo`) checks the page in a browser. The
+   check of the Japanese text on screen is retired (22 December 2026), with the native review
+   of Plan 101.
 
 A release applies `workers/platform/scripts/plan-109-price-sensitivity-d1-patch.sql` to each
 regional database before the Platform upload.

@@ -1,12 +1,15 @@
 # Plan 190 — Checkout options: delivery date, gift message and noshi, discount code, billing address
 
-Status: proposed, 18 December 2026. Phase 3, the discount code, is built (19 December
-2026, not released): the engine, the Portal, the agent tools, and the code field of the
+Status: proposed, 18 December 2026. Phase 3, the discount code, is built (19 December 2026)
+and in production: the engine, the Portal, the agent tools, and the code field of the
 checkout page with its setting. Phase 1, the delivery date, is built too
-(20 December 2026, not released): the engine, the Portal, the agent tools and the date field
+(20 December 2026) and in production: the engine, the Portal, the agent tools and the date field
 of the checkout page. Phase 2, the gift message and the noshi, is built too
 (21 December 2026, not released): the engine, the checkout page with its setting, the order
-page, the order ticket, the packing slip and the agent's read. Open: the express row of
+page, the order ticket, the packing slip and the agent's read. Phases 1 and 3 were checked
+on 22 December 2026: the release of `dev` `21e336b50` (21 December 2026, 06:30 UTC) holds
+them. Phase 2 needs a release of `pantry-commerce`, `kiji-shop` and `pantry`, in this order;
+it needs no D1 patch, no capability backfill and no secret. Open: the express row of
 Plan 180 must hide when it is built (D21). The facts are from `dev`,
 `HEAD` `d9a6365c0`. This plan builds on
 [Plan 170](plan-170-full-screen-checkout-and-checkout-builder.md) (the `CheckoutPage`, the
@@ -220,7 +223,7 @@ is for a day and the shop bakes for the ship date; then the gift; then the code.
 
 ### Phase 1 — Delivery date and time slot
 
-- **Contract and engine (built on 20 December 2026, not released).** `delivery: { date,
+- **Contract and engine (built on 20 December 2026, in production).** `delivery: { date,
 slot }` on the shipping checkout commands and `deliveryPlan` on the quote (D1); the
   `storefront_delivery_schedule` table (schema 107) and its two routes; the slot lists in
   `carrier-rates.ts`; D6 to D9; the buyer read `delivery-dates` (days with `open` or
@@ -268,7 +271,7 @@ slot }` on the shipping checkout commands and `deliveryPlan` on the quote (D1); 
 
 ### Phase 3 — Discount code
 
-- **Engine (built on 19 December 2026, branch `plan-190-discounts`, not released).**
+- **Engine (built on 19 December 2026, in production).**
   `free_shipping` (D15) and the guest fix (D16), with commerce spec section 10.
 - **Checkout page (built).** A "Discount code" field with **Apply** in the right column,
   above the totals; on a phone, above the pay button. An applied code shows as a chip that
