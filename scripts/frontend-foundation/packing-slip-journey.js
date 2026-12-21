@@ -172,6 +172,12 @@ async function packingSlipJourney(page) {
     !giftSlip.includes("Back to the order") && !giftSlip.includes("Print"),
     "The printed slip shows a button of the page.",
   );
+  // The slip has the number that the buyer has, one time, and no identifier
+  // of the system.
+  expect(
+    giftSlip.split(code).length === 2 && !/order_/u.test(giftSlip),
+    `The packing slip does not show the buyer's number alone: ${giftSlip}`,
+  );
 
   // The card: the message of the buyer alone, on a card.
   await tab.getByRole("button", { name: "Print card", exact: true }).click();

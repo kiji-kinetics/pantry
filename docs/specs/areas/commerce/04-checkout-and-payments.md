@@ -470,9 +470,10 @@ of the provider, and no script of a provider runs on the page.
   in English and Japanese.
 - `GET …/commerce/orders/:orderId/packing-slip` (operator; a viewer is refused) gives
   the packing slip of one order (`areas/commerce/server/order-packing-slip.ts`,
-  `OrderPackingSlip`): the shop name of the order's storefront, when the buyer placed
-  it, the parcel (`shipOn`, `date` and the hours of the `slot`) or the pickup (its time
-  and its code), the lines with their quantities and choices, and the gift. For an order
+  `OrderPackingSlip`): the `code` of the order (the number on the buyer's order page,
+  `commercePickupCode`), the shop name of the order's storefront, when the buyer placed
+  it, the parcel (`shipOn`, `date` and the hours of the `slot`) or the pickup (its
+  time), the lines with their quantities and choices, and the gift. For an order
   that is no gift, each line has its unit price and its total, and `totals` has the
   subtotal, the discount, the shipping, the tax and the total. For a gift order each
   line `price` and `totals` are null, so no price reaches the paper that goes into the

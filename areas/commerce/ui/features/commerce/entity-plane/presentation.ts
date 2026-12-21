@@ -357,29 +357,11 @@ export function formatCommerceAttributeValue(
  * full identifier stays on the record's page.
  */
 export function commerceRecordLabel(displayName: string): string {
-  const record = hashNamedRecord(displayName);
-  if (record === null) return displayName;
-  const word = knownType(record.type)?.one ?? record.type;
-  return `${word.slice(0, 1).toLocaleUpperCase()}${word.slice(1)} ${record.number}`;
-}
-
-/**
- * The number of a record on a paper that already says what the record is,
- * such as "Order number" on a packing slip: "D2AF70", the number in the
- * record's label. A name that a person can read stays as it is.
- */
-export function commerceRecordNumber(displayName: string): string {
-  return hashNamedRecord(displayName)?.number ?? displayName;
-}
-
-/** The type and the short number of a name that is a long hash identifier. */
-function hashNamedRecord(
-  displayName: string,
-): Readonly<{ type: string; number: string }> | null {
   const match = /^([a-z]+)_([0-9a-f]{16,})$/u.exec(displayName);
-  if (match === null) return null;
+  if (match === null) return displayName;
   const [, type = "", hash = ""] = match;
-  return { type, number: hash.slice(0, 6).toLocaleUpperCase() };
+  const word = knownType(type)?.one ?? type;
+  return `${word.slice(0, 1).toLocaleUpperCase()}${word.slice(1)} ${hash.slice(0, 6).toLocaleUpperCase()}`;
 }
 
 /**

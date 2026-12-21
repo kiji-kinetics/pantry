@@ -432,12 +432,12 @@ function orderPackingSlip(
   const open = shop.open.find((order) => order.sale.orderId === orderId);
   return {
     orderId,
+    code: sale.code,
     shopName: ORGANISATION_NAME,
     placedAt: iso(sale.at),
     handover: {
       kind: "pickup",
       at: iso(open?.expectedBy ?? sale.at + 10 * MINUTE),
-      code: sale.code,
     },
     lines: sale.lines.map((line) => ({
       title: line.item.title,

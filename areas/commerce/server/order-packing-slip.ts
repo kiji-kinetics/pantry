@@ -32,6 +32,7 @@ export async function readOrderPackingSlip(
     ok: true,
     value: {
       orderId: order.id,
+      code: commercePickupCode(order.id),
       shopName: await shopName(client, merchantId, order),
       placedAt: order.placedAt ?? null,
       handover,
@@ -64,11 +65,7 @@ function slipHandover(
 ): OrderPackingSlip["handover"] {
   for (const fulfillment of record.fulfillments) {
     if (fulfillment.kind === "pickup")
-      return {
-        kind: "pickup",
-        at: fulfillment.expectedBy,
-        code: commercePickupCode(record.order.id),
-      };
+      return { kind: "pickup", at: fulfillment.expectedBy };
     if (fulfillment.kind !== "shipping") continue;
     const plan =
       fulfillment.binding.kind === "first_party_checkout"

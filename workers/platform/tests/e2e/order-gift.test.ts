@@ -28,7 +28,10 @@ import {
   type OrderPackingSlip,
   type OrderQueueEntry,
 } from "@kiji-kinetics/control-api";
-import type { OrderDetails } from "@kiji-kinetics/commerce-client";
+import {
+  commercePickupCode,
+  type OrderDetails,
+} from "@kiji-kinetics/commerce-client";
 import { COMMERCE_DELIVERY_SCHEDULE_DEFAULT } from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
 import { isRecord } from "@kiji-kinetics/std";
 import {
@@ -277,10 +280,11 @@ async function orderGiftJourney(): Promise<void> {
   expect(pickupSlip.lines).toMatchObject([
     { title: "Taro Cookie", quantity: 2 },
   ]);
-  expect(pickupSlip.handover).toMatchObject({
-    kind: "pickup",
-    code: giftTicket.code,
-  });
+  expect(pickupSlip.handover).toMatchObject({ kind: "pickup" });
+  // The slip has the number that the buyer has: the code of the ticket for
+  // a pickup, and the order number of the buyer's order page for a parcel.
+  expect(pickupSlip.code).toBe(giftTicket.code);
+  expect(parcelSlip.code).toBe(commercePickupCode(parcelGift.orderId));
   expect(parcelSlip.lines).toMatchObject([{ quantity: 1 }]);
   expect(parcelSlip.handover).toEqual({
     kind: "shipping",

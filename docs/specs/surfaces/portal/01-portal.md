@@ -391,9 +391,11 @@ get it. The Order queue ticket has the gift line (CAFE-01).
 
 **Packing slip** on the page of a Kiji Checkout order opens `W/orders/:id/packing-slip`
 (`orders/packing-slip.tsx`, `GET …/commerce/orders/:orderId/packing-slip`, operator):
-the paper that goes into the box. It shows the shop name, the order number and date,
-the delivery date and time slot or the pickup code and time, and the lines with their
-quantities. The slip of an order that is no gift shows the unit price and the amount of
+the paper that goes into the box. It shows the shop name, the number of the order, the
+order date, the delivery date and time slot or the pickup time, and the lines with their
+quantities. The number is the one on the buyer's order page (`code` of the read), under
+the same name: "Pickup code" for a pickup and "Order number" for a parcel. The slip does
+not show the identifier of the order record. The slip of an order that is no gift shows the unit price and the amount of
 each line, and the subtotal, a discount, the shipping, the tax and the total. The slip
 of a gift order shows no price and no total: the read gives none (`price` and `totals`
 are null, COM-04). It shows the gift instructions for the packer instead, and the page

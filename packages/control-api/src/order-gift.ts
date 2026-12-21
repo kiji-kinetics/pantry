@@ -47,6 +47,11 @@ const moneySchema = Type.Object({
  */
 const orderPackingSlipSchema = Type.Object({
   orderId: Type.String(),
+  /**
+   * The number of the order that the buyer has on the order page. The buyer
+   * of a pickup says it at the counter.
+   */
+  code: Type.String(),
   /** The name of the shop that took the order; null: it has none. */
   shopName: Type.Union([Type.String(), Type.Null()]),
   /** When the buyer placed the order; null for an order from before the field. */
@@ -66,8 +71,6 @@ const orderPackingSlipSchema = Type.Object({
       kind: Type.Literal("pickup"),
       /** When the order is ready for the buyer. */
       at: Type.String(),
-      /** The code that the buyer says at the counter. */
-      code: Type.String(),
     }),
     Type.Null(),
   ]),

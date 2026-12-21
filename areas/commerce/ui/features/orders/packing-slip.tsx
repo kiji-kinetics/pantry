@@ -17,10 +17,7 @@ import {
   RecoverableError,
 } from "@kiji-kinetics/ui/page-components";
 import { PageLink } from "@kiji-kinetics/ui/page-link";
-import {
-  commerceRecordNumber,
-  formatCommerceDate,
-} from "../commerce/entity-plane/presentation";
+import { formatCommerceDate } from "../commerce/entity-plane/presentation";
 import { ORDERS_MESSAGES, type OrdersText } from "./orders-messages";
 import { readOrderPackingSlip } from "./requests";
 import "./packing-slip.css";
@@ -192,25 +189,29 @@ function usePrint(): readonly [
 
 type SlipFact = Readonly<{ label: string; value: string }>;
 
-/** The order, its date, and how it reaches the buyer. */
+/**
+ * The order, its date, and how it reaches the buyer. The slip goes to the
+ * buyer, so its number is the number on the buyer's order page, under the
+ * name that the page gives it: a pickup code or an order number.
+ */
 function slipFacts(slip: OrderPackingSlip, text: SlipText): SlipFact[] {
+  const { handover } = slip;
   const facts: SlipFact[] = [
-    { label: text.order, value: commerceRecordNumber(slip.orderId) },
+    {
+      label: handover?.kind === "pickup" ? text.pickupCode : text.order,
+      value: slip.code,
+    },
   ];
   if (slip.placedAt !== null)
     facts.push({
       label: text.placed,
       value: formatAbsoluteTime(Date.parse(slip.placedAt)),
     });
-  const { handover } = slip;
   if (handover?.kind === "pickup")
-    facts.push(
-      { label: text.pickupCode, value: handover.code },
-      {
-        label: text.pickup,
-        value: formatAbsoluteTime(Date.parse(handover.at)),
-      },
-    );
+    facts.push({
+      label: text.pickup,
+      value: formatAbsoluteTime(Date.parse(handover.at)),
+    });
   if (handover?.kind === "shipping") {
     if (handover.shipOn !== null)
       facts.push({
