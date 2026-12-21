@@ -38,6 +38,9 @@ const NOT_CONTROL = new Set([
   "surfaces/portal/ui/tv/player.tsx",
   // A failed page reads the Portal's HTML page for the release that the server serves.
   "surfaces/portal/ui/stale-release.ts",
+  // The Duke layout preview runs only on the dev server, and it asks the local
+  // MuJoCo clearance script (scripts/bakery-robots/duke_clearance.py).
+  "areas/kitchen/ui/features/workflow-simulator/duke-layout-preview.ts",
 ]);
 const CALL = /(?<![\w.$])fetch\s*\(/gu;
 

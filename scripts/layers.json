@@ -160,6 +160,7 @@
     "scripts/plan-113/": "areas/books",
     "scripts/repo-files/": "scripts",
     "scripts/cloudflare/": "scripts",
+    "scripts/fujii/": "areas/kitchen",
     "scripts/frontend-foundation/": "foundation/ui",
     "scripts/frontend-themes/": "foundation/ui",
     "scripts/lib/": "scripts",

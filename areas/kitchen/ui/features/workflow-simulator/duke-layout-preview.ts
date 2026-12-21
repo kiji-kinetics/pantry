@@ -162,10 +162,68 @@ function fixedBoxes() {
   return boxes;
 }
 
+/**
+ * The equipment choice of the bar: a previous and a next button round the name.
+ * It is not a dropdown, because each Portal dropdown is the shared `Select`,
+ * and this bar is plain DOM over the canvas.
+ */
+class EquipmentPicker {
+  readonly element = document.createElement("div");
+  readonly buttons = [
+    document.createElement("button"),
+    document.createElement("button"),
+  ] as const;
+  private readonly label = document.createElement("span");
+  private readonly options: { id: string; name: string }[] = [];
+  selectedIndex = 0;
+  onchange: () => void = () => {};
+  constructor() {
+    const [previous, next] = this.buttons;
+    previous.textContent = "\u2039";
+    previous.ariaLabel = "Previous equipment";
+    previous.onclick = () => this.step(-1);
+    next.textContent = "\u203a";
+    next.ariaLabel = "Next equipment";
+    next.onclick = () => this.step(1);
+    this.element.setAttribute("role", "group");
+    this.element.ariaLabel = "Kitchen equipment";
+    this.element.style.cssText =
+      "display:flex;flex:1;min-width:170px;align-items:center;gap:5px";
+    this.label.ariaLive = "polite";
+    this.label.style.cssText =
+      "flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+    this.element.append(previous, this.label, next);
+  }
+  add(name: string, id: string) {
+    this.options.push({ id, name });
+    this.show();
+  }
+  rename(id: string, name: string) {
+    const option = this.options.find((o) => o.id === id);
+    if (option) option.name = name;
+    this.show();
+  }
+  set value(id: string) {
+    const index = this.options.findIndex((o) => o.id === id);
+    if (index >= 0) this.selectedIndex = index;
+    this.show();
+  }
+  private step(by: number) {
+    const count = this.options.length;
+    if (count === 0) return;
+    this.selectedIndex = (this.selectedIndex + by + count) % count;
+    this.show();
+    this.onchange();
+  }
+  private show() {
+    this.label.textContent = this.options[this.selectedIndex]?.name ?? "";
+  }
+}
+
 export class DukeLayoutPreview {
   private readonly items: Item[] = [];
   private readonly bar = document.createElement("div");
-  private readonly picker = document.createElement("select");
+  private readonly picker = new EquipmentPicker();
   private readonly report = document.createElement("div");
   private readonly outline = new THREE.Box3Helper(new THREE.Box3(), 0x009daf);
   private readonly abort = new AbortController();
@@ -229,9 +287,7 @@ export class DukeLayoutPreview {
     }
     scene.add(this.washer, this.outline, this.door, this.milk);
     void mountInductionHob(this.milk, this.redraw).catch(() => {
-      this.picker
-        .querySelector("option[value=milk]")
-        ?.replaceChildren("Milk fridge · Hob unavailable");
+      this.picker.rename("milk", "Milk fridge · Hob unavailable");
     });
     this.items.push({
       name: "Dishwasher",
@@ -264,10 +320,9 @@ export class DukeLayoutPreview {
         [p.x, p.z, p.rotY].every(Number.isFinite)
       )
         place(item, p);
-      this.picker.add(new Option(item.name, item.id));
+      this.picker.add(item.name, item.id);
     }
     this.picker.value = "milk";
-    this.picker.ariaLabel = "Kitchen equipment";
     this.picker.onchange = this.check;
     const rotate = document.createElement("button");
     rotate.textContent = "Rotate";
@@ -280,13 +335,11 @@ export class DukeLayoutPreview {
     check.onclick = this.check;
     this.bar.style.cssText =
       "position:absolute;bottom:62px;left:50%;transform:translateX(-50%);z-index:10;background:#fffffff5;color:#183448;padding:8px;border-radius:12px;box-shadow:0 2px 12px #14334522;font:13px system-ui;display:flex;flex-wrap:wrap;gap:5px;max-width:460px;width:calc(100% - 20px);align-items:center";
-    for (const el of [this.picker, rotate, this.undo, check]) {
+    for (const el of [...this.picker.buttons, rotate, this.undo, check]) {
       el.style.cssText =
         "padding:6px 8px;border:1px solid #c6d4dc;border-radius:7px;cursor:pointer;background:white;color:#183448;font:inherit";
-      this.bar.append(el);
     }
-    this.picker.style.flex = "1";
-    this.picker.style.minWidth = "95px";
+    this.bar.append(this.picker.element, rotate, this.undo, check);
     check.style.background = "#17465c";
     check.style.color = "white";
     this.report.style.cssText = "width:100%;font-size:12px;text-align:center";
