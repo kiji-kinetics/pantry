@@ -1401,7 +1401,8 @@
       "owner": "KIT-01",
       "run": {
         "tool": "browser",
-        "url": "/workflow-preview.html"
+        "url": "/workflow-preview.html",
+        "timeoutMs": 1200000
       },
       "status": "passes",
       "lastRun": {

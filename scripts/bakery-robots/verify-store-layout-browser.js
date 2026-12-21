@@ -150,6 +150,8 @@ function observeTextureDisposal(event) {
 
 function watchShellTextures() {
   const { scene } = window.storeLayoutProbe;
+  // The scene draws on demand, and a texture counts only after its first draw.
+  scene.host.drawNow();
   const textures = new Set();
   for (const object of scene.customFloorShell.root.getObjectsByProperty(
     "isObject3D",
