@@ -14,7 +14,11 @@ import {
   isQuoteExpiredError,
   shippingCheckoutError,
 } from "./checkout-errors.ts";
-import { CHECKOUT_FIELD_COPY, CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
+import {
+  CHECKOUT_FIELD_COPY,
+  CHECKOUT_PAGE_COPY,
+  GIFT_COPY,
+} from "./checkout-copy.ts";
 import { shopClosedError, shopHoursNotice } from "./shop-hours-status.ts";
 import type { StorefrontApp } from "./storefront.tsx";
 import {
@@ -22,8 +26,16 @@ import {
   deliveryService,
   sameCarrierService,
 } from "./delivery-date.tsx";
+import {
+  giftOfNewCheckout,
+  giftOfRefresh,
+  isGiftRefusal,
+  offerAfterRefusal,
+  offeredGift,
+} from "./gift.tsx";
 import { pickupTimeError } from "./order-ahead.tsx";
 import type {
+  BuyerBasket,
   BuyerContext,
   BuyerOrderAccess,
   CafeSelection,
@@ -60,17 +72,18 @@ import {
   saveStoredCheckoutContext,
 } from "./checkout-recovery.ts";
 
+/** The buyer's request with another basket. */
+function withBasket(context: BuyerContext, basket: BuyerBasket): BuyerContext {
+  // Another request needs another idempotency key.
+  return { ...context, basket, runId: newRunId() };
+}
+
 /** The buyer's request with this code, or with none. */
 function withDiscountCode(
   context: BuyerContext,
   discountCode: string | undefined,
 ): BuyerContext {
-  return {
-    ...context,
-    basket: { ...context.basket, discountCode },
-    // Another request needs another idempotency key.
-    runId: newRunId(),
-  };
+  return withBasket(context, { ...context.basket, discountCode });
 }
 
 /** A refresh names the buyer's code, or that there is none. */
@@ -139,6 +152,37 @@ export const storefrontCheckoutFlow = {
           continuation,
           feedback: { kind: "error", message },
         };
+  },
+
+  /**
+   * A refused gift: back to the form with the reason, and without the part
+   * that the shop does not take. That is the noshi of a gift that has one,
+   * else the gift. The page offers that part no more.
+   */
+  refusedGift(
+    this: StorefrontApp,
+    context: BuyerContext,
+    error: CommerceClientError,
+    continuation: Variant<StorefrontState, "catalog">["continuation"],
+  ): Variant<StorefrontState, "catalog"> | undefined {
+    const refused = this.giftDraft(context);
+    if (refused === undefined || !isGiftRefusal(error)) return undefined;
+    this.giftLimit = offerAfterRefusal(refused);
+    const copy = GIFT_COPY[this.cafeLanguage];
+    const next = withBasket(context, {
+      ...context.basket,
+      gift: offeredGift(this.giftLimit, refused),
+    });
+    saveStoredCheckoutContext(this.props.config, next);
+    return {
+      kind: "catalog",
+      context: next,
+      continuation,
+      feedback: {
+        kind: "error",
+        message: refused.noshi === null ? copy.giftRefused : copy.noshiRefused,
+      },
+    };
   },
 
   /**
@@ -260,18 +304,27 @@ export const storefrontCheckoutFlow = {
           ? { pickupAt: this.heldPickupAt(current.context) ?? null }
           : {}),
         ...refreshedCodes(current.context),
+        ...giftOfRefresh(this.giftDesign(), this.giftDraft(current.context)),
       },
     );
     if (!result.ok) {
+      // Back to the form, where the buyer chooses another time or sees the
+      // gift without the part that the shop refused.
+      const form = {
+        kind: "catalog",
+        context: current.context,
+        continuation: { kind: "pickup", quote: current.quote },
+      } as const;
       const refusedTime = pickupTimeError(result.error, this.cafeLanguage);
-      if (refusedTime !== undefined) {
-        // Back to the menu, where the buyer chooses another time.
-        this.setState({
-          kind: "catalog",
-          context: current.context,
-          continuation: { kind: "pickup", quote: current.quote },
-          feedback: { kind: "error", message: refusedTime },
-        });
+      const refused =
+        refusedTime === undefined
+          ? this.refusedGift(current.context, result.error, form.continuation)
+          : {
+              ...form,
+              feedback: { kind: "error", message: refusedTime } as const,
+            };
+      if (refused !== undefined) {
+        this.setState(refused);
         return;
       }
       if (isQuoteExpiredError(result.error)) {
@@ -384,13 +437,14 @@ export const storefrontCheckoutFlow = {
           ? {}
           : { delivery: delivery ?? null }),
         ...refreshedCodes(context),
+        ...giftOfRefresh(this.giftDesign(), this.giftDraft(context)),
       },
     );
     if (!result.ok) {
-      const refused = this.refusedDelivery(context, result.error, {
-        kind: "shipping",
-        quote,
-      });
+      const continuation = { kind: "shipping", quote } as const;
+      const refused =
+        this.refusedDelivery(context, result.error, continuation) ??
+        this.refusedGift(context, result.error, continuation);
       if (refused !== undefined) {
         this.setState(refused);
         return;
@@ -477,6 +531,7 @@ export const storefrontCheckoutFlow = {
         },
         ...(pickupAt === undefined ? {} : { pickupAt }),
         ...newCodes(prepared.context),
+        ...giftOfNewCheckout(this.giftDraft(prepared.context)),
       },
     );
     if (!result.ok) {
@@ -498,6 +553,7 @@ export const storefrontCheckoutFlow = {
             buyerClientError(result.error),
         },
         ...this.withoutRefusedCode(prepared.context, result.error),
+        ...this.refusedGift(prepared.context, result.error, { kind: "new" }),
       });
       return;
     }
@@ -882,6 +938,7 @@ export const storefrontCheckoutFlow = {
         },
         ...(delivery === undefined ? {} : { delivery }),
         ...newCodes(prepared.context),
+        ...giftOfNewCheckout(this.giftDraft(prepared.context)),
       },
     );
     if (!result.ok) {
@@ -897,6 +954,7 @@ export const storefrontCheckoutFlow = {
         ...this.refusedDelivery(prepared.context, result.error, {
           kind: "new",
         }),
+        ...this.refusedGift(prepared.context, result.error, { kind: "new" }),
       });
       return;
     }

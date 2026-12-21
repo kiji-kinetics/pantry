@@ -5,7 +5,11 @@ import { hasBlockNumber } from "@kiji-kinetics/checkout/postal-codes";
 import { assertNever } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { StorefrontApp } from "./storefront.tsx";
-import { CHECKOUT_FIELD_COPY, CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
+import {
+  CHECKOUT_FIELD_COPY,
+  CHECKOUT_PAGE_COPY,
+  GIFT_COPY,
+} from "./checkout-copy.ts";
 import {
   CheckoutAnswers,
   CheckoutOrder,
@@ -21,11 +25,13 @@ import {
   deliveryIsFull,
   deliveryTimeText,
 } from "./delivery-date.tsx";
+import { GiftDetails, GiftField } from "./gift.tsx";
 import { PickupTimeField, shopServesNow } from "./order-ahead.tsx";
 import {
   buyerContactPolicy,
   buyerPhoneIsRequired,
   buyerPhoneIsVisible,
+  configurationFulfillment,
   formatDate,
   pickupMomentLabel,
 } from "./order-presentation.ts";
@@ -274,8 +280,26 @@ export const storefrontCheckoutViews = {
         ...change,
       },
     ];
+    // The gift is where the form has it: after the contact or the address.
+    const { gift } = quote.quote.orderDetails ?? {};
+    const giftAnswer: readonly CheckoutAnswer[] =
+      gift === undefined
+        ? []
+        : [
+            {
+              label: GIFT_COPY[this.cafeLanguage].heading,
+              value: (
+                <GiftDetails
+                  gift={gift}
+                  fulfillment={configurationFulfillment(this.props.config)}
+                  language={this.cafeLanguage}
+                />
+              ),
+              ...change,
+            },
+          ];
     if (quote.schemaVersion === "commerce.buyer-quoted-checkout.v1") {
-      answers.push({
+      answers.push(...giftAnswer, {
         label: copy.pickup,
         value: pickupMomentLabel(quote.quote.pickup.readyAt, this.cafeLanguage),
         ...change,
@@ -296,7 +320,7 @@ export const storefrontCheckoutViews = {
           value: shippingAddressSummary(address),
           ...change,
         });
-      answers.push({
+      answers.push(...giftAnswer, {
         label: copy.deliveryMethod,
         value: shipping.service.name,
         ...change,
@@ -423,6 +447,7 @@ export const storefrontCheckoutViews = {
             { email: "cafeEmail", phone: "cafePhone" },
             this.cafeContactSubmitted,
           )}
+          {this.renderGift(state)}
           <CheckoutSection id="pickup-heading" heading={copy.pickup}>
             {choosesTime ? (
               <PickupTimeField
@@ -580,6 +605,7 @@ export const storefrontCheckoutViews = {
               ? this.renderAddressCorrection(state, context.basket)
               : null}
           </CheckoutSection>
+          {this.renderGift(state)}
           <CheckoutSection id="method-heading" heading={copy.deliveryMethod}>
             {available ? (
               <>
@@ -709,6 +735,20 @@ export const storefrontCheckoutViews = {
           </button>
         ) : null}
       </section>
+    );
+  },
+
+  /** "This is a gift" and its fields, where the shop offers a gift. */
+  renderGift(this: StorefrontApp, state: CheckoutFormState): React.ReactNode {
+    const offer = this.giftOffer();
+    return offer === "off" ? null : (
+      <GiftField
+        offer={offer}
+        gift={this.giftDraft(state.context)}
+        fulfillment={configurationFulfillment(this.props.config)}
+        language={this.cafeLanguage}
+        onChange={this.changeGift}
+      />
     );
   },
 

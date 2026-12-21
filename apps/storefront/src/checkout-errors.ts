@@ -70,17 +70,23 @@ const REFUSED_CODE: Readonly<
   },
 };
 
+/**
+ * The rule that the engine named when it refused a step, such as
+ * `checkout.gift`; undefined: it named none.
+ */
+export function refusedField(error: CommerceClientError): string | undefined {
+  return error.kind === "rejected" && "field" in error.error
+    ? error.error.field
+    : undefined;
+}
+
 /** Why the engine refused the buyer's discount code; undefined: it did not. */
 export function discountCodeError(
   error: CommerceClientError,
   code: string | undefined,
   language: Language,
 ): string | undefined {
-  if (
-    code === undefined ||
-    error.kind !== "rejected" ||
-    !("field" in error.error)
-  )
-    return undefined;
-  return REFUSED_CODE[error.error.field]?.[language].replace("{code}", code);
+  const field = refusedField(error);
+  if (code === undefined || field === undefined) return undefined;
+  return REFUSED_CODE[field]?.[language].replace("{code}", code);
 }

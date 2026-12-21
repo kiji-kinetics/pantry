@@ -13,6 +13,7 @@ type Locator = {
   fill(text: string): Promise<void>;
   press(key: string): Promise<void>;
   check(): Promise<void>;
+  uncheck(): Promise<void>;
   focus(): Promise<void>;
   selectOption(value: string): Promise<unknown>;
   textContent(): Promise<string | null>;

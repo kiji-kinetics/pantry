@@ -7,8 +7,9 @@ import type { Language } from "@kiji-kinetics/std/language";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { StorefrontApp } from "./storefront.tsx";
 import { carrierTrackingUrl } from "./carrier-tracking.ts";
-import { CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
+import { CHECKOUT_PAGE_COPY, GIFT_COPY } from "./checkout-copy.ts";
 import { deliveryTimeText } from "./delivery-date.tsx";
+import { GiftDetails } from "./gift.tsx";
 import {
   CheckoutOrder,
   type CheckoutReviewLine,
@@ -178,6 +179,7 @@ export const storefrontOrderViews = {
       this.cafeLanguage,
     );
     const contact = readOrderReceipt(state.access.checkoutId)?.buyer?.contact;
+    const { gift } = order.orderDetails ?? {};
     return (
       <OrderPage
         copy={copy}
@@ -212,6 +214,20 @@ export const storefrontOrderViews = {
             lines: [`${copy.paid} ${money(order.total)}`],
           },
         ]}
+        gift={
+          gift === undefined
+            ? undefined
+            : {
+                heading: GIFT_COPY[this.cafeLanguage].heading,
+                details: (
+                  <GiftDetails
+                    gift={gift}
+                    fulfillment={order.fulfillment}
+                    language={this.cafeLanguage}
+                  />
+                ),
+              }
+        }
         trackingUrl={page.trackingUrl}
         returnUrl={state.access.returnUrl}
         homeHref={this.homeHref()}

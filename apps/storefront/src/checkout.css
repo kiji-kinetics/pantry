@@ -147,7 +147,8 @@
   text-transform: none;
 }
 .checkout-page .field input,
-.checkout-page .field select {
+.checkout-page .field select,
+.checkout-page .field textarea {
   min-height: 3rem;
   border: 1px solid var(--checkout-edge);
   border-radius: var(--checkout-radius);
@@ -167,13 +168,24 @@
 }
 .checkout-page .field input:focus-visible,
 .checkout-page .field select:focus-visible,
+.checkout-page .field textarea:focus-visible,
 .order-link-copy input:focus-visible {
   border-color: var(--checkout-accent);
   outline: none;
   box-shadow: 0 0 0 1px var(--checkout-accent);
 }
-.checkout-page .field input[aria-invalid="true"] {
+.checkout-page .field input[aria-invalid="true"],
+.checkout-page .field textarea[aria-invalid="true"] {
   border-color: var(--pantry-danger-text);
+}
+/* A text of several lines: it grows with the buyer, not across the page. */
+.checkout-page .field textarea {
+  width: 100%;
+  min-height: 7rem;
+  padding-block: 0.7rem;
+  font-family: inherit;
+  line-height: 1.5;
+  resize: vertical;
 }
 /* The page moves the focus here; nothing in it takes a key. */
 .checkout-page .error-message:focus,
@@ -248,6 +260,119 @@
 }
 .checkout-options small {
   color: var(--muted);
+}
+
+/* The gift (Plan 190): the card message, the noshi and what the buyer reads
+   back at the payment and on the order page. */
+.checkout-gift-meter {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.15rem 1rem;
+}
+.checkout-gift-meter small:last-child {
+  font-variant-numeric: tabular-nums;
+}
+.checkout-gift-meter small[data-over] {
+  color: var(--pantry-danger-text);
+}
+.checkout-gift-card {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+.checkout-gift-card figcaption {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+/* The paper of the card, in the type that a shop prints. */
+.checkout-gift-card p,
+.checkout-noshi {
+  border: 1px solid var(--checkout-line);
+  background: #fffdf8;
+  color: #1e1b18;
+  font-family:
+    "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+}
+.checkout-gift-card p {
+  margin: 0;
+  border-radius: calc(var(--checkout-radius) * 0.4);
+  padding: 0.9rem 1.1rem;
+  font-size: 0.95rem;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.checkout-gift-noshi {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+.checkout-gift-noshi > div {
+  display: grid;
+  gap: 0.85rem;
+}
+/* The noshi: its words above the bow and the name below, from top to bottom.
+   The longest words have three characters; a long name takes more columns. */
+.checkout-noshi {
+  display: grid;
+  width: 5.5rem;
+  height: 9.75rem;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  justify-items: center;
+  padding: 0.45rem 0;
+}
+.checkout-noshi span {
+  overflow: hidden;
+  writing-mode: vertical-rl;
+}
+.checkout-noshi span:first-child {
+  align-self: center;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.checkout-noshi span:last-child {
+  max-width: 100%;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.checkout-noshi svg {
+  width: 100%;
+  margin-block: 0.15rem;
+  fill: none;
+  stroke: #c3272b;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+}
+.checkout-noshi path[data-cord] {
+  stroke: #b8b2a7;
+}
+.checkout-gift-details {
+  display: grid;
+  gap: 0.7rem;
+}
+.checkout-gift-details p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.6rem;
+  margin: 0;
+}
+.checkout-gift-details p > span:first-child,
+.checkout-gift-details small {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.checkout-gift-details strong {
+  font-weight: 600;
+}
+.checkout-gift-details small {
+  flex-basis: 100%;
 }
 
 .checkout-page .primary-button,

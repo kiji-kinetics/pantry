@@ -333,3 +333,127 @@ export const CHECKOUT_FIELD_COPY: Readonly<
     postalError: "郵便番号を正しく入力してください。",
   },
 };
+
+/** The words of the gift of an order (Plan 190 phase 2). */
+export type GiftCopy = Readonly<{
+  heading: string;
+  choice: string;
+  /** The gift wrap is free, and with a noshi the noshi too. */
+  free: string;
+  freeWithNoshi: string;
+  message: string;
+  messageHint: string;
+  /** `{count}`, `{limit}`, `{lines}` and `{lineLimit}`. */
+  messageCount: string;
+  cardPreview: string;
+  card: string;
+  noshi: string;
+  noshiHint: string;
+  noNoshi: string;
+  noshiPreview: string;
+  name: string;
+  nameHint: string;
+  /** `{count}` and `{limit}`. */
+  nameCount: string;
+  /** What the shop writes on an order page: `{name}`. */
+  nameOnNoshi: string;
+  /** Where the shop puts the noshi, as a sentence and in a few words. */
+  noshiInside: string;
+  noshiOutside: string;
+  inside: string;
+  outside: string;
+  wrapOnly: string;
+  /** `{limit}`: the most characters or lines. */
+  messageLong: string;
+  messageLines: string;
+  messageCharacter: string;
+  nameLong: string;
+  nameCharacter: string;
+  /** `{count}`: the characters that are left, or that are too many. */
+  charactersLeft: string;
+  charactersOver: string;
+  noshiRefused: string;
+  giftRefused: string;
+}>;
+
+export const GIFT_COPY: Readonly<Record<Language, GiftCopy>> = {
+  en: {
+    heading: "Gift",
+    choice: "This is a gift",
+    free: "Gift wrap is free. We put no prices in the box.",
+    freeWithNoshi:
+      "Gift wrap and a noshi are free. We put no prices in the box.",
+    message: "Card message (optional)",
+    messageHint: "We print it on a card and put it with the gift.",
+    messageCount: "{count} / {limit} characters · {lines} / {lineLimit} lines",
+    cardPreview: "Card preview",
+    card: "Card message",
+    noshi: "Noshi",
+    noshiHint:
+      "A noshi is the paper band of a formal gift in Japan, with a red and white bow. Its words say what the gift is for.",
+    noNoshi: "No noshi",
+    noshiPreview: "Noshi preview",
+    name: "Name below the bow (optional)",
+    nameHint: "The name of the giver, for example a family name.",
+    nameCount: "{count} / {limit} characters",
+    nameOnNoshi: "Name: {name}",
+    noshiInside:
+      "We put the noshi under the wrapping paper (内のし), so that it stays clean on the way.",
+    noshiOutside: "We put the noshi on the wrapping paper (外のし).",
+    inside: "Under the wrapping paper (内のし)",
+    outside: "On the wrapping paper (外のし)",
+    wrapOnly: "Gift wrap",
+    messageLong: "The message is too long. Use {limit} characters or fewer.",
+    messageLines: "The message has too many lines. Use {limit} lines or fewer.",
+    messageCharacter:
+      "The message has a character that we cannot print, such as a tab. Remove it.",
+    nameLong: "The name is too long. Use {limit} characters or fewer.",
+    nameCharacter:
+      "The name has a character that we cannot print, such as a tab. Remove it.",
+    charactersLeft: "{count} characters left",
+    charactersOver: "{count} characters too many",
+    noshiRefused:
+      "This shop does not offer a noshi now, so we removed it from your gift.",
+    giftRefused:
+      "This shop does not offer gift options now, so we removed them from your order.",
+  },
+  ja: {
+    heading: "ギフト",
+    choice: "ギフトとして贈る",
+    free: "ギフト包装は無料です。金額のわかるものは同梱しません。",
+    freeWithNoshi:
+      "ギフト包装とのしは無料です。金額のわかるものは同梱しません。",
+    message: "メッセージカード（任意）",
+    messageHint: "カードに印刷して、ギフトに添えます。",
+    messageCount: "{count}／{limit}文字・{lines}／{lineLimit}行",
+    cardPreview: "カードのプレビュー",
+    card: "メッセージカード",
+    noshi: "のし",
+    noshiHint: "紅白蝶結びののし紙をお掛けします。表書きをお選びください。",
+    noNoshi: "のしなし",
+    noshiPreview: "のしのプレビュー",
+    name: "名入れ（任意）",
+    nameHint: "水引の下に入れる贈り主のお名前です（例：田中）。",
+    nameCount: "{count}／{limit}文字",
+    nameOnNoshi: "名入れ：{name}",
+    noshiInside:
+      "配送中に汚れないよう、のしは包装紙の内側にお掛けします（内のし）。",
+    noshiOutside: "のしは包装紙の上からお掛けします（外のし）。",
+    inside: "内のし（包装紙の内側）",
+    outside: "外のし（包装紙の上）",
+    wrapOnly: "ギフト包装",
+    messageLong: "メッセージは{limit}文字以内で入力してください。",
+    messageLines: "メッセージは{limit}行以内で入力してください。",
+    messageCharacter:
+      "メッセージに、タブなどの印刷できない文字が含まれています。削除してください。",
+    nameLong: "お名前は{limit}文字以内で入力してください。",
+    nameCharacter:
+      "お名前に、タブなどの印刷できない文字が含まれています。削除してください。",
+    charactersLeft: "残り{count}文字",
+    charactersOver: "{count}文字超過しています",
+    noshiRefused:
+      "現在このお店ではのしを承っていないため、ギフトからのしを外しました。",
+    giftRefused:
+      "現在このお店ではギフトを承っていないため、ご注文からギフトの指定を外しました。",
+  },
+};

@@ -12,13 +12,12 @@ import {
   required,
 } from "../journey-support.ts";
 import { expectClean, inEachBrowser, picture } from "./journeys.ts";
-import { CARD } from "./provider-scripts.ts";
-import { frameOf, openShop } from "./shop.ts";
+import { openShop } from "./shop.ts";
 import {
   ORDER,
-  enter,
   heading,
   openStorefront,
+  payByCard,
   toPayment,
 } from "./storefront-page.ts";
 import type { Page } from "./playwright.ts";
@@ -27,12 +26,10 @@ import type { Page } from "./playwright.ts";
 const SATURDAY_0800 = "2026-08-14T23:00:00.000Z";
 const SATURDAY_0830 = "2026-08-14T23:30:00.000Z";
 
-async function payByCard(page: Page): Promise<void> {
+/** From the payment step to the order page. */
+async function payForOrder(page: Page): Promise<void> {
   await heading(page, "Payment");
-  const frame = frameOf(page);
-  await frame.getByLabel("Card", { exact: true }).check();
-  await enter(frame.getByLabel("Card number"), CARD.good);
-  await frame.getByRole("button", { name: /^Pay/u }).click();
+  await payByCard(page);
   await heading(page, ORDER);
 }
 
@@ -97,7 +94,7 @@ inEachBrowser("Order ahead on Kiji's storefront", (browser, engine) => {
       await page.getByRole("button", { name: "Change: Pick up" }).click();
       expect(await time.inputValue()).toBe(SATURDAY_0830);
       await toPayment(page);
-      await payByCard(page);
+      await payForOrder(page);
       expect(await chosenTimes()).toEqual([SATURDAY_0830]);
 
       // The next visit: one tap orders the usual for the next free time.
@@ -107,7 +104,7 @@ inEachBrowser("Order ahead on Kiji's storefront", (browser, engine) => {
       await page.getByText("Taro financier", { exact: true }).first().waitFor();
       await picture(page, engine, "order-ahead-my-usual");
       await usual.click();
-      await payByCard(page);
+      await payForOrder(page);
       expect(await chosenTimes()).toEqual([SATURDAY_0800, SATURDAY_0830]);
 
       // The shop's own order page has the same usual, and says that the

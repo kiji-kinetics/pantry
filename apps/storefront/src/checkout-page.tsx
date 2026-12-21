@@ -98,7 +98,7 @@ export function CheckoutSection(
 
 export type CheckoutAnswer = Readonly<{
   label: string;
-  value: string;
+  value: React.ReactNode;
   /** Absent: the buyer cannot change it now. */
   onChange?: () => void;
 }>;

@@ -28,6 +28,7 @@ import type {
   BuyerContactDraft,
   BuyerContext,
   CafeConfiguration,
+  GiftDraft,
   ShippingBasket,
   ShippingConfiguration,
   StorefrontAppProps,
@@ -87,7 +88,10 @@ import { storefrontCheckoutFlow } from "./storefront-checkout-flow.tsx";
 import { storefrontPayment } from "./storefront-payment.tsx";
 import { storefrontOrderViews } from "./storefront-order-views.tsx";
 import { StatusView } from "./storefront-views.tsx";
-import type { CheckoutDesign } from "@kiji-kinetics/commerce-client";
+import type {
+  CheckoutDesign,
+  GiftOption,
+} from "@kiji-kinetics/commerce-client";
 import { CHECKOUT_FIELD_COPY, CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
 import { checkoutDesignStyle, designOfState } from "./checkout-design.ts";
 import { CheckoutLayout } from "./checkout-page.tsx";
@@ -112,6 +116,7 @@ import {
   sameCarrierService,
   type CarrierService,
 } from "./delivery-date.tsx";
+import { offeredGift, smallerOffer } from "./gift.tsx";
 export {
   orderNeedsPolling,
   profileAllowsFulfillment,
@@ -256,6 +261,11 @@ export class StorefrontApp extends React.Component<
     | undefined;
   /** The service that the form asked about; undefined: the form is closed. */
   deliveryDatesAsked: CarrierService | undefined;
+  /**
+   * The most that the shop takes for a gift after it refused one. The design
+   * of this session can say more, until the page reads a new one.
+   */
+  giftLimit: GiftOption = "message_and_noshi";
   /** The last order that this phone keeps, for "my usual". */
   usual: StoredUsual | undefined;
   private hasPresentedPage = false;
@@ -545,6 +555,34 @@ export class StorefrontApp extends React.Component<
     )
       this.updateBasket(current, { ...current.context.basket, delivery });
   };
+
+  /**
+   * What the design of this page offers for a gift. The shop's own tablet
+   * offers none: it keeps nothing that a buyer wrote.
+   */
+  giftDesign(): GiftOption {
+    return this.kioskMode ? "off" : this.checkoutDesign().gift;
+  }
+
+  /** What the buyer can ask for now: the design, less what the shop refused. */
+  giftOffer(): GiftOption {
+    return smallerOffer(this.giftDesign(), this.giftLimit);
+  }
+
+  /** The gift that an order asks for; undefined: the order is no gift. */
+  giftDraft({ basket }: BuyerContext): GiftDraft | undefined {
+    return offeredGift(this.giftOffer(), basket.gift);
+  }
+
+  changeGift = (gift: GiftDraft | undefined): void => {
+    const current = this.state;
+    if (current.kind === "catalog")
+      this.updateBasket(current, { ...current.context.basket, gift });
+  };
+
+  refusedGift(...args: Parameters<typeof storefrontCheckoutFlow.refusedGift>) {
+    return storefrontCheckoutFlow.refusedGift.apply(this, args);
+  }
 
   /** One tap: the last order, at the next free time, to the review step. */
   orderUsual = (): void => {
@@ -1749,6 +1787,10 @@ export class StorefrontApp extends React.Component<
     ...args: Parameters<typeof storefrontCheckoutViews.renderDiscountCode>
   ) {
     return storefrontCheckoutViews.renderDiscountCode.apply(this, args);
+  }
+
+  renderGift(...args: Parameters<typeof storefrontCheckoutViews.renderGift>) {
+    return storefrontCheckoutViews.renderGift.apply(this, args);
   }
 
   renderCheckoutOrder(

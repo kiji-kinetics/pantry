@@ -16,6 +16,7 @@ import {
   checkOut,
   checkOutAgain,
   enter,
+  expectFits,
   heading,
   openStorefront,
   payButton,
@@ -114,13 +115,7 @@ inEachBrowser("Kiji's storefront", (browser, engine) => {
       await page
         .getByRole("button", { name: "Cancel this payment and edit the order" })
         .waitFor();
-      expect(
-        await page.evaluate(
-          () =>
-            document.documentElement.scrollWidth -
-            document.documentElement.clientWidth,
-        ),
-      ).toBeLessThanOrEqual(0);
+      await expectFits(page);
       await picture(page, engine, "storefront-app-390");
       await page.reload();
       await open.waitFor();

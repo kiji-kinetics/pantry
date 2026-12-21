@@ -45,6 +45,8 @@ export function OrderPage(
     lastUpdated: string;
     paymentReview?: PaymentReviewPresentation;
     facts: readonly OrderFact[];
+    /** The gift of the order, under its own heading. */
+    gift?: Readonly<{ heading: string; details: React.ReactNode }> | undefined;
     /** The carrier's page of this parcel. */
     trackingUrl?: string;
     returnUrl: string;
@@ -137,6 +139,12 @@ export function OrderPage(
           ))}
         </dl>
       </section>
+      {props.gift === undefined ? null : (
+        <section className="order-panel" aria-labelledby="order-gift-heading">
+          <h2 id="order-gift-heading">{props.gift.heading}</h2>
+          {props.gift.details}
+        </section>
+      )}
       <section className="order-panel" aria-labelledby="return-order-url-label">
         <h2 id="return-order-url-label">{copy.orderLink}</h2>
         <div className="order-link-share">

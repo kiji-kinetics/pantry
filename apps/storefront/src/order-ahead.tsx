@@ -8,6 +8,7 @@ import type {
 } from "@kiji-kinetics/commerce-client";
 import { isRecord } from "@kiji-kinetics/std";
 import type { Language } from "@kiji-kinetics/std/language";
+import { refusedField } from "./checkout-errors.ts";
 import { hasCafeBasketItemId, cafeItemCopy } from "./storefront-basket.tsx";
 import { usualStorageKey, type StorageShop } from "./shop-storage.ts";
 import type {
@@ -257,12 +258,14 @@ export function pickupTimeError(
   error: CommerceClientError,
   language: Language,
 ): string | undefined {
-  if (error.kind !== "rejected" || !("field" in error.error)) return undefined;
-  if (error.error.field === "checkout.pickupFull")
-    return ORDER_AHEAD_COPY[language].timeFull;
-  return error.error.field === "checkout.pickupAt"
-    ? ORDER_AHEAD_COPY[language].timeRefused
-    : undefined;
+  switch (refusedField(error)) {
+    case "checkout.pickupFull":
+      return ORDER_AHEAD_COPY[language].timeFull;
+    case "checkout.pickupAt":
+      return ORDER_AHEAD_COPY[language].timeRefused;
+    default:
+      return undefined;
+  }
 }
 
 /** The last order of this buyer in this shop, as the phone keeps it. */

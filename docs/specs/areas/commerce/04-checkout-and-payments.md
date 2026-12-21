@@ -245,13 +245,35 @@ of the provider, and no script of a provider runs on the page.
   the reason. If each ship day is full, the buyer cannot go on. The payment step and the
   order page show the chosen day and time in place of the estimate. The schedule is the
   only switch: the design has no field for it.
+- **The gift** (`gift.tsx`, design field `gift`). Where the design offers a gift, the page
+  has "This is a gift" after the address of a parcel, or after the contact of a pickup.
+  The shop's tablet (kiosk) has none. The box opens the card message, with a count
+  against 200 characters and 8 lines and a preview of the card that keeps the buyer's
+  lines. With `message_and_noshi` it also opens the noshi: "No noshi" or one of the eight
+  words, which stay in Japanese, with their meaning on the English page; then a drawing
+  of the noshi and the name below the bow (20 characters). The page says that the gift
+  wrap and the noshi are free, that the box has no prices, and where the shop puts the
+  noshi (`noshiPlacement`: under the wrapping of a parcel, on the wrapping of a pickup).
+  The page counts and checks with the engine's rule (`normalizeOrderGift`). A text that
+  breaks it shows the problem at its field, and "Continue to payment" moves there and
+  sends nothing. The stored basket keeps the gift over a reload. A new checkout names
+  the gift, and a refresh names it, or null after the buyer unchecks the box, so a
+  "Change" at the payment reaches the quote. A page whose design offers no gift names
+  nothing. The payment step shows the gift of the quote, and the order page the gift of
+  the order. A refused gift (`checkout.gift`) leads back to the form with one sentence:
+  the page takes the noshi off the gift, or the gift off the order when it has no
+  noshi, and offers that part no more. The engine holds a session to the design that it
+  started with, so only a page with another design than its session meets this.
 - **The checkout builder** (`areas/commerce/ui/features/checkout-builder/`) sets the design
   in the Menu Designer (CAFE-01). Only an owner or an admin can change it. Publish makes a
   new profile from the live one with the design, publishes it and activates it; a retry
-  goes on from the last step. The preview is the shop's own page in a frame with
+  goes on from the last step. "Gift options" is a list: not offered, a card message, or
+  a card message and a noshi. The preview is the shop's own page in a frame with
   `?checkout-preview` (`checkout-preview.tsx`): it shows the shop's menu with a sample
-  order and the design that the Portal posts. Its controls are off. It makes no cart,
-  checkout or payment, and it keeps and reads nothing in the browser.
+  order and the design that the Portal posts. Its controls are off, so a design with a
+  gift shows the gift fields with a sample card and noshi, also on the sample order
+  page. It makes no cart, checkout or payment, and it keeps and reads nothing in the
+  browser.
 - **The order page** (`order-page.tsx`, `storefront-order-views.tsx`) has the same two
   columns: the status and the order details, then the lines and the totals. Another
   device reads the lines from the engine (`include=summary`). The contact and the

@@ -7,16 +7,19 @@ import {
   DEFAULT_CHECKOUT_DESIGN,
   parseCheckoutDesign,
   type CheckoutDesign,
+  type OrderGift,
 } from "@kiji-kinetics/commerce-client";
 import { isRecord } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 import { CHECKOUT_PAGE_COPY } from "./checkout-copy.ts";
 import { CheckoutOrder } from "./checkout-page.tsx";
+import { offeredGift, orderGift, sampleGift } from "./gift.tsx";
 import { StorefrontApp } from "./storefront.tsx";
 import { cafeSelection } from "./storefront-basket.tsx";
 import type {
   BuyerContext,
+  GiftDraft,
   StorefrontAppProps,
   StorefrontState,
 } from "./storefront-types.ts";
@@ -29,6 +32,11 @@ export class CheckoutPreview extends StorefrontApp {
 
   override checkoutDesign(): CheckoutDesign {
     return this.#design;
+  }
+
+  /** Nobody can type here, so the owner sees a gift that is filled in. */
+  override giftDraft(): GiftDraft | undefined {
+    return offeredGift(this.giftOffer(), sampleGift(this.cafeLanguage));
   }
 
   override componentDidMount(): void {
@@ -97,7 +105,9 @@ export class CheckoutPreview extends StorefrontApp {
     const { lines, totals } = this.basketOrder(context);
     if (totals.kind !== "basket") return null;
     return this.renderFullScreen({
-      steps: this.renderOrderSteps(samplePickupOrder(totals.subtotal)),
+      steps: this.renderOrderSteps(
+        samplePickupOrder(totals.subtotal, orderGift(this.giftDraft())),
+      ),
       order: (
         <CheckoutOrder
           copy={CHECKOUT_PAGE_COPY[this.cafeLanguage]}
@@ -113,6 +123,7 @@ export class CheckoutPreview extends StorefrontApp {
 
 function samplePickupOrder(
   total: Readonly<{ amountMinor: number; currency: string }>,
+  gift: OrderGift | undefined,
 ): Variant<StorefrontState, "pickup_order"> {
   const now = Date.now();
   return {
@@ -137,6 +148,7 @@ function samplePickupOrder(
         locationId: "location_preview",
         expectedBy: new Date(now + 15 * 60_000).toISOString(),
       },
+      ...(gift === undefined ? {} : { orderDetails: { gift } }),
     },
     feedback: { kind: "none" },
   };
