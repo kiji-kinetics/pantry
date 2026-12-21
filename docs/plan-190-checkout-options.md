@@ -5,11 +5,16 @@ and in production: the engine, the Portal, the agent tools, and the code field o
 checkout page with its setting. Phase 1, the delivery date, is built too
 (20 December 2026) and in production: the engine, the Portal, the agent tools and the date field
 of the checkout page. Phase 2, the gift message and the noshi, is built too
-(21 December 2026, not released): the engine, the checkout page with its setting, the order
+(21 December 2026) and in production: the engine, the checkout page with its setting, the order
 page, the order ticket, the packing slip and the agent's read. Phases 1 and 3 were checked
 on 22 December 2026: the release of `dev` `21e336b50` (21 December 2026, 06:30 UTC) holds
-them. Phase 2 needs a release of `pantry-commerce`, `kiji-shop` and `pantry`, in this order;
-it needs no D1 patch, no capability backfill and no secret. Open: the express row of
+them. Phase 2 is live since 21 December 2026, 16:57 UTC: a narrow release of commit
+`dd97c6929` from the branch `release-gift-2026-12-22` (`pantry-commerce` `8534a47a` and
+`kiji-shop` `4388512d` at 16:45 UTC, `pantry` `331f1cac` at 16:57 UTC), with no D1 patch,
+no capability backfill and no secret. The option is off until a shop turns it on. The
+release was checked on the live Portal: the demo shows a gift order and its packing slip,
+and the Checkout tab of a real shop shows the gift fields in its preview. No gift order
+was placed on a live shop. Open: the express row of
 Plan 180 must hide when it is built (D21). The facts are from `dev`,
 `HEAD` `d9a6365c0`. This plan builds on
 [Plan 170](plan-170-full-screen-checkout-and-checkout-builder.md) (the `CheckoutPage`, the
@@ -246,7 +251,7 @@ slot }` on the shipping checkout commands and `deliveryPlan` on the quote (D1); 
 
 ### Phase 2 — Gift message and noshi
 
-- **Contract and engine (built on 21 December 2026, not released).** `orderDetails.gift`
+- **Contract and engine (built on 21 December 2026, in production).** `orderDetails.gift`
   (D10, D11) on the pickup and shipping checkout commands, the quote and the order
   (`packages/commerce-contracts/src/records/order-details.ts`). The order read, the feed
   event of the order, the entity-plane attributes and the pickup queue entry have it. The
