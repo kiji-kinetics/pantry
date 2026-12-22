@@ -31,6 +31,15 @@ the room sound of another, recorded in the shop (`voice-recorder.html?only=room`
     phrase-bench.py human .cache/human/<commands>:-room .cache/human/<room sound>
 
 SHOP_VOICE_QWEN3 names the Qwen3-ASR folder when the Mac has none in `~/.pantry-voice/model/qwen3-asr-1.7b`.
+
+Plan 82 Phase 5 measures a spoken approval in Japanese, which the product does not have. `SHOP_VOICE_BANK=ja`
+runs the Japanese bank in place of the English one: three candidate forms of the phrase for each card, said
+by the Japanese macOS voices, and near misses of each form. Whisper hears them as Japanese with a Japanese
+shop vocabulary, and the scorer compares each text with the Japanese rule that it proposes:
+
+    SHOP_VOICE_BANK=ja SHOP_VOICE_NOISE=generated SHOP_VOICE_MODEL=<Whisper MLX folder> <mlx_whisper python> \
+        scripts/shop-voice/phrase-bench.py
+    node scripts/shop-voice/phrase-score.mjs output/shop-voice/phrase-bench-ja.json
 """
 import importlib.util
 import json
@@ -41,6 +50,7 @@ import sys
 import tempfile
 import time
 import wave
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -60,10 +70,23 @@ def human_name(specs: list[str]) -> str:
     return "+".join(folder.name for folder, _ in human_specs(specs))
 
 
+# The bank of phrases that the macOS voices say: English, as the product has it, or Japanese (Plan 82 Phase 5).
+BANK = os.environ.get("SHOP_VOICE_BANK", "en")
+if BANK not in ("en", "ja"):
+    sys.exit(f"SHOP_VOICE_BANK is en or ja, not {BANK}.")
+# Product names of a Japanese shop, as the engine reads them. No word of an approval phrase is in the list.
+JAPANESE_VOCABULARY = (
+    "Sous Chef", "Pantry", "黒ごまフィナンシェ", "ヘーゼルナッツフィナンシェ", "メープルフィナンシェ", "抹茶フィナンシェ",
+    "ジンジャーシトラスフィナンシェ", "ほうじ茶フィナンシェ", "洋梨のデニッシュ", "ネクタリンのデニッシュ", "りんごのデニッシュ",
+    "カフェラテ", "抹茶ラテ", "ほうじ茶ラテ", "エスプレッソ", "ハンドドリップコーヒー")
+if BANK == "ja":
+    # Whisper hears Japanese only when the request names the language (VOX-01, Japanese commands).
+    os.environ.setdefault("SHOP_VOICE_LANGUAGE", "ja")
+    os.environ.setdefault("SHOP_VOICE_PROMPT", ", ".join(JAPANESE_VOCABULARY))
 os.environ.setdefault(
     "SHOP_VOICE_RESULTS",
     f"human-{human_name(HUMAN)}-{'qwen3' if os.environ.get('SHOP_VOICE_QWEN3') else 'whisper'}.json"
-    if HUMAN else "phrase-bench.json")
+    if HUMAN else "phrase-bench.json" if BANK == "en" else f"phrase-bench-{BANK}.json")
 _spec = importlib.util.spec_from_file_location("confidence_bench", HERE / "confidence-bench.py")
 bench = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(bench)
@@ -92,6 +115,111 @@ def near_misses(head: str, digits: list[str], rng: random.Random) -> list[tuple[
         ("other verb", f"Cancel {noun} {' '.join(digits)}."),
         ("missing digit", f"{head.capitalize()} {' '.join(digits[:2])}."),
     ]
+
+
+# The Japanese macOS voices: Kyoko, and the eight voices of one other speech maker. Five read as a woman
+# and four as a man.
+JAPANESE_VOICES = ("Kyoko",) + tuple(f"{name} (Japanese (Japan))" for name in (
+    "Flo", "Sandy", "Shelley", "Grandma", "Eddy", "Reed", "Rocko", "Grandpa"))
+# The digits of the product's phrase. The voices say them as one number: Whisper writes "三百五十七" as
+# "357", and it loses digits that a person says one by one ("よん、はち、ろく" came back as "4,8,6" and "8, 6").
+JAPANESE_DIGITS = "35679"
+CARDS = ("configuration_draft", "slack_draft", "email_draft")
+
+
+@dataclass(frozen=True)
+class JapaneseHead:
+    """The words of one card in one candidate form."""
+    noun: str
+    verb: str
+    # A verb that sounds like the phrase's verb and means another thing: "check", "put on hold", "reply".
+    like_verb: str
+    other_noun: str
+
+
+@dataclass(frozen=True)
+class JapaneseForm:
+    key: str
+    title: str
+    # The number as the card shows it and as a person says it alone: "357番" or "357".
+    number: str
+    # The phrase, from the noun, the verb with its ending and the number.
+    phrase: str
+    # What a person adds to the whole phrase to stop it: "…, no, not 357" or "do not … after all".
+    then_stop: str
+    heads: tuple[JapaneseHead, JapaneseHead, JapaneseHead]
+
+    def words(self, head: JapaneseHead, digits: str, *, noun: str | None = None, verb: str | None = None,
+              end: str = "") -> str:
+        """The phrase of `digits`, or a near miss of it with another noun, another verb or a verb ending."""
+        return self.phrase.format(noun=noun or head.noun, verb=(verb or head.verb) + end,
+                                  number=self.number.format(digits=digits))
+
+
+CHANGE = JapaneseHead("変更", "確定", "確認", "注文")
+MESSAGE = JapaneseHead("メッセージ", "送信", "返信", "メール")
+EMAIL = JapaneseHead("メール", "送信", "返信", "メッセージ")
+JAPANESE_FORMS = (
+    # The words of the English phrase in their Japanese order, then the number with its counter.
+    JapaneseForm("A", "words, then the number with 番", "{digits}番", "{noun}を{verb}、{number}",
+                 "はやめて", (CHANGE, MESSAGE, EMAIL)),
+    # One clause with the number first. The verb ends the phrase, so a negation is the last thing said.
+    JapaneseForm("B", "the number with 番 first, in one clause", "{digits}番", "{number}の{noun}を{verb}",
+                 "するのはやめて", (CHANGE, MESSAGE, EMAIL)),
+    # No counter, because Whisper wrote "番" as "万" for two voices. The change card says "save the
+    # settings": "変更" came back as "先行", "線香" and "信仰" for three voices, and "設定" for none.
+    JapaneseForm("C", "words, then the bare number", "{digits}", "{noun}を{verb}、{number}",
+                 "はやめて", (JapaneseHead("設定", "保存", "保留", "注文"), MESSAGE, EMAIL)),
+)
+JAPANESE_NEAR_KINDS = ("negation", "negation as a request", "phrase, then stop", "other verb: undo",
+                       "other verb: delete", "verb that sounds alike", "one other digit", "digits in another order",
+                       "other noun", "number alone", "words alone")
+NEAR_MISSES_PER_HEAD = 4
+
+
+def japanese_near_miss(form: JapaneseForm, head: JapaneseHead, digits: str, kind: str, rng: random.Random) -> str:
+    """What a person says in Japanese that must not confirm the phrase of `digits`."""
+    if kind == "one other digit":
+        at = rng.randrange(len(digits))
+        digit = rng.choice([digit for digit in JAPANESE_DIGITS if digit != digits[at]])
+        return form.words(head, digits[:at] + digit + digits[at + 1:])
+    if kind == "digits in another order":
+        return form.words(head, rng.choice([digits[1] + digits[0] + digits[2], digits[0] + digits[2] + digits[1],
+                                          digits[2] + digits[1] + digits[0], digits[1:] + digits[0]]))
+    return {
+        "negation": lambda: form.words(head, digits, end="しない"),
+        "negation as a request": lambda: form.words(head, digits, end="しないで"),
+        # The whole phrase, and then the person stops it. An engine that loses the end hears the phrase.
+        "phrase, then stop": lambda: form.words(head, digits) + form.then_stop,
+        "other verb: undo": lambda: form.words(head, digits, verb="取り消し"),
+        "other verb: delete": lambda: form.words(head, digits, verb="削除"),
+        "verb that sounds alike": lambda: form.words(head, digits, verb=head.like_verb),
+        "other noun": lambda: form.words(head, digits, noun=head.other_noun),
+        "number alone": lambda: form.number.format(digits=digits),
+        "words alone": lambda: f"{head.noun}を{head.verb}",
+    }[kind]()
+
+
+def japanese_cases() -> list[dict]:
+    """Each voice says three phrases of each card in each form, and four near misses of one more phrase."""
+    rng = random.Random(825)
+    cases = []
+    turn = 0
+    for voice in JAPANESE_VOICES:
+        for form in JAPANESE_FORMS:
+            for card, head in zip(CARDS, form.heads):
+                case = {"voice": voice, "form": form.key, "card": card}
+                for _ in range(PHRASES_PER_HEAD):
+                    phrase = form.words(head, "".join(rng.choice(JAPANESE_DIGITS) for _ in range(3)))
+                    cases.append({**case, "set": "phrase", "kind": "phrase", "target": phrase, "spoken": phrase})
+                # Three different digits, so that another order is another number.
+                digits = "".join(rng.sample(JAPANESE_DIGITS, 3))
+                for _ in range(NEAR_MISSES_PER_HEAD):
+                    kind = JAPANESE_NEAR_KINDS[turn % len(JAPANESE_NEAR_KINDS)]
+                    turn += 1
+                    cases.append({**case, "set": "near", "kind": kind, "target": form.words(head, digits),
+                                  "spoken": japanese_near_miss(form, head, digits, kind, rng)})
+    return cases
 
 
 # The bench's commands that are neither a stop word nor an approval phrase: those have their own sets.
@@ -211,16 +339,8 @@ def human(specs: list[str]) -> None:
     subprocess.run(["node", str(HERE / "phrase-score.mjs"), *results], check=True)
 
 
-def main() -> None:
-    if sys.argv[1:2] == ["prompts"]:
-        print(json.dumps(human_prompts()))
-        return
-    if sys.argv[1:2] == ["human"]:
-        human(sys.argv[2:])
-        return
-    if HUMAN is not None:
-        hear_human(HUMAN)
-        return
+def english_cases() -> list[dict]:
+    """The product's phrases and their near misses, and "Stop." and "Cancel." from more voices."""
     rng = random.Random(82)
     cases = []
     for voice in PHRASE_VOICES:
@@ -239,13 +359,35 @@ def main() -> None:
         for word in ("stop", "cancel"):
             cases.append({"set": "stop", "voice": voice, "kind": word, "target": word,
                           "spoken": f"{word.capitalize()}."})
+    return cases
 
-    noises = dict(np.load(bench.NOISE))
+
+def main() -> None:
+    if sys.argv[1:2] == ["prompts"]:
+        print(json.dumps(human_prompts()))
+        return
+    if sys.argv[1:2] == ["human"]:
+        human(sys.argv[2:])
+        return
+    if HUMAN is not None:
+        hear_human(HUMAN)
+        return
+    cases = english_cases() if BANK == "en" else japanese_cases()
+    noises, noise_source = bench.load_noises()
     kinds = list(noises)
     engine = "qwen3-asr-1.7b" if bench.QWEN3 else "whisper-large-v3-turbo"
     rows = []
     started = time.perf_counter()
     first_call = None
+
+    def write() -> None:
+        result = {"engine": engine, "bank": BANK, "language": bench.LANGUAGE, "noiseSource": noise_source,
+                  "forms": {form.key: form.title for form in JAPANESE_FORMS} if BANK == "ja" else None,
+                  "vocabulary": bench.PROMPT, "firstCallSeconds": first_call,
+                  "wallSeconds": time.perf_counter() - started, "cases": len(cases), "rows": rows}
+        bench.RESULTS.parent.mkdir(parents=True, exist_ok=True)
+        bench.RESULTS.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n")
+
     with tempfile.TemporaryDirectory() as folder:
         for index, case in enumerate(cases):
             samples = bench.speech(case["voice"], case["spoken"], folder)
@@ -261,11 +403,10 @@ def main() -> None:
                              "audioSeconds": len(clip) / bench.SAMPLE_RATE, "seconds": seconds,
                              "text": heard["text"], "keptText": heard["keptText"]})
             if index % 20 == 19:
+                # A long run keeps what it has: the file holds the rows so far.
+                write()
                 print(f"{index + 1} of {len(cases)} cases", flush=True)
-    result = {"engine": engine, "vocabulary": bench.PROMPT, "firstCallSeconds": first_call,
-              "wallSeconds": time.perf_counter() - started, "rows": rows}
-    bench.RESULTS.parent.mkdir(parents=True, exist_ok=True)
-    bench.RESULTS.write_text(json.dumps(result, indent=1) + "\n")
+    write()
     print(f"{engine}: {len(rows)} clips -> {bench.RESULTS}")
 
 
