@@ -2363,6 +2363,8 @@ function interiorActionApplied(
       return interior.lightingStyle === action.lightingStyle;
     case "set_wall_height":
       return interior.wallHeightMode === action.wallHeightMode;
+    case "set_gantry":
+      return interior.showGantry === action.showGantry;
     case "set_furnishings":
       return interior.showFurnishings === action.showFurnishings;
     default:

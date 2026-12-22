@@ -678,6 +678,7 @@ export function buildPlumbingFixtures(
 export function buildOverheadLightingAndHood(
   spec: BakeryFloorPlanSpec,
   lightingStyle: LightingStyleId,
+  showGantry: boolean,
   brassMat: THREE.Material,
   frameMat: THREE.Material,
   steelMat: THREE.Material,
@@ -827,6 +828,11 @@ export function buildOverheadLightingAndHood(
       }
       default:
         assertNever(lightingStyle);
+    }
+    // Keep the prep light but remove the pendant in the bridge path.
+    if (showGantry && i === 0) {
+      for (const child of lamp.children)
+        child.visible = child instanceof THREE.Light;
     }
     group.add(lamp);
   }

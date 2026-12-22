@@ -112,6 +112,7 @@ export class RehearsalBakery {
     }
     this.customShell = createFloorPlanShell(id, "bake", floorPlanWorkspace, {
       renderer: this.renderer,
+      onVisualLoaded: this.onChange,
     });
     this.root.add(this.customShell.root);
     this.syncStationPlacements(id);

@@ -2233,7 +2233,10 @@ export class BakeryScene {
       id,
       "bake",
       floorPlanWorkspace,
-      { renderer: this.renderer },
+      {
+        renderer: this.renderer,
+        onVisualLoaded: this.host.requestFrame.bind(this.host),
+      },
     );
     this.scene.add(this.customFloorShell.root);
     this.syncStationPlacements(id);
