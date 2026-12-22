@@ -1259,7 +1259,7 @@ const surfaceSetEquipmentAngle = defineSurfaceTool({
 const surfaceConfigureInterior = defineSurfaceTool({
   name: "bakery_surface_configure_interior",
   description:
-    "Configure the Store Interior Design palette on the attached Kitchen shift: apply a curated architectural preset ('kuramae-artisan', 'noix-parisien', 'kiyosumi-minimal', 'kyoto-machiya' or 'fujii-navy') or set an individual floor material, wall cladding, fixture finish, ceiling lighting style, wall height mode or café furnishings toggle.",
+    "Configure the Store Interior Design palette on the attached Kitchen shift: apply a curated architectural preset ('kuramae-artisan', 'noix-parisien', 'kiyosumi-minimal', 'kyoto-machiya' or 'fujii-navy') or set an individual floor material, wall cladding, fixture finish, ceiling lighting style, wall height mode, café furnishings or the Duke Scala visual gantry preview.",
   input: jsonSchema({
     type: "object",
     properties: {
@@ -1355,6 +1355,15 @@ const surfaceConfigureInterior = defineSurfaceTool({
               },
             },
             required: ["kind", "wallHeightMode"],
+            additionalProperties: false,
+          },
+          {
+            type: "object",
+            properties: {
+              kind: { type: "string", enum: ["set_gantry"] },
+              showGantry: { type: "boolean" },
+            },
+            required: ["kind", "showGantry"],
             additionalProperties: false,
           },
           {

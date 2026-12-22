@@ -26,6 +26,7 @@ import {
 import { floorPlanWorkspace } from "./floor-plan-workspace";
 import {
   applyStoreInteriorPreset,
+  setGantryVisibility,
   updateStoreInteriorDesign,
 } from "./store-interior-design";
 import type {
@@ -117,6 +118,14 @@ export function applyFloorPlanCommand(
       return ok(undefined);
     }
     case "interior":
+      if (
+        command.action.kind === "set_gantry" &&
+        plan !== "nihonbashi-duke-scala"
+      )
+        return refused(
+          "invalid_edit",
+          "The gantry preview is available only in Duke Scala.",
+        );
       applyInterior(command.action);
       return ok(undefined);
     case "reset":
@@ -253,6 +262,9 @@ function applyInterior(action: BakeryStoreInteriorAction): void {
       return;
     case "set_wall_height":
       updateStoreInteriorDesign({ wallHeightMode: action.wallHeightMode });
+      return;
+    case "set_gantry":
+      setGantryVisibility(action.showGantry);
       return;
     case "set_furnishings":
       updateStoreInteriorDesign({ showFurnishings: action.showFurnishings });

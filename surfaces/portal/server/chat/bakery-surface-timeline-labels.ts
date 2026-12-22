@@ -758,6 +758,10 @@ function describeInteriorObject(action: BakeryStoreInteriorAction): string {
       return chatToolText("wall height {wallHeightMode}", {
         wallHeightMode: action.wallHeightMode,
       });
+    case "set_gantry":
+      return action.showGantry
+        ? chatToolText("gantry shown")
+        : chatToolText("gantry hidden");
     case "set_furnishings":
       return action.showFurnishings
         ? chatToolText("café furnishings shown")
