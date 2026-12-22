@@ -327,7 +327,7 @@ function navyHandle() {
 }
 async function doughBench(parent, loader, id) {
   if (id === "portion") return drinksFridge(parent);
-  if (!contour.across) await slidingFridge(parent, loader);
+  if (!contour.across) await slidingFridge(parent, loader, "fujii");
   const navy = finish(0x173553);
   const steel = finish(0xc7d1d7, 0.56, 0.32);
   block(

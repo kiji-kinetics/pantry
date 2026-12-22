@@ -113,6 +113,9 @@ services/shop-gateway/dist/
 /apps/portal/public/bakery-physics/visuals/753e1737af01503d49ba33276c25c7089f8cf8d6dc2e263bcb6d93088dbd92d7.glb
 /assets/bakery-living/human-patissier-female.glb
 /assets/bakery-living/human-patissier-male.glb
+/assets/bakery-mujoco/la-marzocco-nordic-linea-mini/nordic.glb
+/assets/fujii-102/layout-d.blend
+/assets/fujii-102/layout-d.png
 /docs/duke-scala-nihonbashi-local-activity.pdf
 /docs/duke-scala-vs-mukojima-traffic-comparison.pdf
 /docs/evidence/experiment-1/sdk-adoption/actor-recovery-results.json

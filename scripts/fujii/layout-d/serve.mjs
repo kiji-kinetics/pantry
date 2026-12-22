@@ -92,6 +92,14 @@ function transform(code, id) {
       .replace("halfWidth: 0.965,", `halfWidth:${geometry.doughLength / 2},`)
       .replace("halfWidth: 1.195,", "halfWidth:.35,")
       .replace("halfDepth: 0.34,", "halfDepth:.48,");
+  if (id.endsWith("/workflow-simulator/spatial/furniture-parts.ts")) {
+    return code
+      .replace("Math.round(width / (indigo ? 0.092 : 0.1))", "Math.max(1, Math.round(width / (indigo ? 0.092 : 0.055)))")
+      .replace("const stagger = row % 2;", "const stagger = indigo ? row % 2 : 0;")
+      .replace("count * rows + Math.floor(rows / 2)", "count * rows + (indigo ? Math.floor(rows / 2) : 0)")
+      .replace("const joint = 0.004;", "const joint = indigo ? 0.004 : 0.003;")
+      .replace("0.021, 2, 0.0025)", "0.021, 2, indigo ? 0.0025 : 0.0012)");
+  }
   if (id.endsWith("/workflow-simulator/fujii-furniture.ts")) {
     const equipment = code
       .replaceAll("primaUrl", "nordicUrl")
@@ -174,37 +182,15 @@ function transform(code, id) {
       "function ribbon(",
       "  await checkoutD(parent,loader,grinderUrl,registerUrl); if(!contour.layoutA && !contour.diagonal && !contour.across)await gantryStudy(parent,loader);\n}\n",
     );
-    const aligned = replaceRange(
-      fitted,
-      "    const stagger = row % 2;",
-      "      const tangent = edge.getTangentAt(u);",
-      `    for (let col = 0; col < count; col++) {
-      const u = (col + 0.5) / count;
-`,
-    )
-      .replace(
-        "Math.round(width / 0.1)",
-        "Math.max(1, Math.round(width / 0.055))",
-      )
-      .replace("count * rows + Math.floor(rows / 2)", "count * rows")
-      .replace("h / 0.056", "h / 0.175")
-      .replace("const joint = 0.004;", "const joint = 0.003;")
-      .replace("0.021, 2, 0.0025)", "0.021, 2, 0.0012)");
-    const tiles = replaceRange(
-      aligned,
-      "      const span = (end - start) * pitch - joint;",
-      "      transform.setPosition(centre.x",
-      "",
-    );
     return replaceRange(
       replaceRange(
-        tiles,
+        fitted.replace("h / 0.056", "h / 0.175"),
         '  if (station === "portion") return slidingFridge',
         "// Concept only.",
         "  await doughBench(parent,loader,station);\n}\n",
       ),
       "  const cabinet = new THREE.Group();",
-      "function tiledFront(",
+      "const groutColor =",
       "  ovenStand(parent);\n}\n",
     );
   }

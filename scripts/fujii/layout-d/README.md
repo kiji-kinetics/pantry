@@ -8,6 +8,15 @@ node sweep.mjs
 node serve.mjs
 ```
 
+The [Layout D entrance](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&view=Cafe&queue=empty)
+shows the angled pastry display and rounded coffee counter. The [sunken kitchen](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&site=a&view=Kitchen)
+uses the estimated 27 cm drop. The two options share the same preview server.
+
+The repository binary store preserves the [entrance reference](../../../assets/fujii-102/layout-d.png)
+and [editable Blender scene](../../../assets/fujii-102/layout-d.blend).
+The reference shows the register over the dessert case. The later interactive
+study moves it over the pie case and adds coffee tools.
+
 Open the [street view](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&view=Exterior&queue=empty).
 Select Frontage for the entrance or Porch for a plan without the canopy.
 The sweep calculates oven clearance for the preview. Rerun it after a change to the counter geometry.
@@ -145,11 +154,11 @@ This is a static equipment study. It assumes concealed services and a parked rob
 Door movements, working clearances and service routes have not been validated.
 
 ## Diagonal counter · level floor
-[Four tables](http://127.0.0.1:3278/workflow-preview.html?floorPlan=mukojima-fujii-102&site=diagonal&view=Room&tables=4) ·
-[Five tables](http://127.0.0.1:3278/workflow-preview.html?floorPlan=mukojima-fujii-102&site=diagonal&view=Room&tables=5).
-Start with `PORT=3278 node serve.mjs`. The study assumes a flush deck over the 1.65 m recess and concealed services. The panel compares the stove at the end with the sketch position and allows 20 cm of extra chair travel. Both layouts seat ten.
+[Four tables](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&site=diagonal&view=Room&tables=4) ·
+[Five tables](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&site=diagonal&view=Room&tables=5).
+The study assumes a flush deck over the 1.65 m recess and concealed services. The panel compares the stove at the end with the sketch position and allows 20 cm of extra chair travel. Both layouts seat ten.
 
 ## Transverse counter · level floor
-[Top view](http://127.0.0.1:3278/workflow-preview.html?floorPlan=mukojima-fujii-102&site=across&view=Room).
+[Top view](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&site=across&view=Room).
 Use the same server as the diagonal study. The rear sink follows the angled wall.
 The open dough bench spans the drain. Check service access and the hatch position on site.

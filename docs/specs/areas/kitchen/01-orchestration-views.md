@@ -241,6 +241,12 @@ illuminated Kiji lettering above it. The planter follows the corner beside the d
 without the street or sky. The equipment views use directional steel reflections.
 The scene does not predict daylight at a particular time.
 
+The [local Fujii preview](../../../../scripts/fujii/layout-d/README.md) preserves
+the Layout D entrance and a separate sunken kitchen study. The latter assumes
+a recess 1.65 m wide with a 27 cm drop. These are photo estimates.
+The preview also compares two raised floor layouts and simulates tray transfers.
+These studies do not change the production shift.
+
 Layout D is the default Fujii shift. Fujii stores its interior separately.
 The default uses warm white plaster, navy panels and white terrazzo.
 The rear walls reach 2.40 m in the smart cutaway. The street tiles stay white.
