@@ -1199,9 +1199,10 @@ async function commitNative(
       receiveBatch.bind(null, receive, index),
       context,
     );
-    if (result.stored === 0) return { stored: index, refused: result.refused };
+    if (result.kind === "refused")
+      return { kind: "refused", stored: index, refused: result.refused };
   }
-  return { stored: batches.length };
+  return { kind: "stored", stored: batches.length };
 }
 function receiveBatch(
   receive: CommitReceipt,
@@ -1263,7 +1264,7 @@ function contextUsage(
   };
 }
 
-/** The opening of Pi's fixed compaction prompt (pi-durable 1.6.0). */
+/** The opening of Pi's fixed compaction prompt (pi-durable 1.11.0). */
 const COMPACTION_PROMPT_START = "You are a context summarization assistant.";
 
 function compactionRequest(context: TranscriptContext): boolean {
@@ -1315,12 +1316,12 @@ class TransientStorage extends MemoryStorage {
       try {
         prepared = this.prepareCommit(writes);
       } catch (error) {
-        return { stored: index, refused: error };
+        return { kind: "refused", stored: index, refused: error };
       }
       await this.runtime.acceptWrites(writes);
       receive(index, prepared.apply());
     }
-    return { stored: batches.length };
+    return { kind: "stored", stored: batches.length };
   }
 }
 

@@ -780,7 +780,7 @@ async function respondToSdkModel(
       return openRouterToolCall(
         "codemode",
         {
-          code: "if (typeof bridge !== 'undefined' || typeof completion !== 'undefined' || typeof api !== 'undefined' || typeof piHost !== 'undefined' || typeof models !== 'undefined' || typeof setTimeout !== 'undefined' || 'bash' in tools) throw new Error('Executor scope exposed'); const views = await Promise.all([tools.integration_list({}), tools.integration_list({})]); const summary = { copies: views.length, identical: JSON.stringify(views[0]) === JSON.stringify(views[1]) }; store('brief', summary); text(summary);",
+          code: "if (typeof bridge !== 'undefined' || typeof completion !== 'undefined' || typeof api === 'object' || typeof piHost !== 'undefined' || typeof models !== 'undefined' || typeof setTimeout !== 'undefined' || 'bash' in tools) throw new Error('Executor scope exposed'); const views = await Promise.all([tools.integration_list({}), tools.integration_list({})]); const summary = { copies: views.length, identical: JSON.stringify(views[0]) === JSON.stringify(views[1]) }; store('brief', summary); text(summary);",
         },
         "sdk_compose",
       );

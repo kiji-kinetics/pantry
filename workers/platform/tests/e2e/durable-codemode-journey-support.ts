@@ -561,7 +561,7 @@ export function countRecordedScriptCalls(
   return state.storage.sql
     .exec(
       "SELECT id FROM tasks WHERE kind = ? AND status = 'terminal' AND json_extract(record, '$.input.kind') = 'nested'",
-      JSON.stringify("pi.tool"),
+      "pi.tool",
     )
     .toArray().length;
 }

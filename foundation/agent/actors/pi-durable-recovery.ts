@@ -48,7 +48,10 @@ import {
   codeModeRecoveryAction,
   codeModeRecoveryRebind,
 } from "./code-mode-recovery";
-import { PI_DURABLE_BUILD } from "./pi-durable-checkpoint";
+import {
+  migratePiDurableTables,
+  PI_DURABLE_BUILD,
+} from "./pi-durable-checkpoint";
 import { mayRerunToolCall, type ToolCaller } from "./pi-tool-replay";
 import type { ToolRegistry } from "@kiji-kinetics/agent-tools/catalog/tool-registry";
 import type { SessionPageEffects } from "./session/tool-wiring";
@@ -93,22 +96,26 @@ export function beginPiDurableRecovery(
   )
     return false;
   const current = nativeLifecycle(sql);
-  if (current?.kind === "recovering")
+  if (current?.kind !== "recovering" && current?.kind !== "processing")
+    return false;
+  // Every read of Pi's tables below, and in the recovery that follows, expects
+  // the schema of this build. A Session with no unfinished turn writes
+  // nothing here: its next turn makes the tables again.
+  migratePiDurableTables(sql);
+  if (current.kind === "recovering")
     return current.state.continuation.kind === "pi";
-  if (current?.kind !== "processing") return false;
   const saved = readContinuationAndLease(sql);
   if (saved === null) return false;
   const row = sql
     .exec<{ id: number; record: string }>(
-      "SELECT id, record FROM tasks WHERE kind = ? ORDER BY id DESC LIMIT 1",
-      JSON.stringify("pi.generation"),
+      "SELECT id, record FROM tasks WHERE kind = 'pi.generation' ORDER BY id DESC LIMIT 1",
     )
     .toArray()[0];
   if (row === undefined) return false;
   const submission = sql
     .exec<{ id: number }>(
       "SELECT id FROM submissions WHERE request_id = ?",
-      JSON.stringify(saved.lease.turn.inputId),
+      saved.lease.turn.inputId,
     )
     .toArray()[0];
   const history = sql
@@ -463,13 +470,7 @@ function evidenceRequiredAction(
  * does either for a call that its caller may not repeat.
  */
 function hasUncertainTool(registry: ToolRegistry, sql: SqlStorage): boolean {
-  for (const row of sql
-    .exec<{ record: string }>(
-      "SELECT record FROM tasks WHERE kind = ? AND status <> 'terminal'",
-      JSON.stringify("pi.tool"),
-    )
-    .toArray()) {
-    const task = parseJsonOrNull(row.record);
+  for (const task of unfinishedToolTasks(sql)) {
     if (
       !isRecord(task) ||
       !isRecord(task.state) ||
@@ -485,6 +486,19 @@ function hasUncertainTool(registry: ToolRegistry, sql: SqlStorage): boolean {
   return false;
 }
 
+/** The records of Pi's tool tasks that have not ended. */
+function unfinishedToolTasks(sql: SqlStorage): unknown[] {
+  return sql
+    .exec<{ record: string }>(
+      "SELECT record FROM tasks WHERE kind = 'pi.tool' AND status <> 'terminal'",
+    )
+    .toArray()
+    .map(taskRecord);
+}
+function taskRecord(row: { record: string }): unknown {
+  return parseJsonOrNull(row.record);
+}
+
 /**
  * Whether Pi holds a model's Code Mode call that has not ended. A completed
  * call removes the tool from the agent before Pi ends its task, so a Session
@@ -492,13 +506,7 @@ function hasUncertainTool(registry: ToolRegistry, sql: SqlStorage): boolean {
  * only with a tool that the agent offers, and the rerun returns the receipt.
  */
 export function hasUnfinishedCodeModeCall(sql: SqlStorage): boolean {
-  for (const row of sql
-    .exec<{ record: string }>(
-      "SELECT record FROM tasks WHERE kind = ? AND status <> 'terminal'",
-      JSON.stringify("pi.tool"),
-    )
-    .toArray()) {
-    const task = parseJsonOrNull(row.record);
+  for (const task of unfinishedToolTasks(sql)) {
     if (!isRecord(task)) continue;
     const call = interruptedCall(sql, task.input);
     if (call?.name === "codemode" && call.caller === "model") return true;

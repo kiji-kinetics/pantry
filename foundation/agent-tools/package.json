@@ -10,7 +10,7 @@
     }
   },
   "dependencies": {
-    "@earendil-works/pi-codemode": "1.6.0",
+    "@earendil-works/pi-codemode": "1.11.0",
     "@kiji-kinetics/authority": "workspace:*",
     "@kiji-kinetics/contract-schema": "workspace:*",
     "@kiji-kinetics/contracts": "workspace:*",

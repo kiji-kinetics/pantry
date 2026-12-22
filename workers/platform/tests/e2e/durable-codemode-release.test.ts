@@ -216,9 +216,9 @@ function readScriptDocuments(_actor: unknown, state: DurableObjectState) {
   return state.storage.sql
     .exec<{ kind: string; retired: number }>(
       "SELECT kind, retired_at IS NOT NULL AS retired FROM documents WHERE kind IN (?, ?, ?)",
-      JSON.stringify("pi.codemode.journal"),
-      JSON.stringify("pi.codemode.run"),
-      JSON.stringify("pi.tool.nested-call"),
+      "pi.codemode.journal",
+      "pi.codemode.run",
+      "pi.tool.nested-call",
     )
     .toArray();
 }

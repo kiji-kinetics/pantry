@@ -609,7 +609,7 @@ async function recordAnotherSandboxBuild(
       `SELECT r.document_id, r.seq, r.content FROM documents d
        JOIN document_revisions r ON r.document_id = d.id
        WHERE d.kind = ? AND r.content LIKE '%"fingerprint"%'`,
-      JSON.stringify("pi.codemode.run"),
+      "pi.codemode.run",
     )
     .one();
   const changed = revision.content.replace(
