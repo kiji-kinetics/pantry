@@ -48,6 +48,8 @@ export type Shop = Readonly<{
   violations: string[];
   /** The scripts of a provider, and the page or frame that loaded each. */
   scripts: { address: string; by: string }[];
+  /** Each map that Google draws in a frame, and the referrer that it gets. */
+  maps: { address: string; referer: string | null }[];
   /** Each request to the engine on the checkout origin. */
   calls: { method: string; path: string; status: number }[];
   /** Addresses that the journey does not serve. */
@@ -73,6 +75,8 @@ export async function openShop(
     width?: number;
     contextOptions?: object;
     cafe?: CheckoutCafe;
+    /** The platform's key of Google's map. */
+    mapKey?: string;
     /** Replaces the policy of the frame's document, as a broken release would. */
     policy?: (policy: string) => string;
   }> = {},
@@ -82,6 +86,7 @@ export async function openShop(
     options.cafe ??
     (await startCheckoutCafe({
       ...(options.card === undefined ? {} : { card: options.card }),
+      ...(options.mapKey === undefined ? {} : { shopMapKey: options.mapKey }),
       script,
     }));
   const context = await browser.newContext({
@@ -93,6 +98,7 @@ export async function openShop(
     context,
     violations: [],
     scripts: [],
+    maps: [],
     calls: [],
     strays: [],
     settings: { notify: true, beforeAnswer: null, offline: false, lost: null },
@@ -144,6 +150,17 @@ export async function openShop(
         });
       case "https://komoju.com":
         return komojuAnswer(route);
+      case "https://www.google.com":
+        // Google's map in its frame. The journey keeps what Google receives.
+        shop.maps.push({
+          address: url.href,
+          referer: (await request.allHeaders()).referer ?? null,
+        });
+        return answer(
+          route,
+          "<!doctype html><title>Map</title><p>Google map</p>",
+          "text/html",
+        );
       case "https://fonts.googleapis.com":
         // A shop's own pages load their fonts; the journey has none.
         return answer(route, "", "text/css");

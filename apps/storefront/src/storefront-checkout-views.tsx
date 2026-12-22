@@ -468,6 +468,12 @@ export const storefrontCheckoutViews = {
                 {closed ? hours.text : copy.soonest}
               </p>
             )}
+            {context.catalog.shopLocation === undefined ||
+            this.kioskMode ? null : (
+              <address className="checkout-note shop-place-address">
+                {context.catalog.shopLocation.address}
+              </address>
+            )}
           </CheckoutSection>
           {this.renderDiscountCode(state, "steps")}
           {state.kind === "catalog" ? (
