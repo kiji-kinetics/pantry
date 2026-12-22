@@ -357,6 +357,7 @@ export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.commerceOrderAheadManage,
   CAPABILITY_KEYS.commerceDiscountManage,
   CAPABILITY_KEYS.commerceDeliveryScheduleManage,
+  CAPABILITY_KEYS.commerceShopLocationManage,
   CAPABILITY_KEYS.commerceRecipeSave,
   CAPABILITY_KEYS.commerceSupplyCostSave,
   CAPABILITY_KEYS.commerceSupplierCreate,

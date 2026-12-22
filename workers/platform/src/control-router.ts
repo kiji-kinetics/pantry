@@ -229,6 +229,10 @@ import {
   matchDeliveryScheduleControlRoute,
 } from "@kiji-kinetics/area-commerce/server/control/routes/delivery-schedule";
 import {
+  handleShopLocationControlRoute,
+  matchShopLocationControlRoute,
+} from "@kiji-kinetics/area-commerce/server/control/routes/shop-location";
+import {
   handleShopDiscountsControlRoute,
   matchShopDiscountsControlRoute,
 } from "@kiji-kinetics/area-commerce/server/control/routes/shop-discounts";
@@ -487,6 +491,10 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(
     matchDeliveryScheduleControlRoute,
     handleDeliveryScheduleControlRoute,
+  ),
+  controlRouteFamily(
+    matchShopLocationControlRoute,
+    handleShopLocationControlRoute,
   ),
   controlRouteFamily(
     matchShopDiscountsControlRoute,

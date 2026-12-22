@@ -432,6 +432,8 @@ under it, as a popover (owner, 17 December 2026). Each change has an **Undo** an
 day. With changes that are not saved, a link to another page asks first, and a reload
 gets the question of the browser (`LeaveGuard`). Suggested hours that nobody edited are
 not a change. The route segment stays `shop-hours`, so the links of phase 1 stay valid.
+The last card of the page, **Shop location**, is a part of the Commerce area with its own
+save (COM-04, PRT-01).
 
 The shop hours:
 

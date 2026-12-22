@@ -568,6 +568,20 @@ export const commerceArea: DemoArea = (request) => {
           },
         },
       });
+    case "/commerce/shop-location":
+      return ok({
+        shopLocation: {
+          revision: 1,
+          location: {
+            // No town has this name: the address is an example.
+            address: localText(
+              "Demo Pâtisserie\n1-2-3 Mihon-cho, Reino City\nMihon Building 1F",
+              "例野市見本町1-2-3\n見本ビル 1階",
+            ),
+            position: null,
+          },
+        },
+      });
     case "/commerce/discounts":
       return ok({ discounts: demoDiscounts(Date.now()) });
     case "/commerce/bank-payouts":

@@ -55,6 +55,7 @@ export const MenuDraftRoute = React.lazy(loadMenuDraftRoute);
 export const OrderQueueRoute = React.lazy(loadOrderQueueRoute);
 export const RegisterRoute = React.lazy(loadRegisterRoute);
 export const ShopHoursRoute = React.lazy(loadShopHoursRoute);
+export const ShopLocationCard = React.lazy(loadShopLocationCard);
 export const BooksRoute = React.lazy(loadBooksRoute);
 export const RegisterReceipt = React.lazy(loadRegisterReceipt);
 export const RegisterCloseDay = React.lazy(loadRegisterCloseDay);
@@ -274,6 +275,12 @@ async function loadShopHoursRoute() {
   const { ShopHoursRoute } =
     await import("@kiji-kinetics/area-cafe/ui/features/shop-hours/route");
   return { default: ShopHoursRoute };
+}
+
+async function loadShopLocationCard() {
+  const { ShopLocationCard } =
+    await import("@kiji-kinetics/area-commerce/ui/features/shop-location/shop-location");
+  return { default: ShopLocationCard };
 }
 
 async function loadBooksRoute() {

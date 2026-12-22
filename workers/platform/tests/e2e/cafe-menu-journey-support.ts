@@ -1,11 +1,8 @@
 // The menu draft socket of a person and the café menu that a guest reads,
 // which the café menu journeys share (Plans 81, 103 and 108).
-import { env, exports } from "cloudflare:workers";
+import { exports } from "cloudflare:workers";
 import { expect } from "vitest";
-import {
-  CommerceStorefrontClient,
-  type CommerceBuyerMenuV1,
-} from "@kiji-kinetics/commerce-client";
+import { type CommerceBuyerMenuV1 } from "@kiji-kinetics/commerce-client";
 import type {
   MenuDraftDoc,
   MenuDraftSnapshot,
@@ -20,6 +17,7 @@ import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/men
 import { parseMenuSnapshot } from "@kiji-kinetics/cafe-control-api/portal/content-studio-menu";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { mutationHeaders } from "./access-route-support";
+import { guestBuyer } from "./cafe-order-support";
 import { applied } from "./menu-board-journey-support";
 import { approveAsOwner, postControl } from "./pi-sdk-effect-support";
 
@@ -93,14 +91,9 @@ function nextMenuMessage(
   });
 }
 
-/** The café menu that a guest's catalog read gives. */
-export async function guestCafeMenu(
-  merchantId: string,
-): Promise<CommerceBuyerMenuV1> {
-  const buyer = new CommerceStorefrontClient({
-    baseUrl: "http://commerce.test",
-    fetch: env.COMMERCE.fetch.bind(env.COMMERCE),
-  });
+/** What the café's page reads for a guest before an order: its catalog. */
+export async function guestCafeCatalog(merchantId: string) {
+  const buyer = guestBuyer();
   const session = await buyer.createSession(merchantId, CAFE_STOREFRONT_ID, {
     schemaVersion: "commerce.create-buyer-session.v1",
     buyer: { kind: "guest" },
@@ -112,7 +105,15 @@ export async function guestCafeMenu(
     session.value.token,
   );
   if (!catalog.ok) throw new Error(JSON.stringify(catalog.error));
-  const menu = catalog.value.menus.find(
+  return catalog.value;
+}
+
+/** The café menu that a guest's catalog read gives. */
+export async function guestCafeMenu(
+  merchantId: string,
+): Promise<CommerceBuyerMenuV1> {
+  const catalog = await guestCafeCatalog(merchantId);
+  const menu = catalog.menus.find(
     (candidate) => candidate.menuId === CAFE_MENU_ID,
   );
   if (menu === undefined) throw new Error("The guest sees no café menu");

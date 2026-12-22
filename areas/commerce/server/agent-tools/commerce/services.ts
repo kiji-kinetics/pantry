@@ -2,6 +2,7 @@ import type {
   CommerceContextRequest,
   CommerceGraphQueryResult,
 } from "@kiji-kinetics/commerce-contracts";
+import type { ShopLocation } from "@kiji-kinetics/commerce-client";
 import type { CommerceActionRequest } from "@kiji-kinetics/area-commerce-contract/server/action-requests";
 import type {
   MerchantReportName,
@@ -39,6 +40,7 @@ import type {
   DeliverySchedulePatch,
   ShopDeliverySchedule,
 } from "../../delivery-schedule";
+import type { ShopLocationPatch } from "../../shop-location";
 
 type CommerceActionProposal = (
   request: CommerceActionRequest,
@@ -160,6 +162,13 @@ export type CommerceToolServices = {
   >;
   readonly setDeliverySchedule: (
     patch: DeliverySchedulePatch,
+    operationId: string,
+  ) => Promise<PreparedEffect>;
+  readonly readShopLocation: () => Promise<
+    Readonly<{ location: ShopLocation | null }>
+  >;
+  readonly changeShopLocation: (
+    patch: ShopLocationPatch,
     operationId: string,
   ) => Promise<PreparedEffect>;
   readonly readProductDescriptionDraft: ProductDescriptionDraftRead;

@@ -39,6 +39,10 @@ import {
   deliveryScheduleSet,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/delivery-schedule";
 import {
+  shopLocationRead,
+  shopLocationSet,
+} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/shop-location";
+import {
   discountCreate,
   discountTurnOff,
   discountsRead,
@@ -295,6 +299,8 @@ export const TOOLS = [
   discountTurnOff,
   deliveryScheduleRead,
   deliveryScheduleSet,
+  shopLocationRead,
+  shopLocationSet,
   googleProfileRead,
   shopHoursRead,
   shopHoursPropose,

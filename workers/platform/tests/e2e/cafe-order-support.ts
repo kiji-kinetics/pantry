@@ -22,6 +22,14 @@ type CafeMenuValidity = Extract<
  * The café menu of a demo shop, published so that a buyer can order from it.
  * `validity` gives the menu serving hours; without it the menu serves all day.
  */
+/** The browser of a buyer: a client of the shop's public pages. */
+export function guestBuyer(): CommerceStorefrontClient {
+  return new CommerceStorefrontClient({
+    baseUrl: "http://commerce.test",
+    fetch: env.COMMERCE.fetch.bind(env.COMMERCE),
+  });
+}
+
 /** The two items of the journeys' café menu, by product title. */
 const CAFE_MENU_ITEMS = [
   { id: "item_taro", title: "Taro Milk Tea" },
@@ -276,10 +284,7 @@ async function startVisit(
   key: string,
   lines: readonly PickupOrderLine[],
 ) {
-  const buyer = new CommerceStorefrontClient({
-    baseUrl: "http://commerce.test",
-    fetch: env.COMMERCE.fetch.bind(env.COMMERCE),
-  });
+  const buyer = guestBuyer();
   const { token } = await required(
     buyer.createSession(merchantId, storefrontId, {
       schemaVersion: "commerce.create-buyer-session.v1",
@@ -347,10 +352,7 @@ async function payCheckout(
 
 /** A guest buyer's card payment that the provider declines: no order is placed. */
 export async function declineCafeOrder(merchantId: string): Promise<string> {
-  const buyer = new CommerceStorefrontClient({
-    baseUrl: "http://commerce.test",
-    fetch: env.COMMERCE.fetch.bind(env.COMMERCE),
-  });
+  const buyer = guestBuyer();
   const session = await required(
     buyer.createSession(merchantId, CAFE_STOREFRONT_ID, {
       schemaVersion: "commerce.create-buyer-session.v1",

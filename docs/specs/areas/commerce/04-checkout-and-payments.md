@@ -279,6 +279,15 @@ of the provider, and no script of a provider runs on the page.
   device reads the lines from the engine (`include=summary`). The contact and the
   address show only on the device that placed the order, and a kiosk keeps neither. A
   parcel of Yamato or Japan Post links to the carrier's page (`carrier-tracking.ts`).
+- **The place of the shop** (`shop-place.tsx`). The pickup step of the checkout page and
+  the order page of a pickup order show the address that the shop gave. The order page
+  adds a map and "Open in Google Maps" until the buyer has the order; a kiosk shows
+  neither. The map is a frame of the Google Maps Embed API, so the page runs no script of
+  Google. It searches for the address, or for the plus code of the position when the shop
+  set one. Google gets the place, the language, the platform's map key, the buyer's IP
+  address and the origin of the page. It never gets the private order link or a fact of
+  the order. The key is the optional variable `GOOGLE_MAPS_EMBED_KEY` of
+  `pantry-commerce`; without it the page shows the address and the link with no map.
 - **The storefront** (`storefront-payment.tsx`, `payment-view.tsx`) shows the frame in
   its payment step. If the payment cannot open, the page says why beside "Pay securely"
   and holds the quote. After a reload it shows the payment again, or the order that a
@@ -454,6 +463,25 @@ of the provider, and no script of a provider runs on the page.
 - An order that ships has `ship_on`, and `delivery_date` and `delivery_slot` (such as
   `14-16`) if the buyer chose them. A changed schedule does not move a placed order.
 
+### The location of the shop
+
+- A shop has one location ([Plan 170](../../../plan-170-full-screen-checkout-and-checkout-builder.md)
+  phase 4): the address as buyers read it, in 4 lines and 200 characters at most, and the
+  position of the pin when the map puts the pin of the address in the wrong place. The
+  engine owns the rule and keeps the location (its spec, section 4). No quote and no order
+  holds it, so a change shows on the page of a placed order too.
+- `GET …/commerce/shop-location` gives `shopLocation` with its `revision` and its
+  `location`, or `location: null`. Each member reads it, as each member reads the shop
+  hours. `PUT` writes the whole location at the revision that the page read, and `null`
+  removes it. An admin does this. A change by another person answers 409
+  `shop_location_changed`. A wrong value answers 422 `shop_location_invalid` with the
+  `field`, such as `position.latitude`. A change records a commerce mutation receipt. The
+  chat agent runs the same command (`areas/commerce/server/shop-location.ts`).
+- The card **Shop location** of the Hours & roster page shows it (PRT-01).
+- The changes of the discounts, of the delivery schedule and of the location share one
+  route function, `changeShopSetting` (`control/routes/shop-setting.ts`): the admin check,
+  the idempotency key and the receipt.
+
 ### Gift orders in Pantry
 
 - A gift order ([Plan 190](../../../plan-190-checkout-options.md) phase 2) has the order
@@ -518,6 +546,8 @@ of the provider, and no script of a provider runs on the page.
 | `discount_turn_off`       | `commerce.discount.manage`          | Receipt  | Turns off one discount. Nobody can turn it on again                                                                                                                                                                                                                                                                                                                                            |
 | `delivery_schedule_read`  | `commerce.entity_plane.context`     | Read     | The delivery schedule, or null for a shop that does not ship. It names no buyer                                                                                                                                                                                                                                                                                                                |
 | `delivery_schedule_set`   | `commerce.delivery_schedule.manage` | Receipt  | Changes the named parts of the delivery schedule. The checkout page offers the new dates at once. The person who asked must be an admin or the owner                                                                                                                                                                                                                                           |
+| `shop_location_read`      | `commerce.entity_plane.context`     | Read     | The location of the shop, or null. The turn needs the product read, because buyers read the location with the catalog                                                                                                                                                                                                                                                                          |
+| `shop_location_set`       | `commerce.shop_location.manage`     | Receipt  | Sets the address or the position, clears the position, or removes the location. The order page shows the change at once. The person who asked must be an admin or the owner                                                                                                                                                                                                                    |
 | `commerce_propose_refund` | `commerce.action.propose`           | Proposal | Stages a refund of a whole order or of named lines. An owner or an admin approves the exact amount on its card, with a step-up                                                                                                                                                                                                                                                                 |
 
 No agent tool reads or changes a checkout profile, a payment account or a terminal
@@ -599,6 +629,8 @@ Organisation's database (`recordCommerceMutationReceipt`). The main Platform fil
 | Make a discount or turn one off                                        | No     | No       | Yes                             | `discount_create`, `discount_turn_off`, if the person is an admin or the owner           |
 | Read the delivery schedule                                             | No     | Yes      | Yes                             | `delivery_schedule_read`                                                                 |
 | Change the delivery schedule                                           | No     | No       | Yes                             | `delivery_schedule_set`, if the person is an admin or the owner                          |
+| Read the location of the shop                                          | Yes    | Yes      | Yes                             | `shop_location_read`                                                                     |
+| Change or remove the location of the shop                              | No     | No       | Yes                             | `shop_location_set`, if the person is an admin or the owner                              |
 | Approve a refund that an agent proposed                                | No     | No       | Yes, with a step-up             | `commerce_propose_refund`, proposal only                                                 |
 | Read Orders › Needs review and an order's payments                     | No     | Yes      | Yes                             | `orders_review_read`                                                                     |
 | Resolve an unplaced capture, record a KOMOJU refund                    | No     | No       | Propose; approve with a step-up | `commerce_propose_capture_resolution`, `commerce_propose_provider_refund`, proposal only |

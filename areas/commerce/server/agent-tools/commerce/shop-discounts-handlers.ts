@@ -1,6 +1,5 @@
 import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
 import type { StaffPageWork } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
-import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type {
@@ -16,35 +15,17 @@ import {
   turnOffShopDiscount,
   type ShopDiscountChange,
 } from "../../shop-discounts";
-import {
-  admitCommerceReadObservation,
-  prepareStaffPageWork,
-} from "./read-support";
+import { prepareStaffPageWork, readShopSetting } from "./read-support";
 
 /** The discounts for the Portal chat agent (Plan 190 phase 3). */
 export async function readDiscountsForEmbeddedHarness(
   context: SessionToolContext,
 ): Promise<Readonly<{ discounts: readonly ShopDiscount[] }>> {
-  const { storage, execution, lease } = context;
   const work = await discountWork(context, "staff");
-  await requireSessionExecution(execution, lease);
-  const [discounts, revision] = await Promise.all([
-    readShopDiscounts(work.context, Date.now()),
-    work.context.client.readMerchantRevision(work.context.merchantId),
-  ]);
-  await requireSessionExecution(execution, lease);
-  if (discounts === null || !revision.ok)
-    throw new Error("discounts unavailable");
-  const value = { discounts };
-  await admitCommerceReadObservation(
-    storage,
-    lease,
-    work.prepared,
-    value,
-    revision.value.merchantRevision,
-    "discounts",
-  );
-  return value;
+  return readShopSetting(context, work, "discounts", async () => {
+    const discounts = await readShopDiscounts(work.context, Date.now());
+    return discounts === null ? null : { discounts };
+  });
 }
 
 export async function createDiscountForEmbeddedHarness(

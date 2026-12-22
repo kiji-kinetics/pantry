@@ -1,22 +1,17 @@
-import {
-  authorizeMerchantRead,
-  resolveMerchantControlContext,
-} from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import { authorizeMerchantRead } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import { parseSetCommerceStorefrontDeliveryScheduleV1 } from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
-import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
-import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import type { Env } from "@kiji-kinetics/kernel/env";
 
 import {
   changeShopDeliverySchedule,
   readShopDeliverySchedule,
 } from "../../delivery-schedule";
+import { changeShopSetting } from "./shop-setting";
 
 /**
  * The delivery schedule on the Orders page (Plan 190 phase 1). Staff read it,
@@ -82,53 +77,27 @@ async function changeSchedule(
     : null;
   if (!body.ok || change?.ok !== true)
     return controlError("delivery_schedule_invalid", 422);
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
+  const { policy, expectedRevision } = change.value;
+  return changeShopSetting(request, env, {
     organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
-    body: body.value,
-    boundary: "unversioned",
-    user: "before_replay",
-    route: `/v1/control/organisations/${authorized.organisationId}/commerce/delivery-schedule`,
+    path: "delivery-schedule",
     operation: "delivery_schedule.set",
+    body: body.value,
+    run: async (context) => {
+      const changed = await changeShopDeliverySchedule(
+        context,
+        policy,
+        expectedRevision,
+      );
+      if (changed.ok) return { schedule: changed.schedule };
+      switch (changed.code) {
+        case "commerce_unavailable":
+          return controlError(changed.code, 503);
+        case "delivery_schedule_invalid":
+          return controlError(changed.code, 422);
+        default:
+          return controlError(changed.code, 409);
+      }
+    },
   });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
-  const context = await resolveMerchantControlContext(env, authorized);
-  if (context instanceof Response) return context;
-  const changed = await changeShopDeliverySchedule(
-    context,
-    change.value.policy,
-    change.value.expectedRevision,
-  );
-  if (!changed.ok) {
-    switch (changed.code) {
-      case "commerce_unavailable":
-        return controlError(changed.code, 503);
-      case "delivery_schedule_invalid":
-        return controlError(changed.code, 422);
-      default:
-        return controlError(changed.code, 409);
-    }
-  }
-  const responseBody = { ok: true, schedule: changed.schedule };
-  const receipt = await recordCommerceMutationReceipt({
-    authorized,
-    identity,
-    scope,
-    boundary,
-    request,
-    responseBody,
-    now: Date.now(),
-  });
-  if (!receipt.ok) return controlError(receipt.error.code, 409);
-  return controlJson(responseBody);
 }
