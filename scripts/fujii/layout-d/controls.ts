@@ -1,6 +1,19 @@
 import { findFloorPlanOpening } from "@kiji-kinetics/production-simulation/floor/openings";
 const passage = OVEN_GAP_SERIES;
 const views = {
+  Tab: [[-1.006, 1.025, -1.49], [-1.13, 0.96, -1.546], 32],
+  Gripper: [[-0.76, 1.21, -1.04], [-1.13, 0.997, -1.51], 36],
+  Latch: [[-1.22, 1.72, -0.73], [-1.88, 1.47, -1.36], 43],
+  Lift: [[-0.23, 1.16, -1.17], [-1.13, 0.875, -1.35], 63],
+  Drop: [[-0.32, 1.2, -0.92], [-1.13, 0.64, -1.39], 66],
+  Line: [[-1.29, 1.61, -0.1], [-1.29, 1.26, -1.78], 76],
+  Pickup: [[-0.32, 1.76, -0.35], [-1.42, 1.26, -1.73], 68],
+  Bench: [[-1.29, 5.6, -1.12], [-1.29, 0.5, -1.121], 35],
+  Loader: [[0.24, 1.69, 0.12], [-1.02, 1.23, -1.42], 61],
+  Handle: [[-0.54, 1.61, -0.52], [-1.38, 1.23, -1.32], 61],
+  Transfer: [[0.26, 1.41, -1.07], [-1.21, 1.31, -1.02], 57],
+  Gantry: [[0.76, 1.55, -0.96], [-1.54, 1.44, -1.015], 65],
+  Rail: [[-1.25, 6, -1.04], [-1.25, 0.75, -1.041], 35],
   Floor: [[-0.45, 1.63, 3.01], [-0.2, 0.38, 0.8], 69],
   Storage: [[-1.49, 1.15, -0.55], [-1.55, 0.41, -1.59], 79],
   Doors: [[0, 28, -2.55], [0, 0.5, -2.551], 4.05],
@@ -141,6 +154,8 @@ function mountLayoutPanel() {
 function mountStudy(s) {
   const bar = mountLayoutPanel();
   const params = new URLSearchParams(location.search);
+  if (s.customFloorShell?.root.userData.survey)
+    return mountSite(s, bar, params);
   const crowd = new Occupancy(s, bar, params);
   const dining = new DiningChairs(s, bar, params);
   dining.crowd = crowd;
@@ -154,10 +169,49 @@ function mountStudy(s) {
   mountTables(s, bar, params, dining);
   mountIceBin(s, bar, params);
   mountFitout(s, bar, params);
+  const carriage = s.scene.getObjectByName("FR10 carriage");
+  const replayEnabled = ["stack", "oven", "line"].includes(
+    params.get("gantry"),
+  );
+  if (carriage && params.get("physics") !== "lift") {
+    const group = document.createElement("section");
+    group.append("Static FR10 · ");
+    for (const name of Object.keys(carriage.userData.stops)) {
+      const stop = document.createElement("button");
+      stop.textContent = name + " position";
+      stop.onclick = moveCarriage.bind(null, s, carriage, name);
+      group.append(stop);
+    }
+    bar.append(group);
+    const stop = params.get("stop");
+    if (Object.hasOwn(carriage.userData.stops, stop))
+      moveCarriage(s, carriage, stop);
+    else if (!replayEnabled) moveCarriage(s, carriage, "Prep");
+  }
   const stock = new PieDisplay(s, bar);
   const rowCount = Number(params.get("rows"));
   stock.select([2, 3].includes(rowCount) ? rowCount : stock.rows.length);
-  for (const name of Object.keys(views)) {
+  const availableViews = { ...views };
+  if (!carriage) {
+    delete availableViews.Gantry;
+    delete availableViews.Rail;
+  }
+  if (!replayEnabled) delete availableViews.Transfer;
+  if (!inlinePrep) {
+    delete availableViews.Tab;
+    delete availableViews.Gripper;
+    delete availableViews.Latch;
+    delete availableViews.Lift;
+    delete availableViews.Drop;
+    delete availableViews.Line;
+    delete availableViews.Pickup;
+    delete availableViews.Bench;
+  }
+  if (params.get("gantry") !== "oven" && !inlinePrep) {
+    delete availableViews.Loader;
+    delete availableViews.Handle;
+  }
+  for (const name of Object.keys(availableViews)) {
     const b = document.createElement("button");
     b.textContent = name;
     b.style.cssText =
@@ -214,7 +268,7 @@ function mountStudy(s) {
   const slider = document.createElement("input");
   slider.type = "range";
   slider.min = "0";
-  slider.max = "100";
+  slider.max = inlinePrep ? "90" : "100";
   slider.value = params.get("oven") === "open" ? "100" : "0";
   slider.style.accentColor = "#167667";
   slider.setAttribute("aria-label", "Oven opening angle");
@@ -239,11 +293,14 @@ function mountStudy(s) {
   slider.oninput = change;
   bar.append(slider, state, toggle);
   change();
+  if (carriage && replayEnabled) {
+    new TrayReplay(s, carriage, bar, params, slider, toggle, state);
+  }
   if (params.has("pair")) pairedView(s, bar, slider, change);
-  const chosen = Object.keys(views).indexOf(params.get("view"));
+  const chosen = Object.keys(availableViews).indexOf(params.get("view"));
   bar
     .querySelectorAll("button[data-view]")
-    [chosen < 0 ? Object.keys(views).indexOf("Plan") : chosen].click();
+    [chosen < 0 ? Object.keys(availableViews).indexOf("Plan") : chosen].click();
 }
 function inspectOven(scene) {
   const oven = scene.stationModels.get("bake");
@@ -252,7 +309,11 @@ function inspectOven(scene) {
   const door = oven.getObjectByName("mbco4_door");
   if (door) door.rotation.y = (-angle * Math.PI) / 180;
   const handle = oven.getObjectByName("mbco4_handle");
-  if (handle) handle.rotation.z = 0.35 * Math.sin((Math.PI * angle) / 100);
+  const swivel = handle?.getObjectByName("Level grip adapter");
+  if (handle)
+    handle.rotation.z =
+      scene.transferLatch ?? 0.35 * Math.sin((Math.PI * angle) / 100);
+  if (swivel) swivel.rotation.z = -handle.rotation.z;
 }
 
 class PieDisplay {
@@ -327,6 +388,7 @@ function pairedView(scene, bar, slider, change) {
   .workflow-scene-canvas{visibility:visible!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important}
   `;
   document.head.append(style);
+  if (!slider) return;
   let active = "Plan";
   function fit() {
     const aspect = innerWidth / innerHeight;
@@ -786,4 +848,19 @@ function mountFitout(scene, bar, params) {
       options.includes(selected) ? selected : options[0],
     );
   }
+}
+
+function moveCarriage(scene, carriage, name) {
+  carriage.parent.position.x = carriage.userData.stops[name];
+  carriage.position.z = 0;
+  const pose =
+    name === "Park" ? carriage.userData.park : carriage.userData.fold;
+  for (const [index, angle] of pose.entries())
+    carriage
+      .getObjectByName("fairino-fr10__j" + (index + 1))
+      .rotation.set(0, angle, 0);
+  const url = new URL(location.href);
+  url.searchParams.set("stop", name);
+  history.replaceState(history.state, "", url);
+  scene.host.requestFrame();
 }
