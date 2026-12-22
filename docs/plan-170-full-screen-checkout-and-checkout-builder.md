@@ -6,9 +6,12 @@ the address check for Japan, the design in the profile, the builder and the agen
 commerce spec (sections 4 and 11). The builder has no logo (no upload for it), no note
 to the shop (an order has no such field) and no name order (the address has one name
 field). Phases 1 to 3 are in production (checked on 22 December 2026: the release of
-`dev` `21e336b50`, 21 December 2026, 06:30 UTC, holds them). The map of phase 4 is built (22 December 2026, not released); the second
-provider for addresses outside Japan is not. The facts below are from before phase 1, from `dev`,
-`HEAD` `3abca094f`. The mockups are in
+`dev` `21e336b50`, 21 December 2026, 06:30 UTC, holds them). The map of phase 4 is in
+production since 22 December 2026 (commit `1b13d01be`, branch
+`release-shop-map-2026-12-22`), without the key `GOOGLE_MAPS_EMBED_KEY`: until the engine
+has the key, the order page shows the address and the link with no map. The second
+provider for addresses outside Japan is not built. The facts below are from before phase 1,
+from `dev`, `HEAD` `3abca094f`. The mockups are in
 [reference/checkout-builder/mockups.html](reference/checkout-builder/mockups.html).
 
 Owner: two parts. Commerce (`areas/commerce`, `services/commerce`, `apps/storefront`) owns

@@ -21,11 +21,6 @@
   /* Japanese breaks between phrases, in a browser that can do it. */
   word-break: auto-phrase;
 }
-/* A browser gives a list and a text of several lines a font of its own. */
-.checkout-page select,
-.checkout-page textarea {
-  font-family: inherit;
-}
 /* The shop's own pages keep their warm ink and cream (patisserie.css). */
 .checkout-page-shop {
   --ink: #1e1b18;
