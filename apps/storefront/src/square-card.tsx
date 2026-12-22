@@ -13,6 +13,9 @@ type SquareCard = Readonly<{
       amount: string;
       currencyCode: string;
       intent: "CHARGE";
+      billingContact: Readonly<Record<string, never>>;
+      customerInitiated: boolean;
+      sellerKeyedIn: boolean;
     }>,
   ) => Promise<
     | Readonly<{ status: "OK"; token: string }>
@@ -114,6 +117,11 @@ export class SquareCardPayment extends React.Component<
         amount: decimalAmount(total),
         currencyCode: total.currency,
         intent: "CHARGE",
+        // Square refuses a call without these three. The page gives it no
+        // fact of the buyer that the card fields did not ask for.
+        billingContact: {},
+        customerInitiated: true,
+        sellerKeyedIn: false,
       });
       // The buyer left these fields, so this answer pays nothing.
       if (mount !== this.#mount) return;
