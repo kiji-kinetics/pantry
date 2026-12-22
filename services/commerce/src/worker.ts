@@ -152,6 +152,13 @@ export type Env = Readonly<{
    */
   SQUARE_OAUTH_CLIENT_ID?: string;
   SQUARE_OAUTH_CLIENT_SECRET?: string;
+  /**
+   * The Google Maps Embed API key of the platform (Plan 170 phase 4). Google
+   * makes this key for a browser, and its owner limits it to Kiji's pages.
+   * The page of a pickup order draws the map of the shop with it. Without
+   * it, or with an empty one, the page shows the address with no map.
+   */
+  GOOGLE_MAPS_EMBED_KEY?: string;
 }>;
 
 export class CommerceMerchantDO extends DurableObject<Env> {
@@ -442,6 +449,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       now,
     });
     const gateways = this.paymentGateways();
+    const shopMapKey = this.#env.GOOGLE_MAPS_EMBED_KEY?.trim() ?? "";
     // Each gateway claims only its own bindings: KOMOJU, then Square, and
     // the end of the chain refuses the rest as unavailable.
     const authority = new CommerceAuthority({
@@ -469,6 +477,7 @@ export class CommerceMerchantDO extends DurableObject<Env> {
       customerDataRoot,
       shipping,
       webhookAddressAllowed: (url) => this.webhookAddressAllowed(url),
+      ...(shopMapKey === "" ? {} : { shopMapKey }),
     });
     const postalCodes = assetPostalCodes(this.#env.CHECKOUT_ASSETS);
     return new CommerceHttpApi({

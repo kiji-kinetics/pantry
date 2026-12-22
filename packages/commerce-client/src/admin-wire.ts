@@ -37,8 +37,17 @@ export function parseMigrationInventory(
   return decodeRecord(parseMigrationInventoryRecord, value);
 }
 
+/** The path of a record that a merchant has one of. */
+function merchantRecordPath(merchantId: string, record: string): string {
+  return `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/${record}`;
+}
+
 export function shopHoursPath(merchantId: string): string {
-  return `/v1/admin/merchants/${encodeURIComponent(requireText(merchantId, "merchantId"))}/food-service/shop-hours`;
+  return merchantRecordPath(merchantId, "food-service/shop-hours");
+}
+
+export function shopLocationPath(merchantId: string): string {
+  return merchantRecordPath(merchantId, "shop-location");
 }
 
 export function squarePath(merchantId: string): string {

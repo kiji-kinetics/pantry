@@ -50,14 +50,23 @@ export async function readJsonResponse(response: Response): Promise<unknown> {
   }
 }
 
+function responseText(
+  value: unknown,
+  key: "code" | "field",
+): string | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const text = (value as Readonly<Record<string, unknown>>)[key];
+  return typeof text === "string" ? text : undefined;
+}
+
 /** The `code` of an engine answer that names one, as a refused read does. */
 export function responseCode(value: unknown): string | undefined {
-  return typeof value === "object" &&
-    value !== null &&
-    "code" in value &&
-    typeof value.code === "string"
-    ? value.code
-    : undefined;
+  return responseText(value, "code");
+}
+
+/** The `field` of an engine answer that names what a request got wrong. */
+export function responseField(value: unknown): string | undefined {
+  return responseText(value, "field");
 }
 
 export function responseMessage(value: unknown): string {

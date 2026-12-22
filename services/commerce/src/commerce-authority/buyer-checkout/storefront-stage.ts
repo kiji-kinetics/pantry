@@ -4,6 +4,7 @@ import { readShippingProfile } from "../catalog.ts";
 import {
   type CommerceBuyerCatalogListingV1,
   type CommerceBuyerCatalogV1,
+  type CommerceBuyerShopPlaceV1,
 } from "@kiji-kinetics/commerce-client";
 import type { ShopHours } from "@kiji-kinetics/contract-schema/shop-hours";
 import { readStorefront } from "../../checkout-persistence.ts";
@@ -19,6 +20,7 @@ import {
 } from "../checkout-planning.ts";
 import { findResource, variantIsSellable } from "../checkout-shared.ts";
 import { pluginActive } from "../../plugins/plugin-state.ts";
+import { shopLocationOf } from "../../shop-location.ts";
 import { buyerCatalogStorefront } from "./carts.ts";
 import { buyerVariantMedia } from "./variant-media.ts";
 import { requireIdentity } from "../command-guards.ts";
@@ -235,17 +237,31 @@ export abstract class BuyerStorefrontStage extends BuyerCheckoutBase {
       this.options.checkoutCapabilityHealthProvider,
     );
     if (buyerStorefront === undefined) return undefined;
-    const shopHours =
-      context.storefront.fulfillment.kind === "pickup"
-        ? this.pickupShopHours(merchantId)
-        : undefined;
+    const pickup = context.storefront.fulfillment.kind === "pickup";
+    const shopHours = pickup ? this.pickupShopHours(merchantId) : undefined;
     return {
       schemaVersion: "commerce.buyer-catalog.v1",
       storefront: buyerStorefront,
       listings,
       menus,
       ...(shopHours === undefined ? {} : { shopHours }),
+      ...(pickup ? this.pickupShopPlace(merchantId) : {}),
     };
+  }
+
+  /**
+   * Where a buyer picks an order up (Plan 170 phase 4): the location that the
+   * shop has now, and the key of the map that shows it. Nothing until the
+   * shop gives its location, so an older page still reads the answer. A
+   * ship-to order does not need the place of the shop.
+   */
+  protected pickupShopPlace(merchantId: string): CommerceBuyerShopPlaceV1 {
+    const shopLocation = shopLocationOf(this.options.database, merchantId);
+    if (shopLocation === null) return {};
+    const { shopMapKey } = this.options;
+    return shopMapKey === undefined
+      ? { shopLocation }
+      : { shopLocation, shopMapKey };
   }
 
   /**

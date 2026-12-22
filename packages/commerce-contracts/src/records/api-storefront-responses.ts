@@ -36,6 +36,7 @@ import {
 } from "./api-stored-value.ts";
 import { commerceShippingCountrySchema } from "./api-international-addresses.ts";
 import { commerceShopHoursSchema } from "./api-shop-hours.ts";
+import { shopLocationSchema } from "./api-shop-location.ts";
 import {
   convertMarketAmount,
   marketCurrencySchema,
@@ -203,6 +204,17 @@ const catalogStorefront = {
   name: displayText,
 };
 
+/**
+ * Where a buyer picks an order up (Plan 170 phase 4): the location that the
+ * shop gave, and the key of the map that shows it. Both are absent until the
+ * shop gives its location; the key is also absent when the engine has none.
+ */
+const buyerShopPlace = {
+  shopLocation: Type.Optional(shopLocationSchema),
+  /** The Google Maps Embed API key of the platform, made for a browser. */
+  shopMapKey: Type.Optional(text),
+};
+
 const commerceBuyerCatalogV1Schema = ReadonlyStrictObject({
   schemaVersion: Type.Literal("commerce.buyer-catalog.v1"),
   storefront: Type.Union([
@@ -221,6 +233,8 @@ const commerceBuyerCatalogV1Schema = ReadonlyStrictObject({
   menus: ImmutableArray(buyerMenuSchema),
   /** The shop's opening hours (Plan 102); absent until the shop sets them. */
   shopHours: Type.Optional(commerceShopHoursSchema),
+  /** Only in the catalog of a pickup storefront. */
+  ...buyerShopPlace,
 });
 
 const buyerCart = {
@@ -638,13 +652,19 @@ const pickupOrder = {
     locationId: text,
     expectedBy: utcTimestampSchema,
   }),
+  ...buyerShopPlace,
 };
 
-/** A buyer never sees the protected shipping fields. */
+/**
+ * A buyer never sees the protected shipping fields. A parcel does not need
+ * the place of the shop.
+ */
 const shippingOrder = {
   ...buyerOrder,
   fulfillment: Type.Literal("shipping"),
   shipmentId: text,
+  shopLocation: Absent,
+  shopMapKey: Absent,
   shipping: ReadonlyOpenObject({
     ...buyerShipping,
     address: Absent,

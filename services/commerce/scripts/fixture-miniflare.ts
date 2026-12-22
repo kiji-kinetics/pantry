@@ -53,6 +53,8 @@ export async function startFixtureMiniflare(
     signingKey: KeyObject;
     persistDirectory?: string;
     merchantStorageKey?: string;
+    /** Optional variables of the Worker that a journey sets. */
+    variables?: Readonly<Record<string, string>>;
   }>,
 ): Promise<FixtureMiniflare> {
   const settings = JSON.parse(
@@ -97,6 +99,7 @@ export async function startFixtureMiniflare(
         .toString("base64url"),
       JAPAN_CARRIER_SIGNING_KEY: "commerce-workerd-carrier-key",
       COMMERCE_FIXTURE_NOW: FIXTURE_NOW,
+      ...options.variables,
     },
   });
   const origin = (await miniflare.ready).origin;

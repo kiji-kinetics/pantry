@@ -135,6 +135,8 @@ export type BuyerCheckoutAuthorityOptions = Readonly<{
   /** The merchant's regional shipping, or undefined when it has none. */
   shipping: (merchantId: string) => RegionalShipping | undefined;
   foodService: FoodServiceExtension | undefined;
+  /** The key of the map that shows a shop location, when the engine has one. */
+  shopMapKey: string | undefined;
   checkoutCapabilityHealthProvider: CheckoutProviderCapabilityHealthProvider;
   commitPickupCheckout: (
     command: CreateCommercePickupCheckoutV1,
