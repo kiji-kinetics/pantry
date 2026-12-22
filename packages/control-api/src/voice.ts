@@ -32,11 +32,32 @@ export const VOICE_MAC_HEARTBEAT_FRESH_MS = 8 * 60_000;
 /** The request header that names the member's device on a fallback call. */
 export const VOICE_DEVICE_HEADER = "x-pantry-voice-device";
 /**
- * The request header that names the language of a command on a fallback call
- * (Plan 82 Phase 5). A tab from before the header sends none, and its
- * commands are English.
+ * The request header that names the language of a command (Plan 82 Phase 5).
+ * No header means English. On a fallback call, a tab from before the header
+ * sends none. To a shop Mac, the Portal sends it only for a command that is
+ * not English, and only when the Mac's health answer lists the language
+ * (`VOICE_MAC_LANGUAGES_HEADER`).
  */
 export const VOICE_LANGUAGE_HEADER = "x-pantry-voice-language";
+
+/**
+ * The response header of a shop Mac's health answer that lists the command
+ * languages of its engine, as "en, ja" (service 0.6.0). The list is not in the
+ * answer's body: a tab from before the list reads the body with a closed
+ * shape, and a new field there would read as no answer.
+ */
+export const VOICE_MAC_LANGUAGES_HEADER = "x-pantry-voice-languages";
+
+/** The languages that a Mac's health answer lists. A service from before 0.6.0 sends no list, and it hears English only. */
+export function parseVoiceMacLanguages(
+  header: string | null,
+): readonly string[] {
+  if (header === null) return ["en"];
+  return header
+    .split(",")
+    .map((language) => language.trim())
+    .filter((language) => language !== "");
+}
 
 /** The language that the header names. Null for a language that voice does not take. */
 export function parseVoiceLanguage(header: string | null): Language | null {
@@ -264,18 +285,21 @@ const voiceMacChallengeSchema = Type.Object(
   strict,
 );
 
-/** The shop Mac's answer to the Portal's check. It also starts the model load. */
-const voiceMacHealthSchema = Type.Object(
-  {
-    ok: Type.Literal(true),
-    modelState: voiceMacModelStateSchema,
-    busy: Type.Boolean(),
-    serviceVersion: shortText,
-    /** A service from before Plan 82C reports none, and it runs Whisper. */
-    engine: Type.Optional(voiceEngineIdSchema),
-  },
-  strict,
-);
+/**
+ * The shop Mac's answer to the Portal's check. It also starts the model load.
+ * A Mac updates apart from the Portal, so an open tab can meet a newer
+ * service: the shape takes fields that this code does not know. A tab from
+ * before service 0.6.0 has a closed shape, so the Mac lists its command
+ * languages in a response header (`VOICE_MAC_LANGUAGES_HEADER`).
+ */
+const voiceMacHealthSchema = Type.Object({
+  ok: Type.Literal(true),
+  modelState: voiceMacModelStateSchema,
+  busy: Type.Boolean(),
+  serviceVersion: shortText,
+  /** A service from before Plan 82C reports none, and it runs Whisper. */
+  engine: Type.Optional(voiceEngineIdSchema),
+});
 
 /**
  * The shop Mac's refusal. On `busy` and `model_not_ready`, the Portal uses the
@@ -291,6 +315,8 @@ const voiceMacRefusalSchema = Type.Object(
       Type.Literal("too_long"),
       Type.Literal("audio_invalid"),
       Type.Literal("speech_invalid"),
+      Type.Literal("language_invalid"),
+      Type.Literal("language_unsupported"),
       Type.Literal("busy"),
       Type.Literal("model_not_ready"),
       Type.Literal("not_found"),

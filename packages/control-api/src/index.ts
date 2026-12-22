@@ -196,6 +196,7 @@ export {
   VOICE_DEVICE_HEADER,
   VOICE_GRANT_TTL_MS,
   VOICE_LANGUAGE_HEADER,
+  VOICE_MAC_LANGUAGES_HEADER,
   VOICE_MAC_HEARTBEAT_FRESH_MS,
   VOICE_REQUEST_LIMIT,
   VOICE_REQUEST_WINDOW_MS,
@@ -210,6 +211,7 @@ export {
   parseVoiceGrant,
   parseVoiceGrantRequest,
   parseVoiceLanguage,
+  parseVoiceMacLanguages,
   parseVoiceMacChallenge,
   parseVoiceMacEngineChoice,
   parseVoiceMacEnrollRequest,
@@ -242,10 +244,13 @@ export {
   CLOUD_VOICE_ENGINE,
   DEFAULT_MAC_VOICE_ENGINE,
   VOICE_ENGINES,
+  VOICE_MAC_LANGUAGE_VERSION,
   isVoiceEngineId,
   voiceMacDeadlineMs,
+  voiceMacLanguageLimit,
   type VoiceEngineId,
   type VoiceHeard,
+  type VoiceMacLanguageLimit,
 } from "./voice-engines.ts";
 export * from "./voice-text-check.ts";
 export {

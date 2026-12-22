@@ -8,7 +8,8 @@ sends the audio to the Platform, which uses Workers AI. The transcript enters th
 through the send path of typed text, so the same policy, approval, receipt and
 information-flow rules apply. A short command of the bench ("K-486 ready") does not go
 to the agent: the Portal runs it with the request of the page's own button. Pantry keeps
-no audio. Voice control takes English commands, or Japanese commands through the fallback.
+no audio. Voice control takes English and Japanese commands. A shop Mac takes Japanese
+commands from service 0.6.0, with Whisper.
 
 ## What it does
 
@@ -40,9 +41,9 @@ short token that lets one member's device call one Mac.
   browser profile and one Organisation). Before a choice, it is the Portal language of the
   member. A change takes effect at the next command. The dialog's lead sentence says what
   the language means. For Japanese it says that the wake phrase stays "Hey Sous Chef",
-  that each command goes through Cloud, and that an approval is a click on the screen.
-  The **Transcription** field then shows **Cloud** and takes no choice. "Japanese
-  commands" gives the rules.
+  and that an approval is a click on the screen. If the shop Mac does not take Japanese
+  commands, the **Transcription** field shows **Cloud**, takes no choice, and its note
+  says why. "Japanese commands" gives the rules.
 - One session for each Organisation works on every Portal page (`features/voice/host.ts`).
   A page mark shows that voice listens, needs a tap or stopped. Leaving the workspace
   closes the microphone, and the setting stays.
@@ -97,14 +98,16 @@ the oldest chunk, so a capture can lose audio with no message to the person.
 ### One command
 
 1. The Portal encodes the capture as a WAV file: 16-bit PCM, 16 kHz, mono.
-2. If the device's host is **Cloud**, or its command language is Japanese, the Portal
-   posts the file to the Platform, with the language in the header
-   `x-pantry-voice-language`. The Portal then makes no Mac check and sends no request to
-   the Mac, and the browser reads the answer aloud. Else, if the last check says that the Mac answers, the Portal posts
-   the file to the Mac with its grant. It waits 1 s plus 0.3 s for each second of audio
-   (`voiceMacDeadlineMs`).
-3. If the Mac fails, is busy, has no loaded model or refuses the grant, the Portal posts
-   the same file to the Platform. A late Mac answer is dropped, so one command gives one
+2. If the device's host is **Cloud**, the Portal posts the file to the Platform, with the
+   language in the header `x-pantry-voice-language`. The Portal then makes no Mac check
+   and sends no request to the Mac, and the browser reads the answer aloud. Else, if the
+   last check says that the Mac answers and lists the command language, the Portal posts
+   the file to the Mac with its grant. A Japanese command carries the language header,
+   and an English command carries none ("Japanese commands" gives the rule). The Portal
+   waits 1 s plus 0.3 s for each second of audio (`voiceMacDeadlineMs`). A Mac that does
+   not list the language gets no command, and the Portal posts the file to the Platform.
+3. If the Mac fails, is busy, has no loaded model, or refuses the grant or the language,
+   the Portal posts the same file to the Platform. A late Mac answer is dropped, so one command gives one
    message. A `rate_limited` or `too_long` answer from the Mac is a refusal, with no
    fallback.
 4. The Portal runs the text check. If no text stays, it plays the low tones.
@@ -126,8 +129,10 @@ spoken command. If the chat is not ready in 10 s, the Portal speaks a refusal an
 nothing.
 
 On the shop Mac host, the Portal checks the Mac every 30 s while voice is on, and every
-3 s while its model loads. The chat composer shows **Cloud** when the next command will
-use the fallback, for each host.
+3 s while its model loads, for each command language. The chat composer shows **Cloud**
+when the next command will use the fallback, for each host. The mark's tooltip gives the
+reason: the person chose the cloud, the Mac takes English commands only, or the Mac does
+not answer.
 
 ### Short commands
 
@@ -163,10 +168,37 @@ records the change as it records the press of the button.
 
 ### Japanese commands
 
-A device whose command language is Japanese sends each command to the fallback, and the
-Platform passes `language: "ja"` to Whisper. The shop Mac service fixes English, so the
-Portal sends such a device's commands to no Mac, as the **Cloud** host does, and the
-composer shows **Cloud**. The wake phrase stays "Hey Sous Chef".
+A device whose command language is Japanese sends each command with the language, and
+Whisper hears it with `language: "ja"`, on the shop Mac or on Workers AI. The wake phrase
+stays "Hey Sous Chef".
+
+**The shop Mac and the language.** A Mac takes the language of a command since service
+0.6.0, in the request header `x-pantry-voice-language`, and its `GET /health` answer lists
+the languages of its engine in the response header `x-pantry-voice-languages` ("en, ja").
+Whisper takes English and Japanese. Qwen3-ASR takes English only, because nobody measured
+it on Japanese commands. A new Portal works with a service from before 0.6.0, whose CORS
+preflight refuses the request header. A Portal tab from before this release works with
+service 0.6.0:
+
+- The Portal sends the header to a Mac only for a command that is not English, and only
+  when the Mac's last health answer lists that language. An English command sends what it
+  sent before the header, so each service takes it.
+- A Mac that lists no Japanese gets no Japanese command. The device then uses the
+  fallback for each command, and the composer shows **Cloud**. A health answer with no
+  list means English only.
+- In the dialog, the **Transcription** field is a choice (**Shop Mac** or **Cloud**) for
+  a Japanese device when the Mac takes Japanese. Else it shows **Cloud** with no choice,
+  and its note says why: the service on the Mac is older than 0.6.0, or the Mac's engine
+  takes English only. The Mac's last check on this device decides. With no check (voice
+  is off, or the device chose the cloud), the manager's list of Macs decides, from the
+  Mac's service version and engine (`voiceMacLanguageLimit`).
+- The list is in a response header because a tab from before this release reads the
+  body of the health answer with a closed shape. A new field in the body would read as no
+  answer, and that tab would send each command to the fallback until a reload. From this
+  release, the Portal's health shape takes fields that it does not know, so a later
+  service can add one to the body.
+- The Mac's spoken answers stay English (Kokoro). A Japanese sentence goes to the
+  browser's voice (see "Spoken answers").
 
 The readers take both languages at once: a text with kana or kanji is read with the
 Japanese forms, and any other text with the English forms. `features/voice/japanese.ts`
@@ -208,16 +240,27 @@ one space for each run of punctuation.
 
 **The measure (22 December 2026).** 87 commands: 29 Japanese phrases in three macOS voices,
 with clean audio, through Whisper large-v3-turbo with `language="ja"` and a shop
-vocabulary. One command took 1.6 s at the median and at most 1.95 s, on an M4 Pro with
-MLX; English takes 1.4 to 1.6 s on the same Mac. Whisper wrote 68 of the 87 commands
-correctly (three of them with 計 for K), and the readers read each of these 68 as its
-command. No question and no steer text was read as a short command. The cloud speed in
-Tokyo is not measured.
+vocabulary. Whisper wrote 68 of the 87 commands correctly (three of them with 計 for K),
+and the readers read each of these 68 as its command. No question and no steer text was
+read as a short command. The cloud speed in Tokyo is not measured.
+
+**The time on the shop Mac (22 December 2026).** The same 87 clips (0.7 to 4.3 s of
+audio) through the Mac service's own engine (`WhisperMlx.hear`, loaded and warm) on an M4
+Pro, three times each. In Japanese mode a command took 0.56 s at the median, 0.68 s at
+p95 and at most 0.77 s. Each of the 87 met the Mac deadline, and the slowest used 51% of
+it. Three of four English clips took 0.40 to 0.56 s in English mode; the fourth gave no
+text and took 0.9 to 1.4 s, inside its deadline of 1.66 s. A pause of 15 s before a
+command costs no time. Other programs on the same GPU do: with two other MLX programs, a
+command took 0.7 to 1.5 s, and 1 of 33 missed its deadline by 5 ms. An earlier measure of
+the same day gave 1.4 to 1.95 s for each command. Its cause is not proven; such a load is
+the likely one. The deadline stays as it is. A Mac with less memory or an older chip is
+not measured.
 
 **Limits.** A code that a person reads digit by digit fails. Whisper can mishear a letter
 (H412 as H410 or A1412): such a code names no order, or another order if one has it. A
-name in another script fails. The shop Mac hears no Japanese. A spoken approval has no
-Japanese phrase. No real voice and no shop noise is measured.
+name in another script fails. On the shop Mac, only Whisper hears Japanese, and the answer
+voice is English. A spoken approval has no Japanese phrase. No real voice and no shop
+noise is measured.
 
 ### The text check
 
@@ -277,7 +320,7 @@ gets no phrase, and its approval is a click.
 
 ### The shop Mac
 
-`services/shop-voice` is a Python service (version 0.5.3) for Apple silicon and macOS 14
+`services/shop-voice` is a Python service (version 0.6.0) for Apple silicon and macOS 14
 or later. It runs as the `launchd` job `sh.kiji.pantry.shop-voice` from
 `~/.pantry-voice`, in the session of the person who installed it. The install needs no
 administrator.
@@ -325,13 +368,17 @@ Mac's private IPv4 address, and the Platform refuses a public address.
 
 ### Speech engines
 
-| Engine id                | Hosts                    | Download            | Peak memory | Licence    |
-| ------------------------ | ------------------------ | ------------------- | ----------- | ---------- |
-| `whisper-large-v3-turbo` | `shop_mac`, `workers_ai` | 1,613,977,880 bytes | 2.48 GB     | MIT        |
-| `qwen3-asr-1.7b`         | `shop_mac`               | 4,080,707,826 bytes | 4.98 GB     | Apache-2.0 |
+| Engine id                | Hosts                    | Languages on the Mac | Download            | Peak memory | Licence    |
+| ------------------------ | ------------------------ | -------------------- | ------------------- | ----------- | ---------- |
+| `whisper-large-v3-turbo` | `shop_mac`, `workers_ai` | English, Japanese    | 1,613,977,880 bytes | 2.48 GB     | MIT        |
+| `qwen3-asr-1.7b`         | `shop_mac`               | English              | 4,080,707,826 bytes | 4.98 GB     | Apache-2.0 |
 
 - A new Mac runs Whisper (`DEFAULT_MAC_VOICE_ENGINE`). The fallback always runs Whisper
-  (`CLOUD_VOICE_ENGINE`).
+  (`CLOUD_VOICE_ENGINE`), in each command language.
+- The languages of each engine on the Mac are in the catalogue (`macLanguages` in
+  `voice-engines.ts`) and in the engine's module on the Mac (`languages`). The two lists
+  must agree. A manager who chooses Qwen3-ASR for a Mac sends the Japanese commands of the
+  shop to the fallback.
 - An admin chooses each Mac's engine in the voice dialog, among the engines that its
   service reports. The heartbeat answer carries the choice (`engineChoice`).
 - The Mac answers with its old engine until the new files are complete, and then changes.
@@ -370,7 +417,8 @@ gives no network address. The agent cannot choose an engine, because a change do
 to 4.1 GB onto shop hardware and changes the model that hears spoken approvals. The agent
 also cannot choose a device's host: it is a setting of the member's browser, as the
 microphone is, and the agent has no tool that reaches the browser's storage. The command
-language is such a setting too, so the agent gets nothing new for it.
+language is such a setting too, so the agent gets nothing new for it, also on the shop
+Mac.
 
 ## Contracts
 
@@ -433,7 +481,16 @@ put a command in the chat.
 The Platform routes are in `surfaces/voice/server/mac-routes.ts`. The Mac serves
 HTTPS on port 443 (`shop_voice/server.py`) and admits only a listed Portal origin and a
 valid grant. Its refusal codes are `origin_refused`, `grant_refused`, `rate_limited`,
-`too_long`, `audio_invalid`, `speech_invalid`, `busy`, `model_not_ready` and `not_found`.
+`too_long`, `audio_invalid`, `speech_invalid`, `language_invalid`, `language_unsupported`,
+`busy`, `model_not_ready` and `not_found`.
+
+`POST /transcriptions` on the Mac reads the header `x-pantry-voice-language`: `en` or
+`ja`, and no header means `en`. Another value gets `language_invalid` (400). A language
+that the engine does not take gets `language_unsupported` (409): the engine that hears the
+command decides, because the engine can change while a command waits. The preflight
+allows the headers `authorization`, `content-type` and `x-pantry-voice-language`. `GET
+/health` lists the engine's languages in the response header `x-pantry-voice-languages`,
+which `Access-Control-Expose-Headers` names. `POST /speech` reads no language.
 
 A grant is `vg1.<payload>.<signature>`, signed with HMAC-SHA-256. Each Mac has its own
 key, which HKDF derives from `DATA_ENCRYPTION_ROOT`. The Mac checks the grant with no call
@@ -572,10 +629,15 @@ The talk key works only while the page is in front.
   and "hey, sue shell" (a measure of 2 December 2026), so a kitchen can give false wakes.
 - **Qwen3-ASR as the default.** It needs a room-sound recording in a shop and a week of
   use. If it passes, the Platform writes Qwen3-ASR as the choice of each new Mac.
-- **Japanese.** Commands work through the fallback (see "Japanese commands"). Open: the
-  shop Mac service hears English only; spoken approvals have no Japanese phrase bank and
-  no near-miss measure; the fallback's speed in Tokyo is not measured; no real voice and
-  no shop noise is measured. The browser's Japanese voice was not heard on a real device.
+- **Japanese.** Commands work on a shop Mac with Whisper and through the fallback (see
+  "Japanese commands"). Open: the Mac journey and the Chrome journey did not run with the
+  Japanese steps (`run-journey.py` has them; this Mac has no Qwen3-ASR files, and the
+  journey installs packages from the internet); a real browser's preflight with the
+  language header against a real Mac is not seen; Qwen3-ASR is not measured in Japanese;
+  the Mac's answer voice is English only; spoken approvals have no Japanese phrase bank
+  and no near-miss measure; the fallback's speed in Tokyo is not measured; no real voice
+  and no shop noise is measured. The browser's Japanese voice was not heard on a real
+  device.
 - **Small checks.** A real Fn key press and the talk key with a real microphone are open.
   So are Safari on a real iPhone or iPad and one spoken approval in the deployed Portal.
 - **Fallback region.** Plan 82 found no page that names the Workers AI regions.

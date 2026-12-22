@@ -4,6 +4,7 @@ import {
   type ChatTranscriptionPath,
   type VoiceConfirmationTarget,
   type VoiceHeard,
+  type VoiceMacLanguageLimit,
 } from "@kiji-kinetics/control-api";
 import type { Language } from "@kiji-kinetics/std/language";
 
@@ -248,6 +249,15 @@ export class VoiceSession {
   get sentences(): SpokenSentences {
     return spokenSentences(this.organisationId);
   }
+
+  /**
+   * Why the shop Mac takes no command in the voice language, from its last
+   * check on this device: its service is older, or its engine takes English
+   * only. Null means that the Mac takes the language. Undefined means that no
+   * check answered, as on a device that is off or that chose the cloud.
+   */
+  readonly macLanguageLimit = (): VoiceMacLanguageLimit | null | undefined =>
+    this.transport?.macLanguageLimit;
 
   /**
    * A spoken approval is an English phrase (VOX-01, Spoken approvals). A
@@ -613,6 +623,8 @@ export class VoiceSession {
       status.kind === "transcribing"
     )
       this.set({ ...status, path: this.path() });
+    // The dialog also shows what the Mac takes while voice waits, as for a tap.
+    else this.notify();
   }
 
   private tone(frequency: number, repeat = 1): void {

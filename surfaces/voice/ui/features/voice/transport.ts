@@ -3,16 +3,20 @@ import {
   DEFAULT_MAC_VOICE_ENGINE,
   parseVoiceGrant,
   parseVoiceMacHealth,
+  parseVoiceMacLanguages,
   parseVoiceMacRefusal,
   parseVoiceTranscription,
   parseVoiceVocabulary,
   VOICE_DEVICE_HEADER,
   VOICE_LANGUAGE_HEADER,
+  VOICE_MAC_LANGUAGES_HEADER,
   voiceMacDeadlineMs,
+  voiceMacLanguageLimit,
   type ChatTranscriptionPath,
   type VoiceEngineId,
   type VoiceGrant,
   type VoiceHeard,
+  type VoiceMacLanguageLimit,
   type VoiceRefusalCode,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
@@ -39,6 +43,14 @@ const VOCABULARY_TIMEOUT_MS = 3_000;
 
 type MacGrant = NonNullable<VoiceGrant["mac"]>;
 
+/** What the Mac said in its last check that answered. */
+type MacFacts = Readonly<{
+  serviceVersion: string;
+  engine: VoiceEngineId;
+  /** The command languages that the Mac listed. A service from before 0.6.0 lists none, and it hears English only. */
+  languages: readonly string[];
+}>;
+
 type TranscribeResult =
   | Readonly<{ kind: "text"; text: string; heard: VoiceHeard }>
   | Readonly<{ kind: "refused"; code: VoiceRefusalCode }>;
@@ -57,14 +69,15 @@ function errorCode(body: unknown): string | null {
  * The path of one command (Plan 82 D1b). The Mac comes first. The fallback runs only
  * after the Mac fails, so that audio leaves the shop only when it must. A person who
  * chooses the cloud for this device sends each command to the fallback, and this
- * device then sends no request to the Mac. A device that takes Japanese commands
- * does the same, because the Mac service hears English only (VOX-01).
+ * device then sends no request to the Mac. A Mac also gets no command in a
+ * language that its last check did not list: a Japanese command goes only to a
+ * Mac that lists Japanese, and with the language header (VOX-01).
  */
 export class VoiceTransport {
   private grant: MacGrant | null = null;
   private macAnswers = false;
-  /** The engine that the Mac reported in its last check. */
-  private macEngine: VoiceEngineId = DEFAULT_MAC_VOICE_ENGINE;
+  /** Null until a check of the Mac answers. */
+  private mac: MacFacts | null = null;
   private vocabulary: readonly string[] = [];
   /** A Mac on an older service version has no voice, until the next session. */
   private macHasVoice = true;
@@ -92,8 +105,38 @@ export class VoiceTransport {
     return this.macTakesCommand() ? "shop_mac" : "workers_ai";
   }
 
+  /**
+   * Why the Mac takes no command in the device's language, for the dialog and
+   * the "Cloud" mark. Null means that the Mac takes the language. Undefined
+   * means that no check of the Mac answered on this device.
+   */
+  get macLanguageLimit(): VoiceMacLanguageLimit | null | undefined {
+    if (this.mac === null) return undefined;
+    if (this.macHears()) return null;
+    return voiceMacLanguageLimit(this.mac, this.language) ?? "engine";
+  }
+
+  private get macEngine(): VoiceEngineId {
+    return this.mac?.engine ?? DEFAULT_MAC_VOICE_ENGINE;
+  }
+
+  /**
+   * The Mac's own list decides, so the Portal needs no rule for a new service.
+   * A Mac that has not answered yet is taken as the oldest service.
+   */
+  private macHears(): boolean {
+    return (this.mac?.languages ?? parseVoiceMacLanguages(null)).includes(
+      this.language,
+    );
+  }
+
   private macTakesCommand(): boolean {
-    return !this.cloudOnly() && this.grant !== null && this.macAnswers;
+    return (
+      !this.cloudOnly() &&
+      this.grant !== null &&
+      this.macAnswers &&
+      this.macHears()
+    );
   }
 
   async start(): Promise<GrantRead> {
@@ -117,28 +160,31 @@ export class VoiceTransport {
 
   /** The language of the next command, which also decides if the Mac can take it. */
   useLanguage(language: Language): void {
+    if (language === this.language) return;
     this.route(() => {
       this.language = language;
     });
   }
 
-  /** A change of the host or the language starts or ends the Mac checks. */
+  /** A change of the host starts or ends the Mac checks. A change of the language can move the next command's path. */
   private route(change: () => void): void {
     const before = this.cloudOnly();
     change();
-    if (this.cloudOnly() === before) return;
-    if (before) {
+    if (before && !this.cloudOnly()) {
+      // The check reports the new path.
       this.schedule(0);
       return;
     }
-    this.cancelCheck();
-    this.macAnswers = false;
+    if (!before && this.cloudOnly()) {
+      this.cancelCheck();
+      this.macAnswers = false;
+    }
     this.onChange();
   }
 
-  /** The Mac service hears English only, so a Japanese command goes to the cloud. */
+  /** The person chose the cloud for this device, so it sends nothing to the Mac. */
   private cloudOnly(): boolean {
-    return this.host === "workers_ai" || this.language !== "en";
+    return this.host === "workers_ai";
   }
 
   private cancelCheck(): void {
@@ -206,6 +252,7 @@ export class VoiceTransport {
     if (this.cloudOnly()) return;
     let next = CHECK_MS;
     const before = this.nextPath;
+    const limit = this.macLanguageLimit;
     if (
       this.grant === null ||
       this.grant.expiresAt - Date.now() < GRANT_MARGIN_MS
@@ -224,7 +271,13 @@ export class VoiceTransport {
         this.macAnswers =
           response.ok && health?.modelState === "loaded" && !health.busy;
         if (health !== null)
-          this.macEngine = health.engine ?? DEFAULT_MAC_VOICE_ENGINE;
+          this.mac = {
+            serviceVersion: health.serviceVersion,
+            engine: health.engine ?? DEFAULT_MAC_VOICE_ENGINE,
+            languages: parseVoiceMacLanguages(
+              response.headers.get(VOICE_MAC_LANGUAGES_HEADER),
+            ),
+          };
         if (health !== null && health.modelState === "loading")
           next = CHECK_WHILE_LOADING_MS;
         if (response.status === 401) this.grant = null;
@@ -237,7 +290,8 @@ export class VoiceTransport {
       this.macAnswers = false;
       return;
     }
-    if (this.nextPath !== before) this.onChange();
+    if (this.nextPath !== before || this.macLanguageLimit !== limit)
+      this.onChange();
     this.schedule(next);
   }
 
@@ -285,6 +339,10 @@ export class VoiceTransport {
         headers: {
           authorization: `Bearer ${grant.grant}`,
           "content-type": "audio/wav",
+          // An English command sends what it sent before the header, so each service takes it.
+          ...(this.language === "en"
+            ? {}
+            : { [VOICE_LANGUAGE_HEADER]: this.language }),
         },
         body: wav,
         signal: AbortSignal.timeout(

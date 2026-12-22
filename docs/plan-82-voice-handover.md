@@ -158,19 +158,39 @@ These wait until the owner has a shop. Do not ask the owner for them before that
    (Plan 91 phase 6)". The owner's first production wake worked on the same day, and
    `hey_satyr.onnx` left the Portal on `dev`. Open: the owner's real-voice check.
 6. **Plan 82B decisions.** Closed on 2026-12-10: the owner removed Plan 82B.
-7. **Plan 82 Phase 5: Japanese. The cloud path is built (2026-12-22), not released.** A device
-   has a command language (English or Japanese). A Japanese command goes through the Platform to
-   Whisper on Workers AI with `language: "ja"`. The Portal reads the Japanese stop, steer and
-   short commands, checks Japanese noise, and speaks its own sentences in Japanese with the
-   browser's voice (VOX-01, "Japanese commands"). The measure on an M4 Pro with MLX: 87 commands
-   in three macOS voices, 1.6 s at the median and at most 1.95 s. Open:
-   - **The Mac service language.** `services/shop-voice` 0.5.3 fixes English, so a Japanese
-     command never goes to the Mac. It needs `language` in the Mac's request and a Japanese
-     answer voice (Kokoro has an English voice only).
+7. **Plan 82 Phase 5: Japanese. The cloud path and the shop Mac path are built (2026-12-22),
+   not released.** A device has a command language (English or Japanese). A Japanese command
+   goes to Whisper with `language: "ja"`: on a shop Mac that lists Japanese, else through the
+   Platform to Workers AI. The Portal reads the Japanese stop, steer and short commands, checks
+   Japanese noise, and speaks its own sentences in Japanese with the browser's voice (VOX-01,
+   "Japanese commands").
+   - **The shop Mac (service 0.6.0).** A command names its language in the request header
+     `x-pantry-voice-language`, and the health answer lists the engine's languages in the
+     response header `x-pantry-voice-languages`. Whisper takes English and Japanese; Qwen3-ASR
+     stays English only. The Portal sends a Japanese command only to a Mac that lists `ja`, and
+     an English command as before, so a Mac on 0.5.3 and a tab from before the release both keep
+     working. A shop gets it with the update command on the Mac, after the release of the
+     Worker: `curl -fsSL https://<origin>/shop-voice/install.sh | sh -s -- --update`.
+   - **The measure on an M4 Pro with MLX.** 87 commands in three macOS voices through the Mac's
+     own engine class: 0.56 s at the median, 0.68 s at p95, at most 0.77 s, and each inside the
+     Mac deadline. The first measure of the day (1.6 s at the median) was wrong; the likely
+     cause is another MLX program on the GPU at that time. VOX-01 has the numbers.
+
+   Open:
+   - **The Mac journeys with the Japanese steps.** `scripts/shop-voice/run-journey.py` has the
+     steps, and it did not run: this Mac has no Qwen3-ASR files, and the journey installs
+     packages from the internet. The real service code with the real Whisper model ran over
+     plain HTTP, and the Portal's own `transport.ts` ran against it in Node. A real browser's
+     preflight against a real Mac with a certificate is not seen.
+   - **A Japanese answer voice on the Mac.** Kokoro has an English voice only, so a Japanese
+     sentence uses the browser's voice.
+   - **Qwen3-ASR in Japanese** is not measured, so a Mac on Qwen3-ASR sends Japanese commands to
+     the fallback.
    - **The Japanese approval phrase bank,** with its near-miss measure. Until then, a spoken
      approval is English only, and a Japanese device approves with a click.
    - **The Tokyo latency** of the cloud path, against the 6 s limit at p95.
    - **Real voices and shop noise.** The measure used clean synthetic voices.
+
 8. **Small open checks.** A real Fn key press, the talk key with a real microphone, Safari on a
    real iPhone or iPad, and one spoken approval through the deployed Portal.
 

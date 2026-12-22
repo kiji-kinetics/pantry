@@ -38,6 +38,9 @@ READBACK_TERMS = 3
 # this much text repeats itself past the rule's limit, so that the Mac answers before the Portal's wait.
 REPEAT_CHECK_CHARACTERS = 60
 REPEAT_CHECK_EVERY = 8
+# The command languages, with the name that the model's prompt takes. Nobody measured Qwen3-ASR on
+# Japanese commands, so it takes English only (Plan 82 Phase 5).
+LANGUAGE_NAMES = {"en": "English"}
 
 
 def compression_ratio(text: str) -> float:
@@ -67,6 +70,7 @@ def reads_back(text: str, vocabulary: tuple[str, ...]) -> bool:
 class Qwen3Mlx:
     id = ID
     files = FILES
+    languages = tuple(LANGUAGE_NAMES)
 
     def __init__(self) -> None:
         self._model = None
@@ -75,7 +79,7 @@ class Qwen3Mlx:
         import numpy as np
         from mlx_audio.stt.utils import load
         self._model = load(str(folder), model_type="qwen3_asr")
-        self.hear(np.zeros(16_000, dtype="float32"), ())
+        self.hear(np.zeros(16_000, dtype="float32"), (), "en")
 
     def unload(self) -> None:
         import mlx.core as mx
@@ -83,13 +87,14 @@ class Qwen3Mlx:
         gc.collect()
         mx.clear_cache()
 
-    def hear(self, samples, vocabulary: tuple[str, ...]) -> str:
+    def hear(self, samples, vocabulary: tuple[str, ...], language: str) -> str:
         """Greedy decoding, as `generate(hotwords=...)` with temperature 0: the terms are the system prompt."""
         import mlx.core as mx
         model = self._model
         tokenizer = model._tokenizer  # mlx-audio 0.6.5 has no public decode for a token stream.
         tokens: list[int] = []
-        for token, _ in model.stream_generate(mx.array(samples), max_tokens=MAX_TOKENS, language="English",
+        for token, _ in model.stream_generate(mx.array(samples), max_tokens=MAX_TOKENS,
+                                              language=LANGUAGE_NAMES[language],
                                               system_prompt=", ".join(vocabulary) or None):
             tokens.append(int(token))
             if "," in tokenizer.decode([tokens[-1]]) and reads_back(

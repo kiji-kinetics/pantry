@@ -54,7 +54,7 @@ export const VOICE_MESSAGES = defineMessages({
       "You chose the cloud for this device. Each command goes to Workers AI.",
     cloudFallback:
       "The next command goes to the cloud, because the Mac in the shop does not answer.",
-    cloudJapanese:
+    cloudMacEnglishOnly:
       "Japanese commands go to the cloud. The Mac in the shop takes English commands only.",
     onShopMac: "On. Commands go to the Mac in the shop.",
     onCloud: "On. Commands go to the transcription service in the cloud.",
@@ -69,7 +69,7 @@ export const VOICE_MESSAGES = defineMessages({
           : `Say "${wakePhrase}", then your command. Or hold ${key}, speak and release. This works while this page is in front.`
       } ${
         language === "ja"
-          ? `Speak your commands in Japanese. The wake phrase stays "${wakePhrase}". Each command goes through Cloud, and an approval is a click on the screen.`
+          ? `Speak your commands in Japanese. The wake phrase stays "${wakePhrase}", and an approval is a click on the screen.`
           : "Speak your commands in English."
       }`,
     commandLanguage: "Command language",
@@ -98,8 +98,10 @@ export const VOICE_MESSAGES = defineMessages({
       `${cloud} on Workers AI transcribes each command. This device sends nothing to the shop Mac.`,
     hostMac: (engine: string, cloud: string) =>
       `The shop Mac transcribes with ${engine}. If it does not answer, ${cloud} on Workers AI transcribes the command.`,
-    hostJapanese: (cloud: string) =>
-      `${cloud} on Workers AI transcribes each Japanese command. The shop Mac takes English commands only, so this device sends nothing to it.`,
+    hostMacOlder: (version: string, cloud: string) =>
+      `${cloud} on Workers AI transcribes each Japanese command. The service on the shop Mac is older than version ${version}, and it takes English commands only. Update the service on the Mac to keep Japanese commands in the shop.`,
+    hostMacEngine: (other: string, cloud: string) =>
+      `${cloud} on Workers AI transcribes each Japanese command. The speech engine of the shop Mac takes English commands only. With ${other} on the Mac, Japanese commands stay in the shop.`,
     hostNoMac: (cloud: string) =>
       `No shop Mac is added, so ${cloud} on Workers AI transcribes each command.`,
     hostMacUnknown: (cloud: string) =>
@@ -211,7 +213,7 @@ export const VOICE_MESSAGES = defineMessages({
       "この端末ではクラウドを選んでいます。各コマンドは Workers AI に送られます。",
     cloudFallback:
       "店舗の Mac が応答しないため、次のコマンドはクラウドに送られます。",
-    cloudJapanese:
+    cloudMacEnglishOnly:
       "日本語のコマンドはクラウドに送られます。店舗の Mac は英語のコマンドだけに対応しています。",
     onShopMac: "オン。コマンドは店舗の Mac に送られます。",
     onCloud: "オン。コマンドはクラウドの文字起こしサービスに送られます。",
@@ -226,7 +228,7 @@ export const VOICE_MESSAGES = defineMessages({
           : `「${wakePhrase}」と話しかけてから、コマンドを話してください。または${key}キーを押しながら話し、話し終えたら離してください。このページが前面にあるときに使えます。`
       }${
         language === "ja"
-          ? `コマンドは日本語で話してください。ウェイクワードは「${wakePhrase}」のままです。各コマンドはクラウドで文字に起こし、承認は画面をクリックして行います。`
+          ? `コマンドは日本語で話してください。ウェイクワードは「${wakePhrase}」のままです。承認は画面をクリックして行います。`
           : "コマンドは英語で話してください。"
       }`,
     commandLanguage: "コマンドの言語",
@@ -254,8 +256,10 @@ export const VOICE_MESSAGES = defineMessages({
       `Workers AI の ${cloud} が各コマンドを文字に起こします。この端末から店舗の Mac には何も送りません。`,
     hostMac: (engine, cloud) =>
       `店舗の Mac が ${engine} で文字に起こします。Mac が応答しない場合は、Workers AI の ${cloud} が文字に起こします。`,
-    hostJapanese: (cloud) =>
-      `日本語の各コマンドは Workers AI の ${cloud} が文字に起こします。店舗の Mac は英語のコマンドだけに対応しているため、この端末から Mac には何も送りません。`,
+    hostMacOlder: (version, cloud) =>
+      `日本語の各コマンドは Workers AI の ${cloud} が文字に起こします。店舗の Mac のサービスがバージョン ${version} より古く、英語のコマンドだけに対応しているためです。Mac のサービスを更新すると、日本語のコマンドも店舗内で処理できます。`,
+    hostMacEngine: (other, cloud) =>
+      `日本語の各コマンドは Workers AI の ${cloud} が文字に起こします。店舗の Mac の音声認識エンジンが英語のコマンドだけに対応しているためです。Mac のエンジンを ${other} にすると、日本語のコマンドも店舗内で処理できます。`,
     hostNoMac: (cloud) =>
       `店舗の Mac が追加されていないため、Workers AI の ${cloud} が各コマンドを文字に起こします。`,
     hostMacUnknown: (cloud) =>

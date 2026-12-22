@@ -206,7 +206,7 @@ def hear(samples: np.ndarray) -> dict:
     engine_seconds = None
     if QWEN3 is not None:
         began = time.perf_counter()
-        kept_text = qwen3_engine().hear(samples, tuple(NAMES))
+        kept_text = qwen3_engine().hear(samples, tuple(NAMES), "en")
         engine_seconds = time.perf_counter() - began
     else:
         kept_text = "".join(s["text"] for s in segments if not whisper_mlx.is_noise(s)).strip()

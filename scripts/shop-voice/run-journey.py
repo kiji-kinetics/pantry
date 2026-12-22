@@ -72,6 +72,12 @@ LARGEST_FILES = {engine.files.revision: largest_file(engine) for engine in ENGIN
 LARGEST_FILE = largest_file(ENGINE)
 PHRASE = "Put two trays of kouign amann in the second oven"
 OTHER_PHRASE = "The butter needs ten more minutes"
+# A Japanese command (Plan 82 Phase 5), in a Japanese voice of macOS, and the words that Whisper must write.
+JAPANESE_VOICE = "Kyoko"
+JAPANESE_PHRASE = "エスプレッソが売り切れました"
+JAPANESE_WORDS = ("エスプレッソ", "売り切れ")
+LANGUAGE_HEADER = "x-pantry-voice-language"
+LANGUAGES_HEADER = "x-pantry-voice-languages"
 ANSWER = "The second chiller holds the butter for ten more minutes. Move it to the mixer at seven."
 results: dict = {"steps": []}
 
@@ -196,7 +202,7 @@ class Mac:
         self.context = ssl.create_default_context(cafile=str(ca))
 
     def call(self, method: str, path: str, grant: str | None, body: bytes | None = None,
-             origin: str | None = PLATFORM) -> tuple[int, dict, dict]:
+             origin: str | None = PLATFORM, language: str | None = None) -> tuple[int, dict, dict]:
         raw = socket.create_connection(("127.0.0.1", MAC_PORT), timeout=60)
         secure = self.context.wrap_socket(raw, server_hostname=self.hostname)
         connection = http.client.HTTPConnection(self.hostname, MAC_PORT, timeout=60)
@@ -206,6 +212,8 @@ class Mac:
             headers["authorization"] = f"Bearer {grant}"
         if origin is not None:
             headers["origin"] = origin
+        if language is not None:
+            headers[LANGUAGE_HEADER] = language
         try:
             connection.request(method, path, body=body, headers=headers)
             response = connection.getresponse()
@@ -215,9 +223,9 @@ class Mac:
             connection.close()
 
 
-def speech(text: str, folder: Path) -> bytes:
+def speech(text: str, folder: Path, voice: str = "Samantha") -> bytes:
     path = folder / f"{uuid.uuid4().hex}.wav"
-    subprocess.run(["say", "-v", "Samantha", "-o", str(path), "--data-format=LEI16@16000", text], check=True, timeout=60)
+    subprocess.run(["say", "-v", voice, "-o", str(path), "--data-format=LEI16@16000", text], check=True, timeout=60)
     with wave.open(str(path)) as file:
         return file.readframes(file.getnframes())
 
@@ -400,13 +408,18 @@ def main() -> None:
 
         status, _, headers = mac.call("OPTIONS", "/transcriptions", None)
         require(status == 204 and headers.get("access-control-allow-origin") == PLATFORM
-                and headers.get("access-control-allow-private-network") == "true", f"preflight: {headers}")
+                and headers.get("access-control-allow-private-network") == "true"
+                and LANGUAGE_HEADER in headers.get("access-control-allow-headers", ""), f"preflight: {headers}")
         started_load = time.monotonic()
 
         def loaded() -> bool:
             status, body, headers = mac.call("GET", "/health", owner_grant["grant"])
             require(status == 200 and headers.get("access-control-allow-origin") == PLATFORM and body["engine"] == ENGINE.id,
                     f"health: {status} {body}")
+            # The body keeps the shape that a Portal tab from before 0.6.0 reads. The languages are in a header.
+            require(set(body) == {"ok", "modelState", "busy", "serviceVersion", "engine"}
+                    and headers.get(LANGUAGES_HEADER) == "en, ja"
+                    and headers.get("access-control-expose-headers") == LANGUAGES_HEADER, f"languages: {body} {headers}")
             return body["modelState"] == "loaded"
 
         wait_for("the model load", loaded, 120)
@@ -432,6 +445,30 @@ def main() -> None:
         timings.sort()
         step("real speech over TLS gives the transcript, with the shop vocabulary", transcript=transcript,
              p50Ms=round(statistics.median(timings) * 1000), maxMs=round(timings[-1] * 1000))
+
+        # Plan 82 Phase 5: the language header makes Whisper hear a Japanese command as Japanese.
+        japanese_command = wav_file(speech(JAPANESE_PHRASE, work, JAPANESE_VOICE))
+        begun = time.monotonic()
+        status, body, _ = mac.call("POST", "/transcriptions", owner_grant["grant"], japanese_command, language="ja")
+        japanese_ms = round((time.monotonic() - begun) * 1000)
+        owner_posts += 1
+        require(status == 200 and body["engine"] == ENGINE.id and all(word in body["text"] for word in JAPANESE_WORDS),
+                f"Japanese command: {status} {body}")
+        japanese_transcript = body["text"]
+        # With no header the command is English, as each command was before the header. Whisper then writes
+        # this speech in mixed scripts, and the journey only records that text.
+        status, body, _ = mac.call("POST", "/transcriptions", owner_grant["grant"], japanese_command)
+        owner_posts += 1
+        require(status == 200, f"Japanese speech with no language header: {status} {body}")
+        without_header = body["text"]
+        status, body, _ = mac.call("POST", "/transcriptions", owner_grant["grant"], command, language="en")
+        owner_posts += 1
+        require(status == 200 and "second oven" in body["text"].lower(), f"English header: {status} {body}")
+        status, body, _ = mac.call("POST", "/transcriptions", owner_grant["grant"], japanese_command, language="fr")
+        owner_posts += 1
+        require(status == 400 and body["error"] == "language_invalid", f"unknown language: {status} {body}")
+        step("a Japanese command with the language header gives Japanese text, and an unknown language is refused",
+             transcript=japanese_transcript, withoutHeader=without_header, ms=japanese_ms)
 
         def speak(text: str) -> tuple[int, bytes, dict]:
             raw = socket.create_connection(("127.0.0.1", MAC_PORT), timeout=60)
@@ -586,7 +623,9 @@ def main() -> None:
         require(OTHER_ENGINE.files.revision in mirror.broken and other_ranges[-1], f"No resume: {other_ranges}")
 
         def loaded_with(engine) -> bool:
-            status, body, _ = mac.call("GET", "/health", other_grant["grant"])
+            status, body, headers = mac.call("GET", "/health", other_grant["grant"])
+            require(status != 200 or body["engine"] != engine.id
+                    or headers.get(LANGUAGES_HEADER) == ", ".join(engine.languages), f"languages of {engine.id}: {headers}")
             return status == 200 and body["engine"] == engine.id and body["modelState"] == "loaded"
 
         wait_for("Qwen3-ASR to load", lambda: loaded_with(OTHER_ENGINE), 120)
@@ -605,7 +644,10 @@ def main() -> None:
             require(status == 200 and body["engine"] == OTHER_ENGINE.id, f"Qwen3-ASR command: {status} {body}")
         heard = body["text"].lower()
         require("second oven" in heard and "kouign" in heard, f"Wrong transcript: {body['text']}")
-        step("a manager's choice brings Qwen3-ASR after its download, and Whisper answers until then",
+        # Qwen3-ASR takes English only: its health answer lists no Japanese, and a Japanese command is refused.
+        status, refused, _ = mac.call("POST", "/transcriptions", other_grant["grant"], japanese_command, language="ja")
+        require(status == 409 and refused["error"] == "language_unsupported", f"Japanese on Qwen3-ASR: {status} {refused}")
+        step("a manager's choice brings Qwen3-ASR after its download, Whisper answers until then, and Qwen3-ASR refuses Japanese",
              transcript=body["text"], whisperFootprintMb=whisper_mb, footprintMb=other_mb,
              p50Ms=round(statistics.median(other_timings) * 1000))
 

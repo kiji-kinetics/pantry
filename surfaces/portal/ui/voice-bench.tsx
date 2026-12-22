@@ -13,6 +13,7 @@ import {
 } from "@kiji-kinetics/area-kitchen/ui/features/bakes/requests";
 import type { SoldOutItem } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import {
   entriesWithCode,
   plainCode,
@@ -67,7 +68,7 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
   let last: Undoable | null = null;
 
   async function order(
-    command: Extract<BenchCommand, { kind: "order" }>,
+    command: Variant<BenchCommand, "order">,
     say: SpokenSentences,
   ): Promise<string> {
     const entries = await readOrderQueue(
@@ -105,7 +106,7 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
   }
 
   async function baked(
-    command: Extract<BenchCommand, { kind: "baked" }>,
+    command: Variant<BenchCommand, "baked">,
     say: SpokenSentences,
   ): Promise<string> {
     const board = await readBakes(
@@ -146,7 +147,7 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
   }
 
   async function soldOut(
-    command: Extract<BenchCommand, { kind: "sold_out" }>,
+    command: Variant<BenchCommand, "sold_out">,
     say: SpokenSentences,
   ): Promise<string> {
     const items = await readSoldOutItems(

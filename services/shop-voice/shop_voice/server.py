@@ -3,7 +3,8 @@
 No audio goes to disk. No transcript or answer goes to a log or to the Platform: only the Portal
 receives it. The shapes are in @kiji-kinetics/control-api: voiceMacHealthSchema, voiceTranscriptionSchema
 and voiceMacRefusalSchema. A spoken answer is a WAV file. The health and transcription answers name
-the speech engine (Plan 82C).
+the speech engine (Plan 82C). A command names its language in a request header, and the health answer
+lists the languages that the engine takes in a response header (Plan 82 Phase 5).
 """
 import json
 import socket
@@ -15,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import VERSION
 from .certificate import Certificate
-from .engines import samples_of
+from .engines import DEFAULT_LANGUAGE, LANGUAGES, samples_of
 from .grant import Grant, check_grant
 from .model_host import Busy, ModelHost, ModelNotReady
 from .state import Config
@@ -28,6 +29,18 @@ ANSWER_TIMEOUT_SECONDS = 30
 DRAIN_BYTE_LIMIT = 4 * BODY_BYTE_LIMIT
 SPEECH_BODY_BYTE_LIMIT = 8_000
 SPEECH_TEXT_LIMIT = 1_000
+# `VOICE_LANGUAGE_HEADER` in @kiji-kinetics/control-api. The Portal sends it only for a command that is not
+# English, and only to a Mac whose health answer lists the language: the preflight of a service from
+# before 0.6.0 refuses the header.
+LANGUAGE_HEADER = "x-pantry-voice-language"
+# `VOICE_MAC_LANGUAGES_HEADER`: the health answer lists the engine's command languages here, and not in its
+# body. A Portal tab from before 0.6.0 reads the body with a closed shape, so a new field there would read
+# as no answer, and that tab would send each command to the cloud until a reload.
+LANGUAGES_HEADER = "x-pantry-voice-languages"
+
+
+class LanguageUnsupported(Exception):
+    pass
 
 
 class RateLimit:
@@ -65,6 +78,11 @@ class ShopVoice:
     def engine_id(self) -> str:
         return self.transcription.model.id
 
+    @property
+    def languages(self) -> tuple[str, ...]:
+        """The command languages of the engine that answers now, loaded or not."""
+        return self.transcription.model.languages
+
 
 def make_handler(shop: ShopVoice) -> type[BaseHTTPRequestHandler]:
     origins = shop.config.portal_origins
@@ -88,10 +106,12 @@ def make_handler(shop: ShopVoice) -> type[BaseHTTPRequestHandler]:
                 self.send_header("Vary", "Origin")
                 self.send_header("Timing-Allow-Origin", origin)
 
-        def _answer(self, status: int, body: dict, close: bool = False) -> None:
+        def _answer(self, status: int, body: dict, close: bool = False, headers: dict[str, str] | None = None) -> None:
             data = json.dumps(body).encode()
             self.send_response(status)
             self._cors()
+            for name, value in (headers or {}).items():
+                self.send_header(name, value)
             self.send_header("Content-Type", "application/json")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(data)))
@@ -126,7 +146,7 @@ def make_handler(shop: ShopVoice) -> type[BaseHTTPRequestHandler]:
             self._cors()
             if self.headers.get("Origin", "") in origins:
                 self.send_header("Access-Control-Allow-Methods", "GET, POST")
-                self.send_header("Access-Control-Allow-Headers", "authorization, content-type")
+                self.send_header("Access-Control-Allow-Headers", f"authorization, content-type, {LANGUAGE_HEADER}")
                 self.send_header("Access-Control-Allow-Private-Network", "true")
                 self.send_header("Access-Control-Max-Age", "600")
             self.send_header("Content-Length", "0")
@@ -140,7 +160,9 @@ def make_handler(shop: ShopVoice) -> type[BaseHTTPRequestHandler]:
                 shop.speech.check()
                 self._answer(200, {"ok": True, "modelState": shop.transcription.model_state,
                                    "busy": shop.transcription.busy, "serviceVersion": VERSION,
-                                   "engine": shop.engine_id})
+                                   "engine": shop.engine_id},
+                             headers={LANGUAGES_HEADER: ", ".join(shop.languages),
+                                      "Access-Control-Expose-Headers": LANGUAGES_HEADER})
 
         def do_POST(self) -> None:
             if self.path not in ("/transcriptions", "/speech"):
@@ -158,14 +180,17 @@ def make_handler(shop: ShopVoice) -> type[BaseHTTPRequestHandler]:
                 length = int(self.headers.get("Content-Length", "0"))
             except ValueError:
                 length = 0
+            language = self.headers.get(LANGUAGE_HEADER, DEFAULT_LANGUAGE)
             if length > (SPEECH_BODY_BYTE_LIMIT if speaking else BODY_BYTE_LIMIT):
                 self._refuse(413, "too_long")
             elif length <= 0:
                 self._refuse(400, "speech_invalid" if speaking else "audio_invalid")
             elif speaking:
                 self._speak(self.rfile.read(length))
+            elif language not in LANGUAGES:
+                self._refuse(400, "language_invalid")
             else:
-                self._transcribe(self.rfile.read(length))
+                self._transcribe(self.rfile.read(length), language)
 
         def _speak(self, body: bytes) -> None:
             try:
@@ -198,17 +223,24 @@ def make_handler(shop: ShopVoice) -> type[BaseHTTPRequestHandler]:
                 self.end_headers()
                 self.wfile.write(data)
 
-        def _transcribe(self, body: bytes) -> None:
+        def _transcribe(self, body: bytes, language: str) -> None:
+            def hear(engine) -> tuple[str, str]:
+                # The engine can change between the request and its turn. So the engine that hears decides if
+                # it takes the language, and the answer names that engine.
+                if language not in engine.languages:
+                    raise LanguageUnsupported
+                return engine.hear(samples_of(pcm), vocabulary, language), engine.id
+
             try:
                 pcm = read_pcm(body)
                 vocabulary = shop.vocabulary
-                # The engine can change between the request and its turn, so the answer names the one that heard.
-                text, engine_id = shop.transcription.run(
-                    lambda engine: (engine.hear(samples_of(pcm), vocabulary), engine.id)).result(ANSWER_TIMEOUT_SECONDS)
+                text, engine_id = shop.transcription.run(hear).result(ANSWER_TIMEOUT_SECONDS)
             except AudioInvalid:
                 self._answer(400, {"ok": False, "error": "audio_invalid"})
             except AudioTooLong:
                 self._answer(413, {"ok": False, "error": "too_long"})
+            except LanguageUnsupported:
+                self._answer(409, {"ok": False, "error": "language_unsupported"})
             except (Busy, FutureTimeout):
                 self._answer(503, {"ok": False, "error": "busy"})
             except ModelNotReady:
