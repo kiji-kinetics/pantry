@@ -64,7 +64,8 @@
   border-radius: calc(var(--ticket-radius) - 6px);
   background: color-mix(in oklab, var(--pantry-ink) 6%, var(--pantry-paper));
   font-size: var(--ticket-label);
-  line-height: 1.35;
+  /* A card message has several lines. */
+  line-height: 1.4;
 }
 
 .order-ticket-gift strong {
@@ -73,8 +74,13 @@
   overflow-wrap: anywhere;
 }
 
+/* No line of the note or of the card ends with one short word alone, and a
+   Japanese term in the note, such as 外のし, stays on one line. */
 .order-ticket-gift span {
   color: var(--pantry-ink-muted);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  word-break: keep-all;
 }
 
 .order-ticket-gift p {
@@ -83,10 +89,16 @@
   margin: 4px 0 0;
   overflow: hidden;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
   white-space: pre-line;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: var(--ticket-gift-lines);
   line-clamp: var(--ticket-gift-lines);
+}
+
+/* A Japanese card message breaks between phrases, as a heading does. */
+:root:lang(ja) .order-ticket-gift p {
+  word-break: auto-phrase;
 }
 
 .order-ticket[data-new] {

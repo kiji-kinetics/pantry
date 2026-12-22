@@ -90,7 +90,10 @@ export function CheckoutPreview(
       <div ref={observeRoom} className="checkout-builder-room">
         <div
           className="checkout-builder-frame"
-          style={{ blockSize: height * scale, inlineSize: width * scale }}
+          style={{
+            blockSize: Math.round(height * scale),
+            inlineSize: Math.round(width * scale),
+          }}
         >
           <iframe
             ref={frame}
@@ -102,7 +105,7 @@ export function CheckoutPreview(
           />
         </div>
       </div>
-      <p>{text.previewNote}</p>
+      <p className="checkout-builder-note">{text.previewNote}</p>
     </section>
   );
 }

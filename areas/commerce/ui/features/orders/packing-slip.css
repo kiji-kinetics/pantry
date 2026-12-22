@@ -18,20 +18,26 @@
   gap: 12px;
 }
 
+/* The way back has the place, the height and the ink of the way back on the
+   order's page (.commerce-back in record.css). */
 .packing-slip-back {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-block-size: 44px;
   padding: 8px 12px;
   border-radius: 10px;
-  color: var(--ink);
+  color: var(--ink-2);
   font-size: 13px;
   text-decoration: none;
-  transition: background-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
 .packing-slip-back:hover {
   background: color-mix(in srgb, var(--ink) 10%, var(--paper));
+  color: var(--ink);
 }
 
 .packing-slip-actions {
@@ -40,9 +46,11 @@
   gap: 8px;
 }
 
+/* The shadow of a card draws the edge of the paper. The border has no colour;
+   it is the edge where a system setting removes the shadow. */
 .packing-slip-paper {
   box-sizing: border-box;
-  border: 1px solid var(--hairline);
+  border: 1px solid transparent;
   border-radius: 6px;
   background: var(--paper);
   box-shadow: var(--shadow-card);
@@ -86,7 +94,7 @@
 .packing-slip-facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 6px 28px;
+  gap: 8px 32px;
   margin: 0;
 }
 
@@ -138,7 +146,7 @@
 .packing-slip-lines thead th {
   border-bottom-color: currentColor;
   color: var(--ink-2);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .packing-slip-lines [data-numeric] {
@@ -149,7 +157,7 @@
 .packing-slip-lines small {
   display: block;
   color: var(--ink-2);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .packing-slip-totals {
@@ -181,17 +189,27 @@
   font-weight: 600;
 }
 
+/* The box has the hairline of the rows: it is the one box of the slip, so
+   it stands out with no stronger line. */
 .packing-slip-gift {
-  padding: 16px 18px;
-  border: 1px solid currentColor;
+  padding: 16px;
+  border: 1px solid var(--hairline);
   border-radius: 4px;
 }
 
+/* A name of a part of the page, as the caption of the lines. */
 .packing-slip-gift h2,
 .packing-slip-card-preview h2 {
-  margin: 0 0 10px;
+  margin: 0;
+  color: var(--ink-2);
   font-size: 13px;
   font-weight: 600;
+  letter-spacing: inherit;
+  line-height: 1.5;
+}
+
+.packing-slip-gift h2 {
+  margin-block-end: 8px;
 }
 
 .packing-slip-note {
@@ -200,11 +218,17 @@
   font-size: 13px;
 }
 
+/* A note is 8px under its paper, and the card starts 24px under the note. */
+.packing-slip > .packing-slip-note {
+  margin-block-start: -8px;
+}
+
 .packing-slip-card-preview {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   justify-items: start;
+  margin-block-start: 8px;
 }
 
 /* A Japanese postcard, 100 mm × 148 mm, with the message in its middle. */
@@ -230,6 +254,29 @@
   text-align: center;
   text-wrap: balance;
   white-space: pre-line;
+}
+
+/* A Japanese message breaks between phrases, so no line of the card holds
+   the end of a word alone. */
+.packing-slip-card p:lang(ja) {
+  word-break: auto-phrase;
+}
+
+/* On a phone each label of the gift stands above its value, so that a card
+   message keeps its lines. The paper has two columns at each width. */
+@media screen and (max-width: 560px) {
+  .packing-slip-gift .packing-slip-facts {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
+
+  .packing-slip-gift .packing-slip-facts dt {
+    font-size: 13px;
+  }
+
+  .packing-slip-gift .packing-slip-facts > div:not(:last-child) dd {
+    margin-block-end: 8px;
+  }
 }
 
 @page packing-slip {
@@ -285,7 +332,7 @@
     font-size: 10.5pt;
   }
 
-  .packing-slip-sheet[data-printed] :is(dt, small, caption, thead th) {
+  .packing-slip-sheet[data-printed] :is(dt, small, caption, thead th, h2) {
     color: black;
   }
 
