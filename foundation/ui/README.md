@@ -106,6 +106,36 @@ with `icon` shows the icon, and its label is for a screen reader. `size="sm"`
 fits a menu or a dense panel. `value={null}` chooses no option, as in the
 theme panel, where only the row of the theme that is on shows its mode.
 
+### StepperField
+
+`StepperField` (`stepper-field.tsx`) is a whole number between a minus key and
+a plus key, for a finger on a tablet: the pieces to make on a recipe card. It
+is the [Base UI NumberField](https://base-ui.com/react/components/number-field).
+A key goes to the next multiple of `step`, and a person types any other number
+in the field. `label` names the field, `decrease` and `increase` name the
+keys, and `unit` is the word after them. A number below `min` is not taken:
+the field shows the last good number again when the person leaves it. The
+Register and the Bakes page have older keys of their own
+(`QuantityStepper`, `bake-step`), with no field.
+
+### Bench timers and the chime
+
+`bench-timers.ts` keeps the timers that a baker starts on a step of a recipe
+card. A timer is a record of this browser alone: its end is a time of the
+device, in `localStorage` for each Organisation, so it survives a reload and
+costs the Platform nothing. `startBenchTimer` runs in the press that starts a
+timer, because that touch lets the browser play the sound of its end.
+`BenchTimerButton` (`bench-timer-parts.tsx`) is the timer of one step: a
+button with the time, then the time that is left and Cancel, then "Time is
+up" and Stop. `BenchTimerStrip` is each timer of the Organisation in one row;
+the Portal shell places it on each workspace page. The time is always a
+number or words, the end is said in an `aria-live` region, and the bell of an
+ended timer swings only without reduced motion.
+
+`playChime` (`chime.ts`) is the one sound of the Portal: two short notes. The
+kitchen screen plays it for a new order, and a timer plays it at its end. The
+caller owns the `AudioContext` and makes it in a touch.
+
 ### ChoiceCards
 
 `ChoiceCards` is one choice of two to four options that need more words than

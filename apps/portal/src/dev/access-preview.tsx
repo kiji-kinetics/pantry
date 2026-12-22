@@ -1242,6 +1242,7 @@ function ShellPreview(): React.ReactNode {
   return (
     <WorkspaceLayout
       organisationId="organisation_preview"
+      mayChat
       loadCodexUsage={async () => null}
       displayName="Pta"
       logout={async () => {}}

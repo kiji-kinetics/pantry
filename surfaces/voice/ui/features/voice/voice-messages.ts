@@ -1,4 +1,4 @@
-import { defineMessages } from "@kiji-kinetics/std/language";
+import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 /** The key that a person holds to talk: Right Option on a Mac, else Right Alt. */
@@ -13,9 +13,9 @@ type HeardTotal = Readonly<{
 }>;
 
 /**
- * The text of voice control that a person reads (Plan 101). The spoken
- * sentences stay English: the answer voice and the wake phrase are English
- * only (VOX-01, "Japanese. Not built.").
+ * The text of voice control that a person reads (Plan 101), in the Portal's
+ * language. The sentences that voice control speaks are in
+ * `spoken-sentences.ts`, in the voice language of the device.
  */
 export const VOICE_MESSAGES = defineMessages({
   en: {
@@ -54,19 +54,29 @@ export const VOICE_MESSAGES = defineMessages({
       "You chose the cloud for this device. Each command goes to Workers AI.",
     cloudFallback:
       "The next command goes to the cloud, because the Mac in the shop does not answer.",
+    cloudJapanese:
+      "Japanese commands go to the cloud. The Mac in the shop takes English commands only.",
     onShopMac: "On. Commands go to the Mac in the shop.",
     onCloud: "On. Commands go to the transcription service in the cloud.",
     onNeedsTap: "On. The browser needs one tap to start.",
     stopped: "Voice control stopped.",
     defaultMicrophone: "Default microphone",
     microphoneNumber: (number: number) => `Microphone ${number}`,
-    lead: (wakePhrase: string, key: string | null) =>
+    lead: (wakePhrase: string, key: string | null, language: Language) =>
       `${
         key === null
           ? `Say "${wakePhrase}", then your command.`
           : `Say "${wakePhrase}", then your command. Or hold ${key}, speak and release. This works while this page is in front.`
-      } Voice control takes English commands.`,
+      } ${
+        language === "ja"
+          ? `Speak your commands in Japanese. The wake phrase stays "${wakePhrase}". Each command goes through Cloud, and an approval is a click on the screen.`
+          : "Speak your commands in English."
+      }`,
+    commandLanguage: "Command language",
     termsFold: "How voice control handles audio",
+    shortCommandsFold: "Short commands that Pantry does at once",
+    shortCommandsLead: (undoWord: string) =>
+      `Pantry does these commands itself and says the result. "${undoWord}" takes back a bake or a sold-out mark for two minutes. With the admin role, any other speech goes to Sous Chef.`,
     microphone: "Microphone",
     turnOff: "Turn off",
     turnOn: "Turn on",
@@ -88,6 +98,8 @@ export const VOICE_MESSAGES = defineMessages({
       `${cloud} on Workers AI transcribes each command. This device sends nothing to the shop Mac.`,
     hostMac: (engine: string, cloud: string) =>
       `The shop Mac transcribes with ${engine}. If it does not answer, ${cloud} on Workers AI transcribes the command.`,
+    hostJapanese: (cloud: string) =>
+      `${cloud} on Workers AI transcribes each Japanese command. The shop Mac takes English commands only, so this device sends nothing to it.`,
     hostNoMac: (cloud: string) =>
       `No shop Mac is added, so ${cloud} on Workers AI transcribes each command.`,
     hostMacUnknown: (cloud: string) =>
@@ -199,19 +211,29 @@ export const VOICE_MESSAGES = defineMessages({
       "この端末ではクラウドを選んでいます。各コマンドは Workers AI に送られます。",
     cloudFallback:
       "店舗の Mac が応答しないため、次のコマンドはクラウドに送られます。",
+    cloudJapanese:
+      "日本語のコマンドはクラウドに送られます。店舗の Mac は英語のコマンドだけに対応しています。",
     onShopMac: "オン。コマンドは店舗の Mac に送られます。",
     onCloud: "オン。コマンドはクラウドの文字起こしサービスに送られます。",
     onNeedsTap: "オン。開始するには、ブラウザーを一度タップしてください。",
     stopped: "音声操作が停止しました。",
     defaultMicrophone: "標準のマイク",
     microphoneNumber: (number) => `マイク ${number}`,
-    lead: (wakePhrase, key) =>
+    lead: (wakePhrase, key, language) =>
       `${
         key === null
           ? `「${wakePhrase}」と話しかけてから、コマンドを話してください。`
           : `「${wakePhrase}」と話しかけてから、コマンドを話してください。または${key}キーを押しながら話し、話し終えたら離してください。このページが前面にあるときに使えます。`
-      }音声操作は英語のコマンドに対応しています。`,
+      }${
+        language === "ja"
+          ? `コマンドは日本語で話してください。ウェイクワードは「${wakePhrase}」のままです。各コマンドはクラウドで文字に起こし、承認は画面をクリックして行います。`
+          : "コマンドは英語で話してください。"
+      }`,
+    commandLanguage: "コマンドの言語",
     termsFold: "音声操作での音声の扱い",
+    shortCommandsFold: "Pantryがすぐに実行する短いコマンド",
+    shortCommandsLead: (undoWord) =>
+      `次のコマンドはPantryが直接実行し、結果を声で伝えます。「${undoWord}」と言うと、焼成の記録や売り切れの設定を2分以内なら取り消せます。管理者の権限がある場合、ほかの言葉はSous Chefに送られます。`,
     microphone: "マイク",
     turnOff: "オフにする",
     turnOn: "オンにする",
@@ -232,6 +254,8 @@ export const VOICE_MESSAGES = defineMessages({
       `Workers AI の ${cloud} が各コマンドを文字に起こします。この端末から店舗の Mac には何も送りません。`,
     hostMac: (engine, cloud) =>
       `店舗の Mac が ${engine} で文字に起こします。Mac が応答しない場合は、Workers AI の ${cloud} が文字に起こします。`,
+    hostJapanese: (cloud) =>
+      `日本語の各コマンドは Workers AI の ${cloud} が文字に起こします。店舗の Mac は英語のコマンドだけに対応しているため、この端末から Mac には何も送りません。`,
     hostNoMac: (cloud) =>
       `店舗の Mac が追加されていないため、Workers AI の ${cloud} が各コマンドを文字に起こします。`,
     hostMacUnknown: (cloud) =>

@@ -150,7 +150,13 @@ function pageContent(name: PreviewPage): React.ReactNode {
         />
       );
     case "bakes":
-      return <BakesRoute organisationId={ORGANISATION} hoursHref={null} />;
+      return (
+        <BakesRoute
+          organisationId={ORGANISATION}
+          hoursHref={null}
+          recipesHref={null}
+        />
+      );
   }
 }
 

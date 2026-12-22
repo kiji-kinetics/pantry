@@ -450,6 +450,10 @@ export const BAKES_MESSAGES = defineMessages({
       undoFor: (name: string) => `Undo ${name}`,
       undo: "Undo",
       bakedAt: (name: string, time: string) => `${name}, baked at ${time}`,
+      recipeCard: "Recipe card",
+      /** After "Recipe card", for a screen reader. */
+      recipeCardOf: (name: string, pieces: number) =>
+        ` of ${name} for ${pieces} ${pieces === 1 ? "piece" : "pieces"}`,
     },
     unknownEnd:
       "Pantry does not know yet if this was saved. Try again: it counts one time.",
@@ -895,6 +899,8 @@ export const BAKES_MESSAGES = defineMessages({
       undoFor: (name) => `${name}を元に戻す`,
       undo: "元に戻す",
       bakedAt: (name, time) => `${time}に焼いた${name}`,
+      recipeCard: "レシピカード",
+      recipeCardOf: (name, pieces) => `（${name}、${pieces}個分）`,
     },
     unknownEnd:
       "保存されたかどうか、Pantry ではまだ確認できません。再試行しても1回だけ記録されます。",

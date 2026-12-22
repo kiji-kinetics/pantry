@@ -463,6 +463,11 @@ function renderBakes(page: PageContext): React.ReactNode {
           state.workspace.workspaceHandle,
           "shop-hours",
         )}
+        recipesHref={workspacePagePath(
+          state.organisation.membership.organisationHandle,
+          state.workspace.workspaceHandle,
+          "recipes",
+        )}
       />
     </ProductPhotosProvider>
   );

@@ -318,6 +318,23 @@
 .voice-terms-fold .voice-terms {
   margin: 8px 0 0;
 }
+/* Two folds in a row read as one list. */
+.voice-terms-fold + .voice-terms-fold {
+  margin-top: -12px;
+}
+.voice-short-lead {
+  margin: 4px 0 8px;
+  line-height: 1.45;
+}
+.voice-short-commands {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+  color: var(--ink);
+  font-size: 14px;
+}
 .voice-microphone {
   display: grid;
   gap: 6px;
@@ -369,18 +386,18 @@
   height: 16px;
 }
 /* The same field as the microphone: a label, a full-width control and a note. */
-.voice-host {
+.voice-field {
   display: grid;
   gap: 6px;
   margin-top: 16px;
   color: var(--ink);
   font-size: 13px;
 }
-.voice-host-trigger {
+.voice-field-trigger {
   width: 100%;
   font-size: 14px;
 }
-.voice-host .voice-note {
+.voice-field .voice-note {
   margin: 0;
 }
 .voice-mac-link {

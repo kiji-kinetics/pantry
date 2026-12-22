@@ -1,9 +1,11 @@
 import {
+  holdsJapaneseScript,
   parseVoiceConfirmationCheck,
   type ChatTranscriptionPath,
   type VoiceConfirmationTarget,
   type VoiceHeard,
 } from "@kiji-kinetics/control-api";
+import type { Language } from "@kiji-kinetics/std/language";
 
 import {
   controlAnswer,
@@ -13,9 +15,9 @@ import {
   encodeVoiceWav,
   isVoiceConfirmationAttempt,
   readVoiceCommand,
-  refusalSentence,
   type VoiceCommand,
 } from "./command";
+import { readBenchCommand, type BenchCommand } from "./bench-command";
 import {
   closeVoiceAudio,
   connectVoiceMicrophone,
@@ -34,10 +36,13 @@ import {
   readStored,
   rememberVoiceControl,
   rememberVoiceHost,
+  rememberVoiceLanguage,
   voiceControlIsOn,
   voiceHostChoice,
+  voiceLanguageChoice,
   writeStored,
 } from "./setting";
+import { spokenSentences, type SpokenSentences } from "./spoken-sentences";
 import { StartAttempt } from "./start-attempt";
 import { VoiceTransport } from "./transport";
 import type { VoiceTalkKey } from "./voice-messages";
@@ -212,6 +217,10 @@ export class VoiceSession {
   constructor(
     private readonly organisationId: string,
     private readonly sink: VoiceCommandSink,
+    /** Runs a short command of the bench; null while no page can run one. */
+    private readonly bench: (
+      command: BenchCommand,
+    ) => Promise<string> | null = () => null,
   ) {}
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -230,6 +239,21 @@ export class VoiceSession {
   get organisation(): string {
     return this.organisationId;
   }
+
+  /** The language of the commands that this device takes: English or Japanese. */
+  readonly voiceLanguage = (): Language =>
+    voiceLanguageChoice(this.organisationId);
+
+  /** The sentences that voice control speaks itself, in the voice language. */
+  get sentences(): SpokenSentences {
+    return spokenSentences(this.organisationId);
+  }
+
+  /**
+   * A spoken approval is an English phrase (VOX-01, Spoken approvals). A
+   * device that takes Japanese commands gets no phrase: its approval is a click.
+   */
+  readonly takesSpokenApprovals = (): boolean => this.voiceLanguage() === "en";
 
   /** A card that a phrase can confirm, for as long as it stays open. */
   registerApproval(approval: VoiceApproval): () => void {
@@ -264,15 +288,22 @@ export class VoiceSession {
     );
   }
 
-  /** The Mac's voice first, and the browser's voice when the Mac has no answer. */
+  /**
+   * The Mac's voice first, and the browser's voice when the Mac has no answer.
+   * The Mac's voice is English only, so a text with kana or kanji goes to the
+   * browser's Japanese voice, and the Mac gets no request for it.
+   */
   private async sayInOrder(sentence: string, turn: number): Promise<void> {
     if (turn !== this.speechTurn) return;
-    const wav = (await this.transport?.speak(sentence)) ?? null;
-    if (turn !== this.speechTurn) return;
-    if (wav !== null && (await this.playOnSpeaker(wav, turn))) return;
-    if (turn !== this.speechTurn) return;
+    const japanese = holdsJapaneseScript(sentence);
+    if (!japanese) {
+      const wav = (await this.transport?.speak(sentence)) ?? null;
+      if (turn !== this.speechTurn) return;
+      if (wav !== null && (await this.playOnSpeaker(wav, turn))) return;
+      if (turn !== this.speechTurn) return;
+    }
     const utterance = new SpeechSynthesisUtterance(sentence);
-    utterance.lang = "en";
+    utterance.lang = japanese ? "ja-JP" : "en";
     speechSynthesis.speak(utterance);
   }
 
@@ -336,10 +367,11 @@ export class VoiceSession {
         ),
       );
       const check = parseVoiceConfirmationCheck(answer.body);
-      if (check === null) return refusalSentence("transcription_unavailable");
+      if (check === null)
+        return this.sentences.refusal.transcription_unavailable;
       if (check.outcome === "refused") {
         this.epoch += 1;
-        for (const listener of this.listeners) listener();
+        this.notify();
         return "That did not match. The card stays open.";
       }
       const approval = this.approvals.get(
@@ -352,16 +384,20 @@ export class VoiceSession {
         .catch(() => "That did not work. The card stays open.");
       if (problem === null) return "Done.";
       this.epoch += 1;
-      for (const listener of this.listeners) listener();
+      this.notify();
       return problem;
     } catch {
-      return refusalSentence("transcription_unavailable");
+      return this.sentences.refusal.transcription_unavailable;
     }
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) listener();
   }
 
   private set(status: VoiceStatus): void {
     this.current = status;
-    for (const listener of this.listeners) listener();
+    this.notify();
   }
 
   private path(): ChatTranscriptionPath {
@@ -384,6 +420,16 @@ export class VoiceSession {
   chooseHost(host: ChatTranscriptionPath): void {
     rememberVoiceHost(this.organisationId, host);
     this.transport?.useHost(host);
+  }
+
+  /**
+   * A person's choice of the command language, which this device remembers. It
+   * takes effect at the next command, and a running session keeps its microphone.
+   */
+  chooseLanguage(language: Language): void {
+    rememberVoiceLanguage(this.organisationId, language);
+    this.transport?.useLanguage(language);
+    this.notify();
   }
 
   /** Off closes the microphone and deletes the voice files. */
@@ -463,6 +509,7 @@ export class VoiceSession {
       this.organisationId,
       deviceId(),
       voiceHostChoice(this.organisationId),
+      this.voiceLanguage(),
       () => {
         this.refreshPath();
       },
@@ -665,6 +712,8 @@ export class VoiceSession {
     const transport = this.transport;
     if (transport === null) return;
     const generation = this.generation;
+    // The default follows the Portal's language, which can change with no choice here.
+    transport.useLanguage(this.voiceLanguage());
     this.set({ kind: "transcribing", path: this.path() });
     const result = await transport.transcribe(
       encodeVoiceWav(pcm),
@@ -672,7 +721,7 @@ export class VoiceSession {
     );
     if (generation !== this.generation) return;
     if (result.kind === "refused") {
-      this.speak(refusalSentence(result.code));
+      this.speak(this.sentences.refusal[result.code]);
       if (result.code === "voice_disabled") {
         this.shutDown();
         this.set({ kind: "blocked", reason: "voice_disabled", asked: true });
@@ -684,9 +733,10 @@ export class VoiceSession {
       if (command.kind === "empty") {
         this.tone(440, 2);
       } else {
-        const phrases = [...this.approvals.values()].map(
-          (approval) => approval.phrase,
-        );
+        // A phrase is English, so Japanese speech is never an attempt to confirm.
+        const phrases = this.takesSpokenApprovals()
+          ? [...this.approvals.values()].map((approval) => approval.phrase)
+          : [];
         if (
           command.kind !== "stop" &&
           isVoiceConfirmationAttempt(command.text, phrases)
@@ -695,9 +745,16 @@ export class VoiceSession {
           if (generation !== this.generation) return;
           this.speak(sentence);
         } else {
-          const problem = await this.sink(command, result.heard);
+          // A short command of the bench runs here and enters no chat.
+          const short =
+            command.kind === "send" ? readBenchCommand(command.text) : null;
+          const answer = short === null ? null : this.bench(short);
+          const sentence =
+            answer === null
+              ? await this.sink(command, result.heard)
+              : await answer.catch(() => this.sentences.didNotWork);
           if (generation !== this.generation) return;
-          if (problem !== null) this.speak(problem);
+          if (sentence !== null) this.speak(sentence);
         }
       }
     }

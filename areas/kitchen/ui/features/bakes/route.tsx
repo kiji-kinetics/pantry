@@ -24,7 +24,14 @@ import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import { roleName } from "@kiji-kinetics/ui/role-names";
-import { decideBake, readBakes, refusalText, saveBakeLevel } from "./requests";
+import { recipeCardHref } from "../recipes/card-address";
+import {
+  decideBake,
+  readBakeRecipes,
+  readBakes,
+  refusalText,
+  saveBakeLevel,
+} from "./requests";
 import { BAKES_MESSAGES, type BakesText } from "./bakes-messages";
 import { BakeAuthorityList } from "./authority";
 import { BakeTab } from "./bake-tab";
@@ -64,11 +71,15 @@ const REFRESH_MS = HAND_BAKE_FRESH_MS / 2;
 
 type BakesView = "today" | "tomorrow" | "week" | "robots";
 
+const NO_RECIPES: ReadonlyMap<string, string> = new Map();
+
 export function BakesRoute(
   props: Readonly<{
     organisationId: string;
     /** The Hours & roster page, for Close the day in a shop with no hours. */
     hoursHref: string | null;
+    /** The Recipes page, for the recipe card of a bake; null for no link. */
+    recipesHref: string | null;
   }>,
 ): React.ReactNode {
   const { organisationId } = props;
@@ -91,6 +102,18 @@ export function BakesRoute(
     everyMs: chosen === "robots" ? ROBOTS_REFRESH_MS : REFRESH_MS,
     pauseWhenHidden: true,
   });
+
+  // The recipe of each product, for the link from a bake to its recipe card.
+  // It is one read: a recipe changes on its own page.
+  const { recipesHref } = props;
+  const readRecipes = React.useCallback(
+    (signal: AbortSignal) =>
+      recipesHref === null
+        ? Promise.resolve(NO_RECIPES)
+        : readBakeRecipes(organisationId, signal),
+    [organisationId, recipesHref],
+  );
+  const { read: recipes } = useLatestRead(readRecipes);
 
   if (loaded.kind === "loading") return <PageSkeleton label={text.loading} />;
   if (loaded.kind === "failed")
@@ -139,6 +162,15 @@ export function BakesRoute(
           openProposal={(id) => {
             setChosen("robots");
             setProposalId(id);
+          }}
+          recipeCard={(inventoryItemId, pieces) => {
+            const recipeId =
+              recipes.kind === "ready"
+                ? recipes.value.get(inventoryItemId)
+                : undefined;
+            return recipesHref === null || recipeId === undefined
+              ? null
+              : recipeCardHref(recipesHref, recipeId, pieces);
           }}
         />
       ) : null}

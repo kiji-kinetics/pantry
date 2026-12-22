@@ -1,4 +1,6 @@
 import type { ChatTranscriptionPath } from "@kiji-kinetics/control-api";
+import { isLanguage, type Language } from "@kiji-kinetics/std/language";
+import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 
 /**
  * The voice settings that this browser keeps (Plan 82). The setting is for one
@@ -12,6 +14,10 @@ function onKey(organisationId: string): string {
 
 function hostKey(organisationId: string): string {
   return `pantry.voice.host.${organisationId}`;
+}
+
+function languageKey(organisationId: string): string {
+  return `pantry.voice.language.${organisationId}`;
 }
 
 export function readStored(key: string): string | null {
@@ -58,4 +64,20 @@ export function rememberVoiceHost(
   host: ChatTranscriptionPath,
 ): void {
   writeStored(hostKey(organisationId), host === "workers_ai" ? host : null);
+}
+
+/**
+ * The language of the commands that this device takes (VOX-01, Japanese
+ * commands). Before a person chooses, it is the Portal language of the member.
+ */
+export function voiceLanguageChoice(organisationId: string): Language {
+  const stored = readStored(languageKey(organisationId));
+  return isLanguage(stored) ? stored : portalLanguage();
+}
+
+export function rememberVoiceLanguage(
+  organisationId: string,
+  language: Language,
+): void {
+  writeStored(languageKey(organisationId), language);
 }

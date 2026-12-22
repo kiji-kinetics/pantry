@@ -1,5 +1,6 @@
 import { Type, type Static, type TSchema } from "typebox";
 import { NonNegativeInteger, textLimit } from "@kiji-kinetics/contract-schema";
+import { isLanguage, type Language } from "@kiji-kinetics/std/language";
 import { Value } from "typebox/value";
 
 import {
@@ -30,6 +31,18 @@ export const VOICE_GRANT_TTL_MS = 10 * 60_000;
 export const VOICE_MAC_HEARTBEAT_FRESH_MS = 8 * 60_000;
 /** The request header that names the member's device on a fallback call. */
 export const VOICE_DEVICE_HEADER = "x-pantry-voice-device";
+/**
+ * The request header that names the language of a command on a fallback call
+ * (Plan 82 Phase 5). A tab from before the header sends none, and its
+ * commands are English.
+ */
+export const VOICE_LANGUAGE_HEADER = "x-pantry-voice-language";
+
+/** The language that the header names. Null for a language that voice does not take. */
+export function parseVoiceLanguage(header: string | null): Language | null {
+  if (header === null) return "en";
+  return isLanguage(header) ? header : null;
+}
 
 const strict = { additionalProperties: false } as const;
 const timestamp = NonNegativeInteger;

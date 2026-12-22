@@ -10,6 +10,7 @@ import type {
 
 import { Button, EmptyState } from "@kiji-kinetics/ui/index";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
+import { PageLink } from "@kiji-kinetics/ui/page-link";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import { BAKES_MESSAGES, type BakesText } from "./bakes-messages";
@@ -24,6 +25,7 @@ import {
   type BakeRowView,
   type HandBakeWrite,
 } from "./hand-bake-rows";
+import { newHandRecordId } from "./requests";
 import { useHandBakes, type HandBakes } from "./use-hand-bakes";
 import "./bake-tab.css";
 
@@ -53,6 +55,11 @@ export function BakeTab(
     /** Opens the level of a product in a side drawer, or a new one. */
     openLevel: (level: BakeStockLevelView | "new") => void;
     openProposal: (proposalId: string) => void;
+    /**
+     * The address of the recipe card of a product at a size, or null for a
+     * product with no recipe.
+     */
+    recipeCard: (inventoryItemId: string, pieces: number) => string | null;
   }>,
 ): React.ReactNode {
   const { board } = props;
@@ -86,7 +93,7 @@ export function BakeTab(
     });
   const bake = (level: BakeStockLevelView, pieces: number): void => {
     const write: HandBakeWrite = {
-      recordId: newRecordId(),
+      recordId: newHandRecordId(),
       input: {
         action: "record",
         inventoryItemId: level.inventoryItemId,
@@ -186,6 +193,10 @@ export function BakeTab(
             chooseTray={() => chooseTray(level.inventoryItemId, true)}
             openLevel={() => props.openLevel(level)}
             openProposal={props.openProposal}
+            recipeCard={props.recipeCard(
+              level.inventoryItemId,
+              bakeSize(level, view),
+            )}
           />
         ))}
       </ul>
@@ -217,10 +228,6 @@ export function BakeTab(
   );
 }
 
-function newRecordId(): string {
-  return `hand_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
-}
-
 /** Renders again when the next row changes by itself. */
 function useRowClock(at: number | null, now: number): void {
   const [, tick] = React.useReducer((count: number) => count + 1, 0);
@@ -230,6 +237,23 @@ function useRowClock(at: number | null, now: number): void {
     const timer = setTimeout(tick, wait);
     return () => clearTimeout(timer);
   }, [wait]);
+}
+
+/** The pieces of the bake of a row: what it bakes now, or one tray. */
+function bakeSize(level: BakeStockLevelView, view: BakeRowView): number {
+  switch (view.kind) {
+    case "todo":
+    case "saving":
+      return view.pieces;
+    case "proposal":
+      return view.proposal.quantityPieces;
+    case "baked":
+      return view.record.plannedPieces;
+    default:
+      return level.toBakePieces === null || level.toBakePieces === 0
+        ? level.piecesPerGroup
+        : level.toBakePieces;
+  }
 }
 
 function recordOf(view: BakeRowView): string | null {
@@ -281,6 +305,8 @@ type RowProps = Readonly<{
   chooseTray: () => void;
   openLevel: () => void;
   openProposal: (proposalId: string) => void;
+  /** The recipe card at the size of the bake of the row, or null. */
+  recipeCard: string | null;
 }>;
 
 function BakeRow(props: RowProps): React.ReactNode {
@@ -315,6 +341,14 @@ function BakeRow(props: RowProps): React.ReactNode {
           <span className="bake-row-detail" aria-live="polite">
             {detailText(props, text)}
           </span>
+        )}
+        {props.recipeCard === null ? null : (
+          <PageLink className="bake-row-recipe" to={props.recipeCard}>
+            {text.tab.recipeCard}
+            <span className="visually-hidden">
+              {text.tab.recipeCardOf(level.productName, bakeSize(level, view))}
+            </span>
+          </PageLink>
         )}
       </div>
       <RowControls {...props} />

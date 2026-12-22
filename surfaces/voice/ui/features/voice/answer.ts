@@ -41,10 +41,10 @@ export function speakVoiceAnswer(
     else voice.finishSpeech(sentence);
     return null;
   };
+  const say = voice.sentences;
   if (conversation.work.kind === "awaiting_permission")
-    return finish("This needs your approval on the screen.");
-  if (conversation.work.kind === "failed")
-    return finish("That failed. Look at the screen.");
+    return finish(say.needsApproval);
+  if (conversation.work.kind === "failed") return finish(say.answerFailed);
   if (
     conversation.work.kind === "ready" &&
     conversation.pendingInputs.length === 0
@@ -52,7 +52,7 @@ export function speakVoiceAnswer(
     const answer = lastAssistantEvent(conversation);
     if (answer === null || answer.eventId === waiting.lastAssistantId)
       return waiting;
-    return finish(spokenAnswer(answer.text, waiting.spoken));
+    return finish(spokenAnswer(answer.text, say.moreOnScreen, waiting.spoken));
   }
   // The stream of an earlier turn can still run, so only this command's request counts.
   if (

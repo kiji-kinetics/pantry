@@ -13,7 +13,9 @@ as "All organisations", the tab loads that page from Pantry, and the demo ends
 Organisation, for the demo and for the real Portal.
 
 - `install.ts` starts it: the clock, the session cookie of the demo paths,
-  the backend and the reload of a page outside the demo. `bootstrap.tsx` loads this folder only for a demo, as its own
+  the backend and the reload of a page outside the demo. It also takes away
+  the bench timers of the load before, because their ends are times of the
+  clock before. `bootstrap.tsx` loads this folder only for a demo, as its own
   chunk.
 - `backend.ts` answers each request of the Portal. No request of a demo tab
   reaches Pantry: a path with no answer gets `404 not_in_demo`, and a live

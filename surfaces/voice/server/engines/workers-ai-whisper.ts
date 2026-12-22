@@ -1,9 +1,11 @@
 import type { Env } from "@kiji-kinetics/kernel/env";
+import type { Language } from "@kiji-kinetics/std/language";
 
 /**
  * Whisper large-v3-turbo on Workers AI: the fallback's engine (Plan 82C). It
- * takes the shop vocabulary as `initial_prompt` and keeps the segments that
- * pass its engine rule. The Portal's text check (`keptVoiceText`) drops the
+ * hears the command in the language of the member's device, takes the shop
+ * vocabulary as `initial_prompt` and keeps the segments that pass its engine
+ * rule. The Portal's text check (`keptVoiceText`) drops the
  * rest of the invented text, for every engine.
  */
 const WORKERS_AI_WHISPER_MODEL = "@cf/openai/whisper-large-v3-turbo";
@@ -21,10 +23,11 @@ export async function hearWithWorkersAiWhisper(
   ai: NonNullable<Env["AI"]>,
   audio: Uint8Array,
   vocabulary: readonly string[],
+  language: Language,
 ): Promise<string | null> {
   const result = await ai.run(WORKERS_AI_WHISPER_MODEL, {
     audio: base64(audio),
-    language: "en",
+    language,
     vad_filter: true,
     ...(vocabulary.length === 0
       ? {}

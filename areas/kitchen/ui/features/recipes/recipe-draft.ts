@@ -343,7 +343,7 @@ function activeItem(
 }
 
 /** The minutes of a step as a whole number; null for no time. */
-function stepMinutes(step: DraftStep): number | null {
+export function stepMinutes(step: DraftStep): number | null {
   const minutes = Number(step.minutes);
   return step.minutes.trim() !== "" && Number.isInteger(minutes) && minutes > 0
     ? minutes

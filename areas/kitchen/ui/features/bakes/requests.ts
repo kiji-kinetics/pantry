@@ -1,7 +1,9 @@
 import {
+  madeItems,
   parseBakeBoard,
   parseBakePlan,
   parseBakeRunRead,
+  parseRecipeCollection,
   parseSellOutBoard,
   parseShopDayView,
   type SellOutBoard,
@@ -49,6 +51,26 @@ export async function readBakes(
 ): Promise<BakeBoard> {
   return parseBakeBoard(
     await controlRead(controlPath(organisationId, "bakes"), signal),
+  );
+}
+
+/**
+ * The recipe that makes each product, by the inventory item of the product:
+ * the active recipe whose stocked output is that item. The Today tab links a
+ * bake to the card of its recipe. It is one read when the page opens.
+ */
+export async function readBakeRecipes(
+  organisationId: string,
+  signal: AbortSignal,
+): Promise<ReadonlyMap<string, string>> {
+  const { recipes } = parseRecipeCollection(
+    await controlRead(controlPath(organisationId, "commerce/recipes"), signal),
+  );
+  return new Map(
+    [...madeItems(recipes, () => false)].map(([inventoryItemId, recipe]) => [
+      inventoryItemId,
+      recipe.recipeId,
+    ]),
   );
 }
 
@@ -275,6 +297,11 @@ export async function decideBake(
     undefined,
     { kind: "prepared", idempotencyKey },
   );
+}
+
+/** The id of a new hand bake. The Portal makes it, so a repeat names the same bake. */
+export function newHandRecordId(): string {
+  return `hand_${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
 }
 
 /**

@@ -4,8 +4,10 @@ import {
   parseVoiceConfirmationCheckRequest,
   parseVoiceConfirmationRequest,
   parseVoiceGrantRequest,
+  parseVoiceLanguage,
   VOICE_DEVICE_HEADER,
   VOICE_GRANT_TTL_MS,
+  VOICE_LANGUAGE_HEADER,
   type VoiceConfirmation,
   type VoiceConfirmationCheck,
   type VoiceConfirmationReceipts,
@@ -113,9 +115,24 @@ export function matchVoiceRoute(pathname: string): VoiceRoute | null {
 }
 
 /**
- * Every voice route needs the admin role, as the chat does: a spoken command
- * and a spoken approval go into the chat, and the chat refuses an operator.
+ * An operator may turn speech into text: a grant, a transcription and the
+ * vocabulary. The Portal runs a short command of the bench from that text
+ * with the request of the page's own button, which asks for the operator
+ * role too. Every other voice route needs the admin role, as the chat does:
+ * a spoken approval goes into the chat, and the chat refuses an operator, so
+ * an operator's speech that is no short command goes nowhere.
  */
+function voiceRouteRole(target: VoiceRoute["target"]): "operator" | "admin" {
+  switch (target.kind) {
+    case "grants":
+    case "transcriptions":
+    case "vocabulary":
+      return "operator";
+    default:
+      return "admin";
+  }
+}
+
 function authorizeVoiceRequest(
   request: Request,
   env: Env,
@@ -126,7 +143,7 @@ function authorizeVoiceRequest(
     request,
     env,
     route.organisationId,
-    "admin",
+    voiceRouteRole(route.target),
     mutation,
   );
 }
@@ -223,6 +240,11 @@ async function transcribe(
   const deviceId = request.headers.get(VOICE_DEVICE_HEADER);
   if (deviceId === null || !DEVICE_PATTERN.test(deviceId))
     return controlError("voice_device_invalid", 400);
+  // The device names the language of its commands. No header means English.
+  const language = parseVoiceLanguage(
+    request.headers.get(VOICE_LANGUAGE_HEADER),
+  );
+  if (language === null) return controlError("voice_language_invalid", 400);
   const body = await readBoundedBytes(request, VOICE_BODY_BYTE_LIMIT);
   if (body === null) return controlError("too_long", 413);
   const wav = readVoiceWav(body);
@@ -245,7 +267,12 @@ async function transcribe(
       setTimeout(() => resolve(null), VOCABULARY_WAIT_MS),
     ),
   ]);
-  const text = await transcribeWithWorkersAi(env, body, vocabulary ?? []);
+  const text = await transcribeWithWorkersAi(
+    env,
+    body,
+    vocabulary ?? [],
+    language,
+  );
   await finishVoiceTranscription(db, {
     organisationId,
     useId,

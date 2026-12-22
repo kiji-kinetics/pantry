@@ -158,8 +158,19 @@ These wait until the owner has a shop. Do not ask the owner for them before that
    (Plan 91 phase 6)". The owner's first production wake worked on the same day, and
    `hey_satyr.onnx` left the Portal on `dev`. Open: the owner's real-voice check.
 6. **Plan 82B decisions.** Closed on 2026-12-10: the owner removed Plan 82B.
-7. **Plan 82 Phase 5: Japanese.** Measure Whisper latency on the Japanese phrases, pass
-   `language: "ja"` on both paths, and build a Japanese phrase bank for approvals.
+7. **Plan 82 Phase 5: Japanese. The cloud path is built (2026-12-22), not released.** A device
+   has a command language (English or Japanese). A Japanese command goes through the Platform to
+   Whisper on Workers AI with `language: "ja"`. The Portal reads the Japanese stop, steer and
+   short commands, checks Japanese noise, and speaks its own sentences in Japanese with the
+   browser's voice (VOX-01, "Japanese commands"). The measure on an M4 Pro with MLX: 87 commands
+   in three macOS voices, 1.6 s at the median and at most 1.95 s. Open:
+   - **The Mac service language.** `services/shop-voice` 0.5.3 fixes English, so a Japanese
+     command never goes to the Mac. It needs `language` in the Mac's request and a Japanese
+     answer voice (Kokoro has an English voice only).
+   - **The Japanese approval phrase bank,** with its near-miss measure. Until then, a spoken
+     approval is English only, and a Japanese device approves with a click.
+   - **The Tokyo latency** of the cloud path, against the 6 s limit at p95.
+   - **Real voices and shop noise.** The measure used clean synthetic voices.
 8. **Small open checks.** A real Fn key press, the talk key with a real microphone, Safari on a
    real iPhone or iPad, and one spoken approval through the deployed Portal.
 

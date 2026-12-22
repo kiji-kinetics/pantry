@@ -7,6 +7,7 @@ import {
   parseVoiceTranscription,
   parseVoiceVocabulary,
   VOICE_DEVICE_HEADER,
+  VOICE_LANGUAGE_HEADER,
   voiceMacDeadlineMs,
   type ChatTranscriptionPath,
   type VoiceEngineId,
@@ -15,6 +16,7 @@ import {
   type VoiceRefusalCode,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
+import type { Language } from "@kiji-kinetics/std/language";
 
 import {
   controlAnswer,
@@ -55,7 +57,8 @@ function errorCode(body: unknown): string | null {
  * The path of one command (Plan 82 D1b). The Mac comes first. The fallback runs only
  * after the Mac fails, so that audio leaves the shop only when it must. A person who
  * chooses the cloud for this device sends each command to the fallback, and this
- * device then sends no request to the Mac.
+ * device then sends no request to the Mac. A device that takes Japanese commands
+ * does the same, because the Mac service hears English only (VOX-01).
  */
 export class VoiceTransport {
   private grant: MacGrant | null = null;
@@ -72,6 +75,7 @@ export class VoiceTransport {
     private readonly organisationId: string,
     private readonly deviceId: string,
     private host: ChatTranscriptionPath,
+    private language: Language,
     private readonly onChange: () => void,
   ) {}
 
@@ -85,7 +89,11 @@ export class VoiceTransport {
 
   /** The path that the next command will use, for the "Cloud" mark. */
   get nextPath(): ChatTranscriptionPath {
-    return this.grant !== null && this.macAnswers ? "shop_mac" : "workers_ai";
+    return this.macTakesCommand() ? "shop_mac" : "workers_ai";
+  }
+
+  private macTakesCommand(): boolean {
+    return !this.cloudOnly() && this.grant !== null && this.macAnswers;
   }
 
   async start(): Promise<GrantRead> {
@@ -102,9 +110,24 @@ export class VoiceTransport {
 
   /** The person's choice for this device. It takes effect at the next command. */
   useHost(host: ChatTranscriptionPath): void {
-    if (host === this.host) return;
-    this.host = host;
-    if (host === "shop_mac") {
+    this.route(() => {
+      this.host = host;
+    });
+  }
+
+  /** The language of the next command, which also decides if the Mac can take it. */
+  useLanguage(language: Language): void {
+    this.route(() => {
+      this.language = language;
+    });
+  }
+
+  /** A change of the host or the language starts or ends the Mac checks. */
+  private route(change: () => void): void {
+    const before = this.cloudOnly();
+    change();
+    if (this.cloudOnly() === before) return;
+    if (before) {
       this.schedule(0);
       return;
     }
@@ -113,8 +136,9 @@ export class VoiceTransport {
     this.onChange();
   }
 
+  /** The Mac service hears English only, so a Japanese command goes to the cloud. */
   private cloudOnly(): boolean {
-    return this.host === "workers_ai";
+    return this.host === "workers_ai" || this.language !== "en";
   }
 
   private cancelCheck(): void {
@@ -239,7 +263,7 @@ export class VoiceTransport {
   }
 
   async transcribe(wav: Blob, audioSeconds: number): Promise<TranscribeResult> {
-    if (this.grant !== null && this.macAnswers) {
+    if (this.grant !== null && this.macTakesCommand()) {
       const answer = await this.transcribeOnMac(this.grant, wav, audioSeconds);
       if (answer !== null) return answer;
       this.macAnswers = false;
@@ -300,6 +324,7 @@ export class VoiceTransport {
         controlSend(voicePath(this.organisationId, "transcriptions"), wav, {
           "content-type": "audio/wav",
           [VOICE_DEVICE_HEADER]: this.deviceId,
+          [VOICE_LANGUAGE_HEADER]: this.language,
         }),
       );
       const body = answer.body;
