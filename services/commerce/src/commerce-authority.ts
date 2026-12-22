@@ -232,6 +232,7 @@ export class CommerceAuthority extends BuyerFamily {
       paymentGateway: this.paymentGateway,
       shipping: regionalShipping,
       foodService: foodServiceExtension,
+      shopMapKey: options.shopMapKey,
       checkoutCapabilityHealthProvider:
         options.checkoutCapabilityHealthProvider ??
         new ReadyCheckoutProviderCapabilityHealthProvider(),

@@ -116,6 +116,10 @@ services/shop-gateway/dist/
 /assets/bakery-mujoco/la-marzocco-nordic-linea-mini/nordic.glb
 /assets/fujii-102/layout-d.blend
 /assets/fujii-102/layout-d.png
+/assets/fujii-102/sunken/Entrance.png
+/assets/fujii-102/sunken/Fujii-sunken.blend
+/assets/fujii-102/sunken/Section.png
+/assets/fujii-102/sunken/Top.png
 /docs/duke-scala-nihonbashi-local-activity.pdf
 /docs/duke-scala-vs-mukojima-traffic-comparison.pdf
 /docs/evidence/experiment-1/sdk-adoption/actor-recovery-results.json

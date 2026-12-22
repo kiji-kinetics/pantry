@@ -171,6 +171,8 @@ const ADMIN_ROUTE_ACCESS: Readonly<
   set_storefront_pickup_ahead: "settings:write",
   read_storefront_delivery_schedule: "settings:read",
   set_storefront_delivery_schedule: "settings:write",
+  read_shop_location: "settings:read",
+  set_shop_location: "settings:write",
   list_checkout_profiles: "settings:read",
   list_checkout_profile_activations: "settings:read",
   create_checkout_profile: "settings:write",

@@ -47,6 +47,7 @@ import {
   money,
   shippingCountryName,
 } from "./storefront-basket.tsx";
+import { ShopPlace } from "./shop-place.tsx";
 import type { StorefrontState } from "./storefront-types.ts";
 
 type OrderState = Variant<StorefrontState, "pickup_order" | "shipping_order">;
@@ -84,6 +85,14 @@ export const storefrontOrderViews = {
       {
         eyebrow: copy.pickupEyebrow,
         codeLabel: copy.pickupCodeLabel,
+        // A buyer at the shop's own device, or with the order in hand, does
+        // not look for the shop.
+        place:
+          this.kioskMode ||
+          order.state === "completed" ||
+          order.state === "cancelled" ? undefined : (
+            <ShopPlace place={order} language={this.cafeLanguage} />
+          ),
         facts: [
           {
             label: CHECKOUT_PAGE_COPY[this.cafeLanguage].pickup,
@@ -167,6 +176,7 @@ export const storefrontOrderViews = {
     page: Readonly<{
       eyebrow: string;
       codeLabel: string;
+      place?: React.ReactNode;
       facts: readonly OrderFact[];
       trackingUrl?: string | undefined;
       handoff: OrderHandoff;
@@ -199,6 +209,7 @@ export const storefrontOrderViews = {
         }}
         lastUpdated={buyerOrderLastUpdated(order, this.cafeLanguage)}
         paymentReview={review}
+        place={page.place}
         facts={[
           ...page.facts,
           ...(contact === undefined

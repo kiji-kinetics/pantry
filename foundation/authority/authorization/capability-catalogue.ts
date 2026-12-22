@@ -34,6 +34,7 @@ export const CAPABILITY_KEYS = {
   commerceOrderAheadManage: "commerce.order_ahead.manage",
   commerceDiscountManage: "commerce.discount.manage",
   commerceDeliveryScheduleManage: "commerce.delivery_schedule.manage",
+  commerceShopLocationManage: "commerce.shop_location.manage",
   commerceRecipeSave: "commerce.recipe.save",
   commerceSupplyCostSave: "commerce.supply_cost.save",
   commerceSupplierCreate: "commerce.supplier.create",
@@ -367,6 +368,17 @@ const CAPABILITY_SEEDS = {
     label: capabilityText("Change the days that the shop ships"),
     description: capabilityText(
       "Turn delivery dates on or off, or change the preparation days, the cut-off, the ship days and the limits, as an admin does on the Orders page. Only for a person who may do this on the page.",
+    ),
+    category: "commerce",
+    risk: "external_effect",
+    target: "platform",
+    providerDependency: BUILTIN_COMMERCE,
+    policyModes: "enabled_disabled",
+  },
+  [CAPABILITY_KEYS.commerceShopLocationManage]: {
+    label: capabilityText("Change the location of the shop"),
+    description: capabilityText(
+      "Set or remove the address and the map position that buyers see on the order page of a pickup order, as an admin does on the Hours & roster page. Only for a person who may do this on the page.",
     ),
     category: "commerce",
     risk: "external_effect",

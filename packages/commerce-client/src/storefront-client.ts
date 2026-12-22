@@ -49,6 +49,7 @@ import {
   parsePickupTimes,
   type CommerceDeliveryDatesV1,
   type CommercePickupTimesV1,
+  type ShopLocation,
 } from "./storefront-settings.ts";
 import {
   parseCommerceShopNameV1,
@@ -184,28 +185,50 @@ export type CommerceBuyerShippingServiceV1 = Readonly<{
       }>;
 }>;
 
-export type CommerceBuyerCatalogV1 = Readonly<{
-  schemaVersion: "commerce.buyer-catalog.v1";
-  storefront:
-    | (CommerceBuyerCatalogStorefrontBaseV1 &
-        Readonly<{
-          fulfillment: "pickup";
-          shippingServices?: never;
-        }>)
-    | (CommerceBuyerCatalogStorefrontBaseV1 &
-        Readonly<{
-          fulfillment: "shipping";
-          shippingServices: readonly CommerceBuyerShippingServiceV1[];
-        }>);
-  listings: readonly CommerceBuyerCatalogListingV1[];
-  menus: readonly CommerceBuyerMenuV1[];
+/**
+ * Where a buyer picks an order up (Plan 170 phase 4), in the catalog of a
+ * pickup storefront and in a pickup order.
+ */
+export type CommerceBuyerShopPlaceV1 = Readonly<{
+  /** Absent until the shop gives its location. */
+  shopLocation?: ShopLocation;
   /**
-   * The shop's opening hours (Plan 102), with the special days from the
-   * shop's today on. Absent until the shop sets them; a pickup checkout
-   * outside them is refused with `shop_closed`.
+   * The Google Maps Embed API key of the platform, which is made for a
+   * browser. Absent with no location, and when the engine has no key: the
+   * page then shows the address with no map.
    */
-  shopHours?: ShopHours;
+  shopMapKey?: string;
 }>;
+
+/** A parcel does not need the place of the shop. */
+type CommerceBuyerNoShopPlaceV1 = Readonly<{
+  shopLocation?: never;
+  shopMapKey?: never;
+}>;
+
+export type CommerceBuyerCatalogV1 = CommerceBuyerShopPlaceV1 &
+  Readonly<{
+    schemaVersion: "commerce.buyer-catalog.v1";
+    storefront:
+      | (CommerceBuyerCatalogStorefrontBaseV1 &
+          Readonly<{
+            fulfillment: "pickup";
+            shippingServices?: never;
+          }>)
+      | (CommerceBuyerCatalogStorefrontBaseV1 &
+          Readonly<{
+            fulfillment: "shipping";
+            shippingServices: readonly CommerceBuyerShippingServiceV1[];
+          }>);
+    listings: readonly CommerceBuyerCatalogListingV1[];
+    menus: readonly CommerceBuyerMenuV1[];
+    /**
+     * The shop's opening hours (Plan 102), with the special days from the
+     * shop's today on. Absent until the shop sets them; a pickup checkout
+     * outside them is refused with `shop_closed`.
+     */
+    shopHours?: ShopHours;
+  }>;
 
 export type CommerceBuyerMenuV1 = Readonly<{
   menuId: string;
@@ -707,118 +730,86 @@ type CommerceBuyerUncancelledOrderV1 = Readonly<{
   refund?: never;
 }>;
 
+/** What each state of a pickup order carries. */
+type CommerceBuyerPickupOrderV1 = CommerceBuyerOrderBaseV1 &
+  CommerceBuyerShopPlaceV1 &
+  Readonly<{
+    fulfillment: "pickup";
+    pickup: Readonly<{
+      locationId: string;
+      expectedBy: CommerceEngineTimestamp;
+    }>;
+    shipping?: never;
+    shipmentId?: never;
+  }>;
+
+/** What each state of a parcel order carries. */
+type CommerceBuyerParcelOrderV1 = CommerceBuyerOrderBaseV1 &
+  CommerceBuyerUncancelledOrderV1 &
+  CommerceBuyerNoShopPlaceV1 &
+  Readonly<{
+    fulfillment: "shipping";
+    shipmentId: string;
+    shipping: CommerceBuyerShippingV1;
+    pickup?: never;
+    readyAt?: never;
+    completedAt?: never;
+  }>;
+
 export type CommerceBuyerOrderV1 =
-  | (CommerceBuyerOrderBaseV1 &
+  | (CommerceBuyerPickupOrderV1 &
+      CommerceBuyerUncancelledOrderV1 &
+      Readonly<{ state: "placed" }>)
+  | (CommerceBuyerPickupOrderV1 &
       CommerceBuyerUncancelledOrderV1 &
       Readonly<{
-        fulfillment: "pickup";
-        pickup: Readonly<{
-          locationId: string;
-          expectedBy: CommerceEngineTimestamp;
-        }>;
-        shipping?: never;
-        shipmentId?: never;
-        state: "placed";
-      }>)
-  | (CommerceBuyerOrderBaseV1 &
-      CommerceBuyerUncancelledOrderV1 &
-      Readonly<{
-        fulfillment: "pickup";
-        pickup: Readonly<{
-          locationId: string;
-          expectedBy: CommerceEngineTimestamp;
-        }>;
-        shipping?: never;
-        shipmentId?: never;
         state: "ready_for_pickup";
         readyAt: CommerceEngineTimestamp;
       }>)
-  | (CommerceBuyerOrderBaseV1 &
+  | (CommerceBuyerPickupOrderV1 &
       CommerceBuyerUncancelledOrderV1 &
       Readonly<{
-        fulfillment: "pickup";
-        pickup: Readonly<{
-          locationId: string;
-          expectedBy: CommerceEngineTimestamp;
-        }>;
-        shipping?: never;
-        shipmentId?: never;
         state: "completed";
         completedAt: CommerceEngineTimestamp;
       }>)
-  | (CommerceBuyerOrderBaseV1 &
+  | (CommerceBuyerPickupOrderV1 &
       Readonly<{
-        fulfillment: "pickup";
-        pickup: Readonly<{
-          locationId: string;
-          expectedBy: CommerceEngineTimestamp;
-        }>;
-        shipping?: never;
-        shipmentId?: never;
         state: "cancelled";
         cancelledAt: CommerceEngineTimestamp;
         refund: CommerceBuyerRefundStatusV1;
         readyAt?: never;
         completedAt?: never;
       }>)
-  | (CommerceBuyerOrderBaseV1 &
-      CommerceBuyerUncancelledOrderV1 &
+  | (CommerceBuyerParcelOrderV1 &
       Readonly<{
-        fulfillment: "shipping";
         state: "ready";
-        shipmentId: string;
-        shipping: CommerceBuyerShippingV1;
-        pickup?: never;
-        readyAt?: never;
-        completedAt?: never;
         trackingNumber?: never;
         purchasedAt?: never;
         handedOverAt?: never;
         deliveredAt?: never;
       }>)
-  | (CommerceBuyerOrderBaseV1 &
-      CommerceBuyerUncancelledOrderV1 &
+  | (CommerceBuyerParcelOrderV1 &
       Readonly<{
-        fulfillment: "shipping";
         state: "label_purchased";
-        shipmentId: string;
         trackingNumber: string;
         purchasedAt: CommerceEngineTimestamp;
-        shipping: CommerceBuyerShippingV1;
-        pickup?: never;
-        readyAt?: never;
-        completedAt?: never;
         handedOverAt?: never;
         deliveredAt?: never;
       }>)
-  | (CommerceBuyerOrderBaseV1 &
-      CommerceBuyerUncancelledOrderV1 &
+  | (CommerceBuyerParcelOrderV1 &
       Readonly<{
-        fulfillment: "shipping";
         state: "in_transit";
-        shipmentId: string;
         trackingNumber: string;
         handedOverAt: CommerceEngineTimestamp;
-        shipping: CommerceBuyerShippingV1;
-        pickup?: never;
-        readyAt?: never;
-        completedAt?: never;
         purchasedAt?: never;
         deliveredAt?: never;
       }>)
-  | (CommerceBuyerOrderBaseV1 &
-      CommerceBuyerUncancelledOrderV1 &
+  | (CommerceBuyerParcelOrderV1 &
       Readonly<{
-        fulfillment: "shipping";
         state: "delivered";
-        shipmentId: string;
         trackingNumber: string;
         handedOverAt: CommerceEngineTimestamp;
         deliveredAt: CommerceEngineTimestamp;
-        shipping: CommerceBuyerShippingV1;
-        pickup?: never;
-        readyAt?: never;
-        completedAt?: never;
         purchasedAt?: never;
       }>);
 

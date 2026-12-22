@@ -415,6 +415,7 @@ export {
   type CommerceBuyerCatalogListingV1,
   type CommerceBuyerShippingServiceV1,
   type CommerceBuyerCatalogV1,
+  type CommerceBuyerShopPlaceV1,
   type CommerceBuyerCatalogSearchV1,
   type CommerceBuyerMenuV1,
   type CommerceBuyerMenuEntryV1,
@@ -454,6 +455,7 @@ export type {
   CommerceDeliverySchedulePolicyV1,
   CommercePickupAheadPolicyV1,
   CommercePickupTimesV1,
+  ShopLocation,
 } from "./storefront-settings.ts";
 export {
   COMMERCE_EUROPEAN_UNION_COUNTRIES,

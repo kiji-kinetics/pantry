@@ -5,6 +5,7 @@ import type {
   CaseAssignment,
   HarnessTurnLease,
 } from "@kiji-kinetics/contracts";
+import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseIntegrationAccountId,
@@ -233,6 +234,35 @@ export async function prepareStaffPageWork(
     prepared,
     context: { client, merchantId: prepared.merchantId },
   };
+}
+
+/**
+ * Reads one setting of the shop, such as its discounts or its location, and
+ * records the read as evidence of the turn. `read` gives null when Commerce
+ * gives no answer.
+ */
+export async function readShopSetting<Setting>(
+  { storage, execution, lease }: SessionToolContext,
+  work: StaffPageWork,
+  label: string,
+  read: () => Promise<Setting | null>,
+): Promise<Setting> {
+  await requireSessionExecution(execution, lease);
+  const [setting, revision] = await Promise.all([
+    read(),
+    work.context.client.readMerchantRevision(work.context.merchantId),
+  ]);
+  await requireSessionExecution(execution, lease);
+  if (setting === null || !revision.ok) throw new Error(`${label} unavailable`);
+  await admitCommerceReadObservation(
+    storage,
+    lease,
+    work.prepared,
+    setting,
+    revision.value.merchantRevision,
+    label,
+  );
+  return setting;
 }
 
 /** The person's role now, as the page reads it, and not as the turn began. */

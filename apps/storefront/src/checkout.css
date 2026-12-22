@@ -879,6 +879,25 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+/* The shop's own line breaks stay. */
+.shop-place-address {
+  font-style: normal;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+/* The map has the colour of the order column until Google draws it. */
+.shop-place-map {
+  display: block;
+  width: 100%;
+  height: clamp(13rem, 40vw, 17rem);
+  border: 1px solid var(--checkout-line);
+  border-radius: var(--checkout-radius);
+  background: var(--checkout-panel);
+}
+.checkout-page .shop-place-link {
+  min-height: 2.75rem;
+}
 /* The box of the link has the corners of a panel; what is in it, of a field. */
 .checkout-page .order-link-share {
   margin: 0;

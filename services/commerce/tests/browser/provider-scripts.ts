@@ -53,7 +53,12 @@ window.Square = {
       return {
         attach: async (selector) => { document.querySelector(selector).append(input); },
         destroy: async () => { input.remove(); },
-        tokenize: async () => {
+        tokenize: async (details) => {
+          // What Square's sandbox form does (22 December 2026): it refuses a
+          // call that lacks a field, and it fails on yen with decimals.
+          const missing = ["amount", "currencyCode", "intent", "billingContact", "customerInitiated", "sellerKeyedIn"].find((field) => details?.[field] === undefined);
+          if (missing !== undefined) return { status: "Invalid", errors: [{ message: "verificationDetails." + missing + " is required" }] };
+          if (details.currencyCode === "JPY" && !/^\\d+$/.test(details.amount)) throw new Error("An unexpected error occurred while using Card.");
           if (input.value === "${CARD.challenge}") await new Promise((resolve) => { window.squareBank = resolve; });
           return input.value.length < 16
             ? { status: "INVALID", errors: [{ message: "The card number is not complete." }] }

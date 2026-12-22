@@ -27,10 +27,13 @@ const SIGNING_KEY = fixtureSigningKey();
 /**
  * `persistDirectory` keeps the merchant objects' storage in a folder, so a
  * second start on the same folder is the same merchant after an eviction; it
- * is not seeded again.
+ * is not seeded again. `variables` are optional variables of the Worker.
  */
 export async function startWorkerdBackend(
-  options: Readonly<{ persistDirectory?: string }> = {},
+  options: Readonly<{
+    persistDirectory?: string;
+    variables?: Readonly<Record<string, string>>;
+  }> = {},
 ) {
   const artifact = mkdtempSync(join(tmpdir(), "commerce-workerd-"));
   buildFixtureWorker(artifact);
@@ -40,6 +43,9 @@ export async function startWorkerdBackend(
     ...(options.persistDirectory === undefined
       ? {}
       : { persistDirectory: options.persistDirectory }),
+    ...(options.variables === undefined
+      ? {}
+      : { variables: options.variables }),
   });
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const request = new Request(input, init);

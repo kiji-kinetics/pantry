@@ -285,12 +285,16 @@ async function checkoutD(parent, loader, grinderUrl, registerUrl) {
   const room = new THREE.Group();
   room.name = "fujii-counter";
   parent.add(room);
-  coldDisplay(room);
-  if (!contour.diagonal && !contour.across) coffeeTools(room);
+  if (contour.stations) entranceDisplay(room);
+  else {
+    coldDisplay(room);
+    if (!contour.diagonal && !contour.across) coffeeTools(room);
+  }
   const register = new THREE.Group();
   register.name = "pos";
   register.position.set(contour.registerX, worktopHeight, contour.frontZ - 0.44);
-  register.rotation.y = Math.PI;
+  // In the mirrored A–F run, positive yaw turns the payment screen toward the door.
+  register.rotation.y = Math.PI + (contour.stations ? THREE.MathUtils.degToRad(40) : 0);
   room.add(register);
   await appliance(register, loader, registerUrl, 0, 0, 0);
   for (const [id, url, t, d] of [
@@ -299,7 +303,9 @@ async function checkoutD(parent, loader, grinderUrl, registerUrl) {
     ["grinder", grinderUrl, contour.coffeeSplit + 0.102, 0.38],
   ]) {
     const group = new THREE.Group();
-    const [x, z] = servicePoint(t, d);
+    const [x, z] = contour.stations
+      ? [id === "espresso" ? -0.62 : -0.91, contour.frontZ - d]
+      : servicePoint(t, d);
     group.name = id;
     group.position.set(x, 0.85, z);
     group.rotation.y = Math.PI - contour.angle;
@@ -328,6 +334,10 @@ function navyHandle() {
 async function doughBench(parent, loader, id) {
   if (id === "portion") return drinksFridge(parent);
   if (!contour.across) await slidingFridge(parent, loader, "fujii");
+  if (contour.stations) {
+    block(parent,finish(0xc7d1d7,.56,.32),1.22,.05,.61,0,.825,0,.004).name="stainless-rolling-surface";
+    return;
+  }
   const navy = finish(0x173553);
   const steel = finish(0xc7d1d7, 0.56, 0.32);
   block(
@@ -368,7 +378,10 @@ async function doughBench(parent, loader, id) {
 function hotplate(parent, hob, pan) {
   const g = new THREE.Group();
   g.name = "induction-station";
-  if(contour.inlinePrep || contour.layoutA) {
+  if(contour.stations) {
+    g.position.set(-.965,0,.06);
+    g.rotation.y=Math.PI;
+  } else if(contour.inlinePrep || contour.layoutA) {
     g.position.set(.402,0,.012);
   } else {
     g.position.set(1.991 + contour.prepX, 0, contour.doughCentre + 1.81);

@@ -663,6 +663,8 @@ export async function startBackend(
     media?: MediaStore;
     /** Kiji's own pages, which may embed the payment frame of every shop. */
     firstPartyOrigins?: readonly string[];
+    /** The Google Maps Embed API key of the platform. */
+    shopMapKey?: string;
     /** Records each label that the shop buys from the carrier. */
     labels?: LabelPurchase[];
   }> = {},
@@ -720,6 +722,9 @@ export async function startBackend(
           now,
         });
   const authority = new CommerceAuthority({
+    ...(options.shopMapKey === undefined
+      ? {}
+      : { shopMapKey: options.shopMapKey }),
     database,
     signer: new JourneySigner(),
     paymentGateway:

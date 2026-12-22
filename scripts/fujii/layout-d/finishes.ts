@@ -73,10 +73,11 @@ function linearPendant(
   z: number,
   yaw: number,
   length: number,
+  elevation = 2.07,
 ) {
   const pendant = new THREE.Group();
   pendant.name = "Oak linear pendant";
-  pendant.position.set(x, 2.07, z);
+  pendant.position.set(x, elevation, z);
   pendant.rotation.y = yaw;
   pendant.translateZ(0.256);
   parent.add(pendant);
@@ -821,7 +822,7 @@ function tileWall(
 }
 
 // Keep five aligned courses between the skirting and the sill, including the curved end.
-export function tileLowerWalls(root: THREE.Group, original: THREE.Material) {
+function navyWallTile() {
   const canvas = document.createElement("canvas");
   canvas.width = 110;
   canvas.height = 334;
@@ -845,6 +846,10 @@ export function tileLowerWalls(root: THREE.Group, original: THREE.Material) {
     bumpScale: 0.002,
   });
   glaze.name = "Navy vertical wall tile";
+  return glaze;
+}
+export function tileLowerWalls(root: THREE.Group, original: THREE.Material) {
+  const glaze = navyWallTile();
   const groups = root.children.filter((group) =>
     group.name.startsWith("wall:"),
   );

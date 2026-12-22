@@ -25,6 +25,22 @@
       "sha256": "b66580a8c8b39f42434b098c74d13d67228b52358d3d072179a98429ca0139d7",
       "bytes": 1051808
     },
+    "assets/fujii-102/sunken/Entrance.png": {
+      "sha256": "23d6fc270720369d325ad705e19316e9f0ea690c337b658531a3b19f07cf71c2",
+      "bytes": 3820447
+    },
+    "assets/fujii-102/sunken/Fujii-sunken.blend": {
+      "sha256": "caf95ed7b76ff73a745e73cad2fa384f8ed8cdb23be1b3adae9321aa9d4e28af",
+      "bytes": 46109396
+    },
+    "assets/fujii-102/sunken/Section.png": {
+      "sha256": "3263452e7b20e3cdbbcd987178dca10802a18614fe954309738a56bb4b8706c2",
+      "bytes": 1682241
+    },
+    "assets/fujii-102/sunken/Top.png": {
+      "sha256": "d4c8cfbdc00e1c1cf928256e47e8b4eb9f908c895830e8b1d37627d96b7ef6a4",
+      "bytes": 5858088
+    },
     "docs/duke-scala-nihonbashi-local-activity.pdf": {
       "sha256": "8100b7f6ec5202f5cc4c1a09116b477b2827a226252f325a7a24c251ca231091",
       "bytes": 32417076

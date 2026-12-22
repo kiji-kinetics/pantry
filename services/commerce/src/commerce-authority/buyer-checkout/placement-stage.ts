@@ -471,23 +471,26 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
       ) {
         return undefined;
       }
-      const pickup = {
-        locationId: fulfillment.locationId,
-        expectedBy: fulfillment.expectedBy,
+      const pickupOrder = {
+        ...base,
+        fulfillment: "pickup" as const,
+        pickup: {
+          locationId: fulfillment.locationId,
+          expectedBy: fulfillment.expectedBy,
+        },
+        ...this.pickupShopPlace(merchantId),
       };
       switch (fulfillment.lifecycle.state) {
         case "requested":
           return order.lifecycle.state === "fulfillment_pending" &&
             payment.lifecycle.state === "captured"
-            ? { ...base, fulfillment: "pickup", pickup, state: "placed" }
+            ? { ...pickupOrder, state: "placed" }
             : undefined;
         case "ready_for_pickup":
           return order.lifecycle.state === "fulfillment_pending" &&
             payment.lifecycle.state === "captured"
             ? {
-                ...base,
-                fulfillment: "pickup",
-                pickup,
+                ...pickupOrder,
                 state: "ready_for_pickup",
                 readyAt: fulfillment.lifecycle.readyAt,
               }
@@ -495,9 +498,7 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
         case "completed": {
           if (order.lifecycle.state !== "fulfilled") return undefined;
           return {
-            ...base,
-            fulfillment: "pickup",
-            pickup,
+            ...pickupOrder,
             state: "completed",
             completedAt: fulfillment.lifecycle.completedAt,
           };
@@ -525,9 +526,7 @@ export abstract class BuyerPlacementStage extends BuyerPaymentStage {
           return refund === undefined
             ? undefined
             : {
-                ...base,
-                fulfillment: "pickup",
-                pickup,
+                ...pickupOrder,
                 state: "cancelled",
                 cancelledAt: order.lifecycle.cancelledAt,
                 refund,

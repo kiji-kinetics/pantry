@@ -212,6 +212,8 @@ export type CommerceClientError =
       message: string;
       /** The engine's code of a read that it refused, such as `shop_hours_not_set`. */
       code?: string;
+      /** What the request got wrong, such as `position.latitude` of a shop location. */
+      field?: string;
     }>
   | Readonly<{ kind: "invalid_response"; message: string }>;
 

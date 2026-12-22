@@ -66,6 +66,7 @@ export async function startCheckoutCafe(
     card?: "komoju" | "square";
     methods?: readonly Exclude<CommercePaymentMethodV1, "card">[];
     script?: string;
+    shopMapKey?: string;
   }> = {},
 ): Promise<CheckoutCafe> {
   let clock = Date.parse(NOW);
@@ -79,6 +80,9 @@ export async function startCheckoutCafe(
     komoju: { fetch: komoju.fetch },
     square: { fetch: square.fetch, oauth: SQUARE_OAUTH },
     firstPartyOrigins: [KIJI_PAGE],
+    ...(options.shopMapKey === undefined
+      ? {}
+      : { shopMapKey: options.shopMapKey }),
   });
   await new StaffDesk(backend.admin, "checkout").createTea();
   const env = {

@@ -1,5 +1,4 @@
 import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
-import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import type { StaffPageWork } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
@@ -13,35 +12,18 @@ import {
   type DeliverySchedulePatch,
   type ShopDeliverySchedule,
 } from "../../delivery-schedule";
-import {
-  admitCommerceReadObservation,
-  prepareStaffPageWork,
-} from "./read-support";
+import { prepareStaffPageWork, readShopSetting } from "./read-support";
 
 /** The delivery schedule for the Portal chat agent (Plan 190 phase 1). */
 export async function readDeliveryScheduleForEmbeddedHarness(
   context: SessionToolContext,
 ): Promise<Readonly<{ schedule: ShopDeliverySchedule | null }>> {
-  const { storage, execution, lease } = context;
   const work = await scheduleWork(context, "staff");
-  await requireSessionExecution(execution, lease);
-  const [schedule, revision] = await Promise.all([
-    readShopDeliverySchedule(work.context),
-    work.context.client.readMerchantRevision(work.context.merchantId),
-  ]);
-  await requireSessionExecution(execution, lease);
-  if (schedule === null || !revision.ok)
-    throw new Error("delivery schedule unavailable");
-  const value = { schedule: schedule === "none" ? null : schedule };
-  await admitCommerceReadObservation(
-    storage,
-    lease,
-    work.prepared,
-    value,
-    revision.value.merchantRevision,
-    "delivery schedule",
-  );
-  return value;
+  return readShopSetting(context, work, "delivery schedule", async () => {
+    const schedule = await readShopDeliverySchedule(work.context);
+    if (schedule === null) return null;
+    return { schedule: schedule === "none" ? null : schedule };
+  });
 }
 
 export async function setDeliveryScheduleForEmbeddedHarness(

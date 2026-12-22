@@ -409,6 +409,8 @@ export type CommerceRoute =
       merchantId: string;
       storefrontId: string;
     }>
+  | Readonly<{ kind: "read_shop_location"; merchantId: string }>
+  | Readonly<{ kind: "set_shop_location"; merchantId: string }>
   | Readonly<{
       kind: "read_buyer_delivery_dates";
       merchantId: string;
@@ -815,6 +817,16 @@ const CORE_ROUTES: readonly RouteDefinition<CommerceRoute>[] = [
     "PUT",
     "/v1/admin/merchants/:merchantId/storefronts/:storefrontId/delivery-schedule",
     "set_storefront_delivery_schedule",
+  ),
+  route(
+    "GET",
+    "/v1/admin/merchants/:merchantId/shop-location",
+    "read_shop_location",
+  ),
+  route(
+    "PUT",
+    "/v1/admin/merchants/:merchantId/shop-location",
+    "set_shop_location",
   ),
   {
     method: "GET",

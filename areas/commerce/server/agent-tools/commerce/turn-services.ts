@@ -64,6 +64,10 @@ import {
   setDeliveryScheduleForEmbeddedHarness,
 } from "./delivery-schedule-handlers";
 import {
+  changeShopLocationForEmbeddedHarness,
+  readShopLocationForEmbeddedHarness,
+} from "./shop-location-handlers";
+import {
   createDiscountForEmbeddedHarness,
   readDiscountsForEmbeddedHarness,
   turnOffDiscountForEmbeddedHarness,
@@ -107,6 +111,8 @@ export function commerceToolServices(
     readPaymentRoutes: tool(readPaymentRoutesForEmbeddedHarness),
     readDeliverySchedule: tool(readDeliveryScheduleForEmbeddedHarness),
     setDeliverySchedule: tool(setDeliveryScheduleForEmbeddedHarness),
+    readShopLocation: tool(readShopLocationForEmbeddedHarness),
+    changeShopLocation: tool(changeShopLocationForEmbeddedHarness),
     readDiscounts: tool(readDiscountsForEmbeddedHarness),
     createDiscount: tool(createDiscountForEmbeddedHarness),
     turnOffDiscount: tool(turnOffDiscountForEmbeddedHarness),
