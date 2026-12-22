@@ -3,7 +3,7 @@ import { block as siteBox, finish as siteFinish } from "./furniture-parts";
 const surveyParams = new URLSearchParams(location.search);
 const surveyMode = surveyParams.get("site");
 const levelFit = surveyMode === "diagonal" || surveyMode === "across";
-const fittedA = surveyMode === "a" || levelFit;
+const fittedA = surveyMode === "a" || surveyMode === "stations" || levelFit;
 function estimate(key, fallback, min, max) {
   const metres = Number(surveyParams.get(key)) / 100;
   return metres >= min && metres <= max ? metres : fallback;
@@ -13,6 +13,8 @@ const mainRun = estimate("run", 3.7, 3.3, 4.15);
 const returnWidth = estimate("return", 0.8, 0.6, 1.05);
 const stepDown = estimate("drop", 0.27, 0.15, 0.4);
 const wetEdge = -2.44 + wetWidth;
+const counterShift =
+  surveyMode === "stations" ? estimate("shift", 0, 0, 5 / 100) : 0;
 const turnZ = -2.23 + mainRun;
 const returnEdge = -2.44 + returnWidth;
 const tileY = levelFit ? 0.005 : 0.005 - stepDown;
@@ -42,19 +44,42 @@ function siteFinishMap(wood) {
     }
   }
   if (wood) {
-    ctx.fillStyle = "#3f301818";
-    for (let i = 0; i < 2200; i++)
-      ctx.fillRect((i * 137) % 1024, (i * 71) % 1024, 1, 19 + ((i * 47) % 240));
+    // Long fine grain follows the boards, with small variations in each fibre.
+    for (let i = 0; i < 4600; i++) {
+      const x = (i * 137.37) % 1024;
+      const y = (i * 71.79) % 1024;
+      const span = 24 + ((i * 47) % 280);
+      const bend = Math.sin(i * 1.91) * 3;
+      ctx.strokeStyle = i % 3 === 0 ? "#291c1324" : "#daa97612";
+      ctx.lineWidth = 0.35 + (i % 7) * 0.12;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.bezierCurveTo(
+        x + bend,
+        y + span * 0.4,
+        x - bend,
+        y + span * 0.7,
+        x,
+        y + span,
+      );
+      ctx.stroke();
+    }
   }
   const map = new THREE.CanvasTexture(tile);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.repeat.setScalar(wood ? 1 / 1.44 : 1 / 0.8);
   map.anisotropy = 8;
-  return new THREE.MeshStandardMaterial({ map, roughness: 0.85 });
+  return new THREE.MeshStandardMaterial({
+    map,
+    roughness: wood ? 0.53 : 0.74,
+    bumpMap: map,
+    bumpScale: wood ? 0.0015 : 0.0025,
+  });
 }
 
 function siteFloor(root, spec) {
+  root.userData.stations = surveyMode === "stations";
   root.userData.levelFit = levelFit;
   root.userData.across = surveyMode === "across";
   const deck = spec.zones

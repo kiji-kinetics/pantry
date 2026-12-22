@@ -244,7 +244,9 @@ The scene does not predict daylight at a particular time.
 The [local Fujii preview](../../../../scripts/fujii/layout-d/README.md) preserves
 the Layout D entrance and a separate sunken kitchen study. The latter assumes
 a recess 1.65 m wide with a 27 cm drop. These are photo estimates.
-The preview also compares two raised floor layouts and simulates tray transfers.
+The saved A–F variant keeps the recess, moves the counter 5 cm toward the kitchen
+and seats ten at five tables. Its FR10 is stationary. The preview also compares
+two raised floor layouts and simulates tray transfers in Layout D.
 These studies do not change the production shift.
 
 Layout D is the default Fujii shift. Fujii stores its interior separately.

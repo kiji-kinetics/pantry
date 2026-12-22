@@ -1,4 +1,5 @@
-export function buildBanquette(pose, brass, frame) {
+export function buildBanquette(pose, brass, frame, wetEdge) {
+  if (contour.layoutA) return pitSeating(pose, brass, frame, wetEdge);
   if (contour.diagonal) return diagonalSeating(pose, brass, frame);
   if (contour.across)
     pose = { id: pose.id, x: -1.94, z: 1.62, rotY: Math.PI / 2 };
@@ -47,13 +48,13 @@ export function buildBanquette(pose, brass, frame) {
   return group;
 }
 
-function addDiningChairs(run, side, brass) {
+function addDiningChairs(run, side, brass, chairCount = Infinity) {
   const upholstery = finish(0x193652, 0, 0.68);
   const piping = finish(0x10273f);
   const tables = run.children.filter(
     (child) => child.name === "banquette-table",
   );
-  for (const [index, table] of tables.entries()) {
+  for (const [index, table] of tables.slice(0, chairCount).entries()) {
     const oak = table.material;
     const chair = new THREE.Group();
     chair.name = "movable-chair";
@@ -62,6 +63,7 @@ function addDiningChairs(run, side, brass) {
     chair.userData.edge =
       table.position.z + table.geometry.parameters.depth / 2;
     chair.position.set(table.position.x, 0, chair.userData.edge + 0.35);
+    if (contour.layoutA) chair.position.z -= 0.18;
     if (
       contour.across &&
       new URL(location.href).searchParams.get("chairs") === "out"
@@ -133,4 +135,146 @@ function addDiningChairs(run, side, brass) {
       back.geometry.computeVertexNormals();
     }
   }
+}
+
+// Scribe each bench end to the adjoining wall or shared seam.
+function fitRearSeam(run, end, seamYaw, x, z) {
+  const normal = new THREE.Vector3(Math.cos(seamYaw), 0, -Math.sin(seamYaw));
+  const corner = new THREE.Vector3(x, 0, z);
+  const alignment = Math.cos(run.rotation.y - seamYaw);
+  const point = new THREE.Vector3();
+  run.updateMatrix();
+  for (const part of run.children) {
+    if (!(part.geometry instanceof RoundedBoxGeometry)) continue;
+    part.updateMatrix();
+    const vertices = part.geometry.getAttribute("position");
+    for (let i = 0; i < vertices.count; i++) {
+      point.fromBufferAttribute(vertices, i).applyMatrix4(part.matrix);
+      if (end * point.x < 0.41) continue;
+      const distance = point.applyMatrix4(run.matrix).sub(corner).dot(normal);
+      vertices.setX(i, vertices.getX(i) + (end * 0.001 - distance) / alignment);
+    }
+    part.geometry.computeVertexNormals();
+  }
+}
+
+// Positions follow the five numbered tables on the site sketch.
+function pitSeating(pose, brass, frame, wetEdge) {
+  const group = new THREE.Group();
+  group.name = "decor:decor-bench";
+  group.userData.decorId = pose.id;
+  const glaze = navyWallTile();
+  const screenStart = wetEdge + 0.7;
+  const rearYaw = Math.atan2(0.08, 1.08 - screenStart);
+  const cornerYaw = -Math.atan2(0.46, 1.36);
+  const windowYaw = contour.windowBench.rotY;
+  const rear = seatRun(
+    { id: pose.id, x: 0.439, z: -1.005, rotY: rearYaw },
+    brass,
+    frame,
+    1.01,
+    1.01,
+    [0],
+    0,
+  );
+  const corner = seatRun(
+    { id: pose.id, x: 1.574, z: -0.855, rotY: cornerYaw },
+    brass,
+    frame,
+    1.01,
+    1.01,
+    [0],
+    0,
+  );
+  const pitch = contour.windowLength / 3;
+  const windowRun = seatRun(
+    { id: pose.id, x: 1.195, z: 1.883, rotY: windowYaw },
+    brass,
+    frame,
+    contour.windowLength,
+    pitch,
+    [-pitch, 0, pitch],
+    contour.endSlope,
+  );
+  group.add(rear, corner, windowRun);
+  addDiningChairs(rear, "Rear", brass);
+  addDiningChairs(corner, "Rear", brass);
+  addDiningChairs(windowRun, "Window", brass, contour.stations ? 3 : 2);
+  for (const run of [rear, corner, windowRun]) {
+    const width = run === windowRun ? contour.windowLength : 1.01;
+    wallTileCoordinates(block(run, glaze, width, 0.31, 0.016, 0, 0.23, 0.002));
+  }
+  const seamYaw = (rearYaw + cornerYaw) / 2;
+  fitRearSeam(rear, -1, 0, screenStart, 0);
+  fitRearSeam(rear, 1, seamYaw, 1.08, -1.59);
+  fitRearSeam(corner, -1, seamYaw, 1.08, -1.59);
+  fitRearSeam(corner, 1, windowYaw + Math.PI / 2, 2.42, -1.13);
+  const height = contour.stations
+    ? contour.panelTop
+    : 0.85 + (2 * contour.panelHeight) / 5;
+  const plaster = finish(0xfffcf5);
+  const length = Math.hypot(1.08 - screenStart, 0.08);
+  const partition = new THREE.Group();
+  group.add(partition);
+  partition.position.set((screenStart + 1.08) / 2, 0, -1.55);
+  partition.rotation.y = rearYaw;
+  wallTileCoordinates(
+    block(partition, glaze, length, height, 0.065, 0, height / 2, 0),
+  );
+  block(
+    partition,
+    plaster,
+    length,
+    cafeCeiling - height,
+    0.065,
+    0,
+    (height + cafeCeiling) / 2,
+    0,
+  );
+  for (const run of [corner, windowRun]) {
+    const width = run === corner ? 1.41 : contour.windowLength;
+    wallTileCoordinates(
+      block(run, glaze, width, height, 0.035, 0, height / 2, -0.503),
+    );
+  }
+  wallTileCoordinates(
+    block(
+      windowRun,
+      glaze,
+      0.04,
+      height,
+      0.49,
+      -contour.windowLength / 2,
+      height / 2,
+      -0.248,
+    ),
+  );
+  // The end tile touches the sink at z = -1.43 and overlaps the angled partition.
+  wallTileCoordinates(
+    block(
+      group,
+      glaze,
+      0.7,
+      height,
+      0.08,
+      screenStart - 0.35,
+      height / 2,
+      -1.47,
+    ),
+  );
+  if (contour.stations) {
+    // Return the partition to the glass jamb. Keep the short side open above the sink.
+    const jamb = block(
+      group,
+      plaster,
+      0.067,
+      cafeCeiling - height,
+      0.1,
+      screenStart - 0.032,
+      (height + cafeCeiling) / 2,
+      -1.478,
+    );
+    jamb.name = "Sink corner return";
+  }
+  return group;
 }

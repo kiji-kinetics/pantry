@@ -148,7 +148,9 @@ The 1.65 m estimate places the long timber edge about a quarter of the door widt
 inside the opening when projected from the west jamb. The jamb and door positions
 are approximate. Use width=145 for the original estimate or width=183 to align
 with the centre of the door. Neither the plan nor the photo gives an exact dimension.
-A uses a 1.22 m prep surface, a 1 m pie display and three window tables.
+A uses a 1.22 m prep surface, a 1 m pie display and [five tables with nine seats](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&site=a&view=Seating).
+Two tables follow the rear partition. The three window tables share a bench.
+The entrance table has no aisle chair.
 The 0.85 m counter is on the upper floor. Both cameras use 1.55 m eye heights.
 This is a static equipment study. It assumes concealed services and a parked robot.
 Door movements, working clearances and service routes have not been validated.
@@ -162,3 +164,19 @@ The study assumes a flush deck over the 1.65 m recess and concealed services. Th
 [Top view](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&site=across&view=Room).
 Use the same server as the diagonal study. The rear sink follows the angled wall.
 The open dough bench spans the drain. Check service access and the hatch position on site.
+
+## Saved A–F layout · Sunken kitchen
+[Entrance](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&site=stations&shift=5&width=165&drop=27&view=Entry) ·
+[Plan](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&site=stations&shift=5&width=165&drop=27&view=Room) ·
+[Blender scene](../../../assets/fujii-102/sunken/Fujii-sunken.blend) ·
+[Counter section](../../../assets/fujii-102/sunken/Section.png)
+
+The five tables seat ten. The customer floor remains 27 cm above the kitchen.
+The 1.65 m recess width and 27 cm drop are photo estimates.
+The counter projects 5 cm over the recess. The register turns 40° toward the entrance.
+The two menu faces share a curved oak corner. A glass panel separates the double sink from the rear seats.
+The overhead robot is parked. The tray replay for Layout D does not test this layout.
+ The rounded display carries the register.
+The espresso station and double sink follow it toward the rear.
+The left wall has a refrigerated dough bench, induction hob and compact fridge.
+The ice maker stays under the cooling rack. The dishwasher stays beside the toilet.

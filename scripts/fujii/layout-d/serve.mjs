@@ -94,9 +94,18 @@ function transform(code, id) {
       .replace("halfDepth: 0.34,", "halfDepth:.48,");
   if (id.endsWith("/workflow-simulator/spatial/furniture-parts.ts")) {
     return code
-      .replace("Math.round(width / (indigo ? 0.092 : 0.1))", "Math.max(1, Math.round(width / (indigo ? 0.092 : 0.055)))")
-      .replace("const stagger = row % 2;", "const stagger = indigo ? row % 2 : 0;")
-      .replace("count * rows + Math.floor(rows / 2)", "count * rows + (indigo ? Math.floor(rows / 2) : 0)")
+      .replace(
+        "Math.round(width / (indigo ? 0.092 : 0.1))",
+        "Math.max(1, Math.round(width / (indigo ? 0.092 : 0.055)))",
+      )
+      .replace(
+        "const stagger = row % 2;",
+        "const stagger = indigo ? row % 2 : 0;",
+      )
+      .replace(
+        "count * rows + Math.floor(rows / 2)",
+        "count * rows + (indigo ? Math.floor(rows / 2) : 0)",
+      )
       .replace("const joint = 0.004;", "const joint = indigo ? 0.004 : 0.003;")
       .replace("0.021, 2, 0.0025)", "0.021, 2, indigo ? 0.0025 : 0.0012)");
   }
@@ -158,12 +167,26 @@ function transform(code, id) {
     const offset =
       "    const tableX = FUJII_SEATS.length === 3 ? x - contour.entranceTableShift * (1 + x / seatPitch) / 2 : x;\n";
     const fittedSeats =
-      seating.slice(0, firstPart) + offset + table + seating.slice(lastPart);
+      seating.slice(0, firstPart) +
+      offset +
+      "    const firstTablePart = group.children.length;\n" +
+      table +
+      `    if (contour.layoutA && x === FUJII_SEATS[0]) {
+        // The two rear tables and the first window table move toward the back.
+        for (const part of group.children.slice(firstTablePart)) {
+          part.position.x += 0.05 * Math.sin(pose.rotY);
+          part.position.z -= 0.05 * Math.cos(pose.rotY);
+        }
+      }
+` +
+      seating.slice(lastPart);
     const s = fittedSeats
       .replace("  points,", "  contour,points,")
       .replace(
         "export async function serviceCounter(",
-        source("diagonal.ts") + "\n" + source("layout-a.ts") +
+        source("diagonal.ts") +
+          "\n" +
+          source("layout-a.ts") +
           "\n" +
           source("gantry.ts") +
           "\n" +
@@ -247,7 +270,7 @@ function transform(code, id) {
         .replace(
           "for (const wall of spec.walls) {",
           `if(site){
-        root.userData.survey={fitted:fittedA,width:wetWidth,run:mainRun,return:returnWidth,drop:stepDown};
+        root.userData.survey={fitted:fittedA,width:wetWidth,shift:counterShift,run:mainRun,return:returnWidth,drop:stepDown};
         siteFloor(root,spec);
         wainscotMat.color.setHex(0x555b60);
         wainscotMat.map=null;
@@ -344,6 +367,10 @@ function transform(code, id) {
           '$& if (id === "prep-sink") sinkStorage(sink);',
         )
         .replace(
+          "buildBanquette(seatPose, brassMat, frameMat)",
+          "buildBanquette(seatPose, brassMat, frameMat, wetEdge - counterShift)",
+        )
+        .replace(
           "decorGroup.add(terrace);",
           "if(!fittedA)fitCafe(decorGroup,wainscotMat,plinthMat,brassMat);",
         )
@@ -411,7 +438,12 @@ function transform(code, id) {
 const root = fileURLToPath(new URL("../../../apps/portal/", import.meta.url));
 const server = await createServer({
   root,
-  cacheDir: fileURLToPath(new URL(process.env.PORT ? "./.cache-diagonal" : "./.cache", import.meta.url)),
+  cacheDir: fileURLToPath(
+    new URL(
+      process.env.PORT ? "./.cache-diagonal" : "./.cache",
+      import.meta.url,
+    ),
+  ),
   plugins: [
     {
       name: "layout-d",
@@ -436,7 +468,11 @@ const server = await createServer({
       },
     },
   ],
-  server: { host: "127.0.0.1", port: Number(process.env.PORT || 3217), strictPort: true },
+  server: {
+    host: "127.0.0.1",
+    port: Number(process.env.PORT || 3217),
+    strictPort: true,
+  },
 });
 await server.listen();
 server.printUrls();

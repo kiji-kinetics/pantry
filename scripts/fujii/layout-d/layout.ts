@@ -4,15 +4,18 @@ contour.inlinePrep =
   typeof location !== "undefined" &&
   new URL(location.href).searchParams.get("gantry") === "line";
 if (contour.inlinePrep) contour.ovenX = -1.95;
-contour.layoutA =
-  typeof location !== "undefined" &&
-  new URL(location.href).searchParams.get("site") === "a";
 const study =
   typeof location === "undefined"
     ? null
     : new URL(location.href).searchParams.get("site");
+contour.stations = study === "stations";
+contour.layoutA = study === "a" || contour.stations;
 contour.diagonal = study === "diagonal";
 contour.across = study === "across";
+if (contour.layoutA) {
+  contour.windowLength = 2.98;
+  contour.entranceTableShift = 0;
+}
 if (contour.layoutA || contour.diagonal || contour.across) {
   contour.drop =
     (Number(new URL(location.href).searchParams.get("drop")) || 27) / 100;
@@ -36,8 +39,14 @@ if (contour.layoutA || contour.diagonal || contour.across) {
     contour.coffeeSplit = 1.2;
     contour.west = contour.start;
   }
+  if (contour.stations) {
+    // Coordinates along the service run are relative to z = 0.81 m.
+    contour.start = -0.02;
+    contour.pieWidth = 0.85;
+  }
   contour.knee = contour.start + contour.pieWidth;
   contour.registerX = contour.knee - 0.23;
+  if (contour.stations) contour.registerX = contour.start + 0.43;
   const split = contour.knee + contour.coffeeSplit;
   contour.displayFront = [contour.start, contour.knee, split].map((x) => [
     x,
