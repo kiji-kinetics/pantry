@@ -1,0 +1,159 @@
+/* A Settings page of cards: the groups, then the card of each group. */
+.pantry-settings-page {
+  display: grid;
+  gap: 40px;
+}
+
+.pantry-settings-group {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+
+.pantry-settings-group > h2 {
+  margin: 0;
+  font-size: 26px;
+}
+
+/* The card of a Settings page. */
+.pantry-settings-card {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--pantry-radius-card);
+  background: var(--paper);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pantry-settings-card p {
+  margin: 0;
+}
+
+/* The parts of a card, and the facts of one list: a line between two. */
+.pantry-settings-card > * + *,
+.pantry-settings-facts:not([data-inset]) > div + div {
+  border-block-start: 1px solid var(--border);
+}
+
+/* A line of text that is a part of the card. */
+.pantry-settings-card > p {
+  padding: 14px 20px;
+}
+
+.pantry-settings-facts {
+  margin: 0;
+}
+
+.pantry-settings-facts > div {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr) auto;
+  /* A label stands on the line of its value, also beside a field. */
+  align-items: baseline;
+  gap: 4px 24px;
+}
+
+.pantry-settings-facts:not([data-inset]) > div {
+  padding: 15px 20px;
+}
+
+.pantry-settings-facts[data-inset] {
+  display: grid;
+  gap: 8px;
+}
+
+.pantry-settings-facts dt {
+  color: var(--ink-2);
+}
+
+.pantry-settings-action {
+  align-self: center;
+}
+
+.pantry-settings-facts dd {
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--ink-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.pantry-settings-note {
+  display: block;
+  max-inline-size: 65ch;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+/* An amount against its limit, with its bar. */
+.pantry-settings-amount {
+  display: grid;
+  gap: 8px;
+  max-inline-size: 320px;
+  padding-block-end: 6px;
+}
+
+.pantry-settings-muted {
+  color: var(--ink-2);
+}
+
+.pantry-settings-card .pantry-settings-problem {
+  color: var(--danger-text);
+}
+
+.pantry-settings-row {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px;
+}
+
+.pantry-settings-row-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.pantry-settings-row-head > :first-child {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.pantry-settings-row h3 {
+  margin: 0;
+  color: var(--ink-strong);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.pantry-settings-row p {
+  max-inline-size: 65ch;
+  color: var(--ink-2);
+}
+
+.pantry-settings-control {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+@media (max-width: 560px) {
+  .pantry-settings-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .pantry-settings-facts .pantry-settings-action {
+    justify-self: start;
+    margin-block-start: 8px;
+  }
+
+  .pantry-settings-facts:not([data-inset]) > div,
+  .pantry-settings-row,
+  .pantry-settings-card > p {
+    padding-inline: 16px;
+  }
+}

@@ -360,8 +360,9 @@ Placeholders use `--ink-3`.
 
 ### Cards & row lists (`.account-list`, `.organisation-list`)
 
-`--paper`, `16px` radius, `--shadow-card`, internal `1px --border` dividers via
-`> * + *`. Rows are 72px min, name (weight 500) over `--ink-2` 13px detail, actions
+`--paper`, `16px` radius, internal `1px --border` dividers via `> * + *`. A list of
+a Settings page has a `1px --border` frame and no shadow, as `SettingsCard` has; the
+organisation list has `--shadow-card`. Rows are 72px min, name (weight 500) over `--ink-2` 13px detail, actions
 right-aligned in `.account-actions`. Empty states are quiet `--ink-2` sentences
 inside the card (`.empty-state`).
 

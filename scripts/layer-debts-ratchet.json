@@ -11,13 +11,13 @@
       "reads": 6
     },
     "surface-nonpublic": {
-      "imports": 15
+      "imports": 17
     },
     "interpolated-table": {
       "writes": 9
     },
     "contract-runtime": {
-      "imports": 74
+      "imports": 73
     }
   },
   "kinds": {
@@ -158,7 +158,7 @@
         "imports areas/integrations -> foundation/connections": 5,
         "imports areas/integrations -> foundation/control": 1,
         "imports areas/integrations -> foundation/tenancy": 2,
-        "imports areas/integrations -> foundation/ui": 5,
+        "imports areas/integrations -> foundation/ui": 4,
         "imports areas/kitchen -> foundation/agent-tools": 3,
         "imports areas/kitchen -> foundation/control": 4,
         "imports areas/organisation -> foundation/control": 3,

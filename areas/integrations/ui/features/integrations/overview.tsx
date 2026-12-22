@@ -1,6 +1,6 @@
 import React from "react";
-import { Button } from "@kiji-kinetics/ui/index";
-import { ChevronRight, Search } from "lucide-react";
+import { Button, SearchField } from "@kiji-kinetics/ui/index";
+import { ChevronRight } from "lucide-react";
 import {
   ProviderTile,
   StatusChip,
@@ -142,17 +142,13 @@ export function IntegrationsOverview(props: {
     core.length === 0;
   return (
     <div className="integrations-overview connector-directory">
-      <label className="integration-search-field">
-        <Search className="command-search-icon" size={18} aria-hidden="true" />
-        <span className="visually-hidden">{messages.searchApps}</span>
-        <input
-          type="search"
-          autoComplete="off"
-          placeholder={messages.searchApps}
-          value={search}
-          onChange={changeSearch.bind(null, setSearch)}
-        />
-      </label>
+      <SearchField
+        size="lg"
+        label={messages.searchApps}
+        autoComplete="off"
+        value={search}
+        onChange={changeSearch.bind(null, setSearch)}
+      />
       {nothingMatches ? (
         <div className="integration-overview-empty" role="status">
           <p>{messages.noMatch(search.trim())}</p>

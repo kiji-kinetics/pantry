@@ -33,6 +33,7 @@
     "./preferences/language-choice": "./preferences/language-choice.tsx",
     "./reasoning-steps": "./reasoning-steps.tsx",
     "./select": "./select.tsx",
+    "./settings-card": "./settings-card.tsx",
     "./stepper-field": "./stepper-field.tsx",
     "./time-lanes-frame": "./time-lanes-frame.tsx",
     "./time-lanes": "./time-lanes.tsx",

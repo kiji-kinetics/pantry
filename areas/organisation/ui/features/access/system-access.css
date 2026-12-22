@@ -5,7 +5,7 @@
   gap: 12px;
   inline-size: 100%;
   min-height: 0;
-  padding: 14px 18px;
+  padding: 14px 20px;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
@@ -20,12 +20,12 @@
 }
 /* The hover fill follows the rounded corners of the list. */
 .access35-system:first-child > .access35-system-row {
-  border-start-start-radius: 11px;
-  border-start-end-radius: 11px;
+  border-start-start-radius: calc(var(--pantry-radius-card) - 1px);
+  border-start-end-radius: calc(var(--pantry-radius-card) - 1px);
 }
 .access35-system:last-child > .access35-system-row {
-  border-end-start-radius: 11px;
-  border-end-end-radius: 11px;
+  border-end-start-radius: calc(var(--pantry-radius-card) - 1px);
+  border-end-end-radius: calc(var(--pantry-radius-card) - 1px);
 }
 .access35-system-chevron {
   flex: 0 0 auto;

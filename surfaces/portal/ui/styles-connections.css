@@ -55,9 +55,14 @@ a.commerce-count:hover {
 
 /* One page, top to bottom. Space groups the sections; only the lists draw a
    surface. */
+.integrations-page {
+  padding-top: 0;
+  border-top: 0;
+}
+
 .integrations-overview {
   display: grid;
-  gap: 36px;
+  gap: 40px;
 }
 
 .integration-catalog-sections {
@@ -65,52 +70,21 @@ a.commerce-count:hover {
   gap: 24px;
 }
 
-.integration-search-field {
-  min-width: 0;
-  min-height: 44px;
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
-  padding-inline: 14px;
-  border-radius: 14px;
-  background: var(--pantry-control-fill, var(--paper));
-  box-shadow: 0 0 0 1px var(--pantry-control-border) inset;
-}
-
-.integration-search-field:focus-within {
-  box-shadow: 0 0 0 2px var(--ink) inset;
-}
-
-.integration-search-field .command-search-icon {
-  color: var(--ink-3);
-}
-
-.integration-search-field input {
-  width: 100%;
-  min-height: 42px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 16px;
-}
-
-.integration-search-field input:focus-visible {
-  outline: none;
-}
-
 .integration-overview-section {
   min-width: 0;
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 
+/* These headings look as the section headings of the other Settings pages. */
 .integration-overview-section-heading h3 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 500;
+  color: var(--ink-strong);
+  font-family: var(--display);
+  font-size: 26px;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
 }
 
 .integration-overview-section-heading h3:focus {
@@ -138,9 +112,9 @@ a.commerce-count:hover {
 .connected-app-list {
   display: grid;
   overflow: hidden;
-  border-radius: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--pantry-radius-card);
   background: var(--paper);
-  box-shadow: var(--shadow-card);
 }
 
 .connected-app-row {
@@ -149,7 +123,7 @@ a.commerce-count:hover {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 12px 18px;
+  padding: 12px 20px;
   color: var(--ink);
   text-decoration: none;
 }
