@@ -138,7 +138,7 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px 16px;
-  padding: 14px 18px;
+  padding: 14px 20px;
 }
 
 .terminal-row + .terminal-row {
@@ -153,12 +153,12 @@
 .terminal-row-location {
   font-weight: 500;
   overflow-wrap: anywhere;
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .terminal-row-device {
   color: var(--ink-2);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -167,6 +167,7 @@
 .terminal-row-state {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px 12px;
   color: var(--ink-2);
   font-size: 13px;

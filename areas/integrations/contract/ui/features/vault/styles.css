@@ -105,11 +105,21 @@
 
 .vault-list {
   margin: 0;
-  padding: 4px;
+  padding: 0;
+  overflow: hidden;
   list-style: none;
-  border-radius: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--pantry-radius-card);
   background: var(--paper);
-  box-shadow: 0 0 0 1px var(--pantry-border) inset;
+}
+
+.vault-list > li + li {
+  border-block-start: 1px solid var(--border);
+}
+
+/* The list clips its rows, so the focus ring stays inside the row. */
+.vault-page .vault-row:focus-visible {
+  outline-offset: -2px;
 }
 
 .vault-page .vault-row {
@@ -118,8 +128,8 @@
   align-items: center;
   gap: 14px;
   min-block-size: 64px;
-  padding: 10px 14px;
-  border-radius: 12px;
+  padding: 10px 20px;
+  border-radius: 0;
   color: var(--ink);
   background: transparent;
   box-shadow: none;
@@ -492,17 +502,6 @@
 .vault-integration-link {
   margin: 0;
   font-size: 14px;
-}
-
-.vault-search input {
-  inline-size: 100%;
-  min-block-size: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--pantry-control-border);
-  border-radius: 10px;
-  background: var(--pantry-control-fill, var(--paper));
-  color: var(--ink-strong);
-  font-size: 16px;
 }
 
 .vault-page a.vault-primary {

@@ -5,11 +5,11 @@
   grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr));
   column-gap: 40px;
   margin: 0;
-  padding: 0 18px;
+  padding: 0 20px;
   overflow: hidden;
   list-style: none;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--pantry-radius-card);
   background: var(--paper);
 }
 
@@ -19,11 +19,16 @@
   margin-top: -1px;
 }
 
+/* The last app of an odd list takes the full row, so its line has no gap. */
+.integration-catalog > li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .integration-catalog-card {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 0;
+  padding: 14px 0;
   color: var(--ink);
   text-decoration: none;
 }

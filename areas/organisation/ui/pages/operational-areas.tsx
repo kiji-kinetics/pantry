@@ -13,7 +13,7 @@ import type {
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { formatLifecycle } from "@kiji-kinetics/ui/formatting";
-import { SideDrawer } from "@kiji-kinetics/ui/index";
+import { Button, SideDrawer } from "@kiji-kinetics/ui/index";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { Notice } from "@kiji-kinetics/ui/page-components";
 import { Select } from "@kiji-kinetics/ui/select";
@@ -143,20 +143,12 @@ export function OperationalAreasSection(
         </div>
         {props.canConfigure ? (
           <div className="operational-areas-actions">
-            <button
-              type="button"
-              disabled={!activeArea}
-              onClick={() => setDrawer("scope")}
-            >
+            <Button disabled={!activeArea} onClick={() => setDrawer("scope")}>
               {messages.publishScope}
-            </button>
-            <button
-              type="button"
-              className="primary-button"
-              onClick={() => setDrawer("area")}
-            >
+            </Button>
+            <Button variant="primary" onClick={() => setDrawer("area")}>
               {messages.createArea}
-            </button>
+            </Button>
           </div>
         ) : null}
       </div>
