@@ -723,7 +723,7 @@ export class PhysicsFactoryScene {
         nextPlan,
         "station-oven",
         floorPlanWorkspace,
-        { renderer: scene.renderer },
+        { renderer: scene.renderer, onVisualLoaded: this.renderScene },
       );
       scene.roomShell.add(this.floorShell.root);
       this.element.dataset.floorPlan = nextPlan;

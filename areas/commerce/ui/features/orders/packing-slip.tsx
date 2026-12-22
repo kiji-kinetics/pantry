@@ -151,13 +151,23 @@ export function OrderPackingSlipRoute(
             className="packing-slip-paper packing-slip-card"
             data-printed={printing === "card" ? "" : undefined}
           >
-            <p>{message}</p>
+            <p lang={cardLanguage(message)}>{message}</p>
           </div>
           <p className="packing-slip-note">{text.cardNote}</p>
         </section>
       )}
     </section>
   );
+}
+
+/**
+ * The language of a card message with kana, whatever the language of the
+ * Portal: the browser then breaks its lines between phrases.
+ */
+function cardLanguage(message: string): "ja" | undefined {
+  return /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(message)
+    ? "ja"
+    : undefined;
 }
 
 /**

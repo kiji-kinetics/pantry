@@ -2,52 +2,66 @@
   display: grid;
   grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
   align-items: start;
-  gap: 1.5rem 2rem;
+  gap: var(--pantry-space-6) var(--pantry-space-8);
 }
 .checkout-builder > .checkout-builder-row {
   grid-column: 1 / -1;
 }
+/* The gaps are the Portal's steps: 8px from a label to its control, 12px
+   under the name of a group, 16px between two settings and 32px between two
+   groups. */
 .checkout-builder-settings {
   display: grid;
-  gap: 1.5rem;
+  gap: var(--pantry-space-8);
 }
 .checkout-builder-settings > fieldset {
   display: grid;
-  gap: 0.9rem;
+  gap: var(--pantry-space-4);
   min-width: 0;
   margin: 0;
   border: 0;
   padding: 0;
 }
 .checkout-builder-settings > fieldset > legend {
-  margin-block-end: 0.6rem;
+  margin-block-end: var(--pantry-space-3);
   padding: 0;
   font-weight: 600;
 }
 .checkout-builder-field {
   display: grid;
   justify-items: start;
-  gap: 0.4rem;
+  gap: var(--pantry-space-2);
 }
 .checkout-builder-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--pantry-space-4);
+}
+/* A select is higher than a switch. Its row keeps the height of a switch
+   row, so the labels of a group keep one distance. */
+.checkout-builder-settings .checkout-builder-row .pantry-select-trigger {
+  flex: none;
+  margin-block: -6px;
 }
 .checkout-builder-accents {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--pantry-space-2);
 }
+/* The edge is a part of the ink, as on the palette swatches of the theme
+   panel, and a swatch has no ring of a button: a light edge shows as a rim
+   around a dark colour. */
 .checkout-builder-accent,
 .checkout-builder-accents input {
   width: 2rem;
   height: 2rem;
   min-height: 0;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in oklch, currentcolor 20%, transparent);
   border-radius: 50%;
   padding: 0;
+  color: var(--ink);
+  box-shadow: none;
   cursor: pointer;
 }
 /* The shop's own colour has no one value here, so it shows as a slash. */
@@ -59,20 +73,44 @@
     transparent 53%
   );
 }
+/* The chosen colour has a thin ring. The focus ring is thicker and stands
+   outside it, so the two do not look the same. */
 .checkout-builder-accent[aria-pressed="true"] {
-  outline: 2px solid currentcolor;
-  outline-offset: 2px;
+  box-shadow:
+    0 0 0 2px var(--ground),
+    0 0 0 3.5px currentcolor;
 }
+.checkout-builder-accent[aria-pressed="true"]:focus-visible {
+  outline-offset: 5px;
+}
+@media (forced-colors: active) {
+  .checkout-builder-accent[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+/* The colour field is a swatch as the others: its colour fills the circle,
+   and the edge is on the colour. */
 .checkout-builder-accents input {
   overflow: hidden;
   appearance: none;
+  border: 0;
   background: none;
 }
 .checkout-builder-accents input::-webkit-color-swatch-wrapper {
   padding: 0;
 }
 .checkout-builder-accents input::-webkit-color-swatch {
-  border: 0;
+  border: 1px solid color-mix(in oklch, currentcolor 20%, transparent);
+  border-radius: 50%;
+}
+.checkout-builder-accents input::-moz-color-swatch {
+  border: 1px solid color-mix(in oklch, currentcolor 20%, transparent);
+  border-radius: 50%;
+}
+.checkout-builder-accents input:focus-visible {
+  outline: 2px solid var(--pantry-focus);
+  outline-offset: 2px;
 }
 .checkout-builder-room {
   min-width: 0;
@@ -80,8 +118,14 @@
 .checkout-builder-result,
 .checkout-builder-preview {
   display: grid;
-  gap: 0.9rem;
   min-width: 0;
+}
+/* The preview with its switches and its note is one group under the actions. */
+.checkout-builder-result {
+  gap: var(--pantry-space-6);
+}
+.checkout-builder-preview {
+  gap: var(--pantry-space-3);
 }
 .checkout-builder-result p,
 .checkout-builder-empty {
@@ -93,15 +137,43 @@
   color: var(--danger-text);
 }
 .checkout-builder-actions,
+.checkout-builder-buttons,
 .checkout-builder-preview-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--pantry-space-2);
 }
+/* The two buttons stay together at the end, also on a second line. */
+.checkout-builder-actions {
+  justify-content: space-between;
+  row-gap: var(--pantry-space-3);
+}
+.checkout-builder-buttons {
+  margin-inline-start: auto;
+}
+/* The state of the design, as the state of a screen on the Screens sheet: a
+   dot and quiet text. Green is live; the warning colour has changes that
+   buyers do not see yet, and its text has the full ink. */
 .checkout-builder-actions > [role="status"] {
-  margin-inline-end: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pantry-space-2);
+  color: var(--ink-2);
+}
+.checkout-builder-actions > [role="status"]::before {
+  content: "";
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--pantry-state-ok-line);
+}
+.checkout-builder-actions > [role="status"][data-changed] {
   color: var(--ink);
+}
+.checkout-builder-actions > [role="status"][data-changed]::before {
+  background: var(--pantry-state-warn-line);
 }
 .checkout-builder-preview-bar {
   justify-content: space-between;
@@ -111,13 +183,20 @@
   margin-inline: auto;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--pantry-radius-control);
   background: #fff;
 }
 .checkout-builder-frame iframe {
   display: block;
   border: 0;
   transform-origin: 0 0;
+}
+/* A note about the preview, not a part of the design. */
+.checkout-builder-preview > p.checkout-builder-note {
+  color: var(--ink-2);
+  font-size: var(--pantry-text-caption);
+  line-height: 1.5;
+  text-wrap: pretty;
 }
 @media (max-width: 52rem) {
   .checkout-builder {

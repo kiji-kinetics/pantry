@@ -63,6 +63,7 @@ export type BakerySurfaceStoreInterior = Readonly<{
   fixtureFinish: BakeryFixtureFinishId;
   lightingStyle: BakeryLightingStyleId;
   wallHeightMode: BakeryWallHeightMode;
+  showGantry: boolean;
   showFurnishings: boolean;
 }>;
 
@@ -82,6 +83,7 @@ export type BakeryStoreInteriorAction = StrictUnion<
       lightingStyle: BakeryLightingStyleId;
     }>
   | Readonly<{ kind: "set_wall_height"; wallHeightMode: BakeryWallHeightMode }>
+  | Readonly<{ kind: "set_gantry"; showGantry: boolean }>
   | Readonly<{ kind: "set_furnishings"; showFurnishings: boolean }>
 >;
 
@@ -260,6 +262,7 @@ function parseStoreInterior(raw: unknown): BakerySurfaceStoreInterior | null {
       "fixtureFinish",
       "lightingStyle",
       "wallHeightMode",
+      "showGantry",
       "showFurnishings",
     ]) ||
     (raw.preset !== "custom" && !storeInteriorPresetId(raw.preset)) ||
@@ -268,6 +271,7 @@ function parseStoreInterior(raw: unknown): BakerySurfaceStoreInterior | null {
     !fixtureFinishId(raw.fixtureFinish) ||
     !lightingStyleId(raw.lightingStyle) ||
     !wallHeightMode(raw.wallHeightMode) ||
+    typeof raw.showGantry !== "boolean" ||
     typeof raw.showFurnishings !== "boolean"
   )
     return null;
@@ -278,6 +282,7 @@ function parseStoreInterior(raw: unknown): BakerySurfaceStoreInterior | null {
     fixtureFinish: raw.fixtureFinish,
     lightingStyle: raw.lightingStyle,
     wallHeightMode: raw.wallHeightMode,
+    showGantry: raw.showGantry,
     showFurnishings: raw.showFurnishings,
   };
 }
@@ -344,6 +349,11 @@ export function parseBakeryStoreInteriorAction(
       return hasExactKeys(raw, ["kind", "wallHeightMode"]) &&
         wallHeightMode(raw.wallHeightMode)
         ? { kind: "set_wall_height", wallHeightMode: raw.wallHeightMode }
+        : null;
+    case "set_gantry":
+      return hasExactKeys(raw, ["kind", "showGantry"]) &&
+        typeof raw.showGantry === "boolean"
+        ? { kind: "set_gantry", showGantry: raw.showGantry }
         : null;
     case "set_furnishings":
       return hasExactKeys(raw, ["kind", "showFurnishings"]) &&

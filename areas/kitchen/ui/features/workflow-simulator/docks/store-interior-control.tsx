@@ -28,6 +28,8 @@ import { useMessages } from "@kiji-kinetics/ui/language";
 
 const MESSAGES = defineMessages({
   en: {
+    gantry: "Show gantry",
+    gantryHint: "Wall-mounted beam and cobot · Visual preview",
     oven: "Oven position",
     rack: "Tray rack",
     terrace: "Show outdoor table",
@@ -50,6 +52,8 @@ const MESSAGES = defineMessages({
     resetRoomHint: "Restore default positions for this floor plan",
   },
   ja: {
+    gantry: "ガントリーを表示",
+    gantryHint: "壁固定式の梁と協働ロボットのプレビュー",
     oven: "オーブンの位置",
     rack: "天板ラック",
     terrace: "屋外のテーブルを表示",
@@ -190,6 +194,10 @@ function FujiiControls() {
     </>
   );
 }
+function toggleGantry(checked: boolean) {
+  interior({ kind: "set_gantry", showGantry: checked });
+}
+
 function keepMenuOpen(event: Event) {
   event.preventDefault();
 }
@@ -245,6 +253,25 @@ export function StoreInteriorDesignControl(
           }}
         >
           <GlideHighlight target="[data-highlighted]" />
+          {room === "nihonbashi-duke-scala" && (
+            <>
+              <DropdownMenu.CheckboxItem
+                checked={design.showGantry}
+                onCheckedChange={toggleGantry}
+              >
+                <span className="workflow-speed-indicator">
+                  <DropdownMenu.ItemIndicator>
+                    <Check size={15} />
+                  </DropdownMenu.ItemIndicator>
+                </span>
+                <span className="workflow-labels-choice">
+                  <span>{messages.gantry}</span>
+                  <small>{messages.gantryHint}</small>
+                </span>
+              </DropdownMenu.CheckboxItem>
+              <DropdownMenu.Separator />
+            </>
+          )}
           {room === "mukojima-fujii-102" && <FujiiControls />}
           <DropdownMenu.Label className="preference-appearance-label">
             {messages.theme}

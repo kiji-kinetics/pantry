@@ -41,9 +41,23 @@
   color: var(--ink-2);
   font-size: 13px;
 }
-.commerce-record > .notice,
-.commerce-record > .commerce-dossier-actions {
+.commerce-record > .notice {
   margin: 0 0 16px;
+}
+/* The actions of a record are one row under its name. A record with no
+   action has no row. */
+.commerce-record > .commerce-record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.commerce-record > .commerce-record-actions:empty {
+  display: none;
+}
+.commerce-record-actions > .commerce-dossier-actions {
+  margin: 0;
 }
 .commerce-record > .commerce-dossier-section {
   min-width: 0;
@@ -68,11 +82,21 @@
   font-size: 13px;
   line-height: 1.6;
 }
+/* A label and its value share a baseline, also when the value is a chip. */
 .commerce-record .commerce-facts {
   grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
   gap: 8px 32px;
   font-size: 14px;
   line-height: 1.5;
+}
+/* On a screen wider than a phone, the sections of a record have one label
+   column, so that their values start at one edge. A longer label widens the
+   column of its own section only. */
+@media (min-width: 761px) {
+  .commerce-record .commerce-facts {
+    grid-template-columns: minmax(160px, max-content) minmax(0, 1fr);
+  }
 }
 .commerce-record .commerce-facts > div {
   display: contents;

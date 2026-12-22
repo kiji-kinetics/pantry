@@ -39,6 +39,7 @@ export type StoreInteriorDesign = Readonly<{
   fixtureFinish: FixtureFinishId;
   lightingStyle: LightingStyleId;
   wallHeightMode: WallHeightMode;
+  showGantry: boolean;
   showFurnishings: boolean;
 }>;
 
@@ -218,6 +219,7 @@ export const STORE_INTERIOR_PRESETS: Readonly<
       fixtureFinish: "blackened-steel",
       lightingStyle: "brass-pendants",
       wallHeightMode: "smart-cutaway",
+      showGantry: false,
       showFurnishings: true,
     },
   },
@@ -232,6 +234,7 @@ export const STORE_INTERIOR_PRESETS: Readonly<
       fixtureFinish: "blackened-steel",
       lightingStyle: "brass-pendants",
       wallHeightMode: "smart-cutaway",
+      showGantry: false,
       showFurnishings: true,
     },
   },
@@ -246,6 +249,7 @@ export const STORE_INTERIOR_PRESETS: Readonly<
       fixtureFinish: "aged-brass",
       lightingStyle: "brass-pendants",
       wallHeightMode: "smart-cutaway",
+      showGantry: false,
       showFurnishings: true,
     },
   },
@@ -260,6 +264,7 @@ export const STORE_INTERIOR_PRESETS: Readonly<
       fixtureFinish: "blackened-steel",
       lightingStyle: "atelier-track",
       wallHeightMode: "smart-cutaway",
+      showGantry: false,
       showFurnishings: true,
     },
   },
@@ -274,6 +279,7 @@ export const STORE_INTERIOR_PRESETS: Readonly<
       fixtureFinish: "natural-oak",
       lightingStyle: "washi-lanterns",
       wallHeightMode: "smart-cutaway",
+      showGantry: false,
       showFurnishings: true,
     },
   },
@@ -328,6 +334,7 @@ function loadInitialInteriorDesign(key: string): StoreInteriorDesign {
         fixtureFinish: parsed.fixtureFinish,
         lightingStyle: parsed.lightingStyle,
         wallHeightMode: parsed.wallHeightMode,
+        showGantry: parsed.showGantry === true,
         showFurnishings: parsed.showFurnishings,
       };
     }
@@ -395,7 +402,16 @@ export function applyStoreInteriorPreset(
   presetId: StoreInteriorPresetId,
 ): void {
   const preset = STORE_INTERIOR_PRESETS[presetId];
-  saveAndNotify(preset.design);
+  saveAndNotify({
+    ...preset.design,
+    showGantry: getStoreInteriorDesign().showGantry,
+  });
+}
+
+export function setGantryVisibility(showGantry: boolean): void {
+  const design = getStoreInteriorDesign();
+  if (design.showGantry !== showGantry)
+    saveAndNotify({ ...design, showGantry });
 }
 
 export function updateStoreInteriorDesign(

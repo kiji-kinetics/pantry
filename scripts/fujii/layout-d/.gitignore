@@ -1,2 +1,4 @@
 /.cache/
 /gap-series.json
+/lift-results/
+.cache-diagonal/

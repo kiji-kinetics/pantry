@@ -1,3 +1,4 @@
+import { addDukeGantry } from "./duke-gantry";
 import { dukeKitchen, dukeSteel } from "./duke-kitchen";
 import {
   createDukeScalaExteriorMaterials,
@@ -144,6 +145,7 @@ export function createFloorPlanShell(
     renderer?: THREE.WebGLRenderer;
     fullHeightWalls?: boolean;
     design?: StoreInteriorDesign;
+    onVisualLoaded?: () => void;
   }> = {},
 ): FloorPlanShell {
   const spec = BAKERY_FLOOR_PLANS[planId];
@@ -555,9 +557,11 @@ export function createFloorPlanShell(
       }
 
       if (highWindow) h = highWindow.sillHeight;
+      const storefrontOak =
+        sillOnly && wall.id === "wall-south-storefront" ? oak : null;
       const mesh = new THREE.Mesh(
         new THREE.BoxGeometry(len, h, wall.thickness),
-        wall.exterior ? exteriorWallMat : interiorWallMat,
+        storefrontOak ?? (wall.exterior ? exteriorWallMat : interiorWallMat),
       );
       mesh.position.y = h * 0.5;
       mesh.castShadow = true;
@@ -617,7 +621,7 @@ export function createFloorPlanShell(
       ) {
         const cap = new THREE.Mesh(
           new THREE.BoxGeometry(len + 0.008, 0.022, wall.thickness + 0.018),
-          capMat,
+          storefrontOak ?? capMat,
         );
         cap.position.y = h + 0.011;
         wallGroup.add(cap);
@@ -857,12 +861,16 @@ export function createFloorPlanShell(
   const overhead = buildOverheadLightingAndHood(
     spec,
     design.lightingStyle,
+    duke && design.showGantry,
     brassMat,
     frameMat,
     hoodSteel,
     basinMat,
     workspace.getPose(planId, ovenId),
   );
+  if (duke && design.showGantry) {
+    addDukeGantry(root, options.onVisualLoaded);
+  }
   root.add(overhead.root);
 
   // 9. Draggable interior furnishings (customer bench, pastry vitrine, planter)

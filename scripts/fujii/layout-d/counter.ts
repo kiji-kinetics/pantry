@@ -2,6 +2,7 @@ function ovenStand(parent:THREE.Group){
  const steel=finish(0xb8c4cc,.62,.32);
  const base=new THREE.Group();
  base.name="oven-stand";
+ base.position.x=contour.prepBayX-contour.ovenX;
  parent.add(base);
  block(base,steel,.84,.035,.80,0,.8325,0);
  for(const x of [-.38,.38])for(const z of [-.355,.355])block(base,steel,.036,.81,.036,x,.405,z);
@@ -171,7 +172,8 @@ function coldDisplay(room) {
     color: 0xffefd5,
     toneMapped: false,
   });
-  const outline = [...front, ...back.slice().reverse()];
+  const displayCount = contour.diagonal ? 2 : front.length;
+  const outline = [...front.slice(0,displayCount), ...back.slice(0,displayCount).reverse()];
   const face = [
     [contour.west, contour.frontZ],
     ...front,
@@ -192,7 +194,7 @@ function coldDisplay(room) {
   for (const height of [0.32, 0.578]) {
     displayLighting(room, height);
     slab(room, outline, height - 0.023, height, trim);
-    slab(
+    if (!contour.diagonal) slab(
       room,
       [splitA, front[2], back[2], splitB],
       height,
@@ -201,7 +203,7 @@ function coldDisplay(room) {
     );
     curvedBand(room, front, glow, -0.005, 0.007, height + 0.228, 0.009);
     curvedBand(room, front, navy, -0.008, 0.008, height - 0.022, 0.022);
-    pastryTray(
+    if (!contour.diagonal && !contour.across) pastryTray(
       room,
       servicePoint(coffeeSplit - 0.362, 0.19),
       servicePoint(coffeeSplit - 0.014, 0.19),
@@ -213,14 +215,14 @@ function coldDisplay(room) {
   for (const edge of [front, back, [front[0], back[0]]]) {
     ribbon(
       room,
-      lineAt(edge, 0.827),
-      lineAt(edge, 0.32),
+      lineAt(edge.slice(0,displayCount), 0.827),
+      lineAt(edge.slice(0,displayCount), 0.32),
       caseGlass,
       "display-glass",
     );
   }
   beam(room, splitA, splitB, 0.574, 0.506, 0.012, finish(0xc5b59c, 0.38, 0.4));
-  beam(room, front[2], back[2], 0.565, 0.54, 0.018, navy);
+  if (!contour.diagonal) beam(room, front[2], back[2], 0.565, 0.54, 0.018, navy);
   stockPies(hot, [0.321, 0.579]);
   curvedFront(room, coffeeEdge, tileBase, 0.817 - tileBase);
   curvedBand(room, coffeeEdge, navy, -0.026, -0.003, 0.015, 0.802);
@@ -284,7 +286,7 @@ async function checkoutD(parent, loader, grinderUrl, registerUrl) {
   room.name = "fujii-counter";
   parent.add(room);
   coldDisplay(room);
-  coffeeTools(room);
+  if (!contour.diagonal && !contour.across) coffeeTools(room);
   const register = new THREE.Group();
   register.name = "pos";
   register.position.set(contour.registerX, worktopHeight, contour.frontZ - 0.44);
@@ -304,12 +306,20 @@ async function checkoutD(parent, loader, grinderUrl, registerUrl) {
     room.add(group);
     await appliance(group, loader, url, 0, 0, 0);
   }
+  if (contour.diagonal || contour.across) return levelKitchen(parent, room);
+  if(contour.layoutA){
+    await fitLongKitchen(parent,room,loader);
+    return;
+  }
   const steel = finish(0xc7d0d3, 0.52, 0.36);
+  compactDishwasher(room, steel);
+  await iceAndDrawers(room,loader,steel);
+}
+async function iceAndDrawers(room,loader,steel){
   block(room, steel, 0.86, 0.04, 0.79, -1.991, 0.83, -1.81, 0.004);
   for (const x of [-2.404, -1.576])
     block(room, steel, 0.025, 0.798, 0.76, x, 0.406, -1.81, 0.003);
   dryStorage(room, steel);
-  compactDishwasher(room, steel);
   await fitIceMachine(room, loader, -2.166, -1.645, 0);
 }
 function navyHandle() {
@@ -317,7 +327,7 @@ function navyHandle() {
 }
 async function doughBench(parent, loader, id) {
   if (id === "portion") return drinksFridge(parent);
-  await slidingFridge(parent, loader);
+  if (!contour.across) await slidingFridge(parent, loader, "fujii");
   const navy = finish(0x173553);
   const steel = finish(0xc7d1d7, 0.56, 0.32);
   block(
@@ -358,8 +368,12 @@ async function doughBench(parent, loader, id) {
 function hotplate(parent, hob, pan) {
   const g = new THREE.Group();
   g.name = "induction-station";
-  g.position.set(1.991 + contour.prepX, 0, contour.doughCentre + 1.81);
-  g.rotation.y = Math.PI;
+  if(contour.inlinePrep || contour.layoutA) {
+    g.position.set(.402,0,.012);
+  } else {
+    g.position.set(1.991 + contour.prepX, 0, contour.doughCentre + 1.81);
+    g.rotation.y = Math.PI;
+  }
   g.add(hob, pan);
   parent.add(g);
 }

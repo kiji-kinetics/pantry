@@ -18,6 +18,13 @@
   background: var(--checkout-paper);
   color: var(--ink);
   font-family: var(--checkout-font);
+  /* Japanese breaks between phrases, in a browser that can do it. */
+  word-break: auto-phrase;
+}
+/* A browser gives a list and a text of several lines a font of its own. */
+.checkout-page select,
+.checkout-page textarea {
+  font-family: inherit;
 }
 /* The shop's own pages keep their warm ink and cream (patisserie.css). */
 .checkout-page-shop {
@@ -142,7 +149,7 @@
 .checkout-page .field {
   gap: 0.35rem;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -157,6 +164,8 @@
   color: var(--ink);
   /* 16 px: iOS zooms into a field with smaller text. */
   font-size: 1rem;
+  /* The label is medium; what the buyer wrote is regular, as in the answers. */
+  font-weight: 400;
 }
 /* Safari gives its own select no height, so the page draws the arrow. */
 .checkout-page .field select {
@@ -178,12 +187,27 @@
 .checkout-page .field textarea[aria-invalid="true"] {
   border-color: var(--pantry-danger-text);
 }
+/* A red ring as on a field of one line; the focus keeps its own ring. */
+.checkout-page .field textarea[aria-invalid="true"]:not(:focus-visible) {
+  box-shadow: 0 0 0 2px
+    color-mix(in oklch, var(--pantry-danger-text) 18%, transparent);
+}
+/* The words under a field: a hint, a count, or what is wrong. A browser makes
+   `small` 11 px here, so the page gives the size. */
+.checkout-page .field small {
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.checkout-page .field .field-error {
+  font-weight: 500;
+}
 /* A text of several lines: it grows with the buyer, not across the page. */
 .checkout-page .field textarea {
   width: 100%;
   min-height: 7rem;
   padding-block: 0.7rem;
-  font-family: inherit;
   line-height: 1.5;
   resize: vertical;
 }
@@ -222,7 +246,14 @@
   margin: 0;
   color: var(--muted);
   font-size: 0.85rem;
+  line-height: 1.5;
   text-wrap: pretty;
+}
+/* A note is about the choice above it, so it stays near it. */
+.checkout-options + .checkout-note,
+.checkout-field-row + .checkout-note,
+.checkout-answers + .checkout-note {
+  margin-block-start: -0.35rem;
 }
 .checkout-options {
   overflow: hidden;
@@ -260,6 +291,7 @@
 }
 .checkout-options small {
   color: var(--muted);
+  font-size: 0.85rem;
 }
 
 /* The gift (Plan 190): the card message, the noshi and what the buyer reads
@@ -271,6 +303,7 @@
   gap: 0.15rem 1rem;
 }
 .checkout-gift-meter small:last-child {
+  margin-inline-start: auto;
   font-variant-numeric: tabular-nums;
 }
 .checkout-gift-meter small[data-over] {
@@ -283,7 +316,7 @@
 }
 .checkout-gift-card figcaption {
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 0.85rem;
 }
 /* The paper of the card, in the type that a shop prints. */
 .checkout-gift-card p,
@@ -303,6 +336,13 @@
   line-height: 1.75;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+/* In the answers the card is a line of the row, not a sheet on the page. */
+.checkout-answers .checkout-gift-card p {
+  padding: 0.6rem 0.85rem;
+  font-size: inherit;
+  line-height: 1.6;
+  box-shadow: none;
 }
 .checkout-gift-noshi {
   display: grid;
@@ -355,13 +395,15 @@
 .checkout-gift-details {
   display: grid;
   gap: 0.7rem;
+  line-height: 1.5;
 }
-.checkout-gift-details p {
+.checkout-gift-details > p {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.1rem 0.6rem;
   margin: 0;
+  line-height: inherit;
 }
 .checkout-gift-details p > span:first-child,
 .checkout-gift-details small {
@@ -413,6 +455,7 @@
 .checkout-page .error-message,
 .checkout-page .notice-message {
   margin: 0;
+  border-radius: var(--checkout-radius);
 }
 
 /* What the buyer answered, above the payment. */
@@ -432,6 +475,8 @@
   gap: 0.15rem 0.9rem;
   padding-block: 0.7rem;
   font-size: 0.92rem;
+  /* A line of Japanese is as high as a line of English. */
+  line-height: 1.5;
 }
 .checkout-answers > div + div {
   border-block-start: 1px solid var(--checkout-line);
@@ -446,9 +491,9 @@
 .checkout-answer-change button {
   /* 44 px to touch, without a taller row. */
   min-block-size: 2.75rem;
-  margin: -0.8125rem -0.5rem;
+  margin: -0.6875rem -0.5rem;
   border: 0;
-  padding: 0.75rem 0.5rem;
+  padding: 0.6875rem 0.5rem;
   background: none;
   color: inherit;
   font: inherit;
@@ -488,11 +533,13 @@
 }
 .checkout-suggestion dt {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.75rem;
 }
+/* Both addresses break at the same place, so the eye finds what differs. */
 .checkout-suggestion dd {
   margin: 0;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .checkout-suggestion-actions {
   display: grid;
@@ -514,6 +561,10 @@
   margin: 0;
   border: 1px solid var(--checkout-line);
   border-radius: var(--checkout-radius);
+  /* The frame has an edge of its own, 4 px and 2 px, and its first row has
+     10 px above its words. So its text starts where the answers do, and it
+     is as far from the top as from the sides. */
+  padding: 0.25rem calc(0.95rem - 2px) 0.75rem;
 }
 .checkout-page .square-card-form {
   margin: 0;
@@ -567,7 +618,8 @@
   width: 4rem;
   height: 4rem;
   place-items: center;
-  border-radius: 12px;
+  /* Square in a design with square corners. */
+  border-radius: min(12px, calc(var(--checkout-radius) * 1.2));
   background: var(--checkout-paper);
   color: var(--muted);
   box-shadow: inset 0 0 0 1px var(--checkout-line);
@@ -608,6 +660,7 @@
 }
 .checkout-line-name small {
   color: var(--muted);
+  font-size: 0.85rem;
 }
 .checkout-line-total {
   font-variant-numeric: tabular-nums;
@@ -668,6 +721,7 @@
 }
 .checkout-code-applied small {
   flex-basis: 100%;
+  font-size: 0.75rem;
 }
 .checkout-totals {
   display: grid;
@@ -764,6 +818,7 @@
 .checkout-page .order-code strong {
   font-size: 1.6rem;
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
   letter-spacing: 0.04em;
 }
 .order-steps {
@@ -779,6 +834,8 @@
   padding-block-start: 0.55rem;
   color: var(--muted);
   font-size: 0.85rem;
+  line-height: 1.35;
+  text-wrap: balance;
 }
 .order-steps li[data-state="complete"],
 .order-steps li[data-state="current"] {
@@ -795,6 +852,11 @@
 }
 .order-next strong {
   font-weight: 500;
+}
+/* No word, and in Safari no character, alone on the last line. */
+.order-next strong,
+.checkout-page .order-link-copy p {
+  text-wrap: pretty;
 }
 .order-next span,
 .order-next small {
@@ -814,10 +876,21 @@
 }
 .order-facts dd {
   margin: 0;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
+/* The box of the link has the corners of a panel; what is in it, of a field. */
 .checkout-page .order-link-share {
   margin: 0;
+  border-radius: calc(var(--checkout-radius) * 1.2);
+}
+.checkout-page .order-qr,
+.checkout-page .order-link-copy input {
+  border-radius: var(--checkout-radius);
+}
+/* As high as the field of the link above it. */
+.checkout-page .order-copy-button {
+  min-height: 2.75rem;
 }
 .checkout-page .order-home {
   margin-block-start: 1.25rem;
@@ -893,6 +966,7 @@
   .checkout-order-bar strong {
     font-size: 1.15rem;
     font-variant-numeric: tabular-nums;
+    font-weight: 600;
   }
   .checkout-order-body {
     display: none;
@@ -904,12 +978,26 @@
 }
 
 @media (max-width: 30rem) {
+  /* Two fields in a row; a third one takes the row below them. */
+  .checkout-field-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .checkout-field-row > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  /* "Change" is beside the label, so the answer has the whole row. A screen
+     reader and the Tab key keep the order: label, answer, "Change". */
   .checkout-answers > div {
     grid-template-columns: minmax(0, 1fr) auto;
   }
   .checkout-answers dt {
-    grid-column: 1 / -1;
-    font-size: 0.82rem;
+    font-size: 0.85rem;
+  }
+  .checkout-answers dd {
+    grid-area: 2 / 1 / auto / -1;
+  }
+  .checkout-answers .checkout-answer-change {
+    grid-area: 1 / 2;
   }
   .order-steps {
     flex-direction: column;

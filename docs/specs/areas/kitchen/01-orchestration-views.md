@@ -172,6 +172,11 @@ leaves 180 mm above the seats at the lip. The default finishes include
 wide natural oak boards, matte indigo lower walls, and ivory cabinets and tables.
 The counter stools have blue seat pads and backrest inlays.
 The blue wall finish stops at worktop height without a brass rail.
+Store interior design includes **Show gantry** for Duke Scala. It starts off.
+The browser remembers the choice for this room across changes to the finishes.
+The preview shows a beam between the side walls, two rails to the rear wall
+and an inverted FR10. It replaces the pendant above the prep bench. The
+preview has no effect on shift timing, physics or hardware.
 Duke Scala uses warm storefront light, softer shadows and AgX tone mapping
 to preserve detail in bright oak and glass. The shift and physics views use
 the same light settings. Other rooms use ACES tone mapping.
@@ -235,6 +240,12 @@ The corner window has clear glass, inset lights at the head and sill, and
 illuminated Kiji lettering above it. The planter follows the corner beside the door. The camera fits the workcell
 without the street or sky. The equipment views use directional steel reflections.
 The scene does not predict daylight at a particular time.
+
+The [local Fujii preview](../../../../scripts/fujii/layout-d/README.md) preserves
+the Layout D entrance and a separate sunken kitchen study. The latter assumes
+a recess 1.65 m wide with a 27 cm drop. These are photo estimates.
+The preview also compares two raised floor layouts and simulates tray transfers.
+These studies do not change the production shift.
 
 Layout D is the default Fujii shift. Fujii stores its interior separately.
 The default uses warm white plaster, navy panels and white terrazzo.

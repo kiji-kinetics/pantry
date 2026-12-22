@@ -182,6 +182,8 @@ export const CHAT_TOOL_TEXTS = defineServerTexts({
   "fixtures {fixtureFinish}": "什器 {fixtureFinish}",
   "lighting {lightingStyle}": "照明 {lightingStyle}",
   "wall height {wallHeightMode}": "壁の高さ {wallHeightMode}",
+  "gantry shown": "ガントリーを表示",
+  "gantry hidden": "ガントリーを非表示",
   "café furnishings shown": "カフェの家具を表示",
   "café furnishings hidden": "カフェの家具を非表示",
 

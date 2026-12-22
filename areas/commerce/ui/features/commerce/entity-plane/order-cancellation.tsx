@@ -15,6 +15,7 @@ import {
   DialogHeading,
   syncDialog,
 } from "@kiji-kinetics/ui/dialog";
+import { Button } from "@kiji-kinetics/ui/index";
 import { Notice } from "@kiji-kinetics/ui/page-components";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
@@ -94,13 +95,12 @@ export function OrderCancellationControl(
       <h3 id="commerce-order-cancellation-title" className="visually-hidden">
         {words.cancelOrder}
       </h3>
-      <button
-        type="button"
-        className="commerce-danger-action"
+      <Button
+        variant="danger"
         onClick={openOrderCancellation.bind(null, setOpen)}
       >
         {words.cancelOrder}
-      </button>
+      </Button>
       {state.kind === "submitted" ? (
         <Notice tone="neutral" announcement="polite">
           {words.proposalReady}

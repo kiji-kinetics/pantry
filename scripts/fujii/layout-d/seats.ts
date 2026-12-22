@@ -1,11 +1,15 @@
 export function buildBanquette(pose, brass, frame) {
+  if (contour.diagonal) return diagonalSeating(pose, brass, frame);
+  if (contour.across)
+    pose = { id: pose.id, x: -1.94, z: 1.62, rotY: Math.PI / 2 };
+  const leftLength = contour.across ? 1.44 : contour.benchLength;
   const leftSeats = seatRun(
     pose,
     brass,
     frame,
-    contour.benchLength,
-    contour.pitch,
-    [-contour.pitch / 2, contour.pitch / 2],
+    leftLength,
+    leftLength / 2,
+    [-leftLength / 4, leftLength / 4],
     0,
   );
   leftSeats.name = "section-8";
@@ -14,10 +18,15 @@ export function buildBanquette(pose, brass, frame) {
   group.userData.decorId = pose.id;
   group.position.copy(leftSeats.position);
   group.rotation.copy(leftSeats.rotation);
+  if (contour.across)
+    group.userData.fitPose = {
+      position: group.position.clone(),
+      yaw: group.rotation.y,
+    };
   group.updateMatrixWorld();
   addDiningChairs(leftSeats, "Left", brass);
   group.attach(leftSeats);
-  for (const count of [2, 3]) {
+  for (const count of contour.across ? [3] : [2, 3]) {
     const pitch = contour.windowLength / count;
     const positions =
       count === 2 ? [-pitch / 2, pitch / 2] : [-pitch, 0, pitch];
@@ -53,6 +62,11 @@ function addDiningChairs(run, side, brass) {
     chair.userData.edge =
       table.position.z + table.geometry.parameters.depth / 2;
     chair.position.set(table.position.x, 0, chair.userData.edge + 0.35);
+    if (
+      contour.across &&
+      new URL(location.href).searchParams.get("chairs") === "out"
+    )
+      chair.position.z += 0.2;
     run.add(chair);
     for (const sign of [-1, 1]) {
       for (const end of [-1, 1]) {

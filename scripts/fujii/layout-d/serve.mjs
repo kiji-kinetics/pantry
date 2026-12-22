@@ -62,6 +62,10 @@ function transform(code, id) {
   if (id.endsWith("/floor/appliance-catalogue.ts"))
     return code
       .replace(
+        "import { fridge, counterPose",
+        "import { contour, fridge, counterPose",
+      )
+      .replace(
         "x: -2.11, z: -1.58, rotY: HALF_PI",
         `x: ${geometry.sinkCorner.x}, z: ${geometry.sinkCorner.z}, rotY: ${geometry.sinkCorner.rotY}`,
       )
@@ -75,11 +79,11 @@ function transform(code, id) {
       )
       .replace(
         "x: -1.736, z: 1.96, rotY: Math.PI",
-        `x: ${geometry.ovenX}, z: ${geometry.ovenZ}, rotY: 0`,
+        `x: contour.ovenX, z: contour.ovenZ, rotY: 0`,
       )
       .replace(
         "x: -0.93, z: -1.87, rotY: 0",
-        `x: ${geometry.ovenX}, z: ${geometry.ovenZ}, rotY: 0`,
+        `x: contour.ovenX, z: contour.ovenZ, rotY: 0`,
       )
       .replace(
         "halfWidth: 0.605,\n    halfDepth: 0.405",
@@ -88,6 +92,14 @@ function transform(code, id) {
       .replace("halfWidth: 0.965,", `halfWidth:${geometry.doughLength / 2},`)
       .replace("halfWidth: 1.195,", "halfWidth:.35,")
       .replace("halfDepth: 0.34,", "halfDepth:.48,");
+  if (id.endsWith("/workflow-simulator/spatial/furniture-parts.ts")) {
+    return code
+      .replace("Math.round(width / (indigo ? 0.092 : 0.1))", "Math.max(1, Math.round(width / (indigo ? 0.092 : 0.055)))")
+      .replace("const stagger = row % 2;", "const stagger = indigo ? row % 2 : 0;")
+      .replace("count * rows + Math.floor(rows / 2)", "count * rows + (indigo ? Math.floor(rows / 2) : 0)")
+      .replace("const joint = 0.004;", "const joint = indigo ? 0.004 : 0.003;")
+      .replace("0.021, 2, 0.0025)", "0.021, 2, indigo ? 0.0025 : 0.0012)");
+  }
   if (id.endsWith("/workflow-simulator/fujii-furniture.ts")) {
     const equipment = code
       .replaceAll("primaUrl", "nordicUrl")
@@ -151,7 +163,11 @@ function transform(code, id) {
       .replace("  points,", "  contour,points,")
       .replace(
         "export async function serviceCounter(",
-        source("storage.ts") +
+        source("diagonal.ts") + "\n" + source("layout-a.ts") +
+          "\n" +
+          source("gantry.ts") +
+          "\n" +
+          source("storage.ts") +
           "\n" +
           source("finishes.ts") +
           "\n" +
@@ -164,39 +180,17 @@ function transform(code, id) {
       s,
       "  // Transform the shared floor coordinates",
       "function ribbon(",
-      "  await checkoutD(parent,loader,grinderUrl,registerUrl);\n}\n",
-    );
-    const aligned = replaceRange(
-      fitted,
-      "    const stagger = row % 2;",
-      "      const tangent = edge.getTangentAt(u);",
-      `    for (let col = 0; col < count; col++) {
-      const u = (col + 0.5) / count;
-`,
-    )
-      .replace(
-        "Math.round(width / 0.1)",
-        "Math.max(1, Math.round(width / 0.055))",
-      )
-      .replace("count * rows + Math.floor(rows / 2)", "count * rows")
-      .replace("h / 0.056", "h / 0.175")
-      .replace("const joint = 0.004;", "const joint = 0.003;")
-      .replace("0.021, 2, 0.0025)", "0.021, 2, 0.0012)");
-    const tiles = replaceRange(
-      aligned,
-      "      const span = (end - start) * pitch - joint;",
-      "      transform.setPosition(centre.x",
-      "",
+      "  await checkoutD(parent,loader,grinderUrl,registerUrl); if(!contour.layoutA && !contour.diagonal && !contour.across)await gantryStudy(parent,loader);\n}\n",
     );
     return replaceRange(
       replaceRange(
-        tiles,
+        fitted.replace("h / 0.056", "h / 0.175"),
         '  if (station === "portion") return slidingFridge',
         "// Concept only.",
         "  await doughBench(parent,loader,station);\n}\n",
       ),
       "  const cabinet = new THREE.Group();",
-      "function tiledFront(",
+      "const groutColor =",
       "  ovenStand(parent);\n}\n",
     );
   }
@@ -233,11 +227,46 @@ function transform(code, id) {
   shelf.position.set(x - fitWidth * (rackBounds.max.x+rackBounds.min.x)/2, 1.42, -0.15);`,
     );
   if (id.endsWith("/workflow-simulator/spatial/floor-plan-shell.ts"))
-    return code
-      .replace('wall.id !== "wall-entry-jamb" &&', "")
-      .replace(
-        "wallGroup.add(innerMesh);",
-        `wallGroup.add(innerMesh);
+    return (
+      source("site.ts") +
+      "\n" +
+      code
+        .replace(
+          "const spec = BAKERY_FLOOR_PLANS[planId];",
+          `$&
+      const site = planId==="mukojima-fujii-102" && (surveyMode==="survey" || fittedA);`,
+        )
+        .replace(
+          "polySlab.position.set(0, -0.092, 0);",
+          "polySlab.position.set(0, -0.092-(site?stepDown:0), 0);",
+        )
+        .replace(
+          "const w = Math.abs(zone.x1 - zone.x0);",
+          "if(site && zone.kind!=='toilet')continue; const w = Math.abs(zone.x1 - zone.x0);",
+        )
+        .replace(
+          "for (const wall of spec.walls) {",
+          `if(site){
+        root.userData.survey={fitted:fittedA,width:wetWidth,run:mainRun,return:returnWidth,drop:stepDown};
+        siteFloor(root,spec);
+        wainscotMat.color.setHex(0x555b60);
+        wainscotMat.map=null;
+        interiorWallMat.color.setHex(0xe4dcd0);
+      }
+      for (const wall of spec.walls) {`,
+        )
+        .replace(
+          "if (design.showFurnishings) {",
+          "if (fittedA || (!site && design.showFurnishings)) {",
+        )
+        .replace(
+          "if (fujiiMats) {\n    for (const id of FUJII_SINKS)",
+          "if (fujiiMats && (!site || fittedA)) {\n    for (const id of FUJII_SINKS)",
+        )
+        .replace('wall.id !== "wall-entry-jamb" &&', "")
+        .replace(
+          "wallGroup.add(innerMesh);",
+          `wallGroup.add(innerMesh);
         if (wall.id === "wall-entry-jamb") {
           const entry = spec.doors.find(door => door.id === "door-front-entry");
           const bottom = entry.height + 0.016;
@@ -255,36 +284,36 @@ function transform(code, id) {
           top.position.set(fill.position.x, h+0.012, 0);
           wallGroup.add(top);
         }`,
-      )
-      .replace(
-        "if (!sinkCorner && side * slope * outward <= 0) continue;",
-        `
+        )
+        .replace(
+          "if (!sinkCorner && side * slope * outward <= 0) continue;",
+          `
       const entranceCorner = wall.id.startsWith("wall-sw-notch-") && other.id.startsWith("wall-sw-notch-");
       if (!sinkCorner && !entranceCorner && side * slope * outward <= 0) continue;`,
-      )
-      .replaceAll(
-        "Math.min(0.76, h - 0.14)",
-        "Math.min(" + geometry.panelHeight + ", h - 0.14)",
-      )
-      .replaceAll(
-        "0.085 + wainscotHeight + 0.009",
-        "0.085 + wainscotHeight + " + geometry.sillCap / 2,
-      )
-      .replace(
-        /0\.018,(\s+)(?=0\.02,|wall\.thickness \+ 0\.022,)/g,
-        geometry.sillCap + ",$1",
-      )
-      .replace(
-        "if (!sillOnly && h >= 0.95)",
-        'if (wall.id !== "wall-east-ne-solid" && !sillOnly && h >= 0.95)',
-      )
-      .replace(
-        "buildFujiiMiteredCornerSpandrel(fujiiMats, interiorWallMat, plinthMat)",
-        "buildFujiiMiteredCornerSpandrel(fujiiMats, wainscotMat, plinthMat)",
-      )
-      .replace(
-        "wallGroup.add(dadoRail);",
-        `
+        )
+        .replaceAll(
+          "Math.min(0.76, h - 0.14)",
+          "Math.min(" + geometry.panelHeight + ", h - 0.14)",
+        )
+        .replaceAll(
+          "0.085 + wainscotHeight + 0.009",
+          "0.085 + wainscotHeight + " + geometry.sillCap / 2,
+        )
+        .replace(
+          /0\.018,(\s+)(?=0\.02,|wall\.thickness \+ 0\.022,)/g,
+          geometry.sillCap + ",$1",
+        )
+        .replace(
+          "if (!sillOnly && h >= 0.95)",
+          'if (wall.id !== "wall-east-ne-solid" && !sillOnly && h >= 0.95)',
+        )
+        .replace(
+          "buildFujiiMiteredCornerSpandrel(fujiiMats, interiorWallMat, plinthMat)",
+          "buildFujiiMiteredCornerSpandrel(fujiiMats, wainscotMat, plinthMat)",
+        )
+        .replace(
+          "wallGroup.add(dadoRail);",
+          `
           // Keep the west rail only along the tiled kitchen wall.
           if (wall.id === "wall-west") {
             const end = ${geometry.frontZ};
@@ -293,31 +322,32 @@ function transform(code, id) {
           }
           if (!joint) wallGroup.add(dadoRail);
         `,
-      )
-      .replace(
-        "h = 2.4 - (wall.exterior",
-        "h = spec.ceilingHeight - (wall.exterior",
-      )
-      .replace(
-        "fujiiMats ? 2.4 - 0.024",
-        "fujiiMats ? spec.ceilingHeight - 0.024",
-      )
-      .replace(
-        "enableShadowMeshes(root);",
-        "if (fujiiMats) tileLowerWalls(root, wainscotMat); enableShadowMeshes(root);",
-      )
-      .replace(
-        "buildBanquette, buildFujiiTerrace",
-        "buildBanquette, sinkStorage, fitCafe, tileLowerWalls, buildFujiiTerrace",
-      )
-      .replace(
-        "const sink = buildKitchenSink(workspace.getPose(planId, id), steelMat);",
-        '$& if (id === "prep-sink") sinkStorage(sink);',
-      )
-      .replace(
-        "decorGroup.add(terrace);",
-        "fitCafe(decorGroup,wainscotMat,plinthMat,brassMat);",
-      );
+        )
+        .replace(
+          "h = 2.4 - (wall.exterior",
+          "h = spec.ceilingHeight - (wall.exterior",
+        )
+        .replace(
+          "fujiiMats ? 2.4 - 0.024",
+          "fujiiMats ? spec.ceilingHeight - 0.024",
+        )
+        .replace(
+          "enableShadowMeshes(root);",
+          "if (fujiiMats && (!site || fittedA)) tileLowerWalls(root, wainscotMat); enableShadowMeshes(root);",
+        )
+        .replace(
+          "buildBanquette, buildFujiiTerrace",
+          "buildBanquette, sinkStorage, fitCafe, tileLowerWalls, buildFujiiTerrace",
+        )
+        .replace(
+          "const sink = buildKitchenSink(workspace.getPose(planId, id), steelMat);",
+          '$& if (id === "prep-sink") sinkStorage(sink);',
+        )
+        .replace(
+          "decorGroup.add(terrace);",
+          "if(!fittedA)fitCafe(decorGroup,wainscotMat,plinthMat,brassMat);",
+        )
+    );
   if (id.endsWith("/workflow-simulator/simulator-state.ts"))
     return code.replace('labels: "auto"', 'labels: "off"');
   if (id.endsWith("/workflow-simulator/floor-plan-workspace.ts"))
@@ -332,7 +362,8 @@ function transform(code, id) {
       )
       .replace(
         "map.set(id, { id, x: pose.x",
-        `if (planId === "mukojima-fujii-102" && (id === "prep-sink" || id === "hand-basin")) {
+        `if (planId === "mukojima-fujii-102" && id==="bake" && new URL(location.href).searchParams.get("gantry")==="line") continue;
+        if (planId === "mukojima-fujii-102" && (id === "prep-sink" || id === "hand-basin")) {
           if (id === "prep-sink" && parsed.prepSinkWidth !== 1.2) continue;
           if (id === "hand-basin" && pose.x === 1.4 && pose.z === -1.286) continue;
           const washer = ${JSON.stringify(geometry.dishwasher)};
@@ -355,8 +386,18 @@ function transform(code, id) {
         )
         .replace(
           "    this.lighting.render(this.camera);",
-          '    const overhead=this.customFloorShell?.root.getObjectByName("store-overhead-fixtures"); if(overhead)overhead.visible=false; updateCafe(this); this.scene.traverse(n=>{if(n.isLine)n.visible=false}); inspectOven(this);this.lighting.render(this.camera);',
+          '    const overhead=this.customFloorShell?.root.getObjectByName("store-overhead-fixtures"); if(overhead)overhead.visible=false; if(this.customFloorShell?.root.userData.survey)showSite(this);else updateCafe(this); this.scene.traverse(n=>{if(n.isLine)n.visible=false}); inspectOven(this);this.lighting.render(this.camera);',
         ) +
+      "\n" +
+      source("parallel.ts") +
+      "\n" +
+      source("lift-view.ts") +
+      "\n" +
+      source("tray-cycle.ts") +
+      "\n" +
+      source("oven-cycle.ts") +
+      "\n" +
+      source("site-controls.ts") +
       "\n" +
       source("controls.ts")
         .replace("REGISTER_X", String(geometry.registerX))
@@ -370,9 +411,32 @@ function transform(code, id) {
 const root = fileURLToPath(new URL("../../../apps/portal/", import.meta.url));
 const server = await createServer({
   root,
-  cacheDir: fileURLToPath(new URL("./.cache", import.meta.url)),
-  plugins: [{ name: "layout-d", enforce: "pre", transform }],
-  server: { host: "127.0.0.1", port: 3217, strictPort: true },
+  cacheDir: fileURLToPath(new URL(process.env.PORT ? "./.cache-diagonal" : "./.cache", import.meta.url)),
+  plugins: [
+    {
+      name: "layout-d",
+      enforce: "pre",
+      transform,
+      configureServer(server) {
+        server.middlewares.use("/lift-results", (req, res) => {
+          if (
+            !/^\/((locking|ribbed)-(grooved|flat)-(50|100|200)-(3|6|9)|lateral4|depth02|depth05|yaw1)\.json$/.test(
+              req.url,
+            )
+          )
+            return res.writeHead(404).end();
+          try {
+            const data = source("lift-results" + req.url);
+            res.setHeader("Content-Type", "application/json");
+            res.end(data);
+          } catch {
+            res.writeHead(404).end();
+          }
+        });
+      },
+    },
+  ],
+  server: { host: "127.0.0.1", port: Number(process.env.PORT || 3217), strictPort: true },
 });
 await server.listen();
 server.printUrls();
