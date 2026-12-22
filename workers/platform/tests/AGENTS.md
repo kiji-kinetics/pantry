@@ -253,6 +253,14 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   list says when the parcel ships. The Portal chat agent changes the days to prepare after
   one prompt, with one receipt, and an earlier date is then refused. The artifact is
   `output/plan-190/delivery-schedule.json`.
+- `e2e/shop-location.test.ts` follows the location of the shop (Plan 170 phase 4): the
+  owner writes the address and the café's page shows it to a buyer. A wrong position and
+  five lines are refused at their field, an admin with an old page changes nothing, and
+  staff and a viewer only read. The Portal chat agent sets the pin after one prompt and
+  keeps the address. The agent of an admin writes the new address of a shop that moved;
+  when that admin loses the role during the next turn, the turn ends and nothing changes.
+  A removal takes the place off the buyer's page. The artifact is
+  `output/plan-170/shop-location.json`.
 - `e2e/order-gift.test.ts` follows a gift with a card and a noshi (Plan 190 phase 2): a
   pickup gift, a shipped gift and an order that is no gift. Staff read the gift on the
   Order queue ticket and the order page, with where the noshi goes. The packing slip of

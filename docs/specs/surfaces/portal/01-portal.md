@@ -406,6 +406,27 @@ styles of `orders/packing-slip.css` leave only that paper on the page, with the 
 pages `packing-slip` and `packing-slip-card`. The browser's own Print command prints the
 slip. The page has its own tab title, "Packing slip" or 納品書.
 
+### Shop location
+
+The last card of the Hours & roster page is **Shop location** (店舗の場所): where a buyer
+picks an order up. The Commerce area owns the card
+(`areas/commerce/ui/features/shop-location/`), and `renderShopHours` of `pages.tsx` gives it
+to the page of the Café area. It is on this page because an owner looks here for the facts
+of the shop that buyers see, and each member can open the page.
+
+- Each member reads the address, the position of the pin if the shop set one, and what
+  buyers see: the address and a map on the order page of a pickup order, which the browser
+  of the buyer loads from Google. **Check on Google Maps** is a plain link that opens in a
+  new tab, so Google gets the address only when the person selects it.
+- An admin opens the form in a `SideDrawer`, because the page has its own **Save** for the
+  hours and the roster. The address has a count from 160 of its 200 characters. "The pin is
+  in the wrong place?" opens **Latitude** and **Longitude**. A pasted "35.710063, 139.8107",
+  as Google Maps copies a point, fills both fields.
+- A refused value shows at its field, and the field gets the focus. When another person
+  changed the location meanwhile, the form keeps the text of this person and shows the new
+  location, with **Save my version** and **Use the new one**.
+- **Remove the location…** asks in place. A workspace with no shop shows no card.
+
 ### Payment setup
 
 - **KOMOJU on Integrations** (Plan 98). For a Kiji Checkout shop, an owner or admin

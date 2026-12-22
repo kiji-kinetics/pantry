@@ -102,6 +102,8 @@ export function ShopHoursRoute(
     organisationId: string;
     /** An operator, an admin or the owner: the person reads the roster. */
     canReadRoster: boolean;
+    /** Where the shop is: a card of the Commerce area, which saves it. */
+    location?: React.ReactNode;
   }>,
 ): React.ReactNode {
   const { organisationId } = props;
@@ -123,6 +125,7 @@ export function ShopHoursRoute(
     <ShopHoursEditor
       organisationId={organisationId}
       canReadRoster={props.canReadRoster}
+      location={props.location}
       view={saved.value}
       reload={reload}
     />
@@ -204,6 +207,7 @@ function ShopHoursEditor(
   props: Readonly<{
     organisationId: string;
     canReadRoster: boolean;
+    location: React.ReactNode;
     view: ShopHoursView;
     reload: () => Promise<void>;
   }>,
@@ -529,6 +533,7 @@ function ShopHoursEditor(
         edit={editHours}
         removed={() => setNotice({ text: messages.specialRemoved, undo: true })}
       />
+      {props.location}
       <LeaveGuard
         unsaved={() => unsaved}
         title={messages.leaveTitle}

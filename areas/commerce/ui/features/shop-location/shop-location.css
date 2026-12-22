@@ -1,0 +1,118 @@
+/* The location of the shop on the Hours & roster page: a card like the other
+   cards of that page, and its form in a drawer. */
+.shop-location {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 12px;
+  padding: 14px 16px 16px;
+  border-radius: var(--pantry-radius-notice);
+  background: var(--pantry-paper);
+  box-shadow: var(--pantry-shadow-card);
+}
+
+.shop-location h2 {
+  margin: 0;
+  color: var(--pantry-ink-strong);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.shop-location p {
+  margin: 0;
+}
+
+.shop-location .shop-location-muted {
+  color: var(--pantry-ink-muted);
+}
+
+.shop-location .shop-location-small {
+  color: var(--pantry-ink-muted);
+  font-size: 12px;
+}
+
+/* The address with the line breaks of the person who wrote it. */
+.shop-location-address {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.shop-location-place {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.shop-location-form textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--pantry-radius-control);
+  padding: 10px 12px;
+  color: var(--ink);
+  background: var(--paper);
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.shop-location-form textarea:focus-visible {
+  outline: none;
+  border-color: var(--pantry-focus);
+}
+
+.shop-location-form :is(input, textarea)[aria-invalid="true"] {
+  border-color: var(--danger-text);
+}
+
+.shop-location-form .error-text {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.shop-location-pin summary {
+  color: var(--pantry-link);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.shop-location-position {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+  margin-block-start: 12px;
+}
+
+.shop-location-form input {
+  font-weight: 400;
+}
+
+.shop-location-form > :is(a, .pantry-button) {
+  justify-self: start;
+}
+
+.shop-location-form > a {
+  font-size: 13px;
+}
+
+.shop-location-changed {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--pantry-radius-control);
+  padding: 12px;
+  font-size: 13px;
+}
+
+.shop-location-changed p {
+  margin: 0;
+}
+
+.shop-location-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

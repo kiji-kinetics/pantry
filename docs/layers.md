@@ -262,7 +262,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/commerce
 
-- Folders: 27
+- Folders: 28
   - `areas/commerce/server/`
   - `areas/commerce/server/actors/`
   - `areas/commerce/server/actors/organisation/`
@@ -290,6 +290,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/commerce/ui/features/payment-accounts/`
   - `areas/commerce/ui/features/payments/`
   - `areas/commerce/ui/features/payouts/`
+  - `areas/commerce/ui/features/shop-location/`
 - Packages: `areas/commerce`, `packages/checkout`, `packages/commerce-client`, `packages/commerce-contracts`, `packages/commerce-control-api`, `packages/commerce-query-sqlite`, `packages/product-description-crdt`, `services/commerce`
 - Tables (11): `commerce_action_notice`, `commerce_capability_activation`, `commerce_export_preset_publication`, `commerce_webhook_subscription`, `paid_receipt`, `supplier_destination_revision`, `supplier_payable`, `supplier_payout`, `supplier_payout_attempt`, `supplier_payout_certification`, `supplier_payout_event`
 - Public files: `areas/commerce/server/contract/`, `packages/commerce-client`, `packages/commerce-contracts`, `packages/commerce-control-api`

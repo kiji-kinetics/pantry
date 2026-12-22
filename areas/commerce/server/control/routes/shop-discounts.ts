@@ -1,16 +1,10 @@
-import {
-  authorizeMerchantRead,
-  resolveMerchantControlContext,
-} from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
+import { authorizeMerchantRead } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import { parseShopDiscountDraft } from "@kiji-kinetics/control-api";
-import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
-import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
   controlJson,
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
-import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 import type { Env } from "@kiji-kinetics/kernel/env";
 
 import {
@@ -18,6 +12,7 @@ import {
   readShopDiscounts,
   turnOffShopDiscount,
 } from "../../shop-discounts";
+import { changeShopSetting } from "./shop-setting";
 
 /**
  * The Discounts page (Plan 190 phase 3). Staff read the discounts. An admin
@@ -86,61 +81,33 @@ async function changeDiscounts(
     discountIdRaw === null ? parseShopDiscountDraft(body.value) : null;
   if (discountIdRaw === null && draft === null)
     return controlError("discount_invalid", 422);
-  const authorized = await authorizeOrganisationRequest(
-    request,
-    env,
-    route.organisationIdRaw,
-    "admin",
-    true,
-  );
-  if (!authorized.ok) return authorized.response;
-  const path = `/v1/control/organisations/${authorized.organisationId}/commerce/discounts`;
-  const admitted = await admitUserMutation({
-    request,
-    env,
-    authorized,
+  const turnsOff = discountIdRaw !== null;
+  return changeShopSetting(request, env, {
+    organisationIdRaw: route.organisationIdRaw,
+    path: turnsOff ? `discounts/${discountIdRaw}/off` : "discounts",
+    operation: turnsOff ? "discount.turn_off" : "discount.create",
     body: body.value,
-    boundary: "unversioned",
-    user: "before_replay",
-    route: discountIdRaw === null ? path : `${path}/${discountIdRaw}/off`,
-    operation: discountIdRaw === null ? "discount.create" : "discount.turn_off",
+    run: async (context, idempotencyKey, now) => {
+      const key = `portal_${idempotencyKey}`;
+      const changed =
+        draft === null
+          ? await turnOffShopDiscount(
+              context,
+              decodeURIComponent(discountIdRaw ?? ""),
+              key,
+            )
+          : await createShopDiscount(context, draft, key, now);
+      if (changed.ok) return { discountId: changed.discountId };
+      switch (changed.code) {
+        case "commerce_unavailable":
+          return controlError(changed.code, 503);
+        case "discount_invalid":
+          return controlError(changed.code, 422);
+        case "discount_not_found":
+          return controlError(changed.code, 404);
+        default:
+          return controlError(changed.code, 409);
+      }
+    },
   });
-  if (admitted instanceof Response) return admitted;
-  const { boundary, scope, user: identity } = admitted;
-  const context = await resolveMerchantControlContext(env, authorized);
-  if (context instanceof Response) return context;
-  const now = Date.now();
-  const key = `portal_${boundary.idempotencyKey}`;
-  const changed =
-    draft === null
-      ? await turnOffShopDiscount(
-          context,
-          decodeURIComponent(discountIdRaw ?? ""),
-          key,
-        )
-      : await createShopDiscount(context, draft, key, now);
-  if (!changed.ok) {
-    switch (changed.code) {
-      case "commerce_unavailable":
-        return controlError(changed.code, 503);
-      case "discount_invalid":
-        return controlError(changed.code, 422);
-      case "discount_not_found":
-        return controlError(changed.code, 404);
-      default:
-        return controlError(changed.code, 409);
-    }
-  }
-  const responseBody = { ok: true, discountId: changed.discountId };
-  const receipt = await recordCommerceMutationReceipt({
-    authorized,
-    identity,
-    scope,
-    boundary,
-    request,
-    responseBody,
-    now,
-  });
-  if (!receipt.ok) return controlError(receipt.error.code, 409);
-  return controlJson(responseBody);
 }

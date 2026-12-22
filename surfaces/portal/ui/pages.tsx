@@ -43,6 +43,7 @@ import {
   RegisterReceipt,
   RegisterRoute,
   ShopHoursRoute,
+  ShopLocationCard,
   SupplierPayoutsPanel,
   TerminalOperationsPanel,
   TodayBakeBoard,
@@ -401,12 +402,20 @@ function renderBooks(page: PageContext): React.ReactNode {
 }
 
 function renderShopHours(page: PageContext): React.ReactNode {
-  const { state } = page;
+  const { state, canManage } = page;
   return (
     <ShopHoursRoute
       key={state.organisation.organisation.organisationId}
       organisationId={state.organisation.organisation.organisationId}
       canReadRoster={canOperateCommerce(state.organisation.membership.role)}
+      location={
+        <React.Suspense fallback={null}>
+          <ShopLocationCard
+            organisationId={state.organisation.organisation.organisationId}
+            canManage={canManage}
+          />
+        </React.Suspense>
+      }
     />
   );
 }

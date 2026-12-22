@@ -97,6 +97,9 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.commerceDeliveryScheduleManage)
         ? ` When the work changes the days that the shop ships or the delivery dates, ask for ${CAPABILITY_KEYS.commerceDeliveryScheduleManage}.`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.commerceShopLocationManage)
+        ? ` When the work changes the address or the map position of the shop, ask for ${CAPABILITY_KEYS.commerceShopLocationManage} and name "product".`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.commerceRecipeSave)
         ? ` When the work adds or edits a recipe, ask for ${CAPABILITY_KEYS.commerceRecipeSave}.`
         : "") +
