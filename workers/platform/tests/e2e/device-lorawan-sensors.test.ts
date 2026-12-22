@@ -133,6 +133,8 @@ describe("LoRaWAN sensors through the shop gateway", () => {
     //    S2101 (S210x frames with a CRC-16/KERMIT): 26.8 °C, 62.6 %RH.
     //    S2107 packet 0x47: 25.05, 25.40 and 25.60 °C. EM300: battery 92 %,
     //    30.8 °C, 50.5 %RH. The cold units read the room before they go in.
+    //    Each uplink reaches Pantry as a message of its own, so each sensor
+    //    gets its own wait.
     const start = Date.now() - 40 * MINUTE;
     await uplink(PREP_ROOM, "010110b068000001021088f400008cff", start);
     await uplink(COLD_UNITS, "4709c909ec0a00", start);
@@ -140,15 +142,16 @@ describe("LoRaWAN sensors through the shop gateway", () => {
     await expect
       .poll(() => latest("Prep room"))
       .toEqual({ temperature: "26.8 °C", humidity: "62.6 %" });
-    expect(await latest("Cold units")).toEqual({
-      fridge: "25.05 °C",
-      freezer: "25.4 °C",
-      probe_3: "25.6 °C",
-    });
-    expect(await latest("Fridge door")).toEqual({
-      temperature: "30.8 °C",
-      humidity: "50.5 %",
-    });
+    await expect
+      .poll(() => latest("Cold units"))
+      .toEqual({
+        fridge: "25.05 °C",
+        freezer: "25.4 °C",
+        probe_3: "25.6 °C",
+      });
+    await expect
+      .poll(() => latest("Fridge door"))
+      .toEqual({ temperature: "30.8 °C", humidity: "50.5 %" });
     await expect
       .poll(async () => (await device("Cold units")).health)
       .toBe("ok");
