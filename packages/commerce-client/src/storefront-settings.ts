@@ -1,6 +1,6 @@
-// The settings of a storefront that the admin client reads and sets beside the
-// storefront record: its shop name, its order-ahead policy and its delivery
-// schedule (Plans 40B, 104 and 190).
+// The settings that the admin client reads and sets beside the records: the
+// shop name, the order-ahead policy and the delivery schedule of a storefront
+// (Plans 40B, 104 and 190), and the location of the shop (Plan 170 phase 4).
 import {
   parseCommerceStorefrontShopNameChangeV1,
   parseCommerceStorefrontShopNameV1,
@@ -30,10 +30,23 @@ import {
   type SetCommerceStorefrontDeliveryScheduleV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
 
+import {
+  parseCommerceShopLocationChangeV1,
+  parseCommerceShopLocationV1,
+  type CommerceShopLocationChangeV1,
+  type CommerceShopLocationV1,
+  type SetCommerceShopLocationV1,
+  type ShopLocation,
+} from "@kiji-kinetics/commerce-contracts/records/api-shop-location";
+
 import { decodeRecord } from "./entity-plane/record-decoding.ts";
 import { requireText } from "./wire-readers.ts";
 
 export type {
+  CommerceShopLocationChangeV1,
+  CommerceShopLocationV1,
+  SetCommerceShopLocationV1,
+  ShopLocation,
   CommerceDeliveryDatesV1,
   CommerceDeliverySchedulePolicyV1,
   CommerceStorefrontDeliveryScheduleChangeV1,
@@ -98,4 +111,14 @@ export function parseStorefrontDeliveryScheduleChange(
 
 export function parseDeliveryDates(value: unknown): CommerceDeliveryDatesV1 {
   return decodeRecord(parseCommerceDeliveryDatesV1, value);
+}
+
+export function parseShopLocation(value: unknown): CommerceShopLocationV1 {
+  return decodeRecord(parseCommerceShopLocationV1, value);
+}
+
+export function parseShopLocationChange(
+  value: unknown,
+): CommerceShopLocationChangeV1 {
+  return decodeRecord(parseCommerceShopLocationChangeV1, value);
 }

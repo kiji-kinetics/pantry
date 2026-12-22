@@ -24,4 +24,10 @@ export type CommerceAuthorityOptions = Readonly<{
   shipping?: RegionalShipping;
   /** The addresses that webhooks may post to; public HTTPS when absent. */
   webhookAddressAllowed?: (url: string) => boolean;
+  /**
+   * The Google Maps Embed API key of the platform, which is made for a
+   * browser. A buyer's page draws the map of a shop location with it; without
+   * it the page shows the address only.
+   */
+  shopMapKey?: string;
 }>;

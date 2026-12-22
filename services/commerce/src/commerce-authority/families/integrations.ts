@@ -22,10 +22,16 @@ import type {
   CommerceStorefrontDeliveryScheduleV1,
   SetCommerceStorefrontDeliveryScheduleV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
+import type {
+  CommerceShopLocationChangeV1,
+  CommerceShopLocationV1,
+  SetCommerceShopLocationV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-shop-location";
 import {
   readDeliverySchedule,
   setDeliverySchedule,
 } from "../../delivery-schedule.ts";
+import { readShopLocation, setShopLocation } from "../../shop-location.ts";
 import { readPickupAhead, setPickupAhead } from "../../pickup-ahead.ts";
 import { PromotionFamily } from "./promotions.ts";
 
@@ -141,6 +147,18 @@ export abstract class IntegrationFamily extends PromotionFamily {
       input,
       this.now(),
     );
+  }
+
+  /** The location of the shop, where a buyer picks an order up (Plan 170). */
+  readShopLocation(merchantId: string): CommerceShopLocationV1 {
+    return readShopLocation(this.database, merchantId);
+  }
+
+  setShopLocation(
+    merchantId: string,
+    input: SetCommerceShopLocationV1,
+  ): CommerceShopLocationChangeV1 {
+    return setShopLocation(this.database, merchantId, input, this.now());
   }
 
   /** Posts due webhook deliveries; run after commands and from the alarm. */

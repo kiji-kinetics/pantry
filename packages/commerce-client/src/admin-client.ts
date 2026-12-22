@@ -6,6 +6,7 @@ import {
   parseMerchantClosure,
   parseMigrationInventory,
   shopHoursPath,
+  shopLocationPath,
   squarePath,
   webhookSubscriptionPath,
   type CommerceAppInstallationV1,
@@ -49,11 +50,16 @@ import {
 import {
   parseStorefrontShopName,
   parseStorefrontShopNameChange,
+  parseShopLocation,
+  parseShopLocationChange,
   parseStorefrontDeliverySchedule,
   parseStorefrontDeliveryScheduleChange,
   parseStorefrontPickupAhead,
   parseStorefrontPickupAheadChange,
   storefrontSettingPath,
+  type CommerceShopLocationChangeV1,
+  type CommerceShopLocationV1,
+  type SetCommerceShopLocationV1,
   type CommerceStorefrontDeliveryScheduleChangeV1,
   type CommerceStorefrontDeliveryScheduleV1,
   type SetCommerceStorefrontDeliveryScheduleV1,
@@ -289,6 +295,7 @@ import {
   requirePositiveInteger,
   requireText,
   responseCode,
+  responseField,
   responseMessage,
 } from "./wire-readers.ts";
 import {
@@ -787,6 +794,28 @@ export class CommerceAdminClient {
       storefrontSettingPath(merchantId, storefrontId, "delivery-schedule"),
       { method: "PUT", body: JSON.stringify(input) },
       parseStorefrontDeliveryScheduleChange,
+    );
+  }
+
+  /** Where a buyer picks an order up (Plan 170 phase 4); null: no location. */
+  async readShopLocation(
+    merchantId: string,
+  ): Promise<CommerceClientResult<CommerceShopLocationV1>> {
+    return this.#read(shopLocationPath(merchantId), parseShopLocation);
+  }
+
+  /**
+   * Replaces the location, or removes it with `location: null`. One read at
+   * an older revision answers `stale`; a refusal names the wrong `field`.
+   */
+  async setShopLocation(
+    merchantId: string,
+    input: SetCommerceShopLocationV1,
+  ): Promise<CommerceClientResult<CommerceShopLocationChangeV1>> {
+    return this.#request(
+      shopLocationPath(merchantId),
+      { method: "PUT", body: JSON.stringify(input) },
+      parseShopLocationChange,
     );
   }
 
@@ -2672,6 +2701,7 @@ export class CommerceAdminClient {
       const rejection = parseRejectedMutation(response.status, body);
       if (rejection !== undefined) return { ok: false, error: rejection };
       const code = responseCode(body);
+      const field = responseField(body);
       return {
         ok: false,
         error: {
@@ -2679,6 +2709,7 @@ export class CommerceAdminClient {
           status: response.status,
           message: responseMessage(body),
           ...(code === undefined ? {} : { code }),
+          ...(field === undefined ? {} : { field }),
         },
       };
     }

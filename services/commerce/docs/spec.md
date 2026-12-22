@@ -197,8 +197,8 @@ Shopify: locations, sales channels and publications, checkout settings, POS
 locations. Status: **Partial**.
 
 Records: `location`, `sales_channel`, `storefront`, `checkout_profile` with
-its revisions and its activation on a storefront, and the point-of-sale
-configuration of a counter.
+its revisions and its activation on a storefront, the point-of-sale
+configuration of a counter, and the shop location of a merchant.
 
 - A storefront serves one sales channel and one fulfillment kind: pickup at
   a location with a ready lead time, or shipping from an origin location
@@ -272,6 +272,23 @@ configuration of a counter.
   checkout origin and KOMOJU Fields, calls to the engine and KOMOJU, and
   `frame-ancestors` with Kiji's own pages, read for each document
   (`packages/checkout/src/frame-origin.ts`).
+- Shop location (Plan 170 phase 4). A merchant is one shop, and it can say
+  where a buyer picks an order up: one record beside the others (table
+  `shop_location`; schema 108), `commerce.shop-location.v1` with `revision`,
+  `updatedAt` and `location`. A location is `address`, the text that the shop
+  writes for buyers, and `position`: null, or a `latitude` and a `longitude`.
+  The page of a pickup shows the address, and its map searches for the
+  address; a shop gives a position only when the map puts the pin in the
+  wrong place, and then the map shows the position. `read_shop_location`
+  reads the record: revision 0 and `location: null` for a shop that never
+  gave one. `set_shop_location` (`PUT`, with `expectedRevision` and
+  `location`) replaces it, and `location: null` removes it; rules 7 to 9
+  apply. The location is public data of the shop. It is in no quote, no
+  price, no order and no event: a buyer's page reads the location that the
+  shop has now (sections 7 and 13). The record is not a `location` resource,
+  which names a place of stock and of fulfillment. A merchant closure
+  (section 3) removes the location, and a closed merchant refuses a new one
+  with 409 `merchant_closed`.
 
 Rules:
 
@@ -299,6 +316,24 @@ Rules:
    A request with neither header, such as one of a merchant's server, has no
    page. The merchant's own object makes this check, so also a refused request
    of another page is a request of that object. A product image has no session, and any page may show it.
+7. The engine stores one form of a shop location. The `address` is in NFC,
+   with `\n` for each line end, no space at the end of a line and none
+   around the text; it has 1 to 200 characters (Unicode code points) on at
+   most 4 lines, and no control character. A `position` has both numbers:
+   a latitude from -90 to 90 and a longitude from -180 to 180, each rounded
+   to 6 decimal places. A body with no `position` means `position: null`.
+8. A location of the wrong form is refused with 400 `shop_location_invalid`,
+   and nothing is stored. The answer names the first wrong `field`:
+   `address`, `position`, `position.latitude` or `position.longitude`; a key
+   that a location does not have, such as `phone` or `position.altitude`;
+   or `expectedRevision`, `location` or `body` for the body itself. It also
+   gives a `reason`: `invalid`, `empty`, `too_long`, `too_many_lines`,
+   `control_character`, `out_of_range` or `unknown_field`.
+9. A change names the revision that it read. The same location again writes
+   nothing and answers `set` with the record as it stands. Another location
+   at an older revision answers 200 with `outcome: "stale"` and
+   `actualRevision`, as a stale order-ahead policy does (section 11 rule 7).
+   A removed location keeps its row, so its revision still counts up.
 
 Gaps (Planned): more than one fulfillment kind for each storefront; a
 shop's own domain for its shop name; giving a name back so another shop may
@@ -306,7 +341,8 @@ take it.
 
 Proof: `checkout-profile-http.test.ts`,
 `included-tax-journey.test.ts`, `template-payment-follow-journey.test.ts`,
-`komoju-routing-journey.test.ts`, `checkout-origin-journey.test.ts`.
+`komoju-routing-journey.test.ts`, `checkout-origin-journey.test.ts`,
+`shop-location-journey.test.ts`.
 
 ## 5. Catalog: products, variants, offers and media
 
@@ -434,8 +470,25 @@ Status: **Built**.
   service plugin runs (section 21). An older client that reads the catalog
   as a closed object refuses the field, so a storefront page that reads it
   deploys before a shop sets its hours.
+- The catalog of a pickup storefront carries `shopLocation`, the location of
+  the shop (section 4), from the time that the shop gives one, and with it
+  `shopMapKey` when the engine has a key. The key is the Google Maps Embed
+  API key of the platform, which Google makes for a browser and which its
+  owner limits to Kiji's pages: the page draws the map of the location with
+  it. The engine reads it from the optional Worker variable
+  `GOOGLE_MAPS_EMBED_KEY`, without the white space at its ends. With no
+  variable, or an empty one, no answer has `shopMapKey`, and the page shows
+  the address with no map. The key is in these two fields of a buyer's
+  answer only (here and in the order view, section 13): in no log, no admin
+  read and no error. A shop with no location, and the catalog of a shipping
+  storefront, have neither field. As for `shopHours`, an older client
+  refuses the fields, so a storefront page that reads them deploys before a
+  shop gives its location. The Worker's snapshot shows a new location after
+  at most 2 seconds.
 
-Proof: `flash-sale-journey.test.ts` (in workerd), `catalog-search-journey.test.ts`.
+Proof: `flash-sale-journey.test.ts` (in workerd), `catalog-search-journey.test.ts`,
+`shop-location-journey.test.ts` (the second journey runs in workerd with the
+variable set).
 
 ## 8. Inventory
 
@@ -1204,6 +1257,13 @@ from the same order revision).
   Without the parameter the answer is as before, because an older client
   refuses an unknown field. The view of a gift order has `orderDetails` with
   and without the parameter; only a page that knows the field makes a gift.
+  The view of a pickup order has `shopLocation`, and `shopMapKey` when the
+  engine has a key (section 7), with and without the parameter, from the time
+  that the shop gives its location: an order page that a buyer opens by its
+  link on another device draws the shop with no other request. The view
+  shows the location that the shop has now, also for an order from before
+  it, and neither field after the shop removes it. The view of a parcel
+  order never has them.
 
 Gaps (Planned): edits of shipping orders and food-service lines; custom
 lines; balance collection in person; partial pickups and split shipments (the
@@ -1211,7 +1271,8 @@ order machine has `partially_fulfilled`, which no flow reaches yet); the
 buyer's view of an order with a balance payment (it answers 404).
 
 Proof: `order-edit-journey.test.ts`, `order-manual-balance-journey.test.ts`,
-`gift-journey.test.ts` (the gift of an order).
+`gift-journey.test.ts` (the gift of an order),
+`shop-location-journey.test.ts` (the shop on the page of a pickup order).
 
 ## 14. Fulfillment and shipping
 
@@ -1953,6 +2014,8 @@ and `GET /v1/public/shop-names/:name` (§4) outside the route table.
 | `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/pickup-ahead`                                     | `set_storefront_pickup_ahead`              | settings:write     |                                                  | §4      |
 | `GET`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/delivery-schedule`                                | `read_storefront_delivery_schedule`        | settings:read      |                                                  | §11     |
 | `PUT`    | `/v1/admin/merchants/:merchantId/storefronts/:storefrontId/delivery-schedule`                                | `set_storefront_delivery_schedule`         | settings:write     |                                                  | §11     |
+| `GET`    | `/v1/admin/merchants/:merchantId/shop-location`                                                              | `read_shop_location`                       | settings:read      |                                                  | §4      |
+| `PUT`    | `/v1/admin/merchants/:merchantId/shop-location`                                                              | `set_shop_location`                        | settings:write     |                                                  | §4      |
 | `PUT`    | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/draft`                                 | `replace_checkout_profile_draft`           | settings:write     |                                                  | §4      |
 | `POST`   | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/publication`                           | `publish_checkout_profile`                 | settings:write     |                                                  | §4      |
 | `POST`   | `/v1/admin/merchants/:merchantId/checkout-profiles/:checkoutProfileId/retirement`                            | `retire_checkout_profile`                  | settings:write     |                                                  | §4      |

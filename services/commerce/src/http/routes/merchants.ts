@@ -2,6 +2,11 @@ import type { BuyerRoute, CommerceRoute } from "../../http-routes.ts";
 import { parseSetCommerceStorefrontShopNameV1 } from "@kiji-kinetics/commerce-contracts/records/api-shop-names";
 import { parseSetCommerceStorefrontDeliveryScheduleV1 } from "@kiji-kinetics/commerce-contracts/records/api-delivery-schedule";
 import { parseSetCommerceStorefrontPickupAheadV1 } from "@kiji-kinetics/commerce-contracts/records/api-pickup-ahead";
+import {
+  SHOP_ADDRESS_MAX_CHARACTERS,
+  SHOP_ADDRESS_MAX_LINES,
+  parseSetCommerceShopLocationV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-shop-location";
 import { errorMessage } from "@kiji-kinetics/std";
 import { refusePantryWrite } from "../admission.ts";
 import type { HttpRouteContext } from "../context.ts";
@@ -140,6 +145,35 @@ async function handleStorefrontPolicy<Input>(
     return jsonResponse(400, policy.invalid);
   // A stale policy is an answer for the caller to show, not an error.
   return jsonResponse(200, policy.set(input.value));
+}
+
+/**
+ * The location of a shop, where a buyer picks an order up (Plan 170 phase 4):
+ * read it, or take a new one. A body of the wrong form names its wrong field.
+ */
+export async function handleShopLocation(
+  ctx: HttpRouteContext,
+  request: Request,
+  route: Variant<CommerceRoute, "read_shop_location" | "set_shop_location">,
+): Promise<Response> {
+  if (!ctx.authority.hasMerchant(route.merchantId))
+    return jsonResponse(404, { message: "Merchant not found" });
+  if (route.kind === "read_shop_location")
+    return jsonResponse(200, ctx.authority.readShopLocation(route.merchantId));
+  const body = await readJsonBody(request);
+  if (!body.ok) return body.response;
+  const input = parseSetCommerceShopLocationV1(body.value);
+  if (!input.ok)
+    return jsonResponse(400, {
+      message: `The shop location needs an address of 1 to ${SHOP_ADDRESS_MAX_CHARACTERS} characters on at most ${SHOP_ADDRESS_MAX_LINES} lines, and no position or one with a latitude and a longitude`,
+      code: "shop_location_invalid",
+      ...input.error,
+    });
+  // A stale location is an answer for the caller to show, not an error.
+  return jsonResponse(
+    200,
+    ctx.authority.setShopLocation(route.merchantId, input.value),
+  );
 }
 
 export async function closeMerchantRoute(

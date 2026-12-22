@@ -7,6 +7,13 @@ import { codePointCount, hasOnlyKeys, isRecord } from "@kiji-kinetics/std";
 import { Type, type Static } from "typebox";
 
 import { ReadonlyOpenObject, ReadonlyStrictObject } from "./wire-objects.ts";
+import {
+  isWrittenText,
+  normalizeWrittenText,
+  writtenTextProblem,
+  type WrittenTextReason,
+  type WrittenTextRule,
+} from "./written-text.ts";
 
 /** The words above the bow of a noshi (表書き), in the order of the page. */
 export const NOSHI_OMOTEGAKI = [
@@ -50,56 +57,14 @@ export const giftOptionSchema = Type.Union([
 ]);
 export type GiftOption = Static<typeof giftOptionSchema>;
 
-type GiftTextRule = Readonly<{ maxCharacters: number; maxLines: number }>;
-const MESSAGE_RULE: GiftTextRule = {
+const MESSAGE_RULE: WrittenTextRule = {
   maxCharacters: GIFT_MESSAGE_MAX_CHARACTERS,
   maxLines: GIFT_MESSAGE_MAX_LINES,
 };
-const NAME_RULE: GiftTextRule = {
+const NAME_RULE: WrittenTextRule = {
   maxCharacters: NOSHI_NAME_MAX_CHARACTERS,
   maxLines: 1,
 };
-
-/** Each line end that a browser or another system can send. */
-const LINE_END = /\r\n?|[\u2028\u2029]/gu;
-const LINE_TRAILING_SPACE = /[^\S\n]+$/gmu;
-/** General category Cc but the line feed. */
-const CONTROL_CHARACTER = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/u;
-
-/**
- * Buyer text as the engine stores it: NFC, `\n` for each line end, no space
- * at the end of a line and none around the text.
- */
-function normalizeGiftText(text: string): string {
-  return text
-    .replace(LINE_END, "\n")
-    .normalize("NFC")
-    .replace(LINE_TRAILING_SPACE, "")
-    .trim();
-}
-
-type GiftTextReason = "too_long" | "too_many_lines" | "control_character";
-
-function giftTextProblem(
-  normalized: string,
-  rule: GiftTextRule,
-): GiftTextReason | undefined {
-  if (CONTROL_CHARACTER.test(normalized)) return "control_character";
-  if (normalized.split("\n").length > rule.maxLines)
-    // A name has one line: a line feed in it is a character it cannot have.
-    return rule.maxLines === 1 ? "control_character" : "too_many_lines";
-  return codePointCount(normalized) > rule.maxCharacters
-    ? "too_long"
-    : undefined;
-}
-
-/**
- * A stored text is inside its limits. A reader does not ask that the text is
- * NFC: the Unicode tables of two hosts can differ, and the engine wrote it.
- */
-function isGiftText(rule: GiftTextRule, value: string): boolean {
-  return value !== "" && giftTextProblem(value, rule) === undefined;
-}
 
 function giftMessageError(): string {
   return `must be text of 1 to ${GIFT_MESSAGE_MAX_CHARACTERS} characters and at most ${GIFT_MESSAGE_MAX_LINES} lines`;
@@ -115,7 +80,7 @@ const noshiSchema = ReadonlyOpenObject({
   name: Type.Union([
     Type.Refine(
       Type.String(),
-      isGiftText.bind(undefined, NAME_RULE),
+      isWrittenText.bind(undefined, NAME_RULE),
       noshiNameError,
     ),
     Type.Null(),
@@ -132,7 +97,7 @@ const orderGiftSchema = ReadonlyOpenObject({
   message: Type.Union([
     Type.Refine(
       Type.String(),
-      isGiftText.bind(undefined, MESSAGE_RULE),
+      isWrittenText.bind(undefined, MESSAGE_RULE),
       giftMessageError,
     ),
     Type.Null(),
@@ -150,7 +115,7 @@ export type OrderDetails = Static<typeof orderDetailsSchema>;
 
 export type OrderGiftProblem = Readonly<{
   field: "gift" | "message" | "noshi" | "noshi.omotegaki" | "noshi.name";
-  reason: "invalid" | GiftTextReason;
+  reason: "invalid" | WrittenTextReason;
 }>;
 
 type OrderGiftResult =
@@ -169,12 +134,12 @@ type GiftTextResult =
   | Readonly<{ ok: false; reason: OrderGiftProblem["reason"] }>;
 
 /** The stored form of one buyer text, null for an empty one, or its problem. */
-function storedGiftText(raw: unknown, rule: GiftTextRule): GiftTextResult {
+function storedGiftText(raw: unknown, rule: WrittenTextRule): GiftTextResult {
   if (raw === null) return { ok: true, text: null };
   if (typeof raw !== "string") return { ok: false, reason: "invalid" };
-  const text = normalizeGiftText(raw);
+  const text = normalizeWrittenText(raw);
   if (text === "") return { ok: true, text: null };
-  const reason = giftTextProblem(text, rule);
+  const reason = writtenTextProblem(text, rule);
   return reason === undefined ? { ok: true, text } : { ok: false, reason };
 }
 
@@ -205,7 +170,7 @@ export function normalizeOrderGift(raw: unknown): OrderGiftResult {
 
 /** The characters of a buyer text as the limits count them. */
 export function countGiftCharacters(text: string): number {
-  return codePointCount(normalizeGiftText(text));
+  return codePointCount(normalizeWrittenText(text));
 }
 
 function isOrderDetailsInput(details: { readonly gift?: unknown }): boolean {

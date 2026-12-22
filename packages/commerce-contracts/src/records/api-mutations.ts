@@ -299,6 +299,8 @@ const commerceClientErrorSchema = Type.Union([
     message: Type.Readonly(Type.String()),
     /** The engine's code of a read that it refused, such as `shop_hours_not_set`. */
     code: Type.Readonly(Type.Optional(Type.String())),
+    /** What the request got wrong, such as `position.latitude` of a shop location. */
+    field: Type.Readonly(Type.Optional(Type.String())),
   }),
   OpenObject({
     kind: Type.Readonly(Type.Literal("invalid_response")),
