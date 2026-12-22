@@ -418,8 +418,24 @@ date of a typed entry.
 `SearchField` (`search-field.tsx` + `search-field.css`) is the search box of
 a page: the search icon and one text input in a field of the Portal look.
 `label` names it for a screen reader, and is the hint when no `placeholder`
-is set. The page gives the width through `className`. The Books sheets, the
-Costs toolbar and the Recipes list use it.
+is set. The page gives the width through `className`. `size="lg"` is the main
+search of a page, over its list. The Books sheets, the Costs toolbar, the
+Recipes list and the lists of Settings use it.
+
+### SettingsCard
+
+The parts of a Settings page (`@kiji-kinetics/ui/settings-card`), inside a
+`div` with the class `pantry-settings-page`:
+
+- `SettingsGroup` is a section heading with its cards below.
+- `SettingsCard` is the frame: one border, no shadow, the card radius. The
+  lists of the other Settings pages have the same frame.
+- `SettingsFacts` shows facts as label and value rows. A row can have a `note`
+  below its value and an `action` at its end. `labelFor` names a field in the
+  value. `inset` is for facts inside a `SettingsRow`.
+- `SettingsAmount` is an amount against its limit, in words with a bar below.
+- `SettingsRow` is one setting: its name, what it does, its `control` at the
+  end, and its details below.
 
 ### Canvas pages
 

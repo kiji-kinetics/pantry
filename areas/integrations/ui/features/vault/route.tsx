@@ -17,6 +17,7 @@ import {
   Button,
   ConfirmInPlace,
   EmptyState,
+  SearchField,
   SideDrawer,
 } from "@kiji-kinetics/ui/index";
 import { VAULT_TRANSPORT, vaultErrorMessage, type VaultTransport } from "./api";
@@ -442,15 +443,13 @@ export function VaultRoute(props: {
           />
         )}
       </div>
-      <label className="vault-search">
-        <span className="visually-hidden">{messages.searchVault}</span>
-        <input
-          type="search"
-          placeholder={messages.searchPlaceholder}
-          value={query}
-          onChange={(event) => setQuery(event.currentTarget.value)}
-        />
-      </label>
+      <SearchField
+        size="lg"
+        label={messages.searchVault}
+        placeholder={messages.searchPlaceholder}
+        value={query}
+        onChange={(event) => setQuery(event.currentTarget.value)}
+      />
       <p className="vault-notice" role="status">
         {notice}
       </p>

@@ -11,14 +11,21 @@ export function SearchField({
   label,
   className,
   placeholder,
+  size = "md",
   ...input
 }: Omit<
   React.InputHTMLAttributes<HTMLInputElement>,
-  "type" | "aria-label" | "className"
+  "type" | "aria-label" | "className" | "size"
 > &
-  Readonly<{ label: string; className?: string }>): React.ReactElement {
+  Readonly<{
+    label: string;
+    className?: string;
+    /** `lg` is the main search of a page, over its list. */
+    size?: "md" | "lg";
+  }>): React.ReactElement {
   return (
     <label
+      data-size={size}
       className={
         className === undefined
           ? "pantry-search-field"

@@ -13,7 +13,7 @@
 .checkout-profile-empty,
 .checkout-profile-error {
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--pantry-radius-card);
   background: var(--paper);
   box-shadow: none;
 }
@@ -574,7 +574,8 @@
 /* The versions: a heading, the new draft form, then one row for each. */
 .checkout-profile-list {
   display: grid;
-  gap: 10px;
+  gap: 16px;
+  margin-block-start: var(--pantry-space-4);
   min-width: 0;
 }
 .checkout-profile-list-heading {
@@ -586,15 +587,13 @@
 .checkout-profile-list-heading h2 {
   margin: 0;
   color: var(--ink-strong);
-  font-family: var(--display);
-  font-size: 20px;
-  font-weight: 500;
+  font-size: 26px;
 }
 .checkout-profile-list-items {
   display: grid;
   padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--pantry-radius-card);
   background: var(--paper);
 }
 .checkout-profile-list-button {
@@ -760,7 +759,7 @@
   gap: 16px;
   padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--pantry-radius-card);
   background: var(--paper);
 }
 

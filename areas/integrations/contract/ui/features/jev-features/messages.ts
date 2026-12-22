@@ -48,6 +48,7 @@ export const JEV_MESSAGES = defineMessages({
     mailboxNotOn: "Not on",
     includeMailbox: "To include it, turn the switch off and on.",
     whoPays: "Who pays for Jev",
+    featuresTitle: "Features",
     paidBy: "Paid by",
     kijiKey: "The Kiji TypeSafe key",
     featureUse: "Feature use",
@@ -85,7 +86,6 @@ export const JEV_MESSAGES = defineMessages({
     howYouPay: "How you pay",
     payByInvoice:
       "Stripe sends an invoice each month. The owner sets up payment in Settings › Billing first.",
-    payNotStarted: "Through Kiji Pantry billing, which has not started yet.",
     spentThisMonth: "Spent this month",
     spentOf: (spent: string, limit: string) => `${spent} of ${limit}`,
     monthlyLimit: "Monthly spending limit",
@@ -147,6 +147,7 @@ export const JEV_MESSAGES = defineMessages({
     includeMailbox:
       "対象にするには、スイッチをオフにしてから、もう一度オンにしてください。",
     whoPays: "Jev の支払い",
+    featuresTitle: "機能",
     paidBy: "支払い元",
     kijiKey: "Kiji の TypeSafe キー",
     featureUse: "機能の利用",
@@ -183,8 +184,6 @@ export const JEV_MESSAGES = defineMessages({
     howYouPay: "支払い方法",
     payByInvoice:
       "Stripe から毎月請求書が届きます。先にオーナーが 設定 › 請求 で支払いを設定してください。",
-    payNotStarted:
-      "Kiji Pantry の請求で支払います。請求はまだ始まっていません。",
     spentThisMonth: "今月の使用額",
     spentOf: (spent, limit) => `${spent} / ${limit}`,
     monthlyLimit: "月の上限額",

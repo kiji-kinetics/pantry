@@ -11,6 +11,7 @@ import {
 import {
   PageSkeleton,
   RecoverableError,
+  StatusChip,
 } from "@kiji-kinetics/ui/page-components";
 import { COMMON_MESSAGES } from "@kiji-kinetics/ui/common-messages";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -391,9 +392,12 @@ function renderTerminalCounter(
         </span>
       </div>
       <div className="terminal-row-state">
-        <span data-tone={counter.blockedReason === null ? undefined : "quiet"}>
-          {statusLabel(counter, messages)}
-        </span>
+        <StatusChip
+          status={{
+            kind: counter.blockedReason === null ? "success" : "neutral",
+            label: statusLabel(counter, messages),
+          }}
+        />
         {counter.paymentsLinked ? null : (
           <span data-tone="caution">{messages.notLinked}</span>
         )}

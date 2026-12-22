@@ -1,35 +1,30 @@
 import React from "react";
-import { Link } from "react-router";
 import type { BillingView } from "@kiji-kinetics/control-api/portal/billing";
-import {
-  JevFacts,
-  type JevFact,
-} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/facts";
 import {
   JEV_PAID_USE_ID,
   cents,
   microDollars,
-} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/paid-use";
-import {
-  JEV_MESSAGES,
-  type JevMessages,
-} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/messages";
-import "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/styles.css";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/money";
+import { JEV_MESSAGES } from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/messages";
 import { isRecord } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
-import { Button } from "@kiji-kinetics/ui/index";
-import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { Button, ButtonLink } from "@kiji-kinetics/ui/index";
+import {
+  SettingsAmount,
+  SettingsCard,
+  SettingsFacts,
+  SettingsGroup,
+  type SettingsFact,
+} from "@kiji-kinetics/ui/settings-card";
+import { useLanguage } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
-import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import {
   BillingUnavailableError,
   openBillingPayment,
   readBilling,
 } from "./api";
-import type { Language } from "@kiji-kinetics/std/language";
 import { planName } from "../../pages/account-messages";
-import "./billing.css";
 
 const MESSAGES = defineMessages({
   en: {
@@ -50,6 +45,7 @@ const MESSAGES = defineMessages({
         "A payment failed. Paid use is stopped until the payment passes. Free use continues.",
       canceled: "Canceled. Paid use is stopped. Free use continues.",
     } satisfies Readonly<Record<BillingView["paymentState"], string>>,
+    planAndPayment: "Plan and payment",
     plan: "Plan",
     chatHistory: "Chat history",
     chatHistoryDays: (days: number) =>
@@ -57,15 +53,17 @@ const MESSAGES = defineMessages({
     chatHistoryKept: "Each chat stays.",
     ownKeyBills: "Your own TypeSafe key. TypeSafe bills you.",
     payment: "Payment",
-    freeJevUse: "Free Jev use",
+    jevUse: "Jev use",
+    freeUse: "Free use",
     freeUseOf: (used: string, limit: string) =>
       `${used} of ${limit} this month`,
-    freeUseStartsAgain: "Free use starts again",
-    paidUseOn: "On. Jev keeps running above the free use.",
-    paidUseOff: "Off. Jev stops at the free use.",
-    paidChargeThisMonth: "Paid charge this month",
-    limitReached: (limit: string) =>
-      `${limit}. Jev reached the limit and stops until the next month.`,
+    freeUseStartsAgain: (day: string) => `Free use starts again on ${day}.`,
+    paidUseOn: "Jev keeps running above the free use.",
+    paidUseOff: "Jev stops at the free use.",
+    paidCharge: "Paid charge",
+    paidChargeOf: (spent: string, limit: string) =>
+      `${spent} of the ${limit} monthly limit`,
+    limitReached: "Jev reached the limit and stops until the next month.",
     error: {
       unavailable: "Billing is unavailable.",
       closed: "Payment setup is not open yet.",
@@ -94,6 +92,7 @@ const MESSAGES = defineMessages({
         "支払いに失敗しました。支払いが通るまで有料利用は停止します。無料利用は続きます。",
       canceled: "解約済みです。有料利用は停止しています。無料利用は続きます。",
     },
+    planAndPayment: "プランと支払い",
     plan: "プラン",
     chatHistory: "チャット履歴",
     chatHistoryDays: (days) =>
@@ -101,14 +100,15 @@ const MESSAGES = defineMessages({
     chatHistoryKept: "すべてのチャットが残ります。",
     ownKeyBills: "自社の TypeSafe キーです。TypeSafe から請求されます。",
     payment: "支払い",
-    freeJevUse: "Jev の無料利用",
+    jevUse: "Jev の利用",
+    freeUse: "無料利用",
     freeUseOf: (used, limit) => `今月 ${used} / ${limit}`,
-    freeUseStartsAgain: "無料利用のリセット日",
-    paidUseOn: "オン。無料利用分を超えても Jev は動き続けます。",
-    paidUseOff: "オフ。無料利用分で Jev は停止します。",
-    paidChargeThisMonth: "今月の有料利用額",
-    limitReached: (limit) =>
-      `${limit}。Jev は上限額に達したため、来月まで停止します。`,
+    freeUseStartsAgain: (day) => `無料利用は${day}にリセットされます。`,
+    paidUseOn: "無料利用分を超えても Jev は動き続けます。",
+    paidUseOff: "無料利用分で Jev は停止します。",
+    paidCharge: "有料利用額",
+    paidChargeOf: (spent, limit) => `今月 ${spent} / 月の上限額 ${limit}`,
+    limitReached: "Jev は上限額に達したため、来月まで停止します。",
     error: {
       unavailable: "請求を表示できません。",
       closed: "支払いの設定はまだ始まっていません。",
@@ -170,75 +170,65 @@ export function BillingRoute(props: {
   }, [reload]);
 
   if (!canRead)
-    return (
-      <div className="jev-page">
-        <p className="jev-muted">{messages.ownerOrAdminOnly}</p>
-      </div>
-    );
+    return <p className="pantry-settings-muted">{messages.ownerOrAdminOnly}</p>;
   if (load.kind === "loading")
     return (
-      <div className="jev-page">
-        <p className="jev-muted" role="status">
-          {messages.loading}
-        </p>
-      </div>
+      <p className="pantry-settings-muted" role="status">
+        {messages.loading}
+      </p>
     );
   if (load.kind === "failed")
     return (
-      <div className="jev-page">
-        <p role="alert">
-          {load.message}{" "}
-          <Button onClick={() => void reload()}>{jev.retry}</Button>
-        </p>
-      </div>
+      <p role="alert">
+        {load.message}{" "}
+        <Button onClick={() => void reload()}>{jev.retry}</Button>
+      </p>
     );
 
   const { view } = load;
   return (
-    <div className="jev-page billing-page">
-      <JevFacts
-        label={workspacePageText("billing", language).title}
-        rows={billingRows(messages, jev, view, language)}
+    <div className="pantry-settings-page">
+      <PlanAndPayment
+        organisationId={organisationId}
+        view={view}
+        isOwner={props.isOwner}
       />
-      {/* An Organisation on its own key pays TypeSafe, and needs no payment here. */}
-      {view.freeUse === null && view.paymentState === "none" ? null : (
-        <PaymentAction
-          organisationId={organisationId}
-          view={view}
-          isOwner={props.isOwner}
-        />
-      )}
-      {view.freeUse === null ? null : (
-        <p className="jev-muted">
-          <Link to={`${props.jevHref}#${JEV_PAID_USE_ID}`}>
-            {messages.changePaidUse}
-          </Link>
-        </p>
-      )}
+      <SettingsGroup title={messages.jevUse}>
+        <SettingsCard>
+          <SettingsFacts
+            label={messages.jevUse}
+            rows={jevRows(
+              messages,
+              jev,
+              view,
+              `${props.jevHref}#${JEV_PAID_USE_ID}`,
+            )}
+          />
+        </SettingsCard>
+      </SettingsGroup>
     </div>
   );
 }
 
 /**
- * "Set up payment" before payment is set up, and "Manage payment" after it.
- * Each one opens a Stripe page in this tab; Stripe returns the owner here.
+ * The plan, its chat history and the payment. The owner gets "Set up
+ * payment" before payment is set up, and "Manage payment" after it. Each one
+ * opens a Stripe page in this tab; Stripe returns the owner here.
  */
-function PaymentAction(props: {
+function PlanAndPayment(props: {
   readonly organisationId: string;
   readonly view: BillingView;
   readonly isOwner: boolean;
 }): React.ReactNode {
   const { view } = props;
-  const messages = useMessages(MESSAGES);
+  const language = useLanguage();
+  const messages = MESSAGES[language];
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const page =
     view.paymentState === "active" || view.paymentState === "past_due"
       ? "portal"
       : "checkout";
-
-  if (!view.open) return <p className="jev-muted">{messages.notOpen}</p>;
-  if (!props.isOwner) return <p className="jev-muted">{messages.ownerOnly}</p>;
 
   const open = async (): Promise<void> => {
     setBusy(true);
@@ -257,74 +247,117 @@ function PaymentAction(props: {
     }
   };
 
-  return (
-    <div className="billing-action">
-      <Button
-        variant={page === "checkout" ? "primary" : "secondary"}
-        disabled={busy}
-        onClick={() => void open()}
-      >
-        {page === "checkout" ? messages.setUpPayment : messages.managePayment}
-      </Button>
-      <span className="jev-muted">
-        {page === "checkout"
+  const history = view.plan.chatHistory;
+  const state = messages.paymentState[view.paymentState];
+  const payment: SettingsFact = {
+    label: messages.payment,
+    value:
+      view.paymentState === "past_due" ? (
+        <span className="pantry-settings-problem">{state}</span>
+      ) : (
+        state
+      ),
+    note: !view.open
+      ? messages.notOpen
+      : !props.isOwner
+        ? messages.ownerOnly
+        : page === "checkout"
           ? messages.stripeTakesCard
-          : messages.stripeShowsCard}
-      </span>
-      {error === null ? null : (
-        <p className="jev-error" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
+          : messages.stripeShowsCard,
+    action:
+      view.open && props.isOwner ? (
+        <Button
+          variant={page === "checkout" ? "primary" : "secondary"}
+          disabled={busy}
+          onClick={() => void open()}
+        >
+          {page === "checkout" ? messages.setUpPayment : messages.managePayment}
+        </Button>
+      ) : null,
+  };
+  return (
+    <SettingsGroup title={messages.planAndPayment}>
+      <SettingsCard>
+        <SettingsFacts
+          label={messages.planAndPayment}
+          rows={[
+            { label: messages.plan, value: planName(view.plan, language) },
+            {
+              label: messages.chatHistory,
+              value:
+                history === null
+                  ? messages.chatHistoryKept
+                  : messages.chatHistoryDays(
+                      history.listDays + history.oldDays,
+                    ),
+            },
+            // An Organisation on its own key pays TypeSafe, and needs no payment here.
+            ...(view.freeUse === null && view.paymentState === "none"
+              ? []
+              : [payment]),
+          ]}
+        />
+        {error === null ? null : (
+          <p className="pantry-settings-problem" role="alert">
+            {error}
+          </p>
+        )}
+      </SettingsCard>
+    </SettingsGroup>
   );
 }
 
-/** Each billing fact of the month as one row. */
-function billingRows(
+/** The free use, paid use and the charge of the month. */
+function jevRows(
   messages: BillingMessages,
-  jev: JevMessages,
+  jev: (typeof JEV_MESSAGES)["en"],
   view: BillingView,
-  language: Language,
-): readonly JevFact[] {
+  paidUseHref: string,
+): readonly SettingsFact[] {
   const { freeUse, paidUse } = view;
-  const plan: JevFact = [messages.plan, planName(view.plan, language)];
-  const history = view.plan.chatHistory;
-  const chatHistory: JevFact = [
-    messages.chatHistory,
-    history === null
-      ? messages.chatHistoryKept
-      : messages.chatHistoryDays(history.listDays + history.oldDays),
-  ];
   if (freeUse === null)
-    return [plan, chatHistory, [jev.whoPays, messages.ownKeyBills]];
+    return [{ label: jev.paidBy, value: messages.ownKeyBills }];
   return [
-    plan,
-    chatHistory,
-    [
-      messages.payment,
-      view.paymentState === "past_due" ? (
-        <span className="jev-warning">{messages.paymentState.past_due}</span>
-      ) : (
-        messages.paymentState[view.paymentState]
+    {
+      label: messages.freeUse,
+      value: (
+        <SettingsAmount
+          used={freeUse.usedMicrousd}
+          limit={freeUse.limitMicrousd}
+        >
+          {messages.freeUseOf(
+            microDollars(freeUse.usedMicrousd),
+            microDollars(freeUse.limitMicrousd),
+          )}
+        </SettingsAmount>
       ),
-    ],
-    [
-      messages.freeJevUse,
-      messages.freeUseOf(
-        microDollars(freeUse.usedMicrousd),
-        microDollars(freeUse.limitMicrousd),
+      note: messages.freeUseStartsAgain(resetDay(freeUse.resetsAt)),
+    },
+    {
+      label: jev.paidUse,
+      value: paidUse.enabled ? jev.on : jev.off,
+      note: paidUse.enabled ? messages.paidUseOn : messages.paidUseOff,
+      action: (
+        <ButtonLink to={paidUseHref}>{messages.changePaidUse}</ButtonLink>
       ),
-    ],
-    [messages.freeUseStartsAgain, resetDay(freeUse.resetsAt)],
-    [jev.paidUse, paidUse.enabled ? messages.paidUseOn : messages.paidUseOff],
-    [messages.paidChargeThisMonth, cents(paidUse.spentMinor)],
-    [
-      jev.monthlyLimit,
-      paidUse.limitReached
-        ? messages.limitReached(cents(paidUse.spendingLimitMinor))
-        : cents(paidUse.spendingLimitMinor),
-    ],
+    },
+    {
+      label: messages.paidCharge,
+      value: (
+        <SettingsAmount
+          used={paidUse.spentMinor}
+          limit={paidUse.spendingLimitMinor}
+        >
+          {messages.paidChargeOf(
+            cents(paidUse.spentMinor),
+            cents(paidUse.spendingLimitMinor),
+          )}
+        </SettingsAmount>
+      ),
+      note: paidUse.limitReached ? (
+        <span className="pantry-settings-problem">{messages.limitReached}</span>
+      ) : null,
+    },
   ];
 }
 
