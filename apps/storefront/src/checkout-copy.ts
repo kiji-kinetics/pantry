@@ -457,3 +457,18 @@ export const GIFT_COPY: Readonly<Record<Language, GiftCopy>> = {
       "現在このお店ではギフトを承っていないため、ご注文からギフトの指定を外しました。",
   },
 };
+
+export const SHOP_PLACE_COPY: Readonly<
+  Record<Language, Readonly<{ heading: string; map: string; open: string }>>
+> = {
+  en: {
+    heading: "Where to pick up",
+    map: "Map of the shop",
+    open: "Open in Google Maps",
+  },
+  ja: {
+    heading: "受け取り場所",
+    map: "店舗の地図",
+    open: "Googleマップで開く",
+  },
+};

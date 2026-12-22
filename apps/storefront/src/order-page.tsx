@@ -44,6 +44,8 @@ export function OrderPage(
     orderCode: Readonly<{ label: string; value: string }>;
     lastUpdated: string;
     paymentReview?: PaymentReviewPresentation;
+    /** Where the buyer picks the order up. */
+    place?: React.ReactNode;
     facts: readonly OrderFact[];
     /** The gift of the order, under its own heading. */
     gift?: Readonly<{ heading: string; details: React.ReactNode }> | undefined;
@@ -126,6 +128,7 @@ export function OrderPage(
           </button>
         )}
       </section>
+      {props.place}
       <section className="order-panel" aria-labelledby="order-details-heading">
         <h2 id="order-details-heading">{copy.details}</h2>
         <dl className="order-facts">

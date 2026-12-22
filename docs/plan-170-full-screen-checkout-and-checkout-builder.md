@@ -6,7 +6,8 @@ the address check for Japan, the design in the profile, the builder and the agen
 commerce spec (sections 4 and 11). The builder has no logo (no upload for it), no note
 to the shop (an order has no such field) and no name order (the address has one name
 field). Phases 1 to 3 are in production (checked on 22 December 2026: the release of
-`dev` `21e336b50`, 21 December 2026, 06:30 UTC, holds them). Phase 4 is not built. The facts below are from before phase 1, from `dev`,
+`dev` `21e336b50`, 21 December 2026, 06:30 UTC, holds them). The map of phase 4 is built (22 December 2026, not released); the second
+provider for addresses outside Japan is not. The facts below are from before phase 1, from `dev`,
 `HEAD` `3abca094f`. The mockups are in
 [reference/checkout-builder/mockups.html](reference/checkout-builder/mockups.html).
 
@@ -180,7 +181,10 @@ The owner accepted the five defaults on 19 December 2026.
    countries. It costs about US$17 for 1,000 checks after a free monthly amount, and the
    guest's address goes to Google. Default: do not use it; Kiji's own data is enough for
    Japan.
-4. **Map on the thank-you page.** It needs a map service and a position. Default: leave it
-   for phase 4, and show the town only, not the house.
+4. **Map on the thank-you page.** Decided on 22 December 2026: the Google Maps Embed API,
+   for the place of the shop on a pickup order. It is free with no limit and has the best
+   labels in Japan. It needs a Google Cloud project with billing and a key that is limited
+   to the shop pages. A parcel order shows no map, because each embedded map sends the
+   buyer's home to another company.
 5. **Default accent colour.** Default: the accent that the storefront has today. The blue
    in the mockups is a placeholder.

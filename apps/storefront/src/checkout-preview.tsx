@@ -8,6 +8,7 @@ import {
   parseCheckoutDesign,
   type CheckoutDesign,
   type OrderGift,
+  type CommerceBuyerShopPlaceV1,
 } from "@kiji-kinetics/commerce-client";
 import { isRecord } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -106,7 +107,11 @@ export class CheckoutPreview extends StorefrontApp {
     if (totals.kind !== "basket") return null;
     return this.renderFullScreen({
       steps: this.renderOrderSteps(
-        samplePickupOrder(totals.subtotal, orderGift(this.giftDraft())),
+        samplePickupOrder(
+          totals.subtotal,
+          orderGift(this.giftDraft()),
+          context.catalog,
+        ),
       ),
       order: (
         <CheckoutOrder
@@ -124,6 +129,7 @@ export class CheckoutPreview extends StorefrontApp {
 function samplePickupOrder(
   total: Readonly<{ amountMinor: number; currency: string }>,
   gift: OrderGift | undefined,
+  { shopLocation, shopMapKey }: CommerceBuyerShopPlaceV1,
 ): Variant<StorefrontState, "pickup_order"> {
   const now = Date.now();
   return {
@@ -149,6 +155,8 @@ function samplePickupOrder(
         expectedBy: new Date(now + 15 * 60_000).toISOString(),
       },
       ...(gift === undefined ? {} : { orderDetails: { gift } }),
+      ...(shopLocation === undefined ? {} : { shopLocation }),
+      ...(shopMapKey === undefined ? {} : { shopMapKey }),
     },
     feedback: { kind: "none" },
   };
