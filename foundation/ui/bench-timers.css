@@ -1,0 +1,161 @@
+/* The bench timers (`bench-timer-parts.tsx`): the timer of one step, and the
+   strip of each timer. A time is always a number or words, never a colour
+   alone, and each control is 44px for a floury finger. */
+
+.bench-timer-step {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.bench-timer-step button.pantry-button {
+  min-block-size: 44px;
+}
+
+.bench-timer-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bench-timer-step .bench-timer-time {
+  min-block-size: 44px;
+  font-size: 18px;
+}
+
+.bench-timer-step[data-state="ended"] .bench-timer-time {
+  padding-inline: 14px;
+  border-radius: var(--pantry-radius-pill);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+/* The strip: one row of pills. A row that is wider than its place scrolls. */
+.bench-timers > ul {
+  display: flex;
+  gap: 8px;
+  max-inline-size: 100%;
+  margin: 0;
+  padding: 4px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.bench-timer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  padding-inline: 14px 0;
+  border-radius: var(--pantry-radius-pill);
+  background: var(--paper);
+  box-shadow: var(--pantry-button-ring), var(--shadow-card);
+  color: var(--ink);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.bench-timer > svg {
+  flex: none;
+  color: var(--ink-2);
+}
+
+.bench-timer-label {
+  max-inline-size: 26ch;
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+}
+
+a.bench-timer-label {
+  text-decoration-thickness: 1px;
+}
+
+/* On a phone a name is short, so that a second timer shows beside the first. */
+@media (max-width: 560px) {
+  .bench-timer-label {
+    max-inline-size: 14ch;
+  }
+}
+
+.bench-timer-label:focus-visible,
+.bench-timer-cancel:focus-visible {
+  outline: 2px solid var(--pantry-focus);
+  outline-offset: 2px;
+}
+
+.bench-timer .bench-timer-time {
+  font-size: 16px;
+}
+
+/* A round 44px target; the cross itself is small. */
+button.bench-timer-cancel {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-2);
+}
+
+button.bench-timer-cancel:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.bench-timer[data-state="ended"] {
+  padding-inline-end: 4px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.bench-timer[data-state="ended"] > svg {
+  color: inherit;
+}
+
+.bench-timer[data-state="ended"] button.pantry-button {
+  min-block-size: 36px;
+}
+
+/* The bell of an ended timer swings, so that the end shows from across the
+   room. The words "Time is up" say the same with no motion. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.bench-timer, .bench-timer-step)[data-state="ended"] svg {
+    transform-origin: 50% 10%;
+    animation: bench-timer-ring 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes bench-timer-ring {
+  0%,
+  50%,
+  100% {
+    rotate: 0deg;
+  }
+  10%,
+  30% {
+    rotate: 14deg;
+  }
+  20%,
+  40% {
+    rotate: -14deg;
+  }
+}
+
+/* A printed page has no timer. */
+@media print {
+  .bench-timers,
+  .bench-timer-step {
+    display: none !important;
+  }
+}

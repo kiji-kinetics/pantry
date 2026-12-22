@@ -1,0 +1,63 @@
+/* A number between a minus key and a plus key (`StepperField`). Each key is
+   a 48px target, and the number is large enough to read at arm's length. */
+.pantry-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+.pantry-stepper-group {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--pantry-control-border, var(--border));
+  border-radius: var(--pantry-radius-pill);
+  background: var(--pantry-control-fill, var(--paper));
+}
+
+button.pantry-stepper-key {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  min-block-size: 48px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  touch-action: manipulation;
+}
+
+button.pantry-stepper-key:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+button.pantry-stepper-key:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
+
+input.pantry-stepper-input {
+  box-sizing: border-box;
+  inline-size: 5.5ch;
+  min-inline-size: 72px;
+  block-size: 48px;
+  min-block-size: 48px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--pantry-radius-control);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+}
+
+.pantry-stepper-unit {
+  color: var(--ink-2);
+  font-size: 15px;
+}

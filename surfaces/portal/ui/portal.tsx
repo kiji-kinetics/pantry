@@ -1392,6 +1392,10 @@ export class ControlPortalApp extends React.Component<
         />
         <WorkspaceLayout
           organisationId={state.organisation.organisation.organisationId}
+          mayChat={
+            state.organisation.membership.role === "owner" ||
+            state.organisation.membership.role === "admin"
+          }
           access={ACCESS_ROUTE_TRANSPORT}
           loadCodexUsage={fetchCodexUsagePercent}
           displayName={state.identity.displayName}

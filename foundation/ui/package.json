@@ -10,6 +10,7 @@
       "default": "./*.ts"
     },
     "./action-menu": "./action-menu.tsx",
+    "./bench-timer-parts": "./bench-timer-parts.tsx",
     "./charts": "./charts.tsx",
     "./choice-cards": "./choice-cards.tsx",
     "./page-link": "./page-link.tsx",
@@ -32,6 +33,7 @@
     "./preferences/language-choice": "./preferences/language-choice.tsx",
     "./reasoning-steps": "./reasoning-steps.tsx",
     "./select": "./select.tsx",
+    "./stepper-field": "./stepper-field.tsx",
     "./time-lanes-frame": "./time-lanes-frame.tsx",
     "./time-lanes": "./time-lanes.tsx",
     "./toggle-switch": "./toggle-switch.tsx",

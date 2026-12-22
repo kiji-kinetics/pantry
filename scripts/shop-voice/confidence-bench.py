@@ -24,8 +24,12 @@ mean over the tokens and `minLogprob` the lowest token. `keptText` and `engineSe
 shipped engine (`shop_voice.engines.qwen3_mlx`), with its rule and its early stop, so the bench measures
 what a Mac sends to the Portal and how long the Portal waits.
 
-SHOP_VOICE_NOISE names an .npz file of 16 kHz float32 noise, one array for each kind of noise.
+SHOP_VOICE_NOISE names an .npz file of 16 kHz float32 noise, one array for each kind of noise. The value
+`generated` makes the noise on this Mac instead (`generated_noises`), for a Mac that has no recorded noise:
+such a run compares phrases and rules, and it says less about a kitchen than the recorded noise does.
 SHOP_VOICE_PROMPT replaces the vocabulary with other comma-separated terms.
+SHOP_VOICE_LANGUAGE is the language that Whisper on this Mac hears, `en` (default) or `ja`, and
+SHOP_VOICE_MODEL names a folder with the Whisper files when the Mac has no service.
 SHOP_VOICE_VOICES names the macOS voices, and SHOP_VOICE_RESULTS the results file. The second run
 uses other noise and other voices, because the first run chose the rule's numbers.
 Results: output/shop-voice/confidence-bench.json
@@ -54,7 +58,9 @@ from shop_voice import state  # noqa: E402
 from shop_voice.engines import qwen3_mlx, whisper_mlx  # noqa: E402
 
 # The Mac's own Whisper files, in their engine folder since service 0.4.0.
-MODEL = state.engine_dir(whisper_mlx.ID)
+MODEL = Path(os.environ.get("SHOP_VOICE_MODEL") or state.engine_dir(whisper_mlx.ID))
+LANGUAGE = os.environ.get("SHOP_VOICE_LANGUAGE", "en")
+GENERATED = "generated"
 NOISE = Path(os.environ.get("SHOP_VOICE_NOISE", Path.home() / ".pantry-voice-test/wake/noise-test.npz"))
 RESULTS = ROOT / "output/shop-voice" / os.environ.get("SHOP_VOICE_RESULTS", "confidence-bench.json")
 WORKERS_AI_URL = os.environ.get("SHOP_VOICE_WORKERS_AI_URL")
@@ -123,6 +129,68 @@ def mixed(voice: np.ndarray, noise: np.ndarray, level_db: float | None, at: int,
     return np.clip(together, -1, 1).astype("float32")
 
 
+# Japanese talk in a shop for the generated café noise. No line holds a word of an approval phrase.
+CAFE_TALK = (
+    "いらっしゃいませ、店内でお召し上がりですか。", "クロワッサンを二つと、カフェラテをください。",
+    "お会計は千二百円になります。", "袋はご利用になりますか。", "今日のおすすめは抹茶のフィナンシェです。",
+    "少々お待ちください、すぐにお持ちします。", "ありがとうございました、またお越しくださいませ。",
+    "オーブンの二段目、あと五分で焼き上がります。", "バターが足りないので、明日の分を頼んでおいて。",
+    "すみません、お手洗いはどこですか。", "ポイントカードはお持ちですか。", "こちら、温めますか。")
+CAFE_VOICES = ("Kyoko", "Eddy (Japanese (Japan))", "Flo (Japanese (Japan))", "Grandpa (Japanese (Japan))",
+               "Sandy (Japanese (Japan))", "Rocko (Japanese (Japan))")
+GENERATED_NOISE_SECONDS = 60
+
+
+def shaped_noise(rng: np.random.Generator, size: int, slope: float) -> np.ndarray:
+    """Noise whose power falls with frequency as 1/f^slope: 1 is pink (a fan), 2 is brown (a rumble)."""
+    spectrum = np.fft.rfft(rng.standard_normal(size))
+    frequency = np.fft.rfftfreq(size, 1 / SAMPLE_RATE)
+    frequency[0] = frequency[1]
+    return np.fft.irfft(spectrum / frequency ** (slope / 2), size)
+
+
+def generated_noises() -> dict[str, np.ndarray]:
+    """Three kinds of noise that this Mac makes, for a Mac with no recorded noise. They are the same on each run.
+
+    `fan` is pink noise, as an oven fan or a hood. `mixer` is a motor hum with its harmonics, a slow beat, a
+    rumble and the clatter of trays. `talk` is twelve macOS voices that talk at the same time across a room
+    with an echo, as a full café."""
+    rng = np.random.default_rng(82)
+    size = GENERATED_NOISE_SECONDS * SAMPLE_RATE
+    seconds = np.arange(size) / SAMPLE_RATE
+    hum = sum(np.sin(2 * np.pi * 95 * harmonic * seconds + rng.uniform(0, 2 * np.pi)) / harmonic
+              for harmonic in range(1, 13))
+    rumble = shaped_noise(rng, size, 2)
+    mixer = hum * (1 + 0.3 * np.sin(2 * np.pi * 1.5 * seconds))
+    mixer = mixer / np.std(mixer) + 0.7 * rumble / np.std(rumble)
+    for at in rng.integers(0, size - SAMPLE_RATE, GENERATED_NOISE_SECONDS * 2):
+        length = int(rng.uniform(0.03, 0.08) * SAMPLE_RATE)
+        ring = np.sin(2 * np.pi * rng.uniform(2000, 6000) * np.arange(length) / SAMPLE_RATE)
+        mixer[at:at + length] += rng.uniform(2, 6) * ring * np.exp(-np.arange(length) / (length / 4))
+    talk = np.zeros(size)
+    with tempfile.TemporaryDirectory() as folder:
+        for index, voice in enumerate(CAFE_VOICES * 2):
+            lines = [CAFE_TALK[(index * 5 + step * 7) % len(CAFE_TALK)] for step in range(len(CAFE_TALK))]
+            said = speech(voice, " ".join(lines), folder)
+            talk += np.resize(np.roll(said, int(rng.integers(len(said)))), size) / np.std(said)
+    # The room: an echo that falls by 60 dB in 0.6 s, so the talk comes from far and no line stays clear.
+    length = int(0.6 * SAMPLE_RATE)
+    echo = rng.standard_normal(length) * 10 ** (-3 * np.arange(length) / length)
+    talk = np.fft.irfft(np.fft.rfft(talk, size + len(echo)) * np.fft.rfft(echo, size + len(echo)))[:size]
+    kinds = {"fan": shaped_noise(rng, size, 1), "mixer": mixer, "talk": talk}
+    return {kind: (0.1 * noise / np.std(noise)).astype("float32") for kind, noise in kinds.items()}
+
+
+def load_noises() -> tuple[dict[str, np.ndarray], str]:
+    """Each kind of noise, and where it comes from: the recorded file, or `generated`."""
+    if str(NOISE) == GENERATED:
+        return generated_noises(), GENERATED
+    if not NOISE.exists():
+        sys.exit(f"No recorded noise in {NOISE}. Make it with scripts/plan-82-g04/wake.py prepare, name another "
+                 f"file in SHOP_VOICE_NOISE, or set SHOP_VOICE_NOISE={GENERATED}.")
+    return dict(np.load(NOISE)), str(NOISE)
+
+
 def wav_base64(samples: np.ndarray) -> str:
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as file:
@@ -179,7 +247,7 @@ def transcribe(samples: np.ndarray) -> dict:
         return qwen3(samples)
     if WORKERS_AI_URL is None:
         import mlx_whisper
-        return mlx_whisper.transcribe(samples, path_or_hf_repo=str(MODEL), language="en", temperature=0.0,
+        return mlx_whisper.transcribe(samples, path_or_hf_repo=str(MODEL), language=LANGUAGE, temperature=0.0,
                                       condition_on_previous_text=False, initial_prompt=PROMPT, verbose=None)
     body = json.dumps({"audio": wav_base64(samples), "prompt": PROMPT}).encode()
     request = urllib.request.Request(WORKERS_AI_URL, data=body, headers={"content-type": "application/json"})
@@ -206,7 +274,7 @@ def hear(samples: np.ndarray) -> dict:
     engine_seconds = None
     if QWEN3 is not None:
         began = time.perf_counter()
-        kept_text = qwen3_engine().hear(samples, tuple(NAMES))
+        kept_text = qwen3_engine().hear(samples, tuple(NAMES), "en")
         engine_seconds = time.perf_counter() - began
     else:
         kept_text = "".join(s["text"] for s in segments if not whisper_mlx.is_noise(s)).strip()
@@ -313,7 +381,7 @@ def report(noise_rows: list[dict], speech_rows: list[dict]) -> list[dict]:
 
 
 def main() -> None:
-    noises = dict(np.load(NOISE))
+    noises, _ = load_noises()
     noise_rows = []
     for kind, noise in noises.items():
         clip = NOISE_CLIP_SECONDS * SAMPLE_RATE

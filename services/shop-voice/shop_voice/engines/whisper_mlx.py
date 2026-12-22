@@ -29,6 +29,8 @@ def is_noise(segment: dict) -> bool:
 class WhisperMlx:
     id = ID
     files = FILES
+    # Whisper takes the language of a command. Plan 82 Phase 5 measured it on Japanese commands.
+    languages = ("en", "ja")
 
     def __init__(self) -> None:
         self._folder: Path | None = None
@@ -36,7 +38,7 @@ class WhisperMlx:
     def load(self, folder: Path) -> None:
         import numpy as np
         self._folder = folder
-        self.hear(np.zeros(16_000, dtype="float32"), ())
+        self.hear(np.zeros(16_000, dtype="float32"), (), "en")
 
     def unload(self) -> None:
         import mlx.core as mx
@@ -46,9 +48,9 @@ class WhisperMlx:
         gc.collect()
         mx.clear_cache()
 
-    def hear(self, samples, vocabulary: tuple[str, ...]) -> str:
+    def hear(self, samples, vocabulary: tuple[str, ...], language: str) -> str:
         import mlx_whisper
-        result = mlx_whisper.transcribe(samples, path_or_hf_repo=str(self._folder), language="en", temperature=0.0,
+        result = mlx_whisper.transcribe(samples, path_or_hf_repo=str(self._folder), language=language, temperature=0.0,
                                         condition_on_previous_text=False,
                                         initial_prompt=", ".join(vocabulary) or None, verbose=None)
         return "".join(segment["text"] for segment in result["segments"] if not is_noise(segment)).strip()

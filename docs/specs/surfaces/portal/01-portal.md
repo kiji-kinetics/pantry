@@ -153,6 +153,14 @@ type check refuses a page without one. Page code loads on demand.
   move focus. Each workspace load moves focus, also on the chat route. A workspace page
   has the title `<page> · <workspace> · Kiji Pantry`. The shell mounts one Sonner stack
   at the bottom right. A preference failure toast appears at the top center.
+- **Bench timers.** The shell shows each timer that a baker started on a recipe card
+  (KIT-03) in one strip, on each workspace page (`BenchTimerStrip`). The strip floats at
+  the foot of the page column, at its start; with the voice button on the page, it
+  stands above that button, and the page keeps a taller band free at its foot. A
+  running timer shows its recipe and step, the time that is left and a cancel button.
+  A timer at its end says "Time is up" and stays until a person presses Stop. The name
+  of a timer is a link to the card that started it. A live region says each end to a
+  screen reader. With no timer the strip has no box. The phone drawer hides it.
 - **Commerce actions.** On each workspace page, a `?commerceAction=<nonce>` link opens
   the action status. An approval can need a step-up sign-in in a popup. If the browser
   blocks the popup, the sign-in uses the full page, and the approval resumes after the

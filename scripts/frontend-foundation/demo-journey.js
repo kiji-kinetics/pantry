@@ -391,7 +391,8 @@ async function demoJourney(page) {
         "recipes: the flavour grid or the steps of a flavour are missing.",
       );
       await sheet.getByRole("button", { name: "Open the recipe card" }).click();
-      await tab.getByText("2 batches", { exact: true }).click();
+      // The plus key adds one batch.
+      await tab.getByRole("button", { name: /pieces more$/u }).click();
       expect(
         /Cultured unsalted butter\s+250 g/u.test(
           await tab.locator(".recipe-card-ingredients").innerText(),
@@ -512,6 +513,81 @@ async function demoJourney(page) {
     expect(found.alerts.length === 0, `${name}: ${found.alerts.join(" | ")}`);
     pages.push(name || "today");
   }
+  // The bench. Bakes › Today links a tray of 12 pies to the recipe card. A
+  // batch of the recipe is 2 pies, so each amount is six batches, and it
+  // reads as a scale shows it. The timer of the bake step then runs on in
+  // the strip of another page, and its name leads back to the card.
+  await tab.goto(`${origin}${home}/bakes`);
+  await tab.waitForTimeout(2_500);
+  await tab
+    .locator(".bake-row", { hasText: "Steak and pepper pie" })
+    .getByRole("link", { name: /^Recipe card/u })
+    .click();
+  const card = tab.getByRole("article", {
+    name: "Recipe card of Steak and pepper pie",
+  });
+  await card.waitFor({ timeout: 15_000 });
+  const pieces = card.getByRole("textbox", { name: "Pieces to make" });
+  expect(
+    new URL(tab.url()).searchParams.get("pieces") === "12" &&
+      (await pieces.inputValue()) === "12",
+    `bench: the card of the bake is not for 12 pies (${tab.url()}).`,
+  );
+  expect(
+    /Domestic chuck & shin beef\s+1,850 g/u.test(
+      await card.locator(".recipe-card-ingredients").innerText(),
+    ),
+    `bench: 12 pies do not take 1,850 g of beef: ${await card.locator(".recipe-card-ingredients").innerText()}`,
+  );
+  // An ingredient and each amount inside a step: no number that a kitchen
+  // scale cannot show.
+  const amounts = await card
+    .locator(".recipe-card-ingredients strong, .recipe-step-item strong")
+    .allInnerTexts();
+  expect(
+    amounts.length > 10 && amounts.every((amount) => !/\.\d{2}/u.test(amount)),
+    `bench: an amount has more than one decimal: ${amounts.join(" | ")}`,
+  );
+  await card
+    .getByRole("button", { name: "Start a 35 min timer for step 8" })
+    .click();
+  expect(
+    /^3[45]:\d{2}$/u.test(await card.getByRole("timer").innerText()),
+    "bench: the bake step shows no time that is left.",
+  );
+  await tab.screenshot({ path: `${artifacts}/bench-card.png` });
+  await open("Today");
+  const timers = tab.getByRole("region", { name: "Timers" });
+  const running = timers.locator('.bench-timer[data-state="running"]');
+  expect(
+    (await running.count()) === 1 &&
+      (await running.innerText()).includes("Steak and pepper pie · Step 8") &&
+      /^3[34]:\d{2}$/u.test(await running.getByRole("timer").innerText()),
+    `bench: Today does not show the running timer of the pie: ${await timers.innerText()}`,
+  );
+  await tab.screenshot({ path: `${artifacts}/bench-timer-today.png` });
+  await timers
+    .getByRole("link", { name: "Steak and pepper pie · Step 8" })
+    .click();
+  await card.waitFor({ timeout: 15_000 });
+  expect(
+    (await pieces.inputValue()) === "12" &&
+      (await card.getByRole("timer").count()) === 1,
+    "bench: the timer does not lead back to the card of 12 pies.",
+  );
+  await card
+    .getByRole("button", { name: "Cancel the timer of step 8" })
+    .click();
+  expect(
+    (await timers.locator(".bench-timer").count()) === 0,
+    "bench: a cancelled timer stays in the strip.",
+  );
+  const benchMisses = await misses();
+  expect(
+    benchMisses.length === 0,
+    `bench: no answer for ${benchMisses.join(", ")}`,
+  );
+
   // A recipe of the Simulator shows its workflow as a graph. The demo keeps
   // the applied revision and its draft room, so the graph is not a list.
   await tab.goto(`${origin}${home}/workflow-simulator`);

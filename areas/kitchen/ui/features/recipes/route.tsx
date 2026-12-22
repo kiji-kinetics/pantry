@@ -1,8 +1,10 @@
 import { isRecord } from "@kiji-kinetics/std";
 import { parseMutationResult } from "@kiji-kinetics/commerce-client";
 import React from "react";
+import { useLocation, useNavigate } from "react-router";
 import { ChevronDown } from "lucide-react";
 import { LeaveGuard } from "@kiji-kinetics/ui/leave-guard";
+import { pageAddress, pageLink } from "@kiji-kinetics/ui/page-address";
 import type { RecipeRevision } from "@kiji-kinetics/commerce-contracts";
 import type { CostUnit, RecipeWrite } from "@kiji-kinetics/kitchen-control-api";
 import { ControlApiError } from "@kiji-kinetics/control/portal/control-client";
@@ -21,6 +23,7 @@ import {
   type RecipeLibrary,
   type RecipeMutation,
 } from "./api";
+import { cardAsk, recipeCardHref, type CardAsk } from "./card-address";
 import { readEntryUnits, writeEntryUnits } from "./entry-units";
 import { useMethodShown } from "./method-view";
 import {
@@ -75,6 +78,11 @@ type Props = Readonly<{
 type WorkspaceProps = Props &
   Readonly<{
     language: Language;
+    /** The address of the page, and its query: `?recipe=` or `?card=`. */
+    pathname: string;
+    search: string;
+    /** Takes the query out of the address, when the card that it names closes. */
+    clearAddress(): void;
     /** Whether the sheets show the method: an account preference. */
     methodShown: boolean;
     showMethod(shown: boolean): void;
@@ -113,6 +121,8 @@ type State =
       open: string | null;
       /** The row whose card shows in place of the list. */
       card: string | null;
+      /** What the address asks of that card: a flavour and a size. */
+      cardAsk: CardAsk | null;
       /** The ID of a new recipe that is not saved yet. */
       creating: string | null;
       /** A sheet for each recipe with changes; a recipe with none has none. */
@@ -152,7 +162,10 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     this.mounted = true;
     void this.load();
   }
-  componentDidUpdate(_: WorkspaceProps, previous: State): void {
+  componentDidUpdate(before: WorkspaceProps, previous: State): void {
+    // A link on the page, such as a bench timer, names another card.
+    if (before.search !== this.props.search)
+      this.update((state) => cardOf(state, this.props.search));
     const open = this.state.kind === "ready" ? this.state.open : null;
     if ((previous.kind === "ready" ? previous.open : null) !== open)
       this.props.opened(open);
@@ -183,9 +196,12 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           ...library,
           query: "",
           // A link from Costs & margins names the recipe of the first view.
-          open: recipeFromAddress(library, "recipe"),
+          open: recipeRow(
+            library,
+            new URLSearchParams(this.props.search).get("recipe"),
+          ),
           // A link to the card of one recipe, for a tablet at the bench.
-          card: recipeFromAddress(library, "card"),
+          ...cardOf(library, this.props.search),
           creating: null,
           sheets: new Map(),
           units: readEntryUnits(this.props.organisationId),
@@ -369,7 +385,10 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
   }
   /** Shows the card of a row in place of the list, or the list again. */
   private showCard(card: string | null): void {
-    this.update(() => ({ card, notice: "" }));
+    // The address must not name a card that is closed: a link to the same
+    // card, such as a bench timer, would then open nothing.
+    if (cardAsk(this.props.search) !== null) this.props.clearAddress();
+    this.update(() => ({ card, cardAsk: null, notice: "" }));
     window.scrollTo({ top: 0 });
   }
   /** The card of a row: one recipe, or the flavours of a set. */
@@ -378,8 +397,15 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     entry: Entry,
     members: readonly Entry[],
   ): React.ReactNode {
+    const ask = state.cardAsk;
     return (
       <RecipeCard
+        // An address with another flavour or size starts the card again.
+        key={`${entry.id}:${ask?.recipeId ?? ""}:${ask?.pieces ?? ""}`}
+        organisationId={this.props.organisationId}
+        flavour={ask?.recipeId ?? null}
+        pieces={ask?.pieces ?? null}
+        address={recipeCardHref.bind(null, this.props.pathname)}
         text={this.text}
         unitNames={COST_UNIT_NAMES[this.props.language]}
         title={
@@ -1057,15 +1083,14 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
 }
 
 /**
- * The row of the recipe that the address names (`?recipe=` for its sheet,
+ * The row of a recipe that the address names (`?recipe=` for its sheet,
  * `?card=` for its card), or null. A flavour of a set opens the row of its
  * set.
  */
-function recipeFromAddress(
-  library: RecipeLibrary,
-  name: "recipe" | "card",
+function recipeRow(
+  library: Pick<RecipeLibrary, "collection">,
+  id: string | null,
 ): string | null {
-  const id = new URLSearchParams(window.location.search).get(name);
   if (
     id === null ||
     !library.collection.recipes.some((recipe) => recipe.recipeId === id)
@@ -1078,6 +1103,15 @@ function recipeFromAddress(
     })),
     id,
   );
+}
+/** The card that the query of an address names, with its flavour and size. */
+function cardOf(
+  library: Pick<RecipeLibrary, "collection">,
+  search: string,
+): Pick<Ready, "card" | "cardAsk"> {
+  const ask = cardAsk(search);
+  const card = recipeRow(library, ask?.recipeId ?? null);
+  return { card, cardAsk: card === null ? null : ask };
 }
 /**
  * The recipes of the page, in the order of the list: the new recipe, the
@@ -1152,6 +1186,14 @@ export function RecipesPage(props: Props): React.ReactNode {
   const workspace = React.useRef<RecipesWorkspace | null>(null);
   const surface = React.useRef<HTMLDivElement>(null);
   const language = useLanguage();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // With the chat open, the page beside it has the address.
+  const address = pageAddress(location);
+  const clearAddress = (): void => {
+    const link = pageLink(location, address.pathname);
+    void navigate(link.to, { replace: true, state: link.state });
+  };
   const [methodShown, showMethod] = useMethodShown();
   const [open, setOpen] = React.useState<string | null>(null);
   // Plan 111: the other people on the page, and their new revisions.
@@ -1169,6 +1211,9 @@ export function RecipesPage(props: Props): React.ReactNode {
         ref={workspace}
         {...props}
         language={language}
+        pathname={address.pathname}
+        search={address.search}
+        clearAddress={clearAddress}
         methodShown={methodShown}
         showMethod={showMethod}
         room={room}

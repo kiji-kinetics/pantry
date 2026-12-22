@@ -447,10 +447,41 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
     revision changed.
 - A recipe has a card for the bench (`recipe-card.tsx`): "Open the recipe card" in the
   foot of a sheet, or the address `?card=<recipe id>`, shows it in place of the list.
-  The card shows the ingredients and the steps for one, two or three batches, and for
-  one flavour of a set. A baker ticks what is weighed; the ticks stay for the visit.
-  "Print" prints the card without the Portal frame. The card changes no record, so it
-  adds no agent tool: `recipe_read` gives the agent the same recipe.
+  The card shows the ingredients and the steps of one flavour of a set. A baker ticks
+  what is weighed; the ticks stay for the visit. "Print" prints the card without the
+  Portal frame, with the size in words and no button. The card changes no record, so
+  it adds no agent tool: `recipe_read` gives the agent the same recipe.
+  - **The size.** The card is for the pieces that the baker makes now, not for a
+    number of batches. A minus key and a plus key go to the next whole batch, a person
+    types any other number in the field, and one tap gives one batch again
+    (`StepperField` of `foundation/ui`). A recipe that makes stock counts the pieces
+    of its output, or its grams or millilitres; a recipe that is made to order counts
+    servings. A recipe with no yield, or with a yield that is no whole number, counts
+    batches. Each amount follows the size: the ingredient list, the amounts in the
+    steps, the weight in all and "Makes". The address carries the size,
+    `?card=<recipe id>&pieces=<n>`, and names a flavour by its own recipe id; a
+    `pieces` that is no whole number above 0 means one batch. A card that opens with
+    a size has a second tap, "This bake", for that size.
+  - **The amounts.** On the card only, an amount reads as a kitchen scale shows it
+    (`formatScaleQuantity`): whole grams or millilitres from 10 up, and one decimal
+    below 10, so 308.333 g is "308 g" and 2.5 g stays "2.5 g". An amount in kg or L
+    rounds in the same way as grams or millilitres. A count rounds up to whole pieces.
+    The sheet, the costs and the saved recipe keep the exact numbers.
+  - **The timers.** A step with minutes that needs no hands has a timer button with
+    its time. A started timer shows the time that is left and Cancel. At its end it
+    plays the chime of the kitchen screen five times, shows "Time is up" and stays
+    until the baker presses Stop. A timer is a record of this browser alone
+    (`bench-timers.ts` of `foundation/ui`): its end is a time of the device, kept in
+    `localStorage` for each Organisation. It runs on each page of the Portal, where a
+    strip shows it (PRT-01), and it survives a reload. No request goes to the
+    Platform, so a timer has no agent tool and costs nothing. A browser plays a
+    sound only after a touch, and a tablet that sleeps runs no clock: such a timer
+    shows its end, and sounds if it can, when the page is on screen again.
+  - **From a bake.** On Bakes › Today, each product that a recipe makes has the link
+    "Recipe card". It opens the card at the size of the bake of its row: the pieces
+    to bake, or one tray. The recipe of a product is the active recipe whose stocked
+    output is the inventory item of the product (`madeItems`). The page reads the
+    recipes one time when it opens.
 - A step can have a time: `minutes` (1 to 10,080) and `waiting`, true for a step that
   needs no hands, such as a rest, an oven or a chill. Both are fields of the step in
   the recipe revision, so no D1 baseline changes. A person types the minutes and ticks

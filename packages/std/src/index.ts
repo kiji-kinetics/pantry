@@ -15,7 +15,10 @@ declare const crypto: {
 declare const TextEncoder: new () => { encode(input: string): Uint8Array };
 declare function atob(data: string): string;
 declare function btoa(data: string): string;
-declare function setTimeout(callback: () => void, milliseconds: number): unknown;
+declare function setTimeout(
+  callback: () => void,
+  milliseconds: number,
+): unknown;
 
 // The liveness frames of a socket that an Actor accepts through the
 // hibernation API. The Actor's runtime answers the ping without waking the
@@ -212,6 +215,24 @@ function describeUnexpected(value: unknown): string {
   } catch {
     return String(value);
   }
+}
+
+// Versions
+
+/**
+ * Whether a dotted version such as "0.6.0" is at least `minimum`, comparing
+ * each number. A version with a part that is no number is older.
+ */
+export function versionIsAtLeast(version: string, minimum: string): boolean {
+  const have = version.split(".").map(Number);
+  const want = minimum.split(".").map(Number);
+  for (let index = 0; index < want.length; index += 1) {
+    const left = have[index] ?? 0;
+    const right = want[index] ?? 0;
+    if (!Number.isFinite(left)) return false;
+    if (left !== right) return left > right;
+  }
+  return true;
 }
 
 // Time

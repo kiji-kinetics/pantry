@@ -17,6 +17,7 @@ import {
 import {
   newConversationId,
   VOICE_DEVICE_HEADER,
+  VOICE_LANGUAGE_HEADER,
   VOICE_REQUEST_LIMIT,
 } from "@kiji-kinetics/control-api";
 import { encodeBase64Url, isRecord } from "@kiji-kinetics/std";
@@ -106,7 +107,9 @@ it(
 const ZONE_ID = "zone_e2e";
 const ZONE_NAME = "voice-e2e.test";
 const DEVICE = "device_baker_tablet_0001";
+const OPERATOR_DEVICE = "device_baker_tablet_0002";
 const SPOKEN = "Run the financier shift.";
+const SPOKEN_JAPANESE = "K486 できました。";
 const ANSWER = "The financier shift is running.";
 
 type AiCall = Readonly<{
@@ -238,14 +241,17 @@ function voicePath(user: Member, tail: string): string {
   return `/v1/control/organisations/${user.organisationId}/voice/${tail}`;
 }
 
+/** A tab from before the Japanese commands names no language. */
 function sendAudio(
   user: Member,
   audio: Uint8Array,
   device: string = DEVICE,
+  language?: string,
 ): Promise<Response> {
   const headers = commerceHeaders(user.session);
   headers.set("content-type", "audio/wav");
   headers.set(VOICE_DEVICE_HEADER, device);
+  if (language !== undefined) headers.set(VOICE_LANGUAGE_HEADER, language);
   return exports.default.fetch(
     `https://localhost${voicePath(user, "transcriptions")}`,
     {
@@ -675,8 +681,9 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
     404,
     "organisation_role_insufficient",
   );
-  // An operator has no chat, so voice gives an operator no grant, no
-  // fallback, no names and no phrase: nothing reaches Workers AI.
+  // An operator gives the short commands of the bench, so an operator gets a
+  // grant and the names. An operator has no chat: no phrase, and no Mac to
+  // manage.
   const operatorClient = await commerceClient(
     `voice-operator-${crypto.randomUUID()}`,
   );
@@ -685,21 +692,33 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
     ...operatorClient,
     organisationId: owner.organisationId,
   } as unknown as Member;
-  await expectError(
-    post(operator, voicePath(operator, "grants"), { deviceId: DEVICE }),
-    404,
-    "organisation_role_insufficient",
+  const operatorGrant = await json(
+    await post(operator, voicePath(operator, "grants"), {
+      deviceId: OPERATOR_DEVICE,
+    }),
   );
-  await expectError(
-    sendAudio(operator, wav(1)),
-    404,
-    "organisation_role_insufficient",
+  if (!isRecord(operatorGrant.mac)) throw new Error("No Mac for the operator");
+  // The grant is the operator's own, for the operator's device.
+  const operatorClaims = await verifyGrant(
+    String(operatorGrant.mac.grant),
+    String(mac.grantKey),
   );
-  await expectError(
-    exports.default.fetch(
-      `https://localhost${voicePath(operator, "vocabulary")}`,
-      { headers: mutationHeaders(operator.session) },
+  expect(operatorClaims).toMatchObject({
+    organisationId: owner.organisationId,
+    deviceId: OPERATOR_DEVICE,
+    macId,
+  });
+  expect(operatorClaims?.userId).not.toBe(owner.userId);
+  expect(
+    await json(
+      await exports.default.fetch(
+        `https://localhost${voicePath(operator, "vocabulary")}`,
+        { headers: mutationHeaders(operator.session) },
+      ),
     ),
+  ).toEqual({ terms: ["Sous Chef", "Pantry"] });
+  await expectError(
+    post(operator, voicePath(operator, "macs"), {}),
     404,
     "organisation_role_insufficient",
   );
@@ -761,7 +780,8 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
       ).status,
     ).toBe(401);
 
-  // 7. The fallback: exact audio to Whisper in English, and no bad audio.
+  // 7. The fallback: exact audio to Whisper, in English for a device that
+  // names no language, and no bad audio.
   const audio = wav(3);
   const heard = await sendAudio(owner, audio);
   expect(heard.status, await heard.clone().text()).toBe(200);
@@ -876,6 +896,56 @@ async function voiceControlJourney(_test: TestContext): Promise<void> {
       },
     ]),
   });
+
+  // An operator's speech becomes text, for a short command of the bench. It
+  // enters no chat: the chat refuses the operator, and no model runs.
+  const operatorHeard = await sendAudio(operator, wav(1), OPERATOR_DEVICE);
+  expect(operatorHeard.status, await operatorHeard.clone().text()).toBe(200);
+  expect(await json(operatorHeard)).toEqual({ text: SPOKEN, audioSeconds: 1 });
+  await expectError(
+    post(
+      operator,
+      chatPath,
+      command("request_operator_voice", {
+        kind: "voice",
+        transcriptionPath: "workers_ai",
+        transcriptionEngine: "whisper-large-v3-turbo",
+      }),
+    ),
+    404,
+    "organisation_role_insufficient",
+  );
+  expect(modelRequests).toHaveLength(1);
+
+  // A baker whose device takes Japanese commands: Whisper hears Japanese, and
+  // the Japanese text comes back. A language that voice does not take is
+  // refused before Workers AI. A device that names English gets English.
+  ai.answer = () => Promise.resolve({ text: SPOKEN_JAPANESE });
+  const beforeJapanese = ai.calls.length;
+  const japaneseHeard = await sendAudio(
+    operator,
+    wav(2),
+    OPERATOR_DEVICE,
+    "ja",
+  );
+  expect(japaneseHeard.status, await japaneseHeard.clone().text()).toBe(200);
+  expect(await json(japaneseHeard)).toEqual({
+    text: SPOKEN_JAPANESE,
+    audioSeconds: 2,
+  });
+  expect(ai.calls).toHaveLength(beforeJapanese + 1);
+  expect(ai.calls.at(-1)).toMatchObject({ language: "ja", vad_filter: true });
+  await expectError(
+    sendAudio(operator, wav(1), OPERATOR_DEVICE, "fr"),
+    400,
+    "voice_language_invalid",
+  );
+  expect(ai.calls).toHaveLength(beforeJapanese + 1);
+  ai.answer = () => Promise.resolve({ text: SPOKEN });
+  expect(
+    (await sendAudio(operator, wav(1), OPERATOR_DEVICE, "en")).status,
+  ).toBe(200);
+  expect(ai.calls.at(-1)).toMatchObject({ language: "en" });
 
   // 13. The off switch: the grant stays valid at the Mac, and nothing else runs.
   await setVoicePolicy(owner, "disabled");

@@ -5,9 +5,12 @@ import {
   parseVoiceMacList,
   VOICE_ENGINES,
   VOICE_MAC_HEARTBEAT_FRESH_MS,
+  VOICE_MAC_LANGUAGE_VERSION,
+  voiceMacLanguageLimit,
   type ChatTranscriptionPath,
   type VoiceEngineId,
   type VoiceMacEnrollmentStart,
+  type VoiceMacLanguageLimit,
   type VoiceMacView,
 } from "@kiji-kinetics/control-api";
 import {
@@ -25,6 +28,11 @@ import {
   X,
 } from "lucide-react";
 import React from "react";
+import {
+  LANGUAGE_NAMES,
+  LANGUAGES,
+  type Language,
+} from "@kiji-kinetics/std/language";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { createPortal } from "react-dom";
 
@@ -66,6 +74,7 @@ import {
   type VoiceSession,
   type VoiceStatus,
 } from "./session";
+import { BENCH_COMMAND_EXAMPLES, BENCH_UNDO_WORD } from "./bench-command";
 import {
   VOICE_MESSAGES,
   voiceMessages,
@@ -91,6 +100,37 @@ type Props = Readonly<{
 
 function useVoiceStatus(session: VoiceSession): VoiceStatus {
   return React.useSyncExternalStore(session.subscribe, session.status);
+}
+
+/** The language of the commands that this device takes. */
+function useVoiceLanguage(session: VoiceSession): Language {
+  return React.useSyncExternalStore(session.subscribe, session.voiceLanguage);
+}
+
+/**
+ * Why the shop Mac takes no command in the device's language, or null when
+ * nothing stops it. The Mac's last check on this device decides. With no check,
+ * as on a device that is off or that chose the cloud, the manager's list
+ * decides, and a member with no list learns it at the first check.
+ */
+function useMacLanguageLimit(
+  session: VoiceSession,
+  macs: readonly VoiceMacView[] | null,
+): VoiceMacLanguageLimit | null {
+  const language = useVoiceLanguage(session);
+  const checked = React.useSyncExternalStore(
+    session.subscribe,
+    session.macLanguageLimit,
+  );
+  if (checked !== undefined) return checked;
+  const mac = macs === null ? null : answeringMac(macs);
+  // A Mac that has not reported its version yet is not known to be old.
+  return mac === null || mac.serviceVersion === null
+    ? null
+    : voiceMacLanguageLimit(
+        { serviceVersion: mac.serviceVersion, engine: mac.engine },
+        language,
+      );
 }
 
 function statusText(
@@ -205,6 +245,7 @@ export function VoiceMessageMark(
 export function VoiceControl(props: Props): React.ReactNode {
   const { session } = props;
   const status = useVoiceStatus(session);
+  const macLimit = useMacLanguageLimit(session, null);
   const messages = useMessages(VOICE_MESSAGES);
   const [open, setOpen] = React.useState(false);
   const [askAccess, setAskAccess] = React.useState(false);
@@ -247,7 +288,9 @@ export function VoiceControl(props: Props): React.ReactNode {
               title={
                 session.hostChoice === "workers_ai"
                   ? messages.cloudChosen
-                  : messages.cloudFallback
+                  : macLimit !== null
+                    ? messages.cloudMacEnglishOnly
+                    : messages.cloudFallback
               }
             >
               {messages.cloud}
@@ -345,6 +388,10 @@ export function VoiceDialog(
   );
   const shopMacs = useShopMacs(organisationId, open);
   const [host, setHost] = React.useState(() => session.hostChoice);
+  const language = useVoiceLanguage(session);
+  const macLimit = useMacLanguageLimit(session, shopMacs.macs);
+  // A Mac that does not take the command language gets no command, so the cloud's path is the only one.
+  const commandHost = macLimit === null ? host : "workers_ai";
   const on = status.kind !== "off" && voiceControlIsOn(organisationId);
   const talkKey = talkKeyName(messages);
   const close = props.close;
@@ -421,14 +468,29 @@ export function VoiceDialog(
             close={close}
           />
           <VoiceDialogStatus status={status} on={on} />
-          <p className="voice-lead">{messages.lead(WAKE_PHRASE, talkKey)}</p>
+          <p className="voice-lead">
+            {messages.lead(WAKE_PHRASE, talkKey, language)}
+          </p>
+          <details className="voice-terms-fold">
+            <summary>{messages.shortCommandsFold}</summary>
+            <p className="voice-short-lead">
+              {messages.shortCommandsLead(BENCH_UNDO_WORD[language])}
+            </p>
+            <ul className="voice-short-commands" lang={language}>
+              {BENCH_COMMAND_EXAMPLES[language].map((example) => (
+                <li key={example}>
+                  <q>{example}</q>
+                </li>
+              ))}
+            </ul>
+          </details>
           {on ? (
             <details className="voice-terms-fold">
               <summary>{messages.termsFold}</summary>
-              <VoiceTerms host={host} />
+              <VoiceTerms host={commandHost} />
             </details>
           ) : (
-            <VoiceTerms host={host} />
+            <VoiceTerms host={commandHost} />
           )}
           <div className="voice-microphone">
             <span id={microphoneLabelId}>{messages.microphone}</span>
@@ -469,8 +531,15 @@ export function VoiceDialog(
               ]}
             />
           </div>
+          <VoiceChoiceField
+            label={messages.commandLanguage}
+            items={LANGUAGE_ITEMS}
+            value={language}
+            choose={(next) => session.chooseLanguage(next)}
+          />
           <VoiceHostChoice
-            host={host}
+            host={commandHost}
+            macLimit={macLimit}
             macs={shopMacs.macs}
             choose={(next) => {
               setHost(next);
@@ -586,25 +655,73 @@ function answeringMac(macs: readonly VoiceMacView[]): VoiceMacView | null {
   );
 }
 
+/** Each language in its own script, so that a person finds their own. */
+const LANGUAGE_ITEMS = LANGUAGES.map((language) => ({
+  value: language,
+  label: LANGUAGE_NAMES[language],
+}));
+
+/** A choice for this device: a label, a full-width dropdown and a note, as the microphone has. */
+function VoiceChoiceField<Value extends string>(
+  props: Readonly<{
+    label: string;
+    items: readonly Readonly<{ value: Value; label: string }>[];
+    value: Value;
+    choose: (value: Value) => void;
+    disabled?: boolean;
+    children?: React.ReactNode;
+  }>,
+): React.ReactNode {
+  const { label, items, value, choose } = props;
+  return (
+    <div className="voice-field">
+      <span aria-hidden="true">{label}</span>
+      <Select.Root
+        items={items}
+        value={value}
+        disabled={props.disabled === true}
+        onValueChange={(next) => {
+          if (next !== null && next !== value) choose(next);
+        }}
+      >
+        <Select.Trigger className="voice-field-trigger" aria-label={label}>
+          <Select.Value />
+        </Select.Trigger>
+        <Select.ItemsPopup items={items} />
+      </Select.Root>
+      {props.children}
+    </div>
+  );
+}
+
 /**
  * Where this device sends a command (VOX-01). The shop Mac runs the engine that a
  * manager chose for it, and the cloud runs Whisper on Workers AI. The choice is
- * for this device only, as the microphone is.
+ * for this device only, as the microphone is. When the shop Mac does not take
+ * the device's command language, the device has no choice: the field shows the
+ * cloud and says why.
  */
 function VoiceHostChoice(
   props: Readonly<{
     host: ChatTranscriptionPath;
+    macLimit: VoiceMacLanguageLimit | null;
     macs: readonly VoiceMacView[] | null;
     choose: (host: ChatTranscriptionPath) => void;
   }>,
 ): React.ReactNode {
-  const { host, macs, choose } = props;
+  const { host, macs, macLimit } = props;
   const messages = useMessages(VOICE_MESSAGES);
-  const items = hostItems(messages);
   const mac = macs === null ? null : answeringMac(macs);
   const cloudEngine = VOICE_ENGINES[CLOUD_VOICE_ENGINE].label;
   let note: string;
-  if (host === "workers_ai") note = messages.hostCloud(cloudEngine);
+  if (macLimit === "service_version")
+    note = messages.hostMacOlder(VOICE_MAC_LANGUAGE_VERSION, cloudEngine);
+  else if (macLimit === "engine")
+    note = messages.hostMacEngine(
+      VOICE_ENGINES[DEFAULT_MAC_VOICE_ENGINE].label,
+      cloudEngine,
+    );
+  else if (host === "workers_ai") note = messages.hostCloud(cloudEngine);
   else if (mac !== null)
     note = messages.hostMac(
       VOICE_ENGINES[mac.engine ?? DEFAULT_MAC_VOICE_ENGINE].label,
@@ -614,27 +731,17 @@ function VoiceHostChoice(
     note = messages.hostNoMac(cloudEngine);
   else note = messages.hostMacUnknown(cloudEngine);
   return (
-    <div className="voice-host">
-      <span aria-hidden="true">{messages.transcription}</span>
-      <Select.Root
-        items={items}
-        value={host}
-        onValueChange={(next) => {
-          if (next !== null && next !== host) choose(next);
-        }}
-      >
-        <Select.Trigger
-          className="voice-host-trigger"
-          aria-label={messages.transcription}
-        >
-          <Select.Value />
-        </Select.Trigger>
-        <Select.ItemsPopup items={items} />
-      </Select.Root>
+    <VoiceChoiceField
+      label={messages.transcription}
+      items={hostItems(messages)}
+      value={host}
+      choose={props.choose}
+      disabled={macLimit !== null}
+    >
       <p className="voice-note" data-voice-host-note="">
         {note}
       </p>
-    </div>
+    </VoiceChoiceField>
   );
 }
 

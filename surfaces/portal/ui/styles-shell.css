@@ -806,6 +806,45 @@
   }
 }
 
+/* ---------- bench timers ---------- */
+
+/* The strip of the bench timers floats at the foot of the page column, at its
+   start: the voice button has the centre and the toasts have the end. It is
+   one row, so it stands in the band that each page keeps free at its foot,
+   and it covers nothing when the page is scrolled to its end. The chat stage
+   holds fixed parts of the workspace on the page beside the chat. */
+.portal-shell-workspace .bench-timers {
+  position: fixed;
+  z-index: 35;
+  bottom: 12px;
+  inset-inline-start: calc(var(--portal-sidebar-width) + 12px);
+  max-inline-size: calc(100% - var(--portal-sidebar-width) - 24px);
+}
+
+/* With the voice button on the page, the strip stands above it, and the page
+   keeps a taller band free. */
+.portal-shell-workspace:has(.voice-page-dock) .bench-timers {
+  bottom: 68px;
+}
+
+.portal-shell-workspace:has(.voice-page-dock):has(.bench-timer)
+  .portal-main-inner {
+  padding-bottom: 140px;
+}
+
+/* The phone drawer covers the page: the strip waits, as the voice button does. */
+:root:has(.console-sidebar[data-mode="drawer"][data-state="open"])
+  .bench-timers {
+  display: none;
+}
+
+@media (max-width: 1160px) {
+  .portal-shell-workspace .bench-timers {
+    inset-inline-start: 12px;
+    max-inline-size: calc(100% - 24px);
+  }
+}
+
 /* ---------- toasts ---------- */
 
 [data-sonner-toaster] {

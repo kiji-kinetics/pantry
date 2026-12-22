@@ -406,8 +406,9 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
     command: Exclude<VoiceCommand, Readonly<{ kind: "empty" }>>,
     heard: VoiceHeard,
   ): Promise<string | null> {
-    if (this.state.page.kind !== "ready") return "The chat is not ready.";
-    if (this.isArchived()) return "This chat is archived.";
+    const sentences = this.voice.sentences;
+    if (this.state.page.kind !== "ready") return sentences.chatNotReady;
+    if (this.isArchived()) return sentences.chatArchived;
     const conversation = this.state.page.data.conversation;
     if (
       command.kind === "stop" ||
@@ -422,12 +423,12 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
       return null;
     }
     if (this.submissions.sending(this.conversationId) || this.state.sending)
-      return "Wait for the current message to finish sending.";
+      return sentences.waitForSend;
     const model = selectedModelFromState(
       this.state.selectedModel,
       this.state.page.data,
     );
-    if (model === null) return "Connect an AI first.";
+    if (model === null) return sentences.connectAi;
     const selectionVersion = this.selectionVersion;
     const started = this.startConversation();
     const ticket = this.submissions.begin(started, "send", command.text);
@@ -482,7 +483,7 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
         this.setState({
           error: errorMessage(error, this.text.somethingWentWrong),
         });
-      return "I could not send that. Look at the screen.";
+      return sentences.notSent;
     } finally {
       this.submissions.settle(ticket);
       if (this.mounted && selectionVersion === this.selectionVersion)

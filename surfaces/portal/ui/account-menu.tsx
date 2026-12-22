@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { ArrowUpRight, BookOpen, Languages, LogOut } from "lucide-react";
+import { ArrowUpRight, BookOpen, Languages, LogOut, Mic } from "lucide-react";
 import { workspaceNavigationIcon } from "@kiji-kinetics/ui/page-icons";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { LanguageChoice } from "@kiji-kinetics/ui/preferences/language-choice";
@@ -21,6 +21,7 @@ const MESSAGES = defineMessages({
     requestsWaiting: (count: number) =>
       `${count} permission ${count === 1 ? "request" : "requests"} waiting`,
     permissionRequests: "Permission requests",
+    voiceControl: "Voice control",
     waiting: " waiting",
     language: "Language",
     docs: "Docs and resources",
@@ -34,6 +35,7 @@ const MESSAGES = defineMessages({
     requestsWait: (count) => `権限リクエストが${count}件あります。`,
     requestsWaiting: (count) => `権限リクエスト${count}件が承認待ち`,
     permissionRequests: "権限リクエスト",
+    voiceControl: "音声操作",
     waiting: "件が承認待ち",
     language: "言語",
     docs: "ドキュメント",
@@ -56,6 +58,8 @@ export type PortalFrameIdentity =
       readonly usagePercent?: number;
       readonly usageSource?: UsageSource;
       readonly logout: () => Promise<void>;
+      /** Opens the voice dialog of the workspace. */
+      readonly voiceControl?: { readonly open: () => void };
       /** The workspace's waiting permission requests, in a drawer. */
       readonly permissionRequests?: {
         /** Requests that wait for this person's decision; null for none. */
@@ -140,6 +144,19 @@ export function AccountMenu(props: {
                       </span>
                     </span>
                   )}
+                </button>
+              )}
+              {props.identity.voiceControl === undefined ? null : (
+                <button
+                  className="identity-menu-action"
+                  type="button"
+                  onClick={openFromMenu.bind(
+                    null,
+                    props.identity.voiceControl.open,
+                  )}
+                >
+                  <Mic size={18} aria-hidden="true" />
+                  <span>{messages.voiceControl}</span>
                 </button>
               )}
               <a

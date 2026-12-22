@@ -1,8 +1,10 @@
 /**
  * Spoken confirmation of approval cards (Plan 82 Phase 3). A card that a click
- * can approve also shows a phrase while voice control listens. The Platform
- * checks the words, and then the card's own click runs, with its own authority.
- * A card that needs a step-up or a permission prompt does not use this.
+ * can approve also shows a phrase while voice control listens for English
+ * commands. The Platform checks the words, and then the card's own click runs,
+ * with its own authority. A card that needs a step-up or a permission prompt
+ * does not use this. A phrase is English: a device that takes Japanese
+ * commands shows none and asks the Platform for none.
  */
 import {
   parseVoiceConfirmation,
@@ -75,7 +77,11 @@ function ScopedLine(
     session.subscribe,
     session.approvalEpoch,
   );
-  const listening = voiceIsListening(status);
+  const spokenApprovals = React.useSyncExternalStore(
+    session.subscribe,
+    session.takesSpokenApprovals,
+  );
+  const listening = voiceIsListening(status) && spokenApprovals;
   const [confirmation, setConfirmation] =
     React.useState<VoiceConfirmation | null>(null);
   const [reread, setReread] = React.useState(0);

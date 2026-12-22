@@ -1,3 +1,5 @@
+import type { Language } from "@kiji-kinetics/std/language";
+
 import type { GlobalDatabase } from "./database-handles";
 
 /**
@@ -17,7 +19,7 @@ export interface Env {
       model: "@cf/openai/whisper-large-v3-turbo",
       inputs: Readonly<{
         audio: string;
-        language: "en";
+        language: Language;
         vad_filter: boolean;
         initial_prompt?: string;
       }>,

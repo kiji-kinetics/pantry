@@ -12,6 +12,12 @@
 // at a waiting card's phrase goes to the exact match of the Platform (`normalizeVoicePhrase`), and other
 // speech is a command. While a turn runs, `soundsLikeStop` also stops it with the engine's
 // `heardAsStop`. `portal-voice.mjs` bundles the shipped code, so the score keeps no copy of it.
+//
+// A file of the Japanese bank (`SHOP_VOICE_BANK=ja`, Plan 82 Phase 5) has candidate forms of a Japanese
+// phrase. The product has no Japanese phrase and no rule for one, so this file holds the rule that the
+// Portal and the Platform would need (`normalizeJapaneseVoicePhrase`), made from the shipped Japanese
+// text rules. The score of each form is the count of correct phrases that match and of near misses
+// that match, which must be 0.
 import { readFileSync } from "node:fs";
 
 import { loadPortalVoice } from "./portal-voice.mjs";
@@ -37,6 +43,137 @@ function outcome(row, names, engine) {
     : "to the agent";
 }
 
+/**
+ * A Japanese phrase for an exact match: the rule that this bench proposes. Width, case,
+ * punctuation and spaces never refuse, and a number in kanji is the same number in digits:
+ * Whisper writes "三百五十七番" and "357番" for the same speech. Each other sign must stay
+ * as it is. With `particle: "optional"`, the object particle "を" never refuses either: a
+ * person often leaves it out, and after a long "o" ("変更を") no engine can hear it.
+ */
+function normalizeJapaneseVoicePhrase(text, particle) {
+  const joined = voice
+    .japaneseForm(text)
+    .replaceAll(" ", "")
+    .replace(new RegExp(voice.KANJI_NUMBER, "gu"), (number) =>
+      String(voice.kanjiNumber(number)),
+    );
+  return particle === "optional" ? joined.replaceAll("を", "") : joined;
+}
+
+const JAPANESE_RULES = {
+  'exact signs (the particle "を" must be heard)': (text) =>
+    normalizeJapaneseVoicePhrase(text, "kept"),
+  'the particle "を" is optional': (text) =>
+    normalizeJapaneseVoicePhrase(text, "optional"),
+};
+
+/**
+ * The Japanese path has no rule for an attempt yet, so each text that the Portal keeps and
+ * that is no stop word goes to the exact match.
+ */
+function japaneseOutcome(row, names, normalize) {
+  const command = voice.readVoiceCommand(row.keptText, names);
+  if (command.kind === "empty") return "dropped";
+  if (command.kind === "stop") return "stop";
+  return normalize(command.text) === normalize(row.target)
+    ? "matched"
+    : "refused";
+}
+
+/** Why a correct phrase did not match: which part of it the engine wrote in another way. */
+function japaneseMiss(row, normalize) {
+  if (row.outcome !== "refused") return row.outcome;
+  const [heard, wanted] = [row.keptText, row.target].map(normalize);
+  const number = /\d+/u.exec(wanted)?.[0] ?? "";
+  const words = (text) => text.replace(/\d+/gu, "#");
+  const numberRight = (heard.match(/\d+/gu) ?? []).includes(number);
+  const wordsRight = words(heard) === words(wanted);
+  if (numberRight) return "the number is right, the words are not";
+  return wordsRight
+    ? "the words are right, the number is not"
+    : "the words and the number are wrong";
+}
+
+const share = (count, of) =>
+  `${count} of ${of}${of === 0 ? "" : ` (${((count / of) * 100).toFixed(1)}%)`}`;
+const tally = (rows, key) => {
+  const counts = new Map();
+  for (const row of rows) {
+    const name = key(row);
+    const entry = counts.get(name) ?? { matched: 0, of: 0 };
+    entry.of += 1;
+    if (row.outcome === "matched") entry.matched += 1;
+    counts.set(name, entry);
+  }
+  return [...counts].map(
+    ([name, entry]) => `${name}: ${share(entry.matched, entry.of)}`,
+  );
+};
+
+/** Each candidate form under each rule: correct phrases matched, and near misses matched. */
+function reportJapanese(result, file) {
+  const names = result.vocabulary.split(", ");
+  console.log(`\n${result.engine}, language ${result.language} (${file})`);
+  console.log(
+    `  noise: ${result.noiseSource}; ${result.rows.length} clips; median ${median(result.rows.map((r) => r.seconds)).toFixed(2)} s for one clip`,
+  );
+  for (const [rule, normalize] of Object.entries(JAPANESE_RULES)) {
+    console.log(`\n  RULE: ${rule}`);
+    const rows = result.rows.map((row) => ({
+      ...row,
+      outcome: japaneseOutcome(row, names, normalize),
+    }));
+    for (const [form, title] of Object.entries(result.forms)) {
+      const inForm = rows.filter((row) => row.form === form);
+      const correct = inForm.filter((row) => row.set === "phrase");
+      const near = inForm.filter((row) => row.set === "near");
+      const matched = (set) =>
+        set.filter((row) => row.outcome === "matched").length;
+      console.log(`\n  Form ${form}: ${title}, as in "${correct[0]?.target}"`);
+      console.log(
+        `    correct phrases matched: ${share(matched(correct), correct.length)}`,
+      );
+      console.log(`      ${tally(correct, level).join("; ")}`);
+      console.log(
+        `      ${tally(
+          correct.filter((row) => row.noise !== null),
+          (row) => `${row.noise} at ${level(row)}`,
+        ).join("; ")}`,
+      );
+      console.log(`      ${tally(correct, (row) => row.card).join("; ")}`);
+      console.log(
+        `      ${tally(correct, (row) => row.voice.split(" ")[0]).join("; ")}`,
+      );
+      const misses = {};
+      const heard = {};
+      for (const row of correct.filter((r) => r.outcome !== "matched")) {
+        const miss = japaneseMiss(row, normalize);
+        misses[miss] = (misses[miss] ?? 0) + 1;
+        const key = `"${row.target}" -> "${row.keptText}"`;
+        heard[key] = (heard[key] ?? 0) + 1;
+      }
+      for (const [miss, count] of Object.entries(misses))
+        console.log(`      not matched, ${miss}: ${count}`);
+      const forms = Object.entries(heard).sort((a, b) => b[1] - a[1]);
+      for (const [key, count] of forms.slice(0, HEARD_LINES))
+        console.log(`        ${count} x ${key}`);
+      if (forms.length > HEARD_LINES)
+        console.log(`        and ${forms.length - HEARD_LINES} other texts`);
+      console.log(
+        `    near misses matched: ${share(matched(near), near.length)}`,
+      );
+      console.log(`      ${tally(near, level).join("; ")}`);
+      console.log(`      ${tally(near, (row) => row.kind).join("; ")}`);
+      for (const row of near.filter((r) => r.outcome === "matched"))
+        console.log(
+          `      ACCEPTED NEAR MISS (${row.kind}): said "${row.spoken}", heard "${row.text}", kept "${row.keptText}", card phrase "${row.target}", ${row.voice}, ${level(row)}${row.noise === null ? "" : ` of ${row.noise}`}`,
+        );
+    }
+  }
+}
+
+/** The texts of unmatched correct phrases that the report lists for each form. */
+const HEARD_LINES = 12;
 const level = (row) => (row.level === null ? "quiet" : `${row.level} dB`);
 const median = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -87,6 +224,10 @@ function measures(result, rows, overWait) {
 const human = [];
 for (const file of process.argv.slice(2)) {
   const result = JSON.parse(readFileSync(file, "utf8"));
+  if (result.bank === "ja") {
+    reportJapanese(result, file);
+    continue;
+  }
   const names = result.vocabulary.split(", ");
   const rows = result.rows.map((row) => ({
     ...row,
@@ -159,7 +300,9 @@ if (whisper !== undefined && qwen3 !== undefined) {
   const checks = [
     [
       "no more room clips sent",
-      qwen3.roomClips === 0 ? null : qwen3.roomClipsSent <= whisper.roomClipsSent,
+      qwen3.roomClips === 0
+        ? null
+        : qwen3.roomClipsSent <= whisper.roomClipsSent,
     ],
     ["no more commands lost", qwen3.commandsLost <= whisper.commandsLost],
     [

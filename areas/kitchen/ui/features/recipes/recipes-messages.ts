@@ -70,18 +70,40 @@ export const RECIPES_MESSAGES = defineMessages({
       back: "Back to Recipes",
       print: "Print",
       edit: "Edit recipe",
-      batchChoice: "How much to make",
       flavourChoice: "Flavour",
-      batches: (count: number) =>
-        `${count} ${count === 1 ? "batch" : "batches"}`,
-      servings: (count: number) =>
-        `${count} ${count === 1 ? "serving" : "servings"}`,
+      /**
+       * The size of the card, by what it counts: the pieces of a recipe that
+       * makes stock, its weight or volume, the servings of a recipe that is
+       * made to order, or the batches of a recipe with no yield.
+       */
+      size: {
+        choice: "How much to make",
+        field: {
+          pieces: "Pieces to make",
+          quantity: "Amount to make",
+          servings: "Servings to make",
+          batches: "Batches to make",
+        },
+        unit: { pieces: "pieces", servings: "servings", batches: "batches" },
+        pieces: (count: string, one: boolean) =>
+          `${count} ${one ? "piece" : "pieces"}`,
+        servings: (count: string, one: boolean) =>
+          `${count} ${one ? "serving" : "servings"}`,
+        batches: (count: string, one: boolean) =>
+          `${count} ${one ? "batch" : "batches"}`,
+        less: (amount: string) => `${amount} less`,
+        more: (amount: string) => `${amount} more`,
+        oneBatch: (amount: string) => `1 batch · ${amount}`,
+        thisBake: (amount: string) => `This bake · ${amount}`,
+        forAmount: (amount: string) => `for ${amount}`,
+      },
       makes: (quantity: string, unit: string) => `Makes ${quantity} ${unit}`,
       ingredients: "Ingredients",
-      forBatches: (count: number) =>
-        `for ${count} ${count === 1 ? "batch" : "batches"}`,
-      forServings: (count: number) =>
-        `for ${count} ${count === 1 ? "serving" : "servings"}`,
+      /** The step of a timer, in the names of its buttons. */
+      timerOf: (number: number) => `step ${number}`,
+      /** A timer in the strip of each page: the recipe and its step. */
+      timerLabel: (recipe: string, number: number) =>
+        `${recipe} · Step ${number}`,
       weightInAll: (weight: string) => `${weight} in all`,
       weighed: (done: number, all: number) => `${done} of ${all} weighed`,
     },
@@ -266,14 +288,29 @@ export const RECIPES_MESSAGES = defineMessages({
       back: "レシピに戻る",
       print: "印刷",
       edit: "レシピを編集",
-      batchChoice: "作る量",
       flavourChoice: "フレーバー",
-      batches: (count) => `${count}バッチ`,
-      servings: (count) => `${count}杯・${count}個分`,
+      size: {
+        choice: "作る量",
+        field: {
+          pieces: "作る個数",
+          quantity: "作る量",
+          servings: "作る数",
+          batches: "バッチ数",
+        },
+        unit: { pieces: "個", servings: "杯・個", batches: "バッチ" },
+        pieces: (count) => `${count}個`,
+        servings: (count) => `${count}杯・${count}個`,
+        batches: (count) => `${count}バッチ`,
+        less: (amount) => `${amount}減らす`,
+        more: (amount) => `${amount}増やす`,
+        oneBatch: (amount) => `1バッチ（${amount}）`,
+        thisBake: (amount) => `今回の焼成（${amount}）`,
+        forAmount: (amount) => `${amount}分`,
+      },
       makes: (quantity, unit) => `出来高 ${quantity}${unit}`,
       ingredients: "材料",
-      forBatches: (count) => `${count}バッチ分`,
-      forServings: (count) => `${count}杯・${count}個分`,
+      timerOf: (number) => `手順${number}`,
+      timerLabel: (recipe, number) => `${recipe}・手順${number}`,
       weightInAll: (weight) => `合計 ${weight}`,
       weighed: (done, all) => `${all}種のうち${done}種を計量済み`,
     },

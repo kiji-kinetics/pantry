@@ -2,6 +2,7 @@ import {
   DEMO_ROOT,
   isDemoPage,
 } from "@kiji-kinetics/surface-portal/ui/demo-organisation";
+import { clearBenchTimers } from "@kiji-kinetics/ui/bench-timers";
 
 import { installDemoBackend } from "./backend";
 import { startDemoClock } from "./clock";
@@ -13,10 +14,13 @@ import { ORGANISATION_ID } from "./workspace";
  * only below the demo's own address, so a real session is never touched. No
  * label marks the demo (the owner removed it on 3 December 2026): a page
  * outside the demo ends it. The voice button shows on each page, with voice
- * control off for the workspace (`voice.ts`).
+ * control off for the workspace (`voice.ts`). A bench timer of the load before
+ * goes, as its sale and its bake do: the clock starts again, so the timer
+ * would end at a wrong time.
  */
 export function startDemo(): void {
   startDemoClock();
+  clearBenchTimers(ORGANISATION_ID);
   installDemoBackend();
   loadPagesOutsideTheDemo();
   document.cookie = `pantry_csrf=demo; path=${DEMO_ROOT}; SameSite=Strict`;

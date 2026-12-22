@@ -55,6 +55,21 @@ pins, its load and unload, and `hear`, which returns the text after the engine's
 `ModelHost` (`model_host.py`) loads, unloads and queues the engine and the answer voice alike. The
 Portal's text check drops the rest of what an engine invents on noise, for every engine.
 
+## Command languages
+
+Since version 0.6.0, a command names its language in the request header `x-pantry-voice-language`:
+`en` or `ja`. A request with no header is English, as each request was before. `GET /health` lists the
+languages that the Mac's engine takes in the response header `x-pantry-voice-languages`, for example
+`en, ja`, and the Portal sends a Japanese command only to a Mac that lists `ja`. The list is not in
+the body of the answer: a Portal tab from before 0.6.0 reads that body with a closed shape, and a new
+field would make the tab send each command to the cloud until a reload. Each engine names its
+languages (`languages` in its module): Whisper takes English and Japanese, and Qwen3-ASR takes
+English only, because nobody measured it on Japanese commands. The lists must agree with
+`macLanguages` in `packages/control-api/src/voice-engines.ts`. The spoken answers stay English.
+
+A language that is not `en` or `ja` gets the refusal `language_invalid` (400). A language that the
+engine does not take gets `language_unsupported` (409), and the Portal then uses the fallback.
+
 A new Mac runs Whisper. An owner or admin chooses another engine for each Mac in the Portal's voice
 control dialog, and the Platform names the choice in each heartbeat answer (`engine_choice.py`). The
 Mac then downloads the engine's files (Qwen3-ASR: 4.1 GB, Apache-2.0 licence), answers with its old

@@ -63,12 +63,45 @@ export function sectionName(section: string, words: CostsText): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
+/** A number with the short name of its unit: "1,850 g". */
+function quantityWithUnit(amount: number, unit: CostUnit): string {
+  const number = amount.toLocaleString(portalLocale(), {
+    maximumFractionDigits: 4,
+  });
+  return `${number} ${text().unitShort[unit]}`;
+}
+
 export function formatCostQuantity(amount: number, unit: CostUnit): string {
-  const rounded =
+  return quantityWithUnit(
     Math.abs(amount) >= 100
       ? Math.round(amount * 10) / 10
-      : Math.round(amount * 100) / 100;
-  return `${rounded.toLocaleString(portalLocale())} ${text().unitShort[unit]}`;
+      : Math.round(amount * 100) / 100,
+    unit,
+  );
+}
+
+/**
+ * A quantity as a baker measures it at the bench, for the recipe card only:
+ * a cost, a sheet and a saved record keep the exact number.
+ *
+ * A weight or a volume reads as a kitchen scale shows it: whole grams or
+ * millilitres from 10 up, and one decimal below 10. So 308.333 g is "308 g",
+ * 76.667 g is "77 g" and 2.5 g stays "2.5 g". A quantity in kg or L rounds in
+ * the same way, as grams or millilitres: 1.8499 kg is "1.85 kg". An amount
+ * too small for a scale keeps its number. A count rounds up to whole pieces
+ * and has no unit: a part of a box is one box.
+ */
+export function formatScaleQuantity(amount: number, unit: CostUnit): string {
+  if (unit === "each")
+    // The engine keeps three decimals: 1.002 pieces is one piece.
+    return Math.ceil(Math.round(amount * 100) / 100).toLocaleString(
+      portalLocale(),
+    );
+  const small = unit === "gram" || unit === "milliliter" ? 1 : 1_000;
+  const read = amount * small;
+  const shown =
+    Math.abs(read) >= 9.95 ? Math.round(read) : Math.round(read * 10) / 10;
+  return quantityWithUnit(shown === 0 ? amount : shown / small, unit);
 }
 
 /** The cost of one base unit as a price per kg, per L or each: "¥800 / kg". */

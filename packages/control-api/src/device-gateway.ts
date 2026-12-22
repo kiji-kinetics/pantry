@@ -1,5 +1,6 @@
 import { Type, type Static } from "typebox";
 import { PositiveInteger, textLimit } from "@kiji-kinetics/contract-schema";
+import { versionIsAtLeast } from "@kiji-kinetics/std";
 import { Value } from "typebox/value";
 
 import {
@@ -505,18 +506,7 @@ export function parseDeviceGatewayEnrollRequest(
   return Value.Check(deviceGatewayEnrollRequestSchema, raw) ? raw : null;
 }
 
-/** Whether `version` is at least `minimum`, comparing each dotted number. */
-export function deviceGatewayVersionIsCurrent(
-  version: string,
-  minimum: string = DEVICE_GATEWAY_MINIMUM_VERSION,
-): boolean {
-  const have = version.split(".").map(Number);
-  const want = minimum.split(".").map(Number);
-  for (let index = 0; index < want.length; index += 1) {
-    const left = have[index] ?? 0;
-    const right = want[index] ?? 0;
-    if (!Number.isFinite(left)) return false;
-    if (left !== right) return left > right;
-  }
-  return true;
+/** Whether a gateway's service is at least the version that the Platform needs. */
+export function deviceGatewayVersionIsCurrent(version: string): boolean {
+  return versionIsAtLeast(version, DEVICE_GATEWAY_MINIMUM_VERSION);
 }

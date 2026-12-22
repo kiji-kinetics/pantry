@@ -1,4 +1,5 @@
 import React from "react";
+import { playChime } from "@kiji-kinetics/ui/chime";
 
 /**
  * What the kitchen screen needs from its tablet: the full screen, a screen that
@@ -8,7 +9,7 @@ import React from "react";
  */
 type KitchenDevice = Readonly<{
   start: (screen: HTMLElement | null) => void;
-  /** One sound for the new orders of one read. */
+  /** One sound for the new orders of one read: the chime of the Portal. */
   chime: () => void;
   /**
    * A touch lets a sound play again after the tablet slept, and it gives the
@@ -16,14 +17,6 @@ type KitchenDevice = Readonly<{
    */
   touched: () => void;
 }>;
-
-/** Two short notes, the second one higher. */
-const NOTES = [
-  { hertz: 660, at: 0 },
-  { hertz: 880, at: 0.16 },
-] as const;
-const NOTE_SECONDS = 0.32;
-const LOUDNESS = 0.5;
 
 export function useKitchenDevice(): KitchenDevice {
   const audio = React.useRef<AudioContext | null>(null);
@@ -88,7 +81,7 @@ export function useKitchenDevice(): KitchenDevice {
         fill();
       },
       chime: () => {
-        if (audio.current !== null) void play(audio.current).catch(ignore);
+        if (audio.current !== null) void playChime(audio.current).catch(ignore);
       },
       touched: () => {
         if (audio.current !== null && audio.current.state !== "running")
@@ -98,21 +91,6 @@ export function useKitchenDevice(): KitchenDevice {
     }),
     [fill, keepAwake],
   );
-}
-
-async function play(audio: AudioContext): Promise<void> {
-  if (audio.state !== "running") await audio.resume();
-  for (const note of NOTES) {
-    const from = audio.currentTime + note.at;
-    const tone = audio.createOscillator();
-    const volume = audio.createGain();
-    tone.frequency.value = note.hertz;
-    volume.gain.setValueAtTime(LOUDNESS, from);
-    volume.gain.exponentialRampToValueAtTime(0.001, from + NOTE_SECONDS);
-    tone.connect(volume).connect(audio.destination);
-    tone.start(from);
-    tone.stop(from + NOTE_SECONDS);
-  }
 }
 
 function ignore(): void {}

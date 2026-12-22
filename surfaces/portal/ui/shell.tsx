@@ -32,6 +32,10 @@ import {
 const VoicePageMark = React.lazy(
   () => import("@kiji-kinetics/surface-voice/ui/features/voice/page-mark"),
 );
+const VoicePageDialog = React.lazy(
+  () => import("@kiji-kinetics/surface-voice/ui/features/voice/page-dialog"),
+);
+const VoiceBench = React.lazy(() => import("./voice-bench"));
 const PermissionRequestsDrawer = React.lazy(
   () =>
     import("@kiji-kinetics/area-organisation/ui/features/access/permission-requests-drawer"),
@@ -72,6 +76,7 @@ import {
   type PortalFrameIdentity,
 } from "./account-menu";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
+import { BenchTimerStrip } from "@kiji-kinetics/ui/bench-timer-parts";
 import { PageHeadingActionsScope } from "@kiji-kinetics/ui/page-heading-actions";
 import { workspacePageDocumentTitle } from "@kiji-kinetics/ui/page-names";
 import type { Language } from "@kiji-kinetics/std/language";
@@ -459,6 +464,8 @@ function consoleToolItems(
 
 export function WorkspaceLayout(props: {
   readonly organisationId: string;
+  /** The member's role has the chat. Without it, voice takes the short commands only. */
+  readonly mayChat: boolean;
   readonly loadCodexUsage: (organisationId: string) => Promise<number | null>;
   readonly usagePercent?: number;
   readonly displayName: string;
@@ -487,6 +494,10 @@ export function WorkspaceLayout(props: {
   readonly access: Pick<AccessRouteTransport, "read" | "mutate">;
 }): React.ReactNode {
   const [requestsOpen, setRequestsOpen] = React.useState(false);
+  // The account menu opens the voice dialog. It stays mounted while it closes.
+  const [voiceDialog, setVoiceDialog] = React.useState<
+    "unused" | "open" | "closed"
+  >("unused");
   const [codexUsage, setCodexUsage] = React.useState<{
     readonly organisationId: string;
     readonly percent: number | null;
@@ -545,6 +556,7 @@ export function WorkspaceLayout(props: {
         usagePercent,
         usageSource: props.usagePercent === undefined ? "Codex" : "Workspace",
         logout: props.logout,
+        voiceControl: { open: setVoiceDialog.bind(null, "open") },
         permissionRequests: {
           count: requestsToDecide,
           open: setRequestsOpen.bind(null, true),
@@ -579,6 +591,8 @@ export function WorkspaceLayout(props: {
         {props.status}
         <Outlet />
       </PageHeadingActionsScope>
+      {/* The timers of the bench run on each page (`bench-timers.ts`). */}
+      <BenchTimerStrip organisationId={props.organisationId} />
       {props.chatOpen || voiceControlIsOn(props.organisationId) ? (
         <React.Suspense fallback={null}>
           <VoicePageMark
@@ -586,9 +600,20 @@ export function WorkspaceLayout(props: {
             organisationHandle={props.organisation.organisationHandle}
             workspaceHandle={props.workspace.workspaceHandle}
             chatOpen={props.chatOpen}
+            mayChat={props.mayChat}
           />
+          <VoiceBench organisationId={props.organisationId} />
         </React.Suspense>
       ) : null}
+      {voiceDialog === "unused" ? null : (
+        <React.Suspense fallback={null}>
+          <VoicePageDialog
+            organisationId={props.organisationId}
+            open={voiceDialog === "open"}
+            close={setVoiceDialog.bind(null, "closed")}
+          />
+        </React.Suspense>
+      )}
       {requestsOpen ? (
         <React.Suspense fallback={null}>
           <PermissionRequestsDrawer

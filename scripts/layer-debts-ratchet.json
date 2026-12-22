@@ -87,13 +87,13 @@
       }
     },
     "surface-nonpublic": {
-      "reason": "The plan lets a surface import the foundation and the public entry of an area. check-layers.mjs allows each area file, because the import goes down. Two forms are wiring and do not count (the owner, 2026-11-27; `wiring` in the map): the page table loads the page of an area with import(), and a preview page imports what it shows. The owner raised Portal -> Café from 1 to 2 and Portal -> Commerce from 4 to 5 on 2026-12-07: the line of each shop on the Organisations page (surfaces/portal/ui/organisation-glance.tsx) shows the open state of areas/cafe/ui/shop-open-glance.tsx and the sales of areas/commerce/ui/sales-glance.tsx.",
+      "reason": "The plan lets a surface import the foundation and the public entry of an area. check-layers.mjs allows each area file, because the import goes down. Two forms are wiring and do not count (the owner, 2026-11-27; `wiring` in the map): the page table loads the page of an area with import(), and a preview page imports what it shows. The owner raised Portal -> Café from 1 to 2 and Portal -> Commerce from 4 to 5 on 2026-12-07: the line of each shop on the Organisations page (surfaces/portal/ui/organisation-glance.tsx) shows the open state of areas/cafe/ui/shop-open-glance.tsx and the sales of areas/commerce/ui/sales-glance.tsx. The owner raised Portal -> Café from 2 to 3 and Portal -> Kitchen from 2 to 3 on 2026-12-22: the runner of the short voice commands (surfaces/portal/ui/voice-bench.tsx) sends the requests of areas/cafe/ui/features/order-queue/requests.ts and of areas/kitchen/ui/features/bakes/requests.ts, the ones that the buttons of those pages send, so that no request exists two times.",
       "fix": "Import a public file of the area, or make the needed file public in `contracts` of the map. A page or a handler that holds a rule of the area belongs to the area: change its line in the map.",
       "counts": {
         "imports surfaces/portal -> areas/brain": 1,
-        "imports surfaces/portal -> areas/cafe": 2,
+        "imports surfaces/portal -> areas/cafe": 3,
         "imports surfaces/portal -> areas/commerce": 5,
-        "imports surfaces/portal -> areas/kitchen": 2,
+        "imports surfaces/portal -> areas/kitchen": 3,
         "imports surfaces/portal -> areas/organisation": 5
       }
     },
