@@ -452,8 +452,8 @@ h1[tabindex="-1"]:focus {
   gap: 12px;
 }
 
-.access35-section-heading {
-  align-items: flex-start;
+.access35-section-heading h2 {
+  font-size: 26px;
 }
 
 .access35-section-heading h2,
@@ -1265,6 +1265,12 @@ h2 {
   display: none;
 }
 
+/* A line of space more than the tabs have to the title: the description
+   belongs to the page below it. */
+.portal-heading-row + p {
+  margin-block-start: 4px;
+}
+
 .portal-heading > p,
 .section-heading p,
 .activation-band > div:first-child p {
@@ -1334,6 +1340,7 @@ h2 {
 
 .section-heading + .connection-actions,
 .section-heading + .account-list,
+.section-heading + .agent-rows,
 .section-heading + .resource-list {
   margin-top: 20px;
 }
@@ -1406,10 +1413,9 @@ h2 {
 .account-list {
   display: grid;
   overflow: hidden;
-  border: 0;
-  border-radius: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--pantry-radius-card);
   background: var(--paper);
-  box-shadow: var(--shadow-card);
 }
 
 .account-list + .account-list,

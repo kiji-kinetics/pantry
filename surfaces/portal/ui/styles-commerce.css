@@ -275,13 +275,19 @@
   font-size: var(--pantry-text-label);
   line-height: 1.5;
 }
+.access35-budget-section > h2 {
+  margin-block-end: 6px;
+}
 .access35-budget-section > p {
-  max-width: 70ch;
+  max-width: 55ch;
+  margin: 0;
+  color: var(--ink-2);
   line-height: 1.5;
 }
 .access35-budget-section .stacked-form {
-  margin-block-start: var(--pantry-space-6);
-  padding: var(--pantry-space-6);
+  margin-block-start: 20px;
+  padding: 20px;
+  border: 1px solid var(--border);
   border-radius: var(--pantry-radius-card);
   background: var(--paper);
 }
@@ -437,7 +443,10 @@
   grid-template-columns: minmax(0, 1fr) minmax(160px, 220px);
   gap: 10px;
 }
-.access35-system-filters :is(input, button:where(.pantry-select-trigger)),
+.access35-system-filters button:where(.pantry-select-trigger) {
+  width: 100%;
+  min-height: 40px;
+}
 .access35-check-fields button:where(.pantry-select-trigger) {
   width: 100%;
   min-height: 40px;
@@ -458,7 +467,7 @@
 /* One surface holds every system; hairlines separate the rows. */
 .access35-system-list {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--pantry-radius-card);
   background: var(--paper);
 }
 .access35-system + .access35-system {

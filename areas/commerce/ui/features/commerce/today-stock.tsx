@@ -115,7 +115,7 @@ function stockContent(
     rows.push({
       id: "supplies",
       title: messages.stock.itemsToOrder(supplies.length),
-      note: messages.list(supplies.map((row) => row.name)),
+      note: messages.list(shortNames(supplies, messages)),
       amount: null,
       quiet: false,
       action: { kind: "open", label: messages.open, to: purchasingHref },
@@ -132,6 +132,23 @@ function stockContent(
       problem: null,
     });
   return { kind: "ready", rows };
+}
+
+/** The row names this many items when it cannot name each one. */
+const NAMED_ITEMS = 4;
+
+/** The names of the items, or the first ones and the count of the rest. */
+function shortNames(
+  supplies: readonly StockRow[],
+  messages: TodayText,
+): readonly string[] {
+  const names = supplies.map((row) => row.name);
+  // One name takes no more room than "1 more".
+  if (names.length <= NAMED_ITEMS + 1) return names;
+  return [
+    ...names.slice(0, NAMED_ITEMS),
+    messages.stock.moreItems(names.length - NAMED_ITEMS),
+  ];
 }
 
 function supplyRow(

@@ -7,8 +7,16 @@ import type {
   JevRelatedCasesMode,
 } from "@kiji-kinetics/control-api/portal/jev-features";
 import type { Language } from "@kiji-kinetics/std/language";
-import { Select } from "@kiji-kinetics/ui/index";
+import { Button, Select } from "@kiji-kinetics/ui/index";
 import { useLanguage } from "@kiji-kinetics/ui/language";
+import {
+  SettingsAmount,
+  SettingsCard,
+  SettingsFacts,
+  SettingsGroup,
+  SettingsRow,
+  type SettingsFact,
+} from "@kiji-kinetics/ui/settings-card";
 import { Switch } from "@kiji-kinetics/ui/toggle-switch";
 import {
   changeJevFeature,
@@ -17,22 +25,15 @@ import {
 } from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/api";
 import {
   JEV_PAID_USE_ID,
-  JevUsePrompt,
-  PaidUseSection,
   microDollars,
-  resetDate,
-} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/paid-use";
-import {
-  JevFacts,
-  JevPageNotice,
-  type JevFact,
-} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/facts";
+} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/money";
 import {
   JEV_MESSAGES,
   jevSwitchState,
   type JevMessages,
 } from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/messages";
-import "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/styles.css";
+import { JevUsePrompt, PaidUseSection, resetDate } from "./paid-use";
+import "./styles.css";
 
 /**
  * Settings › Jev (Plan 88 section 2): one switch for each Pantry feature that
@@ -112,15 +113,17 @@ export function JevFeaturesRoute(props: {
   };
 
   if (load.kind === "loading")
-    return <JevPageNotice kind="status">{messages.loading}</JevPageNotice>;
+    return (
+      <p className="pantry-settings-muted" role="status">
+        {messages.loading}
+      </p>
+    );
   if (load.kind === "failed")
     return (
-      <JevPageNotice kind="alert">
+      <p role="alert">
         {jevFeatureErrorMessage(load.error, language)}{" "}
-        <button type="button" onClick={() => void reload()}>
-          {messages.retry}
-        </button>
-      </JevPageNotice>
+        <Button onClick={() => void reload()}>{messages.retry}</Button>
+      </p>
     );
 
   const { view } = load;
@@ -135,82 +138,100 @@ export function JevFeaturesRoute(props: {
   });
 
   return (
-    <div className="jev-page">
-      <section className="jev-funding" aria-label={messages.whoPays}>
-        <FundingLine
-          view={view}
-          integrationsHref={props.integrationsHref}
-          language={language}
-        />
-        <JevUsePrompt
-          view={view}
-          isOwner={isOwner}
-          onTurnOn={focusPaidUse}
-          language={language}
-        />
-      </section>
-      {view.funding === "pantry_platform" ? (
-        <PaidUseSection
-          organisationId={organisationId}
-          view={view}
-          isOwner={isOwner}
-          onView={(next) => setLoad({ kind: "ready", view: next })}
-          switchRef={paidUseSwitch}
-          language={language}
-        />
-      ) : null}
-      {locked ? (
-        <p className="jev-muted">{messages.adminOnlySwitches}</p>
-      ) : null}
-      <ul className="jev-list">
-        <FeatureRow
-          id="jev-mail-classification"
-          feature="mail_classification"
-          messages={messages}
-          checked={view.mailClassification.enabled}
-          onChange={(enabled) =>
-            void change({ feature: "mail_classification", enabled })
-          }
-          {...rowProps("mail_classification")}
-        >
-          <MailboxList
-            enabled={view.mailClassification.enabled}
-            mailboxes={view.mailClassification.mailboxes}
-            messages={messages}
+    <div className="pantry-settings-page">
+      <SettingsGroup title={messages.whoPays}>
+        <SettingsCard>
+          <FundingLine
+            view={view}
+            integrationsHref={props.integrationsHref}
+            language={language}
           />
-        </FeatureRow>
-        <FeatureRow
-          id="jev-related-cases"
-          feature="related_cases"
-          messages={messages}
-          checked={view.relatedCases.enabled}
-          onChange={(enabled) =>
-            void change({ feature: "related_cases", enabled })
-          }
-          {...rowProps("related_cases")}
-        >
-          {view.relatedCases.enabled ? (
-            <ModeChoice
-              mode={view.relatedCases.mode}
-              messages={messages}
-              disabled={locked || pending !== null}
-              onChange={(mode) =>
-                void change({ feature: "related_cases", enabled: true, mode })
-              }
+          <JevUsePrompt
+            view={view}
+            isOwner={isOwner}
+            onTurnOn={focusPaidUse}
+            language={language}
+          />
+          {view.funding === "pantry_platform" ? (
+            <PaidUseSection
+              organisationId={organisationId}
+              view={view}
+              isOwner={isOwner}
+              onView={(next) => setLoad({ kind: "ready", view: next })}
+              switchRef={paidUseSwitch}
+              language={language}
             />
           ) : null}
-        </FeatureRow>
-        <FeatureRow
-          id="jev-screen-relevance"
-          feature="screen_relevance"
-          messages={messages}
-          checked={view.screenRelevance.enabled}
-          onChange={(enabled) =>
-            void change({ feature: "screen_relevance", enabled })
-          }
-          {...rowProps("screen_relevance")}
-        />
-      </ul>
+        </SettingsCard>
+      </SettingsGroup>
+      <SettingsGroup title={messages.featuresTitle}>
+        {locked ? (
+          <p className="pantry-settings-muted">{messages.adminOnlySwitches}</p>
+        ) : null}
+        <SettingsCard>
+          <FeatureRow
+            id="jev-mail-classification"
+            feature="mail_classification"
+            messages={messages}
+            checked={view.mailClassification.enabled}
+            onChange={(enabled) =>
+              void change({ feature: "mail_classification", enabled })
+            }
+            fact={{
+              label: messages.mailboxes,
+              value: (
+                <MailboxList
+                  enabled={view.mailClassification.enabled}
+                  mailboxes={view.mailClassification.mailboxes}
+                  messages={messages}
+                />
+              ),
+            }}
+            {...rowProps("mail_classification")}
+          />
+          <FeatureRow
+            id="jev-related-cases"
+            feature="related_cases"
+            messages={messages}
+            checked={view.relatedCases.enabled}
+            onChange={(enabled) =>
+              void change({ feature: "related_cases", enabled })
+            }
+            fact={
+              view.relatedCases.enabled
+                ? {
+                    label: messages.mode,
+                    value: (
+                      <ModeChoice
+                        mode={view.relatedCases.mode}
+                        messages={messages}
+                        disabled={locked || pending !== null}
+                        onChange={(mode) =>
+                          void change({
+                            feature: "related_cases",
+                            enabled: true,
+                            mode,
+                          })
+                        }
+                      />
+                    ),
+                  }
+                : undefined
+            }
+            {...rowProps("related_cases")}
+          />
+          <FeatureRow
+            id="jev-screen-relevance"
+            feature="screen_relevance"
+            messages={messages}
+            checked={view.screenRelevance.enabled}
+            onChange={(enabled) =>
+              void change({ feature: "screen_relevance", enabled })
+            }
+            {...rowProps("screen_relevance")}
+          />
+        </SettingsCard>
+      </SettingsGroup>
     </div>
   );
 }
@@ -230,26 +251,29 @@ function FundingLine(props: {
     const { allowance } = view;
     return (
       <>
-        <JevFacts
+        <SettingsFacts
           label={messages.whoPays}
           rows={[
-            [messages.paidBy, messages.kijiKey],
+            { label: messages.paidBy, value: messages.kijiKey },
             ...(allowance === null ? [] : [allowanceFact(allowance, language)]),
-            [messages.featureUse, messages.countsTowardAllowance],
+            {
+              label: messages.featureUse,
+              value: messages.countsTowardAllowance,
+            },
           ]}
         />
         {view.keyAvailable ? null : (
-          <p className="jev-warning" role="status">
+          <p className="pantry-settings-problem" role="status">
             {messages.kijiKeyNotSet}
           </p>
         )}
         {allowance?.reached !== true ? null : view.paidUse.enabled ? (
           // The Paid use section says so when the payment or the limit stops it.
-          <p className="jev-muted" role="status">
+          <p className="pantry-settings-muted" role="status">
             {messages.freeUsedPaidUse(resetDate(allowance, language))}
           </p>
         ) : (
-          <p className="jev-warning" role="status">
+          <p className="pantry-settings-problem" role="status">
             {messages.freeUsedPause(resetDate(allowance, language))}
           </p>
         )}
@@ -258,22 +282,21 @@ function FundingLine(props: {
   }
   return (
     <>
-      <JevFacts
+      <SettingsFacts
         label={messages.whoPays}
         rows={[
-          [
-            messages.paidBy,
-            <>
-              {messages.ownKey}
-              {typesafeHref === null ? null : (
+          {
+            label: messages.paidBy,
+            value: messages.ownKey,
+            action:
+              typesafeHref === null ? null : (
                 <a href={typesafeHref}>{messages.integrationsTypeSafe}</a>
-              )}
-            </>,
-          ],
+              ),
+          },
         ]}
       />
       {view.keyAvailable ? null : (
-        <p className="jev-warning" role="status">
+        <p className="pantry-settings-problem" role="status">
           {messages.ownKeyNotSet}
         </p>
       )}
@@ -285,19 +308,26 @@ function FundingLine(props: {
 function allowanceFact(
   allowance: NonNullable<JevFeaturesView["allowance"]>,
   language: Language,
-): JevFact {
+): SettingsFact {
   const messages = JEV_MESSAGES[language];
   const used = microDollars(
     Math.min(allowance.usedMicrousd, allowance.limitMicrousd),
   );
-  return [
-    messages.freeUseThisMonth,
-    messages.freeUse(
-      used,
-      microDollars(allowance.limitMicrousd),
-      resetDate(allowance, language),
+  return {
+    label: messages.freeUseThisMonth,
+    value: (
+      <SettingsAmount
+        used={allowance.usedMicrousd}
+        limit={allowance.limitMicrousd}
+      >
+        {messages.freeUse(
+          used,
+          microDollars(allowance.limitMicrousd),
+          resetDate(allowance, language),
+        )}
+      </SettingsAmount>
     ),
-  ];
+  };
 }
 
 function FeatureRow(props: {
@@ -309,42 +339,54 @@ function FeatureRow(props: {
   readonly busy: boolean;
   readonly disabled: boolean;
   readonly error: string | null;
-  readonly children?: React.ReactNode;
+  /** What the feature reads or how it works, below what it sends. */
+  readonly fact?: SettingsFact | undefined;
 }): React.ReactNode {
   const { messages } = props;
   const text = messages.features[props.feature];
   return (
-    <li className="jev-row">
-      <div className="jev-row-head">
-        <h3 id={`${props.id}-title`} className="jev-row-title">
-          {text.title}
-        </h3>
-        <span className="jev-row-state" aria-hidden="true">
-          {jevSwitchState(messages, props.busy, props.checked)}
-        </span>
-        <Switch
-          checked={props.checked}
-          onCheckedChange={props.onChange}
-          busy={props.busy}
-          disabled={props.disabled}
-          aria-labelledby={`${props.id}-title`}
-          aria-describedby={`${props.id}-description ${props.id}-sends`}
-        />
-      </div>
-      {/* What the feature does, in one line, and what it sends to TypeSafe. */}
-      <p id={`${props.id}-description`} className="jev-row-description">
-        {text.does}
-      </p>
-      <p id={`${props.id}-sends`} className="jev-row-sends">
-        <span>{messages.sendsLabel}</span> {messages.sends[props.feature]}
-      </p>
+    <SettingsRow
+      title={text.title}
+      titleId={`${props.id}-title`}
+      description={text.does}
+      descriptionId={`${props.id}-description`}
+      control={
+        <>
+          <span aria-hidden="true">
+            {jevSwitchState(messages, props.busy, props.checked)}
+          </span>
+          <Switch
+            checked={props.checked}
+            onCheckedChange={props.onChange}
+            busy={props.busy}
+            disabled={props.disabled}
+            aria-labelledby={`${props.id}-title`}
+            aria-describedby={`${props.id}-description ${props.id}-sends`}
+          />
+        </>
+      }
+    >
+      <SettingsFacts
+        inset
+        label={text.title}
+        rows={[
+          {
+            label: messages.sendsLabel,
+            value: (
+              <span id={`${props.id}-sends`}>
+                {messages.sends[props.feature]}
+              </span>
+            ),
+          },
+          ...(props.fact === undefined ? [] : [props.fact]),
+        ]}
+      />
       {props.error === null ? null : (
-        <p className="jev-error" role="alert">
+        <p className="pantry-settings-problem" role="alert">
           {props.error}
         </p>
       )}
-      {props.children}
-    </li>
+    </SettingsRow>
   );
 }
 
@@ -355,16 +397,13 @@ function MailboxList(props: {
 }): React.ReactNode {
   const { messages } = props;
   if (props.mailboxes.length === 0)
-    return <p className="jev-muted">{messages.noMailbox}</p>;
+    return <span className="pantry-settings-muted">{messages.noMailbox}</span>;
   return (
     <ul className="jev-mailboxes" aria-label={messages.mailboxes}>
       {props.mailboxes.map((mailbox) => (
         <li key={mailbox.integrationAccountId} className="jev-mailbox">
-          <span className="jev-mailbox-name">{mailbox.displayName}</span>
-          <span
-            className="jev-mailbox-state"
-            data-covered={mailbox.covered ? "" : undefined}
-          >
+          <span>{mailbox.displayName}</span>
+          <span className="jev-mailbox-state">
             {mailbox.covered ? messages.on : messages.mailboxNotOn}
           </span>
           {props.enabled && !mailbox.covered ? (
@@ -383,38 +422,30 @@ function ModeChoice(props: {
   readonly onChange: (mode: ChoosableMode) => void;
 }): React.ReactNode {
   const { messages } = props;
-  if (props.mode === "party_context")
-    return (
-      <p className="jev-mode">
-        {messages.mode}: <strong>{messages.modes.party_context}</strong>
-      </p>
-    );
+  if (props.mode === "party_context") return messages.modes.party_context;
   const modes = CHOOSABLE_MODES.map((value) => ({
     value,
     label: messages.modes[value],
   }));
   return (
-    <div className="jev-mode">
-      <span id="jev-related-cases-mode">{messages.mode}</span>
-      <Select.Root
-        items={modes}
-        value={props.mode}
-        disabled={props.disabled}
-        onValueChange={(mode) => {
-          if (mode !== null && mode !== props.mode) props.onChange(mode);
-        }}
-      >
-        <Select.Trigger size="sm" aria-labelledby="jev-related-cases-mode">
-          <Select.Value placeholder={messages.chooseMode} />
-        </Select.Trigger>
-        <Select.Popup>
-          {modes.map((item) => (
-            <Select.Item key={item.value} value={item.value}>
-              {item.label}
-            </Select.Item>
-          ))}
-        </Select.Popup>
-      </Select.Root>
-    </div>
+    <Select.Root
+      items={modes}
+      value={props.mode}
+      disabled={props.disabled}
+      onValueChange={(mode) => {
+        if (mode !== null && mode !== props.mode) props.onChange(mode);
+      }}
+    >
+      <Select.Trigger size="sm" aria-label={messages.mode}>
+        <Select.Value placeholder={messages.chooseMode} />
+      </Select.Trigger>
+      <Select.Popup>
+        {modes.map((item) => (
+          <Select.Item key={item.value} value={item.value}>
+            {item.label}
+          </Select.Item>
+        ))}
+      </Select.Popup>
+    </Select.Root>
   );
 }

@@ -4,21 +4,33 @@ import type {
   JevFeaturesView,
 } from "@kiji-kinetics/control-api/portal/jev-features";
 import { intlLocale, type Language } from "@kiji-kinetics/std/language";
+import { Button } from "@kiji-kinetics/ui/index";
+import {
+  NEAR_LIMIT_SHARE,
+  SettingsAmount,
+  SettingsFacts,
+  SettingsRow,
+  type SettingsFact,
+} from "@kiji-kinetics/ui/settings-card";
 import { Switch } from "@kiji-kinetics/ui/toggle-switch";
-import { changeJevPaidUse, jevFeatureErrorMessage } from "./api";
-import { JevFacts, type JevFact } from "./facts";
-import { JEV_MESSAGES, jevSwitchState, type JevMessages } from "./messages";
+import {
+  changeJevPaidUse,
+  jevFeatureErrorMessage,
+} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/api";
+import {
+  JEV_MESSAGES,
+  jevSwitchState,
+  type JevMessages,
+} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/messages";
+import {
+  JEV_PAID_USE_ID,
+  cents,
+} from "@kiji-kinetics/area-integrations-contract/ui/features/jev-features/money";
 
 /**
  * Paid Jev use above the free use, and the prompt at 80 % and 100 % of the
- * free use (Plan 88 section 4), for Settings › Jev. Settings › Billing shares
- * the money formats and the id of the section.
+ * free use (Plan 88 section 4), for Settings › Jev.
  */
-
-/** The id of the Paid use section; `#jev-paid-use` opens it. */
-export const JEV_PAID_USE_ID = "jev-paid-use";
-
-const PROMPT_SHARE = 0.8;
 
 export function resetDate(allowance: JevAllowance, language: Language): string {
   const deviceLocale =
@@ -29,14 +41,6 @@ export function resetDate(allowance: JevAllowance, language: Language): string {
   );
 }
 
-export function microDollars(microusd: number): string {
-  return "$" + (microusd / 1_000_000).toFixed(2);
-}
-
-export function cents(minor: number): string {
-  return "$" + (minor / 100).toFixed(2);
-}
-
 /** The prompt shows at 80 % of the free use while paid use is off. */
 function promptDue(view: JevFeaturesView): boolean {
   const { allowance } = view;
@@ -44,7 +48,7 @@ function promptDue(view: JevFeaturesView): boolean {
   if (allowance.reached) return true;
   return (
     allowance.limitMicrousd > 0 &&
-    allowance.usedMicrousd / allowance.limitMicrousd >= PROMPT_SHARE
+    allowance.usedMicrousd / allowance.limitMicrousd >= NEAR_LIMIT_SHARE
   );
 }
 
@@ -84,9 +88,7 @@ export function JevUsePrompt(props: {
         {props.isOwner ? null : messages.askOwner}
       </span>
       {props.isOwner ? (
-        <button type="button" className="secondary" onClick={props.onTurnOn}>
-          {messages.turnOnPaidUse}
-        </button>
+        <Button onClick={props.onTurnOn}>{messages.turnOnPaidUse}</Button>
       ) : null}
     </p>
   );
@@ -100,7 +102,7 @@ function SpendingLimitReached(props: {
   const { paidUse, allowance } = props.view;
   if (!paidUse.limitReached) return null;
   return (
-    <p className="jev-warning" role="status">
+    <p className="pantry-settings-problem" role="status">
       {JEV_MESSAGES[props.language].limitReached(
         allowance === null ? null : resetDate(allowance, props.language),
       )}
@@ -174,117 +176,123 @@ export function PaidUseSection(props: {
       aria-labelledby="jev-paid-use-title"
       tabIndex={-1}
     >
-      <div className="jev-row-head">
-        <h3 id="jev-paid-use-title" className="jev-row-title">
-          {messages.paidUse}
-        </h3>
-        <span className="jev-row-state" aria-hidden="true">
-          {jevSwitchState(messages, busy, paidUse.enabled)}
-        </span>
-        <div ref={props.switchRef} className="jev-paid-use-switch">
-          <Switch
-            checked={paidUse.enabled}
-            onCheckedChange={(enabled) => void send(enabled)}
-            busy={busy}
-            disabled={switchDisabled}
-            aria-labelledby="jev-paid-use-title"
-            aria-describedby="jev-paid-use-description"
-          />
-        </div>
-      </div>
-      <p id="jev-paid-use-description" className="jev-row-description">
-        {messages.paidUseDescription}
-      </p>
-      <JevFacts
-        label={messages.paidUse}
-        rows={paidUseFacts(view, isOwner, messages)}
-      />
-      {paidUse.priced ? null : (
-        // Not a fault: paid use waits for billing, as Settings › Billing says.
-        <p className="jev-muted" role="status">
-          {messages.notPriced}
-        </p>
-      )}
-      <SpendingLimitReached view={view} language={props.language} />
-      {isOwner ? (
-        <form
-          className="jev-limit"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void send(paidUse.enabled);
-          }}
-        >
-          <label htmlFor="jev-spending-limit">{messages.monthlyLimit}</label>
-          <span className="jev-limit-field">
-            <span aria-hidden="true">$</span>
-            <input
-              id="jev-spending-limit"
-              inputMode="decimal"
-              autoComplete="off"
-              value={limit}
-              disabled={busy}
-              aria-describedby="jev-spending-limit-hint"
-              onChange={(event) => {
-                setLimit(event.target.value);
-                setSaved(false);
-              }}
-            />
-          </span>
-          <button
-            type="submit"
-            className="secondary"
-            disabled={busy || !limitChanged}
-          >
-            {messages.save}
-          </button>
-          <span id="jev-spending-limit-hint" className="jev-muted">
-            {messages.limitStop(cents(paidUse.highestSpendingLimitMinor))}
-          </span>
-        </form>
-      ) : null}
-      {isOwner ? null : (
-        <p className="jev-muted">{messages.ownerOnlyPaidUse}</p>
-      )}
-      {error === null ? null : (
-        <p className="jev-error" role="alert">
-          {error}
-        </p>
-      )}
-      {saved && error === null ? (
-        <p className="jev-muted" role="status">
-          {messages.saved}
-        </p>
-      ) : null}
+      <SettingsRow
+        title={messages.paidUse}
+        titleId="jev-paid-use-title"
+        description={messages.paidUseDescription}
+        descriptionId="jev-paid-use-description"
+        control={
+          <>
+            <span aria-hidden="true">
+              {jevSwitchState(messages, busy, paidUse.enabled)}
+            </span>
+            <div ref={props.switchRef}>
+              <Switch
+                checked={paidUse.enabled}
+                onCheckedChange={(enabled) => void send(enabled)}
+                busy={busy}
+                disabled={switchDisabled}
+                aria-labelledby="jev-paid-use-title"
+                aria-describedby="jev-paid-use-description"
+              />
+            </div>
+          </>
+        }
+      >
+        <SettingsFacts
+          inset
+          label={messages.paidUse}
+          rows={[
+            ...paidUseFacts(view, messages),
+            isOwner
+              ? {
+                  label: messages.monthlyLimit,
+                  labelFor: "jev-spending-limit",
+                  value: (
+                    <form
+                      className="jev-limit"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void send(paidUse.enabled);
+                      }}
+                    >
+                      <span className="jev-limit-field">
+                        <span aria-hidden="true">$</span>
+                        <input
+                          id="jev-spending-limit"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          value={limit}
+                          disabled={busy}
+                          aria-describedby="jev-spending-limit-hint"
+                          onChange={(event) => {
+                            setLimit(event.target.value);
+                            setSaved(false);
+                          }}
+                        />
+                      </span>
+                      <Button type="submit" disabled={busy || !limitChanged}>
+                        {messages.save}
+                      </Button>
+                    </form>
+                  ),
+                  note: (
+                    <span id="jev-spending-limit-hint">
+                      {messages.limitStop(
+                        cents(paidUse.highestSpendingLimitMinor),
+                      )}
+                    </span>
+                  ),
+                }
+              : {
+                  label: messages.monthlyLimit,
+                  value: cents(paidUse.spendingLimitMinor),
+                  note: messages.ownerOnlyPaidUse,
+                },
+          ]}
+        />
+        <SpendingLimitReached view={view} language={props.language} />
+        {error === null ? null : (
+          <p className="pantry-settings-problem" role="alert">
+            {error}
+          </p>
+        )}
+        {saved && error === null ? <p role="status">{messages.saved}</p> : null}
+      </SettingsRow>
     </section>
   );
 }
 
-/** The price, the way to pay, and the month's spend and limit when they apply. */
+/** The price, the way to pay, and the month's spend when paid use is on. */
 function paidUseFacts(
   view: JevFeaturesView,
-  isOwner: boolean,
   messages: JevMessages,
-): readonly JevFact[] {
+): readonly SettingsFact[] {
   const { paidUse } = view;
   return [
-    [messages.price, messages.priceValue],
-    [
-      messages.howYouPay,
-      paidUse.priced ? messages.payByInvoice : messages.payNotStarted,
-    ],
+    { label: messages.price, value: messages.priceValue },
+    {
+      label: messages.howYouPay,
+      // Paid use waits for billing, as Settings › Billing says.
+      value: paidUse.priced ? messages.payByInvoice : messages.notPriced,
+    },
     ...(paidUse.enabled
       ? [
-          [
-            messages.spentThisMonth,
-            messages.spentOf(
-              cents(paidUse.spentMinor),
-              cents(paidUse.spendingLimitMinor),
+          {
+            label: messages.spentThisMonth,
+            value: (
+              <SettingsAmount
+                used={paidUse.spentMinor}
+                limit={paidUse.spendingLimitMinor}
+              >
+                {messages.spentOf(
+                  cents(paidUse.spentMinor),
+                  cents(paidUse.spendingLimitMinor),
+                )}
+              </SettingsAmount>
             ),
-          ] as const,
+          },
         ]
       : []),
-    ...(isOwner
-      ? []
-      : [[messages.monthlyLimit, cents(paidUse.spendingLimitMinor)] as const]),
   ];
 }

@@ -1,0 +1,80 @@
+/* Settings › Jev (Plan 88). The cards and their rows are the shared
+   `SettingsCard` (foundation/ui/settings-card.css). */
+
+/* Paid use and the prompt (Plan 88 section 4). */
+
+.jev-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pantry-space-2) var(--pantry-space-3);
+  color: var(--ink-strong);
+}
+
+.jev-prompt > span {
+  flex: 1 1 32ch;
+}
+
+.jev-paid-use {
+  scroll-margin-block-start: var(--pantry-space-4);
+}
+
+.jev-paid-use:focus {
+  outline: none;
+}
+
+.jev-limit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.jev-limit + .pantry-settings-note {
+  margin-block-start: 6px;
+}
+
+.jev-limit-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+}
+
+.jev-limit-field input {
+  inline-size: 10ch;
+  min-block-size: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--pantry-radius-control);
+  color: var(--ink);
+  background: var(--paper);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.jev-mailboxes {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jev-mailbox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--pantry-space-3);
+}
+
+.jev-mailbox-state {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.jev-mailbox-hint {
+  flex-basis: 100%;
+  color: var(--ink-2);
+  font-size: 13px;
+}

@@ -14,9 +14,7 @@
       "default": "./ui/*.ts"
     },
     "./ui/features/integrations/archive-confirm": "./ui/features/integrations/archive-confirm.tsx",
-    "./ui/features/integrations/connection-dialog": "./ui/features/integrations/connection-dialog.tsx",
-    "./ui/features/jev-features/facts": "./ui/features/jev-features/facts.tsx",
-    "./ui/features/jev-features/paid-use": "./ui/features/jev-features/paid-use.tsx"
+    "./ui/features/integrations/connection-dialog": "./ui/features/integrations/connection-dialog.tsx"
   },
   "dependencies": {
     "@kiji-kinetics/actor-runtime": "workspace:*",

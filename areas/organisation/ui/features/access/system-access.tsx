@@ -19,7 +19,12 @@ import { Link } from "react-router";
 
 import { providerLabel, providerTile } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
 import { ProviderTile } from "@kiji-kinetics/ui/page-components";
-import { ConfirmInPlace, SideDrawer } from "@kiji-kinetics/ui/index";
+import {
+  Button,
+  ConfirmInPlace,
+  SearchField,
+  SideDrawer,
+} from "@kiji-kinetics/ui/index";
 import type {
   AccessControlGrantView,
   AccessControlSubjectView,
@@ -111,23 +116,15 @@ export function SystemAccessView(
       <div className="access35-section-heading">
         <h2 id="access35-systems-title">{words.title}</h2>
         <div className="access35-heading-actions">
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={props.onOpenCheck}
-          >
+          <Button aria-haspopup="dialog" onClick={props.onOpenCheck}>
             <ShieldCheck aria-hidden="true" size={16} />
             {messages.checkAccess}
-          </button>
+          </Button>
           {canManage ? (
-            <button
-              type="button"
-              className="connection-primary-action"
-              onClick={props.onShareAny}
-            >
+            <Button variant="primary" onClick={props.onShareAny}>
               <Plus aria-hidden="true" size={16} />
               {words.share}
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>
@@ -160,9 +157,9 @@ export function SystemAccessView(
       {systems.length === 0 ? null : (
         <>
           <div className="access35-system-filters">
-            <input
-              type="search"
-              aria-label={words.find}
+            <SearchField
+              size="lg"
+              label={words.find}
               value={search}
               onChange={changeSearch.bind(null, setSearch)}
               placeholder={words.placeholder}

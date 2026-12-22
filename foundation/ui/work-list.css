@@ -20,6 +20,8 @@
 
 .work-list-rows {
   display: grid;
+  /* A long note ends with "…": the row must not grow with its text. */
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0 18px;
   list-style: none;

@@ -4,7 +4,7 @@
   padding: 0 20px;
   list-style: none;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--pantry-radius-card);
   background: var(--paper);
 }
 
