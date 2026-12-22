@@ -39,11 +39,18 @@ html, body { margin: 0; background: transparent; }
 .summary { border-bottom: 1px solid var(--line); }
 .summary > summary {
   display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; cursor: pointer;
-  font-weight: 600; list-style: none;
+  list-style: none;
 }
 .summary > summary::-webkit-details-marker { display: none; }
-.summary > summary > span:first-child::after { content: " \\25BE"; color: var(--quiet); }
-.summary[open] > summary > span:first-child::after { content: " \\25B4"; }
+.summary > summary > .amount { font-weight: 600; }
+/* A drawn chevron, as a page has for its own order: down, and up when the lines show.
+   The 2 px at its right keep its turned corner inside the label. */
+.summary > summary > span:first-child::after {
+  content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 2px 0 10px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: translateY(-3px) rotate(45deg);
+}
+.summary[open] > summary > span:first-child::after { transform: translateY(1px) rotate(225deg); }
 .lines { display: grid; gap: 6px; margin: 0; padding: 0 0 12px; list-style: none; color: var(--quiet); }
 .lines li { display: flex; justify-content: space-between; gap: 12px; }
 .lines li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
