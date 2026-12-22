@@ -81,6 +81,7 @@ export const TODAY_MESSAGES = defineMessages({
       kind: "Order",
       name: "Stock",
       itemsToOrder: (count: number) => `${count} items to order`,
+      moreItems: (count: number) => `${count} more`,
       productsLow: (count: number) =>
         count === 1
           ? "1 product is low or out"
@@ -202,6 +203,7 @@ export const TODAY_MESSAGES = defineMessages({
       kind: "発注",
       name: "在庫",
       itemsToOrder: (count) => `発注する品目 ${count}件`,
+      moreItems: (count) => `ほか${count}件`,
       productsLow: (count) => `残りわずか・品切れの商品 ${count}件`,
       noneLeft: "在庫なし",
       left: (quantity) => `残り${quantity}`,

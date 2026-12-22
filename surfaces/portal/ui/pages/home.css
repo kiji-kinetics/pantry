@@ -1,6 +1,7 @@
 /* Today: what needs the person, then one card for each part of the business. */
 .today {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 28px;
   max-width: 984px;
 }
