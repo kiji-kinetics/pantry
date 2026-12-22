@@ -236,8 +236,9 @@ function CommerceEntityDossierView(
         {from === null ? null : <p>{from}</p>}
       </div>
       <DossierFreshnessNotice entity={props.model.entity} />
-      {commerceOrderId !== null && props.canOperate ? (
-        <div className="commerce-dossier-actions">
+      {/* The actions of the record, in one row under its name. */}
+      <div className="commerce-record-actions">
+        {commerceOrderId !== null && props.canOperate ? (
           <ButtonLink
             to={props.resourceHref(
               props.model.entity.reference.entityId,
@@ -247,17 +248,17 @@ function CommerceEntityDossierView(
           >
             {ORDERS_MESSAGES[language].slip.title}
           </ButtonLink>
-        </div>
-      ) : null}
-      <OrderCancellationControl
-        organisationId={props.organisationId}
-        page={props.page}
-        entity={props.model.entity}
-        canPropose={props.canPropose}
-        commerceOperations={props.commerceOperations}
-        onActionProposed={props.onActionProposed}
-        actionBusy={props.actionBusy}
-      />
+        ) : null}
+        <OrderCancellationControl
+          organisationId={props.organisationId}
+          page={props.page}
+          entity={props.model.entity}
+          canPropose={props.canPropose}
+          commerceOperations={props.commerceOperations}
+          onActionProposed={props.onActionProposed}
+          actionBusy={props.actionBusy}
+        />
+      </div>
       {supplier ? (
         <SupplierRecordDetails
           organisationId={props.organisationId}

@@ -251,7 +251,7 @@ function DesignEditor(
                 if (gift !== null) set({ gift });
               }}
             >
-              <Select.Trigger aria-label={text.gift}>
+              <Select.Trigger size="sm" aria-label={text.gift}>
                 <Select.Value />
               </Select.Trigger>
               <Select.ItemsPopup items={gifts} />
@@ -291,23 +291,28 @@ function DesignEditor(
       </div>
       <div className="checkout-builder-result">
         <div className="checkout-builder-actions">
-          <span role="status">{text.changes(changes)}</span>
-          <Button
-            disabled={
-              disabled ||
-              changedDesignFields(DEFAULT_CHECKOUT_DESIGN, design).length === 0
-            }
-            onClick={() => set(DEFAULT_CHECKOUT_DESIGN)}
-          >
-            {text.reset}
-          </Button>
-          <Button
-            variant="primary"
-            disabled={disabled || changes === 0 || !accentFits}
-            onClick={() => void submit()}
-          >
-            {publish.busy ? text.publishing : text.publish}
-          </Button>
+          <span role="status" data-changed={changes === 0 ? undefined : ""}>
+            {text.changes(changes)}
+          </span>
+          <div className="checkout-builder-buttons">
+            <Button
+              disabled={
+                disabled ||
+                changedDesignFields(DEFAULT_CHECKOUT_DESIGN, design).length ===
+                  0
+              }
+              onClick={() => set(DEFAULT_CHECKOUT_DESIGN)}
+            >
+              {text.reset}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={disabled || changes === 0 || !accentFits}
+              onClick={() => void submit()}
+            >
+              {publish.busy ? text.publishing : text.publish}
+            </Button>
+          </div>
         </div>
         {publish.state("design").kind === "failed" ? (
           <p className="checkout-builder-error" role="alert">

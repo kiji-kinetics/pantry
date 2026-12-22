@@ -75,24 +75,6 @@
   margin-block: 18px;
 }
 
-.commerce-danger-action {
-  min-height: 40px;
-  padding-inline: 16px;
-  border: 1px solid var(--border);
-  border-radius: 9999px;
-  color: var(--danger-text);
-  background: var(--paper);
-  cursor: pointer;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease;
-}
-
-.commerce-danger-action:hover {
-  border-color: var(--danger-text);
-  background: var(--danger-bg);
-}
-
 .commerce-dialog-check {
   display: flex;
   align-items: center;
