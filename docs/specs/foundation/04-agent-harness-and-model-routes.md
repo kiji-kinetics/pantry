@@ -43,6 +43,11 @@ OpenRouter route of Kiji AI goes direct.
   `fresh_after_abandoned_inputs`, `fresh_lineage` or `restore`.
 - Persistence is `actor` (Session SQLite) or `transient` (no durable history, for
   example an email turn).
+- A `resume_turn` runtime keeps the tables of Pi. A turn that an earlier build left
+  unfinished has the table schema of that build. The Session brings the tables to the
+  schema of the running build before its recovery reads them
+  (`migratePiDurableTables` of `pi-durable-checkpoint.ts`). A Session with no
+  unfinished turn writes nothing for this: its next turn makes the tables again.
 - A one-time read is one transient turn with no tools in the Session of a Case of its
   own (`foundation/conversation/actors/one-time-read.ts` for the Case, and
   `runTransientRead` of `foundation/agent/actors/session/transient-harness.ts` for the
@@ -313,7 +318,7 @@ OpenRouter route of Kiji AI goes direct.
   selection: `actors/embedded-harness-adapter.ts` and `actors/pi-embedded-adapter.ts`.
 - Pi: `actors/pi-durable-runtime.ts`, `pi-model-transport.ts`, `pi-durable-tools.ts`,
   `pi-tool-replay.ts`, `pi-history-adapter.ts`, `pi-durable-checkpoint.ts` and
-  `pi-durable-recovery.ts`. The six `@earendil-works` packages are pinned at 1.6.0 in
+  `pi-durable-recovery.ts`. The five `@earendil-works` packages are pinned at 1.11.0 in
   `workers/platform/package.json`.
 - The lease: `createEmbeddedHarnessModelRouteLease` in `actors/session/model-route.ts`.
 - Routes, models and connections (`foundation/agent/models/`): `route.ts`,

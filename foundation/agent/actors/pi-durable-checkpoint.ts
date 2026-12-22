@@ -40,7 +40,7 @@ export const PI_DURABLE_CHECKPOINT_FORMAT = "pantry-pi-durable-sqlite-v1";
  * receipts name their continuation. No build reads the checkpoint of another
  * build: a Session starts a fresh lineage from its accepted history.
  */
-export const PI_DURABLE_BUILD = "pi-durable-1.6.0+actor.2";
+export const PI_DURABLE_BUILD = "pi-durable-1.11.0+actor.2";
 
 /** Create library tables inside the existing empty-target import transaction. */
 export const piDurableImportSchema: ActorImportSqlMigration = {
@@ -81,6 +81,30 @@ export function clearPiDurableTables(sql: SqlStorage): void {
     sql.exec(`DROP TABLE IF EXISTS ${table}`);
 }
 
+/**
+ * Brings Pi's tables to the schema of this build, as Pi does when it opens
+ * them. Code that reads Pi's tables before Pi opens them runs this first: a
+ * turn that an earlier build left unfinished still has the earlier schema,
+ * and schema version 3 (Pi 1.8) changed how a kind, a request ID and a
+ * document key are stored, from a JSON string literal to plain text.
+ */
+export function migratePiDurableTables(sql: SqlStorage): void {
+  const stored =
+    sql
+      .exec<{ version: number }>(
+        "SELECT version FROM durable_schema WHERE singleton = 1",
+      )
+      .toArray()[0]?.version ?? 0;
+  for (const migration of SQLITE_MIGRATIONS) {
+    if (migration.version <= stored) continue;
+    for (const statement of migration.statements) sql.exec(statement);
+    sql.exec(
+      "INSERT INTO durable_schema VALUES (1, ?) ON CONFLICT(singleton) DO UPDATE SET version = excluded.version",
+      migration.version,
+    );
+  }
+}
+
 export function preparePiDurableStorage(
   sql: SqlStorage,
   input: EmbeddedHarnessConstructionInput,
@@ -90,13 +114,7 @@ export function preparePiDurableStorage(
   sql.exec(
     "CREATE TABLE durable_schema (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), version INTEGER NOT NULL CHECK (version >= 0)) STRICT",
   );
-  for (const migration of SQLITE_MIGRATIONS) {
-    for (const statement of migration.statements) sql.exec(statement);
-    sql.exec(
-      "INSERT INTO durable_schema VALUES (1, ?) ON CONFLICT(singleton) DO UPDATE SET version = excluded.version",
-      migration.version,
-    );
-  }
+  migratePiDurableTables(sql);
   createPiUsageSchema(sql);
   if (input.source.kind === "restore")
     restorePiDurableCheckpoint(

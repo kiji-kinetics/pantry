@@ -741,7 +741,7 @@ async function runScript(
 }
 
 /**
- * Pi 1.6 lets a tool park instead of returning a result. This host runs the
+ * Pi lets a tool park instead of returning a result. This host runs the
  * script inline and cannot resume a parked script, and no Pantry tool parks,
  * so a park ends the script as a failure.
  */
@@ -751,7 +751,8 @@ const CODE_MODE_PARK_FAILURE =
 function isToolPark(
   outcome: ToolExecutionResult | ToolPark,
 ): outcome is ToolPark {
-  return "sleep" in outcome || "wait" in outcome;
+  // Only a park has a `kind` (`sleep` or `wait`). Pi tells them apart the same way.
+  return outcome.kind !== undefined;
 }
 
 /** An execution that another catalog or policy admitted. No VM starts. */

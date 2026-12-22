@@ -4,6 +4,7 @@ import type { StrictUnion, Variant } from "@kiji-kinetics/type-utils";
 import type { CodeModeLeaseBinding } from "./code-mode-budget";
 import { readCodeModeExecution } from "./code-mode-execution-record";
 import {
+  CodeModeResult,
   parseCodeModeReceiptPhase,
   type CodeModeReceiptPhase,
 } from "./pi-durable-code-receipt";
@@ -228,7 +229,7 @@ function readUnfinishedReceipts(
        WHERE d.kind = ? AND d.scope_kind = 'task' AND t.status <> 'terminal'
          AND d.retired_at IS NULL
          AND r.seq = (SELECT MAX(seq) FROM document_revisions WHERE document_id = d.id)`,
-      JSON.stringify("pantry.codemode.result"),
+      CodeModeResult.definition.kind,
     )
     .toArray()
     .map(receiptPhase);
