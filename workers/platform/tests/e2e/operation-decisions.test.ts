@@ -12,7 +12,9 @@
 // A service can fail in the middle of a change. The answer then says that
 // nobody knows the outcome, and a second call with the same key makes the one
 // change. When only the records of a change fail, the answer says that the
-// change is done, and a second call changes nothing more.
+// change is done, and a second call changes nothing more. When the process of
+// an allowed step is lost, the agent asks again with a new key: the gate finds
+// the first outcome, and the shop has one change.
 //
 // After 90 days the daily pass deletes a decision, with its frozen input,
 // and its activity line. A newer one stays.
@@ -362,10 +364,49 @@ it(
       LOST10: "active",
       ONCE10: "active",
     });
+
+    //    The process of an allowed step is lost after the shop made an offer
+    //    with no code, so nobody knows the outcome. The agent asks for the
+    //    same step in a new turn, and its call has a new key. The gate finds
+    //    the first offer and asks nobody again. The shop has one.
+    const offerChat = await newChat(owner);
+    const askForOffer = (text: string) =>
+      model.turn(fixture, owner, offerChat, text, [
+        model.find("discount_create"),
+        model.call("discount_create", {
+          ...discountDraft("no code"),
+          code: null,
+        }),
+        model.reply("I tell the person what the tool says."),
+      ]);
+    await askForOffer("Take ten percent off each order.");
+    const offerCard = await onlyCard(owner);
+    const lostRun = await failing(
+      "BEFORE UPDATE ON operation_decision WHEN NEW.state = 'done'",
+      () => decideOperation(fixture, owner, offerCard, "allow"),
+    );
+    expect(lostRun.status).toBe(500);
+    const [offer, ...moreOffers] = await offersWithoutCode(owner);
+    expect(moreOffers).toEqual([]);
+    await database
+      .prepare(
+        "UPDATE operation_decision SET created_at = created_at - 120000, decided_at = decided_at - 120000 WHERE decision_id = ?",
+      )
+      .bind(offerCard.id)
+      .run();
+    await askForOffer("Did that work? If not, do it again.");
+    const foundOffer = model.lastValue<
+      DoneValue & Readonly<{ outcome: Readonly<{ discountId: string }> }>
+    >();
+    expect(foundOffer.kind).toBe("operation_done");
+    expect(foundOffer.outcome.discountId).toBe(offer);
+    expect(await waitingOperations(fixture, owner)).toEqual([]);
+    expect(await offersWithoutCode(owner)).toEqual([offer]);
     evidence.lostOutcome = {
       unknown: unknown.body,
       secondCall: again.body,
       lostReceipt: { first: first.body, repeated: repeated.body },
+      lostRunOfTheAgent: { answer: lostRun.body, secondCall: foundOffer },
     };
 
     const lines = {
@@ -379,6 +420,7 @@ it(
         { operation: "shop_hours.change", status: "done", n: 2 },
       ],
       agent: [
+        { operation: "discount.create", status: "done", n: 1 },
         { operation: "discount.turn_off", status: "done", n: 1 },
         { operation: "discount.turn_off", status: "failed", n: 1 },
         { operation: "roster.shifts_set", status: "done", n: 3 },
@@ -458,20 +500,29 @@ it(
       return row?.status;
     }
 
-    async function discountStates(
-      person: Member,
-    ): Promise<Readonly<Record<string, string>>> {
+    async function discounts(person: Member) {
       const read = await send(
         `${base}/commerce/discounts`,
         person.session,
         "GET",
       );
+      return parseShopDiscounts(read.body) ?? [];
+    }
+
+    async function discountStates(
+      person: Member,
+    ): Promise<Readonly<Record<string, string>>> {
       return Object.fromEntries(
-        (parseShopDiscounts(read.body) ?? []).map((each) => [
-          each.code ?? "",
-          each.state,
-        ]),
+        (await discounts(person)).map((each) => [each.code ?? "", each.state]),
       );
+    }
+
+    async function offersWithoutCode(
+      person: Member,
+    ): Promise<readonly string[]> {
+      return (await discounts(person))
+        .filter((each) => each.code === null)
+        .map((each) => each.discountId);
     }
   },
 );

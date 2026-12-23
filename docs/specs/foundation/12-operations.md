@@ -47,6 +47,7 @@ The Worker does not start with a wrong definition. `createOperationRegistry` ref
 
 - two operations with one id, or with one spoken sentence
 - an undo that names no operation, and a level 1 operation with no undo
+- a level 1 operation with the repeat `key`: only a decision keeps the first key of an agent
 - a capability for which an Organisation cannot ask for an approval (FND-06)
 - a `reaches` that differs from the exit check of the capability (FND-07)
 
@@ -81,17 +82,33 @@ The consequence gives the level. The level says who decides when an agent asks.
 5. **Information flow.** Only a turn of an agent has this check. The input of a page or
    of a voice is the person's own words. The answer is `passes`, `asks` (the person who
    asked may allow it), `approval` (a rule of the Organisation) or `refused`.
-6. **The card.** If the step needs a decision, `card` reads the values of today. A step
+6. **A lost outcome.** If the same step of the same chat ended as `unknown`, the gate finds
+   its outcome first ("A repeated call" below).
+7. **The card.** If the step needs a decision, `card` reads the values of today. A step
    that its store refuses today gets no card, but its refusal.
-7. **The activity line** starts with the status `unknown`.
-8. **The run**, or the decision. The outcome goes on the line and in the receipt.
+8. **The activity line** starts with the status `unknown`.
+9. **The run**, or the decision. The outcome goes on the line and in the receipt.
 
-- If `run` throws, the answer is `unknown` and the line keeps that status. The caller
-  gives the same call again. `repeat` says why the second run is safe: with `key`, the
-  store that changes knows the key of the call; with `value`, the input names the value
-  after the change, and the store writes nothing when it has that value.
+- If `run` throws, the answer is `unknown` and the line keeps that status.
 - If only the receipt or the line fails, the change happened, and the answer says `done`.
 - An outcome outside its schema is an unknown outcome, because the change happened.
+
+### A repeated call
+
+A repeated call makes one change. `repeat` says why a second run is safe: with `key`, the
+store that changes knows the key of the call. With `value`, the input names the value after
+the change, and the store writes nothing when it has that value.
+
+- **A page** keeps the key of a change until its outcome is certain, so a second press of
+  the same change has the first key (`operation-client.ts`).
+- **An agent** has a new key in each call. If the same step of the same chat has an unknown
+  outcome from the last 24 hours, the gate runs it again with its first key
+  (`recoverStep`). The answer is the true outcome, and nobody gets a second question.
+- **The earlier allow must still hold:** the person who allowed the step has the role, the
+  Organisation did not raise the level, and each value is the one of the card or the one
+  after the change. If not, a `key` step stays `unknown`, and the agent tells the person
+  what the record shows. A `value` step gets a new card.
+- **A run with no person** recovers nothing by itself: a person decides.
 
 ### The callers
 
@@ -189,8 +206,9 @@ not an operation also writes one line (FND-09).
   `control_mutation_receipt`, with the route `operations` (FND-06).
 - **Patches.** Apply `operations-regional-d1-patch.sql` of `workers/platform/scripts/`
   before the upload of the Worker. Apply `operations-agent-action-move-regional-d1-patch.sql`
-  after it: it moves the lines of the old table `agent_action` and drops that table. Each
-  patch is safe to run two times. Between the two, the agent does not see its actions from
+  after it: it moves the lines of the old table `agent_action` and drops that table. The
+  Worker of before writes that table until the upload, so the order matters, and no line is
+  lost. Each patch is safe to run two times, also on a database without `agent_action`. Between the two, the agent does not see its actions from
   before the release.
 - **Contracts** in `packages/control-api/src/`: `PendingOperation` and
   `OperationDecisionView` (`pending-decisions.ts`), and the cards of a chat
@@ -243,16 +261,17 @@ module, the page and the journey. A new capability adds 3 files: the catalogue, 
 Japanese text and the list of the capabilities that an agent may request. The count
 leaves out the generated layers map and the spec.
 
-`pnpm lint:operations` counts the changes that go around the gate: the direct control
-writes of the Portal and the server routes that authorize a change. The baseline is 294 in
+`pnpm lint:operations` counts the changes that are not an operation yet and have a route and
+checks of their own: the direct control writes of the Portal and the server routes that
+authorize a change. The baseline is 294 in
 143 files, and a count may only fall (ENG-02).
 
 ### Limits
 
 - **Time.** The own time of the gate, without the reads and the change of the area, for 40
-  calls of each kind with a local D1: the page takes 2 ms (95th percentile 3 ms) and 4
-  database calls, a card takes 2 ms (4 ms) and 5 calls, an allow takes 2 ms (3 ms) and 5
-  calls, and a repeated call takes 1 ms and 1 call. The limit is 50 ms. It holds in
+  calls of each kind with a local D1. The middle value is 2 ms for each kind. The 95th
+  percentile is 3 ms for a page (4 database calls), a card (5) and an allow (5), and 7 ms
+  for a level 1 step of an agent (5). A repeated call takes 1 ms and 1 call. The limit is 50 ms. It holds in
   production while one database call takes 10 ms or less. Production is not measured.
 - **Cost.** No cron trigger, alarm, poll or queue message belongs to the gate. One change
   writes one activity line and one receipt. A step that waits also writes one decision. A

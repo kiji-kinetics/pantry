@@ -181,9 +181,9 @@ Other lints guard one subsystem. The spec of that subsystem describes these:
   order that deletes a row before a row that refers to it. Each table owner gives its
   entries in a `purge-entries.ts` file, and the Worker joins them
   (`workers/platform/src/purge-catalogue.ts`).
-- `lint:operations` counts each change that goes around the gate of the operations: a
-  direct control write in the Portal, and a server route that authorizes a change. A new
-  change is an operation, so no count rises.
+- `lint:operations` counts each change that is not an operation yet: a direct control write
+  in the Portal, and a server route that authorizes a change. A new change is an operation,
+  so no count rises.
 - `lint:kitchen-dom` refuses a browser-only global in the source of `bakery-model`,
   `bakery-workflow` and `production-simulation`.
 - `lint:provider-workflows` runs ESLint on one folder. "Code style" gives its rules.
@@ -249,7 +249,7 @@ and no agent tool. Its contracts are these files:
 | `scripts/file-size-ratchet.json`, `scripts/doc-links-ratchet.json`          | Each file over the limit with its lines, and each known broken link                                              |
 | `scripts/clones-ratchet.json`, `scripts/unused-ratchet.json`                | The copies of each file pair, and the known unused files and exports                                             |
 | `scripts/portal-fetch-ratchet.json`, `scripts/portal-requests-ratchet.json` | The count of direct calls in each Portal file                                                                    |
-| `scripts/operations-ratchet.json`                                           | The count of changes that go around the gate of the operations, in each file                                     |
+| `scripts/operations-ratchet.json`                                           | The count of changes that are not an operation yet, in each file                                                 |
 | `.jscpd.json`, `knip.json`, `scripts/lib/source-roots.mjs`                  | The scan settings, the entry files and `SOURCE_ROOTS`                                                            |
 
 - When a count falls, `lint:clones` and `lint:unused` **fail** until you run the script

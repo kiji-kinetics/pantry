@@ -32,10 +32,14 @@ export function operationCardRequestId(decisionId: string): string {
   return decisionId.replace(/^dec_/u, "");
 }
 
-/** Shows the question in the place where the person asked. */
-export async function showStagedCard(
+/**
+ * Shows the question in the place where the person asked, or its end when the
+ * agent found it. The Portal chat reads its cards itself.
+ */
+export async function showOperationCard(
   context: Pick<SessionToolContext, "env" | "execution" | "lease">,
   decisionId: string,
+  step: "waiting" | "done",
 ): Promise<StagedCardPlace> {
   const { requestAuthority: authority, turn } = context.lease;
   if (authority.kind === "control") return "chat";
@@ -60,7 +64,7 @@ export async function showStagedCard(
       identity,
       requestId,
       noticeText: OPERATION_CARD_FALLBACK,
-      operationStep: "waiting",
+      operationStep: step,
     });
     return posted.ok && posted.value.notice === "posted" ? "thread" : "portal";
   } catch (error) {
@@ -85,13 +89,21 @@ const OUTCOME: Readonly<Record<OperationEnd, ApprovalOutcome>> = {
   denied: "rejected",
 };
 
-const END: Readonly<Record<OperationEnd, string>> = {
-  done: "A person allowed it, and the change happened.",
-  refused:
+const NOT_AGAIN =
+  "Do not ask for the same change again unless the person asks for it.";
+
+/** What happened, and if the agent may ask for the same step again. */
+const END: Readonly<Record<OperationEnd, readonly [string, string]>> = {
+  done: ["A person allowed it, and the change happened.", NOT_AGAIN],
+  refused: [
     "A person allowed it, but Pantry refused the change. Nothing changed.",
-  unknown:
-    "A person allowed it, but Pantry does not know if the change happened. Read the record before a new step.",
-  denied: "A person refused it. Nothing changed.",
+    NOT_AGAIN,
+  ],
+  unknown: [
+    "A person allowed it, but Pantry does not know if the change happened.",
+    "Before you tell the person, call the tool of the step one more time with the same input: Pantry then finds the first outcome and makes no second change.",
+  ],
+  denied: ["A person refused it. Nothing changed.", NOT_AGAIN],
 };
 
 /**
@@ -106,11 +118,12 @@ function operationFollowUp(
 ): ApprovalFollowUp | null {
   const turn = decision.flow === null ? null : turnOfStoredFlow(decision.flow);
   if (turn === null || decision.caseId === null) return null;
+  const [happened, again] = END[end];
   return {
     followUpId: operationCardRequestId(decision.decisionId),
     caseId: decision.caseId,
     outcome: OUTCOME[end],
-    text: `Approval card decided. Earlier in this chat you asked for the step "${operation.id}", and it waited for a person (decision ${decision.decisionId}, activity ${decision.activityId}). ${END[end]} This is the state now: a line that says staged was written before it. Tell the person this result in one or two sentences. If you need the values, call activity_read with the activity id, or ${operation.readBack}. Then read the earlier requests of this chat: if the task has a step left, do that step now. Do not ask for the same change again unless the person asks for it.`,
+    text: `Approval card decided. Earlier in this chat you asked for the step "${operation.id}", and it waited for a person (decision ${decision.decisionId}, activity ${decision.activityId}). ${happened} This is the state now: a line that says staged was written before it. Tell the person this result in one or two sentences. If you need the values, call activity_read with the activity id, or ${operation.readBack}. Then read the earlier requests of this chat: if the task has a step left, do that step now. ${again}`,
     ...turn,
   };
 }

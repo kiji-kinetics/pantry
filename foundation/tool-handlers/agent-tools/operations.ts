@@ -23,7 +23,7 @@ import type {
 import type { OperationRegistry } from "@kiji-kinetics/operations/registry";
 import { assertNever } from "@kiji-kinetics/std";
 import { turnOperationFlow } from "./operation-flow";
-import { showStagedCard, type StagedCardPlace } from "./operation-outcome";
+import { showOperationCard, type StagedCardPlace } from "./operation-outcome";
 import { liveDeviceMember } from "./session-support";
 
 /**
@@ -74,8 +74,11 @@ export async function runOperationForEmbeddedHarness(
   });
   const place =
     answer.kind === "staged" && answer.state === "waiting"
-      ? await showStagedCard(context, answer.decisionId)
+      ? await showOperationCard(context, answer.decisionId, "waiting")
       : "portal";
+  // The card in the thread says "not known" until now.
+  if (answer.kind === "done" && answer.recovered !== undefined)
+    await showOperationCard(context, answer.recovered, "done");
   return toolValue(operation, answer, place);
 }
 
@@ -146,7 +149,7 @@ function toolValue(
         kind: "operation_unknown",
         activityId: answer.activityId,
         operation: operation.id,
-        note: `The step started, and Kiji Pantry cannot confirm if the change happened. Do not call this tool again yet. Call ${operation.readBack} first, and call the tool again only if the change is not there.`,
+        note: `The step started, and Kiji Pantry cannot confirm if the change happened. Call this tool one more time with the same input: Kiji Pantry then finds the first outcome and makes no second change. If the answer is the same, call ${operation.readBack} and tell the person what is there.`,
       };
     case "refused": {
       const refusal = operation.refusals[answer.code];

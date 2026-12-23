@@ -11,6 +11,13 @@ import { controlMutation, controlRefusal } from "./control-client";
 import { controlPath } from "./control-paths";
 
 /**
+ * The key of each change whose outcome this page does not know. The person
+ * presses again after such an answer, and the same change then has its first
+ * key, so the server makes no second change.
+ */
+const openKeys = new Map<string, string>();
+
+/**
  * Runs one operation for the person on the page (FND-12). Every change of a
  * page that is an operation goes through this function: the operation checks
  * the input, the role and a repeated key. It returns the facts after the
@@ -23,13 +30,25 @@ export async function requestOperation(
   input: unknown,
   idempotencyKey: string,
 ): Promise<Readonly<Record<string, unknown>>> {
-  const answer = await controlMutation(
-    controlPath(organisationId, `operations/${operation}`),
-    "POST",
-    { input },
-    undefined,
-    { kind: "prepared", idempotencyKey },
-  );
+  const change = JSON.stringify([organisationId, operation, input]);
+  const key = openKeys.get(change) ?? idempotencyKey;
+  openKeys.set(change, key);
+  let answer: unknown;
+  try {
+    answer = await controlMutation(
+      controlPath(organisationId, `operations/${operation}`),
+      "POST",
+      { input },
+      undefined,
+      { kind: "prepared", idempotencyKey: key },
+    );
+  } catch (error) {
+    const refusal = controlRefusal(error);
+    // A refusal is certain: nothing changed.
+    if (refusal !== null && refusal.status < 500) openKeys.delete(change);
+    throw error;
+  }
+  openKeys.delete(change);
   if (!isRecord(answer) || !isRecord(answer.outcome))
     throw new Error("The answer of the operation is not valid.");
   return answer.outcome;

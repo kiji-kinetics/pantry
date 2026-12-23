@@ -10,6 +10,7 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { factTexts } from "@kiji-kinetics/control-api";
 import { errorMessage, isRecord } from "@kiji-kinetics/std";
 import {
   activityIdOf,
@@ -22,9 +23,11 @@ import {
   answerOperationDecision,
   decisionDigest,
   finishOperationDecision,
+  openTwins,
   operationDigest,
   refreshDecisionFacts,
   stageOperationDecision,
+  takeForRecovery,
   type DecisionReason,
   type DecisionState,
   type OperationDecision,
@@ -44,8 +47,9 @@ import type {
 /**
  * The gate of every operation (FND-12). Each caller passes it: a page, a
  * spoken command, the agent, a script and a workflow. The steps have one
- * order: the input, the role, a repeated call, the information flow, the
- * decision of a person, the activity line, the run and its outcome.
+ * order: the input, the role, a repeated call, the information flow, a step
+ * whose outcome nobody knows, the decision of a person, the activity line, the
+ * run and its outcome.
  */
 
 /**
@@ -83,6 +87,8 @@ export type GateAnswer =
       outcome: unknown;
       input: unknown;
       activityId: string;
+      /** The decision whose unknown outcome this call found. */
+      recovered?: string;
     }>
   | Readonly<{
       kind: "staged";
@@ -144,9 +150,32 @@ export async function runOperation<Bindings>(
   const flow = call.flow === null ? null : await call.flow();
   if (flow?.answer === "refused") return { kind: "forbidden", because: "flow" };
   const reason = whyDecide(call, flow?.answer ?? "passes");
-  // The card comes first: a read that fails here changed nothing.
-  const card = reason === null ? null : await readCard(operation, call, input);
+  // The reads come first: one that fails here changed nothing.
+  const [card, twins] = await Promise.all([
+    reason === null ? null : readCard(operation, call, input),
+    pressedByPerson(actor)
+      ? []
+      : openTwins(
+          context.scope,
+          {
+            operation: operation.id,
+            input,
+            caseId: call.turn?.caseId ?? null,
+            requestedByPersonId:
+              actor.kind === "person" ? actor.member.personId : null,
+          },
+          context.now,
+        ),
+  ]);
   if (card?.kind === "unavailable") return card;
+  const lost = twins.find((twin) => twin.state !== "waiting");
+  if (lost !== undefined) {
+    const found = await recoverStep(call, lost, reason, card);
+    if (found !== null) return found;
+    // A new call has a new key, so only a `value` step is safe to ask again.
+    if (operation.repeat === "key")
+      return { kind: "unknown", activityId: lost.activityId };
+  }
   const activity = await beginActivity({
     scope: context.scope,
     key: lineKey(operation, context.key),
@@ -170,11 +199,73 @@ export async function runOperation<Bindings>(
       call,
       input,
       { reason, facts: card.facts, flow: flow?.context ?? null },
+      twins,
       activity,
     );
   // `whyDecide` always asks for a run with no person.
   if (actor.kind !== "person") throw new Error("A workflow cannot run a step");
   return execute(operation, { ...context, actor }, input, activity);
+}
+
+/**
+ * Finds the outcome of a step that a person allowed and that ended with no
+ * certain outcome: it runs again with the key of its first run, so it makes no
+ * second change (`repeat`). Null when the allow of that time does not hold
+ * now: the step needs another decision, the person who allowed it lost the
+ * role, or a value is neither the one of the card nor the one after the step.
+ */
+async function recoverStep<Bindings>(
+  { operation, actor, context }: GateCall<Bindings>,
+  lost: OperationDecision,
+  reason: DecisionReason | null,
+  card: OperationCard<string> | null,
+): Promise<GateAnswer | null> {
+  const unknown = { kind: "unknown", activityId: lost.activityId } as const;
+  // It runs now, in another request.
+  if (lost.state === "allowed") return unknown;
+  if (actor.kind !== "person") return null;
+  if (reason === "policy" && lost.level < 3) return null;
+  if (reason === "flow" && lost.askerPersonId !== actor.member.personId)
+    return null;
+  const { scope, now } = context;
+  const members = await listOrganisationMembers({
+    db: scope.database,
+    organisationId: scope.organisationId,
+  });
+  const decider = members.find(({ userId }) => userId === lost.decidedByUserId);
+  if (decider === undefined || !roleReaches(decider.role, lost.role))
+    return null;
+  const today =
+    card ?? (await readCard(operation, { actor, context }, lost.input));
+  if (today.kind === "unavailable") return today;
+  // A step that the store refuses now is safe to run: the store says why, or
+  // it gives the outcome of the first run.
+  if (today.kind === "card" && !allowedOrMade(today.facts, lost.facts))
+    return null;
+  if (!(await takeForRecovery(scope, lost, now))) return unknown;
+  const answer = await runAllowed(operation, lost, {
+    ...context,
+    actor: { kind: "person", member: decider, through: "page" },
+  });
+  if (answer.kind !== "done") return answer;
+  // This call has its own key, and its repeat gets the same outcome.
+  await keepRecords(operation, [
+    writeReceipt(operation, { ...context, actor }, lost.input, answer.outcome),
+  ]);
+  return { ...answer, recovered: lost.decisionId };
+}
+
+/** Whether each value is the one that the person allowed, or is made already. */
+function allowedOrMade(
+  today: readonly OperationFact[],
+  allowed: readonly OperationFact[],
+): boolean {
+  const seen = new Set(allowed.map((fact) => JSON.stringify(fact)));
+  return today.every(
+    (fact) =>
+      seen.has(JSON.stringify(fact)) ||
+      (fact.before !== null && factTexts(fact, "en").from === null),
+  );
 }
 
 /** Why an allowed step did not run: the check after the allow found it. */
@@ -390,6 +481,7 @@ async function stage<Bindings>(
     facts: readonly OperationFact[];
     flow: string | null;
   }>,
+  twins: readonly OperationDecision[],
   activity: Line,
 ): Promise<GateAnswer> {
   const { scope, now } = context;
@@ -404,6 +496,10 @@ async function stage<Bindings>(
       : null;
   const staged = await stageOperationDecision(
     scope,
+    twins.find(
+      (twin) =>
+        twin.state === "waiting" && twin.askerPersonId === askerPersonId,
+    ) ?? null,
     {
       operation: operation.id,
       input,
@@ -465,7 +561,7 @@ async function execute<Bindings>(
   }
   // The change happened. A record that fails now must not say otherwise.
   const { outcome } = result;
-  const records = await Promise.allSettled([
+  await keepRecords(operation, [
     settle({
       status: "done",
       reference: null,
@@ -473,14 +569,21 @@ async function execute<Bindings>(
     }),
     writeReceipt(operation, context, input, outcome),
   ]);
-  for (const record of records)
+  return { kind: "done", outcome, input, activityId };
+}
+
+/** Writes the records of a change that happened. None can undo the answer. */
+async function keepRecords(
+  { id }: Pick<Operation, "id">,
+  writes: readonly Promise<void>[],
+): Promise<void> {
+  for (const record of await Promise.allSettled(writes))
     if (record.status === "rejected")
       traceWarn("operation.record_failed", {
         requestId: newRequestId(),
-        operation: operation.id,
+        operation: id,
         error: errorMessage(record.reason),
       });
-  return { kind: "done", outcome, input, activityId };
 }
 
 /** The receipt of an operation: one for a person, an operation and a key. */
