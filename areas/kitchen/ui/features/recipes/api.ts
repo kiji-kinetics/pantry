@@ -8,6 +8,7 @@ import {
   parseCostsOverview,
   parseRecipeCollection,
   partUsers,
+  recipeSaveInput,
   type CostUnit,
   type MadeItems,
   type RecipeCollection,
@@ -19,46 +20,16 @@ import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { costsPath, formatCostRate } from "../costs/api";
 import { RECIPES_MESSAGES, type RecipesText } from "./recipes-messages";
-/**
- * Saves one recipe as a new revision. The operation takes each field: a
- * `flavour` of null keeps the set, and a base of null leaves it.
- */
+/** Saves one recipe as a new revision. */
 export async function saveRecipe(
   organisationId: string,
-  { expectedRecipeRevision, recipe }: RecipeWrite,
+  write: RecipeWrite,
   idempotencyKey: string,
 ): Promise<void> {
-  const { recipeId, name, inputs, output, method = [], flavour } = recipe;
   await requestOperation(
     organisationId,
     "recipe.save",
-    {
-      recipeId,
-      expectedRecipeRevision: expectedRecipeRevision ?? null,
-      name,
-      inputs,
-      output:
-        output.kind === "immediate"
-          ? { kind: "immediate", inventoryItemId: null, yieldQuantity: null }
-          : output,
-      method: method.map((step) => ({
-        text: step.text,
-        detail: step.detail ?? null,
-        flavour: step.flavour ?? null,
-        minutes: step.minutes ?? null,
-        waiting: step.waiting ?? null,
-      })),
-      flavour:
-        flavour === undefined
-          ? null
-          : flavour === null
-            ? { baseRecipeId: null, name: null, setName: null }
-            : {
-                baseRecipeId: flavour.baseRecipeId,
-                name: flavour.name,
-                setName: flavour.setName ?? null,
-              },
-    },
+    recipeSaveInput(write),
     idempotencyKey,
   );
 }

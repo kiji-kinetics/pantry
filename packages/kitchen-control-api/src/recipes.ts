@@ -54,6 +54,44 @@ export function parseRecipeCollection(value: unknown): RecipeCollection {
   return result.value;
 }
 
+/**
+ * The input of the operation `recipe.save` for this write. The operation takes
+ * each field: a `method` or a `flavour` of null keeps what the recipe has, an
+ * empty method removes the steps, and a base of null leaves the set.
+ */
+export function recipeSaveInput({
+  expectedRecipeRevision,
+  recipe,
+}: Pick<RecipeWrite, "expectedRecipeRevision" | "recipe">) {
+  const { recipeId, name, inputs, output, method, flavour } = recipe;
+  return {
+    recipeId,
+    expectedRecipeRevision: expectedRecipeRevision ?? null,
+    name,
+    inputs,
+    output:
+      output.kind === "immediate"
+        ? { kind: output.kind, inventoryItemId: null, yieldQuantity: null }
+        : output,
+    method:
+      method?.map((step) => ({
+        text: step.text,
+        detail: step.detail ?? null,
+        flavour: step.flavour ?? null,
+        minutes: step.minutes ?? null,
+        waiting: step.waiting ?? null,
+      })) ?? null,
+    flavour:
+      flavour === undefined
+        ? null
+        : {
+            baseRecipeId: flavour?.baseRecipeId ?? null,
+            name: flavour?.name ?? null,
+            setName: flavour?.setName ?? null,
+          },
+  };
+}
+
 export function parseRecipeWrite(value: unknown): RecipeWrite {
   const result = decodeWrite(value);
   if (!result.ok) throw new Error("The recipe is invalid.");

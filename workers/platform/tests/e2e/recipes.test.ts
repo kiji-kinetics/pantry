@@ -6,10 +6,10 @@ import {
   convertCostQuantity,
   parseCostsOverview,
   parseRecipeCollection,
+  recipeSaveInput,
   scaledQuantityAmount,
   type CostsOverview,
   type RecipeCollection,
-  type RecipeWrite,
 } from "@kiji-kinetics/kitchen-control-api";
 import {
   CommerceAdminClient,
@@ -21,6 +21,9 @@ import {
   commerceHeaders,
   connectCommerceFixture,
 } from "./commerce-support";
+import { operate } from "./operation-support";
+
+type RecipeSave = Parameters<typeof recipeSaveInput>[0];
 
 it(
   "creates and revises recipes, rejects stale edits, protects the library and costs a recipe that uses another recipe",
@@ -81,10 +84,7 @@ async function recipeJourney(context: TestContext): Promise<void> {
     { text: "Preheat the oven.", detail: "170 °C fan" },
     { text: `Brown @{${firstInput.inventoryItemId}} until golden.` },
   ];
-  const created: RecipeWrite = {
-    kind: "create",
-    merchantRevision: initial.merchantRevision,
-    requestedAt: new Date().toISOString(),
+  const created: RecipeSave = {
     recipe: {
       recipeId: "recipe_acceptance",
       name: "Acceptance financiers",
@@ -94,30 +94,23 @@ async function recipeJourney(context: TestContext): Promise<void> {
     },
   };
   const key = crypto.randomUUID();
-  const accepted = await journey.send(created, key);
-  expect(accepted.status, await accepted.clone().text()).toBe(200);
-  expect(await (await journey.send(created, key)).json()).toEqual(
-    await accepted.json(),
-  );
-  await fixtureDatabase()
-    .prepare(
-      "DELETE FROM control_mutation_receipt WHERE organisation_scope = ? AND idempotency_key = ?",
-    )
-    .bind(organisationId, key)
-    .run();
-  const recovered = await journey.send(created, key);
-  expect(recovered.status, await recovered.clone().text()).toBe(200);
+  const accepted = await journey.save(created, key);
+  expect(accepted.status, JSON.stringify(accepted.body)).toBe(200);
+  // The same request a second time gives the first answer.
+  expect(await journey.save(created, key)).toEqual(accepted);
+  // A page that lost the answer and its key makes no second revision.
+  expect(await journey.save(created)).toMatchObject({
+    status: 200,
+    body: { outcome: { recipeId: "recipe_acceptance", revision: 1 } },
+  });
   const afterCreate = await journey.read();
   expect(afterCreate.recipes.find(acceptanceRecipe)).toMatchObject({
     name: "Acceptance financiers",
     revision: 1,
     method,
   });
-  const edited: RecipeWrite = {
-    kind: "edit",
-    merchantRevision: afterCreate.merchantRevision,
+  const edited: RecipeSave = {
     expectedRecipeRevision: 1,
-    requestedAt: new Date().toISOString(),
     recipe: {
       recipeId: "recipe_acceptance",
       name: "Acceptance financiers — revised",
@@ -125,8 +118,15 @@ async function recipeJourney(context: TestContext): Promise<void> {
       output: { kind: "immediate" },
     },
   };
-  expect((await journey.send(edited)).status).toBe(200);
-  expect((await journey.send(edited)).status).toBe(409);
+  expect((await journey.save(edited)).status).toBe(200);
+  const stale = await journey.save({
+    ...edited,
+    recipe: { ...edited.recipe, name: "Acceptance financiers — too late" },
+  });
+  expect(stale).toMatchObject({
+    status: 409,
+    body: { error: "recipe_changed" },
+  });
   const final = await journey.read();
   expect(final.recipes.filter(acceptanceRecipe)).toHaveLength(1);
   // The edit named no method: the new revision keeps the steps.
@@ -136,30 +136,26 @@ async function recipeJourney(context: TestContext): Promise<void> {
     output: { kind: "immediate" },
     method,
   });
-  const tooLong = await journey.send({
+  const tooLong = await journey.save({
     ...edited,
-    merchantRevision: final.merchantRevision,
     expectedRecipeRevision: 2,
     recipe: { ...edited.recipe, method: [{ text: "x".repeat(601) }] },
   });
   expect(tooLong.status).toBe(422);
-  const invalid = {
-    kind: "create",
-    merchantRevision: final.merchantRevision,
-    requestedAt: new Date().toISOString(),
+  const invalid: RecipeSave = {
     recipe: {
       recipeId: "recipe_invalid",
       name: "Invalid duplicate",
-      inputs: [source.inputs[0], source.inputs[0]],
+      inputs: [firstInput, firstInput],
       output: { kind: "immediate" },
     },
   };
-  expect((await journey.send(invalid)).status).toBe(422);
+  expect((await journey.save(invalid)).status).toBe(422);
   const viewerJourney = new RecipeJourney(organisationId, viewer.session);
   expect(
     (await viewerJourney.read()).recipes.find(acceptanceRecipe)?.revision,
   ).toBe(2);
-  expect([403, 404]).toContain((await viewerJourney.send(edited)).status);
+  expect([403, 404]).toContain((await viewerJourney.save(edited)).status);
   const denied = await new RecipeJourney(
     organisationId,
     foreign.session,
@@ -249,14 +245,12 @@ async function recipeJourney(context: TestContext): Promise<void> {
   );
   const parts = await partJourney(journey, source.recipeId);
   // A save with an empty method removes the steps.
-  const withSteps = await journey.read();
-  const cleared = await journey.send({
+  const cleared = await journey.save({
     ...edited,
-    merchantRevision: withSteps.merchantRevision,
     expectedRecipeRevision: 2,
     recipe: { ...edited.recipe, method: [] },
-  } satisfies RecipeWrite);
-  expect(cleared.status, await cleared.clone().text()).toBe(200);
+  });
+  expect(cleared.status, JSON.stringify(cleared.body)).toBe(200);
   const withoutSteps = (await journey.read()).recipes.find(acceptanceRecipe);
   expect(withoutSteps?.revision).toBe(3);
   expect(withoutSteps?.method).toBeUndefined();
@@ -283,7 +277,7 @@ async function recipeJourney(context: TestContext): Promise<void> {
         "create",
         "edit",
         "same-key replay",
-        "lost Portal receipt recovered",
+        "a save after a lost answer makes no second revision",
         "production uses pinned recipe after edit",
         "stale edit rejected",
         "duplicate ingredient rejected",
@@ -302,22 +296,10 @@ async function flavourJourney(
   journey: RecipeJourney,
   plainId: string,
 ): Promise<unknown> {
-  const save = async (
-    recipe: RecipeWrite["recipe"],
-    expectedRecipeRevision: number | null,
-  ): Promise<Response> => {
-    const { merchantRevision } = await journey.read();
-    const shared = {
-      merchantRevision,
-      requestedAt: new Date().toISOString(),
-      recipe,
-    };
-    return journey.send(
-      expectedRecipeRevision === null
-        ? { kind: "create", ...shared }
-        : { kind: "edit", expectedRecipeRevision, ...shared },
-    );
-  };
+  const save = (
+    recipe: RecipeSave["recipe"],
+    expectedRecipeRevision?: number,
+  ) => journey.save({ expectedRecipeRevision, recipe });
   const base = (await journey.read()).recipes.find(acceptanceRecipe);
   if (base === undefined) throw new Error("Acceptance recipe missing");
   const flavourId = "recipe_acceptance_hazelnut";
@@ -328,14 +310,11 @@ async function flavourJourney(
     output: base.output,
   };
   // No recipe is a base yet: the flavour has nothing to join.
-  const early = await save(
-    {
-      ...hazelnut,
-      flavour: { baseRecipeId: "recipe_acceptance", name: "Hazelnut" },
-    },
-    null,
-  );
-  expect(early.status, await early.clone().text()).toBe(409);
+  const early = await save({
+    ...hazelnut,
+    flavour: { baseRecipeId: "recipe_acceptance", name: "Hazelnut" },
+  });
+  expect(early.status, JSON.stringify(early.body)).toBe(422);
   const method = [
     // The times of a step, for the preparation timeline.
     { text: "Mix the batter.", minutes: 10 },
@@ -357,28 +336,22 @@ async function flavourJourney(
     },
     base.revision,
   );
-  expect(asBase.status, await asBase.clone().text()).toBe(200);
-  const joined = await save(
-    {
-      ...hazelnut,
-      flavour: { baseRecipeId: base.recipeId, name: "Hazelnut" },
-    },
-    null,
-  );
-  expect(joined.status, await joined.clone().text()).toBe(200);
+  expect(asBase.status, JSON.stringify(asBase.body)).toBe(200);
+  const joined = await save({
+    ...hazelnut,
+    flavour: { baseRecipeId: base.recipeId, name: "Hazelnut" },
+  });
+  expect(joined.status, JSON.stringify(joined.body)).toBe(200);
   // A recipe alone is no base: a flavour cannot name it.
-  const astray = await save(
-    {
-      ...hazelnut,
-      recipeId: "recipe_acceptance_astray",
-      flavour: { baseRecipeId: plainId, name: "Astray" },
-    },
-    null,
-  );
-  expect(astray.status, await astray.clone().text()).toBe(409);
+  const astray = await save({
+    ...hazelnut,
+    recipeId: "recipe_acceptance_astray",
+    flavour: { baseRecipeId: plainId, name: "Astray" },
+  });
+  expect(astray.status, JSON.stringify(astray.body)).toBe(422);
   // A save that names no flavour, as a quantity change does, keeps the set.
   const kept = await save(hazelnut, 1);
-  expect(kept.status, await kept.clone().text()).toBe(200);
+  expect(kept.status, JSON.stringify(kept.body)).toBe(200);
   const set = (await journey.read()).recipes.filter(
     (recipe) => recipe.flavour?.baseRecipeId === base.recipeId,
   );
@@ -395,7 +368,7 @@ async function flavourJourney(
   ]);
   expect(set[0]?.method).toEqual(method);
   const left = await save({ ...hazelnut, flavour: null }, 2);
-  expect(left.status, await left.clone().text()).toBe(200);
+  expect(left.status, JSON.stringify(left.body)).toBe(200);
   const after = (await journey.read()).recipes.find(
     (recipe) => recipe.recipeId === flavourId,
   );
@@ -450,22 +423,16 @@ async function partJourney(
       amount: count * 10 ** output.yieldQuantity.scale,
     },
   });
-  const created = await journey.send({
-    kind: "create",
-    merchantRevision: (await journey.read()).merchantRevision,
-    requestedAt: new Date().toISOString(),
+  const created = await journey.save({
     recipe: {
       recipeId: "recipe_gift_set",
       name: "Gift set of six",
       inputs: [pieces(6)],
       output: { kind: "immediate" },
     },
-  } satisfies RecipeWrite);
-  expect(created.status, await created.clone().text()).toBe(200);
-  const ownOutput = await journey.send({
-    kind: "create",
-    merchantRevision: (await journey.read()).merchantRevision,
-    requestedAt: new Date().toISOString(),
+  });
+  expect(created.status, JSON.stringify(created.body)).toBe(200);
+  const ownOutput = await journey.save({
     recipe: {
       recipeId: "recipe_own_output",
       name: "Uses its own output",
@@ -555,6 +522,10 @@ class RecipeJourney {
         body: body === undefined ? undefined : JSON.stringify(body),
       },
     );
+  }
+  /** Saves a recipe, as the Recipes page does. */
+  save(write: RecipeSave, key?: string) {
+    return operate(this, this, "recipe.save", recipeSaveInput(write), key);
   }
   /** Costs & margins, as the page reads it. */
   async costs(): Promise<CostsOverview> {
