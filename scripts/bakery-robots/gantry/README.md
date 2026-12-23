@@ -1,4 +1,6 @@
-# Reuse the gantry in another kitchen
+# Kiji Gantry · Transfer simulator
+
+See the [project guide and milestones](../../../docs/gantry/README.md) for the property test procedure.
 
 Start with [example.mjs](example.mjs). This example assumes a level floor.
 The [Fujii profile](../../fujii/layout-d/cell.mjs) uses the lower kitchen floor as its height reference.
