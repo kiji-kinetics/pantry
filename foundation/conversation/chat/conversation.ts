@@ -1,3 +1,4 @@
+import { approvalFollowUpOutcome } from "../actors/case/approval-follow-up";
 import {
   attachmentParts,
   surfaceObservationFromParts,
@@ -300,7 +301,13 @@ export function parseChatCommand(raw: unknown): Result<ChatCommand, string> {
         model: raw.model,
       },
     };
-  if (!isChatId(raw.requestId) || !isChatModelId(raw.model))
+  if (
+    !isChatId(raw.requestId) ||
+    !isChatModelId(raw.model) ||
+    // Only Pantry starts the follow-up turn of an approval card. A person may
+    // retry one that failed, as any other turn.
+    (raw.kind !== "retry" && approvalFollowUpOutcome(raw.requestId) !== null)
+  )
     return { ok: false, error: "chat_request_invalid" };
   const effort = parseChatEffort(raw.effort);
   if (raw.effort !== undefined && effort === null)

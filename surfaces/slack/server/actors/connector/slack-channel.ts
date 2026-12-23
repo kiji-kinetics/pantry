@@ -36,6 +36,7 @@ import {
 } from "@kiji-kinetics/conversation/actors/connector-case-work";
 import {
   createSlackCaseWorkSchema,
+  isDeferredSlackCaseWork,
   SLACK_CASE_WORK,
 } from "../connector-slack-case-work";
 import {
@@ -195,13 +196,15 @@ export class SlackConnectorChannel
   /**
    * A reply may steer the running turn of its Case when the turn's requester
    * sent it, in the same thread, with text and no files. An edit changes an
-   * earlier message and waits for the next turn.
+   * earlier message and waits for the next turn. Work that Pantry queued for
+   * the person waits too: its authority is read again when it runs.
    */
   replyMaySteer(reply: SlackCaseCommand, running: SlackCaseCommand): boolean {
     return (
       reply.principalId === running.principalId &&
       reply.event.threadTs === running.event.threadTs &&
       reply.event.trigger !== "edit" &&
+      !isDeferredSlackCaseWork(String(reply.event.eventId)) &&
       reply.event.files.length === 0 &&
       slackAuthoredText(reply.event.authored).trim().length > 0
     );

@@ -221,7 +221,11 @@ export type CostsToolRead = Readonly<{
       endingCashMinor: number;
     }>[];
   }>;
-  draftCells?: readonly CostsSheetCell[];
+  /**
+   * The cells of the shared draft; absent when the draft holds none.
+   * `unavailable`: the draft did not answer, so nobody knows if it is empty.
+   */
+  draftCells?: readonly CostsSheetCell[] | "unavailable";
 }>;
 
 export type CostsReadTool = (

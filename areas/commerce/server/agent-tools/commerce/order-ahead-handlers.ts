@@ -11,7 +11,11 @@ import {
 } from "@kiji-kinetics/area-cafe-contract/server/order-ahead-commands";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { assertNever } from "@kiji-kinetics/std";
-import type { ToolEffect } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import {
+  stepDone,
+  stepRefused,
+  type ToolEffect,
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 
 import {
   admitCommerceReadObservation,
@@ -86,25 +90,34 @@ export async function setOrderAheadForEmbeddedHarness(
       operation: "order_ahead.set",
       body: patch,
       operationId,
-      result:
-        "The order-ahead settings changed. The order page offers the new pickup times now. Call order_ahead_read to see them.",
-      run: async () =>
-        orderAheadChangeRefusal(
-          await changeOrderAhead(work.context, patch, Date.now()),
-        ),
+      result: ({ revision, pausedUntil }) =>
+        `The order-ahead settings are saved${revision === undefined ? "" : ` at revision ${String(revision)}`}.${
+          typeof pausedUntil === "string"
+            ? ` Order ahead is paused until ${pausedUntil}.`
+            : ""
+        } The order page offers the pickup times of these settings now. Call order_ahead_read to see them.`,
+      run: async () => {
+        const saved = await changeOrderAhead(work.context, patch, Date.now());
+        if (!saved.ok) return stepRefused(orderAheadChangeRefusal(saved));
+        const { revision, policy } = saved.settings;
+        return stepDone({
+          revision,
+          // The shop's clock gives the end of a pause, not the call.
+          ...(patch.pause === undefined
+            ? {}
+            : { pausedUntil: policy.pausedUntil }),
+        });
+      },
       // The order page reads the pickup times when a buyer opens it.
       settled: () => Promise.resolve(),
     },
   };
 }
 
-/** What the agent reads about a change that did not happen, or null if it did. */
+/** What the agent reads about a change that did not happen. */
 function orderAheadChangeRefusal(
-  changed: OrderAheadChangeResult,
-): string | null {
-  if (changed.ok) {
-    return null;
-  }
+  changed: Extract<OrderAheadChangeResult, { ok: false }>,
+): string {
   switch (changed.code) {
     case "commerce_unavailable":
       throw new Error("order ahead unavailable");

@@ -191,7 +191,7 @@ it(
         "ready",
         "counter-close-ready",
       ),
-    ).toEqual({ ok: true });
+    ).toEqual({ ok: true, moved: true });
     expect(
       await advanceOrderQueueEntry(
         { client: providerClient(), merchantId: MERCHANT },
@@ -199,7 +199,7 @@ it(
         "hand_over",
         "counter-close-hand-over",
       ),
-    ).not.toEqual({ ok: true });
+    ).toMatchObject({ ok: false });
     expect(await queued(order.id)).toBe("ready");
 
     // 2. The owner cancels it. The card says that no money goes back.
@@ -261,7 +261,7 @@ it(
           step,
           `counter-collected-${step}`,
         ),
-      ).toEqual({ ok: true });
+      ).toEqual({ ok: true, moved: true });
     const handedOver = await propose(
       shop.session,
       await readOrder(collected.id),

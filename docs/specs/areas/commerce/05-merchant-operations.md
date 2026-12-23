@@ -94,6 +94,8 @@ the same approval and `execute` routes.
    `execute` again.
 6. **Report.** The Case gets one outcome: `provider_receipt`, `merchant_rejection` or
    `execution_failure`, as the output `output_commerce_<nonce>`.
+   The agent that proposed the change learns the outcome too: see "The follow-up
+   turn" below.
    `deliverCommerceCaseOutput` checks the authority and the flow binding again, then
    the Connector posts it to the Case binding. A Portal proposal's outcome is not a
    Case answer: `portal-action-notice.ts` posts it to the operations channel as one
@@ -109,6 +111,59 @@ the same approval and `execute` routes.
 An entry expires 15 minutes after the proposal if it is still `proposed`,
 `approval_requested` or `signed`. So **Apply change** must run within 15 minutes. An
 `executing` entry whose 5-minute lease ends becomes `indeterminate` at the alarm.
+
+### The follow-up turn
+
+An agent that proposed a change learns what happened to its approval card. The
+chat of the Case gets one agent turn, for the person who asked, with one of four
+results: the change is applied (`provider_receipt`), the change failed
+(`execution_failure`), a person rejected it (`merchant_rejection`), or the card
+expired with no decision. A person's own proposal in the Portal gets no turn.
+
+- **Who starts it.** The Case actor (`startApprovalFollowUp`), when it accepts an
+  outcome, and when its read of the ledger finds an expired card or a rejection.
+  The read at the alarm and the read after a route's decision start the turn. The
+  read at the admission of a person's message starts none: that person's turn runs
+  then. The Case calls the part `approvalFollowUp` (`CaseParts`), which the Worker
+  gives: a Case with a Slack thread answers there, any other Case in its Portal chat.
+- **The input.** Fixed platform text (`approvalFollowUpText`) with the result, the
+  kind of the proposed action, the proposal identifier and the action nonce. A turn
+  of a Portal chat runs in a new Session and reads no earlier tool call (FND-03), so
+  the input names what the agent proposed. It holds no data of the change, which
+  keeps the label of the turn that read it: the agent reads the changed record again
+  with its tools, and it finds the person's request in the earlier messages of the
+  chat. The prompt of a Portal chat also holds the agent's action record (FND-09), whose
+  line of the card still says `staged`; the input says that its result is the state
+  now. The agent tells the person the result and continues the task if a step is
+  left. The person still decides each change: the agent only learns the outcome
+  (FND-09).
+- **A second card.** A chat holds one approval card at a time. A second proposal
+  while a card waits is refused in words that the agent can act on, and the agent
+  does not try again.
+- **One turn for one card.** The identifier of the turn derives from the action
+  nonce (`approvalFollowUpId`). A repeated outcome call, a second ledger read and a
+  late click start no second turn.
+- **Slack.** The proposing turn keeps its command at the Connector
+  (`keepSlackTurnCommand`, the store of a permission request). The outcome queues
+  Case work with the event prefix `outcome_`, due now. Its requester's authority is
+  read again when it runs, as for each deferred work item, and a requester who left
+  gets no turn. It never steers a running turn: it waits and runs after it. The
+  agent's answer is one new message in the thread.
+- **Portal chat.** The chat of the proposing turn (`session_turn_access`) gets one
+  queued input under the sign-in of that turn and runs it at once
+  (`startConversationApprovalFollowUp`). Only a chat at rest takes it: a chat that
+  works, or that waits for the person after a failed turn or for a permission, gets
+  no turn. A sign-in that ended gets none either. A person can retry a follow-up
+  turn that failed. The chat shows the input as a note ("The approval card was approved, and
+  the change is applied."), not as a message of the person. A person cannot send a
+  request with the identifier of a follow-up turn.
+- **Limits.** A failure to start the turn is logged
+  (`case.approval_follow_up_failed`) and not tried again: the outcome stands, and
+  the agent learns it when a person writes. An approved change that nobody runs
+  before it expires gets no turn. An entity plane action and a supplier payout
+  report no Case outcome, so they get none.
+- **Cost.** No timer and no poll. One decided card costs one Connector or D1 write
+  and one agent turn. An Organisation with no decided card pays nothing.
 
 The Case wait (`CASE_APPROVAL_WAIT_MACHINE`) does not decide by itself. The Case alarm
 reads the ledger each minute for the first 10 minutes of a wait, then each 15
@@ -200,6 +255,12 @@ except a device command and a hand bake, which an operator confirms too
 (`isStaffDraft`). In Slack, each change needs an admin. An agent operation command runs
 through the runner of the Portal route (`data/agent-operation-runner.ts`). Each other
 change has its own applier (`data/operator-configuration-draft.ts`).
+
+A Case holds one draft that waits. A new draft cancels the draft that waited, so that
+an earlier reading of a request cannot be confirmed. The result of the tool names the
+draft that it replaced (`replaced`: its id, and its summary when the same person asked
+for it), so that the agent does not tell the person that two cards wait. The same change
+a second time returns the draft that waits, with its own id, and replaces nothing.
 
 ### Sous Chef, the merchant agent
 

@@ -28,6 +28,7 @@ import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import { network } from "./network";
 import { givePortalHandles } from "./permission-request-support";
 import {
+  answeringApprovalFollowUps,
   MERCHANT,
   OWNER,
   installEffectAuthority,
@@ -85,7 +86,7 @@ it("changes stock and purchasing only after an owner approves the exact change",
       slack.handler,
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        respond.bind(null, requests, steps),
+        answeringApprovalFollowUps(respond.bind(null, requests, steps)),
       ),
     );
     const session = await installEffectAuthority(

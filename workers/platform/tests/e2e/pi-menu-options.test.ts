@@ -36,6 +36,7 @@ import { toolOutput } from "./menu-board-journey-support";
 import { network } from "./network";
 import { givePortalHandles } from "./permission-request-support";
 import {
+  answeringApprovalFollowUps,
   MERCHANT,
   installEffectAuthority,
   listingNonce,
@@ -78,7 +79,7 @@ it(
       slack.handler,
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        respond.bind(null, requests),
+        answeringApprovalFollowUps(respond.bind(null, requests)),
       ),
     );
     const session = await installEffectAuthority(

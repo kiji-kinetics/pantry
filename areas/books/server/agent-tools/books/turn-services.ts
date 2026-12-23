@@ -48,7 +48,7 @@ import { listFixedEntries } from "../../fixed-entries";
 import { parseScheduleCsv } from "@kiji-kinetics/area-books-contract/ui/fixed-entries";
 import { readBooksMonthPackSummary } from "../../month-pack";
 import { readMonthStock } from "../../month-stock";
-import { closeMonth } from "../../month-close";
+import { CLOSE_UNCONFIRMED, closeMonth } from "../../month-close";
 import {
   readOpenStatementLines,
   readStatement,
@@ -821,20 +821,24 @@ async function closeMonthForEmbeddedHarness(
     refusal: (decision) =>
       `The month may not close: ${decision}. Nothing changed. Tell the person.`,
     run: async () => {
-      const closed = valueOf(
-        await closeMonth(
-          { ...scopeOf(context), env: context.env },
-          {
-            month: request.month,
-            userId: member.userId,
-            now: Date.now(),
-            request: {
-              safeCount: request.safeCount,
-              postSafeDifference: request.postSafeDifference,
-            },
+      const result = await closeMonth(
+        { ...scopeOf(context), env: context.env },
+        {
+          month: request.month,
+          userId: member.userId,
+          now: Date.now(),
+          request: {
+            safeCount: request.safeCount,
+            postSafeDifference: request.postSafeDifference,
           },
-        ),
+        },
       );
+      // The close stopped after it started to post, or its end is not read.
+      if (!result.ok && result.error.code === CLOSE_UNCONFIRMED.code)
+        throw new BooksRequestError(
+          `Kiji Pantry cannot confirm the end of the close of ${request.month}. The close started to post its entries, so entries of the close are possibly in the books, and the month is possibly closed. Do not tell the person that nothing changed. ${READ_AFTER_CLOSE} A second close is safe: it posts only what the books lack then. Call books_month_close again only if the person wants it.`,
+        );
+      const closed = valueOf(result);
       return {
         receiptId: `books_month_close_${request.month}`,
         result: monthCloseAnswer(closed),
@@ -842,6 +846,10 @@ async function closeMonthForEmbeddedHarness(
     },
   };
 }
+
+/** How the agent sees what a close left in the books. */
+const READ_AFTER_CLOSE =
+  "Call ledger_read with view entries for the month to see the entries, and with view overview to see if the month is closed.";
 
 /** The answer of a month close in words, with no amount. */
 function monthCloseAnswer(closed: BooksMonthCloseResult): string {
@@ -851,7 +859,12 @@ function monthCloseAnswer(closed: BooksMonthCloseResult): string {
   if (closed.outcome === "closed")
     return `${close.month} is closed. The month takes no new entry, and a later change goes into the first open month. The proof of the close and the month pack are on the Close sheet of the Books page. Tell the person.`;
   const failed = close.checks.filter((check) => check.state === "fail");
-  return `${close.month} is not closed: ${failed.length} check(s) fail, and nothing changed in the books. ${failed.map(checkWords).join(" ")} Tell the person what to fix; the Close sheet of the Books page shows the amounts.`;
+  // The books moved between the checks and the finish, after the close
+  // posted its entries: those entries stay, and the month is open.
+  const books = closed.postingStarted
+    ? `The close posted its entries before it stopped, and those entries stay in the books. The month is open. Do not tell the person that nothing changed. ${READ_AFTER_CLOSE}`
+    : "Nothing changed in the books.";
+  return `${close.month} is not closed: ${failed.length} check(s) fail. ${books} ${failed.map(checkWords).join(" ")} Tell the person what to fix; the Close sheet of the Books page shows the amounts.`;
 }
 
 /** One failed check of the month close in words. */

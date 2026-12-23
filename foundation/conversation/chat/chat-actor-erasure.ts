@@ -1,3 +1,4 @@
+import { deleteCaseAgentActionsStatement } from "@kiji-kinetics/agent/data/agent-actions";
 import {
   ACTIVE_PLACEMENT_SQL,
   organisationPlacementPredicate,
@@ -197,6 +198,13 @@ export async function releaseChatCase(
   if (caseId === null) return { ok: true, value: undefined };
   const parsed = parseCaseId(caseId);
   if (!parsed.ok) throw new Error(parsed.error.code);
+  // The record of the agent's own actions in the chat goes with the chat,
+  // also when a record cites the Case and keeps its journal.
+  await deleteCaseAgentActionsStatement(
+    execution.database,
+    execution.organisationId,
+    caseId,
+  ).run();
   const cited = await chatCaseCitations
     .use()
     .citedCases(env, execution, [caseId]);

@@ -3104,6 +3104,43 @@ CREATE INDEX idx_agent_permission_request_case
   ON agent_permission_request (organisation_id, case_id, status);
 CREATE INDEX idx_agent_permission_request_session
   ON agent_permission_request (organisation_id, session_id, status);
+-- The record of the agent's own actions (FND-09): one line for each tool call
+-- that is not a read. A line holds names of the tool list, a status, ids and
+-- times. It holds no text of a person and no text of a record. `reader_key` is
+-- the context reader of the authority that asked; a turn reads only the lines
+-- of its own reader.
+CREATE TABLE agent_action (
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  action_id TEXT NOT NULL CHECK (
+    length(action_id) = 36 AND action_id GLOB 'act_*'
+  ),
+  case_id TEXT NOT NULL CHECK (length(case_id) BETWEEN 1 AND 300),
+  session_id TEXT NOT NULL,
+  turn_id TEXT NOT NULL,
+  call_id TEXT NOT NULL,
+  -- The Code Mode execution of a call that a script made.
+  execution_id TEXT,
+  reader_key TEXT NOT NULL CHECK (length(reader_key) BETWEEN 1 AND 600),
+  tool TEXT NOT NULL CHECK (length(tool) BETWEEN 1 AND 200),
+  effect TEXT NOT NULL CHECK (
+    effect IN ('receipt', 'proposal', 'draft', 'scheduled', 'surface')
+  ),
+  -- `unknown`: the call started and no outcome is recorded.
+  status TEXT NOT NULL CHECK (status IN ('unknown', 'done', 'staged', 'failed')),
+  ref_kind TEXT CHECK (
+    ref_kind IS NULL
+    OR ref_kind IN ('receipt', 'commerce_action', 'draft', 'proposal', 'job', 'effect')
+  ),
+  ref_id TEXT CHECK (ref_id IS NULL OR length(ref_id) BETWEEN 1 AND 600),
+  started_at INTEGER NOT NULL CHECK (started_at >= 0),
+  settled_at INTEGER CHECK (settled_at IS NULL OR settled_at >= started_at),
+  PRIMARY KEY (organisation_id, action_id),
+  CHECK ((ref_kind IS NULL) = (ref_id IS NULL))
+) STRICT;
+CREATE INDEX idx_agent_action_case
+  ON agent_action (organisation_id, case_id, started_at);
+CREATE INDEX idx_agent_action_reader
+  ON agent_action (organisation_id, reader_key, started_at);
 CREATE TABLE held_output_request (
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
   request_id TEXT NOT NULL CHECK (

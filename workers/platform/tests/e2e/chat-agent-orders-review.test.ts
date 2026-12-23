@@ -21,9 +21,10 @@ import {
   snapshot,
 } from "./komoju-shop-support";
 import {
-  OWNER,
+  answeringApprovalFollowUps,
   approveAsOwner,
   listingNonce,
+  OWNER,
   postControl,
   sendListingMessage,
 } from "./pi-sdk-effect-support";
@@ -78,7 +79,7 @@ it(
       slack.handler,
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        respond.bind(null, requests, script),
+        answeringApprovalFollowUps(respond.bind(null, requests, script)),
       ),
     );
     await givePortalHandles(ORGANISATION_ID);

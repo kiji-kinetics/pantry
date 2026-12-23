@@ -250,6 +250,11 @@ const runSchema = Type.Object({
       sourceKey: text,
       name: text,
       role: Type.Union([Type.Literal("cobot"), Type.Literal("oven")]),
+      /**
+       * The run's pause holds this device, and the run's resume lifts it. A
+       * device that a person paused on the Devices page is not in this state.
+       */
+      pausedByRun: Type.Boolean(),
     }),
   ),
   oven: nullable(

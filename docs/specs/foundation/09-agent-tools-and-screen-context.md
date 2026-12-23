@@ -13,19 +13,19 @@ answers with a receipt. An observation grants no authority and proves no saved r
 
 ### The tool list
 
-- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 157 tools.
+- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 180 tools.
   Each tool is one `defineTool` value in a family module. A family is the set of tools
   that take the same services of a turn, for example `kitchen`, `commerce` or `devices`.
 - The order of the list is the order of the model definitions. A Session pins the
   SHA-256 of the definitions of its turn. So a new tool goes at the end of its group.
 - The mailbox agent and the WhatsApp agent have their own registries (INB-01).
 
-| Selection    | A turn offers the tool when                                                    | Tools in the list                                                                                  |
-| ------------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `capability` | The turn holds the capability. The call claims it                              | 105                                                                                                |
-| `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1              |
-| `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `keep_chat`, `pending_decisions_read` |
-| `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                                           |
+| Selection    | A turn offers the tool when                                                    | Tools in the list                                                                                                        |
+| ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `capability` | The turn holds the capability. The call claims it                              | 126                                                                                                                      |
+| `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1                                    |
+| `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `keep_chat`, `pending_decisions_read`, `agent_actions_read` |
+| `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                                                                 |
 
 | Effect      | A successful call proves                                            | Result to the harness                     |
 | ----------- | ------------------------------------------------------------------- | ----------------------------------------- |
@@ -49,14 +49,81 @@ answers with a receipt. An observation grants no authority and proves no saved r
   Portal chat that a person's message started gets `keep_chat` (Plan 112): it keeps the
   chat from the expiry with the person's pin, a receipt with no exit check because the
   pin carries no content of the turn. A turn that may ask a person (the flag
-  `permissionRequest`) gets `pending_decisions_read`. `turnToolSelection` gives the
-  flags of a turn as one `TurnToolFlags` object.
+  `permissionRequest`) gets `pending_decisions_read` and `agent_actions_read` (see "The
+  record of the agent's own actions"). `turnToolSelection` gives the flags of a turn as
+  one `TurnToolFlags` object.
 - `pending_decisions_read` (family `decisions`, `agent-tools/decisions/`) lists what
   waits for the person who asks through the one read of FND-06. It reads as the
   person's Portal sign-in of the turn (`readTurnControlSession`,
   `authorizeOrganisationSession`), so each store applies the check of its own page. The
   list enters the turn with the label of the person's own message. A Slack turn has no
   Portal sign-in and gets a refusal.
+
+### The record of the agent's own actions
+
+The agent sees what it did, in each later message and across chats, as a person sees
+their commands in a terminal.
+
+- **One line for each call that is not a read** (effect `receipt`, `proposal`, `draft`,
+  `scheduled` or `surface`). A line holds the tool, the effect, a status, the id that a
+  later read needs, the Case, the Session, the turn, the call and two times. It holds no
+  argument, no result text and no name of a record: each of those is content of the turn
+  (FND-07).
+- **Status.** `done`: a receipt, an edit of a shared draft or a page command completed.
+  `staged`: a proposal or a scheduled turn waits for a person or a time. `failed`: the
+  tool refused in words for the agent (`ToolRequestError`), or the call failed before its
+  change step, or its value has a kind such
+  as `memory_not_proposed`, or the page refused the command. `unknown`: the call started
+  and no outcome is recorded, or its change step failed with no words for the agent, or the page sent
+  no receipt (`effect_indeterminate`), so the change possibly happened.
+- **The id** (`refKind`, `refId`): `receipt` (the receipt of a receipt tool or a page
+  command), `commerce_action` (the nonce of the action ledger), `draft` (a card draft),
+  `proposal`, `job` or `effect`, from the value of the tool (`actionOutcomeOfValue`,
+  `agent-tools/action-record.ts`).
+- **Where it is written.** `executeCatalogTool` calls the recorder of the turn
+  (`recordAction`) after the arguments and the capability claim passed and before the
+  handler runs: one insert with the status `unknown`. It writes the outcome when the
+  handler returns or throws: one update. So a turn that fails, stops or loses its
+  process keeps the line. A call that runs again writes the same line
+  (`act_` and a digest of the Session, the turn and the call). A line that says `done`
+  or `staged` keeps it, and a repeated call that is refused changes no line. A store that fails never stops a call: the log line is
+  `embedded_harness.action_record_failed`.
+- **The store** is the table `agent_action` of the regional D1
+  (`agent/data/agent-actions.ts`). A read call writes nothing, a turn with only reads
+  writes nothing, and an idle Organisation writes nothing. Only the Session host writes
+  lines: the mailbox agent and the WhatsApp agent write none.
+- **Who reads a line.** Each line has the reader key of the authority that asked
+  (`sourceReaderForAuthority`, the rule of the Case journal): the person for a Portal
+  chat and a direct message, the conversation for a Slack channel, the workflow for a
+  cue. A turn reads only the lines of its own reader key. So a person gets the lines of
+  their own requests, also in a shared chat.
+- **Each step of a Portal chat** gets the 20 newest lines of its chat in its prompt
+  (FND-03), at most 4 KiB. The prompt leaves out the page commands (effect `surface`):
+  a page command saves nothing, and each message carries the page as it is now. The
+  read tool lists them.
+- **`agent_actions_read`** (family `actions`, `agent-tools/actions/`) lists the lines,
+  newest first. A turn that may ask a person offers it (the flag `permissionRequest`): a
+  step of a Portal chat or a turn of a Slack thread. No capability selects it. Its
+  filters are `scope` (`chat`: this chat or thread; `organisation`: each chat and thread
+  of the same reader), `status`, `id` (an action id or a reference id), `since`, `until`
+  and `limit` (20, at most 50). The person who asked must be a member now. An id that is
+  not in the lines of the reader is refused in the words of a missing id. The list enters
+  the turn with the label of the person's own message (`readMemberRecord`, `ingress`).
+- **The state today.** The read joins what a store holds for a reference, as `current`:
+  for `commerce_action`, the entry of the action ledger in each state (the 100 newest
+  entries, `readGovernedActionActivity`), with its verb and a sentence that says what
+  the state means; for `draft`, the card draft of its Case (`listOperatorDraftsForCase`,
+  at most six Cases in one read), with its state and the code of a refused change. Each
+  other reference has `current: null`, and the agent reads the record with its own tool.
+- **A script result** ends with the list of the calls that the script made, in call
+  order: tool, status and id (`scriptCallList`, at most 16 calls and 2 KiB). The list is
+  there when the output passed its limit, and when Pi failed outside the script: the
+  nested call records are then read by their ids. Each nested result stores the call in
+  the words of the record (`pantryCall`).
+- **Retention.** A line stays 90 days. The daily pass of the Organisation deletes older
+  lines, at most 1,000 in one pass (`deleteOldAgentActions`). The erase of a chat and a
+  cold move delete the lines of the Case (FND-03). The purge of an Organisation erases
+  the table.
 
 ### The catalog of one turn
 
@@ -91,9 +158,16 @@ answers with a receipt. An observation grants no authority and proves no saved r
 
 - A call that fails step 3 or 4 claims nothing.
 - A tool that the turn adds goes before a registered tool of the same name.
+- A call of a tool that is not a read writes its line of the action record around
+  step 6: the start before the handler, and the outcome after it.
 - A `ToolRequestError` gives its message to the model, so the agent can correct the
-  call. Any other error gives a general failure text, or the `unconfirmedFailure` text
-  of the tool. A call that the run budget refuses tells the agent not to try again.
+  call. Any other error gives a general failure text, which lets the agent try one more
+  time. An error from the change step of a tool that is not a read gives a different
+  text: the outcome is not known, and the agent reads the record before a second call.
+  The change step is the handler of a tool with no `prepare`, or the settlement of a
+  prepared effect. A second call is a new operation, so it can make the change two
+  times. The `unconfirmedFailure` text of a tool replaces each of the two texts. A call
+  that the run budget refuses tells the agent not to try again.
 - A direct call whose read no grant admits asks a person for the read grant
   (`requestDeniedRead`). The person gets an Allow prompt, not a denial. In a script,
   the refusal text tells the agent to call `request_permission`.
@@ -130,9 +204,21 @@ approval and the receipt of the person's own action on that page.
 | A shared draft         | The tool edits the draft in the room that people edit (FND-10)                                                                                                                                          | `menu_draft_edit`, `production_plan_edit`, `product_description_draft_edit`, `move_object`, `costs_sheet_edit`                                                                                                                                                          |
 | A page command         | The command runs in the person's browser (see "Page commands")                                                                                                                                          | The 48 surface tools                                                                                                                                                                                                                                                    |
 
+- A commerce proposal of an agent ends with an outcome, and the agent learns it: the
+  chat gets one follow-up turn when the change is applied, failed or rejected, or
+  when its card expired (COM-05, "The follow-up turn"). The other proposal kinds
+  (Kitchen, Books, Café, Devices, mailbox, memory, a side Case) start no turn
+  yet: the agent learns their state when it reads.
 - A step of a staff page has no approval card, as the person has none. The turn must
   also hold the read grant of the records of the page. A turn with no person cannot use
   these tools.
+- The answer of a step of a staff page has the words of the step and `changed`
+  (`StaffPageChange`): the ids, the revisions, the states, the counts and the times that
+  a later call needs, such as the id of a new discount or the revision that the next save
+  sends. A step returns `changed` from its run (`stepDone`), and its words are made from
+  that value, so no answer can be written before the step ran. `changed` holds no text of
+  a record and nothing that the step only read: such content needs the check of a read.
+  The receipt stores `changed`, so a repeated call gets the same answer.
 - The reads of a staff page check the person at the call, as its steps do.
   `order_queue_read`, `sold_out_read`, `counter_sale_read`, `payments_read`,
   `orders_review_read`, `sales_read`, `bank_payouts_read`, `recipe_read` and `supplier_read` need a person with the operator role or higher
@@ -345,7 +431,7 @@ state or path. The list reads only the Portal chats of the Case that the reader 
   always one family. `commerce/` also holds the family `cafe`, and `drafts/` holds
   `menu`. `channels/` also holds `mailbox_agent` and `whatsapp_agent`. `bakery/` and
   `costs/` hold tools of the family `kitchen`, and `organisation/` holds no tool.
-  `decisions/` holds the family `decisions`. The families `hours` and `roster` are in
+  `decisions/` holds the family `decisions`, and `actions/` the family `actions`. The families `hours` and `roster` are in
   `areas/cafe/server/agent-tools/`.
 - **The catalog** in `agent-tools/catalog/`: `selection.ts`, `execute.ts`,
   `permission.ts`, `code-mode.ts`, `tool-registry.ts` and `types.ts`. The Session side
@@ -368,7 +454,9 @@ state or path. The list reads only the Portal chats of the Case that the reader 
   `areas/kitchen/contract/ui/features/`, and
   `screen-chip.tsx`, `screen-send.ts`, `screen-relevance.ts` and `origin-chips.tsx`
   in `surfaces/portal/ui/features/chat/`.
-- **Regional D1**: `bakery_surface_effect_delivery` and `bakery_surface_timeline_event`
+- **Regional D1**: `agent_action` (the agent module owns it; patch
+  `workers/platform/scripts/agent-action-record-regional-d1-patch.sql`),
+  `bakery_surface_effect_delivery` and `bakery_surface_timeline_event`
   (the Kitchen area owns them). The chat origin and the observations are in the
   `state_json` of the Portal conversation, with no column of their own.
 - **Actor SQLite**: the Session keeps each effect in `actor_outbox`, with the envelope
@@ -417,6 +505,8 @@ proposal tool only stages its proposal. A person approves or confirms it (FND-06
 | Repair of the chat record of an effect                                                                                                | 12 tries, 1 s to 15 minutes           | `SURFACE_EFFECT_REPAIR_ATTEMPTS`, `SURFACE_EFFECT_MAX_BACKOFF_MS`                                                 |
 | Agent label                                                                                                                           | 5 s                                   | `AGENT_LABEL_HOLD_MS`, `AGENT_ACTIVITY_HOLD_MS`                                                                   |
 | The `output` field of a tool result; the text of a failure                                                                            | 24 KiB                                | `MAX_CODE_MODE_OUTPUT_BYTES`                                                                                      |
+| Action record: lines in a chat prompt; lines of one read; retention; lines deleted in one daily pass                                  | 20; 50; 90 days; 1,000                | `AGENT_ACTION_PROMPT_LINES`, `AGENT_ACTION_READ_LIMIT`, `AGENT_ACTION_RETENTION_MS`, `AGENT_ACTION_DELETE_PAGE`   |
+| Script call list: calls, bytes, characters of one id; nested call ids read after a failure outside the script                         | 16; 2 KiB; 160; 32                    | `MAX_LISTED_SCRIPT_CALLS`, `MAX_SCRIPT_CALL_LIST_BYTES`, `MAX_LISTED_ID_CHARS`, `MAX_PROBED_SCRIPT_CALLS`         |
 | Script: source, time, calls, calls at one time, output                                                                                | 64 KiB, 30 s, 8, 2, 24 KiB            | `CODE_MODE_PILOT_BUDGET`, `MAX_CODE_MODE_SOURCE_BYTES`                                                            |
 | Script: sandbox memory; interrupt polls                                                                                               | 32 MiB; 50,000                        | `CODE_MODE_SANDBOX_MEMORY_BYTES`, `CODE_MODE_SANDBOX_INTERRUPT_BUDGET`                                            |
 | Catalog with no search                                                                                                                | 16 tools and 12 KiB                   | `WHOLE_CATALOG_TOOLS`, `WHOLE_CATALOG_BYTES`                                                                      |
@@ -478,6 +568,17 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
   accepts only the source `gmail`, with a verified contact
   (`case-context-discovery/source.ts`).
 - **Relevance records** have no view, and a quiet check stores no record.
+- **The action record.** A line names the id of a record and not its name, so the agent
+  reads the record for a name. The mailbox agent and the WhatsApp agent write no line.
+  A turn of a cue or a schedule writes its lines under the reader of its workflow, and
+  no read gives these lines to a person: the runs of background agents stay in Brain
+  (BRN-01), and `agent_actions_read` does not read Brain. The state of a ledger action
+  comes from the 100 newest ledger entries, so an older proposal has `current: null`.
+  The read joins no memory proposal, no side Case, no email or Slack message proposal
+  and no bake proposal. A decision on a commerce card starts a follow-up turn (COM-05).
+  A decision on any other proposal starts none: the agent learns the state when it
+  reads. No journey proves the call list of a script when Pi fails outside the
+  script.
 - **No tools yet:** Projects, Memory edits and evals, terminals, checkout, payment
   accounts and payouts, the Vault and API keys.
 - **No journey with a real model.** In the journeys of the Kitchen run, layout and
@@ -508,6 +609,8 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
   `chat-pastry-bench.test.ts`, `chat-screen-relevance.test.ts`,
   `chat-screen-knowledge.test.ts`, `portal-chat-finalization.test.ts` (the push
   signal) and `bakery-surface-quarantine.test.ts`. The tools:
+  `agent-action-record.test.ts`, `agent-action-record-ledger.test.ts` (the record of
+  the agent's own actions),
   `chat-agent-order-queue.test.ts`, `chat-agent-order-queue-recovery.test.ts`,
   `chat-agent-order-read.test.ts`, `chat-agent-recipes-suppliers.test.ts`,
   `chat-agent-permission-request.test.ts`, `pi-cafe-menu-publication.test.ts`,

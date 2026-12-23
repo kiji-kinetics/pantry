@@ -334,6 +334,7 @@
       "journeys": [
         "action-mutation-origin",
         "actor-*",
+        "agent-action-record*",
         "case-*",
         "chat-*",
         "checkpoint-*",

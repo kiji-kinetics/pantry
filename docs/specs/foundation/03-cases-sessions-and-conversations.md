@@ -33,6 +33,13 @@ and schedules open Cases with no person.
 - One Connector serves one Slack integration account.
 - A Portal chat has one Case. Each step of a chat request runs in a new Session of that
   Case (`conversationStepIdentity` in `chat/turn/run.ts`).
+- A new Session of a Portal chat holds no tool call of an earlier step. The step gets
+  them from the action record of its Case (FND-09): the prompt of each step carries the
+  20 newest action lines of the chat that the same person asked for, newest first,
+  with no page command (`listAgentActions` in `chat/turn/run.ts`,
+  `AGENT_ACTION_PROMPT_LINES`). A chat with
+  no action has no such section. A Slack thread gets none, because its Session keeps
+  the tool calls in its own history.
 
 ### Ingress and triggers
 
@@ -103,7 +110,9 @@ Case waits, it accepts only observations with no requested effect. The action le
 the Organisation decides, and the Case returns to `open`. The Case alarm reads the
 ledger if the update is lost. If the caller gives an approval notice, only a Case with
 one `slack` or `slack_channel` binding sends it, to its thread. A Portal chat shows the
-approval card instead.
+approval card instead. When the wait of an agent's proposal ends with an outcome, the
+Case starts one follow-up turn in its chat through the part `approvalFollowUp`, so
+the agent learns the outcome (COM-05, "The follow-up turn").
 
 A Case can hold one goal: an objective and a token budget, in the state `active`,
 `paused`, `budget_limited`, `completed` or `cleared`. An Organisation owner or admin
@@ -236,6 +245,8 @@ then reports its usage (`actors/session-goal-usage.ts`).
   cites it, a started side Case names it, or it waits for an approval that a person
   can still decide; such a Case keeps its journal. A Memory or an Eval cites a Case with
   any revision, also a superseded, rejected or withdrawn one (BRN-01).
+- The erase deletes the action lines of the chat's Case (`agent_action`, FND-09), also
+  when a record keeps the Case. A cold move does the same for the Case that it leaves.
 - The erase removes the search rows of the chat's Case (`context_projection`, FND-05)
   first, and again in the batch that deletes the chat row, also when a record keeps
   the Case. The text of an erased chat then leaves the context of later turns. The

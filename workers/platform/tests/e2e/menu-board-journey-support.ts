@@ -38,6 +38,7 @@ import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/act
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { closeSocket, openSocket } from "./hibernatable-socket-support";
 import {
+  answeringApprovalFollowUps,
   MERCHANT,
   installEffectAuthority,
   lastListingToolText,
@@ -610,11 +611,11 @@ export async function installBoardJourney(
     slack.handler,
     http.post(
       "https://openrouter.ai/api/v1/chat/completions",
-      async function answerModel({ request }) {
+      answeringApprovalFollowUps(async function answerModel({ request }) {
         const body: unknown = await request.json();
         if (!isRecord(body)) throw new Error("Invalid model request");
         return respond(body);
-      },
+      }),
     ),
     http.post(
       "https://hooks.slack.com/actions/:team/:id/:token",

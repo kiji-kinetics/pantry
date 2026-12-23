@@ -41,6 +41,7 @@ import {
   workKind,
   type Member,
 } from "./memory-support";
+import { toolValue } from "./bake-support";
 import { network } from "./network";
 import { fixtureDatabase } from "./organisation-database";
 import { providerClient } from "./pi-sdk-effect-support";
@@ -220,7 +221,11 @@ async function shopLocationJourney(): Promise<void> {
   //    permission. The new address clears the old pin.
   await chatThrough(fixture, admin, "GETREADY");
   await chatThrough(fixture, admin, "WEMOVED");
-  expect(journey.outputs.WEMOVED).toContain("receiptId");
+  // The answer names the revision that the page reads below.
+  expect(toolValue(journey.outputs.WEMOVED ?? "").changed).toEqual({
+    revision: 3,
+    hasLocation: true,
+  });
   const moved = {
     shopLocation: {
       revision: 3,

@@ -28,6 +28,8 @@ import { recipeRevisionsSaved } from "../../actors/recipe-sheet-rooms";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { assertNever } from "@kiji-kinetics/std";
 import {
+  stepDone,
+  stepRefused,
   untrustedDeviceText,
   type ToolEffect,
 } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
@@ -211,8 +213,8 @@ export async function saveRecipeForEmbeddedHarness(
       operation: request.recipeId === null ? "recipe.create" : "recipe.edit",
       body: request,
       operationId,
-      result:
-        "The recipe is saved as a new revision. Earlier production keeps its revision. Call recipe_read to see it.",
+      result: ({ recipeId, revision }) =>
+        `The recipe${recipeId === undefined ? "" : ` ${String(recipeId)}`} is saved${revision === undefined ? "" : ` at revision ${String(revision)}`}. Earlier production keeps its revision. Call recipe_read to see it.`,
       run: async (key) => {
         const saved = await saveRecipeDraft(
           work.context,
@@ -221,14 +223,15 @@ export async function saveRecipeForEmbeddedHarness(
           key,
         );
         // The open Recipes and Costs pages hear of the revision.
-        if (saved.ok)
-          await recipeRevisionsSaved(
-            env,
-            execution.scope,
-            [saved.recipeId],
-            work.member.userId,
-          );
-        return recipeSaveRefusal(saved);
+        if (!saved.ok) return stepRefused(recipeSaveRefusal(saved));
+        const { recipeId, revision } = saved;
+        await recipeRevisionsSaved(
+          env,
+          execution.scope,
+          [recipeId],
+          work.member.userId,
+        );
+        return stepDone({ recipeId, revision });
       },
       settled: context.commerce.queueCommerceFeedRead.bind(
         null,
@@ -249,10 +252,9 @@ export async function saveRecipeForEmbeddedHarness(
   };
 }
 
-function recipeSaveRefusal(saved: RecipeSaveResult): string | null {
-  if (saved.ok) {
-    return null;
-  }
+function recipeSaveRefusal(
+  saved: Extract<RecipeSaveResult, { ok: false }>,
+): string {
   switch (saved.code) {
     case "commerce_unavailable":
       throw new Error("recipes unavailable");

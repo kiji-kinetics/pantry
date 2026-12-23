@@ -8,6 +8,7 @@ import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type { JsonSchema } from "./selection";
+import type { ToolCallSummary } from "../action-record";
 
 /** The file that a file tool names: its account, its provider and its id. */
 export type CanonicalFileReference = Readonly<{
@@ -72,6 +73,12 @@ export type HarnessNativeCodeMode =
        */
       claimedCapabilities(callId: string): readonly string[];
       /**
+       * The outcome of the nested call `callId`, in the words of the action
+       * record, when its handler ran in this process. Null for a call that
+       * was refused before its handler.
+       */
+      callSummary(callId: string): ToolCallSummary | null;
+      /**
        * Whether a result with these sources may reach generated code now. It
        * reads current authority, and it spends no allowance. A replay asks
        * this for every recorded result, because a recorded result is not
@@ -87,6 +94,7 @@ export type HarnessNativeCodeMode =
       readonly admission?: never;
       readonly executeTool?: never;
       readonly claimedCapabilities?: never;
+      readonly callSummary?: never;
       readonly authorizeSources?: never;
     };
 
@@ -310,9 +318,20 @@ export type HarnessCapabilityName =
 /** The tool call a proposal comes from, as the accepted history names it. */
 export type CommerceActionProposalOrigin = Readonly<{ toolCallId: string }>;
 
+/**
+ * What one step changed, in values that a later call needs: ids, revisions,
+ * states, counts and times. It holds no text of a record and nothing that the
+ * step only read, because such content needs the check of a read.
+ */
+export type StaffPageChange = Readonly<
+  Record<string, string | number | boolean | null>
+>;
+
 export type StaffPageToolReceipt = Readonly<{
   receiptId: string;
   result: string;
+  /** Absent for a step that gives no value of its own. */
+  changed?: StaffPageChange;
 }>;
 
 export type HarnessCapabilityClaimInput = {

@@ -14,6 +14,7 @@ import type {
   BakeRunDevicePorts,
   BakeRunError,
   BakeRunNotices,
+  BakeRunPauseCount,
   BakeRunRunRecord,
   BakeRunStart,
   RunActor,
@@ -49,7 +50,7 @@ export interface BakeRunRpc extends Rpc.DurableObjectBranded {
   ): Promise<Result<null, BakeRunError>>;
   control(
     input: Readonly<{ action: BakeRunAction; actor: RunActor }>,
-  ): Promise<Result<null, BakeRunError>>;
+  ): Promise<Result<BakeRunPauseCount, BakeRunError>>;
   read(): Promise<BakeRunRunRecord | null>;
 }
 

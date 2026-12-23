@@ -15,8 +15,9 @@
 // open. The owner paid the packing with that money, so the admin corrects
 // the entry to 消耗品費, sets the row aside and counts ¥100 short. The next close posts the
 // missing day, the payout, the rent, the stock and the difference of the
-// safe, but the ledger engine fails its finish: the close stops, and the
-// month is open, not stuck in `closing`. The admin then finds the receipt
+// safe, but the ledger engine fails its finish: the close stops, the month is
+// open, not stuck in `closing`, and the answer does not say that nothing
+// changed (`books_close_unconfirmed`). The admin then finds the receipt
 // of ¥100 that the safe paid and posts it; the next close with the same
 // count posts the new difference of the safe under the key of its own
 // attempt, empties 現金過不足 into 雑収入, and closes the month with its
@@ -29,7 +30,8 @@
 // that the admin then corrects (the reversal ends the match). A close
 // reaches its finish, which the journey holds: an Add a receipt of the month
 // then makes a row that waits, so the engine refuses the finish, the close
-// stops and answers the row. After the admin sets the row aside, a second
+// stops, answers the row and says that its entries are in the books. After
+// the admin sets the row aside, a second
 // close holds the month while the admin's second close of the same month is
 // refused (`close_running`); the first closes the month, the transfer line
 // matches the corrected entry, and no entry of the close posts twice. The
@@ -340,6 +342,7 @@ it(
         postSafeDifference: false,
       });
       expect(refused.outcome).toBe("refused");
+      expect(refused.postingStarted).toBe(false);
       expect(failed(refused.close)).toEqual([
         "nothing_waits",
         "sub_accounts",
@@ -401,9 +404,11 @@ it(
           request: count,
         },
       );
+      // The entries of the close are in the books, so the answer is not
+      // "the books do not answer, and nothing changed".
       expect(failedFinish).toMatchObject({
         ok: false,
-        error: { code: "books_unavailable" },
+        error: { code: "books_close_unconfirmed" },
       });
       expect(await stateOfMonth(shop, owner, closing)).toBe("open");
       const safePosts = async () =>
@@ -511,7 +516,8 @@ it(
       // 12. A repeat answers the closed month and posts nothing; a later
       //     entry of the closed month is refused.
       const repeat = await closeMonth(shop, admin, closing, count);
-      expect(repeat).toEqual(closed);
+      expect(closed.postingStarted).toBe(true);
+      expect(repeat).toEqual({ ...closed, postingStarted: false });
       expect((await entriesOf(shop, owner, closing)).length).toBe(after.length);
       const lateEntry = await books(
         shop,
@@ -551,6 +557,7 @@ it(
       await scriptedChat(fixture, owner, "CLOSENEXT");
       const agentAnswer = lastScriptedOutput(journey, "CLOSENEXT");
       expect(agentAnswer).toContain(`${next} is not closed`);
+      expect(agentAnswer).toContain("Nothing changed in the books.");
       expect(agentAnswer).toContain("現金 (金庫)");
       expect(await stateOfMonth(shop, owner, next)).toBe("open");
       expect(
@@ -657,6 +664,7 @@ it(
       const rowStops = await firstClose;
       if (!rowStops.ok) throw new Error(JSON.stringify(rowStops.error));
       expect(rowStops.value.outcome).toBe("refused");
+      expect(rowStops.value.postingStarted).toBe(true);
       expect(failed(rowStops.value.close)).toEqual(["nothing_waits"]);
       expect(await stateOfMonth(shop, owner, next)).toBe("open");
 

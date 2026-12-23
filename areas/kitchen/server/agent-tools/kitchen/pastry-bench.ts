@@ -4,10 +4,7 @@ import {
   PASTRY_BENCH_CONFIGURE_FIELDS,
   type PastryBenchViewCommand,
 } from "@kiji-kinetics/control-api";
-import {
-  bakerySurfaceToolSucceeded,
-  readBakerySurfaceReceiptId,
-} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
+import { BAKERY_SURFACE_RESULT } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
 import {
   defineKitchenTool,
   type KitchenToolServices,
@@ -71,8 +68,7 @@ const pastryBenchConfigure = defineKitchenTool({
   },
   unavailable: UNAVAILABLE,
   handler: pastryBenchViewHandler,
-  readReceipt: readBakerySurfaceReceiptId,
-  succeeded: bakerySurfaceToolSucceeded,
+  ...BAKERY_SURFACE_RESULT,
 });
 
 const pastryBenchPrepare = defineKitchenTool({
@@ -90,8 +86,7 @@ const pastryBenchPrepare = defineKitchenTool({
   },
   unavailable: UNAVAILABLE,
   handler: pastryBenchViewHandler,
-  readReceipt: readBakerySurfaceReceiptId,
-  succeeded: bakerySurfaceToolSucceeded,
+  ...BAKERY_SURFACE_RESULT,
 });
 
 export const PASTRY_BENCH_VIEW_TOOLS = [

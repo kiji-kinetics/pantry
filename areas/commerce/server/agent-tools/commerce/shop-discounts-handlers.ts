@@ -1,4 +1,7 @@
-import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
+import type {
+  StaffPageChange,
+  StaffPageToolReceipt,
+} from "@kiji-kinetics/agent-tools/catalog/types";
 import type { StaffPageWork } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
@@ -7,7 +10,11 @@ import type {
   ShopDiscountDraft,
 } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
-import type { ToolEffect } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import {
+  stepDone,
+  stepRefused,
+  type ToolEffect,
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 
 import {
   createShopDiscount,
@@ -38,8 +45,12 @@ export async function createDiscountForEmbeddedHarness(
     path: "",
     operation: "discount.create",
     body: draft,
-    result:
-      "The discount works now. Tell the person the code and the limits. Call discounts_read to see it.",
+    result: ({ discountId }) =>
+      `The shop has the discount${discountId === undefined ? "" : ` ${String(discountId)}`}. ${
+        draft.startsAt === null || Date.parse(draft.startsAt) <= Date.now()
+          ? "It works now."
+          : `It does not work yet: it starts at ${draft.startsAt}.`
+      } Tell the person the code and the limits. Call discounts_read to see it.`,
     run: () =>
       createShopDiscount(
         work.context,
@@ -60,7 +71,7 @@ export async function turnOffDiscountForEmbeddedHarness(
     path: `/${encodeURIComponent(discountId)}/off`,
     operation: "discount.turn_off",
     body: { discountId },
-    result: "The discount is off. New checkouts do not get it.",
+    result: () => "The discount is off. New checkouts do not get it.",
     run: () =>
       turnOffShopDiscount(work.context, discountId, `agent_${operationId}`),
   });
@@ -89,7 +100,7 @@ function discountEffect(
     path: string;
     operation: string;
     body: unknown;
-    result: string;
+    result: (changed: StaffPageChange) => string;
     run: () => Promise<ShopDiscountChange>;
   }>,
 ): ToolEffect<StaffPageToolReceipt> {
@@ -111,16 +122,22 @@ function discountEffect(
       body: change.body,
       operationId,
       result: change.result,
-      run: async () => discountRefusal(await change.run()),
+      run: async () => {
+        const changed = await change.run();
+        return changed.ok
+          ? stepDone({ discountId: changed.discountId })
+          : stepRefused(discountRefusal(changed));
+      },
       // A checkout reads the discounts when it quotes.
       settled: () => Promise.resolve(),
     },
   };
 }
 
-/** What the agent reads about a change that did not happen, or null if it did. */
-function discountRefusal(changed: ShopDiscountChange): string | null {
-  if (changed.ok) return null;
+/** What the agent reads about a change that did not happen. */
+function discountRefusal(
+  changed: Extract<ShopDiscountChange, { ok: false }>,
+): string {
   switch (changed.code) {
     case "commerce_unavailable":
       throw new Error("discounts unavailable");

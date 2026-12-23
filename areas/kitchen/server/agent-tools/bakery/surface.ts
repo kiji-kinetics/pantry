@@ -20,10 +20,7 @@ import { KITCHEN_SURFACE } from "@kiji-kinetics/control-api";
 import { hasExactKeys, isRecord } from "@kiji-kinetics/std";
 import type { HarnessBakerySurfaceToolRequest } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import { jsonSchema } from "@kiji-kinetics/agent-tools/define-tool";
-import {
-  bakerySurfaceToolSucceeded,
-  readBakerySurfaceReceiptId,
-} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
+import { BAKERY_SURFACE_RESULT } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
 import { defineKitchenTool } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 
 const BAKERY_DIRECT_CALL_GUIDANCE =
@@ -105,8 +102,7 @@ function defineSurfaceTool<const Name extends BakerySurfaceHarnessToolName>(
       executeBakerySurface === undefined
         ? undefined
         : (request, call) => executeBakerySurface(request, call.callId),
-    readReceipt: readBakerySurfaceReceiptId,
-    succeeded: bakerySurfaceToolSucceeded,
+    ...BAKERY_SURFACE_RESULT,
     guidance: BAKERY_DIRECT_CALL_GUIDANCE,
   });
 }

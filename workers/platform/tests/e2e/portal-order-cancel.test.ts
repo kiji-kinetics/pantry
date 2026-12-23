@@ -344,7 +344,7 @@ async function makeDrink(orderId: string): Promise<void> {
     "start",
     "order-cancel-start",
   );
-  expect(started).toEqual({ ok: true });
+  expect(started).toEqual({ ok: true, moved: true });
   const queue = await required(client.readPickupQueue(MERCHANT));
   const preparation = queue.entries.find(
     (candidate) => candidate.orderId === orderId,
