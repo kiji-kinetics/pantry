@@ -32,6 +32,7 @@ import {
   type ChatContextDetails,
 } from "../index.ts";
 import type { ConfigurationDraftView } from "./configuration-drafts.ts";
+import type { OperationDecisionView } from "../pending-decisions.ts";
 import type { EmailReviewQueue } from "./email-review.ts";
 import type { SlackDraftView } from "./slack-drafts.ts";
 import type {
@@ -288,6 +289,8 @@ export type ChatPageData = {
   readonly emailReview: EmailReviewQueue;
   readonly slackDrafts: readonly SlackDraftView[];
   readonly configurationDrafts: readonly ConfigurationDraftView[];
+  /** The operations that the agent asked for in the open chat, newest first. */
+  readonly operationDecisions: readonly OperationDecisionView[];
   /** The side Case cards of the open chat, newest first. */
   readonly sideCases: readonly ChatSideCaseView[];
   /** Where the open chat came from, when it is a side Case. */

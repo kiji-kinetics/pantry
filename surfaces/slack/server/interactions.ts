@@ -12,15 +12,10 @@ import {
   parseConnectorId,
   parseSlackAppId,
   parseWorkspaceId,
-  type ChannelId,
   type RequestId,
-  type SlackAppId,
-  type WorkspaceId,
 } from "@kiji-kinetics/kernel/ids";
 import { traceLog, traceWarn } from "@kiji-kinetics/kernel/observability";
-import { parseSlackUserId, type SlackUserId } from "./events";
-import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
-import { resolveOrClaimSlackThreadRoute } from "./organisation-routing";
+import { parseSlackUserId } from "./events";
 import { SLACK_SIDE_CASE_START_ACTION } from "./side-cases";
 import {
   SLACK_COMMERCE_APPROVE_ACTION,
@@ -38,6 +33,16 @@ import {
   SLACK_BAKE_REJECT_ACTION,
 } from "./bake-proposal-card";
 import { SLACK_BAKE_RUN_PAUSE_ACTION } from "./bake-run-card";
+import { resolveClickThread, type SlackClick } from "./click-thread";
+import {
+  parseOperationCardValue,
+  SLACK_OPERATION_ALLOW_ACTION,
+  SLACK_OPERATION_REFUSE_ACTION,
+} from "./operation-card";
+import {
+  decideOperationFromSlack,
+  type OperationDecisionClick,
+} from "./operation-decision";
 import { SLACK_PERMISSION_DENY_ACTION } from "./permission-request-notice";
 import { denyPermissionRequestFromSlack } from "./permission-request-deny";
 import { tellClicker } from "./interaction-reply";
@@ -100,6 +105,9 @@ export async function handleSlackInteractions(
     ctx.waitUntil(decideFromClick(env, decision, requestId));
   const denial = parsePermissionDenyClick(rawBody);
   if (denial !== null) ctx.waitUntil(denyFromClick(env, denial, requestId));
+  const operation = parseOperationDecisionClick(rawBody);
+  if (operation !== null)
+    ctx.waitUntil(decideOperationFromSlack(env, operation, requestId));
   const bake = parseBakeDecisionClick(rawBody);
   if (bake !== null)
     ctx.waitUntil(decideBakeProposalFromSlack(env, bake, requestId));
@@ -107,23 +115,13 @@ export async function handleSlackInteractions(
 }
 
 /** A click on the Start button of a side Case proposal. */
-type SideCaseStartClick = Readonly<{
-  appId: SlackAppId;
-  workspaceId: WorkspaceId;
-  channelId: ChannelId;
-  /** The root of the thread that holds the proposal. */
-  threadTs: string;
-  starter: SlackUserId;
-  proposalId: string;
-  responseUrl: string;
-}>;
+type SideCaseStartClick = SlackClick & Readonly<{ proposalId: string }>;
 
 const SLACK_MESSAGE_TS = /^\d+\.\d+$/u;
 const SLACK_RESPONSE_URL_PREFIX = "https://hooks.slack.com/";
 
 /** The fields of a button click that every Pantry button needs. */
-type ClickEnvelope = Omit<SideCaseStartClick, "proposalId"> &
-  Readonly<{ actions: readonly unknown[] }>;
+type ClickEnvelope = SlackClick & Readonly<{ actions: readonly unknown[] }>;
 
 /**
  * The click, read from Slack's form body. Null for every other interaction
@@ -180,7 +178,7 @@ function parseSideCaseStartClick(rawBody: string): SideCaseStartClick | null {
 }
 
 /** A click on Approve or Decline: the click's fields, with the action nonce. */
-type CommerceDecisionClick = Omit<SideCaseStartClick, "proposalId"> &
+type CommerceDecisionClick = SlackClick &
   Readonly<{ decision: "approve" | "decline"; actionNonce: string }>;
 
 const ACTION_NONCE = /^[A-Za-z0-9_-]{1,128}$/u;
@@ -224,24 +222,12 @@ async function decideFromClick(
   click: CommerceDecisionClick,
   requestId: RequestId,
 ): Promise<void> {
-  const installation = resolveConfiguredSlackInstallationIdentity({
-    deploymentProfile: env.PANTRY_DEPLOYMENT_PROFILE,
-    appId: env.SLACK_APP_ID,
-  });
-  if (!installation.ok || installation.value.appId !== click.appId) return;
-  const route = await resolveOrClaimSlackThreadRoute(env.DB, {
-    kind: "reply",
-    environment: installation.value.environment,
-    appId: installation.value.appId,
-    workspaceId: click.workspaceId,
-    channelId: click.channelId,
-    rootMessageTs: click.threadTs,
-  });
-  if (route.kind !== "resolved" || route.value.placement === null) return;
+  const thread = await resolveClickThread(env, click);
+  if (thread === null || thread.placement === null) return;
   await decideCommerceActionFromSlack(env, {
     decision: click.decision,
-    organisationId: route.value.organisationId,
-    integrationAccountId: route.value.integrationAccountId,
+    organisationId: thread.organisationId,
+    integrationAccountId: thread.integrationAccountId,
     workspaceId: click.workspaceId,
     channelId: click.channelId,
     approverSlackUserId: click.starter,
@@ -309,7 +295,7 @@ function bakeReasonOf(rawBody: string): string | null {
 }
 
 /** A click on Deny: the click's fields, with the permission request's id. */
-type PermissionDenyClick = Omit<SideCaseStartClick, "proposalId"> &
+type PermissionDenyClick = SlackClick &
   Readonly<{ permissionRequestId: string }>;
 
 const PERMISSION_REQUEST_ID = /^[0-9a-f]{32}$/u;
@@ -340,29 +326,38 @@ async function denyFromClick(
   click: PermissionDenyClick,
   requestId: RequestId,
 ): Promise<void> {
-  const installation = resolveConfiguredSlackInstallationIdentity({
-    deploymentProfile: env.PANTRY_DEPLOYMENT_PROFILE,
-    appId: env.SLACK_APP_ID,
-  });
-  if (!installation.ok || installation.value.appId !== click.appId) return;
-  const route = await resolveOrClaimSlackThreadRoute(env.DB, {
-    kind: "reply",
-    environment: installation.value.environment,
-    appId: installation.value.appId,
-    workspaceId: click.workspaceId,
-    channelId: click.channelId,
-    rootMessageTs: click.threadTs,
-  });
-  if (route.kind !== "resolved" || route.value.placement === null) return;
+  const thread = await resolveClickThread(env, click);
+  if (thread === null || thread.placement === null) return;
   await denyPermissionRequestFromSlack(env, {
-    organisationId: route.value.organisationId,
-    integrationAccountId: route.value.integrationAccountId,
+    organisationId: thread.organisationId,
+    integrationAccountId: thread.integrationAccountId,
     workspaceId: click.workspaceId,
     slackUserId: click.starter,
     permissionRequestId: click.permissionRequestId,
     responseUrl: click.responseUrl,
     requestId,
   });
+}
+
+/** A press on Allow or Refuse of an operation's card (FND-12). */
+function parseOperationDecisionClick(
+  rawBody: string,
+): OperationDecisionClick | null {
+  const envelope = parseClickEnvelope(rawBody);
+  if (envelope === null) return null;
+  const { actions, ...fields } = envelope;
+  for (const action of actions) {
+    if (!isRecord(action) || action.type !== "button") continue;
+    const answer =
+      action.action_id === SLACK_OPERATION_ALLOW_ACTION
+        ? "allow"
+        : action.action_id === SLACK_OPERATION_REFUSE_ACTION
+          ? "refuse"
+          : null;
+    const card = parseOperationCardValue(action.value);
+    if (answer !== null && card !== null) return { ...fields, answer, card };
+  }
+  return null;
 }
 
 function threadOf(value: unknown): unknown {
@@ -400,34 +395,22 @@ async function startSideCaseFromClick(
   receivedAt: number,
 ): Promise<void> {
   try {
-    const installation = resolveConfiguredSlackInstallationIdentity({
-      deploymentProfile: env.PANTRY_DEPLOYMENT_PROFILE,
-      appId: env.SLACK_APP_ID,
-    });
-    if (!installation.ok || installation.value.appId !== click.appId) return;
-    const route = await resolveOrClaimSlackThreadRoute(env.DB, {
-      kind: "reply",
-      environment: installation.value.environment,
-      appId: installation.value.appId,
-      workspaceId: click.workspaceId,
-      channelId: click.channelId,
-      rootMessageTs: click.threadTs,
-    });
-    if (route.kind !== "resolved" || route.value.placement === null) {
+    const thread = await resolveClickThread(env, click);
+    if (thread === null || thread.placement === null) {
       await tellStarter(click, requestId, REFUSALS.side_case_unavailable);
       return;
     }
     const connectorId = parseConnectorId(
-      `connector_slack_${route.value.integrationAccountId}`,
+      `connector_slack_${thread.integrationAccountId}`,
     );
     if (!connectorId.ok) return;
     const connector =
       await resolveActiveConnectorActorAtPlacement<SlackConnectorActor>({
         env,
         namespace: env.CONNECTOR,
-        organisationId: route.value.organisationId,
+        organisationId: thread.organisationId,
         connectorId: connectorId.value,
-        placement: route.value.placement,
+        placement: thread.placement,
         now: receivedAt,
       });
     if (!connector.ok) {
@@ -436,7 +419,7 @@ async function startSideCaseFromClick(
     }
     const outcome = await connector.value.startSlackSideCase({
       identity: {
-        organisationId: route.value.organisationId,
+        organisationId: thread.organisationId,
         connectorId: connectorId.value,
       },
       proposalId: click.proposalId,
@@ -448,7 +431,7 @@ async function startSideCaseFromClick(
     const result = outcome.ok ? outcome.value : null;
     traceLog("integration_gateway.slack.side_case_start", {
       requestId,
-      organisation_id: route.value.organisationId,
+      organisation_id: thread.organisationId,
       channel_id: click.channelId,
       proposal_id: click.proposalId,
       outcome: result?.kind ?? "connector_refused",

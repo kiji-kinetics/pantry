@@ -16,11 +16,11 @@ import {
 } from "@kiji-kinetics/control-api";
 
 import { writeArtifact } from "./bake-support";
+import { toolValue } from "./books-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
   decideOperation,
   saveShopHours,
-  toolValue,
   waitingOperations,
 } from "./operation-support";
 import {

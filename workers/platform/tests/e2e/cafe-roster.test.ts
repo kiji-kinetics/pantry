@@ -25,6 +25,7 @@ import {
 import { isRecord } from "@kiji-kinetics/std";
 
 import { writeArtifact } from "./bake-support";
+import { toolValue } from "./books-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
   installMemoryFixture,
@@ -144,7 +145,9 @@ it(
 
     // 3. The agent reads the same gap, and the hours of each person.
     await scriptedChat(fixture, owner, "READROSTER");
-    const agentRead = toolValue(lastScriptedOutput(journey, "READROSTER"));
+    const agentRead = toolValue<AgentRoster>(
+      lastScriptedOutput(journey, "READROSTER"),
+    );
     expect(agentRead.weekStart).toBe(weekStart);
     expect(agentRead.days.find((day) => day.date === friday)).toMatchObject({
       weekday: "Friday",
@@ -418,12 +421,6 @@ type AgentRoster = Readonly<{
     gaps: readonly Readonly<{ starts: string; ends: string }>[];
   }>[];
 }>;
-
-/** The tool's value, which the model receives as JSON inside JSON. */
-function toolValue(raw: string): AgentRoster {
-  const message = JSON.parse(JSON.parse(raw) as string) as { output: string };
-  return JSON.parse(message.output) as AgentRoster;
-}
 
 async function read(
   fixture: MemoryFixture,

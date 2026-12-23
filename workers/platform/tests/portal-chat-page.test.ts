@@ -164,6 +164,7 @@ function pageData(conversation: Chat): Awaited<ReturnType<typeof readChat>> {
     emailReview: { replies: [], operational: [] },
     slackDrafts: [],
     configurationDrafts: [],
+    operationDecisions: [],
     sideCases: [],
     sideCaseSource: null,
   };

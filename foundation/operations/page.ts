@@ -1,5 +1,8 @@
 import { assertNever } from "@kiji-kinetics/std";
-import type { PendingOperation } from "@kiji-kinetics/control-api";
+import type {
+  OperationDecisionView,
+  PendingOperation,
+} from "@kiji-kinetics/control-api";
 import {
   authorizeOrganisationRequest,
   type AuthorizedOrganisationRequest,
@@ -15,21 +18,16 @@ import type {
   PendingDecisionProof,
 } from "@kiji-kinetics/control/worker/decide-pending-decision";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import { personReaderKey, settleActivity } from "./activity";
+import { personReaderKey } from "./activity";
+import { answerOperation, mayDecide, operationDecider } from "./answer";
+import { listOperationDecisions, type OperationDecision } from "./decisions";
 import {
-  answerOperationDecision,
-  listOperationDecisions,
-  readOperationDecision,
-  type OperationDecision,
-} from "./decisions";
-import {
-  allowOperation,
   roleReaches,
   runOperation,
   type AllowAnswer,
   type AllowRefusal,
-  type FlowAnswer,
+  type GateAnswer,
+  type GateCall,
 } from "./gate";
 import type {
   Operation,
@@ -38,20 +36,39 @@ import type {
   Words,
 } from "./operation";
 import type { OperationRegistry } from "./registry";
+import { matchSpokenOperation, spokenQuestion } from "./spoken";
 
 /**
  * The gate for a person (FND-12). One route runs every operation:
  *
- *   POST …/organisations/:id/operations/:operation   { input, through? }
- *
- * `through` is `voice` for a spoken command. It changes only who decides: a
- * press is a decision, and a sentence that a microphone heard is not.
+ *   POST …/organisations/:id/operations/:operation   { input }
  */
 export type OperationControlRoute = Readonly<{
   kind: "operation";
   organisationIdRaw: string;
   operationId: string;
 }>;
+
+/** `POST …/organisations/:id/spoken-operations` { text }: a spoken command. */
+export type SpokenOperationControlRoute = Readonly<{
+  kind: "spokenOperation";
+  organisationIdRaw: string;
+}>;
+
+const SPOKEN_PATH =
+  /^\/v1\/control\/organisations\/([^/]+)\/spoken-operations$/u;
+
+export function matchSpokenOperationControlRoute(
+  pathname: string,
+): SpokenOperationControlRoute | null {
+  const match = SPOKEN_PATH.exec(pathname);
+  return match?.[1] === undefined
+    ? null
+    : {
+        kind: "spokenOperation",
+        organisationIdRaw: decodeURIComponent(match[1]),
+      };
+}
 
 const OPERATION_PATH =
   /^\/v1\/control\/organisations\/([^/]+)\/operations\/([a-z][a-z_.]{0,99})$/u;
@@ -86,57 +103,118 @@ export async function handleOperationControlRoute<Bindings extends Env>(
     true,
   );
   if (!authorized.ok) return authorized.response;
-  const key = request.headers.get("idempotency-key");
-  if (key === null || !/^[\w:.-]{1,200}$/u.test(key))
-    return controlError("idempotency_key_invalid", 422);
+  const context = personContext(request, env, authorized);
+  if (context === null) return controlError("idempotency_key_invalid", 422);
   const body = await readJsonRecord(request);
   if (!body.ok || !("input" in body.value))
     return controlError("operation_input_invalid", 422);
-  const { input, through = "page" } = body.value;
-  if (through !== "page" && through !== "voice")
+  const answer = await runForPerson(
+    operation,
+    body.value.input,
+    { kind: "person", member: memberOf(authorized), through: "page" },
+    context,
+  );
+  return operationResponse(operation, answer);
+}
+
+const MAX_SENTENCE_CHARS = 500;
+
+/**
+ * A sentence of voice control. `heard: false` when no operation has these
+ * words: the sentence is then a message for the agent. A press is a decision,
+ * and a sentence that a microphone heard is not: a step above level 1 waits
+ * for a phrase or a press.
+ */
+export async function handleSpokenOperationControlRoute<Bindings extends Env>(
+  registry: OperationRegistry<Bindings>,
+  request: Request,
+  env: Bindings,
+  route: SpokenOperationControlRoute,
+): Promise<Response> {
+  if (request.method !== "POST") return controlError("method_not_allowed", 405);
+  const authorized = await authorizeOrganisationRequest(
+    request,
+    env,
+    route.organisationIdRaw,
+    "operator",
+    true,
+  );
+  if (!authorized.ok) return authorized.response;
+  const context = personContext(request, env, authorized);
+  if (context === null) return controlError("idempotency_key_invalid", 422);
+  const body = await readJsonRecord(request);
+  if (
+    !body.ok ||
+    typeof body.value.text !== "string" ||
+    body.value.text.length > MAX_SENTENCE_CHARS
+  )
     return controlError("operation_input_invalid", 422);
+  const match = matchSpokenOperation(registry.list, body.value.text);
+  const spoken = match?.operation.spoken ?? null;
+  if (match === null || spoken === null)
+    return controlJson({ ok: true, heard: false });
+  const { operation, heard } = match;
   const actor: PersonActor = {
     kind: "person",
     member: memberOf(authorized),
-    through,
+    through: "voice",
   };
-  const answer = await runOperation({
+  // Before the read: the answer to the words can name a record.
+  if (!roleReaches(actor.member.role, operation.authority.role))
+    return controlError("organisation_role_insufficient", 403);
+  const asked = await spoken.read({ ...context, actor }, heard);
+  return operationResponse(
     operation,
-    value: input,
+    asked.kind === "refused"
+      ? asked
+      : await runForPerson(operation, asked.input, actor, context),
+  );
+}
+
+type PersonContext<Bindings> = GateCall<Bindings>["context"];
+
+/** Null when the request has no key for its one change. */
+function personContext<Bindings extends Env>(
+  request: Request,
+  env: Bindings,
+  authorized: AuthorizedOrganisationRequest,
+): PersonContext<Bindings> | null {
+  const key = request.headers.get("idempotency-key");
+  if (key === null || !/^[\w:.-]{1,200}$/u.test(key)) return null;
+  return {
+    env,
+    scope: authorized.executionScope,
+    key: `${authorized.authenticated.session.userId}:${key}`,
+    now: Date.now(),
+    guard: (call) => call,
+  };
+}
+
+function runForPerson<Bindings>(
+  operation: Operation<Bindings>,
+  value: unknown,
+  actor: PersonActor,
+  context: PersonContext<Bindings>,
+): Promise<GateAnswer> {
+  return runOperation({
+    operation,
+    value,
     actor,
-    context: {
-      env,
-      scope: authorized.executionScope,
-      key: `${actor.member.userId}:${key}`,
-      now: Date.now(),
-      guard: (call) => call,
-    },
+    context,
     readerKey: personReaderKey(actor.member.personId),
     turn: null,
     flow: null,
   });
-  return operationResponse(operation, answer);
 }
-
-/** What the decide call needs of the Worker. */
-export type OperationDecider<Bindings> = Readonly<{
-  registry: OperationRegistry<Bindings>;
-  /** The exit check of a turn again, from the context that a decision keeps. */
-  flow: (
-    scope: OrganisationExecutionScope,
-    operation: Operation<Bindings>,
-    stored: string,
-  ) => Promise<FlowAnswer>;
-}>;
 
 /**
  * The answer of a person to an operation that waits: the `operation` kind of
  * the one decide call (FND-06). The body holds the digest of what the person
- * saw. An allow runs the frozen input here, on the server.
+ * saw, and `phrase: true` after a spoken phrase. An allow runs the frozen
+ * input here, on the server.
  */
-export async function decideOperation<Bindings extends Env>(
-  { registry, flow }: OperationDecider<Bindings>,
-  env: Bindings,
+export async function decideOperation(
+  env: Env,
   proof: PendingDecisionProof,
   call: Readonly<{ id: string; answer: PendingDecisionAnswer }>,
 ): Promise<Response> {
@@ -148,59 +226,32 @@ export async function decideOperation<Bindings extends Env>(
     true,
   );
   if (!authorized.ok) return authorized.response;
-  const scope = authorized.executionScope;
-  const now = Date.now();
-  const decision = await readOperationDecision(
-    scope.database,
-    authorized.organisationId,
-    call.id,
-    now,
-  );
-  const member = memberOf(authorized);
-  // To a person who may not decide it, another person's question does not exist.
-  if (decision === null || !mayDecide(decision, member))
-    return controlError("operation_decision_not_found", 404);
-  const operation = registry.find(decision.operation);
-  if (operation === null) return controlError("operation_not_found", 404);
-  if (!roleReaches(member.role, operation.authority.role))
-    return controlError("organisation_role_insufficient", 403);
   const body = await readJsonRecord(proof.request);
   if (!body.ok || typeof body.value.digest !== "string")
     return controlError("operation_decision_invalid", 422);
-  const { digest } = body.value;
-  if (call.answer === "allow")
-    return operationResponse(
-      operation,
-      await allowOperation(operation, decision, {
-        context: {
-          env,
-          scope,
-          actor: { kind: "person", member, through: "page" },
-          now,
-          guard: (outbound) => outbound,
-        },
-        digest,
-        factor: "card",
-        flow: (stored) => flow(scope, operation, stored),
-      }),
-    );
-  const refused = await answerOperationDecision(scope, {
-    decisionId: decision.decisionId,
-    digest,
-    allow: false,
-    userId: member.userId,
-    factor: "card",
-    now,
+  const answered = await answerOperation(env, {
+    scope: authorized.executionScope,
+    organisationId: authorized.organisationId,
+    member: memberOf(authorized),
+    card: { decisionId: call.id, digest: body.value.digest },
+    answer: call.answer,
+    factor: body.value.phrase === true ? "phrase" : "card",
+    now: Date.now(),
   });
-  if (refused === null)
-    return controlError("operation_decision_not_waiting", 409);
-  await settleActivity(
-    scope,
-    decision.activityId,
-    { status: "failed", reference: null },
-    now,
-  );
-  return controlJson({ ok: true, state: "denied" });
+  switch (answered.kind) {
+    case "not_found":
+      return controlError("operation_decision_not_found", 404);
+    case "role":
+      return controlError("organisation_role_insufficient", 403);
+    case "phrase_refused":
+      return controlError("operation_phrase_refused", 409);
+    case "denied":
+      return controlJson({ ok: true, state: "denied" });
+    case "answered":
+      return operationResponse(answered.operation, answered.answer);
+    default:
+      return assertNever(answered);
+  }
 }
 
 /**
@@ -234,10 +285,10 @@ export function matchOperationDecisionControlRoute(
 const DECISION_READ_LIMIT = 50;
 
 /** The operations that wait for this reader: a part of the one read (FND-06). */
-export async function pendingOperations<Bindings>(
-  registry: OperationRegistry<Bindings>,
+export async function pendingOperations(
   reader: OrganisationReader,
 ): Promise<readonly PendingOperation[]> {
+  const { registry } = operationDecider.use();
   const waiting = await listOperationDecisions({
     db: reader.executionScope.database,
     organisationId: reader.organisationId,
@@ -253,6 +304,54 @@ export async function pendingOperations<Bindings>(
   });
 }
 
+/** The operations that the agent asked for in one chat: its cards. */
+export async function chatOperations(
+  reader: Pick<OrganisationReader, "executionScope" | "organisationId"> &
+    Readonly<{ membership: Pick<OperationMember, "personId" | "role"> }>,
+  caseId: string,
+): Promise<readonly OperationDecisionView[]> {
+  const { registry } = operationDecider.use();
+  const decisions = await listOperationDecisions({
+    db: reader.executionScope.database,
+    organisationId: reader.organisationId,
+    caseId,
+    now: Date.now(),
+    limit: DECISION_READ_LIMIT,
+  });
+  return decisions.flatMap((decision) => {
+    const operation = registry.find(decision.operation);
+    if (operation === null) return [];
+    const { role } = reader.membership;
+    const { refusalCode } = decision;
+    return [
+      {
+        ...pendingOperation(operation, decision),
+        // A chat can have a reader who may not read the record.
+        facts: roleReaches(role, operation.authority.readRole)
+          ? decision.facts
+          : [],
+        state: decision.state,
+        mayDecide:
+          mayDecide(decision, reader.membership) &&
+          roleReaches(role, operation.authority.role),
+        refusal:
+          refusalCode === null ? null : refusalWords(operation, refusalCode),
+      },
+    ];
+  });
+}
+
+function refusalWords(
+  operation: Pick<Operation, "refusals">,
+  code: string,
+): Words | null {
+  return (
+    operation.refusals[code]?.words ??
+    Object.entries(STOPPED).find(([because]) => because === code)?.[1] ??
+    null
+  );
+}
+
 function pendingOperation<Bindings>(
   { title }: Operation<Bindings>,
   decision: OperationDecision,
@@ -263,6 +362,7 @@ function pendingOperation<Bindings>(
     operation: decision.operation,
     title,
     facts: decision.facts,
+    level: decision.level,
     digest: decision.digest,
     caseId: decision.caseId,
     createdAt: decision.createdAt,
@@ -270,22 +370,12 @@ function pendingOperation<Bindings>(
   };
 }
 
-/** Whether the question is for this member (FND-06). */
-export function mayDecide(
-  decision: Pick<OperationDecision, "askerPersonId" | "role">,
-  member: Pick<OperationMember, "personId" | "role">,
-): boolean {
-  return decision.askerPersonId === null
-    ? roleReaches(member.role, decision.role)
-    : decision.askerPersonId === member.personId;
-}
-
-const VALUES_CHANGED: Words = {
+export const VALUES_CHANGED: Words = {
   en: "The values changed after this card was made. Nothing changed. Look at the new values.",
   ja: "カードの作成後に値が変わったため、まだ実行していません。新しい値を確認してください。",
 };
 
-const STOPPED: Readonly<Record<AllowRefusal, Words>> = {
+export const STOPPED: Readonly<Record<AllowRefusal, Words>> = {
   asker_role_lost: {
     en: "The person who asked for this has no right to it now. Nothing changed.",
     ja: "依頼した人の権限がなくなったため、実行しませんでした。",
@@ -328,8 +418,11 @@ function operationResponse<Bindings>(
             digest: answer.digest,
             title: operation.title,
             facts: answer.facts,
+            level: operation.level,
             expiresAt: answer.expiresAt,
           },
+          // What voice control asks before the person says the phrase.
+          asked: spokenQuestion(operation, answer.facts),
         },
         202,
       );
@@ -362,6 +455,7 @@ function operationResponse<Bindings>(
     case "conflict":
       return controlError("idempotency_key_conflict", 409);
     case "unavailable":
+    case "not_checked":
       return controlError("operation_unavailable", 503);
     case "not_waiting":
       return controlError("operation_decision_not_waiting", 409);

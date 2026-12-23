@@ -60,6 +60,9 @@ import {
   type ConversationScope,
 } from "@kiji-kinetics/conversation/chat/store";
 import { readConversationSlackDrafts } from "@kiji-kinetics/surface-slack/server/control/routes/chat-slack-messages";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { conversationCase } from "@kiji-kinetics/surface-slack/server/control/routes/chat-slack-messages";
+import { chatOperations } from "@kiji-kinetics/operations/page";
 import { readConversationConfigurationDrafts } from "./chat-configuration-drafts";
 import { authorizeSideCaseChatRead } from "@kiji-kinetics/conversation/chat/side-cases";
 import {
@@ -268,6 +271,7 @@ async function handlePortalChatRequest(
       emailReviews,
       slackDrafts,
       configurationDrafts,
+      operationDecisions,
       configuration,
       activeRevision,
       directory,
@@ -302,6 +306,14 @@ async function handlePortalChatRequest(
             env,
             readPlacement,
             scope,
+            stored.conversation.id,
+          ),
+      stored === null
+        ? []
+        : readConversationOperations(
+            readPlacement,
+            scope,
+            authorized.membership,
             stored.conversation.id,
           ),
       readOnboardingRow(placement.database, scope.organisationId),
@@ -432,6 +444,7 @@ async function handlePortalChatRequest(
       emailReviews: emailReviews.value,
       slackDrafts,
       configurationDrafts,
+      operationDecisions,
       sideCases,
       sideCaseSource,
       unreadCount: unreadConversationCount(directory),
@@ -1162,4 +1175,24 @@ export async function authorizeStoredFork(
   } catch {
     return controlError("chat_fork_history_forbidden", 403);
   }
+}
+
+/** The cards of the operations that the agent asked for in this chat (FND-12). */
+async function readConversationOperations(
+  placement: OrganisationExecutionScope,
+  scope: ConversationScope,
+  membership: Parameters<typeof chatOperations>[0]["membership"],
+  conversationId: string,
+): Promise<Awaited<ReturnType<typeof chatOperations>>> {
+  const caseId = await conversationCase(placement, scope, conversationId);
+  return caseId === null
+    ? []
+    : chatOperations(
+        {
+          executionScope: placement,
+          organisationId: scope.organisationId,
+          membership,
+        },
+        caseId,
+      );
 }

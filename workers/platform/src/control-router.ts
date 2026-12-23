@@ -304,8 +304,10 @@ import {
 } from "@kiji-kinetics/area-organisation/server/control/routes/workspace";
 import {
   handleOperationControlRoute,
+  handleSpokenOperationControlRoute,
   matchOperationControlRoute,
   matchOperationDecisionControlRoute,
+  matchSpokenOperationControlRoute,
 } from "@kiji-kinetics/operations/page";
 import { OPERATION_REGISTRY } from "./operations";
 import {
@@ -509,6 +511,9 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   // Every operation has one route, and one route takes each answer (FND-12).
   controlRouteFamily(matchOperationControlRoute, (request, env, route) =>
     handleOperationControlRoute(OPERATION_REGISTRY, request, env, route),
+  ),
+  controlRouteFamily(matchSpokenOperationControlRoute, (request, env, route) =>
+    handleSpokenOperationControlRoute(OPERATION_REGISTRY, request, env, route),
   ),
   controlRouteFamily(
     matchOperationDecisionControlRoute,

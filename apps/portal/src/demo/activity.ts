@@ -4,6 +4,7 @@ import type {
   CaseExecutionPage,
   CaseTimelineCase,
   OpenCaseExecutionNode,
+  PendingDecisionList,
   ScheduleRun,
 } from "@kiji-kinetics/control-api";
 
@@ -672,6 +673,9 @@ export const activityArea: DemoArea = (request) => {
   if (!isRead(request)) return null;
   const { path, query } = request;
   switch (path) {
+    // Nothing waits for an answer in the demo shop.
+    case "/decisions":
+      return ok({ decisions: [] } satisfies PendingDecisionList);
     case "/case-executions":
       return ok({
         cases: cases()

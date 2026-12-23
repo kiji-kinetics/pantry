@@ -18,6 +18,8 @@ export const CHAT_TEXTS = defineServerTexts({
     "承認カードが承認され、変更を適用しました。",
   "The approval card was approved, but the change failed.":
     "承認カードは承認されましたが、変更に失敗しました。",
+  "The approval card was approved, but Kiji Pantry does not know if the change happened.":
+    "承認カードは承認されましたが、変更が行われたかどうかを確認できません。",
   "The approval card was rejected. Nothing changed.":
     "承認カードは却下されました。変更はありません。",
   "The approval card expired with no decision. Nothing changed.":

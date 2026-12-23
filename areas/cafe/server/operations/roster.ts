@@ -69,6 +69,8 @@ export const rosterShiftsSet = defineOperation({
       days: Type.Integer({ minimum: 1 }),
       shifts: Type.Integer({ minimum: 0 }),
       firstDate: Type.String({ pattern: DATE }),
+      /** The shifts before the change, in the order of the days. */
+      replaced: Type.Array(shiftsSchema),
     },
     { additionalProperties: false },
   ),
@@ -134,7 +136,19 @@ export const rosterShiftsSet = defineOperation({
   content: { scope: "roster:cafe", readers: "asker" },
   level: 1,
   repeat: "value",
-  undo: { kind: "final" },
+  undo: {
+    kind: "operation",
+    id: "roster.shifts_set",
+    // The days as they were, if nobody changed them since.
+    input: ({ days }, { replaced }) => ({
+      days: days.map(({ personId, date, shifts }, index) => ({
+        personId,
+        date,
+        shifts: replaced[index] ?? [],
+        before: shifts,
+      })),
+    }),
+  },
   readBack: "roster_read",
   card: async ({ scope }: OperationCardContext<Env>, { days }) => {
     const shown = days.slice(0, MAX_FACT_DAYS);
@@ -195,6 +209,7 @@ export const rosterShiftsSet = defineOperation({
             days: days.length,
             shifts: days.reduce((sum, day) => sum + day.shifts.length, 0),
             firstDate: firstDate(days),
+            replaced: saved.value.replaced.map((shifts) => [...shifts]),
           },
         }
       : { kind: "refused", code: saved.error };

@@ -10,6 +10,7 @@ import type {
   OrganisationMember,
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { spokenForm, type HeardWords, type SpokenForm } from "./spoken";
 
 /**
  * An operation is one change that Pantry can make (FND-12). Its area defines
@@ -168,6 +169,10 @@ export type OperationCard<Refusal extends string> =
   | Readonly<{ kind: "card"; facts: readonly OperationFact[] }>
   | OperationRefused<Refusal>;
 
+/** What a spoken command asks for, or the refusal of its words. */
+export type SpokenInput<Input, Refusal extends string> =
+  Readonly<{ kind: "input"; input: Input }> | OperationRefused<Refusal>;
+
 type OperationSpec<
   Id extends string,
   Input extends TSchema,
@@ -219,6 +224,16 @@ type OperationSpec<
       (outcome: Static<Outcome>, input: Static<Input>) => string
     >
   >;
+  /** The sentences that ask for it by voice, with no model request (VOX-01). */
+  spoken?: Readonly<{
+    /** `{code}` stands for the words that the person says there. */
+    forms: Readonly<Record<keyof Words, readonly string[]>>;
+    /** The input that the words name, from the records of today. */
+    read: (
+      context: OperationCardContext<Bindings>,
+      heard: HeardWords,
+    ) => Promise<SpokenInput<Static<Input>, Refusal>>;
+  }>;
   humanOnly?: HumanOnlyReason;
   run: (
     context: OperationContext<Bindings>,
@@ -240,6 +255,13 @@ export type Operation<Bindings = never, Id extends string = string> = Readonly<{
   repeat: OperationRepeat;
   undo: OperationUndo<unknown, unknown>;
   readBack: string;
+  spoken: Readonly<{
+    forms: readonly SpokenForm[];
+    read: (
+      context: OperationCardContext<Bindings>,
+      heard: HeardWords,
+    ) => Promise<SpokenInput<unknown, string>>;
+  }> | null;
   humanOnly: HumanOnlyReason | null;
   /** The input of a call, or the code of what is wrong with it. */
   admit: (value: unknown) => AdmittedInput;
@@ -325,6 +347,16 @@ export function defineOperation<
               undo.input(typedInput(input), typedOutcome(outcome)),
           },
     readBack: spec.readBack,
+    spoken:
+      spec.spoken === undefined
+        ? null
+        : {
+            forms: [
+              ...spec.spoken.forms.en.map((form) => spokenForm("en", form)),
+              ...spec.spoken.forms.ja.map((form) => spokenForm("ja", form)),
+            ],
+            read: spec.spoken.read,
+          },
     humanOnly: spec.humanOnly ?? null,
     admit: (value) => {
       if (!Value.Check(spec.input, value)) {

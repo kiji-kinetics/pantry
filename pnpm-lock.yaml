@@ -3103,6 +3103,9 @@ importers:
       '@kiji-kinetics/kitchen-control-api':
         specifier: workspace:*
         version: link:../../packages/kitchen-control-api
+      '@kiji-kinetics/operations':
+        specifier: workspace:*
+        version: link:../../foundation/operations
       '@kiji-kinetics/std':
         specifier: workspace:*
         version: link:../../packages/std

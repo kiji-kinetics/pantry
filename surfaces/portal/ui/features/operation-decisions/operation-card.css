@@ -1,0 +1,27 @@
+/* The card of an operation (FND-12). It uses the draft card's shell; these
+   rules add the value before a change and the notes under the values. */
+.operation-card .draft-message-field dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  white-space: pre-line;
+}
+
+.operation-card del {
+  color: var(--ink-2);
+}
+
+.operation-card ins {
+  text-decoration: none;
+}
+
+.operation-card-note {
+  padding-inline: 4px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.waiting-operations {
+  display: grid;
+  gap: 12px;
+}

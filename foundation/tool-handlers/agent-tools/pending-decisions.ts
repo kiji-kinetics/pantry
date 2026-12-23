@@ -1,4 +1,7 @@
-import type { PendingDecisionList } from "@kiji-kinetics/control-api";
+import {
+  factsForAgent,
+  type PendingDecisionList,
+} from "@kiji-kinetics/control-api";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { readTurnControlSession } from "@kiji-kinetics/conversation/chat/turn-access";
@@ -53,7 +56,14 @@ export function readPendingDecisionsForEmbeddedHarness(
       const decisions = await listPendingDecisions(sources, reader);
       if (decisions === null)
         throw new Error("Pending decisions are unavailable");
-      return decisions;
+      // Text that a person wrote stays on the card (FND-07).
+      return {
+        decisions: decisions.decisions.map((decision) =>
+          decision.kind === "operation"
+            ? { ...decision, facts: factsForAgent(decision.facts) }
+            : decision,
+        ),
+      };
     },
   });
 }

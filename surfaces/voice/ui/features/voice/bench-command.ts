@@ -24,10 +24,20 @@ export type BenchCommand =
   | Readonly<{ kind: "baked"; pieces: number; product: string }>
   /** "Pear pastry sold out". */
   | Readonly<{ kind: "sold_out"; product: string }>
-  | Readonly<{ kind: "undo" }>;
+  | Readonly<{ kind: "undo" }>
+  /**
+   * Any other speech. The words of an operation are on the server (FND-12),
+   * so Pantry reads the sentence there before it is a message for the agent.
+   */
+  | Readonly<{ kind: "sentence"; text: string }>;
 
-/** What the Portal does with a short command. It answers with one sentence to speak. */
-export type BenchCommandRunner = (command: BenchCommand) => Promise<string>;
+/**
+ * What the Portal does with a short command. It answers with one sentence to
+ * speak, or with null for speech that is a message for the agent.
+ */
+export type BenchCommandRunner = (
+  command: BenchCommand,
+) => Promise<string | null>;
 
 /** The word that takes back a bake or a sold-out mark, as the voice dialog shows it. */
 export const BENCH_UNDO_WORD: Readonly<Record<Language, string>> = {
@@ -44,6 +54,7 @@ export const BENCH_COMMAND_EXAMPLES: Readonly<
     "Hand over K-486",
     "Baked 36 matcha financier",
     "Pear pastry sold out",
+    "Stop the discount SUMMER 10",
     BENCH_UNDO_WORD.en,
   ],
   ja: [
@@ -51,6 +62,7 @@ export const BENCH_COMMAND_EXAMPLES: Readonly<
     "J449 お渡し",
     "抹茶フィナンシェ 36個 焼けました",
     "洋梨のデニッシュ 売り切れ",
+    "割引 SUMMER10 を停止",
     BENCH_UNDO_WORD.ja,
   ],
 };

@@ -14,6 +14,7 @@ import {
   permissionDecisionDeliveryId,
   permissionNoticeDeliveryId,
 } from "@kiji-kinetics/surface-slack/server/permission-request-notice";
+import { operationCardDeliveryId } from "@kiji-kinetics/surface-slack/server/operation-card";
 import {
   advanceActorActivationSchema,
   pinnedActorDatabase,
@@ -721,7 +722,10 @@ export class ConnectorDO
     };
   }
 
-  /** Post the request of a parked permission in its thread, one time. */
+  /**
+   * Post the request of a parked permission in its thread, or a step of the
+   * card of an operation, one time each.
+   */
   async noticeSlackPermission(
     raw: unknown,
   ): Promise<ConnectorResult<{ readonly notice: "posted" | "not_posted" }>> {
@@ -738,9 +742,11 @@ export class ConnectorDO
       command,
       input.identity,
       { deliver: this.deliver.bind(this) },
-      input.card
-        ? permissionNoticeDeliveryId(input.requestId)
-        : `delivery_permission_${input.requestId}`,
+      input.operationStep !== null
+        ? operationCardDeliveryId(input.requestId, input.operationStep)
+        : input.card
+          ? permissionNoticeDeliveryId(input.requestId)
+          : `delivery_permission_${input.requestId}`,
       input.noticeText,
     );
     return {

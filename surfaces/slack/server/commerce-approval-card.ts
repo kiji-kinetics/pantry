@@ -29,7 +29,11 @@ import { paymentRoutesText } from "@kiji-kinetics/control-api/portal/payment-acc
 import type { CommerceChangeFacts } from "@kiji-kinetics/area-commerce/server/contract/approval-card-texts";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { decisionCardBlocks, type DecisionCardButton } from "./decision-card";
+import {
+  decisionCardBlocks,
+  slackLine,
+  type DecisionCardButton,
+} from "./decision-card";
 import { assertNever } from "@kiji-kinetics/std";
 
 const CARD_PARTS = "\n\n";
@@ -237,16 +241,6 @@ function formatMoney(minor: number, currency: string): string {
 function summaryText(headline: string, detail: string | null): string {
   const first = `*${slackLine(headline)}*`;
   return detail === null ? first : `${first}\n${slackLine(detail)}`;
-}
-
-/** One line of Slack text: a merchant's title cannot mention or link. */
-function slackLine(text: string): string {
-  return text
-    .replace(/\s+/gu, " ")
-    .trim()
-    .replace(/&/gu, "&amp;")
-    .replace(/</gu, "&lt;")
-    .replace(/>/gu, "&gt;");
 }
 
 /** The summary part of a card's text. */

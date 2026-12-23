@@ -34,11 +34,7 @@ import { runScheduledOnboardingReconciliation } from "../../src/onboarding-recon
 import gateway from "../../src/integration-gateway";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import {
-  accessControlPath,
-  mutationHeaders,
-  readAccess,
-} from "./access-route-support";
+import { enableCapability, mutationHeaders } from "./access-route-support";
 import {
   commerceClient,
   commerceHeaders,
@@ -387,32 +383,16 @@ async function expectError(
   expect(text).toContain(code);
 }
 
-async function setVoicePolicy(
+function setVoicePolicy(
   owner: Member,
   mode: "enabled" | "disabled",
 ): Promise<void> {
-  const view = await readAccess(owner.organisationId, owner.session);
-  const capability = (view.capabilities as unknown[]).find(
-    (candidate) =>
-      isRecord(candidate) &&
-      isRecord(candidate.definition) &&
-      candidate.definition.capabilityId === CAPABILITY_KEYS.voiceTranscription,
+  return enableCapability(
+    owner.organisationId,
+    owner.session,
+    CAPABILITY_KEYS.voiceTranscription,
+    mode,
   );
-  if (!isRecord(capability)) throw new Error("Capability missing in Access");
-  const changed = await exports.default.fetch(
-    `${accessControlPath(owner.organisationId)}/capabilities/${CAPABILITY_KEYS.voiceTranscription}`,
-    {
-      method: "POST",
-      headers: mutationHeaders(owner.session),
-      body: JSON.stringify({
-        expectedRevision: view.revision,
-        capabilityRevision: capability.revision,
-        capabilityVersion: 1,
-        mode,
-      }),
-    },
-  );
-  expect(changed.status, await changed.clone().text()).toBe(200);
 }
 
 async function verifyGrant(

@@ -1,4 +1,8 @@
 import type { ControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
+import {
+  OPERATION_DECISION_STATES,
+  type OperationDecisionState,
+} from "@kiji-kinetics/control-api";
 import { canonicalJson, isRecord, sha256Hex } from "@kiji-kinetics/std";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
@@ -23,22 +27,10 @@ import type { DecisionLevel, OperationFact } from "./operation";
 export type DecisionReason = "level" | "policy" | "flow";
 
 /**
- * waiting -> allowed -> done | refused | unknown ; waiting -> denied | expired.
- * `allowed` is the short time in which the server runs the step. A process
- * that is lost there leaves it, and a read shows it as `unknown`.
+ * A process that is lost while it runs an allowed step leaves `allowed`, and
+ * a read shows it as `unknown`.
  */
-export type DecisionState =
-  "waiting" | "allowed" | "done" | "refused" | "unknown" | "denied" | "expired";
-
-const DECISION_STATES: readonly DecisionState[] = [
-  "waiting",
-  "allowed",
-  "done",
-  "refused",
-  "unknown",
-  "denied",
-  "expired",
-];
+export type DecisionState = OperationDecisionState;
 
 /** What each state means, in words for an agent. */
 export const DECISION_MEANING: Readonly<Record<DecisionState, string>> = {
@@ -355,6 +347,19 @@ export async function finishOperationDecision(
     .run();
 }
 
+/** The statement that deletes the decisions of one Case, for the erase of a chat. */
+export function deleteCaseDecisionsStatement(
+  db: OrganisationDatabase,
+  organisationId: string,
+  caseId: string,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      "DELETE FROM operation_decision WHERE organisation_id = ? AND case_id = ?",
+    )
+    .bind(organisationId, caseId);
+}
+
 /** An allowed step that has no end after this time lost its process. */
 const RUN_LIMIT_MS = 60_000;
 
@@ -366,7 +371,7 @@ function parseDecision(
   row: Record<string, unknown>,
   now: number,
 ): OperationDecision {
-  const state = DECISION_STATES.find((entry) => entry === row.state);
+  const state = OPERATION_DECISION_STATES.find((entry) => entry === row.state);
   const facts: unknown = JSON.parse(String(row.factsJson));
   if (
     state === undefined ||

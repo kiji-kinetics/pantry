@@ -27,7 +27,7 @@ export type ActivityReadRequest = Readonly<{
   status: ActivityStatus | null;
   /** An activity id, or the id that a line names. */
   id: string | null;
-  /** Only the lines of one record, for example `roster_day`. */
+  /** Only the lines of one record, for example `roster_week`. */
   subjectType: string | null;
   subjectId: string | null;
   /** Milliseconds since the epoch. */
@@ -148,7 +148,7 @@ export const activityRead = defineActivityTool({
         type: ["string", "null"],
         maxLength: 100,
         description:
-          "Only the changes of this type of record, such as discount, roster_day, recipe, shop_hours or menu_board, or null.",
+          "Only the changes of this type of record, such as discount, roster_week, recipe, shop_hours or menu_board, or null.",
       }),
       subjectId: textLimit({
         type: ["string", "null"],

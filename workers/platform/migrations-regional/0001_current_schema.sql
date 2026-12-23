@@ -4268,7 +4268,7 @@ CREATE TABLE voice_confirmation (
   organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
   user_id TEXT NOT NULL,
   conversation_id TEXT NOT NULL,
-  target_kind TEXT NOT NULL CHECK (target_kind IN ('configuration_draft', 'slack_draft', 'email_draft')),
+  target_kind TEXT NOT NULL CHECK (target_kind IN ('configuration_draft', 'slack_draft', 'email_draft', 'operation')),
   target_id TEXT NOT NULL,
   phrase TEXT NOT NULL,
   state TEXT NOT NULL CHECK (state IN ('open', 'matched', 'spent')),

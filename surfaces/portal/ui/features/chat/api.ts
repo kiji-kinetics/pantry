@@ -1,4 +1,5 @@
 import { parseSlackDrafts } from "@kiji-kinetics/control-api/portal/slack-drafts";
+import { parseOperationDecisions } from "@kiji-kinetics/control-api/portal/operation-decisions";
 import { parseConfigurationDrafts } from "@kiji-kinetics/control-api/portal/configuration-drafts";
 import type { ChatPermissionDecision } from "@kiji-kinetics/control-api";
 import type { ChatInputMode, SurfaceObservationV2 } from "@kiji-kinetics/control-api";
@@ -198,6 +199,7 @@ export async function readChat(
     emailReview: parseEmailReviewQueue(raw.emailReviews),
     slackDrafts: parseSlackDrafts(raw.slackDrafts),
     configurationDrafts: parseConfigurationDrafts(raw.configurationDrafts),
+    operationDecisions: parseOperationDecisions(raw.operationDecisions),
     sideCases: requireSideCases(raw.sideCases),
     sideCaseSource:
       raw.sideCaseSource === undefined || raw.sideCaseSource === null

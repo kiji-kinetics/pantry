@@ -245,6 +245,20 @@ export const discountTurnOff = defineOperation({
     en: () => "The discount is off.",
     ja: () => "割引を停止しました。",
   },
+  spoken: {
+    forms: {
+      en: ["stop the discount {code}", "turn off the discount {code}"],
+      ja: ["割引{code}を停止", "割引{code}を停止して", "割引{code}を止めて"],
+    },
+    read: async (context, { code = "" }) => {
+      const named = (await discountsOfToday(context)).find(
+        (each) => each.code !== null && codeKey(each.code) === codeKey(code),
+      );
+      return named === undefined
+        ? { kind: "refused", code: "discount_not_found" }
+        : { kind: "input", input: { discountId: named.discountId } };
+    },
+  },
   run: async (context: OperationContext<Env>, { discountId }) => {
     const merchant = await operationMerchant(context);
     if (merchant === null) return { kind: "unavailable" };
@@ -254,6 +268,11 @@ export const discountTurnOff = defineOperation({
     );
   },
 });
+
+/** A code as a person says it: "summer 10" is SUMMER10. */
+function codeKey(code: string): string {
+  return code.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
 
 async function discountsOfToday(
   context: OperationCardContext<Env>,

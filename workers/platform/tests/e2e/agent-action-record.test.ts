@@ -11,8 +11,6 @@
 //
 // The model answers from a script and only chooses the tool calls. Product
 // code writes the lines, builds the prompt and reads the decision.
-import { env } from "cloudflare:workers";
-import { http } from "msw";
 import { expect, it } from "vitest";
 import {
   addShopDays,
@@ -20,46 +18,37 @@ import {
   newStaffPersonId,
   parseStaffRosterView,
   shopLocalTime,
-  type ConversationId,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
-import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 
-import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
-import { enableCapability } from "./access-route-support";
 import { writeArtifact } from "./bake-support";
-import { answers, ask } from "./chat-permission-support";
+import { answers } from "./chat-permission-support";
+import { ChatSteps, lastToolText, type Step } from "./chat-steps-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
   createConversation,
   installMemoryFixture,
-  workKind,
   type Member,
 } from "./memory-support";
 import {
   NO_FILTER,
   RECORD_HEADING,
   linesIn,
-  lastToolText,
-  nextStep,
   recordLines,
   type ActionView,
-  type Step,
 } from "./agent-action-record-support";
-import { network } from "./network";
-import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 import {
+  SHOP_TIME_ZONE,
+  addBaker,
   decideOperation,
-  saveShopHours,
+  grantToRoles,
+  saveShopWeek,
   waitingOperations,
 } from "./operation-support";
 
 const HOURS_PROPOSE = "organisation.shop_hours.propose";
 const ROSTER_SAVE = "cafe.roster.save";
-const TIME_ZONE = "Asia/Tokyo";
-const today = shopLocalTime(TIME_ZONE, Date.now()).date;
+const today = shopLocalTime(SHOP_TIME_ZONE, Date.now()).date;
 const closedDay = addShopDays(today, 5);
 const shiftDay = addShopDays(today, 9);
 const BAKER = newStaffPersonId();
@@ -70,69 +59,20 @@ it(
   { timeout: 420_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
-    const { author, reviewer, route, paths } = fixture;
-    await allow(author, [HOURS_PROPOSE, ROSTER_SAVE]);
-    await saveWeek(author);
-    await addBaker(author);
-    const steps: Step[] = [];
-    const requests: string[] = [];
-    const outputs: string[] = [];
-    network.use(
-      http.post(
-        "https://openrouter.ai/api/v1/chat/completions",
-        nextStep.bind(null, steps, requests),
-      ),
-    );
-    let replies = 0;
-    const reply = (text: string): Step => {
-      return (body) => {
-        outputs.push(lastToolText(body));
-        replies += 1;
-        return openRouterText(
-          JSON.stringify({ kind: "reply", text }),
-          `answer_${String(replies)}`,
-        );
-      };
-    };
-    const find = (tools: string, id: string): Step => {
-      return () =>
-        openRouterToolCall(
-          "tool_search",
-          { query: tools, limit: 4 },
-          `search_${id}`,
-        );
-    };
-    const call = (
-      tool: string,
-      args: Record<string, unknown>,
-      id: string,
-    ): Step => {
-      return () => openRouterToolCall(tool, args, `${tool}_${id}`);
-    };
-    const turn = async (
-      person: Member,
-      chat: ConversationId,
-      text: string,
-      label: string,
-      turnSteps: readonly Step[],
-    ): Promise<string> => {
-      const first = requests.length;
-      steps.push(...turnSteps);
-      await ask(person, paths.chat, chat, route.model, text, label);
-      await expect.poll(() => steps.length, { timeout: 90_000 }).toBe(0);
-      await expect
-        .poll(workKind.bind(null, person, chat), { timeout: 90_000 })
-        .toBe("ready");
-      return requests[first] ?? "";
-    };
+    const { author, reviewer, route } = fixture;
+    await grantToRoles(author, [HOURS_PROPOSE, ROSTER_SAVE]);
+    await saveShopWeek(author, today, 8);
+    await addBaker(author, BAKER);
+    const model = new ChatSteps();
+    model.install();
+    const turn = model.turn.bind(model, fixture);
     const readRecord = (
-      id: string,
       filter: Record<string, unknown>,
       answer: string,
     ): Step[] => [
-      find("activity_read", id),
-      call("activity_read", { ...NO_FILTER, ...filter }, id),
-      reply(answer),
+      model.find("activity_read"),
+      model.call("activity_read", { ...NO_FILTER, ...filter }),
+      model.reply(answer),
     ];
 
     // 1. One message: the agent pins the chat (a change with a receipt) and
@@ -143,16 +83,15 @@ it(
       author,
       chat,
       "Keep this chat, and close the shop for New Year.",
-      "act",
       [
-        find("keep_chat shop_hours_change", "act"),
-        call("keep_chat", {}, "act"),
-        call("shop_hours_change", closeDay(closedDay, "New Year"), "act"),
-        reply("I pinned this chat. The closed day waits for you."),
+        model.find("keep_chat shop_hours_change"),
+        model.call("keep_chat", {}),
+        model.call("shop_hours_change", closeDay(closedDay, "New Year")),
+        model.reply("I pinned this chat. The closed day waits for you."),
       ],
     );
     expect(firstPrompt).not.toContain(RECORD_HEADING);
-    expect(outputs.at(-1)).toContain("operation_staged");
+    expect(model.lastOutput()).toContain("operation_staged");
     const [card] = await waitingOperations(fixture, author);
     if (card === undefined) throw new Error("No operation waits");
 
@@ -162,8 +101,7 @@ it(
       author,
       chat,
       "What did you do, and is it approved?",
-      "ask",
-      readRecord("ask", {}, "The chat is pinned. The card waits for you."),
+      readRecord({}, "The chat is pinned. The card waits for you."),
     );
     expect(secondPrompt).toContain(RECORD_HEADING);
     const promptLines = recordLines(secondPrompt);
@@ -179,7 +117,7 @@ it(
     expect(String(promptLines[1]?.receipt)).toMatch(/^chat_keep:/u);
 
     //    The read gives the same two actions and the state of the card today.
-    const before = linesIn(outputs.at(-1) ?? "");
+    const before = linesIn(model.lastOutput());
     expect(before).toEqual([
       expect.objectContaining({
         by: "agent",
@@ -204,18 +142,21 @@ it(
       }),
     ]);
 
-    // 3. The person allows the step. The next message reads it by its id: the
-    //    change happened.
+    // 3. The person allows the step. The agent gets one turn that says so. The
+    //    next message reads the step by its id: the change happened.
+    const beforeAllow = model.requests.length;
+    model.add(model.tell("The shop is closed for New Year now."));
     const allowed = await decideOperation(fixture, author, card, "allow");
     expect(allowed.status, JSON.stringify(allowed.body)).toBe(200);
+    await model.settled(author, chat);
+    expect(model.requests[beforeAllow]).toContain(card.id);
     await turn(
       author,
       chat,
       "Is it approved now?",
-      "after",
-      readRecord("after", { id: card.id }, "Yes. The shop is closed."),
+      readRecord({ id: card.id }, "Yes. The shop is closed."),
     );
-    const after = linesIn(outputs.at(-1) ?? "");
+    const after = linesIn(model.lastOutput());
     expect(after).toEqual([
       expect.objectContaining({
         operation: "shop_hours.change",
@@ -237,34 +178,33 @@ it(
     const otherChat = newConversationId();
     await createConversation(reviewer, otherChat, route);
     let refusal = "";
+    const organisationActivity = model.call("activity_read", {
+      ...NO_FILTER,
+      scope: "organisation",
+    });
     const otherPrompt = await turn(
       reviewer,
       otherChat,
       "What became of the New Year card?",
-      "other",
       [
-        find("activity_read", "other"),
-        call(
-          "activity_read",
-          { ...NO_FILTER, scope: "mine", id: card.id },
-          "other_id",
-        ),
+        model.find("activity_read"),
+        model.call("activity_read", {
+          ...NO_FILTER,
+          scope: "mine",
+          id: card.id,
+        }),
         (body) => {
           refusal = lastToolText(body);
-          return openRouterToolCall(
-            "activity_read",
-            { ...NO_FILTER, scope: "organisation" },
-            "activity_read_other_all",
-          );
+          return organisationActivity(body);
         },
-        reply("The owner closed the shop for New Year."),
+        model.reply("The owner closed the shop for New Year."),
       ],
     );
     expect(otherPrompt).not.toContain(RECORD_HEADING);
     expect(refusal).toContain(
       "No line with this id is in the activity that the person who asked may read",
     );
-    const forOther = linesIn(outputs.at(-1) ?? "");
+    const forOther = linesIn(model.lastOutput());
     expect(forOther).toEqual([
       expect.objectContaining({
         by: "agent",
@@ -288,29 +228,24 @@ it(
       author,
       scriptChat,
       "Give the baker a morning shift with a script.",
-      "script",
       [
-        find("roster_shifts_set", "script"),
-        call(
-          "codemode",
-          {
-            code: `await tools.roster_shifts_set(${JSON.stringify({
-              days: [
-                {
-                  personId: BAKER,
-                  date: shiftDay,
-                  shifts: [{ startsAtMinute: 540, endsAtMinute: 720 }],
-                  before: null,
-                },
-              ],
-            })});\ntext("x".repeat(120000));`,
-          },
-          "script",
-        ),
-        reply("The script saved the shift."),
+        model.find("roster_shifts_set"),
+        model.call("codemode", {
+          code: `await tools.roster_shifts_set(${JSON.stringify({
+            days: [
+              {
+                personId: BAKER,
+                date: shiftDay,
+                shifts: [{ startsAtMinute: 540, endsAtMinute: 720 }],
+                before: null,
+              },
+            ],
+          })});\ntext("x".repeat(120000));`,
+        }),
+        model.reply("The script saved the shift."),
       ],
     );
-    const scriptResult = outputs.at(-1) ?? "";
+    const scriptResult = model.lastOutput();
     expect(scriptResult).toContain(OUTPUT_LIMIT_NOTICE);
     expect(scriptResult).not.toContain("xxxxxxxx");
     const scriptCalls = scriptCallsIn(scriptResult);
@@ -336,10 +271,9 @@ it(
       author,
       scriptChat,
       "List everything you did for me.",
-      "all",
-      readRecord("all", { scope: "organisation" }, "Here is the list."),
+      readRecord({ scope: "organisation" }, "Here is the list."),
     );
-    const all = linesIn(outputs.at(-1) ?? "");
+    const all = linesIn(model.lastOutput());
     expect(
       all.map((line) => [
         line.operation ?? line.tool,
@@ -361,6 +295,7 @@ it(
     expect(await answers(author, chat)).toEqual([
       "I pinned this chat. The closed day waits for you.",
       "The chat is pinned. The card waits for you.",
+      "The shop is closed for New Year now.",
       "Yes. The shop is closed.",
     ]);
 
@@ -397,40 +332,6 @@ function closeDay(date: string, reason: string): Record<string, unknown> {
   };
 }
 
-/** The shop has a week of hours, so a special day has hours to change. */
-async function saveWeek(owner: Member): Promise<void> {
-  const day = { closed: false, opensAtMinute: 8 * 60, closesAtMinute: 18 * 60 };
-  const saved = await saveShopHours(owner, owner, {
-    hours: {
-      timeZone: TIME_ZONE,
-      week: [day, day, day, day, day, day, day],
-      specialDays: [],
-    },
-    specialDaysFrom: today,
-  });
-  expect(saved.status, JSON.stringify(saved.body)).toBe(200);
-}
-
-/** The shop has one baker, so the agent has a person to give a shift to. */
-async function addBaker(owner: Member): Promise<void> {
-  const added = await send(
-    `${controlBase(owner.organisationId)}/roster`,
-    owner.session,
-    "PUT",
-    {
-      people: [
-        {
-          personId: BAKER,
-          before: null,
-          after: { name: "Sota", role: "Baker", archived: false },
-        },
-      ],
-      shifts: [],
-    },
-  );
-  expect(added.status, JSON.stringify(added.body)).toBe(200);
-}
-
 /** The shifts of the baker on the day of the script, as the page reads them. */
 async function shiftsOfBaker(owner: Member): Promise<readonly unknown[]> {
   const response = await send(
@@ -444,53 +345,6 @@ async function shiftsOfBaker(owner: Member): Promise<readonly unknown[]> {
   return view.shifts.filter(
     (shift) => shift.personId === BAKER && shift.date === shiftDay,
   );
-}
-
-/** The owner and the administrator hold each capability of the journey. */
-async function allow(
-  owner: Member,
-  capabilities: readonly string[],
-): Promise<void> {
-  const scope = await requireOrganisationExecutionScope(
-    env,
-    owner.organisationId,
-  );
-  for (const capabilityId of capabilities) {
-    await enableCapability(owner.organisationId, owner.session, capabilityId);
-    for (const role of ["owner", "admin"] as const) {
-      const granted = await createAccessGrant({
-        db: scope.database,
-        organisationId: owner.organisationId,
-        grantId: `grant_action_record_${role}_${capabilityId}`,
-        subject: { kind: "organisation_role", role },
-        target: {
-          kind: "platform_capability",
-          capabilityId,
-          capabilityVersion: 1,
-        },
-        provenance: {
-          kind: "baseline",
-          profile: "read_and_propose",
-          profileVersion: 1,
-          materializationReceiptId: `receipt_action_record_${role}_${capabilityId}`,
-        },
-        now: Date.now(),
-      });
-      if (!granted.ok) throw new Error(granted.error.code);
-    }
-  }
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: owner.organisationId,
-    now: Date.now(),
-  });
-  const published = await compilePublishAndActivateOrganisationPolicy({
-    bindings: { db: scope.database, kv: env.POLICY_KV },
-    organisation,
-    organisationId: owner.organisationId,
-    now: Date.now(),
-  });
-  if (!published.ok) throw new Error(published.error.code);
 }
 
 /** The call list that ends a script result. */

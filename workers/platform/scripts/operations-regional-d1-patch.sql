@@ -1,7 +1,8 @@
 -- Regional database patch: the activity and the decisions of operations (FND-12).
 --   Table activity: one line for each change that a person or an agent asked for.
 --   Table operation_decision: the operations that wait for a person.
--- Both tables are new, and no other table refers to them. The table activity
+--   Table voice_confirmation: a phrase can confirm the card of an operation.
+-- The first two tables are new, and no other table refers to them. The table activity
 -- takes the place of agent_action of commit 8494ec49e, which no release had: a
 -- database that got it from a test keeps an unused table, and the DROP at the
 -- end removes it.
@@ -126,3 +127,29 @@ CREATE INDEX IF NOT EXISTS idx_operation_decision_case
   ON operation_decision (organisation_id, case_id, created_at)
   WHERE case_id IS NOT NULL;
 DROP TABLE IF EXISTS agent_action;
+-- SQLite cannot change a CHECK, so the table is copied. Each row lives for 30
+-- minutes, and no other table refers to it.
+DROP TABLE IF EXISTS voice_confirmation_next;
+CREATE TABLE voice_confirmation_next (
+  confirmation_id TEXT PRIMARY KEY,
+  organisation_id TEXT NOT NULL REFERENCES organisation (organisation_id),
+  user_id TEXT NOT NULL,
+  conversation_id TEXT NOT NULL,
+  target_kind TEXT NOT NULL CHECK (target_kind IN ('configuration_draft', 'slack_draft', 'email_draft', 'operation')),
+  target_id TEXT NOT NULL,
+  phrase TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('open', 'matched', 'spent')),
+  refused_attempts INTEGER NOT NULL DEFAULT 0 CHECK (refused_attempts >= 0),
+  transcription_path TEXT CHECK (transcription_path IN ('shop_mac', 'workers_ai')),
+  transcription_engine TEXT,
+  created_at INTEGER NOT NULL CHECK (created_at >= 0),
+  expires_at INTEGER NOT NULL CHECK (expires_at >= 0),
+  matched_at INTEGER,
+  CHECK ((state = 'matched') = (matched_at IS NOT NULL)),
+  CHECK ((state = 'matched') = (transcription_path IS NOT NULL))
+);
+INSERT INTO voice_confirmation_next SELECT * FROM voice_confirmation;
+DROP TABLE voice_confirmation;
+ALTER TABLE voice_confirmation_next RENAME TO voice_confirmation;
+CREATE INDEX voice_confirmation_member
+  ON voice_confirmation (organisation_id, user_id, conversation_id, state);

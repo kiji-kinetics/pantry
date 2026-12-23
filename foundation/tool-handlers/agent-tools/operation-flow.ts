@@ -86,8 +86,8 @@ export async function storedOperationFlow(
     : flowAnswer(scope, turn, operationFlowEffect(operation));
 }
 
-async function parseTurnFlow(stored: string): Promise<TurnFlow | null> {
-  const value: unknown = JSON.parse(stored);
+/** The turn of a kept context, without its label. */
+function parseTurn(value: unknown): Omit<TurnFlow, "label"> | null {
   if (
     !isRecord(value) ||
     typeof value.sessionId !== "string" ||
@@ -95,15 +95,43 @@ async function parseTurnFlow(stored: string): Promise<TurnFlow | null> {
   )
     return null;
   const authority = parseStoredRequestAuthority(value.authority);
-  const label = await FlowLabel.restore(value.label);
-  return authority.ok && label.ok
+  return authority.ok
     ? {
         authority: authority.value.requestAuthority,
         sessionId: value.sessionId,
         turnId: value.turnId,
-        label: label.value,
       }
     : null;
+}
+
+async function parseTurnFlow(stored: string): Promise<TurnFlow | null> {
+  const value: unknown = JSON.parse(stored);
+  const turn = parseTurn(value);
+  if (turn === null || !isRecord(value)) return null;
+  const label = await FlowLabel.restore(value.label);
+  return label.ok ? { ...turn, label: label.value } : null;
+}
+
+/**
+ * The turn that asked, and the Connector of its thread. Null for a run of a
+ * workflow: it has no chat that learns the end.
+ */
+export function turnOfStoredFlow(stored: string): Readonly<{
+  sessionId: string;
+  turnId: string;
+  connectorId: string | null;
+}> | null {
+  const turn = parseTurn(JSON.parse(stored));
+  if (turn === null || turn.authority.kind === "workflow") return null;
+  const { authority, sessionId, turnId } = turn;
+  return {
+    sessionId,
+    turnId,
+    connectorId:
+      "connectorId" in authority && authority.connectorId !== null
+        ? String(authority.connectorId)
+        : null,
+  };
 }
 
 async function flowAnswer(

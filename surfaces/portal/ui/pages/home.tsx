@@ -45,6 +45,7 @@ import type {
   HomeSourceObservation,
 } from "@kiji-kinetics/control-api";
 import { HOME_TEXTS } from "@kiji-kinetics/control-api/texts/home";
+import { WaitingOperations } from "../features/operation-decisions/waiting-operations";
 import { isPantryHomeAttention } from "./home-attention";
 import "./home.css";
 
@@ -542,6 +543,7 @@ function HomeReady(props: {
         {blocks.now.stock}
         {blocks.now.sales}
       </GlanceStrip>
+      <WaitingOperations organisationId={snapshot.workspace.organisationId} />
       <WorkList
         title={messages.toDo}
         empty={messages.nothingNeedsYou}

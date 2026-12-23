@@ -318,7 +318,7 @@ const CAPABILITY_SEEDS = {
     risk: "external_effect",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceOrderQueueAdvance]: {
     label: capabilityText("Move orders through the shop's order queue"),
@@ -362,7 +362,7 @@ const CAPABILITY_SEEDS = {
     risk: "external_effect",
     target: "platform",
     providerDependency: BUILTIN_COMMERCE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceDeliveryScheduleManage]: {
     label: capabilityText("Change the days that the shop ships"),
@@ -395,7 +395,7 @@ const CAPABILITY_SEEDS = {
     risk: "external_effect",
     target: "platform",
     providerDependency: BUILTIN_COMMERCE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.commerceSupplyCostSave]: {
     label: capabilityText("Save supplier pack prices and cost plan"),
@@ -593,7 +593,7 @@ const CAPABILITY_SEEDS = {
     risk: "propose",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.booksLedgerRead]: {
     label: capabilityText("Read the books"),
@@ -703,7 +703,7 @@ const CAPABILITY_SEEDS = {
     risk: "external_effect",
     target: "platform",
     providerDependency: NONE,
-    policyModes: "enabled_disabled",
+    policyModes: "enabled_approval_required_disabled",
   },
   [CAPABILITY_KEYS.shopDayRead]: {
     label: capabilityText("Read the shop's day"),

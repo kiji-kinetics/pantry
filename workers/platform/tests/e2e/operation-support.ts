@@ -1,15 +1,25 @@
 // The parts that the journeys of operations share (FND-12): a change as a
 // page sends it, the decisions that wait for a person, and the answer of that
 // person.
+import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import type {
   PendingDecisionList,
   PendingOperation,
 } from "@kiji-kinetics/control-api";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
+import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 
+import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
+import { enableCapability } from "./access-route-support";
+import { connectCommerceFixture } from "./commerce-support";
 import { controlBase, send } from "./device-fleet-support";
 import type { Member } from "./memory-support";
 import { organisationDatabase } from "./organisation-database";
+import { providerClient } from "./pi-sdk-effect-support";
+
+export const SHOP_TIME_ZONE = "Asia/Tokyo";
 
 type Shop = Readonly<{ organisationId: string }>;
 type Answer = Readonly<{ status: number; body: unknown }>;
@@ -20,13 +30,29 @@ export function operate(
   person: Pick<Member, "session">,
   operation: string,
   input: unknown,
-  through?: "voice",
+  /** The same key is the same request a second time. */
+  key?: string,
 ): Promise<Answer> {
   return send(
     `${controlBase(shop.organisationId)}/operations/${operation}`,
     person.session,
     "POST",
-    { input, ...(through === undefined ? {} : { through }) },
+    { input },
+    key,
+  );
+}
+
+/** Sends a sentence that voice control heard, as the Portal does. */
+export function speak(
+  shop: Shop,
+  person: Pick<Member, "session">,
+  text: string,
+): Promise<Answer> {
+  return send(
+    `${controlBase(shop.organisationId)}/spoken-operations`,
+    person.session,
+    "POST",
+    { text },
   );
 }
 
@@ -72,6 +98,41 @@ export function decideOperation(
   );
 }
 
+/**
+ * The person says the phrase of this exact card, as the Portal hears it, and
+ * the Portal then sends the answer. Gives the phrase and the answer.
+ */
+export async function allowBySpeaking(
+  shop: Shop,
+  person: Pick<Member, "session">,
+  decision: Pick<PendingOperation, "id" | "digest">,
+  /** What the microphone heard, when it is not the phrase. */
+  hears?: string,
+): Promise<Answer & Readonly<{ phrase: string }>> {
+  const voice = `${controlBase(shop.organisationId)}/voice/confirmations`;
+  const conversationId = `conv_${crypto.randomUUID()}`;
+  const issued = await send(voice, person.session, "POST", {
+    conversationId,
+    target: { kind: "operation", id: `${decision.id}.${decision.digest}` },
+  });
+  expect(issued.status, JSON.stringify(issued.body)).toBe(200);
+  const { phrase } = issued.body as { phrase: string };
+  const heard = await send(`${voice}/check`, person.session, "POST", {
+    conversationId,
+    transcript: hears ?? phrase,
+    transcriptionPath: "shop_mac",
+    transcriptionEngine: "whisper-large-v3-turbo",
+  });
+  expect(heard.status, JSON.stringify(heard.body)).toBe(200);
+  const answer = await send(
+    `${controlBase(shop.organisationId)}/operation-decisions/${decision.id}/allow`,
+    person.session,
+    "POST",
+    { digest: decision.digest, phrase: true },
+  );
+  return { ...answer, phrase };
+}
+
 /** The person allows the newest operation that waits for them. */
 export async function allowWaitingOperation(
   shop: Shop,
@@ -96,8 +157,123 @@ export async function activityCounts(
   return rows.results;
 }
 
-/** The value of a tool, which the model receives as JSON inside JSON. */
-export function toolValue<Value>(raw: string): Value {
-  const message = JSON.parse(JSON.parse(raw) as string) as { output: string };
-  return JSON.parse(message.output) as Value;
+/** The commerce of a journey, with the products of the demo café. */
+export async function openDemoShop(
+  owner: Member,
+  merchantId: string,
+): Promise<void> {
+  await connectCommerceFixture(owner.organisationId, owner.userId, merchantId);
+  const demo = await providerClient().provisionDemo({
+    schemaVersion: "commerce.provision-demo.v2",
+    externalReference: owner.organisationId,
+    merchantId,
+    profile: "cafe_patisserie",
+    createdAt: new Date().toISOString(),
+  });
+  if (!demo.ok) throw new Error(JSON.stringify(demo.error));
+}
+
+/** These roles hold the capabilities from now on, as the Access page grants. */
+export async function grantToRoles(
+  owner: Pick<Member, "organisationId" | "session">,
+  capabilities: readonly string[],
+  roles: readonly ("owner" | "admin" | "operator")[] = ["owner", "admin"],
+): Promise<void> {
+  const scope = await requireOrganisationExecutionScope(
+    env,
+    owner.organisationId,
+  );
+  for (const capabilityId of capabilities) {
+    await enableCapability(owner.organisationId, owner.session, capabilityId);
+    for (const role of roles) {
+      const granted = await createAccessGrant({
+        db: scope.database,
+        organisationId: owner.organisationId,
+        grantId: `grant_operation_${role}_${capabilityId}`,
+        subject: { kind: "organisation_role", role },
+        target: {
+          kind: "platform_capability",
+          capabilityId,
+          capabilityVersion: 1,
+        },
+        provenance: {
+          kind: "baseline",
+          profile: "read_and_propose",
+          profileVersion: 1,
+          materializationReceiptId: `receipt_operation_${role}_${capabilityId}`,
+        },
+        now: Date.now(),
+      });
+      if (!granted.ok) throw new Error(granted.error.code);
+    }
+  }
+  const organisation = await requireActiveOrganisationActor({
+    env,
+    organisationId: owner.organisationId,
+    now: Date.now(),
+  });
+  const published = await compilePublishAndActivateOrganisationPolicy({
+    bindings: { db: scope.database, kv: env.POLICY_KV },
+    organisation,
+    organisationId: owner.organisationId,
+    now: Date.now(),
+  });
+  if (!published.ok) throw new Error(published.error.code);
+}
+
+/** A discount of 10% for the whole order, as the page sends it. */
+export function discountDraft(code: string): Record<string, unknown> {
+  return {
+    title: `Offer ${code}`,
+    code,
+    offer: { kind: "percent", percent: 10 },
+    productIds: null,
+    minimumSubtotalMinor: null,
+    startsAt: null,
+    endsAt: null,
+    usageLimit: null,
+    oncePerCustomer: false,
+  };
+}
+
+/** Each day of the week opens at this hour and closes at 18:00. */
+export async function saveShopWeek(
+  owner: Pick<Member, "organisationId" | "session">,
+  today: string,
+  opens: number,
+): Promise<void> {
+  const day = {
+    closed: false,
+    opensAtMinute: opens * 60,
+    closesAtMinute: 18 * 60,
+  };
+  const saved = await saveShopHours(owner, owner, {
+    hours: {
+      timeZone: SHOP_TIME_ZONE,
+      week: [day, day, day, day, day, day, day],
+      specialDays: [],
+    },
+    specialDaysFrom: today,
+  });
+  expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+}
+
+/** The shop has one baker, so a journey has a person to give a shift to. */
+export async function addBaker(owner: Member, personId: string): Promise<void> {
+  const added = await send(
+    `${controlBase(owner.organisationId)}/roster`,
+    owner.session,
+    "PUT",
+    {
+      people: [
+        {
+          personId,
+          before: null,
+          after: { name: "Sota", role: "Baker", archived: false },
+        },
+      ],
+      shifts: [],
+    },
+  );
+  expect(added.status, JSON.stringify(added.body)).toBe(200);
 }

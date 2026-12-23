@@ -1,3 +1,4 @@
+import { factsForAgent } from "@kiji-kinetics/control-api";
 import type { ToolCall } from "@kiji-kinetics/agent-tools/define-tool";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 import {
@@ -9,6 +10,7 @@ import {
   admittedSessionOperation,
   requireSessionExecution,
 } from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { activityReaderKey } from "@kiji-kinetics/operations/activity";
 import { DECISION_MEANING } from "@kiji-kinetics/operations/decisions";
@@ -21,6 +23,7 @@ import type {
 import type { OperationRegistry } from "@kiji-kinetics/operations/registry";
 import { assertNever } from "@kiji-kinetics/std";
 import { turnOperationFlow } from "./operation-flow";
+import { showStagedCard, type StagedCardPlace } from "./operation-outcome";
 import { liveDeviceMember } from "./session-support";
 
 /**
@@ -69,7 +72,11 @@ export async function runOperationForEmbeddedHarness(
     },
     flow: () => turnOperationFlow(context, operation),
   });
-  return toolValue(operation, answer);
+  const place =
+    answer.kind === "staged" && answer.state === "waiting"
+      ? await showStagedCard(context, answer.decisionId)
+      : "portal";
+  return toolValue(operation, answer, place);
 }
 
 /** For whom the turn acts. Null: a person who is no member now. */
@@ -91,6 +98,7 @@ async function turnActor(
 function toolValue(
   operation: Operation<Env>,
   answer: GateAnswer,
+  place: StagedCardPlace,
 ): OperationToolValue {
   switch (answer.kind) {
     case "done": {
@@ -118,10 +126,10 @@ function toolValue(
         operation: operation.id,
         decisionId: answer.decisionId,
         // Text that a person wrote stays on the card.
-        facts: answer.facts.map((fact) => ({
-          label: fact.label.en,
-          before: fact.written === true ? null : english(fact.before),
-          after: fact.written === true ? null : english(fact.after),
+        facts: factsForAgent(answer.facts).map(({ label, before, after }) => ({
+          label: label.en,
+          before: english(before),
+          after: english(after),
         })),
         waitsFor:
           answer.askerPersonId === null
@@ -131,7 +139,7 @@ function toolValue(
         note:
           answer.state !== "waiting"
             ? `A person answered this step already. ${DECISION_MEANING[answer.state]} Do not call the tool again for the same change.`
-            : `Nothing has changed yet. ${STAGED_BECAUSE[answer.reason]} Tell the person what waits, with the values. Pantry runs this exact step after an allow. Do not call the tool again for the same change; activity_read shows the state.`,
+            : `Nothing has changed yet. ${STAGED_BECAUSE[answer.reason]} ${cardWords(place)} Pantry runs this exact step after an allow, and a new turn then tells you the result. Do not call the tool again for the same change; activity_read shows the state.`,
       };
     case "unknown":
       return {
@@ -171,6 +179,19 @@ function toolValue(
 
 function english(value: OperationFact["before"]): string | null {
   return value === null || typeof value === "string" ? value : value.en;
+}
+
+function cardWords(place: StagedCardPlace): string {
+  switch (place) {
+    case "chat":
+      return "This chat shows a card with the values and its buttons. Tell the person in one or two sentences what waits.";
+    case "thread":
+      return `Kiji Pantry posted a card with the values and its buttons in this thread. Do not give a link. ${slackSurfaceParts.use().cardOnlyReplyInstruction}`;
+    case "portal":
+      return "The question waits on the Today page of the Portal. Tell the person what waits, with the values.";
+    default:
+      return assertNever(place);
+  }
 }
 
 const STAGED_BECAUSE = {

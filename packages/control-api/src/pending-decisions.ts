@@ -82,6 +82,18 @@ export type PendingOperationFact = Readonly<{
   written?: true;
 }>;
 
+/** The facts without the text that a person wrote: what an agent may read. */
+export function factsForAgent(
+  facts: readonly PendingOperationFact[],
+): readonly PendingOperationFact[] {
+  return facts.map((fact) =>
+    fact.written === true ? { ...fact, before: null, after: null } : fact,
+  );
+}
+
+/** The highest level that a spoken phrase decides: each voice near a device can speak. */
+export const HIGHEST_SPOKEN_LEVEL = 2;
+
 /** An operation that waits for a person: Pantry runs it after an allow (FND-12). */
 export type PendingOperation = Readonly<{
   kind: "operation";
@@ -90,6 +102,11 @@ export type PendingOperation = Readonly<{
   operation: string;
   title: OperationWords;
   facts: readonly PendingOperationFact[];
+  /**
+   * Who may decide it, and how: from 1 (nobody needs to) to 4 (a new sign-in).
+   * A spoken phrase answers the levels 1 and 2 only.
+   */
+  level: 1 | 2 | 3 | 4;
   /** The digest of the exact step. The answer sends it back. */
   digest: string;
   /** Null for a step that no chat asked for. */
@@ -97,6 +114,31 @@ export type PendingOperation = Readonly<{
   createdAt: number;
   expiresAt: number;
 }>;
+
+/**
+ * waiting -> allowed -> done | refused | unknown ; waiting -> denied | expired.
+ * `allowed` is the short time in which the server runs the step.
+ */
+export const OPERATION_DECISION_STATES = [
+  "waiting",
+  "allowed",
+  "done",
+  "refused",
+  "unknown",
+  "denied",
+  "expired",
+] as const;
+export type OperationDecisionState = (typeof OPERATION_DECISION_STATES)[number];
+
+/** An operation of one chat, also after its answer: the card of the chat. */
+export type OperationDecisionView = PendingOperation &
+  Readonly<{
+    state: OperationDecisionState;
+    /** Whether the reader may answer it. Another reader sees who can. */
+    mayDecide: boolean;
+    /** Why Pantry refused the step after an allow. */
+    refusal: OperationWords | null;
+  }>;
 
 /** The decisions that wait for the reader, newest first. */
 export type PendingDecisionList = Readonly<{

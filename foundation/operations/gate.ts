@@ -183,6 +183,8 @@ export type AllowAnswer =
   | Readonly<{ kind: "values_changed"; decision: OperationDecision }>
   /** Another answer came first, or the time of the question ended. */
   | Readonly<{ kind: "not_waiting" }>
+  /** The values of today could not be read. The step waits still. */
+  | Readonly<{ kind: "not_checked" }>
   | Readonly<{ kind: "stopped"; because: AllowRefusal }>;
 
 /**
@@ -235,7 +237,7 @@ export async function allowOperation<Bindings>(
     return { kind: "stopped", because };
   }
   const card = await readCard(operation, { actor, context }, decision.input);
-  if (card.kind === "unavailable") return card;
+  if (card.kind === "unavailable") return { kind: "not_checked" };
   // A step that the store refuses now goes on to its run, which says why.
   if (card.kind === "card") {
     const { facts } = card;
@@ -388,11 +390,13 @@ async function stage<Bindings>(
   activity: Line,
 ): Promise<GateAnswer> {
   const { scope, now } = context;
-  // Level 3 and a policy ask each person with the role. A flow question is
-  // about what the asker saw, so only the asker answers it.
+  // An approval rule of the Organisation raises the step to level 3, which
+  // asks each person with the role. A flow question is about what the asker
+  // saw, so only the asker answers it.
+  const level =
+    reason === "policy" && operation.level < 3 ? 3 : operation.level;
   const askerPersonId =
-    actor.kind === "person" &&
-    (reason === "flow" || (reason === "level" && operation.level <= 2))
+    actor.kind === "person" && (reason === "flow" || level <= 2)
       ? actor.member.personId
       : null;
   const staged = await stageOperationDecision(
@@ -401,7 +405,7 @@ async function stage<Bindings>(
       operation: operation.id,
       input,
       facts,
-      level: operation.level,
+      level,
       reason,
       askerPersonId,
       requestedByPersonId:

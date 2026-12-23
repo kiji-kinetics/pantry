@@ -29,6 +29,7 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type {
   ControlSessionId,
   OrganisationId,
+  PersonId,
 } from "@kiji-kinetics/kernel/ids";
 import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
@@ -69,7 +70,7 @@ export type ActionMutationExecution = CapturedActionPlacement &
 
 export type SlackLinkedMember = Readonly<{
   userId: UserId;
-  personId: string;
+  personId: PersonId;
   role: "owner" | "admin" | "operator" | "viewer";
 }>;
 

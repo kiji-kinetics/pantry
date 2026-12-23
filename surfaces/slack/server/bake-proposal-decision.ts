@@ -1,18 +1,11 @@
 import { resolveSlackLinkedMember } from "./data/identity-link-reads";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import type {
-  ChannelId,
-  RequestId,
-  SlackAppId,
-  WorkspaceId,
-} from "@kiji-kinetics/kernel/ids";
+import type { RequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
-import type { SlackUserId } from "./events";
-import { resolveConfiguredSlackInstallationIdentity } from "@kiji-kinetics/connections/slack/installation-identity";
+import { resolveClickThread, type SlackClick } from "./click-thread";
 import { tellClicker } from "./interaction-reply";
-import { resolveOrClaimSlackThreadRoute } from "./organisation-routing";
 
 /**
  * A Slack click on Approve or Reject of a bake proposal's card (Plan 24 S1),
@@ -23,22 +16,17 @@ import { resolveOrClaimSlackThreadRoute } from "./organisation-routing";
  * its reason. The command updates the cards; a refusal or a repeated click
  * gets a message that only the clicker sees. No click moves a cobot.
  */
-export type BakeDecisionClick = Readonly<{
-  appId: SlackAppId;
-  workspaceId: WorkspaceId;
-  channelId: ChannelId;
-  threadTs: string;
-  starter: SlackUserId;
-  responseUrl: string;
-  proposalId: string;
-  action:
-    | Readonly<{
-        kind: "decide";
-        decision: "approve" | "reject";
-        reason: string | null;
-      }>
-    | Readonly<{ kind: "pause" }>;
-}>;
+export type BakeDecisionClick = SlackClick &
+  Readonly<{
+    proposalId: string;
+    action:
+      | Readonly<{
+          kind: "decide";
+          decision: "approve" | "reject";
+          reason: string | null;
+        }>
+      | Readonly<{ kind: "pause" }>;
+  }>;
 
 const UNLINKED =
   "Only an operator, an admin or the owner whose Slack account is linked to Kiji Pantry can decide or pause this bake.";
@@ -70,47 +58,34 @@ async function decide(
   env: Env,
   click: BakeDecisionClick,
 ): Promise<string | null> {
-  const installation = resolveConfiguredSlackInstallationIdentity({
-    deploymentProfile: env.PANTRY_DEPLOYMENT_PROFILE,
-    appId: env.SLACK_APP_ID,
-  });
-  if (!installation.ok || installation.value.appId !== click.appId)
-    return FAILED;
-  const route = await resolveOrClaimSlackThreadRoute(env.DB, {
-    kind: "reply",
-    environment: installation.value.environment,
-    appId: installation.value.appId,
-    workspaceId: click.workspaceId,
-    channelId: click.channelId,
-    rootMessageTs: click.threadTs,
-  });
-  if (route.kind !== "resolved") return FAILED;
+  const thread = await resolveClickThread(env, click);
+  if (thread === null) return FAILED;
   const scope = await OrganisationExecutionScope.resolve(
     env,
-    route.value.organisationId,
+    thread.organisationId,
   );
   if (!scope.ok) return FAILED;
   const member = await resolveSlackLinkedMember(scope.value.database, {
-    organisationId: route.value.organisationId,
-    integrationAccountId: route.value.integrationAccountId,
+    organisationId: thread.organisationId,
+    integrationAccountId: thread.integrationAccountId,
     workspaceId: click.workspaceId,
     slackUserId: click.starter,
   });
   if (member === null) return UNLINKED;
   const organisation = await requireActiveOrganisationActor({
     env,
-    organisationId: route.value.organisationId,
+    organisationId: thread.organisationId,
     now: Date.now(),
   });
   const { action } = click;
   const decided = await organisation.runBakeCommand({
-    organisationId: route.value.organisationId,
+    organisationId: thread.organisationId,
     command:
       action.kind === "pause"
         ? {
             kind: "run_action",
             proposalId: click.proposalId,
-            caseId: route.value.caseId,
+            caseId: thread.caseId,
             action: { kind: "pause" },
             requester: {
               userId: member.userId,
@@ -121,7 +96,7 @@ async function decide(
         : {
             kind: "decide",
             proposalId: click.proposalId,
-            caseId: route.value.caseId,
+            caseId: thread.caseId,
             decision: action.decision,
             reason: action.reason,
             decider: { userId: member.userId, role: member.role, via: "slack" },

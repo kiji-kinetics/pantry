@@ -84,7 +84,7 @@ export function matchMenuBoardControlRoute(
   pathname: string,
 ): MenuBoardControlRoute | null {
   const match =
-    /^\/v1\/control\/organisations\/([^/]+)\/(menu-boards|menu-screens)(?:\/([A-Za-z0-9_-]{1,128})(?:\/(releases|comments|versions|archive|picture)(?:\/([A-Za-z0-9_:-]{1,128})(?:\/(restore))?)?)?)?$/u.exec(
+    /^\/v1\/control\/organisations\/([^/]+)\/(menu-boards|menu-screens)(?:\/([A-Za-z0-9_-]{1,128})(?:\/(comments|versions|archive|picture)(?:\/([A-Za-z0-9_:-]{1,128})(?:\/(restore))?)?)?)?$/u.exec(
       pathname,
     );
   if (match === null) return null;

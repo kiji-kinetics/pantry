@@ -13,6 +13,7 @@ import {
 } from "./chat-permission-support";
 import type { Member, MemoryFixture } from "./memory-support";
 import { allowAsPortal } from "./permission-request-support";
+import { approvalFollowUpInput } from "./pi-sdk-effect-support";
 import {
   offeredToolNames,
   openRouterText,
@@ -35,6 +36,8 @@ export type ScriptedChat = {
   /** The output of each message's tool, by the message's word. */
   readonly outputs: Record<string, string>;
   modelRequests: number;
+  /** The input of each turn that told the agent the end of its card. */
+  readonly followUps?: string[];
 };
 
 /**
@@ -78,6 +81,11 @@ export async function replyToModel(
   const id = `script_${String(journey.modelRequests)}`;
   const reply = (text: string): Response =>
     openRouterText(JSON.stringify({ kind: "reply", text }), id);
+  const followUp = approvalFollowUpInput(body);
+  if (followUp !== null) {
+    journey.followUps?.push(followUp);
+    return reply("I read the end of the card.");
+  }
   const called = lastCalledTool(body);
   const word = messageWord(body, ["GETREADY", ...Object.keys(scripts)]);
   if (word === "GETREADY")

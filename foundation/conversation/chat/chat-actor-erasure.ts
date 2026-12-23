@@ -1,4 +1,5 @@
 import { deleteCaseActivityStatement } from "@kiji-kinetics/operations/activity";
+import { deleteCaseDecisionsStatement } from "@kiji-kinetics/operations/decisions";
 import {
   ACTIVE_PLACEMENT_SQL,
   organisationPlacementPredicate,
@@ -198,13 +199,21 @@ export async function releaseChatCase(
   if (caseId === null) return { ok: true, value: undefined };
   const parsed = parseCaseId(caseId);
   if (!parsed.ok) throw new Error(parsed.error.code);
-  // The record of the agent's own actions in the chat goes with the chat,
-  // also when a record cites the Case and keeps its journal.
-  await deleteCaseActivityStatement(
-    execution.database,
-    execution.organisationId,
-    caseId,
-  ).run();
+  // The record of the agent's own actions in the chat goes with the chat, and
+  // so do the steps that it asked for, with their input. This holds also when
+  // a record cites the Case and keeps its journal.
+  await execution.database.batch([
+    deleteCaseActivityStatement(
+      execution.database,
+      execution.organisationId,
+      caseId,
+    ),
+    deleteCaseDecisionsStatement(
+      execution.database,
+      execution.organisationId,
+      caseId,
+    ),
+  ]);
   const cited = await chatCaseCitations
     .use()
     .citedCases(env, execution, [caseId]);

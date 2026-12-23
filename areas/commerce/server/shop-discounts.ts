@@ -8,7 +8,7 @@ import type {
   ShopDiscountDraft,
   ShopDiscountOffer,
 } from "@kiji-kinetics/control-api";
-import { assertNever, sha256Hex } from "@kiji-kinetics/std";
+import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 
 /**
  * The shop's discounts (Plan 190 phase 3). The Discounts page and the Portal
@@ -57,7 +57,9 @@ export async function createShopDiscount(
   idempotencyKey: string,
   now: number,
 ): Promise<ShopDiscountChange<"discount_code_taken" | "discount_invalid">> {
-  // The key names the discount, so a repeated request makes no second one.
+  // The key names the discount, so a repeated request makes no second one. A
+  // discount "from now" has a new start in each request, so the engine can
+  // call the repeat a conflict: the stored discount then says what it is.
   const discountId = `discount_${(await sha256Hex(idempotencyKey)).slice(0, 32)}`;
   const created = await context.client.createDiscount({
     merchantId: context.merchantId,
@@ -83,7 +85,19 @@ export async function createShopDiscount(
   if (!created.ok) return { ok: false, code: "commerce_unconfirmed" };
   if (created.value.outcome !== "rejected") return { ok: true, discountId };
   const { error } = created.value;
-  if (error.code === "resource_already_exists") return { ok: true, discountId };
+  if (
+    error.code === "resource_already_exists" ||
+    error.code === "idempotency_conflict"
+  ) {
+    const stored = await readShopDiscounts(context, now);
+    if (stored === null) return { ok: false, code: "commerce_unconfirmed" };
+    if (
+      stored.some(
+        (each) => each.discountId === discountId && holds(each, draft),
+      )
+    )
+      return { ok: true, discountId };
+  }
   return {
     ok: false,
     code:
@@ -91,6 +105,17 @@ export async function createShopDiscount(
         ? "discount_code_taken"
         : "discount_invalid",
   };
+}
+
+/** Whether a discount of the shop is what the draft asks for. */
+function holds(stored: ShopDiscount, draft: ShopDiscountDraft): boolean {
+  const { discountId, revision, state, redeemed, startsAt, ...fields } = stored;
+  return (
+    canonicalJson({
+      ...fields,
+      startsAt: draft.startsAt === null ? null : startsAt,
+    }) === canonicalJson(draft)
+  );
 }
 
 /** A discount that is off already stays off, so a repeat is no failure. */

@@ -22,8 +22,6 @@ import {
   decideOperation,
   pendingOperations,
 } from "@kiji-kinetics/operations/page";
-import { storedOperationFlow } from "@kiji-kinetics/tool-handlers/agent-tools/operation-flow";
-import { OPERATION_REGISTRY } from "../operations";
 
 /**
  * The readers of the stores of the decisions that wait for a person. The
@@ -37,8 +35,7 @@ export function pendingDecisionSources(env: Env): PendingDecisionSources {
     heldOutputs: (authorized) => pendingHeldOutputs(env, authorized),
     permissionRequests: pendingPermissionRequests,
     emailReviews: pendingEmailReviews,
-    operations: (authorized) =>
-      pendingOperations(OPERATION_REGISTRY, authorized),
+    operations: pendingOperations,
   };
 }
 
@@ -53,13 +50,7 @@ function pendingDecisionDeciders(env: Env): PendingDecisionDeciders {
     permissionRequest: (proof, call) => decideAgentPermission(env, proof, call),
     commerceAction: (proof, call) => decideCommerceAction(env, proof, call),
     emailReview: (proof, call) => decideEmailReview(env, proof, call),
-    operation: (proof, call) =>
-      decideOperation(
-        { registry: OPERATION_REGISTRY, flow: storedOperationFlow },
-        env,
-        proof,
-        call,
-      ),
+    operation: (proof, call) => decideOperation(env, proof, call),
   };
 }
 

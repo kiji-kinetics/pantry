@@ -1,11 +1,7 @@
 // The parts that the journeys of the agent's action record share (FND-09):
-// a model that answers from a queue of steps, and the readers of what the
-// model got.
-import type { HttpResponseResolver } from "msw";
+// the readers of the lines that the model got.
 import { isRecord } from "@kiji-kinetics/std";
 
-/** One answer of the scripted model, from the request that it got. */
-export type Step = (body: Record<string, unknown>) => Response;
 export type ActionView = Readonly<Record<string, unknown>>;
 
 /** The arguments of `activity_read` with no filter. */
@@ -22,36 +18,6 @@ export const NO_FILTER = {
 
 /** The first words of the action record in the prompt of a chat step. */
 export const RECORD_HEADING = "Your own earlier actions in this chat";
-
-export async function nextStep(
-  steps: Step[],
-  requests: string[],
-  { request }: Parameters<HttpResponseResolver>[0],
-): Promise<Response> {
-  const body: unknown = await request.json();
-  if (!isRecord(body)) throw new Error("Invalid model request");
-  requests.push(JSON.stringify(body));
-  const step = steps.shift();
-  if (step === undefined) throw new Error("Unexpected model request");
-  return step(body);
-}
-
-/** The text of the latest tool message that the model got. */
-export function lastToolText(body: Record<string, unknown>): string {
-  const messages = Array.isArray(body.messages) ? body.messages : [];
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message: unknown = messages[index];
-    if (!isRecord(message) || message.role !== "tool") continue;
-    if (typeof message.content === "string") return message.content;
-    if (Array.isArray(message.content))
-      return message.content
-        .map((part: unknown) =>
-          isRecord(part) && typeof part.text === "string" ? part.text : "",
-        )
-        .join("");
-  }
-  throw new Error("No tool message");
-}
 
 /** The lines of the activity in the read that the model got. */
 export function linesIn(output: string): readonly ActionView[] {

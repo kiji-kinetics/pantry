@@ -22,7 +22,7 @@ import {
   pausedRequest,
   resumeChat,
 } from "./chat-permission-support";
-import { commerceHeaders, connectCommerceFixture } from "./commerce-support";
+import { commerceHeaders } from "./commerce-support";
 import {
   installMemoryFixture,
   postJson,
@@ -32,7 +32,7 @@ import { raiseLabel } from "./held-exit-support";
 import { toolValue } from "./bake-support";
 import { network } from "./network";
 import { allowAsPortal } from "./permission-request-support";
-import { providerClient } from "./pi-sdk-effect-support";
+import { answeringApprovalFollowUps } from "./pi-sdk-effect-support";
 import {
   offeredToolNames,
   openRouterText,
@@ -50,6 +50,7 @@ import {
 import {
   activityCounts,
   allowWaitingOperation,
+  openDemoShop,
   waitingOperations,
 } from "./operation-support";
 
@@ -196,19 +197,7 @@ it(
   async ({ task }: TestContext): Promise<void> => {
     const fixture = await installMemoryFixture();
     const { author, paths } = fixture;
-    await connectCommerceFixture(
-      author.organisationId,
-      author.userId,
-      MERCHANT_ID,
-    );
-    const demo = await providerClient().provisionDemo({
-      schemaVersion: "commerce.provision-demo.v2",
-      externalReference: author.organisationId,
-      merchantId: MERCHANT_ID,
-      profile: "cafe_patisserie",
-      createdAt: new Date().toISOString(),
-    });
-    if (!demo.ok) throw new Error(JSON.stringify(demo.error));
+    await openDemoShop(author, MERCHANT_ID);
     const journey: Journey = {
       outputs: {},
       modelRequests: 0,
@@ -234,7 +223,7 @@ it(
     network.use(
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        replyToModel.bind(null, journey),
+        answeringApprovalFollowUps(replyToModel.bind(null, journey)),
       ),
     );
     const evidence: Record<string, unknown> = {};

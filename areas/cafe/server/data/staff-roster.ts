@@ -150,6 +150,12 @@ type SaveInput = Readonly<{
   now: number;
 }>;
 
+type StaffRosterSaved = Readonly<{
+  changed: boolean;
+  /** The shifts before the save, for each change of shifts in its order. */
+  replaced: readonly DayShifts[];
+}>;
+
 /**
  * Saves the changes of the staff list and of the shifts in one batch. Each
  * change names the value that the writer read: a record that is now that
@@ -159,7 +165,7 @@ type SaveInput = Readonly<{
 export async function saveStaffRoster(
   db: OrganisationDatabase,
   input: SaveInput & Readonly<{ save: unknown }>,
-): Promise<Result<Readonly<{ changed: boolean }>, StaffRosterSaveError>> {
+): Promise<Result<StaffRosterSaved, StaffRosterSaveError>> {
   const save = parseStaffRosterSave(input.save);
   if (save === null) return { ok: false, error: "staff_roster_invalid" };
   return applyRosterSave(db, input, save);
@@ -184,7 +190,7 @@ type StaffDaySet = Readonly<{
 export async function setStaffShifts(
   db: OrganisationDatabase,
   input: SaveInput & Readonly<{ days: readonly StaffDaySet[] }>,
-): Promise<Result<Readonly<{ changed: boolean }>, StaffRosterSaveError>> {
+): Promise<Result<StaffRosterSaved, StaffRosterSaveError>> {
   const { days, ...save } = input;
   const dates = days.map((day) => day.date).sort();
   const stored = days.some((day) => day.before === null)
@@ -220,9 +226,7 @@ export async function readStaffDays(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   days: readonly Pick<StaffDaySet, "personId" | "date">[],
-): Promise<
-  readonly Readonly<{ name: string | null; shifts: DayShifts }>[]
-> {
+): Promise<readonly Readonly<{ name: string | null; shifts: DayShifts }>[]> {
   const dates = days.map((day) => day.date).sort();
   const [people, stored] = await Promise.all([
     readPeople(db, organisationId),
@@ -258,7 +262,7 @@ async function applyRosterSave(
   db: OrganisationDatabase,
   input: SaveInput,
   save: StaffRosterSave,
-): Promise<Result<Readonly<{ changed: boolean }>, StaffRosterSaveError>> {
+): Promise<Result<StaffRosterSaved, StaffRosterSaveError>> {
   const { organisationId, userId, now } = input;
   const people = await readPeople(db, organisationId);
   const activeBefore = activeCount(people);
@@ -334,10 +338,12 @@ async function applyRosterSave(
       const key = `${shift.personId}|${shift.date}`;
       shifts.set(key, [...(shifts.get(key) ?? []), shift]);
     }
+  const replaced: DayShifts[] = [];
   for (const change of save.shifts) {
     const before = dayShiftsOf(
       shifts.get(`${change.personId}|${change.date}`) ?? [],
     );
+    replaced.push(before);
     if (sameDayShifts(before, change.after)) continue;
     if (!sameDayShifts(before, change.before))
       return { ok: false, error: "staff_roster_changed" };
@@ -405,7 +411,7 @@ async function applyRosterSave(
     }
   }
   if (statements.length > 0) await db.batch(statements);
-  return { ok: true, value: { changed: statements.length > 0 } };
+  return { ok: true, value: { changed: statements.length > 0, replaced } };
 }
 
 function detailsOf(person: StaffPerson): StaffDetails {

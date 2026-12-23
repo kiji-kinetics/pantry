@@ -22,7 +22,6 @@ import {
   type ChatScript,
   type ScriptedChat,
 } from "./chat-script-support";
-import { connectCommerceFixture } from "./commerce-support";
 import { send } from "./device-fleet-support";
 import {
   installMemoryFixture,
@@ -33,11 +32,11 @@ import { network } from "./network";
 import {
   activityCounts,
   allowWaitingOperation,
+  openDemoShop,
   operate,
   waitingOperations,
 } from "./operation-support";
 import { organisationDatabase } from "./organisation-database";
-import { providerClient } from "./pi-sdk-effect-support";
 
 const MERCHANT_ID = "merchant_shop_discounts";
 const BUYER_EMAIL = "buyer-private@example.test";
@@ -113,7 +112,7 @@ const SCRIPTS: Record<string, ChatScript> = {
     tool: "discount_create",
     args: discount({
       code: "SPRING20",
-      percent: 20,
+      offer: { kind: "percent", percent: 20 },
       startsAt: "2099-03-01T00:00:00.000Z",
     }),
   },
@@ -133,15 +132,7 @@ async function shopDiscountsJourney(): Promise<void> {
     "shop-discounts-staff",
     "operator",
   );
-  await connectCommerceFixture(owner.organisationId, owner.userId, MERCHANT_ID);
-  const demo = await providerClient().provisionDemo({
-    schemaVersion: "commerce.provision-demo.v2",
-    externalReference: owner.organisationId,
-    merchantId: MERCHANT_ID,
-    profile: "cafe_patisserie",
-    createdAt: new Date().toISOString(),
-  });
-  if (!demo.ok) throw new Error(JSON.stringify(demo.error));
+  await openDemoShop(owner, MERCHANT_ID);
   await publishCafeMenu(MERCHANT_ID);
   const journey: ScriptedChat = { outputs: {}, modelRequests: 0 };
   network.use(
