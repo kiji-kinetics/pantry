@@ -209,8 +209,27 @@ choice. FND-03 and FND-09 own the conversation and the screen context.
 
 ### Today
 
-Today is the first page of a workspace. It shows what needs the person, then how the shop
-does. A line above the list says the day and how many rows wait.
+Today is the first page of a workspace. It shows the shop now, what needs the person,
+then how the shop does. A line at the top says the day and how many rows wait.
+
+**The strip** is one row of tiles (`GlanceStrip`, `GlanceTile` in
+`foundation/ui/charts.tsx`), for a look from across the room. A tile is a name, one large
+figure, one small picture and one short line, and it opens the page of its part. The line
+names each state that the picture shows. On a narrow page the tiles are two beside each
+other.
+
+| Tile           | Figure                                | Picture                                                                                                                              | Opens       | Read                                            |
+| -------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------- | ----------------------------------------------- |
+| Kitchen orders | The open pickups of the order queue   | One dot for each order: red is late by the rule of the device (`useLateAfter`), amber waits for staff, green waits for its buyer     | Order queue | `…/commerce/order-queue`, again each 20 seconds |
+| To pack        | The open orders of the Pack row       | One dot for each order: amber ships today or earlier, or has no ship day; gray ships later                                           | Orders      | The open orders read of the Pack row            |
+| On the counter | The products that wait for a bake     | One dot for each product with a level: red has no bake, amber waits for a bake, blue bakes now, gray is not counted, green is enough | Bakes       | The Bakes read of the Bake rows                 |
+| Stock          | The counted items that are low or out | One dot for each counted ingredient and supply: red is out, amber is low, green is enough                                            | Ingredients | The inventory read of the Order rows            |
+| Sales today    | The sales of the day so far           | The line of the day, and the same weekday of the week before as dots (`PaceSpark`)                                                   | Orders      | The sales timeline of the sales card            |
+
+The dots take two rows at most, and a tile with more things ends in the number of the
+rest. A tile whose read runs or failed shows "–" in place of the figure, and its line
+says which. A tile with nothing in it keeps empty dots, or the empty base line of the
+day. The Kitchen orders tile keeps no socket: the order queue page is the live view.
 
 **To do** is one `WorkList` (`foundation/ui/work-list.tsx`). Each source of work gives its
 rows with `WorkRows`, and each row starts with its kind. A row is one line: a title, then
@@ -254,7 +273,11 @@ kinds come in this order.
 
 **The board** is one card for each part of the business (`ChartCard`,
 `foundation/ui/charts.tsx`). Each card says its facts in one line of words, at the size
-of the text, and draws them below. No fact is only in a chart.
+of the text, and draws them below. No fact is only in a chart. A card with nothing to
+show keeps the shape of its chart, and its line says why it is empty: Sales today draws
+the hours from 7:00 to 21:00 with a flat line up to now, On the counter draws six rings
+with no product, What sold today draws tiles with no words, and Busy hours draws the
+hours from 8:00 to 19:00 with no order in them.
 
 | Card            | What it shows                                                                                                                                                                                                                                                                | Read                                                                                        |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -273,9 +296,12 @@ source line on the server, and a viewer may read it. Kitchen owns the Bake rows 
 counter card (`areas/kitchen/ui/features/bakes/today-bakes.tsx`), and commerce owns the
 Order rows and the stock card (`today-stock.tsx`), the Pack row (`today-orders.tsx`), the
 sales card (`today-sales.tsx`) and the money card (`today-money.tsx`) in
-`areas/commerce/ui/features/commerce/`. The page table loads the blocks, and `pages.tsx`
-gives them to the page with the addresses that they open. A frame around the page holds
-the reads that two blocks share (`TodayBakeBoard`, `TodayInventory`, `TodaySalesRead`).
+`areas/commerce/ui/features/commerce/`. Each of these files also owns the tile of its
+read, and Café owns the Kitchen orders tile
+(`areas/cafe/ui/features/order-queue/today-kitchen.tsx`). The page table loads the
+blocks, and `pages.tsx` gives them to the page with the addresses that they open. A frame
+around the page holds the reads that two blocks share (`TodayBakeBoard`,
+`TodayInventory`, `TodayOpenOrders`, `TodaySalesRead`).
 The sales card and the busy hours are in `today-sales.tsx`, and the product mix is in
 `today-mix.tsx`. The Bakes, the inventory and the open orders read again each 60 seconds
 while the page is on screen. A block whose read fails says that it could not be read, and
@@ -309,12 +335,12 @@ The chat agent reads the same records: `bake_read`, `commerce_merchant_report`
 `bank_payouts_read` (COM-04). The pieces of each product are in the orders that
 `commerce_entity_context` reads.
 
-| Lifecycle     | What Today shows                                                      |
-| ------------- | --------------------------------------------------------------------- |
-| `configuring` | The setup surface of Integrations, then Problems when an action waits |
-| `activating`  | The setup surface, Problems when it has a row, and the source line    |
-| `active`      | To do (also when empty), the board, the source line, approvals        |
-| `archived`    | Problems when it has a row, the source line and approvals             |
+| Lifecycle     | What Today shows                                                          |
+| ------------- | ------------------------------------------------------------------------- |
+| `configuring` | The setup surface of Integrations, then Problems when an action waits     |
+| `activating`  | The setup surface, Problems when it has a row, and the source line        |
+| `active`      | The strip, To do (also when empty), the board, the source line, approvals |
+| `archived`    | Problems when it has a row, the source line and approvals                 |
 
 "Problems" for a workspace that is not active is the To do list with the Problem rows
 only. "Approvals" is the section below the board. With a shipment to fix or an approval to

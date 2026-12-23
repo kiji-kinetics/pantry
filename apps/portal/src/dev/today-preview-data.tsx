@@ -9,14 +9,20 @@ import {
   TodayBakes,
   TodayBusyHours,
   TodayCounter,
+  TodayCounterTile,
   TodayInventory,
+  TodayKitchen,
   TodayMoney,
+  TodayOpenOrders,
   TodayOrders,
+  TodayPackTile,
   TodayProductMix,
   TodaySales,
   TodaySalesRead,
+  TodaySalesTile,
   TodayStock,
   TodayStockCard,
+  TodayStockTile,
 } from "@kiji-kinetics/surface-portal/ui/page-code";
 import { HOUR, startOfLocalDay } from "../demo/clock";
 import { salesTimeline } from "../demo/sales";
@@ -31,18 +37,28 @@ import { shopPhoto } from "../demo/shop-photo";
  *           for a review, two payments failed, and the commerce source is late
  *   shadow  as late, and the kitchen is in shadow mode
  *   hand    as late, in a shop with no robots: a person bakes each product
+ *   empty   a shop before its first sale: no sale, no bake level, no open
+ *           order, and each ingredient out
  * Each scenario has the sales of today up to now and of the four weeks
  * before, the costs of the Kitchen preview, and two payouts on their way.
  * The fetch answers each read of Today, and the one write: a started bake.
  */
-type TodayScenario = "quiet" | "late" | "shadow" | "hand";
+type TodayScenario = "quiet" | "late" | "shadow" | "hand" | "empty";
 
 const state: { scenario: TodayScenario } = { scenario: "quiet" };
+
+/** True for the scenarios with work in each block. */
+function busy(): boolean {
+  return state.scenario !== "quiet" && state.scenario !== "empty";
+}
 
 /** The scenario of the address: `?scenario=late`, or quiet. */
 export function todayScenario(search: string): TodayScenario {
   const value = new URLSearchParams(search).get("scenario");
-  return value === "late" || value === "shadow" || value === "hand"
+  return value === "late" ||
+    value === "shadow" ||
+    value === "hand" ||
+    value === "empty"
     ? value
     : "quiet";
 }
@@ -72,26 +88,25 @@ function homeResponse(): unknown {
         lifecycle: "active",
         environment: "development",
       },
-      attention:
-        state.scenario !== "quiet"
-          ? [
-              {
-                kind: "governed_action",
-                urgency: "high",
-                status: "awaiting_review",
-                title: "Refund for order #1042",
-                reason: "The refund is above the automatic limit.",
-                resource: { kind: "customer_order", label: "Order #1042" },
-                observedAt: OBSERVED_AT,
-                assignee: { kind: "unassigned" },
-                nextAction: {
-                  kind: "review_operations",
-                  label: "Review",
-                  destination: { kind: "orders" },
-                },
+      attention: busy()
+        ? [
+            {
+              kind: "governed_action",
+              urgency: "high",
+              status: "awaiting_review",
+              title: "Refund for order #1042",
+              reason: "The refund is above the automatic limit.",
+              resource: { kind: "customer_order", label: "Order #1042" },
+              observedAt: OBSERVED_AT,
+              assignee: { kind: "unassigned" },
+              nextAction: {
+                kind: "review_operations",
+                label: "Review",
+                destination: { kind: "orders" },
               },
-            ]
-          : [],
+            },
+          ]
+        : [],
       today: [],
       blockers: [],
       permissions: {
@@ -104,7 +119,7 @@ function homeResponse(): unknown {
       sourceObservations: [
         {
           kind: "commerce",
-          status: state.scenario !== "quiet" ? "delayed" : "current",
+          status: busy() ? "delayed" : "current",
           observedAt: OBSERVED_AT,
         },
         { kind: "governed_work", status: "current", observedAt: null },
@@ -189,7 +204,7 @@ function order(
  * page reads them, so the scenario is set.
  */
 function openOrders(): readonly unknown[] {
-  return state.scenario !== "quiet"
+  return busy()
     ? [
         order(
           "ord_1051",
@@ -309,17 +324,19 @@ function orderTimesResponse(dayStart: number, until: number): unknown {
   return {
     ok: true,
     truncated: false,
-    orders: dayOrders(dayStart, until).map((order, index) => ({
-      orderId: `ord_${dayStart}_${index}`,
-      code: String(100 + index),
-      channel: order.online ? "online" : "counter",
-      amount: { amountMinor: order.amountMinor, currency: "JPY" },
-      placedAt: new Date(order.at).toISOString(),
-      expectedBy: null,
-      stage: "finished",
-      stageAt: null,
-      lines: order.lines.map((line) => ({ ...line, image: null })),
-    })),
+    orders: (state.scenario === "empty" ? [] : dayOrders(dayStart, until)).map(
+      (order, index) => ({
+        orderId: `ord_${dayStart}_${index}`,
+        code: String(100 + index),
+        channel: order.online ? "online" : "counter",
+        amount: { amountMinor: order.amountMinor, currency: "JPY" },
+        placedAt: new Date(order.at).toISOString(),
+        expectedBy: null,
+        stage: "finished",
+        stageAt: null,
+        lines: order.lines.map((line) => ({ ...line, image: null })),
+      }),
+    ),
   };
 }
 
@@ -328,7 +345,7 @@ function salesTimelineResponse(from: number, to: number): unknown {
   const orders: PreviewOrder[] = [];
   for (
     let day = startOfLocalDay(from);
-    day < to;
+    state.scenario !== "empty" && day < to;
     day = startOfLocalDay(day + 36 * HOUR)
   )
     orders.push(...dayOrders(day, Date.now()));
@@ -366,20 +383,35 @@ function bankPayoutsResponse(): unknown {
 }
 
 function inventoryResponse(): unknown {
+  if (state.scenario === "empty")
+    return {
+      ok: true,
+      rows: ["Butter", "Almond flour", "Cane sugar", "Cake flour", "Eggs"].map(
+        (name) =>
+          supply(name.toLowerCase(), name, {
+            available: "0",
+            reorderPoint: "2",
+            target: "5",
+            status: "out",
+          }),
+      ),
+      untrackedProducts: [],
+      archivedProducts: [],
+    };
   return {
     ok: true,
     rows: [
       supply("butter", "Fermented butter sheets (kg)", {
-        available: state.scenario !== "quiet" ? "1" : "6",
+        available: busy() ? "1" : "6",
         reorderPoint: "2",
         target: "5",
-        status: state.scenario !== "quiet" ? "low" : "healthy",
+        status: busy() ? "low" : "healthy",
       }),
       supply("almond", "Almond flour (kg)", {
-        available: state.scenario !== "quiet" ? "0" : "8",
+        available: busy() ? "0" : "8",
         reorderPoint: "3",
         target: "5",
-        status: state.scenario !== "quiet" ? "out" : "healthy",
+        status: busy() ? "out" : "healthy",
       }),
       supply("sugar", "Cane sugar (kg)", {
         available: "6",
@@ -490,30 +522,23 @@ function bakesResponse(): unknown {
     ok: true,
     readAt: BAKE_TIME,
     handRecords: [],
-    levels: [
-      bakeLevel(
-        "item_brown_butter",
-        "Brown butter financier",
-        48,
-        state.scenario !== "quiet" ? 6 : 50,
-      ),
-      bakeLevel(
-        "item_oolong",
-        "Oolong financier",
-        24,
-        state.scenario !== "quiet" ? 4 : 30,
-      ),
-      bakeLevel("item_pineapple", "Pineapple financier", 24, 30),
-      bakeLevel("item_matcha", "Matcha financier", 24, 24),
-      bakeLevel("item_apple", "Apple cinnamon financier", 24, 26),
-      bakeLevel("item_pear", "Pear pastry", 12, 12),
-      bakeLevel(
-        "item_sesame",
-        "Sesame financier",
-        24,
-        state.scenario !== "quiet" ? 2 : 30,
-      ),
-    ],
+    levels:
+      state.scenario === "empty"
+        ? []
+        : [
+            bakeLevel(
+              "item_brown_butter",
+              "Brown butter financier",
+              48,
+              busy() ? 6 : 50,
+            ),
+            bakeLevel("item_oolong", "Oolong financier", 24, busy() ? 4 : 30),
+            bakeLevel("item_pineapple", "Pineapple financier", 24, 30),
+            bakeLevel("item_matcha", "Matcha financier", 24, 24),
+            bakeLevel("item_apple", "Apple cinnamon financier", 24, 26),
+            bakeLevel("item_pear", "Pear pastry", 12, 12),
+            bakeLevel("item_sesame", "Sesame financier", 24, busy() ? 2 : 30),
+          ],
     proposals: proposals.map((proposal) => {
       const record = proposal as { proposalId: string };
       return startedBakes.has(record.proposalId)
@@ -578,6 +603,7 @@ async function previewFetch(
     return json({ ok: true });
   }
   if (url.endsWith("/commerce/inventory")) return json(inventoryResponse());
+  if (url.endsWith("/commerce/order-queue")) return json(orderQueueResponse());
   if (url.includes("/commerce/order-times")) {
     const from = Number(
       new URL(url, window.location.href).searchParams.get("from"),
@@ -605,6 +631,45 @@ async function previewFetch(
   return json({ ok: false, error: "not_in_preview" }, 404);
 }
 
+/**
+ * The open pickups of the order queue: one that is late, two that staff
+ * make, and one that waits for its buyer. A quiet day has none.
+ */
+function orderQueueResponse(): unknown {
+  const pickup = (
+    code: string,
+    stage: "preparing" | "ready",
+    minutes: number,
+  ): unknown => {
+    const at = new Date(Date.now() - minutes * 60_000).toISOString();
+    return {
+      fulfillmentId: `pickup_${code}`,
+      orderId: `order_${code}`,
+      code,
+      channel: "counter",
+      stage,
+      since: at,
+      placedAt: at,
+      expectedBy: null,
+      pickupChosen: false,
+      preparation: stage === "ready" ? "completed" : "preparing",
+      lines: [{ title: "Café latte", quantity: 1, modifiers: [], image: null }],
+      gift: null,
+    };
+  };
+  return {
+    ok: true,
+    entries: busy()
+      ? [
+          pickup("A10", "preparing", 14),
+          pickup("A11", "preparing", 4),
+          pickup("A12", "preparing", 1),
+          pickup("A09", "ready", 3),
+        ]
+      : [],
+  };
+}
+
 /** The declined attempts of today, as the Payments page reads them. */
 function failedPaymentsResponse(): unknown {
   const declined = (paymentAttemptId: string, title: string): unknown => ({
@@ -622,19 +687,24 @@ function failedPaymentsResponse(): unknown {
   return {
     ok: true,
     truncated: false,
-    steps:
-      state.scenario !== "quiet"
-        ? [
-            declined("attempt_1", "Matcha financier"),
-            declined("attempt_2", "Maple financier"),
-          ]
-        : [],
+    steps: busy()
+      ? [
+          declined("attempt_1", "Matcha financier"),
+          declined("attempt_2", "Maple financier"),
+        ]
+      : [],
   };
 }
 
 /** The pages that the rows of Today open. */
 type TodayPage =
-  "bakes" | "suppliers" | "products" | "orders" | "inventory" | "costs";
+  | "bakes"
+  | "suppliers"
+  | "products"
+  | "orders"
+  | "order-queue"
+  | "inventory"
+  | "costs";
 
 /** The Today page with the blocks of the areas, as `pages.tsx` mounts it. */
 export function TodayPreviewPage(props: {
@@ -657,13 +727,27 @@ export function TodayPreviewPage(props: {
             <ProductPhotosIndexProvider value={PREVIEW_PHOTOS}>
               <TodayBakeBoard organisationId={organisationId}>
                 <TodayInventory organisationId={organisationId}>
-                  <TodaySalesRead organisationId={organisationId}>
-                    {content}
-                  </TodaySalesRead>
+                  <TodayOpenOrders organisationId={organisationId}>
+                    <TodaySalesRead organisationId={organisationId}>
+                      {content}
+                    </TodaySalesRead>
+                  </TodayOpenOrders>
                 </TodayInventory>
               </TodayBakeBoard>
             </ProductPhotosIndexProvider>
           ),
+          now: {
+            kitchen: (
+              <TodayKitchen
+                organisationId={organisationId}
+                queueHref={pageHref("order-queue")}
+              />
+            ),
+            pack: <TodayPackTile ordersHref={pageHref("orders")} />,
+            counter: <TodayCounterTile bakesHref={pageHref("bakes")} />,
+            stock: <TodayStockTile stockHref={pageHref("inventory")} />,
+            sales: <TodaySalesTile salesHref={pageHref("orders")} />,
+          },
           bake: <TodayBakes bakesHref={pageHref("bakes")} />,
           order: (
             <TodayStock
@@ -673,7 +757,6 @@ export function TodayPreviewPage(props: {
           ),
           pack: (
             <TodayOrders
-              organisationId={organisationId}
               ordersHref={pageHref("orders")}
               orderHref={(orderId) => `${pageHref("orders")}/${orderId}`}
             />

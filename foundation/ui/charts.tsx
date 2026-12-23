@@ -9,6 +9,7 @@ import { scaleBand, scaleLinear } from "@visx/scale";
 import { Arc, AreaClosed, LinePath } from "@visx/shape";
 import { Threshold } from "@visx/threshold";
 import React from "react";
+import { Link } from "react-router";
 
 import "./charts.css";
 
@@ -81,6 +82,61 @@ export function ChartLegend(
         </span>
       ))}
     </p>
+  );
+}
+
+/**
+ * The row of tiles at the top of a board: each part of the shop as one
+ * figure and one picture, for a person who looks from across the room.
+ */
+export function GlanceStrip(
+  props: Readonly<{ label: string; children: React.ReactNode }>,
+): React.ReactNode {
+  return (
+    <div className="pantry-glance-frame">
+      <ul className="pantry-glance" aria-label={props.label}>
+        {props.children}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * One tile of a `GlanceStrip`: a name, one large figure, a small picture and
+ * one short line. The tile is a link to the page of its part. The figure is
+ * the one place of the Portal with a large number: a person reads it from a
+ * distance. `value` is null while the read runs and after it failed; the
+ * line then says which.
+ */
+export function GlanceTile(
+  props: Readonly<{
+    title: string;
+    to: string;
+    value: string | null;
+    /** The word after the figure: "open", "to bake". */
+    unit?: string;
+    /** The facts of the picture in a few words. */
+    note: React.ReactNode;
+    /** The picture. It is decoration: the figure and the line say the facts. */
+    children?: React.ReactNode;
+  }>,
+): React.ReactNode {
+  return (
+    <li className="pantry-glance-tile">
+      <Link to={props.to}>
+        <span className="pantry-glance-title">{props.title}</span>
+        <span className="pantry-glance-figure">
+          <strong>{props.value ?? "–"}</strong>
+          {props.unit === undefined || props.value === null ? null : (
+            <span>{props.unit}</span>
+          )}
+        </span>
+        <div className="pantry-glance-picture" aria-hidden="true">
+          {props.children}
+        </div>
+        <span className="pantry-glance-note">{props.note}</span>
+      </Link>
+    </li>
   );
 }
 
@@ -419,7 +475,7 @@ export function LevelBar(
 
 /** The state of a thing, as the color of its mark. */
 /** `none` is a part with no fact, such as the time before a device existed. */
-type StateTone = "ok" | "busy" | "warn" | "bad" | "muted" | "none";
+export type StateTone = "ok" | "busy" | "warn" | "bad" | "muted" | "none";
 
 /**
  * One part of a whole. `accent` marks the part that the bar is about. A part
@@ -511,6 +567,121 @@ export function StateStrip(
         />
       ))}
     </span>
+  );
+}
+
+/** A dot and the gap after it, in CSS pixels. */
+const DOT_STEP = 14;
+/** The dots take two rows at most. */
+const DOT_ROWS = 2;
+
+/**
+ * One dot for each thing, in the color of its state: the open orders, the
+ * ingredients, the products on the counter. The dots take two rows at most;
+ * a list with more things than the rows hold ends in the number of the
+ * rest. With no thing, `empty` dots of the track color keep the shape of the
+ * picture.
+ */
+export function StateDots(
+  props: Readonly<{ marks: readonly StateTone[]; empty?: number }>,
+): React.ReactNode {
+  const marks =
+    props.marks.length === 0
+      ? Array.from({ length: props.empty ?? 0 }, (): StateTone => "none")
+      : props.marks;
+  return (
+    <Sized height={DOT_ROWS * DOT_STEP - 4}>
+      {(width) => {
+        const room = Math.max(3, Math.floor((width + 4) / DOT_STEP)) * DOT_ROWS;
+        // The number of the rest takes the room of two dots.
+        const shown = marks.length > room ? marks.slice(0, room - 2) : marks;
+        return (
+          <span className="pantry-state-dots">
+            {shown.map((tone, index) => (
+              // The dots have no identity: the place is the key.
+              <i key={index} data-tone={tone} />
+            ))}
+            {shown.length < marks.length ? (
+              <b>+{marks.length - shown.length}</b>
+            ) : null}
+          </span>
+        );
+      }}
+    </Sized>
+  );
+}
+
+/**
+ * The lines of a `PaceChart` with no axis, for a tile: the total of today as
+ * it grows, and the earlier period as dots. With no point it is the empty
+ * base line of the period.
+ */
+export function PaceSpark(
+  props: Readonly<{
+    height: number;
+    start: number;
+    end: number;
+    current: readonly PacePoint[];
+    before: readonly PacePoint[];
+  }>,
+): React.ReactNode {
+  const { current, before, height } = props;
+  const top = Math.max(
+    1,
+    ...current.map((point) => point.value),
+    ...before.map((point) => point.value),
+  );
+  const last = current[current.length - 1];
+  return (
+    <Sized height={height}>
+      {(width) => {
+        const x = scaleLinear({
+          domain: [props.start, props.end],
+          range: [2, width - 6],
+        });
+        const y = scaleLinear({ domain: [0, top], range: [height - 3, 5] });
+        return (
+          <svg width={width} height={height} aria-hidden="true">
+            <line
+              x1={0}
+              x2={width}
+              y1={height - 1}
+              y2={height - 1}
+              stroke="var(--pantry-chart-track)"
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+            <LinePath<PacePoint>
+              data={[...before]}
+              x={(point) => x(point.at)}
+              y={(point) => y(point.value)}
+              curve={curveMonotoneX}
+              stroke="var(--ink-3)"
+              strokeWidth={1.5}
+              strokeDasharray="1 4"
+              strokeLinecap="round"
+            />
+            <LinePath<PacePoint>
+              data={[...current]}
+              x={(point) => x(point.at)}
+              y={(point) => y(point.value)}
+              curve={curveMonotoneX}
+              stroke={ACCENT_LINE}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+            {last === undefined ? null : (
+              <circle
+                cx={x(last.at)}
+                cy={y(last.value)}
+                r={3}
+                fill={ACCENT_LINE}
+              />
+            )}
+          </svg>
+        );
+      }}
+    </Sized>
   );
 }
 
@@ -1065,9 +1236,18 @@ function fitLabel(label: string, room: number): string {
   return `${characters.slice(0, end).join("").trimEnd()}…`;
 }
 
+/** The sizes of the tiles of a `MixChart` with no part. */
+const GHOST_MIX: readonly MixPart[] = [9, 6, 4, 3, 2, 2].map(
+  (value, index) => ({
+    label: String(index),
+    value,
+    text: "",
+  }),
+);
+
 /**
  * The parts of one whole as tiles, each with the size of its value: what the
- * shop sold, by product. The largest parts have the accent color. A tile
+ * shop sold, by product. With no part, the tiles are empty and have no words. The largest parts have the accent color. A tile
  * that is too small for its words shows none; the page says the facts.
  */
 export function MixChart(
@@ -1078,7 +1258,10 @@ export function MixChart(
     label: string;
   }>,
 ): React.ReactNode {
-  const { parts, height } = props;
+  const height = props.height;
+  // With nothing to show, the chart keeps its shape: tiles with no value.
+  const ghost = props.parts.length === 0;
+  const parts = ghost ? GHOST_MIX : props.parts;
   const root = React.useMemo(
     () =>
       hierarchy<MixNode>(
@@ -1118,12 +1301,12 @@ export function MixChart(
                   <Group key={part.label} left={leaf.x0} top={leaf.y0}>
                     <rect
                       className="pantry-mix-tile"
-                      data-shade={shade}
+                      data-shade={ghost ? "ghost" : shade}
                       width={tileWidth}
                       height={tileHeight}
                       rx={7}
                     />
-                    {fits ? (
+                    {fits && !ghost ? (
                       <>
                         <text
                           className="pantry-mix-label"

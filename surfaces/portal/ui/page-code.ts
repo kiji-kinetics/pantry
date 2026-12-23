@@ -33,7 +33,25 @@ export const TodayStock = React.lazy(async () => ({
 export const TodayStockCard = React.lazy(async () => ({
   default: (await loadTodayStock()).TodayStockCard,
 }));
-export const TodayOrders = React.lazy(loadTodayOrders);
+export const TodayCounterTile = React.lazy(async () => ({
+  default: (await loadTodayBakes()).TodayCounterTile,
+}));
+export const TodayStockTile = React.lazy(async () => ({
+  default: (await loadTodayStock()).TodayStockTile,
+}));
+export const TodayOpenOrders = React.lazy(async () => ({
+  default: (await loadTodayOrders()).TodayOpenOrders,
+}));
+export const TodayOrders = React.lazy(async () => ({
+  default: (await loadTodayOrders()).TodayOrders,
+}));
+export const TodayPackTile = React.lazy(async () => ({
+  default: (await loadTodayOrders()).TodayPackTile,
+}));
+export const TodaySalesTile = React.lazy(async () => ({
+  default: (await loadTodaySales()).TodaySalesTile,
+}));
+export const TodayKitchen = React.lazy(loadTodayKitchen);
 export const TodaySalesRead = React.lazy(async () => ({
   default: (await loadTodaySales()).TodaySalesRead,
 }));
@@ -103,6 +121,7 @@ export function startWorkspacePageCode(page: WorkspaceDetailPage): void {
       loadTodayBakes().catch(ignoreFailedPageCode);
       loadTodayStock().catch(ignoreFailedPageCode);
       loadTodayOrders().catch(ignoreFailedPageCode);
+      loadTodayKitchen().catch(ignoreFailedPageCode);
       loadTodaySales().catch(ignoreFailedPageCode);
       loadTodayMoney().catch(ignoreFailedPageCode);
       loadTodayProductMix().catch(ignoreFailedPageCode);
@@ -189,10 +208,12 @@ function loadTodayStock() {
   return import("@kiji-kinetics/area-commerce/ui/features/commerce/today-stock");
 }
 
-async function loadTodayOrders() {
-  const { TodayOrders } =
-    await import("@kiji-kinetics/area-commerce/ui/features/commerce/today-orders");
-  return { default: TodayOrders };
+function loadTodayOrders() {
+  return import("@kiji-kinetics/area-commerce/ui/features/commerce/today-orders");
+}
+
+function loadTodayKitchen() {
+  return import("@kiji-kinetics/area-cafe/ui/features/order-queue/today-kitchen");
 }
 
 function loadTodaySales() {

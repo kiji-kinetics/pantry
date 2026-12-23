@@ -50,14 +50,20 @@ import {
   TodayBakes,
   TodayBusyHours,
   TodayCounter,
+  TodayCounterTile,
   TodayInventory,
+  TodayKitchen,
   TodayMoney,
+  TodayOpenOrders,
   TodayOrders,
+  TodayPackTile,
   TodayProductMix,
   TodaySales,
   TodaySalesRead,
+  TodaySalesTile,
   TodayStock,
   TodayStockCard,
+  TodayStockTile,
   VaultRoute,
   WorkspaceSettingsRoute,
 } from "./page-code";
@@ -852,14 +858,46 @@ function todayBlocks(page: PageContext): TodayBlocks {
         <ProductPhotosProvider organisationId={organisationId}>
           <TodayBakeBoard organisationId={organisationId}>
             <TodayInventory organisationId={organisationId}>
-              <TodaySalesRead organisationId={organisationId}>
-                {content}
-              </TodaySalesRead>
+              <TodayOpenOrders organisationId={organisationId}>
+                <TodaySalesRead organisationId={organisationId}>
+                  {content}
+                </TodaySalesRead>
+              </TodayOpenOrders>
             </TodayInventory>
           </TodayBakeBoard>
         </ProductPhotosProvider>
       </React.Suspense>
     ),
+    now: {
+      kitchen: (
+        <React.Suspense fallback={null}>
+          <TodayKitchen
+            organisationId={organisationId}
+            queueHref={pageHref("order-queue")}
+          />
+        </React.Suspense>
+      ),
+      pack: (
+        <React.Suspense fallback={null}>
+          <TodayPackTile ordersHref={pageHref("orders")} />
+        </React.Suspense>
+      ),
+      counter: (
+        <React.Suspense fallback={null}>
+          <TodayCounterTile bakesHref={pageHref("bakes")} />
+        </React.Suspense>
+      ),
+      stock: (
+        <React.Suspense fallback={null}>
+          <TodayStockTile stockHref={pageHref("inventory")} />
+        </React.Suspense>
+      ),
+      sales: (
+        <React.Suspense fallback={null}>
+          <TodaySalesTile salesHref={pageHref("orders")} />
+        </React.Suspense>
+      ),
+    },
     bake: (
       <React.Suspense fallback={null}>
         <TodayBakes bakesHref={pageHref("bakes")} />
@@ -909,7 +947,6 @@ function todayBlocks(page: PageContext): TodayBlocks {
     pack: (
       <React.Suspense fallback={null}>
         <TodayOrders
-          organisationId={organisationId}
           ordersHref={pageHref("orders")}
           orderHref={(orderId) =>
             commerceResourceHref(
