@@ -47,6 +47,7 @@ import {
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { CodeModeAdmissionFrozenError } from "@kiji-kinetics/agent-tools/catalog/types";
 import { PERMISSION_REQUEST_TOOL_NAME } from "@kiji-kinetics/agent-tools/catalog/permission";
+import { PAGE_READ_TOOL_NAME } from "@kiji-kinetics/agent-tools/reads/page-read";
 import { MAX_CODE_MODE_SOURCE_BYTES } from "@kiji-kinetics/agent-tools/catalog/code-mode";
 import { rankTools } from "@kiji-kinetics/agent-tools/catalog/tool-search";
 import { StructuredToolResult } from "@kiji-kinetics/agent-tools/structured-result";
@@ -144,9 +145,8 @@ const MAX_CODE_MODE_RESULT_BYTES = CODE_MODE_PILOT_BUDGET.maxOutputBytes;
  * runs, so an enabled tool carries no authority.
  *
  * The limits count only the tools that a whole catalog adds to the first
- * request. The permission request is enabled before any search in every
- * catalog, so its description, which names each missing capability, does not
- * make a small catalog deferred.
+ * request. The permission request and the read of a page are enabled before
+ * any search in every catalog, so they do not make a small catalog deferred.
  */
 export function wholeCatalogEnabled(
   definitions: readonly HarnessToolDefinition[],
@@ -164,11 +164,13 @@ export function wholeCatalogEnabled(
 
 /**
  * The host tools that a large catalog enables before any search: the
- * permission request. A turn that lacks a capability cannot find the tool
- * for it, so the agent sees from the start that it may ask.
+ * permission request and the read of a page. A turn that lacks a capability
+ * cannot find the tool for it, so the agent sees from the start that it may
+ * ask. And a person asks about the page on the screen from each page, so the
+ * answer needs no search first.
  */
 export function isInitialHostToolName(name: string): boolean {
-  return name === PERMISSION_REQUEST_TOOL_NAME;
+  return name === PERMISSION_REQUEST_TOOL_NAME || name === PAGE_READ_TOOL_NAME;
 }
 
 /**

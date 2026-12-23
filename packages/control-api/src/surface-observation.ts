@@ -19,7 +19,8 @@ export const SURFACE_OBSERVATION_MAX_BYTES = 24 * 1024;
 export const KITCHEN_SURFACE = "workflow-simulator";
 
 const label = textLimit(Type.String({ minLength: 1, maxLength: 120 }));
-const surfaceName = textLimit(
+/** The name of a page or of a tab, such as `order-queue`. */
+export const surfaceName = textLimit(
   Type.String({
     minLength: 1,
     maxLength: 60,
@@ -63,6 +64,22 @@ export const surfaceSourceSchema = Type.Object({
   ]),
 });
 
+/**
+ * Where the person is on the page: names and ids, and no content of a record.
+ * With the page and the open record it points at what the person sees. The
+ * server reads the content itself, with the rights of the person.
+ */
+const surfacePlaceSchema = Type.Object({
+  /** The open tab, by its name in `PORTAL_PAGE_TABS`. */
+  tab: Type.Union([surfaceName, Type.Null()]),
+  /** The words in the search field of the page, or the name of its filter. */
+  filter: Type.Union([label, Type.Null()]),
+  /** The rows that the person selected, by id. */
+  selected: Type.Array(identifier, { maxItems: 50 }),
+  /** Whether the page holds changes that the person did not save. */
+  unsaved: Type.Boolean(),
+});
+
 /** One mount of a page in one browser tab. A command names it (phase 3). */
 const surfaceInstanceSchema = Type.Object({
   browserInstanceId: identifier,
@@ -89,6 +106,8 @@ export const surfaceObservationSchema = Type.Object({
   title: label,
   path: textLimit(Type.String({ minLength: 1, maxLength: 400, pattern: "^/" })),
   record: Type.Union([surfaceRecordSchema, Type.Null()]),
+  /** Absent in a message that was stored before Plan 200. */
+  place: Type.Optional(surfacePlaceSchema),
   capturedAt: NonNegativeInteger,
   /** What the model reads. A page with no capture sends none. */
   view: Type.Array(portalPageViewSectionSchema, { maxItems: 12 }),
@@ -130,6 +149,7 @@ export function surfaceAreaTitle(area: SurfaceArea): string {
   return SURFACE_AREA_TITLES[area];
 }
 export type SurfaceRecord = Static<typeof surfaceRecordSchema>;
+export type SurfacePlace = Static<typeof surfacePlaceSchema>;
 export type SurfaceSource = Static<typeof surfaceSourceSchema>;
 export type SurfaceObservationV2 = Static<typeof surfaceObservationSchema>;
 export type ChatOrigin = Static<typeof chatOriginSchema>;

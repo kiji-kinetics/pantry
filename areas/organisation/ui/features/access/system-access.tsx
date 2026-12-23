@@ -1,3 +1,8 @@
+import {
+  namedFilter,
+  useSurfacePlace,
+  useSurfaceRecord,
+} from "@kiji-kinetics/ui/features/surface-observation";
 import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 import {
@@ -17,7 +22,10 @@ import {
 } from "lucide-react";
 import { Link } from "react-router";
 
-import { providerLabel, providerTile } from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
+import {
+  providerLabel,
+  providerTile,
+} from "@kiji-kinetics/area-integrations-contract/ui/integration-catalogue";
 import { ProviderTile } from "@kiji-kinetics/ui/page-components";
 import {
   Button,
@@ -103,6 +111,22 @@ export function SystemAccessView(
   const complete = props.view.grants.nextCursor === null;
   const opened =
     openKey === null ? undefined : systems.find(hasKey.bind(null, openKey));
+  useSurfacePlace({
+    page: "access",
+    search: { words: search, write: setSearch },
+    filter: namedFilter(
+      filters.map((item) => item.value),
+      "all",
+      filter,
+      setFilter,
+    ),
+  });
+  useSurfaceRecord(
+    "access",
+    opened === undefined
+      ? null
+      : { kind: "access_system", id: opened.key, label: opened.label },
+  );
   // A system can leave the list after a revoke; its drawer then closes.
   const gone = openKey !== null && opened === undefined;
   React.useEffect(() => {
@@ -136,9 +160,7 @@ export function SystemAccessView(
       >
         <div className="side-drawer-body">{props.checkPanel}</div>
       </SideDrawer>
-      {canManage && complete
-        ? renderUnsharedNotice(systems, openSystem)
-        : null}
+      {canManage && complete ? renderUnsharedNotice(systems, openSystem) : null}
       {props.view.grants.items.length === 0 && complete ? (
         <div className="access35-empty">
           <h3>{words.noAccess}</h3>
@@ -297,10 +319,7 @@ function SystemDrawer(
         system === undefined ? undefined : (
           <Link
             className="access35-system-drawer-link"
-            to={actionsHref(
-              props.capabilitiesPath,
-              systemActionSearch(system),
-            )}
+            to={actionsHref(props.capabilitiesPath, systemActionSearch(system))}
           >
             {words.editActions}
           </Link>
@@ -389,8 +408,7 @@ function keepFocusInDrawer(
   const dialog = drawer.current;
   if (dialog === null || !dialog.open) return;
   const active = document.activeElement;
-  if (active !== null && active !== document.body && active.isConnected)
-    return;
+  if (active !== null && active !== document.body && active.isConnected) return;
   dialog.tabIndex = -1;
   dialog.focus({ preventScroll: true });
 }

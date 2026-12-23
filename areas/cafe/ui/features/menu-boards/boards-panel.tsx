@@ -1,3 +1,4 @@
+import { useSurfaceRecord } from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import { useChatAgentRequest } from "@kiji-kinetics/collaboration/portal/agent-request";
 import { History, LayoutGrid, Plus, Redo2, Undo2 } from "lucide-react";
@@ -402,6 +403,12 @@ export function MenuBoardsPanel(props: Readonly<{
   }, [props.organisationId, reload, sheetOpen]);
   const list = boards.kind === "ready" ? boards.boards : [];
   const board = list.find((candidate) => candidate.boardId === selected) ?? null;
+  useSurfaceRecord(
+    "menus",
+    board === null
+      ? null
+      : { kind: "menu_board", id: board.boardId, label: board.title },
+  );
   // The start layer covers the board list, so the sheet links move onto it.
   const archived = boards.kind === "ready" ? boards.archived : [];
   // The start covers the home, so its Close goes back to where it opened.

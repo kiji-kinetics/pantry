@@ -1,3 +1,5 @@
+import type { SurfaceRecord } from "@kiji-kinetics/control-api";
+import { useSurfaceRecord } from "@kiji-kinetics/ui/features/surface-observation";
 import { useClaudeConnection } from "./claude-connection";
 import React from "react";
 import { Button } from "@kiji-kinetics/ui/index";
@@ -166,6 +168,12 @@ export function IntegrationsPage(
     onePassword,
   );
   const active = requestedIntegrationEntry(entries, props.initialIntegrationId);
+  useSurfaceRecord(
+    "integrations",
+    active === null
+      ? null
+      : openIntegrationRecord(active, props.initialAccountId ?? null),
+  );
   const [query, setQuery] = React.useState(props.initialQuery ?? "");
   React.useEffect(
     syncIntegrationQuery.bind(null, props.initialQuery, setQuery),
@@ -292,6 +300,16 @@ export function IntegrationsPage(
       </section>
     </div>
   );
+}
+
+/** The account that a link opened, or the integration of the open dialog. */
+function openIntegrationRecord(
+  active: Readonly<{ id: string; label: string }>,
+  accountId: string | null,
+): SurfaceRecord {
+  return accountId === null
+    ? { kind: "integration", id: active.id, label: active.label }
+    : { kind: "integration_account", id: accountId, label: active.label };
 }
 
 function navigateIntegrationLink(

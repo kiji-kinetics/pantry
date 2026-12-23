@@ -1,3 +1,9 @@
+import {
+  InboxPlace,
+  listsChannels,
+  type InboxFilterName,
+  type InboxView,
+} from "./inbox-place";
 import { MailAssistantPanel } from "./assistant";
 import { MailConsoleDock } from "./console-dock";
 import { MailCase, type MailThread } from "./case";
@@ -103,7 +109,7 @@ type InboxFilter =
  * The Inbox is one list in sections: what waits for the person, what the
  * agent answered and the other mail. Done, All mail and Spam are views.
  */
-type InboxScope = "inbox" | "done" | "all" | "spam";
+type InboxScope = Exclude<InboxView, "settings">;
 type InboxChannel = "all" | "email" | "whatsapp";
 type SelectItem = Readonly<{ value: string; label: string }>;
 
@@ -973,10 +979,43 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
   private search = (event: React.FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     if (this.state.accountId === null) return;
-    const query = this.state.searchInput.trim();
-    if (query !== "" && this.state.scope !== "all")
+    this.showMail(this.state.searchInput.trim(), { kind: "all" });
+  };
+  private showMail(query: string, filter: InboxFilter): void {
+    const { accountId, scope } = this.state;
+    if (accountId === null) return;
+    if ((query !== "" || filter.kind !== "all") && scope !== "all")
       this.showScope("all", false);
-    void this.loadPage(this.state.accountId, query, null, { kind: "all" });
+    void this.loadPage(accountId, query, null, filter);
+  }
+  /** The words or the filter that the agent sets, from the person's chat. */
+  private showWords = (query: string): void => {
+    if (query === "" && this.state.query === "") return;
+    this.setState({ searchInput: query });
+    this.showMail(query, { kind: "all" });
+  };
+  private showNamed = (name: InboxFilterName | null): void => {
+    if (name === "important") {
+      this.setState({ searchInput: "" });
+      this.showMail("", { kind: "important" });
+      return;
+    }
+    if (name !== null && !listsChannels(this.state.scope))
+      this.showInbox(false);
+    this.changeChannel(name ?? "all");
+    if (this.state.filter.kind !== "all") this.showMail("", { kind: "all" });
+  };
+  /** A tab that the agent opens. The focus stays where the person types. */
+  private openTab = (tab: InboxView): void => {
+    const { accountId } = this.state;
+    if (tab === "settings") {
+      if (accountId !== null)
+        this.showSettings(mailboxSettingsHref(accountId), accountId);
+      return;
+    }
+    if (this.state.settings !== null) this.showSettings(inboxHref(), null);
+    if (tab === "inbox") this.showInbox(false);
+    else this.showScope(tab, false);
   };
   private showView = (view: "all" | "spam"): void => {
     this.showScope(view, true);
@@ -988,13 +1027,14 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
    * Back to the Inbox. All mail can show a search, a view or a later page,
    * so the Inbox reads its newest mail again.
    */
-  private closeView = (): void => {
+  private closeView = (): void => this.showInbox(true);
+  private showInbox(focus: boolean): void {
     const fromAll = this.state.scope === "all";
-    this.showScope("inbox", true);
+    this.showScope("inbox", focus);
     if (!fromAll || this.state.accountId === null) return;
     this.setState({ searchInput: "" });
     void this.loadPage(this.state.accountId, "", null, { kind: "all" });
-  };
+  }
   /**
    * A view shows its list. A conversation that the list does not hold
    * closes. Unless a tab was pressed, the list's heading takes focus.
@@ -1459,18 +1499,35 @@ class MailInbox extends React.Component<InboxViewProps, InboxState> {
     const settings = url.searchParams.get("settings");
     if (settings === null && this.state.settings === null) return;
     event.preventDefault();
-    window.history.pushState(null, "", `${url.pathname}${url.search}`);
-    this.setState({
-      settings: settings === "" ? null : settings,
-      turnOn: false,
-      agentSheet: false,
-    });
-    window.scrollTo({ top: 0 });
+    this.showSettings(
+      `${url.pathname}${url.search}`,
+      settings === "" ? null : settings,
+    );
   };
+
+  /** The settings page of a mailbox in place of the list, or the list. */
+  private showSettings(href: string, settings: string | null): void {
+    window.history.pushState(null, "", href);
+    this.setState({ settings, turnOn: false, agentSheet: false });
+    window.scrollTo({ top: 0 });
+  }
 
   render(): React.ReactNode {
     return (
       <div className="mail-inbox-route" onClick={this.linkClicked}>
+        {this.state.accounts.kind === "ready" ? (
+          <InboxPlace
+            state={this.state}
+            whatsappCaseId={this.whatsappOpenConversation()?.caseId ?? null}
+            rules={
+              (mailProcessingView(this.state.processing)?.rules.rules.length ??
+                0) > 0
+            }
+            openTab={this.openTab}
+            showWords={this.showWords}
+            showNamed={this.showNamed}
+          />
+        ) : null}
         {this.state.settings === null
           ? this.renderInbox()
           : this.props.mailboxSettings(this.state.settings, inboxHref())}

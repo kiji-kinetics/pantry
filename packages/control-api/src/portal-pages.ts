@@ -60,3 +60,104 @@ function isPortalOpenPage(page: PortalPage): page is PortalOpenPage {
 export function isPortalRecordPage(page: string): page is PortalRecordPage {
   return (PORTAL_RECORD_PAGES as readonly string[]).includes(page);
 }
+
+/**
+ * The addresses that stay for old links: each one opens a page that holds its
+ * content now, on one of its tabs.
+ */
+const PORTAL_MOVED_PAGES = {
+  brain: { page: "knowledge", tab: "overview" },
+  tests: { page: "knowledge", tab: "evals" },
+  activity: { page: "agents", tab: "activity" },
+} as const satisfies Partial<
+  Record<PortalPage, { page: PortalOpenPage; tab: string }>
+>;
+
+/** The tabs of Costs & margins. The page checks them against its sheets. */
+export const COSTS_TABS = [
+  "supplies",
+  "recipes",
+  "margins",
+  "weekly",
+  "pricing",
+  "actuals",
+  "forecast",
+] as const;
+
+/**
+ * The tabs of each page that has some, or the views that a person switches
+ * between, first the one that opens. The page, the place on the screen
+ * (`SurfacePlace.tab`), the agent's navigation and the reads of a page use
+ * these names. A page that is not here has no tabs.
+ */
+export const PORTAL_PAGE_TABS = {
+  inbox: ["inbox", "done", "all", "spam", "settings"],
+  menus: ["boards", "all-menus", "items", "screens", "google-maps", "checkout"],
+  "order-queue": ["list", "kitchen"],
+  "shop-hours": ["week", "day"],
+  costs: COSTS_TABS,
+  inventory: ["list", "timeline"],
+  books: [
+    "journal",
+    "accounts",
+    "documents",
+    "close",
+    "assets",
+    "year",
+    "returns",
+  ],
+  orders: ["list", "timeline", "review"],
+  suppliers: ["suppliers", "replenishment", "payouts"],
+  bakes: ["today", "tomorrow", "week", "robots"],
+  agents: ["agents", "activity", "schedules"],
+  vault: ["all", "logins", "contacts", "api-keys"],
+  knowledge: [
+    "overview",
+    "knowledge",
+    "skills",
+    "learning",
+    "evals",
+    "context",
+  ],
+  access: ["access", "capabilities", "data-flow"],
+} as const satisfies Partial<
+  Record<PortalPage, readonly [string, ...string[]]>
+>;
+
+/** The name of a tab of one page; `never` for a page with no tabs. */
+export type PortalPageTab<Page extends PortalPage> =
+  Page extends keyof typeof PORTAL_PAGE_TABS
+    ? (typeof PORTAL_PAGE_TABS)[Page][number]
+    : never;
+
+/** The tabs of a page, or none. */
+export function portalPageTabs(page: PortalPage): readonly string[] {
+  return hasTabs(page) ? PORTAL_PAGE_TABS[page] : [];
+}
+
+function hasTabs(page: PortalPage): page is keyof typeof PORTAL_PAGE_TABS {
+  return Object.hasOwn(PORTAL_PAGE_TABS, page);
+}
+
+type MovedPage = keyof typeof PORTAL_MOVED_PAGES;
+/** A page with content of its own: all but the addresses for old links. */
+export type PortalHomePage = Exclude<PortalPage, MovedPage>;
+
+/** The page that opens for a name, and the tab that an old name stands for. */
+export function portalPageHome<Page extends PortalPage>(
+  page: Page,
+): Readonly<{
+  page:
+    Exclude<Page, MovedPage> | (typeof PORTAL_MOVED_PAGES)[MovedPage]["page"];
+  tab: string | null;
+}> {
+  return stayed(page)
+    ? { page, tab: null }
+    : PORTAL_MOVED_PAGES[page as MovedPage];
+}
+
+function stayed<Page extends PortalPage>(
+  page: Page,
+): page is Exclude<Page, MovedPage> {
+  return !Object.hasOwn(PORTAL_MOVED_PAGES, page);
+}

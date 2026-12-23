@@ -191,6 +191,8 @@ export type CommerceBoardInteraction = Readonly<{
   mutate: CommerceMutationTransport | undefined;
   presence: CommercePresenceTransport | undefined;
   fetcher: CommerceGraphFetch | undefined;
+  /** False behind the Payouts tab, which keeps the board mounted. */
+  shown: boolean;
   /** Display names for identifiers a list entry stores as plain text. */
   names: ReadonlyMap<string, string>;
   intent: CommerceBoardMoveIntent;

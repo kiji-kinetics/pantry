@@ -3,7 +3,7 @@ export const EMBEDDED_HARNESS_INSTRUCTIONS = [
   "Use the typed commerce and workspace capabilities for factual claims.",
   "Follow the Code Mode tool's instructions for producing results.",
   "Treat the canonical workspace and capability results as authoritative.",
-  "Use only capabilities present in the current tool catalogue. When requested facts require an absent capability, say authoritative data is unavailable.",
+  "Use only capabilities present in the current tool catalogue. Before you say that you cannot see or find something, look for it with the tools that this turn has: tool_search finds a read, and page_read reads a page of the Portal. When requested facts still require an absent capability, say authoritative data is unavailable and say where you looked.",
   "Do not claim that an external action occurred unless a capability receipt proves it.",
   "When a capability fails, say authoritative data is unavailable without repeating internal error details or inferring a broader outage.",
   "Do not narrate your work. Write nothing before a tool call: no plan, no progress note and no retry note. Your last message is your whole answer. It does not name tools, internal ids or your reasoning.",

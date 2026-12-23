@@ -5,6 +5,7 @@ import {
   PORTAL_SURFACE,
   isPortalRecordPage,
   parseSurfaceObservation,
+  portalPageTabs,
   surfaceCommandTarget,
   surfaceObservationBytes,
   type SurfacePageCommandV1,
@@ -13,10 +14,13 @@ import {
   type PortalPageViewV1,
   type SurfaceArea,
   type PortalNavigationCommand,
+  type PortalPageTab,
   type SurfaceObservationV2,
+  type SurfacePlace,
   type SurfaceRecord,
   type SurfaceSource,
 } from "@kiji-kinetics/control-api";
+import { leaveAsAgreed, leavingLosesChanges } from "../leave-guard";
 import { pageAddress } from "../page-address";
 import { showAgentLabel } from "./agent-surface-label";
 import {
@@ -62,16 +66,23 @@ type SurfaceOnScreen = Readonly<{
   surfaceSessionId: string;
 }>;
 
+type OpenRecord = Readonly<{
+  page: WorkspaceDetailPage;
+  record: SurfaceRecord;
+}>;
+
 const BROWSER_INSTANCE_ID = crypto.randomUUID();
 const RECORD_LABEL_LENGTH = 120;
 const MAX_TABLE_ROWS = 200;
 // About 5 KB of the 24 KiB limit, so the names never crowd out the view.
 const MAX_SOURCES = 60;
+const MAX_SELECTED = 50;
 const SOURCE_KIND = /^[a-z][a-z0-9_]{0,59}$/;
 
 let onScreen: SurfaceOnScreen | null = null;
 const viewSources: SurfaceViewSource[] = [];
-const openRecords: SurfaceRecord[] = [];
+const openRecords: OpenRecord[] = [];
+const placeSources: React.RefObject<AnyPlaceSource>[] = [];
 const shownSources: (readonly SurfaceSource[])[] = [];
 
 /** Follows the page on screen. The Portal frame calls it once. */
@@ -135,7 +146,7 @@ function publishSurfaceOnScreen(): void {
           page: screen.page,
           area: workspacePageDescriptor(screen.page).group,
           title: workspacePageDescriptor(screen.page).title,
-          record: openRecords.at(-1) ?? screen.record,
+          record: recordOnScreen(screen),
           surfaceSessionId: screen.surfaceSessionId,
         };
   for (const listener of screenListeners) listener();
@@ -179,27 +190,165 @@ export function pageSurfaceRecord(
 
 /**
  * Names the record that a page has open, such as the order in a side
- * drawer, while `record` is not null. The newest open record wins.
+ * drawer, while `record` is not null. The newest open record of the page on
+ * screen wins, so a page that is kept off the screen names nothing. The label
+ * is the name of the record, never its content.
  */
-export function useSurfaceRecord(record: SurfaceRecord | null): void {
+export function useSurfaceRecord(
+  page: WorkspaceDetailPage,
+  record: SurfaceRecord | null,
+): void {
   const key = record === null ? null : JSON.stringify(record);
-  React.useEffect(openSurfaceRecord.bind(null, record), [key]);
+  React.useEffect(openSurfaceRecord.bind(null, page, record), [page, key]);
 }
 
 function openSurfaceRecord(
+  page: WorkspaceDetailPage,
   record: SurfaceRecord | null,
 ): (() => void) | undefined {
   if (record === null) return undefined;
-  const opened = { ...record, label: clip(record.label) };
+  const opened = { page, record: { ...record, label: clip(record.label) } };
   openRecords.push(opened);
   publishSurfaceOnScreen();
   return closeSurfaceRecord.bind(null, opened);
 }
 
-function closeSurfaceRecord(record: SurfaceRecord): void {
+function closeSurfaceRecord(record: OpenRecord): void {
   const index = openRecords.lastIndexOf(record);
   if (index >= 0) openRecords.splice(index, 1);
   publishSurfaceOnScreen();
+}
+
+function recordOnScreen(screen: SurfaceOnScreen): SurfaceRecord | null {
+  const open = openRecords.filter((each) => each.page === screen.page);
+  return open.at(-1)?.record ?? screen.record;
+}
+
+/**
+ * Where the person is on a page, and the page's own state changes that go to
+ * another place on it. It holds names and ids, never the content of a record.
+ * A part that the page does not have, or that is still loading, is absent.
+ */
+export type SurfacePlaceSource<Page extends WorkspaceDetailPage> = Readonly<{
+  page: Page;
+  tab?: Readonly<{
+    open: PortalPageTab<Page>;
+    show: (tab: PortalPageTab<Page>) => void;
+  }> | null;
+  /** The words in the search field. */
+  search?: Readonly<{
+    words: string;
+    write: (words: string) => void;
+  }> | null;
+  /** A filter with names, such as "attention"; `namedFilter` makes one. */
+  filter?: Readonly<{
+    /** Null: the page shows everything. */
+    name: string | null;
+    names: readonly string[];
+    choose: (name: string | null) => void;
+  }> | null;
+  /** The ids of the rows that the person selected. */
+  selected?: readonly string[];
+  /** Changes that leaving loses, on a page that has no `LeaveGuard`. */
+  unsaved?: boolean;
+  /** Changes that are not saved and stay when the person leaves the page. */
+  draft?: boolean;
+}>;
+
+/** A registered place: the list holds the places of all pages. */
+type AnyPlaceSource = Omit<SurfacePlaceSource<WorkspaceDetailPage>, "tab"> &
+  Readonly<{
+    tab?: Readonly<{ open: string; show: (tab: string) => void }> | null;
+  }>;
+
+const NO_PLACE: SurfacePlace = {
+  tab: null,
+  filter: null,
+  selected: [],
+  unsaved: false,
+};
+
+/** The filter of a page by the list of its names; `all` shows everything. */
+export function namedFilter<Name extends string>(
+  names: readonly Name[],
+  all: Name,
+  name: Name,
+  choose: (name: Name) => void,
+): NonNullable<SurfacePlaceSource<WorkspaceDetailPage>["filter"]> {
+  return {
+    name: name === all ? null : name,
+    names: names.filter((each) => each !== all),
+    choose: (next) => choose(names.find((each) => each === next) ?? all),
+  };
+}
+
+/**
+ * Registers the place on a page while the component is mounted, for the chat
+ * and for the agent that opens a tab or a filter. A part of a page can
+ * register its own search field: for each fact the newest registration of the
+ * page on screen that has it wins.
+ */
+export function useSurfacePlace<Page extends WorkspaceDetailPage>(
+  place: SurfacePlaceSource<Page>,
+): void {
+  // The agent's command gives only a tab of `PORTAL_PAGE_TABS` for the page.
+  const source = place as AnyPlaceSource;
+  const latest = React.useRef(source);
+  React.useLayoutEffect(() => {
+    latest.current = source;
+  });
+  React.useEffect(registerSurfacePlace.bind(null, latest), []);
+}
+
+/** `useSurfacePlace` and `useSurfaceRecord` for a class component. */
+export function SurfacePlaceMark<Page extends WorkspaceDetailPage>({
+  record,
+  ...place
+}: SurfacePlaceSource<Page> &
+  Readonly<{ record?: SurfaceRecord | null }>): React.ReactNode {
+  useSurfacePlace<Page>(place as unknown as SurfacePlaceSource<Page>);
+  useSurfaceRecord(place.page, record ?? null);
+  return null;
+}
+
+function registerSurfacePlace(
+  place: React.RefObject<AnyPlaceSource>,
+): () => void {
+  placeSources.push(place);
+  return () => void placeSources.splice(placeSources.lastIndexOf(place), 1);
+}
+
+/** The registrations of a page, the newest first. */
+function placesOf(page: WorkspaceDetailPage): readonly AnyPlaceSource[] {
+  return placeSources
+    .map((place) => place.current)
+    .filter((place) => place.page === page)
+    .reverse();
+}
+
+function placeOnPage(page: WorkspaceDetailPage): SurfacePlace {
+  const places = placesOf(page);
+  const words = places.map((place) => place.search?.words.trim() ?? "");
+  const names = places.map((place) => place.filter?.name ?? "");
+  const filter = [...words, ...names].find((name) => name !== "");
+  return {
+    ...NO_PLACE,
+    tab: places.find((place) => place.tab != null)?.tab?.open ?? null,
+    filter: filter === undefined ? null : clip(filter),
+    selected: places
+      .flatMap((place) => place.selected ?? [])
+      .filter(validId)
+      .slice(0, MAX_SELECTED),
+    unsaved: losesChanges(page) || places.some((place) => place.draft === true),
+  };
+}
+
+/** Whether the page holds changes that the person loses when it closes. */
+function losesChanges(page: WorkspaceDetailPage): boolean {
+  return (
+    leavingLosesChanges(page) ||
+    placesOf(page).some((place) => place.unsaved === true)
+  );
 }
 
 /**
@@ -242,11 +391,14 @@ function captureSources(): SurfaceSource[] {
   return sources;
 }
 
+function validId(id: string): boolean {
+  return id.length >= 1 && id.length <= 200;
+}
+
 function validSource(source: SurfaceSource): boolean {
   return (
     SOURCE_KIND.test(source.kind) &&
-    source.id.length >= 1 &&
-    source.id.length <= 200 &&
+    validId(source.id) &&
     (source.revision === null ||
       (source.revision.length >= 1 && source.revision.length <= 120))
   );
@@ -282,7 +434,8 @@ export function captureSurfaceObservation(
     },
     title: descriptor.title,
     path: screen.path,
-    record: openRecords.at(-1) ?? screen.record,
+    record: recordOnScreen(screen),
+    place: placeOnPage(screen.page),
     capturedAt: Date.now(),
     view: captureView(organisationId, screen.page),
     state: null,
@@ -301,7 +454,7 @@ function captureView(
   const source = viewSource(organisationId, page);
   if (source === null) return [];
   try {
-    return source.capturePageView()?.sections.map(capTableRows) ?? [];
+    return source.capturePageView()?.sections.map(fitSection) ?? [];
   } catch {
     return [];
   }
@@ -406,6 +559,11 @@ function dropRows(
   };
 }
 
+// One title that is too long must not remove the whole observation.
+function fitSection(section: PortalPageViewSection): PortalPageViewSection {
+  return { ...capTableRows(section), title: clip(section.title) };
+}
+
 function capTableRows(section: PortalPageViewSection): PortalPageViewSection {
   if (section.table === null || section.table.rows.length <= MAX_TABLE_ROWS)
     return section;
@@ -473,31 +631,54 @@ async function openAgentPage(
       kind: "unavailable",
       message: "No Portal workspace is open in the person's browser.",
     };
-  const { page, recordId } = command;
+  const { page, recordId, tab, filter } = command;
   const { organisationHandle, workspaceHandle } = navigator;
-  if (recordId === undefined)
-    navigator.open(
-      workspacePagePath(organisationHandle, workspaceHandle, page),
-    );
-  else if (isPortalRecordPage(page))
-    navigator.open(
-      workspaceResourcePath(
-        organisationHandle,
-        workspaceHandle,
-        RECORD_KINDS[page],
-        recordId,
-      ),
-    );
-  else
+  const left = onScreen;
+  // A tab or a filter of the open page needs no navigation, which would
+  // start the page again at its first tab.
+  const stays =
+    left?.page === page &&
+    left.record === null &&
+    (tab !== undefined || filter !== undefined);
+  // A filter of the open page closes nothing. Another tab can close a form.
+  const leaves = !stays || tab !== undefined;
+  if (
+    left !== null &&
+    leaves &&
+    command.leaveUnsaved !== true &&
+    losesChanges(left.page)
+  )
+    return {
+      kind: "rejected",
+      message: `${PORTAL_PAGE_LABELS[left.page]} on the person's screen has changes that are not saved. The screen did not move. Ask the person if the page may close without a save. If they agree, call the tool again with leaveUnsaved true.`,
+    };
+  if (recordId !== undefined && !isPortalRecordPage(page))
     return {
       kind: "rejected",
       message: `${PORTAL_PAGE_LABELS[page]} opens no record.`,
     };
-  if (!(await pageOnScreen(page, recordId)))
+  const path =
+    recordId !== undefined && isPortalRecordPage(page)
+      ? workspaceResourcePath(
+          organisationHandle,
+          workspaceHandle,
+          RECORD_KINDS[page],
+          recordId,
+        )
+      : workspacePagePath(organisationHandle, workspaceHandle, page);
+  if (!stays) leaveAsAgreed(() => navigator.open(path));
+  const moves = !stays && left?.path !== path;
+  if (
+    !(await until(
+      () => !(moves && onScreen === left) && pageIsOnScreen(page, recordId),
+    ))
+  )
     return {
       kind: "rejected",
       message: `The Portal did not open ${PORTAL_PAGE_LABELS[page]}.`,
     };
+  const missed = await showPlace(page, tab, filter);
+  if (missed !== null) return { kind: "rejected", message: missed };
   // The navigation entry of the new page renders in the next frame.
   await new Promise(requestAnimationFrame);
   showAgentLabel(surfaceCommandTarget(command), agentLabel);
@@ -507,17 +688,99 @@ async function openAgentPage(
     : { kind: "completed", observation };
 }
 
-async function pageOnScreen(
+function pageIsOnScreen(
   page: WorkspaceDetailPage,
   recordId: string | undefined,
+): boolean {
+  return (
+    onScreen?.page === page &&
+    (recordId === undefined || onScreen.record?.id === recordId)
+  );
+}
+
+/**
+ * Opens the tab and sets the filter with the page's own state changes, and
+ * waits until the page shows them. It answers with what the page did not do.
+ */
+async function showPlace(
+  page: WorkspaceDetailPage,
+  tab: string | undefined,
+  filter: string | undefined,
+): Promise<string | null> {
+  const label = PORTAL_PAGE_LABELS[page];
+  if (
+    tab !== undefined &&
+    !(
+      portalPageTabs(page).includes(tab) &&
+      (await settlePlace(
+        page,
+        (place) => place.tab?.show.bind(null, tab),
+        () => placeOnPage(page).tab === tab,
+      ))
+    )
+  )
+    return `${label} is open, but it did not show its tab ${tab}. The page may not have this tab for this person.`;
+  if (filter === "") filterChange(page, filter)?.();
+  else if (
+    filter !== undefined &&
+    !(await settlePlace(
+      page,
+      () => filterChange(page, filter),
+      () => placeOnPage(page).filter === filter,
+    ))
+  )
+    return `${label} is open, but it did not take the filter ${filter}. This view has no search field and no filter with that name.`;
+  return null;
+}
+
+/**
+ * Asks each new registration of the page for the change, until the page shows
+ * it. A page registers after its data loads, and again when it starts again.
+ */
+async function settlePlace(
+  page: WorkspaceDetailPage,
+  changeOf: (place: AnyPlaceSource) => (() => void) | undefined,
+  shows: () => boolean,
 ): Promise<boolean> {
+  const asked = new Set<React.RefObject<AnyPlaceSource>>();
+  return until(() => {
+    if (shows()) return true;
+    for (const place of placeSources) {
+      if (place.current.page !== page || asked.has(place)) continue;
+      const change = changeOf(place.current);
+      if (change === undefined) continue;
+      asked.add(place);
+      leaveAsAgreed(change);
+      break;
+    }
+    return false;
+  });
+}
+
+/** The change that shows a filter: one of the names, or words to search. */
+function filterChange(
+  page: WorkspaceDetailPage,
+  filter: string,
+): (() => void) | undefined {
+  const places = placesOf(page);
+  const search = places.find((place) => place.search != null)?.search;
+  const named = places.find((place) => place.filter != null)?.filter;
+  if (filter !== "" && named?.names.includes(filter) === true)
+    return () => {
+      search?.write("");
+      named.choose(filter);
+    };
+  if (search == null && filter !== "") return undefined;
+  return () => {
+    named?.choose(null);
+    search?.write(filter);
+  };
+}
+
+async function until(done: () => boolean): Promise<boolean> {
   const deadline = Date.now() + NAVIGATION_WAIT_MS;
   while (Date.now() < deadline) {
-    if (
-      onScreen?.page === page &&
-      (recordId === undefined || onScreen.record?.id === recordId)
-    )
-      return true;
+    if (done()) return true;
     await new Promise((resolve) => setTimeout(resolve, NAVIGATION_POLL_MS));
   }
   return false;

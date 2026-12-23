@@ -7,6 +7,8 @@ import {
 import { canonicalJson, assertNever } from "@kiji-kinetics/std";
 import {
   PORTAL_SURFACE,
+  type PortalNavigationCommand,
+  type SurfaceObservationV2,
   type SurfacePageCommandV1,
 } from "@kiji-kinetics/control-api";
 import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
@@ -1582,6 +1584,20 @@ function simulationEpoch(
     : epoch === target + 2;
 }
 
+/** The page, the record, the tab and the filter that the agent asked for. */
+function showsOpenedPage(
+  { page, recordId, tab, filter = "" }: PortalNavigationCommand,
+  { surface, record, place }: SurfaceObservationV2,
+): boolean {
+  return (
+    surface === page &&
+    (recordId === undefined || record?.id === recordId) &&
+    (tab === undefined || place?.tab === tab) &&
+    // An empty filter shows everything, and a page can keep a named filter.
+    (filter === "" || place?.filter === filter)
+  );
+}
+
 /**
  * A page command's receipt names the page instance that the command targeted
  * and shows it as the browser captured it after the command (Plan 87).
@@ -1600,12 +1616,7 @@ function pageReceiptIsValid(
     observation.capturedAt <= now + SURFACE_EFFECT_TTL_MS;
   // A navigation names no page instance: it answers with the page it opened.
   if (command.surface === PORTAL_SURFACE)
-    return (
-      captured &&
-      observation.surface === command.command.page &&
-      (command.command.recordId === undefined ||
-        observation.record?.id === command.command.recordId)
-    );
+    return captured && showsOpenedPage(command.command, observation);
   return (
     captured &&
     observation.surface === command.surface &&

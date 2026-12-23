@@ -1,3 +1,8 @@
+import type { SurfaceRecord } from "@kiji-kinetics/control-api";
+import {
+  namedFilter,
+  SurfacePlaceMark,
+} from "@kiji-kinetics/ui/features/surface-observation";
 import { Select } from "@kiji-kinetics/ui/select";
 import {
   calculateBakeryCostsAndMargins,
@@ -62,6 +67,12 @@ function stockCategories(text: StockText) {
     { value: "operating_supply", label: text.categories.operating_supply },
   ];
 }
+/** The open stock row, by the id that the commerce tools use. */
+function stockRecord(row: StockRow): SurfaceRecord {
+  return row.kind === "product"
+    ? { kind: "product", id: row.product.productId, label: row.name }
+    : { kind: "inventory_item", id: row.inventoryItemId, label: row.name };
+}
 function stockText(): StockText {
   return STOCK_MESSAGES[portalLanguage()];
 }
@@ -79,7 +90,12 @@ type LoadState =
       data: InventoryData;
       marginsByProductId: ReadonlyMap<string, CalculatedProductMargin>;
     };
-type Filter = "all" | "reorder" | "uncounted" | "expiring" | "archived";
+/** The filters above each list, first the one that shows every row. */
+const FILTERS = {
+  products: ["all", "reorder", "uncounted", "archived"],
+  supplies: ["all", "reorder", "uncounted", "expiring"],
+} as const;
+type Filter = (typeof FILTERS)["products" | "supplies"][number];
 type Props = Readonly<{
   userId: string;
   organisationId: string;
@@ -740,6 +756,28 @@ export class InventoryPage extends React.Component<Props, State> {
     };
     return (
       <div className="stock-page">
+        <SurfacePlaceMark<"products" | "inventory">
+          page={products ? "products" : "inventory"}
+          tab={
+            products
+              ? null
+              : {
+                  open: this.state.display,
+                  show: this.changeDisplay.bind(this),
+                }
+          }
+          search={{
+            words: this.state.search,
+            write: (search) => this.setState({ search }),
+          }}
+          filter={namedFilter<Filter>(
+            FILTERS[this.props.view],
+            "all",
+            this.state.filter,
+            this.changeFilter.bind(this),
+          )}
+          record={selected === null ? null : stockRecord(selected)}
+        />
         <section
           className="stock-list"
           aria-label={products ? page.products : page.stockLevels}

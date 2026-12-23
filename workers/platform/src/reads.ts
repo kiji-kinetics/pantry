@@ -21,7 +21,7 @@ import { createReadRegistry } from "@kiji-kinetics/operations/read-registry";
 import { PORTAL_READS } from "@kiji-kinetics/surface-portal/server/reads/index";
 import { pendingDecisionSources } from "./control/pending-decision-parts";
 
-const needsMeRead = defineNeedsMeRead<Env>([
+export const needsMeRead = defineNeedsMeRead<Env>([
   ...pendingDecisionParts(pendingDecisionSources),
   ...cardsNeedMe,
   ...devicesNeedsMe,

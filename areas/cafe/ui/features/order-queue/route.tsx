@@ -1,3 +1,4 @@
+import { useSurfacePlace } from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import { useLocation, useNavigate } from "react-router";
 import type {
@@ -38,23 +39,25 @@ export function OrderQueueRoute(
   const location = useLocation();
   const navigate = useNavigate();
   const { pathname, search } = pageAddress(location);
-  if (new URLSearchParams(search).get("view") === "kitchen") {
-    const list = pageLink(location, pathname);
-    return (
-      <KitchenScreen
-        queue={queue}
-        close={() =>
-          void navigate(list.to, { state: list.state, replace: true })
-        }
-      />
-    );
-  }
+  const list = pageLink(location, pathname);
+  const fullScreen = pageLink(location, `${pathname}?view=kitchen`);
+  const kitchen = new URLSearchParams(search).get("view") === "kitchen";
+  const close = (): void =>
+    void navigate(list.to, { state: list.state, replace: true });
+  useSurfacePlace({
+    page: "order-queue",
+    tab: {
+      open: kitchen ? "kitchen" : "list",
+      show: (tab) =>
+        tab === "kitchen"
+          ? void navigate(fullScreen.to, { state: fullScreen.state })
+          : close(),
+    },
+  });
+  if (kitchen) return <KitchenScreen queue={queue} close={close} />;
   return (
     <div className="order-queue">
-      <OpenOrders
-        queue={queue}
-        fullScreen={pageLink(location, `${pathname}?view=kitchen`)}
-      />
+      <OpenOrders queue={queue} fullScreen={fullScreen} />
       <SoldOutToday organisationId={organisationId} reads={queue.soldOut} />
     </div>
   );

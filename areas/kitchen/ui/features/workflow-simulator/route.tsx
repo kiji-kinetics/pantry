@@ -1793,6 +1793,7 @@ class WorkflowSimulator extends React.Component<ViewProps, State> {
           dismiss={this.dismissAgentScenarioSave}
         />
         <LeaveGuard
+          page="workflow-simulator"
           unsaved={this.leaveLoses}
           title={simulatorNotices().leaveTitle}
           detail={

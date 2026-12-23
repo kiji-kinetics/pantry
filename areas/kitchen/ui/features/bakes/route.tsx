@@ -1,3 +1,11 @@
+import {
+  type PortalPageTab,
+  type SurfaceRecord,
+} from "@kiji-kinetics/control-api";
+import {
+  useSurfacePlace,
+  useSurfaceRecord,
+} from "@kiji-kinetics/ui/features/surface-observation";
 import { SelectField } from "@kiji-kinetics/ui/index";
 import React from "react";
 import {
@@ -69,7 +77,7 @@ const ROBOTS_REFRESH_MS = 15_000;
  */
 const REFRESH_MS = HAND_BAKE_FRESH_MS / 2;
 
-type BakesView = "today" | "tomorrow" | "week" | "robots";
+type BakesView = PortalPageTab<"bakes">;
 
 const NO_RECIPES: ReadonlyMap<string, string> = new Map();
 
@@ -114,6 +122,16 @@ export function BakesRoute(
     [organisationId, recipesHref],
   );
   const { read: recipes } = useLatestRead(readRecipes);
+  const shown = loaded.kind === "ready" ? loaded.value : null;
+  const proposal =
+    shown?.proposals.find((item) => item.proposalId === proposalId) ?? null;
+  const robots = shown !== null && hasRobotKitchen(shown);
+  const view = chosen === "robots" && !robots ? "today" : chosen;
+  useSurfacePlace({
+    page: "bakes",
+    tab: shown === null ? null : { open: view, show: setChosen },
+  });
+  useSurfaceRecord("bakes", openBakeRecord(proposal, levelOpen));
 
   if (loaded.kind === "loading") return <PageSkeleton label={text.loading} />;
   if (loaded.kind === "failed")
@@ -127,10 +145,6 @@ export function BakesRoute(
   // The Platform says what this person may do; the page shows no control
   // that the Platform would refuse.
   const { mayEditLevels, mayDecide } = board.access;
-  const proposal =
-    board.proposals.find((item) => item.proposalId === proposalId) ?? null;
-  const robots = hasRobotKitchen(board);
-  const view = chosen === "robots" && !robots ? "today" : chosen;
   const tab = (id: BakesView) => ({
     id,
     label: text.view[id],
@@ -248,6 +262,26 @@ export function BakesRoute(
       />
     </div>
   );
+}
+
+/** The bake or the stock level that a side drawer shows. */
+function openBakeRecord(
+  proposal: BakeProposalView | null,
+  level: BakeStockLevelView | "new" | null,
+): SurfaceRecord | null {
+  if (proposal !== null)
+    return {
+      kind: "bake_proposal",
+      id: proposal.proposalId,
+      label: proposal.productName,
+    };
+  return level === null || level === "new"
+    ? null
+    : {
+        kind: "inventory_item",
+        id: level.inventoryItemId,
+        label: level.productName,
+      };
 }
 
 /** The shop has an active gateway, a kitchen with an authority, or a proposal. */

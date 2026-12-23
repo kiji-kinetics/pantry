@@ -1,3 +1,4 @@
+import { useSurfacePlace } from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import { FileText, ListFilter } from "lucide-react";
 import {
@@ -173,6 +174,7 @@ export function JournalSheet(props: JournalProps): React.ReactNode {
   const { view, draft, reversing } = props;
   const [showAll, setShowAll] = React.useState(false);
   const [query, setQuery] = React.useState("");
+  useSurfacePlace({ page: "books", search: { words: query, write: setQuery } });
   // The selected cell by the name of its row: a read of the month can put
   // new rows above it, as when another person posts (Plan 111).
   const [selected, setSelected] = React.useState<{

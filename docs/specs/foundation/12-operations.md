@@ -79,6 +79,32 @@ Worker lists the parts (`workers/platform/src/reads.ts`).
   The answer then says that some content is left out, with no count.
 - The view can name a part that did not answer, as `notRead` does below.
 
+### A page
+
+`page_read` gives an agent what one page of the Portal shows. The person asks about the
+page on the screen, or about another one, and no browser has to be open.
+
+- **The place** is the page, the open record, the tab and the filter. It has ids and names,
+  and no content. A chat message states the place of the person as this input (FND-09).
+- `PAGE_CONTENTS` (`workers/platform/src/page-contents.ts`) states for each page the reads
+  that show it, the tabs of each read, how the place fills their input, and the tools that
+  read the rest. A page with no entry does not compile, and a read on a tab that the page
+  does not have does not compile.
+- With no tab, the place is the tab that opens first. The name of a page that moved, such
+  as `tests`, reads its new page and tab. `page_read` refuses a tab that the page does not
+  have, and it names the tabs.
+- The server runs the reads of the place, each one through the gate, with the role of the
+  person. The answer has the view of each read. A read that the person may not use says so
+  in `notRead` with the reason, and the other reads still answer.
+- `tools` lists what the agent calls itself: a read that needs an input that the place does
+  not give, or a tool of an area with its permission. If the turn does not hold that
+  permission, the agent asks for it (`request_permission`) or names it.
+- `page_read` is in the first request of each turn that holds `portal.pages.read`, because a
+  person asks about the screen from each page. One tool stands for all the pages.
+- The prompt of a chat and the instructions of the agent hold the rule of a true "no": the
+  agent reads the page and searches the reads before it says that something is not there.
+  Then it says where it looked and which role may see it.
+
 ### What needs me
 
 `needs_me.read` lists what waits for the person who reads, across the areas: decisions,
@@ -325,6 +351,7 @@ The reads:
 | The read and its gate | `foundation/operations/read.ts`, `read-registry.ts`, `read-window.ts`                    |
 | The route of a page   | `foundation/operations/read-page.ts`                                                     |
 | The tool of an agent  | `foundation/agent-tools/reads/reads.ts`, `foundation/tool-handlers/agent-tools/reads.ts` |
+| What a page shows     | `foundation/operations/page-content.ts`, `workers/platform/src/page-contents.ts`         |
 | What needs me         | `foundation/operations/needs-me.ts`, `needs-me-decisions.ts`                             |
 | The reads of an area  | `areas/<area>/server/reads/`                                                             |
 | Chats and projects    | `surfaces/portal/server/reads/`                                                          |
@@ -354,6 +381,8 @@ The changes:
    `workers/platform/tests/e2e/read-questions/`. A read without them does not compile. The
    journey `reads-search` asks them all: the search must give the read in its 8 matches.
 4. Ask for it in the journey of its area, in English and in Japanese.
+5. Add it to the page that shows it, in `workers/platform/src/page-contents.ts`. The journey
+   `page-read` reads each page.
 
 ### How to add a change
 

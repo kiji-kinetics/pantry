@@ -165,6 +165,7 @@ import {
 } from "@kiji-kinetics/agent-tools/messages/messages";
 import { slackMessageProposal } from "@kiji-kinetics/surface-slack/server/agent-tools/slack/slack";
 import { portalOpenPage } from "@kiji-kinetics/surface-portal/server/agent-tools/portal/navigation";
+import { pageRead } from "@kiji-kinetics/agent-tools/reads/page-read";
 import { readTools } from "@kiji-kinetics/agent-tools/reads/reads";
 import { READS } from "../reads";
 import { activityRead } from "@kiji-kinetics/agent-tools/activity/activity";
@@ -325,6 +326,7 @@ export const TOOLS = [
   // The reads of the pages (FND-12): each tool comes from its read, and a
   // turn finds them with `tool_search`.
   ...readTools(READS),
+  pageRead,
   activityRead,
   // The operations (FND-12): each one of the list has its tool.
   ...operationTools(OPERATIONS),
@@ -333,6 +335,15 @@ export const TOOLS = [
 export const TOOL_REGISTRY = createToolRegistry(TOOLS);
 
 type Tool = (typeof TOOLS)[number];
+
+/** The name of a tool that the Worker has. */
+export type ToolName = Tool["name"];
+
+/** The capability that a tool needs. Null: the turn gives the tool itself. */
+export function toolPermission(name: string): string | null {
+  const selection = TOOLS.find((tool) => tool.name === name)?.selection;
+  return selection?.kind === "capability" ? selection.capability : null;
+}
 
 type ServicesOf<T> =
   T extends RegisteredTool<string, string, infer Services> ? Services : never;
