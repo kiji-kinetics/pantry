@@ -55,9 +55,17 @@ def tab_contacts(side, locking):
         lips.append(
             box((side * 0.024, -0.164, 0.019 + end * 0.016), (0.004, 0.022, 0.0025))
         )
+        # Match the straight land and flared entry of addGripTab.
         lips.append(
             box(
-                (side * 0.024, -0.164 + end * 0.010375, 0.019), (0.004, 0.00125, 0.0295)
+                (side * 0.023, -0.164 + end * 0.010375, 0.019), (0.002, 0.00125, 0.0295)
+            )
+        )
+        lips.append(
+            box(
+                (side * 0.025, -0.164 + end * 0.010875, 0.019),
+                (0.0024, 0.0011, 0.0295),
+                f'euler="0 0 {side * end * 0.49}"',
             )
         )
     return lips

@@ -37,7 +37,10 @@ const cycleDuration = trayPath.at(-1)[0];
 const toolHeight = 0.29;
 const forkOffset = 0.335;
 const inlinePrep = new URL(location.href).searchParams.get("gantry") === "line";
-const flangeClock = inlinePrep ? -3.82 : -2.85;
+const flangeClock =
+  inlinePrep || new URL(location.href).searchParams.get("site") === "stations"
+    ? -3.82
+    : -2.85;
 function sampleTransfer(seconds, path = trayPath) {
   let i = 1;
   while (i < path.length - 1 && seconds > path[i][0]) i++;
@@ -53,13 +56,17 @@ function sampleTransfer(seconds, path = trayPath) {
 
 // Inverted FR10. Keep the flange vertical and solve the shoulder and elbow
 // in their common plane after removing the wrist and shoulder offsets.
-function solveTransfer({ x, y, z, yaw, rail, slide = 0 }) {
+function solveTransfer(
+  { x, y, z, yaw, rail, slide = 0 },
+  mountHeight = 2.38,
+  trackZ = -0.875,
+) {
   const dx = x - forkOffset * Math.sin(yaw) - rail;
-  const dz = z - forkOffset * Math.cos(yaw) + 0.875 - slide;
+  const dz = z - forkOffset * Math.cos(yaw) - trackZ - slide;
   const horizontal = Math.sqrt(dx * dx + dz * dz - 0.159 ** 2);
   const base = Math.atan2(-dz, -dx) - Math.atan2(0.159, horizontal);
   const u = horizontal - 0.114;
-  const v = 2.38 - 0.18 - y - toolHeight;
+  const v = mountHeight - 0.18 - y - toolHeight;
   const elbow = Math.acos(
     (u * u + v * v - 0.7 ** 2 - 0.586 ** 2) / (2 * 0.7 * 0.586),
   );
@@ -80,7 +87,7 @@ import {
   block as forkBlock,
   finish as forkFinish,
 } from "./spatial/furniture-parts";
-function transferTool(wrist) {
+function transferTool(wrist, parallel = inlinePrep) {
   const mount = new THREE.Group();
   mount.rotation.x = Math.PI;
   wrist.add(mount);
@@ -95,7 +102,7 @@ function transferTool(wrist) {
   const seat = new THREE.Group();
   seat.position.set(0, -toolHeight, forkOffset);
   tool.add(seat);
-  if (inlinePrep)
+  if (parallel)
     return {
       mount,
       seat,
@@ -129,7 +136,7 @@ function transferTool(wrist) {
   }
   return { mount, seat, tool };
 }
-class TrayReplay {
+class TransferPlayer {
   time = 0;
   frame = 0;
   last = 0;
@@ -139,33 +146,9 @@ class TrayReplay {
   label = document.createElement("output");
   raw = new THREE.Color(0xf5ecdf);
   baked = new THREE.Color(0xce7634);
-  constructor(scene, carriage, bar, params, slider, toggle, state) {
+  constructor(scene, duration) {
     this.scene = scene;
-    this.carriage = carriage;
-    this.joints = Array.from({ length: 6 }, (_, i) =>
-      carriage.getObjectByName("fairino-fr10__j" + (i + 1)),
-    );
-    this.tray = scene.scene.getObjectByName("Transfer tray");
-    this.study = this.tray.parent;
-    this.endTool = transferTool(this.joints[5]);
-    this.beside = inlinePrep || params.get("gantry") === "oven";
-    this.duration = this.beside ? cDuration : cycleDuration;
-    if (inlinePrep) {
-      gripLever(scene.stationModels.get("bake"));
-      this.keyed = params.get("tips") !== "flat";
-      this.tipButton = document.createElement("button");
-      this.tipButton.onclick = this.swapTips.bind(this);
-      this.tipButton.style.cssText =
-        "padding:7px;border:0;border-radius:6px;background:#163951;color:white;font:inherit;cursor:pointer";
-      this.tipStatus = document.createElement("output");
-      this.tipStatus.style.cssText = "color:#163951;font:600 13px system-ui";
-      const section = document.createElement("section");
-      section.style.cssText =
-        "display:flex;align-items:center;gap:8px;width:100%";
-      section.append(this.tipButton, this.tipStatus);
-      bar.prepend(section);
-    } else if (this.beside) this.clamp = buildHandleClamp(this.endTool.tool);
-    this.manual = [slider, toggle, state];
+    this.duration = duration;
     this.panel.id = "transfer-controls";
     this.panel.style.cssText =
       "position:fixed;z-index:78;right:12px;top:58px;max-width:calc(100vw - 185px);width:340px;display:grid;grid-template-columns:auto 1fr;gap:7px 12px;align-items:center;padding:10px;border:1px solid #16395120;border-radius:10px;background:#fffdf7ef;box-shadow:0 3px 16px #14243322;color:#163951;font:600 13px system-ui";
@@ -181,13 +164,93 @@ class TrayReplay {
     this.seek.oninput = this.scrub.bind(this);
     this.panel.append(this.play, this.label, this.seek);
     document.body.append(this.panel);
+    this.tick = this.tick.bind(this);
+  }
+  report(label, t) {
+    this.seek.value = String(t);
+    this.label.textContent = label;
+    this.play.textContent = this.frame
+      ? "Pause"
+      : t === this.duration
+        ? "Replay"
+        : t
+          ? "Resume"
+          : this.lift
+            ? "Play lift"
+            : "Play transfer";
+    this.scene.host.requestFrame();
+  }
+  pause() {
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+  }
+  scrub() {
+    this.pause();
+    this.draw(Number(this.seek.value));
+  }
+  toggle() {
+    if (this.frame) {
+      this.pause();
+      this.draw(this.time);
+      return;
+    }
+    this.last = performance.now();
+    this.frame = requestAnimationFrame(this.tick);
+    this.draw(this.time === this.duration ? 0 : this.time);
+  }
+  tick(now) {
+    if (!this.panel.isConnected || this.scene.life === "disposed") {
+      this.pause();
+      this.panel.remove();
+      return;
+    }
+    if (this.scene.frame.time > 0) {
+      this.pause();
+      this.label.textContent = "Reset shift to preview";
+      this.play.textContent = "Resume";
+      return;
+    }
+    const next = Math.min(
+      this.duration,
+      this.time + Math.max(0, now - this.last) / (this.lift ? 3000 : 1000),
+    );
+    this.last = now;
+    if (next === this.duration) this.pause();
+    else this.frame = requestAnimationFrame(this.tick);
+    this.draw(next);
+  }
+}
+
+class TrayReplay extends TransferPlayer {
+  constructor(scene, carriage, bar, params, slider, toggle, state) {
+    const beside = inlinePrep || params.get("gantry") === "oven";
+    super(scene, beside ? cDuration : cycleDuration);
+    this.carriage = carriage;
+    this.joints = Array.from({ length: 6 }, (_, i) =>
+      carriage.getObjectByName("fairino-fr10__j" + (i + 1)),
+    );
+    this.tray = scene.scene.getObjectByName("Transfer tray");
+    this.study = this.tray.parent;
+    this.endTool = transferTool(this.joints[5]);
+    this.beside = beside;
+    if (inlinePrep) {
+      gripLever(scene.stationModels.get("bake"));
+      this.tipStatus = document.createElement("output");
+      this.tipStatus.style.cssText = "color:#163951;font:600 13px system-ui";
+      const section = document.createElement("section");
+      section.style.cssText =
+        "display:flex;align-items:center;gap:8px;width:100%";
+      section.append(this.tipStatus);
+      bar.prepend(section);
+    } else if (this.beside) this.clamp = buildHandleClamp(this.endTool.tool);
+    this.manual = [slider, toggle, state];
     for (const button of bar.querySelectorAll("button")) {
       if (button.textContent.endsWith(" position"))
         button.addEventListener("click", this.staticPose.bind(this));
     }
-    this.tick = this.tick.bind(this);
+
     if (inlinePrep) this.positionFingers(0);
-    if (inlinePrep && params.get("physics") === "lift") {
+    if (compareLift) {
       this.duration = 4.5;
       this.seek.max = "4.5";
       this.lift = new LiftStudy(this, params);
@@ -207,22 +270,9 @@ class TrayReplay {
     }
   }
   positionFingers(grip) {
-    const gap = setJawGap(this.endTool.fingers, grip, this.keyed);
-    this.tipButton.textContent = this.keyed
-      ? "Fit flat tips"
-      : "Fit grooved tips";
+    const gap = setJawGap(this.endTool.fingers, grip);
     this.tipStatus.textContent =
-      (this.keyed ? "Grooved" : "Flat") + " · " + gap + " mm opening";
-  }
-  swapTips() {
-    this.pause();
-    this.keyed = !this.keyed;
-    const url = new URL(location.href);
-    url.searchParams.set("tips", this.keyed ? "grooved" : "flat");
-    url.searchParams.delete("replay");
-    url.searchParams.set("at", String(this.time));
-    history.replaceState(history.state, "", url);
-    this.draw(this.time);
+      (compareGrooves ? "Grooved" : "Flat") + " · " + gap + " mm opening";
   }
   staticPose() {
     this.pause();
@@ -296,55 +346,6 @@ class TrayReplay {
     this.scene.openingDegrees = pose.door;
     for (const item of this.manual) item.hidden = true;
     this.seek.value = String(t);
-    this.label.textContent = pose.label;
-    this.play.textContent = this.frame
-      ? "Pause"
-      : t === this.duration
-        ? "Replay"
-        : t
-          ? "Resume"
-          : this.lift
-            ? "Play lift"
-            : "Play transfer";
-    this.scene.host.requestFrame();
-  }
-  pause() {
-    cancelAnimationFrame(this.frame);
-    this.frame = 0;
-  }
-  scrub() {
-    this.pause();
-    this.draw(Number(this.seek.value));
-  }
-  toggle() {
-    if (this.frame) {
-      this.pause();
-      this.draw(this.time);
-      return;
-    }
-    this.last = performance.now();
-    this.frame = requestAnimationFrame(this.tick);
-    this.draw(this.time === this.duration ? 0 : this.time);
-  }
-  tick(now) {
-    if (!this.panel.isConnected || this.scene.life === "disposed") {
-      this.pause();
-      this.panel.remove();
-      return;
-    }
-    if (this.scene.frame.time > 0) {
-      this.pause();
-      this.label.textContent = "Reset shift to preview";
-      this.play.textContent = "Resume";
-      return;
-    }
-    const next = Math.min(
-      this.duration,
-      this.time + Math.max(0, now - this.last) / (this.lift ? 3000 : 1000),
-    );
-    this.last = now;
-    if (next === this.duration) this.pause();
-    else this.frame = requestAnimationFrame(this.tick);
-    this.draw(next);
+    this.report(pose.label, t);
   }
 }

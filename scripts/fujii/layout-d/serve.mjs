@@ -424,6 +424,8 @@ function transform(code, id) {
       "\n" +
       source("oven-cycle.ts") +
       "\n" +
+      source("pit-transfer.ts") +
+      "\n" +
       source("site-controls.ts") +
       "\n" +
       source("controls.ts")
@@ -452,7 +454,7 @@ const server = await createServer({
       configureServer(server) {
         server.middlewares.use("/lift-results", (req, res) => {
           if (
-            !/^\/((locking|ribbed)-(grooved|flat)-(50|100|200)-(3|6|9)|lateral4|depth02|depth05|yaw1)\.json$/.test(
+            !/^\/((locking|ribbed)-(grooved|flat)-(50|100|200)-(3|6|9)|lateral4|depth02|depth05|depth10|depth20|yaw1)\.json$/.test(
               req.url,
             )
           )

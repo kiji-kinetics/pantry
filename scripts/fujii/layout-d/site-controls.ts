@@ -78,6 +78,16 @@ function fitCameraViews(s, d) {
     Entry: [[-0.57, 1.55, 3.05], [0.02, 1, -0.42], 71],
   });
   if (stations) {
+    siteViews["Tray grip"] = [[-1.77, 0.86, -0.13], [-1.96, 0.72, -0.31], 47];
+    siteViews["Door grip"] = [[-1.27, 1.14, -1.58], [-1.53, 1.07, -1.835], 34];
+    siteViews.Latch = [[-0.77, 0.76, -2.12], [-1.48, 0.99, -1.62], 62];
+    siteViews.Side = [[2.92, 2.12, -0.48], [-1.65, 1.12, -0.48], 34];
+    siteViews.Transfer = [[-0.85, 1.76, 1.36], [-1.78, 1.04, -0.93], 69];
+    siteViews.Track = [[-1.4, 5.1, -0.68], [-1.4, 0, -0.681], 43];
+    siteViews.Gantry = [[0.52, 1.59, 1.87], [-1.55, 1.17, -0.98], 72];
+    siteViews.Prep = [[-0.95, 1.38, 1.55], [-1.75, 1.16, -0.32], 72];
+    siteViews.Oven = [[-1.03, 1.24, -2.11], [-1.85, 1.22, -1.53], 89];
+    siteViews.Rack = [[-0.86, 1.43, 0.55], [-1.78, 1.22, -0.93], 74];
     siteViews.Entry = [[-0.39, 1.49, 3.1], [-0.23, 1.17, 0.15], 86];
     siteViews.Menu = [[-0.37, 1.54, 2.96], [edge + 0.16, 2.13, 1.59], 48];
     siteViews.Seated = [[1.64, 1.19, 0.93], [edge + 0.62, 2.02, 0.92], 54];
@@ -120,6 +130,23 @@ function fitCameraViews(s, d) {
     showPeople: true,
     guests: stations ? seatedGuests(s.customFloorShell.root) : [],
   };
+  if (stations) {
+    const carriage = s.stationModels
+      .get("pack")
+      .getObjectByName("FR10 carriage");
+    const tool = transferTool(
+      carriage.getObjectByName("fairino-fr10__j6"),
+      true,
+    );
+    setJawGap(tool.fingers, 1);
+    const lever = gripLever(s.stationModels.get("bake"), 0.58, 0.1, 0.22);
+    s.pitArm = {
+      lever,
+      carriage,
+      tool,
+      tray: s.scene.getObjectByName("Transfer tray"),
+    };
+  }
   lightPitInterior(s);
 }
 
@@ -132,7 +159,9 @@ function surveyCamera(s, bar, name) {
   const current = bar.querySelector('input[name="view"]');
   if (current) current.value = name;
   s.siteView = name;
+  if (s.pitArm) selectPitView(s, name, url);
   s.camera.near = name === "Section" ? 3.39 : 0.01;
+  if (name === "Side") s.camera.near = 3.84;
   const [eye, target, fov] = siteViews[name];
   s.controls.target.set(...target);
   s.camera.position.set(...eye);
@@ -178,7 +207,24 @@ function mountSite(s, bar, params) {
   }
   const names = dimensions.fitted
     ? [
-        ...(shell.userData.stations ? ["Menu", "Seated", "Bench", "Sink"] : []),
+        ...(shell.userData.stations
+          ? [
+              "Tray grip",
+              "Door grip",
+              "Latch",
+              "Side",
+              "Transfer",
+              "Track",
+              "Gantry",
+              "Prep",
+              "Oven",
+              "Rack",
+              "Menu",
+              "Seated",
+              "Bench",
+              "Sink",
+            ]
+          : []),
         "Seating",
         "Customer",
         "Staff",
@@ -256,6 +302,7 @@ function mountSite(s, bar, params) {
       " cm  ·  Drop " +
       Math.round(100 * dimensions.drop) +
       " cm";
+  s.siteSummary = summary;
   document.body.append(summary);
   surveyCamera(
     s,
@@ -282,7 +329,16 @@ function positionLayoutA(s) {
     diner.visible = showPeople && name !== "Section" && name !== "Seated";
   staff.visible =
     showPeople &&
-    ["Customer", "Section", "Display", "Room", "Entry"].includes(name);
+    [
+      "Side",
+      "Transfer",
+      "Track",
+      "Customer",
+      "Section",
+      "Display",
+      "Room",
+      "Entry",
+    ].includes(name);
   visitor.visible =
     showPeople &&
     ["Staff", "Section", "Display", "Room", "Entry"].includes(name);
@@ -298,7 +354,8 @@ function positionLayoutA(s) {
   counter.getObjectByName("A overhead").visible = overhead;
   counter.getObjectByName("A upper joinery").position.x = edge + 0.65;
   counter.getObjectByName("Section plinth").visible = name === "Section";
-  counter.getObjectByName("Overhead rail").visible = overhead;
+  counter.getObjectByName("Overhead rail").visible =
+    overhead || name === "Track";
   const prep = s.stationModels.get("stage");
 
   const oven = s.stationModels.get("bake");
@@ -307,6 +364,7 @@ function positionLayoutA(s) {
   const drinks = s.stationModels.get("portion");
 
   const sink = shell.getObjectByName("fixture:prep-sink");
+  sink.visible = name !== "Side";
   if (shell.userData.stations) {
     prep.position.set(-2.13, low, 0.08);
     prep.rotation.y = Math.PI / 2;
@@ -453,4 +511,34 @@ function positionLevelStudy(s) {
   const basin = shell.getObjectByName("fixture:hand-basin");
   basin.position.set(-0.255, 0.005, -3.21);
   basin.rotation.y = -0.0624;
+}
+
+// Static reach checks only. The door and tray do not animate between poses.
+function showPitReach(s, name) {
+  const { carriage, tool, tray } = s.pitArm;
+  s.transferLatch = 0;
+  tray.userData.pastry.color.setHex(0xf5ecdf);
+  const trolley = carriage.parent;
+  const beam = trolley.parent;
+  const { targets, park, stops } = carriage.userData;
+  const engaged = Object.hasOwn(targets, name);
+  const [x, y, z] = engaged ? targets[name] : targets.Prep;
+  trolley.position.x = engaged ? stops[name] : stops.Park;
+  const rail = beam.position.x + trolley.position.x;
+  const angles = engaged
+    ? solveTransfer(
+        { x, y, z, rail, yaw: turn },
+        beam.position.y,
+        beam.position.z,
+      )
+    : park;
+  if (!angles.every(Number.isFinite))
+    throw Error("Unreachable tray pose: " + name);
+  for (const [i, angle] of angles.entries())
+    carriage
+      .getObjectByName("fairino-fr10__j" + (i + 1))
+      .rotation.set(0, angle, 0);
+  tray.position.set(x, y, z);
+  setJawGap(tool.fingers, engaged ? 1 : 0);
+  s.openingDegrees = name === "Oven" ? 100 : 0;
 }

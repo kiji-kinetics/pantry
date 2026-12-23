@@ -1,35 +1,45 @@
-// A common pair of replaceable inserts handles both the latch and the tray.
-import { addGripTab, lockingTabSelected } from "./fujii-furniture";
+import {
+  addGripTab,
+  compareLift,
+  gripInterface,
+  lockingTab,
+} from "./fujii-furniture";
+const { tabHeight, tabDistance } = gripInterface;
+const compareGrooves =
+  compareLift && new URL(location.href).searchParams.get("tips") === "grooved";
 
-function gripLever(oven) {
+function gripLever(oven, restAngle = 0, extension = 0, length = leverLength) {
   const spindle = oven.getObjectByName("mbco4_handle");
   const steel = forkFinish(0xbac7ce, 0.66, 0.24);
   const navy = forkFinish(0x152e45, 0.4, 0.31);
   const lever = new THREE.Group();
   lever.name = "Raised latch lever";
-  lever.position.z = 0.0295;
+  lever.position.z = 0.0295 + extension;
+  if (extension > 0)
+    forkBlock(
+      lever,
+      steel,
+      0.023,
+      0.023,
+      extension,
+      0,
+      0,
+      -extension / 2,
+      0.003,
+    );
+  lever.rotation.z = restAngle;
   spindle.add(lever);
-  forkBlock(
-    lever,
-    steel,
-    0.023,
-    leverLength,
-    0.017,
-    0,
-    leverLength / 2,
-    0,
-    0.004,
-  );
+  forkBlock(lever, steel, 0.023, length, 0.017, 0, length / 2, 0, 0.004);
   const bearing = new THREE.Mesh(
     new THREE.CylinderGeometry(0.023, 0.023, 0.03, 32),
     navy,
   );
   bearing.rotation.x = Math.PI / 2;
-  bearing.position.y = leverLength;
+  bearing.position.y = length;
   lever.add(bearing);
   const swivel = new THREE.Group();
   swivel.name = "Level grip adapter";
-  swivel.position.y = leverLength;
+  swivel.position.y = length;
   lever.add(swivel);
   forkBlock(swivel, steel, 0.046, 0.018, 0.018, 0.023, 0, 0);
   const tab = addGripTab(swivel);
@@ -58,7 +68,17 @@ function fingertip(carrier, side, keyed) {
     for (const y of [-0.009, 0.009])
       forkBlock(tip, pad, 0.006, 0.011, 0.019, -side * 0.009, y, 0.025, 0.001);
   } else
-    forkBlock(tip, pad, 0.006, 0.028, 0.019, -side * 0.009, 0, 0.025, 0.001);
+    forkBlock(
+      tip,
+      pad,
+      0.006,
+      gripInterface.padHeight,
+      gripInterface.padDepth,
+      -side * 0.009,
+      0,
+      0.025,
+      0.001,
+    );
   return tip;
 }
 
@@ -81,24 +101,17 @@ function parallelHead(tool, seat, steel, dark, orange) {
     const socket = new THREE.Group();
     socket.position.z = forkOffset - tabDistance - 0.025;
     jaw.add(socket);
-    fingers.push({
-      side,
-      jaw,
-      keyed: fingertip(socket, side, true),
-      flat: fingertip(socket, side, false),
-    });
+    fingertip(socket, side, compareGrooves);
+    fingers.push({ side, jaw });
   }
   seat.rotation.y = Math.PI;
   return fingers;
 }
 
-const useLockingTab = lockingTabSelected(new URL(location.href).searchParams);
-function setJawGap(fingers, grip, keyed) {
-  const opening = 0.076 - (keyed || useLockingTab ? 0.032 : 0.026) * grip;
-  for (const finger of fingers) {
+function setJawGap(fingers, grip) {
+  const closed = lockingTab || compareGrooves ? gripInterface.core : 0.05;
+  const opening = THREE.MathUtils.lerp(gripInterface.open, closed, grip);
+  for (const finger of fingers)
     finger.jaw.position.x = finger.side * (opening / 2 + 0.012);
-    finger.keyed.visible = keyed;
-    finger.flat.visible = !keyed;
-  }
   return Math.round(opening * 1000);
 }

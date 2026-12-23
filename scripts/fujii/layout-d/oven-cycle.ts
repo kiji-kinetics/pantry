@@ -85,8 +85,6 @@ function cTransfer(t) {
 const gripDepth = 0.133;
 const leverLength = 0.375;
 const leverEnd = 0.055;
-const tabDistance = 0.164;
-const tabHeight = 0.019;
 function handlePose(t, closing) {
   const a = easeStep(t, 2.2, 6.2);
   const door = (inlinePrep ? 90 : 100) * a;

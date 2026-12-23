@@ -23,12 +23,20 @@ async function gantryStudy(room, loader) {
         ? -1.26
         : -2.17;
   const rackZ = contour.layoutA ? -1.68 : rackByOven ? -1.84 : -0.43;
-  const pickupX = contour.inlinePrep
-    ? contour.prepBayX
-    : choice === "left"
-      ? -1.53
-      : -1.26;
-  const pickupZ = contour.layoutA ? rackZ : contour.inlinePrep ? -1.71 : -0.43;
+  const pickupX = contour.stations
+    ? -0.48
+    : contour.inlinePrep
+      ? contour.prepBayX
+      : choice === "left"
+        ? -1.53
+        : -1.26;
+  const pickupZ = contour.stations
+    ? -1.94
+    : contour.layoutA
+      ? rackZ
+      : contour.inlinePrep
+        ? -1.71
+        : -0.43;
   const rack = new THREE.Group();
   rack.name = "Four cooling trays";
   rack.position.set(rackX, 0, rackZ);
@@ -81,18 +89,25 @@ async function gantryStudy(room, loader) {
   studyTray(load, 0, 0, 0, steel, pastry);
   load.userData.pastry = pastry;
 
-  // Match the existing gantry's cross-section and mounting height. Shorten the beam per layout.
+  // The A–F arm travels along the aisle, outside the edge of the oven hood.
+  // Heights here are above the kitchen floor, including the drop into the pit.
+  const originalMount = contour.layoutA ? 2.38 + room.userData.drop : 2.38;
+  const mountHeight = contour.stations ? 2.23 : originalMount;
   const left = contour.layoutA
     ? -2.2
     : Math.min(pickupX, rackX, contour.ovenX) - 0.25;
-  const parkX = contour.layoutA ? -0.82 : -0.7;
-  const right = rackByOven ? 0.21 : Math.max(parkX, rackX) + 0.25;
+  const parkX = contour.stations ? -0.34 : contour.layoutA ? -0.82 : -0.7;
+  const right = contour.stations
+    ? 0.04
+    : rackByOven
+      ? 0.21
+      : Math.max(parkX, rackX) + 0.25;
   const beam = new THREE.Group();
   beam.name = "Overhead rail";
   beam.position.set(
     (left + right) / 2,
-    contour.layoutA ? 2.38 + room.userData.drop : 2.38,
-    choice === "left" ? -0.945 : -0.875,
+    mountHeight,
+    contour.stations ? -1.1 : choice === "left" ? -0.945 : -0.875,
   );
   study.add(beam);
   const length = right - left;
@@ -101,7 +116,21 @@ async function gantryStudy(room, loader) {
     block(beam, navy, length, 0.018, 0.025, 0, 0.137, side * 0.072);
     block(beam, steel, length, 0.012, 0.009, 0, 0.178, side * 0.097);
     const anchor = side * (length / 2 - 0.074);
-    block(beam, steel, 0.126, 0.04, 0.21, anchor, 0.25, 0);
+    const extension = originalMount - mountHeight;
+    block(beam, steel, 0.126, 0.04, 0.21, anchor, 0.25 + extension, 0);
+    if (extension > 0) {
+      block(
+        beam,
+        steel,
+        0.085,
+        extension,
+        0.085,
+        anchor,
+        0.23 + extension / 2,
+        0,
+      );
+      block(beam, navy, 0.138, 0.016, 0.19, anchor, 0.238, 0);
+    }
     block(
       beam,
       copper,
@@ -144,7 +173,35 @@ async function gantryStudy(room, loader) {
   carriage.add(arm);
   arm.rotation.x = Math.PI;
   carriage.userData.fold = [Math.PI - 0.1, -1.25, 2.6, -1.35, -1.57, 0];
-  carriage.userData.park = [0, -0.09, 0.15, -0.12, 0, 0];
+  // Turn the parked fingertips away from the extraction hood.
+  carriage.userData.park = [
+    0,
+    -0.09,
+    0.15,
+    -0.12,
+    0,
+    contour.stations ? Math.PI / 2 : 0,
+  ];
+  if (contour.stations) {
+    // X follows the room length. The opening is 90 mm off the oven centre.
+    carriage.userData.targets = {
+      Prep: [pickupX, 0.94, pickupZ],
+      Oven: [-1.86, 1.195, -1.675],
+      Rack: [rackX, first + 2 * 0.119, rackZ],
+    };
+    carriage.userData.ovenOffset = 1.1;
+    carriage.userData.stops = { Park: parkX - beam.position.x };
+    for (const [name, [x]] of Object.entries(carriage.userData.targets)) {
+      const offset =
+        name === "Oven"
+          ? carriage.userData.ovenOffset
+          : name === "Prep"
+            ? 0.25
+            : 0.32;
+      carriage.userData.stops[name] = x + offset - beam.position.x;
+    }
+    return;
+  }
   carriage.userData.stops = {
     Park: parkX - beam.position.x,
     Prep: pickupX - beam.position.x,
@@ -154,10 +211,14 @@ async function gantryStudy(room, loader) {
 }
 
 function studyTray(parent, x, y, z, metal, pastry) {
-  if (contour.inlinePrep) {
+  if (contour.inlinePrep || contour.stations) {
     const front = parent.name === "Transfer tray" ? 1 : -1;
     block(parent, metal, 0.114, 0.022, 0.006, x, y + 0.012, z + front * 0.151);
-    addGripTab(parent).position.set(x, y + 0.019, z + front * 0.164);
+    addGripTab(parent).position.set(
+      x,
+      y + gripInterface.tabHeight,
+      z + front * gripInterface.tabDistance,
+    );
   }
   block(parent, metal, 0.4, 0.003, 0.3, x, y + 0.0015, z);
   for (const side of [-1, 1]) {
@@ -190,23 +251,29 @@ function studyTray(parent, x, y, z, metal, pastry) {
     }
 }
 
-// Keep the 44 mm core. Each pocket captures one pad as the jaws close.
-export function lockingTabSelected(params) {
-  return (
-    params.get("tab") === "locking" ||
-    (!params.has("tab") && params.get("physics") === "lift")
-  );
-}
+// The oven swivel and the tray use the same socket for a flat 19 × 28 mm pad.
+// Alternative contacts are available only in the isolated MuJoCo comparison.
+const gripQuery = new URL(location.href).searchParams;
+export const compareLift =
+  contour.inlinePrep && gripQuery.get("physics") === "lift";
+export const lockingTab = !compareLift || gripQuery.get("tab") !== "ribbed";
+export const gripInterface = {
+  core: 0.044,
+  open: 0.076,
+  tabDistance: 0.164,
+  tabHeight: 0.019,
+  padDepth: 0.019,
+  padHeight: 0.028,
+};
 export function addGripTab(parent) {
   const tab = new THREE.Group();
-  const locking = lockingTabSelected(new URL(location.href).searchParams);
-  tab.name = locking ? "Locking pickup tab" : "Ribbed pickup tab";
+  tab.name = lockingTab ? "Locking pickup tab" : "Ribbed pickup tab";
   parent.add(tab);
   const steel = finish(0xc7d1d6, 0.61, 0.29);
   const copper = finish(0xd47b35, 0.38, 0.36);
-  block(tab, steel, 0.044, 0.029, 0.022, 0, 0, 0, 0.002);
+  block(tab, steel, gripInterface.core, 0.029, 0.022, 0, 0, 0, 0.002);
   for (const side of [-1, 1]) {
-    if (!locking) {
+    if (!lockingTab) {
       block(tab, copper, 0.003, 0.005, 0.018, side * 0.0235, 0, 0, 0.0007);
       continue;
     }
@@ -222,17 +289,29 @@ export function addGripTab(parent) {
         0,
         0.0002,
       );
+      // Two millimetres of straight bearing surface, then a flared entry.
       block(
         tab,
         copper,
-        0.004,
+        0.002,
         0.0295,
         0.00125,
-        side * 0.024,
+        side * 0.023,
         0,
         end * 0.010375,
         0.0002,
       );
+      block(
+        tab,
+        copper,
+        0.0024,
+        0.0295,
+        0.0011,
+        side * 0.025,
+        0,
+        end * 0.010875,
+        0.0002,
+      ).rotation.y = -side * end * 0.49;
     }
   }
   block(tab, copper, 0.033, 0.002, 0.017, 0, 0.015, 0, 0.001);

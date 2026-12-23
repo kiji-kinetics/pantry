@@ -11,6 +11,8 @@ from lift import HERE, minimum_retained, run
 REPLAYS = {
     (0, 0.2, 0, 0): "depth02",
     (0, 0.5, 0, 0): "depth05",
+    (0, 1, 0, 0): "depth10",
+    (0, 2, 0, 0): "depth20",
     (4, 0, 0, 0): "lateral4",
     (0, 0, 0, 1): "yaw1",
 }
@@ -19,7 +21,7 @@ REPLAYS = {
 def trial(case, step=0.00025, response=0.0015):
     x, y, z, yaw = case
     frames = run(
-        True,
+        False,
         100,
         0.6,
         step=step,
