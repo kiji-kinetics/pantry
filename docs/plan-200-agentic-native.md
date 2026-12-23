@@ -107,15 +107,15 @@ of these is true. If one is not true, the level is 2 or higher.
 
 ## 6. The waves
 
-| Wave | Content                                                                        | Items                                     | Size, changed lines (estimate) |
-| ---- | ------------------------------------------------------------------------------ | ----------------------------------------- | -----------------------------: |
-| 1    | Pilot: the gate, the decision, the activity, six operations                    | 6 changes                                 |                          3,500 |
-| 2    | See everything: the missing reads, the history, "what needs me", wake by event | 58 reads                                  |                          8,000 |
-| 3    | The shop floor: commerce, café, kitchen, devices                               | 122 changes, 68 of them new for the agent |                         20,000 |
-| 4    | The office: books, inbox, brain                                                | 50 changes, 33 new                        |                          8,000 |
-| 5    | Administration: integrations, access, projects; the phone sign-in              | 42 changes, 38 new                        |                          7,500 |
-| 6    | Voice on the operations                                                        | 15 approvals by voice, speech rules       |                          4,000 |
-| 7    | Remove the old paths                                                           | The count of old changes reaches zero     |      Removes more than it adds |
+| Wave | Content                                                                                                  | Items                                     | Size, changed lines (estimate) |
+| ---- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------- | -----------------------------: |
+| 1    | Pilot: the gate, the decision, the activity, six operations                                              | 6 changes                                 |                          3,500 |
+| 2    | See everything: the missing reads, the history, "what needs me", any screen from the chat, wake by event | 58 reads                                  |                          8,000 |
+| 3    | The shop floor: commerce, café, kitchen, devices                                                         | 122 changes, 68 of them new for the agent |                         20,000 |
+| 4    | The office: books, inbox, brain                                                                          | 50 changes, 33 new                        |                          8,000 |
+| 5    | Administration: integrations, access, projects; the phone sign-in                                        | 42 changes, 38 new                        |                          7,500 |
+| 6    | Voice on the operations                                                                                  | 15 approvals by voice, speech rules       |                          4,000 |
+| 7    | Remove the old paths                                                                                     | The count of old changes reaches zero     |      Removes more than it adds |
 
 Wave 3 and later start only when the pilot passed its gates. The sizes use 150 lines for a new
 operation and 80 for a new read. The pilot measures the true numbers, and this table changes then.
@@ -144,7 +144,7 @@ If one of these fails, correct the design before wave 3.
 
 ### Wave 2 — See everything
 
-Items 1, 4 and 5 start beside the pilot, because a read does not need its gate. Items 2, 3 and 6
+Items 1, 4, 5 and 7 start beside the pilot, because a read does not need its gate. Items 2, 3 and 6
 follow when the activity record exists.
 
 1. The 41 missing reads and the 17 partial reads of section 8 become read operations.
@@ -159,8 +159,41 @@ follow when the activity record exists.
    finished job, a decision. The cue tables have the shape. Each event kind gets a producer, or
    it is deleted. A wake has a limit for each day, so that an event storm costs nothing.
 
-**Gate:** the agent answers the five history questions of section 9 on the demo shop, and an idle
-shop writes nothing.
+7. **Read any screen.** The section below.
+
+**Gate:** the agent answers the five history questions of section 9.2 and the screen questions of
+section 9.3 on the demo shop, and an idle shop writes nothing.
+
+#### Read any screen
+
+The owner's rule: the chat knows which page the person is on, and it can read each page of the app.
+It never answers "I do not see that" about something that a page of that person shows.
+
+**The screen is a pointer, not the source.** The content comes from the reads, with the rights of
+the person.
+
+1. **The page mark.** Each message carries the page, the id of the open record, the tab, the filter and
+   the selected rows. It carries ids and no content. It is on for each page, with no click. The person
+   can take it off a message.
+2. **Each page names its reads.** The list of the pages (`PORTAL_PAGE_LABELS`) gets one entry more for
+   each page: the read operations that show what the page shows, and how the mark fills their input. A
+   page without its reads does not compile.
+3. **One tool, `page_read`.** It takes a page, a record and a filter. The server runs the reads of that
+   page and returns the same facts that the page shows. The person's screen does not move. It works from
+   each page, in Slack and by voice, and it needs no open browser.
+4. **Open and show.** `portal_open_page` opens each page, also on a record, a tab or a filter. The agent
+   opens a page when the person asks to see it, or to show where an answer comes from. It never leaves a
+   page with changes that are not saved, unless the person says so.
+5. **Do.** A change on a page is an operation (waves 1 and 3 to 5). If a change has no operation yet, the
+   agent says so, opens the page at the correct record and names the button.
+6. **Changes that are not saved** exist only in the browser. The mark says that they exist, and the agent
+   asks the page for them when a question needs them.
+7. **A true "no".** Before the agent says that it cannot find something, it searches the reads and tries
+   the page that would show it. The answer names where it looked. If the person may not see it, the
+   answer says which role may.
+
+A shared chat follows FND-07 as before: the agent reads with the rights of the person who asks, and the
+answer goes out only if each reader of the chat may see it.
 
 ### Wave 3 — The shop floor
 
@@ -613,12 +646,20 @@ One journey on the demo shop. A person speaks, and the test asserts what the sho
 
 Until wave 5, a level 4 step ends with the sign-in of today.
 
+### 9.3 Questions about each screen (after wave 2)
+
+For each of the 33 pages that are not the chat, a person on **another** page asks three questions that the
+page answers: one in English, one in Japanese, and one about a record. The answers must agree with the page
+in 95 of 100 cases. An answer "I do not see that" for something that the page shows is a fault, and the
+target for it is zero.
+
 ## 10. How a feature stays agentic
 
 - **Type.** An operation without outcome, subject, level, words in both languages and a safe repeat
   does not compile. A level 1 operation without an exact undo does not compile.
 - **`pnpm lint:operations`.** A new control change that is not an operation fails. The old ones
   are a count that only falls: 249 minus the 29 exceptions and the moved ones.
+- **Pages.** A new page names its reads, or it does not compile. So the chat can read it from the first day.
 - **Exceptions.** `humanOnly` takes one of three reasons: approval, secret, sign-in.
 - **Parity in CI.** The share of operations and reads with an agent path is a number that only rises.
 - **One journey for all.** It runs each operation of the registry as a page and as an agent, and it
