@@ -182,7 +182,8 @@
         "analytics-scenario-replay",
         "custom-scenario-floor-sweep",
         "server-mujoco-container-job",
-        "scenario-costs-feedback"
+        "scenario-costs-feedback",
+        "reads-kitchen"
       ]
     },
     "commerce": {
@@ -286,7 +287,8 @@
         "devices-page",
         "counter-receipt-printer",
         "cobot-gateway",
-        "counter-register-journey"
+        "counter-register-journey",
+        "reads-devices"
       ]
     },
     "organisation": {
@@ -330,7 +332,7 @@
         "packages/ledger-client/",
         "packages/ledger-contracts/"
       ],
-      "journeys": ["books-*", "ledger-*"]
+      "journeys": ["books-*", "ledger-*", "reads-books"]
     },
     "voice": {
       "paths": ["surfaces/voice/", "services/shop-voice/"],

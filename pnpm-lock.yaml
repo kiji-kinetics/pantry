@@ -309,6 +309,9 @@ importers:
       '@kiji-kinetics/control':
         specifier: workspace:*
         version: link:../../foundation/control
+      '@kiji-kinetics/control-api':
+        specifier: workspace:*
+        version: link:../../packages/control-api
       '@kiji-kinetics/conversation':
         specifier: workspace:*
         version: link:../../foundation/conversation

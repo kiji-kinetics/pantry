@@ -103,6 +103,7 @@ import type {
   CobotRunRpc,
   DeviceCommandKind,
   DeviceFleetRpc,
+  DeviceMeasure,
   DeviceSample,
   DeviceSourceSample,
   GatewayPresence,
@@ -116,8 +117,6 @@ import {
   openSockets,
 } from "@kiji-kinetics/actor-runtime/actors/hibernatable-sockets";
 import { eraseUnregisteredActorState } from "@kiji-kinetics/actor-runtime/actors/unregistered-actor-erasure";
-
-export type { DeviceSample } from "@kiji-kinetics/area-devices-contract/server/fleet-stub";
 
 /**
  * The connections of one shop location's gateways (Plan 85 D3). A gateway holds
@@ -753,6 +752,64 @@ export class DeviceFleetActor
         sourceKey: row.source_key,
         position: row.position ?? 0,
       }));
+  }
+
+  /**
+   * The measures of one device in a time window, the most important first:
+   * the lowest and the highest value of each part of the window, and the
+   * latest value. The samples stay for seven days.
+   */
+  measures(
+    gatewayId: string,
+    sourceKey: string,
+    window: Readonly<{ start: number; end: number; parts: number }>,
+  ): readonly DeviceMeasure[] {
+    const size = (window.end - window.start) / window.parts;
+    const range = [
+      gatewayId,
+      sourceKey,
+      Math.ceil(window.start / SAMPLE_BUCKET_MS),
+      Math.ceil(window.end / SAMPLE_BUCKET_MS),
+    ];
+    // SQLite takes the other columns from the row that has the MAX.
+    const latest = this.#sql
+      .exec<SampleRow>(
+        `SELECT source_key, name, MAX(bucket) AS bucket, value, unit, position
+           FROM device_sample
+          WHERE gateway_id = ? AND source_key = ?
+            AND bucket >= ? AND bucket < ?
+          GROUP BY name ORDER BY position, name`,
+        ...range,
+      )
+      .toArray();
+    const parts = this.#sql
+      .exec<{ name: string; part: number; lowest: number; highest: number }>(
+        `SELECT name, CAST((bucket * ${SAMPLE_BUCKET_MS} - ?) / ? AS INTEGER) AS part,
+                MIN(value) AS lowest, MAX(value) AS highest
+           FROM device_sample
+          WHERE gateway_id = ? AND source_key = ?
+            AND bucket >= ? AND bucket < ?
+          GROUP BY name, part ORDER BY name, part`,
+        window.start,
+        size,
+        ...range,
+      )
+      .toArray();
+    return latest.map((row) => {
+      const { name, unit, value, at } = sampleFromRow(row);
+      return {
+        name,
+        unit,
+        latest: { value, at },
+        parts: parts
+          .filter((part) => part.name === name)
+          .map(({ part, lowest, highest }) => ({
+            index: part,
+            lowest,
+            highest,
+          })),
+      };
+    });
   }
 
   async eraseUnregisteredState() {

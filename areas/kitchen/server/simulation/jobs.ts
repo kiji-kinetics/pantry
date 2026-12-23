@@ -106,6 +106,18 @@ export function simulationJobView(row: SimulationJobRow): KitchenSimulationJob {
   };
 }
 
+/**
+ * The state of a job at `now`. A job with no stored chunk for a lease is lost,
+ * also before the next submit or page read writes that end in its row.
+ */
+export function simulationJobStateAt(
+  row: Pick<SimulationJobRow, "state" | "lease_expires_at">,
+  now: number,
+): KitchenSimulationJobState {
+  const active = row.state === "queued" || row.state === "running";
+  return active && row.lease_expires_at < now ? "expired" : row.state;
+}
+
 function periodKey(now: number): string {
   return new Date(now).toISOString().slice(0, 7);
 }
@@ -240,17 +252,19 @@ export async function readSimulationJob(
     .first<SimulationJobRow>();
 }
 
+/** The newest jobs of the Organisation. */
 export async function listSimulationJobs(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
+  limit = 20,
 ): Promise<readonly SimulationJobRow[]> {
   const rows = await db
     .prepare(
       `SELECT ${JOB_COLUMNS} FROM kitchen_simulation_job
         WHERE organisation_id = ?
-        ORDER BY created_at DESC, job_id ASC LIMIT 20`,
+        ORDER BY created_at DESC, job_id ASC LIMIT ?`,
     )
-    .bind(organisationId)
+    .bind(organisationId, limit)
     .all<SimulationJobRow>();
   return rows.results;
 }
