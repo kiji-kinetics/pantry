@@ -41,7 +41,7 @@ export const DECISION_MEANING: Readonly<Record<DecisionState, string>> = {
   refused:
     "A person allowed it, but Pantry refused the change. The code says why. Nothing changed.",
   unknown:
-    "A person allowed it, but Pantry does not know if the change happened. Read the record before a new step.",
+    "A person allowed it, but Pantry does not know if the change happened. Ask for the same step again with the same input: Pantry then finds the first outcome and makes no second change.",
   denied: "A person refused it. Nothing changed.",
   expired: "Nobody decided in time. Nothing changed.",
 };
@@ -105,6 +105,8 @@ type StagedDecision = Readonly<{
  */
 export async function stageOperationDecision(
   scope: OrganisationExecutionScope,
+  /** The same step of the same chat, which waits already for this person. */
+  same: OperationDecision | null,
   step: Pick<
     OperationDecision,
     | "operation"
@@ -125,7 +127,6 @@ export async function stageOperationDecision(
     operationDigest(step.operation, step.input),
     decisionDigest(step),
   ]);
-  const same = await waitingTwin(scope, step, inputDigest, now);
   if (same !== null) {
     if (same.digest !== digest)
       await refreshDecisionFacts(scope, same, step.facts, digest);
@@ -209,33 +210,61 @@ export async function refreshDecisionFacts(
     .run();
 }
 
+/** How long the gate looks for the outcome of a step that nobody knows. */
+const RECOVERY_MS = ROLE_LIFETIME_MS;
+
 /**
- * The same step that waits already for the same person, from the same chat.
- * An agent that asks again gets that one, so nobody sees two equal cards.
+ * The same step from the same chat that has no end yet, oldest first: it
+ * waits, it runs now, or nobody knows its outcome. A step that no chat asked
+ * for is the same step only for the person who asked.
  */
-async function waitingTwin(
+export async function openTwins(
   scope: OrganisationExecutionScope,
-  step: Pick<OperationDecision, "askerPersonId" | "caseId">,
-  inputDigest: string,
+  step: Pick<
+    OperationDecision,
+    "operation" | "input" | "caseId" | "requestedByPersonId"
+  >,
   now: number,
-): Promise<StagedDecision | null> {
-  const row = await scope.database
+): Promise<readonly OperationDecision[]> {
+  const rows = await scope.database
     .prepare(
-      `SELECT decision_id AS decisionId, digest, expires_at AS expiresAt
-         FROM operation_decision
-        WHERE organisation_id = ?1 AND state = 'waiting' AND expires_at > ?2
-          AND input_digest = ?3 AND case_id IS ?4 AND asker_person_id IS ?5
-        ORDER BY created_at LIMIT 1`,
+      `SELECT ${COLUMNS} FROM operation_decision
+        WHERE organisation_id = ?1 AND input_digest = ?2 AND case_id IS ?3
+          AND ((state = 'waiting' AND expires_at > ?4)
+            OR (state IN ('allowed', 'unknown') AND decided_at > ?5
+              AND (case_id IS NOT NULL OR requested_by_person_id IS ?6)))
+        ORDER BY created_at LIMIT 10`,
     )
     .bind(
       scope.organisationId,
-      now,
-      inputDigest,
+      await operationDigest(step.operation, step.input),
       step.caseId,
-      step.askerPersonId,
+      now,
+      now - RECOVERY_MS,
+      step.requestedByPersonId,
     )
-    .first<{ decisionId: string; digest: string; expiresAt: number }>();
-  return row === null ? null : { ...row, state: "waiting" };
+    .all<Record<string, unknown>>();
+  return (rows.results ?? []).map((row) => parseDecision(row, now));
+}
+
+/**
+ * Takes a step with an unknown outcome for one more run. False when another
+ * call took it first.
+ */
+export async function takeForRecovery(
+  scope: OrganisationExecutionScope,
+  decision: Pick<OperationDecision, "decisionId" | "decidedAt">,
+  now: number,
+): Promise<boolean> {
+  const taken = await scope.database
+    .prepare(
+      `UPDATE operation_decision SET state = 'allowed', decided_at = ?1
+        WHERE organisation_id = ?2 AND decision_id = ?3 AND decided_at = ?4
+          AND state IN ('allowed', 'unknown')`,
+    )
+    .bind(now, scope.organisationId, decision.decisionId, decision.decidedAt)
+    .run();
+  return taken.meta.changes === 1;
 }
 
 const COLUMNS = `decision_id AS decisionId, operation, input_json AS inputJson,
