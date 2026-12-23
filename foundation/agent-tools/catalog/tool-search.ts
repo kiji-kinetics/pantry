@@ -2,7 +2,8 @@
  * The order of the matches of `tool_search`. A question is in the words of
  * the person, in English or in Japanese, and a tool is described for the
  * model. So a word counts more when few tools have it, and the words that
- * people use for a tool (`search` of its definition) count three times.
+ * people use for a tool (`search` of its definition) count three times, or two
+ * times for another form of the word.
  */
 
 type SearchedTool = Readonly<{
@@ -29,7 +30,8 @@ export function rankTools<Tool extends SearchedTool>(
   const content = words.filter((word) => !ENGLISH_GRAMMAR.has(word));
   const terms = (content.length === 0 ? words : content).map((term) => {
     const holders = documents.filter(
-      ({ own, described }) => holds(own, term) || holds(described, term),
+      ({ own, described }) =>
+        found(own, term) !== null || found(described, term) !== null,
     ).length;
     const rare = Math.log(1 + tools.length / Math.max(holders, 1));
     return { term, weight: HALF_GRAMMAR.test(term) ? rare / 2 : rare };
@@ -47,9 +49,11 @@ export function rankTools<Tool extends SearchedTool>(
             : name.includes(text)
               ? 100
               : 0;
-      for (const { term, weight } of terms)
-        if (holds(own, term)) score += 3 * weight;
-        else if (holds(described, term)) score += weight;
+      for (const { term, weight } of terms) {
+        const inOwn = found(own, term);
+        if (inOwn !== null) score += (inOwn === "word" ? 3 : 2) * weight;
+        else if (found(described, term) !== null) score += weight;
+      }
       return { tool, score };
     })
     .filter(({ score }) => score > 0)
@@ -99,20 +103,24 @@ const ENGLISH_GRAMMAR: ReadonlySet<string> = new Set(
     "a an the is are was were be been am do does did have has had can could " +
     "will would should may i me my we us our you your it its this that these " +
     "those there what which of to in on at for from by with and or as if any " +
-    "please"
+    "please now today"
   ).split(" "),
 );
 
 /** The shortest word that also finds its longer forms: "sale" finds "sales". */
 const SHORTEST_STEM = 4;
 
-function holds(terms: ReadonlySet<string>, term: string): boolean {
-  if (terms.has(term)) return true;
-  if (!/^[a-z]+$/u.test(term)) return false;
+/** The word itself, another form of it ("waits" and "waiting"), or null. */
+function found(
+  terms: ReadonlySet<string>,
+  term: string,
+): "word" | "form" | null {
+  if (terms.has(term)) return "word";
+  if (!/^[a-z]+$/u.test(term)) return null;
   for (const other of terms) {
     const [short, long] =
       other.length < term.length ? [other, term] : [term, other];
-    if (short.length >= SHORTEST_STEM && long.startsWith(short)) return true;
+    if (short.length >= SHORTEST_STEM && long.startsWith(short)) return "form";
   }
-  return false;
+  return null;
 }

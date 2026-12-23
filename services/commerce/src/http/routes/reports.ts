@@ -327,6 +327,41 @@ export function readResourceEventsRoute(
   });
 }
 
+/** What people and apps changed in a window, newest first. */
+export function readChangesRoute(
+  ctx: HttpRouteContext,
+  url: URL,
+  route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_changes">,
+): Response {
+  const query = url.searchParams;
+  const limit = Number(query.get("limit") ?? "50");
+  const from = Date.parse(query.get("from") ?? "");
+  const to = Date.parse(query.get("to") ?? "");
+  const resourceKind = query.get("resourceKind");
+  const resourceId = query.get("resourceId");
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
+    return jsonResponse(400, {
+      message: "limit must be an integer from 1 to 100",
+    });
+  if (!(from < to))
+    return jsonResponse(400, {
+      message: "from and to must be times, and to must be after from",
+    });
+  if (resourceKind === null && resourceId !== null)
+    return jsonResponse(400, { message: "resourceId needs a resourceKind" });
+  return jsonResponse(200, {
+    schemaVersion: "commerce.changes.v1",
+    ...ctx.authority.readChanges(route.merchantId, {
+      from: new Date(from).toISOString(),
+      to: new Date(to).toISOString(),
+      limit,
+      resource:
+        resourceKind === null ? null : { kind: resourceKind, id: resourceId },
+      person: query.get("person"),
+    }),
+  });
+}
+
 export async function readOrderRecordRoute(
   ctx: HttpRouteContext,
   route: Variant<Exclude<CommerceRoute, BuyerRoute>, "read_order_record">,

@@ -139,7 +139,9 @@ schema 101 can still name an API key as its `actor`.
   core keeps `plugin_state`. Schema 102 drops the Stripe account and PaymentIntent
   tables (step 9). Schema 103 adds `event_resource`: each live event by the
   records that its delivery observed, for the history of one record
-  (`GET …/events/:resourceKind/:resourceId`).
+  (`GET …/events/:resourceKind/:resourceId`). `GET …/changes` gives the changes of the
+  shop by time, the newest first, with the actor of the signed receipt. Without a record it
+  leaves out the commands of a sale. The activity of the Platform reads it (FND-12).
 - Main files: `src/worker.ts`, `src/http-routes.ts`, `src/http/admission.ts`,
   `src/api-access.ts`, and `registry.ts` and `plugin-authority.ts` in `src/plugins/`.
 - Secrets: `COMMERCE_SERVICE_TOKEN`, `COMMERCE_BUYER_SESSION_SECRET`,

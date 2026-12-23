@@ -227,7 +227,8 @@
         "counter-register-history",
         "cafe-menu-publication",
         "order-queue",
-        "reads-commerce"
+        "reads-commerce",
+        "activity-history"
       ]
     },
     "inbox": {
@@ -292,7 +293,8 @@
         "counter-receipt-printer",
         "cobot-gateway",
         "counter-register-journey",
-        "reads-devices"
+        "reads-devices",
+        "activity-history"
       ]
     },
     "organisation": {
@@ -347,6 +349,7 @@
       "paths": [],
       "journeys": [
         "action-mutation-origin",
+        "activity-history",
         "actor-*",
         "agent-action-record*",
         "operation-callers",

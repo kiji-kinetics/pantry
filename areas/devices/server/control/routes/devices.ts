@@ -42,6 +42,7 @@ import {
 } from "../../store";
 import { readKitchenDeviceViews } from "../../views";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import { noteChange } from "@kiji-kinetics/control/worker/request-change";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
@@ -275,6 +276,7 @@ export async function handleDeviceControlRoute(
         role === "admin" ? "admin" : "operator",
         true,
       );
+      noteChange(request, { name: `device.${verb.replaceAll("-", "_")}` });
       return authorized.ok
         ? runCommand(request, env, authorized, target.subjectId, verb)
         : authorized.response;

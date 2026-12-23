@@ -43,6 +43,12 @@ export function controlRouteFamily<Route>(
   );
 }
 
+/** What the Worker does after each answer: it records the page changes. */
+type ControlAnswered = (
+  call: ControlRequest,
+  response: Response,
+) => Promise<void>;
+
 /**
  * Answers one control request with the first family of the table that
  * matches its path, in the order of the table. A path that no family
@@ -53,11 +59,19 @@ export async function handleControlRouteTable(
   request: Request,
   env: Env,
   execution: ExecutionContext | null,
+  answered: ControlAnswered,
 ): Promise<Response> {
   const url = new URL(request.url);
   for (const family of families) {
     const handler = family(url.pathname);
-    if (handler !== null) return handler({ request, env, url, execution });
+    if (handler === null) continue;
+    const call = { request, env, url, execution };
+    const response = await handler(call);
+    // The person does not wait for the record of a change that happened.
+    const recorded = answered(call, response);
+    if (execution === null) await recorded;
+    else execution.waitUntil(recorded);
+    return response;
   }
   return controlError("not_found", 404);
 }

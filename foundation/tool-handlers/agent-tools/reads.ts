@@ -7,6 +7,7 @@ import {
   runRead,
   type Read,
   type ReadAnswer,
+  type ReadContext,
 } from "@kiji-kinetics/operations/read";
 import type { ReadRegistry } from "@kiji-kinetics/operations/read-registry";
 import {
@@ -108,16 +109,7 @@ async function memberGate(
   );
   return (read, input) =>
     runRead(read, input, {
-      context: {
-        env: context.env,
-        scope: context.execution.scope,
-        member,
-        accountAuthority: acceptedExecutionAuthority(
-          context.lease.session.sessionId,
-          context.lease.turn.turnId,
-        ),
-        now: Date.now(),
-      },
+      context: memberReadContext(context, member),
       flow: {
         admit: ({ readers, lowestRole, subject }, how) =>
           enterMemberRecord(
@@ -132,6 +124,23 @@ async function memberGate(
           ),
       },
     });
+}
+
+/** The member who asked, as a read of an area needs that member. */
+export function memberReadContext(
+  { env, execution, lease }: SessionToolContext,
+  member: ReadContext<Env>["member"],
+): ReadContext<Env> {
+  return {
+    env,
+    scope: execution.scope,
+    member,
+    accountAuthority: acceptedExecutionAuthority(
+      lease.session.sessionId,
+      lease.turn.turnId,
+    ),
+    now: Date.now(),
+  };
 }
 
 function readValue(read: Read<Env>, answer: ReadAnswer): unknown {

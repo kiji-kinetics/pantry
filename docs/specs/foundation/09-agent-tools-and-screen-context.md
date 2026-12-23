@@ -98,14 +98,17 @@ also holds the changes of people and workflows.
   Portal chat or a turn of a Slack thread. No capability selects it. The person who asked
   must be a member now.
   - The filters are `scope`, `status`, `id` (an activity id or a reference id),
-    `subjectType` and `subjectId` (one record), `since`, `until` and `limit` (20, at most
-    50).
+    `subjectType` and `subjectId` (one record), `personId` (one person), `since`, `until`
+    and `limit` (20, at most 50).
   - The scope `chat` gives this chat or thread. `mine` gives each chat and thread of the
     same reader: the person for a Portal chat and a direct message, the conversation for a
     Slack channel. These lists enter the turn with the label of the person's own message.
-  - The scope `organisation` adds the operations of other people and agents on records that
-    the role of the person may read. That list is private to the person, so a shared
-    conversation does not get it.
+  - The scope `organisation` adds the changes of other people and agents on records that
+    the role of the person may read, and what happened in the shop, on the devices, with
+    the payments and in the schedules (FND-12). That list is private to the person, so a
+    shared conversation does not get it.
+  - The tool is not in the first request of a turn with a large catalog. It has `search`
+    words, and `tool_search` finds it from a question about the past in English or Japanese.
   - A line of an operation names the person, the record and the tool that reads it
     (`readWith`). An id that the person may not read answers as a missing id.
 - **The state today.** The read joins what a store holds for a reference, as `current`:
@@ -135,7 +138,7 @@ also holds the changes of people and workflows.
   `tool_search` enables 8 matches, or at most 20. A tool can state `search`: the words
   that people use for it, in English and Japanese. The search reads them, and the prompt
   does not hold them. A word that few tools have counts more, a word of the name or of
-  `search` counts three times, and the grammar of a question counts nothing. Each read operation states them and is never in the first request,
+  `search` counts three times (two times for another form of the word), and the grammar of a question counts nothing. Each read operation states them and is never in the first request,
   so a new read adds nothing to the prompt.
 - A Slack thread turn or a Portal chat step that lacks a requestable capability gets
   `request_permission`. Its list names only what the turn lacks. The tool accepts only

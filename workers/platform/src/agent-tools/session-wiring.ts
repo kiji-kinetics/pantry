@@ -1,3 +1,9 @@
+import { scheduleRunEvents } from "@kiji-kinetics/area-brain/server/reads/activity-events";
+import {
+  failedPaymentEvents,
+  shopChanges,
+} from "@kiji-kinetics/area-commerce/server/reads/activity-events";
+import { deviceAlarmEvents } from "@kiji-kinetics/area-devices/server/reads/activity-events";
 import type { SessionOwnToolServices } from "@kiji-kinetics/tool-handlers/actors/session/own-tool-services";
 import type { SessionToolWiring } from "@kiji-kinetics/agent/actors/session/tool-wiring";
 import {
@@ -121,7 +127,15 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
         readActivity: withToolContext(turn)(
           readActivityForEmbeddedHarness.bind(
             null,
-            { cardDrafts: listOperatorDraftsForCase },
+            {
+              cardDrafts: listOperatorDraftsForCase,
+              events: [
+                shopChanges,
+                failedPaymentEvents,
+                deviceAlarmEvents,
+                scheduleRunEvents,
+              ],
+            },
             OPERATION_REGISTRY,
           ),
         ),

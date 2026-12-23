@@ -56,3 +56,17 @@ export const READ_QUESTIONS: Readonly<
   ...BRAIN_QUESTIONS,
   ...PORTAL_QUESTIONS,
 };
+
+/** The questions about the past, which `activity_read` answers. */
+export const ACTIVITY_QUESTIONS: Readonly<{ en: Three; ja: Three }> = {
+  en: [
+    "What happened yesterday evening?",
+    "Who changed the price of the lemon tart?",
+    "What did you do this morning?",
+  ],
+  ja: [
+    "昨日の夜、何がありましたか？",
+    "レモンタルトの値段を変えたのは誰ですか？",
+    "今朝、あなたは何をしましたか？",
+  ],
+};

@@ -11,6 +11,7 @@ import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/act
 import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
 
+import { OPERATION_REGISTRY } from "../../src/operations";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { enableCapability } from "./access-route-support";
 import { connectCommerceFixture } from "./commerce-support";
@@ -150,9 +151,13 @@ export async function activityCounts(
 ): Promise<unknown> {
   const rows = await organisationDatabase(shop.organisationId)
     .prepare(
-      "SELECT operation, status, COUNT(*) AS n FROM activity WHERE organisation_id = ? AND caller = ? AND operation IS NOT NULL GROUP BY operation, status ORDER BY operation, status",
+      "SELECT operation, status, COUNT(*) AS n FROM activity WHERE organisation_id = ? AND caller = ? AND operation IN (SELECT value FROM json_each(?)) GROUP BY operation, status ORDER BY operation, status",
     )
-    .bind(shop.organisationId, caller)
+    .bind(
+      shop.organisationId,
+      caller,
+      JSON.stringify(OPERATION_REGISTRY.list.map(({ id }) => id)),
+    )
     .all();
   return rows.results;
 }

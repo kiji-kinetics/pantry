@@ -30,6 +30,7 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
 import { controlError, readJsonRecord, type JsonRecord } from "./http";
+import { noteAuthorizedChange } from "./request-change";
 
 export const SESSION_COOKIE = "pantry_session";
 export const CSRF_COOKIE = "pantry_csrf";
@@ -245,21 +246,24 @@ export async function authorizeOrganisationRequest(
     requiredRole: role,
     membership: parseFencedOrganisationMembership(resolved.value.row),
   });
-  return authorization.ok
-    ? {
-        ok: true,
-        organisationId: organisationId.value,
-        executionScope: resolved.value.scope,
-        authenticated: authenticated.value,
-        membership: authorization.value.membership,
-      }
-    : {
-        ok: false,
-        response: controlError(
-          authorization.error.code,
-          authorization.error.code === "authority_unavailable" ? 503 : 404,
-        ),
-      };
+  if (!authorization.ok)
+    return {
+      ok: false,
+      response: controlError(
+        authorization.error.code,
+        authorization.error.code === "authority_unavailable" ? 503 : 404,
+      ),
+    };
+  const authorized = {
+    ok: true,
+    organisationId: organisationId.value,
+    executionScope: resolved.value.scope,
+    authenticated: authenticated.value,
+    membership: authorization.value.membership,
+  } as const;
+  if (mutation && action === "execute")
+    noteAuthorizedChange(request, authorized);
+  return authorized;
 }
 
 type ScopeWithMembership = Awaited<

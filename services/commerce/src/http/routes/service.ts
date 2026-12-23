@@ -90,6 +90,7 @@ import {
 import {
   readBankPayoutsRoute,
   readEventsRoute,
+  readChangesRoute,
   readResourceEventsRoute,
   readFailedPaymentsRoute,
   readFoodServiceSnapshotRoute,
@@ -376,6 +377,8 @@ export async function handleServiceRoute(
       return readEventsRoute(ctx, url, route);
     case "read_resource_events":
       return readResourceEventsRoute(ctx, url, route);
+    case "read_changes":
+      return readChangesRoute(ctx, url, route);
     case "read_order_record":
       return readOrderRecordRoute(ctx, route);
     case "read_feed_consumer":

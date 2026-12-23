@@ -29,11 +29,13 @@ import {
 
 const SOURCE = /\.(ts|tsx)$/;
 const TEST = /\.test\.[a-z]+$/;
-// The gate and the two clients that every caller shares.
+// The gate, the route of the reads and the two clients that every caller
+// shares. A read sends its input by POST and changes nothing.
 const THE_GATE = new Set([
   "foundation/control/portal/control-client.ts",
   "foundation/control/portal/operation-client.ts",
   "foundation/operations/page.ts",
+  "foundation/operations/read-page.ts",
 ]);
 const PAGE_CHANGE =
   /(?<![\w.$])(?<!function )control(?:Mutation|Write|Upload|SecretMutation|Send)\s*(?:<[^()]*>)?\(/gu;

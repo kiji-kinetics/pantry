@@ -1,3 +1,5 @@
+import { pageChangeRecorder } from "@kiji-kinetics/operations/page-changes";
+import { PAGE_CHANGES } from "./page-changes";
 import {
   handleClaudeConnectionRoute,
   matchClaudeConnectionRoute,
@@ -556,6 +558,8 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(matchOnboardingControlRoute, handleOnboardingControlRoute),
 ];
 
+const recordPageChange = pageChangeRecorder(PAGE_CHANGES);
+
 export function handleControlRequest(
   request: Request,
   env: Env,
@@ -566,5 +570,6 @@ export function handleControlRequest(
     request,
     env,
     execution,
+    recordPageChange,
   );
 }

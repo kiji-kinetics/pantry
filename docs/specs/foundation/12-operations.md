@@ -292,7 +292,8 @@ denied by the person. A step of a schedule starts no turn.
 
 `activity` is the one record of the changes that a person, an agent or a workflow asked
 for. An operation writes one line, whoever calls it. An agent tool that is not a read and
-not an operation also writes one line (FND-09).
+not an operation also writes one line (FND-09). A change of a page that is not an operation
+yet writes one line too (see "The changes of the pages").
 
 - **A line** holds the caller (`page`, `voice`, `agent` or `workflow`), the person, the
   operation or the tool, the record by type and id, a status, a reference, the turn and
@@ -304,10 +305,57 @@ not an operation also writes one line (FND-09).
   read the record of the operation (`readRole`). A line of a tool that is not an operation
   has no such role.
 - **The agent** reads it with `activity_read`, for one chat, for each chat of the person,
-  or for the Organisation. Each step of a chat also gets the newest lines of its chat.
+  or for the Organisation. Each step of a chat also gets the newest lines of its chat. For
+  the Organisation, the answer also has the events of the areas (see "What happened in the
+  areas").
 - **Retention.** 90 days. The daily pass of the Organisation deletes the older lines, at
   most 1,000 in one pass, and the decisions of that age. The erase of a chat deletes the
   lines and the decisions of its Case. The purge of an Organisation erases both tables.
+
+#### The changes of the pages
+
+The router of the control API writes the line, not the route. So a new route has a line
+from its first day.
+
+- **One list** (`workers/platform/src/page-changes.ts`) declares each path below an
+  Organisation, with the lowest role that may read the record. A path that is not in the
+  list still gets a line, which only an admin reads.
+- **`shop`** in the list: the commerce engine signs a receipt that names the person. The
+  activity reads it there, and the router writes no second line.
+- **`none`** in the list: the request changes no record of the Organisation. It is a
+  message, a draft, a question by POST or a private record of one person.
+- **When.** The router writes after the answer. A refused request and a read write nothing.
+  The status is `staged` after a 202, which is a job that still runs, and `done` after each
+  other success.
+- **The name** of the change is the operation of the admission, the command that the
+  handler names (`noteChange`), or the words of the path. The first id in the path is the
+  record.
+- **A repeated request** that the admission answers from its receipt writes no second line.
+- **A change that becomes an operation** leaves the list, because the gate writes its line.
+
+#### What happened in the areas
+
+A store that already says what happened, when and by whom stays the only record. The
+activity reads it when a person asks, and writes no copy (`ActivityEventSource`).
+
+| Source        | Events                                                                       | Who reads them                                                         |
+| ------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| The shop      | The changes with a signed receipt of the engine, for example `offer.updated` | An operator. A viewer reads the changes of one record of the catalogue |
+| Payments      | `payment.declined`                                                           | An operator                                                            |
+| The devices   | `device_alarm.<kind>.opened` and `device_alarm.<kind>.closed`                | An operator                                                            |
+| The schedules | `schedule.ran`, with the Case of the run                                     | A person who may read the job. Another run is not in the answer        |
+
+- **`by`** says who acted: `person`, `app`, `provider`, `device` or `schedule`. A change of
+  the shop names the person of the signed receipt.
+- **The sales** (an order, a payment) are not in the list of the Organisation. The changes
+  of one order are in the answer when the question names that order.
+- **One change is there one time.** An event that a line already tells is not shown again.
+- **The time.** With no `since`, the read looks at 7 days, or at 90 days for one record.
+  The answer says the start in `since`. The engine keeps its events for 90 days.
+- **A store that does not answer** is in `notRead`, by name. The agent then says that it
+  does not know what happened there.
+- **The size.** The lines of one answer have at most 20,000 bytes. `more` says that older
+  lines exist.
 
 ## Contracts
 
@@ -361,11 +409,11 @@ The changes:
 
 | Module                     | Files                                                                                                                                                              |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `foundation/operations`    | `operation.ts`, `registry.ts`, `gate.ts`, `decisions.ts`, `answer.ts`, `activity.ts`, `page.ts` (the routes), `spoken.ts`                                          |
+| `foundation/operations`    | `operation.ts`, `registry.ts`, `gate.ts`, `decisions.ts`, `answer.ts`, `activity.ts`, `activity-events.ts`, `page-changes.ts`, `page.ts` (the routes), `spoken.ts` |
 | `foundation/agent-tools`   | `operations/operations.ts` (the tool of an operation), `activity/activity.ts`                                                                                      |
 | `foundation/tool-handlers` | `agent-tools/operations.ts` (the gate for a turn), `operation-flow.ts` (the exit check), `operation-outcome.ts` (the follow-up turn)                               |
 | `foundation/control`       | `portal/operation-client.ts` (the page)                                                                                                                            |
-| Areas                      | `areas/<area>/server/operations/`                                                                                                                                  |
+| Areas                      | `areas/<area>/server/operations/`, and `areas/<area>/server/reads/activity-events.ts` (what happened there)                                                        |
 | Surfaces                   | `surfaces/portal/ui/features/operation-decisions/`, `surfaces/slack/server/operation-card.ts` and `operation-decision.ts`, `surfaces/voice/server/confirmation.ts` |
 | `workers/platform`         | `src/operations.ts` (the list), `src/control/operation-decider.ts` (the wiring)                                                                                    |
 
@@ -413,8 +461,12 @@ authorize a change. The baseline is 294 in
   production while one database call takes 10 ms or less. Production is not measured.
 - **Cost.** No cron trigger, alarm, poll or queue message belongs to the gate. One change
   writes one activity line and one receipt. A step that waits also writes one decision. A
-  read, a refused input and a refused role write nothing. An Organisation where nothing
-  changes writes nothing.
+  read, a refused input and a refused role write nothing. A change of a page that is not an
+  operation writes one line of one row. An event of an area writes nothing. An Organisation
+  where nothing changes writes nothing.
+- **A provider that a person connects.** The connection finishes at the callback of the
+  provider, which is no request of a page. It has no line. `integration_list` gives the
+  state.
 - **A value of a person's text** (a recipe step, a name) is not on a Slack card and is not
   spoken. The person reads it in the Portal.
 - **Voice.** A phrase is English only, and its routes need the role admin. An operator, or

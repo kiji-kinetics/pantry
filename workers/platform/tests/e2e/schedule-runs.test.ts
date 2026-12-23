@@ -15,6 +15,7 @@ import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { NO_FILTER, linesIn } from "./agent-action-record-support";
 import { executionRequest, readCaseTimeline } from "./case-execution-support";
 import { commerceClient } from "./commerce-support";
 import { chatFixture, type Member } from "./memory-support";
@@ -243,6 +244,21 @@ async function scheduleRuns({ task }: TestContext): Promise<void> {
     input: { caseId: run?.case.caseId, stepId: trigger?.stepId },
   });
   expect(content.text).toContain("Count the flour and butter left");
+  // The history of the shop names the run too, with the read that tells more.
+  const history = await agent.askIn(fixture, asker, asked.conversationId, {
+    question: "What happened in the shop today?",
+    tool: "activity_read",
+    input: { ...NO_FILTER, scope: "organisation" },
+  });
+  expect(
+    linesIn(history.text).filter(({ by }) => by === "schedule"),
+  ).toMatchObject([
+    {
+      operation: "schedule.ran",
+      subject: { type: "case", id: run?.case.caseId },
+      readWith: "agent_work_steps_read",
+    },
+  ]);
   // The private chat of the owner answers as a Case that does not exist.
   const hidden = await agent.askIn(fixture, asker, asked.conversationId, {
     question: "What are the steps of that Case?",
