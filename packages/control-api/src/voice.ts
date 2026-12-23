@@ -332,6 +332,9 @@ const voiceConfirmationTargetSchema = Type.Object(
       Type.Literal("configuration_draft"),
       Type.Literal("slack_draft"),
       Type.Literal("email_draft"),
+      // The id is the decision and the digest of its card, with a dot
+      // between: a card with new values has a new phrase.
+      Type.Literal("operation"),
     ]),
     id: textLimit(Type.String({ minLength: 1, maxLength: 200 })),
   },

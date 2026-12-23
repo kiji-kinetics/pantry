@@ -20,6 +20,7 @@ export type PendingDecisionCall = Readonly<
       id: string;
       answer: PendingDecisionAnswer;
     }
+  | { kind: "operation"; id: string; answer: PendingDecisionAnswer }
 >;
 
 /**
@@ -60,6 +61,10 @@ export type PendingDecisionDeciders = Readonly<{
     proof: PendingDecisionProof,
     call: CallOf<"email_review">,
   ): Promise<Response>;
+  operation(
+    proof: PendingDecisionProof,
+    call: CallOf<"operation">,
+  ): Promise<Response>;
 }>;
 
 /** The decide call as a route gets it from the Worker. */
@@ -87,6 +92,8 @@ export function decidePendingDecision(
       return deciders.commerceAction(proof, call);
     case "email_review":
       return deciders.emailReview(proof, call);
+    case "operation":
+      return deciders.operation(proof, call);
     default:
       return assertNever(call);
   }

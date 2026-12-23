@@ -53,8 +53,6 @@ export const CONFIGURATION_MESSAGES = defineMessages({
       roleInsufficient:
         "Only an operator, an admin or the owner records a bake. Nothing changed.",
       requesterOnly: "Only the person who asked can confirm this change.",
-      shopHoursNotSet:
-        "The shop has no saved hours yet. Set the week on the Hours & roster page first.",
       entryAlreadyReversed:
         "This entry was reversed after this card was written. Nothing changed. See it on the Books page.",
       shopDayChanged:
@@ -101,8 +99,6 @@ export const CONFIGURATION_MESSAGES = defineMessages({
       roleInsufficient:
         "焼成を記録できるのは、オペレーター、管理者、オーナーだけです。何も変わっていません。",
       requesterOnly: "この変更を確認できるのは、依頼した本人だけです。",
-      shopHoursNotSet:
-        "お店の営業時間がまだ保存されていません。先に「営業時間とシフト」ページで1週間の時間を設定してください。",
       entryAlreadyReversed:
         "このカードを作った後に、この仕訳は取り消されました。何も変わっていません。帳簿ページで確認してください。",
       shopDayChanged:
@@ -199,8 +195,6 @@ function knownRefusalText(code: unknown): string | null {
       return text.roleInsufficient;
     case "configuration_draft_waits_on_requester":
       return text.requesterOnly;
-    case "shop_hours_not_set":
-      return text.shopHoursNotSet;
     case "ledger_entry_already_reversed":
       return text.entryAlreadyReversed;
     case "shop_day_changed":

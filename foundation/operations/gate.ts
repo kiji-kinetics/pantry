@@ -1,0 +1,550 @@
+import {
+  hashPortalSubject,
+  newControlMutationIdentity,
+  prepareControlMutationReceipt,
+  readControlMutationReplay,
+} from "@kiji-kinetics/tenancy/data/control-mutation";
+import {
+  listOrganisationMembers,
+  type ControlRole,
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
+import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { errorMessage, isRecord } from "@kiji-kinetics/std";
+import {
+  activityIdOf,
+  beginActivity,
+  settleActivity,
+  type ActivityCaller,
+  type ActivityTurn,
+} from "./activity";
+import {
+  answerOperationDecision,
+  decisionDigest,
+  finishOperationDecision,
+  operationDigest,
+  refreshDecisionFacts,
+  stageOperationDecision,
+  type DecisionReason,
+  type DecisionState,
+  type OperationDecision,
+} from "./decisions";
+import type {
+  DecisionLevel,
+  Operation,
+  OperationActor,
+  OperationContext,
+  OperationCard,
+  OperationCardContext,
+  OperationFact,
+  OperationMember,
+  OperationRefusalDetail,
+} from "./operation";
+
+/**
+ * The gate of every operation (FND-12). Each caller passes it: a page, a
+ * spoken command, the agent, a script and a workflow. The steps have one
+ * order: the input, the role, a repeated call, the information flow, the
+ * decision of a person, the activity line, the run and its outcome.
+ */
+
+/**
+ * What the exit check says about the input (FND-07). `asks`: the person who
+ * asked may allow this exact step. `approval`: a rule of the Organisation
+ * wants an approval for the capability. `refused`: nobody may allow it.
+ */
+export type FlowAnswer = "passes" | "asks" | "approval" | "refused";
+
+/**
+ * The exit check of one call, and its context as text: the authority and the
+ * label of the turn. A decision keeps the context, so that the gate makes the
+ * same check again after an allow.
+ */
+export type FlowCheck = Readonly<{ answer: FlowAnswer; context: string }>;
+
+export type GateCall<Bindings> = Readonly<{
+  operation: Operation<Bindings>;
+  value: unknown;
+  actor: OperationActor;
+  context: Omit<OperationContext<Bindings>, "actor">;
+  /** The reader of the activity line, as the Case journal names it. */
+  readerKey: string;
+  turn: ActivityTurn | null;
+  /**
+   * The information flow check of an agent's turn. A page and a spoken
+   * command have none: their input is the person's own words.
+   */
+  flow: (() => Promise<FlowCheck>) | null;
+}>;
+
+export type GateAnswer =
+  | Readonly<{
+      kind: "done";
+      outcome: unknown;
+      input: unknown;
+      activityId: string;
+    }>
+  | Readonly<{
+      kind: "staged";
+      /** `waiting`, or the end of a decision that a repeated call finds. */
+      state: DecisionState;
+      activityId: string;
+      decisionId: string;
+      digest: string;
+      facts: readonly OperationFact[];
+      /** The level of this decision: a rule can raise the one of the operation. */
+      level: DecisionLevel;
+      reason: DecisionReason;
+      /** Null: each person with the role decides. */
+      askerPersonId: string | null;
+      expiresAt: number;
+    }>
+  | Readonly<{
+      kind: "refused";
+      code: string;
+      detail?: OperationRefusalDetail;
+    }>
+  | Readonly<{ kind: "invalid"; detail: string }>
+  | Readonly<{ kind: "forbidden"; because: "role" | "human_only" | "flow" }>
+  /** The same key with another input. */
+  | Readonly<{ kind: "conflict" }>
+  /** Nothing changed: a service did not answer before the change. */
+  | Readonly<{ kind: "unavailable" }>
+  /** The step started, and nobody knows if the change happened. */
+  | Readonly<{ kind: "unknown"; activityId: string }>;
+
+const ROLE_RANK: Readonly<Record<ControlRole, number>> = {
+  viewer: 0,
+  operator: 1,
+  admin: 2,
+  owner: 3,
+};
+
+export function roleReaches(role: ControlRole, lowest: ControlRole): boolean {
+  return ROLE_RANK[role] >= ROLE_RANK[lowest];
+}
+
+export async function runOperation<Bindings>(
+  call: GateCall<Bindings>,
+): Promise<GateAnswer> {
+  const { operation, actor, context } = call;
+  if (operation.humanOnly !== null && !pressedByPerson(actor))
+    return { kind: "forbidden", because: "human_only" };
+  const admitted = operation.admit(call.value);
+  if (admitted.kind === "invalid") return admitted;
+  if (admitted.kind === "refused") return admitted;
+  const { input } = admitted;
+  if (actor.kind === "person") {
+    if (!roleReaches(actor.member.role, operation.authority.role))
+      return { kind: "forbidden", because: "role" };
+    // A repeated call gets the first outcome. It asks nobody again.
+    const replay = await readReceipt(operation, context, actor.member, input);
+    if (replay !== null) return replay;
+  }
+  const flow = call.flow === null ? null : await call.flow();
+  if (flow?.answer === "refused") return { kind: "forbidden", because: "flow" };
+  const reason = whyDecide(call, flow?.answer ?? "passes");
+  // The card comes first: a read that fails here changed nothing.
+  const card = reason === null ? null : await readCard(operation, call, input);
+  if (card?.kind === "unavailable") return card;
+  const activity = await beginActivity({
+    scope: context.scope,
+    key: lineKey(operation, context.key),
+    caller: callerOf(actor),
+    personId: actor.kind === "person" ? actor.member.personId : null,
+    readerKey: call.readerKey,
+    what: {
+      kind: "operation",
+      operation: operation.id,
+      subject: operation.subject(input, null),
+      readRole: operation.authority.readRole,
+    },
+    turn: call.turn,
+  });
+  if (card?.kind === "refused") {
+    await activity.settle({ status: "failed", reference: null });
+    return card;
+  }
+  if (reason !== null && card !== null)
+    return stage(
+      call,
+      input,
+      { reason, facts: card.facts, flow: flow?.context ?? null },
+      activity,
+    );
+  // `whyDecide` always asks for a run with no person.
+  if (actor.kind !== "person") throw new Error("A workflow cannot run a step");
+  return execute(operation, { ...context, actor }, input, activity);
+}
+
+/** Why an allowed step did not run: the check after the allow found it. */
+export type AllowRefusal = "asker_role_lost" | "flow_refused";
+
+export type AllowAnswer =
+  | GateAnswer
+  /** A value of the card is different now. The card holds the new values. */
+  | Readonly<{ kind: "values_changed"; decision: OperationDecision }>
+  /** Another answer came first, or the time of the question ended. */
+  | Readonly<{ kind: "not_waiting" }>
+  /** The values of today could not be read. The step waits still. */
+  | Readonly<{ kind: "not_checked" }>
+  | Readonly<{ kind: "stopped"; because: AllowRefusal }>;
+
+/**
+ * Runs the frozen input of a decision that a person allows now. Time passed
+ * since the card, so the gate checks each condition again before the change:
+ * the role of the person who asked, the information flow and the values that
+ * the card showed. The caller checked the role of the person who allows, and
+ * that person is the one who acts.
+ */
+export async function allowOperation<Bindings>(
+  operation: Operation<Bindings>,
+  decision: OperationDecision,
+  allow: Readonly<{
+    context: Omit<OperationContext<Bindings>, "key">;
+    /** The digest of the card that the person saw. */
+    digest: string;
+    factor: "card" | "phrase";
+    /** The exit check with the stored context of the turn that asked. */
+    flow: (stored: string) => Promise<FlowAnswer>;
+  }>,
+): Promise<AllowAnswer> {
+  const { context, digest, factor } = allow;
+  const { scope, actor, now } = context;
+  if (decision.state !== "waiting") return { kind: "not_waiting" };
+  if (digest !== decision.digest) return { kind: "values_changed", decision };
+  const answer = {
+    decisionId: decision.decisionId,
+    digest,
+    userId: actor.member.userId,
+    factor,
+    now,
+  };
+  const because = await whyStop(operation, decision, allow);
+  if (because !== null) {
+    const stopped = await answerOperationDecision(scope, {
+      ...answer,
+      allow: true,
+    });
+    if (stopped === null) return { kind: "not_waiting" };
+    await finishOperationDecision(scope, decision.decisionId, {
+      state: "refused",
+      refusalCode: because,
+    });
+    await settleActivity(
+      scope,
+      decision.activityId,
+      { status: "failed", reference: null },
+      now,
+    );
+    return { kind: "stopped", because };
+  }
+  const card = await readCard(operation, { actor, context }, decision.input);
+  if (card.kind === "unavailable") return { kind: "not_checked" };
+  // A step that the store refuses now goes on to its run, which says why.
+  if (card.kind === "card") {
+    const { facts } = card;
+    const today = await decisionDigest({ ...decision, facts });
+    if (today !== decision.digest) {
+      await refreshDecisionFacts(scope, decision, facts, today);
+      return {
+        kind: "values_changed",
+        decision: { ...decision, facts, digest: today },
+      };
+    }
+  }
+  const answered = await answerOperationDecision(scope, {
+    ...answer,
+    allow: true,
+  });
+  return answered === null
+    ? { kind: "not_waiting" }
+    : runAllowed(operation, answered, context);
+}
+
+async function whyStop<Bindings>(
+  operation: Operation<Bindings>,
+  decision: OperationDecision,
+  {
+    context: { scope, actor },
+    flow,
+  }: Pick<Parameters<typeof allowOperation<Bindings>>[2], "context" | "flow">,
+): Promise<AllowRefusal | null> {
+  const askerId = decision.requestedByPersonId;
+  if (askerId !== null && askerId !== actor.member.personId) {
+    const members = await listOrganisationMembers({
+      db: scope.database,
+      organisationId: scope.organisationId,
+    });
+    const asker = members.find((member) => member.personId === askerId);
+    if (
+      asker === undefined ||
+      !roleReaches(asker.role, operation.authority.role)
+    )
+      return "asker_role_lost";
+  }
+  if (decision.flow === null) return null;
+  const answer = await flow(decision.flow);
+  // Only the person who asked can allow what this content asks.
+  return answer === "refused" ||
+    (answer === "asks" && askerId !== actor.member.personId)
+    ? "flow_refused"
+    : null;
+}
+
+async function runAllowed<Bindings>(
+  operation: Operation<Bindings>,
+  decision: OperationDecision,
+  context: Omit<OperationContext<Bindings>, "key">,
+): Promise<GateAnswer> {
+  const { activityId } = decision;
+  const answer = await execute(
+    operation,
+    { ...context, key: decision.decisionId },
+    decision.input,
+    {
+      activityId,
+      settle: (outcome) =>
+        settleActivity(context.scope, activityId, outcome, Date.now()),
+    },
+  );
+  await finishOperationDecision(context.scope, decision.decisionId, {
+    state:
+      answer.kind === "done"
+        ? "done"
+        : answer.kind === "unknown"
+          ? "unknown"
+          : "refused",
+    refusalCode:
+      answer.kind === "refused"
+        ? answer.code
+        : answer.kind === "unavailable"
+          ? "unavailable"
+          : null,
+  });
+  return answer;
+}
+
+/** The activity line of a step, and the function that writes its outcome. */
+type Line = Awaited<ReturnType<typeof beginActivity>>;
+
+function lineKey(operation: Pick<Operation, "id">, key: string) {
+  return ["operation", operation.id, key];
+}
+
+function pressedByPerson(actor: OperationActor): boolean {
+  return actor.kind === "person" && actor.through === "page";
+}
+
+function callerOf(actor: OperationActor): ActivityCaller {
+  return actor.kind === "workflow" ? "workflow" : actor.through;
+}
+
+/** Null when the step runs at once. */
+function whyDecide<Bindings>(
+  call: GateCall<Bindings>,
+  flow: FlowAnswer,
+): DecisionReason | null {
+  // The press on a page is the decision of that person.
+  if (pressedByPerson(call.actor)) return null;
+  if (flow === "asks") return "flow";
+  if (flow === "approval") return "policy";
+  return call.actor.kind === "workflow" || call.operation.level >= 2
+    ? "level"
+    : null;
+}
+
+/** The card of the step as it is today. */
+async function readCard<Bindings>(
+  operation: Operation<Bindings>,
+  {
+    actor,
+    context: { env, scope, now, guard },
+  }: Readonly<{
+    actor: OperationActor;
+    context: Omit<OperationCardContext<Bindings>, "actor">;
+  }>,
+  input: unknown,
+): Promise<OperationCard<string> | Readonly<{ kind: "unavailable" }>> {
+  try {
+    return await operation.card({ env, scope, actor, now, guard }, input);
+  } catch (error) {
+    traceWarn("operation.card_failed", {
+      requestId: newRequestId(),
+      operation: operation.id,
+      error: errorMessage(error),
+    });
+    return { kind: "unavailable" };
+  }
+}
+
+async function stage<Bindings>(
+  { operation, actor, context, turn }: GateCall<Bindings>,
+  input: unknown,
+  {
+    reason,
+    facts,
+    flow,
+  }: Readonly<{
+    reason: DecisionReason;
+    facts: readonly OperationFact[];
+    flow: string | null;
+  }>,
+  activity: Line,
+): Promise<GateAnswer> {
+  const { scope, now } = context;
+  // An approval rule of the Organisation raises the step to level 3, which
+  // asks each person with the role. A flow question is about what the asker
+  // saw, so only the asker answers it.
+  const level =
+    reason === "policy" && operation.level < 3 ? 3 : operation.level;
+  const askerPersonId =
+    actor.kind === "person" && (reason === "flow" || level <= 2)
+      ? actor.member.personId
+      : null;
+  const staged = await stageOperationDecision(
+    scope,
+    {
+      operation: operation.id,
+      input,
+      facts,
+      level,
+      reason,
+      askerPersonId,
+      requestedByPersonId:
+        actor.kind === "person" ? actor.member.personId : null,
+      flow,
+      role: operation.authority.role,
+      caseId: turn?.caseId ?? null,
+      activityId: activity.activityId,
+    },
+    now,
+  );
+  // A call that runs again can find its decision answered. The line then
+  // keeps the end that the answer wrote.
+  if (staged.state === "waiting")
+    await activity.settle({
+      status: "staged",
+      reference: { kind: "decision", id: staged.decisionId },
+    });
+  return {
+    kind: "staged",
+    state: staged.state,
+    activityId: activity.activityId,
+    decisionId: staged.decisionId,
+    digest: staged.digest,
+    facts,
+    level,
+    reason,
+    askerPersonId,
+    expiresAt: staged.expiresAt,
+  };
+}
+
+async function execute<Bindings>(
+  operation: Operation<Bindings>,
+  context: OperationContext<Bindings>,
+  input: unknown,
+  { activityId, settle }: Line,
+): Promise<GateAnswer> {
+  let result;
+  try {
+    result = await operation.run(context, input);
+  } catch (error) {
+    // The line keeps `unknown`: the change possibly happened.
+    traceWarn("operation.outcome_unknown", {
+      requestId: newRequestId(),
+      operation: operation.id,
+      error: errorMessage(error),
+    });
+    return { kind: "unknown", activityId };
+  }
+  if (result.kind !== "done") {
+    await settle({ status: "failed", reference: null });
+    return result;
+  }
+  // The change happened. A record that fails now must not say otherwise.
+  const { outcome } = result;
+  const records = await Promise.allSettled([
+    settle({
+      status: "done",
+      reference: null,
+      subject: operation.subject(input, outcome),
+    }),
+    writeReceipt(operation, context, input, outcome),
+  ]);
+  for (const record of records)
+    if (record.status === "rejected")
+      traceWarn("operation.record_failed", {
+        requestId: newRequestId(),
+        operation: operation.id,
+        error: errorMessage(record.reason),
+      });
+  return { kind: "done", outcome, input, activityId };
+}
+
+/** The receipt of an operation: one for a person, an operation and a key. */
+function receiptScope(
+  operation: Pick<Operation, "id">,
+  organisationId: string,
+  member: OperationMember,
+) {
+  return {
+    userId: member.userId,
+    organisationScope: organisationId,
+    route: "operations",
+    operation: operation.id,
+  };
+}
+
+async function readReceipt<Bindings>(
+  operation: Operation<Bindings>,
+  context: Omit<OperationContext<Bindings>, "actor">,
+  member: OperationMember,
+  input: unknown,
+): Promise<GateAnswer | null> {
+  const replay = await readControlMutationReplay({
+    db: context.scope.database,
+    scope: receiptScope(operation, context.scope.organisationId, member),
+    boundary: {
+      kind: "unversioned",
+      idempotencyKey: context.key,
+      requestHash: await operationDigest(operation.id, input),
+    },
+  });
+  if (replay.kind === "absent") return null;
+  if (replay.kind === "conflict") return { kind: "conflict" };
+  const { responseBody } = replay.receipt;
+  if (!isRecord(responseBody) || !("outcome" in responseBody))
+    throw new Error("Operation receipt is invalid");
+  return {
+    kind: "done",
+    outcome: responseBody.outcome,
+    input,
+    activityId: await activityIdOf(lineKey(operation, context.key)),
+  };
+}
+
+async function writeReceipt<Bindings>(
+  operation: Operation<Bindings>,
+  context: OperationContext<Bindings>,
+  input: unknown,
+  outcome: unknown,
+): Promise<void> {
+  const { member } = context.actor;
+  await prepareControlMutationReceipt(context.scope.database, {
+    scope: receiptScope(operation, context.scope.organisationId, member),
+    boundary: {
+      kind: "unversioned",
+      idempotencyKey: context.key,
+      requestHash: await operationDigest(operation.id, input),
+    },
+    identity: newControlMutationIdentity({
+      portalSubjectHash: await hashPortalSubject("control", member.userId),
+      causationId: context.key,
+      now: context.now,
+    }),
+    responseStatus: 200,
+    responseBody: { outcome },
+  }).run();
+}

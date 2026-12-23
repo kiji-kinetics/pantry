@@ -12,23 +12,17 @@ import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/act
 import { CONTEXT_CASE_READ_CAPABILITY } from "@kiji-kinetics/authority/authorization/access-grants/turn-authority";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
-import { runAgentOperation } from "@kiji-kinetics/conversation/data/agent-operation-runner";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
-import type { AgentOperationInput } from "@kiji-kinetics/agent/data/agent-operations";
 import { parseUserId } from "@kiji-kinetics/control-api/ids";
-import type { IngressQueueMessage } from "@kiji-kinetics/surface-webhooks/server/ingress-queue";
-import gateway from "../../src/integration-gateway";
-import { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
-import { runScheduleDispatch } from "@kiji-kinetics/agent/schedules/dispatch";
 import { executionRequest, readCaseTimeline } from "./case-execution-support";
 import { commerceClient } from "./commerce-support";
 import { chatFixture, type Member } from "./memory-support";
 import { network } from "./network";
 import { ReadAgent } from "./read-journey-support";
+import { installHourlySchedule, runDueSchedule } from "./schedule-support";
 import {
   ORGANISATION_ID,
-  createRequiredGrant,
   installSlackActorFixture,
   openRouterText,
   openRouterToolCall,
@@ -99,138 +93,28 @@ async function scheduleRuns({ task }: TestContext): Promise<void> {
     now: Date.now(),
   });
   if (!published.ok) throw new Error(published.error.code);
-  const resolved = await OrganisationExecutionScope.resolve(
-    env,
-    ORGANISATION_ID,
-  );
-  if (!resolved.ok) throw new Error("Organisation scope missing");
-  const scope = resolved.value;
-
   // The agent and its schedule, as the Portal's agent operations make them.
-  const operate = async (
-    operationId: string,
-    operation: AgentOperationInput,
-    now: number = Date.now(),
-  ): Promise<void> => {
-    const userId = parseUserId(reader.userId);
-    if (!userId.ok) throw new Error("User missing");
-    const done = await runAgentOperation({
-      env,
-      scope,
-      operation,
-      operationId,
-      now,
-      actor: {
-        userId: userId.value,
-        personId: reader.personId,
-        role: "admin",
-        origin: {
-          kind: "control_session",
-          controlSessionId: reader.session.session.controlSessionId,
-        },
-      },
-    });
-    if (!done.ok) throw new Error(`${operationId}: ${JSON.stringify(done)}`);
-  };
-  await operate("area_schedule_runs", {
-    kind: "create_area",
-    name: "Stock",
-    purpose: "Check stock each hour.",
-  });
-  await operate("agent_schedule_runs", {
-    kind: "create_agent_definition",
-    displayName: "Stock checker",
-    role: "coordinator",
-    purpose: "Check stock.",
-    instructions: "Report the items that run low.",
-    requestedCapabilities: [CAPABILITY_KEYS.integrationDiscoveryRead],
-    skillRefs: [],
-  });
-  await operate("installation_schedule_runs", {
-    kind: "install_agent",
-    agentDefinitionId: "agent_schedule_runs",
-    definitionRevision: 1,
-    areaId: "area_schedule_runs",
-    responsibility: "Check stock each hour.",
-    scopeIds: [],
-    policyRevision: 1,
-    grantedCapabilities: [CAPABILITY_KEYS.integrationDiscoveryRead],
-  });
-  await operate("governance_schedule_runs", {
-    kind: "configure_installation_governance",
-    installationId: "installation_schedule_runs",
-    maxSessionBudgetTokens: 25_000,
-  });
-  await operate(
-    "schedule_stock_hourly",
+  // The owner lets the schedule read its Case and list the Organisation's
+  // integrations, as the Access page's grants do.
+  const readerId = parseUserId(reader.userId);
+  if (!readerId.ok) throw new Error("User missing");
+  const { bindingId, installationId } = await installHourlySchedule(
+    ORGANISATION_ID,
+    { ...reader, userId: readerId.value },
     {
-      kind: "configure_schedule_binding",
-      areaId: "area_schedule_runs",
-      installationId: "installation_schedule_runs",
-      scopeIds: [],
-      spec: { cadence: "hourly", minuteOfHour: 0 },
-      enabled: true,
+      name: "stock_hourly",
+      displayName: "Stock checker",
+      purpose: "Check stock each hour.",
+      capabilityIds: [CAPABILITY_KEYS.integrationDiscoveryRead],
       instructionBody:
         "Check stock\nCount the flour and butter left for tomorrow's bake.",
     },
-    // Set up two hours ago, so the window of this hour is due now.
-    Date.now() - 2 * HOUR,
   );
-
-  // The owner lets the schedule read its Case and list the Organisation's
-  // integrations, as the Access page's grants do.
-  await createRequiredGrant({
-    grantId: "grant_schedule_runs_case_read",
-    subject: {
-      kind: "workflow",
-      workflowKind: "cue_subscription",
-      workflowId: "schedule_stock_hourly",
-      workflowRevision: 1,
-    },
-    target: {
-      kind: "platform_capability",
-      capabilityId: CONTEXT_CASE_READ_CAPABILITY,
-      capabilityVersion: 1,
-    },
-    now: Date.now(),
-  });
-  await createRequiredGrant({
-    grantId: "grant_schedule_runs_discovery",
-    subject: {
-      kind: "workflow",
-      workflowKind: "cue_subscription",
-      workflowId: "schedule_stock_hourly",
-      workflowRevision: 1,
-    },
-    target: {
-      kind: "platform_capability",
-      capabilityId: CAPABILITY_KEYS.integrationDiscoveryRead,
-      capabilityVersion: 1,
-    },
-    now: Date.now(),
-  });
-  // The window is due: one queue message, which the Worker turns into a
-  // Case that the agent finishes.
-  const queued: IngressQueueMessage[] = [];
-  const dispatched = await runScheduleDispatch({
-    env,
-    queue: {
-      send: async (message: IngressQueueMessage) => {
-        queued.push(message);
-      },
-      sendBatch: async () => {
-        throw new Error("unused");
-      },
-    } as unknown as Queue<IngressQueueMessage>,
-    now: Date.now(),
-  });
-  expect(dispatched.dispatched).toBe(1);
-  expect(queued).toHaveLength(1);
   const model = scheduledModel();
   network.use(
     http.post("https://openrouter.ai/api/v1/chat/completions", model.reply),
   );
-  await deliver(queued[0]);
+  await runDueSchedule();
 
   const window = { from: Date.now() - HOUR, to: Date.now() + HOUR };
   // The run's Case is the one the reader's Activity timeline shows: the
@@ -263,8 +147,8 @@ async function scheduleRuns({ task }: TestContext): Promise<void> {
     .toBe(true);
   expect(model.calls()).toBe(2);
   expect(run).toMatchObject({
-    bindingId: "schedule_stock_hourly",
-    installationId: "installation_schedule_runs",
+    bindingId,
+    installationId,
     case: {
       origin: "direct",
       title: "Check stock",
@@ -296,12 +180,12 @@ async function scheduleRuns({ task }: TestContext): Promise<void> {
   // the words of a person. The owner has a private chat, which the answers
   // of the administrator's agent do not hold.
   const fixture = await chatFixture(
-    scope.organisationId,
+    ORGANISATION_ID,
     await commerceClient("e2e-slack-owner"),
   );
   const asker: Member = {
     ...reader,
-    organisationId: scope.organisationId,
+    organisationId: ORGANISATION_ID,
     userId: reader.identity.userId,
   };
   const agent = new ReadAgent();
@@ -423,34 +307,6 @@ async function runsOf(
   const day = parseScheduleRunsDay(body.schedule);
   if (day === null) throw new Error(JSON.stringify(read.body));
   return day;
-}
-
-/** Delivers one queue message to the Worker, as the queue would. */
-async function deliver(body: unknown): Promise<void> {
-  let retried = false;
-  const message: Message<unknown> = {
-    id: "schedule-runs-queue",
-    timestamp: new Date(),
-    attempts: 1,
-    body,
-    ack: () => undefined,
-    retry: () => {
-      retried = true;
-    },
-  };
-  await gateway.queue(
-    {
-      queue: "pantry-events",
-      metadata: { metrics: { backlogCount: 1, backlogBytes: 0 } },
-      messages: [message],
-      ackAll: () => undefined,
-      retryAll: () => {
-        retried = true;
-      },
-    } as unknown as MessageBatch<unknown>,
-    env,
-  );
-  expect(retried).toBe(false);
 }
 
 /**

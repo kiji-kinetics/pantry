@@ -51,7 +51,7 @@ class VoiceHost {
     };
   }
 
-  private runBench(command: BenchCommand): Promise<string> | null {
+  private runBench(command: BenchCommand): Promise<string | null> | null {
     return this.bench === null ? null : this.bench(command);
   }
 

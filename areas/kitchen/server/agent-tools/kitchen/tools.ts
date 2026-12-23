@@ -15,7 +15,7 @@ export {
 export { PASTRY_BENCH_VIEW_TOOLS } from "./pastry-bench";
 export { productionPlanEdit, productionPlanRead } from "./production-plan";
 export { recipeWorkflowProposal, recipeWorkflowRead } from "./recipe-workflow";
-export { recipeRead, recipeSave } from "./recipes";
+export { recipeRead } from "./recipes";
 export { savedBakeryRunRead } from "./saved-runs";
 export {
   supplierCreate,

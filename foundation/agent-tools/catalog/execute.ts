@@ -8,10 +8,10 @@ import {
   actionEffect,
   actionOutcomeOfError,
   actionOutcomeOfValue,
-  type AgentActionOutcome,
   type AgentActionRecorder,
   type ToolCallSummary,
 } from "../action-record";
+import type { ActivityOutcome } from "@kiji-kinetics/operations/activity";
 import { ToolRequestError } from "../errors";
 import {
   type HarnessPermissionRequestTool,
@@ -223,7 +223,13 @@ export async function executeCatalogTool(
       tool.succeeded?.(codeModeValue) === true ? "succeeded" : "failed",
     );
   }
-  if (tool?.effect === "receipt") {
+  // An operation that waits, or whose end nobody knows, is no change yet: only
+  // its activity line names it.
+  if (
+    tool?.effect === "receipt" ||
+    (tool?.effect === "operation" &&
+      actionOutcomeOfValue(tool, codeModeValue).status === "done")
+  ) {
     return authorizedProviderEffect(output, tool.readReceipt(codeModeValue));
   }
   return authorizedRead(output);
@@ -296,7 +302,9 @@ async function executeSelectedTool(
       progress.changeStep = true;
       value = await settle(prepared);
     } else if (handler !== undefined) {
-      progress.changeStep = true;
+      // The gate of an operation answers `unknown` itself, so an error that
+      // leaves it came before the change.
+      progress.changeStep = tool.effect !== "operation";
       value = await handler(request, call);
     } else {
       throw new Error(tool.unavailable);
@@ -309,7 +317,7 @@ async function executeSelectedTool(
   return value;
 }
 
-type ActionSettle = (outcome: AgentActionOutcome) => Promise<void>;
+type ActionSettle = (outcome: ActivityOutcome) => Promise<void>;
 
 /**
  * Starts the action record of one call and returns the function that
@@ -345,7 +353,7 @@ async function beginActionRecord(
     authority.observeCall?.(
       call.callId,
       // A read changes nothing and names no record of its own.
-      effect === null
+      tool.effect === "read"
         ? {
             tool: tool.name,
             status: outcome.status === "done" ? "done" : "failed",

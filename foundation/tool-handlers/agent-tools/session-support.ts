@@ -666,7 +666,7 @@ async function toolEffectPassesExit(
   return true;
 }
 
-async function evaluateHarnessFlowSink(
+export async function evaluateHarnessFlowSink(
   db: OrganisationDatabase,
   accountAccess: import("@kiji-kinetics/tenancy/organisation-access/access").OrganisationAccess,
   userAuthority: import("@kiji-kinetics/tenancy/organisation-access/access").OrganisationUserAuthority,
@@ -820,8 +820,8 @@ type EffectContext = Readonly<{
   lease: HarnessTurnLease;
 }>;
 
-async function turnFlowLabel(
-  context: EffectContext,
+export async function turnFlowLabel(
+  context: Pick<EffectContext, "storage" | "execution" | "lease">,
   unavailable: string,
 ): Promise<StoredFlowLabel> {
   const { storage, execution, lease } = context;

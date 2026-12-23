@@ -24,6 +24,9 @@ export interface SlackConnectorRpc {
   admitSlackCaseWork(
     raw: unknown,
   ): Promise<ConnectorResult<ConnectorSlackIngressOutcome>>;
+  noticeSlackPermission(
+    raw: unknown,
+  ): Promise<ConnectorResult<{ readonly notice: "posted" | "not_posted" }>>;
   releaseSlackPermission(
     raw: unknown,
   ): Promise<ConnectorResult<{ readonly kind: "allowed" | "denied" }>>;

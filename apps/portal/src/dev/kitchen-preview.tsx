@@ -1,7 +1,10 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { parseRecipeWrite } from "@kiji-kinetics/kitchen-control-api";
+import {
+  parseRecipeWrite,
+  type RecipeWrite,
+} from "@kiji-kinetics/kitchen-control-api";
 import "@kiji-kinetics/surface-portal/ui/styles.css";
 import { WorkspacePageHeading } from "@kiji-kinetics/surface-portal/ui/workspace-navigation";
 import {
@@ -95,8 +98,11 @@ function notInPreview(): Promise<unknown> {
 }
 
 /** A recipe save changes the recipes of the preview, for this page visit. */
-function saveRecipe(_path: string, body: unknown): Promise<unknown> {
-  return Promise.resolve(saveRecipeInPreview(parseRecipeWrite(body)));
+async function saveRecipe(
+  _organisationId: string,
+  write: RecipeWrite,
+): Promise<void> {
+  await saveRecipeInPreview(parseRecipeWrite(write));
 }
 
 function pageContent(name: PreviewPage): React.ReactNode {
@@ -106,7 +112,7 @@ function pageContent(name: PreviewPage): React.ReactNode {
         <RecipesPage
           organisationId={ORGANISATION}
           canEdit
-          mutate={saveRecipe}
+          save={saveRecipe}
           costsHref="/costs"
         />
       );

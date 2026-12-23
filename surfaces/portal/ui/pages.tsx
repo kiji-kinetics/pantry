@@ -643,7 +643,6 @@ function renderRecipes(page: PageContext): React.ReactNode {
       key={`${state.identity.userId}:${state.organisation.organisation.organisationId}`}
       organisationId={state.organisation.organisation.organisationId}
       canEdit={canOperateCommerce(state.organisation.membership.role)}
-      mutate={commerceEntityPlaneControlMutation}
       costsHref={workspacePagePath(
         state.organisation.membership.organisationHandle,
         state.workspace.workspaceHandle,

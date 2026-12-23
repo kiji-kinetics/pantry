@@ -1,6 +1,6 @@
 import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
-import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { parsePersonId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type {
   SlackIdentityLinks,
   SlackLinkedMember,
@@ -55,8 +55,9 @@ export const resolveSlackLinkedMember: SlackIdentityLinks["resolveLinkedMember"]
     )
       return null;
     const userId = parseUserId(row.userId);
-    return userId.ok
-      ? { userId: userId.value, personId: row.personId, role: row.role }
+    const personId = parsePersonId(row.personId);
+    return userId.ok && personId.ok
+      ? { userId: userId.value, personId: personId.value, role: row.role }
       : null;
   };
 

@@ -48,6 +48,11 @@ import {
   heldOutputPortalUrl,
 } from "../../held-output-notice";
 import { noticeCardBlocks } from "../../notice-card";
+import {
+  operationCardBlocks,
+  operationNoticeOfUpdate,
+  operationOfDelivery,
+} from "../../operation-card";
 import { workspacePortalUrl } from "../../portal-links";
 import {
   mailModelNoticeMailbox,
@@ -275,6 +280,12 @@ export async function deliverSlackOutput(
       organisationId.value,
       input.delivery.deliveryId,
       input.delivery.content.text,
+    )) ??
+    (await operationCardDeliveryBlocks(
+      env,
+      scope,
+      organisationId.value,
+      input.delivery.deliveryId,
     )) ??
     (await noticeCardDeliveryBlocks(
       env,
@@ -505,6 +516,35 @@ async function permissionCardDeliveryBlocks(
 }
 
 /**
+ * The blocks of an operation's card (FND-12); null for every other delivery,
+ * and when the decision is gone or cannot be read. The text of the delivery
+ * then says where the step waits.
+ */
+async function operationCardDeliveryBlocks(
+  env: Env,
+  scope: OrganisationExecutionScope,
+  organisationId: OrganisationId,
+  deliveryId: string,
+): Promise<readonly Record<string, unknown>[] | null> {
+  const decisionId = operationOfDelivery(deliveryId);
+  if (decisionId === null) return null;
+  try {
+    const address = await readOrganisationDefaultWorkspacePortalAddress({
+      db: scope.database,
+      organisationId,
+    });
+    return await operationCardBlocks(
+      env,
+      scope,
+      decisionId,
+      address.ok ? workspacePortalUrl(env, address.value, "") : null,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The blocks of a held card, a budget card or a mail model card; null for
  * other deliveries.
  */
@@ -628,7 +668,8 @@ function cardMessageTs(sql: SqlStorage, deliveryId: string): string | null {
       ? commerceApprovalNoticeDeliveryId(nonce)
       : requestId !== null
         ? permissionNoticeDeliveryId(requestId)
-        : (heldNoticeOfDecision(deliveryId) ??
+        : (operationNoticeOfUpdate(deliveryId) ??
+          heldNoticeOfDecision(deliveryId) ??
           mailModelNoticeOfUpdate(deliveryId) ??
           deviceAlertNoticeOfUpdate(deliveryId) ??
           BAKE_PROPOSAL_CARD.noticeOfUpdate(deliveryId) ??

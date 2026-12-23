@@ -303,6 +303,14 @@ import {
   matchWorkspaceControlRoute,
 } from "@kiji-kinetics/area-organisation/server/control/routes/workspace";
 import {
+  handleOperationControlRoute,
+  handleSpokenOperationControlRoute,
+  matchOperationControlRoute,
+  matchOperationDecisionControlRoute,
+  matchSpokenOperationControlRoute,
+} from "@kiji-kinetics/operations/page";
+import { OPERATION_REGISTRY } from "./operations";
+import {
   decidePendingDecisionWith,
   pendingDecisionSources,
 } from "./control/pending-decision-parts";
@@ -507,6 +515,21 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(
     matchShopDiscountsControlRoute,
     handleShopDiscountsControlRoute,
+  ),
+  // Every operation has one route, and one route takes each answer (FND-12).
+  controlRouteFamily(matchOperationControlRoute, (request, env, route) =>
+    handleOperationControlRoute(OPERATION_REGISTRY, request, env, route),
+  ),
+  controlRouteFamily(matchSpokenOperationControlRoute, (request, env, route) =>
+    handleSpokenOperationControlRoute(OPERATION_REGISTRY, request, env, route),
+  ),
+  controlRouteFamily(
+    matchOperationDecisionControlRoute,
+    (request, env, { organisationIdRaw, decisionId, answer }) =>
+      decidePendingDecisionWith(env)(
+        { request, organisationIdRaw },
+        { kind: "operation", id: decisionId, answer },
+      ),
   ),
   controlRouteFamily(
     matchGoogleProfileControlRoute,

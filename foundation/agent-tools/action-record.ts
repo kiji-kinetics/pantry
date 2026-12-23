@@ -1,3 +1,9 @@
+import type {
+  ActivityEffect,
+  ActivityOutcome,
+  ActivityReference,
+  ActivityStatus,
+} from "@kiji-kinetics/operations/activity";
 import { isRecord } from "@kiji-kinetics/std";
 import type { AnyRegisteredTool } from "./define-tool";
 import { ToolRequestError } from "./errors";
@@ -9,62 +15,11 @@ import { ToolRequestError } from "./errors";
  * because each of those is content of the turn.
  */
 
-/**
- * - `unknown`: the call started and no outcome is recorded, or its change step
- *   failed with no words for the agent, so the change possibly happened.
- * - `done`: a receipt, an edit of a shared draft or a page command completed.
- * - `staged`: a proposal or a scheduled turn waits for a person or a time.
- * - `failed`: the tool refused in words for the agent, or it failed before its
- *   change step. Nothing changed.
- */
-export const AGENT_ACTION_STATUSES = [
-  "unknown",
-  "done",
-  "staged",
-  "failed",
-] as const;
-export type AgentActionStatus = (typeof AGENT_ACTION_STATUSES)[number];
-
-/** The effects of a tool that is not a read, as `ToolEffect` names them. */
-export const AGENT_ACTION_EFFECTS = [
-  "receipt",
-  "proposal",
-  "draft",
-  "scheduled",
-  "surface",
-] as const;
-export type AgentActionEffect = (typeof AGENT_ACTION_EFFECTS)[number];
-
-/**
- * What a reference names. `commerce_action` is the nonce of the action ledger
- * of the Organisation, and `draft` is a card draft: a read joins the current
- * state of both.
- */
-export const AGENT_ACTION_REFERENCE_KINDS = [
-  "receipt",
-  "commerce_action",
-  "draft",
-  "proposal",
-  "job",
-  "effect",
-] as const;
-type AgentActionReferenceKind = (typeof AGENT_ACTION_REFERENCE_KINDS)[number];
-
-export type AgentActionReference = Readonly<{
-  kind: AgentActionReferenceKind;
-  id: string;
-}>;
-
-export type AgentActionOutcome = Readonly<{
-  status: AgentActionStatus;
-  reference: AgentActionReference | null;
-}>;
-
 /** One call that is not a read, as the executor names it to the recorder. */
-export type AgentActionCall = Readonly<{
+type AgentActionCall = Readonly<{
   callId: string;
   tool: string;
-  effect: AgentActionEffect;
+  effect: ActivityEffect;
   /** The Code Mode execution of a call that a script made. */
   executionId: string | null;
 }>;
@@ -76,13 +31,13 @@ export type AgentActionCall = Readonly<{
  */
 export type AgentActionRecorder = (
   call: AgentActionCall,
-) => Promise<(outcome: AgentActionOutcome) => Promise<void>>;
+) => Promise<(outcome: ActivityOutcome) => Promise<void>>;
 
 /** One call of a turn or of a script, in the words of the record. */
 export type ToolCallSummary = Readonly<{
   tool: string;
-  status: AgentActionStatus;
-  reference: AgentActionReference | null;
+  status: ActivityStatus;
+  reference: ActivityReference | null;
 }>;
 
 const MAX_REFERENCE_ID = 600;
@@ -94,7 +49,7 @@ const MAX_REFERENCE_ID = 600;
  */
 const REFERENCE_FIELDS: readonly (readonly [
   string,
-  AgentActionReferenceKind,
+  ActivityReference["kind"],
 ])[] = [
   ["nonce", "commerce_action"],
   ["draftId", "draft"],
@@ -109,8 +64,13 @@ const NOT_DONE_KIND = /_not_[a-z_]+$/u;
 
 export function actionEffect(
   tool: Pick<AnyRegisteredTool, "effect"> | undefined,
-): AgentActionEffect | null {
-  return tool === undefined || tool.effect === "read" ? null : tool.effect;
+): ActivityEffect | null {
+  // The gate of an operation writes its own line (FND-12).
+  return tool === undefined ||
+    tool.effect === "read" ||
+    tool.effect === "operation"
+    ? null
+    : tool.effect;
 }
 
 /** The outcome of a call whose handler returned `value`. */
@@ -120,12 +80,14 @@ export function actionOutcomeOfValue(
     "effect" | "readReceipt" | "succeeded" | "outcomeUnknown"
   >,
   value: unknown,
-): AgentActionOutcome {
+): ActivityOutcome {
   const reference = actionReference(tool, value);
   if (isRecord(value) && typeof value.kind === "string") {
     if (NOT_DONE_KIND.test(value.kind)) return { status: "failed", reference };
   }
   switch (tool.effect) {
+    case "operation":
+      return operationToolOutcome(value);
     case "surface":
       if (tool.outcomeUnknown?.(value) === true)
         return { status: "unknown", reference };
@@ -143,6 +105,21 @@ export function actionOutcomeOfValue(
   }
 }
 
+/** The value of an operation's tool names its end and its decision. */
+function operationToolOutcome(value: unknown): ActivityOutcome {
+  const kind = isRecord(value) ? value.kind : null;
+  if (kind === "operation_staged" && isRecord(value))
+    return {
+      status: "staged",
+      reference: reference("decision", value.decisionId),
+    };
+  return {
+    status: kind === "operation_done" ? "done" : "unknown",
+    // `activity_read` finds the line by this id.
+    reference: isRecord(value) ? reference("receipt", value.activityId) : null,
+  };
+}
+
 /**
  * The outcome of a call that threw. A refusal in words for the agent changed
  * nothing, and so did a call that failed before its change step. Any other
@@ -151,7 +128,7 @@ export function actionOutcomeOfValue(
 export function actionOutcomeOfError(
   error: unknown,
   changeStep: boolean,
-): AgentActionOutcome {
+): ActivityOutcome {
   return {
     status:
       error instanceof ToolRequestError || !changeStep ? "failed" : "unknown",
@@ -162,7 +139,7 @@ export function actionOutcomeOfError(
 function actionReference(
   tool: Pick<AnyRegisteredTool, "effect" | "readReceipt">,
   value: unknown,
-): AgentActionReference | null {
+): ActivityReference | null {
   if (tool.effect === "receipt" || tool.effect === "surface") {
     try {
       return reference("receipt", tool.readReceipt(value));
@@ -179,9 +156,9 @@ function actionReference(
 }
 
 function reference(
-  kind: AgentActionReferenceKind,
+  kind: ActivityReference["kind"],
   id: unknown,
-): AgentActionReference | null {
+): ActivityReference | null {
   return typeof id === "string" &&
     id.length > 0 &&
     id.length <= MAX_REFERENCE_ID

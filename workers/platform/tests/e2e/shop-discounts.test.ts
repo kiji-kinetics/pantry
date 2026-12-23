@@ -2,11 +2,10 @@
 // makes the code AUTUMN10 on the Discounts page, and a buyer of the café pays
 // 10% less. Staff read the discounts and cannot make one; a viewer reads
 // nothing. The Portal chat agent makes a code after one prompt, reads how many
-// orders used each code, and turns one off, each through the person's own
-// route and receipt. Then the store of the receipts fails after the agent made
-// a discount: the agent is told that the outcome is not known and that it
-// reads before a second call, and its read shows the discount one time. Only
-// the model answers from a script.
+// orders used each code, and turns one off, each with one line of the
+// activity. Then the store of the receipts fails after the agent made a
+// discount: the change is certain, so the agent and the activity say that it
+// is done, and the shop has it one time. Only the model answers from a script.
 // The artifact is `output/plan-190/shop-discounts.json`.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
@@ -14,25 +13,30 @@ import { expect, it } from "vitest";
 import { parseShopDiscounts } from "@kiji-kinetics/control-api";
 import { CAFE_STOREFRONT_ID } from "@kiji-kinetics/area-cafe-contract/server/menu-publication";
 
+import { linesIn } from "./agent-action-record-support";
 import { placePickupOrder, publishCafeMenu } from "./cafe-order-support";
-import { agentReceipts, chatDirect } from "./chat-journey-support";
+import { chatDirect } from "./chat-journey-support";
 import {
   chatThrough,
   replyToModel,
   type ChatScript,
   type ScriptedChat,
 } from "./chat-script-support";
-import { connectCommerceFixture } from "./commerce-support";
 import { send } from "./device-fleet-support";
 import {
   installMemoryFixture,
   joinMember,
   type Member,
 } from "./memory-support";
-import { toolValue } from "./bake-support";
 import { network } from "./network";
+import {
+  activityCounts,
+  allowWaitingOperation,
+  openDemoShop,
+  operate,
+  waitingOperations,
+} from "./operation-support";
 import { organisationDatabase } from "./organisation-database";
-import { providerClient } from "./pi-sdk-effect-support";
 
 const MERCHANT_ID = "merchant_shop_discounts";
 const BUYER_EMAIL = "buyer-private@example.test";
@@ -43,9 +47,7 @@ function discount(fields: Record<string, unknown>): Record<string, unknown> {
   return {
     title: "Agent offer",
     code: null,
-    percent: null,
-    amountMinor: null,
-    freeShipping: false,
+    offer: { kind: "percent", percent: 10 },
     productIds: null,
     minimumSubtotalMinor: null,
     startsAt: null,
@@ -59,32 +61,48 @@ function discount(fields: Record<string, unknown>): Record<string, unknown> {
 const SCRIPTS: Record<string, ChatScript> = {
   MAKECODE: {
     tool: "discount_create",
-    args: discount({ code: "agent100", amountMinor: 100, usageLimit: 1 }),
+    args: discount({
+      code: "agent100",
+      offer: { kind: "amount", amountMinor: 100 },
+      usageLimit: 1,
+    }),
     ask: {
       capabilityIds: ["commerce.discount.manage"],
       entityTypeReads: ["product"],
     },
   },
-  TWOOFFERS: {
+  SHIPONE: {
     tool: "discount_create",
-    args: discount({ code: "BOTH", percent: 10, freeShipping: true }),
+    args: discount({
+      code: "SHIPONE",
+      offer: { kind: "free_shipping" },
+      productIds: ["product_taro"],
+    }),
   },
   TAKENCODE: {
     tool: "discount_create",
-    args: discount({ code: "AUTUMN10", percent: 50 }),
+    args: discount({
+      code: "AUTUMN10",
+      offer: { kind: "percent", percent: 50 },
+    }),
   },
   READCODES: { tool: "discounts_read", args: {} },
   LOSTRECEIPT: {
     tool: "discount_create",
-    args: discount({ code: "WINTER5", percent: 5 }),
+    args: discount({
+      code: "WINTER5",
+      offer: { kind: "percent", percent: 5 },
+    }),
   },
   READAGAIN: { tool: "discounts_read", args: {} },
   MYACTIONS: {
-    tool: "agent_actions_read",
+    tool: "activity_read",
     args: {
       scope: "organisation",
-      status: "unknown",
+      status: null,
       id: null,
+      subjectType: "discount",
+      subjectId: null,
       since: null,
       until: null,
       limit: null,
@@ -94,7 +112,7 @@ const SCRIPTS: Record<string, ChatScript> = {
     tool: "discount_create",
     args: discount({
       code: "SPRING20",
-      percent: 20,
+      offer: { kind: "percent", percent: 20 },
       startsAt: "2099-03-01T00:00:00.000Z",
     }),
   },
@@ -114,15 +132,7 @@ async function shopDiscountsJourney(): Promise<void> {
     "shop-discounts-staff",
     "operator",
   );
-  await connectCommerceFixture(owner.organisationId, owner.userId, MERCHANT_ID);
-  const demo = await providerClient().provisionDemo({
-    schemaVersion: "commerce.provision-demo.v2",
-    externalReference: owner.organisationId,
-    merchantId: MERCHANT_ID,
-    profile: "cafe_patisserie",
-    createdAt: new Date().toISOString(),
-  });
-  if (!demo.ok) throw new Error(JSON.stringify(demo.error));
+  await openDemoShop(owner, MERCHANT_ID);
   await publishCafeMenu(MERCHANT_ID);
   const journey: ScriptedChat = { outputs: {}, modelRequests: 0 };
   network.use(
@@ -136,7 +146,7 @@ async function shopDiscountsJourney(): Promise<void> {
   const read = async (person: Member) =>
     parseShopDiscounts((await send(url, person.session, "GET")).body);
   const create = (person: Member, body: Record<string, unknown>) =>
-    send(url, person.session, "POST", body);
+    operate(fixture, person, "discount.create", body);
   /** What a buyer pays for one taro cookie: the total, or the refusal. */
   const total = async (
     key: string,
@@ -216,7 +226,16 @@ async function shopDiscountsJourney(): Promise<void> {
     "MAKECODE",
     "Read product records and make and turn off discounts",
   );
-  expect(journey.outputs.MAKECODE).toContain("receiptId");
+  expect(journey.outputs.MAKECODE).toContain("operation_staged");
+  // Nobody has the code before the owner confirms the card with its values.
+  expect(await total("agent-early", ["AGENT100"])).toBe(
+    "discount.code.unknown",
+  );
+  const [card] = await waitingOperations(fixture, owner);
+  expect(card).toMatchObject({ operation: "discount.create" });
+  expect(await waitingOperations(fixture, staff)).toEqual([]);
+  const agentMade = await allowWaitingOperation(fixture, owner);
+  expect(agentMade.status, JSON.stringify(agentMade.body)).toBe(200);
   const agentCode = {
     "first buyer": await total("agent-first", ["AGENT100"]),
     "second buyer": await total("agent-second", ["AGENT100"]),
@@ -227,12 +246,12 @@ async function shopDiscountsJourney(): Promise<void> {
     "second buyer": "discount.code.exhausted",
   });
 
-  // 4. Two offers in one discount and a code that the shop has are refused,
-  //    and nothing changes.
-  await chatDirect(fixture, owner, "TWOOFFERS");
-  expect(journey.outputs.TWOOFFERS).toContain("exactly one of");
+  // 4. Free shipping for one product and a code that the shop has are
+  //    refused, and nothing changes.
+  await chatDirect(fixture, owner, "SHIPONE");
+  expect(journey.outputs.SHIPONE).toContain("The shop refused that discount");
   await chatDirect(fixture, owner, "TAKENCODE");
-  expect(journey.outputs.TAKENCODE).toContain("Another discount has this code");
+  expect(journey.outputs.TAKENCODE).toContain("Another discount has that code");
   expect(await read(owner)).toHaveLength(2);
 
   // 5. The agent reads how many orders used each code, and no buyer. It turns
@@ -249,13 +268,12 @@ async function shopDiscountsJourney(): Promise<void> {
     args: { discountId: autumnId },
   };
   await chatDirect(fixture, owner, "TURNOFF");
-  expect(toolValue(journey.outputs.TURNOFF ?? "").changed).toEqual({
-    discountId: autumnId,
+  expect((await allowWaitingOperation(fixture, owner)).body).toMatchObject({
+    outcome: { discountId: autumnId },
+    said: { en: "The discount is off." },
   });
-  // The agent's own discount: its answer had the id that the page reads.
-  expect(toolValue(journey.outputs.MAKECODE ?? "")).toMatchObject({
-    result: expect.stringContaining("It works now."),
-    changed: {
+  expect(agentMade.body).toMatchObject({
+    outcome: {
       discountId: before.find((each) => each.code === "AGENT100")?.discountId,
     },
   });
@@ -284,21 +302,17 @@ async function shopDiscountsJourney(): Promise<void> {
       },
     ]),
   );
-  const path = `${paths.organisation}/commerce/discounts`;
-  const receipts = {
-    create: await agentReceipts(fixture, path),
-    turnOff: await agentReceipts(fixture, `${path}/${autumnId}/off`),
-  };
-  expect(receipts).toEqual({
-    create: [{ operation: "discount.create", n: 1 }],
-    turnOff: [{ operation: "discount.turn_off", n: 1 }],
-  });
+  // Each change has one line, and a refused step says that nothing changed.
+  const lines = await activityCounts(fixture, "agent");
+  expect(lines).toEqual([
+    { operation: "discount.create", status: "done", n: 1 },
+    { operation: "discount.create", status: "failed", n: 1 },
+    { operation: "discount.turn_off", status: "done", n: 1 },
+  ]);
 
   // 6. The store of the receipts fails after the shop made the agent's next
-  //    discount. The agent is not told to try again, which would ask the
-  //    shop for the discount a second time: it is told that the outcome is
-  //    not known and that it reads first. Its read shows the discount, and
-  //    the shop has it one time.
+  //    discount. The change is certain, so the answer says that it is done,
+  //    and nobody has a reason to ask a second time. The shop has it one time.
   const database = organisationDatabase(fixture.organisationId);
   await database
     .prepare(
@@ -306,19 +320,22 @@ async function shopDiscountsJourney(): Promise<void> {
     )
     .run();
   await chatDirect(fixture, owner, "LOSTRECEIPT");
-  const unconfirmed = journey.outputs.LOSTRECEIPT ?? "";
-  expect(unconfirmed).toContain("cannot confirm if the change happened");
-  expect(unconfirmed).toContain("First read the record");
-  expect(unconfirmed).not.toContain("retry once");
+  const withoutReceipt = await allowWaitingOperation(fixture, owner);
+  expect(withoutReceipt.status).toBe(200);
   await database.prepare("DROP TRIGGER journey_receipt_store_down").run();
-  // The agent's own record (FND-09) says the same in a later chat: this one
-  // call has no known outcome, and the calls that succeeded are not in it.
+  // The activity says the same in a later chat, for the page and the agent.
   await chatDirect(fixture, owner, "MYACTIONS");
-  const unknownActions = (journey.outputs.MYACTIONS ?? "").replaceAll("\\", "");
-  expect(unknownActions.match(/"actionId":/gu)).not.toBeNull();
-  expect(unknownActions).toContain('"tool":"discount_create"');
-  expect(unknownActions).toContain('"status":"unknown"');
-  expect(unknownActions).not.toContain('"status":"done"');
+  const activity = linesIn(journey.outputs.MYACTIONS ?? "");
+  expect(
+    activity.map((line) => [line.by, line.operation, line.status]).sort(),
+  ).toEqual([
+    ["agent", "discount.create", "done"],
+    ["agent", "discount.create", "done"],
+    ["agent", "discount.create", "failed"],
+    ["agent", "discount.turn_off", "done"],
+    ["page", "discount.create", "done"],
+    ["page", "discount.create", "failed"],
+  ]);
   await chatDirect(fixture, owner, "READAGAIN");
   expect(journey.outputs.READAGAIN?.replaceAll("\\", "")).toContain(
     '"code":"WINTER5"',
@@ -327,13 +344,14 @@ async function shopDiscountsJourney(): Promise<void> {
     (await read(owner)).filter((each) => each.code === "WINTER5"),
   ).toHaveLength(1);
 
-  // 7. A discount that starts later: the agent is not told that it works.
+  // 7. A discount that starts later: nobody is told that it works.
   await chatDirect(fixture, owner, "LATERCODE");
+  const laterMade = await allowWaitingOperation(fixture, owner);
   const later = (await read(owner)).find((each) => each.code === "SPRING20");
   expect(later?.state).toBe("scheduled");
-  expect(toolValue(journey.outputs.LATERCODE ?? "")).toMatchObject({
-    result: expect.stringContaining("It does not work yet"),
-    changed: { discountId: later?.discountId },
+  expect(laterMade.body).toMatchObject({
+    outcome: { discountId: later?.discountId },
+    said: { en: expect.stringContaining("starts at a later time") },
   });
 
   const artifact = await env.JOURNEY_ARTIFACTS.fetch(
@@ -343,10 +361,11 @@ async function shopDiscountsJourney(): Promise<void> {
       body: JSON.stringify(
         {
           totals: { full, withCode, ...agentCode, afterOff },
-          receipts,
-          unconfirmedCreate: unconfirmed,
-          unknownActions,
-          laterCreate: toolValue(journey.outputs.LATERCODE ?? ""),
+          lines,
+          card,
+          withoutReceipt: withoutReceipt.body,
+          activity,
+          laterCreate: laterMade.body,
         },
         null,
         2,

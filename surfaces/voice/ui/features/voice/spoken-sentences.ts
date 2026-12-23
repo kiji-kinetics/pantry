@@ -21,6 +21,11 @@ const SPOKEN_SENTENCES = defineMessages({
     } satisfies Record<VoiceRefusalCode, string>,
     moreOnScreen: "More on screen.",
     needsApproval: "This needs your approval on the screen.",
+    /** After the question of a spoken command. */
+    waitsOnToday: "Answer it on the Today page.",
+    /** The person can answer the question with this phrase. */
+    sayToConfirm: (wake: string, phrase: string) =>
+      `To confirm, say ${wake}, ${phrase}.`,
     answerFailed: "That failed. Look at the screen.",
     didNotWork: "That did not work. Look at the screen.",
     /** What a member with no chat hears for speech that is no short command. */
@@ -73,6 +78,9 @@ const SPOKEN_SENTENCES = defineMessages({
     },
     moreOnScreen: "続きは画面をご覧ください。",
     needsApproval: "画面で承認してください。",
+    waitsOnToday: "「今日」のページで回答してください。",
+    sayToConfirm: (wake, phrase) =>
+      `確認するには、${wake}、${phrase}と言ってください。`,
     answerFailed: "失敗しました。画面を確認してください。",
     didNotWork: "うまくいきませんでした。画面を確認してください。",
     shortCommandsOnly: "短いコマンドを言ってください。例：K486 できました。",

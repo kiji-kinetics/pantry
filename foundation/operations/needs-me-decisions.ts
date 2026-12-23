@@ -69,6 +69,24 @@ export function pendingDecisionParts<Bindings>(
         ),
     },
     {
+      id: "operation",
+      role: "viewer",
+      readers: "asker",
+      run: async (context) =>
+        needsMe(
+          "overview",
+          // The store gives only what this person may decide.
+          true,
+          (await sourcesOf(context.env).operations(readerOf(context))).map(
+            ({ id, title, createdAt }) => ({
+              id,
+              what: title.en,
+              since: createdAt,
+            }),
+          ),
+        ),
+    },
+    {
       id: "email_reply",
       role: "viewer",
       readers: "page_roles",

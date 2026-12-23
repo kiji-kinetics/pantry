@@ -11,7 +11,15 @@ import {
   readBakes,
   saveHandBake,
 } from "@kiji-kinetics/area-kitchen/ui/features/bakes/requests";
-import type { SoldOutItem } from "@kiji-kinetics/control-api";
+import {
+  HIGHEST_SPOKEN_LEVEL,
+  type SoldOutItem,
+} from "@kiji-kinetics/control-api";
+import {
+  answerOperationCard,
+  sendSpokenOperation,
+  type SpokenOperationAnswer,
+} from "@kiji-kinetics/control/portal/operation-client";
 import { assertNever } from "@kiji-kinetics/std";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import {
@@ -22,11 +30,17 @@ import {
   type BenchCommand,
   type BenchCommandRunner,
 } from "@kiji-kinetics/surface-voice/ui/features/voice/bench-command";
-import { attachVoiceBench } from "@kiji-kinetics/surface-voice/ui/features/voice/host";
+import { readPhrase } from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
+import {
+  attachVoiceBench,
+  voiceSessionFor,
+} from "@kiji-kinetics/surface-voice/ui/features/voice/host";
+import { voiceLanguageChoice } from "@kiji-kinetics/surface-voice/ui/features/voice/setting";
 import {
   spokenSentences,
   type SpokenSentences,
 } from "@kiji-kinetics/surface-voice/ui/features/voice/spoken-sentences";
+import { WAKE_PHRASE } from "@kiji-kinetics/surface-voice/ui/features/voice/wake-phrase";
 
 /**
  * The short commands of the bench (VOX-01, Short commands). Each one sends
@@ -66,6 +80,67 @@ function namesToAsk(names: readonly string[]): readonly string[] {
 
 function voiceBenchRunner(organisationId: string): BenchCommandRunner {
   let last: Undoable | null = null;
+  /** Takes back the phrase of the spoken command before this one. */
+  let forgetPhrase: () => void = () => undefined;
+  /** The phrases of the spoken commands of this page belong to no chat. */
+  const conversationId = `conv_${crypto.randomUUID()}`;
+
+  /** A sentence whose words belong to an operation runs with no model (FND-12). */
+  async function sentence(
+    { text }: Variant<BenchCommand, "sentence">,
+    say: SpokenSentences,
+  ): Promise<string | null> {
+    const language = voiceLanguageChoice(organisationId);
+    const answer = await sendSpokenOperation(organisationId, text);
+    switch (answer.kind) {
+      case "not_heard":
+        return null;
+      case "said":
+        return answer.words[language];
+      case "asks":
+        return `${answer.words[language]} ${await howToAnswer(answer.card, say)}`;
+      default:
+        return assertNever(answer);
+    }
+  }
+
+  /** The phrase of the question, or the page that has its card. */
+  async function howToAnswer(
+    card: Variant<SpokenOperationAnswer, "asks">["card"],
+    say: SpokenSentences,
+  ): Promise<string> {
+    const session = voiceSessionFor(organisationId);
+    const target = {
+      kind: "operation",
+      id: `${card.id}.${card.digest}`,
+    } as const;
+    const confirmation =
+      session.takesSpokenApprovals() && card.level <= HIGHEST_SPOKEN_LEVEL
+        ? await readPhrase({ session, conversationId }, target)
+        : null;
+    if (confirmation === null) return say.waitsOnToday;
+    const { phrase } = confirmation;
+    forgetPhrase();
+    const forget = session.registerApproval({
+      conversationId,
+      target,
+      phrase,
+      approve: async () => {
+        forget();
+        const end = await answerOperationCard(
+          organisationId,
+          card,
+          "allow",
+          true,
+        );
+        const words = end.words?.en ?? null;
+        if (!end.ok) return words ?? say.didNotWork;
+        return words === null ? null : { said: words };
+      },
+    });
+    forgetPhrase = forget;
+    return say.sayToConfirm(WAKE_PHRASE, phrase);
+  }
 
   async function order(
     command: Variant<BenchCommand, "order">,
@@ -207,6 +282,8 @@ function voiceBenchRunner(organisationId: string): BenchCommandRunner {
         return soldOut(command, say);
       case "undo":
         return undo(say);
+      case "sentence":
+        return sentence(command, say);
       default:
         return assertNever(command);
     }

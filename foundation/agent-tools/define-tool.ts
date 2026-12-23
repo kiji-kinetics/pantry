@@ -25,9 +25,17 @@ import type { PreparedEffect } from "./tool-effect";
  *   authority is checked again then. The catalog treats it as a read.
  * - `surface`: the call sent a command to the attached Kitchen surface,
  *   and its value names the surface receipt and the command's outcome.
+ * - `operation`: the call passed the gate of an operation (FND-12). The gate
+ *   writes the activity line, and the value says how the step ended.
  */
 type ToolEffect =
-  "read" | "receipt" | "proposal" | "draft" | "scheduled" | "surface";
+  | "read"
+  | "receipt"
+  | "proposal"
+  | "draft"
+  | "scheduled"
+  | "surface"
+  | "operation";
 
 /**
  * Who may run a call again after a lost process left it in flight. The same
@@ -81,7 +89,7 @@ type ToolSelection =
     };
 
 /** The identity of one call, for receipts and idempotent writes. */
-type ToolCall = {
+export type ToolCall = {
   readonly callId: string;
   /** Direct call or Code Mode, as the catalog runs it. */
   readonly execution: CatalogExecutionContext;

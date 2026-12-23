@@ -1,6 +1,6 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import type { SensorLimits, ShopHoursChange } from "@kiji-kinetics/control-api";
+import type { SensorLimits } from "@kiji-kinetics/control-api";
 import type {
   BooksAssetDraft,
   BooksBillPayDraft,
@@ -98,8 +98,6 @@ export type OperatorDraftCommand =
   | Readonly<{ family: "bake_stock_level"; level: BakeStockLevelInput }>
   /** A bake that a person made by hand and the chat agent records for them. */
   | Readonly<{ family: "hand_bake"; bake: HandBakeDraft }>
-  /** A change of the shop hours that the chat agent proposed (Plan 102). */
-  | Readonly<{ family: "shop_hours"; change: ShopHoursChange }>
   /** The reversal of a ledger entry that the chat agent proposed (Plan 110). */
   | Readonly<{
       family: "ledger_entry_reverse";
@@ -132,7 +130,6 @@ export function isStaffDraft(command: OperatorDraftCommand): boolean {
     (command.family === "device_command" &&
       command.command.kind !== "device_limits") ||
     command.family === "hand_bake" ||
-    command.family === "shop_hours" ||
     command.family === "shop_day_close"
   );
 }
@@ -189,8 +186,6 @@ export type OperatorDraftError =
    * and the next confirmation finishes it: it counts one time.
    */
   | Readonly<{ code: "bake_stock_unavailable" }>
-  /** The shop has no saved hours, so a change of one day has no week to go into. */
-  | Readonly<{ code: "shop_hours_not_set" }>
   /**
    * A reversal under another key came first, after the card was written:
    * the entry that the person saw is reversed already.

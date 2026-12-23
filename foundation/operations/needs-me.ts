@@ -22,6 +22,7 @@ const NEEDS_ME_KINDS = [
   "action_approval",
   "held_step",
   "permission_request",
+  "operation",
   "card_draft",
   "device_fault",
   "integration_fault",

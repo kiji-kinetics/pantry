@@ -342,7 +342,8 @@ function decideExit(
 /**
  * The capabilities whose effect stays inside the Organisation or its connected
  * tools. `pnpm lint:ifc-boundaries` refuses a tool effect whose capability is in
- * no class set here.
+ * no class set here. An operation says in its own definition where its content
+ * goes (FND-12), so its capability is here only when a tool uses it too.
  *
  * @public `scripts/check-ifc-destinations.mjs` reads this declaration from the
  * source text.
@@ -355,10 +356,8 @@ export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.commerceOrderQueueAdvance,
   CAPABILITY_KEYS.commerceSoldOutMark,
   CAPABILITY_KEYS.commerceOrderAheadManage,
-  CAPABILITY_KEYS.commerceDiscountManage,
   CAPABILITY_KEYS.commerceDeliveryScheduleManage,
   CAPABILITY_KEYS.commerceShopLocationManage,
-  CAPABILITY_KEYS.commerceRecipeSave,
   CAPABILITY_KEYS.commerceSupplyCostSave,
   CAPABILITY_KEYS.commerceSupplierCreate,
   CAPABILITY_KEYS.devicePause,
@@ -368,8 +367,6 @@ export const INSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
   CAPABILITY_KEYS.kitchenPhysicsRun,
   // Only the members see a logo, in the Portal.
   CAPABILITY_KEYS.organisationLogoChange,
-  // A shift is a record of the roster, which only members read.
-  CAPABILITY_KEYS.rosterSave,
   // The close of the day goes to the shop's own commerce engine and books;
   // the person who asked confirms the card.
   CAPABILITY_KEYS.shopDayClose,
@@ -455,6 +452,15 @@ const OUTSIDE_CAPABILITIES: ReadonlySet<string> = new Set([
  * and the custom connector write.
  */
 const OTHER_SERVICE_CAPABILITIES: ReadonlySet<string> = new Set([]);
+
+/** Whether an effect of the capability leaves the Organisation. */
+export function capabilityReachesOutside(capabilityId: string): boolean {
+  return [
+    RECIPIENT_CAPABILITIES,
+    OUTSIDE_CAPABILITIES,
+    OTHER_SERVICE_CAPABILITIES,
+  ].some((outside) => outside.has(capabilityId));
+}
 
 /** Content that the effect's own resource holds does not leave it. */
 function cameFromDestination(

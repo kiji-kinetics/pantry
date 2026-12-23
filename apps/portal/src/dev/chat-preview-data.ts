@@ -208,6 +208,7 @@ async function previewFetch(
     emailReviews: [],
     slackDrafts: [],
     configurationDrafts: [],
+    operationDecisions: [],
     sideCases: [],
     sideCaseSource: null,
     conversations: [

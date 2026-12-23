@@ -4,6 +4,7 @@ import type {
   PendingEmailReview,
   PendingGovernedAction,
   PendingHeldOutput,
+  PendingOperation,
   PendingPermissionRequest,
 } from "@kiji-kinetics/control-api";
 import type { MemberReader } from "./authorization";
@@ -28,6 +29,10 @@ export type PendingDecisionSources = Readonly<{
   emailReviews(
     authorized: MemberReader,
   ): Promise<readonly PendingEmailReview[]>;
+  /** The operations that wait for a person (FND-12). */
+  operations(
+    authorized: MemberReader,
+  ): Promise<readonly PendingOperation[]>;
 }>;
 
 /**
@@ -41,11 +46,12 @@ export async function listPendingDecisions(
   sources: PendingDecisionSources,
   authorized: MemberReader,
 ): Promise<PendingDecisionList | null> {
-  const [actions, held, permissions, emails] = await Promise.all([
+  const [actions, held, permissions, emails, operations] = await Promise.all([
     sources.governedActions(authorized),
     sources.heldOutputs(authorized),
     sources.permissionRequests(authorized),
     sources.emailReviews(authorized),
+    sources.operations(authorized),
   ]);
   if (actions === null) return null;
   const decisions: PendingDecision[] = [
@@ -53,6 +59,7 @@ export async function listPendingDecisions(
     ...held,
     ...permissions,
     ...emails,
+    ...operations,
   ];
   decisions.sort(newestFirst);
   return { decisions };
@@ -70,6 +77,7 @@ function decisionCreatedAt(decision: PendingDecision): number {
   switch (decision.kind) {
     case "governed_action":
     case "email_review":
+    case "operation":
       return decision.createdAt;
     case "held_output":
     case "permission_request":

@@ -1,3 +1,4 @@
+import { quantityText } from "../../quantity-text";
 import { resolveCollaborationAgent } from "@kiji-kinetics/collaboration/worker/collaboration-agent";
 import { sessionTurnExecution } from "@kiji-kinetics/conversation/chat/turn-access";
 import type {
@@ -211,18 +212,6 @@ async function readProductionPlanSources(
     },
     merchantRevision: Number(read.value.merchantRevision),
   };
-}
-
-/** The exact decimal text of a quantity, without trailing zeros. */
-function quantityText(
-  quantity: Readonly<{ amount: number; scale: number }>,
-): string {
-  const digits = String(quantity.amount).padStart(quantity.scale + 1, "0");
-  const whole = digits.slice(0, digits.length - quantity.scale);
-  const fraction = digits
-    .slice(digits.length - quantity.scale)
-    .replace(/0+$/u, "");
-  return fraction.length === 0 ? whole : `${whole}.${fraction}`;
 }
 
 export async function readProductionPlanForEmbeddedHarness(

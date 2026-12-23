@@ -150,6 +150,13 @@ records the change as it records the press of the button.
 | "Pear pastry sold out", "sold out of pear pastry"        | The sold-out mark of the menu item, until midnight       | "Pear pastry is sold out today. Say undo to …" |
 | "Undo", "undo that"                                      | The undo of the last bake, or the mark removed           | "The bake of 36 Matcha financier is undone."   |
 
+**Commands of an operation.** Any other sentence goes to `POST …/spoken-operations` first.
+The Platform compares it with the words of the operations (FND-12), in English and
+Japanese, with no model request. "Stop the discount WELCOME10" and 「割引WELCOME10を停止」
+are the first ones. If no operation has the words, the sentence is a message for the
+agent, after this one request. A step above level 1 waits: the Portal says the values and
+the phrase of that card, or that the card is on Today.
+
 - A code is an optional letter and two to four digits. Digits alone name the order only
   when one order in the queue has them. A count is digits, or a word from one to twelve.
 - A product name matches a record with exactly the spoken words, with a plural "s"
@@ -305,6 +312,7 @@ gets no phrase, and its approval is a click.
 | `configuration_draft` | "confirm change" and three digits |
 | `slack_draft`         | "send message" and three digits   |
 | `email_draft`         | "send email" and three digits     |
+| `operation`           | "confirm change" and three digits |
 
 - The digits are three, five, six, seven and nine. The Portal shows and speaks the phrase.
 - The Platform compares the words after `normalizeVoicePhrase`, which ignores case and
@@ -315,6 +323,9 @@ gets no phrase, and its approval is a click.
 - A phrase works one time, for one member, in one chat, for 30 minutes. Five refused
   checks spend it. A refused check counts on each open phrase of the member in the chat.
   The transcript of a refusal is not stored.
+- The phrase of an operation belongs to the digest of its card, so it confirms the values
+  that the person heard and no other values. It decides level 2 at most: each voice near a
+  device can speak (FND-12). A value that a person wrote stays on the screen.
 - A permission prompt stays click only. A commerce approval has no phrase and keeps its
   own step-up.
 
@@ -585,7 +596,7 @@ commands.
   both before a restricted source joins the list.
 - The Portal takes the Mac's text with no signature, so an enrolled Mac can read and
   change each transcript. The `voice_confirmation` row names the host and the engine of a
-  match. A phrase covers only the three card kinds in "Spoken approvals".
+  match. A phrase covers only the four card kinds in "Spoken approvals".
 
 ### Boundaries
 

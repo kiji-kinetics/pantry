@@ -502,7 +502,7 @@ export type DraftView = Readonly<{
 }>;
 
 /** The configuration draft cards of a chat, in the order of their staging. */
-export async function chatDrafts(
+async function chatDrafts(
   fixture: MemoryFixture,
   person: Member,
   conversationId: ConversationId,

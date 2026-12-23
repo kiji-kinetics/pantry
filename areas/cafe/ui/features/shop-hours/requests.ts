@@ -14,6 +14,7 @@ import {
   controlRead,
 } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 
 /** The Hours & roster page's calls to the Platform (Plan 102). */
 
@@ -32,23 +33,22 @@ export async function readShopHours(
   return view;
 }
 
+/** Saves the whole week and the special days, and reads them again. */
 export async function writeShopHours(
   organisationId: string,
   save: ShopHoursSave,
   idempotencyKey: string,
 ): Promise<ShopHoursView> {
-  const view = parseShopHoursView(
-    await controlMutation(
-      shopHoursPath(organisationId),
-      "PUT",
-      save,
-      undefined,
-      {
-        kind: "prepared",
-        idempotencyKey,
-      },
-    ),
+  const { orderPage } = await requestOperation(
+    organisationId,
+    "shop_hours.change",
+    { change: { kind: "all", save } },
+    idempotencyKey,
   );
+  const view = parseShopHoursView({
+    ...(await readShopHours(organisationId, new AbortController().signal)),
+    orderPage,
+  });
   if (view === null) throw new Error("The shop hours answer is not valid.");
   return view;
 }
@@ -69,20 +69,44 @@ export async function readRoster(
   return view;
 }
 
+/**
+ * Saves the people first, because a shift can name a new person, and then
+ * all the shifts in one operation.
+ */
 export async function writeRoster(
   organisationId: string,
   save: StaffRosterSave,
   idempotencyKey: string,
 ): Promise<StaffRosterSaved> {
-  const saved = parseStaffRosterSaved(
-    await controlMutation(
-      controlPath(organisationId, "roster"),
-      "PUT",
-      save,
-      undefined,
-      { kind: "prepared", idempotencyKey },
-    ),
-  );
-  if (saved === null) throw new Error("The roster answer is not valid.");
-  return saved;
+  let changed = false;
+  if (save.people.length > 0) {
+    const saved = parseStaffRosterSaved(
+      await controlMutation(
+        controlPath(organisationId, "roster"),
+        "PUT",
+        { people: save.people },
+        undefined,
+        { kind: "prepared", idempotencyKey },
+      ),
+    );
+    if (saved === null) throw new Error("The roster answer is not valid.");
+    changed = saved.changed;
+  }
+  if (save.shifts.length > 0) {
+    const outcome = await requestOperation(
+      organisationId,
+      "roster.shifts_set",
+      {
+        days: save.shifts.map(({ personId, date, before, after }) => ({
+          personId,
+          date,
+          shifts: after,
+          before,
+        })),
+      },
+      idempotencyKey,
+    );
+    changed ||= outcome.changed === true;
+  }
+  return { ok: true, changed };
 }

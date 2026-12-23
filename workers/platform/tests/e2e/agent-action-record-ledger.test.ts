@@ -8,7 +8,6 @@
 //
 // The model answers from a script and only chooses the tool calls. Product
 // code writes the record and reads the ledger.
-import { http } from "msw";
 import { expect, it } from "vitest";
 import { newConversationId } from "@kiji-kinetics/control-api";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
@@ -16,11 +15,8 @@ import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-p
 import {
   NO_FILTER,
   RECORD_HEADING,
-  actionsIn,
-  lastToolText,
-  nextStep,
+  linesIn,
   recordLines,
-  type Step,
 } from "./agent-action-record-support";
 import {
   REFUND_STEPS,
@@ -36,12 +32,11 @@ import {
   CONVERSATION_ID,
   preparePortalChatJourney,
 } from "./chat-journey-support";
-import { network } from "./network";
+import { ChatSteps, lastToolText, type Step } from "./chat-steps-support";
 import {
   answeringApprovalFollowUps,
   postControl,
 } from "./pi-sdk-effect-support";
-import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 
 it(
   "gives the state of a commerce proposal to another chat of the same person, before and after the person rejects the card",
@@ -50,19 +45,9 @@ it(
     const { session, fixture } = await preparePortalChatJourney();
     await choosePantryPlatform();
     const order = await cookieOrderShop(fixture.selectedIntegrationAccountId);
-    const steps: Step[] = [];
-    const requests: string[] = [];
-    const outputs: string[] = [];
+    const model = new ChatSteps();
     const followUps: string[] = [];
-    network.use(
-      http.post(
-        "https://openrouter.ai/api/v1/chat/completions",
-        answeringApprovalFollowUps(
-          nextStep.bind(null, steps, requests),
-          followUps,
-        ),
-      ),
-    );
+    model.install((respond) => answeringApprovalFollowUps(respond, followUps));
     let turns = 0;
     const turn = async (
       conversationId: string,
@@ -70,8 +55,8 @@ it(
       turnSteps: readonly Step[],
     ): Promise<string> => {
       turns += 1;
-      const first = requests.length;
-      steps.push(...turnSteps);
+      const first = model.requests.length;
+      model.add(...turnSteps);
       const sent = await sendChatMessage(
         session,
         conversationId,
@@ -82,33 +67,16 @@ it(
       expect(await settledChatWork(session, conversationId)).toMatchObject({
         kind: "ready",
       });
-      expect(steps).toHaveLength(0);
-      return requests[first] ?? "";
+      expect(model.left()).toBe(0);
+      return model.requests[first] ?? "";
     };
     const readRecord = (
-      id: string,
       filter: Record<string, unknown>,
       answer: string,
     ): Step[] => [
-      () =>
-        openRouterToolCall(
-          "tool_search",
-          { query: "agent_actions_read", limit: 1 },
-          `search_${id}`,
-        ),
-      () =>
-        openRouterToolCall(
-          "agent_actions_read",
-          { ...NO_FILTER, ...filter },
-          `read_${id}`,
-        ),
-      (body) => {
-        outputs.push(lastToolText(body));
-        return openRouterText(
-          JSON.stringify({ kind: "reply", text: answer }),
-          `answer_${id}`,
-        );
-      },
+      model.find("activity_read"),
+      model.call("activity_read", { ...NO_FILTER, ...filter }),
+      model.reply(answer),
     ];
 
     // 1. The agent proposes the refund. The card waits for the owner.
@@ -140,14 +108,13 @@ it(
     const otherPrompt = await turn(
       otherChat,
       "What did you propose for me, and is it approved?",
-      readRecord("waiting", { scope: "organisation" }, "The refund waits."),
+      readRecord({ scope: "organisation" }, "The refund waits."),
     );
     expect(otherPrompt).not.toContain(RECORD_HEADING);
-    const waiting = actionsIn(outputs.at(-1) ?? "");
+    const waiting = linesIn(model.lastOutput());
     expect(waiting).toEqual([
       expect.objectContaining({
         tool: "commerce_propose_refund",
-        effect: "proposal",
         status: "staged",
         reference: { kind: "commerce_action", id: nonce },
         thisChat: false,
@@ -173,12 +140,11 @@ it(
       otherChat,
       "And now?",
       readRecord(
-        "rejected",
         { scope: "organisation", id: nonce },
         "You rejected the refund.",
       ),
     );
-    const rejected = actionsIn(outputs.at(-1) ?? "");
+    const rejected = linesIn(model.lastOutput());
     expect(rejected).toEqual([
       expect.objectContaining({
         reference: { kind: "commerce_action", id: nonce },
@@ -196,7 +162,7 @@ it(
     const firstChatPrompt = await turn(
       CONVERSATION_ID,
       "What became of the refund?",
-      readRecord("first_chat", {}, "The refund was rejected."),
+      readRecord({}, "The refund was rejected."),
     );
     expect(recordLines(firstChatPrompt)).toEqual([
       expect.objectContaining({
@@ -205,7 +171,7 @@ it(
         commerce_action: nonce,
       }),
     ]);
-    expect(actionsIn(outputs.at(-1) ?? "")).toEqual([
+    expect(linesIn(model.lastOutput())).toEqual([
       expect.objectContaining({
         thisChat: true,
         reference: { kind: "commerce_action", id: nonce },
@@ -220,7 +186,7 @@ it(
         "Session and Case Actors",
         "action ledger of the Organisation Actor",
         "Commerce fixture",
-        "regional D1 (agent_action)",
+        "regional D1 (activity)",
       ],
       nonce,
       otherChatWhileTheCardWaits: waiting,

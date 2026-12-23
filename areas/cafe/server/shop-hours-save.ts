@@ -1,23 +1,43 @@
-import type {
-  ShopHoursChangeInput,
-  ShopHoursSaved,
-} from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
-import type { ShopHours, ShopHoursOrderPage } from "@kiji-kinetics/control-api";
+import type {
+  ShopHours,
+  ShopHoursChange,
+  ShopHoursOrderPage,
+} from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { saveShopHours, shopHoursSaveOf } from "./data/shop-hours";
 
-/** One save of the shop hours, as `PUT …/shop-hours` makes it. */
-type ShopHoursSaveInput = Omit<ShopHoursChangeInput, "change"> &
+type ShopHoursWrite = Readonly<{
+  env: Env;
+  scope: OrganisationExecutionScope;
+  userId: string | null;
+  now: number;
+}>;
+
+/** One save of the whole week and the special days. */
+type ShopHoursSaveInput = ShopHoursWrite &
   Readonly<{
-    /** The body of the save: `ShopHoursSave` of `@kiji-kinetics/control-api`. */
+    /** `ShopHoursSave` of `@kiji-kinetics/control-api`. */
     save: unknown;
   }>;
+
+type ShopHoursSaved = Readonly<{
+  hours: ShopHours;
+  /** True when a row of the Organisation changed. */
+  changed: boolean;
+  /**
+   * The QR order page: the engine took the hours (`updated`), had them
+   * already (`unchanged`), the Organisation has no shop (`no_shop`), or the
+   * engine did not answer (`failed`; the saved hours stay, and a save again
+   * tries again).
+   */
+  orderPage: ShopHoursOrderPage;
+}>;
 
 /**
  * Saves the shop hours of an Organisation, then sends them to its shop in
@@ -52,11 +72,12 @@ export async function saveShopHoursWithOrderPage(
 }
 
 /**
- * Saves one change of the hours, as a confirmed card of the agent does: the
- * stored hours with the change, through the save of the page.
+ * Saves one change of the hours: the stored hours with the change, and the
+ * special days from the shop's today on. `shop_hours_not_set` until a person
+ * saved the week.
  */
 export async function saveShopHoursChange(
-  input: ShopHoursChangeInput,
+  input: ShopHoursWrite & Readonly<{ change: ShopHoursChange }>,
 ): Promise<
   Result<ShopHoursSaved, "shop_hours_invalid" | "shop_hours_not_set">
 > {

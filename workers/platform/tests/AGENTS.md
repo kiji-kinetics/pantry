@@ -247,8 +247,18 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
 - `e2e/shop-discounts.test.ts` follows the discounts (Plan 190 phase 3): an owner makes a
   code and a buyer of the café pays 10% less. Staff read the discounts and cannot make
   one, and a viewer is refused. The Portal chat agent makes a code after one prompt, reads
-  how many orders used each code and turns one off, with one receipt for each change. The
+  how many orders used each code and turns one off, and the owner confirms each change. The
   artifact is `output/plan-190/shop-discounts.json`.
+- `e2e/operation-callers.test.ts` proves one gate for each caller (FND-12): a page, a
+  spoken command, the chat agent, a Code Mode script and a schedule stop a discount with
+  the same outcome and one activity line each. A person without the role is refused.
+- `e2e/operation-decisions.test.ts` proves when Pantry asks, stops or runs again (FND-12):
+  a text of an outside person, a value that changed while the card waited, an approval
+  rule, a lost role, a capability that is off now, a lost outcome and a lost receipt.
+  Triggers of the test in the regional D1 make the writes fail.
+- `e2e/operation-slack-card.test.ts` proves the one card of a Slack thread (FND-12), with
+  the text of a person kept out of the thread. `e2e/operation-support.ts` holds the
+  helpers that these three journeys share. The artifacts are in `output/operations/`.
 - `e2e/delivery-schedule.test.ts` follows the delivery dates (Plan 190 phase 1): a café
   that does not ship has no schedule. When it ships, staff read the schedule and cannot
   change it, and the owner turns it on. A buyer in Tokyo asks for a date, and the Orders

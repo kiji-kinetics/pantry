@@ -7,9 +7,9 @@ import {
   createCommerceEntityPlaneClient,
 } from "./client";
 import {
-  resolveOrganisationCommerceMerchantBinding,
+  readMerchantBinding,
   type CommerceMerchantBinding,
-} from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+} from "./merchant-binding";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -19,7 +19,6 @@ import {
   type MemberReader,
 } from "@kiji-kinetics/control/worker/authorization";
 import { controlError } from "@kiji-kinetics/control/worker/http";
-import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 
 export type MerchantControlContext = Readonly<{
   merchantId: string;
@@ -39,32 +38,15 @@ export type MerchantError =
   | "commerce_binding_missing"
   | "commerce_unavailable";
 
-async function openMerchantBinding({
-  executionScope,
-  organisationId,
-}: MerchantReader): Promise<Result<CommerceMerchantBinding, MerchantError>> {
-  const environment = await readOrganisationEnvironment(
-    executionScope.database,
-    organisationId,
-  );
-  if (environment === null)
-    return { ok: false, error: "organisation_not_found" };
-  const binding = await resolveOrganisationCommerceMerchantBinding({
-    db: executionScope.database,
-    organisationId,
-    environment,
-  });
-  return binding.ok
-    ? { ok: true, value: binding.value }
-    : { ok: false, error: "commerce_binding_missing" };
-}
-
 /** The Organisation's merchant, reached as one member. */
 export async function openMemberMerchant(
   env: Env,
   reader: MerchantReader,
 ): Promise<Result<MerchantControlContext, MerchantError>> {
-  const binding = await openMerchantBinding(reader);
+  const binding = await readMerchantBinding(
+    reader.executionScope.database,
+    reader.organisationId,
+  );
   if (!binding.ok) return binding;
   const client = createCommerceClient(env, undefined, {
     kind: "organisation",
@@ -93,7 +75,10 @@ export async function openMemberEntityPlane(
     MerchantError
   >
 > {
-  const binding = await openMerchantBinding(reader);
+  const binding = await readMerchantBinding(
+    reader.executionScope.database,
+    reader.organisationId,
+  );
   if (!binding.ok) return binding;
   const plane = createCommerceEntityPlaneClient(env, undefined, {
     kind: "organisation",
@@ -114,7 +99,10 @@ function merchantRefusal(error: MerchantError): Response {
 export async function resolveMerchantBinding(
   authorized: MerchantReader,
 ): Promise<CommerceMerchantBinding | Response> {
-  const binding = await openMerchantBinding(authorized);
+  const binding = await readMerchantBinding(
+    authorized.executionScope.database,
+    authorized.organisationId,
+  );
   return binding.ok ? binding.value : merchantRefusal(binding.error);
 }
 

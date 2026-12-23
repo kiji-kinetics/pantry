@@ -105,6 +105,8 @@ import { releaseHeldOutputDecision } from "@kiji-kinetics/surface-slack/server/h
 import { slackDmSelection } from "@kiji-kinetics/authority/slack/installation-store";
 import { permissionRequestNoticeText } from "@kiji-kinetics/surface-slack/server/permission-request-notice";
 import { releaseAgentPermissionDecision } from "@kiji-kinetics/surface-slack/server/permission-request-release";
+import { operationDecider } from "@kiji-kinetics/operations/answer";
+import { OPERATION_DECIDER } from "./control/operation-decider";
 import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
 import { shopMacDevices } from "@kiji-kinetics/area-devices/server/contract/shop-mac-devices";
 import { readShopMacDevices } from "@kiji-kinetics/surface-voice/server/mac-devices";
@@ -219,7 +221,6 @@ import {
   postMonthPayouts,
 } from "@kiji-kinetics/area-books/server/payouts";
 import { readShopHoursAt } from "@kiji-kinetics/area-cafe/server/data/shop-hours";
-import { saveShopHoursChange } from "@kiji-kinetics/area-cafe/server/shop-hours-save";
 import { bakeParts } from "@kiji-kinetics/area-kitchen/server/bakes/parts";
 import {
   findActiveDeviceWithCapability,
@@ -416,6 +417,8 @@ supplierPayoutReads.register({
     listUnresolvedSupplierPayouts(...input),
 });
 
+operationDecider.register(OPERATION_DECIDER);
+
 slackSurfaceParts.register({
   heldOutputNoticeText: (reason) => heldOutputNoticeText(reason),
   heldEffectNoticeText: (reason) => heldEffectNoticeText(reason),
@@ -557,11 +560,9 @@ deviceCommands.register({
   runDeviceCommand: (...input) => runDeviceCommand(...input),
 });
 
-// A confirmed configuration draft saves the shop hours as the Hours &
-// roster page does, with the QR order page, and the device alerts read the
-// hours of now (Plan 102).
+// The device alerts, the bake plan and the Google profile read the hours of
+// the shop (Plan 102).
 shopHours.register({
-  saveChange: (input) => saveShopHoursChange(input),
   readAt: (...input) => readShopHoursAt(...input),
 });
 

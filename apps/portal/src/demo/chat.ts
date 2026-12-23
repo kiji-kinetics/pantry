@@ -500,6 +500,7 @@ function page(open: DemoChat | null, search: string): object {
     emailReviews: [],
     slackDrafts: [],
     configurationDrafts: [],
+    operationDecisions: [],
     sideCases: [],
     sideCaseSource: null,
     conversations: list.map(summary),

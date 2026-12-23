@@ -199,15 +199,6 @@ export type RecipeToolRead = Readonly<{
   items: readonly RecipeItem[];
 }>;
 
-/** A null recipe id means a new recipe. */
-export type RecipeSaveRequest = Omit<RecipeDraft, "recipeId"> &
-  Readonly<{ recipeId: string | null }>;
-
-type RecipeSaveTool = (
-  request: RecipeSaveRequest,
-  operationId: string,
-) => Promise<PreparedEffect>;
-
 export type SupplierToolRead = Readonly<{
   suppliers: readonly Readonly<{
     supplierId: string;
@@ -527,7 +518,6 @@ export type KitchenToolServices = {
   /** Runs the view commands of Costs & margins and of the Pastry Bench. */
   readonly executePageViewCommand?: PageViewExecute;
   readonly readRecipes: RecipeReadTool;
-  readonly saveRecipe: RecipeSaveTool;
   readonly readCosts: CostsReadTool;
   readonly searchMarketIndicators?: MarketIndicatorsSearchTool;
   readonly saveSupplyCost: SupplyCostSaveTool;

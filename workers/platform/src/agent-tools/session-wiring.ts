@@ -40,7 +40,9 @@ import {
   type ToolEffect,
 } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import { readForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/reads";
-import { readAgentActionsForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/agent-actions";
+import { readActivityForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/activity";
+import { runOperationForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/operations";
+import { OPERATION_REGISTRY } from "../operations";
 import { listOperatorDraftsForCase } from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
 import { withToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { READ_REGISTRY } from "../reads";
@@ -89,7 +91,7 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
       ),
       devices: deviceToolServices(turn, stage),
       jev: jevToolServices(turn, stage),
-      hours: hoursToolServices(turn, stage),
+      hours: hoursToolServices(turn),
       roster: rosterToolServices(turn),
       books: booksToolServices(turn, stage),
       organisation: organisationToolServices(turn),
@@ -103,14 +105,27 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
           readForEmbeddedHarness.bind(null, READ_REGISTRY),
         ),
       },
-      // The record of the agent's own actions, with the state of the card
-      // drafts that the Organisation area holds.
-      actions: {
-        readAgentActions: withToolContext(turn)(
-          readAgentActionsForEmbeddedHarness.bind(null, {
-            cardDrafts: listOperatorDraftsForCase,
-          }),
+      // The activity, with the state of the card drafts that the
+      // Organisation area holds.
+      activity: {
+        readActivity: withToolContext(turn)(
+          readActivityForEmbeddedHarness.bind(
+            null,
+            { cardDrafts: listOperatorDraftsForCase },
+            OPERATION_REGISTRY,
+          ),
         ),
+      },
+      // The gate of every operation (FND-12).
+      operations: {
+        runOperation: (operationId, input, call) =>
+          runOperationForEmbeddedHarness(
+            OPERATION_REGISTRY,
+            turn,
+            operationId,
+            input,
+            call,
+          ),
       },
     };
   },

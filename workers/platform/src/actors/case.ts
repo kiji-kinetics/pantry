@@ -19,6 +19,7 @@ import type { CaseInboxRpc } from "@kiji-kinetics/area-inbox/server/actors/case-
 import { ACTOR_MACHINES } from "./actor-machines";
 import { CaseActor } from "@kiji-kinetics/conversation/actors/case/case-actor";
 import type { CaseParts } from "@kiji-kinetics/conversation/actors/case/parts";
+import { startApprovalFollowUp } from "../approval-follow-up";
 
 const CASE_PARTS: CaseParts = {
   commerce: caseCommercePart,
@@ -33,26 +34,7 @@ const CASE_PARTS: CaseParts = {
       return resumeConversationExecution(env, scope, execution, caseActor);
     },
   },
-  approvalFollowUp: {
-    // A Case with a Slack thread answers there; any other Case of an agent
-    // proposal belongs to a Portal chat. Each surface loads on first use.
-    async start(env, scope, followUp) {
-      if (followUp.connectorId !== null) {
-        const { startSlackApprovalFollowUp } = await import(
-          "@kiji-kinetics/surface-slack/server/approval-outcome"
-        );
-        return startSlackApprovalFollowUp(env, scope, {
-          connectorId: followUp.connectorId,
-          followUpId: followUp.followUpId,
-          text: followUp.text,
-        });
-      }
-      const { startConversationApprovalFollowUp } = await import(
-        "@kiji-kinetics/surface-portal/server/chat/approval-outcome"
-      );
-      return startConversationApprovalFollowUp(env, scope, followUp);
-    },
-  },
+  approvalFollowUp: { start: startApprovalFollowUp },
 };
 
 /**

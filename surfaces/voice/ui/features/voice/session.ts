@@ -1,5 +1,6 @@
 import {
   holdsJapaneseScript,
+  normalizeVoicePhrase,
   parseVoiceConfirmationCheck,
   type ChatTranscriptionPath,
   type VoiceConfirmationTarget,
@@ -87,8 +88,11 @@ type VoiceApproval = Readonly<{
   conversationId: string;
   target: VoiceConfirmationTarget;
   phrase: string;
-  approve: () => Promise<string | null>;
+  approve: () => Promise<VoiceApprovalEnd>;
 }>;
+
+/** The end of a spoken approval: a problem, or what the change did. */
+export type VoiceApprovalEnd = string | null | Readonly<{ said: string }>;
 
 export function voiceIsListening(status: VoiceStatus): boolean {
   return (
@@ -221,7 +225,7 @@ export class VoiceSession {
     /** Runs a short command of the bench; null while no page can run one. */
     private readonly bench: (
       command: BenchCommand,
-    ) => Promise<string> | null = () => null,
+    ) => Promise<string | null> | null = () => null,
   ) {}
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -360,7 +364,13 @@ export class VoiceSession {
     transcript: string,
     heard: VoiceHeard,
   ): Promise<string> {
-    const conversationId = [...this.approvals.values()][0]?.conversationId;
+    // A chat and a spoken command can each have a card that waits.
+    const waiting = [...this.approvals.values()];
+    const spoken = normalizeVoicePhrase(transcript);
+    const conversationId = (
+      waiting.find(({ phrase }) => normalizeVoicePhrase(phrase) === spoken) ??
+      waiting[0]
+    )?.conversationId;
     if (conversationId === undefined) return "That card is gone.";
     try {
       // The check reads its answer, accepted or refused, as one body.
@@ -389,13 +399,14 @@ export class VoiceSession {
       );
       if (approval === undefined) return "That card is gone.";
       // The phrase is spent. A card that stays open needs a new one.
-      const problem = await approval
+      const end = await approval
         .approve()
         .catch(() => "That did not work. The card stays open.");
-      if (problem === null) return "Done.";
+      if (end === null) return "Done.";
+      if (typeof end !== "string") return end.said;
       this.epoch += 1;
       this.notify();
-      return problem;
+      return end;
     } catch {
       return this.sentences.refusal.transcription_unavailable;
     }
@@ -757,20 +768,31 @@ export class VoiceSession {
           if (generation !== this.generation) return;
           this.speak(sentence);
         } else {
-          // A short command of the bench runs here and enters no chat.
-          const short =
-            command.kind === "send" ? readBenchCommand(command.text) : null;
-          const answer = short === null ? null : this.bench(short);
           const sentence =
-            answer === null
-              ? await this.sink(command, result.heard)
-              : await answer.catch(() => this.sentences.didNotWork);
+            (await this.runShort(command)) ??
+            (await this.sink(command, result.heard));
           if (generation !== this.generation) return;
           if (sentence !== null) this.speak(sentence);
         }
       }
     }
     this.listenAgain();
+  }
+
+  /**
+   * A short command runs with no turn of the agent and enters no chat. Null
+   * for any other speech, which is a message for the agent.
+   */
+  private async runShort(command: VoiceCommand): Promise<string | null> {
+    if (command.kind !== "send") return null;
+    const { text } = command;
+    try {
+      return await this.bench(
+        readBenchCommand(text) ?? { kind: "sentence", text },
+      );
+    } catch {
+      return this.sentences.didNotWork;
+    }
   }
 
   /** A short sentence in the Mac's voice, or on the device's own speech synthesis. */

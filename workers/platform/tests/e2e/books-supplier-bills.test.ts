@@ -21,7 +21,6 @@ import { COLLABORATION_SIGNALS_QUERY } from "@kiji-kinetics/collaboration";
 import { isRecord } from "@kiji-kinetics/std";
 import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import { parseBooksSupplierList } from "@kiji-kinetics/area-books-contract/ui/books-view";
-import type { RecipeWrite } from "@kiji-kinetics/kitchen-control-api";
 
 import { writeArtifact } from "./bake-support";
 import {
@@ -45,6 +44,7 @@ import {
   lastScriptedOutput,
   scriptedChat,
 } from "./scripted-agent-support";
+import { operate } from "./operation-support";
 
 const MERCHANT_ID = "merchant_books_supplier_bills";
 const MILL = "takanashi-mill";
@@ -233,33 +233,28 @@ it(
     const firstInput = recipe?.inputs[0];
     if (recipe === undefined || firstInput === undefined)
       throw new Error("The demo has no recipe");
-    const recipeEdit: RecipeWrite = {
-      kind: "edit",
-      merchantRevision: shown.merchantRevision,
+    const recipeSaved = await operate(fixture, fixture.author, "recipe.save", {
+      recipeId: recipe.recipeId,
       expectedRecipeRevision: recipe.revision,
-      requestedAt: new Date().toISOString(),
-      recipe: {
-        recipeId: recipe.recipeId,
-        name: recipe.name,
-        inputs: recipe.inputs.map((line) =>
-          line === firstInput
-            ? {
-                ...line,
-                quantity: {
-                  ...line.quantity,
-                  amount: line.quantity.amount + 1,
-                },
-              }
-            : line,
-        ),
-        output: recipe.output,
-      },
-    };
-    const recipeSaved = await commercePost(
-      fixture,
-      "commerce/recipes",
-      recipeEdit,
-    );
+      name: recipe.name,
+      inputs: recipe.inputs.map((line) =>
+        line === firstInput
+          ? {
+              ...line,
+              quantity: {
+                ...line.quantity,
+                amount: line.quantity.amount + 1,
+              },
+            }
+          : line,
+      ),
+      output:
+        recipe.output.kind === "immediate"
+          ? { kind: "immediate", inventoryItemId: null, yieldQuantity: null }
+          : recipe.output,
+      method: null,
+      flavour: null,
+    });
     expect(recipeSaved.status, JSON.stringify(recipeSaved.body)).toBe(200);
     await costsPage.sync();
     expect(costsPage.changes).toBe(1);

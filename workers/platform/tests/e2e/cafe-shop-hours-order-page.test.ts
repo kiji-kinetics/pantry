@@ -30,6 +30,7 @@ import {
 } from "./commerce-support";
 import { controlBase, send } from "./device-fleet-support";
 import { providerClient } from "./pi-sdk-effect-support";
+import { saveShopHours } from "./operation-support";
 
 const TIME_ZONE = "Asia/Tokyo";
 const STOREFRONT = "storefront_cafe";
@@ -205,14 +206,17 @@ async function save(
   view: ShopHoursView,
   hours: ShopHours,
 ): Promise<ShopHoursView> {
-  const response = await send(
-    `${controlBase(organisationId)}/shop-hours`,
-    session,
-    "PUT",
+  const response = await saveShopHours(
+    { organisationId },
+    { session },
     { hours, specialDaysFrom: view.specialDaysFrom },
   );
   expect(response.status, JSON.stringify(response.body)).toBe(200);
-  const saved = parseShopHoursView(response.body);
+  const { outcome } = response.body as { outcome: { orderPage: string } };
+  const saved = parseShopHoursView({
+    ...(await read(organisationId, session)),
+    orderPage: outcome.orderPage,
+  });
   if (saved === null) throw new Error(JSON.stringify(response.body));
   return saved;
 }

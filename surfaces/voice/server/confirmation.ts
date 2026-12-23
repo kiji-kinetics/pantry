@@ -23,6 +23,7 @@ const PHRASE_HEAD: Readonly<Record<VoiceConfirmationTarget["kind"], string>> = {
   configuration_draft: "confirm change",
   slack_draft: "send message",
   email_draft: "send email",
+  operation: "confirm change",
 };
 /** "one", "two", "four" and "eight" sound like other words (the bench's rule). */
 const DIGIT_WORDS = ["three", "five", "six", "seven", "nine"] as const;
@@ -164,6 +165,35 @@ export async function checkVoiceConfirmation(
     )
     .run();
   return { outcome: "refused" };
+}
+
+/** The answer follows the phrase at once: the page sends both. */
+const HEARD_FOR_MS = 60_000;
+
+/** Whether this person spoke the phrase of this exact operation card just now. */
+export async function operationPhraseHeard(
+  db: OrganisationDatabase,
+  heard: Readonly<{
+    organisationId: OrganisationId;
+    userId: string;
+    card: Readonly<{ decisionId: string; digest: string }>;
+    now: number;
+  }>,
+): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `SELECT 1 AS heard FROM voice_confirmation
+        WHERE organisation_id = ? AND user_id = ? AND target_kind = 'operation'
+          AND target_id = ? AND state = 'matched' AND matched_at > ? LIMIT 1`,
+    )
+    .bind(
+      heard.organisationId,
+      heard.userId,
+      `${heard.card.decisionId}.${heard.card.digest}`,
+      heard.now - HEARD_FOR_MS,
+    )
+    .first();
+  return row !== null;
 }
 
 export async function readVoiceConfirmationReceipts(

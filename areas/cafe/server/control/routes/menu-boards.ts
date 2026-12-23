@@ -41,7 +41,6 @@ import type { Variant } from "@kiji-kinetics/type-utils";
  *   GET  …/menu-boards/facts                 the menu's live facts (viewer)
  *   POST …/menu-boards                       create from a layout (operator)
  *   GET  …/menu-boards/:boardId/socket       the board's shared draft
- *   POST …/menu-boards/:boardId/releases     publish the draft seen (operator)
  *   POST …/menu-boards/:boardId/archive      archive or restore (admin)
  *   GET  …/menu-boards/:boardId/picture      the draft, for the gallery (viewer)
  *   GET  …/menu-screens                      list (viewer)
@@ -65,7 +64,6 @@ export type MenuBoardControlRoute = Readonly<{
   target:
     | Readonly<{ kind: "boards" }>
     | Readonly<{ kind: "facts" }>
-    | Readonly<{ kind: "board_releases"; boardId: string }>
     | Readonly<{ kind: "board_archive"; boardId: string }>
     | Readonly<{ kind: "board_picture"; boardId: string }>
     | Readonly<{ kind: "board_comments"; boardId: string }>
@@ -86,7 +84,7 @@ export function matchMenuBoardControlRoute(
   pathname: string,
 ): MenuBoardControlRoute | null {
   const match =
-    /^\/v1\/control\/organisations\/([^/]+)\/(menu-boards|menu-screens)(?:\/([A-Za-z0-9_-]{1,128})(?:\/(releases|comments|versions|archive|picture)(?:\/([A-Za-z0-9_:-]{1,128})(?:\/(restore))?)?)?)?$/u.exec(
+    /^\/v1\/control\/organisations\/([^/]+)\/(menu-boards|menu-screens)(?:\/([A-Za-z0-9_-]{1,128})(?:\/(comments|versions|archive|picture)(?:\/([A-Za-z0-9_:-]{1,128})(?:\/(restore))?)?)?)?$/u.exec(
       pathname,
     );
   if (match === null) return null;
@@ -147,13 +145,7 @@ export function matchMenuBoardControlRoute(
         organisationIdRaw,
         target: { kind: "board_picture", boardId: id },
       };
-    return match[4] === "releases"
-      ? {
-          kind: "menuBoards",
-          organisationIdRaw,
-          target: { kind: "board_releases", boardId: id },
-        }
-      : null;
+    return null;
   }
   if (match[4] !== undefined) return null;
   return id === undefined
@@ -280,62 +272,6 @@ export async function handleMenuBoardControlRoute(
         ok: true,
         facts: await readMenuScreenFacts(env, authorized.organisationId),
       });
-    case "board_releases": {
-      const body = await readJsonRecord(request);
-      const documentRevision = body.ok
-        ? body.value.documentRevision
-        : undefined;
-      const expected = body.ok ? body.value.expectedReleaseRevision : undefined;
-      if (
-        typeof documentRevision !== "number" ||
-        !Number.isSafeInteger(documentRevision) ||
-        documentRevision < 1 ||
-        !(
-          expected === null ||
-          (typeof expected === "number" &&
-            Number.isSafeInteger(expected) &&
-            expected >= 1)
-        )
-      )
-        return controlError("menu_board_release_invalid", 422);
-      const published = await command(env, authorized, {
-        kind: "publish_board",
-        boardId: target.boardId,
-        documentRevision,
-        expectedReleaseRevision: expected,
-        userId,
-      });
-      if (published.ok)
-        return controlJson(
-          {
-            ok: true,
-            release: {
-              releaseRevision: published.value.release.releaseRevision,
-              digest: published.value.release.digest,
-              publishedAt: published.value.release.publishedAt,
-            },
-          },
-          published.value.replayed ? 200 : 201,
-        );
-      const error = published.error;
-      switch (error.code) {
-        case "menu_board_missing":
-          return controlError(error.code, 404);
-        case "menu_board_unavailable":
-        case "menu_board_media_unavailable":
-        case "organisation_placement_conflict":
-          return controlError(error.code, 503);
-        case "menu_board_changed":
-        case "menu_board_release_conflict":
-          return controlJson({ ok: false, ...error, error: error.code }, 409);
-        case "menu_board_empty":
-        case "menu_board_unplaced":
-        case "menu_board_binding_missing":
-          return controlJson({ ok: false, ...error, error: error.code }, 422);
-        default:
-          return error satisfies never;
-      }
-    }
     case "screens": {
       if (read) {
         const listed = await command(env, authorized, { kind: "list_screens" });

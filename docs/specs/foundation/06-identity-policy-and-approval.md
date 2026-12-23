@@ -104,14 +104,15 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
 
 ### Capabilities, policy and grants
 
-- **Catalogue.** `CAPABILITY_CATALOGUE` has 76 capabilities, each at version 1. A
+- **Catalogue.** `CAPABILITY_CATALOGUE` has 83 capabilities, each at version 1. A
   capability has a label, a description, a category, a risk (`read`, `propose` or
   `external_effect`), a target kind, a provider dependency and its policy modes.
 - **Policy mode.** Each Organisation has one `organisation_capability_policy` row for
   each capability: `enabled`, `approval_required` or `disabled`. The catalogue gives the
-  modes that a capability accepts (`capability_policy_mode_unsupported`). 59
-  capabilities accept `enabled` or `disabled`, 10 accept `approval_required` or
-  `disabled`, and 7 accept each mode.
+  modes that a capability accepts (`capability_policy_mode_unsupported`). 64
+  capabilities accept `enabled` or `disabled`, 7 accept `approval_required` or
+  `disabled`, and 12 accept each mode. The capability of an operation accepts each mode:
+  `approval_required` raises its operations to level 3 (FND-12).
 - **Access defaults.** `…/defaults/apply` adds the missing rows of the baseline
   `read_and_propose` version 1: one policy row for each capability (9 `enabled`, the
   others `disabled`) and twelve grants. The owner role and the admin role hold
@@ -160,7 +161,7 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
   version. A role change and a removal signal the open chat pages (`signalChat`), and
   each page reads again.
 - **Permission request.** With the tool `request_permission`, an agent asks an owner or
-  an admin for access. It can name the 35 capabilities of `PERMISSION_REQUESTABLE` and
+  an admin for access. It can name the 49 capabilities of `PERMISSION_REQUESTABLE` and
   the 11 record reads of `REQUESTABLE_ENTITY_TYPE_READS`. The list has no supplier payout
   capability and no order cancellation capability. Six
   of the reads are refused in a shared channel. Allow succeeds only when the access is
@@ -173,11 +174,11 @@ owner can read and restore it. A D1 fault answers `authority_unavailable`.
 The catalogue gives each capability one risk. The code has no other list of action
 classes.
 
-| Risk              | Capabilities | Policy modes that the catalogue accepts                                                           |
-| ----------------- | -----------: | ------------------------------------------------------------------------------------------------- |
-| `read`            |           25 | `enabled` or `disabled`                                                                           |
-| `propose`         |            9 | `enabled` or `disabled`                                                                           |
-| `external_effect` |           38 | 22 accept `enabled` or `disabled`. 9 accept `approval_required` or `disabled`. 7 accept each mode |
+| Risk              | Capabilities | Policy modes that the catalogue accepts                                                            |
+| ----------------- | -----------: | -------------------------------------------------------------------------------------------------- |
+| `read`            |           27 | `enabled` or `disabled`                                                                            |
+| `propose`         |           16 | 15 accept `enabled` or `disabled`. 1 accepts each mode                                             |
+| `external_effect` |           40 | 22 accept `enabled` or `disabled`. 7 accept `approval_required` or `disabled`. 11 accept each mode |
 
 The action ledger holds only commerce actions. With the mode `enabled`, an
 `external_effect` capability such as `whatsapp.support.reply.send` runs with no ledger
@@ -258,6 +259,7 @@ decision.
 | `held_output`        | `held_output_request` in regional D1 (FND-07)                                                             | A member who may see the content, by the reason of the hold | 7 days                                    |
 | `permission_request` | `agent_permission_request` in regional D1                                                                 | Owner or admin                                              | 7 days                                    |
 | `email_review`       | The Case. Its projections are `email_reply_proposal` and `email_operational_proposal_projection` (INB-01) | Owner or admin                                              | 72 hours                                  |
+| `operation`          | `operation_decision` in regional D1 (FND-12)                                                              | The person who asked, or each person with the role          | 1 hour, or 24 hours for a role            |
 
 - **Held output.** The decider must see the content and pass the access check for
   `execute`, so a viewer cannot decide. For the reason `private_source`, that member
@@ -268,11 +270,11 @@ decision.
 - **The one read.** `GET …/decisions` gives the reader a `PendingDecisionList`, newest
   first. `listPendingDecisions` reads each store one time and copies no record. The
   ledger read first ends the entries that are due, as each ledger call does. The other
-  three reads write nothing. Each store applies the check of its own page. A Case approval wait is the same
+  four reads write nothing. Each store applies the check of its own page. A Case approval wait is the same
   decision as its ledger entry, so it gives no second item. If the ledger does not
   answer, the read answers 503 `pending_decisions_unavailable`.
 - **The one decide call.** `decidePendingDecision` takes a `PendingDecisionCall`: the
-  kind, the id of the entry and the answer `allow` or `refuse`. Eight decide routes call
+  kind, the id of the entry and the answer `allow` or `refuse`. The decide routes call
   it. The request is the proof of the person. Each store keeps its role check, its
   step-up grant, its mutation boundary, its receipt and its effect.
 - **One look.** The Portal shows a decision with `DecisionButtons` or with
@@ -326,6 +328,7 @@ The control routes are under `/v1/control`. `…` is `/v1/control/organisations/
 | `GET …/access-control/permission-requests`, `GET …/access-control/permission-requests/:id`      | Viewer                                | Permission requests and held outputs                |
 | `POST …/access-control/permission-requests/:id/decision`                                        | Admin                                 | Allow or deny a permission request                  |
 | `GET …/decisions`                                                                               | Viewer                                | The one read of the decisions                       |
+| `POST …/operation-decisions/:id/allow`, `/refuse`                                               | Operator, and who decides (FND-12)    | Answer an operation that waits                      |
 | `POST …/commerce/actions/:nonce/approval`, `/rejection`, `/execute`                             | Admin                                 | Decide and run a commerce action                    |
 | `GET`, `POST /v1/admin/person-roles`                                                            | The bearer `ORGANISATION_ADMIN_TOKEN` | Give or remove the `approve` role of a person       |
 
@@ -436,10 +439,10 @@ The boundaries:
 - **Other ceremonies.** `webauthn_step_up` parses, but no route makes it. Refactor 19
   removed the Seams wallet branch `seams_nep413`. `/v1/admin/person-roles` writes the `approve` role, and no approval reads it.
   The policy binding of an approval is always `unversioned_default`.
-- **The one read and the one decide call.** No Portal page calls `GET …/decisions`.
-  Each page reads the list of its own store. An agent reads the decisions with
-  `needs_me_read` (FND-12), in a Portal chat and in Slack. Each store takes a
-  `MemberReader`: a live member, from a request or from a turn. The Slack buttons of a
+- **The one read and the one decide call.** Today calls `GET …/decisions` for the
+  operations that wait. Each other page reads the list of its own store. An agent reads
+  the decisions with `needs_me_read` (FND-12), in a Portal chat and in Slack. Each store
+  takes a `MemberReader`: a live member, from a request or from a turn. The Slack buttons of a
   commerce action and the Deny of a permission request call their stores directly. Each
   store answers with a `Response`, not a `Result`.
 - **Other decisions** are not in the one read. Examples are configuration drafts, side

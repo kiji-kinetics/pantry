@@ -35,7 +35,6 @@ import {
 import {
   readRecipeWorkflowForEmbeddedHarness,
   readRecipesForEmbeddedHarness,
-  saveRecipeForEmbeddedHarness,
 } from "./handlers";
 import {
   createSupplierForEmbeddedHarness,
@@ -144,7 +143,6 @@ export function kitchenToolServices(
     }),
     executePageViewCommand,
     readRecipes: tool(readRecipesForEmbeddedHarness),
-    saveRecipe: tool(saveRecipeForEmbeddedHarness),
     ...embeddedHarnessCostsTools(
       turn.env,
       turn.storage,

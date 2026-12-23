@@ -1,5 +1,5 @@
 {
-  "total": {"copies":487,"lines":7877},
+  "total": {"copies":484,"lines":7836},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -89,7 +89,6 @@
     "areas/kitchen/server/bakery/production-scenario.ts = areas/kitchen/server/bakery/scenario.ts": {"copies":1,"lines":21},
     "areas/kitchen/server/bakery/sample.ts = areas/kitchen/server/bakery/scenario.ts": {"copies":1,"lines":15},
     "areas/kitchen/server/bakery/saved-runs.ts = areas/kitchen/server/bakery/saved-runs.ts": {"copies":1,"lines":12},
-    "areas/kitchen/server/control/routes/inventory-production.ts = areas/kitchen/server/control/routes/recipes.ts": {"copies":1,"lines":8},
     "areas/kitchen/server/control/routes/inventory-receipts.ts = areas/kitchen/server/control/routes/inventory-receipts.ts": {"copies":1,"lines":13},
     "areas/kitchen/server/control/routes/purchasing.ts = areas/kitchen/server/control/routes/purchasing.ts": {"copies":1,"lines":13},
     "areas/kitchen/ui/features/costs/costs-sheet-draft.ts = areas/kitchen/ui/features/costs/costs-sheet-draft.ts": {"copies":1,"lines":12},
@@ -245,7 +244,6 @@
     "surfaces/portal/ui/features/chat/underlay.tsx = surfaces/portal/ui/features/chat/underlay.tsx": {"copies":1,"lines":9},
     "surfaces/portal/ui/portal-reads.ts = surfaces/portal/ui/portal-reads.ts": {"copies":1,"lines":18},
     "surfaces/slack/server/attachments.ts = surfaces/slack/server/attachments.ts": {"copies":1,"lines":17},
-    "surfaces/slack/server/interactions.ts = surfaces/slack/server/interactions.ts": {"copies":2,"lines":33},
     "surfaces/webhooks/server/gateway/admin/actor-relocation.ts = surfaces/webhooks/server/gateway/admin/actor-relocation.ts": {"copies":1,"lines":32},
     "workers/platform/src/actors/organisation.ts = workers/platform/src/actors/organisation.ts": {"copies":1,"lines":13},
     "workers/platform/src/actors/organisation/organisation-actor-base.ts = workers/platform/src/actors/organisation/organisation-actor-base.ts": {"copies":1,"lines":12}

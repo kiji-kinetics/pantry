@@ -143,7 +143,7 @@ keep the names of their time: do not rewrite them.
 ## Where things are
 
 A spec describes what is built; a plan describes work that is not built. [The
-spec index](docs/specs/README.md) lists the 35 specs and maps each old plan
+spec index](docs/specs/README.md) lists the 36 specs and maps each old plan
 number to its spec. Read the spec of a subsystem before you change it, and
 correct it in the same commit when a statement changes. Open plans are in
 `docs/`, closed plans in `docs/history/`. `workers/platform` is the Worker
@@ -231,13 +231,19 @@ full. Do not raise a ratchet count. When one falls, run its lint with `--update`
   (`pnpm lint:portal-select`). Each drawer is `SideDrawer`, or `CartDrawer` on
   the storefront. Do not add Vaul or another drawer library.
 
-## Agent access to features
+## A feature is an operation
 
-Each Pantry feature is also a feature of the Portal chat agent
-([FND-09](docs/specs/foundation/09-agent-tools-and-screen-context.md)). A change
-that lets a person do something new gives the agent a way to do it:
+A feature is an operation. The page is one of its callers. Build the operation
+first ([FND-12](docs/specs/foundation/12-operations.md), `pnpm lint:operations`).
+The gate then gives the page, the agent, a script, a schedule and a spoken
+command the same checks, one decision and one activity line.
 
-- Add a tool with the definer of its family in
+- Define a change with `defineOperation` in `areas/<area>/server/operations/`,
+  and add it to the registry in `workers/platform/src/operations.ts`. The page
+  calls `requestOperation`. Write no route and no tool handler for it.
+- Give it the level that FND-12 states. Level 1 needs an exact undo.
+- A read, and a change that is not an operation yet, is a tool with the
+  definer of its family in
   `areas/<area>/server/agent-tools/`, and one line at the end of its group in
   `workers/platform/src/agent-tools/registry.ts`. Or add a Code Mode
   capability. The agent acts through the person's own checks and approvals.
