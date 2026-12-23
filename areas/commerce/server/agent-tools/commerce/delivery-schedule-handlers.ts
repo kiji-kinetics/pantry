@@ -3,7 +3,11 @@ import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/contex
 import type { StaffPageWork } from "@kiji-kinetics/area-commerce-contract/server/tool-reads";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { assertNever } from "@kiji-kinetics/std";
-import type { ToolEffect } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import {
+  stepDone,
+  stepRefused,
+  type ToolEffect,
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 
 import {
   changeShopDeliverySchedule,
@@ -50,10 +54,14 @@ export async function setDeliveryScheduleForEmbeddedHarness(
       operation: "delivery_schedule.set",
       body: patch,
       operationId,
-      result:
-        "The delivery schedule changed. The checkout page offers the new dates now. Call delivery_schedule_read to see it.",
-      run: async () =>
-        scheduleRefusal(await changeShopDeliverySchedule(work.context, patch)),
+      result: ({ revision }) =>
+        `The delivery schedule is saved${revision === undefined ? "" : ` at revision ${String(revision)}`}. The checkout page offers its dates now. Call delivery_schedule_read to see it.`,
+      run: async () => {
+        const saved = await changeShopDeliverySchedule(work.context, patch);
+        return saved.ok
+          ? stepDone({ revision: saved.schedule.revision })
+          : stepRefused(scheduleRefusal(saved));
+      },
       // The checkout page reads the dates when a buyer opens it.
       settled: () => Promise.resolve(),
     },
@@ -75,9 +83,10 @@ function scheduleWork(
   );
 }
 
-/** What the agent reads about a change that did not happen, or null if it did. */
-function scheduleRefusal(changed: DeliveryScheduleChange): string | null {
-  if (changed.ok) return null;
+/** What the agent reads about a change that did not happen. */
+function scheduleRefusal(
+  changed: Extract<DeliveryScheduleChange, { ok: false }>,
+): string {
   switch (changed.code) {
     case "commerce_unavailable":
       throw new Error("delivery schedule unavailable");

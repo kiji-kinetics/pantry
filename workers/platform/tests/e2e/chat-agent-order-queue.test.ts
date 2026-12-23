@@ -40,6 +40,7 @@ import {
   type Member,
   type MemoryFixture,
 } from "./memory-support";
+import { toolValue } from "./bake-support";
 import { network } from "./network";
 import { allowAsPortal, readRequest } from "./permission-request-support";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
@@ -111,6 +112,7 @@ function scripts(journey: Journey): Readonly<Record<string, Script>> {
     },
     TOOEARLY: { tool: "order_queue_advance", args: advance("hand_over") },
     MAKEREADY: { tool: "order_queue_advance", args: advance("ready") },
+    READYTWICE: { tool: "order_queue_advance", args: advance("ready") },
     PASSORDER: { tool: "order_queue_advance", args: advance("hand_over") },
     PASSAGAIN: { tool: "order_queue_advance", args: advance("hand_over") },
     READSOLDOUT: { tool: "sold_out_read", args: () => ({}) },
@@ -276,12 +278,24 @@ it(
     expect(lastOutput("TOOEARLY")).toContain("must be ready");
     expect(await entry()).toMatchObject({ stage: "preparing" });
 
-    // 4. Ready, and then the hand-over.
+    // 4. Ready. A second "ready" moves nothing, and the agent is told so.
+    //    Then the hand-over.
     await chatDirect(fixture, author, "MAKEREADY");
+    const { fulfillmentId } = journey;
+    expect(toolValue(lastOutput("MAKEREADY"))).toMatchObject({
+      result: expect.stringContaining("The order moved: ready."),
+      changed: { fulfillmentId, moved: true },
+    });
     expect(await entry()).toMatchObject({
       stage: "ready",
       preparation: "completed",
     });
+    await chatDirect(fixture, author, "READYTWICE");
+    expect(toolValue(lastOutput("READYTWICE"))).toMatchObject({
+      result: expect.stringContaining("nothing moved"),
+      changed: { fulfillmentId, moved: false },
+    });
+    expect(await entry()).toMatchObject({ stage: "ready" });
     await chatDirect(fixture, author, "PASSORDER");
     expect(lastOutput("PASSORDER")).toContain("receiptId");
     expect(await entry()).toBeUndefined();
@@ -298,11 +312,11 @@ it(
     await chatDirect(fixture, author, "PASSAGAIN");
     expect(lastOutput("PASSAGAIN")).toContain("left the queue");
 
-    // Each move has one receipt of the person's route.
+    // Each call that the shop took has one receipt of the person's route.
     evidence.receipts = await moveReceipts(fixture, journey.fulfillmentId);
     expect(evidence.receipts).toEqual([
       { operation: "order_queue.hand_over", n: 1 },
-      { operation: "order_queue.ready", n: 1 },
+      { operation: "order_queue.ready", n: 2 },
       { operation: "order_queue.start", n: 1 },
     ]);
 

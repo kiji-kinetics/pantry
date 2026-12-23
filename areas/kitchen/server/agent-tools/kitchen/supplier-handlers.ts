@@ -21,7 +21,11 @@ import { CommerceReadRequestError } from "@kiji-kinetics/area-commerce-contract/
 import { SUPPLIER_INVOICE_REGISTRATION_ATTRIBUTE_ID } from "@kiji-kinetics/commerce-client";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { assertNever } from "@kiji-kinetics/std";
-import type { ToolEffect } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import {
+  stepDone,
+  stepRefused,
+  type ToolEffect,
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import {
   parseSupplierCreation,
   registerSupplier,
@@ -154,7 +158,8 @@ export async function createSupplierForEmbeddedHarness(
       operation: "commerce.supplier.create",
       body: parsed.value,
       operationId,
-      result: `The supplier ${parsed.value.displayName} is in the directory, with id ${supplierId}. Purchasing work opens for the items that it provides.`,
+      result: () =>
+        `The supplier ${parsed.value.displayName} is in the directory, with id ${supplierId}. Purchasing work opens for the items that it provides.`,
       run: async (key) => {
         const registered = await registerSupplier({
           client: write.client,
@@ -168,7 +173,9 @@ export async function createSupplierForEmbeddedHarness(
           supplier: parsed.value,
           now: Date.now(),
         });
-        return registered.ok ? null : supplierRefusal(registered.error);
+        return registered.ok
+          ? stepDone({ supplierId })
+          : stepRefused(supplierRefusal(registered.error));
       },
       // Registration already refreshed the projection.
       settled: () => Promise.resolve(),
@@ -206,7 +213,7 @@ export async function setSupplierInvoiceRegistrationForEmbeddedHarness(
       operation: SUPPLIER_INVOICE_REGISTRATION_OPERATION,
       body: { invoiceRegistrationNumber: number.value },
       operationId,
-      result:
+      result: () =>
         number.value === null
           ? `The supplier ${request.supplierId} has no invoice registration number now.`
           : `The supplier ${request.supplierId} has the invoice registration number ${number.value}.`,
@@ -222,7 +229,12 @@ export async function setSupplierInvoiceRegistrationForEmbeddedHarness(
           supplierId: request.supplierId,
           invoiceRegistrationNumber: number.value,
         });
-        return saved.ok ? null : invoiceRegistrationRefusal(saved.error);
+        return saved.ok
+          ? stepDone({
+              supplierId: request.supplierId,
+              invoiceRegistrationNumber: number.value,
+            })
+          : stepRefused(invoiceRegistrationRefusal(saved.error));
       },
       // The change already refreshed the projection.
       settled: () => Promise.resolve(),

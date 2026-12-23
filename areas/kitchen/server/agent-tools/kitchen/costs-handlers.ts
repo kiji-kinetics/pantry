@@ -19,7 +19,10 @@ import type {
   CommerceEntityPlaneClient,
 } from "@kiji-kinetics/commerce-client";
 import type { CatalogExecutionContext } from "@kiji-kinetics/agent-tools/catalog/execute";
-import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
+import type {
+  StaffPageChange,
+  StaffPageToolReceipt,
+} from "@kiji-kinetics/agent-tools/catalog/types";
 import { StaffPageRequestError } from "@kiji-kinetics/agent-tools/errors";
 import type {
   CostsGoogleSheetPullResult,
@@ -44,7 +47,10 @@ import {
   collaborationEditDeadline,
   collaborationMember,
   liveDeviceMember,
+  stepDone,
+  stepRefused,
   storedAccessEnded,
+  type StaffPageOutcome,
   type StoredAccessEnded,
   type ToolEffect,
 } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
@@ -184,12 +190,12 @@ type SessionCostsHost = Readonly<{
       operation: string;
       body: unknown;
       operationId: string;
-      result: string;
+      result: (changed: StaffPageChange) => string;
       readFeedAfter: boolean;
       run: (
         work: SessionCostsStaffWork,
         idempotencyKey: string,
-      ) => Promise<string | null>;
+      ) => Promise<StaffPageOutcome>;
     }>,
   ) => Promise<ToolEffect<StaffPageToolReceipt>>;
 }>;
@@ -987,8 +993,8 @@ async function saveSupplyCostForSession(
     operation: "supply_cost.save",
     body: request,
     operationId,
-    result:
-      "The supplier pack price is saved. Stock counts and live menu prices did not change. Call costs_read to see the updated costs and margins.",
+    result: () =>
+      "The supplier pack price is saved. Stock counts and live menu prices did not change. The next save of this item needs entryRevision as its expectedEntryRevision. Call costs_read to see the updated costs and margins.",
     readFeedAfter: true,
     run: async (work, key) => {
       const entityPlaneClient = host.commerce.entityPlaneClient(work.personId);
@@ -1018,14 +1024,15 @@ async function saveSupplyCostForSession(
         },
         nowMs,
       });
-      const refusal = supplyCostSaveRefusal(saved);
-      if (refusal === null) {
-        await host.settleSavedCells(
-          supplyItemCellKeys(request.inventoryItemId),
-          nowMs,
-        );
-      }
-      return refusal;
+      if (!saved.ok) return stepRefused(supplyCostSaveRefusal(saved));
+      await host.settleSavedCells(
+        supplyItemCellKeys(request.inventoryItemId),
+        nowMs,
+      );
+      return stepDone({
+        inventoryItemId: request.inventoryItemId,
+        entryRevision: saved.entryRevision,
+      });
     },
   });
 }
@@ -1042,8 +1049,8 @@ async function saveCostsPlanForSession(
     operation: "costs.plan.save",
     body: request,
     operationId,
-    result:
-      "The bakery cost plan is saved. Live stock and buyer-facing menu prices did not change. Call costs_read to see the updated daily profit and break-even units.",
+    result: () =>
+      "The bakery cost plan is saved. Live stock and buyer-facing menu prices did not change. The next save of the plan needs planRevision as its expectedPlanRevision. Call costs_read to see the updated daily profit and break-even units.",
     readFeedAfter: false,
     run: async (work) => {
       const snapshot = await work.client.readStockSnapshot(work.merchantId);
@@ -1072,19 +1079,17 @@ async function saveCostsPlanForSession(
         replaceAllProducts: false,
         knownProductIds,
       });
-      const refusal = costPlanSaveRefusal(saved);
-      if (refusal === null) {
-        await host.settleSavedCells(
-          costPlanCellKeys({
-            dailyLaborMinor: request.dailyLaborMinor,
-            dailyRentMinor: request.dailyRentMinor,
-            hasForecast: request.forecast !== undefined,
-            products: request.products ?? [],
-          }),
-          nowMs,
-        );
-      }
-      return refusal;
+      if (!saved.ok) return stepRefused(costPlanSaveRefusal(saved));
+      await host.settleSavedCells(
+        costPlanCellKeys({
+          dailyLaborMinor: request.dailyLaborMinor,
+          dailyRentMinor: request.dailyRentMinor,
+          hasForecast: request.forecast !== undefined,
+          products: request.products ?? [],
+        }),
+        nowMs,
+      );
+      return stepDone({ planRevision: saved.revision });
     },
   });
 }
@@ -1104,8 +1109,8 @@ async function pushGoogleSheetForSession(
     operation: "costs.google_sheets_push",
     body: {},
     operationId,
-    result:
-      "The saved Costs & margins model is in the linked Google Sheet. The draft, stock and live menu prices did not change.",
+    result: () =>
+      "The saved Costs & margins model is in the linked Google Sheet. The draft, stock and live menu prices did not change. The Sheets button on the Costs & margins page opens the Sheet.",
     readFeedAfter: false,
     run: async (work) => {
       const entityPlaneClient = host.commerce.entityPlaneClient(work.personId);
@@ -1124,7 +1129,12 @@ async function pushGoogleSheetForSession(
           db: host.database,
         },
       );
-      return pushed.ok ? null : googleSheetRefusal(pushed.error);
+      if (!pushed.ok) return stepRefused(googleSheetRefusal(pushed.error));
+      const { link, counts } = pushed.value;
+      return stepDone({
+        pushedAt: link?.lastPushedAt ?? null,
+        ...counts,
+      });
     },
   });
 }
@@ -1204,10 +1214,9 @@ function googleSheetRefusal(error: CostsGoogleSheetSyncError): string {
   }
 }
 
-function supplyCostSaveRefusal(saved: SupplyCostSaveResult): string | null {
-  if (saved.ok) {
-    return null;
-  }
+function supplyCostSaveRefusal(
+  saved: Extract<SupplyCostSaveResult, { ok: false }>,
+): string {
   switch (saved.code) {
     case "commerce_unavailable":
     case "commerce_scope_mismatch":
@@ -1224,10 +1233,9 @@ function supplyCostSaveRefusal(saved: SupplyCostSaveResult): string | null {
   }
 }
 
-function costPlanSaveRefusal(saved: CostPlanSaveResult): string | null {
-  if (saved.ok) {
-    return null;
-  }
+function costPlanSaveRefusal(
+  saved: Extract<CostPlanSaveResult, { ok: false }>,
+): string {
   switch (saved.code) {
     case "cost_plan_changed":
       return "The shop's cost plan changed after you read it, so this save would overwrite another member's update. Nothing changed. Call costs_read to inspect the latest costPlan.revision before saving again.";
@@ -1250,8 +1258,8 @@ async function saveLotCostForSession(
     operation: "lot_cost.save",
     body: request,
     operationId,
-    result:
-      "The received lot's purchase invoice cost is saved. Stock counts and live menu prices did not change. Call costs_read with lotCostBasis 'fifo_lot' or 'weighted_lot' to see the updated costs and margins.",
+    result: () =>
+      "The received lot's purchase invoice cost is saved. Stock counts and live menu prices did not change. The next save of this lot needs revision as its expectedRevision. Call costs_read with lotCostBasis 'fifo_lot' or 'weighted_lot' to see the updated costs and margins.",
     readFeedAfter: false,
     run: async (work) => {
       const snapshot = await work.client.readStockSnapshot(work.merchantId);
@@ -1270,19 +1278,16 @@ async function saveLotCostForSession(
         write: request,
         knownLotsById: knownLotsOfSnapshot(snapshot.value),
       });
-      const refusal = lotCostSaveRefusal(saved);
-      if (refusal === null) {
-        await host.settleSavedCells(lotInvoiceCellKeys(request.lotId), nowMs);
-      }
-      return refusal;
+      if (!saved.ok) return stepRefused(lotCostSaveRefusal(saved));
+      await host.settleSavedCells(lotInvoiceCellKeys(request.lotId), nowMs);
+      return stepDone({ lotId: request.lotId, revision: saved.revision });
     },
   });
 }
 
-function lotCostSaveRefusal(saved: LotCostSaveResult): string | null {
-  if (saved.ok) {
-    return null;
-  }
+function lotCostSaveRefusal(
+  saved: Extract<LotCostSaveResult, { ok: false }>,
+): string {
   switch (saved.code) {
     case "lot_cost_changed":
       return "That lot's purchase invoice cost changed after you read it, so this save would overwrite another member's update. Nothing changed. Call costs_read to inspect the latest lot invoice revision before saving again.";

@@ -4,7 +4,11 @@ import type { StaffPageWork } from "@kiji-kinetics/area-commerce-contract/server
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type { ShopLocation } from "@kiji-kinetics/commerce-client";
 import { assertNever } from "@kiji-kinetics/std";
-import type { ToolEffect } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import {
+  stepDone,
+  stepRefused,
+  type ToolEffect,
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 
 import {
   changeShopLocation,
@@ -49,12 +53,19 @@ export async function changeShopLocationForEmbeddedHarness(
       operation: "shop_location.set",
       body: patch,
       operationId,
-      result:
+      result: () =>
         patch.kind === "remove"
           ? "The shop has no location now. The order page of a pickup order shows no address and no map."
-          : "The location changed. The order page of a pickup order shows it now. Ask the person to check the pin with Check on Google Maps on the Hours & roster page.",
-      run: async () =>
-        locationRefusal(await changeShopLocation(work.context, patch)),
+          : "The location is saved. The order page of a pickup order shows it now. Ask the person to check the pin with Check on Google Maps on the Hours & roster page.",
+      run: async () => {
+        const saved = await changeShopLocation(work.context, patch);
+        return saved.ok
+          ? stepDone({
+              revision: saved.setting.revision,
+              hasLocation: saved.setting.location !== null,
+            })
+          : stepRefused(locationRefusal(saved));
+      },
       // The order page reads the location when a buyer opens it.
       settled: () => Promise.resolve(),
     },
@@ -77,9 +88,10 @@ function locationWork(
   );
 }
 
-/** What the agent reads about a change that did not happen, or null if it did. */
-function locationRefusal(changed: ShopLocationChange): string | null {
-  if (changed.ok) return null;
+/** What the agent reads about a change that did not happen. */
+function locationRefusal(
+  changed: Extract<ShopLocationChange, { ok: false }>,
+): string {
   switch (changed.code) {
     case "commerce_unavailable":
       throw new Error("shop location unavailable");

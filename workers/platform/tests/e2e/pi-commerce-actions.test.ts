@@ -496,7 +496,7 @@ it("cancels an engine order only after an owner approves it, despite other shop 
           step,
           `pi-cancel-third-${step}`,
         ),
-      ).toEqual({ ok: true });
+      ).toEqual({ ok: true, moved: true });
     }
     const handedOver = await readOrder(third.id);
     expect(handedOver.revision).toBeGreaterThan(third.revision);

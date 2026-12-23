@@ -318,9 +318,20 @@ export type HarnessCapabilityName =
 /** The tool call a proposal comes from, as the accepted history names it. */
 export type CommerceActionProposalOrigin = Readonly<{ toolCallId: string }>;
 
+/**
+ * What one step changed, in values that a later call needs: ids, revisions,
+ * states, counts and times. It holds no text of a record and nothing that the
+ * step only read, because such content needs the check of a read.
+ */
+export type StaffPageChange = Readonly<
+  Record<string, string | number | boolean | null>
+>;
+
 export type StaffPageToolReceipt = Readonly<{
   receiptId: string;
   result: string;
+  /** Absent for a step that gives no value of its own. */
+  changed?: StaffPageChange;
 }>;
 
 export type HarnessCapabilityClaimInput = {

@@ -27,6 +27,7 @@ import {
   post,
   type Member,
 } from "./memory-support";
+import { toolValue } from "./bake-support";
 import { network } from "./network";
 import { providerClient } from "./pi-sdk-effect-support";
 import { agentReceipts, chatDirect } from "./chat-journey-support";
@@ -259,6 +260,16 @@ async function orderAheadJourney(): Promise<void> {
   expect(journey.outputs.PAUSEAHEAD).toContain("receiptId");
   const paused = await readSettings(staff);
   expect(paused.body).toMatchObject({ paused: true, policy: { state: "on" } });
+  // The answer has the end of the pause, which the shop's clock gives, and the
+  // revision that the page reads.
+  const pause = toolValue(journey.outputs.PAUSEAHEAD ?? "");
+  if (!isRecord(paused.body) || !isRecord(paused.body.policy))
+    throw new Error("No settings");
+  expect(paused.body.policy.pausedUntil).not.toBeNull();
+  expect(pause.changed).toEqual({
+    revision: paused.body.revision,
+    pausedUntil: paused.body.policy.pausedUntil,
+  });
   const whilePaused = {
     orderPage: (await orderPage()).state,
     order: await order("paused", "11:00", ["item_taro"]),
@@ -292,6 +303,9 @@ async function orderAheadJourney(): Promise<void> {
   expect(journey.outputs.NINETYDAYS).toContain("daysAhead");
   expect(journey.outputs.NINETYDAYS).not.toContain("receiptId");
   const afterAgent = await readSettings(owner);
+  expect(toolValue(journey.outputs.FIVEINASLOT ?? "").changed).toEqual({
+    revision: isRecord(afterAgent.body) ? afterAgent.body.revision : null,
+  });
   expect(afterAgent.body).toMatchObject({
     policy: {
       state: "on",

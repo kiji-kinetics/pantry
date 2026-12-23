@@ -29,6 +29,7 @@ import {
   joinMember,
   type Member,
 } from "./memory-support";
+import { toolValue } from "./bake-support";
 import { network } from "./network";
 import { organisationDatabase } from "./organisation-database";
 import { providerClient } from "./pi-sdk-effect-support";
@@ -88,6 +89,14 @@ const SCRIPTS: Record<string, ChatScript> = {
       until: null,
       limit: null,
     },
+  },
+  LATERCODE: {
+    tool: "discount_create",
+    args: discount({
+      code: "SPRING20",
+      percent: 20,
+      startsAt: "2099-03-01T00:00:00.000Z",
+    }),
   },
 };
 
@@ -240,7 +249,16 @@ async function shopDiscountsJourney(): Promise<void> {
     args: { discountId: autumnId },
   };
   await chatDirect(fixture, owner, "TURNOFF");
-  expect(journey.outputs.TURNOFF).toContain("receiptId");
+  expect(toolValue(journey.outputs.TURNOFF ?? "").changed).toEqual({
+    discountId: autumnId,
+  });
+  // The agent's own discount: its answer had the id that the page reads.
+  expect(toolValue(journey.outputs.MAKECODE ?? "")).toMatchObject({
+    result: expect.stringContaining("It works now."),
+    changed: {
+      discountId: before.find((each) => each.code === "AGENT100")?.discountId,
+    },
+  });
   const afterOff = await total("late", ["AUTUMN10"]);
   expect(afterOff).toBe("discount.code.unavailable");
   const discounts = (await read(staff)).map((each) => ({
@@ -309,6 +327,15 @@ async function shopDiscountsJourney(): Promise<void> {
     (await read(owner)).filter((each) => each.code === "WINTER5"),
   ).toHaveLength(1);
 
+  // 7. A discount that starts later: the agent is not told that it works.
+  await chatDirect(fixture, owner, "LATERCODE");
+  const later = (await read(owner)).find((each) => each.code === "SPRING20");
+  expect(later?.state).toBe("scheduled");
+  expect(toolValue(journey.outputs.LATERCODE ?? "")).toMatchObject({
+    result: expect.stringContaining("It does not work yet"),
+    changed: { discountId: later?.discountId },
+  });
+
   const artifact = await env.JOURNEY_ARTIFACTS.fetch(
     "http://artifacts/plan-190/shop-discounts.json",
     {
@@ -319,6 +346,7 @@ async function shopDiscountsJourney(): Promise<void> {
           receipts,
           unconfirmedCreate: unconfirmed,
           unknownActions,
+          laterCreate: toolValue(journey.outputs.LATERCODE ?? ""),
         },
         null,
         2,

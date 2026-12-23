@@ -29,6 +29,7 @@ import {
   type MemoryFixture,
 } from "./memory-support";
 import { raiseLabel } from "./held-exit-support";
+import { toolValue } from "./bake-support";
 import { network } from "./network";
 import { allowAsPortal } from "./permission-request-support";
 import { providerClient } from "./pi-sdk-effect-support";
@@ -338,6 +339,10 @@ it(
       revision: source.revision + 1,
       name: `${source.name} (double)`,
     });
+    expect(toolValue(lastOutput("SAVERECIPE")).changed).toEqual({
+      recipeId: source.recipeId,
+      revision: source.revision + 1,
+    });
     expect(edited?.inputs[0]?.quantity.amount).toBe(
       firstInput.quantity.amount * 2,
     );
@@ -414,6 +419,11 @@ it(
       (recipe) => recipe.name === "Agent madeleines",
     );
     expect(added).toMatchObject({ revision: 1, output: { kind: "immediate" } });
+    // The agent did not know the id of a new recipe before: the answer has it.
+    expect(toolValue(lastOutput("ADDRECIPE")).changed).toEqual({
+      recipeId: added?.recipeId,
+      revision: 1,
+    });
 
     // Each save has one receipt of the person's route, and a refusal has none.
     evidence.recipeReceipts = await agentReceipts(
@@ -491,7 +501,9 @@ it(
     // 8. The agent adds a supplier. The directory holds it, as the page reads
     //    it, with one receipt of the person's route.
     await chatApproved(fixture, "ADDSUPPLIER");
-    expect(lastOutput("ADDSUPPLIER")).toContain("kyoto-mill");
+    expect(toolValue(lastOutput("ADDSUPPLIER")).changed).toEqual({
+      supplierId: "kyoto-mill",
+    });
     const entry = await directoryEntry("supplier:kyoto-mill");
     expect(
       entry.attributeValues.find(
@@ -511,7 +523,10 @@ it(
     //     directory holds the plain form, with one receipt of the admin's
     //     route. A number without its T is refused before any approval.
     await chatApproved(fixture, "SETTNUMBER");
-    expect(lastOutput("SETTNUMBER")).toContain("T9876543210987");
+    expect(toolValue(lastOutput("SETTNUMBER")).changed).toEqual({
+      supplierId: "kyoto-mill",
+      invoiceRegistrationNumber: "T9876543210987",
+    });
     expect(tNumberOf(await directoryEntry("supplier:kyoto-mill"))).toBe(
       "T9876543210987",
     );

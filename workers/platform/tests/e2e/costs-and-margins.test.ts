@@ -75,6 +75,7 @@ import {
   type Member,
   type MemoryFixture,
 } from "./memory-support";
+import { toolValue } from "./bake-support";
 import { network } from "./network";
 import { allowAsPortal } from "./permission-request-support";
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
@@ -1103,7 +1104,11 @@ it(
 
     await allowHeldStep(fixture);
     await chatDirect(fixture, author, "SAVESUPPLYCOST");
-    expect(lastOutput("SAVESUPPLYCOST")).toContain("receiptId");
+    // The answer has the revision that the next save of the item needs.
+    expect(toolValue(lastOutput("SAVESUPPLYCOST")).changed).toEqual({
+      inventoryItemId: almondBefore.id,
+      entryRevision: almondBefore.costTerms.entryRevision + 1,
+    });
 
     const afterAgentSave = await readPortalCosts(author, paths.organisation);
     const almondAfter = afterAgentSave.items.find(
@@ -1167,6 +1172,9 @@ it(
       author,
       paths.organisation,
     );
+    expect(toolValue(lastOutput("SAVECOSTSPLAN")).changed).toEqual({
+      planRevision: 3,
+    });
     expect(afterAgentPlanSave.costPlan).toMatchObject({
       revision: 3,
       dailyLaborMinor: 18_200,
@@ -1958,7 +1966,10 @@ it(
     expect(lastOutput("SAVELOTCOST")).toContain(STOPPED);
     await allowHeldStep(fixture);
     await chatDirect(fixture, author, "SAVELOTCOST");
-    expect(lastOutput("SAVELOTCOST")).toContain("receiptId");
+    expect(toolValue(lastOutput("SAVELOTCOST")).changed).toEqual({
+      lotId: journey.saveLotArgs?.lotId,
+      revision: 2,
+    });
 
     journey.staleLotArgs = {
       ...journey.saveLotArgs,
