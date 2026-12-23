@@ -1,9 +1,11 @@
 # Plan 200 — Pantry, agentic native: each feature by hand, by agent and by voice
 
 Status: proposed, 23 December 2026. The owner approved the direction and the pilot (wave 1)
-on that day, and wave 2 beside it. Both are in work, on the branches `operation-pilot` and
-`wave-2-reads`. Waves 3 to 7 are not approved. The facts are from `dev` `8494ec49e`. Codex
-reviewed the plan on 23 December 2026: its points are in sections 1, 4, 5, 6, 9, 10 and 12.
+on that day, and wave 2 beside it. The pilot is on `dev` since that day (`3dec758d6`,
+[FND-12](specs/foundation/12-operations.md)), and it is not released. Wave 2 is in work on the
+branch `wave-2-reads`. Waves 3 to 7 are not approved. The facts are from `dev` `8494ec49e`, and
+the sizes in section 6 are from the pilot, 24 December 2026. Codex reviewed the plan on
+23 December 2026: its points are in sections 1, 4, 5, 6, 9, 10 and 12.
 
 Owner: the foundation owns the gate, the decision and the activity record. Each area owns
 its operations. The Voice surface owns the spoken path.
@@ -35,7 +37,7 @@ day with no screen**.
 - **Model cost.** One more model request after a decision that wakes the agent, about one
   cent. A short spoken command needs no model request.
 - **Cost of a new feature.** Four features of December touched 25 to 41 files each. The
-  target is 8 files.
+  target is 8 files. The pilot needs 5, or 8 with a new capability.
 
 ## 3. Where we are
 
@@ -48,8 +50,9 @@ A person can make 249 changes. 220 become operations. 27 stay with people:
 15 approvals, 4 that take a secret and 8
 sign-ins. Two are the chat itself. The list was grouped by hand, with an error of about 10%.
 
-What dev has since 23 December 2026: true results after a failed change (FND-09), and the
-record of the agent's own actions. The follow-up turn after a decided commerce card is in work.
+What production has since 23 December 2026: true results after a failed change (FND-09), the
+record of the agent's own actions, the follow-up turn after a decided commerce card, and tool
+answers with the values that changed. `dev` also has the pilot.
 
 ## 4. The architecture in one page
 
@@ -107,18 +110,39 @@ of these is true. If one is not true, the level is 2 or higher.
 
 ## 6. The waves
 
-| Wave | Content                                                                                                  | Items                                     | Size, changed lines (estimate) |
-| ---- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------- | -----------------------------: |
-| 1    | Pilot: the gate, the decision, the activity, six operations                                              | 6 changes                                 |                          3,500 |
-| 2    | See everything: the missing reads, the history, "what needs me", any screen from the chat, wake by event | 58 reads                                  |                          8,000 |
-| 3    | The shop floor: commerce, café, kitchen, devices                                                         | 122 changes, 68 of them new for the agent |                         20,000 |
-| 4    | The office: books, inbox, brain                                                                          | 50 changes, 33 new                        |                          8,000 |
-| 5    | Administration: integrations, access, projects; the phone sign-in                                        | 42 changes, 38 new                        |                          7,500 |
-| 6    | Voice on the operations                                                                                  | 15 approvals by voice, speech rules       |                          4,000 |
-| 7    | Remove the old paths                                                                                     | The count of old changes reaches zero     |      Removes more than it adds |
+| Wave | Content                                                                                                  | Items                                     |                  Size, changed lines |
+| ---- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------- | -----------------------------------: |
+| 1    | Pilot: the gate, the decision, the activity, six operations                                              | 6 changes                                 |                    12,000 (measured) |
+| 2    | See everything: the missing reads, the history, "what needs me", any screen from the chat, wake by event | 58 reads                                  |             22,000 so far (measured) |
+| 3    | The shop floor: commerce, café, kitchen, devices                                                         | 122 changes, 68 of them new for the agent |                               62,000 |
+| 4    | The office: books, inbox, brain                                                                          | 50 changes, 33 new                        |                               25,000 |
+| 5    | Administration: integrations, access, projects; the phone sign-in                                        | 42 changes, 38 new                        |         19,500 and the phone sign-in |
+| 6    | Voice on the operations                                                                                  | 15 approvals by voice, speech rules       | 4,000 (first estimate, not measured) |
+| 7    | Remove the old paths                                                                                     | The count of old changes reaches zero     |            Removes more than it adds |
 
-Wave 3 and later start only when the pilot passed its gates. The sizes use 150 lines for a new
-operation and 80 for a new read. The pilot measures the true numbers, and this table changes then.
+Wave 3 and later start only when the pilot passed its gates.
+
+**How the sizes are made.** A changed line is an added or a removed line, without tests, documents
+and generated lists. The first version of this table used 150 lines for a new operation. That was
+too low by a factor of three. The pilot moved six operations and gives these averages:
+
+| Part of one operation                | Changed lines | A change that the agent has today | A change that is new for the agent |
+| ------------------------------------ | ------------: | --------------------------------: | ---------------------------------: |
+| The definition                       |           283 |                               yes |                                yes |
+| The route and the function behind it |           132 |                               yes |                                yes |
+| The page                             |            34 |                               yes |                                yes |
+| The old agent tool, which goes away  |           172 |                               yes |                                 no |
+| **Size used in the table**           |               |                           **592** |                            **449** |
+
+- The four parts add up to 621, because they also count area lines that belong to no single
+  operation. The table uses 592, the average of the six counts.
+- Wave 3 is 54 changes that the agent has and 68 new ones, wave 4 is 17 and 33, wave 5 is 4 and 38.
+- The shared part (the gate, the decision, the activity and the cards) was 8,300 lines. It is paid
+  one time.
+- Six operations are a small sample. The smallest needed 329 lines, the recipe 1,260, and the middle
+  value is 490. So a wave can differ from the table by a third.
+- **Measure again after the first ten operations of wave 3.** If a new operation still needs more
+  than 450 lines, make the definition shorter before the next ones.
 
 **Order.** Wave 2 comes before the other areas for two reasons. A read needs no approval, so
 its risk is low. And an agent that sees nothing makes bad changes.
@@ -141,6 +165,12 @@ hours, publish a menu board. **Gate to go on:**
 5. The gate adds 50 ms or less to a change.
 
 If one of these fails, correct the design before wave 3.
+
+**Result, 23 December 2026, from the journeys and a local database:** a new operation needs 5 files,
+or 8 with a new capability. The gate adds 3 ms or less in 95% of the calls, and 7 ms for a level 1
+step of an agent. One limit is open under point 3: if a level 1 step ran without a card and its answer
+was lost, the second call changes nothing, but the first activity line keeps "unknown". Real Slack,
+a real voice and the speed in production are not checked.
 
 ### Wave 2 — See everything
 
@@ -703,8 +733,9 @@ Each step lands alone. The product works after each one.
 
 Taken on 23 December 2026: the pilot, reads before the other changes, and wave 2 beside the pilot.
 
-1. **Wave 3.** Recommendation: start it when the pilot passes its five gates. Default: it waits for
-   the owner's word.
+1. **Wave 3.** It is three times as large as the first estimate. Recommendation: when the pilot
+   passes its five gates and is live, start with ten operations of the counter, measure them, and
+   then decide on the other 112. Default: it waits for the owner's word.
 2. **Two levels at the counter.** Recommendation: a cash refund is level 3, and the cancel of a paid
    order is level 4. Default: this.
 3. **The phone sign-in.** Recommendation: a passkey on the phone, built in wave 5. Until then the
