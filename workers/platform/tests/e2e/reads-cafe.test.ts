@@ -384,7 +384,7 @@ it(
       boards.set(title, boardIdOf(created.body));
     }
     const drinks = boards.get("Drinks") ?? "";
-    await publishBoard(owner.session, drinks, null, base);
+    await publishBoard(owner.session, drinks, null, fixture);
     const token = await pairScreen(owner.session, drinks, "Counter TV", base);
     await pairScreen(
       owner.session,

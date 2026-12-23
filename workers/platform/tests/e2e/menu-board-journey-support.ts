@@ -56,6 +56,7 @@ import {
   installSlackActorFixture,
   slackSimulator,
 } from "./slack-journey-support";
+import { controlBase } from "./device-fleet-support";
 import { operate } from "./operation-support";
 
 export const ORIGIN = "https://localhost";
@@ -469,9 +470,13 @@ export async function publishBoard(
   session: IssuedControlSession,
   boardId: string,
   expectedReleaseRevision: number | null,
-  base = BASE,
+  shop: Parameters<typeof operate>[0] = BOARD_SHOP,
 ): Promise<number> {
-  const list = await send(`${base}/menu-boards`, session, "GET");
+  const list = await send(
+    `${controlBase(shop.organisationId)}/menu-boards`,
+    session,
+    "GET",
+  );
   const boards =
     isRecord(list.body) && Array.isArray(list.body.boards)
       ? list.body.boards
@@ -482,7 +487,7 @@ export async function publishBoard(
   );
   if (!isRecord(board) || typeof board.documentRevision !== "number")
     throw new Error(`No board ${boardId}: ${JSON.stringify(list.body)}`);
-  const release = await operate(BOARD_SHOP, { session }, "menu_board.publish", {
+  const release = await operate(shop, { session }, "menu_board.publish", {
     boardId,
     documentRevision: board.documentRevision,
     expectedReleaseRevision,

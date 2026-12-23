@@ -287,6 +287,8 @@ values come from a vendor simulation file, so they are not a rating.
   `provenance: "container_verified"`, then the progress and a new lease to D1.
   A summary of a server job replaces a `browser_reported` summary of the same
   key; a later browser report does not replace it.
+- The end of a job (its last chunk, a fault, a cancel or a lost lease) tells the
+  chats that watch for it (`physics_job.ended`, "An event watch" in FND-12).
 - The container keeps the run between two chunks. A container that does not hold
   the run answers `session_lost`, and the Actor sends the last save: the document
   and its cell checkpoints. A chunk that fails writes no state: the Actor tries
