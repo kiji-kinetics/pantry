@@ -58,3 +58,22 @@ Use the same policy across properties. Keep equipment differences explicit.
 
 The recipe uses three pies per tray. The rail animation carries six. The fixed arms use rim grippers.
 Keep these results separate until the handoff test connects them. The recipe times are estimates, not measured robot speeds.
+
+## First results and next steps
+
+Milestones 1 and 2 passed in separate simulations. Milestone 3 has initial lift results.
+Use the [repeatable checks](../../scripts/bakery-robots/gantry/README.md#repeat-the-coordination-studies) to reproduce them.
+
+| Test | Result | Limit |
+| --- | --- | --- |
+| Fixed arms at one oven | The swap took 46.7 s in sequence and 29.6 s with overlap. The shared access rule prevented contact. | The model uses rim grippers and a prepared oven. |
+| Two trays of three pies | Assembly took 910 s in sequence and 755 s with overlap. A six-minute delay in access to the filling increased the latter to 960 s. | The scheduler uses assumed recipe durations. It does not simulate how the arms move. |
+| Flat jaws on a 400 × 300 mm tray | All eight lifts retained all tins. Maximum tilt was 1.088° for three pies and 1.120° for six. | The tray starts level. Only depth varies. The study excludes heat, rotation errors and a physical handoff. |
+
+Start with **two three-pie trays** for the handoff. The recipe already tracks each tray and assigns each to an oven shelf.
+The three-pie test uses one centred row on a full-size tray. The lighter load alone does not establish a larger tolerance.
+
+1. Model one shared prep fixture. Give each tray a unique identity and record which arm or fixture supports it.
+2. Test pickup of the first tray while the second stays on the bench. Check both shelf heights and the open door.
+3. Interrupt the pickup before the grip seats. Require the tray to stay supported and block the next arm until recovery.
+4. Repeat on the level profile and Fujii. Record which differences require changes to the room, tools or policy.

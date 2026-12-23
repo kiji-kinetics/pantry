@@ -53,3 +53,27 @@ The replay does not control hardware.
   uses a different fork clamp. Its results do not validate the flat jaws.
 - **Pie production.** The [pie recipe](../../../packages/production-simulation/src/recipes/bakery/pie.ts)
   describes production steps. The two arms do not yet form, fill or seal the pies.
+
+## Repeat the coordination studies
+
+Run these commands from the repository root. The assembly study uses Node.js 24 and the installed Pantry workspace packages.
+The oven check needs the native release binary and model assets. Give it a fresh output directory each time.
+For the lift comparison, use Python with [the physics dependencies](../requirements-physics.txt).
+
+```sh
+mkdir -p output/gantry
+node scripts/production-simulation/verify-two-arm-cell-journey.mjs "output/gantry/oven-$(date +%Y%m%d-%H%M%S)"
+node scripts/bakery-robots/gantry/assembly.mjs > output/gantry/assembly.json
+python scripts/bakery-robots/gantry/compare_loads.py > output/gantry/loads.json
+```
+
+The oven check writes `report.json` with the sequential, overlapping, conflict and restore results.
+The [assembly study](assembly.mjs) compiles the steak and pepper recipe. It changes only the in-memory simulation.
+Arm A prepares each tray and lines the tins. Arm B fills the shells, fits the lids and applies egg wash.
+Both arms share one scale. The second tray can start before the first finishes. Both must finish before the baker loads the oven.
+The run stops at inspection. The delayed case holds the fill steps until 360 seconds. Each timeline uses seconds from the start.
+
+The [lift comparison](compare_loads.py) uses the same tray and tab with three pies (2.33 kg total) or six (3.77 kg).
+It tests flat jaws at 100 N per jaw with a friction coefficient of 0.6. Depth errors are −0.5, 0, +0.5 and +1 mm.
+Positive depth points away from the gripper. The result shows the initial count, retained count, tilt and tab offset.
+A pass applies only to the simulated case.

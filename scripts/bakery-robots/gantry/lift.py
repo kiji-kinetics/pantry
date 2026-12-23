@@ -14,9 +14,12 @@ PIE = 0.455  # docs/recipes/pies.md, before baking
 TIN = 0.025  # estimate
 TRAY = 0.85  # gantry-workcell/native.xml
 TAB = 0.040  # estimate, including bracket
-LOAD = TRAY + TAB + 6 * (PIE + TIN)
 STATIONS = [(x, y) for x in (-0.13, 0, 0.13) for y in (0.07, -0.07)]
 DURATION = 4.5
+
+
+def loaded_mass(stations):
+    return TRAY + TAB + len(stations) * (PIE + TIN)
 
 
 def box(center, sizes, extra=""):
@@ -72,7 +75,7 @@ def tab_contacts(side, locking):
 
 
 def model_xml(
-    grooved, friction, step, response, inertia_setting, locking, rail_height=0
+    grooved, friction, step, response, inertia_setting, locking, rail_height, stations
 ):
     pieces = [
         f"""<mujoco>
@@ -119,7 +122,7 @@ def model_xml(
             ]
         )
     pieces.append("</body>")
-    for index, (x, y) in enumerate(STATIONS):
+    for index, (x, y) in enumerate(stations):
         pieces.append(f"""<body name="pie{index}" pos="{x} {y} .0031"><freejoint/>
             <geom type="cylinder" size=".048 .0165" pos="0 0 .0165" mass="{(PIE + TIN) * 0.7}"/>
             <geom type="cylinder" size=".058 .008" pos="0 0 .032" mass="{(PIE + TIN) * 0.3}"/>
@@ -148,6 +151,7 @@ def run(
     locking=True,
     *,
     placement=None,
+    stations=STATIONS,
 ):
     model = mj.MjModel.from_xml_string(
         model_xml(
@@ -158,6 +162,7 @@ def run(
             inertia_setting,
             locking,
             placement[2] if placement else 0,
+            stations,
         )
     )
     # Implicit damping limits unloaded closure to 80 mm/s. Synchronized
@@ -166,16 +171,16 @@ def run(
     data = mj.MjData(model)
     samples = []
     tray = data.body("tray")
-    ids = [model.body(name).id for name in ["tray"] + [f"pie{i}" for i in range(6)]]
+    ids = [model.body(name).id for name in ["tray"] + [f"pie{i}" for i in range(len(stations))]]
     jaw_bodies = [model.joint(name).bodyid[0] for name in ("jaw-1", "jaw1")]
     jaw_ids = set(np.flatnonzero(np.isin(model.geom_bodyid, jaw_bodies)))
     tray_geoms = set(np.flatnonzero(model.geom_bodyid == ids[0]))
     start = 0
     if placement is not None:
-        # Move the tray, its six tins and (for a height error) the supporting rails.
+        # Move the tray, its tins and (for a height error) the supporting rails.
         x, y, z, yaw = placement
         c, s = math.cos(yaw), math.sin(yaw)
-        for i, (u, v) in enumerate([(0, 0), *STATIONS]):
+        for i, (u, v) in enumerate([(0, 0), *stations]):
             j = 4 + 7 * i
             data.qpos[j] = x + c * u - s * v
             data.qpos[j + 1] = y + s * u + c * v
@@ -224,11 +229,11 @@ def run(
 
 def minimum_retained(frames):
     # Tin origins are at the centre of the tin base. Test them in tray coordinates.
-    retained = 6
+    retained = (frames.shape[1] - 16) // 7
     for row in frames:
         rot = np.empty(9)
         mj.mju_quat2Mat(rot, row[12:16])
-        local = (row[16:].reshape(6, 7)[:, :3] - row[9:12]) @ rot.reshape(3, 3)
+        local = (row[16:].reshape(-1, 7)[:, :3] - row[9:12]) @ rot.reshape(3, 3)
         on_tray = (
             (abs(local[:, 0]) < 0.2)
             & (abs(local[:, 1]) < 0.15)
@@ -270,7 +275,7 @@ def simulate(case):
         "tabOffsetMm": frames[130, 6],
         "lastHeight": frames[-1, 11],
         "endContacts": int(frames[-1, 8]),
-        "loadKg": LOAD,
+        "loadKg": loaded_mass(STATIONS),
         "firstNoContactSeconds": lost[0, 0] if len(lost) else None,
     }
 

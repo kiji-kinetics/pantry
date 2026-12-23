@@ -71,6 +71,11 @@ pies and the combined café shifts.
   the minimum, median and maximum of each metric. It compares explicit variants; it is
   not a population estimate.
 
+The [offline Kiji Gantry study](../../../../scripts/bakery-robots/gantry/README.md#repeat-the-coordination-studies)
+uses the pie compiler and production engine. It assigns the assembly steps to
+two simulated workers. They share one scale and finish both trays before
+the baker loads the oven. This schedule leaves the Portal recipe unchanged.
+
 ### The workflow document
 
 - `importScenario` makes a `bakery_workflow.v1` document (`WORKFLOW_DOCUMENT_SCHEMA`)
