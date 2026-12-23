@@ -13,19 +13,19 @@ answers with a receipt. An observation grants no authority and proves no saved r
 
 ### The tool list
 
-- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 180 tools.
+- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 181 tools.
   Each tool is one `defineTool` value in a family module. A family is the set of tools
   that take the same services of a turn, for example `kitchen`, `commerce` or `devices`.
 - The order of the list is the order of the model definitions. A Session pins the
   SHA-256 of the definitions of its turn. So a new tool goes at the end of its group.
 - The mailbox agent and the WhatsApp agent have their own registries (INB-01).
 
-| Selection    | A turn offers the tool when                                                    | Tools in the list                                                                                                        |
-| ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `capability` | The turn holds the capability. The call claims it                              | 126                                                                                                                      |
-| `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1                                    |
-| `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `keep_chat`, `pending_decisions_read`, `agent_actions_read` |
-| `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                                                                 |
+| Selection    | A turn offers the tool when                                                    | Tools in the list                                                                              |
+| ------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `capability` | The turn holds the capability. The call claims it                              | 126                                                                                            |
+| `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1          |
+| `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `keep_chat`, `agent_actions_read` |
+| `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                                       |
 
 | Effect      | A successful call proves                                            | Result to the harness                     |
 | ----------- | ------------------------------------------------------------------- | ----------------------------------------- |
@@ -49,15 +49,11 @@ answers with a receipt. An observation grants no authority and proves no saved r
   Portal chat that a person's message started gets `keep_chat` (Plan 112): it keeps the
   chat from the expiry with the person's pin, a receipt with no exit check because the
   pin carries no content of the turn. A turn that may ask a person (the flag
-  `permissionRequest`) gets `pending_decisions_read` and `agent_actions_read` (see "The
-  record of the agent's own actions"). `turnToolSelection` gives the flags of a turn as
-  one `TurnToolFlags` object.
-- `pending_decisions_read` (family `decisions`, `agent-tools/decisions/`) lists what
-  waits for the person who asks through the one read of FND-06. It reads as the
-  person's Portal sign-in of the turn (`readTurnControlSession`,
-  `authorizeOrganisationSession`), so each store applies the check of its own page. The
-  list enters the turn with the label of the person's own message. A Slack turn has no
-  Portal sign-in and gets a refusal.
+  `permissionRequest`) gets `agent_actions_read` (see "The record of the agent's own
+  actions"). `turnToolSelection` gives the flags of a turn as one `TurnToolFlags` object.
+- The family `reads` holds the read operations (FND-12). `readTool` makes one tool from
+  each definition, and the capability `portal.pages.read` selects them all.
+  `needs_me_read` lists what waits for the person, in a Portal chat and in Slack.
 
 ### The record of the agent's own actions
 
@@ -135,7 +131,10 @@ their commands in a terminal.
   tool or an added tool with no handler also refuses the catalog.
 - With Code Mode, a catalog of at most 16 tools and 12 KiB is enabled as a whole. A
   larger catalog starts with `tool_search`, `codemode` and `request_permission`.
-  `tool_search` enables 8 matches, or at most 20.
+  `tool_search` enables 8 matches, or at most 20. A tool can state `search`: the words
+  that people use for it, in English and Japanese. The search reads them, and the prompt
+  does not hold them. Each read operation states them and is never in the first request,
+  so a new read adds nothing to the prompt.
 - A Slack thread turn or a Portal chat step that lacks a requestable capability gets
   `request_permission`. Its list names only what the turn lacks. The tool accepts only
   a direct call, with one item or more. It refuses a capability that the turn holds.

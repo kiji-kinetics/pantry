@@ -199,6 +199,9 @@ export function permissionRequestDefinition(
       (missing.includes(CAPABILITY_KEYS.shopDayClose)
         ? ` When the work closes the shop's day, ask for ${CAPABILITY_KEYS.shopDayClose}.`
         : "") +
+      (missing.includes(CAPABILITY_KEYS.portalPagesRead)
+        ? ` When the work reads what a page of the Portal shows, ask for ${CAPABILITY_KEYS.portalPagesRead}.`
+        : "") +
       (missing.includes(CAPABILITY_KEYS.billingAccountRead)
         ? ` When the work reads the plan, the payment state, the Jev use of the month or the spending limit, ask for ${CAPABILITY_KEYS.billingAccountRead}.`
         : ""),

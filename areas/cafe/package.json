@@ -41,6 +41,7 @@
     "@kiji-kinetics/kernel": "workspace:*",
     "@kiji-kinetics/menu-board-crdt": "workspace:*",
     "@kiji-kinetics/menu-draft-crdt": "workspace:*",
+    "@kiji-kinetics/operations": "workspace:*",
     "@kiji-kinetics/std": "workspace:*",
     "@kiji-kinetics/tenancy": "workspace:*",
     "@kiji-kinetics/tool-handlers": "workspace:*",

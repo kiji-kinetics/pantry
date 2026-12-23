@@ -1,9 +1,15 @@
-import type { GlobalDatabase, OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import type {
+  GlobalDatabase,
+  OrganisationDatabase,
+} from "@kiji-kinetics/kernel/database-handles";
 import {
   acceptedExecutionAuthority,
   type OrganisationAccess,
 } from "@kiji-kinetics/tenancy/organisation-access/access";
-import type { HarnessTurnLease, RequestAuthority } from "@kiji-kinetics/contracts";
+import type {
+  HarnessTurnLease,
+  RequestAuthority,
+} from "@kiji-kinetics/contracts";
 import {
   isProjectId,
   isConversationId,
@@ -19,7 +25,11 @@ import {
   isNonBlankString,
   isNonNegativeInteger,
 } from "@kiji-kinetics/std";
-import type { ControlSessionId, SessionId, OrganisationId } from "@kiji-kinetics/kernel/ids";
+import type {
+  ControlSessionId,
+  SessionId,
+  OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
 import { resolveControlSessionById } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { ConversationScope } from "./store";
 import {
@@ -377,10 +387,7 @@ export async function authorizeSessionTurnExecution(
             kind: "authenticated_session",
             nativeSessionId: origin.controlSessionId,
           }
-        : acceptedExecutionAuthority(
-            execution.sessionId,
-            execution.turnId,
-          ),
+        : acceptedExecutionAuthority(execution.sessionId, execution.turnId),
     authority: execution.requestAuthority,
   });
   if (!live.ok) return false;
@@ -463,31 +470,6 @@ export async function isOwnPrivateChatTurn(
     origin.conversationId,
   );
   return access?.access.kind === "private";
-}
-
-/**
- * The person and the Portal sign-in of a turn that a person started in the
- * Portal: a chat step or an operator command. Null for a Slack turn and for
- * a turn with no recorded origin.
- */
-export async function readTurnControlSession(
-  database: OrganisationDatabase,
-  organisationId: OrganisationId,
-  sessionId: string,
-  turnId: string,
-): Promise<Readonly<{
-  userId: UserId;
-  controlSessionId: ControlSessionId;
-}> | null> {
-  const origin = await readSessionTurnOrigin(
-    database,
-    organisationId,
-    sessionId,
-    turnId,
-  );
-  return origin === null || origin.kind === "slack_operator"
-    ? null
-    : { userId: origin.userId, controlSessionId: origin.controlSessionId };
 }
 
 /**

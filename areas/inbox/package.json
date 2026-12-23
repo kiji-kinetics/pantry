@@ -34,6 +34,7 @@
     "@kiji-kinetics/inbox-control-api": "workspace:*",
     "@kiji-kinetics/kernel": "workspace:*",
     "@kiji-kinetics/mail-reply-crdt": "workspace:*",
+    "@kiji-kinetics/operations": "workspace:*",
     "@kiji-kinetics/std": "workspace:*",
     "@kiji-kinetics/tenancy": "workspace:*",
     "@kiji-kinetics/tool-handlers": "workspace:*",

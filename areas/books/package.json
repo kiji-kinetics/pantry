@@ -34,6 +34,7 @@
     "@kiji-kinetics/kernel": "workspace:*",
     "@kiji-kinetics/ledger-client": "workspace:*",
     "@kiji-kinetics/ledger-contracts": "workspace:*",
+    "@kiji-kinetics/operations": "workspace:*",
     "@kiji-kinetics/std": "workspace:*",
     "@kiji-kinetics/tenancy": "workspace:*",
     "@kiji-kinetics/tool-handlers": "workspace:*",

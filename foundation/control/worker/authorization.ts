@@ -11,7 +11,6 @@ import {
   parseFencedOrganisationMembership,
   readActiveOrganisationMembershipRevision,
   resolveControlSession,
-  resolveControlSessionById,
   validateControlCsrf,
   type ActiveControlSession,
   type ActiveOrganisationMembership,
@@ -19,13 +18,15 @@ import {
   type ControlSessionError,
   type OrganisationMembershipRow,
 } from "@kiji-kinetics/tenancy/data/control-plane";
+import {
+  authenticatedConversationScope,
+  type OrganisationUserAuthority,
+} from "@kiji-kinetics/tenancy/organisation-access/access";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseOrganisationId,
-  type ControlSessionId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
-import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { requirePublicOrigin } from "@kiji-kinetics/kernel/public-origin";
 import { controlError, readJsonRecord, type JsonRecord } from "./http";
 
@@ -52,7 +53,10 @@ export type AuthorizedOrganisationRequest = {
  * current membership revision. Null when the membership is not active.
  */
 export async function memberControlAuthority(
-  authorized: AuthorizedOrganisationRequest,
+  authorized: Pick<
+    MemberReader,
+    "organisationId" | "executionScope" | "membership"
+  >,
 ): Promise<Variant<RequestAuthority, "control"> | null> {
   const membershipRevision = await readActiveOrganisationMembershipRevision({
     db: authorized.executionScope.database,
@@ -62,7 +66,7 @@ export async function memberControlAuthority(
   return buildControlAuthority({
     organisationId: authorized.organisationId,
     requesterPersonId: authorized.membership.personId,
-    userId: authorized.authenticated.session.userId,
+    userId: authorized.membership.userId,
     membershipRevision,
     role: authorized.membership.role,
   }).requestAuthority;
@@ -71,8 +75,7 @@ export async function memberControlAuthority(
 /**
  * The person behind a read of the stores of a page: the Organisation, its
  * scope, the person's membership and live control session. A request gives
- * it, and so does a Portal chat turn of that person
- * (`authorizeOrganisationSession`).
+ * it.
  */
 export type OrganisationReader = Readonly<{
   organisationId: OrganisationId;
@@ -82,42 +85,36 @@ export type OrganisationReader = Readonly<{
 }>;
 
 /**
- * The reader of one control session of the person, with the checks of a
- * request: the session is live and belongs to the user, and the person holds
- * `role` for `action` now. Null when a check refuses or cannot run.
+ * A live member of an Organisation who reads: with a Portal sign-in, or
+ * through an agent that the member asked. The caller checked the role now.
  */
-export async function authorizeOrganisationSession(
-  input: Readonly<{
-    env: Env;
-    scope: OrganisationExecutionScope;
-    controlSessionId: ControlSessionId;
-    userId: UserId;
-    role: ControlRole;
-    action: OrganisationAdmissionAction;
-  }>,
-): Promise<OrganisationReader | null> {
-  const session = await resolveControlSessionById({
-    db: input.env.DB,
-    controlSessionId: input.controlSessionId,
-    now: Date.now(),
-  });
-  if (!session.ok || session.value.userId !== input.userId) return null;
-  const allowed = await authorizeOrganisationControl({
-    db: input.scope.database,
-    accountAccess: input.scope.accountAccess,
-    action: input.action,
-    session: session.value,
-    organisationId: input.scope.organisationId,
-    requiredRole: input.role,
-  });
-  return allowed.ok
-    ? {
-        organisationId: input.scope.organisationId,
-        executionScope: input.scope,
-        authenticated: { session: session.value },
-        membership: allowed.value.membership,
-      }
-    : null;
+export type MemberReader = Readonly<{
+  organisationId: OrganisationId;
+  executionScope: OrganisationExecutionScope;
+  membership: Pick<
+    ActiveOrganisationMembership,
+    "personId" | "userId" | "role"
+  >;
+  /** The authority of the person's account for this read. */
+  accountAuthority: OrganisationUserAuthority;
+}>;
+
+/** The member of an authorized request, as a store of the Portal needs it. */
+export function memberReader({
+  organisationId,
+  executionScope,
+  authenticated,
+  membership,
+}: OrganisationReader): MemberReader {
+  return {
+    organisationId,
+    executionScope,
+    membership,
+    accountAuthority: authenticatedConversationScope(
+      organisationId,
+      authenticated.session,
+    ).accountAuthority,
+  };
 }
 
 type AuthenticatedControlResult =

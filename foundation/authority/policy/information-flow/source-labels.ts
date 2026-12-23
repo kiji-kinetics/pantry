@@ -1,5 +1,9 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
-import { parseControlRole } from "@kiji-kinetics/tenancy/data/control-plane";
+import {
+  parseControlRole,
+  roleReaches,
+  type ControlRole,
+} from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   isUserId,
   type ConversationId,
@@ -141,6 +145,16 @@ type CurrentSourceFlowLabelInput =
       authority: RequestAuthority;
     }>
   | Readonly<{
+      /**
+       * A record that a page shows to this role and to each higher role
+       * (FND-12). These roles are its readers.
+       */
+      kind: "page_record";
+      lowestRole: ControlRole;
+      db: OrganisationDatabase;
+      authority: RequestAuthority;
+    }>
+  | Readonly<{
       /** The billing state of Settings › Billing, which the owner and an admin may read. */
       kind: "billing_account";
       db: OrganisationDatabase;
@@ -208,6 +222,15 @@ export async function createCurrentSourceFlowLabel(
       return createOrganisationRecordLabel(input, organisationAdminPolicy);
     case "staff_roster":
       return createOrganisationRecordLabel(input, organisationOperatorPolicy);
+    case "page_record":
+      return createOrganisationRecordLabel(
+        input,
+        organisationRolePolicy(
+          EVERY_READER_ROLE.filter((role) =>
+            roleReaches(role, input.lowestRole),
+          ),
+        ),
+      );
     case "asker_private":
       return createOrganisationRecordLabel(
         input,
@@ -949,6 +972,7 @@ type OrganisationRecordInput = Variant<
   | "staff_roster"
   | "billing_account"
   | "books_ledger"
+  | "page_record"
   | "asker_private"
 >;
 
@@ -979,12 +1003,12 @@ type OrganisationReaderRole = Extract<
   Readonly<{ kind: "organisation_role" }>
 >["role"];
 
-const EVERY_READER_ROLE: readonly OrganisationReaderRole[] = [
+const EVERY_READER_ROLE = [
   "owner",
   "admin",
   "operator",
   "viewer",
-];
+] as const satisfies readonly OrganisationReaderRole[];
 
 /**
  * The policy of an Organisation record that the members of these roles read.

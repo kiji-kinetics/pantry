@@ -324,6 +324,7 @@ function capabilityFromResourceScope(
     case CAPABILITY_KEYS.kitchenScenarioRun:
     case CAPABILITY_KEYS.kitchenScenarioEdit:
     case CAPABILITY_KEYS.kitchenPhysicsRun:
+    case CAPABILITY_KEYS.portalPagesRead:
     case CAPABILITY_KEYS.marketingEmailDraftEdit:
     case CAPABILITY_KEYS.commerceActionPropose:
     case CAPABILITY_KEYS.messageAttachmentInspect:

@@ -50,6 +50,7 @@
     "@kiji-kinetics/costs-sheet-crdt": "workspace:*",
     "@kiji-kinetics/kernel": "workspace:*",
     "@kiji-kinetics/kitchen-control-api": "workspace:*",
+    "@kiji-kinetics/operations": "workspace:*",
     "@kiji-kinetics/production-plan-crdt": "workspace:*",
     "@kiji-kinetics/production-simulation": "workspace:*",
     "@kiji-kinetics/std": "workspace:*",

@@ -310,6 +310,11 @@ import {
   handlePendingDecisionsRoute,
   matchPendingDecisionsRoute,
 } from "@kiji-kinetics/control/worker/routes/pending-decisions";
+import {
+  handleReadRoute,
+  matchReadRoute,
+} from "@kiji-kinetics/operations/read-page";
+import { READ_REGISTRY } from "./reads";
 
 /**
  * The families of the control routes, in the order in which the router
@@ -396,6 +401,9 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
       route,
       decidePendingDecisionWith(env),
     ),
+  ),
+  controlRouteFamily(matchReadRoute, (request, env, route) =>
+    handleReadRoute(READ_REGISTRY, request, env, route),
   ),
   controlRouteFamily(matchPendingDecisionsRoute, (request, env, route) =>
     handlePendingDecisionsRoute(

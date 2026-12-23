@@ -8,6 +8,7 @@ import type {
 } from "./catalog/types";
 import { holdsTextLimits } from "@kiji-kinetics/contract-schema";
 import { isRecord } from "@kiji-kinetics/std";
+import type { Language } from "@kiji-kinetics/std/language";
 import type { PreparedEffect } from "./tool-effect";
 
 /**
@@ -145,6 +146,13 @@ type ToolSpec<Name extends string, Input extends TSchema, Request, Services> = {
    */
   readonly modelOnly?: true;
   /**
+   * The words that people use for the tool, in the languages of the Portal.
+   * A turn does not offer such a tool in its first request, also when its
+   * catalog is small: the agent finds it with `tool_search`, which reads
+   * these words. The model does not see them.
+   */
+  readonly search?: Readonly<Record<Language, string>>;
+  /**
    * The schema of the value that a Code Mode script receives from the tool.
    * The result of such a tool is a `StructuredToolResult`. Without it, a
    * script receives the text of the result.
@@ -226,6 +234,7 @@ export type RegisteredTool<
   readonly selection: ToolSelection;
   readonly directOnly: boolean;
   readonly modelOnly: boolean;
+  readonly search?: Readonly<Record<Language, string>>;
   readonly structuredOutput?: TSchema;
   readonly unavailable: string;
   /** Checks the schema, then decodes. Throws before any capability claim. */
@@ -297,6 +306,7 @@ export function defineToolFamily<Services>() {
         selection: spec.selection,
         directOnly: spec.directOnly === true,
         modelOnly: spec.modelOnly === true,
+        ...(spec.search === undefined ? {} : { search: spec.search }),
         structuredOutput: spec.structuredOutput,
         unavailable: spec.unavailable,
         parse,

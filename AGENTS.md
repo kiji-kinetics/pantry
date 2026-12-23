@@ -143,7 +143,7 @@ keep the names of their time: do not rewrite them.
 ## Where things are
 
 A spec describes what is built; a plan describes work that is not built. [The
-spec index](docs/specs/README.md) lists the 34 specs and maps each old plan
+spec index](docs/specs/README.md) lists the 35 specs and maps each old plan
 number to its spec. Read the spec of a subsystem before you change it, and
 correct it in the same commit when a statement changes. Open plans are in
 `docs/`, closed plans in `docs/history/`. `workers/platform` is the Worker
@@ -153,7 +153,7 @@ in that area.
 
 | Layer        | Code                                                                              | Specs                                                                                                      |
 | ------------ | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Foundation   | `foundation/*`, `packages/contracts`, `packages/collaboration`                    | [FND-01](docs/specs/foundation/01-tenancy-and-placement.md) to FND-11                                      |
+| Foundation   | `foundation/*`, `packages/contracts`, `packages/collaboration`                    | [FND-01](docs/specs/foundation/01-tenancy-and-placement.md) to FND-12                                      |
 | Commerce     | `areas/commerce`, `services/commerce` (the engine)                                | [COM-01](docs/specs/areas/commerce/01-commerce-domain.md) to COM-05                                        |
 | Café         | `areas/cafe`: menus, boards, the order queue, the Register                        | [CAFE-01](docs/specs/areas/cafe/01-menus-boards-and-the-order-queue.md)                                    |
 | Kitchen      | `areas/kitchen`: views, physics, recipe workflows, costs                          | [KIT-01](docs/specs/areas/kitchen/01-orchestration-views.md) to KIT-05                                     |

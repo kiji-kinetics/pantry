@@ -191,6 +191,9 @@ export const CAPABILITY_TEXTS = defineServerTexts({
     "Kitchen の物理シミュレーションをサーバーで検証する",
   "Start, read and cancel a server MuJoCo job that runs a Kitchen schedule with real robot cells and no open page, for an operator, an admin or the owner who asked. A job uses the container seconds of the workspace, inside its monthly limit, and stores verified physics summaries that every member's schedule runs read. It changes no stock, order or device.":
     "依頼したオペレーター、管理者、オーナーのために、サーバーの MuJoCo ジョブを開始、確認、取り消しします。ジョブは実際のロボットのセルで Kitchen のスケジュールを実行し、ページを開く必要はありません。ジョブはワークスペースのコンテナの秒数を毎月の上限の中で使い、検証済みの物理シミュレーションの要約を保存します。すべてのメンバーのスケジュールの実行がその要約を読みます。在庫、注文、デバイスは変更しません。",
+  "Read the pages of the person who asked": "依頼した人が見られるページを読む",
+  "Read what the pages of the Portal show to the person who asked, for example what waits for a person, the members or the work of the other agents. Each page keeps its lowest role, so a page for an admin stays closed to the other roles. A read changes nothing and never returns a secret.":
+    "依頼した人にポータルの各ページが表示する内容を読みます。たとえば、人の対応を待っていること、メンバー、ほかのエージェントの作業です。各ページに必要なロールは変わらないため、管理者用のページはほかのロールには開きません。読むだけで何も変更せず、シークレットを返すことはありません。",
   "Pause a bake run": "焼成の実行を一時停止する",
   "Request a pause of an approved bake run for an operator, an admin or the owner who asked: no next task goes to a cobot, and the run's cobots pause. A person resumes, settles or stops the run. The agent cannot approve, dispatch or settle.":
     "依頼したオペレーター、管理者、オーナーのために、承認済みの焼成の実行の一時停止を依頼します。協働ロボットに次のタスクは送られず、その実行の協働ロボットは一時停止します。実行の再開、結果の確定、停止は人が行います。エージェントは、承認、タスクの送信、結果の確定ができません。",

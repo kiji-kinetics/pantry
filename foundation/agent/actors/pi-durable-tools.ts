@@ -48,6 +48,7 @@ import type { Variant } from "@kiji-kinetics/type-utils";
 import { CodeModeAdmissionFrozenError } from "@kiji-kinetics/agent-tools/catalog/types";
 import { PERMISSION_REQUEST_TOOL_NAME } from "@kiji-kinetics/agent-tools/catalog/permission";
 import { MAX_CODE_MODE_SOURCE_BYTES } from "@kiji-kinetics/agent-tools/catalog/code-mode";
+import { rankTools } from "@kiji-kinetics/agent-tools/catalog/tool-search";
 import { StructuredToolResult } from "@kiji-kinetics/agent-tools/structured-result";
 import {
   AGENT_ACTION_REFERENCE_KINDS,
@@ -149,8 +150,11 @@ const MAX_CODE_MODE_RESULT_BYTES = CODE_MODE_PILOT_BUDGET.maxOutputBytes;
  */
 export function wholeCatalogEnabled(
   definitions: readonly HarnessToolDefinition[],
+  rules: ToolState["rules"],
 ): boolean {
-  const added = definitions.filter(isDeferrableDefinition);
+  const added = definitions.filter(
+    ({ name }) => !isInitialHostToolName(name) && !isSearchedTool(rules(name)),
+  );
   return (
     added.length <= WHOLE_CATALOG_TOOLS &&
     new TextEncoder().encode(JSON.stringify(added)).byteLength <=
@@ -167,8 +171,13 @@ export function isInitialHostToolName(name: string): boolean {
   return name === PERMISSION_REQUEST_TOOL_NAME;
 }
 
-function isDeferrableDefinition(definition: HarnessToolDefinition): boolean {
-  return !isInitialHostToolName(definition.name);
+/**
+ * Whether the agent only finds a tool with `tool_search`. The reads of the
+ * pages are such tools (FND-12): there are many of them, so no turn carries
+ * them in its first request, and they do not make a small catalog large.
+ */
+export function isSearchedTool({ search }: Pick<PiToolRules, "search">) {
+  return search !== null;
 }
 
 export function createDurableHostTools(
@@ -189,7 +198,7 @@ export function createDurableHostTools(
     defineTool({
       name: "tool_search",
       description:
-        "Find deferred tools by name or description and enable the matches for subsequent calls.",
+        "Find tools that this turn does not list, and enable the matches for the next calls. What each page of the Portal shows has a read here, such as what waits for a person or the work of the other agents. Search with the words of the person, in English or Japanese, before you say that you cannot see something.",
       parameters: Type.Object({
         query: textLimit(Type.String({ minLength: 1, maxLength: 512 })),
         limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 20 })),
@@ -544,47 +553,21 @@ async function searchTools(
   _context: Context,
 ) {
   await state.preflight();
-  const query = args.query.toLowerCase();
-  const words = query.split(/[^a-z0-9]+/u).filter(Boolean);
-  const matches = state.host.definitions
-    .map(scoreTool.bind(null, query, words))
-    .filter(positiveScore)
-    .sort(compareScore)
-    .slice(0, args.limit ?? 8)
-    .map(scoredTool);
+  const matches = rankTools(
+    args.query,
+    state.host.definitions.map((definition) => ({
+      name: definition.name,
+      description: definition.description,
+      search: state.rules(definition.name).search,
+      definition,
+    })),
+    args.limit ?? 8,
+  ).map(({ definition }) => definition);
   const result = await readResult(JSON.stringify(matches));
   return {
     ...receiptToolResult(result),
     control: { addTools: matches.map(toolName) },
   };
-}
-
-function scoreTool(
-  query: string,
-  words: string[],
-  tool: HarnessToolDefinition,
-) {
-  const name = tool.name.toLowerCase();
-  const text = `${name} ${tool.description.toLowerCase()}`;
-  // A query can name several tools: each named tool comes before a tool
-  // whose description only repeats the words of the names.
-  const named = query.split(/[\s,]+/u).includes(name);
-  let score =
-    name === query ? 1000 : named ? 500 : name.includes(query) ? 100 : 0;
-  for (const word of words) if (text.includes(word)) score += 1;
-  return { tool, score };
-}
-function positiveScore(match: ReturnType<typeof scoreTool>) {
-  return match.score > 0;
-}
-function compareScore(
-  a: ReturnType<typeof scoreTool>,
-  b: ReturnType<typeof scoreTool>,
-) {
-  return b.score - a.score || a.tool.name.localeCompare(b.tool.name);
-}
-function scoredTool(match: ReturnType<typeof scoreTool>) {
-  return match.tool;
 }
 
 /**

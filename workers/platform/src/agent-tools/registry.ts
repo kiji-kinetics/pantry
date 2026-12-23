@@ -175,7 +175,8 @@ import {
 } from "@kiji-kinetics/agent-tools/messages/messages";
 import { slackMessageProposal } from "@kiji-kinetics/surface-slack/server/agent-tools/slack/slack";
 import { portalOpenPage } from "@kiji-kinetics/surface-portal/server/agent-tools/portal/navigation";
-import { pendingDecisionsRead } from "@kiji-kinetics/agent-tools/decisions/decisions";
+import { readTool } from "@kiji-kinetics/agent-tools/reads/reads";
+import { needsMeRead, orderTimesRead } from "../reads";
 import { agentActionsRead } from "@kiji-kinetics/agent-tools/actions/actions";
 import {
   chatKeep,
@@ -334,9 +335,12 @@ export const TOOLS = [
   memoryProposal,
   followUp,
   sideCaseProposal,
-  pendingDecisionsRead,
   chatKeep,
   agentActionsRead,
+  // The reads of the pages (FND-12): each tool comes from its read, and a
+  // turn finds them with `tool_search`.
+  readTool(needsMeRead),
+  readTool(orderTimesRead),
 ] as const;
 
 export const TOOL_REGISTRY = createToolRegistry(TOOLS);

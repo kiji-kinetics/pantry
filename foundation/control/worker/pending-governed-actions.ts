@@ -6,7 +6,7 @@ import {
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
-import type { OrganisationReader } from "./authorization";
+import type { MemberReader } from "./authorization";
 
 /** The most ledger entries that the list of what waits looks at. */
 const ACTION_READ_LIMIT = 50;
@@ -49,7 +49,7 @@ export async function readGovernedActionActivity(
  */
 export async function readPendingGovernedActions(
   env: Env,
-  authorized: OrganisationReader,
+  authorized: Pick<MemberReader, "organisationId">,
 ): Promise<readonly PendingGovernedAction[] | null> {
   const activity = await readGovernedActionActivity(
     env,

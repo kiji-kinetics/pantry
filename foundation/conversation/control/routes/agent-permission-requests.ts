@@ -48,7 +48,8 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
 import {
   authorizeOrganisationRequest,
-  type OrganisationReader,
+  memberReader,
+  type MemberReader,
 } from "@kiji-kinetics/control/worker/authorization";
 import { heldOutputSummaries } from "./held-output-requests";
 import {
@@ -134,11 +135,12 @@ export async function handleAgentPermissionRequestRoute(
       false,
     );
     if (!authorized.ok) return authorized.response;
-    const mayDecide = mayDecideAgentPermissionRequests(authorized);
+    const reader = memberReader(authorized);
+    const mayDecide = mayDecideAgentPermissionRequests(reader);
     const list: AgentPermissionRequestList = {
       mayDecide,
-      heldOutputs: await heldOutputSummaries(env, authorized),
-      requests: await agentPermissionRequestSummaries(authorized),
+      heldOutputs: await heldOutputSummaries(env, reader),
+      requests: await agentPermissionRequestSummaries(reader),
     };
     return controlJson(list);
   }
@@ -568,9 +570,7 @@ function readGrantTarget(
 }
 
 /** An owner or admin decides a permission request. */
-function mayDecideAgentPermissionRequests(
-  authorized: OrganisationReader,
-): boolean {
+function mayDecideAgentPermissionRequests(authorized: MemberReader): boolean {
   return (
     authorized.membership.role === "owner" ||
     authorized.membership.role === "admin"
@@ -583,7 +583,7 @@ function mayDecideAgentPermissionRequests(
  * their own.
  */
 async function agentPermissionRequestSummaries(
-  authorized: OrganisationReader,
+  authorized: MemberReader,
 ): Promise<readonly AgentPermissionRequestSummary[]> {
   const pending = await listPendingAgentPermissionRequests(
     authorized.executionScope.database,
@@ -611,7 +611,7 @@ async function agentPermissionRequestSummaries(
 
 /** The permission requests that wait, as entries of the one read. */
 export async function pendingPermissionRequests(
-  authorized: OrganisationReader,
+  authorized: MemberReader,
 ): Promise<readonly PendingPermissionRequest[]> {
   const mayDecide = mayDecideAgentPermissionRequests(authorized);
   const summaries = await agentPermissionRequestSummaries(authorized);

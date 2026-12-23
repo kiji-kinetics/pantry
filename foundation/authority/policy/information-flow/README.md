@@ -165,6 +165,21 @@ is read, so no background job runs. A schedule belongs to the whole Organisation
   that a wider grant produced.
 - An approval permits one exact action. It removes no reader.
 
+## The source of a page read
+
+A read operation (FND-12) states its readers, and the gate makes the label from them:
+
+- `page_roles` is the source `page_record` with the lowest role of the read. If each role
+  may read it, the label is internal to the Organisation. If a role may not, the label is
+  private and names the roles that may read as its readers.
+- `asker` is the source `asker_private`: only the person who asked is a reader.
+- A view that holds a text of a person outside the Organisation gives the observation the
+  writer `outside`. The schema of the view marks such a text (`writtenText("outside")`).
+
+An asked read uses `decideContextAdmission`. A part of a composed read uses
+`decideAutomaticContextAdmission`, so private content stays out of a conversation with
+other readers.
+
 ## Add a source
 
 1. Extend the source's trusted read adapter, and validate external records there.

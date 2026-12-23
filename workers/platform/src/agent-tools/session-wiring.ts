@@ -39,11 +39,11 @@ import {
   settleToolEffect,
   type ToolEffect,
 } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
-import { readPendingDecisionsForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/pending-decisions";
+import { readForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/reads";
 import { readAgentActionsForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/agent-actions";
 import { listOperatorDraftsForCase } from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
 import { withToolContext } from "@kiji-kinetics/agent/agent-tools/context";
-import { pendingDecisionSources } from "../control/pending-decision-parts";
+import { READ_REGISTRY } from "../reads";
 
 /**
  * The services of the families that an area owns. With the families of the
@@ -97,14 +97,10 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
         ...menuToolServices(turn),
         proposeMenuPrice: commerce.proposeMenuPrice,
       },
-      // The decisions that wait for the person, through the Portal's one
-      // read with the stores of this Worker.
-      decisions: {
-        readPendingDecisions: withToolContext(turn)(
-          readPendingDecisionsForEmbeddedHarness.bind(
-            null,
-            pendingDecisionSources(turn.env),
-          ),
+      // The reads of the pages, through the one read gate (FND-12).
+      reads: {
+        runRead: withToolContext(turn)(
+          readForEmbeddedHarness.bind(null, READ_REGISTRY),
         ),
       },
       // The record of the agent's own actions, with the state of the card

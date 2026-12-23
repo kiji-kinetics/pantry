@@ -1,0 +1,42 @@
+import { Type, type Static } from "typebox";
+import { ISO_TIME } from "./read";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const instant = (description: string) =>
+  Type.String({
+    description,
+    pattern: String.raw`^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,3})?)?(Z|[+-]\d\d:\d\d)$`,
+  });
+
+/** The time window of a read, as a person's day or week. */
+export const READ_WINDOW = {
+  start: instant(
+    "ISO 8601 time with an offset. The window starts here, for example at the start of the shop's day.",
+  ),
+  end: instant("ISO 8601 time with an offset. The window ends before it."),
+};
+type ReadWindow = Readonly<{
+  [Edge in keyof typeof READ_WINDOW]: Static<(typeof READ_WINDOW)[Edge]>;
+}>;
+
+/** The window that an answer covers. */
+export const COVERED_WINDOW = Type.Object({ start: ISO_TIME, end: ISO_TIME });
+
+/** The window of the input in order and inside `maxDays`, or what is wrong. */
+export function readWindow(
+  { start, end }: ReadWindow,
+  maxDays: number,
+):
+  | Readonly<{ kind: "window"; start: number; end: number }>
+  | Readonly<{ kind: "invalid"; detail: string }> {
+  const window = { start: Date.parse(start), end: Date.parse(end) };
+  if (!(window.start < window.end))
+    return { kind: "invalid", detail: "end must be after start" };
+  if (window.end - window.start > maxDays * DAY_MS)
+    return {
+      kind: "invalid",
+      detail: `The window must be at most ${maxDays} days`,
+    };
+  return { kind: "window", ...window };
+}
