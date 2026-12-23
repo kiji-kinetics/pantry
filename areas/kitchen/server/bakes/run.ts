@@ -828,11 +828,6 @@ function loaded(ctx: BakeRunContext): Result<StoredBakeRun, BakeRunError> {
 }
 
 /**
- * A pause stops the next dispatch and pauses the run's cobots through the
- * Devices page's own pause. The oven keeps its program: a paused oven door
- * would burn the bake. A person resumes it.
- */
-/**
  * How many cobots of a run hold the run's pause, after an action of the run.
  * A cobot that a person paused on the Devices page, or that is not enrolled,
  * takes no pause from the run: the count then is less than `cobots`.
@@ -852,6 +847,11 @@ export function bakeRunPauseCount(run: StoredBakeRun): BakeRunPauseCount {
   };
 }
 
+/**
+ * A pause stops the next dispatch and pauses the run's cobots through the
+ * Devices page's own pause. The oven keeps its program: a paused oven door
+ * would burn the bake. A person resumes it.
+ */
 export async function pauseBakeRun(
   ctx: BakeRunContext,
   actor: RunActor,
