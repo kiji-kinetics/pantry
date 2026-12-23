@@ -3,6 +3,7 @@ import { Check, X } from "lucide-react";
 import type {
   BooksMonthCloseCheck,
   BooksMonthClosePost,
+  BooksMonthCloseResult,
   BooksMonthCloseView,
 } from "@kiji-kinetics/area-books-contract/ui/month-close";
 import type { LedgerCloseProof } from "@kiji-kinetics/ledger-contracts";
@@ -87,10 +88,9 @@ export function CloseSheet(
   const [count, setCount] = React.useState("");
   const [postDifference, setPostDifference] = React.useState(false);
   const [asking, setAsking] = React.useState(false);
-  const [answer, setAnswer] = React.useState<Readonly<{
-    outcome: "closed" | "refused";
-    close: BooksMonthCloseView;
-  }> | null>(null);
+  const [answer, setAnswer] = React.useState<BooksMonthCloseResult | null>(
+    null,
+  );
   const write = useMutation(
     (
       request: Readonly<{ safeCount: number; postSafeDifference: boolean }>,
@@ -148,7 +148,7 @@ export function CloseSheet(
     <div className="books-sheet books-close">
       {refused === null ? null : (
         <p className="books-close-refused" role="alert">
-          <b>{text.refused(name, refused)}</b>
+          <b>{text.refused(name, refused, answer?.postingStarted === true)}</b>
         </p>
       )}
       <ul className="books-checks">

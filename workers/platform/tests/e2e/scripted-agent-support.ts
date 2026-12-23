@@ -85,9 +85,12 @@ export async function scriptedChat(
   person: Member,
   word: string,
   observation?: SurfaceObservationV2,
+  /** A chat that exists: the message is its next one. Default: a new chat. */
+  conversation?: ConversationId,
 ): Promise<ConversationId> {
-  const conversationId = newConversationId();
-  await createConversation(person, conversationId, fixture.route);
+  const conversationId = conversation ?? newConversationId();
+  if (conversation === undefined)
+    await createConversation(person, conversationId, fixture.route);
   await ask(
     person,
     fixture.paths.chat,

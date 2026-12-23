@@ -501,20 +501,29 @@ export type DraftView = Readonly<{
   state: string;
 }>;
 
+/** The configuration draft cards of a chat, in the order of their staging. */
+export async function chatDrafts(
+  fixture: MemoryFixture,
+  person: Member,
+  conversationId: ConversationId,
+): Promise<readonly DraftView[]> {
+  const query = new URLSearchParams({ conversation: conversationId });
+  const read = await postJson(person, `${fixture.paths.chat}?${query}`, null);
+  const body = read.body;
+  if (!isRecord(body) || !Array.isArray(body.configurationDrafts))
+    throw new Error(`No drafts: ${JSON.stringify(body).slice(0, 400)}`);
+  return body.configurationDrafts.filter((draft): draft is DraftView =>
+    isRecord(draft),
+  );
+}
+
 /** The one configuration draft that a chat lists. */
 export async function onlyDraft(
   fixture: MemoryFixture,
   person: Member,
   conversationId: ConversationId,
 ): Promise<DraftView> {
-  const query = new URLSearchParams({ conversation: conversationId });
-  const read = await postJson(person, `${fixture.paths.chat}?${query}`, null);
-  const body = read.body;
-  if (!isRecord(body) || !Array.isArray(body.configurationDrafts))
-    throw new Error(`No drafts: ${JSON.stringify(body).slice(0, 400)}`);
-  const drafts = body.configurationDrafts.filter((draft): draft is DraftView =>
-    isRecord(draft),
-  );
+  const drafts = await chatDrafts(fixture, person, conversationId);
   expect(drafts).toHaveLength(1);
   const draft = drafts[0];
   if (draft === undefined) throw new Error("No draft");

@@ -33,6 +33,18 @@ const ENCODER = new TextEncoder();
 const CAPABILITY_FAILURE_TEXT =
   "The capability could not complete this request. Authoritative data is unavailable; retry once without inferring a broader outage.";
 
+/**
+ * The failure text of a step that can change something, when the step fails
+ * with no words for the agent. The change possibly happened, and a second call
+ * is a new operation: it can make a second discount or a second message. So
+ * the agent reads before it calls again.
+ */
+const UNCONFIRMED_CHANGE_TEXT =
+  "This step did not complete, and Kiji Pantry cannot confirm if the change happened. Do not call this tool again yet. First read the record that the step changes, and call the tool again only if the change is not there. If you cannot read the record, tell the person that the outcome is not known.";
+
+/** How far one call got. Only the change step of a tool can change something. */
+type CallProgress = { changeStep: boolean };
+
 /** A call that the run's tool-call budget refused: retrying cannot help. */
 class CapabilityBudgetError extends ToolRequestError {}
 
@@ -138,6 +150,7 @@ export async function executeCatalogTool(
   }
 
   let codeModeValue: unknown;
+  const progress: CallProgress = { changeStep: false };
   try {
     codeModeValue = await executeSelectedTool(
       authority,
@@ -146,6 +159,7 @@ export async function executeCatalogTool(
       name,
       input,
       callId,
+      progress,
     );
     if (envelope !== undefined) {
       return await envelope.success(codeModeValue);
@@ -156,7 +170,12 @@ export async function executeCatalogTool(
       return failed(error.message);
     }
     logCapabilityFailure(name, callId, error);
-    let failure = CAPABILITY_FAILURE_TEXT;
+    // A read changed nothing, and so did a call that failed before its
+    // change step: the missing handler, the arguments, the claim, the checks.
+    let failure =
+      progress.changeStep && tool !== undefined && tool.effect !== "read"
+        ? UNCONFIRMED_CHANGE_TEXT
+        : CAPABILITY_FAILURE_TEXT;
     if (error instanceof ToolRequestError) {
       failure = error.message;
     } else {
@@ -195,6 +214,8 @@ export async function executeCatalogTool(
 /**
  * One call of a selected tool. A missing handler fails first, then the
  * arguments, then the capability claim, so a refused call claims nothing.
+ * `progress` records the start of the change step: the handler of a tool with
+ * no `prepare`, or the settlement of a prepared effect.
  */
 async function executeSelectedTool(
   authority: CatalogToolAuthority,
@@ -203,6 +224,7 @@ async function executeSelectedTool(
   name: string,
   input: unknown,
   callId: string,
+  progress: CallProgress,
 ): Promise<unknown> {
   if (tool === undefined) {
     if (name !== PERMISSION_REQUEST_TOOL_NAME) {
@@ -247,11 +269,14 @@ async function executeSelectedTool(
   };
   if (prepare !== undefined) {
     const settle = authority.settleEffect ?? settleWithoutSession;
-    return settle(await prepare(request, call));
+    const prepared = await prepare(request, call);
+    progress.changeStep = true;
+    return settle(prepared);
   }
   if (handler === undefined) {
     throw new Error(tool.unavailable);
   }
+  progress.changeStep = true;
   return handler(request, call);
 }
 

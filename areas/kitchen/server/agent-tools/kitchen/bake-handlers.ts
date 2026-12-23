@@ -17,6 +17,7 @@ import {
   type BakePlanReadRequest,
   type SellOutReadRequest,
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
+import type { BakeRunPauseCount } from "../../bakes/run";
 import { readSellOutBoard } from "../../bakes/sell-outs";
 import { readBakePlan } from "../../bakes/plan-commands";
 import { mayDecideBakes } from "../../bakes/rules";
@@ -331,9 +332,30 @@ export async function pauseBakeRunForEmbeddedHarness(
       });
       return {
         receiptId: `bakepause_${digest.replace(/[^0-9a-f]/gu, "").slice(-24)}`,
-        result:
-          "The run sends no next task, and its cobots got a pause. A person resumes, settles or stops the run on the Bakes page. Emergency stop stays on the machine.",
+        result: pauseAnswer(
+          paused.value.kind === "run" ? paused.value.pause : null,
+        ),
       };
     },
   };
+}
+
+/**
+ * The answer of a pause in words. The run sends no next task in each case.
+ * A cobot gets no pause from the run when Kiji Pantry refuses its pause: the
+ * cobot is paused on the Devices page already, or it is not enrolled. The
+ * answer counts those cobots, so that the agent sends a person to them. It
+ * names no cobot: the names are a read of the bake board, with its own check.
+ */
+function pauseAnswer(pause: BakeRunPauseCount | null): string {
+  const after =
+    "A person resumes, settles or stops the run on the Bakes page. Emergency stop stays on the machine.";
+  const read =
+    "Call bake_run_read: pausedByRun is false for each cobot that did not get the pause.";
+  if (pause === null)
+    return `The run sends no next task. Kiji Pantry cannot say which cobots got the pause. ${read} Tell the person to check each of them now. ${after}`;
+  const without = pause.cobots - pause.pausedByRun;
+  if (without === 0)
+    return `The run sends no next task, and each of its ${String(pause.cobots)} cobot(s) got a pause. ${after}`;
+  return `The run sends no next task. ${String(pause.pausedByRun)} of its ${String(pause.cobots)} cobot(s) got a pause from the run, and ${String(without)} did NOT: Kiji Pantry refused that pause, because the cobot is paused on the Devices page already or is not enrolled. ${read} Tell the person to check each of them now. ${after}`;
 }

@@ -40,6 +40,7 @@ import {
   type Journey,
   type Script,
 } from "./bake-support";
+import { controlBase, send } from "./device-fleet-support";
 import { installMemoryFixture, post } from "./memory-support";
 import { network } from "./network";
 import {
@@ -319,7 +320,7 @@ function agentScripts(journey: Journey): Readonly<Record<string, Script>> {
 }
 
 it(
-  "S6.5: the Portal chat agent reads a run and pauses it for the person who asked, through the real gateway; a viewer cannot; only a person resumes, and each task moves once",
+  "S6.5: the Portal chat agent reads a run and pauses it for the person who asked, through the real gateway; a viewer cannot; the agent learns that one cobot, which a person paused before, got no pause from the run; only a person resumes, and each task moves once",
   { timeout: 300_000 },
   async (): Promise<void> => {
     const fixture = await installMemoryFixture();
@@ -384,17 +385,42 @@ it(
     expect(viewerPause.status).toBeGreaterThanOrEqual(403);
     expect(pausesOf(kitchen)).toEqual([]);
 
-    // 3. The owner asks the agent for a pause: the cobots pause, and no
-    //    next task goes.
+    // 3. A person pauses the second cobot on the Devices page. Then the
+    //    owner asks the agent for a pause of the run: no next task goes, the
+    //    first cobot gets the run's pause, and the agent is told that one
+    //    cobot got none. The run's read shows which one.
+    const second = (
+      await readRun(organisationId, author.session, proposal.proposalId)
+    ).run.devices.find((device) => device.sourceKey === "cobot-2");
+    if (second === undefined) throw new Error("No second cobot");
+    const secondCobot = `${controlBase(organisationId)}/devices/${second.deviceId}`;
+    const byPerson = await send(
+      `${secondCobot}/pause`,
+      author.session,
+      "POST",
+      {},
+    );
+    expect(byPerson.status, JSON.stringify(byPerson.body)).toBe(200);
     await chatThrough(fixture, author, "PAUSERUN");
     const paused = toolValue(journey.outputs.PAUSERUN?.at(-1) ?? "");
     expect(JSON.stringify(paused)).toContain("bakepause_");
+    expect(String(paused.result)).toContain(
+      "1 of its 2 cobot(s) got a pause from the run, and 1 did NOT",
+    );
     const after = await readRun(
       organisationId,
       author.session,
       proposal.proposalId,
     );
     expect(after.run.state).toBe("paused");
+    expect(
+      after.run.devices
+        .filter((device) => device.role === "cobot")
+        .map((device) => [device.sourceKey, device.pausedByRun]),
+    ).toEqual([
+      ["cobot-1", true],
+      ["cobot-2", false],
+    ]);
     expect(
       pausesOf(kitchen)
         .map((m) => m.sourceKey)
@@ -406,7 +432,11 @@ it(
     for (const name of journey.offered)
       expect(name).not.toMatch(/bake.*(approve|dispatch|settle|resume|stop)/u);
 
-    // 4. Only a person resumes; the run ends with one move for each task.
+    // 4. Only a person resumes: the second cobot on the Devices page, then
+    //    the run. The run ends with one move for each task.
+    expect(
+      (await send(`${secondCobot}/resume`, author.session, "POST", {})).status,
+    ).toBe(200);
     expect(
       (
         await runAction(organisationId, author.session, proposal.proposalId, {

@@ -3,7 +3,10 @@
 // 10% less. Staff read the discounts and cannot make one; a viewer reads
 // nothing. The Portal chat agent makes a code after one prompt, reads how many
 // orders used each code, and turns one off, each through the person's own
-// route and receipt. Only the model answers from a script.
+// route and receipt. Then the store of the receipts fails after the agent made
+// a discount: the agent is told that the outcome is not known and that it
+// reads before a second call, and its read shows the discount one time. Only
+// the model answers from a script.
 // The artifact is `output/plan-190/shop-discounts.json`.
 import { env } from "cloudflare:workers";
 import { http } from "msw";
@@ -27,6 +30,7 @@ import {
   type Member,
 } from "./memory-support";
 import { network } from "./network";
+import { organisationDatabase } from "./organisation-database";
 import { providerClient } from "./pi-sdk-effect-support";
 
 const MERCHANT_ID = "merchant_shop_discounts";
@@ -69,6 +73,11 @@ const SCRIPTS: Record<string, ChatScript> = {
     args: discount({ code: "AUTUMN10", percent: 50 }),
   },
   READCODES: { tool: "discounts_read", args: {} },
+  LOSTRECEIPT: {
+    tool: "discount_create",
+    args: discount({ code: "WINTER5", percent: 5 }),
+  },
+  READAGAIN: { tool: "discounts_read", args: {} },
 };
 
 it(
@@ -256,12 +265,41 @@ async function shopDiscountsJourney(): Promise<void> {
     turnOff: [{ operation: "discount.turn_off", n: 1 }],
   });
 
+  // 6. The store of the receipts fails after the shop made the agent's next
+  //    discount. The agent is not told to try again, which would ask the
+  //    shop for the discount a second time: it is told that the outcome is
+  //    not known and that it reads first. Its read shows the discount, and
+  //    the shop has it one time.
+  const database = organisationDatabase(fixture.organisationId);
+  await database
+    .prepare(
+      "CREATE TRIGGER journey_receipt_store_down BEFORE INSERT ON control_mutation_receipt WHEN NEW.operation = 'discount.create' BEGIN SELECT RAISE(ABORT, 'journey_receipt_store_down'); END",
+    )
+    .run();
+  await chatDirect(fixture, owner, "LOSTRECEIPT");
+  const unconfirmed = journey.outputs.LOSTRECEIPT ?? "";
+  expect(unconfirmed).toContain("cannot confirm if the change happened");
+  expect(unconfirmed).toContain("First read the record");
+  expect(unconfirmed).not.toContain("retry once");
+  await database.prepare("DROP TRIGGER journey_receipt_store_down").run();
+  await chatDirect(fixture, owner, "READAGAIN");
+  expect(journey.outputs.READAGAIN?.replaceAll("\\", "")).toContain(
+    '"code":"WINTER5"',
+  );
+  expect(
+    (await read(owner)).filter((each) => each.code === "WINTER5"),
+  ).toHaveLength(1);
+
   const artifact = await env.JOURNEY_ARTIFACTS.fetch(
     "http://artifacts/plan-190/shop-discounts.json",
     {
       method: "PUT",
       body: JSON.stringify(
-        { totals: { full, withCode, ...agentCode, afterOff }, receipts },
+        {
+          totals: { full, withCode, ...agentCode, afterOff },
+          receipts,
+          unconfirmedCreate: unconfirmed,
+        },
         null,
         2,
       ),

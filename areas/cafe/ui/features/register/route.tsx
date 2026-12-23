@@ -1,4 +1,5 @@
 import React from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import type {
   CounterRegisterBasketLine,
@@ -114,6 +115,9 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
   snapshotRef.current = snapshot;
   const activeSaleRef = React.useRef<CounterSale | null>(null);
   activeSaleRef.current = activeSale;
+  // The basket of the last render, for a page command of the agent.
+  const basketRef = React.useRef(basket);
+  basketRef.current = basket;
 
   // Recover an open or pending sale pinned in the URL query across reloads.
   // After the Square Point of Sale app, the query also carries the app's
@@ -247,21 +251,33 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
               message: `${entry.title} is currently sold out.`,
             };
           }
-          addEntryToBasket(
-            entry,
-            command.modifierOptionIds ?? [],
-            command.quantity ?? 1,
+          // The page is captured for the agent right after this answer. So
+          // each change renders before the answer: the capture then shows
+          // the basket after the change, not the basket before it.
+          flushSync(() =>
+            addEntryToBasket(
+              entry,
+              command.modifierOptionIds ?? [],
+              command.quantity ?? 1,
+            ),
           );
           return { kind: "done" as const };
         }
         case "register_update_line":
-          setLineQuantity(command.lineKey, command.quantity);
+        case "register_remove_line": {
+          const { lineKey } = command;
+          if (!basketRef.current.some((line) => line.lineKey === lineKey))
+            return {
+              kind: "rejected" as const,
+              message: `The basket has no line ${lineKey}. Read the basket lines of the page first.`,
+            };
+          const quantity =
+            command.name === "register_remove_line" ? 0 : command.quantity;
+          flushSync(() => setLineQuantity(lineKey, quantity));
           return { kind: "done" as const };
-        case "register_remove_line":
-          setLineQuantity(command.lineKey, 0);
-          return { kind: "done" as const };
+        }
         case "register_clear_basket":
-          setBasket([]);
+          flushSync(() => setBasket([]));
           return { kind: "done" as const };
       }
     },

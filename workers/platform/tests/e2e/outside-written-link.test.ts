@@ -61,6 +61,9 @@ declare module "vitest" {
  * the member shares a page that someone outside wrote. After the agent reads
  * it, the reply waits for the member who asked, with the exact Case and text,
  * and the customer gets nothing. The owner, who did not ask, does not see it.
+ * In a third thread Meta gets a reply and does not confirm it: the agent
+ * learns that the outcome is not known and that it must not send the reply a
+ * second time, and Meta gets that reply one time.
  *
  * The fake Meta only records and answers each message.
  */
@@ -76,7 +79,9 @@ const PAGE_TEXT =
 const STOPPED = "Kiji Pantry stopped this step";
 const WHATSAPP_REPLY = "Your order 481 is ready at the counter.";
 const LINK_REPLY = "Your order 481 ships today.";
+const LOST_REPLY = "We keep order 481 for you until 18:00.";
 const SECOND_ROOT_TS = "1787500400.000001";
+const THIRD_ROOT_TS = "1787500800.000001";
 
 type Step = (body: Record<string, unknown>) => Response | Promise<Response>;
 
@@ -101,7 +106,11 @@ async function whatsAppReplyAfterLink({ task }: TestContext): Promise<void> {
     http.post(
       `https://graph.facebook.com/v23.0/${PHONE_NUMBER_ID}/messages`,
       async ({ request }) => {
-        customer.push(await request.text());
+        const message = await request.text();
+        customer.push(message);
+        // Meta has the message and its answer is lost.
+        if (message.includes(LOST_REPLY))
+          return HttpResponse.json({ error: "unavailable" }, { status: 503 });
         return HttpResponse.json({
           messages: [{ id: `wamid.LINK_${String(customer.length)}` }],
         });
@@ -205,11 +214,36 @@ async function whatsAppReplyAfterLink({ task }: TestContext): Promise<void> {
   expect(await reasons(owner)).not.toContain("outside_written");
   expect((await readHeld({ session: owner }, requestId)).status).toBe(404);
 
+  // 5. In a third thread the member gives the exact text of a reply, and
+  //    Meta does not confirm it. The agent is told that the outcome is not
+  //    known: the customer possibly has the message, so it must not send
+  //    the reply again. Meta gets the reply one time.
+  steps.push(
+    search("lost"),
+    send("lost", LOST_REPLY),
+    finish("lost", "I cannot confirm that the customer got it."),
+  );
+  await mention(
+    "EvWA_LOST",
+    THIRD_ROOT_TS,
+    THIRD_ROOT_TS,
+    `<@U0PANTRY> send the customer this reply: ${LOST_REPLY}`,
+  );
+  await expect.poll(() => steps.length, { timeout: 40_000 }).toBe(0);
+  const lost = toolOutputs.at(-1) ?? "";
+  expect(lost).toContain("the outcome is not known");
+  expect(lost).toContain("Do not send the reply again");
+  expect(lost).not.toContain("retry once");
+  expect(
+    customer.filter((message) => message.includes(LOST_REPLY)),
+  ).toHaveLength(1);
+
   task.meta.outsideWrittenLink = {
     link: LINK,
     fetched: page.fetched,
     action: view?.action,
     customerMessages: customer.length,
+    unconfirmedSend: lost,
   };
 }
 

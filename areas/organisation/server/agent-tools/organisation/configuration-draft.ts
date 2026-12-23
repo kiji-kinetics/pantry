@@ -90,9 +90,35 @@ export async function stageConfigurationDraft(
         };
   return {
     kind: "configuration_drafted",
-    draftId,
+    // The store returns the draft that waits when the same change is staged
+    // again, so its id is the id of the card, not the id computed above.
+    draftId: created.value.draftId,
     summary: presented.summary,
     ...confirmation,
+    ...replacedCard(created.replaced, staging.actorUserId, ports),
     ...extra,
+  };
+}
+
+/**
+ * What the agent learns when its new card ended the card that waited. A chat
+ * holds one card at a time. Without these words the agent tells the person
+ * that two cards wait, and only the last one can be confirmed.
+ */
+function replacedCard(
+  replaced: OperatorConfigurationDraft | null,
+  actorUserId: string,
+  ports: Pick<ConfigurationDraftPorts, "present">,
+): Readonly<Record<string, unknown>> {
+  if (replaced === null) return {};
+  return {
+    replaced: {
+      draftId: replaced.draftId,
+      // The words of a card stay with the person who asked for it.
+      ...(replaced.actorUserId === actorUserId
+        ? { summary: ports.present(replaced.command).summary }
+        : {}),
+      note: "This card replaced the card that waited in this chat. That card is cancelled, and nobody can confirm it. A chat holds one card at a time. Tell the person. Stage the cancelled change again only after the person decides this card.",
+    },
   };
 }
