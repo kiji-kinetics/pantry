@@ -1,8 +1,9 @@
 # Plan 200 — Pantry, agentic native: each feature by hand, by agent and by voice
 
 Status: proposed, 23 December 2026. The owner approved the direction and the pilot (wave 1)
-on that day. The pilot is in work on the branch `operation-pilot`. Waves 2 to 7 are not
-approved. The facts are from `dev` `8494ec49e`.
+on that day, and wave 2 beside it. Both are in work, on the branches `operation-pilot` and
+`wave-2-reads`. Waves 3 to 7 are not approved. The facts are from `dev` `8494ec49e`. Codex
+reviewed the plan on 23 December 2026: its points are in sections 1, 4, 5, 6, 9, 10 and 12.
 
 Owner: the foundation owns the gate, the decision and the activity record. Each area owns
 its operations. The Voice surface owns the spoken path.
@@ -15,7 +16,12 @@ Each feature of Pantry has three properties, and a new feature gets them by cons
 2. **Agent observable.** The agent can read the state, the history and the actor.
 3. **Voice ready.** A person can do it, confirm it and hear the result by voice.
 
-The finish line is one test: **a shop day with no screen** (section 9).
+The primary measure of success is **reliable delegation**: a person gives a goal, and the agent
+completes it, checks the result and reports what is open. A single command by voice is the smaller
+case of the same thing.
+
+The finish line has two tests (section 9): **the weekend that the agent prepares** and **a shop
+day with no screen**.
 
 ## 2. Economics
 
@@ -57,7 +63,13 @@ and voice are callers.
   person decide, run, record.
 - **Decision.** One kind of approval: the operation, the frozen input with its digest, the
   values before and after, who decides, how, until when. After "yes" the server runs it.
+  **An approval checks again before it runs:** the role of the person who decides and of the
+  person who asked, the information flow, and each value that the card showed. If a value is
+  different now, the step does not run, and the person gets a new card with the new values.
   FND-06 keeps "the one read" and "the one decide call", and both grow to all kinds.
+- **Repeat.** A repeated call never makes a change two times. Each operation declares how: the
+  store that changes knows the key of the call, or the operation has a read that says if the
+  change happened. An outcome that is not known is recovered with it before a second run.
 - **Activity.** One line for each change by anyone: a person, an agent, a device, a provider,
   a schedule. The line holds ids and states, and no text. The stores of the areas stay the truth.
 
@@ -70,10 +82,20 @@ The pilot writes the spec of the operation. This plan does not repeat it.
 | Level | Meaning                                                 | Who decides                                | Operations |
 | ----- | ------------------------------------------------------- | ------------------------------------------ | ---------: |
 | 0     | Read                                                    | Nobody                                     |        124 |
-| 1     | Do it now; "undo" works, or a repeat corrects it        | Nobody                                     |         76 |
-| 2     | Confirm                                                 | The person who asked                       |         69 |
+| 1     | Do it now, with an exact undo                           | Nobody                                     |         74 |
+| 2     | Confirm                                                 | The person who asked                       |         71 |
 | 3     | Approve                                                 | An owner or an admin, on a personal device |         58 |
 | 4     | Strong sign-in; two people for payouts and bank details | An owner or an admin, one tap on the phone |         17 |
+
+The level comes from the **consequence**, not only from the undo. Level 1 is allowed only if each
+of these is true. If one is not true, the level is 2 or higher.
+
+1. An undo restores the exact state.
+2. No money moves. One exception: the buyer confirms a card payment on the terminal.
+3. Nobody outside the shop gets a message.
+4. No machine starts.
+5. No fact of food safety changes, such as an ingredient or an allergen.
+6. The harm until the undo is small.
 
 - A click on the page is the decision of that person for levels 1 to 3, if their role may
   decide. A card or a spoken phrase is necessary only when an agent acts for them.
@@ -95,25 +117,35 @@ The pilot writes the spec of the operation. This plan does not repeat it.
 | 6    | Voice on the operations                                                        | 15 approvals by voice, speech rules       |                          4,000 |
 | 7    | Remove the old paths                                                           | The count of old changes reaches zero     |      Removes more than it adds |
 
-The sizes use 150 lines for a new operation and 80 for a new read. The pilot measures the
-true numbers, and this table changes then.
+Wave 3 and later start only when the pilot passed its gates. The sizes use 150 lines for a new
+operation and 80 for a new read. The pilot measures the true numbers, and this table changes then.
 
 **Order.** Wave 2 comes before the other areas for two reasons. A read needs no approval, so
 its risk is low. And an agent that sees nothing makes bad changes.
 
-**In parallel.** After the pilot, waves 2 and 3 can run at the same time. In wave 3 each area
+**In parallel.** Wave 2 runs beside the pilot now. Wave 3 can run beside wave 2. In wave 3 each area
 is one session, because the areas share no files. Wave 6 can start when wave 3 has its first
 area on dev.
 
 ### Wave 1 — Pilot
 
 Create a discount, stop a discount, set a roster shift, save a recipe, change the opening
-hours, publish a menu board. **Gate to go on:** the same operation gives the same outcome and one
-activity line from the page, the agent, a script, a schedule and a spoken command. A new
-operation needs 8 files or fewer. The gate adds 50 ms or less to a change. If one of these
-fails, correct the design before wave 2.
+hours, publish a menu board. **Gate to go on:**
+
+1. The same operation gives the same outcome and one activity line from the page, the agent, a
+   script, a schedule and a spoken command.
+2. Data that changes while a card waits stops the run, and a new card shows the new values. If a
+   person lost the role, the run is refused.
+3. A lost receipt and an outcome that is not known lead to one change after a second call, not two.
+4. A new operation needs 8 files or fewer.
+5. The gate adds 50 ms or less to a change.
+
+If one of these fails, correct the design before wave 3.
 
 ### Wave 2 — See everything
+
+Items 1, 4 and 5 start beside the pilot, because a read does not need its gate. Items 2, 3 and 6
+follow when the activity record exists.
 
 1. The 41 missing reads and the 17 partial reads of section 8 become read operations.
 2. Activity gets people, devices, payment providers and schedules as actors.
@@ -134,7 +166,8 @@ shop writes nothing.
 
 Commerce, café, kitchen and devices. First the operations that a baker or a barista uses each
 day: the counter sale, the products, the terminals, the screens, the purchase and the bake run.
-**Gate:** 122 operations through the gate, each with its undo or its level.
+**Gate:** 122 operations through the gate, each with its level and its undo, and **the weekend
+test of section 9.1 passes**.
 
 ### Wave 4 — The office
 
@@ -200,7 +233,7 @@ the phone.
 | Change                           | Agent today | Level | By voice                    |
 | -------------------------------- | ----------- | ----- | --------------------------- |
 | Discount create (pilot)          | Yes         | 2     | Yes                         |
-| Discount off (pilot)             | Yes         | 1     | Yes                         |
+| Discount off (pilot)             | Yes         | 2     | Yes                         |
 | Delivery schedule                | Yes         | 2     | Yes                         |
 | Shop location                    | Yes         | 2     | Yes                         |
 | Refund order                     | Yes         | 4     | Ends on the phone           |
@@ -306,7 +339,7 @@ the phone.
 | Purchasing reconcile              | No          | 2     | Yes                         |
 | Supplier create                   | Yes         | 1     | Yes                         |
 | Supplier T-number                 | Yes         | 2     | Yes                         |
-| Recipe save (pilot)               | Yes         | 1     | Yes                         |
+| Recipe save (pilot)               | Yes         | 2     | Yes                         |
 | Costs plan/supply save            | Yes         | 1     | Yes                         |
 | Costs lot cost                    | Yes         | 1     | Yes                         |
 | Costs sheet edit (room)           | Yes         | 1     | Yes                         |
@@ -529,7 +562,32 @@ the phone.
 
 A read never returns a secret. The Vault gives the name and the state of an item only.
 
-## 9. The finish line: a shop day with no screen
+## 9. The finish line
+
+### 9.1 The weekend that the agent prepares (after wave 3)
+
+One goal, on the demo shop:
+
+> "Prepare tomorrow's production for the weekend rush. Check the stock, adjust the bake plan, find
+> what is short, and ask me before you place an order."
+
+The test asserts the state of the shop and the report of the agent, not the order of its steps:
+
+1. **It completes the goal.** The bake plan covers the expected sales, and each shortage is a
+   purchase request that waits for a person. No order goes out before the yes.
+2. **It sees a change of another person.** The stock of an ingredient changes while the agent works.
+   The final plan uses the new stock.
+3. **It continues after the approval.** The person decides an hour later. The agent then finishes
+   the rest, with no new message from the person.
+4. **It survives a stop.** The process is lost in the middle. No change happens two times.
+5. **It checks the result.** The agent reads the plan and the requests again before it reports.
+6. **It reports what is open:** what is done, what waits for a person, and what it could not do.
+
+The test runs with a real model 20 times, with different stock and sales. The target is 18 complete
+runs of 20, and zero wrong changes with a consequence (levels 2 to 4). A run that asks a person when
+it is not sure is a complete run.
+
+### 9.2 A shop day with no screen (after wave 6)
 
 One journey on the demo shop. A person speaks, and the test asserts what the shop holds after it.
 
@@ -557,8 +615,8 @@ Until wave 5, a level 4 step ends with the sign-in of today.
 
 ## 10. How a feature stays agentic
 
-- **Type.** An operation without outcome, subject, level and words in both languages does not
-  compile.
+- **Type.** An operation without outcome, subject, level, words in both languages and a safe repeat
+  does not compile. A level 1 operation without an exact undo does not compile.
 - **`pnpm lint:operations`.** A new control change that is not an operation fails. The old ones
   are a count that only falls: 249 minus the 29 exceptions and the moved ones.
 - **Exceptions.** `humanOnly` takes one of three reasons: approval, secret, sign-in.
@@ -581,14 +639,17 @@ Each step lands alone. The product works after each one.
 
 ## 12. Risks
 
-| Risk                                                 | Answer                                                                                                                                                                                                |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The model picks the wrong operation out of about 350 | The agent searches the operations; the prompt does not hold them all. An evaluation of 100 requests in English and Japanese runs before wave 3 and after each wave. Below 95% correct, the wave stops |
-| Too many cards                                       | Level 1 with undo for each change that can be reversed: 76 of 220                                                                                                                                     |
-| A slow gate                                          | The limit of 50 ms in the pilot, measured again in each wave                                                                                                                                          |
-| Two paths for a long time                            | One area moves at a time, and the lint count shows the rest                                                                                                                                           |
-| Conflict with other plans                            | A plan that adds a feature in an area that moved writes an operation. In an area that did not move, it follows section 11 for its own feature                                                         |
-| A release with many changed areas                    | One release for each area, with its own check on production                                                                                                                                           |
+| Risk                                                 | Answer                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The model picks the wrong operation out of about 350 | The agent searches the operations; the prompt does not hold them all. An evaluation of 100 requests in English and Japanese runs before wave 3 and after each wave. Two limits stop the wave: fewer than 95% correct choices, or **one** wrong change with a consequence (levels 2 to 4), or one change without the right. The agent may ask when it is not sure |
+| An approval of old values                            | The gate reads the values and the rights again before the run (section 4)                                                                                                                                                                                                                                                                                        |
+| A change that happens two times                      | Each operation declares a safe repeat, and the pilot proves it with a lost receipt                                                                                                                                                                                                                                                                               |
+| Single commands work and goals fail                  | The weekend test is the gate of wave 3, with a real model                                                                                                                                                                                                                                                                                                        |
+| Too many cards                                       | Level 1 with undo for each change that can be reversed: 74 of 220                                                                                                                                                                                                                                                                                                |
+| A slow gate                                          | The limit of 50 ms in the pilot, measured again in each wave                                                                                                                                                                                                                                                                                                     |
+| Two paths for a long time                            | One area moves at a time, and the lint count shows the rest                                                                                                                                                                                                                                                                                                      |
+| Conflict with other plans                            | A plan that adds a feature in an area that moved writes an operation. In an area that did not move, it follows section 11 for its own feature                                                                                                                                                                                                                    |
+| A release with many changed areas                    | One release for each area, with its own check on production                                                                                                                                                                                                                                                                                                      |
 
 ## 13. Not in this plan
 
@@ -599,9 +660,10 @@ Each step lands alone. The product works after each one.
 
 ## 14. Decisions for the owner
 
-1. **The order of the waves.** Recommendation: reads first (wave 2), then the shop floor. The cost is
-   that new changes come one wave later. Default: wave 2 starts only on the owner's word, after the
-   pilot.
+Taken on 23 December 2026: the pilot, reads before the other changes, and wave 2 beside the pilot.
+
+1. **Wave 3.** Recommendation: start it when the pilot passes its five gates. Default: it waits for
+   the owner's word.
 2. **Two levels at the counter.** Recommendation: a cash refund is level 3, and the cancel of a paid
    order is level 4. Default: this.
 3. **The phone sign-in.** Recommendation: a passkey on the phone, built in wave 5. Until then the
