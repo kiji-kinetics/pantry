@@ -416,7 +416,6 @@ function transform(code, id) {
           '    const overhead=this.customFloorShell?.root.getObjectByName("store-overhead-fixtures"); if(overhead)overhead.visible=false; if(this.customFloorShell?.root.userData.survey)showSite(this);else updateCafe(this); this.scene.traverse(n=>{if(n.isLine)n.visible=false}); inspectOven(this);this.lighting.render(this.camera);',
         ) +
       "\n" +
-      source("parallel.ts") +
       "\n" +
       source("lift-view.ts") +
       "\n" +
@@ -460,7 +459,7 @@ const server = await createServer({
           )
             return res.writeHead(404).end();
           try {
-            const data = source("lift-results" + req.url);
+            const data = source("../../bakery-robots/gantry/lift-results" + req.url);
             res.setHeader("Content-Type", "application/json");
             res.end(data);
           } catch {

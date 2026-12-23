@@ -1,5 +1,8 @@
 # Fujii 102 · Layout D
 
+For another site, start with the [shared gantry](../../bakery-robots/gantry/README.md).
+The [Fujii profile](cell.mjs) keeps the A–F dimensions.
+
 Fetch the models with `node scripts/repo-binaries.mjs fetch` from the repository root.
 After you install the workspace packages, run these commands from this directory.
 
@@ -68,7 +71,7 @@ temperature, latch effort, mounting loads or staff separation.
 
 [Compare the contacts](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&gantry=line&physics=lift&view=Lift&queue=empty&replay=play).
 Use Python 3.11 with MuJoCo 4.0.0 and NumPy 1.26.4.
-Run `python lift.py` in this directory to generate the lift files before you open this view.
+Run `python lift.py` in `scripts/bakery-robots/gantry` to generate the lift files before you open this view.
 The local server reads the generated results. Each file supplies 100 samples per second.
 The player runs at one third speed. Use the comparison button to change the tips.
 Use the selectors above the timeline for jaw force and the coefficient of friction.

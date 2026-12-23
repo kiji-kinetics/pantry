@@ -1,3 +1,11 @@
+import {
+  gripper,
+  compareGrooves,
+  compareLift,
+  lockingTab,
+} from "./fujii-furniture";
+import { gripInterface } from "../../../../../scripts/bakery-robots/gantry/transfer.mjs";
+const { tabHeight, tabDistance } = gripInterface;
 // Pose origin is the centre of a level tray on the fork, in Layout D metres.
 // Each interval ends at a rest point. Oven actuation and bake time are illustrative.
 const turn = -Math.PI;
@@ -34,12 +42,20 @@ const trayPath = [
   [48.1, "Cooling", -1.26, 1.368, -0.8, 0, -0.92, 100],
 ];
 const cycleDuration = trayPath.at(-1)[0];
-const toolHeight = 0.29;
-const forkOffset = 0.335;
+import {
+  parallelClock,
+  toolHeight,
+  forkOffset,
+  solveArm,
+  leverEnd,
+  ovenLever,
+  easeStep,
+  blendWrist,
+} from "../../../../../scripts/bakery-robots/gantry/transfer.mjs";
 const inlinePrep = new URL(location.href).searchParams.get("gantry") === "line";
 const flangeClock =
   inlinePrep || new URL(location.href).searchParams.get("site") === "stations"
-    ? -3.82
+    ? parallelClock
     : -2.85;
 function sampleTransfer(seconds, path = trayPath) {
   let i = 1;
@@ -54,33 +70,8 @@ function sampleTransfer(seconds, path = trayPath) {
   return { x, y, z, yaw, rail, door, label: b[1] };
 }
 
-// Inverted FR10. Keep the flange vertical and solve the shoulder and elbow
-// in their common plane after removing the wrist and shoulder offsets.
-function solveTransfer(
-  { x, y, z, yaw, rail, slide = 0 },
-  mountHeight = 2.38,
-  trackZ = -0.875,
-) {
-  const dx = x - forkOffset * Math.sin(yaw) - rail;
-  const dz = z - forkOffset * Math.cos(yaw) - trackZ - slide;
-  const horizontal = Math.sqrt(dx * dx + dz * dz - 0.159 ** 2);
-  const base = Math.atan2(-dz, -dx) - Math.atan2(0.159, horizontal);
-  const u = horizontal - 0.114;
-  const v = mountHeight - 0.18 - y - toolHeight;
-  const elbow = Math.acos(
-    (u * u + v * v - 0.7 ** 2 - 0.586 ** 2) / (2 * 0.7 * 0.586),
-  );
-  const shoulder =
-    -Math.atan2(v, u) -
-    Math.atan2(0.586 * Math.sin(elbow), 0.7 + 0.586 * Math.cos(elbow));
-  return [
-    base,
-    shoulder,
-    elbow,
-    -Math.PI / 2 - shoulder - elbow,
-    Math.PI / 2,
-    Math.PI / 2 - base - yaw + flangeClock,
-  ];
+function solveTransfer(pose, mountHeight = 2.38, trackZ = -0.875) {
+  return solveArm(pose, mountHeight, trackZ, flangeClock);
 }
 
 import {
@@ -107,7 +98,7 @@ function transferTool(wrist, parallel = inlinePrep) {
       mount,
       seat,
       tool,
-      fingers: parallelHead(tool, seat, steel, dark, orange),
+      fingers: gripper.parallelHead(tool, seat, steel, dark, orange),
     };
   forkBlock(tool, steel, 0.25, 0.032, 0.038, 0, -toolHeight + 0.008, 0, 0.006);
   for (const side of [-1, 1]) {
@@ -234,7 +225,10 @@ class TrayReplay extends TransferPlayer {
     this.endTool = transferTool(this.joints[5]);
     this.beside = beside;
     if (inlinePrep) {
-      gripLever(scene.stationModels.get("bake"));
+      gripper.gripLever(
+        scene.stationModels.get("bake").getObjectByName("mbco4_handle"),
+        { rest: 0, extension: 0, length: leverLength },
+      );
       this.tipStatus = document.createElement("output");
       this.tipStatus.style.cssText = "color:#163951;font:600 13px system-ui";
       const section = document.createElement("section");
@@ -270,7 +264,7 @@ class TrayReplay extends TransferPlayer {
     }
   }
   positionFingers(grip) {
-    const gap = setJawGap(this.endTool.fingers, grip);
+    const gap = gripper.setJawGap(this.endTool.fingers, grip);
     this.tipStatus.textContent =
       (compareGrooves ? "Grooved" : "Flat") + " · " + gap + " mm opening";
   }

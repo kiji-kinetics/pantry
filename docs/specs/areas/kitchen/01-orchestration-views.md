@@ -254,6 +254,13 @@ a secure grip and compresses the bake to three seconds. The preview also
 compares two raised floor layouts and simulates tray transfers in Layout D.
 These studies do not change the production shift.
 
+The [shared gantry](../../../../scripts/bakery-robots/gantry/README.md) supplies
+the A–F transfer, arm solver, gripper, equipment tabs and separate lift trials.
+The [Fujii profile](../../../../scripts/fujii/layout-d/cell.mjs) supplies
+the rail and targets. The same transfer runs without a room or browser.
+It checks geometric reach and rail travel. The two-arm oven study uses
+separate fixed bases and different tools.
+
 Layout D is the default Fujii shift. Fujii stores its interior separately.
 The default uses warm white plaster, navy panels and white terrazzo.
 The rear walls reach 2.40 m in the smart cutaway. The street tiles stay white.

@@ -138,8 +138,11 @@ function fitCameraViews(s, d) {
       carriage.getObjectByName("fairino-fr10__j6"),
       true,
     );
-    setJawGap(tool.fingers, 1);
-    const lever = gripLever(s.stationModels.get("bake"), 0.58, 0.1, 0.22);
+    gripper.setJawGap(tool.fingers, 1);
+    const lever = gripper.gripLever(
+      s.stationModels.get("bake").getObjectByName("mbco4_handle"),
+      ovenLever,
+    );
     s.pitArm = {
       lever,
       carriage,
@@ -539,6 +542,6 @@ function showPitReach(s, name) {
       .getObjectByName("fairino-fr10__j" + (i + 1))
       .rotation.set(0, angle, 0);
   tray.position.set(x, y, z);
-  setJawGap(tool.fingers, engaged ? 1 : 0);
+  gripper.setJawGap(tool.fingers, engaged ? 1 : 0);
   s.openingDegrees = name === "Oven" ? 100 : 0;
 }
