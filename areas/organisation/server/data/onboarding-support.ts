@@ -161,6 +161,11 @@ export async function resolveControlSupportRole(input: {
   }
 }
 
+/** The number that a person reads out to the support of Pantry. */
+export function isSupportReference(raw: string): boolean {
+  return /^PANTRY-[A-Za-z0-9-]{16,80}$/u.test(raw);
+}
+
 export async function readMerchantSupportDiagnostics(input: {
   readonly db: OrganisationQuerySource;
   readonly organisationId: OrganisationId;

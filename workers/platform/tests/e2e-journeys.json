@@ -246,7 +246,8 @@
         "inbox-whatsapp",
         "whatsapp-*",
         "slack-email-draft-label",
-        "slack-message-draft"
+        "slack-message-draft",
+        "reads-inbox"
       ]
     },
     "brain": {
@@ -272,7 +273,8 @@
         "chat-agent-message-link",
         "chat-documentation-link",
         "outside-written-*",
-        "google-profile"
+        "google-profile",
+        "reads-integrations"
       ]
     },
     "devices": {
@@ -311,7 +313,8 @@
         "chatgpt-subscription-*",
         "claude-model-choice-portal",
         "platform-model-change",
-        "shared-organisation-rows"
+        "shared-organisation-rows",
+        "reads-organisation"
       ]
     },
     "slack": {

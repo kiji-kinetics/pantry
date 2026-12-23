@@ -33,24 +33,36 @@ export function ensureConnectorIdentity(
   sql: SqlStorage,
   identity: ConnectorIdentity,
 ): ConnectorResult<null> {
-  const current =
-    sql
-      .exec<MetaRow>(
-        "SELECT organisation_id, connector_id FROM connector_meta WHERE singleton = 1",
-      )
-      .toArray()[0] ?? null;
-  if (current === null) {
+  if (readConnectorMeta(sql) === null)
     sql.exec(
       "INSERT INTO connector_meta (singleton, organisation_id, connector_id) VALUES (1, ?, ?)",
       identity.organisationId,
       identity.connectorId,
     );
-    return { ok: true, value: null };
-  }
-  return current.organisation_id === identity.organisationId &&
-    current.connector_id === identity.connectorId
+  return checkConnectorIdentity(sql, identity);
+}
+
+/** The check of a read: a Connector that has no identity yet keeps none. */
+export function checkConnectorIdentity(
+  sql: SqlStorage,
+  identity: ConnectorIdentity,
+): ConnectorResult<null> {
+  const current = readConnectorMeta(sql);
+  return current === null ||
+    (current.organisation_id === identity.organisationId &&
+      current.connector_id === identity.connectorId)
     ? { ok: true, value: null }
     : invalid("connector_identity_conflict");
+}
+
+function readConnectorMeta(sql: SqlStorage): MetaRow | null {
+  return (
+    sql
+      .exec<MetaRow>(
+        "SELECT organisation_id, connector_id FROM connector_meta WHERE singleton = 1",
+      )
+      .toArray()[0] ?? null
+  );
 }
 
 export type ConnectorIngressContent = Variant<

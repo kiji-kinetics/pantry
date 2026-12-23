@@ -306,7 +306,8 @@ async function pageRead(
   const answer = await send(
     `${controlBase(person.organisationId)}/reads/needs_me.read`,
     person.session,
-    "GET",
+    "POST",
+    {},
   );
   expect(answer.status, JSON.stringify(answer.body)).toBe(200);
   if (!isRecord(answer.body)) throw new Error("The read has no answer");

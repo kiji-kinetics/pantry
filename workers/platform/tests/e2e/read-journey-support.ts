@@ -178,11 +178,10 @@ export function readOnPage(
   id: string,
   input: object,
 ): ReturnType<typeof postJson> {
-  const query = new URLSearchParams({ input: JSON.stringify(input) });
   return postJson(
     person,
-    `/v1/control/organisations/${person.organisationId}/reads/${id}?${query}`,
-    null,
+    `/v1/control/organisations/${person.organisationId}/reads/${id}`,
+    input,
   );
 }
 

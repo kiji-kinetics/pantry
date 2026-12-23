@@ -60,9 +60,10 @@ it(
       asked: Readonly<Record<string, string>> = input,
     ) =>
       send(
-        `${controlBase(ORGANISATION_ID)}/reads/order_times.read?${new URLSearchParams({ input: JSON.stringify(asked) })}`,
+        `${controlBase(ORGANISATION_ID)}/reads/order_times.read`,
         session,
-        "GET",
+        "POST",
+        asked,
       );
 
     // 1. The page of the owner has the order. A viewer gets a refusal with

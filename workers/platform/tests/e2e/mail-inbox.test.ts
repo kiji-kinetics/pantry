@@ -7633,6 +7633,38 @@ async function organizationJourney(): Promise<void> {
     (await organizationSend(organisationId, owner.session, accountId, publish))
       .status,
   ).toBe(200);
+  // An agent reads the rules that a person published, for the same people.
+  const rulesOf = async (session: IssuedControlSession) => {
+    const read = await controlFetch(
+      organisationId,
+      session,
+      "reads/mail_rules.read",
+      { accountId },
+    );
+    return { status: read.status, body: await read.json() };
+  };
+  expect(await rulesOf(owner.session)).toMatchObject({
+    status: 200,
+    body: {
+      view: {
+        state: "published",
+        readiness: "ready",
+        rules: [
+          {
+            does: "categorize",
+            category: "Suppliers",
+            instruction: "Emails from a supplier about deliveries",
+          },
+          {
+            does: "prioritize",
+            category: null,
+            instruction: "A supplier explicitly reports a delivery delay",
+          },
+        ],
+      },
+    },
+  });
+  expect((await rulesOf(outsider.session)).status).toBe(404);
   expect(
     (await organizationSend(organisationId, owner.session, accountId, publish))
       .status,

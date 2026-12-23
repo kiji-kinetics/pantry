@@ -3,7 +3,10 @@ import type { PlacedActorRpc } from "@kiji-kinetics/actor-runtime/actors/actor-s
 import type { ConnectorEmailRpc } from "../actors/connector/connector-email-actor";
 import type { ConnectorWhatsAppRpc } from "../actors/connector/connector-whatsapp-actor";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { resolveActiveConnectorActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import {
+  findActiveConnectorActorAtScope,
+  resolveActiveConnectorActor,
+} from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import {
   listEnabledMailboxAccounts,
   type MailboxIngressPolicy,
@@ -15,6 +18,7 @@ import { whatsappConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/ser
 import {
   newRequestId,
   parseConnectorId,
+  type ConnectorId,
   type IntegrationAccountId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
@@ -47,7 +51,7 @@ export type AgentMailboxConnectorHandle = {
   readonly stub: DurableObjectStub<InboxConnectorActor>;
   readonly identity: {
     readonly organisationId: OrganisationId;
-    readonly connectorId: string;
+    readonly connectorId: ConnectorId;
   };
 };
 
@@ -102,6 +106,33 @@ export function whatsappConnector(
     whatsappConnectorIdValue(integrationAccountId),
     "whatsapp_connector_invalid",
   );
+}
+
+/**
+ * The active Connector of one mailbox or one WhatsApp number, for a read: it
+ * reserves none. Null when there is none, so when no agent ever worked there.
+ */
+export async function findInboxConnector(
+  env: Pick<Env, "CONNECTOR">,
+  scope: OrganisationExecutionScope,
+  connectorIdValue: string,
+): Promise<AgentMailboxConnectorHandle | null> {
+  const connectorId = parseConnectorId(connectorIdValue);
+  if (!connectorId.ok) return null;
+  const stub = await findActiveConnectorActorAtScope<InboxConnectorActor>({
+    scope,
+    namespace: env.CONNECTOR,
+    connectorId: connectorId.value,
+  });
+  return stub === null
+    ? null
+    : {
+        stub,
+        identity: {
+          organisationId: scope.organisationId,
+          connectorId: connectorId.value,
+        },
+      };
 }
 
 /**

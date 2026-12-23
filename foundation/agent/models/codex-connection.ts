@@ -123,6 +123,11 @@ export type OrganisationCodexConnection =
       readonly observedAt: number;
     };
 
+type StoredCodexConnection = Exclude<
+  OrganisationCodexConnection,
+  Readonly<{ kind: "authorizing" }>
+>;
+
 type CodexAuthorizationAttempt = {
   readonly attemptId: CodexAuthorizationAttemptId;
   /**
@@ -307,26 +312,59 @@ export async function readOrganisationCodexConnectionAtScope(input: {
     }
   }
 
-  const connection = await readConnectionRow(
-    scope.database,
-    scope.organisationId,
-  );
-  if (connection === null) {
-    return {
-      ok: true,
-      value: {
-        kind: "disconnected",
-        organisationId: scope.organisationId,
-        revision: 0,
-      },
-    };
-  }
-  const parsed = parseConnectionRow(
-    scope.organisationId,
-    connection,
-    input.now,
-  );
-  return parsed;
+  return storedConnection(scope, input.now);
+}
+
+/**
+ * The connection as it is stored, for a read that changes nothing: it opens no
+ * secret and it closes no old sign-in. `signInOpen` says that a person still
+ * has a sign-in to finish.
+ */
+export async function readStoredCodexConnection(
+  input: Readonly<{ scope: OrganisationExecutionScope; now: number }>,
+): Promise<
+  Result<
+    Readonly<{
+      connection: StoredCodexConnection;
+      signInOpen: boolean;
+    }>,
+    CodexConnectionError
+  >
+> {
+  const { scope, now } = input;
+  if (!(await scope.isActive()))
+    return { ok: false, error: { code: "organisation_placement_conflict" } };
+  const [attempt, connection] = await Promise.all([
+    readOpenAttempt(scope.database, scope.organisationId),
+    storedConnection(scope, now),
+  ]);
+  return connection.ok
+    ? {
+        ok: true,
+        value: {
+          connection: connection.value,
+          signInOpen:
+            isPositiveInteger(attempt?.expiresAt) && attempt.expiresAt > now,
+        },
+      }
+    : connection;
+}
+
+async function storedConnection(
+  scope: OrganisationExecutionScope,
+  now: number,
+): Promise<Result<StoredCodexConnection, CodexConnectionError>> {
+  const row = await readConnectionRow(scope.database, scope.organisationId);
+  return row === null
+    ? {
+        ok: true,
+        value: {
+          kind: "disconnected",
+          organisationId: scope.organisationId,
+          revision: 0,
+        },
+      }
+    : parseConnectionRow(scope.organisationId, row, now);
 }
 
 /**
@@ -1606,7 +1644,7 @@ function parseConnectionRow(
   organisationId: OrganisationId,
   row: ConnectionRow,
   now: number,
-): Result<OrganisationCodexConnection, CodexConnectionError> {
+): Result<StoredCodexConnection, CodexConnectionError> {
   if (
     !isPositiveInteger(row.revision) ||
     !isPositiveInteger(row.authProfileGeneration) ||

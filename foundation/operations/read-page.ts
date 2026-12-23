@@ -2,9 +2,13 @@ import {
   authorizeOrganisationRequest,
   memberReader,
 } from "@kiji-kinetics/control/worker/authorization";
-import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
+import {
+  controlError,
+  controlJson,
+  readBoundedJsonRecord,
+} from "@kiji-kinetics/control/worker/http";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { assertNever, parseJsonOrNull } from "@kiji-kinetics/std";
+import { assertNever } from "@kiji-kinetics/std";
 import { runRead } from "./read";
 import type { ReadRegistry } from "./read-registry";
 
@@ -31,10 +35,15 @@ export function matchReadRoute(pathname: string): ReadRoute | null {
   }
 }
 
+/** The input of a read is ids, a filter and a short search. */
+const MAX_INPUT_BYTES = 8_192;
+
 /**
- * `GET /v1/control/organisations/{org}/reads/{id}?input={json}`: one read for
- * a page, through the same gate as the agent's tool (FND-12). A page has no
- * information flow of a turn: the answer goes to the signed-in member only.
+ * `POST /v1/control/organisations/{org}/reads/{id}` with the input as its
+ * body: one read for a page, through the same gate as the agent's tool
+ * (FND-12). An input can name a person, so it travels in the body and not in
+ * the address. A page has no information flow of a turn: the answer goes to
+ * the signed-in member only.
  */
 export async function handleReadRoute(
   registry: ReadRegistry<Env>,
@@ -42,33 +51,30 @@ export async function handleReadRoute(
   env: Env,
   route: ReadRoute,
 ): Promise<Response> {
-  if (request.method !== "GET") return controlError("method_not_allowed", 405);
+  if (request.method !== "POST") return controlError("method_not_allowed", 405);
   const authorized = await authorizeOrganisationRequest(
     request,
     env,
     route.organisationIdRaw,
     "viewer",
-    false,
+    true,
+    "disclose",
   );
   if (!authorized.ok) return authorized.response;
   const read = registry.find(route.readId);
   if (read === null) return controlError("not_found", 404);
-  const input = new URL(request.url).searchParams.get("input");
+  const input = await readBoundedJsonRecord(request, MAX_INPUT_BYTES);
   const { accountAuthority } = memberReader(authorized);
-  const answer = await runRead(
-    read,
-    input === null ? {} : parseJsonOrNull(input),
-    {
-      context: {
-        env,
-        scope: authorized.executionScope,
-        member: authorized.membership,
-        accountAuthority,
-        now: Date.now(),
-      },
-      flow: null,
+  const answer = await runRead(read, input, {
+    context: {
+      env,
+      scope: authorized.executionScope,
+      member: authorized.membership,
+      accountAuthority,
+      now: Date.now(),
     },
-  );
+    flow: null,
+  });
   switch (answer.kind) {
     case "found":
       return controlJson({ ok: true, view: answer.view });

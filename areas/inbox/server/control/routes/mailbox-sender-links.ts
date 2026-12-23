@@ -18,13 +18,13 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import {
   linkSenderToSupplier,
-  readSenderSupplierLink,
+  readSenderSupplier,
   senderLinkAddress,
 } from "../../mail-inbox/sender-supplier-link";
 import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationRequest,
-  memberControlAuthority,
+  memberReader,
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
 import { commerceGraphReads } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
@@ -34,7 +34,6 @@ import {
   readBoundedJsonRecord,
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
-import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
 import { recordCommerceMutationReceipt } from "@kiji-kinetics/control/worker/mutation-receipt";
 
 /**
@@ -86,32 +85,19 @@ async function readSenderLink(
       ? senderLinkAddress(body.address)
       : null;
   if (address === null) return controlError("mailbox_sender_link_invalid", 422);
-  // The sender of a message is mail content: only a person who may read the
-  // mailbox learns how its senders are linked.
-  const authority = await memberControlAuthority(authorized);
-  const source =
-    authority === null
-      ? null
-      : await authorizeMailSource(env, authority, accountId.value);
-  if (source === null) return controlError("agent_mailbox_missing", 404);
-  const mailbox = await readEmailMailboxAccount({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    integrationAccountId: accountId.value,
-  });
-  if (!mailbox.ok) return controlError("agent_mailbox_missing", 404);
-  const link = await readSenderSupplierLink({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    integrationAccountId: accountId.value,
+  const read = await readSenderSupplier(
+    env,
+    memberReader(authorized),
+    accountId.value,
     address,
-  });
-  if (!link.ok) return controlError(link.error.code, 503);
-  const supplierId = link.value.supplierId;
+  );
+  if (read.kind !== "read")
+    return read.kind === "missing"
+      ? controlError("agent_mailbox_missing", 404)
+      : controlError("mailbox_sender_link_unavailable", 503);
+  const { supplierId, revision } = read.link;
   if (supplierId === null)
-    return controlJson(
-      linkBody({ supplier: null, revision: link.value.revision }),
-    );
+    return controlJson(linkBody({ supplier: null, revision }));
   const supplier = await readSupplier(env, authorized, supplierId);
   return controlJson(
     linkBody({
@@ -119,7 +105,7 @@ async function readSenderLink(
         supplierId,
         name: supplier.kind === "found" ? supplier.name : null,
       },
-      revision: link.value.revision,
+      revision,
     }),
   );
 }

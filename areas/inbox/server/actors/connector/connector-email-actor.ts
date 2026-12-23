@@ -193,7 +193,10 @@ import type {
   ChannelAdapter,
   ChannelAlarmSteps,
 } from "@kiji-kinetics/conversation/actors/connector/channel-adapter";
-import { ensureConnectorIdentity } from "@kiji-kinetics/conversation/actors/connector/ingress-parsers";
+import {
+  checkConnectorIdentity,
+  ensureConnectorIdentity,
+} from "@kiji-kinetics/conversation/actors/connector/ingress-parsers";
 import { invalid } from "@kiji-kinetics/conversation/actors/connector/support";
 import type { ConnectorResult } from "@kiji-kinetics/conversation/actors/connector/types";
 import {
@@ -309,12 +312,9 @@ export class ConnectorEmail {
   ): Promise<Awaited<ReturnType<typeof readOrganization>>> {
     const scope = await this.host.admitExecution(input.identity);
     if (scope === null) return invalid<never>("connector_placement_conflict");
-    const identity = this.host.ctx.storage.transactionSync(
-      ensureConnectorIdentity.bind(
-        null,
-        this.host.ctx.storage.sql,
-        input.identity,
-      ),
+    const identity = checkConnectorIdentity(
+      this.host.ctx.storage.sql,
+      input.identity,
     );
     if (!identity.ok) return identity;
     return readOrganization(

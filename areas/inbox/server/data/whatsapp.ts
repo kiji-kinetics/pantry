@@ -63,7 +63,7 @@ export type { WhatsAppPhoneNumber } from "@kiji-kinetics/area-inbox-contract/ser
  * application-encrypted in `ConnectorActor` storage for the open Case only.
  */
 
-type WhatsAppSupportBinding = {
+export type WhatsAppSupportBinding = {
   readonly supportBindingId: string;
   readonly organisationId: OrganisationId;
   readonly integrationAccountId: IntegrationAccountId;

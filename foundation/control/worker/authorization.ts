@@ -9,6 +9,7 @@ import {
   activeOrganisationMembershipFencedRead,
   authorizeOrganisationControl,
   parseFencedOrganisationMembership,
+  readActiveOrganisationMembership,
   readActiveOrganisationMembershipRevision,
   resolveControlSession,
   validateControlCsrf,
@@ -115,6 +116,28 @@ export function memberReader({
       authenticated.session,
     ).accountAuthority,
   };
+}
+
+/**
+ * The same member, asked again now. A read that waited for a provider asks
+ * before it answers. Null when the account or the membership ended.
+ */
+export async function currentMemberReader(
+  reader: MemberReader,
+): Promise<MemberReader | null> {
+  const { executionScope, organisationId, membership } = reader;
+  const account = await executionScope.accountAccess.checkUser({
+    userId: membership.userId,
+    authority: reader.accountAuthority,
+    action: "disclose",
+  });
+  if (!account.ok) return null;
+  const current = await readActiveOrganisationMembership(
+    executionScope.database,
+    organisationId,
+    membership.userId,
+  );
+  return current === null ? null : { ...reader, membership: current };
 }
 
 type AuthenticatedControlResult =
