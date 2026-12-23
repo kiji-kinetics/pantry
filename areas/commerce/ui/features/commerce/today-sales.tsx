@@ -12,15 +12,22 @@ import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import {
   ChartCard,
   ChartLegend,
+  GlanceTile,
   HeatGrid,
   PaceChart,
+  PaceSpark,
 } from "@kiji-kinetics/ui/charts";
 import {
   formatMoneyMinor,
   formatMoneyMinorCompact,
 } from "@kiji-kinetics/ui/formatting";
 import { readSalesTimeline } from "../orders/requests";
-import { sameDayLastWeek, salesOfDay, type ShopClock } from "./sales-day";
+import {
+  sameDayLastWeek,
+  salesOfDay,
+  type SalesDay,
+  type ShopClock,
+} from "./sales-day";
 import { useShopTodaySales, waitForDay } from "./shop-today-read";
 import { TODAY_MESSAGES } from "./today-messages";
 
@@ -135,23 +142,163 @@ function signedPercent(share: number): string {
   return `${percent < 0 ? "−" : "+"}${Math.abs(percent)}%`;
 }
 
-export function TodaySales(): React.ReactNode {
+const HOUR_MS = 60 * 60_000;
+
+/**
+ * The time axis of a day with no sale: from 7:00 to 21:00 on the shop's
+ * clock, with a tick each two hours from 8:00.
+ */
+function quietDay(clock: ShopClock): Readonly<{
+  start: number;
+  end: number;
+  ticks: readonly number[];
+}> {
+  const start = clock.dayStart + 7 * HOUR_MS;
+  const end = clock.dayStart + 21 * HOUR_MS;
+  const ticks: number[] = [];
+  for (let at = start + HOUR_MS; at < end; at += 2 * HOUR_MS) ticks.push(at);
+  return { start, end, ticks };
+}
+
+/** The sales of the day for the card and for the tile, from one read. */
+type DayRead =
+  | Readonly<{ kind: "loading" }>
+  | Readonly<{ kind: "failed" }>
+  | Readonly<{
+      kind: "ready";
+      /** Null for a day with no sale today or last week. */
+      day: SalesDay | null;
+      clock: ShopClock;
+      /** The weekday of the day: "Tuesday" and "Tue". */
+      weekday: string;
+      weekdayShort: string;
+      truncated: boolean;
+    }>;
+
+function useSalesDay(): DayRead {
   const { clock, today, before } = useSalesRead();
-  const messages = useMessages(TODAY_MESSAGES);
-  const text = messages.sales;
   if (today.kind === "loading" || before.kind === "loading")
-    return <ChartCard title={text.title} line={messages.loading} wide />;
-  if (today.kind === "failed")
-    return <ChartCard title={text.title} line={text.failed} wide />;
-  const weekday = new Intl.DateTimeFormat(portalLocale(), {
-    weekday: "long",
-    ...zoneOf(clock),
-  }).format(new Date(clock.dayStart));
+    return { kind: "loading" };
+  if (today.kind === "failed") return { kind: "failed" };
+  const weekdayOf = (width: "long" | "short"): string =>
+    new Intl.DateTimeFormat(portalLocale(), {
+      weekday: width,
+      ...zoneOf(clock),
+    }).format(new Date(clock.dayStart));
   const lastWeek =
     before.kind === "ready" ? sameDayLastWeek(before.value.buckets, clock) : [];
-  const day = salesOfDay(today.value, today.readAt, clock, lastWeek);
+  return {
+    kind: "ready",
+    day: salesOfDay(today.value, today.readAt, clock, lastWeek),
+    clock,
+    weekday: weekdayOf("long"),
+    weekdayShort: weekdayOf("short"),
+    truncated: today.value.truncated,
+  };
+}
+
+/**
+ * The Sales tile of the strip: the sales of the day so far as one figure,
+ * above the line of the day against the same weekday last week.
+ */
+export function TodaySalesTile(
+  props: Readonly<{ salesHref: string }>,
+): React.ReactNode {
+  const read = useSalesDay();
+  const messages = useMessages(TODAY_MESSAGES);
+  const text = messages.now.sales;
+  if (read.kind !== "ready")
+    return (
+      <GlanceTile
+        title={text.title}
+        to={props.salesHref}
+        value={null}
+        note={read.kind === "loading" ? messages.loading : messages.now.failed}
+      />
+    );
+  const { day, clock } = read;
   if (day === null)
-    return <ChartCard title={text.title} line={text.noSale(weekday)} wide />;
+    return (
+      <GlanceTile
+        title={text.title}
+        to={props.salesHref}
+        value="0"
+        note={text.none}
+      >
+        <PaceSpark height={30} {...quietDay(clock)} current={[]} before={[]} />
+      </GlanceTile>
+    );
+  const { pace, currency } = day;
+  const full = formatMoneyMinor(pace.total, currency);
+  return (
+    <GlanceTile
+      title={text.title}
+      to={props.salesHref}
+      // A long amount takes its short form, so that it stays in the tile.
+      value={
+        full.length > 8 ? formatMoneyMinorCompact(pace.total, currency) : full
+      }
+      // The tile has room for one fact: the pace against last week, else
+      // the orders. The card below says both.
+      note={
+        pace.against === null
+          ? text.orders(day.orders)
+          : text.against(
+              <span data-tone={pace.against < 0 ? "bad" : "ok"}>
+                {signedPercent(pace.against)}
+              </span>,
+              read.weekdayShort,
+            )
+      }
+    >
+      <PaceSpark
+        height={30}
+        start={pace.start}
+        end={pace.end}
+        current={pace.current}
+        before={pace.before}
+      />
+    </GlanceTile>
+  );
+}
+
+export function TodaySales(): React.ReactNode {
+  const read = useSalesDay();
+  const messages = useMessages(TODAY_MESSAGES);
+  const text = messages.sales;
+  if (read.kind === "loading")
+    return <ChartCard title={text.title} line={messages.loading} wide />;
+  if (read.kind === "failed")
+    return <ChartCard title={text.title} line={text.failed} wide />;
+  const { day, clock, weekday } = read;
+  // A day with no sale keeps the shape of the chart: the hours of a day and
+  // a flat line up to now.
+  if (day === null) {
+    const quiet = quietDay(clock);
+    const now = Math.min(Date.now(), quiet.end);
+    return (
+      <ChartCard title={text.title} line={text.noSale(weekday)} wide>
+        <PaceChart
+          height={210}
+          {...quiet}
+          current={
+            now <= quiet.start
+              ? []
+              : [
+                  { at: quiet.start, value: 0 },
+                  { at: now, value: 0 },
+                ]
+          }
+          before={[]}
+          projection={[]}
+          formatValue={() => ""}
+          formatTime={(at) => formatHour(at, clock)}
+          mark=""
+          label={text.chartLabel(weekday)}
+        />
+      </ChartCard>
+    );
+  }
   const { currency, pace, orders, channels } = day;
   const money = (value: number): string => formatMoneyMinor(value, currency);
   return (
@@ -173,7 +320,7 @@ export function TodaySales(): React.ReactNode {
             ? null
             : text.projected(formatMoneyMinorCompact(pace.projected, currency))}
           {channels.counter === orders ? null : text.channels(channels)}
-          {today.value.truncated ? text.truncated : null}
+          {read.truncated ? text.truncated : null}
         </>
       }
       legend={
@@ -246,11 +393,15 @@ export function TodayBusyHours(): React.ReactNode {
     firstHour = Math.min(firstHour, hour);
     lastHour = Math.max(lastHour, hour);
   }
-  if (lastHour < 0)
-    return <ChartCard title={text.title} line={text.noOrders(WEEKS)} />;
+  // With no order in the weeks, the grid keeps its shape: the hours of a day.
+  const quiet = lastHour < 0;
+  if (quiet) {
+    firstHour = 8;
+    lastHour = 19;
+  }
   const hours: number[] = [];
   for (let hour = firstHour; hour <= lastHour; hour += 1) hours.push(hour);
-  const most = Math.max(...orders.values());
+  const most = Math.max(1, ...orders.values());
   let busiest = { weekday: 0, hour: firstHour };
   for (const [key, count] of orders) {
     if (count === most)
@@ -263,15 +414,19 @@ export function TodayBusyHours(): React.ReactNode {
     <ChartCard
       title={text.title}
       line={
-        <>
-          {text.busiest(
-            weekdayName(busiest.weekday, "long"),
-            hourName(busiest.hour),
-            perWeek,
-            WEEKS,
-          )}
-          {before.value.truncated ? text.truncated : null}
-        </>
+        quiet ? (
+          text.noOrders(WEEKS)
+        ) : (
+          <>
+            {text.busiest(
+              weekdayName(busiest.weekday, "long"),
+              hourName(busiest.hour),
+              perWeek,
+              WEEKS,
+            )}
+            {before.value.truncated ? text.truncated : null}
+          </>
+        )
       }
     >
       <HeatGrid

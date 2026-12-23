@@ -10,9 +10,11 @@ import {
 
 import {
   WorkRows,
+  calendarDay,
   useLatestRead,
   type WorkListContent,
 } from "@kiji-kinetics/ui/index";
+import { GlanceTile, StateDots } from "@kiji-kinetics/ui/charts";
 import { orderGiftLine } from "@kiji-kinetics/area-commerce-contract/ui/features/orders/order-gift";
 import type { Language } from "@kiji-kinetics/std/language";
 import { useLanguage } from "@kiji-kinetics/ui/language";
@@ -25,28 +27,45 @@ import { commerceEntityName } from "./entity-plane/entity-plane-shared";
 import { TODAY_MESSAGES, type TodayText } from "./today-messages";
 
 /**
- * The Pack row of the To do list of Today: the customer orders that are not
- * fulfilled and not cancelled, as one row with their number. The note names
- * the parcel that ships first, else the order that waited longest, and says
- * how many of the orders are gifts (Plan 190). With one order the row opens
- * that order; with more it opens Orders.
+ * The open orders of the Today page, from one read: the customer orders that
+ * are not fulfilled and not cancelled.
+ *
+ * `TodayOrders` is the Pack row of the To do list: the orders as one row with
+ * their number. The note names the parcel that ships first, else the order
+ * that waited longest, and says how many of the orders are gifts (Plan 190).
+ * With one order the row opens that order; with more it opens Orders.
+ *
+ * `TodayPackTile` is the "To pack" tile of the strip: the number of the
+ * orders, and one dot for each order. An order whose ship day is today or
+ * earlier, or that has no ship day, ships now; the others ship later.
  *
  * A page of the list comes newest first. So the source reads one page and
  * sorts it here by the ship day, then by the placed time: with more than 50
  * open orders, the oldest are only on Orders.
  *
- * The source reads again each minute while the page is on screen.
+ * `TodayOpenOrders` reads the orders for both, again each minute while the
+ * page is on screen.
  */
 
 const REFRESH_MS = 60_000;
 const READ_ORDERS = 50;
 
-export function TodayOrders(
-  props: Readonly<{
-    organisationId: string;
-    ordersHref: string;
-    orderHref: (orderId: string) => string;
-  }>,
+type OpenOrders = ReturnType<
+  typeof useLatestRead<CommerceGraphQueryResult>
+>["read"];
+
+const OpenOrdersContext = React.createContext<OpenOrders | null>(null);
+
+function useOpenOrders(): OpenOrders {
+  const orders = React.useContext(OpenOrdersContext);
+  if (orders === null)
+    throw new Error("A Today orders block needs TodayOpenOrders above it.");
+  return orders;
+}
+
+/** Reads the open orders for the orders blocks of Today below it. */
+export function TodayOpenOrders(
+  props: Readonly<{ organisationId: string; children: React.ReactNode }>,
 ): React.ReactNode {
   const { organisationId } = props;
   const read = React.useCallback(
@@ -61,6 +80,20 @@ export function TodayOrders(
     everyMs: REFRESH_MS,
     pauseWhenHidden: true,
   });
+  return (
+    <OpenOrdersContext.Provider value={loaded}>
+      {props.children}
+    </OpenOrdersContext.Provider>
+  );
+}
+
+export function TodayOrders(
+  props: Readonly<{
+    ordersHref: string;
+    orderHref: (orderId: string) => string;
+  }>,
+): React.ReactNode {
+  const loaded = useOpenOrders();
   const language = useLanguage();
   const messages = TODAY_MESSAGES[language];
   return (
@@ -75,6 +108,49 @@ export function TodayOrders(
         language,
       )}
     />
+  );
+}
+
+export function TodayPackTile(
+  props: Readonly<{ ordersHref: string }>,
+): React.ReactNode {
+  const loaded = useOpenOrders();
+  const messages = TODAY_MESSAGES[useLanguage()];
+  const text = messages.now.pack;
+  if (loaded.kind !== "ready")
+    return (
+      <GlanceTile
+        title={text.title}
+        to={props.ordersHref}
+        value={null}
+        note={
+          loaded.kind === "loading" ? messages.loading : messages.now.failed
+        }
+      >
+        <StateDots marks={[]} empty={6} />
+      </GlanceTile>
+    );
+  const orders = [...loaded.value.entities].sort(byShipDay);
+  const more = loaded.value.nextCursor !== null;
+  const today = calendarDay(Date.now());
+  const now = orders.filter((order) => shipsNow(order, today)).length;
+  return (
+    <GlanceTile
+      title={text.title}
+      to={props.ordersHref}
+      value={`${orders.length}${more ? "+" : ""}`}
+      unit={text.unit(orders.length)}
+      note={
+        orders.length === 0 ? text.none : text.parts(now, orders.length - now)
+      }
+    >
+      <StateDots
+        marks={orders.map((order) =>
+          shipsNow(order, today) ? "warn" : "muted",
+        )}
+        empty={6}
+      />
+    </GlanceTile>
   );
 }
 
@@ -134,6 +210,15 @@ function ordersContent(
  */
 function byShipDay(left: CommerceEntity, right: CommerceEntity): number {
   return dueTime(left) - dueTime(right) || placedTime(left) - placedTime(right);
+}
+
+/**
+ * True for an order whose ship day is `today` or earlier, as calendar days.
+ * An order with no ship day waits since it was placed, so it ships now.
+ */
+function shipsNow(entity: CommerceEntity, today: string): boolean {
+  const value = findEntityAttribute(entity, "ship_on")?.value;
+  return value?.kind !== "date" || value.value.slice(0, 10) <= today;
 }
 
 function dueTime(entity: CommerceEntity): number {

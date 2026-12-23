@@ -69,7 +69,11 @@ export function TodayProductMix(
   );
   const top = ranked[0];
   if (top === undefined)
-    return <ChartCard title={text.title} line={text.nothing} />;
+    return (
+      <ChartCard title={text.title} line={text.nothing}>
+        <MixChart height={200} parts={[]} label={text.chartLabel} />
+      </ChartCard>
+    );
   const total = ranked.reduce((sum, [, count]) => sum + count, 0);
   const rest = ranked
     .slice(SHOWN_PRODUCTS)

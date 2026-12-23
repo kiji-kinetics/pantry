@@ -134,6 +134,44 @@ export const TODAY_MESSAGES = defineMessages({
       truncated: " The day has more orders than this card counts.",
       chartLabel: "Pieces sold by product",
     },
+    now: {
+      failed: "Could not be read",
+      stock: {
+        title: "Stock",
+        unit: "to order",
+        parts: (out: number, low: number) =>
+          [
+            ...(out > 0 ? [`${out} out`] : []),
+            ...(low > 0 ? [`${low} low`] : []),
+          ].join(" · "),
+        enough: (counted: number) =>
+          counted === 1 ? "The 1 item is in stock" : `All ${counted} in stock`,
+        noCount: "Not counted yet",
+      },
+      pack: {
+        title: "To pack",
+        unit: (count: number): string => (count === 1 ? "order" : "orders"),
+        parts: (now: number, later: number) =>
+          [
+            ...(now > 0 ? [`${now} to ship now`] : []),
+            ...(later > 0 ? [`${later} later`] : []),
+          ].join(" · "),
+        none: "Nothing to pack",
+      },
+      sales: {
+        title: "Sales today",
+        orders: (count: number) => ordersEnglish(count),
+        against: (
+          percent: React.ReactNode,
+          weekday: string,
+        ): React.ReactNode => (
+          <>
+            {percent} on last {weekday}
+          </>
+        ),
+        none: "No sale yet",
+      },
+    },
     money: {
       title: "Money",
       parts: {
@@ -245,6 +283,37 @@ export const TODAY_MESSAGES = defineMessages({
         `${orders}件の注文で${pieces}個が売れました。最も売れたのは${top}（${most}個）です。`,
       truncated: "このカードは今日の注文の一部だけを集計しています。",
       chartLabel: "商品ごとの販売個数",
+    },
+    now: {
+      failed: "読み込めませんでした",
+      stock: {
+        title: "在庫",
+        unit: "件を発注",
+        parts: (out, low) =>
+          [
+            ...(out > 0 ? [`品切れ ${out}`] : []),
+            ...(low > 0 ? [`残りわずか ${low}`] : []),
+          ].join("・"),
+        enough: (counted) => `${counted}品目すべて十分`,
+        noCount: "まだ数えていません",
+      },
+      pack: {
+        title: "梱包待ち",
+        unit: () => "件",
+        parts: (now, later) =>
+          [
+            ...(now > 0 ? [`すぐ発送 ${now}`] : []),
+            ...(later > 0 ? [`あとで ${later}`] : []),
+          ].join("・"),
+        none: "梱包する注文はありません",
+      },
+      sales: {
+        title: "今日の売上",
+        orders: (count) => `注文 ${count}件`,
+        // The weekday is the same one, so the line does not name it.
+        against: (percent) => <>先週比 {percent}</>,
+        none: "まだ売上がありません",
+      },
     },
     money: {
       title: "お金の流れ",

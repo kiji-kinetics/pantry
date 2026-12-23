@@ -15,7 +15,13 @@ import {
   type WorkListContent,
   type WorkListRow,
 } from "@kiji-kinetics/ui/index";
-import { ChartCard, LevelBar } from "@kiji-kinetics/ui/charts";
+import {
+  ChartCard,
+  GlanceTile,
+  LevelBar,
+  StateDots,
+  type StateTone,
+} from "@kiji-kinetics/ui/charts";
 import { useMessages } from "@kiji-kinetics/ui/language";
 import { portalLocale } from "@kiji-kinetics/ui/language-state";
 import { readInventory } from "./requests";
@@ -219,6 +225,73 @@ function byShortage(left: StockRow, right: StockRow): number {
   );
 }
 
+/** The ingredients and supplies with a stock count. */
+function countedSupplies(rows: readonly StockRow[]): readonly StockRow[] {
+  return rows.filter(
+    (row) =>
+      row.kind === "supply" &&
+      (row.status === "out" ||
+        row.status === "low" ||
+        row.status === "healthy"),
+  );
+}
+
+const STOCK_TONE: Readonly<Record<StockRow["status"], StateTone>> = {
+  out: "bad",
+  low: "warn",
+  healthy: "ok",
+  uncounted: "muted",
+  unconfigured: "muted",
+};
+
+/**
+ * The Stock tile of the strip: how many counted ingredients and supplies are
+ * low or out, and one dot for each counted item, the shortest first.
+ */
+export function TodayStockTile(
+  props: Readonly<{ stockHref: string }>,
+): React.ReactNode {
+  const loaded = useTodayInventory();
+  const messages = useMessages(TODAY_MESSAGES);
+  const text = messages.now.stock;
+  if (loaded.kind !== "ready")
+    return (
+      <GlanceTile
+        title={text.title}
+        to={props.stockHref}
+        value={null}
+        note={
+          loaded.kind === "loading" ? messages.loading : messages.now.failed
+        }
+      >
+        <StateDots marks={[]} empty={8} />
+      </GlanceTile>
+    );
+  const counted = [...countedSupplies(loaded.value)].sort(byShortage);
+  const out = counted.filter((row) => row.status === "out").length;
+  const low = counted.filter((row) => row.status === "low").length;
+  return (
+    <GlanceTile
+      title={text.title}
+      to={props.stockHref}
+      value={counted.length === 0 ? null : String(out + low)}
+      unit={text.unit}
+      note={
+        counted.length === 0
+          ? text.noCount
+          : out + low === 0
+            ? text.enough(counted.length)
+            : text.parts(out, low)
+      }
+    >
+      <StateDots
+        marks={counted.map((row) => STOCK_TONE[row.status])}
+        empty={8}
+      />
+    </GlanceTile>
+  );
+}
+
 export function TodayStockCard(
   props: Readonly<{ stockHref: string }>,
 ): React.ReactNode {
@@ -229,13 +302,7 @@ export function TodayStockCard(
     return <ChartCard title={text.title} line={messages.loading} />;
   if (loaded.kind === "failed")
     return <ChartCard title={text.title} line={text.failed} />;
-  const counted = loaded.value.filter(
-    (row) =>
-      row.kind === "supply" &&
-      (row.status === "out" ||
-        row.status === "low" ||
-        row.status === "healthy"),
-  );
+  const counted = countedSupplies(loaded.value);
   if (counted.length === 0)
     return (
       <ChartCard

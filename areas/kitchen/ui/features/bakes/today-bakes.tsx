@@ -19,7 +19,13 @@ import {
   type WorkListContent,
   type WorkListRow,
 } from "@kiji-kinetics/ui/index";
-import { ChartCard, Ring } from "@kiji-kinetics/ui/charts";
+import {
+  ChartCard,
+  GlanceTile,
+  Ring,
+  StateDots,
+  type StateTone,
+} from "@kiji-kinetics/ui/charts";
 import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { workspacePageText } from "@kiji-kinetics/ui/page-names";
 import { BAKES_MESSAGES } from "./bakes-messages";
@@ -52,6 +58,8 @@ import "./today-bakes.css";
 const REFRESH_MS = 60_000;
 /** The card shows this many products; the Bakes page shows each one. */
 const SHOWN_PRODUCTS = 8;
+/** The rings of the card of a shop with no level. */
+const GHOST_RINGS = [0, 1, 2, 3, 4, 5];
 
 function piecesEnglish(count: number): string {
   return count === 1 ? "1 piece" : `${count} pieces`;
@@ -76,6 +84,17 @@ const MESSAGES = defineMessages({
             : `${below} products are below their level.`
       }`,
     more: (count: number, page: string) => `${count} more on ${page}`,
+    tile: {
+      unit: "to bake",
+      failed: "Could not be read",
+      noLevel: "No bake level yet",
+      /** The pieces baked today, and the products in the oven now. */
+      note: (pieces: number, baking: number) =>
+        [
+          ...(baking > 0 ? [`${baking} baking`] : []),
+          `${pieces} baked today`,
+        ].join(" · "),
+    },
     state: {
       notCounted: "Not counted",
       full: "Full",
@@ -121,6 +140,16 @@ const MESSAGES = defineMessages({
           : `${below}種類の商品が目安を下回っています。`
       }`,
     more: (count, page) => `${page}ページでほか${count}件を見る`,
+    tile: {
+      unit: "種類を焼成",
+      failed: "読み込めませんでした",
+      noLevel: "目安はまだありません",
+      note: (pieces, baking) =>
+        [
+          ...(baking > 0 ? [`焼成中 ${baking}`] : []),
+          `今日の焼成 ${pieces}個`,
+        ].join("・"),
+    },
     state: {
       notCounted: "未計数",
       full: "十分",
@@ -246,26 +275,82 @@ function bakedToday(board: BakeBoard): number {
 
 type CounterTone = "accent" | "ok" | "bad";
 
-/** What the ring of one product says below its numbers. */
+/**
+ * What the ring of one product says below its numbers, and the color of its
+ * dot on the tile: gray is not counted, green is enough, blue bakes now,
+ * amber waits for a bake, and red has no bake to wait for.
+ */
 function counterState(
   level: BakeStockLevelView,
   proposal: BakeProposalView | undefined,
   text: Text["state"],
-): Readonly<{ tone: CounterTone; words: string }> {
+): Readonly<{ tone: CounterTone; words: string; mark: StateTone }> {
   if (level.counterPieces === null)
-    return { tone: "accent", words: text.notCounted };
+    return { tone: "accent", words: text.notCounted, mark: "muted" };
   if (level.counterPieces >= level.levelPieces)
-    return { tone: "ok", words: text.full };
+    return { tone: "ok", words: text.full, mark: "ok" };
   if (proposal?.state === "approved")
-    return { tone: "accent", words: text.baking };
+    return { tone: "accent", words: text.baking, mark: "busy" };
   const pieces = proposal?.quantityPieces ?? level.toBakePieces;
   if (proposal !== undefined || level.workflowId === null)
     return pieces === null || pieces === 0
-      ? { tone: "ok", words: text.good }
-      : { tone: "accent", words: text.bake(pieces) };
+      ? { tone: "ok", words: text.good, mark: "ok" }
+      : { tone: "accent", words: text.bake(pieces), mark: "warn" };
   return level.toBakePieces === 0
-    ? { tone: "ok", words: text.good }
-    : { tone: "bad", words: text.noBake };
+    ? { tone: "ok", words: text.good, mark: "ok" }
+    : { tone: "bad", words: text.noBake, mark: "bad" };
+}
+
+/** The dots of the tile come in this order: the work first. */
+const MARK_ORDER: readonly StateTone[] = ["bad", "warn", "busy", "muted", "ok"];
+
+/**
+ * The Counter tile of the strip: how many products wait for a bake, and one
+ * dot for each product with a level.
+ */
+export function TodayCounterTile(
+  props: Readonly<{ bakesHref: string }>,
+): React.ReactNode {
+  const { loaded } = useTodayBoard();
+  const text = useMessages(MESSAGES);
+  if (loaded.kind !== "ready")
+    return (
+      <GlanceTile
+        title={text.title}
+        to={props.bakesHref}
+        value={null}
+        note={loaded.kind === "loading" ? text.loading : text.tile.failed}
+      >
+        <StateDots marks={[]} empty={8} />
+      </GlanceTile>
+    );
+  const board = loaded.value;
+  const active = activeProposals(board);
+  const marks = board.levels
+    .map(
+      (level) =>
+        counterState(level, active.get(level.inventoryItemId), text.state).mark,
+    )
+    .sort(
+      (left, right) => MARK_ORDER.indexOf(left) - MARK_ORDER.indexOf(right),
+    );
+  const toBake = marks.filter((mark) => mark === "warn" || mark === "bad");
+  const baking = marks.filter((mark) => mark === "busy").length;
+  return (
+    <GlanceTile
+      title={text.title}
+      to={props.bakesHref}
+      value={marks.length === 0 ? null : String(toBake.length)}
+      unit={text.tile.unit}
+      note={
+        marks.length === 0
+          ? text.tile.noLevel
+          : text.tile.note(bakedToday(board), baking)
+      }
+    >
+      <StateDots marks={marks} empty={8} />
+    </GlanceTile>
+  );
 }
 
 export function TodayCounter(
@@ -293,7 +378,16 @@ export function TodayCounter(
           </>
         }
         wide
-      />
+      >
+        {/* With no level, the card keeps its shape: rings with no product. */}
+        <ul className="today-counter" aria-hidden="true">
+          {GHOST_RINGS.map((ring) => (
+            <li key={ring}>
+              <Ring size={92} share={0} tone="ok" />
+            </li>
+          ))}
+        </ul>
+      </ChartCard>
     );
   const active = activeProposals(board);
   const items = board.levels.map((level) => ({

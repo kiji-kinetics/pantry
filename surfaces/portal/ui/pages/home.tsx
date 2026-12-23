@@ -31,6 +31,7 @@ import {
   type WorkListAction,
   type WorkListRow,
 } from "@kiji-kinetics/ui/index";
+import { GlanceStrip } from "@kiji-kinetics/ui/charts";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
@@ -58,6 +59,7 @@ const MESSAGES = defineMessages({
     preparing: "Preparing your daily brief",
     loading: "Loading current work and operating facts…",
     refreshing: "Refreshing the daily brief…",
+    shopNow: "The shop now",
     toDo: "To do",
     nothingNeedsYou: "Nothing needs you now.",
     /** The day of the read: "Monday 30 November." */
@@ -104,6 +106,7 @@ const MESSAGES = defineMessages({
     preparing: "今日の概要を準備しています",
     loading: "現在の作業と営業データを読み込んでいます…",
     refreshing: "今日の概要を更新しています…",
+    shopNow: "いまの店の状況",
     toDo: "やること",
     nothingNeedsYou: "いま対応が必要なことはありません。",
     today: (date) => `${date}。`,
@@ -153,13 +156,21 @@ type HomeLinks = Readonly<{
 
 /**
  * The blocks of Today that an area owns. The page table loads each one, so
- * this page imports no area code. `bake`, `order` and `pack` are the rows of
- * the To do list (`WorkRows`); `sales`, `counter`, `stock`, `money`, `mix`
- * and `hours` are the cards of the board. `frame` goes around them all: it
- * holds the reads that two blocks share.
+ * this page imports no area code. `now` holds the tiles of the strip
+ * (`GlanceTile`); `bake`, `order` and `pack` are the rows of the To do list
+ * (`WorkRows`); `sales`, `counter`, `stock`, `money`, `mix` and `hours` are
+ * the cards of the board. `frame` goes around them all: it holds the reads
+ * that two blocks share.
  */
 export type TodayBlocks = Readonly<{
   frame: (content: React.ReactNode) => React.ReactNode;
+  now: Readonly<{
+    kitchen: React.ReactNode;
+    pack: React.ReactNode;
+    counter: React.ReactNode;
+    stock: React.ReactNode;
+    sales: React.ReactNode;
+  }>;
   bake: React.ReactNode;
   order: React.ReactNode;
   pack: React.ReactNode;
@@ -172,8 +183,10 @@ export type TodayBlocks = Readonly<{
 }>;
 
 /**
- * Today, the first page of a workspace: what needs the person, then how the
- * shop does. To do is one list of work with one action for each row
+ * Today, the first page of a workspace: the shop now, what needs the person,
+ * then how the shop does. The strip is one tile for each part of the work of
+ * the day, with one large figure and one picture, for a look from across the
+ * room. To do is one list of work with one action for each row
  * (`WorkList`): what to approve, bake, order and pack, and what went wrong.
  * The board below it is one card for each part of the business. Both show for
  * an active workspace; while a workspace sets up, the checklist above this
@@ -511,9 +524,9 @@ function HomeReady(props: {
           : renderHomeSources(snapshot.sourceObservations, messages)}
       </div>
     );
-  /* The order is fixed: what needs the person first, in the order of the day
-   * (approve, bake, order, pack), then what went wrong; then how the shop
-   * does (style-guide.md, Today). */
+  /* The order is fixed: the shop now, as one strip of tiles; what needs the
+   * person, in the order of the day (approve, bake, order, pack), then what
+   * went wrong; then how the shop does (style-guide.md, Today). */
   const { blocks } = props;
   return blocks.frame(
     <div className="today">
@@ -522,6 +535,13 @@ function HomeReady(props: {
         {todayWords(props.content.data.generatedAt, messages)}
         {waiting === 0 ? null : messages.thingsNeedYou(waiting)}
       </p>
+      <GlanceStrip label={messages.shopNow}>
+        {blocks.now.kitchen}
+        {blocks.now.pack}
+        {blocks.now.counter}
+        {blocks.now.stock}
+        {blocks.now.sales}
+      </GlanceStrip>
       <WorkList
         title={messages.toDo}
         empty={messages.nothingNeedsYou}
