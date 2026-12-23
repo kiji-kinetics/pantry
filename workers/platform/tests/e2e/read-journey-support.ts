@@ -15,6 +15,7 @@ import { ask, currentRequest, lastCalledTool } from "./chat-permission-support";
 import { connectCommerceFixture } from "./commerce-support";
 import {
   createConversation,
+  postJson,
   workKind,
   type Member,
   type MemoryFixture,
@@ -169,6 +170,28 @@ export class ReadAgent {
       throw new Error(`No script for the request: ${asked.slice(-500)}`);
     return script.reply(body, String(this.#replies));
   }
+}
+
+/** The answer of the page route of a read, for this person. */
+export function readOnPage(
+  person: Member,
+  id: string,
+  input: object,
+): ReturnType<typeof postJson> {
+  const query = new URLSearchParams({ input: JSON.stringify(input) });
+  return postJson(
+    person,
+    `/v1/control/organisations/${person.organisationId}/reads/${id}?${query}`,
+    null,
+  );
+}
+
+/** The rows of one list of a view. */
+export function rowsOf(view: unknown, name: string): readonly unknown[] {
+  const rows = isRecord(view) ? view[name] : null;
+  if (!Array.isArray(rows))
+    throw new Error(`No ${name} in ${JSON.stringify(view)}`);
+  return rows;
 }
 
 /** A café with Commerce, its demo stock and a published menu. */

@@ -1,9 +1,9 @@
+import { acceptedRevision, openCandidate } from "@kiji-kinetics/control-api";
 import {
   evalConfigurationVerdict,
   type EvalConfiguration,
   type EvalCriterion,
   type EvalReplyOutcome,
-  type EvalRevisionView,
   type EvalRoute,
   type EvalRunProgress,
   type EvalRunResult,
@@ -139,28 +139,10 @@ function messages(): (typeof MESSAGES)["en"] {
   return MESSAGES[portalLanguage()];
 }
 
-/** The revision runs try, when a person accepted one that still stands. */
-export function acceptedEval(view: EvalView): EvalRevisionView | null {
-  return (
-    view.revisions.find((revision) => revision.kind === "accepted") ?? null
-  );
-}
-
-/** The candidate waiting for a decision, when the newest revision is one. */
-export function openEvalCandidate(view: EvalView): EvalRevisionView | null {
-  const head = view.revisions.at(-1);
-  return head?.kind === "candidate" ? head : null;
-}
-
-/** The revision a reader should see first: what is in use, else the newest. */
-export function leadEval(view: EvalView): EvalRevisionView | null {
-  return acceptedEval(view) ?? view.revisions.at(-1) ?? null;
-}
-
 export function evalStatuses(view: EvalView): readonly StatusChipStatus[] {
   const words = messages();
-  const accepted = acceptedEval(view);
-  const candidate = openEvalCandidate(view);
+  const accepted = acceptedRevision(view);
+  const candidate = openCandidate(view);
   if (accepted !== null)
     return candidate === null
       ? [{ kind: "success", label: words.reviewed }]

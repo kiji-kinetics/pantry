@@ -15,19 +15,19 @@ import {
   operatorChatPage,
   withAdmittedScreenObservation,
 } from "../../chat/screen-observation-admission";
-import { checkConversationDisclosure } from "@kiji-kinetics/conversation/chat/conversation-disclosure";
 import {
   authorizeConversation,
   currentCanvasConversation,
 } from "@kiji-kinetics/conversation/chat/conversation-access";
-import { authorizeChatForkRead } from "@kiji-kinetics/conversation/chat/forks";
 import { bindAdmittedProjectContext } from "@kiji-kinetics/conversation/chat/project-context-binding";
 import { reconcileStoredContextObservations } from "../../chat/turn/context";
+import { assertNever } from "@kiji-kinetics/std";
+import { chatListExpiry } from "@kiji-kinetics/conversation/chat/expiry";
 import { timeThreadRead } from "../../chat/thread-read-timing";
+import { chatRefusal } from "../../chat/open-chat";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { setAdmittedConversationGoal } from "@kiji-kinetics/conversation/control/routes/chat-goal";
-import { buildControlAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { readActiveOrganisationMembershipRevision } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   resolveOrganisationModelRoute,
@@ -48,7 +48,6 @@ import {
 import {
   conversationSummary,
   readChatDeleteAt,
-  type ChatListExpiry,
   listPinnedConversations,
   searchConversationDirectory,
   readConversation,
@@ -59,9 +58,8 @@ import {
   clearSubmittedConversationDraft,
   type ConversationScope,
 } from "@kiji-kinetics/conversation/chat/store";
-import { readConversationSlackDrafts } from "@kiji-kinetics/surface-slack/server/control/routes/chat-slack-messages";
+import { readConversationSlackDrafts } from "@kiji-kinetics/surface-slack/server/data/conversation-slack-drafts";
 import { readConversationConfigurationDrafts } from "./chat-configuration-drafts";
-import { authorizeSideCaseChatRead } from "@kiji-kinetics/conversation/chat/side-cases";
 import {
   type AdmittedConversationExecution,
   scheduleConversationExecution,
@@ -88,10 +86,7 @@ import {
   publicConversationWork,
 } from "../../chat/public-conversation";
 import { readOnboardingRow } from "@kiji-kinetics/tenancy/data/organisation-onboarding-row";
-import {
-  chatHistoryRule,
-  readOrganisationChatRetention,
-} from "@kiji-kinetics/tenancy/chat-retention";
+import { chatHistoryRule } from "@kiji-kinetics/tenancy/chat-retention";
 import {
   readConversationLinks,
   unreadConversationCount,
@@ -966,19 +961,6 @@ const OPERATOR_DIRECTORY = {
   old: [],
 } as const;
 
-/** The expiry rule of the Organisation's plan, at this read (Plan 112). */
-async function chatListExpiry(
-  env: Pick<Env, "DB">,
-  organisation: OrganisationDatabase,
-  organisationId: ConversationScope["organisationId"],
-): Promise<ChatListExpiry> {
-  const retention = await readOrganisationChatRetention(
-    { directory: env.DB, organisation },
-    organisationId,
-  );
-  return retention === null ? null : { retention, now: Date.now() };
-}
-
 /**
  * Whether an operator reads this chat: a private chat of their own whose
  * latest message carries Café › Register, the rule that admits their message
@@ -1094,6 +1076,7 @@ function summaryHasId(id: string, summary: { readonly id: string }): boolean {
   return summary.id === id;
 }
 
+/** The answer of a route for a chat that this person may not open now. */
 export async function authorizeStoredFork(
   env: Env,
   scope: ConversationScope,
@@ -1101,65 +1084,25 @@ export async function authorizeStoredFork(
   authorized: AuthorizedOrganisationRequest,
   readAccess?: Awaited<ReturnType<typeof authorizeConversation>>,
 ): Promise<Response | null> {
-  const access =
-    readAccess !== undefined
-      ? readAccess
-      : await authorizeConversation(
-          authorized.executionScope.database,
-          scope,
-          conversation.id,
-        );
-  if (access === null) return controlError("chat_not_found", 404);
-  if (
-    access.access.kind !== "private" ||
-    conversation.historyBindings.length > 0
-  ) {
-    const disclosure = await checkConversationDisclosure(
-      env,
-      authorized.executionScope,
-      scope,
-      conversation,
-      [scope.userId],
-      "viewing",
-    );
-    if (disclosure.kind === "rejected")
+  const refusal = await chatRefusal(
+    env,
+    authorized,
+    scope,
+    conversation,
+    readAccess,
+  );
+  if (refusal === null) return null;
+  switch (refusal.kind) {
+    case "not_found":
+      return controlError("chat_not_found", 404);
+    case "rejected":
       return controlJson(
-        disclosure,
-        disclosure.code === "chat_history_forbidden" ? 403 : 409,
+        refusal,
+        refusal.code === "chat_history_forbidden" ? 403 : 409,
       );
-  }
-  if (conversation.lineage.kind === "original") return null;
-  const membershipRevision = await readActiveOrganisationMembershipRevision({
-    db: authorized.executionScope.database,
-    organisationId: scope.organisationId,
-  });
-  if (membershipRevision === null)
-    return controlError("chat_fork_history_forbidden", 403);
-  const authority = buildControlAuthority({
-    organisationId: scope.organisationId,
-    requesterPersonId: authorized.membership.personId,
-    userId: scope.userId,
-    membershipRevision,
-    role: authorized.membership.role,
-  }).requestAuthority;
-  try {
-    if (conversation.lineage.kind === "side_case")
-      await authorizeSideCaseChatRead(
-        authorized.executionScope,
-        scope,
-        conversation,
-        authority,
-      );
-    else
-      await authorizeChatForkRead(
-        env,
-        authorized.executionScope,
-        scope,
-        conversation,
-        authority,
-      );
-    return null;
-  } catch {
-    return controlError("chat_fork_history_forbidden", 403);
+    case "inherited_history":
+      return controlError("chat_fork_history_forbidden", 403);
+    default:
+      return assertNever(refusal);
   }
 }

@@ -1,15 +1,22 @@
+import {
+  acceptedRevision,
+  openCandidate,
+  leadRevision,
+  lastChangedAt,
+} from "@kiji-kinetics/control-api";
 import React from "react";
 import { ChevronRight, Search } from "lucide-react";
 
 import type { EvalView, MemoryView } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
 
-import type {
-  AgentDefinition,
-} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import type { AgentDefinition } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
 import type { Skill } from "@kiji-kinetics/control-api";
 import { isPrimaryNavigationClick } from "@kiji-kinetics/ui/page-address";
-import { formatAbsoluteTime, formatRelativeTime } from "@kiji-kinetics/ui/formatting";
+import {
+  formatAbsoluteTime,
+  formatRelativeTime,
+} from "@kiji-kinetics/ui/formatting";
 import { Button } from "@kiji-kinetics/ui/index";
 import { EmptyState, StatusChip } from "@kiji-kinetics/ui/page-components";
 import type { KnowledgeState } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
@@ -27,16 +34,12 @@ import {
   type KnowledgeRow,
 } from "./knowledge-model";
 import {
-  acceptedRevision,
   applicabilityLabel,
   authorLabel,
   effectiveLabel,
   evidenceText,
   kindLabel,
-  lastChangedAt,
-  leadRevision,
   memoryStatuses,
-  openCandidate,
   revisionStateLabel,
 } from "./model";
 import { RecordClose } from "./record-close";
@@ -262,9 +265,7 @@ function TeachPanel(props: { readonly teach: TeachLink }): React.ReactNode {
 }
 
 /** The name under which the "New" mark remembers one record. */
-function knowledgeRowKey(
-  row: Pick<KnowledgeRow, "kind" | "id">,
-): string {
+function knowledgeRowKey(row: Pick<KnowledgeRow, "kind" | "id">): string {
   return `${row.kind}:${row.id}`;
 }
 

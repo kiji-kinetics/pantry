@@ -18,6 +18,7 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import { defineNeedsMeRead } from "@kiji-kinetics/operations/needs-me";
 import { pendingDecisionParts } from "@kiji-kinetics/operations/needs-me-decisions";
 import { createReadRegistry } from "@kiji-kinetics/operations/read-registry";
+import { PORTAL_READS } from "@kiji-kinetics/surface-portal/server/reads/index";
 import { pendingDecisionSources } from "./control/pending-decision-parts";
 
 const needsMeRead = defineNeedsMeRead<Env>([
@@ -33,7 +34,7 @@ const needsMeRead = defineNeedsMeRead<Env>([
 
 /**
  * The reads of this Worker (FND-12, level 0). A page and an agent run them
- * through the one read gate. Each area lists its own reads, and the tool of a
+ * through the one read gate. Each area and the Portal list their own reads, and the tool of a
  * read comes from its definition. A new read goes at the end of its area.
  */
 export const READS = [
@@ -47,6 +48,7 @@ export const READS = [
   ...INTEGRATIONS_READS,
   ...ORGANISATION_READS,
   ...BRAIN_READS,
+  ...PORTAL_READS,
 ] as const;
 
 export const READ_REGISTRY = createReadRegistry<Env>(READS);

@@ -246,7 +246,12 @@
     },
     "brain": {
       "paths": ["areas/brain/"],
-      "journeys": ["memory-*", "eval-commands", "case-execution-journey"]
+      "journeys": [
+        "memory-*",
+        "eval-commands",
+        "case-execution-journey",
+        "reads-brain"
+      ]
     },
     "integrations": {
       "paths": [
@@ -356,6 +361,7 @@
         "projects",
         "proposal-staging-origin",
         "read-gate",
+        "reads-*",
         "session-*",
         "sous-chef-language",
         "unregistered-actors",

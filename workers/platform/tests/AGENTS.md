@@ -344,6 +344,10 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   `e2e/needs-me-slack.test.ts` asks the same in a channel and in a direct
   message. `e2e/read-journey-support.ts` holds the scripted agent that finds a
   read with `tool_search` and calls it (`ReadAgent`), and the shop.
+- `e2e/reads-<area>.test.ts` asks for the reads of one area in a chat and on the
+  page, and a person who may not read the record gets a missing record.
+  `e2e/reads-search.test.ts` asks six plain questions for each read
+  (`e2e/read-questions/`) and checks that `tool_search` answers with the read.
 - `e2e/chat-agent-recipes-suppliers.test.ts` follows the Portal chat agent through
   recipes and suppliers (Plan 81): a prompt for each missing read and capability,
   the exit check of a private chat, a save that the person's page shows, a stale

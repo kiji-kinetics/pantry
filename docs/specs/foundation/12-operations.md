@@ -97,6 +97,7 @@ stock, purchases to order, device faults and failed connections.
 | The tool of an agent  | `foundation/agent-tools/reads/reads.ts`, `foundation/tool-handlers/agent-tools/reads.ts` |
 | What needs me         | `foundation/operations/needs-me.ts`, `needs-me-decisions.ts`                             |
 | The reads of an area  | `areas/<area>/server/reads/`                                                             |
+| Chats and projects    | `surfaces/portal/server/reads/`                                                          |
 | The list              | `areas/<area>/server/reads/index.ts`, joined in `workers/platform/src/reads.ts`          |
 
 ## Add a read
@@ -105,7 +106,10 @@ stock, purchases to order, device faults and failed connections.
    uses. If that function writes, split the write from it first.
 2. Add it at the end of the list of its area, `areas/<area>/server/reads/index.ts`.
    `workers/platform/src/reads.ts` joins the lists, and the tool follows from the list.
-3. Ask for it in the journey of its area, in English and in Japanese.
+3. Write three plain questions in English and three in Japanese in
+   `workers/platform/tests/e2e/read-questions/`. A read without them does not compile. The
+   journey `reads-search` asks them all: the search must give the read in its 8 matches.
+4. Ask for it in the journey of its area, in English and in Japanese.
 
 ## Open work
 

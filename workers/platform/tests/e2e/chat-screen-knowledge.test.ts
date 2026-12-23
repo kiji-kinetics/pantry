@@ -25,6 +25,7 @@ import {
   type Member,
 } from "./memory-support";
 import { network } from "./network";
+import { readOnPage } from "./read-journey-support";
 import { openRouterText } from "./slack-journey-support";
 
 declare module "vitest" {
@@ -139,6 +140,39 @@ it(
     const otherRead = await post(reviewer, onScreenPath, null);
     expect(otherRead.status, await otherRead.clone().text()).toBe(200);
     expect(await otherRead.json()).toEqual({ ok: true, observations: [] });
+
+    // An agent reads the same for the Case that the chat names, in the same
+    // limits.
+    const chat = await readOnPage(author, "chat.read", {
+      chatId: conversationId,
+      before: null,
+    });
+    const caseId =
+      isRecord(chat.body) && isRecord(chat.body.view)
+        ? chat.body.view.caseId
+        : null;
+    const onScreen = await readOnPage(author, "case_context.read", { caseId });
+    expect(onScreen, JSON.stringify(onScreen)).toMatchObject({
+      status: 200,
+      body: {
+        view: {
+          onScreen: {
+            pages: [
+              { page: "Orders", record: "#1042" },
+              { page: "Costs & margins", record: null },
+            ],
+            more: false,
+          },
+          relatedCases: [],
+        },
+      },
+    });
+    expect(
+      await readOnPage(reviewer, "case_context.read", { caseId }),
+    ).toMatchObject({
+      status: 200,
+      body: { view: { onScreen: { pages: [] }, relatedCases: [] } },
+    });
 
     task.meta.chatScreenKnowledge = {
       ownerOnScreen: ownerBody,

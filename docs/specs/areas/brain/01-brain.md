@@ -268,6 +268,21 @@ days, `agent_work_steps_read` gives the steps of one Case in pages, and
 not open answers as a Case that does not exist. The answer belongs to the person who
 asked, so a shared channel does not show it without a decision.
 
+### What an agent reads of the Memories and the tests
+
+- `memories_read` gives the Memories that the person may read, with a filter for the ones
+  that wait for a review. `memory_read` gives one Memory with its versions, its evidence
+  and who proposed and decided each version.
+- `agent_tests_read` gives the tests of the agents. `agent_test_read` gives one test with
+  its scenarios, what each one expects and its last 5 runs.
+- Both use the checks of the Knowledge page: a person sees a record only if they may read
+  its evidence, and a person without the right to read Cases gets the name of that right.
+  A record that the person may not read answers as a record that does not exist.
+- The state of a revision comes from one place for the page and the read:
+  `packages/control-api/src/reviewed-record.ts`.
+- `case_context_read` gives what a Case had beside its messages: the Portal pages on
+  screen, by name, and the Cases about the same matter with their state.
+
 ## Contracts
 
 - OrganisationActor SQLite (`memory/store.ts`, `evals/store.ts`, created in

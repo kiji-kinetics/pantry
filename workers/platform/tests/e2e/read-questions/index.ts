@@ -1,0 +1,42 @@
+import type { READS } from "../../../src/reads";
+import { BRAIN_QUESTIONS } from "./brain";
+import { PORTAL_QUESTIONS } from "./portal";
+
+export type ReadId = (typeof READS)[number]["id"];
+
+type Three = readonly [string, string, string];
+
+/**
+ * Three plain questions in each language for each read. A new read has no
+ * questions, and so it does not compile here before somebody writes them.
+ */
+export const READ_QUESTIONS: Readonly<
+  Record<ReadId, Readonly<{ en: Three; ja: Three }>>
+> = {
+  "needs_me.read": {
+    en: [
+      "What needs me today?",
+      "Is there anything that waits for my approval?",
+      "What must I do before the shop opens?",
+    ],
+    ja: [
+      "今日、私がやることは何ですか？",
+      "私の承認を待っているものはありますか？",
+      "開店前に対応が必要なことはありますか？",
+    ],
+  },
+  "order_times.read": {
+    en: [
+      "How long do customers wait for a coffee at lunch time?",
+      "Which drink takes us the longest to make?",
+      "Were we slower on Saturday than on a normal day?",
+    ],
+    ja: [
+      "お昼の時間、お客様はコーヒーを何分待っていますか？",
+      "作るのに一番時間がかかる飲み物は何ですか？",
+      "土曜日は普段より提供が遅かったですか？",
+    ],
+  },
+  ...BRAIN_QUESTIONS,
+  ...PORTAL_QUESTIONS,
+};

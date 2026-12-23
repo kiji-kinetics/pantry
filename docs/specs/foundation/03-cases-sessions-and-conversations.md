@@ -198,6 +198,22 @@ then reports its usage (`actors/session-goal-usage.ts`).
   Project (`chat_work_unfinished`, `case_work_unfinished`). A person can delete only an
   archived chat. The delete also erases each fork of it.
 
+### What an agent reads of the chats and the projects
+
+An agent reads the chats and the projects of the person who asks (FND-12), with the checks
+of the Portal:
+
+- `chats_read` gives the chats that the person can open, by list or by words of a title.
+- `chat_read` gives one chat: its last 20 messages and older ones in pages, its goal, its
+  readers and its Slack drafts. The page, the live stream and this read ask the same
+  question first: `chatRefusal` (`surfaces/portal/server/chat/open-chat.ts`). A chat that
+  the person may not open now answers as a chat that does not exist.
+- `projects_read` gives the projects, and `project_read` gives one project with its brief,
+  its members, its records and the work filed in it. A record that the person may not see
+  now has no name.
+- The answers belong to the person who asked, so a shared chat or a shared channel does not
+  show them without a decision. A read starts no Case and marks no message as read.
+
 ### Chat expiry (Plan 112)
 
 - The rule is a row of `plan_chat_retention` in the global D1, for each plan: `list_days`

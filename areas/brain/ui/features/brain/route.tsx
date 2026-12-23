@@ -1,3 +1,4 @@
+import { acceptedRevision, openCandidate } from "@kiji-kinetics/control-api";
 import React from "react";
 
 import { useNavigate } from "react-router";
@@ -11,9 +12,7 @@ import {
   type MemoryView,
 } from "@kiji-kinetics/control-api";
 
-import type {
-  AgentDefinition,
-} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import type { AgentDefinition } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
 import type { Skill } from "@kiji-kinetics/control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -61,7 +60,7 @@ import {
   learningLog,
   type LearningEvent,
 } from "./learning-model";
-import { acceptedRevision, openCandidate, revisionContent } from "./model";
+import { revisionContent } from "./model";
 import { BrainOverview } from "./overview";
 import { useSeenRecords, type SeenRecords } from "./seen";
 import "./styles.css";

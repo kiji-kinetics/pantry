@@ -2,7 +2,7 @@
  * The order of the matches of `tool_search`. A question is in the words of
  * the person, in English or in Japanese, and a tool is described for the
  * model. So a word counts more when few tools have it, and the words that
- * people use for a tool (`search` of its definition) count two times.
+ * people use for a tool (`search` of its definition) count three times.
  */
 
 type SearchedTool = Readonly<{
@@ -25,11 +25,14 @@ export function rankTools<Tool extends SearchedTool>(
     own: searchTerms(`${tool.name} ${tool.search ?? ""}`),
     described: searchTerms(tool.description),
   }));
-  const terms = [...searchTerms(text)].map((term) => {
+  const words = [...searchTerms(text)];
+  const content = words.filter((word) => !ENGLISH_GRAMMAR.has(word));
+  const terms = (content.length === 0 ? words : content).map((term) => {
     const holders = documents.filter(
       ({ own, described }) => holds(own, term) || holds(described, term),
     ).length;
-    return { term, weight: Math.log(1 + tools.length / Math.max(holders, 1)) };
+    const rare = Math.log(1 + tools.length / Math.max(holders, 1));
+    return { term, weight: HALF_GRAMMAR.test(term) ? rare / 2 : rare };
   });
   return documents
     .map(({ tool, own, described }) => {
@@ -45,7 +48,7 @@ export function rankTools<Tool extends SearchedTool>(
               ? 100
               : 0;
       for (const { term, weight } of terms)
-        if (holds(own, term)) score += 2 * weight;
+        if (holds(own, term)) score += 3 * weight;
         else if (holds(described, term)) score += weight;
       return { tool, score };
     })
@@ -83,6 +86,22 @@ function searchTerms(text: string): Set<string> {
   }
   return terms;
 }
+
+/** A pair with one Hiragana is half of a word and half grammar: "ーは". */
+const HALF_GRAMMAR = /^\p{Script=Hiragana}|\p{Script=Hiragana}$/u;
+
+/**
+ * The words of an English question that name nothing. Each question has some,
+ * so they must not choose between two tools.
+ */
+const ENGLISH_GRAMMAR: ReadonlySet<string> = new Set(
+  (
+    "a an the is are was were be been am do does did have has had can could " +
+    "will would should may i me my we us our you your it its this that these " +
+    "those there what which of to in on at for from by with and or as if any " +
+    "please"
+  ).split(" "),
+);
 
 /** The shortest word that also finds its longer forms: "sale" finds "sales". */
 const SHORTEST_STEM = 4;

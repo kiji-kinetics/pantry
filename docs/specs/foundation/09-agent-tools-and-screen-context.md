@@ -13,7 +13,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
 
 ### The tool list
 
-- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 184 tools.
+- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 193 tools.
   Each tool is one `defineTool` value in a family module. A family is the set of tools
   that take the same services of a turn, for example `kitchen`, `commerce` or `devices`.
 - The order of the list is the order of the model definitions. A Session pins the
@@ -22,7 +22,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
 
 | Selection    | A turn offers the tool when                                                    | Tools in the list                                                                              |
 | ------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `capability` | The turn holds the capability. The call claims it                              | 131                                                                                            |
+| `capability` | The turn holds the capability. The call claims it                              | 140                                                                                            |
 | `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1          |
 | `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `keep_chat`, `agent_actions_read` |
 | `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                                       |
@@ -133,7 +133,8 @@ their commands in a terminal.
   larger catalog starts with `tool_search`, `codemode` and `request_permission`.
   `tool_search` enables 8 matches, or at most 20. A tool can state `search`: the words
   that people use for it, in English and Japanese. The search reads them, and the prompt
-  does not hold them. Each read operation states them and is never in the first request,
+  does not hold them. A word that few tools have counts more, a word of the name or of
+  `search` counts three times, and the grammar of a question counts nothing. Each read operation states them and is never in the first request,
   so a new read adds nothing to the prompt.
 - A Slack thread turn or a Portal chat step that lacks a requestable capability gets
   `request_permission`. Its list names only what the turn lacks. The tool accepts only

@@ -3,7 +3,6 @@ import { expect, it, type TestContext } from "vitest";
 import { http } from "msw";
 import {
   newConversationId,
-  newProjectId,
   type ConversationId,
 } from "@kiji-kinetics/control-api";
 import { fixtureDatabase } from "./organisation-database";
@@ -22,6 +21,7 @@ import {
 } from "./memory-support";
 import { openRouterText } from "./slack-journey-support";
 import { network } from "./network";
+import { shareProject, sharedConversation } from "./shared-chat-support";
 import { chatPageAnswers } from "./chat-page-support";
 
 /** What the author tells the agent in a private chat (`instruct`). */
@@ -162,52 +162,4 @@ async function ask(
     JSON.stringify(settled?.conversation.timeline.at(-1)),
   ).toEqual({ kind: "ready" });
   return prompts.slice(first).join("\n");
-}
-
-async function shareProject(fixture: MemoryFixture): Promise<string> {
-  const { author, reviewer, paths } = fixture;
-  const projectId = newProjectId();
-  const created = await post(author, paths.projects, {
-    kind: "create_project",
-    operationId: crypto.randomUUID(),
-    projectId,
-    content: {
-      name: "Supplier orders",
-      brief: "Order the supplies of the week together.",
-      references: [],
-    },
-  });
-  expect(created.status, await created.clone().text()).toBe(200);
-  const shared = await post(author, `${paths.projects}/${projectId}/access`, {
-    kind: "share_project",
-    operationId: crypto.randomUUID(),
-    expectedAccessRevision: 0,
-    members: [{ userId: reviewer.userId, role: "editor" }],
-  });
-  expect(shared.status, await shared.clone().text()).toBe(200);
-  return projectId;
-}
-
-async function sharedConversation(
-  fixture: MemoryFixture,
-  projectId: string,
-): Promise<ConversationId> {
-  const { author, paths } = fixture;
-  const id = newConversationId();
-  await createConversation(author, id, fixture.route);
-  const stored = await storedConversation(author, id);
-  if (stored === null) throw new Error("conversation missing");
-  const sharing = await post(
-    author,
-    `${paths.chat}/conversations/${id}/access`,
-    {
-      kind: "share_conversation",
-      operationId: crypto.randomUUID(),
-      expectedRevision: stored.revision,
-      projectId,
-      expectedProjectAccessRevision: 1,
-    },
-  );
-  expect(sharing.status, await sharing.clone().text()).toBe(200);
-  return id;
 }

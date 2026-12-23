@@ -1,3 +1,4 @@
+import { openCandidate } from "@kiji-kinetics/control-api";
 import React from "react";
 
 import type { EvalView, MemoryView } from "@kiji-kinetics/control-api";
@@ -5,10 +6,10 @@ import type { EvalView, MemoryView } from "@kiji-kinetics/control-api";
 import { isPrimaryNavigationClick } from "@kiji-kinetics/ui/page-address";
 import { EmptyState } from "@kiji-kinetics/ui/index";
 import type { KnowledgeState } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
-import { openEvalCandidate } from "./evals-model";
+
 import { KnowledgeRows, type KnowledgeLinks } from "./knowledge";
 import { evalRow, memoryRow, type KnowledgeRow } from "./knowledge-model";
-import { openCandidate, overviewCounts } from "./model";
+import { overviewCounts } from "./model";
 import type { SeenRecords } from "./seen";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -76,7 +77,7 @@ export function BrainOverview(props: {
   const evalsToReview =
     props.evals === null
       ? null
-      : props.evals.filter((entry) => openEvalCandidate(entry) !== null).length;
+      : props.evals.filter((entry) => openCandidate(entry) !== null).length;
   // What waits for a decision, of both kinds, the most recent change first.
   const waiting: KnowledgeRow[] = [];
   for (const memory of props.memories) {
@@ -84,7 +85,7 @@ export function BrainOverview(props: {
     if (row !== null) waiting.push(row);
   }
   for (const entry of props.evals ?? []) {
-    const row = openEvalCandidate(entry) === null ? null : evalRow(entry);
+    const row = openCandidate(entry) === null ? null : evalRow(entry);
     if (row !== null) waiting.push(row);
   }
   waiting.sort((left, right) => (right.changedAt ?? 0) - (left.changedAt ?? 0));

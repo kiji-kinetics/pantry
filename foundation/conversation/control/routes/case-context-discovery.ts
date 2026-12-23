@@ -3,6 +3,7 @@ import { resolveCaseReference } from "@kiji-kinetics/authority/access-control/re
 import type { ConversationScope } from "../../chat/store";
 import {
   readCaseContextCollectionMetadata,
+  readRelatedCases,
   type CaseContextSelectionVerification,
 } from "../../case-context-discovery/metadata";
 import { parseCaseContextCollectionReviewCommand } from "@kiji-kinetics/agent/case-context-discovery/relationships";
@@ -232,22 +233,16 @@ async function handleCaseContextDiscoveryMetadataRoute(
           );
         caseId = resolved.value;
       } else caseId = route.caseId;
-      const result = await actor.readCaseContextCollectionsForCase({
-        organisationId: scope.organisationId,
+      const result = await readRelatedCases(
+        env,
+        scope,
+        actor,
         caseId,
-      });
-      if (!result.ok) return caseContextCollectionResult(result);
-      const caseContextCollections: CaseContextCollectionMetadataView[] = [];
-      for (const caseContextCollection of result.value.caseContextCollections) {
-        const view = await readCaseContextCollectionMetadata(
-          env,
-          scope,
-          caseContextCollection,
-          verifySelection,
-        );
-        if (view !== null) caseContextCollections.push(view);
-      }
-      return controlJson({ ok: true, caseContextCollections });
+        verifySelection,
+      );
+      return result.ok
+        ? controlJson({ ok: true, caseContextCollections: result.value })
+        : caseContextCollectionResult(result);
     }
     case "caseContextCollection": {
       const result = await readAuthorizedCaseContextCollection(

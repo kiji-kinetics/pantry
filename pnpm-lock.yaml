@@ -3006,6 +3006,9 @@ importers:
       '@kiji-kinetics/kernel':
         specifier: workspace:*
         version: link:../../foundation/kernel
+      '@kiji-kinetics/operations':
+        specifier: workspace:*
+        version: link:../../foundation/operations
       '@kiji-kinetics/production-simulation':
         specifier: workspace:*
         version: link:../../packages/production-simulation

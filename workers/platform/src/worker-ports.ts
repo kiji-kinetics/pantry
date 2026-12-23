@@ -137,6 +137,7 @@ import {
   readWhatsAppOperatorNotice,
 } from "@kiji-kinetics/area-inbox/server/actors/connector-whatsapp";
 import { readLatestEmailReviewProjectionForCase } from "@kiji-kinetics/area-inbox/server/data/email-review";
+import { resolveCaseContextCollectionSelectionVerification } from "@kiji-kinetics/area-inbox/server/case-context-discovery/source";
 import { readConversationEmailReviews } from "@kiji-kinetics/area-inbox/server/mail-inbox/conversation-email-reviews";
 import { deliverWhatsAppOperatorNotice } from "@kiji-kinetics/surface-slack/server/actors/whatsapp-operator-notice";
 import { registerSupplierOperationalEmailContact } from "@kiji-kinetics/area-inbox/server/data/email-operational";
@@ -492,6 +493,7 @@ inboxServices.register({
     readLatestEmailReviewProjectionForCase(input),
   readConversationEmailReviews: (...input) =>
     readConversationEmailReviews(...input),
+  verifyCaseContextSelection: resolveCaseContextCollectionSelectionVerification,
 });
 
 channelIngress.register({
