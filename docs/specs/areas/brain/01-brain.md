@@ -259,6 +259,15 @@ records one Memory outcome.
 - The Portal chat reads the execution of its own Case through the chat route. The
   read adds no copied payload to the conversation timeline.
 
+### What an agent reads of the work
+
+An agent reads the same projection for the person who asks (FND-12), with the checks of
+the page: `agent_work_read` gives the Cases or the schedule runs of a window of at most 32
+days, `agent_work_steps_read` gives the steps of one Case in pages, and
+`agent_work_step_read` gives the stored content of one step. A Case that the person may
+not open answers as a Case that does not exist. The answer belongs to the person who
+asked, so a shared channel does not show it without a decision.
+
 ## Contracts
 
 - OrganisationActor SQLite (`memory/store.ts`, `evals/store.ts`, created in

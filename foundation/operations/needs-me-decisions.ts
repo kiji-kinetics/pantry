@@ -1,8 +1,7 @@
-import type { MemberReader } from "@kiji-kinetics/control/worker/authorization";
 import type { PendingDecisionSources } from "@kiji-kinetics/control/worker/pending-decisions";
 import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
 import { needsMe, type NeedsMePart } from "./needs-me";
-import type { ReadContext } from "./read";
+import { readerOf } from "./read-member";
 
 /**
  * The decisions that wait (FND-06), as parts of "what needs me". Each store
@@ -90,18 +89,4 @@ export function pendingDecisionParts<Bindings>(
         ),
     },
   ];
-}
-
-/** The member of a read, as the stores of the Portal pages need it. */
-export function readerOf<Bindings>({
-  scope,
-  member,
-  accountAuthority,
-}: ReadContext<Bindings>): MemberReader {
-  return {
-    organisationId: scope.organisationId,
-    executionScope: scope,
-    membership: member,
-    accountAuthority,
-  };
 }

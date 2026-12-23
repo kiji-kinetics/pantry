@@ -1,7 +1,7 @@
 import { whatsappConversationTab } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { needsMe, type NeedsMePart } from "@kiji-kinetics/operations/needs-me";
-import { readerOf } from "@kiji-kinetics/operations/needs-me-decisions";
+import { readerOf } from "@kiji-kinetics/operations/read-member";
 import { readWhatsAppConversations } from "../whatsapp/conversations";
 
 const WAITING_WORDS: Readonly<Record<string, string>> = {

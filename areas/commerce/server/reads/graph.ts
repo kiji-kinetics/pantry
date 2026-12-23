@@ -5,7 +5,7 @@ import type {
 import type { MerchantError } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import { readerOf } from "@kiji-kinetics/operations/needs-me-decisions";
+import { readerOf } from "@kiji-kinetics/operations/read-member";
 import type { ReadContext } from "@kiji-kinetics/operations/read";
 import {
   commerceGraphControlAuthority,

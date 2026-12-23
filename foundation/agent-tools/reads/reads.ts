@@ -9,7 +9,7 @@ import { defineToolFamily, type RegisteredTool } from "../define-tool";
  */
 
 /** What a turn gives to the read tools: the gate for this turn. */
-export type ReadToolServices = {
+type ReadToolServices = {
   readonly runRead: (readId: string, input: unknown) => Promise<unknown>;
 };
 
@@ -24,7 +24,7 @@ function readToolName<Id extends string>(id: Id): ReadToolName<Id> {
   return id.replaceAll(".", "_") as ReadToolName<Id>;
 }
 
-export function readTool<Bindings, const Id extends string>(
+function readTool<Bindings, const Id extends string>(
   read: Read<Bindings, Id>,
 ): RegisteredTool<ReadToolName<Id>, "reads", ReadToolServices> {
   return defineReadToolIn({
@@ -48,4 +48,19 @@ export function readTool<Bindings, const Id extends string>(
     handler: ({ runRead }) =>
       runRead === undefined ? undefined : (input) => runRead(read.id, input),
   });
+}
+
+type ReadTools<Reads extends readonly Read[]> = {
+  readonly [Index in keyof Reads]: RegisteredTool<
+    ReadToolName<Reads[Index]["id"]>,
+    "reads",
+    ReadToolServices
+  >;
+};
+
+/** The tool of each read, in the order of the list. */
+export function readTools<const Reads extends readonly Read[]>(
+  reads: Reads,
+): ReadTools<Reads> {
+  return reads.map((read) => readTool(read)) as unknown as ReadTools<Reads>;
 }

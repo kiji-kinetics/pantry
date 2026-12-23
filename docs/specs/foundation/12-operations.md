@@ -39,6 +39,8 @@ levels of a change and the order of the work.
 
 - A record that does not exist and a record that this person may not see have the same
   answer: `missing`.
+- If the page also needs a permission that the person does not hold, the read answers
+  `closed` with the name of the permission.
 - If a store does not answer, the read answers `unavailable`. It never gives an empty list
   for a store that did not answer.
 - A read changes nothing. An agent's read writes only its observation.
@@ -95,13 +97,14 @@ stock, purchases to order, device faults and failed connections.
 | The tool of an agent  | `foundation/agent-tools/reads/reads.ts`, `foundation/tool-handlers/agent-tools/reads.ts` |
 | What needs me         | `foundation/operations/needs-me.ts`, `needs-me-decisions.ts`                             |
 | The reads of an area  | `areas/<area>/server/reads/`                                                             |
-| The list              | `workers/platform/src/reads.ts`                                                          |
+| The list              | `areas/<area>/server/reads/index.ts`, joined in `workers/platform/src/reads.ts`          |
 
 ## Add a read
 
 1. Write the definition in `areas/<area>/server/reads/`. Use the function that the page
    uses. If that function writes, split the write from it first.
-2. Add it to `workers/platform/src/reads.ts` and at the end of `TOOLS`.
+2. Add it at the end of the list of its area, `areas/<area>/server/reads/index.ts`.
+   `workers/platform/src/reads.ts` joins the lists, and the tool follows from the list.
 3. Ask for it in the journey of its area, in English and in Japanese.
 
 ## Open work

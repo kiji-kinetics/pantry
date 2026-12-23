@@ -1,6 +1,6 @@
 import { openMemberMerchant } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { readerOf } from "@kiji-kinetics/operations/needs-me-decisions";
+import { readerOf } from "@kiji-kinetics/operations/read-member";
 import {
   boundedList,
   defineRead,

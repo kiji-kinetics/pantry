@@ -216,13 +216,14 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/brain
 
-- Folders: 8
+- Folders: 9
   - `areas/brain/server/actors/`
   - `areas/brain/server/actors/connector/`
   - `areas/brain/server/case-execution/`
   - `areas/brain/server/control/routes/`
   - `areas/brain/server/evals/`
   - `areas/brain/server/memory/`
+  - `areas/brain/server/reads/`
   - `areas/brain/ui/`
   - `areas/brain/ui/features/brain/`
 - Packages: `areas/brain`

@@ -189,7 +189,9 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   the window: a member of the schedule's Project gets the finished run, with
   the first line of its instruction as its title and no record withheld, as
   their Activity timeline shows it. An administrator without a seat in that
-  Project gets the same run (Plan 27C).
+  Project gets the same run (Plan 27C). The administrator then asks a Portal
+  chat what the schedules did, and the agent reads the run, its steps and one
+  step's text. The private chat of the owner answers as an unknown Case.
 - `e2e/order-queue.test.ts` follows QR orders through the staff queue and the
   pickup board (Plan 40B phase 3): a made-to-order drink and a cookie from
   stock, a sale in the middle of a staff action, an early hand-over, a second

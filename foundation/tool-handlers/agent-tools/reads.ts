@@ -73,6 +73,10 @@ function readValue(read: Read<Env>, answer: ReadAnswer): unknown {
           ? `The page of this read needs the ${read.role} role or higher, and the person who asked does not have it now. Nothing was read. Tell the person. Do not ask for a permission or retry.`
           : "The readers of this chat may not see this content. Nothing was read. Tell the person to ask in a private chat.",
       );
+    case "closed":
+      throw new ToolRequestError(
+        `The person who asked does not hold the permission ${answer.capability}, so the page does not show this either. Nothing was read. Tell the person that an administrator gives it on the Access page.`,
+      );
     case "missing":
       throw new ToolRequestError(
         "No such record is there for the person who asked. Nothing was read. Do not guess. Read the list first if you need an id.",

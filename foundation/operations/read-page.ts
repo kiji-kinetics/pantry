@@ -76,6 +76,8 @@ export async function handleReadRoute(
       return controlError("read_input_invalid", 422);
     case "forbidden":
       return controlError("organisation_role_insufficient", 403);
+    case "closed":
+      return controlError("read_permission_missing", 403);
     case "missing":
       return controlError("not_found", 404);
     case "unavailable":

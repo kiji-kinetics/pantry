@@ -14,7 +14,7 @@ import {
   partOfNoMerchant,
   type NeedsMePart,
 } from "@kiji-kinetics/operations/needs-me";
-import { readerOf } from "@kiji-kinetics/operations/needs-me-decisions";
+import { readerOf } from "@kiji-kinetics/operations/read-member";
 import { roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
 import { listBakeProposals } from "../bakes/records";
 

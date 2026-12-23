@@ -89,6 +89,8 @@ type ReadRun<View> =
   | Readonly<{ kind: "missing" }>
   /** The input names nothing that a read can answer, such as a closed window. */
   | Readonly<{ kind: "invalid"; detail: string }>
+  /** The page also needs this permission, and the member does not hold it. */
+  | Readonly<{ kind: "closed"; capability: string }>
   /** A store did not answer. An empty list would say that nothing is there. */
   | Readonly<{ kind: "unavailable" }>;
 
@@ -96,6 +98,7 @@ export type ReadAnswer =
   | Readonly<{ kind: "found"; view: unknown }>
   | Readonly<{ kind: "invalid"; detail: string }>
   | Readonly<{ kind: "forbidden"; because: "role" | "flow" }>
+  | Readonly<{ kind: "closed"; capability: string }>
   | Readonly<{ kind: "missing" }>
   | Readonly<{ kind: "unavailable" }>;
 
@@ -435,6 +438,8 @@ export function writtenText(by: TextWriter, maxLength: number) {
 }
 /** An id of a record. */
 export const RECORD_ID = Type.String({ pattern: "^[!-~]{1,400}$" });
+/** A word of Pantry, such as a state or a kind that its own type names. */
+export const CODE_WORD = Type.String({ pattern: "^[A-Za-z0-9_.:-]{1,120}$" });
 /** A time, as `Date.prototype.toISOString` writes it. */
 export const ISO_TIME = Type.String({
   pattern: "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$",
