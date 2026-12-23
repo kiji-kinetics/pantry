@@ -14,7 +14,7 @@ import type { HarnessBakerySurfaceToolResult } from "../kitchen/services";
 // read it: the receipt of the page, and if the command succeeded. A part of
 // the Kitchen contract.
 
-export function readBakerySurfaceReceiptId(value: unknown): string {
+function readBakerySurfaceReceiptId(value: unknown): string {
   const parsed = parseBakerySurfaceToolResult(value);
   if (parsed === null) {
     throw new Error("Kitchen surface receipt is missing");
@@ -22,7 +22,7 @@ export function readBakerySurfaceReceiptId(value: unknown): string {
   return parsed.receiptId;
 }
 
-export function bakerySurfaceToolSucceeded(value: unknown): boolean {
+function bakerySurfaceToolSucceeded(value: unknown): boolean {
   const parsed = parseBakerySurfaceToolResult(value);
   return (
     parsed !== null &&
@@ -32,6 +32,28 @@ export function bakerySurfaceToolSucceeded(value: unknown): boolean {
         parsed.receipt.outcome.result.kind === "succeeded"))
   );
 }
+
+/**
+ * True when the delivery to the page began and no receipt came back: nobody
+ * knows if the page ran the command.
+ */
+function bakerySurfaceOutcomeUnknown(value: unknown): boolean {
+  const outcome = parseBakerySurfaceToolResult(value)?.receipt.outcome;
+  return (
+    outcome?.kind === "delivery_failed" &&
+    outcome.code === "effect_indeterminate"
+  );
+}
+
+/**
+ * How each tool that sends a command to a page reads its value: the receipt
+ * of the page, if the command succeeded, and if its outcome is not known.
+ */
+export const BAKERY_SURFACE_RESULT = {
+  readReceipt: readBakerySurfaceReceiptId,
+  succeeded: bakerySurfaceToolSucceeded,
+  outcomeUnknown: bakerySurfaceOutcomeUnknown,
+} as const;
 
 function parseBakerySurfaceToolResult(
   value: unknown,

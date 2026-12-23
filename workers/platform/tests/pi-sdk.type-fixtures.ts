@@ -10,6 +10,7 @@ declare const sandbox: HarnessCodeModeSandbox;
 declare const admission: HarnessCodeModeAdmission;
 declare const executeTool: Enabled["executeTool"];
 declare const claimedCapabilities: Enabled["claimedCapabilities"];
+declare const callSummary: Enabled["callSummary"];
 declare const authorizeSources: Enabled["authorizeSources"];
 
 const enabled: HarnessNativeCodeMode = {
@@ -18,6 +19,7 @@ const enabled: HarnessNativeCodeMode = {
   admission,
   executeTool,
   claimedCapabilities,
+  callSummary,
   authorizeSources,
 };
 // A deployment without the sandbox Worker still has governed admission.
@@ -39,6 +41,7 @@ const missingInvocation: HarnessNativeCodeMode = {
   sandbox,
   admission,
   claimedCapabilities,
+  callSummary,
   authorizeSources,
 };
 
@@ -49,6 +52,7 @@ const unauthorizedReplay: HarnessNativeCodeMode = {
   admission,
   executeTool,
   claimedCapabilities,
+  callSummary,
 };
 
 // @ts-expect-error Disabled Code Mode cannot carry nested tool authority.

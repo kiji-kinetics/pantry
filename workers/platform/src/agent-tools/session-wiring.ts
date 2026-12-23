@@ -40,6 +40,8 @@ import {
   type ToolEffect,
 } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import { readPendingDecisionsForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/pending-decisions";
+import { readAgentActionsForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/agent-actions";
+import { listOperatorDraftsForCase } from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
 import { withToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import { pendingDecisionSources } from "../control/pending-decision-parts";
 
@@ -103,6 +105,15 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
             null,
             pendingDecisionSources(turn.env),
           ),
+        ),
+      },
+      // The record of the agent's own actions, with the state of the card
+      // drafts that the Organisation area holds.
+      actions: {
+        readAgentActions: withToolContext(turn)(
+          readAgentActionsForEmbeddedHarness.bind(null, {
+            cardDrafts: listOperatorDraftsForCase,
+          }),
         ),
       },
     };

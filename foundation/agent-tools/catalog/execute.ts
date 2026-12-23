@@ -4,6 +4,14 @@ import type {
 } from "@kiji-kinetics/contracts";
 import { errorMessage, sha256Hex } from "@kiji-kinetics/std";
 import type { AnyRegisteredTool, ToolResultEnvelope } from "../define-tool";
+import {
+  actionEffect,
+  actionOutcomeOfError,
+  actionOutcomeOfValue,
+  type AgentActionOutcome,
+  type AgentActionRecorder,
+  type ToolCallSummary,
+} from "../action-record";
 import { ToolRequestError } from "../errors";
 import {
   type HarnessPermissionRequestTool,
@@ -94,6 +102,16 @@ export type CatalogToolAuthority = {
    * with no Session: an effect with a check is then refused.
    */
   readonly settleEffect?: EffectSettle;
+  /**
+   * Writes the action record (FND-09): the start of each call that is not a
+   * read, then its outcome. Absent in a host that keeps no record.
+   */
+  readonly recordAction?: AgentActionRecorder;
+  /**
+   * Receives the outcome of each call whose handler ran, in the words of the
+   * action record. The host of a script lists the calls of the script from it.
+   */
+  readonly observeCall?: (callId: string, call: ToolCallSummary) => void;
   /** For a host with its own result format. Absent in the Session's host. */
   readonly profile?: ToolHostProfile;
 };
@@ -267,17 +285,81 @@ async function executeSelectedTool(
     execution,
     operationId: logicalToolOperationId(execution, callId),
   };
-  if (prepare !== undefined) {
-    const settle = authority.settleEffect ?? settleWithoutSession;
-    const prepared = await prepare(request, call);
-    progress.changeStep = true;
-    return settle(prepared);
+  // The arguments and the claim passed, so the handler runs now. The record
+  // gets the start first: a call that never returns then has a line.
+  const settleAction = await beginActionRecord(authority, tool, call);
+  let value: unknown;
+  try {
+    if (prepare !== undefined) {
+      const settle = authority.settleEffect ?? settleWithoutSession;
+      const prepared = await prepare(request, call);
+      progress.changeStep = true;
+      value = await settle(prepared);
+    } else if (handler !== undefined) {
+      progress.changeStep = true;
+      value = await handler(request, call);
+    } else {
+      throw new Error(tool.unavailable);
+    }
+  } catch (error) {
+    await settleAction(actionOutcomeOfError(error, progress.changeStep));
+    throw error;
   }
-  if (handler === undefined) {
-    throw new Error(tool.unavailable);
+  await settleAction(actionOutcomeOfValue(tool, value));
+  return value;
+}
+
+type ActionSettle = (outcome: AgentActionOutcome) => Promise<void>;
+
+/**
+ * Starts the action record of one call and returns the function that
+ * records its outcome. The record never stops a call: a store that fails
+ * leaves a line with no outcome, or no line, and the call goes on.
+ */
+async function beginActionRecord(
+  authority: CatalogToolAuthority,
+  tool: AnyRegisteredTool,
+  call: {
+    readonly callId: string;
+    readonly execution: CatalogExecutionContext;
+  },
+): Promise<ActionSettle> {
+  const effect = actionEffect(tool);
+  let settleRecord: ActionSettle | null = null;
+  if (effect !== null && authority.recordAction !== undefined) {
+    try {
+      settleRecord = await authority.recordAction({
+        callId: call.callId,
+        tool: tool.name,
+        effect,
+        executionId:
+          call.execution.kind === "code_mode"
+            ? call.execution.executionLease.executionId
+            : null,
+      });
+    } catch (error) {
+      logActionRecordFailure(tool.name, call.callId, error);
+    }
   }
-  progress.changeStep = true;
-  return handler(request, call);
+  return async (outcome) => {
+    authority.observeCall?.(
+      call.callId,
+      // A read changes nothing and names no record of its own.
+      effect === null
+        ? {
+            tool: tool.name,
+            status: outcome.status === "done" ? "done" : "failed",
+            reference: null,
+          }
+        : { tool: tool.name, ...outcome },
+    );
+    if (settleRecord === null) return;
+    try {
+      await settleRecord(outcome);
+    } catch (error) {
+      logActionRecordFailure(tool.name, call.callId, error);
+    }
+  };
 }
 
 /**
@@ -394,6 +476,18 @@ function boundedText(value: string): string {
     bytes.slice(0, MAX_CODE_MODE_OUTPUT_BYTES),
   );
   return `${prefix}\n[output truncated from ${bytes.byteLength} bytes]`;
+}
+
+function logActionRecordFailure(
+  tool: string,
+  callId: string,
+  error: unknown,
+): void {
+  console.warn("embedded_harness.action_record_failed", {
+    tool,
+    callId,
+    detail: errorMessage(error),
+  });
 }
 
 function logCapabilityFailure(

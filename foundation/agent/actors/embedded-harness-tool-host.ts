@@ -18,6 +18,7 @@ import type {
   ToolServiceSet,
 } from "@kiji-kinetics/agent-tools/catalog/tool-registry";
 import type { EffectSettle } from "@kiji-kinetics/agent-tools/tool-effect";
+import type { AgentActionRecorder } from "@kiji-kinetics/agent-tools/action-record";
 import { createHarnessCodeModeAdmission } from "./code-mode-admission";
 import type {
   HarnessToolArgumentObserver,
@@ -72,6 +73,8 @@ export async function createCatalogHarnessToolHost(input: {
   readonly services: ToolServiceSet;
   /** Runs the exit checks of an effect tool, with this turn's authority. */
   readonly settleEffect: EffectSettle;
+  /** Writes the action record of each call that is not a read (FND-09). */
+  readonly recordAction: AgentActionRecorder;
   /**
    * Records a permission request of a Slack thread turn. The host passes only
    * capabilities that this turn lacks.
@@ -111,6 +114,7 @@ export async function createCatalogHarnessToolHost(input: {
     }),
     services: input.services,
     settleEffect: input.settleEffect,
+    recordAction: input.recordAction,
     requestPermission: requestOnlyMissingCapabilities.bind(
       null,
       input.requestPermission,

@@ -6,10 +6,7 @@ import {
 } from "@kiji-kinetics/control-api";
 import { noArguments } from "@kiji-kinetics/agent-tools/define-tool";
 import { defineCafeTool, type CafeToolServices } from "./order-queue";
-import {
-  bakerySurfaceToolSucceeded,
-  readBakerySurfaceReceiptId,
-} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
+import { BAKERY_SURFACE_RESULT } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
 
 const RERUN = {
   kind: "any_caller",
@@ -53,8 +50,7 @@ const registerAddItem = defineCafeTool({
   },
   unavailable: UNAVAILABLE,
   handler: registerViewHandler,
-  readReceipt: readBakerySurfaceReceiptId,
-  succeeded: bakerySurfaceToolSucceeded,
+  ...BAKERY_SURFACE_RESULT,
 });
 
 const registerUpdateLine = defineCafeTool({
@@ -82,8 +78,7 @@ const registerUpdateLine = defineCafeTool({
   },
   unavailable: UNAVAILABLE,
   handler: registerViewHandler,
-  readReceipt: readBakerySurfaceReceiptId,
-  succeeded: bakerySurfaceToolSucceeded,
+  ...BAKERY_SURFACE_RESULT,
 });
 
 const registerRemoveLine = defineCafeTool({
@@ -107,8 +102,7 @@ const registerRemoveLine = defineCafeTool({
   },
   unavailable: UNAVAILABLE,
   handler: registerViewHandler,
-  readReceipt: readBakerySurfaceReceiptId,
-  succeeded: bakerySurfaceToolSucceeded,
+  ...BAKERY_SURFACE_RESULT,
 });
 
 const registerClearBasket = defineCafeTool({
@@ -126,8 +120,7 @@ const registerClearBasket = defineCafeTool({
   },
   unavailable: UNAVAILABLE,
   handler: registerViewHandler,
-  readReceipt: readBakerySurfaceReceiptId,
-  succeeded: bakerySurfaceToolSucceeded,
+  ...BAKERY_SURFACE_RESULT,
 });
 
 export const REGISTER_VIEW_TOOLS = [

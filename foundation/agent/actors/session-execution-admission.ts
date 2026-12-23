@@ -254,6 +254,7 @@ function admittedSessionCodeMode(
         sandbox: codeMode.sandbox,
         executeTool: admittedHarnessOperation(authority, codeMode.executeTool),
         claimedCapabilities: codeMode.claimedCapabilities,
+        callSummary: codeMode.callSummary,
         // The same Session admission fences a replayed result and a new call.
         authorizeSources: admittedHarnessOperation(
           authority,

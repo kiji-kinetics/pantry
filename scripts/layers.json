@@ -195,6 +195,7 @@
   },
   "tables": {
     "access_grant": "foundation/authority",
+    "agent_action": "foundation/agent",
     "agent_area_assignment": "foundation/agent",
     "agent_configuration_proposal": "foundation/agent",
     "agent_definition": "foundation/agent",

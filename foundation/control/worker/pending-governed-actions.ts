@@ -1,11 +1,44 @@
 import type { PendingGovernedAction } from "@kiji-kinetics/control-api";
-import { isCommerceLedgerAction } from "@kiji-kinetics/authority/actors/action-ledger";
+import {
+  isCommerceLedgerAction,
+  type ActionLedgerActivity,
+} from "@kiji-kinetics/authority/actors/action-ledger";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { OrganisationReader } from "./authorization";
 
-/** The most ledger entries that one read looks at. */
+/** The most ledger entries that the list of what waits looks at. */
 const ACTION_READ_LIMIT = 50;
+/** The most ledger entries that one read of the ledger returns. */
+export const ACTION_ACTIVITY_LIMIT = 100;
+
+/**
+ * The newest entries of the action ledger of an Organisation, in each state:
+ * proposed, approved, applied, failed, rejected and expired. A ledger that
+ * does not answer gives null, so a caller does not read "no entry" from it.
+ */
+export async function readGovernedActionActivity(
+  env: Env,
+  organisationId: OrganisationId,
+  limit: number,
+): Promise<readonly ActionLedgerActivity[] | null> {
+  try {
+    const organisation = await requireActiveOrganisationActor({
+      env,
+      organisationId,
+      now: Date.now(),
+    });
+    const activity = await organisation.readActionActivity({
+      organisationId,
+      resourceKey: null,
+      limit,
+    });
+    return activity.ok ? activity.value : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * The ledger actions that wait for a person: the reader of the action ledger
@@ -18,24 +51,14 @@ export async function readPendingGovernedActions(
   env: Env,
   authorized: OrganisationReader,
 ): Promise<readonly PendingGovernedAction[] | null> {
-  let activity;
-  try {
-    const organisation = await requireActiveOrganisationActor({
-      env,
-      organisationId: authorized.organisationId,
-      now: Date.now(),
-    });
-    activity = await organisation.readActionActivity({
-      organisationId: authorized.organisationId,
-      resourceKey: null,
-      limit: ACTION_READ_LIMIT,
-    });
-  } catch {
-    return null;
-  }
-  if (!activity.ok) return null;
+  const activity = await readGovernedActionActivity(
+    env,
+    authorized.organisationId,
+    ACTION_READ_LIMIT,
+  );
+  if (activity === null) return null;
   const waiting: PendingGovernedAction[] = [];
-  for (const item of activity.value) {
+  for (const item of activity) {
     if (item.state !== "proposed" && item.state !== "approval_requested")
       continue;
     if (!isCommerceLedgerAction(item.action)) continue;

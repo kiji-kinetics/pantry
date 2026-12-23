@@ -89,6 +89,11 @@ import {
 import { interruptConversation, settleConversationFailure } from "./failure";
 import { turnChatEffort } from "@kiji-kinetics/conversation/chat/turn/model";
 import {
+  AGENT_ACTION_PROMPT_LINES,
+  agentActionReaderKey,
+  listAgentActions,
+} from "@kiji-kinetics/agent/data/agent-actions";
+import {
   agentChatPermission,
   chatFlowDenialMessage,
   chatPermissionRequest,
@@ -150,6 +155,10 @@ export async function runConversation(
   // The language that the person chose for Kiji Pantry (Plan 101, D8). One
   // read for the request, beside the first step's authorization.
   let answerLanguageRead: Promise<Language> | null = null;
+  // Each step runs in a new Session of the chat's Case. The record of the
+  // agent's own actions is kept by Case, so each step reads it.
+  const chatCase = await deriveDirectCaseIdentities(actorIdentity);
+  if (!chatCase.ok) throw new Error(chatCase.error.code);
   try {
     for (
       let step = work.stream.step;
@@ -250,6 +259,20 @@ export async function runConversation(
                 ),
               },
               answerLanguage,
+              // The lines of this person's own requests in this chat: the
+              // reader rule of the Case journal. A read, so an idle chat
+              // writes nothing. The lines of this step's own Session stay
+              // out: a step that runs again after a lost process then
+              // builds the prompt that its Session accepted.
+              await listAgentActions({
+                db: placement.database,
+                organisationId: scope.organisationId,
+                readerKey: agentActionReaderKey(authority),
+                caseId: String(chatCase.value.caseId),
+                pageCommands: false,
+                exceptSessionId: String(turnIdentity.value.sessionId),
+                limit: AGENT_ACTION_PROMPT_LINES,
+              }),
             );
       // A person outside the Organisation wrote each page that the prompt
       // carries. The Session records each one before inference (Plan 89).

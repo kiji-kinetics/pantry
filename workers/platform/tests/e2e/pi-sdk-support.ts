@@ -217,6 +217,8 @@ function fixtureCodeMode(
         admission: boundary,
         executeTool: executeNestedFixtureTool.bind(null, boundary),
         claimedCapabilities: noClaimedCapabilities,
+        // The fixture tools keep no action record.
+        callSummary: () => null,
         authorizeSources: authorizeFixtureSources,
       };
     case "direct":

@@ -239,6 +239,17 @@ the sender typed, read and saw, so the request carries the sender's own label
 (`ingress`). Jev gets no fact value and no table row, and its answer never enters a
 prompt.
 
+The record of the agent's own actions (FND-09, `agent/data/agent-actions.ts`) holds
+no content of a turn: a line has the name of a tool, a status, opaque ids and times,
+and no argument, no result text and no name of a record. Keep it so: a new field of a
+line must not carry text that a person or a record wrote. A turn reads only the lines
+of its own reader key (`sourceReaderForAuthority`), the rule that the Case journal
+keeps for each entry, so a person gets the lines of their own requests and a Slack
+channel gets the lines of its turns. A step of a Portal chat gets the lines of its chat
+in its prompt. `agent_actions_read` admits its result as the person's own record
+(`ingress`); the state that it joins from the action ledger and from the card drafts
+is the state of a proposal that the same reader staged.
+
 ## Checks
 
 Run `pnpm lint:ifc-boundaries`, the platform type checks and the affected journeys.

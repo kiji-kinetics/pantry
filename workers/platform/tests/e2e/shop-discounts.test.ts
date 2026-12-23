@@ -78,6 +78,17 @@ const SCRIPTS: Record<string, ChatScript> = {
     args: discount({ code: "WINTER5", percent: 5 }),
   },
   READAGAIN: { tool: "discounts_read", args: {} },
+  MYACTIONS: {
+    tool: "agent_actions_read",
+    args: {
+      scope: "organisation",
+      status: "unknown",
+      id: null,
+      since: null,
+      until: null,
+      limit: null,
+    },
+  },
 };
 
 it(
@@ -282,6 +293,14 @@ async function shopDiscountsJourney(): Promise<void> {
   expect(unconfirmed).toContain("First read the record");
   expect(unconfirmed).not.toContain("retry once");
   await database.prepare("DROP TRIGGER journey_receipt_store_down").run();
+  // The agent's own record (FND-09) says the same in a later chat: this one
+  // call has no known outcome, and the calls that succeeded are not in it.
+  await chatDirect(fixture, owner, "MYACTIONS");
+  const unknownActions = (journey.outputs.MYACTIONS ?? "").replaceAll("\\", "");
+  expect(unknownActions.match(/"actionId":/gu)).not.toBeNull();
+  expect(unknownActions).toContain('"tool":"discount_create"');
+  expect(unknownActions).toContain('"status":"unknown"');
+  expect(unknownActions).not.toContain('"status":"done"');
   await chatDirect(fixture, owner, "READAGAIN");
   expect(journey.outputs.READAGAIN?.replaceAll("\\", "")).toContain(
     '"code":"WINTER5"',
@@ -299,6 +318,7 @@ async function shopDiscountsJourney(): Promise<void> {
           totals: { full, withCode, ...agentCode, afterOff },
           receipts,
           unconfirmedCreate: unconfirmed,
+          unknownActions,
         },
         null,
         2,

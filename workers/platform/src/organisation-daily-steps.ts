@@ -1,14 +1,15 @@
 import type { OrganisationDailyStep } from "@kiji-kinetics/conversation/messages/attachment-collection";
 import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { deleteEndedBakerySurfaceEffects } from "@kiji-kinetics/area-kitchen/server/data/bakery-surface-retention";
+import { deleteOldAgentActions } from "@kiji-kinetics/agent/data/agent-actions";
 import { deleteExpiredChats } from "@kiji-kinetics/conversation/chat/expiry";
 import { moveIdleChatsCold } from "@kiji-kinetics/conversation/chat/cold-chats";
 
 /**
  * The daily work of each Organisation that runs in its daily pass, after the
  * attachment collection: the retention of the page effects, of the
- * relevance records and of the Portal chats, and the move of idle chats to
- * cold storage (Plan 112).
+ * relevance records, of the agent's action record (FND-09) and of the Portal
+ * chats, and the move of idle chats to cold storage (Plan 112).
  */
 export const ORGANISATION_DAILY_STEPS: readonly OrganisationDailyStep[] = [
   async function deletePageEffects(_env, scope, now) {
@@ -26,6 +27,13 @@ export const ORGANISATION_DAILY_STEPS: readonly OrganisationDailyStep[] = [
       now,
     });
     await organisation.deleteOldScreenRelevanceRecords({
+      organisationId: scope.organisationId,
+      now,
+    });
+  },
+  async function deleteOldActionLines(_env, scope, now) {
+    await deleteOldAgentActions({
+      db: scope.database,
       organisationId: scope.organisationId,
       now,
     });

@@ -69,6 +69,7 @@ import {
   withSettledToolArguments,
 } from "../embedded-harness-tool-host";
 import { piToolRules } from "../pi-tool-replay";
+import { beginAgentAction } from "../../data/agent-actions";
 import type {
   EmbeddedHarnessAdapter,
   EmbeddedHarnessUserInput,
@@ -885,6 +886,15 @@ export class SessionHarnessTurns {
         storage: this.shared.ctx.storage,
         execution: input.execution,
         lease: input.lease,
+      }),
+      // The record of the agent's own actions: one line for each call of
+      // this turn that is not a read, under the reader of this authority.
+      recordAction: beginAgentAction.bind(null, {
+        scope: input.execution.scope,
+        caseId: String(assignment.caseId),
+        sessionId: String(input.lease.session.sessionId),
+        turnId: String(input.lease.turn.turnId),
+        authority: input.lease.requestAuthority,
       }),
       requestPermission: tools.requestPermission.bind(null, {
         env: this.shared.env,

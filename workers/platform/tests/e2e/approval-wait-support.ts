@@ -2,8 +2,12 @@
 // paid order that has a Taro Cookie line, and the five model steps of a turn
 // in which the agent proposes the cookie's refund. The card then waits for
 // the owner.
+import { env, exports } from "cloudflare:workers";
 import { expect } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
+import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   placeCafeOrder,
   publishCafeMenu,
@@ -135,4 +139,89 @@ function toolOutput(body: Record<string, unknown>): string {
   );
   const last = tools.at(-1);
   return isRecord(last) ? JSON.stringify(last.content) : "";
+}
+
+const CHAT_URL = `https://localhost/v1/control/organisations/${ORGANISATION_ID}/chat`;
+
+/** The headers of a Portal chat request of the signed-in person. */
+export function chatHeaders(
+  session: IssuedControlSession,
+): Record<string, string> {
+  return {
+    origin: "https://localhost",
+    "content-type": "application/json",
+    cookie: `pantry_session=${session.token}; pantry_csrf=${session.csrfToken}`,
+    "x-pantry-csrf": session.csrfToken,
+  };
+}
+
+/** One message of the person in a Portal chat, on Pantry's own model route. */
+export function sendChatMessage(
+  session: IssuedControlSession,
+  conversationId: string,
+  requestId: string,
+  text: string,
+): Promise<Response> {
+  return exports.default.fetch(CHAT_URL, {
+    method: "POST",
+    headers: chatHeaders(session),
+    body: JSON.stringify({
+      kind: "message",
+      conversationId,
+      requestId,
+      model: PLATFORM_DEFAULT_PI_MODEL,
+      text,
+    }),
+  });
+}
+
+export function readPortalChat(
+  session: IssuedControlSession,
+  conversationId: string,
+): Promise<Response> {
+  return exports.default.fetch(`${CHAT_URL}?conversation=${conversationId}`, {
+    headers: chatHeaders(session),
+  });
+}
+
+/** The work of a chat when its turn ended: `ready` or `failed`. */
+export async function settledChatWork(
+  session: IssuedControlSession,
+  conversationId: string,
+): Promise<Record<string, unknown>> {
+  let work: Record<string, unknown> = {};
+  await expect
+    .poll(
+      async () => {
+        const raw: unknown = await (
+          await readPortalChat(session, conversationId)
+        ).json();
+        work =
+          isRecord(raw) &&
+          isRecord(raw.conversation) &&
+          isRecord(raw.conversation.work)
+            ? raw.conversation.work
+            : {};
+        return work.kind;
+      },
+      { timeout: 45_000, interval: 250 },
+    )
+    .toMatch(/^(ready|failed)$/u);
+  return work;
+}
+
+/** The state of one action in the ledger of the Organisation. */
+export async function ledgerActionState(nonce: string): Promise<string> {
+  const organisation = await requireActiveOrganisationActor({
+    env,
+    organisationId: ORGANISATION_ID,
+    now: Date.now(),
+  });
+  const action = await organisation.getAction({
+    organisationId: ORGANISATION_ID,
+    nonce,
+    now: Date.now(),
+  });
+  if (!action.ok) throw new Error(action.error.code);
+  return action.value.state;
 }

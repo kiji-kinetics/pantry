@@ -11,10 +11,7 @@ import {
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import { ProposalArgumentError } from "@kiji-kinetics/agent-tools/errors";
 import type { PageViewExecute } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
-import {
-  bakerySurfaceToolSucceeded,
-  readBakerySurfaceReceiptId,
-} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
+import { BAKERY_SURFACE_RESULT } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
 
 /** What a turn gives to the navigation of the Portal frame. */
 export type PortalToolServices = {
@@ -73,6 +70,5 @@ export const portalOpenPage = definePortalTool({
       ? undefined
       : (command: PortalNavigationCommand, call: { readonly callId: string }) =>
           executePortalNavigation(command, call.callId),
-  readReceipt: readBakerySurfaceReceiptId,
-  succeeded: bakerySurfaceToolSucceeded,
+  ...BAKERY_SURFACE_RESULT,
 });
