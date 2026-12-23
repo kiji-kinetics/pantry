@@ -4,6 +4,7 @@ import { definePort } from "@kiji-kinetics/kernel/port";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import type { EmailOperationalDirectoryError } from "./connection-parts";
 import type { EmailReviewProjection } from "./email-review";
+import type { CaseContextSelectionVerification } from "@kiji-kinetics/conversation/case-context-discovery/metadata";
 import type { Conversation } from "@kiji-kinetics/conversation/chat/conversation";
 import type { ConversationScope } from "@kiji-kinetics/conversation/chat/store";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
@@ -65,8 +66,9 @@ type ReadConversationEmailReviews = (
  * The Inbox records that other areas and the surfaces use: the Gmail pilot
  * budget that the operators route shows, the email contact of a new
  * supplier, the newest email review of a Case that the Slack surface
- * announces, and the email reviews of the Case of a chat that the Portal
- * chat reader shows. The Inbox owns them, and the Worker registers the
+ * announces, the email reviews of the Case of a chat that the Portal chat
+ * reader shows, and the check that the email behind a related Case is still
+ * the verified one. The Inbox owns them, and the Worker registers the
  * implementation (`worker-ports.ts`).
  */
 export type InboxServices = Readonly<{
@@ -74,6 +76,7 @@ export type InboxServices = Readonly<{
   registerSupplierOperationalEmailContact: RegisterSupplierOperationalEmailContact;
   readLatestEmailReviewProjectionForCase: ReadLatestEmailReviewProjectionForCase;
   readConversationEmailReviews: ReadConversationEmailReviews;
+  verifyCaseContextSelection: CaseContextSelectionVerification;
 }>;
 
 export const inboxServices = definePort<InboxServices>("inbox_services");

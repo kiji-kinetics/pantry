@@ -1,3 +1,12 @@
+import {
+  PORTAL_PAGE_TABS,
+  type PortalPageTab,
+  type SurfaceRecord,
+} from "@kiji-kinetics/control-api";
+import {
+  useSurfacePlace,
+  useSurfaceRecord,
+} from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import { ChevronLeft, ChevronRight, Settings } from "lucide-react";
 import {
@@ -115,16 +124,24 @@ import {
  */
 
 /** The sheets in the order of their tabs; each name is a key of the text. */
-const SHEETS = [
-  "journal",
-  "accounts",
-  "documents",
-  "close",
-  "assets",
-  "year",
-  "returns",
-] as const;
-type Sheet = (typeof SHEETS)[number];
+const SHEETS = PORTAL_PAGE_TABS.books;
+type Sheet = PortalPageTab<"books">;
+
+/** The open document, or the account whose ledger or statement shows. */
+function openBooksRecord(
+  place: Readonly<{
+    sheet: Sheet;
+    account: string | null;
+    documentId: string | null;
+  }>,
+): SurfaceRecord | null {
+  const { sheet, account, documentId } = place;
+  if (documentId !== null)
+    return { kind: "books_document", id: documentId, label: documentId };
+  return account !== null && (sheet === "accounts" || sheet === "close")
+    ? { kind: "books_account", id: account, label: account }
+    : null;
+}
 
 function sheetOf(name: string): Sheet | undefined {
   return SHEETS.find((each) => each === name);
@@ -246,6 +263,7 @@ export function Workbook(
   const history = useSheetHistory<Typed>(NOTHING_TYPED);
   const typed = history.value;
   const draft = typed.entry;
+  const unsaved = draft !== null || Object.keys(typed.waiting).length > 0;
   const [reversing, setReversing] = React.useState<ReverseDraft | null>(null);
   const [band, setBand] = React.useState<BandState | null>(null);
   /** The part of the shown bill for each lot that it pays for. */
@@ -750,6 +768,24 @@ export function Workbook(
     }
     setSheet(next);
   };
+  useSurfacePlace({
+    page: "books",
+    tab: { open: sheet, show: showSheet },
+    filter: {
+      name: month,
+      names: months,
+      choose: (name) => name !== null && setMonth(name),
+    },
+    unsaved,
+  });
+  useSurfaceRecord(
+    "books",
+    openBooksRecord({
+      sheet,
+      account: sheet === "close" ? statement : account,
+      documentId: band?.kind === "document" ? band.documentId : null,
+    }),
+  );
 
   return (
     <section
@@ -972,9 +1008,7 @@ export function Workbook(
             canRedo={!busy && history.canRedo}
             onUndo={history.undo}
             onRedo={history.redo}
-            canReset={
-              !busy && (draft !== null || Object.keys(typed.waiting).length > 0)
-            }
+            canReset={!busy && unsaved}
             onReset={backToDefault}
           />
         </span>

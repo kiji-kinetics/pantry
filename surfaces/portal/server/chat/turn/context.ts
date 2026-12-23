@@ -51,27 +51,6 @@ export function currentUserMessage(
   throw new Error("chat_user_message_missing");
 }
 
-export function newerSurface(
-  capture: BakerySurfaceAttachmentV1,
-  latest: BakerySurfaceAttachmentV1 | null,
-): BakerySurfaceAttachmentV1 | null {
-  return latest !== null &&
-    latest.context.capturedAt > capture.context.capturedAt
-    ? latest
-    : null;
-}
-
-export function conversationRequestIds(
-  conversation: Conversation,
-  requestId: string,
-): readonly string[] {
-  const ids = new Set([requestId]);
-  for (const event of conversationTimeline(conversation))
-    if ("requestId" in event && typeof event.requestId === "string")
-      ids.add(event.requestId);
-  return [...ids];
-}
-
 export function currentUserSurfaceContext(
   conversation: Conversation,
 ): BakerySurfaceAttachmentV1 | null {

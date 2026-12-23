@@ -12,6 +12,7 @@ import {
   parseOrganisationId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
+import { noteChange } from "@kiji-kinetics/control/worker/request-change";
 import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
@@ -115,6 +116,8 @@ export async function handleEvalRoute(
           ),
           body,
         );
+        // The command was accepted, so its kind is one of the known kinds.
+        noteChange(request, { name: `agent_test.${String(body.kind)}` });
         return receipt.ok
           ? controlJson({ ok: true, receipt: receipt.value })
           : evalError(receipt.error);
@@ -188,6 +191,8 @@ export async function handleEvalRoute(
           ),
           body,
         );
+        // The command was accepted, so its kind is one of the known kinds.
+        noteChange(request, { name: `agent_test_run.${String(body.kind)}` });
         return receipt.ok
           ? controlJson({ ok: true, receipt: receipt.value })
           : evalError(receipt.error);

@@ -85,6 +85,7 @@ import { canonicalFact, canonicalStopNotice } from "./pi-durable-history";
 import {
   createDurableHostTools,
   isInitialHostToolName,
+  isSearchedTool,
   wholeCatalogEnabled,
 } from "./pi-durable-tools";
 import {
@@ -335,7 +336,14 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
     const extension = defineExtension({ name: "pantry.tools", tools });
     const codeMode = this.input.toolHost.codeMode.kind === "enabled";
     const catalog = this.input.toolHost.definitions;
-    const wholeCatalog = codeMode && wholeCatalogEnabled(catalog);
+    const offered = catalog.filter(
+      ({ name }) => !isSearchedTool(this.input.toolRules(name)),
+    );
+    const wholeCatalog =
+      codeMode && wholeCatalogEnabled(catalog, this.input.toolRules);
+    // The tools that the first request can list. The agent finds each other
+    // tool with a search.
+    const firstNames = new Set(offered.map(({ name }) => name));
     const registry = createRegistry();
     registry.install(extension);
     const harness = await Harness.open(
@@ -360,9 +368,15 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
       instructions: this.input.harnessInstructions,
       extensions: [extension],
       tools: !codeMode
-        ? tools.filter(directTool)
+        ? tools.filter(
+            ({ name }) =>
+              firstNames.has(name) ||
+              (name === "tool_search" && offered.length < catalog.length),
+          )
         : wholeCatalog
-          ? tools
+          ? tools.filter(
+              (tool) => searchTool(tool) || firstNames.has(tool.name),
+            )
           : tools.filter(initialTool),
       thinkingLevel: piThinkingLevel(this.route, this.input.thinkingLevel),
     };
@@ -380,7 +394,7 @@ class PiDurableRuntime implements EmbeddedHarnessRuntime {
             hasUnfinishedCodeModeCall(this.input.persistence.storage.sql)))
       )
         names.add("codemode");
-      if (wholeCatalog) addToolNames(names, catalog);
+      if (wholeCatalog) addToolNames(names, offered);
       agent.tools = tools.filter(selectedNativeTool.bind(null, names));
     }
     await root.configure(agent, BACKGROUND_CONTEXT);
@@ -1234,9 +1248,6 @@ function searchTool(tool: ToolRegistration): boolean {
 /** The tools that a large catalogue enables before any search. */
 function initialTool(tool: ToolRegistration): boolean {
   return searchTool(tool) || isInitialHostToolName(tool.name);
-}
-function directTool(tool: ToolRegistration): boolean {
-  return !searchTool(tool);
 }
 /** A rough size of an English token, for instructions and tool schemas. */
 const CHARACTERS_PER_TOKEN = 4;

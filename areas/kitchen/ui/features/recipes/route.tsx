@@ -1,3 +1,4 @@
+import { SurfacePlaceMark } from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import { ChevronDown } from "lucide-react";
 import { LeaveGuard } from "@kiji-kinetics/ui/leave-guard";
@@ -109,6 +110,11 @@ type State =
       query: string;
       /** The recipe whose sheet is open. */
       open: string | null;
+      /**
+       * The recipe that a link or the agent named. It can be a flavour of the
+       * open row, so the chat names that flavour and not the base of its set.
+       */
+      named: string | null;
       /** The row whose card shows in place of the list. */
       card: string | null;
       /** The ID of a new recipe that is not saved yet. */
@@ -182,6 +188,7 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           query: "",
           // A link from Costs & margins names the recipe of the first view.
           open: recipeFromAddress(library, "recipe"),
+          named: recipeAsk("recipe"),
           // A link to the card of one recipe, for a tablet at the bench.
           card: recipeFromAddress(library, "card"),
           creating: null,
@@ -354,11 +361,16 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       notice: "",
     }));
   }
-  /** Opens the sheet of a recipe that a link in another sheet names. */
+  /**
+   * Opens the sheet of a recipe that a link in another sheet or the agent
+   * names, in the list: a card closes.
+   */
   private show(id: string): void {
     this.jumped = true;
     this.update((state) => ({
       open: rowOf(entriesOf(state), id),
+      named: id,
+      card: null,
       // The search may hide the recipe: the link wins.
       query: "",
       creating: creatingAfterClose(state),
@@ -393,10 +405,7 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
         revision={entry.recipe?.revision ?? null}
         canEdit={this.props.canEdit}
         back={this.showCard.bind(this, null)}
-        edit={() => {
-          this.showCard(null);
-          this.show(entry.id);
-        }}
+        edit={this.show.bind(this, entry.id)}
       />
     );
   }
@@ -974,9 +983,37 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           )),
     );
     const carded = entries.find((entry) => entry.id === state.card);
+    const row = carded?.id ?? state.open;
+    const shown =
+      state.named !== null && rowOf(entries, state.named) === row
+        ? state.named
+        : row;
+    const place = (
+      <SurfacePlaceMark
+        page="recipes"
+        search={
+          carded === undefined
+            ? {
+                words: state.query,
+                write: (query) => this.update(() => ({ query, notice: "" })),
+              }
+            : null
+        }
+        record={
+          shown === null
+            ? null
+            : { kind: "recipe", id: shown, label: this.rowName(shown) }
+        }
+        records={{
+          has: (id) => entries.some((entry) => entry.id === id),
+          open: this.show.bind(this),
+        }}
+      />
+    );
     if (carded !== undefined)
       return (
         <section className="recipes-page" aria-label={text.title}>
+          {place}
           {this.card(state, carded, sets.get(carded.id) ?? [carded])}
         </section>
       );
@@ -987,6 +1024,7 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       );
     return (
       <section className="recipes-page" aria-label={text.title}>
+        {place}
         <div className="recipes-toolbar">
           {/* What the page shows is on one side, what a person does on the other. */}
           <div className="recipes-toolbar-view">
@@ -1059,7 +1097,7 @@ function recipeFromAddress(
   library: RecipeLibrary,
   name: "recipe" | "card",
 ): string | null {
-  const id = new URLSearchParams(window.location.search).get(name);
+  const id = recipeAsk(name);
   if (
     id === null ||
     !library.collection.recipes.some((recipe) => recipe.recipeId === id)
@@ -1072,6 +1110,10 @@ function recipeFromAddress(
     })),
     id,
   );
+}
+/** The recipe that the address names for its sheet or its card, or null. */
+function recipeAsk(name: "recipe" | "card"): string | null {
+  return new URLSearchParams(window.location.search).get(name);
 }
 /**
  * The recipes of the page, in the order of the list: the new recipe, the
@@ -1170,6 +1212,7 @@ export function RecipesPage(props: Props): React.ReactNode {
       />
       <RecipePresenceLayer room={room} open={open} />
       <LeaveGuard
+        page="recipes"
         unsaved={hasUnsavedRecipe.bind(null, workspace)}
         title={RECIPES_MESSAGES[language].leaveRecipe}
       />

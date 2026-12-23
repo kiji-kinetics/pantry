@@ -45,7 +45,7 @@ binds:
 | `ORGANISATION_DB_<REGION>`          | D1, one per placement cell      | the Organisation's operational records                              |
 | `POLICY_KV`                         | KV                              | compiled policy and cue snapshots, ignored-cue counters             |
 | `ARCHIVE`                           | R2                              | checkpoints, attachments, workspace revisions, artifacts            |
-| `EVENT_Q`, `CUE_Q`                  | Queues                          | `pantry-events` and `pantry-cues`                                     |
+| `EVENT_Q`, `CUE_Q`                  | Queues                          | `pantry-events` and `pantry-cues`                                   |
 
 Secrets Store binds the data-encryption and Vault roots. Service bindings
 reach the exit Workers, the 1Password store, Commerce and the Console.
@@ -284,7 +284,7 @@ Every route runs Pi in the Worker. The session pins exactly one route
 
 | `keySource` + `provider`               | Funding and authentication                            |
 | -------------------------------------- | ----------------------------------------------------- |
-| `platform` + `openai-compatible`       | Pantry's `OPENROUTER_API_KEY`                          |
+| `platform` + `openai-compatible`       | Pantry's `OPENROUTER_API_KEY`                         |
 | `organisation_byo` + `openai`          | the Organisation's OpenAI API key, Vault-encrypted    |
 | `organisation_byo` + `anthropic`       | the Organisation's Anthropic API key, Vault-encrypted |
 | `organisation_oauth` + `anthropic`     | the Organisation's Claude account                     |
@@ -659,9 +659,9 @@ A `CueEvent` carries the Organisation, integration account, source, native
 identity, event type, payload and time
 ([`cues/engine.ts`](../../foundation/agent/cues/engine.ts)):
 
-- `commerce`: `payment_failed`, `inventory_shortage`, `inventory_low_stock`,
-  `order_unshipped`, `tracking_stalled`, `delivery_exception`,
-  `cancellation_refund_proposed`, `entity_plane_changed`.
+- `commerce`: `inventory_low_stock` and `entity_plane_changed`. Each kind has a module that tells it. For a declined
+  payment, a chat uses an event watch
+  ([FND-12](../specs/foundation/12-operations.md)).
 
 ### Subscriptions and claims
 

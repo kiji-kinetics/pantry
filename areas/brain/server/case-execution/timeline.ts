@@ -231,14 +231,16 @@ function withRecordTitle(
 /**
  * One Case's projection, read to its end, as one summary. A Case that this
  * person can no longer open gives none. A projection that changes between
- * pages is read once more from the start.
+ * pages is read once more from the start. An agent that works now can change
+ * it again: the summary then comes from the pages that were read, so one busy
+ * Case does not close the list.
  */
 async function readCase(
   env: Env,
   scope: ConversationScope,
   ref: ListedCase,
 ): Promise<CaseSummary | null | "unavailable"> {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; ; attempt += 1) {
     const nodes: CaseExecutionNode[] = [];
     let cursor: string | null = null;
     let changed = false;
@@ -260,9 +262,8 @@ async function readCase(
       cursor = read.value.nextCursor;
       if (cursor === null) break;
     }
-    if (!changed) return summariseCase(ref, nodes);
+    if (!changed || attempt > 0) return summariseCase(ref, nodes);
   }
-  return "unavailable";
 }
 
 /** One Case's summary from the nodes of its projection that one person read. */

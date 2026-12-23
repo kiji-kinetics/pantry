@@ -5,7 +5,7 @@ import type { UserId } from "@kiji-kinetics/control-api/ids";
 import { moveChatDirectoryEntry } from "./directory-move";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { authorizeProject } from "../projects/access";
-import { observeProjectReference } from "../projects/references";
+import { observeProjects } from "../projects/references";
 import { VISIBLE_PROJECTS, parseProjectRecord } from "../projects/records";
 import {
   parseChatPlacement,
@@ -13,7 +13,6 @@ import {
   type ChatDirectoryCommand,
   type ChatDirectoryResult,
   type ChatPlacement,
-  type Project,
   type ProjectDirectory,
 } from "@kiji-kinetics/control-api";
 import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
@@ -316,25 +315,16 @@ export async function readAuthorizedProjectDirectory(
   scope: ConversationScope,
 ): Promise<ProjectDirectory> {
   const directory = await readProjectDirectory(execution.database, scope);
-  const projects: Project[] = [];
-  for (const project of directory.projects) {
-    const references: Project["references"][number][] = [];
-    for (const reference of project.references) {
-      const observation = await observeProjectReference(
-        env,
-        execution,
-        scope,
-        reference,
-        Date.now(),
-      );
-      references.push(observation.reference);
-    }
-    projects.push({ ...project, references });
-  }
   return {
     placements: directory.placements,
     revision: directory.revision,
     defaultProjectId: directory.defaultProjectId,
-    projects,
+    projects: await observeProjects(
+      env,
+      execution,
+      scope,
+      directory.projects,
+      Date.now(),
+    ),
   };
 }

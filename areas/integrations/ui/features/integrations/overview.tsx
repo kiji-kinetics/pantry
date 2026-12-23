@@ -1,3 +1,4 @@
+import { useSurfacePlace } from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import { Button, SearchField } from "@kiji-kinetics/ui/index";
 import { ChevronRight } from "lucide-react";
@@ -125,6 +126,10 @@ export function IntegrationsOverview(props: {
   const messages = useMessages(MESSAGES);
   const [search, setSearch] = React.useState(props.query);
   React.useEffect(setSearch.bind(null, props.query), [props.query]);
+  useSurfacePlace({
+    page: "integrations",
+    search: { words: search, write: setSearch },
+  });
   const filtering = search.trim().length > 0;
   const connected = props.content.connectedApps.filter(
     matchesConnectedQuery.bind(null, search),

@@ -17,7 +17,7 @@ const UNAVAILABLE =
   "Café Register staging commands need a Portal chat whose message carries the Register page";
 
 const SCREEN_RULE =
-  "Use it only while the person's current message carries Café › Register from their screen. It stages the local basket only and never charges a terminal or records cash.";
+  "Use it only while the person's current message carries Café › Register from their screen. portal_screen_read gives the menu entry ids and the lines of the basket. It stages the local basket only and never charges a terminal or records cash.";
 
 const ID_FIELD = textLimit(Type.String({ minLength: 1, maxLength: 200 }));
 

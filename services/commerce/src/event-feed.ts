@@ -4,6 +4,7 @@
 // such as a refund reservation, is a generic update of its first resource.
 import {
   parseReceipt,
+  type CommerceChangesV1,
   type CommerceDeliveryV1,
   type CommerceEventResourceV1,
   type CommerceEventV1,
@@ -125,19 +126,7 @@ export function readEventPage(
   const events = rows.map((row) => {
     const delivery = storedDelivery(row.deliveryJson);
     const receipt = receipts.get(row.deliveryId);
-    const observed = deliveryResources(delivery.observations);
-    // A command with no aggregate observation (a payment step, media) names
-    // the resource of its receipt.
-    const resources =
-      observed.length === 0 && receipt !== undefined
-        ? [
-            {
-              kind: eventResourceName(receipt.resource.kind),
-              id: receipt.resource.id,
-              revision: receipt.resource.revision,
-            },
-          ]
-        : observed;
+    const resources = changedResources(receipt, delivery.observations);
     return {
       eventId: row.deliveryId,
       cursor: formatCursor(row.merchantRevision, row.deliveryId),
@@ -206,6 +195,147 @@ export function readResourceEvents(
       revision: row.revision,
     };
   });
+}
+
+/**
+ * The commands of a sale. A sale is in the orders and in the payments, so the
+ * changes of the merchant leave these commands out: a busy day has hundreds.
+ */
+const SALE_COMMANDS: readonly CommandKind[] = [
+  "create_pickup_checkout",
+  "create_shipping_checkout",
+  "create_in_person_checkout",
+  "begin_checkout_payment",
+  "record_checkout_payment_capture",
+  "resolve_checkout_payment",
+  "expire_checkout",
+  "place_paid_checkout",
+  "place_stored_value_checkout",
+  "record_counter_cash_payment",
+];
+
+export type ChangesQuery = Readonly<{
+  /** ISO times: at or after `from`, before `to`. */
+  from: string;
+  to: string;
+  limit: number;
+  /**
+   * One type of record, or one record. A product also gives its variants, and
+   * both their prices.
+   */
+  resource: Readonly<{ kind: string; id: string | null }> | null;
+  /** The reference by which an app names a person in a receipt. */
+  person: string | null;
+}>;
+
+/**
+ * What people and apps changed at the merchant in a window, newest first:
+ * each command receipt with its records and its actor. The sales are not in
+ * it, unless the query names one record. The archive keeps older events; this
+ * read does not include them.
+ */
+export function readChanges(
+  database: CommerceDatabase,
+  merchantId: string,
+  query: ChangesQuery,
+): Pick<CommerceChangesV1, "changes" | "more"> {
+  const { resource } = query;
+  const rows = database
+    .prepare(
+      `SELECT outbox.delivery_json AS deliveryJson,
+              receipt.receipt_json AS receiptJson
+       FROM observation_outbox AS outbox
+       JOIN command_receipt AS receipt
+         ON receipt.merchant_id = outbox.merchant_id
+        AND json_extract(receipt.receipt_json, '$.deliveryId') = outbox.delivery_id
+       WHERE outbox.merchant_id = ?1
+         AND outbox.created_at >= ?2 AND outbox.created_at < ?3
+         AND json_extract(receipt.receipt_json, '$.schemaVersion')
+           LIKE 'commerce.mutation-receipt.%'
+         AND (?7 IS NOT NULL
+           OR json_extract(receipt.receipt_json, '$.commandKind')
+             NOT IN (SELECT value FROM json_each(?5)))
+         AND (?6 IS NULL
+           OR json_extract(receipt.receipt_json, '$.actor.person') = ?6)
+         AND (?4 IS NULL OR EXISTS (
+           SELECT 1 FROM event_resource AS indexed
+           WHERE indexed.delivery_id = outbox.delivery_id
+             AND ((indexed.resource_kind = ?4
+                 AND (?7 IS NULL OR indexed.resource_id = ?7))
+               OR (?4 = 'product' AND indexed.resource_kind = 'sellable_variant'
+                 AND indexed.resource_id IN (
+                   SELECT resource_id FROM sellable_variant
+                   WHERE merchant_id = ?1 AND product_id = ?7))
+               OR (?4 IN ('product', 'sellable_variant')
+                 AND indexed.resource_kind = 'offer'
+                 AND indexed.resource_id IN (
+                   SELECT offer.resource_id FROM offer
+                   JOIN sellable_variant AS variant
+                     ON variant.merchant_id = offer.merchant_id
+                    AND variant.resource_id = offer.variant_id
+                   WHERE offer.merchant_id = ?1
+                     AND ?7 IN (variant.product_id, variant.resource_id))))))
+       ORDER BY outbox.merchant_revision DESC, outbox.delivery_id DESC
+       LIMIT ?8`,
+    )
+    .all<Readonly<{ deliveryJson: string; receiptJson: string }>>(
+      merchantId,
+      query.from,
+      query.to,
+      resource?.kind ?? null,
+      JSON.stringify(SALE_COMMANDS),
+      query.person,
+      resource?.id ?? null,
+      query.limit + 1,
+    );
+  return {
+    changes: rows.slice(0, query.limit).map(({ deliveryJson, receiptJson }) => {
+      const receipt = parseReceipt(JSON.parse(receiptJson));
+      const observed = deliveryResources(
+        storedDelivery(deliveryJson).observations,
+      );
+      const changed = receiptResource(receipt);
+      const resources = [
+        changed,
+        ...observed.filter(
+          ({ kind, id }) => kind !== changed.kind || id !== changed.id,
+        ),
+      ];
+      return {
+        eventId: receipt.deliveryId,
+        receiptId: receipt.receiptId,
+        kind: eventKind(receipt, observed),
+        occurredAt: receipt.committedAt,
+        resources,
+        actor:
+          receipt.schemaVersion === "commerce.mutation-receipt.v2"
+            ? (receipt.actor ?? null)
+            : null,
+      };
+    }),
+    more: rows.length > query.limit,
+  };
+}
+
+/**
+ * The records of one change. A command with no aggregate observation (a
+ * payment step, media) names the resource of its receipt.
+ */
+function changedResources(
+  receipt: CommerceMutationReceiptV1 | undefined,
+  observations: readonly unknown[],
+): readonly CommerceEventResourceV1[] {
+  const observed = deliveryResources(observations);
+  return observed.length === 0 && receipt !== undefined
+    ? [receiptResource(receipt)]
+    : observed;
+}
+
+/** The record that a command changed, as an event names it. */
+function receiptResource({
+  resource: { kind, id, revision },
+}: CommerceMutationReceiptV1): CommerceEventResourceV1 {
+  return { kind: eventResourceName(kind), id, revision };
 }
 
 /**

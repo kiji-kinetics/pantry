@@ -2,7 +2,6 @@ import { env, exports } from "cloudflare:workers";
 import { organisationDatabase } from "./organisation-database";
 import { expect, it, type TestContext } from "vitest";
 import {
-  MENU_SCREEN_SOCKET_PROTOCOL,
   parseMenuScreenFeed,
   parseMenuScreenPairing,
   parseMenuScreenPairingState,
@@ -18,7 +17,10 @@ import {
   type MenuScreenPickup,
   type OrderQueueEntry,
 } from "@kiji-kinetics/control-api";
-import { MenuDraftDoc, type MenuDraftUpdate } from "@kiji-kinetics/menu-draft-crdt";
+import {
+  MenuDraftDoc,
+  type MenuDraftUpdate,
+} from "@kiji-kinetics/menu-draft-crdt";
 import {
   encodeMenuDraftClientMessage,
   parseMenuDraftServerMessage,
@@ -47,7 +49,11 @@ import {
   expectPong,
   openSocket,
 } from "./hibernatable-socket-support";
-import { boardIdOf, nextSignal } from "./menu-board-journey-support";
+import {
+  boardIdOf,
+  nextSignal,
+  openScreenSocket,
+} from "./menu-board-journey-support";
 import { operate } from "./operation-support";
 
 declare module "vitest" {
@@ -141,17 +147,24 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
   });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   const boardId = boardIdOf(created.body);
-  const release = await operate({ organisationId }, staff, "menu_board.publish", {
-    boardId,
-    documentRevision: await boardRevision(base, staff.session, boardId),
-    expectedReleaseRevision: null,
-  });
+  const release = await operate(
+    { organisationId },
+    staff,
+    "menu_board.publish",
+    {
+      boardId,
+      documentRevision: await boardRevision(base, staff.session, boardId),
+      expectedReleaseRevision: null,
+    },
+  );
   expect(release.status, JSON.stringify(release.body)).toBe(200);
   const token = await pairedScreen(base, staff.session, boardId);
   const socket = await openScreenSocket(token);
 
   const screenAvailability = async (): Promise<Record<string, string>> => {
-    const feed = parseMenuScreenFeed(await (await screenRead("feed", token)).json());
+    const feed = parseMenuScreenFeed(
+      await (await screenRead("feed", token)).json(),
+    );
     if (feed === null) throw new Error("The screen feed did not parse");
     return Object.fromEntries(
       (feed.facts?.entries ?? []).map((entry) => [
@@ -169,7 +182,9 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
     new Promise((resolve) => setTimeout(resolve, 2_500));
   const items = async (session: IssuedControlSession) => {
     const read = await send(soldOutPath, session, "GET");
-    const parsed = parseSoldOutItems(isRecord(read.body) ? read.body.items : null);
+    const parsed = parseSoldOutItems(
+      isRecord(read.body) ? read.body.items : null,
+    );
     if (parsed === null) throw new Error(JSON.stringify(read.body));
     return parsed;
   };
@@ -402,11 +417,16 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
   });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   const boardId = boardIdOf(created.body);
-  const release = await operate({ organisationId }, staff, "menu_board.publish", {
-    boardId,
-    documentRevision: await boardRevision(base, staff.session, boardId),
-    expectedReleaseRevision: null,
-  });
+  const release = await operate(
+    { organisationId },
+    staff,
+    "menu_board.publish",
+    {
+      boardId,
+      documentRevision: await boardRevision(base, staff.session, boardId),
+      expectedReleaseRevision: null,
+    },
+  );
   expect(release.status, JSON.stringify(release.body)).toBe(200);
   const token = await pairedScreen(base, staff.session, boardId);
   const feed = parseMenuScreenFeed(
@@ -862,12 +882,16 @@ function member(
 ): D1PreparedStatement[] {
   const personId = `person_queue_${role}`;
   return [
-    organisationDatabase(organisationId).prepare(
-      "INSERT INTO person (organisation_id, person_id, display_name) VALUES (?, ?, ?)",
-    ).bind(organisationId, personId, role),
-    organisationDatabase(organisationId).prepare(
-      "INSERT INTO service_role_grant (organisation_id, user_id, person_id, role, status, created_at, revoked_at) VALUES (?, ?, ?, ?, 'active', ?, NULL)",
-    ).bind(organisationId, userId, personId, role, Date.now()),
+    organisationDatabase(organisationId)
+      .prepare(
+        "INSERT INTO person (organisation_id, person_id, display_name) VALUES (?, ?, ?)",
+      )
+      .bind(organisationId, personId, role),
+    organisationDatabase(organisationId)
+      .prepare(
+        "INSERT INTO service_role_grant (organisation_id, user_id, person_id, role, status, created_at, revoked_at) VALUES (?, ?, ?, ?, 'active', ?, NULL)",
+      )
+      .bind(organisationId, userId, personId, role, Date.now()),
   ];
 }
 
@@ -1016,22 +1040,6 @@ async function pairedScreen(
   return state.token;
 }
 
-async function openScreenSocket(token: string): Promise<WebSocket> {
-  const response = await exports.default.fetch(
-    `${PUBLIC_ORIGIN}/v1/screens/socket`,
-    {
-      headers: {
-        Upgrade: "websocket",
-        "Sec-WebSocket-Protocol": `${MENU_SCREEN_SOCKET_PROTOCOL}, ${token}`,
-      },
-    },
-  );
-  expect(response.status).toBe(101);
-  if (response.webSocket === null) throw new Error("No screen socket");
-  response.webSocket.accept();
-  return response.webSocket;
-}
-
 /** One customer on the QR order page: a cart, a checkout and a payment. */
 async function placeOrder(
   merchantId: string,
@@ -1089,19 +1097,13 @@ async function placeOrder(
   );
   if (payment.state !== "ready") throw new Error("No payment session");
   const placed = await required(
-    buyer.reconcilePayment(
-      merchantId,
-      STOREFRONT,
-      checkout.checkoutId,
-      token,
-      {
-        schemaVersion: "commerce.reconcile-buyer-payment.v1",
-        idempotencyKey: `payment-${key}`,
-        checkoutRevision: payment.checkoutRevision,
-        quoteDigest: checkout.quote.quoteDigest,
-        confirmation: { kind: "provider_ui_completed" },
-      },
-    ),
+    buyer.reconcilePayment(merchantId, STOREFRONT, checkout.checkoutId, token, {
+      schemaVersion: "commerce.reconcile-buyer-payment.v1",
+      idempotencyKey: `payment-${key}`,
+      checkoutRevision: payment.checkoutRevision,
+      quoteDigest: checkout.quote.quoteDigest,
+      confirmation: { kind: "provider_ui_completed" },
+    }),
   );
   if (placed.state !== "placed") throw new Error(`Payment ${placed.state}`);
   return { orderId: placed.orderId };

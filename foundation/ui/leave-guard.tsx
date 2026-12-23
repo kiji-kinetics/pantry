@@ -5,9 +5,11 @@ import {
   type BlockerFunction,
 } from "react-router";
 import { defineMessages } from "@kiji-kinetics/std/language";
+import type { PortalPage } from "@kiji-kinetics/control-api";
 import { ConfirmDialog } from "./confirm-dialog";
 import { useMessages } from "./language";
 import { pageAddress } from "./page-address";
+import { readPortalRoute } from "./route";
 
 const MESSAGES = defineMessages({
   en: {
@@ -23,6 +25,8 @@ const MESSAGES = defineMessages({
 });
 
 type LeaveGuardProps = Readonly<{
+  /** The page that holds the changes. A page kept off the screen asks nothing. */
+  page: PortalPage;
   /** True while leaving loses changes. It is read at each move. */
   unsaved: () => boolean;
   /** The question in the person's language, such as "Leave this recipe?". */
@@ -32,6 +36,36 @@ type LeaveGuardProps = Readonly<{
   /** The leave button; by default "Leave page". */
   leaveLabel?: string;
 }>;
+
+type UnsavedChanges = Readonly<{
+  page: PortalPage;
+  unsaved: React.RefObject<() => boolean>;
+}>;
+
+/** The changes that each mounted guard holds. */
+const guarded = new Set<UnsavedChanges>();
+
+/** Whether a guard of this page holds changes that leaving loses. */
+export function leavingLosesChanges(page: PortalPage): boolean {
+  return [...guarded].some(
+    (changes) => changes.page === page && changes.unsaved.current(),
+  );
+}
+
+let agreedToLeave = false;
+
+/**
+ * Moves to another page without the question, for a move that the person
+ * agreed to before, as when the agent asked in the chat.
+ */
+export function leaveAsAgreed(move: () => void): void {
+  agreedToLeave = true;
+  try {
+    move();
+  } finally {
+    agreedToLeave = false;
+  }
+}
 
 /**
  * Asks before the person leaves a page with changes that leaving loses. A
@@ -49,14 +83,24 @@ export function LeaveGuard(props: LeaveGuardProps): React.ReactNode {
     unsaved.current = props.unsaved;
   });
   React.useEffect(askBeforeUnload.bind(null, unsaved), []);
+  React.useEffect(guardChanges.bind(null, props.page, unsaved), [props.page]);
   const dataRouter = React.useContext(UNSAFE_DataRouterContext) !== null;
   return dataRouter ? <LinkGuard {...props} /> : null;
+}
+
+function guardChanges(
+  page: PortalPage,
+  unsaved: UnsavedChanges["unsaved"],
+): () => void {
+  const changes: UnsavedChanges = { page, unsaved };
+  guarded.add(changes);
+  return () => void guarded.delete(changes);
 }
 
 /** Holds a link to another page address and asks first. */
 function LinkGuard(props: LeaveGuardProps): React.ReactNode {
   const messages = useMessages(MESSAGES);
-  const blocker = useBlocker(leavesPage.bind(null, props.unsaved));
+  const blocker = useBlocker(leavesPage.bind(null, props.page, props.unsaved));
   return (
     <ConfirmDialog
       open={blocker.state === "blocked"}
@@ -73,14 +117,23 @@ function LinkGuard(props: LeaveGuardProps): React.ReactNode {
 
 /** A move to another page address, with changes that it would lose. */
 function leavesPage(
+  page: PortalPage,
   unsaved: () => boolean,
   move: Parameters<BlockerFunction>[0],
 ): boolean {
   const from = pageAddress(move.currentLocation);
   const to = pageAddress(move.nextLocation);
   return (
-    (from.pathname !== to.pathname || from.search !== to.search) && unsaved()
+    !agreedToLeave &&
+    shows(from.pathname, page) &&
+    (from.pathname !== to.pathname || from.search !== to.search) &&
+    unsaved()
   );
+}
+
+function shows(pathname: string, page: PortalPage): boolean {
+  const route = readPortalRoute(pathname);
+  return route.kind === "workspace" && route.destination.page === page;
 }
 
 /** The browser asks before a reload or a closed tab while leaving loses changes. */

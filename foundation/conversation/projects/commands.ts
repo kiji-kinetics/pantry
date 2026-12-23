@@ -2,7 +2,6 @@ import { ACTIVE_PLACEMENT_SQL } from "@kiji-kinetics/tenancy/organisation-execut
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   isProjectId,
-  type Project,
   type ProjectCatalogue,
   type ProjectCommand,
   type ProjectCommandResult,
@@ -26,7 +25,7 @@ import {
 } from "./access";
 import { prepareReturnPrivateChatsToDefault } from "./case-project";
 import { VISIBLE_PROJECTS, parseProjectRecord, readProject } from "./records";
-import { observeProjectReference } from "./references";
+import { observeProjectReference, observeProjects } from "./references";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 const ACTIVE_PLACEMENT = ACTIVE_PLACEMENT_SQL;
@@ -77,18 +76,13 @@ export async function readProjectCatalogue(
     !isPositiveInteger(designated.revision)
   )
     throw new Error("default_project_unavailable");
-  const now = Date.now();
-  const projects: Project[] = [];
-  for (const row of rows?.results ?? []) {
-    const project = parseProjectRecord(row);
-    const references: Project["references"][number][] = [];
-    for (const reference of project.references)
-      references.push(
-        (await observeProjectReference(env, execution, scope, reference, now))
-          .reference,
-      );
-    projects.push({ ...project, references });
-  }
+  const projects = await observeProjects(
+    env,
+    execution,
+    scope,
+    (rows?.results ?? []).map(parseProjectRecord),
+    Date.now(),
+  );
   return {
     defaultProject: {
       projectId: designated.project_id,

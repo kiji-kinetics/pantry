@@ -23,6 +23,7 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import { authorizeOrganisationRequest } from "../authorization";
 import { controlError, controlJson, readBoundedJsonRecord } from "../http";
+import { noteChange } from "../request-change";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
 /**
@@ -169,6 +170,7 @@ async function commandItem(
   const body = await readBoundedJsonRecord(request, VAULT_ITEM_BODY_LIMIT);
   const command = body === null ? null : parseVaultItemCommand(body);
   if (command === null) return controlError("vault_item_invalid", 422);
+  noteChange(request, { name: `vault.item.${command.kind}` });
   const outcome = await commandVaultStoreItem({
     env,
     scope: authorized.executionScope,
@@ -222,6 +224,7 @@ async function commandStore(
   const body = await readBoundedJsonRecord(request, VAULT_ITEM_BODY_LIMIT);
   const command = body === null ? null : parseVaultStoreCommand(body);
   if (command === null) return controlError("vault_store_invalid", 422);
+  noteChange(request, { name: `vault.store.${command.kind}` });
   const input = {
     env,
     scope: authorized.executionScope,

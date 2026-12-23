@@ -1,3 +1,5 @@
+import { PORTAL_PAGE_TABS } from "@kiji-kinetics/control-api";
+import { useSurfacePlace } from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import { useNavigate } from "react-router";
 import type { OrderTime } from "@kiji-kinetics/control-api";
@@ -277,7 +279,7 @@ function OrderTimes(props: {
   );
 }
 
-const ORDER_VIEWS = ["list", "timeline", "review"] as const;
+const ORDER_VIEWS = PORTAL_PAGE_TABS.orders;
 
 type OrderView = (typeof ORDER_VIEWS)[number];
 
@@ -300,6 +302,7 @@ export function OrdersDisplay(props: {
 }): React.ReactNode {
   const text = useMessages(ORDERS_MESSAGES);
   const [view, setView] = React.useState<OrderView>("list");
+  useSurfacePlace({ page: "orders", tab: { open: view, show: setView } });
   const navigate = useNavigate();
   const { orderHref } = props;
   const open = React.useCallback(

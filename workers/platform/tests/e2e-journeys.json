@@ -141,7 +141,8 @@
         "google-profile",
         "sell-outs",
         "bake-plan",
-        "commerce-sales-shop-day"
+        "commerce-sales-shop-day",
+        "reads-cafe"
       ]
     },
     "kitchen": {
@@ -183,7 +184,8 @@
         "analytics-scenario-replay",
         "custom-scenario-floor-sweep",
         "server-mujoco-container-job",
-        "scenario-costs-feedback"
+        "scenario-costs-feedback",
+        "reads-kitchen"
       ]
     },
     "commerce": {
@@ -224,7 +226,10 @@
         "counter-register-journey",
         "counter-register-history",
         "cafe-menu-publication",
-        "order-queue"
+        "order-queue",
+        "reads-commerce",
+        "activity-history",
+        "event-watch"
       ]
     },
     "inbox": {
@@ -243,12 +248,18 @@
         "inbox-whatsapp",
         "whatsapp-*",
         "slack-email-draft-label",
-        "slack-message-draft"
+        "slack-message-draft",
+        "reads-inbox"
       ]
     },
     "brain": {
       "paths": ["areas/brain/"],
-      "journeys": ["memory-*", "eval-commands", "case-execution-journey"]
+      "journeys": [
+        "memory-*",
+        "eval-commands",
+        "case-execution-journey",
+        "reads-brain"
+      ]
     },
     "integrations": {
       "paths": [
@@ -264,7 +275,8 @@
         "chat-agent-message-link",
         "chat-documentation-link",
         "outside-written-*",
-        "google-profile"
+        "google-profile",
+        "reads-integrations"
       ]
     },
     "devices": {
@@ -281,7 +293,10 @@
         "devices-page",
         "counter-receipt-printer",
         "cobot-gateway",
-        "counter-register-journey"
+        "counter-register-journey",
+        "reads-devices",
+        "activity-history",
+        "event-watch"
       ]
     },
     "organisation": {
@@ -302,7 +317,8 @@
         "chatgpt-subscription-*",
         "claude-model-choice-portal",
         "platform-model-change",
-        "shared-organisation-rows"
+        "shared-organisation-rows",
+        "reads-organisation"
       ]
     },
     "slack": {
@@ -325,7 +341,7 @@
         "packages/ledger-client/",
         "packages/ledger-contracts/"
       ],
-      "journeys": ["books-*", "ledger-*"]
+      "journeys": ["books-*", "ledger-*", "reads-books"]
     },
     "voice": {
       "paths": ["surfaces/voice/", "services/shop-voice/"],
@@ -335,6 +351,8 @@
       "paths": [],
       "journeys": [
         "action-mutation-origin",
+        "activity-history",
+        "event-watch",
         "actor-*",
         "agent-action-record*",
         "operation-callers",
@@ -351,6 +369,7 @@
         "goal-*",
         "grant-*",
         "idle-tenant-cost",
+        "needs-me*",
         "pi-native-steering",
         "pi-sdk-*",
         "placement-move",
@@ -359,6 +378,9 @@
         "project-*",
         "projects",
         "proposal-staging-origin",
+        "read-gate",
+        "reads-*",
+        "page-read",
         "session-*",
         "sous-chef-language",
         "unregistered-actors",

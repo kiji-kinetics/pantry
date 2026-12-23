@@ -1,3 +1,8 @@
+import { type PortalPageTab } from "@kiji-kinetics/control-api";
+import {
+  useSurfacePlace,
+  useSurfaceRecord,
+} from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import { KeyRound, KeySquare, Plus, UserRound, Vault } from "lucide-react";
 import type {
@@ -100,6 +105,13 @@ type LoadState =
       items: readonly VaultItemView[];
     }>;
 
+/** The name of each tab in the list of the pages, `PORTAL_PAGE_TABS`. */
+const TAB_NAMES: Readonly<Record<Tab, PortalPageTab<"vault">>> = {
+  all: "all",
+  website_login: "logins",
+  contact_profile: "contacts",
+  api_key: "api-keys",
+};
 const TABS: readonly Tab[] = [
   "all",
   "website_login",
@@ -382,6 +394,34 @@ export function VaultRoute(props: {
     drawer === null || drawer.itemId === null
       ? null
       : (items.find((item) => item.itemId === drawer.itemId) ?? null);
+
+  useSurfacePlace({
+    page: "vault",
+    tab: {
+      open: TAB_NAMES[tab],
+      show: (name) =>
+        setTab(TABS.find((each) => TAB_NAMES[each] === name) ?? "all"),
+    },
+    search: { words: query, write: setQuery },
+    unsaved: draftValue(drawer) !== initialDraft.current,
+  });
+  // The label is the kind: a name of the Vault stays on this page.
+  useSurfaceRecord(
+    "vault",
+    selected !== null
+      ? {
+          kind: "vault_item",
+          id: selected.itemId,
+          label: messages.tabs[selected.kind],
+        }
+      : openKey !== null
+        ? {
+            kind: "vault_key",
+            id: openKey.keyId,
+            label: messages.tabs.api_key,
+          }
+        : null,
+  );
 
   // Where items live is a quiet line under the lists.
   const storeLine =

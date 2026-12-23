@@ -11,6 +11,7 @@ export const NO_FILTER = {
   id: null,
   subjectType: null,
   subjectId: null,
+  personId: null,
   since: null,
   until: null,
   limit: null,

@@ -51,6 +51,12 @@ export const NOT_SET_UP: BooksFailure = {
   status: 409,
 };
 
+/** A sum that one read refuses: the books have more rows than it reads. */
+export const TOO_LARGE: BooksFailure = {
+  code: "books_read_too_large",
+  status: 422,
+};
+
 export function personActor(userId: string): LedgerActor {
   return { kind: "person", id: userId };
 }
@@ -313,6 +319,9 @@ export async function sourceIdsOfMonth(
   return new Set(entries.value.entries.map((entry) => entry.source.id));
 }
 
+/** The most entries of a page of the engine (`ENTRY_PAGE_SIZE`). */
+export const LEDGER_ENTRY_PAGE = 500;
+
 type MonthSourceQuery = Readonly<{ month: string; sourceKind: string }>;
 
 /**
@@ -345,6 +354,7 @@ export async function allEntries(
 
 /** The most pages of open items that one read follows: 20,000 lines. */
 const OPEN_ITEM_PAGES = 40;
+export const OPEN_ITEM_LINES = OPEN_ITEM_PAGES * 500;
 
 /**
  * Each open line of an account (and a sub-account) at a date, the default

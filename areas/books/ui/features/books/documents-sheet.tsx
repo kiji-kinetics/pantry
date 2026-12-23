@@ -1,3 +1,4 @@
+import { useSurfacePlace } from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import type {
   LedgerDocumentFound,
@@ -103,6 +104,13 @@ export function DocumentsSheet(
   const list = useLatestRead(reader, { reloadOn: props.changes });
   const change = (part: Partial<Search>) =>
     setSearch((current) => ({ ...current, ...part }));
+  useSurfacePlace({
+    page: "books",
+    search: {
+      words: search.counterparty,
+      write: (counterparty) => change({ counterparty }),
+    },
+  });
   const searching = Object.keys(queryOf(search)).length > 0;
   const read = list.read;
 

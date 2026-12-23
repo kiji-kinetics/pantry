@@ -16,7 +16,13 @@ import {
 import type { ConversationScope } from "../chat/store";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { parseCaseId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
+import {
+  parseCaseId,
+  type CaseId,
+  type OrganisationId,
+} from "@kiji-kinetics/kernel/ids";
+import type { Result } from "@kiji-kinetics/kernel/result";
+import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import { readCurrentOrganisationPolicySnapshot } from "@kiji-kinetics/authority/policy-snapshot";
 import {
   createCurrentSourceFlowLabel,
@@ -39,6 +45,37 @@ export type CaseContextSelectionVerification = (
   organisationId: OrganisationId,
   selection: CaseContextCollectionSelection,
 ) => Promise<Readonly<{ ok: boolean }>>;
+
+/** The Cases that belong with one Case, as this person may know of them. */
+export async function readRelatedCases(
+  env: Env,
+  scope: ConversationScope,
+  organisation: OrganisationActorStub,
+  caseId: CaseId,
+  verifySelection: CaseContextSelectionVerification,
+): Promise<
+  Result<
+    readonly CaseContextCollectionMetadataView[],
+    Readonly<{ code: string }>
+  >
+> {
+  const result = await organisation.readCaseContextCollectionsForCase({
+    organisationId: scope.organisationId,
+    caseId,
+  });
+  if (!result.ok) return result;
+  const views: CaseContextCollectionMetadataView[] = [];
+  for (const collection of result.value.caseContextCollections) {
+    const view = await readCaseContextCollectionMetadata(
+      env,
+      scope,
+      collection,
+      verifySelection,
+    );
+    if (view !== null) views.push(view);
+  }
+  return { ok: true, value: views };
+}
 
 export async function readCaseContextCollectionMetadata(
   env: Env,

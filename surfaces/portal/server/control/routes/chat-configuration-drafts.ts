@@ -21,7 +21,7 @@ import {
 import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import { controlError, controlJson } from "@kiji-kinetics/control/worker/http";
 import { roleMayConfigure } from "@kiji-kinetics/tenancy/data/control-plane";
-import { conversationCase } from "@kiji-kinetics/surface-slack/server/control/routes/chat-slack-messages";
+import { conversationCase } from "@kiji-kinetics/surface-slack/server/data/conversation-slack-drafts";
 
 export type ConfigurationDraftAction = "confirm" | "cancel";
 

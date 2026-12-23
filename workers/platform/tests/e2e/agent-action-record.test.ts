@@ -204,7 +204,10 @@ it(
     expect(refusal).toContain(
       "No line with this id is in the activity that the person who asked may read",
     );
-    const forOther = linesIn(model.lastOutput());
+    // The pages have lines of their own, such as the invitations of the setup.
+    const forOther = linesIn(model.lastOutput()).filter(
+      ({ operation }) => operation === "shop_hours.change",
+    );
     expect(forOther).toEqual([
       expect.objectContaining({
         by: "agent",
@@ -266,7 +269,8 @@ it(
     ]);
 
     //    The activity of the Organisation holds the call of the script, beside
-    //    the two steps of the first chat and the save of the page.
+    //    the two steps of the first chat and the save of the page. A line with
+    //    no tool and no readWith is a page change of the setup.
     await turn(
       author,
       scriptChat,
@@ -275,12 +279,14 @@ it(
     );
     const all = linesIn(model.lastOutput());
     expect(
-      all.map((line) => [
-        line.operation ?? line.tool,
-        line.by,
-        line.thisChat,
-        line.fromScript,
-      ]),
+      all
+        .filter(({ tool, readWith }) => tool !== null || readWith !== null)
+        .map((line) => [
+          line.operation ?? line.tool,
+          line.by,
+          line.thisChat,
+          line.fromScript,
+        ]),
     ).toEqual([
       ["roster.shifts_set", "agent", true, true],
       ["shop_hours.change", "agent", false, false],

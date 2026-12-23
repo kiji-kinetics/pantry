@@ -17,6 +17,7 @@ import {
   RECORD_HEADING,
   linesIn,
   recordLines,
+  type ActionView,
 } from "./agent-action-record-support";
 import {
   REFUND_STEPS,
@@ -111,7 +112,7 @@ it(
       readRecord({ scope: "organisation" }, "The refund waits."),
     );
     expect(otherPrompt).not.toContain(RECORD_HEADING);
-    const waiting = linesIn(model.lastOutput());
+    const waiting = linesIn(model.lastOutput()).filter(ofAnAgent);
     expect(waiting).toEqual([
       expect.objectContaining({
         tool: "commerce_propose_refund",
@@ -144,7 +145,7 @@ it(
         "You rejected the refund.",
       ),
     );
-    const rejected = linesIn(model.lastOutput());
+    const rejected = linesIn(model.lastOutput()).filter(ofAnAgent);
     expect(rejected).toEqual([
       expect.objectContaining({
         reference: { kind: "commerce_action", id: nonce },
@@ -209,4 +210,9 @@ async function reject(
   );
   expect(declined.status, await declined.clone().text()).toBe(200);
   expect(await ledgerActionState(nonce)).toBe("rejected");
+}
+
+/** The shop itself has events too, such as the menu that the setup published. */
+function ofAnAgent({ by }: ActionView): boolean {
+  return by === "agent";
 }

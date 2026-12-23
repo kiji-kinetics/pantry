@@ -24,6 +24,16 @@ export const CHAT_TEXTS = defineServerTexts({
     "承認カードは却下されました。変更はありません。",
   "The approval card expired with no decision. Nothing changed.":
     "承認カードは決定のないまま期限が切れました。変更はありません。",
+  "An alarm of a device opened. This chat watches for it.":
+    "機器のアラームが発生しました。このチャットで知らせる設定です。",
+  "An alarm of a device ended. This chat watches for it.":
+    "機器のアラームが解除されました。このチャットで知らせる設定です。",
+  "A payment was declined. This chat watches for it.":
+    "支払いが拒否されました。このチャットで知らせる設定です。",
+  "A robot check ended. This chat watches for it.":
+    "ロボットの物理検証が終わりました。このチャットで知らせる設定です。",
+  "A person answered a step that waited. This chat watches for it.":
+    "待っていた手順に担当者が回答しました。このチャットで知らせる設定です。",
   "Permission denied. The response stopped.":
     "権限を拒否しました。回答を停止しました。",
   "Paused: the agent needs permission to {action}.":

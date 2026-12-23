@@ -556,6 +556,8 @@ export {
   type CreateCommerceWebhookSubscriptionV1,
   type CommerceEventResourceV1,
   type CommerceEventV1,
+  type CommerceChangesV1,
+  type CommerceChangeV1,
   type CommerceResourceEventV1,
   type CommerceWebhookEventV1,
   type CommerceWebhookSubscriptionCommandV1,

@@ -9,6 +9,7 @@ import {
   PASTRY_BENCH_VIEW_COMMANDS,
   PORTAL_NAVIGATION_COMMANDS,
   REGISTER_VIEW_COMMANDS,
+  SCREEN_READ_COMMAND,
 } from "@kiji-kinetics/control-api";
 import {
   rebindBakerySurfaceRecovery,
@@ -24,7 +25,8 @@ import { installedBakerySurfaceCommands } from "./surface";
  * Kitchen commands and the Costs & margins view commands, to an owner or an
  * admin, whose browser may read the commands. An operator gets the Register
  * commands. Each role that may send a Portal chat message gets the
- * navigation of the Portal frame. A command checks the page when it runs.
+ * navigation of the Portal frame and the read of the page on the screen. A
+ * command checks the page when it runs.
  */
 function authorizedBakerySurfaceCommands(
   authority: HarnessTurnLease["requestAuthority"],
@@ -37,10 +39,15 @@ function authorizedBakerySurfaceCommands(
       ...PASTRY_BENCH_VIEW_COMMANDS,
       ...REGISTER_VIEW_COMMANDS,
       ...PORTAL_NAVIGATION_COMMANDS,
+      SCREEN_READ_COMMAND,
     ];
   }
   if (authority.role === "operator") {
-    return [...REGISTER_VIEW_COMMANDS, ...PORTAL_NAVIGATION_COMMANDS];
+    return [
+      ...REGISTER_VIEW_COMMANDS,
+      ...PORTAL_NAVIGATION_COMMANDS,
+      SCREEN_READ_COMMAND,
+    ];
   }
   return [];
 }

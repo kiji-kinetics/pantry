@@ -103,15 +103,10 @@ export function composeTriggerInstruction(
 export function inventoryCasePurpose(
   event: Extract<
     NormalizedCueEvent,
-    {
-      source: "commerce";
-      eventType: "inventory_shortage" | "inventory_low_stock";
-    }
+    { source: "commerce"; eventType: "inventory_low_stock" }
   >,
 ): string {
-  return event.eventType === "inventory_low_stock"
-    ? `Review low stock for ${event.payload.itemName} at ${event.payload.locationId}.`
-    : `Resolve inventory shortage for ${event.payload.sku} at ${event.payload.locationId}.`;
+  return `Review low stock for ${event.payload.itemName} at ${event.payload.locationId}.`;
 }
 
 export async function handleCommerceOutboxReconcileQueueMessage(

@@ -1,30 +1,21 @@
+import {
+  acceptedRevision,
+  openCandidate,
+  leadRevision,
+  lastChangedAt,
+} from "@kiji-kinetics/control-api";
 import type { EvalView, MemoryView } from "@kiji-kinetics/control-api";
 import { assertNever } from "@kiji-kinetics/std";
 import { defineMessages } from "@kiji-kinetics/std/language";
 
-import type {
-  AgentDefinition,
-} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import type { AgentDefinition } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
 import type { Skill } from "@kiji-kinetics/control-api";
 import { formatLifecycle } from "@kiji-kinetics/ui/formatting";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import type { StatusChipStatus } from "@kiji-kinetics/ui/status-chip";
 import type { KnowledgeState } from "@kiji-kinetics/area-brain-contract/ui/features/brain/address";
-import {
-  acceptedEval,
-  evalStatuses,
-  leadEval,
-  openEvalCandidate,
-} from "./evals-model";
-import {
-  acceptedRevision,
-  applicabilityLabel,
-  lastChangedAt,
-  leadRevision,
-  memoryStatuses,
-  openCandidate,
-  revisionChangedAt,
-} from "./model";
+import { evalStatuses } from "./evals-model";
+import { applicabilityLabel, memoryStatuses } from "./model";
 import { brainMessages } from "./brain-messages";
 
 const MESSAGES = defineMessages({
@@ -117,19 +108,8 @@ export function memoryRow(memory: MemoryView): KnowledgeRow | null {
   };
 }
 
-function evalChangedAt(view: EvalView): number {
-  let latest = 0;
-  for (const revision of view.revisions)
-    latest = Math.max(
-      latest,
-      revision.proposedAt,
-      revisionChangedAt(revision) ?? 0,
-    );
-  return latest;
-}
-
 export function evalRow(view: EvalView): KnowledgeRow | null {
-  const lead = leadEval(view);
+  const lead = leadRevision(view);
   if (lead === null) return null;
   const scenarios = lead.scenarios.length;
   return {
@@ -137,11 +117,11 @@ export function evalRow(view: EvalView): KnowledgeRow | null {
     id: view.evalId,
     title: lead.title,
     scope: messages().evalScope(scenarios),
-    changedAt: evalChangedAt(view),
+    changedAt: lastChangedAt(view),
     statuses: evalStatuses(view),
     states: reviewedStates(
-      openEvalCandidate(view) !== null,
-      acceptedEval(view) !== null,
+      openCandidate(view) !== null,
+      acceptedRevision(view) !== null,
     ),
   };
 }

@@ -1,5 +1,6 @@
 import type {
   CounterPrinterJob,
+  CounterReceiptPrinter,
   CounterReceiptSettings,
   CounterSaleReceipt,
   PrinterTask,
@@ -115,68 +116,88 @@ export async function printCounterSaleReceipt(
 ): Promise<CounterRegisterResult<CounterPrinterJob>> {
   const sale = await readCounterSaleView(deps, input.checkoutId);
   if (!sale.ok) return sale;
-  if (sale.value.orderId === null)
-    return failure("counter_sale_not_complete", 409);
-  const record = await deps.client.readOrderRecord(
-    deps.merchantId,
-    sale.value.orderId,
-  );
-  if (!record.ok)
-    return { ok: false, failure: { kind: "commerce", error: record.error } };
-  const configuration = await deps.client.readPointOfSaleConfiguration(
-    deps.merchantId,
-    sale.value.pantryLocationId,
-  );
-  if (!configuration.ok)
-    return {
-      ok: false,
-      failure: { kind: "commerce", error: configuration.error },
-    };
-  const settings = await readCounterReceiptSettings(
-    deps.scope.database,
-    deps.organisationId,
-    sale.value.pantryLocationId,
-  );
-  const order = record.value.order;
-  const cash = sale.value.manualTender ?? null;
-  const receipt = renderCounterReceipt({
-    shopName: configuration.value.presentationPolicy.merchantDisplayName,
-    locale: configuration.value.presentationPolicy.locale,
-    issuedAt: order.occurredAt,
-    timeZone: input.timeZone ?? DEFAULT_TIME_ZONE,
-    pickupCode: sale.value.pickupCode ?? null,
-    orderId: order.id,
-    currency: order.totals.total.currency,
-    lines: order.lineItems.map(receiptLine),
-    totalMinor: order.totals.total.amountMinor,
-    taxIncluded: order.totals.taxIncluded === true,
-    configuredRateBasisPoints:
-      configuration.value.tax.kind === "percentage"
-        ? configuration.value.tax.basisPoints
-        : null,
-    invoiceRegistrationNumber: settings.invoiceRegistrationNumber,
-    tender:
-      cash !== null && cash.cashReceivedMinor !== null
-        ? {
-            kind: "cash",
-            receivedMinor: cash.cashReceivedMinor,
-            changeMinor: cash.changeDueMinor ?? 0,
-          }
-        : {
-            kind: "electronic",
-            method: sale.value.paymentMethod ?? null,
-            brand: sale.value.tenderBrand ?? null,
-          },
-    copy: input.copy,
-  });
+  const content = await readReceiptContent(deps, sale.value);
+  if (!content.ok) return content;
   const job = await runPrinterTask(deps, {
     locationId: sale.value.pantryLocationId,
     checkoutId: input.checkoutId,
     task: "receipt_print",
     requestId: input.requestId,
-    receipt,
+    receipt: renderCounterReceipt({
+      ...content.value,
+      timeZone: input.timeZone ?? DEFAULT_TIME_ZONE,
+      copy: input.copy,
+    }),
   });
   return { ok: true, value: job };
+}
+
+type ReceiptContent = Omit<
+  Parameters<typeof renderCounterReceipt>[0],
+  "timeZone" | "copy"
+>;
+
+/**
+ * What the receipt of one completed sale says. A print renders it, and the
+ * agent reads it.
+ */
+export async function readReceiptContent(
+  deps: CounterRegisterDeps,
+  sale: CounterSaleView,
+): Promise<CounterRegisterResult<ReceiptContent>> {
+  if (sale.orderId === null) return failure("counter_sale_not_complete", 409);
+  const [record, configuration, settings] = await Promise.all([
+    deps.client.readOrderRecord(deps.merchantId, sale.orderId),
+    deps.client.readPointOfSaleConfiguration(
+      deps.merchantId,
+      sale.pantryLocationId,
+    ),
+    readCounterReceiptSettings(
+      deps.scope.database,
+      deps.organisationId,
+      sale.pantryLocationId,
+    ),
+  ]);
+  if (!record.ok)
+    return { ok: false, failure: { kind: "commerce", error: record.error } };
+  if (!configuration.ok)
+    return {
+      ok: false,
+      failure: { kind: "commerce", error: configuration.error },
+    };
+  const order = record.value.order;
+  const cash = sale.manualTender ?? null;
+  return {
+    ok: true,
+    value: {
+      shopName: configuration.value.presentationPolicy.merchantDisplayName,
+      locale: configuration.value.presentationPolicy.locale,
+      issuedAt: order.occurredAt,
+      pickupCode: sale.pickupCode ?? null,
+      orderId: order.id,
+      currency: order.totals.total.currency,
+      lines: order.lineItems.map(receiptLine),
+      totalMinor: order.totals.total.amountMinor,
+      taxIncluded: order.totals.taxIncluded === true,
+      configuredRateBasisPoints:
+        configuration.value.tax.kind === "percentage"
+          ? configuration.value.tax.basisPoints
+          : null,
+      invoiceRegistrationNumber: settings.invoiceRegistrationNumber,
+      tender:
+        cash !== null && cash.cashReceivedMinor !== null
+          ? {
+              kind: "cash",
+              receivedMinor: cash.cashReceivedMinor,
+              changeMinor: cash.changeDueMinor ?? 0,
+            }
+          : {
+              kind: "electronic",
+              method: sale.paymentMethod ?? null,
+              brand: sale.tenderBrand ?? null,
+            },
+    },
+  };
 }
 
 /** The counter's printer and the print and drawer tasks of one sale. */
@@ -185,18 +206,33 @@ export async function readCounterSaleReceipt(
   checkoutId: string,
 ): Promise<CounterRegisterResult<CounterSaleReceipt>> {
   const sale = await readCounterSaleView(deps, checkoutId);
-  if (!sale.ok) return sale;
-  const locationId = sale.value.pantryLocationId;
-  const fleet = (await locationHasReceiptPrinter(deps, locationId))
-    ? counterLocationFleet(deps, locationId)
-    : null;
-  if (fleet === null)
-    return { ok: true, value: { ok: true, printer: null, jobs: [] } };
+  return sale.ok
+    ? { ok: true, value: await readSalePrinting(deps, sale.value) }
+    : sale;
+}
+
+/** The same for a sale that the caller has read. */
+export async function readSalePrinting(
+  deps: CounterRegisterDeps,
+  sale: Pick<CounterSaleView, "checkoutId" | "pantryLocationId">,
+): Promise<CounterSaleReceipt> {
+  const fleet = await printerFleet(deps, sale.pantryLocationId);
+  if (fleet === null) return { ok: true, printer: null, jobs: [] };
   const [printer, jobs] = await Promise.all([
     fleet.counterPrinter(),
-    fleet.printerJobs(checkoutId),
+    fleet.printerJobs(sale.checkoutId),
   ]);
-  return { ok: true, value: { ok: true, printer, jobs: [...jobs] } };
+  return { ok: true, printer, jobs: [...jobs] };
+}
+
+/** The receipt printer of one counter; null when none stands there. */
+export async function readCounterPrinter(
+  deps: CounterRegisterDeps,
+  locationId: string,
+): Promise<CounterReceiptPrinter | null> {
+  return (
+    (await (await printerFleet(deps, locationId))?.counterPrinter()) ?? null
+  );
 }
 
 export async function readCounterReceiptSettings(
@@ -281,9 +317,7 @@ async function runPrinterTask(
     createdAt: null,
     updatedAt: null,
   });
-  const fleet = (await locationHasReceiptPrinter(deps, input.locationId))
-    ? counterLocationFleet(deps, input.locationId)
-    : null;
+  const fleet = await printerFleet(deps, input.locationId);
   if (fleet === null) return unsent("no_printer");
   try {
     return await fleet.runPrinterTask({
@@ -299,18 +333,18 @@ async function runPrinterTask(
 }
 
 /**
- * Whether an active receipt printer stands on an active gateway of this
- * location. The Devices contract reads its records and writes nothing.
+ * The DeviceFleetActor of a location where an active receipt printer stands
+ * on an active gateway; null when none does. The Devices contract reads its
+ * records and writes nothing.
  */
-function locationHasReceiptPrinter(
-  deps: CounterRegisterDeps,
-  locationId: string,
-): Promise<boolean> {
-  return locationHasActiveReceiptPrinter(
+async function printerFleet(deps: CounterRegisterDeps, locationId: string) {
+  return (await locationHasActiveReceiptPrinter(
     deps.scope.database,
     deps.organisationId,
     locationId,
-  );
+  ))
+    ? counterLocationFleet(deps, locationId)
+    : null;
 }
 
 function receiptLine(line: OrderLine): CounterReceiptLine {

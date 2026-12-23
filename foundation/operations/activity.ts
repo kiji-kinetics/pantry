@@ -158,6 +158,29 @@ export async function beginActivity(
     settle: (outcome: ActivityOutcome) => Promise<void>;
   }>
 > {
+  const { scope } = start;
+  const activityId = await insertActivity(start, "unknown", now());
+  return {
+    activityId,
+    settle: (outcome) => settleActivity(scope, activityId, outcome, now()),
+  };
+}
+
+/** Writes the line of a step whose outcome is known, in one statement. */
+export async function recordActivity(
+  start: ActivityStart,
+  status: Exclude<ActivityStatus, "unknown">,
+  now: number,
+): Promise<void> {
+  await insertActivity(start, status, now);
+}
+
+/** A step that is there already keeps its line. */
+async function insertActivity(
+  start: ActivityStart,
+  status: ActivityStatus,
+  now: number,
+): Promise<string> {
   const { scope, turn, what } = start;
   const activityId = await activityIdOf(start.key);
   const operation = what.kind === "operation" ? what : null;
@@ -167,12 +190,12 @@ export async function beginActivity(
       `INSERT INTO activity (
          organisation_id, activity_id, caller, person_id, reader_key, read_role,
          operation, tool, effect, subject_type, subject_id, case_id, session_id,
-         turn_id, call_id, execution_id, status, started_at
+         turn_id, call_id, execution_id, status, started_at, settled_at
        ) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15,
-                ?16, 'unknown', ?17
+                ?16, ?17, ?18, ?19
        WHERE EXISTS (SELECT 1 FROM organisation_placement
-         WHERE organisation_id = ?1 AND placement_epoch = ?18
-           AND placement_cell_id = ?19 AND fence_token = ?20
+         WHERE organisation_id = ?1 AND placement_epoch = ?20
+           AND placement_cell_id = ?21 AND fence_token = ?22
            AND status = 'active')
        ON CONFLICT (organisation_id, activity_id) DO NOTHING`,
     )
@@ -193,16 +216,15 @@ export async function beginActivity(
       turn?.turnId ?? null,
       turn?.callId ?? null,
       turn?.executionId ?? null,
-      now(),
+      status,
+      now,
+      status === "unknown" ? null : now,
       scope.placement.placementEpoch,
       scope.placement.placementCellId,
       scope.fenceToken,
     )
     .run();
-  return {
-    activityId,
-    settle: (outcome) => settleActivity(scope, activityId, outcome, now()),
-  };
+  return activityId;
 }
 
 /**

@@ -15,6 +15,7 @@ import {
   beginActionExecution,
   completeActionExecution,
   getAction,
+  peekAction,
   proposeAction,
   readActionActivity,
   recordCommerceEntityPlaneEffect,
@@ -328,6 +329,21 @@ export class OrganisationCommerce {
     return this.host.ctx.storage.transactionSync(
       getAction.bind(null, this.host.ctx.storage.sql, input),
     );
+  }
+
+  /** One action for a read of the agent (FND-12). It writes nothing. */
+  async peekAction(
+    input: GetActionInput,
+  ): Promise<
+    Result<ActionLedgerEntry, OrganisationStateError | ActionLedgerError>
+  > {
+    const organisation = validateActionOrganisation(
+      this.host.ctx.storage.sql,
+      input.organisationId,
+    );
+    return organisation.ok
+      ? peekAction(this.host.ctx.storage.sql, input)
+      : organisation;
   }
 
   async readActionActivity(input: ReadActionActivityInput) {
@@ -1325,6 +1341,7 @@ export type OrganisationCommerceRpc = Pick<
   | "proposeAction"
   | "requestActionApproval"
   | "getAction"
+  | "peekAction"
   | "readActionActivity"
   | "signAction"
   | "rejectAction"

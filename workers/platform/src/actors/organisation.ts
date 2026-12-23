@@ -388,6 +388,10 @@ export class OrganisationDO
     return this.commerce.getAction(...input);
   }
 
+  peekAction(...input: Parameters<OrganisationCommerce["peekAction"]>) {
+    return this.commerce.peekAction(...input);
+  }
+
   readActionActivity(
     ...input: Parameters<OrganisationCommerce["readActionActivity"]>
   ) {

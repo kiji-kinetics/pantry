@@ -1014,5 +1014,5 @@ async function handleScenarioCosts(
       status,
     );
   }
-  return controlJson({ ok: true, projection: projected.value });
+  return controlJson({ ok: true, projection: projected.value.projection });
 }

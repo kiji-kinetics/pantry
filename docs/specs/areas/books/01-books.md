@@ -1175,6 +1175,27 @@ their group in `workers/platform/src/agent-tools/registry.ts`.
 - The six capabilities are in `capability-catalogue.ts`. The policy of an Organisation
   turns each one on or off, and the agent can ask for one in the permission prompt.
 
+### What an agent reads
+
+An agent and the page route of a read also use the reads of FND-12 in
+`areas/books/server/reads/`. They post nothing, close nothing and give no file.
+
+| Read                      | Lowest role | What it gives                                                                                                                 |
+| ------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `books_month_checks.read` | Admin       | The checks of a month close with what each one asks, its state and what is missing, and the entries that the close would post |
+| `bill_suppliers.read`     | Admin       | Each supplier with its open bills (the amount, the count, the oldest date) and its lots with no bill                          |
+| `books_document.read`     | Admin       | The facts of one document: the kind, the name, the arrival, the mark and the entries that it proves                           |
+| `books_year_files.read`   | Admin       | The e-Tax files of a business year: the form, the version, the name, the records and the columns that a person types          |
+| `books_year_facts.read`   | Admin       | The facts of a business year that a person types for the returns; `savedAt` null means that each value is a default           |
+| `books_archive.read`      | Owner       | The months of the archive and the answer of the owner                                                                         |
+
+- `ledger_read` gives the entries, the single open bills and the list of documents, and
+  `books_year_read` gives the returns. The reads above do not repeat them.
+- A year or a document that the books do not have answers `missing`. If the engine or the
+  commerce of the shop does not answer, the read answers `unavailable`.
+- `books_year_files.read` adds up at most 20,000 entries of the year and 20,000 of the
+  months before it. With more entries it refuses: a part of the entries has no true sum.
+
 ### Information flow
 
 - A read of the books (`ledger_read`, `books_month_export`, and the reads before a

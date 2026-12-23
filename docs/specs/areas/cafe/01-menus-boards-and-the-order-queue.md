@@ -231,7 +231,8 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   automatic version about every 10 minutes. A restore is one edit of the draft. It first
   saves the draft as `before_restore`, so a restore of that version undoes it.
 - Prompt to edit: with elements selected, **Ask Sous Chef** sends the words to a new
-  private Portal chat. The message carries the board and the selection in the page view.
+  private Portal chat. The message carries the mark of the page, and the agent reads the
+  board and the selection from the browser (`portal_screen_read`, FND-09).
   The panel shows the reply and offers to undo the agent's change as the person's own
   edit, and then **Bring the change back**.
 - Agents on the canvas: each agent has its colour (`violet`, `teal` or `gold`), an
@@ -650,6 +651,27 @@ agent does not add, rename, remove or restore a person. The capabilities are
   (`AGENT_ACTIVITY_HOLD_MS`).
 - The "Pricing and promotions" skill (`data/merchant-agent-skills.ts`) names the tool.
 
+### What an agent reads
+
+The reads are in `areas/cafe/server/reads/` (FND-12). Each one uses the function and the
+checks of its page, and it writes nothing: a read starts no menu draft and pairs nothing.
+
+- `order_times_read` gives how long the pickup orders took. It needs an operator.
+- `terminals_read` gives the counters with a card terminal, if each one takes cards now
+  and why not, and what the shop still needs. A viewer may use it. A pairing code is only
+  on the Terminals page. Square does not report when a terminal was last seen; for a
+  terminal on the shop gateway, `device_read` gives it.
+- `menu_publication_read` gives the menu that guests see, and what a publication of the
+  draft would add, remove or refuse. It plans with the rule of the publication
+  (`planCafeMenu`). A viewer may use it.
+- `menu_screens_read` gives each paired screen with its board, its connection and the time
+  of the version on it. A viewer may use it. What stands on a board is the answer of
+  `menu_board_read`. The key of a screen stays with the screen.
+- `counter_register_read` gives the state of one counter and its open orders, and
+  `sale_receipt_read` gives the receipt of one counter sale with its print and drawer
+  tasks. Both need an operator, as the Register does, and the answer belongs to the person
+  who asked.
+
 ## Contracts
 
 - Packages: `@kiji-kinetics/menu-draft-crdt` (`menu_draft_crdt.v2`),
@@ -792,8 +814,8 @@ comments and the releases, and no person asked for that.
   preparation tickets, the sold-out marks (`checkout.soldOut`), the shop hours of the
   order page (`shop_closed`) and the shop names. Refactor 19 step 8 removed its MCP
   server for operators' own sites.
-- **FND-10** owns the shared draft rooms. **FND-09** owns the page view that prompt to
-  edit sends. **FND-07** owns the flow check. **DEV-01** reads the screen list.
+- **FND-10** owns the shared draft rooms. **FND-09** owns the read of the page that prompt
+  to edit uses. **FND-07** owns the flow check. **DEV-01** reads the screen list.
 - **Out of scope:** merchant websites, a vector pen, code components, several agents from
   one request, a replay of the board history and an agent check of a render.
 

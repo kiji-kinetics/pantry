@@ -79,9 +79,11 @@ export {
   connectOnePassword,
   createVaultStoreItem,
   disconnectOnePassword,
+  listAttributedVaultEvents,
   listVaultEvents,
   listVaultStoreItems,
   moveVaultItems,
   readVaultStoreSummary,
+  VAULT_EVENT_LIMIT,
   type VaultItemStoreError,
 } from "./stores";

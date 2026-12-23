@@ -41,7 +41,11 @@ import {
   type ArchiveStore,
 } from "../../archive.ts";
 import { requireIdentity } from "../command-guards.ts";
-import { readResourceEvents } from "../../event-feed.ts";
+import {
+  readChanges,
+  readResourceEvents,
+  type ChangesQuery,
+} from "../../event-feed.ts";
 import {
   type DeliveryOutboxTable,
   type DeliveryStatusRow,
@@ -151,6 +155,14 @@ export abstract class CommerceSnapshotFamily extends CommerceAuthorityBase {
     limit: number,
   ): ReturnType<typeof readResourceEvents> {
     return readResourceEvents(this.database, merchantId, resource, limit);
+  }
+
+  /** What people and apps changed in a window, newest first. */
+  readChanges(
+    merchantId: string,
+    query: ChangesQuery,
+  ): ReturnType<typeof readChanges> {
+    return readChanges(this.database, merchantId, query);
   }
 
   readOrderRecord(

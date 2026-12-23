@@ -1,16 +1,11 @@
 import {
   KITCHEN_SURFACE,
-  SURFACE_OBSERVATION_MAX_BYTES,
-  surfaceObservationBytes,
-  type PortalPageViewFact,
-  type PortalPageViewSection,
   type SurfaceObservationV2,
 } from "@kiji-kinetics/control-api";
 import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-context";
 import {
   bakerySurfaceAttachmentFromState,
   type BakerySurfaceAttachmentV1,
-  type BakerySurfaceContextV1,
 } from "@kiji-kinetics/bakery-model/bakery-surface";
 import type {
   ChatSurfaceState,
@@ -19,14 +14,13 @@ import type {
 
 /**
  * The Kitchen behind the v2 screen observation (Plan 87 phase 2). The
- * Kitchen page sends its current view as the observation's `state`, and the
- * server makes the `view` that the model reads from that state, so a browser
- * cannot send a view that differs from its state. The Kitchen code still
+ * Kitchen page sends its current state as the observation's `state`, and the
+ * server makes the `commands` from that state, so a browser cannot list a
+ * command that its state does not have. The state is for the Kitchen code: the
+ * agent reads the workspace with `bakery_surface_inspect`. The Kitchen code
  * works on a `BakerySurfaceAttachmentV1`: this adapter derives it from the
  * state, with a digest that the server computes.
  */
-const VALUE_LENGTH = 400;
-
 const attachments = new WeakMap<
   SurfaceObservationV2,
   BakerySurfaceAttachmentV1 | null
@@ -51,7 +45,7 @@ function kitchenAttachment(
 
 /**
  * A Kitchen observation from the browser, with its state checked and its
- * view made by the server. Only the Kitchen has typed state now. Null when
+ * commands made by the server. Only the Kitchen has typed state now. Null when
  * the state breaks its contract, or names another surface session, epoch or
  * browser than the message.
  */
@@ -72,7 +66,11 @@ function admitKitchenState(
       instance.browserInstanceId !== browser.binding.browserInstanceId)
   )
     return null;
-  return withKitchenView({ ...observation, state: attachment.context });
+  return {
+    ...observation,
+    state: attachment.context,
+    commands: [...attachment.context.supportedCommands],
+  };
 }
 
 /**
@@ -100,90 +98,3 @@ export const KITCHEN_CHAT_SURFACES: ChatSurfaces<BakerySurfaceAttachmentV1> = {
   admitState: admitKitchenState,
   stateOf: kitchenAttachment,
 };
-
-// The state already fits 16 KiB, so only the view can push the observation
-// past its limit; the observation then keeps its state and no view. The
-// observation lists the commands that the Kitchen view supports now.
-function withKitchenView(
-  observation: SurfaceObservationV2 & { state: BakerySurfaceContextV1 },
-): SurfaceObservationV2 {
-  const viewed = {
-    ...observation,
-    commands: [...observation.state.supportedCommands],
-    view: kitchenView(observation.state),
-  };
-  return surfaceObservationBytes(viewed) <= SURFACE_OBSERVATION_MAX_BYTES
-    ? viewed
-    : { ...viewed, view: [] };
-}
-
-/** What the model reads of the Kitchen state: a short summary of the view. */
-function kitchenView(context: BakerySurfaceContextV1): PortalPageViewSection[] {
-  const active = context.active;
-  const facts: PortalPageViewFact[] = [
-    { label: "Open view", value: activeViewName(active) },
-  ];
-  const status = activeStatus(active);
-  if (status !== null) facts.push({ label: "State", value: status });
-  if ("selection" in active && active.selection != null)
-    facts.push({
-      label: "Selected",
-      value: clip(`${active.selection.kind}: ${active.selection.label}`),
-    });
-  if ("playback" in active && active.playback != null)
-    facts.push({
-      label: "Playback",
-      value: `${active.playback.playback} at ${String(active.playback.cursorSeconds)} s`,
-    });
-  facts.push({
-    label: "Simulation",
-    value: context.simulation === null ? "None running" : "Running",
-  });
-  if (context.comparison !== null)
-    facts.push({ label: "Comparison", value: "Open" });
-  if (context.runOpenReview !== null)
-    facts.push({
-      label: "Run to open",
-      value: clip(context.runOpenReview.name),
-    });
-  facts.push({
-    label: "Agent commands now",
-    value: clip(context.supportedCommands.join(", ") || "None"),
-  });
-  return [{ title: "Kitchen view", facts, table: null }];
-}
-
-function activeViewName(active: BakerySurfaceContextV1["active"]): string {
-  switch (active.kind) {
-    case "shift":
-      return "Shift";
-    case "rehearsal":
-      return `Rehearsal (${active.rehearsalKind})`;
-    case "production":
-      return "Production";
-    case "persistent":
-      return "Production run";
-    case "persistent-snapshot":
-      return "Production run snapshot";
-  }
-}
-
-function activeStatus(active: BakerySurfaceContextV1["active"]): string | null {
-  switch (active.kind) {
-    case "shift":
-      return `Run ${active.run.state}`;
-    case "rehearsal":
-    case "production":
-      return active.readiness;
-    case "persistent":
-      return active.status;
-    case "persistent-snapshot":
-      return null;
-  }
-}
-
-function clip(value: string): string {
-  return value.length <= VALUE_LENGTH
-    ? value
-    : `${value.slice(0, VALUE_LENGTH - 1)}…`;
-}

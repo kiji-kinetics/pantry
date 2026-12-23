@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
+import { isRecord } from "@kiji-kinetics/std";
 import {
   parseScheduleRunsDay,
   type ScheduleRunsDay,
@@ -14,9 +15,12 @@ import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import { parseUserId } from "@kiji-kinetics/control-api/ids";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import { NO_FILTER, linesIn } from "./agent-action-record-support";
 import { executionRequest, readCaseTimeline } from "./case-execution-support";
 import { commerceClient } from "./commerce-support";
+import { chatFixture, type Member } from "./memory-support";
 import { network } from "./network";
+import { ReadAgent } from "./read-journey-support";
 import { installHourlySchedule, runDueSchedule } from "./schedule-support";
 import {
   ORGANISATION_ID,
@@ -55,7 +59,7 @@ declare module "vitest" {
 it(
   "shows a schedule's runs to each member who reads the Organisation's Cases",
   scheduleRuns,
-  90_000,
+  180_000,
 );
 
 const HOUR = 3_600_000;
@@ -64,6 +68,7 @@ type Person = Readonly<{
   userId: string;
   personId: string;
   session: IssuedControlSession;
+  identity: Member["identity"];
 }>;
 
 async function scheduleRuns({ task }: TestContext): Promise<void> {
@@ -172,7 +177,108 @@ async function scheduleRuns({ task }: TestContext): Promise<void> {
   );
   expect(tooLong.status).toBe(400);
 
+  // The administrator asks an agent of a Portal chat about the same runs, in
+  // the words of a person. The owner has a private chat, which the answers
+  // of the administrator's agent do not hold.
+  const fixture = await chatFixture(
+    ORGANISATION_ID,
+    await commerceClient("e2e-slack-owner"),
+  );
+  const asker: Member = {
+    ...reader,
+    organisationId: ORGANISATION_ID,
+    userId: reader.identity.userId,
+  };
+  const agent = new ReadAgent();
+  agent.listen();
+  const hours = {
+    start: new Date(window.from).toISOString(),
+    end: new Date(window.to).toISOString(),
+  };
+  const owned = await agent.ask(fixture, fixture.author, {
+    question: "Did the scheduled work run today?",
+    tool: "agent_work_read",
+    input: { ...hours, of: "schedules" },
+  });
+  const ownerCase = await caseOfChat(owned.conversationId);
+  const asked = await agent.ask(fixture, asker, {
+    question: "今日、定期実行は動きましたか?",
+    tool: "agent_work_read",
+    input: { ...hours, of: "schedules" },
+  });
+  expect(asked.answer).toMatchObject({
+    cases: [
+      {
+        caseId: run?.case.caseId,
+        title: "Check stock",
+        schedule: {
+          scheduleId: "schedule_stock_hourly",
+          agentName: "Stock checker",
+        },
+        outcome: "done",
+        partsHidden: false,
+      },
+    ],
+    more: false,
+  });
+  const all = await agent.askIn(fixture, asker, asked.conversationId, {
+    question: "What did the other agents do this morning?",
+    tool: "agent_work_read",
+    input: { ...hours, of: "all_work" },
+  });
+  expect(all.text).toContain(String(run?.case.caseId));
+  expect(all.text).not.toContain(ownerCase);
+  const steps = await agent.askIn(fixture, asker, asked.conversationId, {
+    question: "Which tools did the stock agent call?",
+    tool: "agent_work_steps_read",
+    input: { caseId: run?.case.caseId, after: null },
+  });
+  const listed = stepsOf(steps.answer);
+  expect(listed.map(({ kind }) => kind)).toEqual(
+    expect.arrayContaining(["trigger", "assignment"]),
+  );
+  const trigger = listed.find(({ kind }) => kind === "trigger");
+  const content = await agent.askIn(fixture, asker, asked.conversationId, {
+    question: "What did the message of that step say?",
+    tool: "agent_work_step_read",
+    input: { caseId: run?.case.caseId, stepId: trigger?.stepId },
+  });
+  expect(content.text).toContain("Count the flour and butter left");
+  // The history of the shop names the run too, with the read that tells more.
+  const history = await agent.askIn(fixture, asker, asked.conversationId, {
+    question: "What happened in the shop today?",
+    tool: "activity_read",
+    input: { ...NO_FILTER, scope: "organisation" },
+  });
+  expect(
+    linesIn(history.text).filter(({ by }) => by === "schedule"),
+  ).toMatchObject([
+    {
+      operation: "schedule.ran",
+      subject: { type: "case", id: run?.case.caseId },
+      readWith: "agent_work_steps_read",
+    },
+  ]);
+  // The private chat of the owner answers as a Case that does not exist.
+  const hidden = await agent.askIn(fixture, asker, asked.conversationId, {
+    question: "What are the steps of that Case?",
+    tool: "agent_work_steps_read",
+    input: { caseId: ownerCase, after: null },
+  });
+  const unknown = await agent.askIn(fixture, asker, asked.conversationId, {
+    question: "And the steps of this one?",
+    tool: "agent_work_steps_read",
+    input: { caseId: "case_unknown", after: null },
+  });
+  expect(hidden.text).toBe(unknown.text);
+
   task.meta.scheduleRuns = {
+    chat: {
+      runs: asked.answer,
+      steps: listed,
+      content: content.answer,
+      ownerChat: hidden.text,
+    },
     run: {
       bindingId: run?.bindingId,
       windowKey: run?.windowKey,
@@ -183,6 +289,24 @@ async function scheduleRuns({ task }: TestContext): Promise<void> {
     },
     outsider: elsewhere,
   };
+}
+
+/** The Case of a Portal chat. */
+async function caseOfChat(conversationId: string): Promise<string> {
+  const row = await fixtureDatabase()
+    .prepare(
+      "SELECT case_id AS caseId FROM portal_conversation WHERE organisation_id = ? AND conversation_id = ?",
+    )
+    .bind(ORGANISATION_ID, conversationId)
+    .first<{ caseId: string }>();
+  if (row === null) throw new Error("The chat has no Case");
+  return row.caseId;
+}
+
+function stepsOf(answer: unknown): readonly Record<string, unknown>[] {
+  if (!isRecord(answer) || !Array.isArray(answer.steps))
+    throw new Error(`No steps in ${JSON.stringify(answer)}`);
+  return answer.steps.filter(isRecord);
 }
 
 async function runsOf(
@@ -293,6 +417,6 @@ async function admin(
   return {
     userId,
     personId: joining.personId,
-    session: joining.client.session,
+    ...joining.client,
   };
 }

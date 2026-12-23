@@ -1,3 +1,7 @@
+import {
+  useSurfacePlace,
+  useSurfaceRecord,
+} from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import { Link } from "react-router";
 import {
@@ -59,6 +63,25 @@ export function CheckoutProfilesRoute(props: {
     state.kind === "empty"
       ? null
       : operationError(state);
+  const open =
+    state.kind === "loading" ||
+    state.kind === "loadFailed" ||
+    state.kind === "empty"
+      ? null
+      : selectedProfile(state).profile;
+  const unsaved =
+    open !== null && "draft" in state && profileDraftChanged(state.draft, open);
+  useSurfacePlace({ page: "checkout", unsaved });
+  useSurfaceRecord(
+    "checkout",
+    open === null
+      ? null
+      : {
+          kind: "checkout_profile",
+          id: open.checkoutProfileId,
+          label: open.name,
+        },
+  );
   const errorNotice = React.useRef<HTMLParagraphElement>(null);
   React.useLayoutEffect(focusCheckoutError.bind(null, errorNotice, error), [
     error,
@@ -104,7 +127,6 @@ export function CheckoutProfilesRoute(props: {
   const review = activeReview(state);
   const busy = busyAction(state);
   const settingsOpen = settingsProfileId === selected.profile.checkoutProfileId;
-  const unsaved = profileDraftChanged(editorDraft, selected.profile);
 
   return (
     <section

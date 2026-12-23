@@ -1,4 +1,5 @@
 import { deleteCaseActivityStatement } from "@kiji-kinetics/operations/activity";
+import { deleteCaseEventWatchesStatement } from "@kiji-kinetics/operations/event-watch";
 import { deleteCaseDecisionsStatement } from "@kiji-kinetics/operations/decisions";
 import {
   ACTIVE_PLACEMENT_SQL,
@@ -200,8 +201,8 @@ export async function releaseChatCase(
   const parsed = parseCaseId(caseId);
   if (!parsed.ok) throw new Error(parsed.error.code);
   // The record of the agent's own actions in the chat goes with the chat, and
-  // so do the steps that it asked for, with their input. This holds also when
-  // a record cites the Case and keeps its journal.
+  // so do the steps that it asked for, with their input, and the events that it
+  // watches. This holds also when a record cites the Case and keeps its journal.
   await execution.database.batch([
     deleteCaseActivityStatement(
       execution.database,
@@ -209,6 +210,11 @@ export async function releaseChatCase(
       caseId,
     ),
     deleteCaseDecisionsStatement(
+      execution.database,
+      execution.organisationId,
+      caseId,
+    ),
+    deleteCaseEventWatchesStatement(
       execution.database,
       execution.organisationId,
       caseId,

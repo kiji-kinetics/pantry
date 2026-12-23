@@ -133,10 +133,12 @@ async (page) => {
           await trigger.click();
       }
     }
-    // The chat folds each step into an Activity group, and each step's
+    // The chat folds each step into a group of its page, and each step's
     // receipt into the step. The owner opens both.
     async chatText() {
-      await this.expand(/^Activity · Kitchen/u);
+      // An answered message folds its steps under one line.
+      await this.expand(/^Worked for/u);
+      await this.expand(/^Kitchen.*steps?$/su);
       await this.expand(
         /^(Run Kitchen shift|Select in Kitchen|Rotate Kitchen equipment|Angle Kitchen equipment|Move Kitchen equipment|Open Kitchen door or window|Close Kitchen door or window|Switch Kitchen floor plan|Configure Kitchen interior|Reset Kitchen floor plan|Compare Kitchen shifts|Open Kitchen production|Accept Kitchen recording|Apply Kitchen production preview)/u,
       );
@@ -305,10 +307,9 @@ async (page) => {
       );
       await this.capture("03-prose-answer-one-run");
     }
-    // 4. One message, two model steps: the agent runs from its observation
-    // and gives an invalid action, so the chat asks again. The draft did not
-    // change, so the second step's run passes with no refusal and no draft
-    // read.
+    // 4. One message, two model steps: the agent reads the draft, runs it and
+    // gives an invalid action, so the chat asks again. The second step reads
+    // the draft again, so its run passes with no refusal.
     async runInTwoSteps() {
       const page = this.owner;
       await this.ask(OBSERVED);
@@ -320,11 +321,11 @@ async (page) => {
         (request) => request.call === "bakery_surface_run_shift",
       );
       this.check(
-        "Each step ran the shift from its observation, with no draft read",
+        "Each step read the draft and ran the shift from it",
         runs.length === 2 &&
-          !calls.some(
+          calls.filter(
             (request) => request.call === "bakery_surface_read_draft",
-          ),
+          ).length === 2,
         calls,
       );
       this.check(
@@ -349,9 +350,8 @@ async (page) => {
       await this.capture("04-two-steps-no-refusal");
     }
     // 4b. The owner queues a second message while the agent runs the shift.
-    // That message captured the page before the run. When it starts, the
-    // agent runs from the draft of the first run's receipt, so the page
-    // accepts it.
+    // That message was sent before the run. When it starts, the agent reads
+    // the draft that the first run left, so the page accepts it.
     async runQueued() {
       const page = this.owner;
       await this.ask(QUEUE_FIRST);
@@ -380,8 +380,8 @@ async (page) => {
       );
       await this.capture("04b-queued-message-fresh-draft");
     }
-    // 5. The owner changes an input after the message was sent and before the
-    // run reaches the page. The observation is old, so the page refuses it.
+    // 5. The owner changes an input after the agent read the draft and before
+    // the run reaches the page. That draft is old, so the page refuses it.
     async runWhileEdited() {
       const page = this.owner;
       await this.ask(WHILE_EDITED);

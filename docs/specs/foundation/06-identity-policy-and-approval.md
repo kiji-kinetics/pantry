@@ -440,10 +440,9 @@ The boundaries:
   removed the Seams wallet branch `seams_nep413`. `/v1/admin/person-roles` writes the `approve` role, and no approval reads it.
   The policy binding of an approval is always `unversioned_default`.
 - **The one read and the one decide call.** Today calls `GET …/decisions` for the
-  operations that wait. Each other page reads the list of its own store. The Portal chat
-  agent reads the list with
-  `pending_decisions_read` (FND-09): `listPendingDecisions` takes an
-  `OrganisationReader`, which a request and a Portal chat turn of the person both give. The Slack buttons of a
+  operations that wait. Each other page reads the list of its own store. An agent reads
+  the decisions with `needs_me_read` (FND-12), in a Portal chat and in Slack. Each store
+  takes a `MemberReader`: a live member, from a request or from a turn. The Slack buttons of a
   commerce action and the Deny of a permission request call their stores directly. Each
   store answers with a `Response`, not a `Result`.
 - **Other decisions** are not in the one read. Examples are configuration drafts, side

@@ -8,11 +8,15 @@ import {
   type CommerceMutationResultV1,
   type CommerceReceivedDeliveryV1,
 } from "./mutations.ts";
-import type { CommerceResourceEventsV1 } from "@kiji-kinetics/commerce-contracts/records/api-events";
+import type {
+  CommerceChangesV1,
+  CommerceResourceEventsV1,
+} from "@kiji-kinetics/commerce-contracts/records/api-events";
 import {
   parseCreateCommerceWebhookSubscriptionV1 as parseCreateCommerceWebhookSubscriptionV1Record,
   parseCommerceFeedConsumerV1 as parseCommerceFeedConsumerV1Record,
   parseCommerceReceivedEventPageV1 as parseCommerceReceivedEventPageV1Record,
+  parseCommerceChangesV1 as parseCommerceChangesV1Record,
   parseCommerceResourceEventsV1 as parseCommerceResourceEventsV1Record,
   parseCommerceWebhookEventV1 as parseCommerceWebhookEventV1Record,
   parseCommerceWebhookSecretRotatedV1 as parseCommerceWebhookSecretRotatedV1Record,
@@ -184,12 +188,18 @@ export function parseEventPage(value: unknown): CommerceReceivedEventPageV1 {
 }
 
 export type {
+  CommerceChangesV1,
+  CommerceChangeV1,
   CommerceResourceEventsV1,
   CommerceResourceEventV1,
 } from "@kiji-kinetics/commerce-contracts/records/api-events";
 
 export function parseResourceEvents(value: unknown): CommerceResourceEventsV1 {
   return decodeRecord(parseCommerceResourceEventsV1Record, value);
+}
+
+export function parseChanges(value: unknown): CommerceChangesV1 {
+  return decodeRecord(parseCommerceChangesV1Record, value);
 }
 
 export function parseWebhookEvent(value: unknown): CommerceWebhookEventV1 {
@@ -202,10 +212,14 @@ export function parseWebhookSubscriptions(
   return decodeRecord(parseCommerceWebhookSubscriptionsV1Record, value);
 }
 
-export function parseWebhookSubscriptionCreated(value: unknown): CommerceWebhookSubscriptionCreatedV1 {
+export function parseWebhookSubscriptionCreated(
+  value: unknown,
+): CommerceWebhookSubscriptionCreatedV1 {
   return decodeRecord(parseCommerceWebhookSubscriptionCreatedV1Record, value);
 }
 
-export function parseWebhookSecretRotated(value: unknown): CommerceWebhookSecretRotatedV1 {
+export function parseWebhookSecretRotated(
+  value: unknown,
+): CommerceWebhookSecretRotatedV1 {
   return decodeRecord(parseCommerceWebhookSecretRotatedV1Record, value);
 }

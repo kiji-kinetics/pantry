@@ -326,15 +326,12 @@ export async function listProviderResourcePage(input: {
   if (!position.ok) {
     return position;
   }
-  const rows = await readResourceRows({
+  const page = await readResourcePage({
     db: input.db,
-    snapshotRevision: position.value.snapshotRevision,
+    ...position.value,
     query,
-    offset: position.value.offset,
   });
-  const hasMore = rows.length > PAGE_SIZE;
-  const pageRows = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
-  const nextCursor = hasMore
+  const nextCursor = page.more
     ? await createResourceCursor({
         db: input.db,
         organisationId: input.organisationId,
@@ -348,10 +345,88 @@ export async function listProviderResourcePage(input: {
   return {
     ok: true,
     value: {
-      resources: pageRows.map(providerResourceWire),
+      resources: page.resources.map(providerResourceWire),
       next_cursor: nextCursor,
       snapshot_revision: position.value.snapshotRevision,
     },
+  };
+}
+
+/**
+ * The first page of the resources of a connected account, for a read that
+ * keeps no cursor. A narrower query finds a resource that the page leaves out.
+ */
+export async function readFirstProviderResources(
+  input: Readonly<{
+    db: OrganisationQuerySource;
+    organisationId: OrganisationId;
+    integrationAccountId: IntegrationAccountId;
+    query: string;
+  }>,
+): Promise<Result<ProviderResources, ProviderResourceError>> {
+  const query = normalizeQuery(input.query);
+  if (query === null)
+    return { ok: false, error: { code: "provider_resource_query_invalid" } };
+  const position = await latestSnapshotPosition(
+    input.db,
+    input.organisationId,
+    input.integrationAccountId,
+  );
+  return position.ok
+    ? {
+        ok: true,
+        value: await readResourcePage({
+          db: input.db,
+          ...position.value,
+          query,
+        }),
+      }
+    : position;
+}
+
+/** The names of some resources of an account, by the id of the provider. */
+export async function readProviderResourceNames(
+  input: Readonly<{
+    db: OrganisationQuerySource;
+    organisationId: OrganisationId;
+    integrationAccountId: IntegrationAccountId;
+    providerResourceIds: readonly string[];
+  }>,
+): Promise<ReadonlyMap<string, string>> {
+  if (input.providerResourceIds.length === 0) return new Map();
+  const position = await latestSnapshotPosition(
+    input.db,
+    input.organisationId,
+    input.integrationAccountId,
+  );
+  if (!position.ok) return new Map();
+  const rows = await input.db
+    .prepare(
+      `SELECT provider_resource_id AS id, display_label AS name
+     FROM provider_discovered_resource
+     WHERE snapshot_revision = ?
+       AND provider_resource_id IN (SELECT value FROM json_each(?))`,
+    )
+    .bind(
+      position.value.snapshotRevision,
+      JSON.stringify(input.providerResourceIds),
+    )
+    .all<{ readonly id: string; readonly name: string }>();
+  return new Map(rows.results.map(({ id, name }) => [id, name]));
+}
+
+type ProviderResources = Readonly<{
+  resources: readonly DiscoveredProviderResource[];
+  more: boolean;
+}>;
+
+async function readResourcePage(
+  input: Parameters<typeof readResourceRows>[0],
+): Promise<ProviderResources> {
+  const rows = await readResourceRows(input);
+  return {
+    resources: rows.slice(0, PAGE_SIZE),
+    more: rows.length > PAGE_SIZE,
   };
 }
 

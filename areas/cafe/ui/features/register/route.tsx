@@ -1,3 +1,7 @@
+import {
+  useSurfacePlace,
+  useSurfaceRecord,
+} from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import { flushSync } from "react-dom";
 import { Link } from "react-router";
@@ -298,6 +302,36 @@ function RegisterCounter(props: RegisterRouteProps): React.ReactNode {
       surfaceRef.current = null;
     };
   }, [props.organisationId, runSurfaceCommand]);
+
+  const sections = snapshot?.menu?.sections ?? [];
+  useSurfacePlace({
+    page: "register",
+    filter:
+      sections.length === 0
+        ? null
+        : {
+            name:
+              sections.find((each) => each.sectionId === selectedSectionId)
+                ?.name ?? null,
+            names: sections.map((each) => each.name),
+            choose: (name) =>
+              setSelectedSectionId(
+                (sections.find((each) => each.name === name) ?? sections[0]!)
+                  .sectionId,
+              ),
+          },
+    unsaved: basket.length > 0,
+  });
+  useSurfaceRecord(
+    "register",
+    activeSale === null
+      ? null
+      : {
+          kind: "counter_sale",
+          id: activeSale.checkoutId,
+          label: activeSale.pickupCode ?? activeSale.checkoutId,
+        },
+  );
 
   if (surfaceRef.current !== null) {
     surfaceRef.current.state =

@@ -584,6 +584,56 @@ export function getAction(
   return readActionResult(sql, input.organisationId, input.nonce);
 }
 
+/**
+ * One action as `getAction` gives it at this time, with no write. An entry
+ * past its time answers as expired, and an execution past its lease as
+ * indeterminate; the next `getAction` records that.
+ */
+export function peekAction(
+  sql: SqlStorage,
+  input: GetActionInput,
+): Result<ActionLedgerEntry, ActionLedgerError> {
+  const stored = readActionResult(sql, input.organisationId, input.nonce);
+  if (!stored.ok) return stored;
+  const entry = stored.value;
+  switch (entry.state) {
+    case "proposed":
+    case "approval_requested":
+    case "signed":
+      return isPastItsTime(sql, input)
+        ? {
+            ok: true,
+            value: {
+              ...entry,
+              state: "expired",
+              approval: entry.approval ?? null,
+            },
+          }
+        : stored;
+    case "executing": {
+      const { executionLease, ...rest } = entry;
+      return executionLease.expiresAt <= input.now
+        ? { ok: true, value: { ...rest, state: "indeterminate" } }
+        : stored;
+    }
+    default:
+      return stored;
+  }
+}
+
+function isPastItsTime(sql: SqlStorage, input: GetActionInput): boolean {
+  return (
+    sql
+      .exec(
+        "SELECT 1 FROM action_ledger WHERE organisation_id = ? AND nonce = ? AND expires_at <= ?",
+        input.organisationId,
+        input.nonce,
+        input.now,
+      )
+      .toArray().length > 0
+  );
+}
+
 export function readActionActivity(
   sql: SqlStorage,
   input: ReadActionActivityInput,

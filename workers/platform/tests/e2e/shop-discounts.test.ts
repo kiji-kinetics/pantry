@@ -103,6 +103,7 @@ const SCRIPTS: Record<string, ChatScript> = {
       id: null,
       subjectType: "discount",
       subjectId: null,
+      personId: null,
       since: null,
       until: null,
       limit: null,

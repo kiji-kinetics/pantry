@@ -7,6 +7,9 @@ import {
 import { canonicalJson, assertNever } from "@kiji-kinetics/std";
 import {
   PORTAL_SURFACE,
+  SCREEN_SURFACE,
+  type PortalNavigationCommand,
+  type SurfaceObservationV2,
   type SurfacePageCommandV1,
 } from "@kiji-kinetics/control-api";
 import type { HarnessTurnLease } from "@kiji-kinetics/contracts";
@@ -14,13 +17,11 @@ import {
   createBakerySurfaceEffect,
   bakeryEffectDeliveryTarget,
   createBakerySurfaceReceipt,
-  parseBakerySurfaceAttachment,
   parseBakerySurfaceEffect,
   parseBakerySurfaceReceipt,
   verifyBakerySurfaceAttachment,
   verifyBakerySurfaceEffect,
   verifyBakerySurfaceReceipt,
-  type BakerySurfaceAttachmentV1,
   type BakerySurfaceEffectV1,
   type BakerySurfaceReceiptV1,
   type ExecutableBakerySurfaceEffectV1,
@@ -727,53 +728,6 @@ export async function listBakerySurfaceTimelineEvents(input: {
     );
   }
   return events;
-}
-
-/**
- * The newest page state that the browser reported for the requests of one
- * chat in other Sessions: each model step of a Portal chat request has its own
- * Session. The current Session is left out, so that a re-entered step keeps
- * its prompt.
- */
-export async function readLatestBakerySurfaceOfRequests(input: {
-  readonly db: OrganisationDatabase;
-  readonly organisationId: OrganisationId;
-  readonly userId: string;
-  readonly requestIds: readonly string[];
-  readonly currentSessionId: string;
-}): Promise<BakerySurfaceAttachmentV1 | null> {
-  const row = await input.db
-    .prepare(
-      `SELECT COALESCE(
-                json_extract(delivery.receipt_json, '$.outcome.result.surface'),
-                json_extract(delivery.receipt_json, '$.outcome.surface')
-              ) AS surface
-       FROM bakery_surface_timeline_event AS event
-       JOIN bakery_surface_effect_delivery AS delivery
-         ON delivery.effect_id = event.effect_id
-       WHERE event.organisation_id = ? AND event.user_id = ?
-         AND event.request_id IN (SELECT value FROM json_each(?))
-         AND event.session_id <> ?
-         AND event.event_kind = 'settled'
-         AND surface IS NOT NULL
-       ORDER BY event.sequence DESC
-       LIMIT 1`,
-    )
-    .bind(
-      input.organisationId,
-      input.userId,
-      JSON.stringify(input.requestIds),
-      input.currentSessionId,
-    )
-    .first<{ surface: string }>();
-  if (row === null) return null;
-  const surface = parseBakerySurfaceAttachment(jsonOrNull(row.surface));
-  if (
-    surface.kind === "invalid" ||
-    !(await verifyBakerySurfaceAttachment(surface.value))
-  )
-    throw new Error("surface_effect_timeline_invalid");
-  return surface.value;
 }
 
 export async function readBakerySurfaceDeliveryTarget(input: {
@@ -1582,6 +1536,20 @@ function simulationEpoch(
     : epoch === target + 2;
 }
 
+/** The page, the record, the tab and the filter that the agent asked for. */
+function showsOpenedPage(
+  { page, recordId, tab, filter = "" }: PortalNavigationCommand,
+  { surface, record, place }: SurfaceObservationV2,
+): boolean {
+  return (
+    surface === page &&
+    (recordId === undefined || record?.id === recordId) &&
+    (tab === undefined || place?.tab === tab) &&
+    // An empty filter shows everything, and a page can keep a named filter.
+    (filter === "" || place?.filter === filter)
+  );
+}
+
 /**
  * A page command's receipt names the page instance that the command targeted
  * and shows it as the browser captured it after the command (Plan 87).
@@ -1600,15 +1568,12 @@ function pageReceiptIsValid(
     observation.capturedAt <= now + SURFACE_EFFECT_TTL_MS;
   // A navigation names no page instance: it answers with the page it opened.
   if (command.surface === PORTAL_SURFACE)
-    return (
-      captured &&
-      observation.surface === command.command.page &&
-      (command.command.recordId === undefined ||
-        observation.record?.id === command.command.recordId)
-    );
+    return captured && showsOpenedPage(command.command, observation);
+  // A read of the screen names the page by its instance alone.
   return (
     captured &&
-    observation.surface === command.surface &&
+    (command.surface === SCREEN_SURFACE ||
+      observation.surface === command.surface) &&
     observation.instance?.surfaceSessionId === command.target.surfaceSessionId
   );
 }

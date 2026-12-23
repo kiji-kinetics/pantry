@@ -61,13 +61,13 @@ type CostsPageSnapshot = Readonly<{
   actualsRows?: readonly ProductPlanVsActualRow[];
   /** 12-week rolling P&L and cash runway calculation when available. */
   forecast?: Bakery12WeekForecastCalculation;
-  /** The supply rows after the search. */
+  /** The supply rows after the search, with the edits of the sheet. */
   supplies: readonly SupplyCostItem[];
 }>;
 
 /**
  * The Costs & margins page as the chat sees it. The page sets the snapshot
- * on each render; the chat reads it when the person sends a message.
+ * on each render; the chat reads it when the agent asks for the screen.
  */
 export class CostsPageViewSource implements SurfaceViewSource {
   snapshot: CostsPageSnapshot | null = null;
@@ -153,7 +153,9 @@ const TAB_CONTENTS: Readonly<Record<CostsSheetTab, string>> = {
  * tabs: a question about supplier packs matches the page from any tab.
  */
 const TABS_SECTION: PortalPageViewSection = {
-  title: `Tabs: ${COSTS_SHEET_TABS.map((tab) => TAB_TITLES[tab]).join(", ")}`,
+  // The contract takes a title of 120 characters.
+  title:
+    "Tabs: supplier pack prices, recipe costs, margins, Mon–Sun plan, price test, plan vs actuals, 12-week P&L and cash",
   facts: COSTS_SHEET_TABS.map((tab) => ({
     label: TAB_TITLES[tab],
     value: TAB_CONTENTS[tab],

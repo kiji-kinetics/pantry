@@ -163,7 +163,7 @@ it(
       expect(jevRequest).not.toContain(value);
     expect(jevRequest).toContain("untrusted data");
 
-    // "Send without": the message carries no page, so the model gets no view.
+    // "Send without": the message carries no page.
     await choose(author, paths.chat, conversationId, asked, "sent_without");
     const without = await send(
       author,
@@ -181,7 +181,6 @@ it(
     expect(withoutInput).toContain(
       "The current request carries no page from the operator's screen",
     );
-    expect(withoutInput).not.toContain("Black sesame latte");
 
     // A draft near the page gets the hint band and no question.
     typeSafe.answers.push({ about_screen: 0.6, fits_chat: 0.5 });
@@ -195,7 +194,8 @@ it(
     expect(hinted).toMatchObject({ kind: "hint", offerNewChat: false });
 
     // A page off the chat's topic also offers a new chat. The person picks
-    // "Send with this page", and the model gets the Costs view.
+    // "Send with this page", and the model learns where the person is. What
+    // the page shows stays in the browser until the agent asks for it.
     typeSafe.answers.push({ about_screen: 0.88, fits_chat: 0.1 });
     const offTopic = await check(
       author,
@@ -220,8 +220,11 @@ it(
     expect(attached.status, await attached.clone().text()).toBe(200);
     await finished(author, conversationId);
     const attachedInput = latestUserInput(modelRequests);
-    expect(attachedInput).toContain("Black sesame latte");
-    expect(attachedInput).toContain("Shelf waste (spoil)");
+    expect(attachedInput).toContain(
+      "The current request carries Costs & margins from the operator's screen",
+    );
+    expect(attachedInput).not.toContain("Black sesame latte");
+    expect(attachedInput).not.toContain("Shelf waste (spoil)");
 
     // Quiet: a draft about the chat's own topic.
     typeSafe.answers.push({ about_screen: 0.1, fits_chat: 0.8 });

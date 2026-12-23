@@ -167,6 +167,9 @@ const REQUESTABLE = {
   [CAPABILITY_KEYS.kitchenPhysicsRun]: {
     when: "When the work verifies the physics of a Kitchen schedule on the server, with no open page",
   },
+  [CAPABILITY_KEYS.portalPagesRead]: {
+    when: "When the work reads what a page of the Portal shows",
+  },
 } as const satisfies Readonly<Record<string, RequestWords | null>>;
 
 export type RequestableCapability = keyof typeof REQUESTABLE;

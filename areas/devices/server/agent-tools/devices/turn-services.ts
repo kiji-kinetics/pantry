@@ -52,7 +52,7 @@ async function proposeDeviceForEmbeddedHarness(
   );
   if (member === null || !roleMayOperate(member.role))
     throw new ToolRequestError(
-      "A change to a device needs a person with the staff role or higher, and the person who asked does not have it now. Nothing changed. Tell the person.",
+      "A change to a device needs a person with the operator role or higher, and the person who asked does not have it now. Nothing changed. Tell the person.",
     );
   const device = await readDevice(
     context.execution.scope.database,

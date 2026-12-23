@@ -24,6 +24,7 @@ export {
   type ChatOrigin,
   type SurfaceArea,
   type SurfaceObservationV2,
+  type SurfacePlace,
   type SurfaceRecord,
   type SurfaceSource,
 } from "./surface-observation.ts";
@@ -128,6 +129,7 @@ export {
   type MemoryView,
 } from "./memory.ts";
 export * from "./evals.ts";
+export * from "./reviewed-record.ts";
 export {
   MAX_CASE_EXECUTION_CASES,
   MAX_CASE_EXECUTION_CONTENT_LENGTH,

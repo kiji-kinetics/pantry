@@ -20,6 +20,7 @@ import {
   type Member,
 } from "./memory-support";
 import { network } from "./network";
+import { readOnPage } from "./read-journey-support";
 import {
   offeredToolNames,
   openRouterText,
@@ -218,6 +219,23 @@ async function slackDraftJourney({ task }: TestContext): Promise<void> {
     version: 1,
   });
   expect(slack.posts).toEqual([]);
+  // An agent that reads the chat sees that the message waits for its person.
+  const waits = await readOnPage(author, "chat.read", {
+    chatId: conversation,
+    before: null,
+  });
+  expect(waits, JSON.stringify(waits)).toMatchObject({
+    status: 200,
+    body: {
+      view: {
+        slackDrafts: {
+          drafts: [
+            { channel: "kitchen", text: DRAFT_TEXT, state: "awaiting_approval" },
+          ],
+        },
+      },
+    },
+  });
   const draftPath = `${paths.chat}/conversations/${conversation}/slack-messages/${String(kitchen?.proposalId)}`;
 
   // Only the person who can open the chat can read or send its drafts.

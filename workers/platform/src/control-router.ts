@@ -1,3 +1,5 @@
+import { pageChangeRecorder } from "@kiji-kinetics/operations/page-changes";
+import { PAGE_CHANGES } from "./page-changes";
 import {
   handleClaudeConnectionRoute,
   matchClaudeConnectionRoute,
@@ -318,6 +320,11 @@ import {
   handlePendingDecisionsRoute,
   matchPendingDecisionsRoute,
 } from "@kiji-kinetics/control/worker/routes/pending-decisions";
+import {
+  handleReadRoute,
+  matchReadRoute,
+} from "@kiji-kinetics/operations/read-page";
+import { READ_REGISTRY } from "./reads";
 
 /**
  * The families of the control routes, in the order in which the router
@@ -404,6 +411,9 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
       route,
       decidePendingDecisionWith(env),
     ),
+  ),
+  controlRouteFamily(matchReadRoute, (request, env, route) =>
+    handleReadRoute(READ_REGISTRY, request, env, route),
   ),
   controlRouteFamily(matchPendingDecisionsRoute, (request, env, route) =>
     handlePendingDecisionsRoute(
@@ -548,6 +558,8 @@ const CONTROL_ROUTE_FAMILIES: readonly ControlRouteFamily[] = [
   controlRouteFamily(matchOnboardingControlRoute, handleOnboardingControlRoute),
 ];
 
+const recordPageChange = pageChangeRecorder(PAGE_CHANGES);
+
 export function handleControlRequest(
   request: Request,
   env: Env,
@@ -558,5 +570,6 @@ export function handleControlRequest(
     request,
     env,
     execution,
+    recordPageChange,
   );
 }

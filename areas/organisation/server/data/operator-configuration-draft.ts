@@ -326,6 +326,37 @@ export async function readPendingOperatorDraft(
 }
 
 /**
+ * The cards of one person that still wait for the answer of that person, in
+ * each chat, newest first. A Case has at most one draft that waits.
+ */
+export async function listPendingOperatorDraftsOf(
+  input: Readonly<{
+    db: OrganisationDatabase;
+    organisationId: OrganisationId;
+    actorUserId: string;
+    now: number;
+    limit: number;
+  }>,
+): Promise<readonly OperatorConfigurationDraft[]> {
+  const rows = await input.db
+    .prepare(
+      `SELECT draft_id AS draftId, organisation_id AS organisationId, case_id AS caseId,
+            actor_user_id AS actorUserId,
+            actor_person_id AS actorPersonId, command_json AS command,
+            command_digest AS commandDigest, mutation_id AS mutationId, state,
+            created_at AS createdAt, expires_at AS expiresAt,
+            decided_at AS decidedAt, receipt_code AS receiptCode
+       FROM operator_configuration_draft
+      WHERE organisation_id = ? AND state = 'pending'
+        AND actor_user_id = ? AND expires_at > ?
+      ORDER BY created_at DESC LIMIT ?`,
+    )
+    .bind(input.organisationId, input.actorUserId, input.now, input.limit)
+    .all<Record<string, unknown>>();
+  return (rows.results ?? []).flatMap((row) => parseDraftRow(row) ?? []);
+}
+
+/**
  * The most recently decided draft in one Case.
  *
  * An operator whose reply was lost and who repeats it should be told the

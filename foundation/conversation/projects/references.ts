@@ -31,6 +31,7 @@ import {
 import {
   projectReferenceIdentity,
   isConversationId,
+  type Project,
   type ProjectReference,
   type ConversationId,
   type ProjectReferenceObservation,
@@ -224,6 +225,27 @@ function isCommerceRecordType(
     raw === "recipe_revision" ||
     raw === "production_batch"
   );
+}
+
+/** The projects with their references as this reader may see them now. */
+export async function observeProjects(
+  env: Env,
+  execution: OrganisationExecutionScope,
+  scope: ConversationScope,
+  projects: readonly Project[],
+  now: number,
+): Promise<readonly Project[]> {
+  const observed: Project[] = [];
+  for (const project of projects) {
+    const references: Project["references"][number][] = [];
+    for (const reference of project.references)
+      references.push(
+        (await observeProjectReference(env, execution, scope, reference, now))
+          .reference,
+      );
+    observed.push({ ...project, references });
+  }
+  return observed;
 }
 
 export async function observeProjectReference(
@@ -439,11 +461,10 @@ export async function observeProjectReference(
         db: execution.database,
         organisationId: scope.organisationId,
       });
-      const merchant =
-        await resolveCurrentOrganisationCommerceMerchantBinding({
-          db: execution.database,
-          organisationId: scope.organisationId,
-        });
+      const merchant = await resolveCurrentOrganisationCommerceMerchantBinding({
+        db: execution.database,
+        organisationId: scope.organisationId,
+      });
       const grants = await listAccessGrants({
         db: execution.database,
         organisationId: scope.organisationId,

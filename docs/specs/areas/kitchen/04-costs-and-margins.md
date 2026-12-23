@@ -419,9 +419,9 @@ The tools are in `areas/kitchen/server/agent-tools/kitchen/costs.ts` and
   the pulled cells reach the turn through `costs_read`.
 - No Costs tool changes a buyer-facing price. The agent proposes a price change with
   `menu_board_propose_price` or `commerce_propose_action` (`adjust_offer_price`).
-- `CostsPageViewSource` (`costs-page-view.ts`) gives the page to the Portal chat agent:
-  the tab, the filter, the expanded BOM rows, the reorder count, the coverage and the
-  product reach. On the Recipes stage it gives the lines of the selected recipe, each
+- `CostsPageViewSource` (`costs-page-view.ts`) gives the page to the Portal chat agent when
+  it calls `portal_screen_read` (FND-09): the tab, the filter, the expanded BOM rows, the
+  reorder count, the coverage and the product reach, with each edit that is not saved. On the Recipes stage it gives the lines of the selected recipe, each
   with its quantity cell, or the price split of every product. On the Price test view,
   its table is the best price of each product in view.
 - `costs_sheet_edit` takes the recipe quantity cells. **Save changes** saves them; the

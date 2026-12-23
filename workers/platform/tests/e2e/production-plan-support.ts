@@ -191,37 +191,53 @@ export class PlanJourney {
 
   /** Another writer changes a request's quantity directly in Commerce. */
   async reviseInCommerce(requestId: string, whole: number) {
-    const read = await this.entities.readListEntry(
-      parseListEntryReadRequest({
-        merchantId: this.merchantId,
-        listId: "production_requests",
-        entryId: requestId,
-      }),
-    );
-    if (!read.ok || read.value.kind !== "found")
-      throw new Error("Request read failed");
-    const fields = parseProductionRequestFields(
-      read.value.entry.attributeValues,
-    );
-    const revision = Number(read.value.entry.revision);
-    const commandId = `other-writer-${crypto.randomUUID()}`;
-    const target = {
-      entry: {
-        entryId: requestId,
-        listId: "production_requests",
-        revision,
-      },
-      expectedRevision: revision,
-    };
+    const read = await this.readEntry("production_requests", requestId);
+    const fields = parseProductionRequestFields(read.entry.attributeValues);
     const quantity = {
       ...fields.quantity,
       amount: whole * 10 ** fields.quantity.scale,
+    };
+    await this.writeEntry(
+      read,
+      productionRequestAttributes({ ...fields, quantity }),
+    );
+    return { requestId, fromRevision: Number(read.entry.revision), quantity };
+  }
+
+  /** One entry of a commerce list, with the revisions that a write names. */
+  async readEntry(listId: string, entryId: string) {
+    const read = await this.entities.readListEntry(
+      parseListEntryReadRequest({
+        merchantId: this.merchantId,
+        listId,
+        entryId,
+      }),
+    );
+    if (!read.ok || read.value.kind !== "found")
+      throw new Error(`No entry ${entryId} in ${listId}`);
+    return read.value;
+  }
+
+  /** New values of an entry, straight to Commerce, as another writer. */
+  async writeEntry(
+    read: Awaited<ReturnType<PlanJourney["readEntry"]>>,
+    attributeValues: readonly unknown[],
+  ): Promise<void> {
+    const revision = Number(read.entry.revision);
+    const commandId = `other-writer-${crypto.randomUUID()}`;
+    const target = {
+      entry: {
+        entryId: read.entry.entryId,
+        listId: read.entry.listId,
+        revision,
+      },
+      expectedRevision: revision,
     };
     const result = await this.entities.command(
       parseEntityPlaneCommand({
         organisationId: this.organisationId,
         merchantId: this.merchantId,
-        expectedMerchantRevision: Number(read.value.merchantRevision),
+        expectedMerchantRevision: Number(read.merchantRevision),
         commandId,
         authority: {
           kind: "commerce_list_entry_command",
@@ -240,18 +256,14 @@ export class PlanJourney {
           kind: "patch_commerce_list_entry",
           command: {
             target,
-            expectedListRevision: Number(read.value.listRevision),
-            attributeValues: productionRequestAttributes({
-              ...fields,
-              quantity,
-            }),
+            expectedListRevision: Number(read.listRevision),
+            attributeValues,
           },
         },
       }),
     );
     if (!result.ok || result.value.status !== "accepted")
       throw new Error(`Other writer refused: ${JSON.stringify(result)}`);
-    return { requestId, fromRevision: revision, quantity };
   }
 
   async requestFields(ids: readonly string[]) {
@@ -260,19 +272,8 @@ export class PlanJourney {
       ReturnType<typeof parseProductionRequestFields>
     >();
     for (const id of ids) {
-      const read = await this.entities.readListEntry(
-        parseListEntryReadRequest({
-          merchantId: this.merchantId,
-          listId: "production_requests",
-          entryId: id,
-        }),
-      );
-      if (!read.ok || read.value.kind !== "found")
-        throw new Error(`Request missing: ${id}`);
-      fields.set(
-        id,
-        parseProductionRequestFields(read.value.entry.attributeValues),
-      );
+      const { entry } = await this.readEntry("production_requests", id);
+      fields.set(id, parseProductionRequestFields(entry.attributeValues));
     }
     return fields;
   }

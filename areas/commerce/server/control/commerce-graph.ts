@@ -13,7 +13,7 @@ import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/conne
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { newRequestId, type OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
-import type { AuthorizedOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
+import type { MemberReader } from "@kiji-kinetics/control/worker/authorization";
 import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 import type {
   ControlCommerceGraph,
@@ -21,14 +21,17 @@ import type {
 } from "@kiji-kinetics/area-commerce-contract/server/graph-reads";
 
 /**
- * The commerce graph of one Organisation, as a person's control request reads
- * it. Each query still needs its own authority from
+ * The commerce graph of one Organisation, as one member reads it: on a page or
+ * through an agent. Each query still needs its own authority from
  * `commerceGraphControlAuthority`, which carries the person's sensitivity
  * ceiling.
  */
 export async function openControlCommerceGraph(
   env: Env,
-  authorized: AuthorizedOrganisationRequest,
+  authorized: Pick<
+    MemberReader,
+    "organisationId" | "executionScope" | "membership"
+  >,
 ): Promise<Result<ControlCommerceGraph, ControlCommerceGraphError>> {
   // The two reads need only the Organisation.
   const [commerceSystem, environment] = await Promise.all([
@@ -115,7 +118,7 @@ export function commerceGraphControlAuthority(
 
 /** The ceiling a control read of commerce data has for a person's role. */
 export function controlCommerceSensitivityCeiling(
-  authorized: AuthorizedOrganisationRequest,
+  authorized: Pick<MemberReader, "membership">,
 ): CommerceSensitivity {
   return authorized.membership.role === "viewer" ? "internal" : "restricted";
 }

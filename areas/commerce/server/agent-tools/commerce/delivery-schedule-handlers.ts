@@ -22,7 +22,7 @@ import { prepareStaffPageWork, readShopSetting } from "./read-support";
 export async function readDeliveryScheduleForEmbeddedHarness(
   context: SessionToolContext,
 ): Promise<Readonly<{ schedule: ShopDeliverySchedule | null }>> {
-  const work = await scheduleWork(context, "staff");
+  const work = await scheduleWork(context, "operator");
   return readShopSetting(context, work, "delivery schedule", async () => {
     const schedule = await readShopDeliverySchedule(work.context);
     if (schedule === null) return null;
@@ -70,7 +70,7 @@ export async function setDeliveryScheduleForEmbeddedHarness(
 
 function scheduleWork(
   { env, execution, lease, assignment }: SessionToolContext,
-  role: "staff" | "admin",
+  role: "operator" | "admin",
 ): Promise<StaffPageWork> {
   return prepareStaffPageWork(
     env,

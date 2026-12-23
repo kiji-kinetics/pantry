@@ -1,3 +1,12 @@
+import {
+  useSurfacePlace,
+  useSurfaceRecord,
+} from "@kiji-kinetics/ui/features/surface-observation";
+import {
+  acceptedRevision,
+  openCandidate,
+  type SurfaceRecord,
+} from "@kiji-kinetics/control-api";
 import React from "react";
 
 import { useNavigate } from "react-router";
@@ -11,9 +20,7 @@ import {
   type MemoryView,
 } from "@kiji-kinetics/control-api";
 
-import type {
-  AgentDefinition,
-} from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
+import type { AgentDefinition } from "@kiji-kinetics/commerce-control-api/portal/agent-operations";
 import type { Skill } from "@kiji-kinetics/control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { useMessages } from "@kiji-kinetics/ui/language";
@@ -61,7 +68,7 @@ import {
   learningLog,
   type LearningEvent,
 } from "./learning-model";
-import { acceptedRevision, openCandidate, revisionContent } from "./model";
+import { revisionContent } from "./model";
 import { BrainOverview } from "./overview";
 import { useSeenRecords, type SeenRecords } from "./seen";
 import "./styles.css";
@@ -286,6 +293,24 @@ export function BrainRoute(props: {
     [busyMemoryId, load, props.organisationId, props.transport],
   );
 
+  const edited =
+    draft === null || content.kind !== "ready"
+      ? undefined
+      : content.memories.find((memory) => memory.memoryId === draft.memoryId);
+  // On the Agents page this names nothing: that page has its own tabs, and
+  // Activity is one of them.
+  useSurfacePlace({
+    page: "knowledge",
+    tab:
+      address.view === "activity"
+        ? null
+        : { open: address.view, show: (tab) => open(brainAddress(tab)) },
+    unsaved:
+      edited !== undefined &&
+      JSON.stringify(draft) !== JSON.stringify(startDraft(edited)),
+  });
+  useSurfaceRecord(props.section, openBrainRecord(address));
+
   return (
     <BrainRouteView
       section={props.section}
@@ -377,6 +402,15 @@ export function BrainRoute(props: {
       onConfirmRevoke={setConfirmingRevoke}
     />
   );
+}
+
+/** The open record by its id: a fact and a Case have no name. */
+function openBrainRecord(address: BrainAddress): SurfaceRecord | null {
+  const { memoryId, evalId, caseId } = address;
+  if (memoryId !== null)
+    return { kind: "memory", id: memoryId, label: memoryId };
+  if (evalId !== null) return { kind: "eval", id: evalId, label: evalId };
+  return caseId === null ? null : { kind: "case", id: caseId, label: caseId };
 }
 
 function commandId(): string {

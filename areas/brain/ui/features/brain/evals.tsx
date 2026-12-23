@@ -1,3 +1,9 @@
+import { useSurfacePlace } from "@kiji-kinetics/ui/features/surface-observation";
+import {
+  acceptedRevision,
+  openCandidate,
+  leadRevision,
+} from "@kiji-kinetics/control-api";
 import { Select } from "@kiji-kinetics/ui/select";
 import React from "react";
 
@@ -45,15 +51,12 @@ import {
   type ScenarioDraft,
 } from "./eval-editor-model";
 import {
-  acceptedEval,
   arrivalLabel,
   configurationLabel,
   criterionLabel,
   EVAL_ROUTES,
   evalStatuses,
   isRunInProgress,
-  leadEval,
-  openEvalCandidate,
   outcomeLabel,
   progressLabel,
   routeLabel,
@@ -64,7 +67,7 @@ import {
 } from "./evals-model";
 import { knowledgeRowId, KnowledgeRows } from "./knowledge";
 import { evalRow, rowsForReview, type KnowledgeRow } from "./knowledge-model";
-import { openCandidate } from "./model";
+
 import { RecordClose } from "./record-close";
 import type { SeenRecords } from "./seen";
 import { SideDrawer } from "@kiji-kinetics/ui/index";
@@ -252,6 +255,8 @@ type EvalDecision = "accept" | "reject" | "revoke";
 type EvalEditing = Readonly<{
   evalId: string;
   drafts: readonly ScenarioDraft[];
+  /** The person typed in the form after it opened. */
+  changed: boolean;
   /** What a person must correct before the scenarios can be saved. */
   problem: string | null;
 }>;
@@ -323,6 +328,7 @@ export function EvalsPanel(props: {
 }): React.ReactNode {
   const { organisationId, transport } = props;
   const [editing, setEditing] = React.useState<EvalEditing | null>(null);
+  useSurfacePlace({ page: "knowledge", unsaved: editing?.changed === true });
   const [senders, setSenders] = React.useState<Record<string, SenderChoices>>(
     {},
   );
@@ -371,7 +377,7 @@ export function EvalsPanel(props: {
       void refreshBrainSummary(organisationId, transport.read);
       await Promise.all(
         evals
-          .filter((entry) => acceptedEval(entry) !== null)
+          .filter((entry) => acceptedRevision(entry) !== null)
           .map((entry) => loadRuns(entry.evalId)),
       );
     } catch (error) {
@@ -494,24 +500,27 @@ export function EvalsPanel(props: {
       editing={editing}
       senders={senders}
       onEdit={(target) => {
-        const base = openEvalCandidate(target) ?? acceptedEval(target);
+        const base = openCandidate(target) ?? acceptedRevision(target);
         if (base === null) return;
         setFeedback(null);
         setEditing({
           evalId: target.evalId,
           drafts: base.scenarios.map(scenarioDraft),
+          changed: false,
           problem: null,
         });
         void loadSenders(target.evalId);
       }}
       onDraftsChange={(drafts) =>
         setEditing((current) =>
-          current === null ? null : { ...current, drafts, problem: null },
+          current === null
+            ? null
+            : { ...current, drafts, changed: true, problem: null },
         )
       }
       onDraftsCancel={() => setEditing(null)}
       onDraftsSave={(target) => {
-        const base = openEvalCandidate(target) ?? acceptedEval(target);
+        const base = openCandidate(target) ?? acceptedRevision(target);
         if (editing === null || base === null) return;
         const built = scenariosFromDrafts(editing.drafts);
         if (!built.ok) {
@@ -620,7 +629,7 @@ function decisionCommand(
   decision: EvalDecision,
 ): EvalCommand | null {
   const revision =
-    decision === "revoke" ? acceptedEval(target) : openEvalCandidate(target);
+    decision === "revoke" ? acceptedRevision(target) : openCandidate(target);
   if (revision === null) return null;
   return {
     commandId: commandId("eval"),
@@ -636,7 +645,7 @@ function startCommand(
   choice: EvalRunChoice,
   memories: readonly MemoryView[],
 ): EvalRunCommand | null {
-  const accepted = acceptedEval(target);
+  const accepted = acceptedRevision(target);
   if (accepted === null || choice.routes.length === 0) return null;
   const memory = memories.find(
     (entry) => entry.memoryId === choice.candidateMemoryId,
@@ -779,10 +788,10 @@ function EvalRecord(
       document.getElementById(EVAL_DETAIL_TITLE_ID)?.focus();
     wasEditing.current = isEditing;
   }, [isEditing]);
-  const lead = leadEval(target);
+  const lead = leadRevision(target);
   if (lead === null) return null;
-  const accepted = acceptedEval(target);
-  const candidate = openEvalCandidate(target);
+  const accepted = acceptedRevision(target);
+  const candidate = openCandidate(target);
   return (
     <div className="brain-memory">
       <header className="brain-memory-head">
@@ -894,8 +903,8 @@ function EvalActions(
   const messages = useMessages(MESSAGES);
   const shared = useMessages(BRAIN_MESSAGES);
   const { target } = props;
-  const candidate = openEvalCandidate(target);
-  const accepted = acceptedEval(target);
+  const candidate = openCandidate(target);
+  const accepted = acceptedRevision(target);
   if (candidate === null && accepted === null) return null;
   if (!props.canManage)
     return candidate === null ? null : (

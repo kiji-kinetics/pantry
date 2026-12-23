@@ -200,80 +200,20 @@ async function materializeCommerceCues(
   channelId: ChannelId,
   threadKey: ThreadKey,
 ): Promise<void> {
-  const subscriptions = [
-    {
-      subscriptionId: "onboarding-commerce-payment-failed",
-      eventType: "payment_failed",
-      template:
-        "A payment failed. Review the order and propose a safe recovery step.",
-      debounceMs: 5 * 60 * 1000,
-      maxPerHour: 4,
-    },
-    {
-      subscriptionId: "onboarding-commerce-inventory-shortage",
-      eventType: "inventory_shortage",
-      template:
-        "Inventory cannot satisfy an order. Review stock and propose a fulfillment plan.",
-      debounceMs: 5 * 60 * 1000,
-      maxPerHour: 6,
-    },
-    {
-      subscriptionId: "onboarding-commerce-inventory-low-stock",
-      eventType: "inventory_low_stock",
-      template:
-        "Inventory crossed the stock policy reorder point. Review the item and propose replenishment.",
-      debounceMs: 30 * 60 * 1000,
-      maxPerHour: 6,
-    },
-    {
-      subscriptionId: "onboarding-commerce-order-unshipped",
-      eventType: "order_unshipped",
-      template:
-        "An order remains unshipped past its expected handoff. Review fulfillment status.",
-      debounceMs: 15 * 60 * 1000,
-      maxPerHour: 4,
-    },
-    {
-      subscriptionId: "onboarding-commerce-tracking-stalled",
-      eventType: "tracking_stalled",
-      template:
-        "Shipment tracking has stalled. Review the latest carrier state and propose follow-up.",
-      debounceMs: 30 * 60 * 1000,
-      maxPerHour: 4,
-    },
-    {
-      subscriptionId: "onboarding-commerce-delivery-exception",
-      eventType: "delivery_exception",
-      template:
-        "A delivery exception occurred. Review the shipment and propose the next safe action.",
-      debounceMs: 15 * 60 * 1000,
-      maxPerHour: 4,
-    },
-    {
-      subscriptionId: "onboarding-commerce-cancellation-refund-proposed",
-      eventType: "cancellation_refund_proposed",
-      template:
-        "A cancellation and refund is proposed. Require approval before any provider write.",
-      debounceMs: 5 * 60 * 1000,
-      maxPerHour: 4,
-    },
-  ] as const;
-
-  for (const subscription of subscriptions) {
-    await writeTierOneCommerceSubscription({
-      db,
-      organisationId,
-      subscriptionId: subscription.subscriptionId,
-      workspaceId,
-      channelId,
-      threadKey,
-      eventType: subscription.eventType,
-      template: subscription.template,
-      delivery: { kind: "immediate" },
-      debounceMs: subscription.debounceMs,
-      maxPerHour: subscription.maxPerHour,
-    });
-  }
+  await writeTierOneCommerceSubscription({
+    db,
+    organisationId,
+    subscriptionId: "onboarding-commerce-inventory-low-stock",
+    workspaceId,
+    channelId,
+    threadKey,
+    eventType: "inventory_low_stock",
+    template:
+      "Inventory crossed the stock policy reorder point. Review the item and propose replenishment.",
+    delivery: { kind: "immediate" },
+    debounceMs: 30 * 60 * 1000,
+    maxPerHour: 6,
+  });
 }
 
 async function ensureActivationAccountsStep(

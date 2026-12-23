@@ -6,6 +6,7 @@ import {
   type ActivityReference,
   type ActivityStatus,
 } from "@kiji-kinetics/operations/activity";
+import type { EventAuthor } from "@kiji-kinetics/operations/activity-events";
 import { defineToolFamily, jsonSchema } from "../define-tool";
 import { ProposalArgumentError } from "../errors";
 
@@ -17,7 +18,8 @@ import { ProposalArgumentError } from "../errors";
 /**
  * `chat`: this chat or thread. `mine`: each chat and thread of the same
  * reader. `organisation`: also the operations of other people and agents on
- * the records that the person may read.
+ * the records that the person may read, and what happened in the shop, on the
+ * devices and in the schedules.
  */
 const ACTIVITY_SCOPES = ["chat", "mine", "organisation"] as const;
 type ActivityScope = (typeof ACTIVITY_SCOPES)[number];
@@ -30,6 +32,8 @@ export type ActivityReadRequest = Readonly<{
   /** Only the lines of one record, for example `roster_week`. */
   subjectType: string | null;
   subjectId: string | null;
+  /** Only what this person did, or an agent for this person. */
+  personId: string | null;
   /** Milliseconds since the epoch. */
   since: number | null;
   until: number | null;
@@ -76,8 +80,11 @@ export type ActivityView = Readonly<{
   activityId: string;
   /** When the step started, as an ISO time. */
   at: string;
-  /** `page` and `voice`: a person. `agent`: you, for a person. */
-  by: ActivityCaller;
+  /**
+   * `page`, `voice` and `person`: a person. `agent`: you, for a person. `app`,
+   * `provider`, `device` and `schedule`: no person.
+   */
+  by: ActivityCaller | EventAuthor;
   /** The person who acted, or for whom the agent acted. */
   person: Readonly<{ personId: string; name: string | null }> | null;
   /** The operation, for example `discount.create`, or null for a tool call. */
@@ -97,9 +104,13 @@ export type ActivityView = Readonly<{
 }>;
 export type ActivityList = Readonly<{
   scope: ActivityScope;
+  /** The start of the time that the read looked at. Null: from the start. */
+  since: string | null;
   lines: readonly ActivityView[];
   /** True when the limit left out older lines. */
   more: boolean;
+  /** What did not answer: nobody knows if something happened there. */
+  notRead: readonly string[];
 }>;
 
 /** What a turn gives to the action tools: the one read of the record. */
@@ -122,8 +133,13 @@ const MAX_ID_CHARS = 600;
 export const activityRead = defineActivityTool({
   name: "activity_read",
   description:
-    "List what was changed or staged in Pantry, newest first: who did it (a person on a page or by voice, or you for a person), when, on which record, with the status (done, staged, failed or unknown) and the state of a proposal today. " +
-    "Use it when the person asks what you did, what happened, who changed a record, or if something was approved, and before you repeat a change. It reads only. A line names records by id: read the record itself for its values. Scope organisation also lists the operations of other people on records that the person may read.",
+    "List what happened in Pantry, newest first: who did it (a person on a page or by voice, or you for a person), when, on which record, with the status (done, staged, failed or unknown) and the state of a proposal today. " +
+    "Use it when the person asks what you did, what happened, who changed a record, or if something was approved, and before you repeat a change. It reads only. A line names records by id: call its readWith for the values. " +
+    "Scope organisation also lists the changes of other people, the changes of the shop (offer.updated is a price), declined payments, device alarms that opened or closed, and the runs of schedules. It looks at the last 7 days, or 90 days for one record; the answer says since. notRead names what did not answer.",
+  search: {
+    en: "what happened yesterday evening this morning last week, who changed the price, who did it, did the alarm clear, what did the other administrator or a colleague change, changes, history, events, log, what did you do, approved, undone",
+    ja: "何がありましたか、何が起きた、昨日の夜、今朝、先週、誰が変えた、変更した人、値段の変更、履歴、出来事、記録、何をしましたか、承認された",
+  },
   input: jsonSchema({
     type: "object",
     properties: {
@@ -131,7 +147,7 @@ export const activityRead = defineActivityTool({
         type: ["string", "null"],
         enum: [...ACTIVITY_SCOPES, null],
         description:
-          "chat: this chat or thread (the default). mine: each chat and thread of the same person or channel. organisation: also the changes of other people and agents.",
+          "chat: this chat or thread (the default). mine: each chat and thread of the same person or channel. organisation: also what other people, agents, devices, schedules and providers did. Use it for what happened and who changed something.",
       },
       status: {
         type: ["string", "null"],
@@ -148,12 +164,18 @@ export const activityRead = defineActivityTool({
         type: ["string", "null"],
         maxLength: 100,
         description:
-          "Only the changes of this type of record, such as discount, roster_week, recipe, shop_hours or menu_board, or null.",
+          "Only the changes of this type of record, such as product (also its prices), offer, order, discount, roster_week, recipe, shop_hours, menu_board or device, or null.",
       }),
       subjectId: textLimit({
         type: ["string", "null"],
         maxLength: MAX_ID_CHARS,
         description: "Only the changes of the record with this id, or null.",
+      }),
+      personId: textLimit({
+        type: ["string", "null"],
+        maxLength: 200,
+        description:
+          "Only what this person did: the personId of members_read, or null.",
       }),
       since: {
         type: ["string", "null"],
@@ -176,6 +198,7 @@ export const activityRead = defineActivityTool({
       "id",
       "subjectType",
       "subjectId",
+      "personId",
       "since",
       "until",
       "limit",
@@ -198,6 +221,7 @@ const ARGUMENT_NAMES = new Set([
   "id",
   "subjectType",
   "subjectId",
+  "personId",
   "since",
   "until",
   "limit",
@@ -239,6 +263,7 @@ function parseActivityReadArgs(input: unknown): ActivityReadRequest {
     id,
     subjectType: parseName(input.subjectType, "subjectType"),
     subjectId: parseName(input.subjectId, "subjectId"),
+    personId: parseName(input.personId, "personId"),
     since: parseTime(input.since, "since"),
     until: parseTime(input.until, "until"),
     limit,

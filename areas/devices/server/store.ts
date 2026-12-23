@@ -867,19 +867,27 @@ function eventFromRow(row: EventRow): DeviceEventRecord {
   };
 }
 
+/** The newest events of one subject, of a time window when it has one. */
 export async function listDeviceEvents(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   subjectId: string,
-  limit: number,
+  range: Readonly<{ limit: number; start?: number; end?: number }>,
 ): Promise<readonly DeviceEventRecord[]> {
   const rows = await db
     .prepare(
       `SELECT event_id, subject_id, kind, actor_kind, detail_json, created_at
          FROM device_event WHERE organisation_id = ? AND subject_id = ?
+          AND created_at >= ? AND created_at < ?
         ORDER BY created_at DESC, event_id DESC LIMIT ?`,
     )
-    .bind(organisationId, subjectId, limit)
+    .bind(
+      organisationId,
+      subjectId,
+      range.start ?? 0,
+      range.end ?? Number.MAX_SAFE_INTEGER,
+      range.limit,
+    )
     .all<EventRow>();
   return rows.results.map(eventFromRow);
 }

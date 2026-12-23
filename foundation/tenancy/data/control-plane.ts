@@ -287,12 +287,17 @@ type OrganisationMemberRow = OrganisationMembershipRow & {
  * answers for the same person.
  */
 export function roleMayConfigure(role: ControlRole): boolean {
-  return CONTROL_ROLE_RANK[role] >= CONTROL_ROLE_RANK.admin;
+  return roleReaches(role, "admin");
 }
 
 /** The role that the shop's daily pages need, such as the order queue. */
 export function roleMayOperate(role: ControlRole): boolean {
-  return CONTROL_ROLE_RANK[role] >= CONTROL_ROLE_RANK.operator;
+  return roleReaches(role, "operator");
+}
+
+/** Whether a role is the lowest role that a page or an operation needs, or a higher one. */
+export function roleReaches(role: ControlRole, lowest: ControlRole): boolean {
+  return CONTROL_ROLE_RANK[role] >= CONTROL_ROLE_RANK[lowest];
 }
 
 const CONTROL_ROLE_RANK: Readonly<Record<ControlRole, number>> = {
@@ -734,9 +739,7 @@ export async function authorizeOrganisationControl(input: {
     };
   }
 
-  if (
-    CONTROL_ROLE_RANK[membership.role] < CONTROL_ROLE_RANK[input.requiredRole]
-  ) {
+  if (!roleReaches(membership.role, input.requiredRole)) {
     return {
       ok: false,
       error: {
@@ -770,10 +773,7 @@ export async function authorizeOrganisationControl(input: {
         organisationId: input.organisationId,
       },
     };
-  if (
-    CONTROL_ROLE_RANK[currentMembership.role] <
-    CONTROL_ROLE_RANK[input.requiredRole]
-  )
+  if (!roleReaches(currentMembership.role, input.requiredRole))
     return {
       ok: false,
       error: {

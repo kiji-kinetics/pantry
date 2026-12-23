@@ -85,6 +85,8 @@ export async function readAccessControlView(
     requesterRole: OnboardingControlRole;
     grantOffset: number;
     sourcePolicyOffset: number;
+    /** A view of some grants only, with their counts. Left out: every grant. */
+    includeGrant?: (grant: AccessGrant) => boolean;
   }>,
 ): Promise<Result<AccessControlView, AccessControlReadError>> {
   try {
@@ -93,11 +95,15 @@ export async function readAccessControlView(
       input.organisationId,
     );
     if (!organisation.ok) return organisation;
-    const grants = await listAccessGrants({
+    const listed = await listAccessGrants({
       db: input.db,
       organisationId: input.organisationId,
     });
-    if (!grants.ok) return unavailable(`grants.${grants.error.code}`);
+    if (!listed.ok) return unavailable(`grants.${listed.error.code}`);
+    const grants =
+      input.includeGrant === undefined
+        ? listed.value
+        : listed.value.filter(input.includeGrant);
     const capabilityPolicies = await readOrganisationCapabilityPolicies({
       db: input.db,
       organisationId: input.organisationId,
@@ -123,7 +129,7 @@ export async function readAccessControlView(
     const commerceAccount = await commerceIntegrationAccount(
       input.db,
       input.organisationId,
-      grants.value,
+      grants,
     );
     if (!commerceAccount.ok) return commerceAccount;
     const integrations = await includeCommerceIntegration({
@@ -135,7 +141,7 @@ export async function readAccessControlView(
     });
     if (!integrations.ok) return integrations;
     const resources = await resourceProjections(
-      grants.value,
+      grants,
       integrations.value,
       commerceAccount.value,
       availableCommerceSystems.value,
@@ -144,14 +150,14 @@ export async function readAccessControlView(
     const sourcePolicies = await sourcePolicyProjections({
       db: input.db,
       organisationId: input.organisationId,
-      grants: grants.value,
+      grants,
       integrations: integrations.value,
       commerceIntegrationAccountId: commerceAccount.value,
     });
     if (!sourcePolicies.ok) return sourcePolicies;
     const subjectReferenceIds = await buildSubjectReferenceIds(
       input.organisationId,
-      grants.value,
+      grants,
       sourcePolicies.value,
     );
     const assembled = assembleAccessControlView({
@@ -163,7 +169,7 @@ export async function readAccessControlView(
       integrations: integrations.value,
       availableCommerceSystems: availableCommerceSystems.value,
       subjectReferenceIds,
-      grants: grants.value,
+      grants,
       resources: resources.value,
       sourcePolicies: sourcePolicies.value,
       grantOffset: input.grantOffset,

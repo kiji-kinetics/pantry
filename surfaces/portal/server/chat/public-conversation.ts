@@ -14,7 +14,7 @@ import {
 import type { ConversationMetadata } from "@kiji-kinetics/conversation/chat/store";
 import { assertNever } from "@kiji-kinetics/std";
 import { conversationOrigin } from "@kiji-kinetics/conversation/chat/origin";
-import { approvalFollowUpNotice } from "./approval-outcome";
+import { pantryTurnNotice } from "./approval-outcome";
 
 function visibleMessage(message: ChatMessage): boolean {
   return message.kind !== "context";
@@ -54,7 +54,7 @@ export function publicConversation(
     },
     // The input of a follow-up turn is Pantry's, so the queue does not show it.
     pendingInputs: conversation.pendingInputs.filter(
-      (input) => approvalFollowUpNotice(input.requestId) === null,
+      (input) => pantryTurnNotice(input.requestId) === null,
     ),
     work: publicConversationWork(conversation.work),
     ...metadata,
@@ -92,7 +92,7 @@ function screenParts(
 // the person.
 function publicMessage(message: ChatMessage): ChatMessage {
   const notice =
-    message.kind === "user" ? approvalFollowUpNotice(message.id) : null;
+    message.kind === "user" ? pantryTurnNotice(message.id) : null;
   if (notice !== null)
     return { kind: "activity", id: message.id, text: notice };
   if (message.kind !== "user" || message.surfaceObservation === undefined)
@@ -119,7 +119,7 @@ function publicTimelineEvent(event: ChatTimelineEvent): unknown {
         ...base,
         kind: event.kind,
         // A follow-up turn keeps its place as a turn; its text is the note.
-        text: approvalFollowUpNotice(event.requestId) ?? event.text,
+        text: pantryTurnNotice(event.requestId) ?? event.text,
         parts: [
           ...attachmentParts(event.parts),
           ...voiceParts(event.parts),

@@ -122,6 +122,7 @@ describe("organisation capability policy", function capabilityPolicySuite() {
       CAPABILITY_KEYS.integrationDiscoveryRead,
       CAPABILITY_KEYS.messageAttachmentInspect,
       CAPABILITY_KEYS.messageLinkRead,
+      CAPABILITY_KEYS.portalPagesRead,
       CAPABILITY_KEYS.voiceTranscription,
       CAPABILITY_KEYS.whatsappSupportReplySend,
     ]);

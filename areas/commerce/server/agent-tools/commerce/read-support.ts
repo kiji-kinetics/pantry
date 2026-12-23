@@ -166,7 +166,7 @@ export async function prepareSharedCommerceObservation(
 /**
  * The staff page tools (the order queue, sold out today, recipes and suppliers)
  * do what the person's own page does, so they ask what the page asks: a current
- * member with the staff role or higher. A turn with no
+ * member with the operator role or higher. A turn with no
  * person cannot use them. Under that, the turn must hold the read of the
  * records that the page shows. When no grant admits it, a direct call raises the
  * person's Allow prompt. The Commerce receipts name the person, as the page's
@@ -183,7 +183,7 @@ export async function prepareStaffPageWork(
    * The role that the page asks for: a viewer reads what the page shows a
    * viewer, and a configuration change needs an admin.
    */
-  role: "viewer" | "staff" | "admin" = "staff",
+  role: "viewer" | "operator" | "admin" = "operator",
 ): Promise<StaffPageWork> {
   await requireSessionExecution(execution, lease);
   const organisationId = execution.scope.organisationId;

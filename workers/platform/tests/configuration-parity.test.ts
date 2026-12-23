@@ -96,7 +96,7 @@ const EVERY_COMMAND: Readonly<
     scopeIds: ["scope_1"],
     installationId: "installation_urk",
     cueSource: "commerce",
-    cueEventType: "low_stock",
+    cueEventType: "inventory_low_stock",
     enabled: true,
     instructionBody: null,
   },

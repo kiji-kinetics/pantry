@@ -48,16 +48,15 @@ const SCREEN_CHIP_MESSAGES = defineMessages({
 });
 
 /**
- * The composer chip for the page on screen (Plan 87). A message carries the
- * page only when the chip is on. The chip is on by default on the page where
- * the chat started, and off on any other page, so a click elsewhere in the
- * Portal never sends a page by accident. The first message of a new chat
- * carries the page and sets the chat's origin.
+ * The composer chip for the page on screen (Plan 87). Each message carries
+ * the page, so the agent knows what the person looks at. One click takes the
+ * page off that message, and the next message carries it again. A shared chat
+ * carries only a page of the shared list. The first message of a new chat
+ * also sets the chat's origin.
  */
 type ChipChat = Readonly<{
   conversationId: string | null;
   started: boolean;
-  originPage: string | null;
   shared: boolean;
 }>;
 
@@ -75,21 +74,12 @@ function chipChat(chat: Chat | null): ChipChat {
   return {
     conversationId: chat?.id ?? null,
     started: chat?.messages.some(isUserMessage) ?? false,
-    originPage: chat?.origin?.page ?? null,
     shared: chat?.sharing?.visibility === "shared",
   };
 }
 
 function isUserMessage(message: Chat["messages"][number]): boolean {
   return message.kind === "user";
-}
-
-function attachesByDefault(
-  chat: ChipChat,
-  screen: SurfaceOnScreenView,
-): boolean {
-  if (!chat.started) return true;
-  return chat.originPage === screen.page;
 }
 
 // A shared chat has other readers, so only a page on the shared list goes.
@@ -108,7 +98,7 @@ function attaches(chat: ChipChat | null, screen: SurfaceOnScreenView): boolean {
     choice.surfaceSessionId === screen.surfaceSessionId
   )
     return choice.attach;
-  return attachesByDefault(chat, screen);
+  return true;
 }
 
 type ScreenChipDecision = Readonly<{
@@ -208,12 +198,11 @@ export function ScreenChip({
   React.useEffect(followChat.bind(null, current), [
     current.conversationId,
     current.started,
-    current.originPage,
     current.shared,
   ]);
   const attached = screen !== null && attaches(current, screen);
   const blocked = screen !== null && blockedInSharedChat(current, screen);
-  // Jev checks only a draft whose page the chip leaves out (section 3A).
+  // Jev checks only a draft whose page the person took off (section 3A).
   useScreenRelevanceCheck({
     organisationId,
     conversationId: current.conversationId,

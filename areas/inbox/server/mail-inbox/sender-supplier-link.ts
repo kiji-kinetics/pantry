@@ -1,5 +1,7 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import { sha256Hex } from "@kiji-kinetics/std";
+import type { MemberReader } from "@kiji-kinetics/control/worker/authorization";
+import type { Env } from "@kiji-kinetics/kernel/env";
 
 import {
   listCurrentEndpointVerificationIds,
@@ -12,6 +14,8 @@ import {
   registerOperationalEmailContact,
   type OperationalEmailTarget,
 } from "../data/email-operational";
+import { readEmailMailboxAccount } from "../data/email-mailbox";
+import { mailReaderAuthority } from "./mail-rules";
 import type {
   IntegrationAccountId,
   OrganisationId,
@@ -83,11 +87,39 @@ async function senderContactTarget(
 }
 
 /**
+ * The supplier of one sender, for a member who may read the mailbox. The
+ * sender of a message is mail content: only a person who may read the mailbox
+ * learns how its senders are linked.
+ */
+export async function readSenderSupplier(
+  env: Env,
+  reader: MemberReader,
+  integrationAccountId: IntegrationAccountId,
+  address: string,
+): Promise<
+  | Readonly<{ kind: "read"; link: SenderSupplierLinkState }>
+  | Readonly<{ kind: "missing" | "unavailable" }>
+> {
+  const target = {
+    db: reader.executionScope.database,
+    organisationId: reader.organisationId,
+    integrationAccountId,
+  };
+  if (
+    (await mailReaderAuthority(env, reader, integrationAccountId)) === null ||
+    !(await readEmailMailboxAccount(target)).ok
+  )
+    return { kind: "missing" };
+  const link = await readSenderSupplierLink({ ...target, address });
+  return link.ok ? { kind: "read", link: link.value } : { kind: "unavailable" };
+}
+
+/**
  * The supplier that mail admitted now from the address would be bound to:
  * the one current verification of the address for this mailbox, whoever made
  * it.
  */
-export async function readSenderSupplierLink(
+async function readSenderSupplierLink(
   input: Readonly<{
     db: OrganisationDatabase;
     organisationId: OrganisationId;

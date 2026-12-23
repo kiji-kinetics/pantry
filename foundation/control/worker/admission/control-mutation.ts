@@ -32,6 +32,7 @@ import type { UserId } from "@kiji-kinetics/control-api/ids";
 import type { AuthorizedOrganisationRequest } from "../authorization";
 import { controlError, controlJson } from "../http";
 import { controlCausationId } from "../mutation";
+import { noteChange } from "../request-change";
 
 type BoundaryKind = ControlMutationBoundary["kind"];
 
@@ -66,6 +67,7 @@ export async function parseMutationBoundary<K extends BoundaryKind>(
       422,
     );
   }
+  noteChange(request, { key: boundary.value.idempotencyKey });
   return boundary.value;
 }
 
@@ -133,6 +135,7 @@ export async function admitControlMutation<K extends BoundaryKind>(
     input.boundary,
   );
   if (boundary instanceof Response) return boundary;
+  noteChange(input.request, { name: input.operation });
   const admitted = {
     boundary,
     scope: controlMutationScope(input.authorized, input.route, input.operation),
@@ -164,6 +167,7 @@ export async function admitUserMutation<K extends BoundaryKind>(
   if (boundary instanceof Response) return boundary;
   const user = await resolveMutationUser(input.env, userId);
   if (user instanceof Response) return user;
+  noteChange(input.request, { name: input.operation });
   const admitted = {
     boundary,
     scope: controlMutationScope(input.authorized, input.route, input.operation),

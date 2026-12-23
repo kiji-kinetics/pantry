@@ -44,6 +44,7 @@ import {
   listSimulationJobs,
   readSimulationJob,
   readSimulationQuota,
+  simulationJobStateAt,
   simulationJobView,
   submitSimulationJob,
 } from "./jobs";
@@ -379,8 +380,7 @@ export async function readKitchenSimulationJob(
       kitchenScenarioText("No such server physics job."),
     );
   if (
-    (job.state === "queued" || job.state === "running") &&
-    job.lease_expires_at < now &&
+    simulationJobStateAt(job, now) !== job.state &&
     (await expireLostSimulationJobs(scope, now)) > 0
   )
     job =

@@ -3,8 +3,10 @@ import {
   KITCHEN_SURFACE,
   PORTAL_SURFACE,
   REGISTER_SURFACE,
+  SCREEN_SURFACE,
   isConversationId,
   pageViewCommandSurface,
+  sharedChatMayCarry,
   type PageViewCommand,
   type SurfacePageCommandV1,
 } from "@kiji-kinetics/control-api";
@@ -22,10 +24,11 @@ import { requireLiveBakeryAuthority } from "./handlers";
 
 /**
  * Runs one Portal page view command in the person's browser (Plan 87 phase 4):
- * Costs & margins, the Kitchen Pie Pastry Bench, Café › Register and the
- * navigation of the Portal frame. A page command goes only to a page that
- * the person's current message carried, as it was admitted: a chip that was
- * off keeps the page out, and the command names that page instance. A
+ * Costs & margins, the Kitchen Pie Pastry Bench, Café › Register, the read
+ * of the page on the screen and the navigation of the Portal frame. A page
+ * command goes only to a page that the person's current message carried, and
+ * that each reader of the chat may open: a chip that was off keeps the page
+ * out, and the command names that page instance. A
  * navigation goes to the frame of the chat's browser. Each travels through
  * the Kitchen outbox, with its receipt, recovery and push signal.
  */
@@ -71,7 +74,9 @@ export async function executePageViewForHarness(
         );
   if (surface !== PORTAL_SURFACE && target === null)
     throw new BakeryContextRequestError(
-      `The person's current message does not carry ${pageName}. Ask them to send it from the page with the screen chip on.`,
+      surface === SCREEN_SURFACE
+        ? "The person's current message carries no page that holds a state in their browser. Read what the page shows with page_read."
+        : `The person's current message does not carry ${pageName}. Ask them to send it from the page with the screen chip on.`,
     );
   await requireLiveBakeryAuthority(
     authority.db,
@@ -80,7 +85,10 @@ export async function executePageViewForHarness(
     authority.lease,
     authority.accountAccess,
     {
-      allowOperator: surface === REGISTER_SURFACE || surface === PORTAL_SURFACE,
+      allowOperator:
+        surface === REGISTER_SURFACE ||
+        surface === SCREEN_SURFACE ||
+        surface === PORTAL_SURFACE,
     },
   );
   const pageCommand = surfacePageCommand(
@@ -112,6 +120,7 @@ const PAGE_NAMES = {
   [COSTS_SURFACE]: "Costs & margins",
   [REGISTER_SURFACE]: "Café Register",
   [KITCHEN_SURFACE]: "Kitchen Pastry Bench",
+  [SCREEN_SURFACE]: "the page on the screen",
   [PORTAL_SURFACE]: "Portal navigation",
 } as const;
 
@@ -135,6 +144,8 @@ function surfacePageCommand(
     return { ...base, surface: PORTAL_SURFACE, command };
   if (target === null) throw new Error("A page command needs its page");
   switch (command.name) {
+    case "read_screen":
+      return { ...base, surface: SCREEN_SURFACE, target, command };
     case "configure_pastry_bench":
     case "prepare_pastry_bench":
       return { ...base, surface: KITCHEN_SURFACE, target, command };
@@ -152,15 +163,18 @@ function surfacePageCommand(
 
 /**
  * The page instance of the person's current message, as admitted, when it
- * is the page of the command and lists the command.
+ * is the page of the command and lists the command. A chat can be shared
+ * after the message was sent, so its readers are checked again here (FND-07).
  */
 async function currentPageTarget(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   userId: string,
   conversationId: string,
-  surface:
-    typeof COSTS_SURFACE | typeof KITCHEN_SURFACE | typeof REGISTER_SURFACE,
+  surface: Exclude<
+    ReturnType<typeof pageViewCommandSurface>,
+    typeof PORTAL_SURFACE
+  >,
   commandName: PageViewCommand["name"],
 ): Promise<PageTarget | null> {
   if (!isConversationId(conversationId)) return null;
@@ -178,9 +192,12 @@ async function currentPageTarget(
   const observation =
     message?.kind === "user" ? message.surfaceObservation : undefined;
   if (
-    observation?.surface !== surface ||
+    observation === undefined ||
+    (surface !== SCREEN_SURFACE && observation.surface !== surface) ||
     observation.instance === null ||
-    !observation.commands.includes(commandName)
+    !observation.commands.includes(commandName) ||
+    (stored.sharing.visibility !== "private" &&
+      !sharedChatMayCarry(observation.surface))
   )
     return null;
   return {

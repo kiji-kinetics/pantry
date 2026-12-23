@@ -245,23 +245,6 @@ export function resolveActiveSessionActorAtScope<
   });
 }
 
-export function resolveActiveConnectorActorAtScope<
-  TActor extends PlacedActorRpc,
->(input: {
-  readonly scope: OrganisationExecutionScope;
-  readonly namespace: DurableObjectNamespace<TActor>;
-  readonly connectorId: ConnectorId;
-  readonly now: number;
-}): Promise<Result<DurableObjectStub<TActor>, ActorResolutionError>> {
-  return resolveActiveActorAtScope({
-    scope: input.scope,
-    namespace: input.namespace,
-    identity: connectorIdentity(input.scope.organisationId, input.connectorId),
-    schemaVersion: CONNECTOR_ACTOR_SCHEMA_VERSION,
-    now: input.now,
-  });
-}
-
 export function resolveActiveCaseActorAtScope<
   TActor extends PlacedActorRpc,
 >(input: {
@@ -344,6 +327,29 @@ export async function findActiveOrganisationActorAtScope<
     identity: organisationIdentity(input.scope.organisationId),
     placement: input.scope.placement,
     schemaVersion: ORGANISATION_ACTOR_SCHEMA_VERSION,
+  });
+  return entry.ok
+    ? actorStub(
+        input.namespace,
+        entry.value.physicalObjectName,
+        entry.value.placement,
+      )
+    : null;
+}
+
+/** The Connector counterpart of {@link findActiveCaseActorAtScope}. */
+export async function findActiveConnectorActorAtScope<
+  TActor extends PlacedActorRpc,
+>(input: {
+  readonly scope: OrganisationExecutionScope;
+  readonly namespace: DurableObjectNamespace<TActor>;
+  readonly connectorId: ConnectorId;
+}): Promise<DurableObjectStub<TActor> | null> {
+  const entry = await readExactActiveActorRegistryEntry({
+    db: input.scope.database,
+    identity: connectorIdentity(input.scope.organisationId, input.connectorId),
+    placement: input.scope.placement,
+    schemaVersion: CONNECTOR_ACTOR_SCHEMA_VERSION,
   });
   return entry.ok
     ? actorStub(

@@ -38,7 +38,9 @@ const BASELINE_PROFILE_VERSION = 1;
  * The baseline grants of an Organisation: a role may use a capability. A
  * Portal chat reads a link that the person pasted, as a Slack channel does.
  * The people who close the day on the Close the day sheet may ask the agent
- * to read the day and to propose its close.
+ * to read the day and to propose its close. Each member may ask the agent for
+ * what the pages show to that member: the read gate (FND-12) keeps the role of
+ * each page.
  */
 const BASELINE_ROLE_GRANTS = [
   [
@@ -93,6 +95,26 @@ const BASELINE_ROLE_GRANTS = [
     "operator",
     CAPABILITY_KEYS.shopDayClose,
   ],
+  [
+    "grant_baseline_owner_portal_pages_read",
+    "owner",
+    CAPABILITY_KEYS.portalPagesRead,
+  ],
+  [
+    "grant_baseline_admin_portal_pages_read",
+    "admin",
+    CAPABILITY_KEYS.portalPagesRead,
+  ],
+  [
+    "grant_baseline_operator_portal_pages_read",
+    "operator",
+    CAPABILITY_KEYS.portalPagesRead,
+  ],
+  [
+    "grant_baseline_viewer_portal_pages_read",
+    "viewer",
+    CAPABILITY_KEYS.portalPagesRead,
+  ],
 ] as const;
 type BaselineRoleGrant = (typeof BASELINE_ROLE_GRANTS)[number];
 export const READ_AND_PROPOSE_ORGANISATION_GRANT_IDS = BASELINE_ROLE_GRANTS.map(
@@ -108,6 +130,7 @@ const BASELINE_ENABLED_CAPABILITIES = new Set<ActiveCapabilityId>([
   CAPABILITY_KEYS.voiceTranscription,
   CAPABILITY_KEYS.shopDayRead,
   CAPABILITY_KEYS.shopDayClose,
+  CAPABILITY_KEYS.portalPagesRead,
 ]);
 
 type CapabilityPolicyRow = Readonly<{

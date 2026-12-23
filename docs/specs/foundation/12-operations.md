@@ -1,16 +1,126 @@
 # FND-12 — Operations
 
-An operation is one change that Kiji Pantry can make, such as "create a discount". Its
-area defines it one time. A Portal page, the chat agent, a Code Mode script, a schedule
-and a spoken command are its callers, and each one passes the same gate. The gate checks
-the input, the role, the information flow and the decision of a person. It then runs the
-change and records one line of the activity. The route, the agent tool, the decision
-card, the activity line and the spoken sentence come from the one definition. Six
-operations exist. Each other change of Pantry still has its own route and its own tool.
+An operation is one thing that a person or an agent can see or do in Kiji Pantry, such as
+"what needs me" or "create a discount". Its area defines it one time. A Portal page, the
+chat agent, a Code Mode script, a schedule and a spoken command are its callers, and each
+one passes the same gate. A **read** (level 0) gives an answer and changes nothing. A
+**change** (levels 1 to 4) checks the input, the role, the information flow and the
+decision of a person. It then runs and records one line of the activity. The route, the
+agent tool, the decision card, the activity line and the spoken sentence come from the one
+definition. Six changes are operations. Each other change of Pantry still has its own
+route and its own tool.
 
 ## What it does
 
-### The six operations
+### A read
+
+- `defineRead` (`foundation/operations/read.ts`) takes the id (`order_times.read`), the
+  title and the search words in English and Japanese, a description for the model, the
+  lowest role, the readers of the content, the input, the subject, the view and `run`.
+- **The role** is the role of the page that shows the content. The role of the person
+  counts at each call, from the membership in D1.
+- **The readers** state who may see the content (FND-07). `page_roles`: each member whose
+  role opens the page. `asker`: only the person who asked, for a record about a customer
+  or a record of that person.
+- **The view** is a TypeBox schema: ids, states, numbers, times and marked texts. Each
+  text states who wrote it (`writtenText`: `member`, `outside` or `pantry`) and has a
+  limit. Each list has a limit and the field `more` (`boundedList`). A text or a list over
+  its limit is cut, and `more` is then true. A definition with a bare text or an open list
+  throws when its module loads.
+- **The input** has no optional field, because a model provider refuses such a tool. A
+  field that a caller can leave out is `orNull`.
+
+### The gate of a read
+
+`runRead` does the same steps for each caller:
+
+1. It checks the input. A wrong input answers `invalid` with the field.
+2. It checks the role. A lower role gets `forbidden`.
+3. For an agent, it asks if the content may enter the turn (`decideContextAdmission`).
+4. It runs the read and cuts the answer to its limits.
+5. For an agent, it records the observation before the model gets the answer. If the
+   answer holds a text of a person outside the Organisation, the observation has the
+   writer `outside`.
+
+- A record that does not exist and a record that this person may not see have the same
+  answer: `missing`.
+- If the page also needs a permission that the person does not hold, the read answers
+  `closed` with the name of the permission.
+- If a store does not answer, the read answers `unavailable`. It never gives an empty list
+  for a store that did not answer.
+- A read changes nothing. An agent's read writes only its observation.
+- A read never returns a secret. A sign-in code and a sign-in link are secrets.
+
+### The callers of a read
+
+- **A page** calls `POST /v1/control/organisations/{org}/reads/{id}` with the input as the
+  JSON body (`foundation/operations/read-page.ts`). An input can name a person, so it is
+  not in the address. The answers are 200 with `view`, 422, 403, 404
+  and 503. A page read has no flow, because only the person who signed in sees it.
+- **An agent** has one tool for each read, with the id in tool form (`order_times_read`).
+  `readTool` (`foundation/agent-tools/reads/reads.ts`) makes it from the definition. The
+  tool acts for the person of the turn: the Portal person, or the Slack person whose
+  account is a member.
+- **The one capability** `portal.pages.read` opens the reads to the agents of an
+  Organisation. It is on by default for each role, an administrator can switch it off, and
+  an agent can ask for it. It replaces no role: the gate still checks the role of each read.
+- A read is never in the first request of a turn. `tool_search` finds it by its name, its
+  description and its words in both languages (FND-09).
+
+### A read of several areas
+
+`defineComposedRead` joins the parts of several areas. An area gives a `ReadPart`, and the
+Worker lists the parts (`workers/platform/src/reads.ts`).
+
+- The gate checks the role and the readers of each part. Nothing in the answer tells about
+  a part that the role closes.
+- Parts with the same readers are one source, so the turn records one observation for them.
+- In a conversation with other readers, a part whose content they may not see stays out.
+  The answer then says that some content is left out, with no count.
+- The view can name a part that did not answer, as `notRead` does below.
+
+### A page
+
+`page_read` gives an agent what one page of the Portal shows. The person asks about the
+page on the screen, or about another one, and no browser has to be open.
+
+- **The place** is the page, the open record, the tab and the filter. It has ids and names,
+  and no content. A chat message states the place of the person as this input (FND-09).
+- `PAGE_CONTENTS` (`workers/platform/src/page-contents.ts`) states for each page the reads
+  that show it, the tabs of each read, how the place fills their input, and the tools that
+  read the rest. A page with no entry does not compile, and a read on a tab that the page
+  does not have does not compile.
+- With no tab, the place is the tab that opens first. The name of a page that moved, such
+  as `tests`, reads its new page and tab. `page_read` refuses a tab that the page does not
+  have, and it names the tabs.
+- The server runs the reads of the place, each one through the gate, with the role of the
+  person. The answer has the view of each read. A read that the person may not use says so
+  in `notRead` with the reason, and the other reads still answer.
+- `tools` lists what the agent calls itself: a read that needs an input that the place does
+  not give, or a tool of an area with its permission. If the turn does not hold that
+  permission, the agent asks for it (`request_permission`) or names it.
+- `page_read` is in the first request of each turn that holds `portal.pages.read`, because a
+  person asks about the screen from each page. One tool stands for all the pages.
+- The prompt of a chat and the instructions of the agent hold the rule of a true "no": the
+  agent reads the page and searches the reads before it says that something is not there.
+  Then it says where it looked and which role may see it.
+
+### What needs me
+
+`needs_me.read` lists what waits for the person who reads, across the areas: decisions,
+drafts, replies, orders to pack, failed payments, late shipments, bake proposals, low
+stock, purchases to order, device faults and failed connections.
+
+- The answer has one entry for each kind that has something: the page where the person
+  acts, `youMayAct` for the role of the person, the count and at most 8 records. A record
+  has an id, a few words, the time since it waits and the day when it is due.
+- The order of the kinds is fixed (`NEEDS_ME_KINDS`): decisions first, then faults, orders,
+  replies, stock and books.
+- The decisions come from the same stores as `GET …/decisions` (FND-06).
+- An area that is not set up has no entry. A kind whose store did not answer is in
+  `notRead`, so the agent does not say that nothing waits there.
+
+### The six changes
 
 | Id                   | Capability                        | Lowest role | Level | Undo                                | Repeat  | The caller before             |
 | -------------------- | --------------------------------- | ----------- | ----: | ----------------------------------- | ------- | ----------------------------- |
@@ -23,7 +133,7 @@ operations exist. Each other change of Pantry still has its own route and its ow
 
 `OPERATIONS` in `workers/platform/src/operations.ts` is the one list.
 
-### The definition
+### The definition of a change
 
 `defineOperation` (`foundation/operations/operation.ts`) takes these parts:
 
@@ -70,7 +180,7 @@ The consequence gives the level. The level says who decides when an agent asks.
 - A question of the information flow does not raise the level. Only the person who asked
   answers it, because it is about what that person's chat read.
 
-### The gate
+### The gate of a change
 
 `runOperation` (`foundation/operations/gate.ts`) has one order for each caller:
 
@@ -110,7 +220,7 @@ the change, and the store writes nothing when it has that value.
   what the record shows. A `value` step gets a new card.
 - **A run with no person** recovers nothing by itself: a person decides.
 
-### The callers
+### The callers of a change
 
 | Caller           | How it reaches the gate                                                                                     | The key of the call                  |
 | ---------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------ |
@@ -158,7 +268,7 @@ decide call (FND-06).
 | Today        | "Waiting for your answer": each card that waits for the person who reads, from every chat, thread and schedule                                                           |
 | Slack thread | One card. The answer needs a Slack account that is linked to a member. If a fact holds text that a person wrote, the card has a link to the Portal in place of **Allow** |
 | Voice        | The Portal says the values and a phrase of that digest (VOX-01). A phrase decides level 2 at most (`HIGHEST_SPOKEN_LEVEL`). Text that a person wrote stays on the screen |
-| Agent        | `pending_decisions_read` lists what waits for the person who asks (FND-09)                                                                                               |
+| Agent        | `needs_me_read` lists what waits for the person who asks                                                                                                                 |
 
 After the answer, the agent gets one follow-up turn in the chat that asked, as after a
 commerce approval (COM-05). It learns if the change is done, refused, not known, or was
@@ -182,7 +292,8 @@ denied by the person. A step of a schedule starts no turn.
 
 `activity` is the one record of the changes that a person, an agent or a workflow asked
 for. An operation writes one line, whoever calls it. An agent tool that is not a read and
-not an operation also writes one line (FND-09).
+not an operation also writes one line (FND-09). A change of a page that is not an operation
+yet writes one line too (see "The changes of the pages").
 
 - **A line** holds the caller (`page`, `voice`, `agent` or `workflow`), the person, the
   operation or the tool, the record by type and id, a status, a reference, the turn and
@@ -194,22 +305,105 @@ not an operation also writes one line (FND-09).
   read the record of the operation (`readRole`). A line of a tool that is not an operation
   has no such role.
 - **The agent** reads it with `activity_read`, for one chat, for each chat of the person,
-  or for the Organisation. Each step of a chat also gets the newest lines of its chat.
+  or for the Organisation. Each step of a chat also gets the newest lines of its chat. For
+  the Organisation, the answer also has the events of the areas (see "What happened in the
+  areas").
 - **Retention.** 90 days. The daily pass of the Organisation deletes the older lines, at
   most 1,000 in one pass, and the decisions of that age. The erase of a chat deletes the
   lines and the decisions of its Case. The purge of an Organisation erases both tables.
 
+#### The changes of the pages
+
+The router of the control API writes the line, not the route. So a new route has a line
+from its first day.
+
+- **One list** (`workers/platform/src/page-changes.ts`) declares each path below an
+  Organisation, with the lowest role that may read the record. A path that is not in the
+  list still gets a line, which only an admin reads.
+- **`shop`** in the list: the commerce engine signs a receipt that names the person. The
+  activity reads it there, and the router writes no second line.
+- **`none`** in the list: the request changes no record of the Organisation. It is a
+  message, a draft, a question by POST or a private record of one person.
+- **When.** The router writes after the answer. A refused request and a read write nothing.
+  The status is `staged` after a 202, which is a job that still runs, and `done` after each
+  other success.
+- **The name** of the change is the operation of the admission, the command that the
+  handler names (`noteChange`), or the words of the path. The first id in the path is the
+  record.
+- **A repeated request** that the admission answers from its receipt writes no second line.
+- **A change that becomes an operation** leaves the list, because the gate writes its line.
+
+#### What happened in the areas
+
+A store that already says what happened, when and by whom stays the only record. The
+activity reads it when a person asks, and writes no copy (`ActivityEventSource`).
+
+| Source        | Events                                                                       | Who reads them                                                         |
+| ------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| The shop      | The changes with a signed receipt of the engine, for example `offer.updated` | An operator. A viewer reads the changes of one record of the catalogue |
+| Payments      | `payment.declined`                                                           | An operator                                                            |
+| The devices   | `device_alarm.<kind>.opened` and `device_alarm.<kind>.closed`                | An operator                                                            |
+| The schedules | `schedule.ran`, with the Case of the run                                     | A person who may read the job. Another run is not in the answer        |
+
+- **`by`** says who acted: `person`, `app`, `provider`, `device` or `schedule`. A change of
+  the shop names the person of the signed receipt.
+- **The sales** (an order, a payment) are not in the list of the Organisation. The changes
+  of one order are in the answer when the question names that order.
+- **One change is there one time.** An event that a line already tells is not shown again.
+- **The time.** With no `since`, the read looks at 7 days, or at 90 days for one record.
+  The answer says the start in `since`. The engine keeps its events for 90 days.
+- **A store that does not answer** is in `notRead`, by name. The agent then says that it
+  does not know what happened there.
+- **The size.** The lines of one answer have at most 20,000 bytes. `more` says that older
+  lines exist.
+
+### An event watch
+
+A person says "tell me when the fridge alarm clears". The agent calls `event_watch`, and
+Pantry wakes that chat when the event happens: the agent gets one turn, reads the record
+and tells the person. No agent and no job asks for the state in between.
+
+| Event                                        | Who tells it                                       | Lowest role | A watch can name       |
+| -------------------------------------------- | -------------------------------------------------- | ----------- | ---------------------- |
+| `device_alarm.opened`, `device_alarm.closed` | The device alerts, at the moment of the Slack card | Operator    | One device             |
+| `payment.declined`                           | The feed of the shop                               | Operator    | Each payment           |
+| `physics_job.ended`                          | The robot checks of the server                     | Viewer      | One check              |
+| `decision.answered`                          | The answer to an operation that waited             | Viewer      | One decision (`dec_…`) |
+
+- **The place.** A Portal chat that only the person reads, or a Slack direct message. A
+  shared chat, a channel and a schedule get no watch.
+- **The person** must hold the role of the page that shows the event, when the watch starts
+  and at each wake. The answer to a decision also needs the right to know that decision.
+  The turn runs with the live authority of the person.
+- **The text of a wake** is fixed. It holds the event and the ids, and no text of a record.
+  A Portal chat shows a note in its place, and a person cannot send such an input.
+- **One event wakes a watch one time.** A watch keeps the ids of its last 20 events. The
+  events that one module tells together start one turn.
+- **The limits.** A watch runs for 7 days, or for up to 30 days. It has 3 wakes in one day
+  (UTC), or up to 10. All watches of an Organisation have 40 wakes in one day. A person has
+  at most 10 watches, and an Organisation 100. An event above a limit starts no turn and
+  writes no row, and a watch on it does not get that event later in the day.
+- **`once`** ends the watch at its first wake. The same event and record in the same chat
+  renews the watch that is there. `event_watch_stop` ends it, and `event_watches.read`
+  lists the watches of the person.
+- **A place that takes no turn** (the sign-in of the person ended, a permission card waits,
+  or the chat failed) gets no turn. The watch stays for the next event.
+- **The chat that asked for a step** learns the answer from its card (see "The decision"),
+  so its own watch does not tell the same answer again.
+- **A new event** needs a module that tells it with `wakeWatches`, after the change is
+  certain. An event with no such module is not in the list (`WATCH_EVENTS`).
+
 ## Contracts
 
-- **Regional D1:** `activity` and `operation_decision`, which `foundation/operations`
-  owns. `voice_confirmation` takes the kind `operation` (VOX-01). The receipt is in
+- **Regional D1:** `activity`, `operation_decision` and `event_watch`, which
+  `foundation/operations` owns. `voice_confirmation` takes the kind `operation` (VOX-01). The receipt is in
   `control_mutation_receipt`, with the route `operations` (FND-06).
 - **Patches.** Apply `operations-regional-d1-patch.sql` of `workers/platform/scripts/`
   before the upload of the Worker. Apply `operations-agent-action-move-regional-d1-patch.sql`
   after it: it moves the lines of the old table `agent_action` and drops that table. The
   Worker of before writes that table until the upload, so the order matters, and no line is
   lost. Each patch is safe to run two times, also on a database without `agent_action`. Between the two, the agent does not see its actions from
-  before the release.
+  before the release. Apply `event-watch-regional-d1-patch.sql` before the upload.
 - **Contracts** in `packages/control-api/src/`: `PendingOperation` and
   `OperationDecisionView` (`pending-decisions.ts`), and the cards of a chat
   (`portal/operation-decisions.ts`).
@@ -234,19 +428,48 @@ The routes are under `/v1/control/organisations/:id`:
 
 A refusal of the area has its own code and its own words in both languages.
 
+The reads:
+
+| Work                  | File                                                                                     |
+| --------------------- | ---------------------------------------------------------------------------------------- |
+| The read and its gate | `foundation/operations/read.ts`, `read-registry.ts`, `read-window.ts`                    |
+| The route of a page   | `foundation/operations/read-page.ts`                                                     |
+| The tool of an agent  | `foundation/agent-tools/reads/reads.ts`, `foundation/tool-handlers/agent-tools/reads.ts` |
+| What a page shows     | `foundation/operations/page-content.ts`, `workers/platform/src/page-contents.ts`         |
+| What needs me         | `foundation/operations/needs-me.ts`, `needs-me-decisions.ts`                             |
+| The event watches     | `foundation/operations/event-watch.ts`, `event-watch-read.ts`                            |
+| The reads of an area  | `areas/<area>/server/reads/`                                                             |
+| Chats and projects    | `surfaces/portal/server/reads/`                                                          |
+| The list              | `areas/<area>/server/reads/index.ts`, joined in `workers/platform/src/reads.ts`          |
+
+The changes:
+
 | Module                     | Files                                                                                                                                                              |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `foundation/operations`    | `operation.ts`, `registry.ts`, `gate.ts`, `decisions.ts`, `answer.ts`, `activity.ts`, `page.ts` (the routes), `spoken.ts`                                          |
-| `foundation/agent-tools`   | `operations/operations.ts` (the tool of an operation), `activity/activity.ts`                                                                                      |
-| `foundation/tool-handlers` | `agent-tools/operations.ts` (the gate for a turn), `operation-flow.ts` (the exit check), `operation-outcome.ts` (the follow-up turn)                               |
+| `foundation/operations`    | `operation.ts`, `registry.ts`, `gate.ts`, `decisions.ts`, `answer.ts`, `activity.ts`, `activity-events.ts`, `page-changes.ts`, `page.ts` (the routes), `spoken.ts` |
+| `foundation/agent-tools`   | `operations/operations.ts` (the tool of an operation), `activity/activity.ts`, `activity/event-watch.ts`                                                           |
+| `foundation/tool-handlers` | `agent-tools/operations.ts` (the gate for a turn), `operation-flow.ts` (the exit check), `operation-outcome.ts` (the follow-up turn), `event-watches.ts`           |
 | `foundation/control`       | `portal/operation-client.ts` (the page)                                                                                                                            |
-| Areas                      | `areas/<area>/server/operations/`                                                                                                                                  |
+| Areas                      | `areas/<area>/server/operations/`, and `areas/<area>/server/reads/activity-events.ts` (what happened there)                                                        |
 | Surfaces                   | `surfaces/portal/ui/features/operation-decisions/`, `surfaces/slack/server/operation-card.ts` and `operation-decision.ts`, `surfaces/voice/server/confirmation.ts` |
-| `workers/platform`         | `src/operations.ts` (the list), `src/control/operation-decider.ts` (the wiring)                                                                                    |
+| `workers/platform`         | `src/operations.ts` (the list), `src/control/operation-decider.ts` (the wiring), `src/approval-follow-up.ts` (the turn of a wake)                                  |
 
 ## Rules and limits
 
-### How to add an operation
+### How to add a read
+
+1. Write the definition in `areas/<area>/server/reads/`. Use the function that the page
+   uses. If that function writes, split the write from it first.
+2. Add it at the end of the list of its area, `areas/<area>/server/reads/index.ts`.
+   `workers/platform/src/reads.ts` joins the lists, and the tool follows from the list.
+3. Write three plain questions in English and three in Japanese in
+   `workers/platform/tests/e2e/read-questions/`. A read without them does not compile. The
+   journey `reads-search` asks them all: the search must give the read in its 8 matches.
+4. Ask for it in the journey of its area, in English and in Japanese.
+5. Add it to the page that shows it, in `workers/platform/src/page-contents.ts`. The journey
+   `page-read` reads each page.
+
+### How to add a change
 
 1. Write the definition in `areas/<area>/server/operations/`. Give the exact undo, or a
    level above 1.
@@ -275,8 +498,22 @@ authorize a change. The baseline is 294 in
   production while one database call takes 10 ms or less. Production is not measured.
 - **Cost.** No cron trigger, alarm, poll or queue message belongs to the gate. One change
   writes one activity line and one receipt. A step that waits also writes one decision. A
-  read, a refused input and a refused role write nothing. An Organisation where nothing
-  changes writes nothing.
+  read, a refused input and a refused role write nothing. A change of a page that is not an
+  operation writes one line of one row. An event of an area writes nothing. An Organisation
+  where nothing changes writes nothing.
+- **The cost of the event watches.** No cron trigger, alarm, poll or queue message belongs
+  to them. An event with no watch reads one index and writes nothing. A wake writes one row
+  and starts one turn of a model. The daily pass has one more delete, which writes no row
+  when no watch ended. So an Organisation where nothing changes writes nothing.
+- **The events that no watch gets:** an approval card of the commerce ledger, whose chat
+  gets its own follow-up, the end of a schedule run, and a robot check whose Actor gave up
+  after 30 faults.
+- **A lost wake.** The watch counts the wake before the turn starts. If the process ends
+  between the two, the log has the fault and the chat gets no turn for that event.
+- **No page lists the watches.** The person asks the agent for them.
+- **A provider that a person connects.** The connection finishes at the callback of the
+  provider, which is no request of a page. It has no line. `integration_list` gives the
+  state.
 - **A value of a person's text** (a recipe step, a name) is not on a Slack card and is not
   spoken. The person reads it in the Portal.
 - **Voice.** A phrase is English only, and its routes need the role admin. An operator, or
@@ -298,18 +535,19 @@ authorize a change. The baseline is 294 in
   [Plan 200](../../plan-200-agentic-native.md) gives the order of the others.
 - **Level 4.** The registry accepts the level, but the gate has no strong sign-in. The
   action ledger keeps those steps.
-- **A person's reads** have no such definition. The chat agent and the page read through
-  two paths.
+- **The reads of the pages.** A page still reads through its own route. A move of a page to
+  the route of its read is open.
 - **Not proven:** the time in production, a real Slack workspace, and a phrase with a real
   voice and a shop speaker.
 
 ## Sources
 
-- [Plan 200](../../plan-200-agentic-native.md), wave 1.
+- [Plan 200](../../plan-200-agentic-native.md), waves 1 and 2.
 - E2E journeys in `workers/platform/tests/e2e/`: `operation-callers.test.ts` (one
   operation from five callers, with one line each), `operation-decisions.test.ts` (outside
   text, changed values, a lost role, a closed capability, a lost outcome, the retention),
   `operation-slack-card.test.ts` (the Slack card), `shop-discounts.test.ts`,
   `cafe-roster.test.ts`, `cafe-shop-hours.test.ts`, `chat-agent-recipes-suppliers.test.ts`,
   `menu-board-screen.test.ts` and `agent-action-record.test.ts`. The artifacts are in
-  `output/operations/`.
+  `output/operations/`. `event-watch.test.ts` wakes a Portal chat and a Slack direct
+  message for each kind of event (`output/plan-200/event-watch*.json`).

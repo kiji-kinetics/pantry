@@ -9,6 +9,7 @@ import {
   readMemoryViews,
   type MemoryAccessError,
 } from "../../memory/access";
+import { noteChange } from "@kiji-kinetics/control/worker/request-change";
 import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
@@ -98,6 +99,8 @@ export async function handleMemoryRoute(
           ),
           body,
         );
+        // The command was accepted, so its kind is one of the known kinds.
+        noteChange(request, { name: `memory.${String(body.kind)}` });
         return receipt.ok
           ? controlJson({ ok: true, receipt: receipt.value })
           : memoryError(receipt.error);

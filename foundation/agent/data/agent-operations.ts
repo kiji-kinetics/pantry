@@ -554,6 +554,28 @@ export async function applyAgentOperation(
   }
 }
 
+/** The name of the agent of each installation, for a list of its runs. */
+export async function listInstalledAgentNames(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+): Promise<ReadonlyMap<string, string>> {
+  const rows = await db
+    .prepare(
+      `SELECT i.installation_id AS installationId, d.display_name AS displayName
+       FROM agent_installation i
+       JOIN agent_definition d ON d.agent_definition_id = i.agent_definition_id
+       WHERE i.organisation_id = ?`,
+    )
+    .bind(organisationId)
+    .all<{ installationId: string; displayName: string }>();
+  return new Map(
+    rows.results.map(({ installationId, displayName }) => [
+      installationId,
+      displayName,
+    ]),
+  );
+}
+
 export async function readAgentOperations(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
