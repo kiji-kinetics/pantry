@@ -1,4 +1,4 @@
-import { textLimit } from "@kiji-kinetics/contract-schema";
+import { textLimit, literalUnion } from "@kiji-kinetics/contract-schema";
 import { Type } from "typebox";
 import {
   COSTS_SURFACE,
@@ -32,7 +32,7 @@ const costsViewOpenTab = defineKitchenTool({
   name: "costs_view_open_tab",
   description: `Open a tab of Costs & margins on the person's screen: supplies (stage 1, Ingredients), recipes (stage 2), margins, weekly or pricing (stage 3, Prices; pricing is the price test), actuals or forecast (Profit). ${SCREEN_RULE} It saves nothing.`,
   input: Type.Object(
-    { tab: Type.Union(COSTS_TABS.map((tab) => Type.Literal(tab))) },
+    { tab: literalUnion(COSTS_TABS) },
     { additionalProperties: false },
   ),
   decode: (input): CostsViewCommand => ({ name: "open_tab", tab: input.tab }),

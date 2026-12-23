@@ -1,3 +1,4 @@
+import { useSurfacePlace } from "@kiji-kinetics/ui/features/surface-observation";
 import { Select } from "@kiji-kinetics/ui/select";
 import { Button, SideDrawer } from "@kiji-kinetics/ui/index";
 import { ProductThumb } from "@kiji-kinetics/ui/index";
@@ -382,6 +383,13 @@ export function MenuDraftRoute(
       if (next === null) params.delete("menu");
       else params.set("menu", next);
     });
+  useSurfacePlace({
+    page: "menus",
+    tab: {
+      open: sheet ?? (requested === "all-menus" ? "all-menus" : "boards"),
+      show: (tab) => open(tab === "boards" ? null : tab),
+    },
+  });
   // The canvas is the Menu Designer page; these open the sheets over it.
   const links = <nav className="menu-tabs menu-tabs-segmented menu-board-menu-links" aria-label={messages.menuViews}>
     {sheets.map((id) => <button
@@ -430,6 +438,7 @@ export function MenuDraftRoute(
         onMenuItems={() => open("items")}
       />
       <LeaveGuard
+        page="menus"
         unsaved={hasUnsyncedMenu.bind(null, client)}
         title={messages.leaveMenuDraft}
       />

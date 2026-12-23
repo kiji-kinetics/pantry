@@ -1,3 +1,4 @@
+import { useSurfacePlace } from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import { toast } from "sonner";
 
@@ -433,6 +434,23 @@ export function AgentsRoute(
       : view === "schedules"
         ? "schedules"
         : "agents";
+  useSurfacePlace({
+    page: "agents",
+    tab: {
+      open: active,
+      show: (tab) => {
+        const link = pageLink(
+          location,
+          {
+            agents: props.agentsHref,
+            activity: props.activityHref,
+            schedules: props.schedulesHref,
+          }[tab],
+        );
+        void navigate(link.to, { state: link.state });
+      },
+    },
+  });
   const tabs = (
     <AgentsTabs
       active={active}

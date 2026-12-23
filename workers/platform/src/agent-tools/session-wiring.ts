@@ -24,7 +24,7 @@ import {
 } from "@kiji-kinetics/area-kitchen/server/agent-tools/kitchen/turn-services";
 import { stageConfigurationDraft } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/configuration-draft";
 import { organisationToolServices } from "@kiji-kinetics/area-organisation/server/agent-tools/organisation/turn-services";
-import { TOOL_REGISTRY, type ToolServices } from "./registry";
+import { TOOL_REGISTRY, toolPermission, type ToolServices } from "./registry";
 import { slackThreadSideCase } from "@kiji-kinetics/surface-slack/server/side-cases";
 import { sessionConversation } from "@kiji-kinetics/conversation/chat/session-conversation";
 import { proposeSlackSideCaseForHarness } from "@kiji-kinetics/surface-slack/server/agent-tools/slack/side-case-proposal";
@@ -39,10 +39,14 @@ import {
   settleToolEffect,
   type ToolEffect,
 } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
-import { readForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/reads";
+import {
+  readForEmbeddedHarness,
+  readPageForEmbeddedHarness,
+} from "@kiji-kinetics/tool-handlers/agent-tools/reads";
 import { readAgentActionsForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/agent-actions";
 import { listOperatorDraftsForCase } from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
 import { withToolContext } from "@kiji-kinetics/agent/agent-tools/context";
+import { PAGE_CONTENTS } from "../page-contents";
 import { READ_REGISTRY } from "../reads";
 
 /**
@@ -101,6 +105,12 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
       reads: {
         runRead: withToolContext(turn)(
           readForEmbeddedHarness.bind(null, READ_REGISTRY),
+        ),
+        readPage: withToolContext(turn)(
+          readPageForEmbeddedHarness.bind(null, {
+            pages: PAGE_CONTENTS,
+            permissionOf: toolPermission,
+          }),
         ),
       },
       // The record of the agent's own actions, with the state of the card

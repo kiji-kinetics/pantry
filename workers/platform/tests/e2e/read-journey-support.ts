@@ -237,7 +237,7 @@ export async function askInSlack(
 }
 
 /** The value of a tool, from the message that the model gets. */
-function toolAnswer(raw: string): unknown {
+export function toolAnswer(raw: string): unknown {
   let value: unknown = raw;
   for (let depth = 0; depth < 4 && typeof value === "string"; depth += 1) {
     try {
@@ -252,7 +252,7 @@ function toolAnswer(raw: string): unknown {
 }
 
 /** The names in an answer of `tool_search`, best first. */
-function foundTools(raw: string): readonly string[] {
+export function foundTools(raw: string): readonly string[] {
   const answer = toolAnswer(raw);
   const list = isRecord(answer)
     ? Object.values(answer).find(Array.isArray)

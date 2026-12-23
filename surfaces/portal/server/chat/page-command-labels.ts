@@ -59,6 +59,8 @@ const PAGE_ACTIONS = {
 const TAB_NAMES = {
   margins: "Product Margins",
   weekly: "Mon–Sun Plan",
+  pricing: "Price Test",
+  recipes: "Recipe Costs",
   actuals: "Plan vs Actuals",
   forecast: "12-Week P&L & Cash",
   supplies: "Supplier Pack Prices",
@@ -102,13 +104,15 @@ function pageObject(command: PageViewCommand): string {
     case "register_clear_basket":
       return chatToolText("All staged items");
     case "open_page": {
-      const page = chatToolText(PORTAL_PAGE_LABELS[command.page]);
-      return command.recordId === undefined
-        ? page
-        : chatToolText("{page} › {record}", {
-            page,
-            record: command.recordId,
-          });
+      // The record, the tab and the filter are ids and typed words.
+      const { recordId, tab, filter } = command;
+      return [recordId, tab, filter].reduce<string>(
+        (page, part) =>
+          part === undefined || part === ""
+            ? page
+            : chatToolText("{page} › {record}", { page, record: part }),
+        chatToolText(PORTAL_PAGE_LABELS[command.page]),
+      );
     }
   }
 }

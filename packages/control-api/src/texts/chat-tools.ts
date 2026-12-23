@@ -72,6 +72,8 @@ export const CHAT_TOOL_TEXTS = defineServerTexts({
   "Clear Register basket": "レジのカートを空にする",
   "Open page": "ページを開く",
   "Product Margins": "商品の利益率",
+  "Price Test": "価格テスト",
+  "Recipe Costs": "レシピの原価",
   "Mon–Sun Plan": "月〜日の計画",
   "Plan vs Actuals": "計画と実績",
   "12-Week P&L & Cash": "12週間の損益と資金",

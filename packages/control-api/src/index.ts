@@ -24,6 +24,7 @@ export {
   type ChatOrigin,
   type SurfaceArea,
   type SurfaceObservationV2,
+  type SurfacePlace,
   type SurfaceRecord,
   type SurfaceSource,
 } from "./surface-observation.ts";

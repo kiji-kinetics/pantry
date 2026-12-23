@@ -109,7 +109,7 @@ export default function DescriptionEditor(props: EditorProps): React.ReactNode {
       action={text.sendForApproval} grantScope={text.grantScope} language={language}
       onAllowed={submitDescriptionReview.bind(null, props.organisationId, props.actionTransport, props.onActionProposed, props.onReviewRefresh, setReview, { kind: "reviewing", review: reviewState.review })}
       onClose={setReview.bind(null, { kind: "failed", review: reviewState.review, message: text.permissionRefused })} />}
-    <LeaveGuard unsaved={hasUnsyncedDraft.bind(null, client)} title={text.leaveTitle}
+    <LeaveGuard page="products" unsaved={hasUnsyncedDraft.bind(null, client)} title={text.leaveTitle}
       detail={hasUnsyncedDraft(client) ? text.leaveUnsynced : text.leaveSynced}
       leaveLabel={hasUnsyncedDraft(client) ? text.leaveNow : text.leave} />
   </div>;

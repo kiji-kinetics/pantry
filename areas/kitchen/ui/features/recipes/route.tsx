@@ -1,3 +1,4 @@
+import { SurfacePlaceMark } from "@kiji-kinetics/ui/features/surface-observation";
 import { isRecord } from "@kiji-kinetics/std";
 import { parseMutationResult } from "@kiji-kinetics/commerce-client";
 import React from "react";
@@ -1006,9 +1007,29 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           )),
     );
     const carded = entries.find((entry) => entry.id === state.card);
+    const shown = carded?.id ?? state.open;
+    const place = (
+      <SurfacePlaceMark
+        page="recipes"
+        search={
+          carded === undefined
+            ? {
+                words: state.query,
+                write: (query) => this.update(() => ({ query, notice: "" })),
+              }
+            : null
+        }
+        record={
+          shown === null
+            ? null
+            : { kind: "recipe", id: shown, label: this.rowName(shown) }
+        }
+      />
+    );
     if (carded !== undefined)
       return (
         <section className="recipes-page" aria-label={text.title}>
+          {place}
           {this.card(state, carded, sets.get(carded.id) ?? [carded])}
         </section>
       );
@@ -1019,6 +1040,7 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       );
     return (
       <section className="recipes-page" aria-label={text.title}>
+        {place}
         <div className="recipes-toolbar">
           {/* What the page shows is on one side, what a person does on the other. */}
           <div className="recipes-toolbar-view">
@@ -1221,6 +1243,7 @@ export function RecipesPage(props: Props): React.ReactNode {
       />
       <RecipePresenceLayer room={room} open={open} />
       <LeaveGuard
+        page="recipes"
         unsaved={hasUnsavedRecipe.bind(null, workspace)}
         title={RECIPES_MESSAGES[language].leaveRecipe}
       />

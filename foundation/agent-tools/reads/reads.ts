@@ -1,6 +1,7 @@
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import type { Read } from "@kiji-kinetics/operations/read";
 import { defineToolFamily, type RegisteredTool } from "../define-tool";
+import type { PageReadRequest } from "./page-read";
 
 /**
  * The agent tools of the reads (FND-12, level 0). One function makes each tool
@@ -11,16 +12,17 @@ import { defineToolFamily, type RegisteredTool } from "../define-tool";
 /** What a turn gives to the read tools: the gate for this turn. */
 type ReadToolServices = {
   readonly runRead: (readId: string, input: unknown) => Promise<unknown>;
+  readonly readPage: (place: PageReadRequest) => Promise<unknown>;
 };
 
-const defineReadToolIn = defineToolFamily<ReadToolServices>()("reads");
+export const defineReadToolIn = defineToolFamily<ReadToolServices>()("reads");
 
 type ReadToolName<Id extends string> = Id extends `${infer Record}.read`
   ? `${Record}_read`
   : Id;
 
 /** `members.read` is the tool `members_read`. */
-function readToolName<Id extends string>(id: Id): ReadToolName<Id> {
+export function readToolName<Id extends string>(id: Id): ReadToolName<Id> {
   return id.replaceAll(".", "_") as ReadToolName<Id>;
 }
 

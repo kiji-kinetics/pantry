@@ -348,6 +348,9 @@ candidate Memory`) writes `output/plan-42j/evals-journey.json`.
   page, and a person who may not read the record gets a missing record.
   `e2e/reads-search.test.ts` asks six plain questions for each read
   (`e2e/read-questions/`) and checks that `tool_search` answers with the read.
+- `e2e/page-read.test.ts` asks about each page of the Portal from the place that a
+  message names, and staff ask in Slack. The agent reads each page with `page_read`, and
+  finds each other tool that the page names, or knows its permission.
 - `e2e/chat-agent-recipes-suppliers.test.ts` follows the Portal chat agent through
   recipes and suppliers (Plan 81): a prompt for each missing read and capability,
   the exit check of a private chat, a save that the person's page shows, a stale

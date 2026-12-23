@@ -369,6 +369,7 @@
         "proposal-staging-origin",
         "read-gate",
         "reads-*",
+        "page-read",
         "session-*",
         "sous-chef-language",
         "unregistered-actors",

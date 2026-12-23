@@ -20,6 +20,15 @@ type ReadWindow = Readonly<{
   [Edge in keyof typeof READ_WINDOW]: Static<(typeof READ_WINDOW)[Edge]>;
 }>;
 
+/** The window that ends now, for a page that shows the last days. */
+export function lastDays(now: number, days: number): ReadWindow {
+  return {
+    start: new Date(now - days * DAY_MS).toISOString(),
+    // The window ends before `end`, and the page shows what is there now.
+    end: new Date(now + 1).toISOString(),
+  };
+}
+
 /** The window that an answer covers. */
 export const COVERED_WINDOW = Type.Object({ start: ISO_TIME, end: ISO_TIME });
 

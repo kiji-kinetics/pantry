@@ -1,3 +1,4 @@
+import { useSurfacePlace } from "@kiji-kinetics/ui/features/surface-observation";
 import {
   acceptedRevision,
   openCandidate,
@@ -333,6 +334,19 @@ export function KnowledgeView(props: KnowledgeViewProps): React.ReactNode {
     agents: filterRows(all.agents, props.state, search),
   };
   const recordOpen = props.selectedMemoryId !== null;
+  const states: readonly KnowledgeState[] = ["review", "in_use", "not_in_use"];
+  useSurfacePlace({
+    page: "knowledge",
+    search: recordOpen ? null : { words: search, write: setSearch },
+    filter: recordOpen
+      ? null
+      : {
+          name: props.state,
+          names: states,
+          choose: (name) =>
+            props.onState(states.find((each) => each === name) ?? null),
+        },
+  });
   const selected =
     props.selectedMemoryId === null
       ? null

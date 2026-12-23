@@ -1,11 +1,12 @@
 import { Type, type Static } from "typebox";
 import {
+  literalUnion,
   recordParser,
   NonNegativeInteger,
   textLimit,
 } from "@kiji-kinetics/contract-schema";
-import { KITCHEN_SURFACE } from "./surface-observation.ts";
-import { PORTAL_OPEN_PAGES } from "./portal-pages.ts";
+import { KITCHEN_SURFACE, surfaceName } from "./surface-observation.ts";
+import { COSTS_TABS, PORTAL_OPEN_PAGES } from "./portal-pages.ts";
 
 /**
  * A command that the agent runs on a Portal page in the person's browser
@@ -26,17 +27,6 @@ export const PORTAL_SURFACE = "portal";
 
 /** The command of the Portal frame. */
 export const PORTAL_NAVIGATION_COMMANDS = ["open_page"] as const;
-
-/** The sheets of Costs & margins; `COSTS_SHEET_TABS` of the sheet package is the same list. */
-export const COSTS_TABS = [
-  "margins",
-  "weekly",
-  "pricing",
-  "recipes",
-  "actuals",
-  "forecast",
-  "supplies",
-] as const;
 
 /** The view commands of Costs & margins, as the observation lists them. */
 export const COSTS_VIEW_COMMANDS = [
@@ -64,7 +54,7 @@ const identifier = textLimit(Type.String({ minLength: 1, maxLength: 200 }));
 const costsViewCommandSchema = Type.Union([
   Type.Object({
     name: Type.Literal("open_tab"),
-    tab: Type.Union(COSTS_TABS.map((tab) => Type.Literal(tab))),
+    tab: literalUnion(COSTS_TABS),
   }),
   Type.Object({
     name: Type.Literal("filter_category"),
@@ -139,9 +129,18 @@ const registerViewCommandSchema = Type.Union([
 
 const portalNavigationCommandSchema = Type.Object({
   name: Type.Literal("open_page"),
-  page: Type.Union(PORTAL_OPEN_PAGES.map((page) => Type.Literal(page))),
+  page: literalUnion(PORTAL_OPEN_PAGES),
   /** The record to open on Products, Orders or Purchasing. */
   recordId: Type.Optional(identifier),
+  /** The tab to open, by its name in `PORTAL_PAGE_TABS`. */
+  tab: Type.Optional(surfaceName),
+  /**
+   * The words for the search field of the page, or the name of one of its
+   * filters. Empty words show everything again.
+   */
+  filter: Type.Optional(textLimit(Type.String({ maxLength: 120 }))),
+  /** The person agreed to leave a page with changes that are not saved. */
+  leaveUnsaved: Type.Optional(Type.Boolean()),
 });
 
 const pageCommandBindingSchema = Type.Object({

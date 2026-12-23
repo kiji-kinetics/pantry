@@ -1,3 +1,4 @@
+import { useSurfaceRecord } from "@kiji-kinetics/ui/features/surface-observation";
 import { Select } from "@kiji-kinetics/ui/select";
 import {
   Button,
@@ -255,6 +256,20 @@ export function AgentsPage(props: AgentsPageProps): React.ReactNode {
   const [view, setView] = React.useState<ConsoleView>(LIST_VIEW);
   const [draft, setDraft] = React.useState<ConsoleDraft>(NO_DRAFT);
   const resolved = resolveConsoleView(view, props.snapshot);
+  const agent =
+    resolved.kind === "agent"
+      ? definitionById(props.snapshot, resolved.agentDefinitionId)
+      : null;
+  useSurfaceRecord(
+    "agents",
+    agent === null
+      ? null
+      : {
+          kind: "agent",
+          id: agent.agentDefinitionId,
+          label: agent.displayName,
+        },
+  );
   const viewContent = React.useRef<HTMLDivElement>(null);
   const previousView = React.useRef(resolved);
   React.useEffect(

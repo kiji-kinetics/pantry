@@ -1,3 +1,4 @@
+import { useSurfacePlace } from "@kiji-kinetics/ui/features/surface-observation";
 import {
   acceptedRevision,
   openCandidate,
@@ -254,6 +255,8 @@ type EvalDecision = "accept" | "reject" | "revoke";
 type EvalEditing = Readonly<{
   evalId: string;
   drafts: readonly ScenarioDraft[];
+  /** The person typed in the form after it opened. */
+  changed: boolean;
   /** What a person must correct before the scenarios can be saved. */
   problem: string | null;
 }>;
@@ -325,6 +328,7 @@ export function EvalsPanel(props: {
 }): React.ReactNode {
   const { organisationId, transport } = props;
   const [editing, setEditing] = React.useState<EvalEditing | null>(null);
+  useSurfacePlace({ page: "knowledge", unsaved: editing?.changed === true });
   const [senders, setSenders] = React.useState<Record<string, SenderChoices>>(
     {},
   );
@@ -502,13 +506,16 @@ export function EvalsPanel(props: {
         setEditing({
           evalId: target.evalId,
           drafts: base.scenarios.map(scenarioDraft),
+          changed: false,
           problem: null,
         });
         void loadSenders(target.evalId);
       }}
       onDraftsChange={(drafts) =>
         setEditing((current) =>
-          current === null ? null : { ...current, drafts, problem: null },
+          current === null
+            ? null
+            : { ...current, drafts, changed: true, problem: null },
         )
       }
       onDraftsCancel={() => setEditing(null)}

@@ -140,9 +140,13 @@ type ReadPartAnswer<View> =
   | Readonly<{ id: string; kind: "left_out" }>;
 
 /** A read as the gate and the registry hold it: its types are erased. */
-export type Read<Bindings = never, Id extends string = string> = ReadNames<Id> &
+export type Read<
+  Bindings = never,
+  Id extends string = string,
+  Input extends TSchema = TSchema,
+> = ReadNames<Id> &
   Readonly<{
-    input: TSchema;
+    input: Input;
     /** The lowest role that gets an answer. */
     role: ControlRole;
     answer: (call: GateCall<Bindings>, input: unknown) => Promise<ReadAnswer>;
@@ -169,7 +173,7 @@ export function defineRead<
       input: Input;
       subject: (input: Static<Input>) => ReadSubject;
     }>,
-): Read<Bindings, Id> {
+): Read<Bindings, Id, Input> {
   requireReadId(spec.id);
   requireStrictInput(spec.id, spec.input);
   requireStatedView(spec.id, spec.view);

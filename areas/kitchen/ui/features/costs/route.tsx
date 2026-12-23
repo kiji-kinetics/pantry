@@ -1,3 +1,4 @@
+import { CostsPagePlace } from "./costs-page-place";
 import React from "react";
 import { ArrowUpRight, ChevronRight, PanelRight, Zap } from "lucide-react";
 import { Link } from "react-router";
@@ -1319,6 +1320,16 @@ class CostsWorkbook extends React.PureComponent<WorkbookProps, State> {
 
     return (
       <div ref={this.surfaceRef} className="costs-sheet-page">
+        <CostsPagePlace
+          state={state}
+          sections={sections}
+          filters={!oneRecipe}
+          draft={this.pageView.snapshot.unsaved}
+          product={showDrawer || oneRecipe ? selectedProduct : null}
+          supply={showLotsDrawer ? selectedSupplyItem : null}
+          show={(tab) => this.selectTab(tab)}
+          change={(next) => this.setState({ ...state, ...next })}
+        />
         <SheetPointers
           participants={state.sheetView.participants}
           colorBySession={presence.colorBySession}
