@@ -1,4 +1,4 @@
-"""Placement tolerance of the 3.77 kg tray on its prep rails."""
+"""Placement tolerance of a loaded tray on its prep rails."""
 
 import csv
 import json
@@ -6,24 +6,27 @@ import math
 from concurrent.futures import ProcessPoolExecutor
 from itertools import product
 
-from lift import HERE, minimum_retained, run
+from lift import HERE, STATIONS, minimum_retained, run
 
 REPLAYS = {
     (0, 0.2, 0, 0): "depth02",
     (0, 0.5, 0, 0): "depth05",
+    (0, 1, 0, 0): "depth10",
+    (0, 2, 0, 0): "depth20",
     (4, 0, 0, 0): "lateral4",
     (0, 0, 0, 1): "yaw1",
 }
 
 
-def trial(case, step=0.00025, response=0.0015):
+def trial(case, step=0.00025, response=0.0015, *, stations=STATIONS, replay=None):
     x, y, z, yaw = case
     frames = run(
-        True,
+        False,
         100,
         0.6,
         step=step,
         response=response,
+        stations=stations,
         placement=(x / 1000, y / 1000, z / 1000, math.radians(yaw)),
     )
     loaded = frames[frames[:, 0] >= 0.5]
@@ -32,10 +35,9 @@ def trial(case, step=0.00025, response=0.0015):
     peak = loaded[:, 5].max()
     seated = 43 < gap[0] < 45
     locked = seated and gap.min() > 43 and gap.max() < 45 and loaded[:, 6].max() < 1
-    ok = locked and retained == 6 and peak < 2 and loaded[-1, 7] > 40
-    tag = REPLAYS.get(case)
-    if tag and step == 0.00025 and response == 0.0015:
-        (HERE / "lift-results" / (tag + ".json")).write_text(
+    ok = locked and retained == len(stations) and peak < 2 and loaded[-1, 7] > 40
+    if replay:
+        (HERE / "lift-results" / (replay + ".json")).write_text(
             json.dumps(frames[frames[:, 0] >= 0].tolist(), separators=(",", ":"))
         )
     return {
@@ -54,6 +56,10 @@ def trial(case, step=0.00025, response=0.0015):
     }
 
 
+def placement_trial(case):
+    return trial(case, replay=REPLAYS.get(case))
+
+
 def sensitivity(settings):
     case, response = settings
     return {
@@ -63,7 +69,7 @@ def sensitivity(settings):
     }
 
 
-def sweep(cases, path, simulate=trial):
+def sweep(cases, path, simulate=placement_trial):
     with ProcessPoolExecutor(max_workers=9) as pool, path.open("w") as f:
         writer = None
         for row in pool.map(simulate, cases):

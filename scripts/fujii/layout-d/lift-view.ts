@@ -48,7 +48,7 @@ class LiftStudy {
     const options = document.createElement("section");
     options.style.cssText =
       "display:flex;gap:10px;align-items:center;flex-wrap:wrap;grid-column:1/-1";
-    this.tab = useLockingTab ? "locking" : "ribbed";
+    this.tab = lockingTab ? "locking" : "ribbed";
     const tab = document.createElement("select");
     tab.name = "tab";
     tab.setAttribute("aria-label", "Tray tab");
@@ -61,8 +61,8 @@ class LiftStudy {
     this.friction = liftSelection("mu", [0.3, 0.6, 0.9], params, options);
     this.placement = document.createElement("select");
     if (
-      useLockingTab &&
-      replay.keyed &&
+      lockingTab &&
+      !compareGrooves &&
       this.force.value === "100" &&
       this.friction.value === "0.6"
     ) {
@@ -73,6 +73,8 @@ class LiftStudy {
         ["lateral4", "4 mm right"],
         ["depth02", "0.2 mm farther away"],
         ["depth05", "0.5 mm farther away"],
+        ["depth10", "1 mm farther away"],
+        ["depth20", "2 mm farther away"],
         ["yaw1", "1° rotation"],
       ]) {
         this.placement.add(
@@ -85,15 +87,20 @@ class LiftStudy {
     this.stats.style.cssText =
       "grid-column:1/-1;line-height:1.4;font-variant-numeric:tabular-nums";
     replay.panel.append(options, this.stats);
-    replay.tipButton.onclick = () => {
+    const tips = document.createElement("button");
+    tips.textContent = compareGrooves
+      ? "Compare flat pads"
+      : "Compare grooved pads";
+    options.prepend(tips);
+    tips.onclick = () => {
       const url = new URL(location.href);
       url.searchParams.delete("placement");
-      url.searchParams.set("tips", replay.keyed ? "flat" : "grooved");
+      url.searchParams.set("tips", compareGrooves ? "flat" : "grooved");
       url.searchParams.set("at", replay.time.toFixed(2));
       url.searchParams.delete("replay");
       location.assign(url);
     };
-    this.tip = replay.keyed ? "grooved" : "flat";
+    this.tip = compareGrooves ? "grooved" : "flat";
   }
   async load(replay, params) {
     replay.play.disabled = replay.seek.disabled = true;
@@ -125,7 +132,7 @@ class LiftStudy {
     const [, lift, travel, left, right, tilt, error, far, contacts] = sample;
     for (const [i, body] of this.bodies.entries())
       setLiftPose(body, sample, 9 + 7 * i);
-    const gap = Math.round(1000 * (0.076 - left - right));
+    const gap = Math.round(1000 * (gripInterface.open - left - right));
     const fingers = replay.endTool.fingers;
     // The jaws close in opposite directions in the local gripper frame.
     fingers[0].jaw.position.x = right - 0.05;
@@ -159,7 +166,7 @@ class LiftStudy {
       -0.105,
       Math.min(0.105, (pose.z + forkOffset + 0.965) * 0.34),
     );
-    pose.label = (replay.keyed ? "Grooved" : "Flat") + " · " + label;
+    pose.label = (compareGrooves ? "Grooved" : "Flat") + " · " + label;
     return pose;
   }
 }

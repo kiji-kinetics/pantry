@@ -1,5 +1,8 @@
 # Fujii 102 · Layout D
 
+For another site, start with the [shared gantry](../../bakery-robots/gantry/README.md).
+The [Fujii profile](cell.mjs) keeps the A–F dimensions.
+
 Fetch the models with `node scripts/repo-binaries.mjs fetch` from the repository root.
 After you install the workspace packages, run these commands from this directory.
 
@@ -55,13 +58,12 @@ The middle bench holds the raw tray. The portable hob occupies the left end
 of the dough bench. The freezer, ice machine, drawers and rack stay in place.
 The same two fingers operate the raised latch and move the tray without a turn.
 The lever carries a swivel that keeps its pickup tab level during the 90° door cycle.
-The kitchen uses 44 mm tabs with two 3 mm ribs. The grooved tips fit those ribs.
-The flat pads close on the outside of the ribs at 50 mm. Both pairs open to 76 mm.
+The tray and swivel use the same guided socket. A single pair of flat pads
+opens to 76 mm and closes to 44 mm. Only the separate lift experiment
+compares pad shapes and ribbed tabs.
 
 Inspect the [tray](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&gantry=line&view=Gripper&queue=empty&at=14.8)
 or the [latch](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&gantry=line&view=Latch&queue=empty&at=1.4).
-Select Layout controls to compare inserts at the same point in the replay.
-The selector pauses the replay and swaps the insert models. It does not simulate a physical tool change.
 The model assumes a rigid grip at the tray edge. It does not calculate slip, tipping torque,
 temperature, latch effort, mounting loads or staff separation.
 
@@ -69,9 +71,9 @@ temperature, latch effort, mounting loads or staff separation.
 
 [Compare the contacts](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&gantry=line&physics=lift&view=Lift&queue=empty&replay=play).
 Use Python 3.11 with MuJoCo 4.0.0 and NumPy 1.26.4.
-Run `python lift.py` in this directory to generate the lift files before you open this view.
+Run `python lift.py` in `scripts/bakery-robots/gantry` to generate the lift files before you open this view.
 The local server reads the generated results. Each file supplies 100 samples per second.
-The player runs at one third speed. Use Layout controls to change the tips.
+The player runs at one third speed. Use the comparison button to change the tips.
 Use the selectors above the timeline for jaw force and the coefficient of friction.
 
 The six unbaked pies use 455 g each from docs/recipes/pies.md. The recipe's
@@ -97,8 +99,9 @@ robot drive model and detailed obstacles after a fall. Use this for design compa
 
 The lift study defaults to the locking tab. Select Ribbed tab to replay the
 original geometry. Both use the same mass, inertia, fingertip shapes and motion.
-The locking tab replaces each side rib with four 4 mm deep walls. They form
-a 19.5 × 29.5 mm pocket around each pad. The pad enters as the jaw closes.
+Each 19 × 28 mm flat pad seats in a 19.5 × 29.5 mm pocket. The front and
+back walls have a 2 mm straight section and a flared mouth to guide the pad.
+The pad enters as the jaw closes.
 No joint or weld holds the tab. The jaw synchronisation constraint only couples the fingers.
 
 Each run of `python lift.py` now produces 32 cases per tab. The first 32 rows
@@ -111,7 +114,7 @@ They do not cover food residue, heat expansion, adapter strength or off-centre p
 ### Tray placement study
 
 Run `python alignment.py` after `python lift.py`. The placement selector in
-the Lift view uses the locking tab, grooved tips, 100 N per jaw and friction 0.6.
+the Lift view uses the guided locking tab, flat pads, 100 N per jaw and friction 0.6.
 Each trial starts with a 35 mm approach. The player starts at jaw closure.
 In alignment.csv, positive X moves the tray right, positive Y moves it away
 from the gripper and positive Z raises the supporting rails. Yaw is rotation
@@ -122,7 +125,9 @@ alignment-sensitivity.csv halve the timestep and vary the contact response.
 For comparison, a pass requires a jaw gap between 43 and 45 mm throughout the
 lift, less than 1 mm tab offset and less than 2 degrees of tilt. All six tins
 must stay on the tray and the far edge must finish more than 40 mm above
-its nominal height. These are study criteria. A partial grip can still carry
+its nominal height. The flat pad trials at 100 N per jaw and friction 0.6 passed with a 1 mm
+offset away from the gripper. The 2 mm trial failed. These results are samples,
+not an installation tolerance. These are study criteria. A partial grip can still carry
 a tray. This model does not establish equipment tolerances or failure rates.
 
 ## Fujii 102 site visit
@@ -175,8 +180,38 @@ The five tables seat ten. The customer floor remains 27 cm above the kitchen.
 The 1.65 m recess width and 27 cm drop are photo estimates.
 The counter projects 5 cm over the recess. The register turns 40° toward the entrance.
 The two menu faces share a curved oak corner. A glass panel separates the double sink from the rear seats.
-The overhead robot is parked. The tray replay for Layout D does not test this layout.
- The rounded display carries the register.
+The [gantry view](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&site=stations&shift=5&view=Gantry)
+parks the FR10 on a 2.24 m rail. The arm base is 2.23 m above the kitchen floor.
+At the estimated 27 cm drop, the ceiling supports extend 42 cm.
+Choose Prep, Oven or Rack to inspect the gripper at the pickup stand, oven shelf 3
+or cooling shelf 3. The oven view sets the door to 100 degrees.
+The rounded display carries the register.
 The espresso station and double sink follow it toward the rear.
 The left wall has a refrigerated dough bench, induction hob and compact fridge.
 The ice maker stays under the cooling rack. The dishwasher stays beside the toilet.
+
+### Sunken kitchen transfer
+
+[Play the side cutaway](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&site=stations&shift=5&width=165&drop=27&view=Side&replay=play)
+or [inspect the oven approach](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&site=stations&shift=5&view=Transfer&at=28).
+The Side camera hides the sink. Transfer looks along the aisle. Track looks down.
+[Latch](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&site=stations&shift=5&view=Latch&at=1) shows the door from the hinge area.
+These four views preserve the playback time. Other views reset the trial.
+Use the transfer button and time slider while the bakery shift is at its start.
+
+The FR10 uses flat parallel pads and a locking tab on both the tray and the latch.
+Use [Tray grip](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&site=stations&shift=5&view=Tray%20grip)
+and [Door grip](http://127.0.0.1:3217/workflow-preview.html?floorPlan=mukojima-fujii-102&site=stations&shift=5&view=Door%20grip)
+to inspect the same flat jaws at both contacts. The replay shows the gap between pads.
+This is a generic gripper model. It does not represent a qualified commercial part.
+The 220 mm lever starts at 0.58 rad on a 100 mm spacer. The trolley stays
+1.10 m toward prep from the tray centre during insertion. The wrist clears
+the latch from above before it descends. The gripper opens the door to 100°, takes the six-pie tray
+from the raised pickup stand at 17 s and lifts it above the door. It sets the
+tray on oven shelf 3 at 29.4 s. The oven closes for a three-second simulated
+bake. The arm opens it again, removes the tray and sets it on cooling shelf 3
+at 66.5 s. The door closes by 80 s.
+
+The preview prescribes the latch, jaw and tray motions. It assumes that the grip
+holds. It does not simulate slipping, motor loads, thermal effects, control faults
+or moving staff. The camera cutaway has no effect on the physical layout.
