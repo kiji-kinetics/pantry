@@ -416,13 +416,14 @@ function transform(code, id) {
           '    const overhead=this.customFloorShell?.root.getObjectByName("store-overhead-fixtures"); if(overhead)overhead.visible=false; if(this.customFloorShell?.root.userData.survey)showSite(this);else updateCafe(this); this.scene.traverse(n=>{if(n.isLine)n.visible=false}); inspectOven(this);this.lighting.render(this.camera);',
         ) +
       "\n" +
-      source("parallel.ts") +
       "\n" +
       source("lift-view.ts") +
       "\n" +
       source("tray-cycle.ts") +
       "\n" +
       source("oven-cycle.ts") +
+      "\n" +
+      source("pit-transfer.ts") +
       "\n" +
       source("site-controls.ts") +
       "\n" +
@@ -452,13 +453,13 @@ const server = await createServer({
       configureServer(server) {
         server.middlewares.use("/lift-results", (req, res) => {
           if (
-            !/^\/((locking|ribbed)-(grooved|flat)-(50|100|200)-(3|6|9)|lateral4|depth02|depth05|yaw1)\.json$/.test(
+            !/^\/((locking|ribbed)-(grooved|flat)-(50|100|200)-(3|6|9)|lateral4|depth02|depth05|depth10|depth20|yaw1)\.json$/.test(
               req.url,
             )
           )
             return res.writeHead(404).end();
           try {
-            const data = source("lift-results" + req.url);
+            const data = source("../../bakery-robots/gantry/lift-results" + req.url);
             res.setHeader("Content-Type", "application/json");
             res.end(data);
           } catch {

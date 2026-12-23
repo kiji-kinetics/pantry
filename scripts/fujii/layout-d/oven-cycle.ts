@@ -56,10 +56,6 @@ const cPath = [
   [47.5, "Clear rack", -0.46, 1.55, -1.12, turn, -0.035, 100],
   [50, "Return to oven", ovenTrayX, 1.55, -1.1, turn, ovenRailX, 100],
 ];
-function easeStep(t, from, to) {
-  const u = Math.max(0, Math.min(1, (t - from) / (to - from)));
-  return u * u * u * (10 + u * (-15 + 6 * u));
-}
 function cTransfer(t) {
   const pose = sampleTransfer(t, cPath);
   const wristZ = pose.z - forkOffset * Math.cos(pose.yaw);
@@ -84,9 +80,7 @@ function cTransfer(t) {
 // adapter keeps its tab level as the lever rotates about the spindle.
 const gripDepth = 0.133;
 const leverLength = 0.375;
-const leverEnd = 0.055;
-const tabDistance = 0.164;
-const tabHeight = 0.019;
+
 function handlePose(t, closing) {
   const a = easeStep(t, 2.2, 6.2);
   const door = (inlinePrep ? 90 : 100) * a;
@@ -118,27 +112,6 @@ function handlePose(t, closing) {
   else if (t < 2.2 || t > 6.2)
     label = t < 2.2 !== closing ? "Turn latch" : "Return latch";
   return { x, y, z, yaw, rail, door, slide, grip, latch, label, drop };
-}
-function blendWrist(a, b, u, label) {
-  const pose = { label };
-  for (const k of [
-    "y",
-    "yaw",
-    "rail",
-    "door",
-    "slide",
-    "grip",
-    "latch",
-    "drop",
-  ])
-    pose[k] = a[k] + u * (b[k] - a[k]);
-  const x0 = a.x - forkOffset * Math.sin(a.yaw),
-    x1 = b.x - forkOffset * Math.sin(b.yaw);
-  const z0 = a.z - forkOffset * Math.cos(a.yaw),
-    z1 = b.z - forkOffset * Math.cos(b.yaw);
-  pose.x = x0 + (x1 - x0) * u + forkOffset * Math.sin(pose.yaw);
-  pose.z = z0 + (z1 - z0) * u + forkOffset * Math.cos(pose.yaw);
-  return pose;
 }
 const doorDuration = 12.25;
 function operateDoor(time, closing, prep) {

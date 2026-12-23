@@ -313,7 +313,7 @@ function inspectOven(scene) {
   if (handle)
     handle.rotation.z =
       scene.transferLatch ?? 0.35 * Math.sin((Math.PI * angle) / 100);
-  if (swivel) swivel.rotation.z = -handle.rotation.z;
+  if (swivel) swivel.rotation.z = -handle.rotation.z - swivel.parent.rotation.z;
 }
 
 class PieDisplay {

@@ -1,3 +1,6 @@
+import { gripInterface } from "../../../../../scripts/bakery-robots/gantry/transfer.mjs";
+
+import { cell as stationCell } from "../../../../../scripts/fujii/layout-d/cell.mjs";
 import fr10StudyUrl from "../../../../../assets/bakery-robots/fairino-fr10/robot.glb?url";
 
 // Options A and C support tray transfer replays.
@@ -16,25 +19,38 @@ async function gantryStudy(room, loader) {
   const rackByOven = choice === "oven" || contour.inlinePrep;
   const stacked = choice === "stack";
   const rackX = contour.layoutA
-    ? -1.13
+    ? stationCell.targets.Rack[0]
     : rackByOven
       ? -0.46
       : stacked
         ? -1.26
         : -2.17;
-  const rackZ = contour.layoutA ? -1.68 : rackByOven ? -1.84 : -0.43;
-  const pickupX = contour.inlinePrep
-    ? contour.prepBayX
-    : choice === "left"
-      ? -1.53
-      : -1.26;
-  const pickupZ = contour.layoutA ? rackZ : contour.inlinePrep ? -1.71 : -0.43;
+  const rackZ = contour.layoutA
+    ? stationCell.targets.Rack[2]
+    : rackByOven
+      ? -1.84
+      : -0.43;
+  const pickupX = contour.stations
+    ? stationCell.targets.Prep[0]
+    : contour.inlinePrep
+      ? contour.prepBayX
+      : choice === "left"
+        ? -1.53
+        : -1.26;
+  const pickupZ = contour.stations
+    ? stationCell.targets.Prep[2]
+    : contour.layoutA
+      ? rackZ
+      : contour.inlinePrep
+        ? -1.71
+        : -0.43;
   const rack = new THREE.Group();
   rack.name = "Four cooling trays";
   rack.position.set(rackX, 0, rackZ);
   study.add(rack);
   if (rackByOven || contour.layoutA) rack.rotation.y = Math.PI;
-  const first = stacked ? 1.145 : 1.04;
+  const pitch = 0.119;
+  const first = stacked ? stationCell.targets.Rack[1] - 2 * pitch : 1.04;
   const top = first + 0.45;
   for (const side of [-1, 1]) {
     for (const end of [-1, 1]) {
@@ -66,33 +82,56 @@ async function gantryStudy(room, loader) {
   }
   block(rack, steel, 0.46, 0.014, 0.37, 0, top, 0);
   for (let i = 0; i < 4; i++) {
-    const y = first + 0.119 * i;
+    const y = first + pitch * i;
     for (const side of [-1, 1])
       block(rack, steel, 0.034, 0.012, 0.345, side * 0.199, y - 0.006, 0);
     if (i !== 2) studyTray(rack, 0, y, 0, steel, copper);
   }
+  const pickupY = contour.stations ? stationCell.targets.Prep[1] : 0.94;
   for (const side of [-1, 1])
-    block(study, navy, 0.03, 0.09, 0.32, pickupX + side * 0.19, 0.895, pickupZ);
+    block(
+      study,
+      navy,
+      0.03,
+      0.09,
+      0.32,
+      pickupX + side * 0.19,
+      pickupY - 0.045,
+      pickupZ,
+    );
   const load = new THREE.Group();
   load.name = "Transfer tray";
-  load.position.set(pickupX, 0.94, pickupZ);
+  load.position.set(pickupX, pickupY, pickupZ);
   study.add(load);
   const pastry = finish(0xf5ecdf);
   studyTray(load, 0, 0, 0, steel, pastry);
   load.userData.pastry = pastry;
 
-  // Match the existing gantry's cross-section and mounting height. Shorten the beam per layout.
+  // The A–F arm travels along the aisle, outside the edge of the oven hood.
+  // Heights here are above the kitchen floor, including the drop into the pit.
+  const originalMount = contour.layoutA ? 2.38 + room.userData.drop : 2.38;
+  const mountHeight = contour.stations
+    ? stationCell.rail.height
+    : originalMount;
   const left = contour.layoutA
-    ? -2.2
+    ? stationCell.rail.left
     : Math.min(pickupX, rackX, contour.ovenX) - 0.25;
-  const parkX = contour.layoutA ? -0.82 : -0.7;
-  const right = rackByOven ? 0.21 : Math.max(parkX, rackX) + 0.25;
+  const parkX = contour.stations
+    ? stationCell.rail.park
+    : contour.layoutA
+      ? -0.82
+      : -0.7;
+  const right = contour.stations
+    ? stationCell.rail.right
+    : rackByOven
+      ? 0.21
+      : Math.max(parkX, rackX) + 0.25;
   const beam = new THREE.Group();
   beam.name = "Overhead rail";
   beam.position.set(
     (left + right) / 2,
-    contour.layoutA ? 2.38 + room.userData.drop : 2.38,
-    choice === "left" ? -0.945 : -0.875,
+    mountHeight,
+    contour.stations ? stationCell.rail.z : choice === "left" ? -0.945 : -0.875,
   );
   study.add(beam);
   const length = right - left;
@@ -101,7 +140,21 @@ async function gantryStudy(room, loader) {
     block(beam, navy, length, 0.018, 0.025, 0, 0.137, side * 0.072);
     block(beam, steel, length, 0.012, 0.009, 0, 0.178, side * 0.097);
     const anchor = side * (length / 2 - 0.074);
-    block(beam, steel, 0.126, 0.04, 0.21, anchor, 0.25, 0);
+    const extension = originalMount - mountHeight;
+    block(beam, steel, 0.126, 0.04, 0.21, anchor, 0.25 + extension, 0);
+    if (extension > 0) {
+      block(
+        beam,
+        steel,
+        0.085,
+        extension,
+        0.085,
+        anchor,
+        0.23 + extension / 2,
+        0,
+      );
+      block(beam, navy, 0.138, 0.016, 0.19, anchor, 0.238, 0);
+    }
     block(
       beam,
       copper,
@@ -144,7 +197,25 @@ async function gantryStudy(room, loader) {
   carriage.add(arm);
   arm.rotation.x = Math.PI;
   carriage.userData.fold = [Math.PI - 0.1, -1.25, 2.6, -1.35, -1.57, 0];
-  carriage.userData.park = [0, -0.09, 0.15, -0.12, 0, 0];
+  // Turn the parked fingertips away from the extraction hood.
+  carriage.userData.park = [
+    0,
+    -0.09,
+    0.15,
+    -0.12,
+    0,
+    contour.stations ? Math.PI / 2 : 0,
+  ];
+  if (contour.stations) {
+    // X follows the room length. The opening is 90 mm off the oven centre.
+    carriage.userData.targets = stationCell.targets;
+    carriage.userData.stops = { Park: parkX - beam.position.x };
+    for (const [name, [x]] of Object.entries(carriage.userData.targets)) {
+      const offset = stationCell.offsets[name];
+      carriage.userData.stops[name] = x + offset - beam.position.x;
+    }
+    return;
+  }
   carriage.userData.stops = {
     Park: parkX - beam.position.x,
     Prep: pickupX - beam.position.x,
@@ -154,10 +225,16 @@ async function gantryStudy(room, loader) {
 }
 
 function studyTray(parent, x, y, z, metal, pastry) {
-  if (contour.inlinePrep) {
+  if (contour.inlinePrep || contour.stations) {
     const front = parent.name === "Transfer tray" ? 1 : -1;
     block(parent, metal, 0.114, 0.022, 0.006, x, y + 0.012, z + front * 0.151);
-    addGripTab(parent).position.set(x, y + 0.019, z + front * 0.164);
+    gripper
+      .addGripTab(parent)
+      .position.set(
+        x,
+        y + gripInterface.tabHeight,
+        z + front * gripInterface.tabDistance,
+      );
   }
   block(parent, metal, 0.4, 0.003, 0.3, x, y + 0.0015, z);
   for (const side of [-1, 1]) {
@@ -190,51 +267,19 @@ function studyTray(parent, x, y, z, metal, pastry) {
     }
 }
 
-// Keep the 44 mm core. Each pocket captures one pad as the jaws close.
-export function lockingTabSelected(params) {
-  return (
-    params.get("tab") === "locking" ||
-    (!params.has("tab") && params.get("physics") === "lift")
-  );
-}
-export function addGripTab(parent) {
-  const tab = new THREE.Group();
-  const locking = lockingTabSelected(new URL(location.href).searchParams);
-  tab.name = locking ? "Locking pickup tab" : "Ribbed pickup tab";
-  parent.add(tab);
-  const steel = finish(0xc7d1d6, 0.61, 0.29);
-  const copper = finish(0xd47b35, 0.38, 0.36);
-  block(tab, steel, 0.044, 0.029, 0.022, 0, 0, 0, 0.002);
-  for (const side of [-1, 1]) {
-    if (!locking) {
-      block(tab, copper, 0.003, 0.005, 0.018, side * 0.0235, 0, 0, 0.0007);
-      continue;
-    }
-    for (const end of [-1, 1]) {
-      block(
-        tab,
-        copper,
-        0.004,
-        0.0025,
-        0.022,
-        side * 0.024,
-        end * 0.016,
-        0,
-        0.0002,
-      );
-      block(
-        tab,
-        copper,
-        0.004,
-        0.0295,
-        0.00125,
-        side * 0.024,
-        0,
-        end * 0.010375,
-        0.0002,
-      );
-    }
-  }
-  block(tab, copper, 0.033, 0.002, 0.017, 0, 0.015, 0, 0.001);
-  return tab;
-}
+// The oven swivel and the tray use the same socket for a flat 19 × 28 mm pad.
+// Alternative contacts are available only in the isolated MuJoCo comparison.
+const gripQuery = new URL(location.href).searchParams;
+export const compareLift =
+  contour.inlinePrep && gripQuery.get("physics") === "lift";
+export const lockingTab = !compareLift || gripQuery.get("tab") !== "ribbed";
+import { ParallelGripper } from "../../../../../scripts/bakery-robots/gantry/gripper.mjs";
+export const compareGrooves =
+  compareLift && gripQuery.get("tips") === "grooved";
+export const gripper = new ParallelGripper({
+  THREE,
+  block,
+  finish,
+  lockingTab,
+  grooved: compareGrooves,
+});

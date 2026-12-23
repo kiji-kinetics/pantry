@@ -245,9 +245,21 @@ The [local Fujii preview](../../../../scripts/fujii/layout-d/README.md) preserve
 the Layout D entrance and a separate sunken kitchen study. The latter assumes
 a recess 1.65 m wide with a 27 cm drop. These are photo estimates.
 The saved A–F variant keeps the recess, moves the counter 5 cm toward the kitchen
-and seats ten at five tables. Its FR10 is stationary. The preview also compares
-two raised floor layouts and simulates tray transfers in Layout D.
+and seats ten at five tables. The lowered FR10 has static reach views and an
+80-second transfer replay. The same flat parallel jaws engage matching flared
+pockets on the tray and the shortened oven lever. Tray grip and Door grip
+pause at contact. The separate lift study compares other pad and tab shapes. The arm carries six
+pies from the prep bench to the oven and cooling rack. The replay assumes
+a secure grip and compresses the bake to three seconds. The preview also
+compares two raised floor layouts and simulates tray transfers in Layout D.
 These studies do not change the production shift.
+
+The [shared gantry](../../../../scripts/bakery-robots/gantry/README.md) supplies
+the A–F transfer, arm solver, gripper, equipment tabs and separate lift trials.
+The [Fujii profile](../../../../scripts/fujii/layout-d/cell.mjs) supplies
+the rail and targets. The same transfer runs without a room or browser.
+It checks geometric reach and rail travel. The two-arm oven study uses
+separate fixed bases and different tools.
 
 Layout D is the default Fujii shift. Fujii stores its interior separately.
 The default uses warm white plaster, navy panels and white terrazzo.
