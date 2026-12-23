@@ -10,6 +10,7 @@ import {
   parseRecipeCollection,
   type RecipeCollection,
 } from "@kiji-kinetics/kitchen-control-api";
+import type { ConversationId } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 import {
   parseListEntryReadRequest,
@@ -314,7 +315,7 @@ it(
         setName: source.name,
       },
     };
-    await chatThrough(fixture, "SAVERECIPE", {
+    const { chat: saveChat } = await chatThrough(fixture, "SAVERECIPE", {
       action: "Create and edit recipes",
     });
     expect(lastOutput("SAVERECIPE")).toContain("operation_staged");
@@ -323,7 +324,7 @@ it(
         (recipe) => recipe.recipeId === source.recipeId,
       )?.revision,
     ).toBe(source.revision);
-    const saved = await allowWaitingOperation(fixture, author);
+    const saved = await allowWaitingOperation(fixture, author, saveChat);
     expect(saved.status, JSON.stringify(saved.body)).toBe(200);
     expect(saved.body).toMatchObject({
       outcome: { recipeId: source.recipeId, revision: source.revision + 1 },
@@ -390,8 +391,8 @@ it(
         },
       ],
     };
-    await chatDirect(fixture, author, "WRONGUNIT");
-    const wrongUnit = await allowWaitingOperation(fixture, author);
+    const unitChat = await chatDirect(fixture, author, "WRONGUNIT");
+    const wrongUnit = await allowWaitingOperation(fixture, author, unitChat);
     expect(wrongUnit.status).toBe(422);
     expect(JSON.stringify(wrongUnit.body)).toContain(
       "resource_relationship_invalid",
@@ -412,8 +413,8 @@ it(
       method: null,
       flavour: null,
     };
-    await chatDirect(fixture, author, "ADDRECIPE");
-    const addedAnswer = await allowWaitingOperation(fixture, author);
+    const addChat = await chatDirect(fixture, author, "ADDRECIPE");
+    const addedAnswer = await allowWaitingOperation(fixture, author, addChat);
     expect(addedAnswer.status, JSON.stringify(addedAnswer.body)).toBe(200);
     const added = (await library()).recipes.find(
       (recipe) => recipe.name === "Agent madeleines",
@@ -587,7 +588,7 @@ it(
         (recipe) => recipe.name === "After outside text",
       );
     expect(await hasLaterRecipe()).toBe(false);
-    const afterOutside = await allowWaitingOperation(fixture, author);
+    const afterOutside = await allowWaitingOperation(fixture, author, marked);
     expect(afterOutside.status, JSON.stringify(afterOutside.body)).toBe(200);
     expect(await hasLaterRecipe()).toBe(true);
     expect(await waitingOperations(fixture, author)).toEqual([]);
@@ -672,7 +673,7 @@ async function chatThrough(
   fixture: MemoryFixture,
   word: string,
   options: Readonly<{ action?: string }>,
-): Promise<Readonly<{ action: unknown }>> {
+): Promise<Readonly<{ action: unknown; chat: ConversationId }>> {
   const person = fixture.author;
   const conversationId = await startChat(fixture, fixture.author, word);
   const pause = await pausedRequest(person, fixture.paths.chat, conversationId);
@@ -692,7 +693,7 @@ async function chatThrough(
   );
   expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
   await finished(person, conversationId);
-  return { action: pause.permission.action };
+  return { action: pause.permission.action, chat: conversationId };
 }
 
 async function replyToModel(
