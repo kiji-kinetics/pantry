@@ -20,6 +20,7 @@ import {
   selectCatalogDefinitions,
 } from "./selection";
 import type { EffectSettle } from "../tool-effect";
+import type { AgentActionRecorder, ToolCallSummary } from "../action-record";
 import {
   toolAvailable,
   type ToolRegistry,
@@ -120,6 +121,8 @@ export async function createCatalogHarnessCodeMode(input: {
   readonly requestPermission?: HarnessPermissionRequestTool;
   /** Runs the exit checks of an effect tool. A Session gives it. */
   readonly settleEffect?: EffectSettle;
+  /** Writes the action record of each call that is not a read (FND-09). */
+  readonly recordAction?: AgentActionRecorder;
   readonly admission: HarnessCodeModeAdmission;
   readonly claimCapability: HarnessCapabilityClaim;
 }): Promise<
@@ -159,6 +162,9 @@ export async function createCatalogHarnessCodeMode(input: {
     };
   }
   const claimedCapabilities: ClaimedCapabilities = new Map();
+  // The outcome of each call of this host, by call ID, for the call list of
+  // a script.
+  const callSummaries = new Map<string, ToolCallSummary>();
   const authority: CatalogToolAuthority = {
     registry: input.registry,
     definitions,
@@ -167,6 +173,10 @@ export async function createCatalogHarnessCodeMode(input: {
     ...(input.settleEffect === undefined
       ? {}
       : { settleEffect: input.settleEffect }),
+    ...(input.recordAction === undefined
+      ? {}
+      : { recordAction: input.recordAction }),
+    observeCall: callSummaries.set.bind(callSummaries),
     claimCapability: recordCapabilityClaim.bind(
       null,
       claimedCapabilities,
@@ -191,6 +201,7 @@ export async function createCatalogHarnessCodeMode(input: {
                 null,
                 claimedCapabilities,
               ),
+              callSummary: (callId) => callSummaries.get(callId) ?? null,
               authorizeSources: authorizeRecordedSources.bind(
                 null,
                 catalogSelection.allowedCapabilities,

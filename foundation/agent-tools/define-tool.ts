@@ -177,6 +177,11 @@ type ToolSpec<Name extends string, Input extends TSchema, Request, Services> = {
    * receipt of a command that the page refused has the status `failed`.
    */
   readonly succeeded?: (value: unknown) => boolean;
+  /**
+   * For a surface tool: true when the value says that nobody knows if the
+   * page ran the command. The action record then has the status `unknown`.
+   */
+  readonly outcomeUnknown?: (value: unknown) => boolean;
   /** For a tool that keeps its own result envelope. */
   readonly result?: ToolResultEnvelope;
   /**
@@ -229,6 +234,7 @@ export type RegisteredTool<
   readonly prepare?: (services: Services) => ToolPrepare<unknown> | undefined;
   readonly readReceipt: (value: unknown) => string;
   readonly succeeded?: (value: unknown) => boolean;
+  readonly outcomeUnknown?: (value: unknown) => boolean;
   readonly result?: ToolResultEnvelope;
   readonly unconfirmedFailure?: string;
   readonly guidance?: string;
@@ -310,6 +316,9 @@ export function defineToolFamily<Services>() {
             }),
         readReceipt: spec.readReceipt ?? readReceiptId,
         ...(spec.succeeded === undefined ? {} : { succeeded: spec.succeeded }),
+        ...(spec.outcomeUnknown === undefined
+          ? {}
+          : { outcomeUnknown: spec.outcomeUnknown }),
         ...(spec.result === undefined ? {} : { result: spec.result }),
         ...(spec.unconfirmedFailure === undefined
           ? {}

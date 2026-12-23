@@ -230,9 +230,9 @@ The link reader (`messages/link-reader.ts`) works as follows:
 - The collection and its record are the daily pass of the Organisation
   (`runOrganisationDailyPass`). After the record, while the placement of the
   Organisation is active, the pass runs the other daily steps of the Worker
-  (`ORGANISATION_DAILY_STEPS`): the retention of the page effects and of the relevance
-  records (FND-09), and the delete of old Portal chats (`deleteOldChats`, FND-03). A
-  step that fails does not stop the others. No other cron wakes an idle Organisation
+  (`ORGANISATION_DAILY_STEPS`): the retention of the page effects, of the relevance
+  records and of the agent's action record (FND-09), and the delete of old Portal chats
+  (`deleteOldChats`, FND-03). A step that fails does not stop the others. No other cron wakes an idle Organisation
   each day.
 - The erasure of an Organisation deletes each R2 prefix of `PURGE_R2_PREFIXES`
   (`data/purge-catalogue.ts`). Two of them are `attachments/<organisationId>/` and
@@ -303,6 +303,9 @@ The link reader (`messages/link-reader.ts`) works as follows:
   24 hours.
 - The bundle says if it is `complete` or `truncated` by `items`, `tokens` or `time`, and
   what became of Memory: `none`, `admitted`, `limited` or `unavailable`.
+- The bundle holds no tool call. The record of the agent's own actions (FND-09) is not
+  a part of the bundle and takes none of its 12 items: each step of a Portal chat gets
+  the action lines of its chat in a section of the prompt, by recency.
 - The Session stores the bundle and its digest in `session_turn_context`. The accepted
   input names the same digest, and the Session checks it before the turn starts.
 - `renderModelContext` writes the accepted Memory first, then the selected excerpts,

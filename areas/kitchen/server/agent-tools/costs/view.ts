@@ -9,10 +9,7 @@ import {
   defineKitchenTool,
   type KitchenToolServices,
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
-import {
-  bakerySurfaceToolSucceeded,
-  readBakerySurfaceReceiptId,
-} from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
+import { BAKERY_SURFACE_RESULT } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/bakery/surface-result";
 
 /**
  * The agent's view commands on Costs & margins (Plan 87 phase 4). Each one
@@ -45,8 +42,7 @@ const costsViewOpenTab = defineKitchenTool({
   selection: { kind: "surface", surface: COSTS_SURFACE, command: "open_tab" },
   unavailable: UNAVAILABLE,
   handler: costsViewHandler,
-  readReceipt: readBakerySurfaceReceiptId,
-  succeeded: bakerySurfaceToolSucceeded,
+  ...BAKERY_SURFACE_RESULT,
 });
 
 const costsViewFilterCategory = defineKitchenTool({
@@ -70,8 +66,7 @@ const costsViewFilterCategory = defineKitchenTool({
   },
   unavailable: UNAVAILABLE,
   handler: costsViewHandler,
-  readReceipt: readBakerySurfaceReceiptId,
-  succeeded: bakerySurfaceToolSucceeded,
+  ...BAKERY_SURFACE_RESULT,
 });
 
 const costsViewSelectProduct = defineKitchenTool({
@@ -95,8 +90,7 @@ const costsViewSelectProduct = defineKitchenTool({
   },
   unavailable: UNAVAILABLE,
   handler: costsViewHandler,
-  readReceipt: readBakerySurfaceReceiptId,
-  succeeded: bakerySurfaceToolSucceeded,
+  ...BAKERY_SURFACE_RESULT,
 });
 
 export const COSTS_VIEW_TOOLS = [

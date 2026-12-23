@@ -49,6 +49,11 @@ import { CodeModeAdmissionFrozenError } from "@kiji-kinetics/agent-tools/catalog
 import { PERMISSION_REQUEST_TOOL_NAME } from "@kiji-kinetics/agent-tools/catalog/permission";
 import { MAX_CODE_MODE_SOURCE_BYTES } from "@kiji-kinetics/agent-tools/catalog/code-mode";
 import { StructuredToolResult } from "@kiji-kinetics/agent-tools/structured-result";
+import {
+  AGENT_ACTION_REFERENCE_KINDS,
+  AGENT_ACTION_STATUSES,
+  type ToolCallSummary,
+} from "@kiji-kinetics/agent-tools/action-record";
 import type { PiToolRules } from "./pi-tool-replay";
 import { renderHarnessHistoryContent } from "./harness-history";
 import {
@@ -316,11 +321,12 @@ async function executeNested(
 ): Promise<ToolExecutionResult> {
   const mode = state.host.codeMode;
   if (mode.kind !== "enabled")
-    return nestedFailure("Code Mode is unavailable", []);
+    return nestedFailure("Code Mode is unavailable", [], refusedCall(name));
   const execution = await liveExecution(state, parentCallId, context);
   const callId = `call_${await sha256Hex(api.callId)}`;
   const input = JSON.stringify(args);
-  if (execution.closed) return nestedFailure("The script has ended", []);
+  if (execution.closed)
+    return nestedFailure("The script has ended", [], refusedCall(name));
   // The execution settles only after this call has released its claim.
   const call = Promise.withResolvers<void>();
   execution.calls.add(call.promise);
@@ -361,7 +367,7 @@ async function executeClaimedCall(
         code: "code_mode_admission_frozen",
         reason: "Code Mode admission is frozen, so no new capability call runs",
       };
-    return nestedFailure(errorMessage(error), []);
+    return nestedFailure(errorMessage(error), [], refusedCall(name));
   }
   let result: AuthorizedHarnessToolResult | null = null;
   let failure: string | null = null;
@@ -385,9 +391,21 @@ async function executeClaimedCall(
   context.abortSignal?.throwIfAborted();
   // The sources are stored with the result, before Pi can deliver it.
   const sources = mode.claimedCapabilities(callId);
+  // The outcome in the words of the action record, for the call list that
+  // the model reads after the script. A call that was refused before its
+  // handler changed nothing.
+  const summary =
+    mode.callSummary(callId) ??
+    (result?.status === "succeeded"
+      ? { tool: name, status: "done" as const, reference: null }
+      : refusedCall(name));
   return result === null || failure !== null
-    ? nestedFailure(failure ?? "Tool call failed", sources)
-    : nestedResult(result, sources);
+    ? nestedFailure(failure ?? "Tool call failed", sources, summary)
+    : nestedResult(result, sources, summary);
+}
+
+function refusedCall(tool: string): ToolCallSummary {
+  return { tool, status: "failed", reference: null };
 }
 
 /** Waits for the Code Mode call that owns a nested call to hold its lease. */
@@ -437,17 +455,21 @@ type NestedDetails = {
   pantryStatus: AuthorizedHarnessToolResult["status"];
   /** The capabilities whose data the result can hold. */
   pantrySources: readonly string[];
+  /** The call in the words of the action record: tool, status and id. */
+  pantryCall: ToolCallSummary;
 };
 
 function nestedResult(
   result: AuthorizedHarnessToolResult,
   sources: readonly string[],
+  call: ToolCallSummary,
 ): ToolExecutionResult {
   const details = nestedDetails({
     pantryAuthority: result.authority,
     pantryOutput: result.output,
     pantryStatus: result.status,
     pantrySources: sources,
+    pantryCall: call,
   });
   const text = toolText(result);
   if (result instanceof StructuredToolResult)
@@ -469,6 +491,7 @@ function nestedResult(
 async function nestedFailure(
   message: string,
   sources: readonly string[],
+  call: ToolCallSummary,
 ): Promise<ToolExecutionResult> {
   const digest = await sha256Hex(message);
   return {
@@ -483,6 +506,7 @@ async function nestedFailure(
       },
       pantryStatus: "failed",
       pantrySources: sources,
+      pantryCall: call,
     }),
   };
 }
@@ -643,7 +667,16 @@ async function executeCode(
   });
   const digest = await sha256Hex(text);
   const authorized: PendingCodeModeReceipt["authorized"] = {
-    content: [...content, { type: "text", text: CODE_MODE_FINISHED }],
+    content: [
+      ...content,
+      // The script printed only what it chose to print. The model also gets
+      // the calls that the script made, whatever became of its output.
+      {
+        type: "text",
+        text: scriptCallList(await scriptCalls(api, context, run.result)),
+      },
+      { type: "text", text: CODE_MODE_FINISHED },
+    ],
     details: {
       pantryOutput: {
         kind: "inline",
@@ -1010,6 +1043,132 @@ async function nestedResults(
     });
   }
   return results;
+}
+
+/** The nested call IDs that are read when Pi gives no list of the calls. */
+const MAX_PROBED_SCRIPT_CALLS = 32;
+/** The calls that the list names, and the bytes of the whole list. */
+const MAX_LISTED_SCRIPT_CALLS = 16;
+const MAX_SCRIPT_CALL_LIST_BYTES = 2 * 1024;
+const MAX_LISTED_ID_CHARS = 160;
+
+/**
+ * The capability calls of a script in call order: tool, status and the id
+ * that a later read needs. Pi lists the calls in its result. When Pi failed
+ * outside the script it gives no result, so the nested call records are read
+ * by their IDs, which Pi counts from 1. A call with no recorded result did
+ * not return, so nobody knows what it changed.
+ */
+async function scriptCalls(
+  api: ToolExecutionApi,
+  context: Context,
+  result: ToolExecutionResult | null,
+): Promise<ToolCallSummary[]> {
+  const details = result?.details;
+  const listed =
+    isRecord(details) && Array.isArray(details.calls) ? details.calls : null;
+  const candidates: { id: number; name: string | null }[] = [];
+  if (listed === null)
+    for (let id = 1; id <= MAX_PROBED_SCRIPT_CALLS; id += 1)
+      candidates.push({ id, name: null });
+  else
+    for (const call of listed)
+      if (isRecord(call) && typeof call.id === "number")
+        candidates.push({
+          id: call.id,
+          name: typeof call.name === "string" ? call.name : null,
+        });
+  const calls: ToolCallSummary[] = [];
+  for (const candidate of candidates) {
+    const nested = await api.snapshot(
+      NestedCallDoc,
+      api.taskId,
+      `c${candidate.id}`,
+      context,
+    );
+    if (nested?.taskId === undefined) continue;
+    const recorded = recordedCall(nested.result?.details);
+    if (recorded !== null) {
+      calls.push(recorded);
+      continue;
+    }
+    const tool =
+      candidate.name ?? (await nestedCallName(api, context, nested.taskId));
+    if (tool === null) continue;
+    calls.push({
+      tool,
+      // A failure that Pi wrote itself, such as invalid arguments, ran no
+      // handler. A call with no result did not return.
+      status: nested.result === undefined ? "unknown" : "failed",
+      reference: null,
+    });
+  }
+  return calls;
+}
+
+async function nestedCallName(
+  api: ToolExecutionApi,
+  context: Context,
+  taskId: TaskId,
+): Promise<string | null> {
+  const task = await api.getTask(taskId, context);
+  const input: unknown = task?.input;
+  return isRecord(input) &&
+    isRecord(input.call) &&
+    typeof input.call.name === "string"
+    ? input.call.name
+    : null;
+}
+
+function recordedCall(details: unknown): ToolCallSummary | null {
+  const call = isRecord(details) ? details.pantryCall : null;
+  if (!isRecord(call) || typeof call.tool !== "string") return null;
+  const status = AGENT_ACTION_STATUSES.find((entry) => entry === call.status);
+  if (status === undefined) return null;
+  const reference = call.reference;
+  const kind = isRecord(reference)
+    ? AGENT_ACTION_REFERENCE_KINDS.find((entry) => entry === reference.kind)
+    : undefined;
+  return {
+    tool: call.tool,
+    status,
+    reference:
+      isRecord(reference) &&
+      kind !== undefined &&
+      typeof reference.id === "string"
+        ? { kind, id: reference.id }
+        : null,
+  };
+}
+
+/** The call list as the model reads it, inside its own byte limit. */
+function scriptCallList(calls: readonly ToolCallSummary[]): string {
+  if (calls.length === 0) return "This script made no tool call.";
+  const encoder = new TextEncoder();
+  const rows: string[] = [];
+  let bytes = 0;
+  for (const call of calls.slice(0, MAX_LISTED_SCRIPT_CALLS)) {
+    const row = JSON.stringify({
+      tool: call.tool,
+      status: call.status,
+      ...(call.reference === null
+        ? {}
+        : {
+            [call.reference.kind]: call.reference.id.slice(
+              0,
+              MAX_LISTED_ID_CHARS,
+            ),
+          }),
+    });
+    bytes += encoder.encode(row).byteLength + 1;
+    if (bytes > MAX_SCRIPT_CALL_LIST_BYTES) break;
+    rows.push(row);
+  }
+  const more =
+    rows.length < calls.length
+      ? ` ${calls.length - rows.length} more calls are not listed; agent_actions_read lists each call that is not a read.`
+      : "";
+  return `Tool calls that this script made, in call order (status: done, staged, failed or unknown): [${rows.join(",")}].${more}`;
 }
 
 /** Ends a call that reserved nothing. The attempt of the turn stays spent. */
