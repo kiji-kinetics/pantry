@@ -160,7 +160,20 @@ export type CreateOperatorDraftInput = Readonly<{
 export async function createOperatorConfigurationDraft(
   input: CreateOperatorDraftInput,
 ): Promise<
-  Result<OperatorConfigurationDraft, OperatorDraftError | AgentOperationsError>
+  | {
+      readonly ok: true;
+      readonly value: OperatorConfigurationDraft;
+      /**
+       * The draft that waited in the Case and that this draft cancelled, or
+       * `null`. The caller tells its agent, which else believes that two
+       * drafts wait.
+       */
+      readonly replaced: OperatorConfigurationDraft | null;
+    }
+  | Extract<
+      Result<never, OperatorDraftError | AgentOperationsError>,
+      { ok: false }
+    >
 > {
   await input.authorizeCommit();
   if (input.expiresAt <= input.now) {
@@ -205,7 +218,7 @@ export async function createOperatorConfigurationDraft(
     pending.actorUserId === input.actorUserId
   ) {
     await input.authorizeCommit();
-    return { ok: true, value: pending };
+    return { ok: true, value: pending, replaced: null };
   }
   const draft: OperatorConfigurationDraft = {
     draftId: input.draftId,
@@ -280,7 +293,7 @@ export async function createOperatorConfigurationDraft(
     return { ok: false, error: { code: "operator_draft_persistence_failed" } };
   }
   await input.authorizeCommit();
-  return { ok: true, value: draft };
+  return { ok: true, value: draft, replaced: pending };
 }
 
 /** The draft awaiting confirmation in one Case, if it is still usable. */

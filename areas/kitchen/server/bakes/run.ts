@@ -832,6 +832,26 @@ function loaded(ctx: BakeRunContext): Result<StoredBakeRun, BakeRunError> {
  * Devices page's own pause. The oven keeps its program: a paused oven door
  * would burn the bake. A person resumes it.
  */
+/**
+ * How many cobots of a run hold the run's pause, after an action of the run.
+ * A cobot that a person paused on the Devices page, or that is not enrolled,
+ * takes no pause from the run: the count then is less than `cobots`.
+ */
+export type BakeRunPauseCount = Readonly<{
+  cobots: number;
+  pausedByRun: number;
+}>;
+
+export function bakeRunPauseCount(run: StoredBakeRun): BakeRunPauseCount {
+  const cobots = run.devices.filter((device) => device.role === "cobot");
+  return {
+    cobots: cobots.length,
+    pausedByRun: cobots.filter((device) =>
+      run.pausedDevices.includes(device.deviceId),
+    ).length,
+  };
+}
+
 export async function pauseBakeRun(
   ctx: BakeRunContext,
   actor: RunActor,
@@ -1163,6 +1183,7 @@ function recordOf(ctx: BakeRunContext, run: StoredBakeRun): BakeRunRunRecord {
       sourceKey: device.sourceKey,
       name: device.name,
       role: device.role,
+      pausedByRun: run.pausedDevices.includes(device.deviceId),
     })),
     oven: run.input.oven,
     startedAt: run.startedAt,

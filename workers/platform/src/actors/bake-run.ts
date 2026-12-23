@@ -12,6 +12,7 @@ import {
 } from "@kiji-kinetics/kernel/ids";
 import type { BakeRunAction } from "@kiji-kinetics/area-kitchen/server/bakes/commands";
 import {
+  bakeRunPauseCount,
   pauseBakeRun,
   readBakeRunRecord,
   receiveBakeRunSignal,
@@ -22,6 +23,7 @@ import {
   watchBakeRun,
   type BakeRunContext,
   type BakeRunError,
+  type BakeRunPauseCount,
   type BakeRunStart,
   type RunActor,
 } from "@kiji-kinetics/area-kitchen/server/bakes/run";
@@ -142,7 +144,7 @@ export class BakeRunActor
 
   control(
     input: Readonly<{ action: BakeRunAction; actor: RunActor }>,
-  ): Promise<Result<null, BakeRunError>> {
+  ): Promise<Result<BakeRunPauseCount, BakeRunError>> {
     return this.#serial(async () => {
       const ctx = await this.#stored();
       if (ctx === null)
@@ -163,7 +165,9 @@ export class BakeRunActor
             : action.kind === "settle"
               ? await settleBakeRun(ctx, action, actor, now)
               : await stopBakeRun(ctx, actor, now);
-      return done.ok ? { ok: true, value: null } : done;
+      return done.ok
+        ? { ok: true, value: bakeRunPauseCount(done.value) }
+        : done;
     });
   }
 

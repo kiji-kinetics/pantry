@@ -19,7 +19,7 @@ import {
   type BakeMemberRole,
   type BakePerson,
 } from "./rules";
-import type { BakeRunError, RunActor } from "./run";
+import type { BakeRunError, BakeRunPauseCount, RunActor } from "./run";
 import { bakeRunIdOf, readBakeRun, writeBakeRunCheck } from "./run-records";
 import { startProposalRun, type BakeRunLaunchPorts } from "./run-start";
 import {
@@ -75,7 +75,7 @@ export type BakeKitchenPorts = Readonly<{
     runId: string,
     action: BakeRunAction,
     actor: RunActor,
-  ): Promise<Result<null, BakeRunError>>;
+  ): Promise<Result<BakeRunPauseCount, BakeRunError>>;
   changeCounterStock(
     change: CounterStockWrite,
   ): Promise<Result<Readonly<{ receiptId: string }>, BakeCommandError>>;
@@ -211,8 +211,16 @@ export type BakeCommandOutcome =
       proposal: BakeProposal;
       opened: BakeProposal | null;
     }>
-  /** A run action or a start was accepted; read the run for its state. */
-  | Readonly<{ kind: "run"; proposal: BakeProposal }>
+  /**
+   * A run action or a start was accepted; read the run for its state. After
+   * an action, `pause` counts the cobots that hold the run's pause; a start
+   * has none.
+   */
+  | Readonly<{
+      kind: "run";
+      proposal: BakeProposal;
+      pause: BakeRunPauseCount | null;
+    }>
   | Readonly<{
       kind: "run_checked";
       proposal: BakeProposal;
@@ -718,7 +726,10 @@ async function restartBakeRun(
     now,
   );
   if (!started.ok) return refuse("bake_run_refused", started.error.message);
-  return { ok: true, value: { kind: "run", proposal: proposal.value } };
+  return {
+    ok: true,
+    value: { kind: "run", proposal: proposal.value, pause: null },
+  };
 }
 
 /**
@@ -770,7 +781,10 @@ async function controlBakeRun(
     id: requester.userId,
   });
   if (!done.ok) return refuse("bake_run_refused", done.error.message);
-  return { ok: true, value: { kind: "run", proposal: proposal.value } };
+  return {
+    ok: true,
+    value: { kind: "run", proposal: proposal.value, pause: done.value },
+  };
 }
 
 /**

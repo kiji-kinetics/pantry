@@ -187,11 +187,16 @@ export async function closeMonth(
   const { month } = input;
   const actor = personActor(input.userId);
   const closeId = `close_${crypto.randomUUID().replaceAll("-", "")}`;
-  const refusedWith = async (): Promise<BooksResult<BooksMonthCloseResult>> => {
+  const refusedWith = async (
+    postingStarted: boolean,
+  ): Promise<BooksResult<BooksMonthCloseResult>> => {
     const again = await planClose(scope, bound.value, input, input.request);
-    return again.ok
-      ? { ok: true, value: { outcome: "refused", close: again.value.view } }
-      : again;
+    if (again.ok)
+      return {
+        ok: true,
+        value: { outcome: "refused", postingStarted, close: again.value.view },
+      };
+    return postingStarted ? { ok: false, error: CLOSE_UNCONFIRMED } : again;
   };
   const begun = await ledger.beginClose(booksId, month, {
     sourceKinds: CLOSE_SOURCE_KINDS,
@@ -202,44 +207,68 @@ export async function closeMonth(
     // A month that has not ended, or an earlier month that is open: the
     // checks say which.
     if (begun.code === "period_not_open" || begun.code === "period_not_ended")
-      return refusedWith();
+      return refusedWith(false);
     return { ok: false, error: failure(begun) };
   }
+  // True from the step that posts the entries of the close. After it, a
+  // failure does not mean that nothing changed: the caller must not say so.
+  let postingStarted = false;
   if (begun.value.state !== "closed") {
-    const run = await closeInLock(scope, bound.value, {
+    const attempt = await closeInLock(scope, bound.value, {
       ...input,
       closeId,
     });
+    const { run } = attempt;
+    postingStarted = attempt.postingStarted;
     if (!run.ok || run.value !== "closed") {
       const stopped = await ledger.stopClose(booksId, month, {
         closeId,
         actor,
       });
+      if (postingStarted && (!stopped.ok || !run.ok))
+        return { ok: false, error: CLOSE_UNCONFIRMED };
       if (!stopped.ok) return { ok: false, error: failure(stopped) };
       if (!run.ok) return run;
       const failed = run.value;
       return failed === "books_moved" || failed === "closed"
-        ? refusedWith()
+        ? refusedWith(postingStarted)
         : {
             ok: true,
             value: {
               outcome: "refused",
+              postingStarted,
               close: { ...failed, state: stopped.value.state },
             },
           };
     }
   }
   const closed = await planClose(scope, bound.value, input, null);
-  return closed.ok
-    ? { ok: true, value: { outcome: "closed", close: closed.value.view } }
-    : closed;
+  if (closed.ok)
+    return {
+      ok: true,
+      value: { outcome: "closed", postingStarted, close: closed.value.view },
+    };
+  return postingStarted ? { ok: false, error: CLOSE_UNCONFIRMED } : closed;
 }
+
+/**
+ * The failure of a close that stopped after its posting step started, or
+ * whose end Kiji Pantry cannot read. Entries of the close are possibly in the
+ * books, and the month is possibly closed: nobody may say "nothing changed".
+ * A second close is safe: each attempt posts only what the books lack then.
+ * The status is not 503: the page reads a 503 as "nothing changed".
+ */
+export const CLOSE_UNCONFIRMED: BooksFailure = {
+  code: "books_close_unconfirmed",
+  status: 409,
+};
 
 /**
  * The close inside the lock: `closed`, the view of the checks that fail,
  * `books_moved` when the engine refused the finish because the books moved
  * since the checks (a figure of the proof, or a row that waits), or a
  * failure. The caller stops each close that does not answer `closed`.
+ * `postingStarted` says if the attempt reached the step that posts entries.
  */
 async function closeInLock(
   scope: CloseScope,
@@ -251,36 +280,42 @@ async function closeInLock(
     request: BooksMonthCloseRequest;
     closeId: string;
   }>,
-): Promise<BooksResult<"closed" | "books_moved" | BooksMonthCloseView>> {
+): Promise<
+  Readonly<{
+    postingStarted: boolean;
+    run: BooksResult<"closed" | "books_moved" | BooksMonthCloseView>;
+  }>
+> {
   const { ledger, booksId } = bound;
   const { month } = input;
   // A payout of the month whose link call failed once clears its days now:
   // with every link in place, this only reads.
   const cleared = await clearMonthPayouts({ ledger, booksId }, month);
-  if (!cleared.ok) return cleared;
+  if (!cleared.ok) return { postingStarted: false, run: cleared };
   const plan = await planClose(scope, bound, input, input.request);
-  if (!plan.ok) return plan;
+  if (!plan.ok) return { postingStarted: false, run: plan };
   if (plan.value.view.checks.some((check) => check.state === "fail"))
-    return { ok: true, value: plan.value.view };
+    return { postingStarted: false, run: { ok: true, value: plan.value.view } };
   const posted = await postCloseEntries(scope, bound, {
     ...input,
     plan: plan.value,
   });
-  if (!posted.ok) return posted;
+  if (!posted.ok) return { postingStarted: true, run: posted };
   const finished = await ledger.finishClose(booksId, month, {
     proof: plan.value.proof,
     closeId: input.closeId,
     actor: personActor(input.userId),
   });
-  if (finished.ok) return { ok: true, value: "closed" };
+  if (finished.ok)
+    return { postingStarted: true, run: { ok: true, value: "closed" } };
   // The books moved between the checks and the finish: the checks show the
   // figure that differs, or the row that waits.
   if (
     finished.code === "close_proof_mismatch" ||
     finished.code === "close_rows_waiting"
   )
-    return { ok: true, value: "books_moved" };
-  return { ok: false, error: failure(finished) };
+    return { postingStarted: true, run: { ok: true, value: "books_moved" } };
+  return { postingStarted: true, run: { ok: false, error: failure(finished) } };
 }
 
 /** Posts the entries of the close, each under its own source. */

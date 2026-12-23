@@ -1211,9 +1211,13 @@ export async function sendWhatsAppSupportReplyForEmbeddedHarness(
     if (!sent.ok) {
       throw new Error(`WhatsApp support reply failed: ${sent.error.code}`);
     }
+    if (sent.value.kind === "send_indeterminate")
+      throw new EmailReplyDraftRequestError(
+        "WhatsApp did not confirm this reply, so the outcome is not known: the customer possibly has the message. Do not send the reply again. Kiji Pantry holds the conversation until a person checks it in the Inbox. Tell the person.",
+      );
     if (sent.value.kind !== "sent") {
-      throw new Error(
-        `WhatsApp support reply was not sent: ${sent.value.kind}`,
+      throw new EmailReplyDraftRequestError(
+        `The WhatsApp reply was not sent (${sent.value.kind}). Nothing went to the customer. Tell the person; do not send the same reply again without the person's word.`,
       );
     }
     return {

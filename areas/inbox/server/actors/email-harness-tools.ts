@@ -378,8 +378,11 @@ export async function createEmailHarnessToolHost(
       statement,
       check: readLearningCheck(inputJson),
     };
+    // The host stores the candidate after the turn, and only for a sender
+    // that the shop linked as a supplier. So the answer does not say
+    // "recorded".
     return authorizedRead(
-      "Memory candidate recorded for operator review. It is not in use.",
+      "Memory candidate selected. After this turn, Kiji Pantry records it for operator review only if the sender is a supplier that the shop linked. For another sender it is not recorded. It is not in use.",
     );
   };
   // What each tool of the mailbox agent does. The executor of

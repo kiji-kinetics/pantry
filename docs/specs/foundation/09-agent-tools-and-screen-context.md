@@ -92,8 +92,13 @@ answers with a receipt. An observation grants no authority and proves no saved r
 - A call that fails step 3 or 4 claims nothing.
 - A tool that the turn adds goes before a registered tool of the same name.
 - A `ToolRequestError` gives its message to the model, so the agent can correct the
-  call. Any other error gives a general failure text, or the `unconfirmedFailure` text
-  of the tool. A call that the run budget refuses tells the agent not to try again.
+  call. Any other error gives a general failure text, which lets the agent try one more
+  time. An error from the change step of a tool that is not a read gives a different
+  text: the outcome is not known, and the agent reads the record before a second call.
+  The change step is the handler of a tool with no `prepare`, or the settlement of a
+  prepared effect. A second call is a new operation, so it can make the change two
+  times. The `unconfirmedFailure` text of a tool replaces each of the two texts. A call
+  that the run budget refuses tells the agent not to try again.
 - A direct call whose read no grant admits asks a person for the read grant
   (`requestDeniedRead`). The person gets an Allow prompt, not a denial. In a script,
   the refusal text tells the agent to call `request_permission`.

@@ -201,6 +201,12 @@ except a device command and a hand bake, which an operator confirms too
 through the runner of the Portal route (`data/agent-operation-runner.ts`). Each other
 change has its own applier (`data/operator-configuration-draft.ts`).
 
+A Case holds one draft that waits. A new draft cancels the draft that waited, so that
+an earlier reading of a request cannot be confirmed. The result of the tool names the
+draft that it replaced (`replaced`: its id, and its summary when the same person asked
+for it), so that the agent does not tell the person that two cards wait. The same change
+a second time returns the draft that waits, with its own id, and replaces nothing.
+
 ### Sous Chef, the merchant agent
 
 `installMerchantAgent` (`data/merchant-agent-preset.ts`) installs Sous Chef with

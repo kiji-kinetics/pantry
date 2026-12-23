@@ -102,6 +102,8 @@ export const BOOKS_MESSAGES = defineMessages({
         "The books changed since the page showed them. Look at the figures again, then close. Nothing is closed.",
       close_running:
         "Another close of this month runs now. Wait for it, then look at the month again. Nothing changed.",
+      books_close_unconfirmed:
+        "The close stopped before its end. Entries of the close are possibly in the books, and the month is possibly closed. Look at the month. If it is open, close it again.",
       year_closed:
         "This business year is closed. It takes no write-off and no change.",
       year_not_found:
@@ -309,8 +311,12 @@ export const BOOKS_MESSAGES = defineMessages({
         "A closed month never opens again. A later change goes into the first open month as a new entry.",
       confirm: "Close the month",
       closing: "Closing…",
-      refused: (month: string, count: number) =>
-        `${month} is not closed. ${count === 1 ? "1 check fails" : `${count} checks fail`}. Nothing changed in the books.`,
+      refused: (month: string, count: number, postingStarted: boolean) =>
+        `${month} is not closed. ${count === 1 ? "1 check fails" : `${count} checks fail`}. ${
+          postingStarted
+            ? "The close posted its entries before it stopped. Those entries stay in the books."
+            : "Nothing changed in the books."
+        }`,
       closeFacts: {
         safe: "Cash in the safe, counted",
         posts: "Entries that the close posts",
@@ -1410,6 +1416,8 @@ export const BOOKS_MESSAGES = defineMessages({
         "表示した後に帳簿が変わりました。金額をもう一度見てから締めてください。何も締めていません。",
       close_running:
         "この月の締めを、ほかの人がいま実行しています。終わるのを待ってから、もう一度月を見てください。何も変わっていません。",
+      books_close_unconfirmed:
+        "締めは最後まで進む前に止まりました。締めの仕訳が帳簿に入っている可能性があり、月が締められている可能性もあります。月を確認してください。開いている場合は、もう一度締めてください。",
       year_closed: "この事業年度は締め済みです。減価償却も変更も入りません。",
       year_not_found:
         "その月の事業年度は帳簿にありません。何も変わっていません。",
@@ -1597,8 +1605,12 @@ export const BOOKS_MESSAGES = defineMessages({
         "締めた月は二度と開きません。後の変更は、最初の開いている月に新しい仕訳として入ります。",
       confirm: "月を締める",
       closing: "締めています…",
-      refused: (month: string, count: number) =>
-        `${month}は締められていません。${count}件の確認が通りません。帳簿は何も変わっていません。`,
+      refused: (month: string, count: number, postingStarted: boolean) =>
+        `${month}は締められていません。${count}件の確認が通りません。${
+          postingStarted
+            ? "締めの仕訳は、処理が止まる前に記帳されました。その仕訳は帳簿に残ります。"
+            : "帳簿は何も変わっていません。"
+        }`,
       closeFacts: {
         safe: "金庫の現金（数えた額）",
         posts: "締めで記帳する仕訳",

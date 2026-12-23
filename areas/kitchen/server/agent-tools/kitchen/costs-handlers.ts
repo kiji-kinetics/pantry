@@ -134,7 +134,8 @@ type SessionCostsHost = Readonly<{
   organisationId: string;
   commerce: CostsCommerce;
   requireExecution: () => Promise<void>;
-  readSheetDraftCells: () => Promise<readonly CostsSheetCell[]>;
+  /** The cells of the shared draft, or `null` when the draft did not answer. */
+  readSheetDraftCells: () => Promise<readonly CostsSheetCell[] | null>;
   /**
    * An agent change of the shared sheet: the content check of a draft that
    * every member reads, then `change` with the agent as its origin.
@@ -237,14 +238,15 @@ export function embeddedHarnessCostsTools(
           now: Date.now(),
         });
         const draft = await organisation.readCostsSheetDraft({ organisationId });
+        // A draft that does not answer is not an empty draft.
         if (!draft.ok) {
-          return [];
+          return null;
         }
         return draft.value.cells.filter(
           (cell) => cell.cellKey !== META_SAVED_AT_CELL_KEY,
         );
       } catch {
-        return [];
+        return null;
       }
     },
     changeSheetDraft: async (operationId, boundary, change) => {
@@ -962,7 +964,11 @@ async function readCostsForSession(
           },
         }
       : {}),
-    ...(draftCells.length > 0 ? { draftCells } : {}),
+    ...(draftCells === null
+      ? { draftCells: "unavailable" as const }
+      : draftCells.length > 0
+        ? { draftCells }
+        : {}),
   };
 
   await prepared.admitObservations(value, overview.value.merchantRevision);

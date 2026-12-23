@@ -149,10 +149,15 @@ export const parseBooksMonthCloseRequest = recordParser(
 
 /**
  * What a close did: `closed` with the closed month, or `refused` with the
- * checks that failed; a refused close changed nothing in the books.
+ * checks that failed. `postingStarted` is true when this attempt reached the
+ * step that posts the entries of the close. A refused close with
+ * `postingStarted` false changed nothing in the books. With true, the books
+ * moved between the checks and the finish: the entries that the attempt
+ * posted stay in the books, and the month is open.
  */
 const booksMonthCloseResultSchema = StrictObject({
   outcome: literalUnion(["closed", "refused"] as const),
+  postingStarted: Type.Boolean(),
   close: booksMonthCloseViewSchema,
 });
 export type BooksMonthCloseResult = Static<typeof booksMonthCloseResultSchema>;
