@@ -168,7 +168,7 @@ export function readDeviceSnapshotsForEmbeddedHarness(
     mayRead: (member) => roleMayOperate(member.role),
     refusal: () =>
       new DeviceRequestError(
-        "Camera snapshots need a person with the staff role or higher, and the person who asked does not have it now. Nothing was read. Tell the person.",
+        "Camera snapshots need a person with the operator role or higher, and the person who asked does not have it now. Nothing was read. Tell the person.",
       ),
     read: async () => {
       const now = Date.now();
@@ -215,7 +215,7 @@ export async function pauseDeviceForEmbeddedHarness(
   );
   if (member === null || !roleMayOperate(member.role)) {
     throw new DeviceRequestError(
-      "A pause needs a person with the staff role or higher, and the person who asked does not have it now. Nothing changed. Tell the person. Do not ask for a permission or retry.",
+      "A pause needs a person with the operator role or higher, and the person who asked does not have it now. Nothing changed. Tell the person. Do not ask for a permission or retry.",
     );
   }
   return {
