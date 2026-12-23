@@ -12,6 +12,7 @@ import type { HeldOutputReason } from "@kiji-kinetics/authority/data/held-output
 import type { EffectAction } from "@kiji-kinetics/agent-tools/effect-action";
 import type {
   HarnessCapabilityName,
+  StaffPageChange,
   StaffPageToolReceipt,
 } from "@kiji-kinetics/agent-tools/catalog/types";
 import { StaffPageRequestError } from "@kiji-kinetics/agent-tools/errors";
@@ -67,7 +68,7 @@ import {
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
 import { heldEffectCoversRequest } from "@kiji-kinetics/authority/data/held-output-request";
 import type { Variant } from "@kiji-kinetics/type-utils";
-import { assertNever } from "@kiji-kinetics/std";
+import { assertNever, isRecord } from "@kiji-kinetics/std";
 
 export async function collaborationMember(
   db: OrganisationDatabase,
@@ -159,23 +160,65 @@ type StaffPageEffect = Readonly<{
   operation: string;
   body: unknown;
   operationId: string;
-  result: string;
+  /**
+   * The words of a step that is done. It gets what the step changed, so the
+   * words cannot say more than the step did.
+   */
+  result: (changed: StaffPageChange) => string;
   /**
    * The check of content that the page's readers will see, if it has one.
    * The effect's own check asks the writer question, with the action.
    */
   exit?: (mode: "pass_or_ask", writerRule: "asked") => Promise<void>;
-  run: (key: string) => Promise<string | null>;
+  run: (key: string) => Promise<StaffPageOutcome>;
   /** What must see the step at once, after its receipt. */
   settled: () => Promise<void>;
 }>;
 
+/** What a step did: it changed something, or it refused and changed nothing. */
+export type StaffPageOutcome =
+  | Readonly<{ kind: "done"; changed: StaffPageChange }>
+  | Readonly<{ kind: "refused"; message: string }>;
+
+export function stepDone(changed: StaffPageChange): StaffPageOutcome {
+  return { kind: "done", changed };
+}
+
+export function stepRefused(message: string): StaffPageOutcome {
+  return { kind: "refused", message };
+}
+
+function staffPageReceipt(
+  receiptId: string,
+  effect: Pick<StaffPageEffect, "result">,
+  changed: StaffPageChange,
+): StaffPageToolReceipt {
+  return { receiptId, result: effect.result(changed), changed };
+}
+
+/**
+ * What the first run of a repeated call changed, from its stored receipt. A
+ * receipt of a build before 23 December 2026 holds no change; it lives for
+ * 24 hours.
+ */
+function storedChange(responseBody: unknown): StaffPageChange {
+  if (!isRecord(responseBody) || !isRecord(responseBody.changed)) return {};
+  return Object.fromEntries(
+    Object.entries(responseBody.changed).filter(
+      (entry): entry is [string, StaffPageChange[string]] =>
+        entry[1] === null ||
+        ["string", "number", "boolean"].includes(typeof entry[1]),
+    ),
+  );
+}
+
 /**
  * Runs one step that staff also take on the page, with the page's receipt: the
  * same route and operation, a key from this tool call. A repeated call gets the
- * first receipt and runs nothing. A step that the receipt missed meets the
- * queue's stage, which refuses a step that already happened. A refusal runs no
- * command and stores no receipt, so the agent can read and try again.
+ * first receipt, with what the first run changed, and runs nothing. A step that
+ * the receipt missed meets the queue's stage, which refuses a step that already
+ * happened. A refusal runs no command and stores no receipt, so the agent can
+ * read and try again.
  */
 async function settleStaffPageEffect(
   env: Env,
@@ -241,7 +284,11 @@ async function settleStaffPageEffect(
   });
   await requireSessionExecution(execution, lease);
   if (replay.kind === "replay") {
-    return { receiptId, result: effect.result };
+    return staffPageReceipt(
+      receiptId,
+      effect,
+      storedChange(replay.receipt.responseBody),
+    );
   }
   if (replay.kind === "conflict") {
     throw new Error("Staff page receipt conflict");
@@ -249,24 +296,25 @@ async function settleStaffPageEffect(
   await effect.exit?.("pass_or_ask", "asked");
   if (!passed && !(await toolEffectPassesExit(env, execution, lease, exit)))
     throw new Error(`Staff page effect is not authorized: ${decision.kind}`);
-  const refusal = await effect.run(receiptId);
-  if (refusal !== null) {
-    throw new StaffPageRequestError(refusal);
+  const outcome = await effect.run(receiptId);
+  if (outcome.kind === "refused") {
+    throw new StaffPageRequestError(outcome.message);
   }
+  const { changed } = outcome;
   const receipt = await recordOrganisationCommerceMutationReceipt({
     executionScope: execution.scope,
     identity,
     scope,
     boundary,
     causationId: String(lease.turn.turnId),
-    responseBody: { ok: true, operation: effect.operation },
+    responseBody: { ok: true, operation: effect.operation, changed },
     now: Date.now(),
   });
   if (!receipt.ok) {
     throw new Error(`Staff page receipt: ${receipt.error.code}`);
   }
   await effect.settled();
-  return { receiptId, result: effect.result };
+  return staffPageReceipt(receiptId, effect, changed);
 }
 
 /**

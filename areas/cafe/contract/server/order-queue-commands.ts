@@ -42,7 +42,8 @@ export type OrderQueueContext = Readonly<{
 }>;
 
 export type OrderQueueAdvanceResult =
-  | Readonly<{ ok: true }>
+  /** `moved` is false when the order was at the step or past it already. */
+  | Readonly<{ ok: true; moved: boolean }>
   | Readonly<{
       ok: false;
       code:
@@ -164,9 +165,11 @@ export async function advanceOrderQueueEntry(
     );
     // A handed-over pickup leaves the queue. Another tablet may have done it.
     if (entry === undefined)
-      return moved ? { ok: true } : { ok: false, code: "order_queue_changed" };
+      return moved
+        ? { ok: true, moved }
+        : { ok: false, code: "order_queue_changed" };
     const step = nextStep(context.client, entry, action);
-    if (step === "done") return { ok: true };
+    if (step === "done") return { ok: true, moved };
     if (step === "changed") return { ok: false, code: "order_queue_changed" };
     if (step === "no_payment")
       return { ok: false, code: "order_queue_payment_missing" };

@@ -365,6 +365,8 @@ it(
     // 4. A pause asks first, then it stops new work and reaches the gateway.
     await chatThrough(fixture, author, "PAUSEDEVICE");
     expect(lastOutput(journey, "PAUSEDEVICE")).toContain("Emergency stop");
+    // The gateway did not confirm the pause yet, and the answer says that.
+    expect(lastOutput(journey, "PAUSEDEVICE")).toContain("pauseConfirmed");
     await expect
       .poll(() => gateway.received.find((item) => item.type === "pause"))
       .toMatchObject({ sourceKey: "cobot-1" });

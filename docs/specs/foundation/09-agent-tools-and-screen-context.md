@@ -212,6 +212,13 @@ approval and the receipt of the person's own action on that page.
 - A step of a staff page has no approval card, as the person has none. The turn must
   also hold the read grant of the records of the page. A turn with no person cannot use
   these tools.
+- The answer of a step of a staff page has the words of the step and `changed`
+  (`StaffPageChange`): the ids, the revisions, the states, the counts and the times that
+  a later call needs, such as the id of a new discount or the revision that the next save
+  sends. A step returns `changed` from its run (`stepDone`), and its words are made from
+  that value, so no answer can be written before the step ran. `changed` holds no text of
+  a record and nothing that the step only read: such content needs the check of a read.
+  The receipt stores `changed`, so a repeated call gets the same answer.
 - The reads of a staff page check the person at the call, as its steps do.
   `order_queue_read`, `sold_out_read`, `counter_sale_read`, `payments_read`,
   `orders_review_read`, `sales_read`, `bank_payouts_read`, `recipe_read` and `supplier_read` need a person with the operator role or higher

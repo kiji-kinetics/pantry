@@ -261,7 +261,7 @@ export async function pauseDeviceForEmbeddedHarness(
       return {
         receiptId: result.receiptId,
         result:
-          "New work on this device stopped, and its gateway has the request. A person resumes it. Emergency stop stays on the machine.",
+          "Kiji Pantry sends no new work to this device now. Its gateway gets the pause when it is connected: device_read shows pauseConfirmed true after the gateway confirmed it. A person resumes the device. Emergency stop stays on the machine.",
       };
     },
   };

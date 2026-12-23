@@ -492,7 +492,14 @@ it(
     await allowHeldStep(fixture);
     await chatDirect(fixture, fixture.author, "PUSHSHEET");
     const agentPush = toolValue(lastOutput(journey, "PUSHSHEET"));
-    expect(JSON.stringify(agentPush)).toContain("receiptId");
+    // The answer has the time of the push and the counts of the model.
+    expect(agentPush.changed).toEqual({
+      pushedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/u),
+      products: expect.any(Number),
+      categories: expect.any(Number),
+      supplies: expect.any(Number),
+      bomLines: expect.any(Number),
+    });
     expect(writeCalls).toBe(writesBeforeAgentPush + 1);
     // The push sends the saved model, not the pulled draft cell.
     expect(writtenTabs.Assumptions?.[6]?.[1]).toBe(20_000);

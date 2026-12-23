@@ -187,7 +187,10 @@ async function sellOutJourney(): Promise<void> {
   expect(marked.status, JSON.stringify(marked.body)).toBe(200);
   await chatThrough(fixture, owner, "GETREADY");
   await chatThrough(fixture, owner, "PIEASK");
-  expect(lastOutput(journey, "PIEASK")).toContain("receiptId");
+  expect(toolValue(lastOutput(journey, "PIEASK")).changed).toEqual({
+    askId: expect.stringMatching(/^ask_[0-9a-f]{32}$/u),
+    variantId: journey.pieVariantId,
+  });
   expect(await asksToday(journey.pieVariantId)).toEqual({
     ok: true,
     asksToday: 1,

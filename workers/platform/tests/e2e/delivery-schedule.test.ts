@@ -28,6 +28,7 @@ import {
   joinMember,
   type Member,
 } from "./memory-support";
+import { toolValue } from "./bake-support";
 import { network } from "./network";
 
 const MERCHANT_ID = "merchant_delivery_schedule";
@@ -211,6 +212,10 @@ async function deliveryScheduleJourney(): Promise<void> {
   expect(afterAgent).toEqual({
     monday: "checkout.deliveryDate",
     tuesday: "2026-12-20",
+  });
+  // The agent's answer names the revision that the page reads now.
+  expect(toolValue(journey.outputs.THREEDAYS ?? "")).toMatchObject({
+    changed: { revision: 2 },
   });
   const schedule = await read(staff);
   expect(schedule).toMatchObject({

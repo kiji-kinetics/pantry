@@ -87,7 +87,11 @@ import {
   selectCommerceContextSourceGrant,
 } from "../../entity-plane/context-read";
 import { assertNever, sha256Hex } from "@kiji-kinetics/std";
-import { type ToolEffect } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
+import {
+  stepDone,
+  stepRefused,
+  type ToolEffect,
+} from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/context";
 import {
   admitCommerceReadObservation,
@@ -653,16 +657,26 @@ export async function advanceOrderQueueForEmbeddedHarness(
       operation: `order_queue.${request.action}`,
       body: { action: request.action },
       operationId,
-      result: `The order moved: ${request.action}. Call order_queue_read to see the queue now.`,
-      run: async (key) =>
-        orderQueueAdvanceRefusal(
-          await advanceOrderQueueEntry(
-            work.context,
-            request.fulfillmentId,
-            request.action,
-            key,
-          ),
-        ),
+      result: ({ moved }) =>
+        `${
+          moved === false
+            ? `The order was at that step or past it already (${request.action}), so nothing moved.`
+            : `The order moved: ${request.action}.`
+        } Call order_queue_read to see the queue now.`,
+      run: async (key) => {
+        const advanced = await advanceOrderQueueEntry(
+          work.context,
+          request.fulfillmentId,
+          request.action,
+          key,
+        );
+        return advanced.ok
+          ? stepDone({
+              fulfillmentId: request.fulfillmentId,
+              moved: advanced.moved,
+            })
+          : stepRefused(orderQueueAdvanceRefusal(advanced));
+      },
       settled: signalShopScreens.bind(null, env, execution, "orders"),
     },
   };
@@ -711,18 +725,21 @@ export async function markSoldOutForEmbeddedHarness(
       operation: soldOut ? "sold_out.mark" : "sold_out.clear",
       body: { soldOut, mark: request.mark },
       operationId,
-      result: soldOut
-        ? "The item is sold out until the shop's next midnight. Screens show it, and checkout refuses it."
-        : "The sold out mark is gone. The item is on sale again.",
-      run: async (key) =>
-        soldOutMarkRefusal(
-          await setSoldOutMark(
-            work.context,
-            request.variantId,
-            request.mark,
-            key,
-          ),
-        ),
+      result: () =>
+        soldOut
+          ? "The item is sold out until the shop's next midnight. Screens show it, and checkout refuses it."
+          : "The sold out mark is gone. The item is on sale again.",
+      run: async (key) => {
+        const marked = await setSoldOutMark(
+          work.context,
+          request.variantId,
+          request.mark,
+          key,
+        );
+        return marked.ok
+          ? stepDone({ variantId: request.variantId, soldOut })
+          : stepRefused(soldOutMarkRefusal(marked));
+      },
       settled: signalShopScreens.bind(null, env, execution, "sold_out"),
     },
   };
@@ -753,11 +770,8 @@ async function signalShopScreens(
 
 /** What the agent reads about a move that did not happen, or null if it did. */
 function orderQueueAdvanceRefusal(
-  moved: OrderQueueAdvanceResult,
-): string | null {
-  if (moved.ok) {
-    return null;
-  }
+  moved: Extract<OrderQueueAdvanceResult, { ok: false }>,
+): string {
   switch (moved.code) {
     case "commerce_unavailable":
       throw new Error("order queue unavailable");
@@ -796,29 +810,32 @@ export async function recordSellOutAskForEmbeddedHarness(
       operation: "sell_out.ask",
       body: { askId },
       operationId,
-      result:
+      result: () =>
         "The ask is recorded. The Bakes page counts it beside the sell-outs.",
-      run: async (key) =>
-        sellOutAskRefusal(
-          await recordSellOutAsk(
-            work.context,
-            {
-              kind: "asked",
-              askId,
-              variantId: request.variantId,
-              source: "agent",
-            },
-            key,
-          ),
-        ),
+      run: async (key) => {
+        const recorded = await recordSellOutAsk(
+          work.context,
+          {
+            kind: "asked",
+            askId,
+            variantId: request.variantId,
+            source: "agent",
+          },
+          key,
+        );
+        return recorded.ok
+          ? stepDone({ askId, variantId: request.variantId })
+          : stepRefused(sellOutAskRefusal(recorded));
+      },
       // An ask changes no screen of the shop.
       settled: () => Promise.resolve(),
     },
   };
 }
 
-function sellOutAskRefusal(recorded: SellOutAskResult): string | null {
-  if (recorded.ok) return null;
+function sellOutAskRefusal(
+  recorded: Extract<SellOutAskResult, { ok: false }>,
+): string {
   switch (recorded.code) {
     case "commerce_unavailable":
       throw new Error("sell out asks unavailable");
@@ -834,10 +851,9 @@ function sellOutAskRefusal(recorded: SellOutAskResult): string | null {
   }
 }
 
-function soldOutMarkRefusal(marked: SoldOutMarkResult): string | null {
-  if (marked.ok) {
-    return null;
-  }
+function soldOutMarkRefusal(
+  marked: Extract<SoldOutMarkResult, { ok: false }>,
+): string {
   switch (marked.code) {
     case "commerce_unavailable":
       throw new Error("sold out marks unavailable");
