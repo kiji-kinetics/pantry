@@ -10,6 +10,8 @@ import { completeCommerceApprovalFixture } from "./commerce-approval-fixture";
 import { network } from "./network";
 import { givePortalHandles } from "./permission-request-support";
 import {
+  LISTING_OUTCOME_REPLY,
+  answeringApprovalFollowUps,
   MERCHANT,
   OWNER,
   PRODUCT,
@@ -39,7 +41,7 @@ it("changes a product description only after an owner approves the exact text", 
     slack.handler,
     http.post(
       "https://openrouter.ai/api/v1/chat/completions",
-      respond.bind(null, requests),
+      answeringApprovalFollowUps(respond.bind(null, requests)),
     ),
   );
   const session = await installEffectAuthority(
@@ -100,6 +102,12 @@ it("changes a product description only after an owner approves the exact text", 
   );
   expect(executed.status, await executed.clone().text()).toBe(200);
   expect(await description()).toBe(NEW_TEXT);
+  // The agent learns that its change is applied, and says so in the thread.
+  await expect
+    .poll(() => slack.messages.map((message) => message.text).join("\n"), {
+      timeout: 20_000,
+    })
+    .toContain(LISTING_OUTCOME_REPLY);
 }, 120_000);
 
 async function description(): Promise<string> {

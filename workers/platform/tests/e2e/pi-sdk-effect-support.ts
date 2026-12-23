@@ -308,8 +308,62 @@ async function armLostPublish(): Promise<void> {
   if (!armed.ok) throw new Error(await armed.text());
 }
 
+/** The agent's answer to the follow-up turn of an approval card. */
+export const LISTING_OUTCOME_REPLY = "PI_LISTING_OUTCOME_KNOWN";
+
+/**
+ * The text of the follow-up turn that Pantry starts when an approval card is
+ * decided or expires, or null for the request of any other turn. A person did
+ * not write it. The last message of a request holds earlier lines of the
+ * chat before its current request, so only the current request counts: the
+ * part after the last heading of the prompt, and in a Portal chat after the
+ * heading of the person's request inside it.
+ */
+export function approvalFollowUpInput(
+  body: Record<string, unknown>,
+): string | null {
+  const last: unknown = Array.isArray(body.messages)
+    ? body.messages.at(-1)
+    : null;
+  if (!isRecord(last) || last.role !== "user") return null;
+  const current = afterLast(
+    afterLast(JSON.stringify(last.content), "Current request:"),
+    "Current user request",
+  );
+  return current.includes("Approval card decided.") ? current : null;
+}
+
+function afterLast(text: string, heading: string): string {
+  const at = text.lastIndexOf(heading);
+  return at === -1 ? text : text.slice(at);
+}
+
+/**
+ * The model of a journey whose subject is not the follow-up turn of an
+ * approval card. It answers each follow-up turn itself, in one sentence, and
+ * gives every other request to the journey's own model. `followUps` gets the
+ * input of each follow-up turn.
+ */
+export function answeringApprovalFollowUps(
+  respond: HttpResponseResolver,
+  followUps: string[] = [],
+): HttpResponseResolver {
+  return async function respondOrFollowUp(info) {
+    const body: unknown = await info.request.clone().json();
+    const followUp = isRecord(body) ? approvalFollowUpInput(body) : null;
+    if (followUp === null) return respond(info);
+    followUps.push(followUp);
+    return openRouterText(
+      LISTING_OUTCOME_REPLY,
+      `approval_follow_up_${String(followUps.length)}`,
+    );
+  };
+}
+
 export class ListingProvider {
   readonly requests: Record<string, unknown>[] = [];
+  /** The input of each follow-up turn of an approval card, in order. */
+  readonly followUps: string[] = [];
 
   constructor(
     private readonly proposedReply = "PI_LISTING_AWAITING_APPROVAL",
@@ -320,6 +374,11 @@ export class ListingProvider {
   }: Parameters<HttpResponseResolver>[0]): Promise<Response> {
     const body: unknown = await request.json();
     if (!isRecord(body)) throw new Error("Invalid listing model request");
+    const followUp = approvalFollowUpInput(body);
+    if (followUp !== null) {
+      this.followUps.push(followUp);
+      return openRouterText(LISTING_OUTCOME_REPLY, "pi_listing_outcome");
+    }
     this.requests.push(body);
     switch (this.requests.length) {
       case 1:

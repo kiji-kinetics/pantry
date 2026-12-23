@@ -23,6 +23,7 @@ import {
   PRODUCT,
   SALES_CHANNEL,
   VARIANT,
+  LISTING_OUTCOME_REPLY,
   ListingProvider,
   effectEvidence,
   installEffectAuthority,
@@ -60,8 +61,9 @@ declare module "vitest" {
  * The member is made an owner again and clicks. The provider commits the listing but
  * its answer is lost, so the card says that the change is not confirmed yet.
  * A last click reconciles the change: the card says it was made, the
- * provider wrote it once, and the ledger records a Slack approval. The thread
- * never gets a second message about the change.
+ * provider wrote it once, and the ledger records a Slack approval. The agent
+ * then learns the outcome: Pantry starts one turn for it, and its answer is
+ * the one new message of the thread.
  */
 it(
   "approves a commerce change from its Slack card for an owner, refuses an operator, and reconciles a lost provider answer with one write",
@@ -190,6 +192,7 @@ async function proposeInSlack(eventId: string, reply?: string) {
     connectorId: fixture.connectorId,
     integrationAccountId: fixture.selectedIntegrationAccountId,
     owner,
+    provider,
     slack,
     answers,
     notice,
@@ -198,11 +201,34 @@ async function proposeInSlack(eventId: string, reply?: string) {
   };
 }
 
+/**
+ * The agent learns what happened to its card: Pantry starts one turn whose
+ * input names the result, and the agent's answer is the newest message of the
+ * thread, which then holds `messages` messages.
+ */
+async function expectFollowUp(
+  thread: Pick<
+    Awaited<ReturnType<typeof proposeInSlack>>,
+    "provider" | "slack"
+  >,
+  messages: number,
+  result: string,
+): Promise<void> {
+  await expect
+    .poll(() => thread.provider.followUps.length, { timeout: 30_000 })
+    .toBe(1);
+  expect(thread.provider.followUps[0]).toContain(result);
+  await expect
+    .poll(thread.slack.visibleMessageCount, { timeout: 30_000 })
+    .toBe(messages);
+  expect(thread.slack.messages.at(-1)?.text).toContain(LISTING_OUTCOME_REPLY);
+}
+
 async function slackCommerceApprovalJourney({
   task,
 }: TestContext): Promise<void> {
-  const { slack, answers, notice, noticeTs, nonce } =
-    await proposeInSlack("EvSlackApproval");
+  const thread = await proposeInSlack("EvSlackApproval");
+  const { provider, slack, answers, notice, noticeTs, nonce } = thread;
   const blocks: unknown = JSON.parse(notice.blocks ?? "[]");
   // The Session read the product, so the card may name it.
   expect(notice.text).toMatch(/^\*Publish listing: [^*]+\*\n\n/u);
@@ -234,9 +260,12 @@ async function slackCommerceApprovalJourney({
   expect(answers[1]?.buttons).not.toContain("commerce_action_decline");
   expect(await actionState(nonce)).toBe("indeterminate");
   expect(await effectEvidence()).toMatchObject({ mutations: 1 });
+  // The change has no outcome yet, so the agent gets no turn.
+  expect(provider.followUps).toEqual([]);
 
   // 3. A last click reconciles it: one write, a Slack approval on record, and
-  //    one card that says so, with no internal ids and no new message.
+  //    one card that says so, with no internal ids. The agent learns that
+  //    the change is applied, in one turn.
   await click(nonce, noticeTs);
   await expect.poll(() => answers.length, { timeout: 30_000 }).toBe(3);
   expect(answers[2]).toMatchObject({ replaceOriginal: true });
@@ -247,7 +276,7 @@ async function slackCommerceApprovalJourney({
     .poll(() => slack.messages[0]?.text, { timeout: 30_000 })
     .toBe(answers[2]?.text);
   expect(slack.messages[0]?.text).not.toMatch(/receipt_|commerce:/u);
-  expect(slack.visibleMessageCount()).toBe(2);
+  await expectFollowUp(thread, 3, "Pantry applied the change");
   const final = await readAction(nonce);
   expect(final).toMatchObject({
     state: "confirmed",
@@ -272,14 +301,15 @@ async function slackCommerceApprovalJourney({
     noticeBlocks: blocks,
     answers,
     thread: slack.messages,
+    followUpInput: provider.followUps,
     finalAction: final,
     provider: await effectEvidence(),
   };
 }
 
 async function slackCommerceDeclineJourney(): Promise<void> {
-  const { slack, answers, noticeTs, nonce } =
-    await proposeInSlack("EvSlackDecline");
+  const thread = await proposeInSlack("EvSlackDecline");
+  const { provider, slack, answers, noticeTs, nonce } = thread;
 
   // 1. An operator cannot decline.
   await setRole("operator");
@@ -298,22 +328,23 @@ async function slackCommerceDeclineJourney(): Promise<void> {
   await expect
     .poll(() => slack.messages[0]?.text, { timeout: 30_000 })
     .toBe(answers[1]?.text);
-  expect(slack.visibleMessageCount()).toBe(2);
   expect(await actionState(nonce)).toBe("rejected");
+  await expectFollowUp(thread, 3, "rejected it, so nothing changed");
 
-  // 3. A late Approve from a stale client changes nothing.
+  // 3. A late Approve from a stale client changes nothing, and the agent
+  //    gets no second turn.
   await click(nonce, noticeTs);
   await expect.poll(() => answers.length, { timeout: 30_000 }).toBe(3);
   expect(answers[2]?.text).toContain("Declined by");
   expect(await actionState(nonce)).toBe("rejected");
   expect(await effectEvidence()).toMatchObject({ mutations: 0 });
+  expect(provider.followUps).toHaveLength(1);
+  expect(slack.visibleMessageCount()).toBe(3);
 }
 
 async function cardOnlyReplyJourney(): Promise<void> {
-  const { connectorId, slack, answers, noticeTs, nonce } = await proposeInSlack(
-    "EvSlackCardOnly",
-    "See the card above.",
-  );
+  const thread = await proposeInSlack("EvSlackCardOnly", "See the card above.");
+  const { connectorId, slack, answers, noticeTs, nonce } = thread;
   // The answer settles on the card's message, so its turn has ended.
   await expect
     .poll(receiptsOfMessage.bind(null, connectorId, noticeTs), {
@@ -328,13 +359,14 @@ async function cardOnlyReplyJourney(): Promise<void> {
     .poll(() => slack.messages[0]?.text, { timeout: 30_000 })
     .toBe(answers[0]?.text);
   expect(answers[0]?.text).toContain("Nothing changed.");
-  expect(slack.visibleMessageCount()).toBe(1);
   expect(await effectEvidence()).toMatchObject({ mutations: 0 });
+  // The decision gives the agent its one turn, and the thread one message.
+  await expectFollowUp(thread, 2, "rejected it, so nothing changed");
 }
 
 async function portalDecisionJourney(): Promise<void> {
-  const { owner, slack, answers, nonce } =
-    await proposeInSlack("EvPortalDecline");
+  const thread = await proposeInSlack("EvPortalDecline");
+  const { owner, slack, answers, nonce } = thread;
   const declined = await exports.default.fetch(
     `https://localhost/v1/control/organisations/${ORGANISATION_ID}/commerce/actions/${nonce}/rejection`,
     {
@@ -350,16 +382,16 @@ async function portalDecisionJourney(): Promise<void> {
   expect(cardButtons(slack.messages[0])).not.toContain(
     "commerce_action_approve",
   );
-  expect(slack.visibleMessageCount()).toBe(2);
   expect(answers).toEqual([]);
   expect(await effectEvidence()).toMatchObject({ mutations: 0 });
+  await expectFollowUp(thread, 3, "rejected it, so nothing changed");
 }
 
 async function portalApprovalFailureJourney({
   task,
 }: TestContext): Promise<void> {
-  const { owner, slack, notice, answers, nonce } =
-    await proposeInSlack("EvPortalFailure");
+  const thread = await proposeInSlack("EvPortalFailure");
+  const { owner, provider, slack, notice, answers, nonce } = thread;
   const noticeTs = notice.ts;
   await publishListingOutsideTheAction();
 
@@ -400,10 +432,11 @@ async function portalApprovalFailureJourney({
   expect(card?.text).not.toMatch(/receipt_|commerce:|merchant_|offer_/u);
   expect(cardButtons(card)).not.toContain("commerce_action_approve");
   expect(cardButtons(card)).not.toContain("commerce_action_decline");
-  expect(slack.visibleMessageCount()).toBe(2);
   expect(answers).toEqual([]);
+  await expectFollowUp(thread, 3, "could not apply the change");
 
-  // Another call finds the outcome settled: the same card, and no new write.
+  // Another call finds the outcome settled: the same card, no new write, and
+  // no second turn for the agent.
   const cardText = card?.text;
   const again = await postControl(
     owner,
@@ -417,7 +450,8 @@ async function portalApprovalFailureJourney({
     follow_up: { kind: "complete" },
   });
   expect(slack.messages[0]?.text).toBe(cardText);
-  expect(slack.visibleMessageCount()).toBe(2);
+  expect(slack.visibleMessageCount()).toBe(3);
+  expect(provider.followUps).toHaveLength(1);
   expect(await effectEvidence()).toEqual(refused);
 
   task.meta.slackCommerceApproval = {
@@ -433,8 +467,8 @@ async function portalApprovalFailureJourney({
 }
 
 async function slackApprovalFailureJourney(): Promise<void> {
-  const { slack, answers, noticeTs, nonce } =
-    await proposeInSlack("EvSlackFailure");
+  const thread = await proposeInSlack("EvSlackFailure");
+  const { slack, answers, noticeTs, nonce } = thread;
   await publishListingOutsideTheAction();
 
   await click(nonce, noticeTs);
@@ -448,12 +482,13 @@ async function slackApprovalFailureJourney(): Promise<void> {
   await expect
     .poll(() => slack.messages[0]?.text, { timeout: 30_000 })
     .toBe(answers[0]?.text);
-  expect(slack.visibleMessageCount()).toBe(2);
   expect(await actionState(nonce)).toBe("failed");
+  await expectFollowUp(thread, 3, "could not apply the change");
 }
 
 async function failureDuringSlackOutageJourney(): Promise<void> {
-  const { owner, slack, nonce } = await proposeInSlack("EvFailureOutage");
+  const thread = await proposeInSlack("EvFailureOutage");
+  const { owner, provider, slack, nonce } = thread;
   await publishListingOutsideTheAction();
   let slackIsDown = true;
   network.use(
@@ -501,12 +536,15 @@ async function failureDuringSlackOutageJourney(): Promise<void> {
       { timeout: 60_000, interval: 2_000 },
     )
     .toContain("but the change failed. Nothing changed.");
-  expect(slack.visibleMessageCount()).toBe(2);
+  // Each call reported the same outcome, and the agent got one turn for it.
+  await expectFollowUp(thread, 3, "could not apply the change");
+  expect(provider.followUps).toHaveLength(1);
 }
 
 async function lostCaseUpdateJourney({ task }: TestContext): Promise<void> {
-  const { slack, answers, noticeTs, nonce, integrationAccountId } =
-    await proposeInSlack("EvLostCaseUpdate");
+  const thread = await proposeInSlack("EvLostCaseUpdate");
+  const { provider, slack, answers, noticeTs, nonce, integrationAccountId } =
+    thread;
   const caseId = String((await readAction(nonce)).caseId);
   expect(await caseWait(caseId)).toMatchObject({
     lifecycle: { kind: "waiting", wait: { kind: "approval" } },
@@ -533,6 +571,9 @@ async function lostCaseUpdateJourney({ task }: TestContext): Promise<void> {
     .poll(slack.visibleMessageCount, { timeout: 30_000 })
     .toBe(before + 1);
   expect(slack.messages.at(-1)?.text).toContain("PI_LISTING_RESTORED");
+  // The read at the person's message starts no turn for the agent: the
+  // person's own turn runs then.
+  expect(provider.followUps).toEqual([]);
   const recovered = await caseWait(caseId);
   expect(recovered).toMatchObject({
     lifecycle: { kind: "open" },

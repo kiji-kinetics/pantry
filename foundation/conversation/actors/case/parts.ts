@@ -5,6 +5,7 @@ import type { ConversationExecution } from "../../chat/execution";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import type { ConversationCaseActor } from "../case-direct-processing";
+import type { ApprovalFollowUp } from "./approval-follow-up";
 import type { CaseCommerceProposalBody, CaseEntityPlaneCommand } from "./types";
 
 /**
@@ -21,6 +22,7 @@ export type CaseParts = Readonly<{
   commerce: CaseCommercePart;
   inbox: CaseInboxPart;
   portalChat: CasePortalChatPart;
+  approvalFollowUp: CaseApprovalFollowUpPart;
 }>;
 
 /** The checks of the commerce values in a Case. */
@@ -59,6 +61,20 @@ type CasePortalChatPart = Readonly<{
     execution: ConversationExecution,
     caseActor: ConversationCaseActor,
   ): Promise<"settled" | "pending">;
+}>;
+
+/** The surface part: the chat of a Case learns the outcome of its approval card. */
+type CaseApprovalFollowUpPart = Readonly<{
+  /**
+   * Starts the follow-up turn in the chat of the Case: its Slack thread, or
+   * its Portal chat. A repeated call for the same follow-up starts nothing
+   * more. `none` when the Case has no chat that can take the turn.
+   */
+  start(
+    env: Env,
+    scope: OrganisationExecutionScope,
+    followUp: ApprovalFollowUp,
+  ): Promise<"started" | "none">;
 }>;
 
 let provided: CaseParts | null = null;

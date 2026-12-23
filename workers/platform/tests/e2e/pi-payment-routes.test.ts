@@ -19,11 +19,12 @@ import { required } from "./cafe-order-support";
 import { network } from "./network";
 import { setActorRole } from "./bake-slack-support";
 import {
-  MERCHANT,
+  answeringApprovalFollowUps,
   approveAndExecuteAsOwner,
   grantOperatorProposals,
   installEffectAuthority,
   listingNonce,
+  MERCHANT,
   postControl,
   providerClient,
   sendListingMessage,
@@ -68,7 +69,7 @@ it(
       slack.handler,
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        respond.bind(null, requests),
+        answeringApprovalFollowUps(respond.bind(null, requests)),
       ),
     );
     const session = await installEffectAuthority(

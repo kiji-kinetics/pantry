@@ -37,7 +37,10 @@ import {
   preparePortalChatJourney,
 } from "./chat-journey-support";
 import { network } from "./network";
-import { postControl } from "./pi-sdk-effect-support";
+import {
+  answeringApprovalFollowUps,
+  postControl,
+} from "./pi-sdk-effect-support";
 import { openRouterText, openRouterToolCall } from "./slack-journey-support";
 
 it(
@@ -50,10 +53,14 @@ it(
     const steps: Step[] = [];
     const requests: string[] = [];
     const outputs: string[] = [];
+    const followUps: string[] = [];
     network.use(
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        nextStep.bind(null, steps, requests),
+        answeringApprovalFollowUps(
+          nextStep.bind(null, steps, requests),
+          followUps,
+        ),
       ),
     );
     let turns = 0;
@@ -156,6 +163,12 @@ it(
     // 3. The owner rejects the card. The other chat reads the proposal by
     //    its id: it is rejected.
     await reject(session, nonce);
+    // The first chat learns the rejection in a follow-up turn of its own. The
+    // other chat gets no turn, so it reads the record.
+    await expect.poll(() => followUps.length, { timeout: 45_000 }).toBe(1);
+    expect(await settledChatWork(session, CONVERSATION_ID)).toMatchObject({
+      kind: "ready",
+    });
     await turn(
       otherChat,
       "And now?",

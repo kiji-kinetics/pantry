@@ -4,6 +4,7 @@ import { assertNever, canonicalJson, sha256Hex } from "@kiji-kinetics/std";
 
 import { acceptedExecutionAuthority } from "@kiji-kinetics/tenancy/organisation-access/access";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { parseConnectorId } from "@kiji-kinetics/kernel/ids";
 import { validateLiveRequestAuthority } from "@kiji-kinetics/authority/request-authority/index";
 import { resolveActiveConnectorActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
@@ -92,6 +93,61 @@ export interface SlackTurnConnectorRpc {
 }
 
 type SlackTurnConnectorActor = PlacedActorRpc & SlackTurnConnectorRpc;
+
+/**
+ * Keep the command of a running Slack turn at the Connector of its thread,
+ * outside the work queue, under `requestId`. A person's later decision starts
+ * a turn from it: a permission, a held step, or the approval card of a change
+ * that the turn proposed. A repeated call keeps the first command. `label`
+ * names the caller in an error.
+ */
+export async function keepSlackTurnCommand(
+  input: Readonly<{
+    env: Env;
+    scope: OrganisationExecutionScope;
+    connectorId: string;
+    turnId: string;
+    requestId: string;
+    label: string;
+    /** Runs after the Connector is found and before it keeps the command. */
+    beforeKeep?: () => Promise<unknown>;
+  }>,
+) {
+  const connectorId = parseConnectorId(input.connectorId);
+  if (!connectorId.ok)
+    throw new Error(`${input.label} Connector identity invalid`);
+  const connector =
+    await resolveActiveConnectorActorAtPlacement<SlackTurnConnectorActor>({
+      env: input.env,
+      namespace: input.env.CONNECTOR,
+      organisationId: input.scope.organisationId,
+      placement: input.scope.placement,
+      connectorId: connectorId.value,
+      now: Date.now(),
+    });
+  if (!connector.ok)
+    throw new Error(
+      `${input.label} Connector unavailable: ${connector.error.code}`,
+    );
+  const identity = {
+    organisationId: input.scope.organisationId,
+    connectorId: connectorId.value,
+  };
+  await input.beforeKeep?.();
+  const parked = await connector.value.parkSlackPermission({
+    identity,
+    sourceEventId: input.turnId.slice(SLACK_TURN_PREFIX.length),
+    requestId: input.requestId,
+  });
+  if (!parked.ok)
+    throw new Error(`${input.label} not kept: ${parked.error.code}`);
+  return {
+    connector: connector.value,
+    connectorId: connectorId.value,
+    identity,
+    parked: parked.value,
+  };
+}
 
 /**
  * Schedule a new turn in this turn's Slack thread. The thread's Connector
@@ -348,45 +404,31 @@ export async function requestPermissionForHarness(
             "Kiji Pantry shows the person an Allow prompt in this chat. Tell them in one sentence that you asked, and that the request continues here after it is allowed. Do not do the work now.",
         };
   }
-  const connectorId = parseConnectorId(String(authority.connectorId));
-  if (!connectorId.ok)
-    throw new Error("permission request Connector identity invalid");
-  const connector =
-    await resolveActiveConnectorActorAtPlacement<SlackTurnConnectorActor>({
+  const { connector, connectorId, identity, parked } =
+    await keepSlackTurnCommand({
       env: input.env,
-      namespace: input.env.CONNECTOR,
-      organisationId: scope.organisationId,
-      placement: scope.placement,
-      connectorId: connectorId.value,
-      now,
+      scope,
+      connectorId: String(authority.connectorId),
+      turnId,
+      requestId,
+      label: "permission request",
+      beforeKeep: requireSessionExecution.bind(
+        null,
+        input.execution,
+        input.lease,
+      ),
     });
-  if (!connector.ok)
-    throw new Error(
-      `permission request Connector unavailable: ${connector.error.code}`,
-    );
-  const identity = {
-    organisationId: scope.organisationId,
-    connectorId: connectorId.value,
-  };
-  await requireSessionExecution(input.execution, input.lease);
-  const parked = await connector.value.parkSlackPermission({
-    identity,
-    sourceEventId: turnId.slice(SLACK_TURN_PREFIX.length),
-    requestId,
-  });
-  if (!parked.ok)
-    throw new Error(`permission request not kept: ${parked.error.code}`);
   const stored = await insertAgentPermissionRequest(scope, {
     ...asked,
     origin: {
       kind: "slack_thread",
-      connectorId: connectorId.value,
-      slackWorkspaceId: parked.value.workspaceId,
-      slackChannelId: parked.value.channelId,
-      slackThreadTs: parked.value.threadTs,
+      connectorId: connectorId,
+      slackWorkspaceId: parked.workspaceId,
+      slackChannelId: parked.channelId,
+      slackThreadTs: parked.threadTs,
     },
-    caseId: parked.value.caseId,
-    requesterUserId: parked.value.requesterUserId,
+    caseId: parked.caseId,
+    requesterUserId: parked.requesterUserId,
   });
   if (!stored.ok) throw new Error(`permission request not stored`);
   if (stored.value.kind === "case_busy")
@@ -395,7 +437,7 @@ export async function requestPermissionForHarness(
       reason:
         "A permission request in this thread already waits for an owner or admin. Tell the person that it waits, and do not ask again.",
     };
-  const notice = await connector.value.noticeSlackPermission({
+  const notice = await connector.noticeSlackPermission({
     identity,
     requestId,
     noticeText: slackSurfaceParts
@@ -612,38 +654,23 @@ export async function passOrAskForExitApproval(
         : "Kiji Pantry stopped this step, because it uses content that this destination may not receive. It shows the person a permission request in this chat; the request also waits under Permission requests in the account menu. Tell the person in one or two sentences. They can ask you again after they allow it. Do not try this step again in this turn.",
     );
   }
-  const connectorId = parseConnectorId(String(authority.connectorId));
-  if (!connectorId.ok) throw new Error("exit approval Connector invalid");
-  const connector =
-    await resolveActiveConnectorActorAtPlacement<SlackTurnConnectorActor>({
+  const { connector, connectorId, identity, parked } =
+    await keepSlackTurnCommand({
       env,
-      namespace: env.CONNECTOR,
-      organisationId: scope.organisationId,
-      placement: scope.placement,
-      connectorId: connectorId.value,
-      now,
+      scope,
+      connectorId: String(authority.connectorId),
+      turnId,
+      requestId,
+      label: "exit approval",
     });
-  if (!connector.ok)
-    throw new Error(`exit approval Connector: ${connector.error.code}`);
-  const identity = {
-    organisationId: scope.organisationId,
-    connectorId: connectorId.value,
-  };
-  const parked = await connector.value.parkSlackPermission({
-    identity,
-    sourceEventId: turnId.slice(SLACK_TURN_PREFIX.length),
-    requestId,
-  });
-  if (!parked.ok)
-    throw new Error(`exit approval not kept: ${parked.error.code}`);
   const stored = await insertHeldOutputRequest(scope, {
     ...asked,
-    caseId: parked.value.caseId,
-    connectorId: connectorId.value,
-    channelId: parked.value.channelId,
+    caseId: parked.caseId,
+    connectorId: connectorId,
+    channelId: parked.channelId,
   });
   if (!stored.ok) throw new Error("exit approval not stored");
-  await connector.value.noticeSlackPermission({
+  await connector.noticeSlackPermission({
     identity,
     requestId,
     noticeText: slackSurfaceParts.use().heldEffectNoticeText(input.reason),
