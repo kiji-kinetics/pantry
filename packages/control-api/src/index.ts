@@ -318,7 +318,10 @@ export {
 export type {
   PendingDecision,
   PendingDecisionList,
+  OperationWords,
   PendingEmailReview,
+  PendingOperation,
+  PendingOperationFact,
   PendingGovernedAction,
   PendingHeldOutput,
   PendingPermissionRequest,

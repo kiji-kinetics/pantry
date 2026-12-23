@@ -66,6 +66,7 @@
     "@kiji-kinetics/conversation": "workspace:*",
     "@kiji-kinetics/kernel": "workspace:*",
     "@kiji-kinetics/kitchen-control-api": "workspace:*",
+    "@kiji-kinetics/operations": "workspace:*",
     "@kiji-kinetics/product-description-crdt": "workspace:*",
     "@kiji-kinetics/production-plan-crdt": "workspace:*",
     "@kiji-kinetics/std": "workspace:*",

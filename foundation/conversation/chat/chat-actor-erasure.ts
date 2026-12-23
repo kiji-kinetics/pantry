@@ -1,4 +1,4 @@
-import { deleteCaseAgentActionsStatement } from "@kiji-kinetics/agent/data/agent-actions";
+import { deleteCaseActivityStatement } from "@kiji-kinetics/operations/activity";
 import {
   ACTIVE_PLACEMENT_SQL,
   organisationPlacementPredicate,
@@ -200,7 +200,7 @@ export async function releaseChatCase(
   if (!parsed.ok) throw new Error(parsed.error.code);
   // The record of the agent's own actions in the chat goes with the chat,
   // also when a record cites the Case and keeps its journal.
-  await deleteCaseAgentActionsStatement(
+  await deleteCaseActivityStatement(
     execution.database,
     execution.organisationId,
     caseId,

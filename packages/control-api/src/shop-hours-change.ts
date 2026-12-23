@@ -22,7 +22,7 @@ import {
 const dayHoursSchema = shopWeekdayHoursSchema;
 const dateSchema = shopDateSchema;
 
-const shopHoursChangeSchema = Type.Union([
+export const shopHoursChangeSchema = Type.Union([
   Type.Object(
     {
       kind: Type.Literal("date"),

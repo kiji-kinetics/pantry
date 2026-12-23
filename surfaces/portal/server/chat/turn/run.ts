@@ -89,10 +89,10 @@ import {
 import { interruptConversation, settleConversationFailure } from "./failure";
 import { turnChatEffort } from "@kiji-kinetics/conversation/chat/turn/model";
 import {
-  AGENT_ACTION_PROMPT_LINES,
-  agentActionReaderKey,
-  listAgentActions,
-} from "@kiji-kinetics/agent/data/agent-actions";
+  ACTIVITY_PROMPT_LINES,
+  activityReaderKey,
+  listActivity,
+} from "@kiji-kinetics/operations/activity";
 import {
   agentChatPermission,
   chatFlowDenialMessage,
@@ -264,14 +264,15 @@ export async function runConversation(
               // writes nothing. The lines of this step's own Session stay
               // out: a step that runs again after a lost process then
               // builds the prompt that its Session accepted.
-              await listAgentActions({
+              await listActivity({
                 db: placement.database,
                 organisationId: scope.organisationId,
-                readerKey: agentActionReaderKey(authority),
+                readerKey: activityReaderKey(authority),
+                role: null,
                 caseId: String(chatCase.value.caseId),
                 pageCommands: false,
                 exceptSessionId: String(turnIdentity.value.sessionId),
-                limit: AGENT_ACTION_PROMPT_LINES,
+                limit: ACTIVITY_PROMPT_LINES,
               }),
             );
       // A person outside the Organisation wrote each page that the prompt

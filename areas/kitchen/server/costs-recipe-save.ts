@@ -127,6 +127,7 @@ function recipeRefusal(
     case "recipe_busy":
       return { code: "stale_resource_revision" };
     case "commerce_unavailable":
+    case "commerce_unconfirmed":
       return { code: "commerce_unavailable" };
     case "recipe_invalid":
     case "recipe_refused":

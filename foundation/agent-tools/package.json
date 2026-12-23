@@ -16,6 +16,7 @@
     "@kiji-kinetics/contracts": "workspace:*",
     "@kiji-kinetics/control-api": "workspace:*",
     "@kiji-kinetics/kernel": "workspace:*",
+    "@kiji-kinetics/operations": "workspace:*",
     "@kiji-kinetics/std": "workspace:*",
     "typebox": "1.3.27"
   },

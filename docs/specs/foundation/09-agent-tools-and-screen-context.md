@@ -24,7 +24,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
 | ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | `capability` | The turn holds the capability. The call claims it                              | 126                                                                                                                      |
 | `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1                                    |
-| `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `keep_chat`, `pending_decisions_read`, `agent_actions_read` |
+| `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `keep_chat`, `pending_decisions_read`, `activity_read` |
 | `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                                                                 |
 
 | Effect      | A successful call proves                                            | Result to the harness                     |
@@ -49,7 +49,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
   Portal chat that a person's message started gets `keep_chat` (Plan 112): it keeps the
   chat from the expiry with the person's pin, a receipt with no exit check because the
   pin carries no content of the turn. A turn that may ask a person (the flag
-  `permissionRequest`) gets `pending_decisions_read` and `agent_actions_read` (see "The
+  `permissionRequest`) gets `pending_decisions_read` and `activity_read` (see "The
   record of the agent's own actions"). `turnToolSelection` gives the flags of a turn as
   one `TurnToolFlags` object.
 - `pending_decisions_read` (family `decisions`, `agent-tools/decisions/`) lists what
@@ -101,7 +101,7 @@ their commands in a terminal.
   (FND-03), at most 4 KiB. The prompt leaves out the page commands (effect `surface`):
   a page command saves nothing, and each message carries the page as it is now. The
   read tool lists them.
-- **`agent_actions_read`** (family `actions`, `agent-tools/actions/`) lists the lines,
+- **`activity_read`** (family `actions`, `agent-tools/actions/`) lists the lines,
   newest first. A turn that may ask a person offers it (the flag `permissionRequest`): a
   step of a Portal chat or a turn of a Slack thread. No capability selects it. Its
   filters are `scope` (`chat`: this chat or thread; `organisation`: each chat and thread
@@ -560,7 +560,7 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
   reads the record for a name. The mailbox agent and the WhatsApp agent write no line.
   A turn of a cue or a schedule writes its lines under the reader of its workflow, and
   no read gives these lines to a person: the runs of background agents stay in Brain
-  (BRN-01), and `agent_actions_read` does not read Brain. The state of a ledger action
+  (BRN-01), and `activity_read` does not read Brain. The state of a ledger action
   comes from the 100 newest ledger entries, so an older proposal has `current: null`.
   The read joins no memory proposal, no side Case, no email or Slack message proposal
   and no bake proposal. A decision does not start a turn: the agent learns the state

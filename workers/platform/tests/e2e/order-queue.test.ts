@@ -48,6 +48,7 @@ import {
   openSocket,
 } from "./hibernatable-socket-support";
 import { boardIdOf, nextSignal } from "./menu-board-journey-support";
+import { operate } from "./operation-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -140,16 +141,12 @@ async function soldOutAndHoursJourney({ task }: TestContext): Promise<void> {
   });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   const boardId = boardIdOf(created.body);
-  const release = await send(
-    `${base}/menu-boards/${boardId}/releases`,
-    staff.session,
-    "POST",
-    {
-      documentRevision: await boardRevision(base, staff.session, boardId),
-      expectedReleaseRevision: null,
-    },
-  );
-  expect(release.status, JSON.stringify(release.body)).toBe(201);
+  const release = await operate({ organisationId }, staff, "menu_board.publish", {
+    boardId,
+    documentRevision: await boardRevision(base, staff.session, boardId),
+    expectedReleaseRevision: null,
+  });
+  expect(release.status, JSON.stringify(release.body)).toBe(200);
   const token = await pairedScreen(base, staff.session, boardId);
   const socket = await openScreenSocket(token);
 
@@ -405,16 +402,12 @@ async function orderQueueJourney({ task }: TestContext): Promise<void> {
   });
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   const boardId = boardIdOf(created.body);
-  const release = await send(
-    `${base}/menu-boards/${boardId}/releases`,
-    staff.session,
-    "POST",
-    {
-      documentRevision: await boardRevision(base, staff.session, boardId),
-      expectedReleaseRevision: null,
-    },
-  );
-  expect(release.status, JSON.stringify(release.body)).toBe(201);
+  const release = await operate({ organisationId }, staff, "menu_board.publish", {
+    boardId,
+    documentRevision: await boardRevision(base, staff.session, boardId),
+    expectedReleaseRevision: null,
+  });
+  expect(release.status, JSON.stringify(release.body)).toBe(200);
   const token = await pairedScreen(base, staff.session, boardId);
   const feed = parseMenuScreenFeed(
     await (await screenRead("feed", token)).json(),

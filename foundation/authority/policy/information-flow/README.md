@@ -246,7 +246,7 @@ line must not carry text that a person or a record wrote. A turn reads only the 
 of its own reader key (`sourceReaderForAuthority`), the rule that the Case journal
 keeps for each entry, so a person gets the lines of their own requests and a Slack
 channel gets the lines of its turns. A step of a Portal chat gets the lines of its chat
-in its prompt. `agent_actions_read` admits its result as the person's own record
+in its prompt. `activity_read` admits its result as the person's own record
 (`ingress`); the state that it joins from the action ledger and from the card drafts
 is the state of a proposal that the same reader staged.
 

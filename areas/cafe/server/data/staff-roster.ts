@@ -166,41 +166,92 @@ export async function saveStaffRoster(
 }
 
 /**
- * The shifts of one person on one date as the agent sets them: none, one, or
- * two that do not overlap.
+ * The shifts of one person on one date: none, one, or two that do not
+ * overlap. `before` is the value that the writer read; null takes the stored
+ * value, for a writer that read no page.
  */
-export type StaffShiftsSet = Readonly<{
+type StaffDaySet = Readonly<{
   personId: string;
   date: string;
   shifts: DayShifts;
+  before: DayShifts | null;
 }>;
 
 /**
- * Sets the shifts of one person on one date, as the page does. The stored
- * shifts are the value that the change read.
+ * Sets the shifts of people on dates, all in one save or none. The operation
+ * `roster.shifts_set` runs it for the page and for the agent.
  */
 export async function setStaffShifts(
   db: OrganisationDatabase,
-  input: SaveInput & Readonly<{ set: StaffShiftsSet }>,
+  input: SaveInput & Readonly<{ days: readonly StaffDaySet[] }>,
 ): Promise<Result<Readonly<{ changed: boolean }>, StaffRosterSaveError>> {
-  const { personId, date, shifts } = input.set;
-  const stored = await readShifts(db, input.organisationId, date, date);
+  const { days, ...save } = input;
+  const dates = days.map((day) => day.date).sort();
+  const stored = days.some((day) => day.before === null)
+    ? await readShifts(
+        db,
+        input.organisationId,
+        dates[0] ?? "",
+        dates.at(-1) ?? "",
+      )
+    : [];
   return saveStaffRoster(db, {
-    ...input,
+    ...save,
     save: {
       people: [],
-      shifts: [
-        {
-          personId,
-          date,
-          before: dayShiftsOf(
-            stored.filter((each) => each.personId === personId),
+      shifts: days.map(({ personId, date, shifts, before }) => ({
+        personId,
+        date,
+        before:
+          before ??
+          dayShiftsOf(
+            stored.filter(
+              (shift) => shift.personId === personId && shift.date === date,
+            ),
           ),
-          after: dayShiftsOf(shifts),
-        },
-      ],
+        after: dayShiftsOf(shifts),
+      })),
     },
   });
+}
+
+/** The people and the shifts of today for a change of these days. */
+export async function readStaffDays(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  days: readonly Pick<StaffDaySet, "personId" | "date">[],
+): Promise<
+  readonly Readonly<{ name: string | null; shifts: DayShifts }>[]
+> {
+  const dates = days.map((day) => day.date).sort();
+  const [people, stored] = await Promise.all([
+    readPeople(db, organisationId),
+    readShifts(db, organisationId, dates[0] ?? "", dates.at(-1) ?? ""),
+  ]);
+  return days.map(({ personId, date }) => ({
+    name: people.get(personId)?.name ?? null,
+    shifts: dayShiftsOf(
+      stored.filter(
+        (shift) => shift.personId === personId && shift.date === date,
+      ),
+    ),
+  }));
+}
+
+async function readPeople(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+): Promise<Map<string, StaffPerson>> {
+  const rows = await db
+    .prepare(
+      `SELECT staff_person_id, name, role, archived_at
+         FROM staff_person WHERE organisation_id = ?`,
+    )
+    .bind(organisationId)
+    .all<PersonRow>();
+  return new Map(
+    rows.results.map((row) => [row.staff_person_id, personOf(row)]),
+  );
 }
 
 async function applyRosterSave(
@@ -209,17 +260,7 @@ async function applyRosterSave(
   save: StaffRosterSave,
 ): Promise<Result<Readonly<{ changed: boolean }>, StaffRosterSaveError>> {
   const { organisationId, userId, now } = input;
-  const people = new Map(
-    (
-      await db
-        .prepare(
-          `SELECT staff_person_id, name, role, archived_at
-             FROM staff_person WHERE organisation_id = ?`,
-        )
-        .bind(organisationId)
-        .all<PersonRow>()
-    ).results.map((row) => [row.staff_person_id, personOf(row)]),
-  );
+  const people = await readPeople(db, organisationId);
   const activeBefore = activeCount(people);
   const statements: D1PreparedStatement[] = [];
   // The people of one save keep the order of the save: the read lists the

@@ -13,7 +13,8 @@ export type PendingDecision =
   | PendingGovernedAction
   | PendingHeldOutput
   | PendingPermissionRequest
-  | PendingEmailReview;
+  | PendingEmailReview
+  | PendingOperation;
 
 /**
  * An action of the action ledger that waits for an approval: a commerce
@@ -61,6 +62,40 @@ export type PendingEmailReview = Readonly<{
   caseId: string;
   version: number;
   createdAt: number;
+}>;
+
+/** Words for a person, in both languages of the Portal. */
+export type OperationWords = Readonly<{ en: string; ja: string }>;
+
+/** A value on a card: words, or a text that is the same in each language. */
+export type OperationValue = string | OperationWords;
+
+/** One line of a decision: a value before and after the change. */
+export type PendingOperationFact = Readonly<{
+  label: OperationWords;
+  before: OperationValue | null;
+  after: OperationValue | null;
+  /**
+   * The values hold text that a person wrote, such as the title of a board.
+   * Only the card shows them: the agent gets the label without them (FND-07).
+   */
+  written?: true;
+}>;
+
+/** An operation that waits for a person: Pantry runs it after an allow (FND-12). */
+export type PendingOperation = Readonly<{
+  kind: "operation";
+  /** The decision id. */
+  id: string;
+  operation: string;
+  title: OperationWords;
+  facts: readonly PendingOperationFact[];
+  /** The digest of the exact step. The answer sends it back. */
+  digest: string;
+  /** Null for a step that no chat asked for. */
+  caseId: string | null;
+  createdAt: number;
+  expiresAt: number;
 }>;
 
 /** The decisions that wait for the reader, newest first. */

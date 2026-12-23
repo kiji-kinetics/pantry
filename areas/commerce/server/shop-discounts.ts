@@ -20,16 +20,17 @@ type ShopDiscountContext = Readonly<{
   merchantId: string;
 }>;
 
-type ShopDiscountFailure =
-  | "commerce_unavailable"
-  | "discount_code_taken"
-  | "discount_invalid"
-  | "discount_not_found"
-  | "discount_changed";
-
-export type ShopDiscountChange =
+export type ShopDiscountChange<Refusal extends string> =
   | Readonly<{ ok: true; discountId: string }>
-  | Readonly<{ ok: false; code: ShopDiscountFailure }>;
+  | Readonly<{
+      ok: false;
+      code:
+        | Refusal
+        /** Commerce did not answer a read: nothing changed. */
+        | "commerce_unavailable"
+        /** Commerce did not answer the write: it possibly happened. */
+        | "commerce_unconfirmed";
+    }>;
 
 /** Built-in commerce sells in yen; a fixed amount is in that currency. */
 const CURRENCY = "JPY";
@@ -55,7 +56,7 @@ export async function createShopDiscount(
   draft: ShopDiscountDraft,
   idempotencyKey: string,
   now: number,
-): Promise<ShopDiscountChange> {
+): Promise<ShopDiscountChange<"discount_code_taken" | "discount_invalid">> {
   // The key names the discount, so a repeated request makes no second one.
   const discountId = `discount_${(await sha256Hex(idempotencyKey)).slice(0, 32)}`;
   const created = await context.client.createDiscount({
@@ -79,7 +80,7 @@ export async function createShopDiscount(
       oncePerCustomer: draft.oncePerCustomer,
     },
   });
-  if (!created.ok) return { ok: false, code: "commerce_unavailable" };
+  if (!created.ok) return { ok: false, code: "commerce_unconfirmed" };
   if (created.value.outcome !== "rejected") return { ok: true, discountId };
   const { error } = created.value;
   if (error.code === "resource_already_exists") return { ok: true, discountId };
@@ -97,7 +98,7 @@ export async function turnOffShopDiscount(
   context: ShopDiscountContext,
   discountId: string,
   idempotencyKey: string,
-): Promise<ShopDiscountChange> {
+): Promise<ShopDiscountChange<"discount_not_found" | "discount_changed">> {
   const listed = await context.client.listDiscounts(context.merchantId);
   if (!listed.ok) return { ok: false, code: "commerce_unavailable" };
   const current = listed.value.find((discount) => discount.id === discountId);
@@ -109,7 +110,7 @@ export async function turnOffShopDiscount(
     discountId,
     expectedRevision: current.revision,
   });
-  if (!changed.ok) return { ok: false, code: "commerce_unavailable" };
+  if (!changed.ok) return { ok: false, code: "commerce_unconfirmed" };
   return changed.value.outcome === "rejected"
     ? { ok: false, code: "discount_changed" }
     : { ok: true, discountId };

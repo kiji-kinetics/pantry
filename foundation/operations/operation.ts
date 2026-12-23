@@ -1,0 +1,336 @@
+import type { Static, TSchema } from "typebox";
+import { Value } from "typebox/value";
+import type {
+  OperationWords,
+  PendingOperationFact,
+} from "@kiji-kinetics/control-api";
+import type { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import type {
+  ControlRole,
+  OrganisationMember,
+} from "@kiji-kinetics/tenancy/data/control-plane";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+
+/**
+ * An operation is one change that Pantry can make (FND-12). Its area defines
+ * it one time. The Portal page, the chat agent, a script, a schedule and a
+ * spoken command are its callers, and each one passes the same gate
+ * (`gate.ts`). The route, the tool, the card, the activity line and the
+ * spoken sentence come from this definition.
+ */
+
+export type Words = OperationWords;
+
+/**
+ * Who decides that the operation runs when an agent asks for it.
+ *
+ * - 1: nobody. The step can be taken back.
+ * - 2: the person who asked, with a card or a spoken phrase.
+ * - 3: a person with the role of the operation, with a card, or with a phrase
+ *   on a personal device.
+ * - 4: a strong sign-in. The action ledger holds these steps.
+ *
+ * A person's own press on a page is the decision for the levels 1 to 3, when
+ * the role of the person may decide. An Organisation can raise a level.
+ */
+export type DecisionLevel = 1 | 2 | 3 | 4;
+
+type CapabilityKey = (typeof CAPABILITY_KEYS)[keyof typeof CAPABILITY_KEYS];
+
+/** The member who acts: what a step needs to know of them. */
+export type OperationMember = Pick<
+  OrganisationMember,
+  "personId" | "userId" | "role"
+>;
+
+/** Who acts, as the gate resolved it for this call. */
+export type OperationActor =
+  | Readonly<{
+      kind: "person";
+      member: OperationMember;
+      /** `agent`: the agent acts for this person. */
+      through: "page" | "voice" | "agent";
+    }>
+  /** A run with no person, such as a schedule. It only stages decisions. */
+  | Readonly<{ kind: "workflow"; workflowId: string }>;
+
+/** A person who acts, or for whom the agent acts. */
+export type PersonActor = Extract<OperationActor, { kind: "person" }>;
+
+/** What the values of the card need: a read of the record as it is today. */
+export type OperationFactsContext<Bindings> = Readonly<{
+  env: Bindings;
+  scope: OrganisationExecutionScope;
+  /** Who asks for the step. */
+  actor: OperationActor;
+  now: number;
+  /**
+   * Wraps each outbound call of the step, so that an agent's turn that lost
+   * its lease sends nothing more. A page gives the function back as it is.
+   */
+  guard: (call: typeof fetch) => typeof fetch;
+}>;
+
+export type OperationContext<Bindings> = Omit<
+  OperationFactsContext<Bindings>,
+  "actor"
+> &
+  Readonly<{
+    /** The person whose authority runs the step. */
+    actor: PersonActor;
+    /** The idempotency key: the same call gives the same key. */
+    key: string;
+  }>;
+
+/** What a change acted on. It names a record by its id and holds no text. */
+export type OperationSubject = Readonly<{ type: string; id: string | null }>;
+
+/** One line of the decision card: a value before and after the change. */
+export type OperationFact = PendingOperationFact;
+
+export type OperationRefusal = Readonly<{
+  /** The HTTP status of a page's request. */
+  status: 404 | 409 | 422;
+  /** What a person reads or hears. */
+  words: Words;
+  /** What the agent does next, when the words do not say it. */
+  agent?: string;
+}>;
+
+/**
+ * The information flow of the operation (FND-07).
+ *
+ * - `scope`: the resource that the exit check names.
+ * - `readers`: `every_member` when the input goes into a record that each
+ *   member reads, so private content asks first; `asker` when it holds no
+ *   text of its own.
+ */
+export type OperationContent = Readonly<{
+  scope: string;
+  readers: "every_member" | "asker";
+}>;
+
+/** How a person takes the change back. */
+export type OperationUndo<Input, Outcome> =
+  | Readonly<{ kind: "final" }>
+  | Readonly<{
+      kind: "operation";
+      id: string;
+      input: (input: Input, outcome: Outcome) => unknown;
+    }>;
+
+/** The only reasons for an operation that no agent may ask for. */
+export type HumanOnlyReason = "approval" | "secret" | "sign_in";
+
+export type OperationRefusalDetail = Readonly<
+  Record<string, string | number | null | readonly string[]>
+>;
+
+/**
+ * What `run` returns. A thrown error, or no answer, means that nobody knows
+ * if the change happened: the gate records it as `unknown`.
+ */
+export type OperationRun<Outcome, Refusal extends string> =
+  | Readonly<{ kind: "done"; outcome: Outcome }>
+  | Readonly<{
+      kind: "refused";
+      code: Refusal;
+      /** What the caller needs to correct it, such as the current revision. */
+      detail?: OperationRefusalDetail;
+    }>
+  /** A service did not answer before the change: nothing changed. */
+  | Readonly<{ kind: "unavailable" }>;
+
+type OperationSpec<
+  Id extends string,
+  Input extends TSchema,
+  Outcome extends TSchema,
+  Refusal extends string,
+  Bindings,
+> = Readonly<{
+  /** `<record>.<verb>`, for example `discount.create`. */
+  id: Id;
+  title: Words;
+  /** What the model reads to choose and to call the operation. */
+  description: string;
+  input: Input;
+  /** The facts after the change: ids, states, numbers and times. */
+  outcome: Outcome;
+  /** The checks of the input that a schema cannot state. */
+  check?: (input: Static<Input>) => Refusal | null;
+  refusals: Readonly<Record<Refusal, OperationRefusal>>;
+  subject: (
+    input: Static<Input>,
+    outcome: Static<Outcome> | null,
+  ) => OperationSubject;
+  authority: Readonly<{
+    capability: CapabilityKey;
+    /** The lowest role that may do it, on a page and through the agent. */
+    role: "operator" | "admin";
+    /** The lowest role that may read the record, and so its history. */
+    readRole: ControlRole;
+  }>;
+  content: OperationContent;
+  level: DecisionLevel;
+  undo: OperationUndo<Static<Input>, Static<Outcome>>;
+  /** The read tool that shows the subject after the change. */
+  readBack: string;
+  /**
+   * The lines of the card, with the values of today. Each operation has them:
+   * private content, a rule of the Organisation or a schedule makes any step
+   * wait for a person, whatever its level.
+   */
+  facts: (
+    context: OperationFactsContext<Bindings>,
+    input: Static<Input>,
+  ) => Promise<readonly OperationFact[]>;
+  /** One spoken sentence from the facts, in each language. */
+  say: Readonly<
+    Record<
+      keyof Words,
+      (outcome: Static<Outcome>, input: Static<Input>) => string
+    >
+  >;
+  humanOnly?: HumanOnlyReason;
+  run: (
+    context: OperationContext<Bindings>,
+    input: Static<Input>,
+  ) => Promise<OperationRun<Static<Outcome>, Refusal>>;
+}>;
+
+/** An operation as the gate and the registry hold it: its types are erased. */
+export type Operation<Bindings = never, Id extends string = string> = Readonly<{
+  id: Id;
+  title: Words;
+  description: string;
+  input: TSchema;
+  outcome: TSchema;
+  refusals: Readonly<Record<string, OperationRefusal>>;
+  authority: OperationSpec<Id, TSchema, TSchema, string, never>["authority"];
+  content: OperationContent;
+  level: DecisionLevel;
+  undo: OperationUndo<unknown, unknown>;
+  readBack: string;
+  humanOnly: HumanOnlyReason | null;
+  /** The input of a call, or the code of what is wrong with it. */
+  admit: (value: unknown) => AdmittedInput;
+  subject: (input: unknown, outcome: unknown) => OperationSubject;
+  facts: (
+    context: OperationFactsContext<Bindings>,
+    input: unknown,
+  ) => Promise<readonly OperationFact[]>;
+  say: Readonly<
+    Record<keyof Words, (outcome: unknown, input: unknown) => string>
+  >;
+  run: (
+    context: OperationContext<Bindings>,
+    input: unknown,
+  ) => Promise<OperationRun<unknown, string>>;
+}>;
+
+/**
+ * An outcome holds facts: ids, states, numbers and times. A free text there
+ * would be content with a label of its own (FND-07), and a voice would read
+ * it aloud. So each text of an outcome states its shape: a pattern, a format
+ * or a fixed value.
+ */
+function requireFacts(id: string, schema: unknown): void {
+  if (typeof schema !== "object" || schema === null) return;
+  const node = schema as Readonly<Record<string, unknown>>;
+  if (
+    node.type === "string" &&
+    node.pattern === undefined &&
+    node.format === undefined &&
+    node.enum === undefined &&
+    node.const === undefined
+  )
+    throw new Error(`${id} has a free text in its outcome`);
+  for (const value of Object.values(node))
+    if (Array.isArray(value))
+      for (const entry of value) requireFacts(id, entry);
+    else requireFacts(id, value);
+}
+
+export type AdmittedInput =
+  | Readonly<{ kind: "admitted"; input: unknown }>
+  | Readonly<{ kind: "invalid"; detail: string }>
+  | Readonly<{ kind: "refused"; code: string }>;
+
+/**
+ * Defines one operation. The checks below are programmer errors, so they
+ * throw when the module loads and no Worker starts with a half definition.
+ */
+export function defineOperation<
+  const Id extends string,
+  Input extends TSchema,
+  Outcome extends TSchema,
+  const Refusal extends string,
+  Bindings,
+>(
+  spec: OperationSpec<Id, Input, Outcome, Refusal, Bindings>,
+): Operation<Bindings, Id> {
+  if (!/^[a-z][a-z_]*(?:\.[a-z][a-z_]*)+$/u.test(spec.id))
+    throw new Error(`Operation id is not <record>.<verb>: ${spec.id}`);
+  requireFacts(spec.id, spec.outcome);
+  const typedInput = (value: unknown) => value as Static<Input>;
+  const typedOutcome = (value: unknown) => value as Static<Outcome>;
+  const { undo } = spec;
+  return {
+    id: spec.id,
+    title: spec.title,
+    description: spec.description,
+    input: spec.input,
+    outcome: spec.outcome,
+    refusals: spec.refusals,
+    authority: spec.authority,
+    content: spec.content,
+    level: spec.level,
+    undo:
+      undo.kind === "final"
+        ? undo
+        : {
+            kind: "operation",
+            id: undo.id,
+            input: (input, outcome) =>
+              undo.input(typedInput(input), typedOutcome(outcome)),
+          },
+    readBack: spec.readBack,
+    humanOnly: spec.humanOnly ?? null,
+    admit: (value) => {
+      if (!Value.Check(spec.input, value)) {
+        const [first] = Value.Errors(spec.input, value);
+        return {
+          kind: "invalid",
+          detail:
+            first === undefined
+              ? "The input has a wrong shape."
+              : `${first.instancePath || "input"} ${first.message}`,
+        };
+      }
+      const code = spec.check?.(value) ?? null;
+      return code === null
+        ? { kind: "admitted", input: value }
+        : { kind: "refused", code };
+    },
+    subject: (input, outcome) =>
+      spec.subject(
+        typedInput(input),
+        outcome === null ? null : typedOutcome(outcome),
+      ),
+    facts: (context, input) => spec.facts(context, typedInput(input)),
+    say: {
+      en: (outcome, input) =>
+        spec.say.en(typedOutcome(outcome), typedInput(input)),
+      ja: (outcome, input) =>
+        spec.say.ja(typedOutcome(outcome), typedInput(input)),
+    },
+    run: async (context, input) => {
+      const result = await spec.run(context, typedInput(input));
+      // An outcome that does not fit its schema is a fault of the area, and
+      // the change happened: the caller must not hear "nothing changed".
+      if (result.kind === "done" && !Value.Check(spec.outcome, result.outcome))
+        throw new Error(`${spec.id} returned an outcome outside its schema`);
+      return result;
+    },
+  };
+}

@@ -49,11 +49,11 @@ import { CodeModeAdmissionFrozenError } from "@kiji-kinetics/agent-tools/catalog
 import { PERMISSION_REQUEST_TOOL_NAME } from "@kiji-kinetics/agent-tools/catalog/permission";
 import { MAX_CODE_MODE_SOURCE_BYTES } from "@kiji-kinetics/agent-tools/catalog/code-mode";
 import { StructuredToolResult } from "@kiji-kinetics/agent-tools/structured-result";
+import type { ToolCallSummary } from "@kiji-kinetics/agent-tools/action-record";
 import {
-  AGENT_ACTION_REFERENCE_KINDS,
-  AGENT_ACTION_STATUSES,
-  type ToolCallSummary,
-} from "@kiji-kinetics/agent-tools/action-record";
+  ACTIVITY_REFERENCE_KINDS,
+  ACTIVITY_STATUSES,
+} from "@kiji-kinetics/operations/activity";
 import type { PiToolRules } from "./pi-tool-replay";
 import { renderHarnessHistoryContent } from "./harness-history";
 import {
@@ -1123,11 +1123,11 @@ async function nestedCallName(
 function recordedCall(details: unknown): ToolCallSummary | null {
   const call = isRecord(details) ? details.pantryCall : null;
   if (!isRecord(call) || typeof call.tool !== "string") return null;
-  const status = AGENT_ACTION_STATUSES.find((entry) => entry === call.status);
+  const status = ACTIVITY_STATUSES.find((entry) => entry === call.status);
   if (status === undefined) return null;
   const reference = call.reference;
   const kind = isRecord(reference)
-    ? AGENT_ACTION_REFERENCE_KINDS.find((entry) => entry === reference.kind)
+    ? ACTIVITY_REFERENCE_KINDS.find((entry) => entry === reference.kind)
     : undefined;
   return {
     tool: call.tool,
@@ -1166,7 +1166,7 @@ function scriptCallList(calls: readonly ToolCallSummary[]): string {
   }
   const more =
     rows.length < calls.length
-      ? ` ${calls.length - rows.length} more calls are not listed; agent_actions_read lists each call that is not a read.`
+      ? ` ${calls.length - rows.length} more calls are not listed; activity_read lists each call that is not a read.`
       : "";
   return `Tool calls that this script made, in call order (status: done, staged, failed or unknown): [${rows.join(",")}].${more}`;
 }

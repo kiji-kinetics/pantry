@@ -26,7 +26,12 @@ export type RecipeSaveResult =
   | Readonly<{ ok: true; recipeId: string; revision: number }>
   | Readonly<{
       ok: false;
-      code: "commerce_unavailable" | "recipe_changed" | "recipe_busy";
+      code:
+        | "commerce_unavailable"
+        /** Commerce did not answer the write: the save possibly happened. */
+        | "commerce_unconfirmed"
+        | "recipe_changed"
+        | "recipe_busy";
     }>
   | Readonly<{ ok: false; code: "recipe_invalid"; detail: string }>
   | Readonly<{
@@ -109,7 +114,7 @@ export async function saveRecipeDraft(
       idempotencyKey: `${idempotencyKey}_${attempt}`,
       recipeRevision: action.recipe,
     });
-    if (!result.ok) return { ok: false, code: "commerce_unavailable" };
+    if (!result.ok) return { ok: false, code: "commerce_unconfirmed" };
     if (result.value.outcome !== "rejected")
       return { ok: true, recipeId: draft.recipeId, revision: next };
     if (result.value.error.code !== "stale_merchant_revision")

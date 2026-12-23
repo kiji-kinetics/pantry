@@ -9,7 +9,6 @@ import type { SessionToolContext } from "@kiji-kinetics/agent/agent-tools/contex
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseIntegrationAccountId,
-  newRequestId,
   type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
 import {
@@ -22,7 +21,7 @@ import {
   recordCommerceObservationEntities,
   type CommerceObservationEntity,
 } from "@kiji-kinetics/agent/actors/agent-session-information-flow";
-import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
+import { queueCommerceFeed } from "@kiji-kinetics/area-commerce-contract/server/feed-read";
 import { createCommerceClient } from "@kiji-kinetics/area-commerce-contract/server/client";
 import { productSalesGrantProbe } from "../../entity-plane/product-sales-report";
 import { isRequestableEntityTypeRead } from "@kiji-kinetics/authority/authorization/requestable-capabilities";
@@ -308,16 +307,10 @@ export async function queueCommerceFeedRead(
   if (!integrationAccountId.ok) {
     return;
   }
-  // Scheduled recovery drains the durable native outbox without this message.
-  await env.EVENT_Q.send(
-    createCommerceOutboxReconcileQueueMessage({
-      requestId: newRequestId(),
-      receivedAt: Date.now(),
-      organisationId: execution.scope.organisationId,
-      integrationAccountId: integrationAccountId.value,
-    }),
-    { contentType: "json" },
-  ).catch(() => undefined);
+  await queueCommerceFeed(env, {
+    organisationId: execution.scope.organisationId,
+    integrationAccountId: integrationAccountId.value,
+  });
 }
 
 /**

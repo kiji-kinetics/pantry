@@ -47,7 +47,8 @@ import { PRODUCT_DRAG_TYPE, ProductsPanel, useMenuDraftAdder, type BoardProduct 
 import { IMAGE_DRAG_TYPE, ImagesPanel, imageElement, parseShopImage, useShopImages, type ShopImage } from "./images-panel";
 import { StackChildFields, StackFields } from "./stack-fields";
 import { restack, toCanvas, toFrames, toShape } from "./canvas-geometry";
-import { controlAnswer, controlRead, controlWrite } from "@kiji-kinetics/control/portal/control-client";
+import { controlAnswer, controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
 import { readMenuDraft } from "./menu-board-requests";
 import { defineMessages, type MenuLanguage } from "@kiji-kinetics/std/language";
@@ -1355,14 +1356,20 @@ async function publishBoard(
     return;
   }
   const answer = await controlAnswer(
-    controlWrite(controlPath(organisationId, `menu-boards/${encodeURIComponent(summary.boardId)}/releases`), "POST", {
-      documentRevision: shown.documentRevision,
-      expectedReleaseRevision: current.release?.releaseRevision ?? null,
-    }),
+    requestOperation(
+      organisationId,
+      "menu_board.publish",
+      {
+        boardId: summary.boardId,
+        documentRevision: shown.documentRevision,
+        expectedReleaseRevision: current.release?.releaseRevision ?? null,
+      },
+      `portal-${crypto.randomUUID()}`,
+    ),
   );
   const raw = answer.body;
-  if (answer.ok && isRecord(raw) && isRecord(raw.release) && isPositiveInteger(raw.release.releaseRevision)) {
-    setPublish({ kind: "published", releaseRevision: raw.release.releaseRevision });
+  if (answer.ok && isRecord(raw) && isPositiveInteger(raw.releaseRevision)) {
+    setPublish({ kind: "published", releaseRevision: raw.releaseRevision });
     await onPublished();
     return;
   }

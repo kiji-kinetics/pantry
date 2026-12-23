@@ -6,7 +6,7 @@
 // cannot overwrite a change made after its read. A split shift leaves a gap
 // between its two parts, and two parts that overlap are refused. A viewer
 // reads no roster and saves none. The agent gives a person a split shift with
-// a receipt under the owner's own role, and a viewer's chat message never
+// a line in the activity under the owner's own role, and a viewer's chat message never
 // reaches the agent. An archived person loses each shift from today on, so
 // those hours become gaps, and a restore puts the person back. The model
 // answers from a script and only chooses the tool call: product code reads
@@ -19,8 +19,10 @@ import {
   parseStaffRosterView,
   shopLocalTime,
   shopWeekStart,
+  type StaffRosterSave,
   type StaffRosterView,
 } from "@kiji-kinetics/control-api";
+import { isRecord } from "@kiji-kinetics/std";
 
 import { writeArtifact } from "./bake-support";
 import { controlBase, send } from "./device-fleet-support";
@@ -37,6 +39,7 @@ import {
   scriptedChat,
   type ScriptedTools,
 } from "./scripted-agent-support";
+import { operate, saveShopHours } from "./operation-support";
 
 const TIME_ZONE = "Asia/Tokyo";
 const today = shopLocalTime(TIME_ZONE, Date.now()).date;
@@ -61,20 +64,24 @@ const SCRIPTS: ScriptedTools = {
     ask: ["cafe.roster.read"],
   },
   SETSHIFT: {
-    tool: "roster_shift_set",
+    tool: "roster_shifts_set",
     args: {
-      personId: SOTA,
-      date: thursday,
-      shifts: [
-        { starts: "12:00", ends: "14:00" },
-        { starts: "15:00", ends: "18:00" },
+      days: [
+        {
+          personId: SOTA,
+          date: thursday,
+          shifts: [span(12, 14), span(15, 18)],
+          before: null,
+        },
       ],
     },
     ask: ["cafe.roster.save"],
   },
   VIEWERSET: {
-    tool: "roster_shift_set",
-    args: { personId: SOTA, date: thursday, shifts: [] },
+    tool: "roster_shifts_set",
+    args: {
+      days: [{ personId: SOTA, date: thursday, shifts: [], before: null }],
+    },
     ask: ["cafe.roster.save"],
   },
 };
@@ -93,19 +100,14 @@ it(
     const journey = installScriptedModel(SCRIPTS);
 
     // 1. The shop is open on Thursday and Friday, from 10:00 to 18:00.
-    const hours = await send(
-      `${controlBase(fixture.organisationId)}/shop-hours`,
-      operator.session,
-      "PUT",
-      {
-        hours: {
-          timeZone: TIME_ZONE,
-          week: [closed, closed, closed, open, open, closed, closed],
-          specialDays: [],
-        },
-        specialDaysFrom: today,
+    const hours = await saveShopHours(fixture, operator, {
+      hours: {
+        timeZone: TIME_ZONE,
+        week: [closed, closed, closed, open, open, closed, closed],
+        specialDays: [],
       },
-    );
+      specialDaysFrom: today,
+    });
     expect(hours.status, JSON.stringify(hours.body)).toBe(200);
 
     // 2. The operator adds two people and three shifts. Friday has one hour
@@ -200,7 +202,7 @@ it(
         },
       ],
     });
-    expect(stale).toEqual({
+    expect(stale).toMatchObject({
       status: 409,
       body: { ok: false, error: "staff_roster_changed" },
     });
@@ -281,14 +283,12 @@ it(
       error: "organisation_role_insufficient",
     });
 
-    // 8. The agent gives Sota a split shift on Thursday, with a receipt, and
-    //    the page reads both parts.
+    // 8. The agent gives Sota a split shift on Thursday, with its line in the
+    //    activity, and the page reads both parts.
     await scriptedChat(fixture, owner, "SETSHIFT");
     const setShift = lastScriptedOutput(journey, "SETSHIFT");
-    expect(setShift).toMatch(/roster_[0-9a-f]{40}/u);
-    expect(setShift).toContain(
-      `works on ${thursday} from 12:00 to 14:00 and from 15:00 to 18:00`,
-    );
+    expect(setShift).toMatch(/act_[0-9a-f]{32}/u);
+    expect(setShift).toContain(`The shift on ${thursday} is saved.`);
     const afterAgent = await read(fixture, operator);
     expect(
       afterAgent.shifts.filter(
@@ -440,15 +440,34 @@ async function read(
   return view;
 }
 
-function save(
+/** A save of the page: the people first, and then the shifts in one step. */
+async function save(
   fixture: MemoryFixture,
   person: Member,
-  body: unknown,
+  { people, shifts }: Pick<StaffRosterSave, "people" | "shifts">,
 ): Promise<Readonly<{ status: number; body: unknown }>> {
-  return send(
-    `${controlBase(fixture.organisationId)}/roster`,
-    person.session,
-    "PUT",
-    body,
-  );
+  const first =
+    people.length === 0
+      ? null
+      : await send(
+          `${controlBase(fixture.organisationId)}/roster`,
+          person.session,
+          "PUT",
+          { people, shifts: [] },
+        );
+  if (first !== null && (first.status !== 200 || shifts.length === 0))
+    return first;
+  const set = await operate(fixture, person, "roster.shifts_set", {
+    days: shifts.map(({ personId, date, before, after }) => ({
+      personId,
+      date,
+      shifts: after,
+      before,
+    })),
+  });
+  if (!isRecord(set.body) || !isRecord(set.body.outcome)) return set;
+  return {
+    status: set.status,
+    body: { ok: true, changed: first !== null || set.body.outcome.changed },
+  };
 }

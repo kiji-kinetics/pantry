@@ -8,11 +8,13 @@ import { isRecord } from "@kiji-kinetics/std";
 export type Step = (body: Record<string, unknown>) => Response;
 export type ActionView = Readonly<Record<string, unknown>>;
 
-/** The arguments of `agent_actions_read` with no filter. */
+/** The arguments of `activity_read` with no filter. */
 export const NO_FILTER = {
   scope: null,
   status: null,
   id: null,
+  subjectType: null,
+  subjectId: null,
   since: null,
   until: null,
   limit: null,
@@ -51,10 +53,10 @@ export function lastToolText(body: Record<string, unknown>): string {
   throw new Error("No tool message");
 }
 
-/** The actions in the read that the model got. */
-export function actionsIn(output: string): readonly ActionView[] {
-  const found = findList(parseOrText(output), "actions");
-  if (found === null) throw new Error(`No actions in ${output.slice(0, 400)}`);
+/** The lines of the activity in the read that the model got. */
+export function linesIn(output: string): readonly ActionView[] {
+  const found = findList(parseOrText(output), "lines");
+  if (found === null) throw new Error(`No lines in ${output.slice(0, 400)}`);
   return found.filter(isRecord);
 }
 

@@ -618,6 +618,61 @@ async function toolEffectPassesExit(
   return true;
 }
 
+/**
+ * What the exit check says about the input of an operation (FND-12). It asks
+ * nobody and uses no pass: the gate makes the decision, which freezes the
+ * input, so an allow covers that exact step.
+ */
+export async function operationFlowAnswer(
+  context: EffectContext,
+  effect: Readonly<{
+    capabilityId: string;
+    resourceScope: string;
+    readers: "every_member" | "asker";
+  }>,
+): Promise<"passes" | "asks" | "approval" | "refused"> {
+  const { execution, lease } = context;
+  const flowLabel = await turnFlowLabel(
+    context,
+    "Operation information-flow context unavailable",
+  );
+  const sink = {
+    kind: "tool_effect" as const,
+    destinationAuthority: lease.requestAuthority,
+    capabilityId: effect.capabilityId,
+    integrationAccountId: "platform",
+    resourceScope: effect.resourceScope,
+    approvalSatisfied: false,
+    ...(effect.readers === "every_member"
+      ? { readByEveryMember: { sharedWith: [] } }
+      : {}),
+  };
+  const evaluate = async (label: StoredFlowLabel) =>
+    evaluateHarnessFlowSink(
+      execution.scope.database,
+      execution.scope.accountAccess,
+      acceptedExecutionAuthority(lease.session.sessionId, lease.turn.turnId),
+      { flowLabel: label, sink },
+    );
+  // The rules of the Organisation hold with no content at all.
+  const rules = await evaluate(await emptyFlowLabel());
+  if (rules.kind !== "allow" && rules.kind !== "approval_required")
+    return "refused";
+  const decision = await evaluate(flowLabel);
+  if (decision.kind === "allow") return "passes";
+  if (decision.kind !== "deny" && decision.kind !== "approval_required")
+    return "refused";
+  switch (decision.reason.code) {
+    case "audience_not_permitted":
+    case "outside_written":
+      return "asks";
+    case "flow_rule":
+      return decision.kind === "approval_required" ? "approval" : "refused";
+    default:
+      return assertNever(decision.reason.code);
+  }
+}
+
 async function evaluateHarnessFlowSink(
   db: OrganisationDatabase,
   accountAccess: import("@kiji-kinetics/tenancy/organisation-access/access").OrganisationAccess,

@@ -46,6 +46,11 @@ import {
   messageWord,
   startChat,
 } from "./chat-journey-support";
+import {
+  activityCounts,
+  allowWaitingOperation,
+  waitingOperations,
+} from "./operation-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -322,15 +327,17 @@ it(
     await chatThrough(fixture, "SAVERECIPE", {
       action: "Create and edit recipes",
     });
-    expect(lastOutput("SAVERECIPE")).toContain(STOPPED);
+    expect(lastOutput("SAVERECIPE")).toContain("operation_staged");
     expect(
       (await library()).recipes.find(
         (recipe) => recipe.recipeId === source.recipeId,
       )?.revision,
     ).toBe(source.revision);
-    await allowHeldStep(fixture);
-    await chatDirect(fixture, fixture.author, "SAVERECIPE");
-    expect(lastOutput("SAVERECIPE")).toContain("receiptId");
+    const saved = await allowWaitingOperation(fixture, author);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(saved.body).toMatchObject({
+      outcome: { recipeId: source.recipeId, revision: source.revision + 1 },
+    });
     const edited = (await library()).recipes.find(
       (recipe) => recipe.recipeId === source.recipeId,
     );
@@ -363,8 +370,10 @@ it(
     // 3. Another edit names the revision that the agent read first. It is
     //    refused in words, and the recipe stays as the first save left it.
     journey.stale = { ...journey.edit, name: `${source.name} (stale)` };
-    await chatApproved(fixture, "STALERECIPE");
-    expect(lastOutput("STALERECIPE")).toContain("changed after you read it");
+    await chatDirect(fixture, author, "STALERECIPE");
+    const stale = await allowWaitingOperation(fixture, author);
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({ error: "recipe_changed" });
     const afterStale = await library();
     expect(
       afterStale.recipes.find((recipe) => recipe.recipeId === source.recipeId)
@@ -390,8 +399,12 @@ it(
         },
       ],
     };
-    await chatApproved(fixture, "WRONGUNIT");
-    expect(lastOutput("WRONGUNIT")).toContain("resource_relationship_invalid");
+    await chatDirect(fixture, author, "WRONGUNIT");
+    const wrongUnit = await allowWaitingOperation(fixture, author);
+    expect(wrongUnit.status).toBe(422);
+    expect(JSON.stringify(wrongUnit.body)).toContain(
+      "resource_relationship_invalid",
+    );
     expect(
       (await library()).recipes.find(
         (recipe) => recipe.recipeId === source.recipeId,
@@ -408,21 +421,20 @@ it(
       method: null,
       flavour: null,
     };
-    await chatApproved(fixture, "ADDRECIPE");
-    expect(lastOutput("ADDRECIPE")).toContain("receiptId");
+    await chatDirect(fixture, author, "ADDRECIPE");
+    const addedAnswer = await allowWaitingOperation(fixture, author);
+    expect(addedAnswer.status, JSON.stringify(addedAnswer.body)).toBe(200);
     const added = (await library()).recipes.find(
       (recipe) => recipe.name === "Agent madeleines",
     );
     expect(added).toMatchObject({ revision: 1, output: { kind: "immediate" } });
 
-    // Each save has one receipt of the person's route, and a refusal has none.
-    evidence.recipeReceipts = await agentReceipts(
-      fixture,
-      `${paths.organisation}/commerce/recipes`,
-    );
-    expect(evidence.recipeReceipts).toEqual([
-      { operation: "recipe.create", n: 1 },
-      { operation: "recipe.edit", n: 1 },
+    // Each step has one line in the activity, and a refused step says that
+    // nothing changed.
+    evidence.recipeActivity = await activityCounts(fixture, "agent");
+    expect(evidence.recipeActivity).toEqual([
+      { operation: "recipe.save", status: "done", n: 2 },
+      { operation: "recipe.save", status: "failed", n: 2 },
     ]);
 
     // 6. Suppliers: one Allow gives the capability and the read that it needs.
@@ -550,52 +562,36 @@ it(
     ).toEqual([{ operation: "commerce.supplier.create", n: 1 }]);
 
     // 10. A chat reads a text of a person outside the Organisation. A later
-    //     message of that chat saves a recipe. The private chat asks, as in
-    //     step 2, and the outside text asks too, with the recipe's values. The
-    //     recipe exists only after both. A chat with no such text needed one
-    //     Allow in step 5.
+    //     message of that chat saves a recipe. The private chat and the
+    //     outside text are two reasons to ask, and the person answers one
+    //     time, for this exact recipe. It exists only after that.
     journey.afterOutsideText = { ...journey.added, name: "After outside text" };
     const marked = await startChat(fixture, fixture.author, "OUTSIDETEXT");
     await finished(author, marked);
-    const later = async (attempt: string): Promise<string> => {
-      const before = journey.outputs.LATERRECIPE?.length ?? 0;
-      await ask(
-        author,
-        paths.chat,
-        marked,
-        fixture.route.model,
-        "LATERRECIPE now.",
-        `LATERRECIPE_${attempt}`,
+    await ask(
+      author,
+      paths.chat,
+      marked,
+      fixture.route.model,
+      "LATERRECIPE now.",
+      "LATERRECIPE_first",
+    );
+    await expect
+      .poll(() => journey.outputs.LATERRECIPE?.length ?? 0, {
+        timeout: 60_000,
+      })
+      .toBe(1);
+    await finished(author, marked);
+    expect(lastOutput("LATERRECIPE")).toContain("operation_staged");
+    const hasLaterRecipe = async (): Promise<boolean> =>
+      (await library()).recipes.some(
+        (recipe) => recipe.name === "After outside text",
       );
-      // The chat was ready before this message, so wait for the step itself.
-      await expect
-        .poll(() => journey.outputs.LATERRECIPE?.length ?? 0, {
-          timeout: 60_000,
-        })
-        .toBe(before + 1);
-      await finished(author, marked);
-      return lastOutput("LATERRECIPE");
-    };
-    const stops = [await later("first")];
-    await allowHeldStep(fixture);
-    stops.push(await later("second"));
-    expect(stops[0]).toContain(STOPPED);
-    expect(stops[1]).toContain(STOPPED);
-    expect(
-      stops.filter((text) => text.includes("outside the Organisation")),
-    ).toHaveLength(1);
-    expect(
-      (await library()).recipes.some(
-        (recipe) => recipe.name === "After outside text",
-      ),
-    ).toBe(false);
-    await allowHeldStep(fixture);
-    expect(await later("third")).toContain("receiptId");
-    expect(
-      (await library()).recipes.some(
-        (recipe) => recipe.name === "After outside text",
-      ),
-    ).toBe(true);
+    expect(await hasLaterRecipe()).toBe(false);
+    const afterOutside = await allowWaitingOperation(fixture, author);
+    expect(afterOutside.status, JSON.stringify(afterOutside.body)).toBe(200);
+    expect(await hasLaterRecipe()).toBe(true);
+    expect(await waitingOperations(fixture, author)).toEqual([]);
 
     for (const outputs of Object.values(journey.outputs))
       for (const text of outputs) expect(text).not.toContain("access controls");
@@ -607,8 +603,8 @@ it(
         revisionBefore: source.revision,
         revisionAfter: edited?.revision,
       },
-      staleRefusal: lastOutput("STALERECIPE"),
-      wrongUnitRefusal: lastOutput("WRONGUNIT"),
+      staleRefusal: stale.body,
+      wrongUnitRefusal: wrongUnit.body,
       duplicateSupplierRefusal: lastOutput("SUPPLIERAGAIN"),
       purchasingOffRefusal: lastOutput("NOPURCHASING"),
       tNumberRefusal: lastOutput("BADTNUMBER"),

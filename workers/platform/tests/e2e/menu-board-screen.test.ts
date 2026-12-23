@@ -47,6 +47,7 @@ import {
 } from "./hibernatable-socket-support";
 import { applied, boardIdOf, nextSignal } from "./menu-board-journey-support";
 import { WriteMeter } from "./write-meter";
+import { operate } from "./operation-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -297,27 +298,24 @@ async function menuBoardScreenJourney({ task }: TestContext): Promise<void> {
 
   // 4. Staff publish the revision they saw. The same click again answers the
   //    same release; a click on an older view is refused.
-  const release = await send(
-    `${base}/menu-boards/${boardId}/releases`,
-    staff.session,
-    "POST",
-    { documentRevision: boardRevision, expectedReleaseRevision: null },
-  );
-  expect(release.status, JSON.stringify(release.body)).toBe(201);
-  const replay = await send(
-    `${base}/menu-boards/${boardId}/releases`,
-    staff.session,
-    "POST",
-    { documentRevision: boardRevision, expectedReleaseRevision: null },
-  );
+  const release = await operate({ organisationId }, staff, "menu_board.publish", {
+    boardId,
+    documentRevision: boardRevision,
+    expectedReleaseRevision: null,
+  });
+  expect(release.status, JSON.stringify(release.body)).toBe(200);
+  const replay = await operate({ organisationId }, staff, "menu_board.publish", {
+    boardId,
+    documentRevision: boardRevision,
+    expectedReleaseRevision: null,
+  });
   expect(replay.status).toBe(200);
   expect(releaseDigest(replay.body)).toBe(releaseDigest(release.body));
-  const stale = await send(
-    `${base}/menu-boards/${boardId}/releases`,
-    staff.session,
-    "POST",
-    { documentRevision: boardRevision - 1, expectedReleaseRevision: 1 },
-  );
+  const stale = await operate({ organisationId }, staff, "menu_board.publish", {
+    boardId,
+    documentRevision: boardRevision - 1,
+    expectedReleaseRevision: 1,
+  });
   expect(stale.status).toBe(409);
   expect(stale.body).toMatchObject({ error: "menu_board_changed" });
 
@@ -620,11 +618,11 @@ async function menuRevision(
 function releaseDigest(body: unknown): string {
   if (
     !isRecord(body) ||
-    !isRecord(body.release) ||
-    typeof body.release.digest !== "string"
+    !isRecord(body.outcome) ||
+    typeof body.outcome.digest !== "string"
   )
     throw new Error(`No release: ${JSON.stringify(body)}`);
-  return body.release.digest;
+  return body.outcome.digest;
 }
 
 async function askPairing(

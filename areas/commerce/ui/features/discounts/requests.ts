@@ -3,11 +3,9 @@ import {
   type ShopDiscount,
   type ShopDiscountDraft,
 } from "@kiji-kinetics/control-api";
-import {
-  controlMutation,
-  controlRead,
-} from "@kiji-kinetics/control/portal/control-client";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
 import { controlPath } from "@kiji-kinetics/control/portal/control-paths";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import {
   liveCheckoutName,
   liveCheckouts,
@@ -58,14 +56,17 @@ export async function changeDiscounts(
   change: DiscountChange,
   idempotencyKey: string,
 ): Promise<void> {
-  const path = discountsPath(organisationId);
-  await controlMutation(
-    "draft" in change
-      ? path
-      : `${path}/${encodeURIComponent(change.turnOff)}/off`,
-    "POST",
-    "draft" in change ? change.draft : {},
-    undefined,
-    { kind: "prepared", idempotencyKey },
-  );
+  await ("draft" in change
+    ? requestOperation(
+        organisationId,
+        "discount.create",
+        change.draft,
+        idempotencyKey,
+      )
+    : requestOperation(
+        organisationId,
+        "discount.turn_off",
+        { discountId: change.turnOff },
+        idempotencyKey,
+      ));
 }

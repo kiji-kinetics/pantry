@@ -18,6 +18,12 @@ import {
   pendingHeldOutputs,
 } from "@kiji-kinetics/conversation/control/routes/held-output-requests";
 
+import {
+  decideOperation,
+  pendingOperations,
+} from "@kiji-kinetics/operations/page";
+import { OPERATION_REGISTRY } from "../operations";
+
 /**
  * The readers of the stores of the decisions that wait for a person. The
  * Worker router gives this value to the route. Each reader uses the read
@@ -30,6 +36,7 @@ export function pendingDecisionSources(env: Env): PendingDecisionSources {
     heldOutputs: (authorized) => pendingHeldOutputs(env, authorized),
     permissionRequests: pendingPermissionRequests,
     emailReviews: pendingEmailReviews,
+    operations: (authorized) => pendingOperations(OPERATION_REGISTRY, authorized),
   };
 }
 
@@ -44,6 +51,8 @@ function pendingDecisionDeciders(env: Env): PendingDecisionDeciders {
     permissionRequest: (proof, call) => decideAgentPermission(env, proof, call),
     commerceAction: (proof, call) => decideCommerceAction(env, proof, call),
     emailReview: (proof, call) => decideEmailReview(env, proof, call),
+    operation: (proof, call) =>
+      decideOperation(OPERATION_REGISTRY, env, proof, call),
   };
 }
 

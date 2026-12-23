@@ -16,7 +16,7 @@ import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-p
 import {
   NO_FILTER,
   RECORD_HEADING,
-  actionsIn,
+  linesIn,
   lastToolText,
   nextStep,
   recordLines,
@@ -86,12 +86,12 @@ it(
       () =>
         openRouterToolCall(
           "tool_search",
-          { query: "agent_actions_read", limit: 1 },
+          { query: "activity_read", limit: 1 },
           `search_${id}`,
         ),
       () =>
         openRouterToolCall(
-          "agent_actions_read",
+          "activity_read",
           { ...NO_FILTER, ...filter },
           `read_${id}`,
         ),
@@ -136,11 +136,10 @@ it(
       readRecord("waiting", { scope: "organisation" }, "The refund waits."),
     );
     expect(otherPrompt).not.toContain(RECORD_HEADING);
-    const waiting = actionsIn(outputs.at(-1) ?? "");
+    const waiting = linesIn(outputs.at(-1) ?? "");
     expect(waiting).toEqual([
       expect.objectContaining({
         tool: "commerce_propose_refund",
-        effect: "proposal",
         status: "staged",
         reference: { kind: "commerce_action", id: nonce },
         thisChat: false,
@@ -165,7 +164,7 @@ it(
         "You rejected the refund.",
       ),
     );
-    const rejected = actionsIn(outputs.at(-1) ?? "");
+    const rejected = linesIn(outputs.at(-1) ?? "");
     expect(rejected).toEqual([
       expect.objectContaining({
         reference: { kind: "commerce_action", id: nonce },
@@ -192,7 +191,7 @@ it(
         commerce_action: nonce,
       }),
     ]);
-    expect(actionsIn(outputs.at(-1) ?? "")).toEqual([
+    expect(linesIn(outputs.at(-1) ?? "")).toEqual([
       expect.objectContaining({
         thisChat: true,
         reference: { kind: "commerce_action", id: nonce },
@@ -207,7 +206,7 @@ it(
         "Session and Case Actors",
         "action ledger of the Organisation Actor",
         "Commerce fixture",
-        "regional D1 (agent_action)",
+        "regional D1 (activity)",
       ],
       nonce,
       otherChatWhileTheCardWaits: waiting,

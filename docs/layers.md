@@ -94,6 +94,10 @@ import each of its files. A module with no line for one of these has none.
 - Packages: `foundation/control`
 - Tables (1): `control_oidc_state`
 
+## foundation/operations
+
+- Tables (2): `activity`, `operation_decision`
+
 ## foundation/ui
 
 - Folders: 4
@@ -107,7 +111,7 @@ import each of its files. A module with no line for one of these has none.
 
 - Folders: 8
   - `foundation/agent-tools/`
-  - `foundation/agent-tools/actions/`
+  - `foundation/agent-tools/activity/`
   - `foundation/agent-tools/catalog/`
   - `foundation/agent-tools/context/`
   - `foundation/agent-tools/decisions/`
@@ -148,7 +152,7 @@ import each of its files. A module with no line for one of these has none.
   - `foundation/agent/schedules/`
   - `foundation/agent/typesafe/`
 - Packages: `foundation/agent`
-- Tables (36): `agent_action`, `agent_area_assignment`, `agent_configuration_proposal`, `agent_definition`, `agent_definition_revision`, `agent_installation`, `agent_installation_governance`, `agent_responsibility_scope`, `case_assignment_pin`, `context_projection`, `cue_binding`, `cue_log`, `cue_subscription`, `file_extraction_budget`, `file_grant_admission`, `file_grant_sync`, `file_projection_outbox`, `file_provider_cursor`, `file_resource_source`, `operational_area`, `organisation_claude_authorization`, `organisation_claude_connection`, `organisation_codex_authorization_attempt`, `organisation_codex_connection`, `organisation_default_workspace`, `organisation_inference_selection`, `organisation_slack_reasoning_effort`, `organisation_workspace`, `schedule_binding`, `schedule_dispatch_receipt`, `skill`, `skill_binding`, `skill_revision`, `workspace_revision`, `workspace_revision_head`, `workspace_revision_receipt`
+- Tables (35): `agent_area_assignment`, `agent_configuration_proposal`, `agent_definition`, `agent_definition_revision`, `agent_installation`, `agent_installation_governance`, `agent_responsibility_scope`, `case_assignment_pin`, `context_projection`, `cue_binding`, `cue_log`, `cue_subscription`, `file_extraction_budget`, `file_grant_admission`, `file_grant_sync`, `file_projection_outbox`, `file_provider_cursor`, `file_resource_source`, `operational_area`, `organisation_claude_authorization`, `organisation_claude_connection`, `organisation_codex_authorization_attempt`, `organisation_codex_connection`, `organisation_default_workspace`, `organisation_inference_selection`, `organisation_slack_reasoning_effort`, `organisation_workspace`, `schedule_binding`, `schedule_dispatch_receipt`, `skill`, `skill_binding`, `skill_revision`, `workspace_revision`, `workspace_revision_head`, `workspace_revision_receipt`
 
 ## foundation/conversation
 

@@ -3,19 +3,15 @@ import { authorizeOrganisationRequest } from "@kiji-kinetics/control/worker/auth
 import {
   controlError,
   controlJson,
-  readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
 import { readShopHoursView } from "../../data/shop-hours";
-import { saveShopHoursWithOrderPage } from "../../shop-hours-save";
 
 /**
  * The opening hours of the shop (Plan 102):
  *
  *   GET  …/shop-hours   the week and the special days (viewer)
- *   PUT  …/shop-hours   replaces them (operator), and sends them to the QR
- *                       order page; the answer says how that went
  *
- * A save of the stored hours writes nothing, so a repeat of a request is safe.
+ * The operation `shop_hours.change` changes them (FND-12).
  */
 
 export type ShopHoursControlRoute = Readonly<{
@@ -39,47 +35,20 @@ export async function handleShopHoursControlRoute(
   env: Env,
   route: ShopHoursControlRoute,
 ): Promise<Response> {
-  if (request.method === "GET") {
-    const authorized = await authorizeOrganisationRequest(
-      request,
-      env,
-      route.organisationIdRaw,
-      "viewer",
-      false,
-    );
-    if (!authorized.ok) return authorized.response;
-    return controlJson(
-      await readShopHoursView(
-        authorized.executionScope.database,
-        authorized.organisationId,
-        Date.now(),
-      ),
-    );
-  }
-  if (request.method !== "PUT") return controlError("method_not_allowed", 405);
+  if (request.method !== "GET") return controlError("method_not_allowed", 405);
   const authorized = await authorizeOrganisationRequest(
     request,
     env,
     route.organisationIdRaw,
-    "operator",
-    true,
+    "viewer",
+    false,
   );
   if (!authorized.ok) return authorized.response;
-  const body = await readJsonRecord(request);
-  if (!body.ok) return controlError("shop_hours_invalid", 422);
-  const now = Date.now();
-  const saved = await saveShopHoursWithOrderPage({
-    env,
-    scope: authorized.executionScope,
-    save: body.value,
-    userId: authorized.authenticated.session.userId,
-    now,
-  });
-  if (!saved.ok) return controlError(saved.error, 422);
-  const view = await readShopHoursView(
-    authorized.executionScope.database,
-    authorized.organisationId,
-    now,
+  return controlJson(
+    await readShopHoursView(
+      authorized.executionScope.database,
+      authorized.organisationId,
+      Date.now(),
+    ),
   );
-  return controlJson({ ...view, orderPage: saved.value.orderPage });
 }

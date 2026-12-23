@@ -1,7 +1,5 @@
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
-import type { PreparedEffect } from "@kiji-kinetics/agent-tools/tool-effect";
-import type { StaffShiftsSet } from "../../data/staff-roster";
 
 /** One time span of a day, as `HH:MM` on the shop's clock. */
 type ClockSpan = Readonly<{ starts: string; ends: string }>;
@@ -43,10 +41,6 @@ export class RosterRequestError extends ToolRequestError {}
 /** What a turn gives to the roster tools. */
 export type RosterToolServices = {
   readonly readRoster: (request: RosterReadRequest) => Promise<RosterToolRead>;
-  readonly setRosterShift: (
-    request: StaffShiftsSet,
-    operationId: string,
-  ) => Promise<PreparedEffect>;
 };
 
 export const defineRosterTool =

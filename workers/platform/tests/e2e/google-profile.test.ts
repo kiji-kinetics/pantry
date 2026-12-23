@@ -42,6 +42,7 @@ import {
 import { network } from "./network";
 import { organisationDatabase } from "./organisation-database";
 import { providerClient } from "./pi-sdk-effect-support";
+import { saveShopHours } from "./operation-support";
 
 const MERCHANT_ID = "merchant_google_profile";
 const RETURN_PATH = "/portal/kiji/cafe/menus?tab=google-maps";
@@ -292,7 +293,7 @@ it(
       closed: true,
       reason,
     });
-    const savedHours = await send(owner, `${orgPath}/shop-hours`, "PUT", {
+    const savedHours = await saveShopHours(fixture, owner, {
       hours: {
         timeZone: "Asia/Tokyo",
         week: [

@@ -1,7 +1,7 @@
 import type { OrganisationDailyStep } from "@kiji-kinetics/conversation/messages/attachment-collection";
 import { requireActiveOrganisationActorAtPlacement } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { deleteEndedBakerySurfaceEffects } from "@kiji-kinetics/area-kitchen/server/data/bakery-surface-retention";
-import { deleteOldAgentActions } from "@kiji-kinetics/agent/data/agent-actions";
+import { deleteOldActivity } from "@kiji-kinetics/operations/activity";
 import { deleteExpiredChats } from "@kiji-kinetics/conversation/chat/expiry";
 import { moveIdleChatsCold } from "@kiji-kinetics/conversation/chat/cold-chats";
 
@@ -32,7 +32,7 @@ export const ORGANISATION_DAILY_STEPS: readonly OrganisationDailyStep[] = [
     });
   },
   async function deleteOldActionLines(_env, scope, now) {
-    await deleteOldAgentActions({
+    await deleteOldActivity({
       db: scope.database,
       organisationId: scope.organisationId,
       now,
