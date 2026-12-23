@@ -474,7 +474,11 @@ export async function connectSquare(
     `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}/providers/square/start`,
     {
       method: "POST",
-      headers: configurationHeaders(session, "square-cafe-connect"),
+      headers: {
+        ...configurationHeaders(session, "square-cafe-connect"),
+        "x-pantry-configuration-version":
+          await configurationVersion(organisationId),
+      },
       body: JSON.stringify({ returnPath: `/portal/${organisationId}` }),
     },
   );
@@ -493,6 +497,17 @@ export async function connectSquare(
   );
 }
 
+/** The version of the settings now, as the page sends it with a change. */
+async function configurationVersion(organisationId: string): Promise<string> {
+  const row = await fixtureDatabase()
+    .prepare(
+      "SELECT configuration_version AS version FROM organisation_onboarding WHERE organisation_id = ?",
+    )
+    .bind(organisationId)
+    .first<{ version: number }>();
+  return String(row?.version ?? 1);
+}
+
 export async function squareAccount(organisationId: string): Promise<string> {
   const row = await fixtureDatabase()
     .prepare(
@@ -509,19 +524,14 @@ export async function refreshResources(
   session: IssuedControlSession,
   account: string,
 ): Promise<void> {
-  const version = await fixtureDatabase()
-    .prepare(
-      "SELECT configuration_version AS version FROM organisation_onboarding WHERE organisation_id = ?",
-    )
-    .bind(organisationId)
-    .first<{ version: number }>();
   const refreshed = await exports.default.fetch(
     `${PUBLIC_ORIGIN}/v1/control/organisations/${organisationId}/accounts/${account}/resources/refresh`,
     {
       method: "POST",
       headers: {
         ...configurationHeaders(session, "square-cafe-resources"),
-        "x-pantry-configuration-version": String(version?.version ?? 1),
+        "x-pantry-configuration-version":
+          await configurationVersion(organisationId),
       },
       body: JSON.stringify({}),
     },

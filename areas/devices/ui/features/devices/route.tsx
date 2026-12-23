@@ -182,6 +182,10 @@ export function DevicesRoute(
     page: "devices",
     search: { words: query, write: setQuery },
     filter: namedFilter<Filter>(["all", "attention"], "all", filter, setFilter),
+    records: {
+      has: (id) => all.some((device) => device.deviceId === id),
+      open: setSelectedId,
+    },
   });
   useSurfaceRecord(
     "devices",

@@ -3,6 +3,9 @@ import { useLocation } from "react-router";
 import {
   PORTAL_PAGE_LABELS,
   PORTAL_SURFACE,
+  SCREEN_READ_COMMAND,
+  SCREEN_SURFACE,
+  isAddressRecordPage,
   isPortalRecordPage,
   parseSurfaceObservation,
   portalPageTabs,
@@ -13,6 +16,8 @@ import {
   type PortalPageViewSection,
   type PortalPageViewV1,
   type SurfaceArea,
+  type AddressRecordPage,
+  type PlaceRecordPage,
   type PortalNavigationCommand,
   type PortalPageTab,
   type SurfaceObservationV2,
@@ -32,10 +37,11 @@ import {
 } from "../route";
 
 /**
- * The page on the person's screen, for the chat beside it (Plan 87). Every
- * page gives a default observation with no page code: its title, its
- * navigation group, its path and the record that it has open. A page that
- * registers a view source adds what it shows, as Costs does.
+ * The page on the person's screen, for the chat beside it (Plan 87). A
+ * message carries its mark, with no page code: its title, its navigation
+ * group, its path, the record that it has open and the place on it. A page
+ * that holds something only in the browser registers a view source, as Costs
+ * does for its unsaved draft. The agent asks for that view with a command.
  */
 export interface SurfaceViewSource {
   pageOrganisationId(): string;
@@ -177,11 +183,11 @@ const RECORD_KINDS = {
   products: "product",
   orders: "customer_order",
   suppliers: "supplier",
-} as const;
+} as const satisfies Record<AddressRecordPage, string>;
 
 /** The record that a Products, Orders or Suppliers detail page shows. */
 export function pageSurfaceRecord(
-  page: keyof typeof RECORD_KINDS,
+  page: AddressRecordPage,
   id: string,
   label: string,
 ): SurfaceRecord {
@@ -253,12 +259,28 @@ export type SurfacePlaceSource<Page extends WorkspaceDetailPage> = Readonly<{
   unsaved?: boolean;
   /** Changes that are not saved and stay when the person leaves the page. */
   draft?: boolean;
+}> &
+  (Page extends PlaceRecordPage
+    ? Readonly<{
+        /** How the page opens one of its records; null while it cannot. */
+        records: PlaceRecords | null;
+      }>
+    : Readonly<{ records?: null }>);
+
+/** The records that a page opens in place, by id. */
+type PlaceRecords = Readonly<{
+  has: (id: string) => boolean;
+  open: (id: string) => void;
 }>;
 
 /** A registered place: the list holds the places of all pages. */
-type AnyPlaceSource = Omit<SurfacePlaceSource<WorkspaceDetailPage>, "tab"> &
+type AnyPlaceSource = Omit<
+  SurfacePlaceSource<WorkspaceDetailPage>,
+  "tab" | "records"
+> &
   Readonly<{
     tab?: Readonly<{ open: string; show: (tab: string) => void }> | null;
+    records?: PlaceRecords | null;
   }>;
 
 const NO_PLACE: SurfacePlace = {
@@ -415,9 +437,26 @@ function unregisterSurfaceView(source: SurfaceViewSource): void {
   if (index >= 0) viewSources.splice(index, 1);
 }
 
-/** The page on screen now, or null when no Portal page is on screen. */
+/**
+ * The mark of the page on screen, for a message: names and ids, and no
+ * content. Null when no Portal page is on screen.
+ */
+export function captureSurfaceMark(
+  organisationId: string,
+): SurfaceObservationV2 | null {
+  return captureSurface(organisationId, () => []);
+}
+
+/** The page on screen with what it shows, for the answer to a command. */
 export function captureSurfaceObservation(
   organisationId: string,
+): SurfaceObservationV2 | null {
+  return captureSurface(organisationId, captureView);
+}
+
+function captureSurface(
+  organisationId: string,
+  viewOf: typeof captureView,
 ): SurfaceObservationV2 | null {
   const screen = onScreen;
   if (screen === null) return null;
@@ -437,7 +476,7 @@ export function captureSurfaceObservation(
     record: recordOnScreen(screen),
     place: placeOnPage(screen.page),
     capturedAt: Date.now(),
-    view: captureView(organisationId, screen.page),
+    view: viewOf(organisationId, screen.page),
     state: null,
     commands: captureCommands(organisationId, screen.page),
     sources: captureSources(),
@@ -464,7 +503,10 @@ function captureCommands(
   organisationId: string,
   page: WorkspaceDetailPage,
 ): string[] {
-  return [...(viewSource(organisationId, page)?.surfaceCommands?.() ?? [])];
+  const source = viewSource(organisationId, page);
+  return source === null
+    ? []
+    : [SCREEN_READ_COMMAND, ...(source.surfaceCommands?.() ?? [])];
 }
 
 // The newest source of the page wins, as a remount registers again.
@@ -492,24 +534,34 @@ export async function runPageCommand(
   if (command.surface === PORTAL_SURFACE)
     return openAgentPage(organisationId, command.command, command.agentLabel);
   const screen = onScreen;
-  const source =
-    screen === null ? null : viewSource(organisationId, screen.page);
   if (
     screen === null ||
+    screen.surfaceSessionId !== command.target.surfaceSessionId
+  )
+    return PAGE_GONE;
+  if (command.surface === SCREEN_SURFACE) return captured(organisationId);
+  const source = viewSource(organisationId, screen.page);
+  if (
     screen.page !== command.surface ||
-    screen.surfaceSessionId !== command.target.surfaceSessionId ||
     source?.runSurfaceCommand === undefined
   )
-    return {
-      kind: "unavailable",
-      message: "The page of this command is no longer on the person's screen.",
-    };
+    return PAGE_GONE;
   const outcome = await source.runSurfaceCommand(command.command);
   if (outcome.kind === "rejected") return outcome;
   showAgentLabel(surfaceCommandTarget(command.command), command.agentLabel);
+  return captured(organisationId);
+}
+
+const PAGE_GONE = {
+  kind: "unavailable",
+  message: "The page of this command is no longer on the person's screen.",
+} as const;
+
+/** The answer to a command: the page as the person sees it now. */
+function captured(organisationId: string): PageCommandResult {
   const observation = captureSurfaceObservation(organisationId);
   return observation === null
-    ? { kind: "rejected", message: "The page could not be captured again." }
+    ? { kind: "rejected", message: "The page could not be captured." }
     : { kind: "completed", observation };
 }
 
@@ -634,13 +686,14 @@ async function openAgentPage(
   const { page, recordId, tab, filter } = command;
   const { organisationHandle, workspaceHandle } = navigator;
   const left = onScreen;
-  // A tab or a filter of the open page needs no navigation, which would
-  // start the page again at its first tab.
+  const inPlace = recordId !== undefined && !isAddressRecordPage(page);
+  // A tab, a filter or a record in place needs no navigation when the page is
+  // open: the navigation would start the page again at its first tab.
   const stays =
     left?.page === page &&
     left.record === null &&
-    (tab !== undefined || filter !== undefined);
-  // A filter of the open page closes nothing. Another tab can close a form.
+    (inPlace || tab !== undefined || filter !== undefined);
+  // A filter or a record in place closes nothing. Another tab can close a form.
   const leaves = !stays || tab !== undefined;
   if (
     left !== null &&
@@ -658,7 +711,7 @@ async function openAgentPage(
       message: `${PORTAL_PAGE_LABELS[page]} opens no record.`,
     };
   const path =
-    recordId !== undefined && isPortalRecordPage(page)
+    recordId !== undefined && isAddressRecordPage(page)
       ? workspaceResourcePath(
           organisationHandle,
           workspaceHandle,
@@ -670,22 +723,26 @@ async function openAgentPage(
   const moves = !stays && left?.path !== path;
   if (
     !(await until(
-      () => !(moves && onScreen === left) && pageIsOnScreen(page, recordId),
+      () =>
+        !(moves && onScreen === left) &&
+        pageIsOnScreen(page, inPlace ? undefined : recordId),
     ))
   )
     return {
       kind: "rejected",
       message: `The Portal did not open ${PORTAL_PAGE_LABELS[page]}.`,
     };
+  if (inPlace && !(await showRecord(page, recordId)))
+    return {
+      kind: "rejected",
+      message: `${PORTAL_PAGE_LABELS[page]} is open, but it shows no record with the id ${recordId}.`,
+    };
   const missed = await showPlace(page, tab, filter);
   if (missed !== null) return { kind: "rejected", message: missed };
   // The navigation entry of the new page renders in the next frame.
   await new Promise(requestAnimationFrame);
   showAgentLabel(surfaceCommandTarget(command), agentLabel);
-  const observation = captureSurfaceObservation(organisationId);
-  return observation === null
-    ? { kind: "rejected", message: "The page could not be captured." }
-    : { kind: "completed", observation };
+  return captured(organisationId);
 }
 
 function pageIsOnScreen(
@@ -695,6 +752,16 @@ function pageIsOnScreen(
   return (
     onScreen?.page === page &&
     (recordId === undefined || onScreen.record?.id === recordId)
+  );
+}
+
+/** Opens a record with the page's own state change, and waits for it. */
+function showRecord(page: WorkspaceDetailPage, id: string): Promise<boolean> {
+  return settlePlace(
+    page,
+    ({ records }) =>
+      records?.has(id) === true ? records.open.bind(null, id) : undefined,
+    () => onScreen !== null && recordOnScreen(onScreen)?.id === id,
   );
 }
 

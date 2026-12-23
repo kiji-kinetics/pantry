@@ -104,7 +104,10 @@ rows, and changes that are not saved. It also gives the agent the way to open a
 tab or to set the filter: pass the state change of the page. The names of the tabs are
 in `PORTAL_PAGE_TABS` of `@kiji-kinetics/control-api`; a page with new tabs adds
 them there. `useSurfaceRecord` names the record that a page opens in a dialog or
-a panel. A class component renders `SurfacePlaceMark`. A page with a `LeaveGuard`
+a panel. A page whose records open in place (`PLACE_RECORD_PAGES`: Recipes and
+Devices) also gives `records`: `has(id)` says if the page shows the record, and
+`open(id)` opens it as the click of the person does. A class component renders
+`SurfacePlaceMark`. A page with a `LeaveGuard`
 gives no `unsaved`. A page whose changes stay when the person leaves, such as a
 shared draft, gives `draft`.
 

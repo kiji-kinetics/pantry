@@ -26,7 +26,7 @@ const UNAVAILABLE =
   "Costs & margins commands need a Portal chat whose message carries the page";
 
 const SCREEN_RULE =
-  "Use it only while the person's current message carries Costs & margins from their screen.";
+  "Use it only while the person's current message carries Costs & margins from their screen. portal_screen_read gives the rows, the categories and the ids that the page shows.";
 
 const costsViewOpenTab = defineKitchenTool({
   name: "costs_view_open_tab",

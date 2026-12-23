@@ -7,11 +7,13 @@ import {
 import { portalPageViewSectionSchema } from "./portal-page-view.ts";
 
 /**
- * What a person's screen shows when they send a chat message (Plan 87). The
- * browser builds it from the page's own state, so it can hold values that the
- * person has not saved. The model reads it as an observation of the screen: it
- * grants no authority and proves no saved record. The server computes its
- * digest when it admits it to a turn, so the browser sends none.
+ * The page on a person's screen. With a chat message it is a mark: the page,
+ * the open record and the place, with no `view`. The answer to a page command
+ * also holds the `view`: the browser builds it from the page's own state, so
+ * it can hold values that the person has not saved. The model reads it as an
+ * observation of the screen: it grants no authority and proves no saved
+ * record. The server computes its digest when it admits it to a turn, so the
+ * browser sends none.
  */
 export const SURFACE_OBSERVATION_MAX_BYTES = 24 * 1024;
 
@@ -109,11 +111,12 @@ export const surfaceObservationSchema = Type.Object({
   /** Absent in a message that was stored before Plan 200. */
   place: Type.Optional(surfacePlaceSchema),
   capturedAt: NonNegativeInteger,
-  /** What the model reads. A page with no capture sends none. */
+  /** What the page shows. Empty in a message, and for a page with no capture. */
   view: Type.Array(portalPageViewSectionSchema, { maxItems: 12 }),
   /**
    * Typed page state for commands; null for a page with none. The Pantry
-   * Kitchen sends its current view here, and the server makes `view` from it.
+   * Kitchen sends its current state here, for its commands and not for the
+   * prompt, and the server makes `commands` from it.
    */
   state: Type.Union([surfaceStateSchema, Type.Null()]),
   /** The commands that the agent may run on the page now. */

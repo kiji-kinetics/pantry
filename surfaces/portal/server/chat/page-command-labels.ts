@@ -3,6 +3,7 @@ import {
   PORTAL_PAGE_LABELS,
   PORTAL_SURFACE,
   REGISTER_SURFACE,
+  SCREEN_SURFACE,
   type PageViewCommand,
   type SurfacePageCommandV1,
 } from "@kiji-kinetics/control-api";
@@ -20,7 +21,8 @@ export function pageCommandDestination(command: SurfacePageCommandV1): string {
   if (command.surface === REGISTER_SURFACE)
     return chatToolText("Café Register");
   // "Portal" is a name: it stays the same in each language.
-  if (command.surface === PORTAL_SURFACE) return "Portal";
+  if (command.surface === PORTAL_SURFACE || command.surface === SCREEN_SURFACE)
+    return "Portal";
   return chatToolText("Kitchen");
 }
 
@@ -54,6 +56,7 @@ const PAGE_ACTIONS = {
   register_remove_line: "Remove line from Register basket",
   register_clear_basket: "Clear Register basket",
   open_page: "Open page",
+  read_screen: "Read the screen",
 } as const satisfies Record<PageViewCommand["name"], string>;
 
 const TAB_NAMES = {
@@ -103,6 +106,8 @@ function pageObject(command: PageViewCommand): string {
       return command.lineKey;
     case "register_clear_basket":
       return chatToolText("All staged items");
+    case "read_screen":
+      return chatToolText("Changes that are not saved");
     case "open_page": {
       // The record, the tab and the filter are ids and typed words.
       const { recordId, tab, filter } = command;

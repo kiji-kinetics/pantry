@@ -49,9 +49,19 @@ export const PORTAL_OPEN_PAGES: readonly PortalOpenPage[] = (
   Object.keys(PORTAL_PAGE_LABELS) as PortalPage[]
 ).filter(isPortalOpenPage);
 
-/** The pages that open one record, such as one order, by its id. */
-export const PORTAL_RECORD_PAGES = ["products", "orders", "suppliers"] as const;
-type PortalRecordPage = (typeof PORTAL_RECORD_PAGES)[number];
+/** The pages whose record has an address of its own, such as one order. */
+const ADDRESS_RECORD_PAGES = ["products", "orders", "suppliers"] as const;
+/** The pages that open a record in place: the address stays. */
+const PLACE_RECORD_PAGES = ["recipes", "devices"] as const;
+export type AddressRecordPage = (typeof ADDRESS_RECORD_PAGES)[number];
+export type PlaceRecordPage = (typeof PLACE_RECORD_PAGES)[number];
+
+/** The pages that open one record by its id. */
+export const PORTAL_RECORD_PAGES = [
+  ...ADDRESS_RECORD_PAGES,
+  ...PLACE_RECORD_PAGES,
+] as const;
+type PortalRecordPage = AddressRecordPage | PlaceRecordPage;
 
 function isPortalOpenPage(page: PortalPage): page is PortalOpenPage {
   return page !== "chat";
@@ -59,6 +69,10 @@ function isPortalOpenPage(page: PortalPage): page is PortalOpenPage {
 
 export function isPortalRecordPage(page: string): page is PortalRecordPage {
   return (PORTAL_RECORD_PAGES as readonly string[]).includes(page);
+}
+
+export function isAddressRecordPage(page: string): page is AddressRecordPage {
+  return (ADDRESS_RECORD_PAGES as readonly string[]).includes(page);
 }
 
 /**

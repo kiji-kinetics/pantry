@@ -7,6 +7,7 @@ import {
 import { canonicalJson, assertNever } from "@kiji-kinetics/std";
 import {
   PORTAL_SURFACE,
+  SCREEN_SURFACE,
   type PortalNavigationCommand,
   type SurfaceObservationV2,
   type SurfacePageCommandV1,
@@ -16,13 +17,11 @@ import {
   createBakerySurfaceEffect,
   bakeryEffectDeliveryTarget,
   createBakerySurfaceReceipt,
-  parseBakerySurfaceAttachment,
   parseBakerySurfaceEffect,
   parseBakerySurfaceReceipt,
   verifyBakerySurfaceAttachment,
   verifyBakerySurfaceEffect,
   verifyBakerySurfaceReceipt,
-  type BakerySurfaceAttachmentV1,
   type BakerySurfaceEffectV1,
   type BakerySurfaceReceiptV1,
   type ExecutableBakerySurfaceEffectV1,
@@ -729,53 +728,6 @@ export async function listBakerySurfaceTimelineEvents(input: {
     );
   }
   return events;
-}
-
-/**
- * The newest page state that the browser reported for the requests of one
- * chat in other Sessions: each model step of a Portal chat request has its own
- * Session. The current Session is left out, so that a re-entered step keeps
- * its prompt.
- */
-export async function readLatestBakerySurfaceOfRequests(input: {
-  readonly db: OrganisationDatabase;
-  readonly organisationId: OrganisationId;
-  readonly userId: string;
-  readonly requestIds: readonly string[];
-  readonly currentSessionId: string;
-}): Promise<BakerySurfaceAttachmentV1 | null> {
-  const row = await input.db
-    .prepare(
-      `SELECT COALESCE(
-                json_extract(delivery.receipt_json, '$.outcome.result.surface'),
-                json_extract(delivery.receipt_json, '$.outcome.surface')
-              ) AS surface
-       FROM bakery_surface_timeline_event AS event
-       JOIN bakery_surface_effect_delivery AS delivery
-         ON delivery.effect_id = event.effect_id
-       WHERE event.organisation_id = ? AND event.user_id = ?
-         AND event.request_id IN (SELECT value FROM json_each(?))
-         AND event.session_id <> ?
-         AND event.event_kind = 'settled'
-         AND surface IS NOT NULL
-       ORDER BY event.sequence DESC
-       LIMIT 1`,
-    )
-    .bind(
-      input.organisationId,
-      input.userId,
-      JSON.stringify(input.requestIds),
-      input.currentSessionId,
-    )
-    .first<{ surface: string }>();
-  if (row === null) return null;
-  const surface = parseBakerySurfaceAttachment(jsonOrNull(row.surface));
-  if (
-    surface.kind === "invalid" ||
-    !(await verifyBakerySurfaceAttachment(surface.value))
-  )
-    throw new Error("surface_effect_timeline_invalid");
-  return surface.value;
 }
 
 export async function readBakerySurfaceDeliveryTarget(input: {
@@ -1617,9 +1569,11 @@ function pageReceiptIsValid(
   // A navigation names no page instance: it answers with the page it opened.
   if (command.surface === PORTAL_SURFACE)
     return captured && showsOpenedPage(command.command, observation);
+  // A read of the screen names the page by its instance alone.
   return (
     captured &&
-    observation.surface === command.surface &&
+    (command.surface === SCREEN_SURFACE ||
+      observation.surface === command.surface) &&
     observation.instance?.surfaceSessionId === command.target.surfaceSessionId
   );
 }

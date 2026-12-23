@@ -1,7 +1,8 @@
-import type {
-  ChatOrigin,
-  SurfaceObservationV2,
-  SurfaceRecord,
+import {
+  SCREEN_READ_COMMAND,
+  type ChatOrigin,
+  type SurfaceObservationV2,
+  type SurfaceRecord,
 } from "@kiji-kinetics/control-api";
 
 /**
@@ -26,7 +27,8 @@ export function screenContextLine(
 }
 
 /** Where the person is, as the input of `page_read` names it. */
-function placeLine({ surface, record, place }: SurfaceObservationV2): string {
+function placeLine(observation: SurfaceObservationV2): string {
+  const { surface, record, place } = observation;
   const input = {
     page: surface,
     record: record?.id ?? null,
@@ -36,12 +38,30 @@ function placeLine({ surface, record, place }: SurfaceObservationV2): string {
   const selected =
     place === undefined || place.selected.length === 0
       ? ""
-      : ` The person selected these rows, by id: ${JSON.stringify(place.selected)}.`;
+      : ` The person selected these on the page, by id: ${JSON.stringify(place.selected)}.`;
+  return `The place on the page, as the input of page_read: ${JSON.stringify(input)}.${selected}${screenOnlyLine(observation)}`;
+}
+
+/**
+ * What only the browser of the person has, and the tool that asks it. The
+ * agent asks when the request needs it, so no message carries the content.
+ */
+function screenOnlyLine({
+  place,
+  commands,
+  state,
+}: SurfaceObservationV2): string {
   const unsaved =
     place?.unsaved === true
-      ? " The page holds changes that the person did not save. Only their browser has them, so page_read gives the saved state: say that when it matters."
+      ? " The page holds changes that the person did not save."
       : "";
-  return `The place on the page, as the input of page_read: ${JSON.stringify(input)}.${selected}${unsaved}`;
+  if (state !== null)
+    return `${unsaved} Only the person's browser has the state of this workspace: when the request needs it, read it with bakery_surface_inspect, and read the draft with bakery_surface_read_draft before a run or an edit (tool_search finds both).`;
+  if (commands.includes(SCREEN_READ_COMMAND))
+    return `${unsaved} Only the person's browser has what they see with each change that is not saved: when the request needs it, read it with portal_screen_read (tool_search finds it). page_read gives the saved state.`;
+  return unsaved === ""
+    ? ""
+    : `${unsaved} This page does not give them to you, and page_read gives the saved state: say that when it matters.`;
 }
 
 function pageName(title: string, record: SurfaceRecord | null): string {
@@ -59,6 +79,5 @@ export function promptObservation(
     record: observation.record,
     ...(observation.place === undefined ? {} : { place: observation.place }),
     capturedAt: observation.capturedAt,
-    ...(observation.view.length === 0 ? {} : { view: observation.view }),
   };
 }

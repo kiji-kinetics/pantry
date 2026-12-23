@@ -65,7 +65,6 @@ import {
   promptDocuments,
   workspaceCanvasPrompt,
 } from "../prompt";
-import { bakerySurfaceReads } from "@kiji-kinetics/area-kitchen-contract/server/bakery-surface-reads";
 import { organisationServices } from "@kiji-kinetics/area-organisation-contract/server/organisation-services";
 import type { Language } from "@kiji-kinetics/std/language";
 import type { Variant } from "@kiji-kinetics/type-utils";
@@ -78,12 +77,10 @@ import {
 import { timelineEventCancelsRequest } from "./admission";
 import {
   appendConfirmedSourceContexts,
-  conversationRequestIds,
   currentUserBrowserContext,
   currentUserMessage,
   currentUserSurfaceContext,
   documentHasUrl,
-  newerSurface,
   sharedMemberUserId,
 } from "./context";
 import { interruptConversation, settleConversationFailure } from "./failure";
@@ -221,27 +218,6 @@ export async function runConversation(
       );
       const turnIdentity = await deriveDirectCaseIdentities(stableIdentity);
       if (!turnIdentity.ok) throw new Error(turnIdentity.error.code);
-      // The message's capture is old once an earlier step of this request,
-      // or an earlier request of this chat that ran while the message waited
-      // in the queue, has acted on the page. The observation then follows
-      // the newest receipt.
-      const capture = currentUserSurfaceContext(conversation);
-      const latestSurface =
-        capture === null
-          ? null
-          : newerSurface(
-              capture,
-              await bakerySurfaceReads.use().readLatestSurfaceOfRequests({
-                db: placement.database,
-                organisationId: scope.organisationId,
-                userId: scope.userId,
-                requestIds: conversationRequestIds(
-                  conversation,
-                  work.requestId,
-                ),
-                currentSessionId: turnIdentity.value.sessionId,
-              }),
-            );
       const prompt =
         current.access.access.kind === "workspace_canvas"
           ? workspaceCanvasPrompt(
@@ -251,7 +227,6 @@ export async function runConversation(
             )
           : conversationPrompt(
               conversation,
-              latestSurface,
               {
                 surfaceObservation: screenObservationReachesModel(
                   current.access.access,

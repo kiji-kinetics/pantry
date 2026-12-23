@@ -1,4 +1,4 @@
-import { useSurfaceRecord } from "@kiji-kinetics/ui/features/surface-observation";
+import { useSurfacePlace, useSurfaceRecord } from "@kiji-kinetics/ui/features/surface-observation";
 import React from "react";
 import { useChatAgentRequest } from "@kiji-kinetics/collaboration/portal/agent-request";
 import { History, LayoutGrid, Plus, Redo2, Undo2 } from "lucide-react";
@@ -557,8 +557,9 @@ function BoardEditor(props: Readonly<{
   const boardArea = React.useRef<HTMLDivElement>(null);
   const comments = useBoardComments(props.organisationId, props.summary.boardId);
   const [historyOpen, setHistoryOpen] = React.useState(false);
-  // The chat sees this board and the selection when the person sends a
-  // message (Plan 40B phase 5, slice 9).
+  // A message names the selected elements by id, so "this" means them. The
+  // agent reads their text and place from this page when it needs them.
+  useSurfacePlace({ page: "menus", selected: selection });
   const pageView = React.useMemo(() => new BoardPageViewSource(), []);
   React.useEffect(() => {
     pageView.register();

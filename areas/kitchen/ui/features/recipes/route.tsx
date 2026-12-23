@@ -118,6 +118,11 @@ type State =
       query: string;
       /** The recipe whose sheet is open. */
       open: string | null;
+      /**
+       * The recipe that a link or the agent named. It can be a flavour of the
+       * open row, so the chat names that flavour and not the base of its set.
+       */
+      named: string | null;
       /** The row whose card shows in place of the list. */
       card: string | null;
       /** What the address asks of that card: a flavour and a size. */
@@ -195,10 +200,8 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           ...library,
           query: "",
           // A link from Costs & margins names the recipe of the first view.
-          open: recipeRow(
-            library,
-            new URLSearchParams(this.props.search).get("recipe"),
-          ),
+          open: recipeRow(library, recipeAsk(this.props.search)),
+          named: recipeAsk(this.props.search),
           // A link to the card of one recipe, for a tablet at the bench.
           ...cardOf(library, this.props.search),
           creating: null,
@@ -371,11 +374,18 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
       notice: "",
     }));
   }
-  /** Opens the sheet of a recipe that a link in another sheet names. */
+  /**
+   * Opens the sheet of a recipe that a link in another sheet or the agent
+   * names, in the list: a card closes.
+   */
   private show(id: string): void {
+    if (cardAsk(this.props.search) !== null) this.props.clearAddress();
     this.jumped = true;
     this.update((state) => ({
       open: rowOf(entriesOf(state), id),
+      named: id,
+      card: null,
+      cardAsk: null,
       // The search may hide the recipe: the link wins.
       query: "",
       creating: creatingAfterClose(state),
@@ -420,10 +430,7 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
         revision={entry.recipe?.revision ?? null}
         canEdit={this.props.canEdit}
         back={this.showCard.bind(this, null)}
-        edit={() => {
-          this.showCard(null);
-          this.show(entry.id);
-        }}
+        edit={this.show.bind(this, entry.id)}
       />
     );
   }
@@ -1001,7 +1008,11 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
           )),
     );
     const carded = entries.find((entry) => entry.id === state.card);
-    const shown = carded?.id ?? state.open;
+    const row = carded?.id ?? state.open;
+    const shown =
+      state.named !== null && rowOf(entries, state.named) === row
+        ? state.named
+        : row;
     const place = (
       <SurfacePlaceMark
         page="recipes"
@@ -1018,6 +1029,10 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
             ? null
             : { kind: "recipe", id: shown, label: this.rowName(shown) }
         }
+        records={{
+          has: (id) => entries.some((entry) => entry.id === id),
+          open: this.show.bind(this),
+        }}
       />
     );
     if (carded !== undefined)
@@ -1119,6 +1134,10 @@ function recipeRow(
     })),
     id,
   );
+}
+/** The recipe that the query of an address names, or null. */
+function recipeAsk(search: string): string | null {
+  return new URLSearchParams(search).get("recipe");
 }
 /** The card that the query of an address names, with its flavour and size. */
 function cardOf(

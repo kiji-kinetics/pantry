@@ -16,7 +16,6 @@ import { expect, it, type TestContext } from "vitest";
 import { newConversationId, type SurfaceObservationV2 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 import { encodeMenuBoardClientMessage, parseMenuBoardServerMessage } from "@kiji-kinetics/menu-board-crdt/protocol";
-import { boardPageView } from "@kiji-kinetics/area-cafe/ui/features/menu-boards/board-page-view";
 import { closeSocket } from "./hibernatable-socket-support";
 import {
   BASE,
@@ -43,16 +42,6 @@ const NOTE = "Ask us about the yuzu tart";
 const NOTE_LATER = "The yuzu tart is sold out";
 const TEXT_ID = "element_soymilknote";
 const HELD = "permission request";
-const NAMES = {
-  heading: "Heading",
-  section: "Menu section",
-  featured: "Product",
-  order_qr: "Order QR code",
-  pickup_codes: "Order codes",
-  text: "Text",
-  image: "Image",
-  stack: "Stack",
-} as const;
 
 type Step = (body: Record<string, unknown>) => Response;
 type Script = { steps: Step[]; outputs: string[]; prompts: string[]; calls: number };
@@ -98,30 +87,22 @@ it(
           text: BEFORE,
         }),
       );
-      const pageView = boardPageView(
-        {
-          organisationId: "",
-          boardId,
-          board: ownerPeer.read(),
-          selection: [TEXT_ID],
-          names: NAMES,
-        },
-        "/portal/cafe/main/menus",
-      );
-      // The Menu Designer page on screen, with the board's view, as the Portal sends it.
+      // The mark of the Menu Designer page: the open board and the selected
+      // element, by id, as the Portal sends it.
       const screen: SurfaceObservationV2 = {
         kind: "surface-observation",
         schemaVersion: 2,
         surface: "menus",
         area: "cafe",
         instance: null,
-        title: pageView.title,
-        path: pageView.path,
-        record: null,
-        capturedAt: pageView.capturedAt,
-        view: pageView.sections,
+        title: "Menu Designer",
+        path: "/portal/cafe/main/menus",
+        record: { kind: "menu_board", id: boardId, label: "Drinks" },
+        place: { tab: "boards", filter: null, selected: [TEXT_ID], unsaved: false },
+        capturedAt: Date.now(),
+        view: [],
         state: null,
-        commands: [],
+        commands: ["read_screen"],
         sources: [],
       };
       const chat = await send(`${BASE}/chat`, journey.owner, "GET");
@@ -153,9 +134,11 @@ it(
         .toBe("PR_PERMISSION");
       expect(script.outputs.at(-1)).toContain(HELD);
       expect(textOf(ownerPeer, TEXT_ID)).toBe(BEFORE);
-      // The model saw the selection only through the page view.
-      expect(script.prompts[0]).toContain("Selected elements");
+      // The model knows which element "it" is only through the mark of the
+      // page, and the mark holds no text of the board.
       expect(script.prompts[0]).toContain(TEXT_ID);
+      expect(script.prompts[0]).toContain(boardId);
+      expect(script.prompts[0]).not.toContain(BEFORE);
       const firstHeld = await pending(journey.owner);
       expect(firstHeld).toHaveLength(1);
       expect(firstHeld[0]).toMatchObject({
@@ -232,7 +215,6 @@ it(
         substituted: ["model provider (deterministic OpenRouter transport)"],
         real: [
           "Pantry Worker, the Portal chat route, the exit check and the board room",
-          "the Portal's own board page view",
         ],
         firstRequest: { held: true, boardText: BEFORE },
         afterOneAllow: {

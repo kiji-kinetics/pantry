@@ -231,7 +231,8 @@ orders through the order queue and mark items "sold out today" on one Portal pag
   automatic version about every 10 minutes. A restore is one edit of the draft. It first
   saves the draft as `before_restore`, so a restore of that version undoes it.
 - Prompt to edit: with elements selected, **Ask Sous Chef** sends the words to a new
-  private Portal chat. The message carries the board and the selection in the page view.
+  private Portal chat. The message carries the mark of the page, and the agent reads the
+  board and the selection from the browser (`portal_screen_read`, FND-09).
   The panel shows the reply and offers to undo the agent's change as the person's own
   edit, and then **Bring the change back**.
 - Agents on the canvas: each agent has its colour (`violet`, `teal` or `gold`), an
@@ -813,8 +814,8 @@ comments and the releases, and no person asked for that.
   preparation tickets, the sold-out marks (`checkout.soldOut`), the shop hours of the
   order page (`shop_closed`) and the shop names. Refactor 19 step 8 removed its MCP
   server for operators' own sites.
-- **FND-10** owns the shared draft rooms. **FND-09** owns the page view that prompt to
-  edit sends. **FND-07** owns the flow check. **DEV-01** reads the screen list.
+- **FND-10** owns the shared draft rooms. **FND-09** owns the read of the page that prompt
+  to edit uses. **FND-07** owns the flow check. **DEV-01** reads the screen list.
 - **Out of scope:** merchant websites, a vector pen, code components, several agents from
   one request, a replay of the board history and an agent check of a render.
 

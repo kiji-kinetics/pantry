@@ -7,6 +7,8 @@ import { expect } from "vitest";
 import {
   newConversationId,
   type ConversationId,
+  type PortalPage,
+  type SurfaceObservationV2,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
@@ -43,9 +45,20 @@ export type AskedRead = Readonly<{
   search?: string;
   tool: string;
   input?: Record<string, unknown>;
+  /**
+   * The page that the agent reads before it searches, as its instructions
+   * say. It then searches for the tool with the name that the page gives.
+   */
+  page?: Readonly<{ page: PortalPage; tab?: string }>;
+  /** The page on the person's screen when they ask. */
+  onScreen?: SurfaceObservationV2;
 }>;
 
 type ReadOutcome = Readonly<{
+  /** The first request of the turn, as the model got it. */
+  request: string;
+  /** What `page_read` gave, when the agent read a page first. */
+  page: unknown;
   /** The tools that the agent had before it searched. */
   offeredFirst: readonly string[];
   /** The tools that the search named, best first. */
@@ -61,6 +74,8 @@ type ChatReadOutcome = ReadOutcome &
 
 /** One turn of the scripted model, for each question that a chat asks. */
 class ReadScript {
+  request = "";
+  page: unknown = null;
   offeredFirst: readonly string[] = [];
   found: readonly string[] = [];
   output: string | null = null;
@@ -70,12 +85,20 @@ class ReadScript {
   reply(body: Record<string, unknown>, id: string): Response {
     switch (lastCalledTool(body)) {
       case null:
+        this.request = JSON.stringify(body);
         this.offeredFirst = offeredToolNames(body);
-        return openRouterToolCall(
-          "tool_search",
-          { query: this.read.search ?? this.read.question, limit: 5 },
-          `search_${id}`,
-        );
+        return this.read.page === undefined
+          ? this.#search(this.read.search ?? this.read.question, id)
+          : openRouterToolCall(
+              "page_read",
+              { record: null, tab: null, filter: null, ...this.read.page },
+              `page_${id}`,
+            );
+      case this.read.tool:
+        return this.#finish(body, id);
+      case "page_read":
+        this.page = toolAnswer(requireLastToolOutput(body));
+        return this.#search(this.read.tool, id);
       case "tool_search":
         this.found = foundTools(requireLastToolOutput(body));
         return openRouterToolCall(
@@ -84,9 +107,21 @@ class ReadScript {
           `read_${id}`,
         );
       default:
-        this.output = requireLastToolOutput(body);
-        return openRouterText("Here is what I read.", `answer_${id}`);
+        return this.#finish(body, id);
     }
+  }
+
+  #search(query: string, id: string): Response {
+    return openRouterToolCall(
+      "tool_search",
+      { query, limit: 5 },
+      `search_${id}`,
+    );
+  }
+
+  #finish(body: Record<string, unknown>, id: string): Response {
+    this.output = requireLastToolOutput(body);
+    return openRouterText("Here is what I read.", `answer_${id}`);
   }
 
   /** What the agent got. The question must have its answer. */
@@ -94,6 +129,8 @@ class ReadScript {
     if (this.output === null)
       throw new Error(`${this.read.question}: the agent got no answer`);
     return {
+      request: this.request,
+      page: this.page,
       offeredFirst: this.offeredFirst,
       found: this.found,
       answer: toolAnswer(this.output),
@@ -150,6 +187,7 @@ export class ReadAgent {
       fixture.route.model,
       read.question,
       `read_${crypto.randomUUID()}`,
+      read.onScreen,
     );
     await expect.poll(() => script.output, { timeout: 60_000 }).not.toBeNull();
     await expect

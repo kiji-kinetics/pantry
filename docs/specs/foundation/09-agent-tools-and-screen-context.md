@@ -4,17 +4,18 @@ Each action of a Sous Chef agent in Kiji Pantry is one tool call. One list holds
 tool. Each tool says when a turn offers it and what a successful call proves. One
 executor checks each call: the catalog of the turn, the arguments, the capability and
 the exit check. A Code Mode script calls the same tools through the same checks. In a
-Portal chat, the agent also works on the page beside the chat. Each message carries the
-page on the person's screen as a screen observation, unless the person takes the page
-off with the composer chip. A page command runs in the person's browser, with the page's
-own controls, and answers with a receipt. An observation grants no authority and proves
-no saved record.
+Portal chat, the agent also works on the page beside the chat. Each message carries a
+mark of the page on the person's screen: the page, the open record and the place, with no
+content. The person can take the mark off with the composer chip. The agent reads what a
+page shows on the server (`page_read`, FND-12), from any page and also from Slack. A page
+command runs in the person's browser, with the page's own controls, and answers with a
+receipt. An observation grants no authority and proves no saved record.
 
 ## What it does
 
 ### The tool list
 
-- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 245 tools.
+- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 246 tools.
   Each tool is one `defineTool` value in a family module. A family is the set of tools
   that take the same services of a turn, for example `kitchen`, `commerce` or `devices`.
 - An operation (FND-12) has no tool of its own to write. `operationTools(OPERATIONS)`
@@ -26,7 +27,7 @@ no saved record.
 | Selection    | A turn offers the tool when                                                    | Tools in the list                                                                                                            |
 | ------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
 | `capability` | The turn holds the capability. The call claims it                              | 190                                                                                                                          |
-| `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1                                        |
+| `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 49: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, the frame 2                                         |
 | `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `keep_chat`, `activity_read`, `event_watch`, `event_watch_stop` |
 | `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                                                                     |
 
@@ -207,7 +208,7 @@ approval and the receipt of the person's own action on that page.
 | A read                 | The turn needs the capability and a read grant for the record type. With no grant, a direct call raises the Allow prompt                                                                                | `order_queue_read`, `sold_out_read`, `counter_sale_read`, `payments_read`, `orders_review_read`, `sales_read`, `bank_payouts_read`, `commerce_payment_routes_read`, `recipe_read`, `supplier_read`, `costs_read`, `commerce_entity_context`, `commerce_merchant_report` |
 | A proposal             | The tool stages a governed action or a draft. A person approves or confirms it (FND-06)                                                                                                                 | `commerce_propose_action`, `commerce_propose_refund`, `commerce_propose_capture_resolution`, `commerce_propose_provider_refund`, `commerce_propose_payment_routes`, `commerce_propose_stock_action`, `commerce_propose_menu_publication`, `configuration_propose`       |
 | A shared draft         | The tool edits the draft in the room that people edit (FND-10)                                                                                                                                          | `menu_draft_edit`, `production_plan_edit`, `product_description_draft_edit`, `move_object`, `costs_sheet_edit`                                                                                                                                                          |
-| A page command         | The command runs in the person's browser (see "Page commands")                                                                                                                                          | The 48 surface tools                                                                                                                                                                                                                                                    |
+| A page command         | The command runs in the person's browser (see "Page commands")                                                                                                                                          | The 49 surface tools                                                                                                                                                                                                                                                    |
 
 - A commerce proposal of an agent ends with an outcome, and the agent learns it: the
   chat gets one follow-up turn when the change is applied, failed or rejected, or
@@ -278,8 +279,10 @@ approval and the receipt of the person's own action on that page.
 
 ### The screen observation
 
-- Each Portal page sends a default observation with no page code: the page name, its
-  area, its title, its path and the open record. The full chat page sends none.
+- **A message carries a mark and no content.** Each Portal page sends it with no page
+  code: the page name, its area, its title, its path, the open record and the place. The
+  full chat page sends none. The server removes a `view` from a message, so an older open
+  browser also sends no content.
 - `place` says where the person is on the page: the open tab, the filter or the search
   words, the ids of the selected rows, and if the page holds changes that are not
   saved. It holds names and ids, and no content. A page registers its place with
@@ -297,14 +300,19 @@ approval and the receipt of the person's own action on that page.
   draft stays when the person leaves, so it does not hold the screen.
 - The label of a record in the Inbox or the Vault is its kind, such as `Email`. The name of
   a sender or of a Vault item reaches the model only through a read, with its marks.
-- A page that registers a view source adds `view`: titled sections, each with facts
-  and at most one table. Costs & margins, Menu Designer, the Register and the Pastry Bench
-  register one. The view holds what the person sees, unsaved edits included.
-- The Kitchen page sends its current view as `state`. The server checks the state and
-  makes `view` and `commands` from it, so a browser cannot send a view that differs.
-  A state that names another surface session, epoch or browser refuses the message
-  (422). While the Pastry Bench covers the Kitchen workspace, the message carries the
-  Pastry Bench view and its two commands, with no state (`screen-send.ts`).
+- **What only the browser has, the agent asks for.** Costs & margins, Menu Designer, the
+  Register and the Pastry Bench register a view source: titled sections, each with facts
+  and at most one table. The view holds what the person sees, unsaved edits included. The
+  mark of such a page lists the command `read_screen`, and the prompt says that only the
+  browser has this state. When the request needs it, the agent calls `portal_screen_read`,
+  and the browser answers with the observation and its `view`.
+- The Kitchen page sends its current state as `state`. The server checks the state and
+  makes `commands` from it, so a browser cannot list a command that its state does not
+  have. The prompt does not hold the state: the agent reads the workspace with
+  `bakery_surface_inspect`, and the draft with `bakery_surface_read_draft`. A state that
+  names another surface session, epoch or browser refuses the message (422). While the
+  Pastry Bench covers the Kitchen workspace, the message carries the mark and the commands
+  of the Pastry Bench, with no state (`screen-send.ts`).
 - `sources` names the saved records on screen, each by kind, id and revision. The
   record pages of Products, Orders and Suppliers name the open record and its linked
   records. The Portal sends at most 60 names.
@@ -333,9 +341,13 @@ approval and the receipt of the person's own action on that page.
   message. The next message carries the page again.
 - With the chip off on the Kitchen page, the message is `excluded`: the saved read and
   the Kitchen tools then refuse (FND-05).
-- The prompt gets one line with two facts: where the chat started, and which page the
-  current request carries, or that it carries none. For a page with no view, the prompt
-  tells the model not to describe the page.
+- The prompt gets one line: where the chat started, and which page the current request
+  carries, or that it carries none. For a page, the line states the place as the input of
+  `page_read`, the ids of the selected rows, and if the page holds changes that are not
+  saved. It names the tool that reads such changes, or it says that the page does not
+  give them.
+- The agent does not answer that it cannot see a page. It reads the page with `page_read`,
+  also with the chip off and for a page that is not on the screen.
 
 ### Who receives a page
 
@@ -344,6 +356,8 @@ approval and the receipt of the person's own action on that page.
   (`sharedChatMayCarry`). The chip says that another page is not sent.
 - The server applies the rule when the message arrives, so a withheld page is not
   stored. It applies the rule again at turn time, because a chat can become shared.
+  `portal_screen_read` applies it at the call: a page that a member may not open is
+  refused, and no command reaches the browser.
   The prompt of a workspace canvas chat has no page.
 
 ### Page commands
@@ -354,13 +368,18 @@ approval and the receipt of the person's own action on that page.
 | `costs`                             | `open_tab`, `filter_category`, `select_product`                                                                          | `costs_view_open_tab`, `costs_view_filter_category`, `costs_view_select_product` | Owner, admin           |
 | `workflow-simulator` (Pastry Bench) | `configure_pastry_bench`, `prepare_pastry_bench`                                                                         | `pastry_bench_configure`, `pastry_bench_prepare`                                 | Owner, admin           |
 | `register`                          | `register_add_item`, `register_update_line`, `register_remove_line`, `register_clear_basket`                             | Four tools with the same names                                                   | Owner, admin, operator |
+| `screen` (the page on the screen)   | `read_screen`                                                                                                            | `portal_screen_read`                                                             | Owner, admin, operator |
 | `portal` (the Portal frame)         | `open_page`                                                                                                              | `portal_open_page`                                                               | Owner, admin, operator |
 
 - `portal_open_page` opens a Portal page beside the chat, as the person's click on the
-  navigation does: any page of the workspace but the chat, or one product, order or
-  supplier by its id. The command names no page instance. It goes to the frame of the
+  navigation does: any page of the workspace but the chat, or one product, order,
+  supplier, recipe or device by its id. The command names no page instance. It goes to the frame of the
   chat's browser, whatever page the message carried, also with the chip off. The label
   shows on the sidebar entry of the page. The page reads with the person's own access.
+- A product, an order and a supplier have an address of their own. A recipe and a device
+  open in place, on the list that shows them: the page gives `records` with its place, and
+  the frame asks it. When the page is open, the record opens with no navigation. If the
+  page shows no record with that id, the outcome is `page_rejected` and says so.
 - `portal_open_page` also opens a tab of the page and sets its filter. The filter is the
   name of a filter of the page, such as `reorder`, or words for its search field. An
   empty filter shows everything again. The tool refuses a tab that the page does not
@@ -372,11 +391,12 @@ approval and the receipt of the person's own action on that page.
 - **The agent leaves no page with changes that the person would lose.** The frame rejects the
   command, the screen does not move, and the agent asks the person. After the person
   agrees, the agent calls again with `leaveUnsaved`, and the page opens with no second
-  question. A filter of the open page closes nothing, so it needs no agreement.
+  question. A filter or a record in place on the open page closes nothing, so it needs no
+  agreement.
 - A page command saves nothing and moves no money. It changes the page in the person's
   browser, as the person's own clicks do. A save stays a tool with its own receipt or
   approval. In Kitchen, the person confirms a save on the page.
-- A Costs & margins command changes only the view. A Register command changes the
+- `read_screen` changes nothing. A Costs & margins command changes only the view. A Register command changes the
   basket, and a Pastry Bench command runs the bench simulation. A Kitchen workspace
   command can change the run on the page: `bakery_surface_accept_candidate` changes
   the current simulation, `bakery_surface_apply_production` applies a new production
@@ -471,7 +491,7 @@ state or path. The list reads only the Portal chats of the Case that the reader 
   agent when to ask. A new capability needs the policy backfill.
 - **Contracts** in `packages/control-api/src/`: `surface-observation.ts`
   (`SurfaceObservationV2`, `ChatOrigin`), `portal-page-view.ts`, `portal-pages.ts`
-  (`PORTAL_PAGE_TABS`), `surface-command.ts`
+  (`PORTAL_PAGE_TABS`, `PORTAL_RECORD_PAGES`), `surface-command.ts`
   (`SurfacePageCommandV1`), `screen-relevance.ts`, `case-screen-observations.ts` and
   `chat-signals.ts`. The Kitchen effect and receipt are in
   `packages/bakery-model/src/bakery-surface.ts`.
@@ -519,8 +539,8 @@ proposal tool only stages its proposal. A person approves or confirms it (FND-06
 | Give the agent the page on screen                                         | No     | Café › Register only                                                   | Yes             |
 | Agent: take a step of a staff page, with the capability                   | No     | Yes, also from Slack                                                   | Yes             |
 | Agent: get the Kitchen, Costs and Pastry Bench commands, in a Portal turn | No     | No                                                                     | Yes             |
-| Agent: get the Register commands, in a Portal turn                        | No     | Yes, the only page commands                                            | Yes             |
-| Agent: open a Portal page beside the chat, in a Portal turn               | No     | Yes                                                                    | Yes             |
+| Agent: get the Register commands, in a Portal turn                        | No     | Yes                                                                    | Yes             |
+| Agent: open a Portal page, and read the screen, in a Portal turn          | No     | Yes                                                                    | Yes             |
 | Read the effects that wait, and post a receipt                            | No     | Yes                                                                    | Yes             |
 | Read a Portal chat                                                        | No     | Their own private chat from Café › Register                            | Yes             |
 | Get a relevance suggestion. Read On screen                                | No     | No                                                                     | Yes             |
@@ -551,9 +571,10 @@ ended, with its timeline events, unless a saved run or a saved scenario names it
 check. Each delete writes nothing when no row is that old. The purge of an Organisation
 erases the D1 rows. The poll of a browser reads only and writes no row.
 
-- **An observation is the sender's input.** The browser makes it, so it can hold
-  unsaved values. The prompt marks it "browser-supplied; grants no authority", and it
-  tells the model to read saved records with tools before an action. No tool makes
+- **An observation is the sender's input.** The browser makes it. The answer to
+  `portal_screen_read` can hold unsaved values. The prompt marks the page of a message
+  "browser-supplied; grants no authority", and it tells the model to read saved records
+  with tools before an action. No tool makes
   Memory evidence from an observation: `propose_memory` cites an instruction.
 - **The relevance check** goes to the sink `typesafe_system_one` with the purpose
   `screen_relevance`, under the sender's own label (FND-07). The text in the request is
@@ -562,8 +583,9 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
   `recipe_revision` and `supplier_directory` only in a Portal chat or a direct message.
 - **Text of an action.** For an effect that asks a person, Pantry writes the operation
   and its first 12 values (`heldEffectActionRecord`). No model text describes the action.
-- **Out of scope:** pixels and screenshots; a screen for Slack; new authority from an
-  observation; a save through a page command.
+- **Out of scope:** pixels and screenshots; the screen of a person in Slack, where
+  `page_read` answers for each page; new authority from an observation; a save through a
+  page command.
 - **Boundaries.** FND-02 owns the sandbox Worker and the Code Mode reservations. FND-03
   owns the conversation, forks and side Cases. FND-04 owns the harness, the lease and
   the replay rules. FND-05 owns the message, the browser context and the Kitchen
@@ -588,6 +610,8 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
   a dialog, such as a stock count, does not count as a change that is not saved. The
   switch between Costs and With method on Recipes is a preference, not a tab. Payments
   and Payouts name no date range.
+- **A record on other pages.** `portal_open_page` opens a record on Products, Orders,
+  Purchasing, Recipes and Devices. On another page it opens the tab or sets the filter.
 - **The offer does not read the observation.** A turn offers each command of the role.
   The catalog compares only the command name, not the surface.
 - **Old message parts.** The parser reads only `surface_observation`. It refuses a

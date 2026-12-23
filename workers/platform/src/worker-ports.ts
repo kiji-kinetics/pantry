@@ -250,7 +250,6 @@ import {
   listBakerySurfaceTimelineEvents,
   listPendingBakerySurfaceEffects,
   readBakerySurfaceDeliveryTarget,
-  readLatestBakerySurfaceOfRequests,
 } from "@kiji-kinetics/area-kitchen/server/actors/bakery-surface-effect";
 import { deviceReads } from "@kiji-kinetics/area-devices-contract/server/device-reads";
 import { connectionFlowParts } from "@kiji-kinetics/connections/data/connection-flow-parts";
@@ -554,8 +553,6 @@ bakeProposalRecords.register({
 bakerySurfaceReads.register({
   listPendingEffects: (input) => listPendingBakerySurfaceEffects(input),
   listTimelineEvents: (input) => listBakerySurfaceTimelineEvents(input),
-  readLatestSurfaceOfRequests: (input) =>
-    readLatestBakerySurfaceOfRequests(input),
   readDeliveryTarget: (input) => readBakerySurfaceDeliveryTarget(input),
 });
 

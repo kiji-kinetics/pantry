@@ -7,7 +7,7 @@ import type { BakeryBrowserContext } from "@kiji-kinetics/bakery-model/bakery-co
 import { errorMessage } from "@kiji-kinetics/std";
 import { chatText } from "./chat-messages";
 import { bakerySurfaceForOrganisation } from "@kiji-kinetics/area-kitchen-contract/ui/features/bakery-surface-registry";
-import { captureSurfaceObservation } from "@kiji-kinetics/ui/features/surface-observation";
+import { captureSurfaceMark } from "@kiji-kinetics/ui/features/surface-observation";
 import { takeScreenChipDecision } from "./screen-chip";
 import { settleScreenSuggestion } from "./screen-relevance";
 import type { Chat } from "@kiji-kinetics/control-api/portal/chat";
@@ -33,15 +33,15 @@ export async function sendChat(
 }
 
 /**
- * A message carries the page on the screen when it is sent, so the agent sees
- * what the person sees, unsaved edits included (Plan 87). The composer chip
- * decides. On Kitchen the observation also carries the Kitchen's
- * current view as its `state` (phase 2), unless a Kitchen page with its own
- * view and commands, the Pie Pastry Bench, covers the workspace: the server
- * makes the commands of a state from the workspace, so the message carries
- * that page as it is, and its commands go to that page. With the chip off on
- * the Kitchen, the message also keeps the Kitchen's browser tools out, as the
- * Kitchen switch did before.
+ * A message carries the mark of the page on the screen: where the person is,
+ * and no content (Plan 200). The composer chip decides. On Kitchen the mark
+ * also carries the Kitchen's `state`, which the server checks for the Kitchen
+ * commands and which no prompt holds, unless a Kitchen page with its own
+ * commands, the Pie Pastry Bench, covers the workspace: the server makes the
+ * commands of a state from the workspace, so the message carries that page as
+ * it is, and its commands go to that page. With the chip off on the Kitchen,
+ * the message also keeps the Kitchen's browser tools out, as the Kitchen
+ * switch did before.
  */
 async function withScreenObservation<T extends ScreenCommand>(
   organisationId: string,
@@ -62,7 +62,7 @@ async function withScreenObservation<T extends ScreenCommand>(
     return decision.screen?.page === KITCHEN_SURFACE
       ? withoutKitchen(command)
       : command;
-  const observation = captureSurfaceObservation(organisationId);
+  const observation = captureSurfaceMark(organisationId);
   if (observation === null) return command;
   if (
     observation.surface !== KITCHEN_SURFACE ||
@@ -119,8 +119,6 @@ async function withKitchenState(
       epoch: context.surfaceEpoch,
     },
     capturedAt: context.capturedAt,
-    // The server makes the view from the state.
-    view: [],
     state: context,
   });
   if (withState === null) throw new Error(chatText().parts.kitchenTooLarge);

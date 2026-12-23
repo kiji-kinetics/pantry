@@ -71,6 +71,8 @@ export const CHAT_TOOL_TEXTS = defineServerTexts({
   "Remove line from Register basket": "レジのカートから明細を削除",
   "Clear Register basket": "レジのカートを空にする",
   "Open page": "ページを開く",
+  "Read the screen": "画面を読む",
+  "Changes that are not saved": "保存していない変更",
   "Product Margins": "商品の利益率",
   "Price Test": "価格テスト",
   "Recipe Costs": "レシピの原価",

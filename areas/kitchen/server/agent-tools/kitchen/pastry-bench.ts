@@ -21,7 +21,7 @@ const UNAVAILABLE =
   "Kitchen Pastry Bench commands need a Portal chat whose message carries the Pastry Bench page";
 
 const SCREEN_RULE =
-  "Use it only while the person's current message carries the Kitchen Pie Pastry Bench from their screen.";
+  "Use it only while the person's current message carries the Kitchen Pie Pastry Bench from their screen. portal_screen_read gives its settings and its last run.";
 
 const pastryBenchConfigure = defineKitchenTool({
   name: "pastry_bench_configure",

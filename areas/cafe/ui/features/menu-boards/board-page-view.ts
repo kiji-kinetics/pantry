@@ -8,8 +8,8 @@ import type { MenuBoardElement, MenuBoardSnapshot } from "@kiji-kinetics/menu-bo
 /**
  * The boards of Menu Designer as the chat sees them (Plan 40B phase 5, slice 9): the open
  * board, and the elements that the person has selected with their text and
- * place. The chat reads it when the person sends a message, so "this" in a
- * message names the selection.
+ * place. The agent asks for it (`portal_screen_read`); a message names only the
+ * ids of the board and of the selection.
  */
 export type BoardPageSnapshot = Readonly<{
   organisationId: string;

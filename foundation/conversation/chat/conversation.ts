@@ -487,7 +487,10 @@ function commandScreen(
       ? undefined
       : admitSurfaceState(observation, browser);
   if (admitted === null) return null;
-  return { observation: admitted, state: surfaceStateOf(admitted) };
+  if (admitted === undefined) return { observation: undefined, state: null };
+  // A message carries the mark of a page, not what the page shows.
+  const mark = { ...admitted, view: [] };
+  return { observation: mark, state: surfaceStateOf(mark) };
 }
 
 function isChatModelId(raw: unknown): raw is string {

@@ -164,7 +164,10 @@ import {
   messageLinkRead,
 } from "@kiji-kinetics/agent-tools/messages/messages";
 import { slackMessageProposal } from "@kiji-kinetics/surface-slack/server/agent-tools/slack/slack";
-import { portalOpenPage } from "@kiji-kinetics/surface-portal/server/agent-tools/portal/navigation";
+import {
+  portalOpenPage,
+  portalScreenRead,
+} from "@kiji-kinetics/surface-portal/server/agent-tools/portal/navigation";
 import { pageRead } from "@kiji-kinetics/agent-tools/reads/page-read";
 import { readTools } from "@kiji-kinetics/agent-tools/reads/reads";
 import { READS } from "../reads";
@@ -322,6 +325,7 @@ export const TOOLS = [
   ...PASTRY_BENCH_VIEW_TOOLS,
   ...REGISTER_VIEW_TOOLS,
   portalOpenPage,
+  portalScreenRead,
   // The tools that a turn offers by its origin.
   memoryProposal,
   followUp,
