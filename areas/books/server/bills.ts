@@ -41,8 +41,10 @@ import {
   boundLedger,
   ensureSubAccount,
   fromLedger,
+  OPEN_ITEM_LINES,
   personActor,
   subAccountCodeOf,
+  TOO_LARGE,
   type BooksResult,
   type BooksScope,
 } from "./ledger-scope";
@@ -130,6 +132,77 @@ export async function listBillSuppliers(
           .map(({ supplierId: _supplier, ...lot }) => lot),
       })),
     },
+  };
+}
+
+/** What the shop owes: the open bills of one supplier, or of nobody by name. */
+type OpenBills = Readonly<{
+  amount: number;
+  bills: number;
+  /** The date of the oldest open bill. */
+  oldestOn: string | null;
+}>;
+
+/** The suppliers of the shop, each with its bills that nobody paid yet. */
+export async function readBillSupplierBalances(reach: KitchenReach): Promise<
+  BooksResult<
+    Readonly<{
+      suppliers: readonly (BooksSupplierList["suppliers"][number] &
+        Readonly<{ open: OpenBills }>)[];
+      /** The open bills that belong to no supplier of the list. */
+      others: OpenBills;
+      total: OpenBills;
+    }>
+  >
+> {
+  const bound = await boundLedger(reach);
+  if (!bound.ok) return bound;
+  const [listed, open] = await Promise.all([
+    listBillSuppliers(reach),
+    allOpenItems(bound.value.ledger, bound.value.booksId, {
+      accountCode: BOOKS_PAYABLES_ACCOUNT,
+    }),
+  ]);
+  if (!listed.ok) return listed;
+  if (!open.ok) return open;
+  if (open.value.length >= OPEN_ITEM_LINES)
+    return { ok: false, error: TOO_LARGE };
+  const { suppliers } = listed.value;
+  const known = new Set(suppliers.map(({ subAccountCode }) => subAccountCode));
+  return {
+    ok: true,
+    value: {
+      suppliers: suppliers.map((supplier) => ({
+        ...supplier,
+        open: openBillsOf(
+          open.value.filter(
+            (item) => item.subAccountCode === supplier.subAccountCode,
+          ),
+        ),
+      })),
+      others: openBillsOf(
+        open.value.filter((item) => !known.has(item.subAccountCode ?? "")),
+      ),
+      total: openBillsOf(open.value),
+    },
+  };
+}
+
+/** A credit line of 買掛金 is a bill; a debit line is money paid ahead. */
+function openBillsOf(items: readonly LedgerOpenItem[]): OpenBills {
+  const bills = items.filter(({ side }) => side === "credit");
+  return {
+    amount: items.reduce(
+      (sum, { side, openAmount }) =>
+        side === "credit" ? sum + openAmount : sum - openAmount,
+      0,
+    ),
+    bills: bills.length,
+    oldestOn: bills.reduce<string | null>(
+      (oldest, { bookDate }) =>
+        oldest === null || bookDate < oldest ? bookDate : oldest,
+      null,
+    ),
   };
 }
 

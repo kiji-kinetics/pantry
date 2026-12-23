@@ -36,26 +36,32 @@ import {
  * receipt does.
  */
 
-type DeviceAlertKind =
-  | "gateway_offline"
-  | "task_connection_lost"
-  | "task_device_fault"
-  | "task_result_unknown"
-  | WatchAlertKind;
+export const DEVICE_ALERT_KINDS = [
+  "gateway_offline",
+  "task_connection_lost",
+  "task_device_fault",
+  "task_result_unknown",
+  "device_fault",
+  "device_warning",
+] as const;
+type DeviceAlertKind = (typeof DEVICE_ALERT_KINDS)[number];
 
 /**
  * The alerts of a device that takes no task and only reports: a sensor or a
  * camera (Plan 150). A device has at most one of them open: its health is one
  * value.
  */
-type WatchAlertKind = "device_fault" | "device_warning";
+type WatchAlertKind = Extract<
+  DeviceAlertKind,
+  "device_fault" | "device_warning"
+>;
 
 const DEFAULT_OFFLINE_DELAY_MINUTES = 5;
 /**
  * A warning reaches Slack only when it stands this long, so a Wi-Fi sensor
  * that drops and returns makes no card.
  */
-const WARNING_DELAY_MS = 5 * 60_000;
+export const WARNING_DELAY_MS = 5 * 60_000;
 /** A send that failed goes again after this time. */
 const DELIVERY_RETRY_MS = 60_000;
 
@@ -102,6 +108,62 @@ export function offlineDelayMs(times: DeviceAlertTimes): number {
     (times.setting?.offlineDelayMinutes ?? DEFAULT_OFFLINE_DELAY_MINUTES) *
     60_000
   );
+}
+
+/** One incident: when it started, and when and how it ended. */
+type DeviceAlert = Readonly<{
+  alertId: string;
+  /** The gateway or the device. */
+  subjectId: string;
+  kind: DeviceAlertKind;
+  text: string;
+  openedAt: number;
+  /** Null while the incident goes on. */
+  closed: Readonly<{ at: number; text: string | null }> | null;
+}>;
+
+/**
+ * The incidents that were open at a time of the window, the newest first: of
+ * one gateway or device, or of all of them.
+ */
+export async function listDeviceAlerts(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  input: Readonly<{
+    subjectId: string | null;
+    start: number;
+    end: number;
+    limit: number;
+  }>,
+): Promise<readonly DeviceAlert[]> {
+  const rows = await db
+    .prepare(
+      `SELECT alert_id, subject_id, kind, text, closed_text, opened_at,
+              closed_at
+         FROM device_alert
+        WHERE organisation_id = ?1 AND (?2 IS NULL OR subject_id = ?2)
+          AND opened_at < ?3 AND (closed_at IS NULL OR closed_at >= ?4)
+        ORDER BY opened_at DESC, alert_id DESC LIMIT ?5`,
+    )
+    .bind(organisationId, input.subjectId, input.end, input.start, input.limit)
+    .all<
+      Pick<
+        AlertRow,
+        "alert_id" | "kind" | "text" | "closed_text" | "opened_at" | "closed_at"
+      > &
+        Readonly<{ subject_id: string }>
+    >();
+  return rows.results.map((row) => ({
+    alertId: row.alert_id,
+    subjectId: row.subject_id,
+    kind: row.kind,
+    text: row.text,
+    openedAt: row.opened_at,
+    closed:
+      row.closed_at === null
+        ? null
+        : { at: row.closed_at, text: row.closed_text },
+  }));
 }
 
 async function openAlert(

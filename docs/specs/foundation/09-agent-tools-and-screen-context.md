@@ -13,7 +13,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
 
 ### The tool list
 
-- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 211 tools.
+- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 227 tools.
   Each tool is one `defineTool` value in a family module. A family is the set of tools
   that take the same services of a turn, for example `kitchen`, `commerce` or `devices`.
 - An operation (FND-12) has no tool of its own to write. `operationTools(OPERATIONS)`
@@ -24,7 +24,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
 
 | Selection    | A turn offers the tool when                                                    | Tools in the list                                                                         |
 | ------------ | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `capability` | The turn holds the capability. The call claims it                              | 158                                                                                       |
+| `capability` | The turn holds the capability. The call claims it                              | 174                                                                                       |
 | `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1     |
 | `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `keep_chat`, `activity_read` |
 | `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                                  |

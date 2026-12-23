@@ -99,6 +99,7 @@ export async function listCustomerScenarios(
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   locationId: string | null = null,
+  limit = 200,
 ): Promise<readonly KitchenScenarioSummary[]> {
   const query =
     locationId !== null
@@ -109,9 +110,9 @@ export async function listCustomerScenarios(
                FROM kitchen_scenario
               WHERE organisation_id = ? AND location_id = ?
               ORDER BY applied_at DESC, scenario_id ASC
-              LIMIT 200`,
+              LIMIT ?`,
           )
-          .bind(organisationId, locationId)
+          .bind(organisationId, locationId, limit)
       : db
           .prepare(
             `SELECT scenario_id, location_id, title, layout_id, demand_kind,
@@ -119,9 +120,9 @@ export async function listCustomerScenarios(
                FROM kitchen_scenario
               WHERE organisation_id = ?
               ORDER BY applied_at DESC, scenario_id ASC
-              LIMIT 200`,
+              LIMIT ?`,
           )
-          .bind(organisationId);
+          .bind(organisationId, limit);
   const rows = await query.all<ScenarioRow>();
   return rows.results.map(mapScenarioSummary);
 }
@@ -226,14 +227,16 @@ type CustomerScenarioRevisionList = Readonly<{
 }>;
 
 /**
- * Lists saved revisions of one customer scenario (newest first, up to 50)
- * enriched with compact summary metadata from each stored JSON snapshot.
+ * Lists saved revisions of one customer scenario (newest first, up to
+ * `limit`), enriched with compact summary metadata. Each one is a read of its
+ * stored JSON snapshot.
  */
 export async function listCustomerScenarioRevisions(
   env: Pick<Env, "ARCHIVE">,
   db: OrganisationDatabase,
   organisationId: OrganisationId,
   scenarioId: string,
+  limit = 50,
 ): Promise<CustomerScenarioRevisionList | null> {
   if (!SCENARIO_ID_PATTERN.test(scenarioId)) return null;
   const head = await db
@@ -252,9 +255,9 @@ export async function listCustomerScenarioRevisions(
          FROM kitchen_scenario_revision
         WHERE organisation_id = ? AND scenario_id = ?
         ORDER BY revision DESC
-        LIMIT 50`,
+        LIMIT ?`,
     )
-    .bind(organisationId, scenarioId)
+    .bind(organisationId, scenarioId, limit)
     .all<ScenarioRevisionRow>();
 
   const uniqueDigests = [...new Set(rows.results.map((r) => r.digest))];
@@ -1008,33 +1011,43 @@ export async function importLegacyScenarioToKitchenScenario(
   );
 }
 
-function emptyCostOverviewFallback(): Pick<
+type ScenarioCostOverview = Pick<
   CostsOverview,
   "currency" | "products" | "costPlan"
-> {
-  return {
-    currency: "JPY",
-    products: [],
-    costPlan: {
-      revision: null,
-      dailyLaborMinor: 0,
-      dailyRentMinor: 0,
-      products: [],
-    },
-  };
-}
+>;
 
+/** The overview of a shop with no prices: the projection takes its defaults. */
+const NO_COST_OVERVIEW: ScenarioCostOverview = {
+  currency: "JPY",
+  products: [],
+  costPlan: {
+    revision: null,
+    dailyLaborMinor: 0,
+    dailyRentMinor: 0,
+    products: [],
+  },
+};
+
+/**
+ * The prices of the shop for a projection, and where they come from. `none`:
+ * the shop has no commerce. `unavailable`: its commerce did not answer.
+ */
 async function resolveOptionalCostOverview(
   env: Env,
   scope: OrganisationExecutionScope,
   actor: string,
   now: number,
-): Promise<Pick<CostsOverview, "currency" | "products" | "costPlan">> {
+): Promise<
+  Readonly<{
+    prices: "shop" | "none" | "unavailable";
+    overview: ScenarioCostOverview;
+  }>
+> {
   const binding = await resolveCurrentOrganisationCommerceMerchantBinding({
     db: scope.database,
     organisationId: scope.organisationId,
   });
-  if (!binding.ok) return emptyCostOverviewFallback();
+  if (!binding.ok) return { prices: "none", overview: NO_COST_OVERVIEW };
   const caller = {
     kind: "organisation",
     organisationId: scope.organisationId,
@@ -1042,7 +1055,8 @@ async function resolveOptionalCostOverview(
   } as const;
   const client = createCommerceClient(env, undefined, caller);
   const plane = createCommerceEntityPlaneClient(env, undefined, caller);
-  if (client === null || plane === null) return emptyCostOverviewFallback();
+  if (client === null || plane === null)
+    return { prices: "unavailable", overview: NO_COST_OVERVIEW };
   const overview = await readCostsOverview({
     adminClient: client,
     entityPlaneClient: plane,
@@ -1051,7 +1065,9 @@ async function resolveOptionalCostOverview(
     nowMs: now,
     db: scope.database,
   });
-  return overview.ok ? overview.value : emptyCostOverviewFallback();
+  return overview.ok
+    ? { prices: "shop", overview: overview.value }
+    : { prices: "unavailable", overview: NO_COST_OVERVIEW };
 }
 
 function buildRejectSchedule(
@@ -1327,7 +1343,7 @@ export async function runCustomerScenarioSweep(
   const { storedScenario, storedLayout } = loaded.value;
 
   const now = input.now ?? Date.now();
-  const costOverview = await resolveOptionalCostOverview(
+  const { overview: costOverview } = await resolveOptionalCostOverview(
     input.env,
     input.scope,
     input.actor,
@@ -1437,7 +1453,7 @@ export async function runCustomerScenarioSweep(
 
 /**
  * Projects a saved customer scenario's baseline Tier-1 run directly into Plan 86
- * Costs & margins (for the Simulated scenario overlay).
+ * Costs & margins (for the Simulated scenario overlay). It writes nothing.
  */
 export async function projectCustomerScenarioToCosts(
   input: Readonly<{
@@ -1447,7 +1463,16 @@ export async function projectCustomerScenarioToCosts(
     scenarioId: string;
     now?: number;
   }>,
-): Promise<Result<SimulationCostProjection, CustomerScenarioError>> {
+): Promise<
+  Result<
+    Readonly<{
+      projection: SimulationCostProjection;
+      /** `shop`: the prices of the shop. Else the projection has default prices. */
+      prices: "shop" | "none" | "unavailable";
+    }>,
+    CustomerScenarioError
+  >
+> {
   const loaded = await loadScenarioAndLayout(
     input.env,
     input.scope.database,
@@ -1466,7 +1491,7 @@ export async function projectCustomerScenarioToCosts(
       error: { code: "customer_scenario_invalid", message: compiled.message },
     };
   }
-  const costOverview = await resolveOptionalCostOverview(
+  const { prices, overview } = await resolveOptionalCostOverview(
     input.env,
     input.scope,
     input.actor,
@@ -1496,7 +1521,7 @@ export async function projectCustomerScenarioToCosts(
     storedLayout.document,
     compiled.meta,
     ran.value,
-    costOverview,
+    overview,
   );
-  return { ok: true, value: extracted.projection };
+  return { ok: true, value: { projection: extracted.projection, prices } };
 }
