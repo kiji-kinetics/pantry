@@ -135,7 +135,8 @@ async function shopDiscountsJourney(): Promise<void> {
   );
   await openDemoShop(owner, MERCHANT_ID);
   await publishCafeMenu(MERCHANT_ID);
-  const journey: ScriptedChat = { outputs: {}, modelRequests: 0 };
+  const followUps: string[] = [];
+  const journey: ScriptedChat = { outputs: {}, modelRequests: 0, followUps };
   network.use(
     http.post(
       "https://openrouter.ai/api/v1/chat/completions",
@@ -221,7 +222,7 @@ async function shopDiscountsJourney(): Promise<void> {
   // 3. The agent has no right to make a discount. It asks once, the owner
   //    allows it, and the code works for its one use.
   await chatThrough(fixture, owner, "GETREADY");
-  await chatThrough(
+  const makeChat = await chatThrough(
     fixture,
     owner,
     "MAKECODE",
@@ -235,7 +236,7 @@ async function shopDiscountsJourney(): Promise<void> {
   const [card] = await waitingOperations(fixture, owner);
   expect(card).toMatchObject({ operation: "discount.create" });
   expect(await waitingOperations(fixture, staff)).toEqual([]);
-  const agentMade = await allowWaitingOperation(fixture, owner);
+  const agentMade = await allowWaitingOperation(fixture, owner, makeChat);
   expect(agentMade.status, JSON.stringify(agentMade.body)).toBe(200);
   const agentCode = {
     "first buyer": await total("agent-first", ["AGENT100"]),
@@ -268,8 +269,9 @@ async function shopDiscountsJourney(): Promise<void> {
     tool: "discount_turn_off",
     args: { discountId: autumnId },
   };
-  await chatDirect(fixture, owner, "TURNOFF");
-  expect((await allowWaitingOperation(fixture, owner)).body).toMatchObject({
+  const offChat = await chatDirect(fixture, owner, "TURNOFF");
+  const turnedOff = await allowWaitingOperation(fixture, owner, offChat);
+  expect(turnedOff.body).toMatchObject({
     outcome: { discountId: autumnId },
     said: { en: "The discount is off." },
   });
@@ -320,8 +322,8 @@ async function shopDiscountsJourney(): Promise<void> {
       "CREATE TRIGGER journey_receipt_store_down BEFORE INSERT ON control_mutation_receipt WHEN NEW.operation = 'discount.create' BEGIN SELECT RAISE(ABORT, 'journey_receipt_store_down'); END",
     )
     .run();
-  await chatDirect(fixture, owner, "LOSTRECEIPT");
-  const withoutReceipt = await allowWaitingOperation(fixture, owner);
+  const lostChat = await chatDirect(fixture, owner, "LOSTRECEIPT");
+  const withoutReceipt = await allowWaitingOperation(fixture, owner, lostChat);
   expect(withoutReceipt.status).toBe(200);
   await database.prepare("DROP TRIGGER journey_receipt_store_down").run();
   // The activity says the same in a later chat, for the page and the agent.
@@ -346,14 +348,21 @@ async function shopDiscountsJourney(): Promise<void> {
   ).toHaveLength(1);
 
   // 7. A discount that starts later: nobody is told that it works.
-  await chatDirect(fixture, owner, "LATERCODE");
-  const laterMade = await allowWaitingOperation(fixture, owner);
+  const laterChat = await chatDirect(fixture, owner, "LATERCODE");
+  const laterMade = await allowWaitingOperation(fixture, owner, laterChat);
   const later = (await read(owner)).find((each) => each.code === "SPRING20");
   expect(later?.state).toBe("scheduled");
   expect(laterMade.body).toMatchObject({
     outcome: { discountId: later?.discountId },
     said: { en: expect.stringContaining("starts at a later time") },
   });
+  // The agent got one turn for each of its four cards, and each change was
+  // certain, also the one without a receipt.
+  expect(followUps).toEqual(
+    Array.from({ length: 4 }, () =>
+      expect.stringContaining("the change happened"),
+    ),
+  );
 
   const artifact = await env.JOURNEY_ARTIFACTS.fetch(
     "http://artifacts/plan-190/shop-discounts.json",
