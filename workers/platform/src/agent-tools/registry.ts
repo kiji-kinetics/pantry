@@ -1,14 +1,6 @@
-import { operationTool } from "@kiji-kinetics/agent-tools/operations/operations";
+import { operationTools } from "@kiji-kinetics/agent-tools/operations/operations";
 import { createToolRegistry } from "@kiji-kinetics/agent-tools/catalog/tool-registry";
 import type { RegisteredTool } from "@kiji-kinetics/agent-tools/define-tool";
-import { menuBoardPublish } from "@kiji-kinetics/area-cafe/server/operations/menu-boards";
-import { rosterShiftsSet } from "@kiji-kinetics/area-cafe/server/operations/roster";
-import { shopHoursChange } from "@kiji-kinetics/area-cafe/server/operations/shop-hours";
-import {
-  discountCreate,
-  discountTurnOff,
-} from "@kiji-kinetics/area-commerce/server/operations/discounts";
-import { recipeSave } from "@kiji-kinetics/area-kitchen/server/operations/recipes";
 import { SURFACE_TOOL_LIST } from "@kiji-kinetics/area-kitchen/server/agent-tools/bakery/surface";
 import {
   emailMailboxSearch,
@@ -51,9 +43,7 @@ import {
   shopLocationRead,
   shopLocationSet,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/shop-location";
-import {
-  discountsRead,
-} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/shop-discounts";
+import { discountsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/shop-discounts";
 import {
   captureResolutionProposal,
   ordersReviewRead,
@@ -106,12 +96,8 @@ import {
   jevFeaturesManage,
   jevFeaturesRead,
 } from "@kiji-kinetics/area-integrations/server/agent-tools/jev/jev";
-import {
-  shopHoursRead,
-} from "@kiji-kinetics/area-cafe/server/agent-tools/hours/shop-hours";
-import {
-  rosterRead,
-} from "@kiji-kinetics/area-cafe/server/agent-tools/roster/roster";
+import { shopHoursRead } from "@kiji-kinetics/area-cafe/server/agent-tools/hours/shop-hours";
+import { rosterRead } from "@kiji-kinetics/area-cafe/server/agent-tools/roster/roster";
 import {
   booksBillPay,
   booksFixedEntryPropose,
@@ -187,6 +173,7 @@ import {
   memoryProposal,
   sideCaseProposal,
 } from "@kiji-kinetics/agent-tools/turn/turn";
+import { OPERATIONS } from "../operations";
 
 /**
  * The one list of the agent tools: each family gives its tools, and this list
@@ -336,13 +323,8 @@ export const TOOLS = [
   pendingDecisionsRead,
   chatKeep,
   activityRead,
-  // The operations (FND-12): each tool comes from its operation.
-  operationTool(discountCreate),
-  operationTool(discountTurnOff),
-  operationTool(recipeSave),
-  operationTool(rosterShiftsSet),
-  operationTool(shopHoursChange),
-  operationTool(menuBoardPublish),
+  // The operations (FND-12): each one of the list has its tool.
+  ...operationTools(OPERATIONS),
 ] as const;
 
 export const TOOL_REGISTRY = createToolRegistry(TOOLS);

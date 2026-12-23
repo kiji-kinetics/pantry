@@ -111,7 +111,11 @@ export const shopHoursChange = defineOperation({
     readRole: "viewer",
   },
   // The reason of a special date is text that each member reads.
-  content: { scope: "shop:hours", readers: "every_member" },
+  content: {
+    scope: "shop:hours",
+    reaches: "organisation",
+    readers: "every_member",
+  },
   level: 2,
   repeat: "value",
   undo: { kind: "final" },

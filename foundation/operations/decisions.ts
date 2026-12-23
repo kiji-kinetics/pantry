@@ -6,6 +6,7 @@ import {
 import { canonicalJson, isRecord, sha256Hex } from "@kiji-kinetics/std";
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import { ACTIVITY_RETENTION_MS } from "./activity";
 import type { DecisionLevel, OperationFact } from "./operation";
 
 /**
@@ -91,7 +92,7 @@ export function decisionDigest(
   return sha256Hex(canonicalJson({ operation, input, facts }));
 }
 
-export type StagedDecision = Readonly<{
+type StagedDecision = Readonly<{
   decisionId: string;
   digest: string;
   state: DecisionState;
@@ -358,6 +359,26 @@ export function deleteCaseDecisionsStatement(
       "DELETE FROM operation_decision WHERE organisation_id = ? AND case_id = ?",
     )
     .bind(organisationId, caseId);
+}
+
+/**
+ * Deletes the decisions that are as old as an activity line that goes: a
+ * frozen input has no use without its line. The daily pass calls it. With no
+ * decision, it reads nothing and writes nothing.
+ */
+export async function deleteOldDecisions(
+  input: Readonly<{
+    db: OrganisationDatabase;
+    organisationId: string;
+    now: number;
+  }>,
+): Promise<void> {
+  await input.db
+    .prepare(
+      "DELETE FROM operation_decision WHERE organisation_id = ? AND created_at < ?",
+    )
+    .bind(input.organisationId, input.now - ACTIVITY_RETENTION_MS)
+    .run();
 }
 
 /** An allowed step that has no end after this time lost its process. */

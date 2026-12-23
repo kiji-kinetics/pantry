@@ -33,7 +33,7 @@ export const ACTIVITY_STATUSES = [
 export type ActivityStatus = (typeof ACTIVITY_STATUSES)[number];
 
 /** The effects of a tool that is not a read, as `ToolEffect` names them. */
-export const ACTIVITY_EFFECTS = [
+const ACTIVITY_EFFECTS = [
   "receipt",
   "proposal",
   "draft",
@@ -65,7 +65,7 @@ export type ActivityOutcome = Readonly<{
 }>;
 
 /** How the change was asked for. */
-export const ACTIVITY_CALLERS = ["page", "voice", "agent", "workflow"] as const;
+const ACTIVITY_CALLERS = ["page", "voice", "agent", "workflow"] as const;
 export type ActivityCaller = (typeof ACTIVITY_CALLERS)[number];
 
 /** The turn of an agent that made the call. */
@@ -78,7 +78,7 @@ export type ActivityTurn = Readonly<{
   executionId: string | null;
 }>;
 
-export type ActivityStart = Readonly<{
+type ActivityStart = Readonly<{
   scope: OrganisationExecutionScope;
   /** The same call gives the same key, so it writes one line. */
   key: readonly string[];
@@ -120,7 +120,7 @@ const ACTIVITY_READ_LIMIT = 50;
 /** The lines that each step of a Portal chat gets of its own chat. */
 export const ACTIVITY_PROMPT_LINES = 20;
 /** A line stays this long after its step started. */
-const ACTIVITY_RETENTION_MS = 90 * 24 * 60 * 60 * 1_000;
+export const ACTIVITY_RETENTION_MS = 90 * 24 * 60 * 60 * 1_000;
 /** One daily pass deletes at most this many lines of one Organisation. */
 const ACTIVITY_DELETE_PAGE = 1_000;
 
@@ -255,7 +255,7 @@ function readableRoles(role: ControlRole): readonly ControlRole[] {
   return ROLE_ORDER.slice(0, ROLE_ORDER.indexOf(role) + 1);
 }
 
-export type ActivityFilter = Readonly<{
+type ActivityFilter = Readonly<{
   db: OrganisationDatabase;
   organisationId: OrganisationId;
   /** The reader of the turn that asks. */

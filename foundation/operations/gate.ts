@@ -30,6 +30,7 @@ import {
   type OperationDecision,
 } from "./decisions";
 import type {
+  DecisionLevel,
   Operation,
   OperationActor,
   OperationContext,
@@ -91,6 +92,8 @@ export type GateAnswer =
       decisionId: string;
       digest: string;
       facts: readonly OperationFact[];
+      /** The level of this decision: a rule can raise the one of the operation. */
+      level: DecisionLevel;
       reason: DecisionReason;
       /** Null: each person with the role decides. */
       askerPersonId: string | null;
@@ -431,6 +434,7 @@ async function stage<Bindings>(
     decisionId: staged.decisionId,
     digest: staged.digest,
     facts,
+    level,
     reason,
     askerPersonId,
     expiresAt: staged.expiresAt,

@@ -14,7 +14,7 @@ import type { HarnessCapabilityName } from "../catalog/types";
  */
 
 /** What a turn gives to the operation tools: the gate for this turn. */
-export type OperationToolServices = {
+type OperationToolServices = {
   readonly runOperation: (
     operationId: string,
     input: unknown,
@@ -76,11 +76,9 @@ const WHO_DECIDES = {
 } as const;
 
 /** The tool of one operation. */
-export function operationTool<Bindings, const Id extends string>(
+function operationTool<Bindings, const Id extends string>(
   operation: Operation<Bindings, Id>,
 ): RegisteredTool<ToolNameOf<Id>, "operations", OperationToolServices> {
-  if (operation.humanOnly !== null)
-    throw new Error(`${operation.id} is for people only and has no tool`);
   return defineOperationToolIn({
     name: operationToolName(operation.id),
     description: `${operation.description} ${WHO_DECIDES[operation.level]} The result holds the facts after the change.`,
@@ -121,4 +119,23 @@ export function operationTool<Bindings, const Id extends string>(
         ? undefined
         : (input, call) => runOperation(operation.id, input, call),
   });
+}
+
+type OperationTools<List extends readonly Operation[]> = {
+  readonly [Index in keyof List]: RegisteredTool<
+    ToolNameOf<List[Index]["id"]>,
+    "operations",
+    OperationToolServices
+  >;
+};
+
+/** The tools of a list of operations, in its order. */
+export function operationTools<const List extends readonly Operation[]>(
+  operations: List,
+): OperationTools<List> {
+  return operations.map((operation) => {
+    if (operation.humanOnly !== null)
+      throw new Error(`${operation.id} is for people only and has no tool`);
+    return operationTool(operation);
+  }) as OperationTools<List>;
 }

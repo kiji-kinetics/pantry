@@ -231,6 +231,11 @@ rest. A tile whose read runs or failed shows "–" in place of the figure, and i
 says which. A tile with nothing in it keeps empty dots, or the empty base line of the
 day. The Kitchen orders tile keeps no socket: the order queue page is the live view.
 
+**Waiting for your answer** shows one card for each operation that waits for the person
+who reads, from every chat, thread and schedule (`WaitingOperations`, FND-12). A button
+names the change, and **Don't change it** refuses it. The line at the top counts the cards
+too. Nothing shows while none waits.
+
 **To do** is one `WorkList` (`foundation/ui/work-list.tsx`). Each source of work gives its
 rows with `WorkRows`, and each row starts with its kind. A row is one line: a title, then
 one note in muted text, one number at most and one action at most. A note that is too

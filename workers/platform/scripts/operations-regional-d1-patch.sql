@@ -2,10 +2,11 @@
 --   Table activity: one line for each change that a person or an agent asked for.
 --   Table operation_decision: the operations that wait for a person.
 --   Table voice_confirmation: a phrase can confirm the card of an operation.
--- The first two tables are new, and no other table refers to them. The table activity
--- takes the place of agent_action of commit 8494ec49e, which no release had: a
--- database that got it from a test keeps an unused table, and the DROP at the
--- end removes it.
+-- The first two tables are new, and no other table refers to them. The table
+-- activity takes the place of agent_action. The Worker that runs before the
+-- release still writes agent_action, so this patch leaves it:
+-- operations-agent-action-move-regional-d1-patch.sql moves its lines and drops
+-- it after the upload.
 --
 -- The new Platform writes both tables and reads activity at each step of a
 -- Portal chat. Apply this patch to each deployed REGIONAL database BEFORE the
@@ -126,7 +127,6 @@ CREATE INDEX IF NOT EXISTS idx_operation_decision_waiting
 CREATE INDEX IF NOT EXISTS idx_operation_decision_case
   ON operation_decision (organisation_id, case_id, created_at)
   WHERE case_id IS NOT NULL;
-DROP TABLE IF EXISTS agent_action;
 -- SQLite cannot change a CHECK, so the table is copied. Each row lives for 30
 -- minutes, and no other table refers to it.
 DROP TABLE IF EXISTS voice_confirmation_next;

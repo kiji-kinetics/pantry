@@ -144,6 +144,12 @@ const staffRosterSaveSchema = Type.Object(
 );
 export type StaffRosterSave = Static<typeof staffRosterSaveSchema>;
 
+/** The page saves the people alone: the shifts are `roster.shifts_set`. */
+const staffPeopleSaveSchema = Type.Object(
+  { people: staffRosterSaveSchema.properties.people },
+  strict,
+);
+
 const staffRosterSavedSchema = Type.Object(
   {
     ok: Type.Literal(true),
@@ -166,7 +172,7 @@ export function parseStaffRosterSaved(raw: unknown): StaffRosterSaved | null {
  * True when each shift starts before it ends, and each shift starts at or
  * after the end of the shift before it.
  */
-export function holdsDayShifts(shifts: DayShifts): boolean {
+function holdsDayShifts(shifts: DayShifts): boolean {
   let from = 0;
   for (const shift of shifts) {
     if (shift.startsAtMinute < from) return false;
@@ -206,6 +212,13 @@ export function parseStaffRosterSave(raw: unknown): StaffRosterSave | null {
       holdsDayShifts(change.after),
   )
     ? raw
+    : null;
+}
+
+/** Null for a body with another key, such as the shifts of an old page. */
+export function parseStaffPeopleSave(raw: unknown): StaffRosterSave | null {
+  return Value.Check(staffPeopleSaveSchema, raw)
+    ? parseStaffRosterSave({ ...raw, shifts: [] })
     : null;
 }
 

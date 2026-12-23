@@ -16,7 +16,7 @@ import { ToolRequestError } from "./errors";
  */
 
 /** One call that is not a read, as the executor names it to the recorder. */
-export type AgentActionCall = Readonly<{
+type AgentActionCall = Readonly<{
   callId: string;
   tool: string;
   effect: ActivityEffect;

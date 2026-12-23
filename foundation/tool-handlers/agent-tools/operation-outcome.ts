@@ -7,7 +7,11 @@ import type {
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { traceWarn } from "@kiji-kinetics/kernel/observability";
-import type { OperationEnd } from "@kiji-kinetics/operations/answer";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type {
+  OperationDecider,
+  OperationEnd,
+} from "@kiji-kinetics/operations/answer";
 import type { OperationDecision } from "@kiji-kinetics/operations/decisions";
 import type { Operation } from "@kiji-kinetics/operations/operation";
 import { errorMessage } from "@kiji-kinetics/std";
@@ -95,7 +99,7 @@ const END: Readonly<Record<OperationEnd, string>> = {
  * platform text with ids: it holds no value of the change, which keeps the
  * label of the turn that read it (FND-07). Null when no chat asked.
  */
-export function operationFollowUp(
+function operationFollowUp(
   operation: Pick<Operation<Env>, "id" | "readBack">,
   decision: OperationDecision,
   end: OperationEnd,
@@ -108,5 +112,32 @@ export function operationFollowUp(
     outcome: OUTCOME[end],
     text: `Approval card decided. Earlier in this chat you asked for the step "${operation.id}", and it waited for a person (decision ${decision.decisionId}, activity ${decision.activityId}). ${END[end]} This is the state now: a line that says staged was written before it. Tell the person this result in one or two sentences. If you need the values, call activity_read with the activity id, or ${operation.readBack}. Then read the earlier requests of this chat: if the task has a step left, do that step now. Do not ask for the same change again unless the person asks for it.`,
     ...turn,
+  };
+}
+
+/**
+ * Tells the end of a decision: the card in a thread shows the state of now,
+ * and the agent gets its turn when the question has its answer.
+ */
+export function operationTeller(
+  surfaces: Readonly<{
+    showOnCard: (
+      env: Env,
+      scope: OrganisationExecutionScope,
+      decision: OperationDecision,
+      end: OperationEnd | "values_changed",
+    ) => Promise<void>;
+    startFollowUp: (
+      env: Env,
+      scope: OrganisationExecutionScope,
+      followUp: ApprovalFollowUp,
+    ) => Promise<unknown>;
+  }>,
+): OperationDecider<Env>["tell"] {
+  return async (env, scope, { operation, decision, end }) => {
+    await surfaces.showOnCard(env, scope, decision, end);
+    if (end === "values_changed") return;
+    const followUp = operationFollowUp(operation, decision, end);
+    if (followUp !== null) await surfaces.startFollowUp(env, scope, followUp);
   };
 }

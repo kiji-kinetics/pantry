@@ -109,7 +109,11 @@ export const menuBoardPublish = defineOperation({
     readRole: "viewer",
   },
   // Ids and revisions: the text of the board is in the draft already.
-  content: { scope: "cafe:menu-boards", readers: "asker" },
+  content: {
+    scope: "cafe:menu-boards",
+    reaches: "organisation",
+    readers: "asker",
+  },
   // Guests see it at once, on each screen.
   level: 2,
   repeat: "value",

@@ -14,8 +14,12 @@
 // change. When only the records of a change fail, the answer says that the
 // change is done, and a second call changes nothing more.
 //
+// After 90 days the daily pass deletes a decision, with its frozen input,
+// and its activity line. A newer one stays.
+//
 // The model answers from a script and only chooses the tool calls. The
 // artifact is `output/operations/decisions.json`.
+import { env } from "cloudflare:test";
 import { expect, it } from "vitest";
 import {
   addShopDays,
@@ -29,8 +33,12 @@ import {
   type PendingOperation,
 } from "@kiji-kinetics/control-api";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { runOrganisationDailyPass } from "@kiji-kinetics/conversation/messages/attachment-collection";
+import { newRequestId } from "@kiji-kinetics/kernel/ids";
 import { isRecord } from "@kiji-kinetics/std";
 
+import { ORGANISATION_DAILY_STEPS } from "../../src/organisation-daily-steps";
+import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { enableCapability } from "./access-route-support";
 import { writeArtifact } from "./bake-support";
 import { ChatSteps, type Step } from "./chat-steps-support";
@@ -378,6 +386,39 @@ it(
         { operation: "shop_hours.change", status: "done", n: 1 },
       ],
     });
+    // 7. The records go after 90 days: the newest decision and its line stay.
+    const newest = await database
+      .prepare(
+        "SELECT activity_id AS id FROM operation_decision ORDER BY created_at DESC LIMIT 1",
+      )
+      .first<{ id: string }>();
+    const quarter = 91 * 24 * 60 * 60 * 1_000;
+    await database.batch([
+      database
+        .prepare(
+          "UPDATE operation_decision SET created_at = created_at - ?1, expires_at = expires_at - ?1, decided_at = decided_at - ?1 WHERE activity_id <> ?2",
+        )
+        .bind(quarter, newest?.id),
+      database
+        .prepare(
+          "UPDATE activity SET started_at = started_at - ?1 WHERE activity_id <> ?2",
+        )
+        .bind(quarter, newest?.id),
+    ]);
+    await runOrganisationDailyPass({
+      env,
+      scope: await requireOrganisationExecutionScope(env, organisationId),
+      now: Date.now(),
+      dailySteps: ORGANISATION_DAILY_STEPS,
+      requestId: newRequestId(),
+    });
+    for (const table of ["operation_decision", "activity"]) {
+      const kept = await database
+        .prepare(`SELECT activity_id AS id FROM ${table}`)
+        .all<{ id: string }>();
+      expect(kept.results, table).toEqual([newest]);
+    }
+
     await writeArtifact("operations/decisions.json", {
       substituted: [
         "model provider (a script that only chooses tool calls)",

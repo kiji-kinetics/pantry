@@ -28,7 +28,7 @@ import {
 import { VOICE_MESSAGES } from "./voice-messages";
 import { WAKE_PHRASE } from "./wake-phrase";
 
-export type VoiceApprovalScope = Readonly<{
+type VoiceApprovalScope = Readonly<{
   session: VoiceSession;
   conversationId: string;
 }>;

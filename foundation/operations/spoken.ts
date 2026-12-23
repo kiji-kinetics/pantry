@@ -1,4 +1,4 @@
-import { normalizeVoicePhrase } from "@kiji-kinetics/control-api";
+import { factTexts, normalizeVoicePhrase } from "@kiji-kinetics/control-api";
 import type { Operation, OperationFact, Words } from "./operation";
 
 /**
@@ -71,19 +71,14 @@ export function spokenQuestion(
 }
 
 function spokenFact(
-  { label, before, after, written }: OperationFact,
+  fact: OperationFact,
   language: keyof Words,
 ): readonly string[] {
-  if (written === true || after === null) return [];
-  const value = (words: string | Words) =>
-    typeof words === "string" ? words : words[language];
-  const change =
-    before === null
-      ? value(after)
-      : language === "en"
-        ? `from ${value(before)} to ${value(after)}`
-        : `${value(before)}から${value(after)}`;
-  return [
-    language === "en" ? `${label.en}: ${change}` : `${label.ja}、${change}`,
-  ];
+  if (fact.written === true) return [];
+  const { from, to } = factTexts(fact, language);
+  if (language === "en")
+    return [
+      `${fact.label.en}: ${from === null ? to : `from ${from} to ${to}`}`,
+    ];
+  return [`${fact.label.ja}、${from === null ? to : `${from}から${to}`}`];
 }

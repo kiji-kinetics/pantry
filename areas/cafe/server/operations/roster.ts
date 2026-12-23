@@ -133,7 +133,7 @@ export const rosterShiftsSet = defineOperation({
     readRole: "operator",
   },
   // Ids, dates and minutes: the input holds no text.
-  content: { scope: "roster:cafe", readers: "asker" },
+  content: { scope: "roster:cafe", reaches: "organisation", readers: "asker" },
   level: 1,
   repeat: "value",
   undo: {

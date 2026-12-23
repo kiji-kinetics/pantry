@@ -43,14 +43,14 @@ import { matchSpokenOperation, spokenQuestion } from "./spoken";
  *
  *   POST …/organisations/:id/operations/:operation   { input }
  */
-export type OperationControlRoute = Readonly<{
+type OperationControlRoute = Readonly<{
   kind: "operation";
   organisationIdRaw: string;
   operationId: string;
 }>;
 
 /** `POST …/organisations/:id/spoken-operations` { text }: a spoken command. */
-export type SpokenOperationControlRoute = Readonly<{
+type SpokenOperationControlRoute = Readonly<{
   kind: "spokenOperation";
   organisationIdRaw: string;
 }>;
@@ -258,7 +258,7 @@ export async function decideOperation(
  *   POST …/organisations/:id/operation-decisions/:decision/(allow|refuse)
  *   { digest }
  */
-export type OperationDecisionControlRoute = Readonly<{
+type OperationDecisionControlRoute = Readonly<{
   kind: "operationDecision";
   organisationIdRaw: string;
   decisionId: string;
@@ -418,7 +418,7 @@ function operationResponse<Bindings>(
             digest: answer.digest,
             title: operation.title,
             facts: answer.facts,
-            level: operation.level,
+            level: answer.level,
             expiresAt: answer.expiresAt,
           },
           // What voice control asks before the person says the phrase.

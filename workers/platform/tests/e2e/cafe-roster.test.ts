@@ -286,6 +286,19 @@ it(
       error: "organisation_role_insufficient",
     });
 
+    // The shifts have one way in. A page that is still open from before the
+    // operation sends them with the people, and the shop keeps its roster.
+    const oldPage = await send(
+      `${controlBase(fixture.organisationId)}/roster`,
+      operator.session,
+      "PUT",
+      { people: [], shifts: longer.shifts },
+    );
+    expect(oldPage).toMatchObject({
+      status: 422,
+      body: { error: "staff_roster_invalid" },
+    });
+
     // 8. The agent gives Sota a split shift on Thursday, with its line in the
     //    activity, and the page reads both parts.
     await scriptedChat(fixture, owner, "SETSHIFT");
@@ -450,7 +463,7 @@ async function save(
           `${controlBase(fixture.organisationId)}/roster`,
           person.session,
           "PUT",
-          { people, shifts: [] },
+          { people },
         );
   if (first !== null && (first.status !== 200 || shifts.length === 0))
     return first;

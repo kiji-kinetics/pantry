@@ -33,6 +33,41 @@ export type ApprovalFollowUp = Readonly<{
   connectorId: string | null;
 }>;
 
+/**
+ * Starts the follow-up turn where the person asked: a Case with a Slack thread
+ * answers there, and any other Case of an agent belongs to a Portal chat. The
+ * Worker gives the two surfaces.
+ */
+export function approvalFollowUpStart<Bindings, Scope, Started>(
+  surfaces: Readonly<{
+    thread: (
+      env: Bindings,
+      scope: Scope,
+      followUp: Readonly<{
+        connectorId: string;
+        followUpId: string;
+        text: string;
+      }>,
+    ) => Promise<Started>;
+    chat: (
+      env: Bindings,
+      scope: Scope,
+      followUp: ApprovalFollowUp,
+    ) => Promise<Started>;
+  }>,
+): (
+  env: Bindings,
+  scope: Scope,
+  followUp: ApprovalFollowUp,
+) => Promise<Started> {
+  return (env, scope, followUp) => {
+    const { connectorId, followUpId, text } = followUp;
+    return connectorId === null
+      ? surfaces.chat(env, scope, followUp)
+      : surfaces.thread(env, scope, { connectorId, followUpId, text });
+  };
+}
+
 /** The identifier of the follow-up turn of one action: 32 hexadecimal digits. */
 export async function approvalFollowUpId(actionNonce: string): Promise<string> {
   return (await sha256Hex(`approval_follow_up:${actionNonce}`)).slice(0, 32);

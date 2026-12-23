@@ -131,7 +131,11 @@ export const discountCreate = defineOperation({
   }),
   authority: discountAuthority,
   // The title and the code are text that each member reads.
-  content: { scope: "shop:discounts", readers: "every_member" },
+  content: {
+    scope: "shop:discounts",
+    reaches: "organisation",
+    readers: "every_member",
+  },
   // It gives money away, and an order keeps the discount that it got.
   level: 2,
   repeat: "key",
@@ -208,7 +212,11 @@ export const discountTurnOff = defineOperation({
   },
   subject: ({ discountId }) => ({ type: "discount", id: discountId }),
   authority: discountAuthority,
-  content: { scope: "shop:discounts", readers: "asker" },
+  content: {
+    scope: "shop:discounts",
+    reaches: "organisation",
+    readers: "asker",
+  },
   // Buyers have the code, and nothing turns it on again.
   level: 2,
   repeat: "key",

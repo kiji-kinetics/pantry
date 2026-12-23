@@ -63,6 +63,7 @@ const MESSAGES = defineMessages({
     shopNow: "The shop now",
     toDo: "To do",
     nothingNeedsYou: "Nothing needs you now.",
+    nothingElseNeedsYou: "Nothing else needs you now.",
     /** The day of the read: "Monday 30 November." */
     today: (date: string) => `${date}.`,
     thingsNeedYou: (count: number) =>
@@ -110,6 +111,7 @@ const MESSAGES = defineMessages({
     shopNow: "いまの店の状況",
     toDo: "やること",
     nothingNeedsYou: "いま対応が必要なことはありません。",
+    nothingElseNeedsYou: "ほかに対応が必要なことはありません。",
     today: (date) => `${date}。`,
     thingsNeedYou: (count) => `対応が必要なことが${count}件あります。`,
     approve: "承認",
@@ -503,7 +505,9 @@ function HomeReady(props: {
   ];
   const isApproval = (row: WorkListRow): boolean =>
     row.kind === messages.approve;
-  const [waiting, setWaiting] = React.useState(0);
+  const [rows, setRows] = React.useState(0);
+  const [cards, setCards] = React.useState(0);
+  const waiting = rows + cards;
   const problemRows = (
     <WorkRows
       kind={messages.problem}
@@ -543,11 +547,16 @@ function HomeReady(props: {
         {blocks.now.stock}
         {blocks.now.sales}
       </GlanceStrip>
-      <WaitingOperations organisationId={snapshot.workspace.organisationId} />
+      <WaitingOperations
+        organisationId={snapshot.workspace.organisationId}
+        onCount={setCards}
+      />
       <WorkList
         title={messages.toDo}
-        empty={messages.nothingNeedsYou}
-        onCount={setWaiting}
+        empty={
+          cards === 0 ? messages.nothingNeedsYou : messages.nothingElseNeedsYou
+        }
+        onCount={setRows}
       >
         <WorkRows
           kind={messages.approve}

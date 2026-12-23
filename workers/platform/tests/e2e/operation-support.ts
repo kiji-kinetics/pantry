@@ -272,7 +272,6 @@ export async function addBaker(owner: Member, personId: string): Promise<void> {
           after: { name: "Sota", role: "Baker", archived: false },
         },
       ],
-      shifts: [],
     },
   );
   expect(added.status, JSON.stringify(added.body)).toBe(200);

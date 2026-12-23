@@ -1,9 +1,9 @@
 import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import { createCommerceClient } from "./client";
 import {
-  resolveOrganisationCommerceMerchantBinding,
+  readMerchantBinding,
   type CommerceMerchantBinding,
-} from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+} from "./merchant-binding";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import {
@@ -11,7 +11,6 @@ import {
   type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
 import { controlError } from "@kiji-kinetics/control/worker/http";
-import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 
 export type MerchantControlContext = Readonly<{
   merchantId: string;
@@ -26,19 +25,15 @@ export type MerchantControlContext = Readonly<{
 export async function resolveMerchantBinding(
   authorized: AuthorizedOrganisationRequest,
 ): Promise<CommerceMerchantBinding | Response> {
-  const environment = await readOrganisationEnvironment(
+  const binding = await readMerchantBinding(
     authorized.executionScope.database,
     authorized.organisationId,
   );
-  if (environment === null) return controlError("organisation_not_found", 404);
-  const binding = await resolveOrganisationCommerceMerchantBinding({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    environment,
-  });
-  return binding.ok
-    ? binding.value
-    : controlError("commerce_binding_missing", 503);
+  if (binding.ok) return binding.value;
+  return controlError(
+    binding.error,
+    binding.error === "organisation_not_found" ? 404 : 503,
+  );
 }
 
 /** The organisation's merchant, reached as the member who asked. */

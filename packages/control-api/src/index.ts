@@ -317,6 +317,7 @@ export {
 } from "./device-cobot.ts";
 export {
   factsForAgent,
+  factTexts,
   HIGHEST_SPOKEN_LEVEL,
   OPERATION_DECISION_STATES,
   type OperationDecisionState,
@@ -325,7 +326,6 @@ export {
 export type {
   PendingDecision,
   PendingDecisionList,
-  OperationValue,
   OperationWords,
   PendingEmailReview,
   PendingOperation,

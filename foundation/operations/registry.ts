@@ -1,4 +1,5 @@
 import { capabilityDefinitionById } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { capabilityReachesOutside } from "@kiji-kinetics/authority/policy/information-flow/sinks";
 import type { Operation } from "./operation";
 
 /** The one list of the operations. The Worker makes it from the areas. */
@@ -10,8 +11,9 @@ export type OperationRegistry<Bindings> = Readonly<{
 /**
  * Programmer errors, with which the Worker does not start: two operations with
  * one id or one spoken sentence, an undo that names no operation, a step that
- * nobody decides and nothing takes back, and a capability for which an
- * Organisation cannot ask for an approval.
+ * nobody decides and nothing takes back, a capability for which an
+ * Organisation cannot ask for an approval, and a capability with another
+ * destination in the exit check (FND-07) than the operation says.
  */
 export function createOperationRegistry<Bindings>(
   list: readonly Operation<Bindings>[],
@@ -23,7 +25,7 @@ export function createOperationRegistry<Bindings>(
     byId.set(operation.id, operation);
   }
   const sentences = new Map<string, string>();
-  for (const { id, level, undo, authority, spoken } of list) {
+  for (const { id, level, undo, authority, content, spoken } of list) {
     if (undo.kind === "operation" && !byId.has(undo.id))
       throw new Error(`${id} names an undo that is no operation: ${undo.id}`);
     if (level === 1 && undo.kind === "final")
@@ -31,6 +33,11 @@ export function createOperationRegistry<Bindings>(
     const { policyModes } = capabilityDefinitionById(authority.capability);
     if (policyModes === "enabled_disabled")
       throw new Error(`${authority.capability} of ${id} has no approval mode`);
+    if (
+      capabilityReachesOutside(authority.capability) !==
+      (content.reaches === "outside")
+    )
+      throw new Error(`${id} and the exit check differ on where it goes`);
     for (const { pattern } of spoken?.forms ?? []) {
       const other = sentences.get(pattern.source);
       if (other !== undefined)

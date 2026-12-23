@@ -77,6 +77,13 @@ names stay with the person who asked, and no other member can read them. That
 person's approval is the decision to show the step names to every member, and the
 card says so.
 
+An operation (FND-12) states its own destination: `content.reaches` and
+`content.readers`. `operation-flow.ts` makes the exit check of a turn with them. It asks
+nobody and uses no pass: a check that must ask makes a decision, which freezes the input
+and keeps the authority and the label of the turn. After the allow, the gate makes the
+same check again, with the rules of then. `createOperationRegistry` refuses an operation
+whose `reaches` differs from the class sets of `sinks.ts`.
+
 `pnpm lint:ifc-boundaries` refuses a tool effect whose capability is in no class
 set in `sinks.ts`. It also refuses a new conversation delivery until a person
 adds it to `scripts/check-ifc-destinations.mjs`.

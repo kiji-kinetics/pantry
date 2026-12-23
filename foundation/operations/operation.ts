@@ -10,6 +10,7 @@ import type {
   OrganisationMember,
 } from "@kiji-kinetics/tenancy/data/control-plane";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
+import type { Variant } from "@kiji-kinetics/type-utils";
 import { spokenForm, type HeardWords, type SpokenForm } from "./spoken";
 
 /**
@@ -30,8 +31,8 @@ export type Words = OperationWords;
  *   outside the shop gets a message, no machine starts, no fact of food safety
  *   changes, and the harm until the undo is small.
  * - 2: the person who asked, with a card or a spoken phrase.
- * - 3: a person with the role of the operation, with a card, or with a phrase
- *   on a personal device.
+ * - 3: a person with the role of the operation, with a card. A phrase does not
+ *   decide it (`HIGHEST_SPOKEN_LEVEL`).
  * - 4: a strong sign-in. The action ledger holds these steps.
  *
  * A person's own press on a page is the decision for the levels 1 to 3, when
@@ -59,7 +60,7 @@ export type OperationActor =
   | Readonly<{ kind: "workflow"; workflowId: string }>;
 
 /** A person who acts, or for whom the agent acts. */
-export type PersonActor = Extract<OperationActor, { kind: "person" }>;
+export type PersonActor = Variant<OperationActor, "person">;
 
 /** What the card needs: a read of the record as it is today. */
 export type OperationCardContext<Bindings> = Readonly<{
@@ -92,7 +93,7 @@ export type OperationSubject = Readonly<{ type: string; id: string | null }>;
 /** One line of the decision card: a value before and after the change. */
 export type OperationFact = PendingOperationFact;
 
-export type OperationRefusal = Readonly<{
+type OperationRefusal = Readonly<{
   /** The HTTP status of a page's request. */
   status: 404 | 409 | 422;
   /** What a person reads or hears. */
@@ -105,17 +106,21 @@ export type OperationRefusal = Readonly<{
  * The information flow of the operation (FND-07).
  *
  * - `scope`: the resource that the exit check names.
+ * - `reaches`: `organisation` when the change stays in a record of the
+ *   Organisation. `outside` when it sends content to a person or a service
+ *   outside: its capability then has a class in the exit check (`sinks.ts`).
  * - `readers`: `every_member` when the input goes into a record that each
  *   member reads, so private content asks first; `asker` when it holds no
  *   text of its own.
  */
-export type OperationContent = Readonly<{
+type OperationContent = Readonly<{
   scope: string;
+  reaches: "organisation" | "outside";
   readers: "every_member" | "asker";
 }>;
 
 /** How a person takes the change back. */
-export type OperationUndo<Input, Outcome> =
+type OperationUndo<Input, Outcome> =
   | Readonly<{ kind: "final" }>
   | Readonly<{
       kind: "operation";
@@ -131,10 +136,10 @@ export type OperationUndo<Input, Outcome> =
  * - `value`: the input names the value after the change, and the store writes
  *   nothing when it has that value.
  */
-export type OperationRepeat = "key" | "value";
+type OperationRepeat = "key" | "value";
 
 /** The only reasons for an operation that no agent may ask for. */
-export type HumanOnlyReason = "approval" | "secret" | "sign_in";
+type HumanOnlyReason = "approval" | "secret" | "sign_in";
 
 export type OperationRefusalDetail = Readonly<
   Record<string, string | number | null | readonly string[]>
@@ -156,9 +161,9 @@ export type OperationRun<Outcome, Refusal extends string> =
   | Readonly<{ kind: "unavailable" }>;
 
 /** A step that the store refuses today, known before the change. */
-export type OperationRefused<Refusal extends string> = Extract<
+type OperationRefused<Refusal extends string> = Variant<
   OperationRun<never, Refusal>,
-  { kind: "refused" }
+  "refused"
 >;
 
 /**
@@ -170,7 +175,7 @@ export type OperationCard<Refusal extends string> =
   | OperationRefused<Refusal>;
 
 /** What a spoken command asks for, or the refusal of its words. */
-export type SpokenInput<Input, Refusal extends string> =
+type SpokenInput<Input, Refusal extends string> =
   Readonly<{ kind: "input"; input: Input }> | OperationRefused<Refusal>;
 
 type OperationSpec<
@@ -302,7 +307,7 @@ function requireFacts(id: string, schema: unknown): void {
     else requireFacts(id, value);
 }
 
-export type AdmittedInput =
+type AdmittedInput =
   | Readonly<{ kind: "admitted"; input: unknown }>
   | Readonly<{ kind: "invalid"; detail: string }>
   | Readonly<{ kind: "refused"; code: string }>;

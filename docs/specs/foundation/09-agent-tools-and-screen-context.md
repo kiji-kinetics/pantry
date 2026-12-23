@@ -13,19 +13,21 @@ answers with a receipt. An observation grants no authority and proves no saved r
 
 ### The tool list
 
-- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 180 tools.
+- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 181 tools.
   Each tool is one `defineTool` value in a family module. A family is the set of tools
   that take the same services of a turn, for example `kitchen`, `commerce` or `devices`.
+- An operation (FND-12) has no tool of its own to write. `operationTools(OPERATIONS)`
+  makes one tool for each operation, and the tool goes through the gate.
 - The order of the list is the order of the model definitions. A Session pins the
   SHA-256 of the definitions of its turn. So a new tool goes at the end of its group.
 - The mailbox agent and the WhatsApp agent have their own registries (INB-01).
 
-| Selection    | A turn offers the tool when                                                    | Tools in the list                                                                                                        |
-| ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `capability` | The turn holds the capability. The call claims it                              | 126                                                                                                                      |
-| `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1                                    |
+| Selection    | A turn offers the tool when                                                    | Tools in the list                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `capability` | The turn holds the capability. The call claims it                              | 127                                                                                                                 |
+| `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1                               |
 | `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `keep_chat`, `pending_decisions_read`, `activity_read` |
-| `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                                                                 |
+| `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                                                            |
 
 | Effect      | A successful call proves                                            | Result to the harness                     |
 | ----------- | ------------------------------------------------------------------- | ----------------------------------------- |
@@ -35,6 +37,7 @@ answers with a receipt. An observation grants no authority and proves no saved r
 | `draft`     | The call changed a shared draft. The room keeps the history         | `read`                                    |
 | `scheduled` | The call scheduled a later turn for the same person                 | `read`                                    |
 | `surface`   | The call sent a command to a page. Its value names the page receipt | `surface_effect`, `succeeded` or `failed` |
+| `operation` | The gate answered (FND-12): done, staged for a person or not known  | `provider_effect` when done, else `read`  |
 
 - A `draft`, `receipt` or `scheduled` tool has `prepare` in place of `handler`.
   `prepare` does the live checks and the reads. It returns the effect with its exit
@@ -62,68 +65,64 @@ answers with a receipt. An observation grants no authority and proves no saved r
 ### The record of the agent's own actions
 
 The agent sees what it did, in each later message and across chats, as a person sees
-their commands in a terminal.
+their commands in a terminal. The record is the activity of the Organisation (FND-12). It
+also holds the changes of people and workflows.
 
-- **One line for each call that is not a read** (effect `receipt`, `proposal`, `draft`,
-  `scheduled` or `surface`). A line holds the tool, the effect, a status, the id that a
-  later read needs, the Case, the Session, the turn, the call and two times. It holds no
-  argument, no result text and no name of a record: each of those is content of the turn
-  (FND-07).
+- **One line for each call that is not a read.** The gate writes the line of an operation,
+  and `executeCatalogTool` writes the line of each other tool (effect `receipt`,
+  `proposal`, `draft`, `scheduled` or `surface`). A line holds no argument, no result text
+  and no name of a record: each of those is content of the turn (FND-07).
 - **Status.** `done`: a receipt, an edit of a shared draft or a page command completed.
   `staged`: a proposal or a scheduled turn waits for a person or a time. `failed`: the
   tool refused in words for the agent (`ToolRequestError`), or the call failed before its
-  change step, or its value has a kind such
-  as `memory_not_proposed`, or the page refused the command. `unknown`: the call started
-  and no outcome is recorded, or its change step failed with no words for the agent, or the page sent
-  no receipt (`effect_indeterminate`), so the change possibly happened.
-- **The id** (`refKind`, `refId`): `receipt` (the receipt of a receipt tool or a page
-  command), `commerce_action` (the nonce of the action ledger), `draft` (a card draft),
-  `proposal`, `job` or `effect`, from the value of the tool (`actionOutcomeOfValue`,
-  `agent-tools/action-record.ts`).
-- **Where it is written.** `executeCatalogTool` calls the recorder of the turn
-  (`recordAction`) after the arguments and the capability claim passed and before the
-  handler runs: one insert with the status `unknown`. It writes the outcome when the
-  handler returns or throws: one update. So a turn that fails, stops or loses its
-  process keeps the line. A call that runs again writes the same line
-  (`act_` and a digest of the Session, the turn and the call). A line that says `done`
-  or `staged` keeps it, and a repeated call that is refused changes no line. A store that fails never stops a call: the log line is
-  `embedded_harness.action_record_failed`.
-- **The store** is the table `agent_action` of the regional D1
-  (`agent/data/agent-actions.ts`). A read call writes nothing, a turn with only reads
-  writes nothing, and an idle Organisation writes nothing. Only the Session host writes
-  lines: the mailbox agent and the WhatsApp agent write none.
-- **Who reads a line.** Each line has the reader key of the authority that asked
-  (`sourceReaderForAuthority`, the rule of the Case journal): the person for a Portal
-  chat and a direct message, the conversation for a Slack channel, the workflow for a
-  cue. A turn reads only the lines of its own reader key. So a person gets the lines of
-  their own requests, also in a shared chat.
+  change step, or its value has a kind such as `memory_not_proposed`, or the page refused
+  the command. `unknown`: the call started and no outcome is recorded, or its change step
+  failed with no words for the agent, or the page sent no receipt
+  (`effect_indeterminate`), so the change possibly happened.
+- **The reference** (`kind`, `id`): `decision` (an operation that waits), `receipt` (the
+  receipt of a receipt tool or a page command), `commerce_action` (the nonce of the action
+  ledger), `draft` (a card draft), `proposal`, `job` or `effect`, from the value of the
+  tool (`actionOutcomeOfValue`, `agent-tools/action-record.ts`).
+- **When it is written.** The executor calls the recorder of the turn (`recordAction`)
+  after the arguments and the capability claim passed and before the handler runs: one
+  insert with the status `unknown`. It writes the outcome when the handler returns or
+  throws: one update. So a turn that fails, stops or loses its process keeps the line. A
+  call that runs again writes the same line (`act_` and a digest of the Session, the turn
+  and the call). A line that says `done` keeps it, and a repeated call that is refused
+  changes no line. A store that fails never stops a call: the log line is
+  `embedded_harness.action_record_failed`. Only the Session host writes lines: the mailbox
+  agent and the WhatsApp agent write none.
 - **Each step of a Portal chat** gets the 20 newest lines of its chat in its prompt
   (FND-03), at most 4 KiB. The prompt leaves out the page commands (effect `surface`):
   a page command saves nothing, and each message carries the page as it is now. The
   read tool lists them.
-- **`activity_read`** (family `actions`, `agent-tools/actions/`) lists the lines,
-  newest first. A turn that may ask a person offers it (the flag `permissionRequest`): a
-  step of a Portal chat or a turn of a Slack thread. No capability selects it. Its
-  filters are `scope` (`chat`: this chat or thread; `organisation`: each chat and thread
-  of the same reader), `status`, `id` (an action id or a reference id), `since`, `until`
-  and `limit` (20, at most 50). The person who asked must be a member now. An id that is
-  not in the lines of the reader is refused in the words of a missing id. The list enters
-  the turn with the label of the person's own message (`readMemberRecord`, `ingress`).
+- **`activity_read`** (family `activity`, `agent-tools/activity/`) lists the lines, newest
+  first. A turn that may ask a person offers it (the flag `permissionRequest`): a step of a
+  Portal chat or a turn of a Slack thread. No capability selects it. The person who asked
+  must be a member now.
+  - The filters are `scope`, `status`, `id` (an activity id or a reference id),
+    `subjectType` and `subjectId` (one record), `since`, `until` and `limit` (20, at most
+    50).
+  - The scope `chat` gives this chat or thread. `mine` gives each chat and thread of the
+    same reader: the person for a Portal chat and a direct message, the conversation for a
+    Slack channel. These lists enter the turn with the label of the person's own message.
+  - The scope `organisation` adds the operations of other people and agents on records that
+    the role of the person may read. That list is private to the person, so a shared
+    conversation does not get it.
+  - A line of an operation names the person, the record and the tool that reads it
+    (`readWith`). An id that the person may not read answers as a missing id.
 - **The state today.** The read joins what a store holds for a reference, as `current`:
   for `commerce_action`, the entry of the action ledger in each state (the 100 newest
   entries, `readGovernedActionActivity`), with its verb and a sentence that says what
   the state means; for `draft`, the card draft of its Case (`listOperatorDraftsForCase`,
-  at most six Cases in one read), with its state and the code of a refused change. Each
-  other reference has `current: null`, and the agent reads the record with its own tool.
+  at most six Cases in one read), with its state and the code of a refused change; for
+  `decision`, the state of the operation that waited. Each other reference has
+  `current: null`, and the agent reads the record with its own tool.
 - **A script result** ends with the list of the calls that the script made, in call
   order: tool, status and id (`scriptCallList`, at most 16 calls and 2 KiB). The list is
   there when the output passed its limit, and when Pi failed outside the script: the
   nested call records are then read by their ids. Each nested result stores the call in
   the words of the record (`pantryCall`).
-- **Retention.** A line stays 90 days. The daily pass of the Organisation deletes older
-  lines, at most 1,000 in one pass (`deleteOldAgentActions`). The erase of a chat and a
-  cold move delete the lines of the Case (FND-03). The purge of an Organisation erases
-  the table.
 
 ### The catalog of one turn
 
@@ -193,12 +192,13 @@ their commands in a terminal.
 
 ### Agent control of the Portal apps
 
-An agent does the work of a page in one of five ways. Each way keeps the checks, the
+An agent does the work of a page in one of six ways. Each way keeps the checks, the
 approval and the receipt of the person's own action on that page.
 
 | Way                    | How it works                                                                                                                                                                                            | Tools                                                                                                                                                                                                                                                                   |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A step of a staff page | The tool reads the role of the person at the call: operator or higher. It writes the receipt of the page, with the route, the operation and a key from the call. A repeated call gets the first receipt | `order_queue_advance`, `sold_out_mark`, `recipe_save`, `supplier_create`, `supplier_invoice_registration_set`, `supply_cost_save`, `lot_cost_save`, `costs_plan_save`                                                                                                   |
+| A step of a staff page | The tool reads the role of the person at the call: operator or higher. It writes the receipt of the page, with the route, the operation and a key from the call. A repeated call gets the first receipt | `order_queue_advance`, `sold_out_mark`, `supplier_create`, `supplier_invoice_registration_set`, `supply_cost_save`, `lot_cost_save`, `costs_plan_save`                                                                                                                  |
+| An operation           | The gate checks the role of the person, the information flow and the level (FND-12). It runs the step at once, or it makes a decision for a person                                                      | `discount_create`, `discount_turn_off`, `recipe_save`, `roster_shifts_set`, `shop_hours_change`, `menu_board_publish`                                                                                                                                                   |
 | A read                 | The turn needs the capability and a read grant for the record type. With no grant, a direct call raises the Allow prompt                                                                                | `order_queue_read`, `sold_out_read`, `counter_sale_read`, `payments_read`, `orders_review_read`, `sales_read`, `bank_payouts_read`, `commerce_payment_routes_read`, `recipe_read`, `supplier_read`, `costs_read`, `commerce_entity_context`, `commerce_merchant_report` |
 | A proposal             | The tool stages a governed action or a draft. A person approves or confirms it (FND-06)                                                                                                                 | `commerce_propose_action`, `commerce_propose_refund`, `commerce_propose_capture_resolution`, `commerce_propose_provider_refund`, `commerce_propose_payment_routes`, `commerce_propose_stock_action`, `commerce_propose_menu_publication`, `configuration_propose`       |
 | A shared draft         | The tool edits the draft in the room that people edit (FND-10)                                                                                                                                          | `menu_draft_edit`, `production_plan_edit`, `product_description_draft_edit`, `move_object`, `costs_sheet_edit`                                                                                                                                                          |
@@ -247,8 +247,7 @@ approval and the receipt of the person's own action on that page.
   It needs an admin or owner at the call, as the route of the page does, and the
   capability `commerce.supplier.create`. It refuses a number that is not "T" and 13
   digits before any approval.
-- `recipe_save`, `supplier_create`, `supplier_invoice_registration_set` and the three
-  costs saves carry words from the chat into a record that each member reads. So they
+- `supplier_create`, `supplier_invoice_registration_set` and the three costs saves carry words from the chat into a record that each member reads. So they
   also pass the content check of a shared draft.
 - `commerce_propose_stock_action` covers deliveries, counts, production requests and
   purchase requests with one action kind, `stock_operation`.
@@ -257,18 +256,14 @@ approval and the receipt of the person's own action on that page.
 - `shop_hours_read` (capability `organisation.shop_hours.read`, the family `hours`)
   answers what the Hours & roster page shows (Plan 102): the week, the hours of each date of
   a range with its special days, and if the shop is open now. Every member may read it,
-  under the source label `shop_hours`. `shop_hours_propose` (capability
-  `organisation.shop_hours.propose`) stages a card with the exact hours of one date or
-  one weekday, or the end of a special day. The person who asked confirms it; an
-  operator may (`isStaffDraft`). The confirmation saves through the save of the page.
+  under the source label `shop_hours`. The operation `shop_hours.change` changes one date
+  or one weekday, or ends a special day.
 - `roster_read` (capability `cafe.roster.read`, the family `roster`) answers what the
   roster of the Hours & roster page shows (Plan 102 phase 2): the people, the hours of
   each person in the week, the shifts and the shop hours of each date, and each gap (a
   time when the shop is open and nobody works). Only an operator or higher reads it,
-  under the source label `staff_roster`. `roster_shift_set` (capability
-  `cafe.roster.save`) sets the shifts of one person on one date (none, one, or two that
-  do not overlap), as a step of a staff page: it checks the role of the person at the call, and it writes a
-  receipt. It saves through the save of the page, so a change after the read is refused.
+  under the source label `staff_roster`. The operation `roster.shifts_set` sets the shifts
+  of people on dates (none, one, or two that do not overlap).
 - `shop_day_read` (capability `cafe.shop_day.read`, the family `kitchen`) answers what
   the Close the day sheet shows (Plan 110 phase 2), for an operator or higher, under the
   source label `bake_board`. `shop_day_close_propose` (capability `cafe.shop_day.close`)
@@ -431,14 +426,16 @@ state or path. The list reads only the Portal chats of the Case that the reader 
   always one family. `commerce/` also holds the family `cafe`, and `drafts/` holds
   `menu`. `channels/` also holds `mailbox_agent` and `whatsapp_agent`. `bakery/` and
   `costs/` hold tools of the family `kitchen`, and `organisation/` holds no tool.
-  `decisions/` holds the family `decisions`, and `actions/` the family `actions`. The families `hours` and `roster` are in
+  `decisions/` holds the family `decisions`, `activity/` the family `activity` and
+  `operations/` the family `operations`. The families `hours` and `roster` are in
   `areas/cafe/server/agent-tools/`.
 - **The catalog** in `agent-tools/catalog/`: `selection.ts`, `execute.ts`,
   `permission.ts`, `code-mode.ts`, `tool-registry.ts` and `types.ts`. The Session side
   is `actors/session/tool-wiring.ts` and `actors/pi-durable-tools.ts`.
-- **Capabilities** are in `authorization/capability-catalogue.ts`. The tools use 48 of
-  them (`HarnessCapabilityName`). An agent can ask for 35 capabilities and 11 record
-  reads (`requestable-capabilities.ts`). A new capability needs the policy backfill.
+- **Capabilities** are in `authorization/capability-catalogue.ts`. The tools use 60 of
+  them (`HarnessCapabilityName`). An agent can ask for 49 capabilities and 11 record
+  reads. `requestable-capabilities.ts` is the one list, and it holds the words that tell the
+  agent when to ask. A new capability needs the policy backfill.
 - **Contracts** in `packages/control-api/src/`: `surface-observation.ts`
   (`SurfaceObservationV2`, `ChatOrigin`), `portal-page-view.ts`, `surface-command.ts`
   (`SurfacePageCommandV1`), `screen-relevance.ts`, `case-screen-observations.ts` and
@@ -454,8 +451,7 @@ state or path. The list reads only the Portal chats of the Case that the reader 
   `areas/kitchen/contract/ui/features/`, and
   `screen-chip.tsx`, `screen-send.ts`, `screen-relevance.ts` and `origin-chips.tsx`
   in `surfaces/portal/ui/features/chat/`.
-- **Regional D1**: `agent_action` (the agent module owns it; patch
-  `workers/platform/scripts/agent-action-record-regional-d1-patch.sql`),
+- **Regional D1**: `activity` (the operations module owns it, FND-12),
   `bakery_surface_effect_delivery` and `bakery_surface_timeline_event`
   (the Kitchen area owns them). The chat origin and the observations are in the
   `state_json` of the Portal conversation, with no column of their own.
@@ -582,7 +578,7 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
 - **No tools yet:** Projects, Memory edits and evals, terminals, checkout, payment
   accounts and payouts, the Vault and API keys.
 - **No journey with a real model.** In the journeys of the Kitchen run, layout and
-  production tools, of `recipe_save` and of the supplier tools, the model answers from
+  production tools, of `recipe.save` and of the supplier tools, the model answers from
   a script. The repository has no journey that runs these tools with a real model.
 
 ## Sources

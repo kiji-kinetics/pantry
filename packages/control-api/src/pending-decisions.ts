@@ -82,6 +82,23 @@ export type PendingOperationFact = Readonly<{
   written?: true;
 }>;
 
+const NO_VALUE: OperationWords = { en: "None", ja: "なし" };
+
+/**
+ * The words of a fact in one language, for each card and for the speaker.
+ * `from` is null when the change makes the value or keeps it.
+ */
+export function factTexts(
+  { before, after }: Pick<PendingOperationFact, "before" | "after">,
+  language: keyof OperationWords,
+): Readonly<{ from: string | null; to: string }> {
+  const text = (value: OperationValue): string =>
+    typeof value === "string" ? value : value[language];
+  const from = before === null ? null : text(before);
+  const to = text(after ?? NO_VALUE);
+  return { from: from === to ? null : from, to };
+}
+
 /** The facts without the text that a person wrote: what an agent may read. */
 export function factsForAgent(
   facts: readonly PendingOperationFact[],

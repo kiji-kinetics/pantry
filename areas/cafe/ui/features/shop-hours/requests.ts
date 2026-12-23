@@ -84,7 +84,7 @@ export async function writeRoster(
       await controlMutation(
         controlPath(organisationId, "roster"),
         "PUT",
-        { people: save.people, shifts: [] },
+        { people: save.people },
         undefined,
         { kind: "prepared", idempotencyKey },
       ),

@@ -59,6 +59,7 @@
     "foundation/conversation": "foundation/conversation",
     "foundation/agent": "foundation/agent",
     "foundation/control": "foundation/control",
+    "foundation/operations": "foundation/operations",
     "foundation/agent-tools": "foundation/agent-tools",
     "foundation/authority": "foundation/authority",
     "foundation/connections": "foundation/connections",
@@ -464,6 +465,7 @@
     "foundation/conversation/": "foundation/conversation",
     "foundation/agent/": "foundation/agent",
     "foundation/control/": "foundation/control",
+    "foundation/operations/": "foundation/operations",
     "foundation/agent-tools/": "foundation/agent-tools",
     "foundation/authority/": "foundation/authority",
     "foundation/connections/": "foundation/connections",
@@ -514,6 +516,9 @@
     "workers/platform/src/chatgpt-exit/worker.ts": "workers/platform",
     "workers/platform/src/code-mode-sandbox/worker.ts": "workers/platform",
     "workers/platform/src/slack-ingress/worker.ts": "workers/platform",
-    "workers/platform/src/worker-ports.ts": "workers/platform"
+    "workers/platform/src/worker-ports.ts": "workers/platform",
+    "workers/platform/src/approval-follow-up.ts": "workers/platform",
+    "workers/platform/src/control/operation-decider.ts": "workers/platform",
+    "workers/platform/src/operations.ts": "workers/platform"
   }
 }

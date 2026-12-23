@@ -1,10 +1,9 @@
-import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
 import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
-import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import type { OperationCardContext } from "@kiji-kinetics/operations/operation";
 import { createCommerceClient } from "./client";
+import { readMerchantBinding } from "./merchant-binding";
 
 /**
  * The merchant of the Organisation for one step of an operation (FND-12),
@@ -24,16 +23,10 @@ export async function operationMerchant({
   merchantId: string;
   integrationAccountId: IntegrationAccountId;
 }> | null> {
-  const environment = await readOrganisationEnvironment(
+  const binding = await readMerchantBinding(
     scope.database,
     scope.organisationId,
   );
-  if (environment === null) return null;
-  const binding = await resolveOrganisationCommerceMerchantBinding({
-    db: scope.database,
-    organisationId: scope.organisationId,
-    environment,
-  });
   if (!binding.ok) return null;
   const client = createCommerceClient(
     env,

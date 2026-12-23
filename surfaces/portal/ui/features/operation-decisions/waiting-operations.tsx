@@ -15,16 +15,22 @@ const MESSAGES = defineMessages({
  * schedule. Nothing shows while none waits.
  */
 export function WaitingOperations(
-  props: Readonly<{ organisationId: string }>,
+  props: Readonly<{
+    organisationId: string;
+    /** Called with the number of cards on screen, when it changes. */
+    onCount: (cards: number) => void;
+  }>,
 ): React.ReactNode {
-  const { organisationId } = props;
+  const { organisationId, onCount } = props;
   const text = useMessages(MESSAGES);
   const read = React.useCallback(
     (signal: AbortSignal) => readWaitingOperations(organisationId, signal),
     [organisationId],
   );
   const { read: latest, reload } = useLatestRead(read);
-  if (latest.kind !== "ready" || latest.value.length === 0) return null;
+  const count = latest.kind === "ready" ? latest.value.length : 0;
+  React.useEffect(() => onCount(count), [onCount, count]);
+  if (latest.kind !== "ready" || count === 0) return null;
   return (
     <section className="waiting-operations" aria-label={text.title}>
       {latest.value.map((operation) => (

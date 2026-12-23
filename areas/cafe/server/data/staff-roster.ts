@@ -1,5 +1,6 @@
 import {
   addShopDays,
+  parseStaffPeopleSave,
   parseStaffRosterSave,
   rosterWeekDates,
   rosterWeekGaps,
@@ -156,19 +157,27 @@ type StaffRosterSaved = Readonly<{
   replaced: readonly DayShifts[];
 }>;
 
-/**
- * Saves the changes of the staff list and of the shifts in one batch. Each
- * change names the value that the writer read: a record that is now that
- * value takes the change, a record that already holds the change writes
- * nothing, and any other record refuses the whole save.
- */
-export async function saveStaffRoster(
+/** Saves the changes of the staff list, all or none. */
+export async function saveStaffPeople(
   db: OrganisationDatabase,
   input: SaveInput & Readonly<{ save: unknown }>,
 ): Promise<Result<StaffRosterSaved, StaffRosterSaveError>> {
-  const save = parseStaffRosterSave(input.save);
-  if (save === null) return { ok: false, error: "staff_roster_invalid" };
-  return applyRosterSave(db, input, save);
+  return saveRoster(db, input, parseStaffPeopleSave(input.save));
+}
+
+/**
+ * Each change names the value that the writer read: a record that is now that
+ * value takes the change, a record that already holds the change writes
+ * nothing, and any other record refuses the whole save.
+ */
+async function saveRoster(
+  db: OrganisationDatabase,
+  input: SaveInput,
+  save: StaffRosterSave | null,
+): Promise<Result<StaffRosterSaved, StaffRosterSaveError>> {
+  return save === null
+    ? { ok: false, error: "staff_roster_invalid" }
+    : applyRosterSave(db, input, save);
 }
 
 /**
@@ -201,9 +210,10 @@ export async function setStaffShifts(
         dates.at(-1) ?? "",
       )
     : [];
-  return saveStaffRoster(db, {
-    ...save,
-    save: {
+  return saveRoster(
+    db,
+    save,
+    parseStaffRosterSave({
       people: [],
       shifts: days.map(({ personId, date, shifts, before }) => ({
         personId,
@@ -217,8 +227,8 @@ export async function setStaffShifts(
           ),
         after: dayShiftsOf(shifts),
       })),
-    },
-  });
+    }),
+  );
 }
 
 /** The people and the shifts of today for a change of these days. */

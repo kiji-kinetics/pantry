@@ -1,6 +1,6 @@
-import type {
-  OperationDecisionState,
-  OperationValue,
+import {
+  factTexts,
+  type OperationDecisionState,
 } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
@@ -150,7 +150,7 @@ function cardText(
   const lines = decision.facts.map(({ label, before, after, written }) =>
     written === true
       ? `${slackLine(label.en)}: see the Portal`
-      : `${slackLine(label.en)}: ${valueChange(before, after)}`,
+      : `${slackLine(label.en)}: ${valueChange({ before, after })}`,
   );
   return [
     `*${slackLine(title.en)}*`,
@@ -187,19 +187,9 @@ const STATE_TEXT: Readonly<
   expired: "Nobody answered in time. Nothing changed.",
 };
 
-function valueChange(
-  before: OperationValue | null,
-  after: OperationValue | null,
-): string {
-  const [from, to] = [before, after].map(valueText);
-  if (from === undefined || from === null) return to ?? "–";
-  return to === undefined || to === null || to === from
-    ? from
-    : `${from} → ${to}`;
-}
-
-function valueText(value: OperationValue | null): string | null {
-  return value === null
-    ? null
-    : slackLine(typeof value === "string" ? value : value.en);
+function valueChange(fact: Parameters<typeof factTexts>[0]): string {
+  const { from, to } = factTexts(fact, "en");
+  return from === null
+    ? slackLine(to)
+    : `${slackLine(from)} → ${slackLine(to)}`;
 }

@@ -62,7 +62,7 @@ export async function saveRecipe(
     idempotencyKey,
   );
 }
-export function recipesPath(organisationId: string): string {
+function recipesPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/recipes`;
 }
 export function quantityText(quantity: Quantity): string {

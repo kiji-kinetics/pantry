@@ -26,7 +26,7 @@ type ShopHoursSaveInput = ShopHoursWrite &
     save: unknown;
   }>;
 
-export type ShopHoursSaved = Readonly<{
+type ShopHoursSaved = Readonly<{
   hours: ShopHours;
   /** True when a row of the Organisation changed. */
   changed: boolean;

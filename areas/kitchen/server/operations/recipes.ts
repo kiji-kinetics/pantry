@@ -227,7 +227,11 @@ export const recipeSave = defineOperation({
     readRole: "operator",
   },
   // The name and the steps are text that each member reads.
-  content: { scope: "kitchen:recipes", readers: "every_member" },
+  content: {
+    scope: "kitchen:recipes",
+    reaches: "organisation",
+    readers: "every_member",
+  },
   // An ingredient is a fact of food safety.
   level: 2,
   repeat: "key",

@@ -4,11 +4,12 @@
  * The chat shows it where the agent asked, and Today shows the ones that wait.
  */
 import {
+  factTexts,
   HIGHEST_SPOKEN_LEVEL,
   type OperationDecisionState,
   type OperationDecisionView,
-  type OperationValue,
   type OperationWords,
+  type PendingOperationFact,
 } from "@kiji-kinetics/control-api";
 import { defineMessages } from "@kiji-kinetics/std/language";
 import { VoiceApprovalLine } from "@kiji-kinetics/surface-voice/ui/features/voice/approvals";
@@ -25,7 +26,6 @@ const MESSAGES = defineMessages({
   en: {
     refuse: "Don\u2019t change it",
     answers: "Your answer",
-    none: "Nothing",
     hidden: "Your role cannot read the values of this change.",
     otherPerson: "Another person answers this card.",
     busy: "That card is busy.",
@@ -46,7 +46,6 @@ const MESSAGES = defineMessages({
   ja: {
     refuse: "変更しない",
     answers: "回答",
-    none: "なし",
     hidden: "あなたの役割では、この変更の値を見られません。",
     otherPerson: "このカードには別の人が回答します。",
     busy: "このカードは処理中です。",
@@ -153,19 +152,7 @@ export function OperationCard(
         <div className="draft-message-sheet">
           <dl className="draft-message-fields">
             {card.facts.map((fact) => (
-              <div key={fact.label.en} className="draft-message-field">
-                <dt>{fact.label[language]}</dt>
-                <dd>
-                  {fact.before === null ? null : (
-                    <del>{valueText(fact.before, language)}</del>
-                  )}
-                  <ins>
-                    {fact.after === null
-                      ? text.none
-                      : valueText(fact.after, language)}
-                  </ins>
-                </dd>
-              </div>
+              <FactLine key={fact.label.en} fact={fact} />
             ))}
           </dl>
         </div>
@@ -216,6 +203,18 @@ export function OperationCard(
   );
 }
 
-function valueText(value: OperationValue, language: "en" | "ja"): string {
-  return typeof value === "string" ? value : value[language];
+function FactLine(
+  props: Readonly<{ fact: PendingOperationFact }>,
+): React.ReactNode {
+  const language = useLanguage();
+  const { from, to } = factTexts(props.fact, language);
+  return (
+    <div className="draft-message-field">
+      <dt>{props.fact.label[language]}</dt>
+      <dd>
+        {from === null ? null : <del>{from}</del>}
+        <ins>{to}</ins>
+      </dd>
+    </div>
+  );
 }

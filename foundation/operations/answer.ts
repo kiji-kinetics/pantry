@@ -64,7 +64,7 @@ export const operationDecider =
 /** One card with its values: another value makes another card. */
 export type OperationCardId = Readonly<{ decisionId: string; digest: string }>;
 
-export type AnsweredOperation =
+type AnsweredOperation =
   /** To a person who may not decide it, the question does not exist. */
   | Readonly<{ kind: "not_found" }>
   | Readonly<{ kind: "role"; operation: Operation<Env> }>

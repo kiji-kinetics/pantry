@@ -6,7 +6,7 @@ import {
   controlJson,
   readJsonRecord,
 } from "@kiji-kinetics/control/worker/http";
-import { readStaffRosterWeek, saveStaffRoster } from "../../data/staff-roster";
+import { readStaffRosterWeek, saveStaffPeople } from "../../data/staff-roster";
 
 /**
  * The staff roster of the café (Plan 102 phase 2). An operator, an admin and
@@ -14,12 +14,13 @@ import { readStaffRosterWeek, saveStaffRoster } from "../../data/staff-roster";
  *
  *   GET  …/roster?week=<date>   the people, the shifts and the gaps of the
  *                               week of the date (this week with no date)
- *   PUT  …/roster               the changes of the staff list and the shifts,
- *                               each with the value that the page read
+ *   PUT  …/roster               the changes of the staff list, each with the
+ *                               value that the page read
  *
  * A save of the stored roster writes nothing, so a repeat of a request is
  * safe. A save that meets a change made after the read writes nothing and
- * answers 409 `staff_roster_changed`.
+ * answers 409 `staff_roster_changed`. The shifts change only through the
+ * operation `roster.shifts_set` (FND-12).
  */
 
 export type StaffRosterControlRoute = Readonly<{
@@ -69,7 +70,7 @@ export async function handleStaffRosterControlRoute(
   }
   const body = await readJsonRecord(request);
   if (!body.ok) return controlError("staff_roster_invalid", 422);
-  const saved = await saveStaffRoster(db, {
+  const saved = await saveStaffPeople(db, {
     organisationId: authorized.organisationId,
     save: body.value,
     userId: authorized.authenticated.session.userId,
