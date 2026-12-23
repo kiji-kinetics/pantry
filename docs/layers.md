@@ -109,7 +109,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## foundation/agent-tools
 
-- Folders: 8
+- Folders: 9
   - `foundation/agent-tools/`
   - `foundation/agent-tools/activity/`
   - `foundation/agent-tools/catalog/`
@@ -117,6 +117,7 @@ import each of its files. A module with no line for one of these has none.
   - `foundation/agent-tools/decisions/`
   - `foundation/agent-tools/files/`
   - `foundation/agent-tools/messages/`
+  - `foundation/agent-tools/operations/`
   - `foundation/agent-tools/turn/`
 - Packages: `foundation/agent-tools`
 
@@ -235,7 +236,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/cafe
 
-- Folders: 17
+- Folders: 18
   - `areas/cafe/server/`
   - `areas/cafe/server/actors/`
   - `areas/cafe/server/agent-tools/commerce/`
@@ -245,6 +246,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/cafe/server/control/admission/`
   - `areas/cafe/server/control/routes/`
   - `areas/cafe/server/data/`
+  - `areas/cafe/server/operations/`
   - `areas/cafe/ui/`
   - `areas/cafe/ui/features/`
   - `areas/cafe/ui/features/content-studio/`
@@ -267,7 +269,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/commerce
 
-- Folders: 28
+- Folders: 29
   - `areas/commerce/server/`
   - `areas/commerce/server/actors/`
   - `areas/commerce/server/actors/organisation/`
@@ -279,6 +281,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/commerce/server/control/routes/commerce/`
   - `areas/commerce/server/data/`
   - `areas/commerce/server/entity-plane/`
+  - `areas/commerce/server/operations/`
   - `areas/commerce/server/payout-providers/`
   - `areas/commerce/server/payouts/`
   - `areas/commerce/ui/`
@@ -404,7 +407,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/kitchen
 
-- Folders: 38
+- Folders: 39
   - `apps/portal/src/espresso/`
   - `areas/kitchen/server/`
   - `areas/kitchen/server/actors/`
@@ -418,6 +421,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/kitchen/server/costs-google-sheets/`
   - `areas/kitchen/server/data/`
   - `areas/kitchen/server/market-indicators/`
+  - `areas/kitchen/server/operations/`
   - `areas/kitchen/server/purchasing/`
   - `areas/kitchen/server/scenarios/`
   - `areas/kitchen/server/simulation/`

@@ -12,8 +12,9 @@ import { traceWarn } from "@kiji-kinetics/kernel/observability";
 import {
   defineOperation,
   type OperationContext,
+  type OperationCard,
+  type OperationCardContext,
   type OperationFact,
-  type OperationFactsContext,
   type OperationRun,
 } from "@kiji-kinetics/operations/operation";
 import {
@@ -227,11 +228,12 @@ export const recipeSave = defineOperation({
   },
   // The name and the steps are text that each member reads.
   content: { scope: "kitchen:recipes", readers: "every_member" },
-  // Each save is a new revision, and the earlier one stays.
-  level: 1,
+  // An ingredient is a fact of food safety.
+  level: 2,
+  repeat: "key",
   undo: { kind: "final" },
   readBack: "recipe_read",
-  facts: recipeFacts,
+  card: recipeCard,
   say: {
     en: ({ revision }) =>
       revision === 1
@@ -303,10 +305,10 @@ export const recipeSave = defineOperation({
 });
 
 /** What the save changes in the recipe of today. */
-async function recipeFacts(
-  context: OperationFactsContext<Env>,
+async function recipeCard(
+  context: OperationCardContext<Env>,
   input: unknown,
-): Promise<readonly OperationFact[]> {
+): Promise<OperationCard<"recipe_changed">> {
   const draft = parseRecipeSave(input);
   const merchant = await operationMerchant(context);
   const snapshot = await merchant?.client.readStockSnapshot(
@@ -315,6 +317,12 @@ async function recipeFacts(
   if (snapshot?.ok !== true) throw new Error("Commerce gave no recipes");
   const { recipes, items } = recipeCollectionOf(snapshot.value);
   const current = recipes.find((recipe) => recipe.recipeId === draft.recipeId);
+  if ((current?.revision ?? null) !== draft.expectedRecipeRevision)
+    return {
+      kind: "refused",
+      code: "recipe_changed",
+      detail: { revision: current?.revision ?? null },
+    };
   const itemText = (line: RecipeDraft["inputs"][number] | undefined) =>
     line === undefined
       ? null
@@ -333,7 +341,7 @@ async function recipeFacts(
     after: string | null,
   ): readonly OperationFact[] =>
     before === after ? [] : [{ label, before, after, written: true }];
-  return [
+  const facts: readonly OperationFact[] = [
     {
       label: { en: "Recipe", ja: "レシピ" },
       before: current?.name ?? null,
@@ -372,6 +380,7 @@ async function recipeFacts(
           draft.flavour?.name ?? null,
         )),
   ];
+  return { kind: "card", facts };
 }
 
 function yieldText(output: RecipeDraft["output"] | undefined): string | null {

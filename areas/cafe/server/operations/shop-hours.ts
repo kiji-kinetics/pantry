@@ -7,13 +7,15 @@ import {
   shopHoursSaveSchema,
   type ShopHours,
   type ShopHoursChange,
+  type ShopHoursSave,
 } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   defineOperation,
   type OperationContext,
+  type OperationCard,
+  type OperationCardContext,
   type OperationFact,
-  type OperationFactsContext,
   type Words,
 } from "@kiji-kinetics/operations/operation";
 import { Type, type Static } from "typebox";
@@ -111,9 +113,10 @@ export const shopHoursChange = defineOperation({
   // The reason of a special date is text that each member reads.
   content: { scope: "shop:hours", readers: "every_member" },
   level: 2,
+  repeat: "value",
   undo: { kind: "final" },
   readBack: "shop_hours_read",
-  facts,
+  card,
   say: {
     en: ({ changed, orderPage }) =>
       `${changed ? "The opening hours are saved." : "The shop already had these hours."}${orderPage === "failed" ? " The order page did not get them. Save them again later." : ""}`,
@@ -141,55 +144,88 @@ export const shopHoursChange = defineOperation({
   },
 });
 
-async function facts(
-  { scope, now }: OperationFactsContext<Env>,
+async function card(
+  { scope, now }: OperationCardContext<Env>,
   { change }: Readonly<{ change: HoursChange }>,
-): Promise<readonly OperationFact[]> {
+): Promise<OperationCard<"shop_hours_not_set">> {
   const hours = await readShopHoursAt(
     scope.database,
     scope.organisationId,
     now,
   );
-  return change.kind === "all"
-    ? DAYS.map((label, index) => ({
-        label,
-        before: dayText(hours?.week[index]),
-        after: dayText(change.save.hours.week[index]),
-      }))
-    : changeFacts(hours, change);
+  if (change.kind === "all")
+    return { kind: "card", facts: allFacts(hours, change.save) };
+  return hours === null
+    ? { kind: "refused", code: "shop_hours_not_set" }
+    : { kind: "card", facts: changeFacts(hours, change) };
+}
+
+/** The week, and each special date that the save changes. */
+function allFacts(
+  before: ShopHours | null,
+  { hours: after, specialDaysFrom }: ShopHoursSave,
+): readonly OperationFact[] {
+  const dates = new Set(
+    [...(before?.specialDays ?? []), ...after.specialDays]
+      .map((day) => day.date)
+      .filter((date) => date >= specialDaysFrom),
+  );
+  const specialText = (hours: ShopHours | null, date: string) =>
+    dayText(hours?.specialDays.find((day) => day.date === date));
+  return [
+    ...DAYS.map((label, index) => ({
+      label,
+      before: dayText(before?.week[index]),
+      after: dayText(after.week[index]),
+    })),
+    ...[...dates].sort().map((date) => ({
+      label: { en: date, ja: date },
+      before: specialText(before, date),
+      after: specialText(after, date),
+    })),
+    ...(before?.timeZone === after.timeZone
+      ? []
+      : [
+          {
+            label: { en: "Time zone", ja: "タイムゾーン" },
+            before: before?.timeZone ?? null,
+            after: after.timeZone,
+          },
+        ]),
+  ];
 }
 
 function changeFacts(
-  hours: ShopHours | null,
+  hours: ShopHours,
   change: ShopHoursChange,
 ): readonly OperationFact[] {
   if (change.kind === "weekday")
     return [
       {
         label: DAYS[change.weekday] ?? { en: "Day", ja: "曜日" },
-        before: dayText(hours?.week[change.weekday]),
+        before: dayText(hours.week[change.weekday]),
         after: dayText(change.day),
       },
     ];
   const { date } = change;
   const label = { en: date, ja: date };
-  const today = hours === null ? null : shopHoursOn(hours, date);
+  const today = shopHoursOn(hours, date);
   if (change.kind === "date_cleared")
     return [
       {
         label,
-        before: dayText(today ?? undefined),
-        after: dayText(today === null ? undefined : hours?.week[today.weekday]),
+        before: dayText(today),
+        after: dayText(hours.week[today.weekday]),
       },
     ];
   return [
-    { label, before: dayText(today ?? undefined), after: dayText(change.day) },
+    { label, before: dayText(today), after: dayText(change.day) },
     ...(change.reason === ""
       ? []
       : [
           {
             label: { en: "Reason", ja: "理由" },
-            before: today?.reason === "" ? null : (today?.reason ?? null),
+            before: today.reason === "" ? null : today.reason,
             after: change.reason,
             written: true as const,
           },

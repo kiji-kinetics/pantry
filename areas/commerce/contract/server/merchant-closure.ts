@@ -26,7 +26,8 @@ export async function closeOrganisationCommerceMerchants(
   const commerceEngine = createCommerceClient(env, undefined, {
     kind: "operator",
   });
-  if (commerceEngine === null) throw new Error("commerce_unavailable_for_purge");
+  if (commerceEngine === null)
+    throw new Error("commerce_unavailable_for_purge");
   let closed = 0;
   for (const { merchantId } of bindings.results) {
     const result = await commerceEngine.closeMerchant(merchantId);

@@ -22,6 +22,7 @@ import {
   decideOperation,
   pendingOperations,
 } from "@kiji-kinetics/operations/page";
+import { storedOperationFlow } from "@kiji-kinetics/tool-handlers/agent-tools/operation-flow";
 import { OPERATION_REGISTRY } from "../operations";
 
 /**
@@ -36,7 +37,8 @@ export function pendingDecisionSources(env: Env): PendingDecisionSources {
     heldOutputs: (authorized) => pendingHeldOutputs(env, authorized),
     permissionRequests: pendingPermissionRequests,
     emailReviews: pendingEmailReviews,
-    operations: (authorized) => pendingOperations(OPERATION_REGISTRY, authorized),
+    operations: (authorized) =>
+      pendingOperations(OPERATION_REGISTRY, authorized),
   };
 }
 
@@ -52,7 +54,12 @@ function pendingDecisionDeciders(env: Env): PendingDecisionDeciders {
     commerceAction: (proof, call) => decideCommerceAction(env, proof, call),
     emailReview: (proof, call) => decideEmailReview(env, proof, call),
     operation: (proof, call) =>
-      decideOperation(OPERATION_REGISTRY, env, proof, call),
+      decideOperation(
+        { registry: OPERATION_REGISTRY, flow: storedOperationFlow },
+        env,
+        proof,
+        call,
+      ),
   };
 }
 

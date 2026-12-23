@@ -9,8 +9,10 @@ import { textLimit } from "@kiji-kinetics/contract-schema";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   defineOperation,
+  type OperationCard,
+  type OperationCardContext,
   type OperationContext,
-  type OperationFactsContext,
+  type OperationFact,
   type OperationRun,
 } from "@kiji-kinetics/operations/operation";
 import { Type } from "typebox";
@@ -109,28 +111,43 @@ export const menuBoardPublish = defineOperation({
   // Ids and revisions: the text of the board is in the draft already.
   content: { scope: "cafe:menu-boards", readers: "asker" },
   // Guests see it at once, on each screen.
-  level: 3,
+  level: 2,
+  repeat: "value",
   undo: { kind: "final" },
   readBack: "menu_board_read",
-  facts: async (
-    context: OperationFactsContext<Env>,
+  card: async (
+    context: OperationCardContext<Env>,
     { boardId, documentRevision, expectedReleaseRevision },
-  ) => {
+  ): Promise<OperationCard<PublishRefusal>> => {
     const listed = await boardCommand(context, { kind: "list_boards" });
-    const board = listed.ok
-      ? listed.value.boards.find((each) => each.boardId === boardId)
-      : undefined;
-    return [
+    if (!listed.ok) throw new Error(listed.error.code);
+    const board = listed.value.boards.find((each) => each.boardId === boardId);
+    if (board === undefined)
+      return { kind: "refused", code: "menu_board_missing" };
+    if (board.documentRevision !== documentRevision)
+      return {
+        kind: "refused",
+        code: "menu_board_changed",
+        detail: { documentRevision: board.documentRevision },
+      };
+    const releaseRevision = board.release?.releaseRevision ?? null;
+    if (releaseRevision !== expectedReleaseRevision)
+      return {
+        kind: "refused",
+        code: "menu_board_release_conflict",
+        detail: { releaseRevision },
+      };
+    const facts: readonly OperationFact[] = [
       {
         label: { en: "Board", ja: "ボード" },
         before: null,
-        after: board?.title ?? null,
+        after: board.title,
         written: true,
       },
       {
         label: { en: "Draft on the screens", ja: "画面に出す下書き" },
         before:
-          board?.release == null
+          board.release === null
             ? null
             : `#${String(board.release.documentRevision)}`,
         after: `#${String(documentRevision)}`,
@@ -146,9 +163,10 @@ export const menuBoardPublish = defineOperation({
       {
         label: { en: "Screens", ja: "画面の数" },
         before: null,
-        after: board === undefined ? null : String(board.screens),
+        after: String(board.screens),
       },
     ];
+    return { kind: "card", facts };
   },
   say: {
     en: () => "The menu board is on the screens.",
@@ -202,7 +220,7 @@ export const menuBoardPublish = defineOperation({
 
 /** One board command at the Organisation Actor, which owns the boards. */
 async function boardCommand<C extends MenuBoardCommand>(
-  { env, scope }: OperationFactsContext<Env>,
+  { env, scope }: OperationCardContext<Env>,
   command: C,
 ): Promise<MenuBoardCommandReply<C>> {
   const organisation =

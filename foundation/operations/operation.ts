@@ -22,9 +22,12 @@ import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisa
 export type Words = OperationWords;
 
 /**
- * Who decides that the operation runs when an agent asks for it.
+ * Who decides that the operation runs when an agent asks for it. The level
+ * comes from the consequence.
  *
- * - 1: nobody. The step can be taken back.
+ * - 1: nobody. An undo restores the exact state, no money moves, nobody
+ *   outside the shop gets a message, no machine starts, no fact of food safety
+ *   changes, and the harm until the undo is small.
  * - 2: the person who asked, with a card or a spoken phrase.
  * - 3: a person with the role of the operation, with a card, or with a phrase
  *   on a personal device.
@@ -57,8 +60,8 @@ export type OperationActor =
 /** A person who acts, or for whom the agent acts. */
 export type PersonActor = Extract<OperationActor, { kind: "person" }>;
 
-/** What the values of the card need: a read of the record as it is today. */
-export type OperationFactsContext<Bindings> = Readonly<{
+/** What the card needs: a read of the record as it is today. */
+export type OperationCardContext<Bindings> = Readonly<{
   env: Bindings;
   scope: OrganisationExecutionScope;
   /** Who asks for the step. */
@@ -72,7 +75,7 @@ export type OperationFactsContext<Bindings> = Readonly<{
 }>;
 
 export type OperationContext<Bindings> = Omit<
-  OperationFactsContext<Bindings>,
+  OperationCardContext<Bindings>,
   "actor"
 > &
   Readonly<{
@@ -119,6 +122,16 @@ export type OperationUndo<Input, Outcome> =
       input: (input: Input, outcome: Outcome) => unknown;
     }>;
 
+/**
+ * Why a second run of the same call makes no second change. The gate runs a
+ * call again when its receipt or its outcome was lost.
+ *
+ * - `key`: the store that changes knows the key of the call.
+ * - `value`: the input names the value after the change, and the store writes
+ *   nothing when it has that value.
+ */
+export type OperationRepeat = "key" | "value";
+
 /** The only reasons for an operation that no agent may ask for. */
 export type HumanOnlyReason = "approval" | "secret" | "sign_in";
 
@@ -140,6 +153,20 @@ export type OperationRun<Outcome, Refusal extends string> =
     }>
   /** A service did not answer before the change: nothing changed. */
   | Readonly<{ kind: "unavailable" }>;
+
+/** A step that the store refuses today, known before the change. */
+export type OperationRefused<Refusal extends string> = Extract<
+  OperationRun<never, Refusal>,
+  { kind: "refused" }
+>;
+
+/**
+ * What the card shows, or the refusal that the step gets today: nobody then
+ * gets a card for a step that cannot run.
+ */
+export type OperationCard<Refusal extends string> =
+  | Readonly<{ kind: "card"; facts: readonly OperationFact[] }>
+  | OperationRefused<Refusal>;
 
 type OperationSpec<
   Id extends string,
@@ -172,6 +199,7 @@ type OperationSpec<
   }>;
   content: OperationContent;
   level: DecisionLevel;
+  repeat: OperationRepeat;
   undo: OperationUndo<Static<Input>, Static<Outcome>>;
   /** The read tool that shows the subject after the change. */
   readBack: string;
@@ -180,10 +208,10 @@ type OperationSpec<
    * private content, a rule of the Organisation or a schedule makes any step
    * wait for a person, whatever its level.
    */
-  facts: (
-    context: OperationFactsContext<Bindings>,
+  card: (
+    context: OperationCardContext<Bindings>,
     input: Static<Input>,
-  ) => Promise<readonly OperationFact[]>;
+  ) => Promise<OperationCard<Refusal>>;
   /** One spoken sentence from the facts, in each language. */
   say: Readonly<
     Record<
@@ -209,16 +237,17 @@ export type Operation<Bindings = never, Id extends string = string> = Readonly<{
   authority: OperationSpec<Id, TSchema, TSchema, string, never>["authority"];
   content: OperationContent;
   level: DecisionLevel;
+  repeat: OperationRepeat;
   undo: OperationUndo<unknown, unknown>;
   readBack: string;
   humanOnly: HumanOnlyReason | null;
   /** The input of a call, or the code of what is wrong with it. */
   admit: (value: unknown) => AdmittedInput;
   subject: (input: unknown, outcome: unknown) => OperationSubject;
-  facts: (
-    context: OperationFactsContext<Bindings>,
+  card: (
+    context: OperationCardContext<Bindings>,
     input: unknown,
-  ) => Promise<readonly OperationFact[]>;
+  ) => Promise<OperationCard<string>>;
   say: Readonly<
     Record<keyof Words, (outcome: unknown, input: unknown) => string>
   >;
@@ -285,6 +314,7 @@ export function defineOperation<
     authority: spec.authority,
     content: spec.content,
     level: spec.level,
+    repeat: spec.repeat,
     undo:
       undo.kind === "final"
         ? undo
@@ -317,7 +347,7 @@ export function defineOperation<
         typedInput(input),
         outcome === null ? null : typedOutcome(outcome),
       ),
-    facts: (context, input) => spec.facts(context, typedInput(input)),
+    card: (context, input) => spec.card(context, typedInput(input)),
     say: {
       en: (outcome, input) =>
         spec.say.en(typedOutcome(outcome), typedInput(input)),

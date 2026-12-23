@@ -57,13 +57,17 @@ export type OperationDecision = Readonly<{
   decisionId: string;
   operation: string;
   input: unknown;
-  /** The digest of the operation and its input: the exact thing allowed. */
-  digest: string;
   facts: readonly OperationFact[];
+  /** The digest of the operation, its input and the facts: the exact card. */
+  digest: string;
   level: DecisionLevel;
   reason: DecisionReason;
   /** Only this person decides. Null: each person with the role. */
   askerPersonId: string | null;
+  /** For whom the step was asked. Null: a run with no person. */
+  requestedByPersonId: string | null;
+  /** The flow context of the turn that asked, for the check after an allow. */
+  flow: string | null;
   role: ControlRole;
   caseId: string | null;
   activityId: string;
@@ -87,8 +91,17 @@ export function operationDigest(
   return sha256Hex(canonicalJson({ operation, input }));
 }
 
+/** The digest of a card: a new value on it makes a new digest. */
+export function decisionDigest(
+  step: Pick<OperationDecision, "operation" | "input" | "facts">,
+): Promise<string> {
+  const { operation, input, facts } = step;
+  return sha256Hex(canonicalJson({ operation, input, facts }));
+}
+
 export type StagedDecision = Readonly<{
   decisionId: string;
+  digest: string;
   state: DecisionState;
   expiresAt: number;
 }>;
@@ -107,15 +120,24 @@ export async function stageOperationDecision(
     | "level"
     | "reason"
     | "askerPersonId"
+    | "requestedByPersonId"
+    | "flow"
     | "role"
     | "caseId"
     | "activityId"
   >,
   now: number,
 ): Promise<StagedDecision> {
-  const digest = await operationDigest(step.operation, step.input);
-  const same = await waitingTwin(scope, step, digest, now);
-  if (same !== null) return same;
+  const [inputDigest, digest] = await Promise.all([
+    operationDigest(step.operation, step.input),
+    decisionDigest(step),
+  ]);
+  const same = await waitingTwin(scope, step, inputDigest, now);
+  if (same !== null) {
+    if (same.digest !== digest)
+      await refreshDecisionFacts(scope, same, step.facts, digest);
+    return { ...same, digest };
+  }
   const decisionId = step.activityId.replace(/^act_/u, "dec_");
   const expiresAt =
     now + (step.askerPersonId === null ? ROLE_LIFETIME_MS : ASKER_LIFETIME_MS);
@@ -124,8 +146,9 @@ export async function stageOperationDecision(
       `INSERT INTO operation_decision (
          organisation_id, decision_id, operation, input_json, input_digest,
          facts_json, level, reason, asker_person_id, role, case_id, activity_id,
-         state, created_at, expires_at
-       ) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'waiting', ?13, ?14
+         state, created_at, expires_at, digest, requested_by_person_id, flow_json
+       ) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'waiting', ?13, ?14,
+                ?18, ?19, ?20
        WHERE EXISTS (SELECT 1 FROM organisation_placement
          WHERE organisation_id = ?1 AND placement_epoch = ?15
            AND placement_cell_id = ?16 AND fence_token = ?17
@@ -137,7 +160,7 @@ export async function stageOperationDecision(
       decisionId,
       step.operation,
       JSON.stringify(step.input),
-      digest,
+      inputDigest,
       JSON.stringify(step.facts),
       step.level,
       step.reason,
@@ -150,10 +173,13 @@ export async function stageOperationDecision(
       scope.placement.placementEpoch,
       scope.placement.placementCellId,
       scope.fenceToken,
+      digest,
+      step.requestedByPersonId,
+      step.flow,
     )
     .run();
   if (written.meta.changes === 1)
-    return { decisionId, state: "waiting", expiresAt };
+    return { decisionId, digest, state: "waiting", expiresAt };
   const stored = await readOperationDecision(
     scope.database,
     scope.organisationId,
@@ -161,7 +187,33 @@ export async function stageOperationDecision(
     now,
   );
   if (stored === null) throw new Error("Operation decision was not stored");
-  return { decisionId, state: stored.state, expiresAt: stored.expiresAt };
+  return stored;
+}
+
+/**
+ * Puts the values of today on a card that waits. The answer to the earlier
+ * values then fits no card, so nobody allows a change that they did not see.
+ */
+export async function refreshDecisionFacts(
+  scope: OrganisationExecutionScope,
+  decision: Pick<OperationDecision, "decisionId" | "digest">,
+  facts: readonly OperationFact[],
+  digest: string,
+): Promise<void> {
+  await scope.database
+    .prepare(
+      `UPDATE operation_decision SET facts_json = ?1, digest = ?2
+        WHERE organisation_id = ?3 AND decision_id = ?4 AND digest = ?5
+          AND state = 'waiting'`,
+    )
+    .bind(
+      JSON.stringify(facts),
+      digest,
+      scope.organisationId,
+      decision.decisionId,
+      decision.digest,
+    )
+    .run();
 }
 
 /**
@@ -171,25 +223,32 @@ export async function stageOperationDecision(
 async function waitingTwin(
   scope: OrganisationExecutionScope,
   step: Pick<OperationDecision, "askerPersonId" | "caseId">,
-  digest: string,
+  inputDigest: string,
   now: number,
 ): Promise<StagedDecision | null> {
   const row = await scope.database
     .prepare(
-      `SELECT decision_id AS decisionId, expires_at AS expiresAt
+      `SELECT decision_id AS decisionId, digest, expires_at AS expiresAt
          FROM operation_decision
         WHERE organisation_id = ?1 AND state = 'waiting' AND expires_at > ?2
           AND input_digest = ?3 AND case_id IS ?4 AND asker_person_id IS ?5
         ORDER BY created_at LIMIT 1`,
     )
-    .bind(scope.organisationId, now, digest, step.caseId, step.askerPersonId)
-    .first<{ decisionId: string; expiresAt: number }>();
+    .bind(
+      scope.organisationId,
+      now,
+      inputDigest,
+      step.caseId,
+      step.askerPersonId,
+    )
+    .first<{ decisionId: string; digest: string; expiresAt: number }>();
   return row === null ? null : { ...row, state: "waiting" };
 }
 
 const COLUMNS = `decision_id AS decisionId, operation, input_json AS inputJson,
-  input_digest AS digest, facts_json AS factsJson, level, reason,
+  digest, facts_json AS factsJson, level, reason,
   asker_person_id AS askerPersonId, role, case_id AS caseId,
+  requested_by_person_id AS requestedByPersonId, flow_json AS flowJson,
   activity_id AS activityId, state, refusal_code AS refusalCode,
   created_at AS createdAt, expires_at AS expiresAt, decided_at AS decidedAt,
   decided_by_user_id AS decidedByUserId`;
@@ -256,7 +315,7 @@ export async function answerOperationDecision(
       `UPDATE operation_decision
           SET state = ?1, decided_by_user_id = ?2, decided_factor = ?3,
               decided_at = ?4
-        WHERE organisation_id = ?5 AND decision_id = ?6 AND input_digest = ?7
+        WHERE organisation_id = ?5 AND decision_id = ?6 AND digest = ?7
           AND state = 'waiting' AND expires_at > ?4`,
     )
     .bind(
@@ -328,6 +387,11 @@ function parseDecision(
     reason: row.reason as DecisionReason,
     askerPersonId:
       typeof row.askerPersonId === "string" ? row.askerPersonId : null,
+    requestedByPersonId:
+      typeof row.requestedByPersonId === "string"
+        ? row.requestedByPersonId
+        : null,
+    flow: typeof row.flowJson === "string" ? row.flowJson : null,
     role: row.role as ControlRole,
     caseId: typeof row.caseId === "string" ? row.caseId : null,
     activityId: String(row.activityId),

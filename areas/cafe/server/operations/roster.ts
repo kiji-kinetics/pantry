@@ -12,8 +12,8 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   defineOperation,
   type OperationContext,
+  type OperationCardContext,
   type OperationFact,
-  type OperationFactsContext,
 } from "@kiji-kinetics/operations/operation";
 import { Type, type Static } from "typebox";
 import { readStaffDays, setStaffShifts } from "../data/staff-roster";
@@ -133,16 +133,17 @@ export const rosterShiftsSet = defineOperation({
   // Ids, dates and minutes: the input holds no text.
   content: { scope: "roster:cafe", readers: "asker" },
   level: 1,
+  repeat: "value",
   undo: { kind: "final" },
   readBack: "roster_read",
-  facts: async ({ scope }: OperationFactsContext<Env>, { days }) => {
+  card: async ({ scope }: OperationCardContext<Env>, { days }) => {
     const shown = days.slice(0, MAX_FACT_DAYS);
     const today = await readStaffDays(
       scope.database,
       scope.organisationId,
       shown,
     );
-    return [
+    const facts = [
       ...shown.map((day, index): OperationFact => {
         // The name of a person is text, so it is in the values of the card.
         const name = today[index]?.name ?? "?";
@@ -163,6 +164,7 @@ export const rosterShiftsSet = defineOperation({
           ]
         : []),
     ];
+    return { kind: "card", facts };
   },
   say: {
     en: ({ changed, days, firstDate: date }) =>

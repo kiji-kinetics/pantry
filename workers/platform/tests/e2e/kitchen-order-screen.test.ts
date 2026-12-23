@@ -246,7 +246,7 @@ async function kitchenOrdersJourney(): Promise<void> {
     "ready",
     crypto.randomUUID(),
   );
-  expect(moved).toEqual({ ok: true });
+  expect(moved).toEqual({ ok: true, moved: true });
   const finalEntries = await read(staff.session);
   expect(find(finalEntries, counterSale).stage).toBe("ready");
 

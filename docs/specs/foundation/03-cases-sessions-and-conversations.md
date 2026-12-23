@@ -110,7 +110,9 @@ Case waits, it accepts only observations with no requested effect. The action le
 the Organisation decides, and the Case returns to `open`. The Case alarm reads the
 ledger if the update is lost. If the caller gives an approval notice, only a Case with
 one `slack` or `slack_channel` binding sends it, to its thread. A Portal chat shows the
-approval card instead.
+approval card instead. When the wait of an agent's proposal ends with an outcome, the
+Case starts one follow-up turn in its chat through the part `approvalFollowUp`, so
+the agent learns the outcome (COM-05, "The follow-up turn").
 
 A Case can hold one goal: an objective and a token budget, in the state `active`,
 `paused`, `budget_limited`, `completed` or `cleared`. An Organisation owner or admin

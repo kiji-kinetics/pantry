@@ -86,8 +86,17 @@ CREATE TABLE IF NOT EXISTS operation_decision (
     length(input_digest) = 64 AND input_digest NOT GLOB '*[^0-9a-f]*'
   ),
   facts_json TEXT NOT NULL CHECK (json_valid(facts_json)),
+  -- The digest of the operation, the input and the facts: the exact card.
+  digest TEXT NOT NULL CHECK (
+    length(digest) = 64 AND digest NOT GLOB '*[^0-9a-f]*'
+  ),
   level INTEGER NOT NULL CHECK (level BETWEEN 1 AND 4),
   reason TEXT NOT NULL CHECK (reason IN ('level', 'policy', 'flow')),
+  -- For whom the step was asked. Null: a run with no person.
+  requested_by_person_id TEXT,
+  -- The authority and the flow label of the turn that asked (FND-07), for the
+  -- check after an allow. Null: no turn of an agent asked.
+  flow_json TEXT CHECK (flow_json IS NULL OR json_valid(flow_json)),
   -- Only this person decides. Null: each person with the role.
   asker_person_id TEXT,
   role TEXT NOT NULL CHECK (role IN ('operator', 'admin')),

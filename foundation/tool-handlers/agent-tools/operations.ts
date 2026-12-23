@@ -20,7 +20,8 @@ import type {
 } from "@kiji-kinetics/operations/operation";
 import type { OperationRegistry } from "@kiji-kinetics/operations/registry";
 import { assertNever } from "@kiji-kinetics/std";
-import { liveDeviceMember, operationFlowAnswer } from "./session-support";
+import { turnOperationFlow } from "./operation-flow";
+import { liveDeviceMember } from "./session-support";
 
 /**
  * The gate for a turn of an agent (FND-12): it resolves for whom the agent
@@ -66,12 +67,7 @@ export async function runOperationForEmbeddedHarness(
           ? call.execution.executionLease.executionId
           : null,
     },
-    flow: () =>
-      operationFlowAnswer(context, {
-        capabilityId: operation.authority.capability,
-        resourceScope: operation.content.scope,
-        readers: operation.content.readers,
-      }),
+    flow: () => turnOperationFlow(context, operation),
   });
   return toolValue(operation, answer);
 }

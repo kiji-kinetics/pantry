@@ -490,6 +490,35 @@ export async function readTurnControlSession(
     : { userId: origin.userId, controlSessionId: origin.controlSessionId };
 }
 
+/**
+ * The chat of a turn that a person started in a Portal chat, with the person
+ * and the sign-in of that turn. Null for any other turn.
+ */
+export async function readTurnConversation(
+  database: OrganisationDatabase,
+  organisationId: OrganisationId,
+  sessionId: string,
+  turnId: string,
+): Promise<Readonly<{
+  userId: UserId;
+  controlSessionId: ControlSessionId;
+  conversationId: ConversationId;
+}> | null> {
+  const origin = await readSessionTurnOrigin(
+    database,
+    organisationId,
+    sessionId,
+    turnId,
+  );
+  return origin?.kind === "conversation_session"
+    ? {
+        userId: origin.userId,
+        controlSessionId: origin.controlSessionId,
+        conversationId: origin.conversationId,
+      }
+    : null;
+}
+
 async function readSessionTurnOrigin(
   database: OrganisationDatabase,
   organisationId: OrganisationId,

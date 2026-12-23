@@ -3,7 +3,7 @@ import type { CommerceAdminClient } from "@kiji-kinetics/commerce-client";
 import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
-import type { OperationFactsContext } from "@kiji-kinetics/operations/operation";
+import type { OperationCardContext } from "@kiji-kinetics/operations/operation";
 import { createCommerceClient } from "./client";
 
 /**
@@ -17,7 +17,7 @@ export async function operationMerchant({
   actor,
   guard,
 }: Pick<
-  OperationFactsContext<Env>,
+  OperationCardContext<Env>,
   "env" | "scope" | "actor" | "guard"
 >): Promise<Readonly<{
   client: CommerceAdminClient;

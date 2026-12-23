@@ -41,11 +41,13 @@ import {
   parkSlackPermissionTransaction,
   parkSlackSideCaseTransaction,
   parseSlackFollowUpRequest,
+  parseSlackApprovalOutcomeRelease,
   parseSlackPermissionParkRequest,
   parseSlackPermissionNotice,
   parseSlackPermissionRelease,
   parseSlackSideCaseParkRequest,
   readParkedSlackPermission,
+  releaseSlackApprovalOutcomeTransaction,
   releaseSlackPermissionTransaction,
   SLACK_CASE_WORK,
   type SlackFollowUpAcceptance,
@@ -782,6 +784,37 @@ export class ConnectorDO
       this.startCaseWorkDrain();
     }
     return { ok: true, value: { kind: released.value.kind } };
+  }
+
+  /**
+   * Queue the turn that tells the agent what happened to the approval card
+   * of a change that it proposed in a thread. The proposing turn kept its
+   * command with `parkSlackPermission`. One card queues one turn.
+   */
+  async releaseSlackApprovalOutcome(
+    raw: unknown,
+  ): Promise<
+    ConnectorResult<{ readonly kind: "queued" | "duplicate" | "not_kept" }>
+  > {
+    const input = parseSlackApprovalOutcomeRelease(raw);
+    if (input === null) return invalid("connector_permission_invalid");
+    if ((await this.admitExecution(input.identity)) === null)
+      return invalid("connector_placement_conflict");
+    const released = this.ctx.storage.transactionSync(
+      releaseSlackApprovalOutcomeTransaction.bind(
+        null,
+        this.ctx.storage.sql,
+        input,
+        Date.now(),
+      ),
+    );
+    if (!released.ok) return released;
+    if (released.value === "queued") {
+      const armed = await this.armAlarm();
+      if (!armed.ok) return armed;
+      this.startCaseWorkDrain();
+    }
+    return { ok: true, value: { kind: released.value } };
   }
 
   /**

@@ -24,6 +24,7 @@ import {
   organisationActor,
   sessionObjectName,
 } from "./durable-codemode-journey-support";
+import { toolValue } from "./bake-support";
 import { network } from "./network";
 import {
   MERCHANT,
@@ -107,7 +108,7 @@ it(
       "ready",
       "journey_order_ready",
     );
-    expect(ready).toEqual({ ok: true });
+    expect(ready).toEqual({ ok: true, moved: true });
 
     // The hand-over commits and writes its receipt. The tool call then waits at
     // the screen signal, and the process is lost there.
@@ -161,7 +162,11 @@ it(
       "PI_HANDED_OVER",
     );
     expect(handedOver).toHaveLength(1);
-    expect(handedOver[0]).toContain("receiptId");
+    // The receipt also gives what the first run changed.
+    expect(toolValue(handedOver[0] ?? "")).toMatchObject({
+      result: expect.stringContaining("The order moved: hand_over."),
+      changed: { fulfillmentId: lost.fulfillmentId, moved: true },
+    });
     expect(handedOver[0]).not.toContain("left the queue");
     expect(signals).toHaveLength(1);
     const scope = await requireOrganisationExecutionScope(env, ORGANISATION_ID);

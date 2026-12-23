@@ -15,6 +15,7 @@ import type {
   PendingDecisionProof,
 } from "@kiji-kinetics/control/worker/decide-pending-decision";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import { personReaderKey, settleActivity } from "./activity";
 import {
   answerOperationDecision,
@@ -23,12 +24,19 @@ import {
   type OperationDecision,
 } from "./decisions";
 import {
+  allowOperation,
   roleReaches,
-  runAllowedOperation,
   runOperation,
-  type GateAnswer,
+  type AllowAnswer,
+  type AllowRefusal,
+  type FlowAnswer,
 } from "./gate";
-import type { Operation, OperationMember, PersonActor } from "./operation";
+import type {
+  Operation,
+  OperationMember,
+  PersonActor,
+  Words,
+} from "./operation";
 import type { OperationRegistry } from "./registry";
 
 /**
@@ -110,13 +118,24 @@ export async function handleOperationControlRoute<Bindings extends Env>(
   return operationResponse(operation, answer);
 }
 
+/** What the decide call needs of the Worker. */
+export type OperationDecider<Bindings> = Readonly<{
+  registry: OperationRegistry<Bindings>;
+  /** The exit check of a turn again, from the context that a decision keeps. */
+  flow: (
+    scope: OrganisationExecutionScope,
+    operation: Operation<Bindings>,
+    stored: string,
+  ) => Promise<FlowAnswer>;
+}>;
+
 /**
  * The answer of a person to an operation that waits: the `operation` kind of
  * the one decide call (FND-06). The body holds the digest of what the person
  * saw. An allow runs the frozen input here, on the server.
  */
 export async function decideOperation<Bindings extends Env>(
-  registry: OperationRegistry<Bindings>,
+  { registry, flow }: OperationDecider<Bindings>,
   env: Bindings,
   proof: PendingDecisionProof,
   call: Readonly<{ id: string; answer: PendingDecisionAnswer }>,
@@ -148,33 +167,40 @@ export async function decideOperation<Bindings extends Env>(
   const body = await readJsonRecord(proof.request);
   if (!body.ok || typeof body.value.digest !== "string")
     return controlError("operation_decision_invalid", 422);
-  const answered = await answerOperationDecision(scope, {
+  const { digest } = body.value;
+  if (call.answer === "allow")
+    return operationResponse(
+      operation,
+      await allowOperation(operation, decision, {
+        context: {
+          env,
+          scope,
+          actor: { kind: "person", member, through: "page" },
+          now,
+          guard: (outbound) => outbound,
+        },
+        digest,
+        factor: "card",
+        flow: (stored) => flow(scope, operation, stored),
+      }),
+    );
+  const refused = await answerOperationDecision(scope, {
     decisionId: decision.decisionId,
-    digest: body.value.digest,
-    allow: call.answer === "allow",
+    digest,
+    allow: false,
     userId: member.userId,
     factor: "card",
     now,
   });
-  if (answered === null)
+  if (refused === null)
     return controlError("operation_decision_not_waiting", 409);
-  if (call.answer === "refuse") {
-    await settleActivity(
-      scope,
-      decision.activityId,
-      { status: "failed", reference: null },
-      now,
-    );
-    return controlJson({ ok: true, state: "denied" });
-  }
-  const answer = await runAllowedOperation(operation, answered, {
-    env,
+  await settleActivity(
     scope,
-    actor: { kind: "person", member, through: "page" },
+    decision.activityId,
+    { status: "failed", reference: null },
     now,
-    guard: (outbound) => outbound,
-  });
-  return operationResponse(operation, answer);
+  );
+  return controlJson({ ok: true, state: "denied" });
 }
 
 /**
@@ -223,20 +249,25 @@ export async function pendingOperations<Bindings>(
     const operation = registry.find(decision.operation);
     return operation === null || !mayDecide(decision, reader.membership)
       ? []
-      : [
-          {
-            kind: "operation" as const,
-            id: decision.decisionId,
-            operation: decision.operation,
-            title: operation.title,
-            facts: decision.facts,
-            digest: decision.digest,
-            caseId: decision.caseId,
-            createdAt: decision.createdAt,
-            expiresAt: decision.expiresAt,
-          },
-        ];
+      : [pendingOperation(operation, decision)];
   });
+}
+
+function pendingOperation<Bindings>(
+  { title }: Operation<Bindings>,
+  decision: OperationDecision,
+): PendingOperation {
+  return {
+    kind: "operation",
+    id: decision.decisionId,
+    operation: decision.operation,
+    title,
+    facts: decision.facts,
+    digest: decision.digest,
+    caseId: decision.caseId,
+    createdAt: decision.createdAt,
+    expiresAt: decision.expiresAt,
+  };
 }
 
 /** Whether the question is for this member (FND-06). */
@@ -249,6 +280,22 @@ export function mayDecide(
     : decision.askerPersonId === member.personId;
 }
 
+const VALUES_CHANGED: Words = {
+  en: "The values changed after this card was made. Nothing changed. Look at the new values.",
+  ja: "カードの作成後に値が変わったため、まだ実行していません。新しい値を確認してください。",
+};
+
+const STOPPED: Readonly<Record<AllowRefusal, Words>> = {
+  asker_role_lost: {
+    en: "The person who asked for this has no right to it now. Nothing changed.",
+    ja: "依頼した人の権限がなくなったため、実行しませんでした。",
+  },
+  flow_refused: {
+    en: "The rules for the content of that chat do not allow this step now. Nothing changed.",
+    ja: "チャットの内容に関するルールにより、この操作は実行できません。",
+  },
+};
+
 function memberOf(authorized: AuthorizedOrganisationRequest): OperationMember {
   return {
     personId: authorized.membership.personId,
@@ -259,7 +306,7 @@ function memberOf(authorized: AuthorizedOrganisationRequest): OperationMember {
 
 function operationResponse<Bindings>(
   operation: Operation<Bindings>,
-  answer: GateAnswer,
+  answer: AllowAnswer,
 ): Response {
   switch (answer.kind) {
     case "done":
@@ -316,6 +363,27 @@ function operationResponse<Bindings>(
       return controlError("idempotency_key_conflict", 409);
     case "unavailable":
       return controlError("operation_unavailable", 503);
+    case "not_waiting":
+      return controlError("operation_decision_not_waiting", 409);
+    case "values_changed":
+      return controlJson(
+        {
+          ok: false,
+          error: "operation_values_changed",
+          words: VALUES_CHANGED,
+          decision: pendingOperation(operation, answer.decision),
+        },
+        409,
+      );
+    case "stopped":
+      return controlJson(
+        {
+          ok: false,
+          error: `operation_${answer.because}`,
+          words: STOPPED[answer.because],
+        },
+        409,
+      );
     case "unknown":
       // Not a 503: a page reads that as "nothing changed".
       return controlJson(

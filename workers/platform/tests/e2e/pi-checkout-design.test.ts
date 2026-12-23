@@ -17,6 +17,7 @@ import { required } from "./cafe-order-support";
 import { network } from "./network";
 import { setActorRole } from "./bake-slack-support";
 import {
+  answeringApprovalFollowUps,
   MERCHANT,
   approveAndExecuteAsOwner,
   grantOperatorProposals,
@@ -58,7 +59,7 @@ it(
       slack.handler,
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        respond.bind(null, requests),
+        answeringApprovalFollowUps(respond.bind(null, requests)),
       ),
     );
     const delivered = (): string =>

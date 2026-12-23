@@ -29,6 +29,7 @@ import {
   type MemoryFixture,
 } from "./memory-support";
 import { raiseLabel } from "./held-exit-support";
+import { toolValue } from "./bake-support";
 import { network } from "./network";
 import { allowAsPortal } from "./permission-request-support";
 import { providerClient } from "./pi-sdk-effect-support";
@@ -370,10 +371,11 @@ it(
     // 3. Another edit names the revision that the agent read first. It is
     //    refused in words, and the recipe stays as the first save left it.
     journey.stale = { ...journey.edit, name: `${source.name} (stale)` };
+    //    Nobody gets a card for it.
     await chatDirect(fixture, author, "STALERECIPE");
-    const stale = await allowWaitingOperation(fixture, author);
-    expect(stale.status).toBe(409);
-    expect(stale.body).toMatchObject({ error: "recipe_changed" });
+    const stale = lastOutput("STALERECIPE");
+    expect(stale).toContain("That recipe changed after you read it");
+    expect(await waitingOperations(fixture, author)).toEqual([]);
     const afterStale = await library();
     expect(
       afterStale.recipes.find((recipe) => recipe.recipeId === source.recipeId)
@@ -428,6 +430,9 @@ it(
       (recipe) => recipe.name === "Agent madeleines",
     );
     expect(added).toMatchObject({ revision: 1, output: { kind: "immediate" } });
+    expect(addedAnswer.body).toMatchObject({
+      outcome: { recipeId: added?.recipeId, revision: 1 },
+    });
 
     // Each step has one line in the activity, and a refused step says that
     // nothing changed.
@@ -503,7 +508,9 @@ it(
     // 8. The agent adds a supplier. The directory holds it, as the page reads
     //    it, with one receipt of the person's route.
     await chatApproved(fixture, "ADDSUPPLIER");
-    expect(lastOutput("ADDSUPPLIER")).toContain("kyoto-mill");
+    expect(toolValue(lastOutput("ADDSUPPLIER")).changed).toEqual({
+      supplierId: "kyoto-mill",
+    });
     const entry = await directoryEntry("supplier:kyoto-mill");
     expect(
       entry.attributeValues.find(
@@ -523,7 +530,10 @@ it(
     //     directory holds the plain form, with one receipt of the admin's
     //     route. A number without its T is refused before any approval.
     await chatApproved(fixture, "SETTNUMBER");
-    expect(lastOutput("SETTNUMBER")).toContain("T9876543210987");
+    expect(toolValue(lastOutput("SETTNUMBER")).changed).toEqual({
+      supplierId: "kyoto-mill",
+      invoiceRegistrationNumber: "T9876543210987",
+    });
     expect(tNumberOf(await directoryEntry("supplier:kyoto-mill"))).toBe(
       "T9876543210987",
     );
@@ -603,7 +613,7 @@ it(
         revisionBefore: source.revision,
         revisionAfter: edited?.revision,
       },
-      staleRefusal: stale.body,
+      staleRefusal: stale,
       wrongUnitRefusal: wrongUnit.body,
       duplicateSupplierRefusal: lastOutput("SUPPLIERAGAIN"),
       purchasingOffRefusal: lastOutput("NOPURCHASING"),

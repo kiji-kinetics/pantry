@@ -11,8 +11,9 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   defineOperation,
   type OperationContext,
+  type OperationCard,
+  type OperationCardContext,
   type OperationFact,
-  type OperationFactsContext,
   type OperationRun,
   type Words,
 } from "@kiji-kinetics/operations/operation";
@@ -35,7 +36,11 @@ const instantOrNull = textLimit({ type: ["string", "null"], maxLength: 30 });
 const discountOutcome = Type.Object(
   {
     discountId: Type.String({ pattern: DISCOUNT_ID }),
-    state: Type.Union([Type.Literal("works"), Type.Literal("off")]),
+    state: Type.Union([
+      Type.Literal("works"),
+      Type.Literal("scheduled"),
+      Type.Literal("off"),
+    ]),
   },
   { additionalProperties: false },
 );
@@ -125,21 +130,40 @@ export const discountCreate = defineOperation({
     id: outcome?.discountId ?? null,
   }),
   authority: discountAuthority,
-  // The person gives the title and the code for buyers to read.
-  content: { scope: "shop:discounts", readers: "asker" },
-  // A discount stops in one step, so nobody confirms it first.
-  level: 1,
+  // The title and the code are text that each member reads.
+  content: { scope: "shop:discounts", readers: "every_member" },
+  // It gives money away, and an order keeps the discount that it got.
+  level: 2,
+  repeat: "key",
   undo: {
     kind: "operation",
     id: "discount.turn_off",
     input: (_, { discountId }) => ({ discountId }),
   },
   readBack: "discounts_read",
-  facts: (_: OperationFactsContext<Env>, input) =>
-    Promise.resolve(draftFacts(parseShopDiscountDraft(input))),
+  card: async (
+    context: OperationCardContext<Env>,
+    input,
+  ): Promise<OperationCard<"discount_code_taken">> => {
+    const { code } = input;
+    const taken =
+      code !== null &&
+      (await discountsOfToday(context)).some(
+        (each) => each.code?.toUpperCase() === code.trim().toUpperCase(),
+      );
+    return taken
+      ? { kind: "refused", code: "discount_code_taken" }
+      : { kind: "card", facts: draftFacts(parseShopDiscountDraft(input)) };
+  },
   say: {
-    en: () => "The discount works now.",
-    ja: () => "割引を開始しました。",
+    en: ({ state }) =>
+      state === "scheduled"
+        ? "The discount is made. It starts at a later time."
+        : "The discount works now.",
+    ja: ({ state }) =>
+      state === "scheduled"
+        ? "割引を作成しました。指定した日時に始まります。"
+        : "割引を開始しました。",
   },
   run: async (context: OperationContext<Env>, input) => {
     const merchant = await operationMerchant(context);
@@ -147,7 +171,9 @@ export const discountCreate = defineOperation({
     const draft = parseShopDiscountDraft(input) as ShopDiscountDraft;
     return ended(
       await createShopDiscount(merchant, draft, context.key, context.now),
-      "works",
+      draft.startsAt !== null && Date.parse(draft.startsAt) > context.now
+        ? "scheduled"
+        : "works",
     );
   },
 });
@@ -183,28 +209,37 @@ export const discountTurnOff = defineOperation({
   subject: ({ discountId }) => ({ type: "discount", id: discountId }),
   authority: discountAuthority,
   content: { scope: "shop:discounts", readers: "asker" },
-  level: 1,
+  // Buyers have the code, and nothing turns it on again.
+  level: 2,
+  repeat: "key",
   undo: { kind: "final" },
   readBack: "discounts_read",
-  facts: async (context: OperationFactsContext<Env>, { discountId }) => {
-    const merchant = await operationMerchant(context);
-    const listed =
-      merchant === null ? null : await readShopDiscounts(merchant, context.now);
-    if (listed === null) throw new Error("Commerce gave no discounts");
-    const discount = listed.find((each) => each.discountId === discountId);
-    return [
-      {
-        label: { en: "Discount", ja: "割引" },
-        before: discount === undefined ? null : nameText(discount),
-        after: discount === undefined ? null : nameText(discount),
-        written: true,
-      },
-      {
-        label: { en: "State", ja: "状態" },
-        before: discount === undefined ? null : STATE_WORDS[discount.state],
-        after: STATE_WORDS.off,
-      },
-    ];
+  card: async (
+    context: OperationCardContext<Env>,
+    { discountId },
+  ): Promise<OperationCard<"discount_not_found">> => {
+    const discount = (await discountsOfToday(context)).find(
+      (each) => each.discountId === discountId,
+    );
+    if (discount === undefined)
+      return { kind: "refused", code: "discount_not_found" };
+    const name = nameText(discount);
+    return {
+      kind: "card",
+      facts: [
+        {
+          label: { en: "Discount", ja: "割引" },
+          before: name,
+          after: name,
+          written: true,
+        },
+        {
+          label: { en: "State", ja: "状態" },
+          before: STATE_WORDS[discount.state],
+          after: STATE_WORDS.off,
+        },
+      ],
+    };
   },
   say: {
     en: () => "The discount is off.",
@@ -219,6 +254,16 @@ export const discountTurnOff = defineOperation({
     );
   },
 });
+
+async function discountsOfToday(
+  context: OperationCardContext<Env>,
+): Promise<readonly ShopDiscount[]> {
+  const merchant = await operationMerchant(context);
+  const listed =
+    merchant === null ? null : await readShopDiscounts(merchant, context.now);
+  if (listed === null) throw new Error("Commerce gave no discounts");
+  return listed;
+}
 
 const STATE_WORDS: Readonly<Record<ShopDiscount["state"], Words>> = {
   active: { en: "works", ja: "有効" },
@@ -299,7 +344,10 @@ function yenText(amountMinor: number): string {
  * Commerce that gives no answer to a write possibly made the change, so the
  * end is not known. The same key again gives the first result.
  */
-function ended<State extends "works" | "off", Refusal extends string>(
+function ended<
+  State extends "works" | "scheduled" | "off",
+  Refusal extends string,
+>(
   change: ShopDiscountChange<Refusal>,
   state: State,
 ): OperationRun<Readonly<{ discountId: string; state: State }>, Refusal> {

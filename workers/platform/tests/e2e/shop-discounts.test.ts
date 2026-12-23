@@ -30,7 +30,12 @@ import {
   type Member,
 } from "./memory-support";
 import { network } from "./network";
-import { activityCounts, operate } from "./operation-support";
+import {
+  activityCounts,
+  allowWaitingOperation,
+  operate,
+  waitingOperations,
+} from "./operation-support";
 import { organisationDatabase } from "./organisation-database";
 import { providerClient } from "./pi-sdk-effect-support";
 
@@ -103,6 +108,14 @@ const SCRIPTS: Record<string, ChatScript> = {
       until: null,
       limit: null,
     },
+  },
+  LATERCODE: {
+    tool: "discount_create",
+    args: discount({
+      code: "SPRING20",
+      percent: 20,
+      startsAt: "2099-03-01T00:00:00.000Z",
+    }),
   },
 };
 
@@ -222,7 +235,16 @@ async function shopDiscountsJourney(): Promise<void> {
     "MAKECODE",
     "Read product records and make and turn off discounts",
   );
-  expect(journey.outputs.MAKECODE).toContain("operation_done");
+  expect(journey.outputs.MAKECODE).toContain("operation_staged");
+  // Nobody has the code before the owner confirms the card with its values.
+  expect(await total("agent-early", ["AGENT100"])).toBe(
+    "discount.code.unknown",
+  );
+  const [card] = await waitingOperations(fixture, owner);
+  expect(card).toMatchObject({ operation: "discount.create" });
+  expect(await waitingOperations(fixture, staff)).toEqual([]);
+  const agentMade = await allowWaitingOperation(fixture, owner);
+  expect(agentMade.status, JSON.stringify(agentMade.body)).toBe(200);
   const agentCode = {
     "first buyer": await total("agent-first", ["AGENT100"]),
     "second buyer": await total("agent-second", ["AGENT100"]),
@@ -255,7 +277,15 @@ async function shopDiscountsJourney(): Promise<void> {
     args: { discountId: autumnId },
   };
   await chatDirect(fixture, owner, "TURNOFF");
-  expect(journey.outputs.TURNOFF).toContain("The discount is off.");
+  expect((await allowWaitingOperation(fixture, owner)).body).toMatchObject({
+    outcome: { discountId: autumnId },
+    said: { en: "The discount is off." },
+  });
+  expect(agentMade.body).toMatchObject({
+    outcome: {
+      discountId: before.find((each) => each.code === "AGENT100")?.discountId,
+    },
+  });
   const afterOff = await total("late", ["AUTUMN10"]);
   expect(afterOff).toBe("discount.code.unavailable");
   const discounts = (await read(staff)).map((each) => ({
@@ -290,8 +320,8 @@ async function shopDiscountsJourney(): Promise<void> {
   ]);
 
   // 6. The store of the receipts fails after the shop made the agent's next
-  //    discount. The change is certain, so the agent hears that it is done
-  //    and has no reason to ask a second time. The shop has it one time.
+  //    discount. The change is certain, so the answer says that it is done,
+  //    and nobody has a reason to ask a second time. The shop has it one time.
   const database = organisationDatabase(fixture.organisationId);
   await database
     .prepare(
@@ -299,8 +329,8 @@ async function shopDiscountsJourney(): Promise<void> {
     )
     .run();
   await chatDirect(fixture, owner, "LOSTRECEIPT");
-  const withoutReceipt = journey.outputs.LOSTRECEIPT ?? "";
-  expect(withoutReceipt).toContain("operation_done");
+  const withoutReceipt = await allowWaitingOperation(fixture, owner);
+  expect(withoutReceipt.status).toBe(200);
   await database.prepare("DROP TRIGGER journey_receipt_store_down").run();
   // The activity says the same in a later chat, for the page and the agent.
   await chatDirect(fixture, owner, "MYACTIONS");
@@ -323,6 +353,16 @@ async function shopDiscountsJourney(): Promise<void> {
     (await read(owner)).filter((each) => each.code === "WINTER5"),
   ).toHaveLength(1);
 
+  // 7. A discount that starts later: nobody is told that it works.
+  await chatDirect(fixture, owner, "LATERCODE");
+  const laterMade = await allowWaitingOperation(fixture, owner);
+  const later = (await read(owner)).find((each) => each.code === "SPRING20");
+  expect(later?.state).toBe("scheduled");
+  expect(laterMade.body).toMatchObject({
+    outcome: { discountId: later?.discountId },
+    said: { en: expect.stringContaining("starts at a later time") },
+  });
+
   const artifact = await env.JOURNEY_ARTIFACTS.fetch(
     "http://artifacts/plan-190/shop-discounts.json",
     {
@@ -331,8 +371,10 @@ async function shopDiscountsJourney(): Promise<void> {
         {
           totals: { full, withCode, ...agentCode, afterOff },
           lines,
-          withoutReceipt,
+          card,
+          withoutReceipt: withoutReceipt.body,
           activity,
+          laterCreate: laterMade.body,
         },
         null,
         2,
