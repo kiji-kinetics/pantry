@@ -213,6 +213,7 @@ Refactors 1 to 8 are also the numbers of the items of Refactor 15.
 | Plan 160    | A plan      | [plan-160-fairino-fr5-bridge.md](../gantry/plan-160-fairino-fr5-bridge.md)                                                |        0 |
 | Plan 170    | COM-04      | [plan-170-full-screen-checkout-and-checkout-builder.md](../plan-170-full-screen-checkout-and-checkout-builder.md)         |        8 |
 | Plan 190    | A plan      | [plan-190-checkout-options.md](../plan-190-checkout-options.md)                                                           |        5 |
+| Plan 200    | A plan      | [plan-200-agentic-native.md](../plan-200-agentic-native.md)                                                               |        0 |
 | Refactor 1  | The archive | —                                                                                                                         |        6 |
 | Refactor 2  | The archive | —                                                                                                                         |        5 |
 | Refactor 3  | The archive | —                                                                                                                         |       11 |
