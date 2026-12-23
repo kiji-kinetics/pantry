@@ -34,37 +34,31 @@ export type ApprovalFollowUp = Readonly<{
 }>;
 
 /**
- * Starts the follow-up turn where the person asked: a Case with a Slack thread
- * answers there, and any other Case of an agent belongs to a Portal chat. The
- * Worker gives the two surfaces.
+ * Starts a turn where the person asked: a Case with a Slack thread answers
+ * there, and any other Case of an agent belongs to a Portal chat. The end of an
+ * approval card and an event watch both use it. The Worker gives the two
+ * surfaces.
  */
-export function approvalFollowUpStart<Bindings, Scope, Started>(
+export function startWhereAsked<
+  Bindings,
+  Scope,
+  Turn extends Readonly<{ connectorId: string | null }>,
+  Started,
+>(
   surfaces: Readonly<{
     thread: (
       env: Bindings,
       scope: Scope,
-      followUp: Readonly<{
-        connectorId: string;
-        followUpId: string;
-        text: string;
-      }>,
+      turn: Turn & Readonly<{ connectorId: string }>,
     ) => Promise<Started>;
-    chat: (
-      env: Bindings,
-      scope: Scope,
-      followUp: ApprovalFollowUp,
-    ) => Promise<Started>;
+    chat: (env: Bindings, scope: Scope, turn: Turn) => Promise<Started>;
   }>,
-): (
-  env: Bindings,
-  scope: Scope,
-  followUp: ApprovalFollowUp,
-) => Promise<Started> {
-  return (env, scope, followUp) => {
-    const { connectorId, followUpId, text } = followUp;
+): (env: Bindings, scope: Scope, turn: Turn) => Promise<Started> {
+  return (env, scope, turn) => {
+    const { connectorId } = turn;
     return connectorId === null
-      ? surfaces.chat(env, scope, followUp)
-      : surfaces.thread(env, scope, { connectorId, followUpId, text });
+      ? surfaces.chat(env, scope, turn)
+      : surfaces.thread(env, scope, { ...turn, connectorId });
   };
 }
 

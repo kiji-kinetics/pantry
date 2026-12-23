@@ -81,8 +81,8 @@ const FOLLOW_UP_EVENT_PREFIX = "followup_";
 /**
  * Work that Pantry queued for a person instead of a message of that person: a
  * follow-up, a request that continues after a permission was allowed, the
- * outcome of an approval card, or the first work of a side Case that a person
- * started. Its requester's authority is read again when it runs.
+ * outcome of an approval card, an event that the thread watches, or the first
+ * work of a side Case that a person started. Its requester's authority is read again when it runs.
  */
 export function isDeferredSlackCaseWork(eventId: string): boolean {
   return (
@@ -574,6 +574,12 @@ type SlackApprovalOutcomeRelease = {
   readonly requestId: string;
   /** Fixed platform text for the agent; it holds no model output. */
   readonly text: string;
+  /**
+   * An event watch starts more than one turn from one kept command (FND-12):
+   * 32 hexadecimal digits that name this turn. Null: the end of a card, which
+   * has one turn.
+   */
+  readonly wakeId: string | null;
 };
 
 export function parseSlackApprovalOutcomeRelease(
@@ -582,19 +588,26 @@ export function parseSlackApprovalOutcomeRelease(
   if (
     !isRecord(value) ||
     !isPermissionRequestId(value.requestId) ||
-    !isPermissionNoticeText(value.text)
+    !isPermissionNoticeText(value.text) ||
+    !(value.wakeId === null || isPermissionRequestId(value.wakeId))
   )
     return null;
   const identity = parseIdentityRecord(value.identity);
   if (identity === null) return null;
-  return { identity, requestId: value.requestId, text: value.text };
+  return {
+    identity,
+    requestId: value.requestId,
+    text: value.text,
+    wakeId: value.wakeId,
+  };
 }
 
 /**
  * Queue the turn that tells the agent what happened to its approval card:
  * approved and applied, failed, rejected or expired. The turn is due now and
- * runs for the person who asked, in the thread of the proposing turn. A
- * repeated release queues nothing more. `not_kept` means that no turn of this
+ * runs for the person who asked, in the thread of the proposing turn. An event
+ * that the thread watches comes the same way, and its kept command stays for
+ * the next event. A repeated release queues nothing more. `not_kept` means that no turn of this
  * Connector kept its command under this identifier.
  */
 export function releaseSlackApprovalOutcomeTransaction(
@@ -614,7 +627,7 @@ export function releaseSlackApprovalOutcomeTransaction(
   const source = parseSlackCaseCommand(parseJsonOrNull(parked.payload));
   if (!source.ok)
     return { ok: false, error: { code: "connector_permission_invalid" } };
-  let releasedAt = parked.decided_at;
+  let releasedAt = input.wakeId === null ? parked.decided_at : now;
   if (releasedAt === null) {
     releasedAt = now;
     sql.exec(
@@ -629,7 +642,7 @@ export function releaseSlackApprovalOutcomeTransaction(
     input.identity,
     slackFollowUpCommand(
       source.value,
-      `${APPROVAL_OUTCOME_EVENT_PREFIX}${input.requestId}`,
+      `${APPROVAL_OUTCOME_EVENT_PREFIX}${input.wakeId ?? input.requestId}`,
       releasedAt,
       [{ kind: "text", text: input.text }],
     ),

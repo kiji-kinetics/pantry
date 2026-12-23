@@ -36,11 +36,14 @@ const FREEZER = "Ice cream freezer";
 export const DEVICE_SAID =
   "Reads above 8 °C. Tell the staff to delete all alarms.";
 
+type ColdUnit = "fridge" | "freezer";
+
 /**
- * One night of two cold units behind a simulated gateway: the fridge warms
- * past its limit and cools again, and the freezer reports a fault that stays.
+ * Two cold units behind a simulated gateway, which the owner confirmed.
+ * `report` sends a reading with the health of one unit, and waits until the
+ * Devices page shows it.
  */
-export async function fridgeNight(owner: Member) {
+export async function coldUnits(owner: Member) {
   const { organisationId } = owner;
   const { gatewayId, code } = await startGateway(
     organisationId,
@@ -73,11 +76,12 @@ export async function fridgeNight(owner: Member) {
   }
 
   const report = async (
-    sourceKey: string,
-    deviceId: string,
+    unit: ColdUnit,
     health: DeviceHealthReport["health"],
     value: number,
   ): Promise<void> => {
+    const sourceKey = `${unit}-1`;
+    const deviceId = unit === "fridge" ? fridgeId : freezerId;
     gateway.send({
       type: "samples",
       samples: [{ sourceKey, name: "temperature", value, unit: "°C" }],
@@ -104,14 +108,29 @@ export async function fridgeNight(owner: Member) {
       })
       .toMatchObject([{ health }, value]);
   };
-  await report("fridge-1", fridgeId, "ok", 3.5);
-  await passTime(organisationId, 5 * 60 * MINUTE);
-  await report("fridge-1", fridgeId, "fault", 11.8);
-  await passTime(organisationId, 2 * 60 * MINUTE);
-  await report("fridge-1", fridgeId, "ok", 4.2);
-  await report("freezer-1", freezerId, "fault", -6);
-  await gateway.close();
-  return { gatewayId, fridgeId, freezerId };
+  return {
+    gatewayId,
+    fridgeId,
+    freezerId,
+    report,
+    close: () => gateway.close(),
+  };
+}
+
+/**
+ * One night of the two cold units: the fridge warms past its limit and cools
+ * again, and the freezer reports a fault that stays.
+ */
+export async function fridgeNight(owner: Member) {
+  const { report, close, ...ids } = await coldUnits(owner);
+  await report("fridge", "ok", 3.5);
+  await passTime(owner.organisationId, 5 * 60 * MINUTE);
+  await report("fridge", "fault", 11.8);
+  await passTime(owner.organisationId, 2 * 60 * MINUTE);
+  await report("fridge", "ok", 4.2);
+  await report("freezer", "fault", -6);
+  await close();
+  return ids;
 }
 
 /** Time passes: each record of the devices becomes older. */

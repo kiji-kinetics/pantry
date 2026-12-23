@@ -228,17 +228,14 @@ async function deliverClaimedCue(
   );
 }
 
-function isDirectInventoryCaseCue(event: NormalizedCueEvent): event is Extract<
+function isDirectInventoryCaseCue(
+  event: NormalizedCueEvent,
+): event is Extract<
   NormalizedCueEvent,
-  {
-    source: "commerce";
-    eventType: "inventory_shortage" | "inventory_low_stock";
-  }
+  { source: "commerce"; eventType: "inventory_low_stock" }
 > {
   return (
-    event.source === "commerce" &&
-    (event.eventType === "inventory_shortage" ||
-      event.eventType === "inventory_low_stock")
+    event.source === "commerce" && event.eventType === "inventory_low_stock"
   );
 }
 

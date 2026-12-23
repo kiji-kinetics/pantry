@@ -106,6 +106,8 @@ import { slackDmSelection } from "@kiji-kinetics/authority/slack/installation-st
 import { permissionRequestNoticeText } from "@kiji-kinetics/surface-slack/server/permission-request-notice";
 import { releaseAgentPermissionDecision } from "@kiji-kinetics/surface-slack/server/permission-request-release";
 import { operationDecider } from "@kiji-kinetics/operations/answer";
+import { eventWakeStarter } from "@kiji-kinetics/operations/event-watch";
+import { startEventWake } from "./approval-follow-up";
 import { OPERATION_DECIDER } from "./control/operation-decider";
 import { slackSurfaceParts } from "@kiji-kinetics/authority/slack/surface-parts";
 import { shopMacDevices } from "@kiji-kinetics/area-devices/server/contract/shop-mac-devices";
@@ -418,6 +420,7 @@ supplierPayoutReads.register({
 });
 
 operationDecider.register(OPERATION_DECIDER);
+eventWakeStarter.register(startEventWake);
 
 slackSurfaceParts.register({
   heldOutputNoticeText: (reason) => heldOutputNoticeText(reason),

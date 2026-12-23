@@ -1,5 +1,5 @@
 {
-  "total": {"copies":482,"lines":7812},
+  "total": {"copies":481,"lines":7792},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -157,7 +157,6 @@
     "foundation/agent/case-context-discovery/evidence.ts = foundation/authority/authorization/access-grants/turn-authority.ts": {"copies":1,"lines":8},
     "foundation/agent/control/routes/agents/codex.ts = foundation/agent/control/routes/agents/codex.ts": {"copies":1,"lines":18},
     "foundation/agent/control/routes/agents/inference.ts = surfaces/slack/server/control/routes/slack-reasoning-effort.ts": {"copies":1,"lines":22},
-    "foundation/agent/cues/engine.ts = foundation/agent/cues/engine.ts": {"copies":1,"lines":20},
     "foundation/agent/data/agent-operations.ts = packages/commerce-control-api/src/portal/agent-operations.ts": {"copies":1,"lines":14},
     "foundation/agent/data/agent-operations/automation.ts = foundation/agent/data/agent-operations/automation.ts": {"copies":1,"lines":18},
     "foundation/agent/messages/link-egress.ts = foundation/agent/messages/link-reader.ts": {"copies":1,"lines":23},

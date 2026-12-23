@@ -170,6 +170,10 @@ import { readTools } from "@kiji-kinetics/agent-tools/reads/reads";
 import { READS } from "../reads";
 import { activityRead } from "@kiji-kinetics/agent-tools/activity/activity";
 import {
+  eventWatch,
+  eventWatchStop,
+} from "@kiji-kinetics/agent-tools/activity/event-watch";
+import {
   chatKeep,
   followUp,
   memoryProposal,
@@ -328,6 +332,8 @@ export const TOOLS = [
   ...readTools(READS),
   pageRead,
   activityRead,
+  eventWatch,
+  eventWatchStop,
   // The operations (FND-12): each one of the list has its tool.
   ...operationTools(OPERATIONS),
 ] as const;

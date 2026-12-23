@@ -99,7 +99,7 @@ import each of its files. A module with no line for one of these has none.
 - Folders: 1
   - `foundation/operations/`
 - Packages: `foundation/operations`
-- Tables (2): `activity`, `operation_decision`
+- Tables (3): `activity`, `event_watch`, `operation_decision`
 
 ## foundation/ui
 

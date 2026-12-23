@@ -37,7 +37,7 @@ import type { CaseId } from "@kiji-kinetics/kernel/ids";
 import { readConversationSlackDrafts } from "@kiji-kinetics/surface-slack/server/data/conversation-slack-drafts";
 import { textLimit } from "@kiji-kinetics/contract-schema";
 import { Type } from "typebox";
-import { approvalFollowUpNotice } from "../chat/approval-outcome";
+import { pantryTurnNotice } from "../chat/approval-outcome";
 import { chatRefusal } from "../chat/open-chat";
 
 const CHATS = 50;
@@ -292,7 +292,7 @@ function messageOf(event: ChatTimelineEvent) {
   ];
   switch (event.kind) {
     case "user": {
-      const notice = approvalFollowUpNotice(event.requestId);
+      const notice = pantryTurnNotice(event.requestId);
       return notice === null
         ? message("person", event.text)
         : message("notice", notice);

@@ -357,17 +357,53 @@ activity reads it when a person asks, and writes no copy (`ActivityEventSource`)
 - **The size.** The lines of one answer have at most 20,000 bytes. `more` says that older
   lines exist.
 
+### An event watch
+
+A person says "tell me when the fridge alarm clears". The agent calls `event_watch`, and
+Pantry wakes that chat when the event happens: the agent gets one turn, reads the record
+and tells the person. No agent and no job asks for the state in between.
+
+| Event                                        | Who tells it                                       | Lowest role | A watch can name       |
+| -------------------------------------------- | -------------------------------------------------- | ----------- | ---------------------- |
+| `device_alarm.opened`, `device_alarm.closed` | The device alerts, at the moment of the Slack card | Operator    | One device             |
+| `payment.declined`                           | The feed of the shop                               | Operator    | Each payment           |
+| `physics_job.ended`                          | The robot checks of the server                     | Viewer      | One check              |
+| `decision.answered`                          | The answer to an operation that waited             | Viewer      | One decision (`dec_…`) |
+
+- **The place.** A Portal chat that only the person reads, or a Slack direct message. A
+  shared chat, a channel and a schedule get no watch.
+- **The person** must hold the role of the page that shows the event, when the watch starts
+  and at each wake. The answer to a decision also needs the right to know that decision.
+  The turn runs with the live authority of the person.
+- **The text of a wake** is fixed. It holds the event and the ids, and no text of a record.
+  A Portal chat shows a note in its place, and a person cannot send such an input.
+- **One event wakes a watch one time.** A watch keeps the ids of its last 20 events. The
+  events that one module tells together start one turn.
+- **The limits.** A watch runs for 7 days, or for up to 30 days. It has 3 wakes in one day
+  (UTC), or up to 10. All watches of an Organisation have 40 wakes in one day. A person has
+  at most 10 watches, and an Organisation 100. An event above a limit starts no turn and
+  writes no row, and a watch on it does not get that event later in the day.
+- **`once`** ends the watch at its first wake. The same event and record in the same chat
+  renews the watch that is there. `event_watch_stop` ends it, and `event_watches.read`
+  lists the watches of the person.
+- **A place that takes no turn** (the sign-in of the person ended, a permission card waits,
+  or the chat failed) gets no turn. The watch stays for the next event.
+- **The chat that asked for a step** learns the answer from its card (see "The decision"),
+  so its own watch does not tell the same answer again.
+- **A new event** needs a module that tells it with `wakeWatches`, after the change is
+  certain. An event with no such module is not in the list (`WATCH_EVENTS`).
+
 ## Contracts
 
-- **Regional D1:** `activity` and `operation_decision`, which `foundation/operations`
-  owns. `voice_confirmation` takes the kind `operation` (VOX-01). The receipt is in
+- **Regional D1:** `activity`, `operation_decision` and `event_watch`, which
+  `foundation/operations` owns. `voice_confirmation` takes the kind `operation` (VOX-01). The receipt is in
   `control_mutation_receipt`, with the route `operations` (FND-06).
 - **Patches.** Apply `operations-regional-d1-patch.sql` of `workers/platform/scripts/`
   before the upload of the Worker. Apply `operations-agent-action-move-regional-d1-patch.sql`
   after it: it moves the lines of the old table `agent_action` and drops that table. The
   Worker of before writes that table until the upload, so the order matters, and no line is
   lost. Each patch is safe to run two times, also on a database without `agent_action`. Between the two, the agent does not see its actions from
-  before the release.
+  before the release. Apply `event-watch-regional-d1-patch.sql` before the upload.
 - **Contracts** in `packages/control-api/src/`: `PendingOperation` and
   `OperationDecisionView` (`pending-decisions.ts`), and the cards of a chat
   (`portal/operation-decisions.ts`).
@@ -401,6 +437,7 @@ The reads:
 | The tool of an agent  | `foundation/agent-tools/reads/reads.ts`, `foundation/tool-handlers/agent-tools/reads.ts` |
 | What a page shows     | `foundation/operations/page-content.ts`, `workers/platform/src/page-contents.ts`         |
 | What needs me         | `foundation/operations/needs-me.ts`, `needs-me-decisions.ts`                             |
+| The event watches     | `foundation/operations/event-watch.ts`, `event-watch-read.ts`                            |
 | The reads of an area  | `areas/<area>/server/reads/`                                                             |
 | Chats and projects    | `surfaces/portal/server/reads/`                                                          |
 | The list              | `areas/<area>/server/reads/index.ts`, joined in `workers/platform/src/reads.ts`          |
@@ -410,12 +447,12 @@ The changes:
 | Module                     | Files                                                                                                                                                              |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `foundation/operations`    | `operation.ts`, `registry.ts`, `gate.ts`, `decisions.ts`, `answer.ts`, `activity.ts`, `activity-events.ts`, `page-changes.ts`, `page.ts` (the routes), `spoken.ts` |
-| `foundation/agent-tools`   | `operations/operations.ts` (the tool of an operation), `activity/activity.ts`                                                                                      |
-| `foundation/tool-handlers` | `agent-tools/operations.ts` (the gate for a turn), `operation-flow.ts` (the exit check), `operation-outcome.ts` (the follow-up turn)                               |
+| `foundation/agent-tools`   | `operations/operations.ts` (the tool of an operation), `activity/activity.ts`, `activity/event-watch.ts`                                                           |
+| `foundation/tool-handlers` | `agent-tools/operations.ts` (the gate for a turn), `operation-flow.ts` (the exit check), `operation-outcome.ts` (the follow-up turn), `event-watches.ts`           |
 | `foundation/control`       | `portal/operation-client.ts` (the page)                                                                                                                            |
 | Areas                      | `areas/<area>/server/operations/`, and `areas/<area>/server/reads/activity-events.ts` (what happened there)                                                        |
 | Surfaces                   | `surfaces/portal/ui/features/operation-decisions/`, `surfaces/slack/server/operation-card.ts` and `operation-decision.ts`, `surfaces/voice/server/confirmation.ts` |
-| `workers/platform`         | `src/operations.ts` (the list), `src/control/operation-decider.ts` (the wiring)                                                                                    |
+| `workers/platform`         | `src/operations.ts` (the list), `src/control/operation-decider.ts` (the wiring), `src/approval-follow-up.ts` (the turn of a wake)                                  |
 
 ## Rules and limits
 
@@ -464,6 +501,16 @@ authorize a change. The baseline is 294 in
   read, a refused input and a refused role write nothing. A change of a page that is not an
   operation writes one line of one row. An event of an area writes nothing. An Organisation
   where nothing changes writes nothing.
+- **The cost of the event watches.** No cron trigger, alarm, poll or queue message belongs
+  to them. An event with no watch reads one index and writes nothing. A wake writes one row
+  and starts one turn of a model. The daily pass has one more delete, which writes no row
+  when no watch ended. So an Organisation where nothing changes writes nothing.
+- **The events that no watch gets:** an approval card of the commerce ledger, whose chat
+  gets its own follow-up, the end of a schedule run, and a robot check whose Actor gave up
+  after 30 faults.
+- **A lost wake.** The watch counts the wake before the turn starts. If the process ends
+  between the two, the log has the fault and the chat gets no turn for that event.
+- **No page lists the watches.** The person asks the agent for them.
 - **A provider that a person connects.** The connection finishes at the callback of the
   provider, which is no request of a page. It has no line. `integration_list` gives the
   state.
@@ -488,8 +535,8 @@ authorize a change. The baseline is 294 in
   [Plan 200](../../plan-200-agentic-native.md) gives the order of the others.
 - **Level 4.** The registry accepts the level, but the gate has no strong sign-in. The
   action ledger keeps those steps.
-- **A person's reads** have no such definition. The chat agent and the page read through
-  two paths.
+- **The reads of the pages.** A page still reads through its own route. A move of a page to
+  the route of its read is open.
 - **Not proven:** the time in production, a real Slack workspace, and a phrase with a real
   voice and a shop speaker.
 
@@ -502,4 +549,5 @@ authorize a change. The baseline is 294 in
   `operation-slack-card.test.ts` (the Slack card), `shop-discounts.test.ts`,
   `cafe-roster.test.ts`, `cafe-shop-hours.test.ts`, `chat-agent-recipes-suppliers.test.ts`,
   `menu-board-screen.test.ts` and `agent-action-record.test.ts`. The artifacts are in
-  `output/operations/`.
+  `output/operations/`. `event-watch.test.ts` wakes a Portal chat and a Slack direct
+  message for each kind of event (`output/plan-200/event-watch*.json`).

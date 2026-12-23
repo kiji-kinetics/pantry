@@ -2,6 +2,7 @@ import { resolveActiveConnectorActorAtPlacement } from "@kiji-kinetics/actor-run
 import type { Env } from "@kiji-kinetics/kernel/env";
 import { parseConnectorId } from "@kiji-kinetics/kernel/ids";
 import type { OperationDecision } from "@kiji-kinetics/operations/decisions";
+import { eventWatchCommandId } from "@kiji-kinetics/operations/event-watch";
 import type {
   OrganisationExecutionScope,
   OrganisationPlacementBindings,
@@ -49,10 +50,62 @@ async function threadConnector(
  * It answers `none` when the proposing turn kept no command, as for a
  * proposal that predates this follow-up.
  */
-export async function startSlackApprovalFollowUp(
+export function startSlackApprovalFollowUp(
   env: ConnectorEnv,
   scope: OrganisationExecutionScope,
-  input: Readonly<{ connectorId: string; followUpId: string; text: string }>,
+  { connectorId, followUpId, text }: ThreadFollowUp,
+): Promise<"started" | "none"> {
+  return startKeptCommand(env, scope, {
+    connectorId,
+    requestId: followUpId,
+    text,
+    wakeId: null,
+  });
+}
+
+type ThreadFollowUp = Readonly<{
+  connectorId: string;
+  followUpId: string;
+  text: string;
+}>;
+
+/**
+ * Tell the agent of a Slack thread that an event happened which the thread
+ * watches (FND-12). Each event starts its own turn from the command that the
+ * watch kept.
+ */
+export function startSlackEventWake(
+  env: ConnectorEnv,
+  scope: OrganisationExecutionScope,
+  {
+    connectorId,
+    watchId,
+    text,
+    wakeId,
+  }: Readonly<{
+    connectorId: string;
+    watchId: string;
+    text: string;
+    wakeId: string;
+  }>,
+): Promise<"started" | "none"> {
+  return startKeptCommand(env, scope, {
+    connectorId,
+    requestId: eventWatchCommandId(watchId),
+    text,
+    wakeId,
+  });
+}
+
+async function startKeptCommand(
+  env: ConnectorEnv,
+  scope: OrganisationExecutionScope,
+  input: Readonly<{
+    connectorId: string;
+    requestId: string;
+    text: string;
+    wakeId: string | null;
+  }>,
 ): Promise<"started" | "none"> {
   const { connector, identity } = await threadConnector(
     env,
@@ -61,8 +114,9 @@ export async function startSlackApprovalFollowUp(
   );
   const released = await connector.releaseSlackApprovalOutcome({
     identity,
-    requestId: input.followUpId,
+    requestId: input.requestId,
     text: input.text,
+    wakeId: input.wakeId,
   });
   if (!released.ok) throw new Error(released.error.code);
   return released.value.kind === "not_kept" ? "none" : "started";

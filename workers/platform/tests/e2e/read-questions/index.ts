@@ -33,6 +33,18 @@ export const READ_QUESTIONS: Readonly<
       "開店前に対応が必要なことはありますか？",
     ],
   },
+  "event_watches.read": {
+    en: [
+      "Which events do you watch for me?",
+      "What will you tell me about when it happens?",
+      "Until when do you watch the fridge alarm for me?",
+    ],
+    ja: [
+      "私のために何を見張っていますか？",
+      "設定したお知らせの一覧を見せて",
+      "何が起きたら教えてくれることになっていますか？",
+    ],
+  },
   "order_times.read": {
     en: [
       "How long do customers wait for a coffee at lunch time?",

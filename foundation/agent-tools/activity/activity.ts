@@ -137,7 +137,7 @@ export const activityRead = defineActivityTool({
     "Use it when the person asks what you did, what happened, who changed a record, or if something was approved, and before you repeat a change. It reads only. A line names records by id: call its readWith for the values. " +
     "Scope organisation also lists the changes of other people, the changes of the shop (offer.updated is a price), declined payments, device alarms that opened or closed, and the runs of schedules. It looks at the last 7 days, or 90 days for one record; the answer says since. notRead names what did not answer.",
   search: {
-    en: "what happened yesterday evening this morning last week, who changed the price, who did it, what did the other administrator or a colleague change, changes, history, events, log, what did you do, approved, undone",
+    en: "what happened yesterday evening this morning last week, who changed the price, who did it, did the alarm clear, what did the other administrator or a colleague change, changes, history, events, log, what did you do, approved, undone",
     ja: "何がありましたか、何が起きた、昨日の夜、今朝、先週、誰が変えた、変更した人、値段の変更、履歴、出来事、記録、何をしましたか、承認された",
   },
   input: jsonSchema({

@@ -270,6 +270,7 @@
     "email_self_test": "areas/inbox",
     "email_sender_account": "areas/inbox",
     "email_thread_case": "areas/inbox",
+    "event_watch": "foundation/operations",
     "external_identity_link": "surfaces/slack",
     "external_identity_link_challenge": "surfaces/slack",
     "external_vault_import": "foundation/authority",

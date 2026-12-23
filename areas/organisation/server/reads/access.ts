@@ -59,7 +59,7 @@ export const accessRead = defineRead({
     "Read who may use which permission (a capability). search finds capabilities by their name or description in English or Japanese, or by capabilityId, for example payout. personId, from members_read, gives what one person may do through their role or in person. holders are the roles, people, mailboxes and chats that hold it. mode disabled means that nobody can use it now, and approval_required means that a person must approve each use. With no search and no person it gives the names and the counts only. To explain one refusal call access_reason_read.",
   words: {
     en: "who may do this, who can approve payouts, who is allowed to, permissions, access rights, what may the staff do, what is Aiko allowed to do, which permissions does the agent have, which roles may change it, which role is allowed to change the menu",
-    ja: "だれができますか、権限、アクセス権、支払いを承認できる人、スタッフは何ができますか、この人は何をしてよいですか、エージェントの権限、許可、どの役割ができますか、変更する権限、承認する権限があるのはだれ",
+    ja: "だれができますか、権限、アクセス権、支払いを承認できる人、スタッフは何ができますか、Pantryで何ができますか、この人は何をしてよいですか、エージェントの権限、許可、どの役割ができますか、変更する権限、承認する権限があるのはだれ",
   },
   role: "viewer",
   readers: "page_roles",

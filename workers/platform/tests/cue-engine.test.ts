@@ -10,8 +10,6 @@ import {
   parseCueQueueMessage,
   parseCueSnapshot,
   renderCueProposal,
-  type CommerceCancellationRefundProposedCueEvent,
-  type CommerceDeliveryExceptionCueEvent,
   type CueQueueMessage,
   type CueSnapshot,
   type CommerceCueEvent,
@@ -50,13 +48,21 @@ describe("MVP cue engine", function cueEngineSuite() {
     "rejects queued work without its admission timestamp",
     rejectsLegacyCueQueueMessage,
   );
-  it("matches a compiled KV snapshot and renders one failed-payment proposal", function matchesSnapshot() {
+  it("matches a compiled KV snapshot and renders one low-stock proposal", function matchesSnapshot() {
     const organisationId = requireOrganisationId();
     const snapshot = parseCueSnapshot({
       organisationId,
       version: 1,
       createdAt: 1_000,
-      subscriptions: [subscriptionFixture(organisationId)],
+      subscriptions: [
+        // An old snapshot can name a cue that nothing tells any more.
+        {
+          ...subscriptionFixture(organisationId),
+          subscriptionId: "commerce-order-unshipped-main",
+          eventType: "order_unshipped",
+        },
+        subscriptionFixture(organisationId),
+      ],
     });
     const event = eventFixture(organisationId, "evt_1");
 
@@ -74,28 +80,9 @@ describe("MVP cue engine", function cueEngineSuite() {
 
     expect(matched).toHaveLength(1);
     expect(renderCueProposal(subscription, event)).toContain(
-      "payment_failed_1",
+      "Butter croissant",
     );
   });
-
-  it("renders a cancellation/refund proposal as approval-gated commerce work", function rendersApprovalGate() {
-    const organisationId = requireOrganisationId();
-    const event = cancellationRefundEventFixture(organisationId);
-    const subscription = commerceSubscriptionFixture(organisationId);
-
-    const rendered = renderCueProposal(subscription, event);
-
-    expect(rendered).toContain("order_cancel_fixture");
-    expect(rendered).toContain("$425.00");
-    expect(rendered).toContain(
-      "Approval is required before any provider effect.",
-    );
-  });
-
-  it(
-    "routes one delayed-shipment proposal to its configured Slack destination",
-    routesDelayedShipment,
-  );
 
   it("deduplicates delivery and enforces debounce in the organisation single writer", function fencesDelivery() {
     const organisationId = requireOrganisationId();
@@ -216,7 +203,7 @@ describe("MVP cue engine", function cueEngineSuite() {
     expect(JSON.parse(kv.requiredPut().value)).toMatchObject({
       organisationId,
       source: "commerce",
-      eventType: "payment_failed",
+      eventType: "inventory_low_stock",
       count: CUE_FLOOD_SIZE,
     });
   });
@@ -451,7 +438,7 @@ function claimInput(
 ): CueClaimInput {
   return {
     organisationId,
-    subscriptionId: "commerce-payment-failed-main",
+    subscriptionId: "commerce-inventory-low-stock-main",
     source: "commerce",
     nativeId,
     debounceMs: 5_000,
@@ -473,7 +460,7 @@ function subscriptionFixture(
   }
 
   return {
-    subscriptionId: "commerce-payment-failed-main",
+    subscriptionId: "commerce-inventory-low-stock-main",
     organisationId,
     version: 1,
     surfaceScope: {
@@ -483,10 +470,10 @@ function subscriptionFixture(
       threadKey: threadKey.value,
     },
     source: "commerce",
-    eventType: "payment_failed",
+    eventType: "inventory_low_stock",
     action: {
       kind: "propose",
-      template: "A payment failed.",
+      template: "Inventory crossed the reorder point.",
       delivery: { kind: "immediate" },
     },
     tier: 1,
@@ -502,12 +489,12 @@ function nonMatchingSubscriptionFixture(
   const matching = subscriptionFixture(organisationId);
 
   return {
-    subscriptionId: "commerce-inventory-shortage-main",
+    subscriptionId: "commerce-entity-plane-main",
     organisationId: matching.organisationId,
     version: matching.version,
     surfaceScope: matching.surfaceScope,
     source: "commerce",
-    eventType: "inventory_shortage",
+    eventType: "entity_plane_changed",
     action: matching.action,
     tier: matching.tier,
     debounceMs: matching.debounceMs,
@@ -516,130 +503,27 @@ function nonMatchingSubscriptionFixture(
   };
 }
 
-function commerceSubscriptionFixture(
-  organisationId: ReturnType<typeof requireOrganisationId>,
-): TierOneCueSubscription {
-  const matching = subscriptionFixture(organisationId);
-
-  return {
-    subscriptionId: "commerce-cancellation-refund-main",
-    organisationId: matching.organisationId,
-    version: matching.version,
-    surfaceScope: matching.surfaceScope,
-    source: "commerce",
-    eventType: "cancellation_refund_proposed",
-    action: {
-      kind: "propose",
-      template: "A cancellation and refund is proposed.",
-      delivery: { kind: "immediate" },
-    },
-    tier: matching.tier,
-    debounceMs: matching.debounceMs,
-    maxPerHour: matching.maxPerHour,
-    enabled: matching.enabled,
-  };
-}
-
-function routesDelayedShipment(): void {
-  const organisationId = requireOrganisationId();
-  const event = deliveryExceptionEventFixture(organisationId);
-  const subscription = deliveryExceptionSubscriptionFixture(organisationId);
-  const snapshot = parseCueSnapshot({
-    organisationId,
-    version: 1,
-    createdAt: 1_000,
-    subscriptions: [subscription],
-  });
-
-  if (!snapshot.ok) {
-    throw new Error(snapshot.error.code);
-  }
-
-  const matched = matchCueSubscriptions(snapshot.value, event);
-
-  expect(matched).toEqual([subscription]);
-}
-
-function deliveryExceptionSubscriptionFixture(
-  organisationId: ReturnType<typeof requireOrganisationId>,
-): TierOneCueSubscription {
-  const matching = subscriptionFixture(organisationId);
-
-  return {
-    subscriptionId: "commerce-delivery-exception-main",
-    organisationId: matching.organisationId,
-    version: matching.version,
-    surfaceScope: matching.surfaceScope,
-    source: "commerce",
-    eventType: "delivery_exception",
-    action: {
-      kind: "propose",
-      template: "A shipment needs operator attention.",
-      delivery: { kind: "immediate" },
-    },
-    tier: matching.tier,
-    debounceMs: matching.debounceMs,
-    maxPerHour: matching.maxPerHour,
-    enabled: matching.enabled,
-  };
-}
-
-function deliveryExceptionEventFixture(
-  organisationId: ReturnType<typeof requireOrganisationId>,
-): CommerceDeliveryExceptionCueEvent {
-  return {
-    organisationId,
-    integrationAccountId: requireIntegrationAccountId(),
-    source: "commerce",
-    nativeId: "commerce:event_delayed_fixture:delivery_exception:1",
-    eventType: "delivery_exception",
-    payload: {
-      orderId: "order_delayed_fixture",
-      shipmentId: "shipment_delayed_fixture",
-      trackingNumber: "PANTRY-LAB-DELAYED-001",
-      status: "delivery_exception",
-      reason: "weather_delay",
-    },
-    at: 1_000,
-  };
-}
-
-function cancellationRefundEventFixture(
-  organisationId: ReturnType<typeof requireOrganisationId>,
-): CommerceCancellationRefundProposedCueEvent {
-  return {
-    organisationId,
-    integrationAccountId: requireIntegrationAccountId(),
-    source: "commerce",
-    nativeId: "commerce:event_cancel_fixture:cancellation_refund_proposed:1",
-    eventType: "cancellation_refund_proposed",
-    payload: {
-      orderId: "order_cancel_fixture",
-      paymentId: "payment_cancel_fixture",
-      amountMinor: 42_500,
-      currency: "USD",
-      reason: "customer_requested",
-    },
-    at: 1_000,
-  };
-}
-
 function eventFixture(
   organisationId: ReturnType<typeof requireOrganisationId>,
   nativeId: string,
-): VariantBy<CommerceCueEvent, "eventType", "payment_failed"> {
+): VariantBy<CommerceCueEvent, "eventType", "inventory_low_stock"> {
   return {
     organisationId,
     integrationAccountId: requireIntegrationAccountId(),
     source: "commerce",
     nativeId,
-    eventType: "payment_failed",
+    eventType: "inventory_low_stock",
     payload: {
-      orderId: "order_failed_1",
-      paymentId: "payment_failed_1",
-      amountMinor: 1_000,
-      currency: "USD",
-      reason: "card_declined",
+      stockPolicyId: "policy_croissant",
+      stockPolicyRevision: 1,
+      crossingMovementId: "movement_1",
+      inventoryPositionId: "position_croissant",
+      inventoryItemId: "item_croissant",
+      merchantCode: "CROISSANT",
+      itemName: "Butter croissant",
+      available: { amount: 4, scale: 0, unit: "each" },
+      reorderPoint: { amount: 6, scale: 0, unit: "each" },
+      locationId: "location_shop",
     },
     at: 1_000,
   };

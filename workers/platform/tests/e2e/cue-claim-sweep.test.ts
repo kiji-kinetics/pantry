@@ -49,9 +49,9 @@ async function abandonedCueClaimJourney(test: TestContext): Promise<void> {
   const organisation = env.ORGANISATION.getByName(registry.name);
   const cue = {
     organisationId: ORGANISATION_ID,
-    subscriptionId: "commerce-payment-failed",
+    subscriptionId: "commerce-inventory-low-stock",
     source: "commerce",
-    nativeId: "commerce:payment_failed:order_1001",
+    nativeId: "commerce:low_stock:movement_1001",
     debounceMs: 0,
     maxPerHour: 20,
     leaseDurationMs: CUE_DELIVERY_LEASE_MS,

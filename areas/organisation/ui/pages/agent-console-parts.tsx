@@ -39,7 +39,6 @@ export const AGENT_MESSAGES = defineMessages({
     },
     cue: {
       inventory_low_stock: "Low stock",
-      inventory_shortage: "Inventory shortage",
     },
     cueSource: { commerce: "Commerce" } as Readonly<Record<string, string>>,
     /** A signal trigger: "On low stock". */
@@ -99,7 +98,6 @@ export const AGENT_MESSAGES = defineMessages({
     },
     cue: {
       inventory_low_stock: "在庫僅少",
-      inventory_shortage: "在庫不足",
     },
     cueSource: { commerce: "販売" },
     onCue: (event) => `${event}のとき`,
@@ -165,10 +163,7 @@ const CAPABILITY_VALUES: readonly KnownCapability[] = [
   "commerce.action.propose",
 ];
 
-const CUE_VALUES: readonly KnownCue[] = [
-  "inventory_low_stock",
-  "inventory_shortage",
-];
+const CUE_VALUES: readonly KnownCue[] = ["inventory_low_stock"];
 
 /** The permissions that a new agent can request, in the person's language. */
 export function agentCapabilities(): readonly CapabilityChoice[] {

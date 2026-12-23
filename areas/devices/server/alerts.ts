@@ -14,6 +14,10 @@ import {
 import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
+import {
+  wakeWatches,
+  type WatchedEvent,
+} from "@kiji-kinetics/operations/event-watch";
 import type { OrganisationExecutionScope } from "@kiji-kinetics/tenancy/organisation-execution-scope";
 import {
   deviceAlertNoticeDeliveryId,
@@ -528,6 +532,7 @@ export async function closeResultUnknownAlert(
 
 type AlertRow = Readonly<{
   alert_id: string;
+  subject_id: string;
   kind: DeviceAlertKind;
   text: string;
   closed_text: string | null;
@@ -538,10 +543,11 @@ type AlertRow = Readonly<{
 }>;
 
 /**
- * Sends each notice and update that is due. Returns when to run again: after
- * a send that failed, or when the wait of a warning ends. Null means that no
- * work remains. A notice comes first: an update with no delivered notice
- * would post a second card.
+ * Sends each notice and update that is due, and tells the chats that watch the
+ * alarms (FND-12) at the same moment. Returns when to run again: after a send
+ * that failed, or when the wait of a warning ends. Null means that no work
+ * remains. A notice comes first: an update with no delivered notice would post
+ * a second card.
  */
 export async function deliverDeviceAlerts(
   env: Env,
@@ -552,7 +558,7 @@ export async function deliverDeviceAlerts(
   const organisationId = scope.organisationId;
   const rows = await db
     .prepare(
-      `SELECT alert_id, kind, text, closed_text, opened_at, closed_at,
+      `SELECT alert_id, subject_id, kind, text, closed_text, opened_at, closed_at,
               notice_delivered_at, update_delivered_at
          FROM device_alert
         WHERE organisation_id = ?
@@ -566,39 +572,42 @@ export async function deliverDeviceAlerts(
   const read = await readOperationsDestination(db, organisationId);
   const destination = read.ok ? read.value : null;
   let again: number | null = null;
+  const due: AlertRow[] = [];
   for (const alert of rows.results) {
-    // An incident that ended before its card went out needs no card. A shop
-    // with no Slack channel has no one to tell; its people see the page.
-    if (
-      destination === null ||
-      (alert.notice_delivered_at === null && alert.closed_at !== null)
-    ) {
+    // An incident that ended before its card went out needs no card.
+    if (alert.notice_delivered_at === null && alert.closed_at !== null) {
       await markDelivered(db, alert.alert_id, "both", now);
       continue;
     }
-    if (alert.notice_delivered_at === null) {
-      const due = noticeDueAt(alert);
-      if (due > now) {
-        again = earliest(again, due);
-        continue;
-      }
+    if (alert.notice_delivered_at === null && noticeDueAt(alert) > now) {
+      again = earliest(again, noticeDueAt(alert));
+      continue;
     }
+    due.push(alert);
+  }
+  // One call for all alarms of this moment: a watch then gets one turn for
+  // them. A send that fails comes again, and wakes no watch again.
+  await wakeWatches(env, scope, due.map(alarmEvent), now);
+  for (const alert of due) {
+    // A shop with no Slack channel gets no card; its people see the page.
     const delivered =
-      alert.notice_delivered_at === null
-        ? await deliver(env, scope, destination, {
-            deliveryId: deviceAlertNoticeDeliveryId(alert.alert_id),
-            alertId: alert.alert_id,
-            text: alert.text,
-            revision: 1,
-            now,
-          })
-        : await deliver(env, scope, destination, {
-            deliveryId: deviceAlertUpdateDeliveryId(alert.alert_id),
-            alertId: alert.alert_id,
-            text: alert.closed_text ?? alert.text,
-            revision: 2,
-            now,
-          });
+      destination === null
+        ? true
+        : alert.notice_delivered_at === null
+          ? await deliver(env, scope, destination, {
+              deliveryId: deviceAlertNoticeDeliveryId(alert.alert_id),
+              alertId: alert.alert_id,
+              text: alert.text,
+              revision: 1,
+              now,
+            })
+          : await deliver(env, scope, destination, {
+              deliveryId: deviceAlertUpdateDeliveryId(alert.alert_id),
+              alertId: alert.alert_id,
+              text: alert.closed_text ?? alert.text,
+              revision: 2,
+              now,
+            });
     if (!delivered) {
       again = earliest(again, now + DELIVERY_RETRY_MS);
       continue;
@@ -611,6 +620,17 @@ export async function deliverDeviceAlerts(
     );
   }
   return again;
+}
+
+/** What an alarm that is due tells the watches: it opened, or it ended. */
+function alarmEvent(alert: AlertRow): WatchedEvent {
+  const opened = alert.notice_delivered_at === null;
+  return {
+    kind: opened ? "device_alarm.opened" : "device_alarm.closed",
+    eventId: `${alert.alert_id}:${opened ? "opened" : "closed"}`,
+    subjectId: alert.subject_id,
+    at: opened ? noticeDueAt(alert) : (alert.closed_at ?? alert.opened_at),
+  };
 }
 
 /** When the first card of an incident may go out. */

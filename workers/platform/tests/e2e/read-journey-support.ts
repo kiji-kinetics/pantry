@@ -39,6 +39,8 @@ export const DM_CHANNEL_ID = "D0E2EACTOR";
 export type AskedRead = Readonly<{
   /** The words of the person. The agent searches with the same words. */
   question: string;
+  /** The words of the search, for a turn that Pantry starts. */
+  search?: string;
   tool: string;
   input?: Record<string, unknown>;
 }>;
@@ -71,7 +73,7 @@ class ReadScript {
         this.offeredFirst = offeredToolNames(body);
         return openRouterToolCall(
           "tool_search",
-          { query: this.read.question, limit: 5 },
+          { query: this.read.search ?? this.read.question, limit: 5 },
           `search_${id}`,
         );
       case "tool_search":

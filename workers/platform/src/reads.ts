@@ -15,6 +15,7 @@ import { kitchenNeedsMe } from "@kiji-kinetics/area-kitchen/server/reads/needs-m
 import { ORGANISATION_READS } from "@kiji-kinetics/area-organisation/server/reads/index";
 import { cardsNeedMe } from "@kiji-kinetics/area-organisation/server/reads/needs-me";
 import type { Env } from "@kiji-kinetics/kernel/env";
+import { eventWatchesRead } from "@kiji-kinetics/operations/event-watch-read";
 import { defineNeedsMeRead } from "@kiji-kinetics/operations/needs-me";
 import { pendingDecisionParts } from "@kiji-kinetics/operations/needs-me-decisions";
 import { createReadRegistry } from "@kiji-kinetics/operations/read-registry";
@@ -39,6 +40,7 @@ export const needsMeRead = defineNeedsMeRead<Env>([
  */
 export const READS = [
   needsMeRead,
+  eventWatchesRead,
   ...COMMERCE_READS,
   ...CAFE_READS,
   ...KITCHEN_READS,

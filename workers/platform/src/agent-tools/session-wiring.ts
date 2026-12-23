@@ -50,6 +50,15 @@ import {
   readPageForEmbeddedHarness,
 } from "@kiji-kinetics/tool-handlers/agent-tools/reads";
 import { readActivityForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/activity";
+import {
+  stopEventWatchForEmbeddedHarness,
+  watchEventForEmbeddedHarness,
+} from "@kiji-kinetics/tool-handlers/agent-tools/event-watches";
+import {
+  readDevice,
+  readGateway,
+} from "@kiji-kinetics/area-devices/server/store";
+import { readSimulationJob } from "@kiji-kinetics/area-kitchen/server/simulation/jobs";
 import { runOperationForEmbeddedHarness } from "@kiji-kinetics/tool-handlers/agent-tools/operations";
 import { OPERATION_REGISTRY } from "../operations";
 import { listOperatorDraftsForCase } from "@kiji-kinetics/area-organisation/server/data/operator-configuration-draft";
@@ -139,6 +148,19 @@ export const SESSION_TOOL_WIRING: SessionToolWiring = {
             OPERATION_REGISTRY,
           ),
         ),
+      },
+      // The events that wake a chat. An area says if a record is there.
+      watches: {
+        watchEvent: withToolContext(turn)(
+          watchEventForEmbeddedHarness.bind(null, {
+            device: async ({ database, organisationId }, id) =>
+              (await readDevice(database, organisationId, id)) !== null ||
+              (await readGateway(database, organisationId, id)) !== null,
+            physics_job: async ({ database, organisationId }, id) =>
+              (await readSimulationJob(database, organisationId, id)) !== null,
+          }),
+        ),
+        stopEventWatch: withToolContext(turn)(stopEventWatchForEmbeddedHarness),
       },
       // The gate of every operation (FND-12).
       operations: {

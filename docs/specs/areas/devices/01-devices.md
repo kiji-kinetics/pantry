@@ -134,8 +134,10 @@ a Square problem.
   different problem. A fault or a warning that stands when a person confirms the device
   opens its alert then. When a person revokes a device or its gateway, each open health
   alert of the device ends, and its card says that the device was removed.
+- An alert that is due also wakes the private chats that watch it (`event_watch`, FND-12),
+  with or without an operations channel. The delivery marks of an alert say what is told.
 - `deliverOperationsCard` sends the card to the operations Slack channel through the
-  Connector, which keeps the receipt. No agent turn takes part. A send that fails in the
+  Connector, which keeps the receipt. No agent turn takes part in the card. A send that fails in the
   Actor alarm or at a health report goes again after 60 s, and the Actor arms its alarm
   for the end of a warning's 5 minutes. A send that fails in a route command (confirm,
   revoke, settle) waits for the next alarm of that Actor, at most one day. With no operations

@@ -14,7 +14,7 @@ no saved record.
 
 ### The tool list
 
-- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 248 tools.
+- `TOOLS` in `workers/platform/src/agent-tools/registry.ts` is the one list: 245 tools.
   Each tool is one `defineTool` value in a family module. A family is the set of tools
   that take the same services of a turn, for example `kitchen`, `commerce` or `devices`.
 - An operation (FND-12) has no tool of its own to write. `operationTools(OPERATIONS)`
@@ -23,12 +23,12 @@ no saved record.
   SHA-256 of the definitions of its turn. So a new tool goes at the end of its group.
 - The mailbox agent and the WhatsApp agent have their own registries (INB-01).
 
-| Selection    | A turn offers the tool when                                                    | Tools in the list                                                                         |
-| ------------ | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `capability` | The turn holds the capability. The call claims it                              | 195                                                                                       |
-| `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1     |
-| `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `keep_chat`, `activity_read` |
-| `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                                  |
+| Selection    | A turn offers the tool when                                                    | Tools in the list                                                                                                            |
+| ------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `capability` | The turn holds the capability. The call claims it                              | 190                                                                                                                          |
+| `surface`    | The turn is a Portal turn, and the role of the person may use the page command | 48: Kitchen workspace 38, Costs & margins 3, Pastry Bench 2, Register 4, navigation 1                                        |
+| `turn`       | The origin of the turn sets a flag                                             | `propose_memory`, `schedule_follow_up`, `propose_side_case`, `keep_chat`, `activity_read`, `event_watch`, `event_watch_stop` |
+| `host`       | The turn runs in the named host                                                | None. The two agent registries hold them                                                                                     |
 
 | Effect      | A successful call proves                                            | Result to the harness                     |
 | ----------- | ------------------------------------------------------------------- | ----------------------------------------- |
@@ -54,7 +54,7 @@ no saved record.
   chat from the expiry with the person's pin, a receipt with no exit check because the
   pin carries no content of the turn. A turn that may ask a person (the flag
   `permissionRequest`) gets `activity_read` (see "The record of the agent's own
-  actions"). `turnToolSelection` gives the flags of a turn as one `TurnToolFlags` object.
+  actions"), `event_watch` and `event_watch_stop` (FND-12). `turnToolSelection` gives the flags of a turn as one `TurnToolFlags` object.
 - The family `reads` holds the read operations (FND-12). `readTool` makes one tool from
   each definition, and the capability `portal.pages.read` selects them all.
   `needs_me_read` lists what waits for the person, in a Portal chat and in Slack.

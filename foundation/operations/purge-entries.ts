@@ -18,4 +18,10 @@ export const OPERATIONS_PURGE_ENTRIES = [
     action: "erase",
     statement: "DELETE FROM operation_decision",
   },
+  {
+    order: 47,
+    table: "event_watch",
+    action: "erase",
+    statement: "DELETE FROM event_watch",
+  },
 ] as const satisfies readonly PurgeCatalogueEntry[];

@@ -170,8 +170,8 @@ serialized command of the Organisation.
 | `publish`   | `finalizing`           | Mark the attempt ready to complete                                                |
 
 Each step writes an `organisation_activation_step` row, renews the lease and emits
-`activation_phase_completed`. A retry skips the completed steps. Each preset gets seven
-commerce cues, for example `payment_failed` and `order_unshipped`. `commerce_operator`
+`activation_phase_completed`. A retry skips the completed steps. Each preset gets the
+commerce cue `inventory_low_stock`. `commerce_operator`
 adds `charge.failed` and `orders/create`. `proactive_triage` also adds
 `invoice.payment_failed` and `inventory_levels/update`.
 

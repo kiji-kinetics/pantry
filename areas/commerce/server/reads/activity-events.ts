@@ -13,6 +13,7 @@ import {
 } from "@kiji-kinetics/operations/activity-events";
 import { readerOf } from "@kiji-kinetics/operations/read-member";
 import { roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
+import { readDeclinedPayments } from "../declined-payments";
 
 /**
  * The records of the shop that an event names, with the tool that reads each.
@@ -138,13 +139,9 @@ export const failedPaymentEvents: ActivityEventSource<Env> = {
         ? NO_ACTIVITY_EVENTS
         : null;
     const { client, merchantId } = merchant.value;
-    const failed = await client.readFailedPayments(merchantId, {
-      start: new Date(from).toISOString(),
-      end: new Date(to).toISOString(),
-    });
-    if (!failed.ok) return null;
-    const declined = failed.value.steps
-      .filter(({ state }) => state === "declined")
+    const failed = await readDeclinedPayments(client, merchantId, { from, to });
+    if (failed === null) return null;
+    const declined = failed.payments
       .filter(
         ({ paymentAttemptId }) =>
           subject === null ||
@@ -153,7 +150,7 @@ export const failedPaymentEvents: ActivityEventSource<Env> = {
       )
       .map(({ paymentAttemptId, at }): ActivityEvent => ({
         eventId: `declined:${paymentAttemptId}`,
-        at: Date.parse(at),
+        at,
         by: "provider",
         personId: null,
         event: "payment.declined",
@@ -164,7 +161,7 @@ export const failedPaymentEvents: ActivityEventSource<Env> = {
       .sort((left, right) => right.at - left.at);
     return {
       events: declined.slice(0, limit),
-      more: declined.length > limit || failed.value.truncated,
+      more: declined.length > limit || failed.truncated,
     };
   },
 };
