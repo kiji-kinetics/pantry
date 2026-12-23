@@ -6,7 +6,10 @@ import {
 } from "@kiji-kinetics/agent/actors/session-execution-admission";
 import type { SourceProvenance } from "@kiji-kinetics/commerce-contracts";
 import type { CommerceMerchantSnapshotV1 } from "@kiji-kinetics/commerce-client";
-import { sha256Hex } from "@kiji-kinetics/std";
+import { errorMessage, sha256Hex } from "@kiji-kinetics/std";
+import { SLACK_TURN_PREFIX } from "@kiji-kinetics/agent/actors/session/turn-tool-offers";
+import { approvalFollowUpId } from "@kiji-kinetics/conversation/actors/case/approval-follow-up";
+import { keepSlackTurnCommand } from "@kiji-kinetics/tool-handlers/actors/harness-follow-up";
 import type { Variant } from "@kiji-kinetics/type-utils";
 import type { OrganisationActorStub } from "@kiji-kinetics/actor-runtime/actors/actor-stubs";
 import type { Result } from "@kiji-kinetics/kernel/result";
@@ -788,6 +791,44 @@ export async function recordBuiltinCommerceProposal(
  * Records one agent proposal in its Case and the action ledger, and waits for
  * the approval. The caller has checked the target and the commerce authority.
  */
+/**
+ * A Slack turn keeps its command at the Connector of its thread. When a
+ * person decides the approval card, or the card expires, the Case starts one
+ * turn from that command, so the agent learns the outcome (COM-05). A Portal
+ * chat keeps nothing: its chat starts the turn. The proposal stands when the
+ * command is not kept; the agent then gets no follow-up turn.
+ */
+async function keepTurnForApprovalFollowUp(
+  input: AgentProposalInput,
+  actionNonce: string,
+): Promise<void> {
+  const authority = input.lease.requestAuthority;
+  const turnId = String(input.lease.turn.turnId);
+  if (
+    (authority.kind !== "direct_conversation" &&
+      authority.kind !== "shared_conversation") ||
+    !turnId.startsWith(SLACK_TURN_PREFIX)
+  )
+    return;
+  try {
+    await keepSlackTurnCommand({
+      env: input.env,
+      scope: input.execution.scope,
+      connectorId: String(authority.connectorId),
+      turnId,
+      requestId: await approvalFollowUpId(actionNonce),
+      label: "approval follow-up",
+    });
+  } catch (error) {
+    traceWarn("commerce.approval_follow_up_not_kept", {
+      requestId: newRequestId(),
+      organisation_id: String(input.execution.scope.organisationId),
+      action_nonce: actionNonce,
+      error: errorMessage(error).slice(0, 500),
+    });
+  }
+}
+
 async function recordCommerceProposal(
   input: AgentProposalInput,
   origin: CommerceActionProposalOrigin | undefined,
@@ -911,6 +952,12 @@ async function recordCommerceProposal(
     turnId: String(input.lease.turn.turnId),
   });
   await requireSessionExecution(input.execution, input.lease);
+  // A chat holds one approval card at a time. The agent reads why, so it
+  // does not try the same proposal again.
+  if (!accepted.ok && accepted.error.code === "case_not_open")
+    throw new ToolRequestError(
+      "This chat already has an approval card that waits for a decision, and a chat holds one card at a time. Nothing was proposed. Tell the person that the waiting card must be decided before you propose another change. Do not try this proposal again in this turn.",
+    );
   if (!accepted.ok)
     throw new Error(`commerce proposal rejected: ${accepted.error.code}`);
   await requireSessionExecution(input.execution, input.lease);
@@ -978,6 +1025,8 @@ async function recordCommerceProposal(
   await requireSessionExecution(input.execution, input.lease);
   if (!waiting.ok)
     throw new Error(`commerce approval wait rejected: ${waiting.error.code}`);
+  await keepTurnForApprovalFollowUp(input, nonce);
+  await requireSessionExecution(input.execution, input.lease);
   let cardPosted = false;
   if (waiting.value.notice?.kind === "pending") {
     const delivered = await deliverCommerceCaseOutput({

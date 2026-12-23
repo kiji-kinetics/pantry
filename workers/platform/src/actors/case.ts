@@ -33,6 +33,26 @@ const CASE_PARTS: CaseParts = {
       return resumeConversationExecution(env, scope, execution, caseActor);
     },
   },
+  approvalFollowUp: {
+    // A Case with a Slack thread answers there; any other Case of an agent
+    // proposal belongs to a Portal chat. Each surface loads on first use.
+    async start(env, scope, followUp) {
+      if (followUp.connectorId !== null) {
+        const { startSlackApprovalFollowUp } = await import(
+          "@kiji-kinetics/surface-slack/server/approval-outcome"
+        );
+        return startSlackApprovalFollowUp(env, scope, {
+          connectorId: followUp.connectorId,
+          followUpId: followUp.followUpId,
+          text: followUp.text,
+        });
+      }
+      const { startConversationApprovalFollowUp } = await import(
+        "@kiji-kinetics/surface-portal/server/chat/approval-outcome"
+      );
+      return startConversationApprovalFollowUp(env, scope, followUp);
+    },
+  },
 };
 
 /**

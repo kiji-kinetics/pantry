@@ -204,6 +204,11 @@ approval and the receipt of the person's own action on that page.
 | A shared draft         | The tool edits the draft in the room that people edit (FND-10)                                                                                                                                          | `menu_draft_edit`, `production_plan_edit`, `product_description_draft_edit`, `move_object`, `costs_sheet_edit`                                                                                                                                                          |
 | A page command         | The command runs in the person's browser (see "Page commands")                                                                                                                                          | The 48 surface tools                                                                                                                                                                                                                                                    |
 
+- A commerce proposal of an agent ends with an outcome, and the agent learns it: the
+  chat gets one follow-up turn when the change is applied, failed or rejected, or
+  when its card expired (COM-05, "The follow-up turn"). The other proposal kinds
+  (Kitchen, Books, Café, Devices, mailbox, memory, a side Case) start no turn
+  yet: the agent learns their state when it reads.
 - A step of a staff page has no approval card, as the person has none. The turn must
   also hold the read grant of the records of the page. A turn with no person cannot use
   these tools.
@@ -563,8 +568,9 @@ erases the D1 rows. The poll of a browser reads only and writes no row.
   (BRN-01), and `agent_actions_read` does not read Brain. The state of a ledger action
   comes from the 100 newest ledger entries, so an older proposal has `current: null`.
   The read joins no memory proposal, no side Case, no email or Slack message proposal
-  and no bake proposal. A decision does not start a turn: the agent learns the state
-  when it reads. No journey proves the call list of a script when Pi fails outside the
+  and no bake proposal. A decision on a commerce card starts a follow-up turn (COM-05).
+  A decision on any other proposal starts none: the agent learns the state when it
+  reads. No journey proves the call list of a script when Pi fails outside the
   script.
 - **No tools yet:** Projects, Memory edits and evals, terminals, checkout, payment
   accounts and payouts, the Vault and API keys.

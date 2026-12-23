@@ -7,20 +7,17 @@
 // for the owner. Production saw the missing half on 2026-11-05: after
 // an unanswered price card expired, every message in that chat failed with
 // "The selected AI could not finish this response".
-import { env, exports } from "cloudflare:workers";
-import { runInDurableObject } from "cloudflare:test";
 import { http, type HttpResponseResolver } from "msw";
 import { expect, it, type TestContext } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
-import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
-import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
 import {
   REFUND_STEPS,
-  chatHeaders,
   cookieOrderShop,
+  expireAction,
   ledgerActionState,
   readPortalChat,
   refundStep,
+  retryChatMessage,
   sendChatMessage,
   settledChatWork,
   type CookieOrder,
@@ -32,8 +29,6 @@ import {
 } from "./chat-journey-support";
 import { network } from "./network";
 import { listingNonce, postControl } from "./pi-sdk-effect-support";
-import { ORGANISATION_ID } from "./slack-journey-support";
-import { PLATFORM_DEFAULT_PI_MODEL } from "@kiji-kinetics/agent/actors/pi-model-transport";
 
 const WAITING_MESSAGE =
   "This chat waits for a decision on its approval card. Approve or reject the card, then send your message again.";
@@ -104,7 +99,11 @@ async function approvalWaitJourney({ task }: TestContext): Promise<void> {
 
   // The person retries the refused message, as Portal offers: the turn runs
   // again, and the agent makes a new card.
-  const retried = await retryMessage(session, 2);
+  const retried = await retryChatMessage(
+    session,
+    CONVERSATION_ID,
+    "request_approval_wait_2",
+  );
   expect(retried.status, await retried.clone().text()).toBe(200);
   const resumed = await settledChatWork(session, CONVERSATION_ID);
   expect(resumed).toMatchObject({ kind: "ready" });
@@ -155,46 +154,5 @@ async function respond(
     body,
     `approval_wait_${first ? "first" : "second"}`,
     first ? "APPROVAL_WAIT_FIRST_CARD" : "APPROVAL_WAIT_SECOND_CARD",
-  );
-}
-
-/** Moves the action's expiry into the past, as 15 minutes of waiting does. */
-async function expireAction(nonce: string): Promise<void> {
-  const organisation = await requireActiveOrganisationActor({
-    env,
-    organisationId: ORGANISATION_ID,
-    now: Date.now(),
-  });
-  await runInDurableObject(organisation, (_actor, state) => {
-    const created = state.storage.sql
-      .exec<{ created_at: number }>(
-        "SELECT created_at FROM action_ledger WHERE nonce = ?",
-        nonce,
-      )
-      .one().created_at;
-    state.storage.sql.exec(
-      "UPDATE action_ledger SET expires_at = ? WHERE nonce = ?",
-      created,
-      nonce,
-    );
-  });
-}
-
-function retryMessage(
-  session: IssuedControlSession,
-  turn: number,
-): Promise<Response> {
-  return exports.default.fetch(
-    `https://localhost/v1/control/organisations/${ORGANISATION_ID}/chat`,
-    {
-      method: "POST",
-      headers: chatHeaders(session),
-      body: JSON.stringify({
-        kind: "retry",
-        conversationId: CONVERSATION_ID,
-        requestId: `request_approval_wait_${turn}`,
-        model: PLATFORM_DEFAULT_PI_MODEL,
-      }),
-    },
   );
 }

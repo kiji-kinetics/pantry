@@ -47,6 +47,7 @@ import {
   postControl,
   providerClient,
   sendListingMessage,
+  answeringApprovalFollowUps,
 } from "./pi-sdk-effect-support";
 import {
   ORGANISATION_ID,
@@ -88,7 +89,7 @@ it("refunds an order only after an owner approves the exact money", async () => 
       slack.handler,
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        respond.bind(null, requests, script),
+        answeringApprovalFollowUps(respond.bind(null, requests, script)),
       ),
     );
     const session = await installEffectAuthority(
@@ -197,7 +198,7 @@ it("runs two approved refunds of one order in the order of their approvals", asy
       slack.handler,
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        respondTwoRefunds.bind(null, requests, lines),
+        answeringApprovalFollowUps(respondTwoRefunds.bind(null, requests, lines)),
       ),
     );
     const session = await installEffectAuthority(
@@ -324,7 +325,7 @@ it("cancels an engine order only after an owner approves it, despite other shop 
       slack.handler,
       http.post(
         "https://openrouter.ai/api/v1/chat/completions",
-        respondCancels.bind(null, requests, orders),
+        answeringApprovalFollowUps(respondCancels.bind(null, requests, orders)),
       ),
     );
     const session = await installEffectAuthority(

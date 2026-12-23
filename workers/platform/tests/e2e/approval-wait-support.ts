@@ -3,6 +3,7 @@
 // in which the agent proposes the cookie's refund. The card then waits for
 // the owner.
 import { env, exports } from "cloudflare:workers";
+import { runInDurableObject } from "cloudflare:test";
 import { expect } from "vitest";
 import { isRecord } from "@kiji-kinetics/std";
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
@@ -112,7 +113,7 @@ export function refundStep(
   }
 }
 
-function readOrderCall(orderId: string, callId: string): Response {
+export function readOrderCall(orderId: string, callId: string): Response {
   const read = {
     selection: {
       kind: "entity_seeds",
@@ -132,7 +133,7 @@ function readOrderCall(orderId: string, callId: string): Response {
   );
 }
 
-function toolOutput(body: Record<string, unknown>): string {
+export function toolOutput(body: Record<string, unknown>): string {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   const tools = messages.filter(
     (message) => isRecord(message) && message.role === "tool",
@@ -224,4 +225,44 @@ export async function ledgerActionState(nonce: string): Promise<string> {
   });
   if (!action.ok) throw new Error(action.error.code);
   return action.value.state;
+}
+
+/** Moves the action's expiry into the past, as 15 minutes of waiting does. */
+export async function expireAction(nonce: string): Promise<void> {
+  const organisation = await requireActiveOrganisationActor({
+    env,
+    organisationId: ORGANISATION_ID,
+    now: Date.now(),
+  });
+  await runInDurableObject(organisation, (_actor, state) => {
+    const created = state.storage.sql
+      .exec<{ created_at: number }>(
+        "SELECT created_at FROM action_ledger WHERE nonce = ?",
+        nonce,
+      )
+      .one().created_at;
+    state.storage.sql.exec(
+      "UPDATE action_ledger SET expires_at = ? WHERE nonce = ?",
+      created,
+      nonce,
+    );
+  });
+}
+
+/** The retry of a failed turn of a Portal chat, as the Portal offers it. */
+export function retryChatMessage(
+  session: IssuedControlSession,
+  conversationId: string,
+  requestId: string,
+): Promise<Response> {
+  return exports.default.fetch(CHAT_URL, {
+    method: "POST",
+    headers: chatHeaders(session),
+    body: JSON.stringify({
+      kind: "retry",
+      conversationId,
+      requestId,
+      model: PLATFORM_DEFAULT_PI_MODEL,
+    }),
+  });
 }

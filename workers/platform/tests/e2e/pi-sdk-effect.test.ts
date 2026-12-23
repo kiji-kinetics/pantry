@@ -332,11 +332,14 @@ it("restores a Pi listing proposal and one approved effect after response loss a
     mutations: 1,
     receiptReads: 1,
   });
-  // The outcome updates the one card; the thread gets no new message.
+  // The outcome updates the one card, and the agent learns it: one turn,
+  // whose answer is the one new message of the thread.
   await expect
     .poll(() => slack.messages[0]?.text, { timeout: 15_000 })
     .toContain("Kiji Pantry made the change.");
-  expect(slack.visibleMessageCount()).toBe(2);
+  await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(3);
+  expect(provider.followUps).toHaveLength(1);
+  expect(provider.followUps[0]).toContain("Pantry applied the change");
   const sessionRow = await fixtureDatabase()
     .prepare(
       "SELECT physical_object_name AS name FROM durable_object_registry WHERE organisation_id = ? AND object_kind = 'session' AND lifecycle_status = 'active'",
@@ -351,8 +354,9 @@ it("restores a Pi listing proposal and one approved effect after response loss a
     "1787500000.000003",
     "Report the retained listing proposal without reading or proposing it again.",
   );
-  await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(3);
+  await expect.poll(slack.visibleMessageCount, { timeout: 15_000 }).toBe(4);
   expect(provider.requests).toHaveLength(7);
+  expect(provider.followUps).toHaveLength(1);
   const afterFollowup = await effectEvidence();
   expect(afterFollowup).toMatchObject({ mutations: 1, receiptReads: 1 });
   const restoredActors = await inspectSlackActors(
@@ -379,8 +383,9 @@ it("restores a Pi listing proposal and one approved effect after response loss a
     session,
     caseId: action.value.caseId,
     canonical: executionCase.value,
-    triggers: 2,
-    turns: 2,
+    // The person's two messages, and the follow-up turn of the approved card.
+    triggers: 3,
+    turns: 3,
     toolResults: await runInDurableObject(
       env.SESSION.getByName(sessionRow.name),
       readCanonicalToolResults,

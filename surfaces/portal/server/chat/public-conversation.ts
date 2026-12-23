@@ -14,6 +14,7 @@ import {
 import type { ConversationMetadata } from "@kiji-kinetics/conversation/chat/store";
 import { assertNever } from "@kiji-kinetics/std";
 import { conversationOrigin } from "@kiji-kinetics/conversation/chat/origin";
+import { approvalFollowUpNotice } from "./approval-outcome";
 
 function visibleMessage(message: ChatMessage): boolean {
   return message.kind !== "context";
@@ -51,7 +52,10 @@ export function publicConversation(
       text: conversation.draftText,
       updatedAt: conversation.draftUpdatedAt,
     },
-    pendingInputs: conversation.pendingInputs,
+    // The input of a follow-up turn is Pantry's, so the queue does not show it.
+    pendingInputs: conversation.pendingInputs.filter(
+      (input) => approvalFollowUpNotice(input.requestId) === null,
+    ),
     work: publicConversationWork(conversation.work),
     ...metadata,
   };
@@ -84,7 +88,13 @@ function screenParts(
 }
 
 // A message keeps the page that went with it, but its public form does not.
+// The input of an approval card's follow-up turn is a note, not a message of
+// the person.
 function publicMessage(message: ChatMessage): ChatMessage {
+  const notice =
+    message.kind === "user" ? approvalFollowUpNotice(message.id) : null;
+  if (notice !== null)
+    return { kind: "activity", id: message.id, text: notice };
   if (message.kind !== "user" || message.surfaceObservation === undefined)
     return message;
   const { surfaceObservation: _view, ...rest } = message;
@@ -108,7 +118,8 @@ function publicTimelineEvent(event: ChatTimelineEvent): unknown {
       return {
         ...base,
         kind: event.kind,
-        text: event.text,
+        // A follow-up turn keeps its place as a turn; its text is the note.
+        text: approvalFollowUpNotice(event.requestId) ?? event.text,
         parts: [
           ...attachmentParts(event.parts),
           ...voiceParts(event.parts),

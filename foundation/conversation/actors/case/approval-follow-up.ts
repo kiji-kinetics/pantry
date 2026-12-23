@@ -1,0 +1,89 @@
+import { sha256Hex } from "@kiji-kinetics/std";
+
+/**
+ * What happened to the approval card of a change that an agent proposed: a
+ * person approved it and the change ran, or failed, a person rejected it, or
+ * nobody decided it before it expired.
+ */
+export type ApprovalOutcome = "applied" | "failed" | "rejected" | "expired";
+
+/**
+ * The follow-up turn of an approval card. An agent that proposed a change
+ * learns its outcome: the chat of the Case gets one turn whose input is the
+ * text below, for the person who asked. One card gives one turn, so each
+ * surface keys the turn by `followUpId`.
+ */
+export type ApprovalFollowUp = Readonly<{
+  followUpId: string;
+  caseId: string;
+  outcome: ApprovalOutcome;
+  /** Fixed platform text for the agent; it holds no data of the change. */
+  text: string;
+  /** The agent turn that proposed the change. */
+  sessionId: string;
+  turnId: string;
+  /** The Connector of the Case's thread; null for a Case with no thread. */
+  connectorId: string | null;
+}>;
+
+/** The identifier of the follow-up turn of one action: 32 hexadecimal digits. */
+export async function approvalFollowUpId(actionNonce: string): Promise<string> {
+  return (await sha256Hex(`approval_follow_up:${actionNonce}`)).slice(0, 32);
+}
+
+const RESULT: Record<ApprovalOutcome, string> = {
+  applied: "An owner or admin approved it, and Pantry applied the change.",
+  failed:
+    "An owner or admin approved it, but Pantry could not apply the change.",
+  rejected: "An owner or admin rejected it, so nothing changed.",
+  expired: "Nobody decided it before its card expired, so nothing changed.",
+};
+
+/**
+ * The input of the follow-up turn. A turn of a Portal chat runs in a new
+ * Session and reads no earlier tool call, so the input names what the agent
+ * proposed: the kind of the action and its identifiers. It holds no data of
+ * the change, which keeps the label of the turn that read it. The agent reads
+ * the changed record again with its tools, and it finds the person's request
+ * in the earlier messages of the chat.
+ */
+export function approvalFollowUpText(
+  proposed: Readonly<{
+    outcome: ApprovalOutcome;
+    actionKind: string;
+    proposalId: string;
+    actionNonce: string;
+  }>,
+): string {
+  // The kind is a value of the action contract; anything else is not named.
+  const kind = /^[a-z][a-z0-9_]{0,63}$/u.test(proposed.actionKind)
+    ? `a "${proposed.actionKind}" action`
+    : "a change";
+  return `Approval card decided. Earlier in this chat you proposed ${kind} that needed a person's approval (proposal ${proposed.proposalId}, approval ${proposed.actionNonce}). ${RESULT[proposed.outcome]} This is the state now: a line of your action record that says staged was written before it. Tell the person this result in one or two sentences. Then read the earlier requests of this chat: if the task that needed the change has a step left, do that step now, and read the changed record again with your tools if you need its state. Do not propose the same change again unless the person asks for it.`;
+}
+
+const PORTAL_REQUEST =
+  /^approval_(applied|failed|rejected|expired)_[0-9a-f]{32}$/u;
+
+/**
+ * The request of the follow-up turn in a Portal chat. Only Pantry makes such
+ * a request: the chat refuses a message of a person that carries one.
+ */
+export function approvalFollowUpRequestId(
+  followUp: Pick<ApprovalFollowUp, "followUpId" | "outcome">,
+): string {
+  return `approval_${followUp.outcome}_${followUp.followUpId}`;
+}
+
+/** The outcome that a follow-up request reports; null for any other request. */
+export function approvalFollowUpOutcome(
+  requestId: string,
+): ApprovalOutcome | null {
+  const outcome = PORTAL_REQUEST.exec(requestId)?.[1];
+  return outcome === "applied" ||
+    outcome === "failed" ||
+    outcome === "rejected" ||
+    outcome === "expired"
+    ? outcome
+    : null;
+}

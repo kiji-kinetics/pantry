@@ -33,6 +33,7 @@ import {
   postControl,
   providerClient,
   sendListingMessage,
+  answeringApprovalFollowUps,
 } from "./pi-sdk-effect-support";
 import {
   ORGANISATION_ID,
@@ -86,7 +87,7 @@ it("publishes an agent's menu only after an owner approves that exact menu", asy
     slack.handler,
     http.post(
       "https://openrouter.ai/api/v1/chat/completions",
-      respond.bind(null, requests, script),
+      answeringApprovalFollowUps(respond.bind(null, requests, script)),
     ),
   );
   const session = await installEffectAuthority(
@@ -274,7 +275,7 @@ it("asks a person before content of a private channel enters the shared menu", a
     slack.handler,
     http.post(
       "https://openrouter.ai/api/v1/chat/completions",
-      respondPrivate.bind(null, outputs),
+      answeringApprovalFollowUps(respondPrivate.bind(null, outputs)),
     ),
   );
   const session = await installEffectAuthority(

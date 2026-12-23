@@ -113,6 +113,9 @@ import {
   ignoreUnusedFlowLabel,
   readCaseContextSource,
   readCaseContextTail,
+  readBindings,
+  readCommerceApproval,
+  readCommerceProposal,
   readCommerceProposalFlowBinding,
   readJournal,
   readAssignmentLifecycles,
@@ -198,6 +201,7 @@ import {
   parseWaitForCommerceApprovalRequest,
 } from "./request-parsers";
 import type {
+  AcceptCommerceOutcomeRequest,
   CaseCommerceOutcomeAcceptance,
   CaseOutput,
   CaseOutputLifecycle,
@@ -211,6 +215,11 @@ import type {
   QuarantinedCaseDiscardResult,
 } from "./types";
 import { provideCaseParts, type CaseParts } from "./parts";
+import {
+  approvalFollowUpId,
+  approvalFollowUpText,
+  type ApprovalOutcome,
+} from "./approval-follow-up";
 
 /** What a Case did with the ledger entry of the action that it waits on. */
 type CommerceApprovalSync = Readonly<{
@@ -446,7 +455,10 @@ export abstract class CaseActor
       {
         name: "commerce_approval_wait",
         run: () =>
-          this.reconcileCommerceApprovalWait(admission.scope.organisationId),
+          this.reconcileCommerceApprovalWait(
+            admission.scope.organisationId,
+            "tell_agent",
+          ),
       },
       {
         name: "abandoned_assignments",
@@ -978,6 +990,7 @@ export abstract class CaseActor
    */
   private async reconcileCommerceApprovalWait(
     organisationId: OrganisationId,
+    followUp: ApprovalReadFollowUp = "none",
   ): Promise<void> {
     const meta = readMeta(this.ctx.storage.sql);
     if (meta === null) return;
@@ -988,6 +1001,7 @@ export abstract class CaseActor
         organisationId,
         meta.case_id,
         actionNonce,
+        followUp,
       );
   }
 
@@ -995,6 +1009,7 @@ export abstract class CaseActor
     organisationId: OrganisationId,
     caseId: string,
     actionNonce: string,
+    followUp: ApprovalReadFollowUp = "none",
   ): Promise<CaseResult<CommerceApprovalSync>> {
     const now = Date.now();
     let action;
@@ -1040,6 +1055,19 @@ export abstract class CaseActor
       });
       await this.rearm();
     }
+    // An expired card has no outcome report, and a rejection whose route was
+    // lost has none either, so the agent learns both from this read. An
+    // approved change reports its outcome when it ran.
+    if (followUp === "tell_agent" && reconciled.ok) {
+      if (reconciled.value.kind === "lapsed")
+        await this.startApprovalFollowUp(organisationId, actionNonce, "expired");
+      if (reconciled.value.kind === "decided" && entry.state === "rejected")
+        await this.startApprovalFollowUp(
+          organisationId,
+          actionNonce,
+          "rejected",
+        );
+    }
     if (!reconciled.ok) return reconciled;
     return {
       ok: true,
@@ -1048,6 +1076,80 @@ export abstract class CaseActor
         revision: readMeta(this.ctx.storage.sql)?.revision ?? 0,
       },
     };
+  }
+
+  /**
+   * The agent that proposed a change learns what happened to its approval
+   * card: the chat of the Case gets one turn with the outcome, for the
+   * person who asked. A person's own proposal gets none. Each surface starts
+   * the turn once for a card, so a repeated call is safe. A failure here
+   * leaves the outcome as the Case holds it, and the agent does not learn it.
+   */
+  private async startApprovalFollowUp(
+    organisationId: string,
+    actionNonce: string,
+    outcome: ApprovalOutcome,
+  ): Promise<void> {
+    const sql = this.ctx.storage.sql;
+    const caseId = readMeta(sql)?.case_id ?? null;
+    const approval = readCommerceApproval(sql, actionNonce);
+    const proposal =
+      approval === null
+        ? null
+        : readCommerceProposal(sql, approval.request.proposalId);
+    if (
+      caseId === null ||
+      proposal === null ||
+      proposal.origin.kind !== "agent_session"
+    )
+      return;
+    try {
+      const flowBinding = await readCommerceProposalFlowBinding(
+        sql,
+        proposal.proposalId,
+      );
+      const admission = await admitActorRecovery(this.env, this.ctx.storage);
+      if (!flowBinding.ok || admission.kind !== "admitted") return;
+      const thread = (readBindings(sql) ?? []).find(
+        (binding) => binding.address.kind === "slack",
+      );
+      const started = await this.areaParts().approvalFollowUp.start(
+        this.env,
+        admission.scope,
+        {
+          followUpId: await approvalFollowUpId(actionNonce),
+          caseId,
+          outcome,
+          text: approvalFollowUpText({
+            outcome,
+            actionKind:
+              "action" in proposal ? proposal.action.kind : proposal.kind,
+            proposalId: proposal.proposalId,
+            actionNonce,
+          }),
+          sessionId: proposal.origin.sessionId,
+          turnId: flowBinding.value.turnId,
+          connectorId: thread === undefined ? null : String(thread.connectorId),
+        },
+      );
+      traceLog("case.approval_follow_up", {
+        requestId: newRequestId(),
+        organisation_id: organisationId,
+        case_id: caseId,
+        action_nonce: actionNonce,
+        outcome,
+        started,
+      });
+    } catch (error) {
+      traceWarn("case.approval_follow_up_failed", {
+        requestId: newRequestId(),
+        organisation_id: organisationId,
+        case_id: caseId,
+        action_nonce: actionNonce,
+        outcome,
+        error: errorMessage(error).slice(0, 500),
+      });
+    }
   }
 
   private async syncWaitBeforeOutcome(actionNonce: string): Promise<void> {
@@ -1093,6 +1195,7 @@ export abstract class CaseActor
       organisationId.value,
       meta.case_id,
       raw.actionNonce,
+      "tell_agent",
     );
   }
 
@@ -1818,6 +1921,13 @@ export abstract class CaseActor
         `commerce_outcome:${input.actionNonce}`,
       );
     }
+    // Also for an outcome that the Case already holds: a call that was lost
+    // after the first acceptance starts the follow-up here.
+    await this.startApprovalFollowUp(
+      readMeta(this.ctx.storage.sql)?.organisation_id ?? "",
+      input.actionNonce,
+      APPROVAL_OUTCOME[input.outcome.kind],
+    );
     return {
       ok: true,
       value: {
@@ -1905,3 +2015,19 @@ function journalAuthorPersonId(requestAuthorityJson: string): string | null {
     : null;
 }
 
+const APPROVAL_OUTCOME: Record<
+  AcceptCommerceOutcomeRequest["outcome"]["kind"],
+  ApprovalOutcome
+> = {
+  provider_receipt: "applied",
+  execution_failure: "failed",
+  merchant_rejection: "rejected",
+};
+
+/**
+ * What a read of the action ledger does for the agent when it ends a wait.
+ * The alarm and a route that decided an action tell the agent. A read at the
+ * admission of a person's message tells nothing: that person's turn runs
+ * then, and a follow-up turn behind it could meet a new card.
+ */
+type ApprovalReadFollowUp = "tell_agent" | "none";

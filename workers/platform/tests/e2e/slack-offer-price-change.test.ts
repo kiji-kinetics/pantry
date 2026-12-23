@@ -8,6 +8,8 @@ import { mutationHeaders } from "./access-route-support";
 import { network } from "./network";
 import { givePortalHandles } from "./permission-request-support";
 import {
+  LISTING_OUTCOME_REPLY,
+  answeringApprovalFollowUps,
   MERCHANT,
   OFFER,
   PRODUCT,
@@ -84,7 +86,7 @@ async function offerPriceChangeJourney({ task }: TestContext): Promise<void> {
     slack.handler,
     http.post(
       "https://openrouter.ai/api/v1/chat/completions",
-      model.respond.bind(model),
+      answeringApprovalFollowUps(model.respond.bind(model)),
     ),
     http.post(
       "https://hooks.slack.com/actions/:team/:id/:token",
@@ -161,14 +163,17 @@ async function offerPriceChangeJourney({ task }: TestContext): Promise<void> {
   await expect
     .poll(shopPrice, { timeout: 30_000 })
     .toEqual({ priceMinor: 2_600, offerRevision: listedRevision + 1 });
-  // The decision updates the one card: no new message, and no internal ids.
+  // The decision updates the one card, with no internal ids.
   await expect
     .poll(() => slack.messages[0]?.text, { timeout: 30_000 })
     .toContain("Kiji Pantry made the change.");
   expect(slack.messages[0]?.text).toContain("2,400 JPY → 2,600 JPY");
   expect(slack.messages[0]?.text).not.toMatch(/receipt_|commerce:/u);
   expect(cardButtons(slack.messages[0])).toEqual(["commerce_action_details"]);
-  expect(slack.visibleMessageCount()).toBe(2);
+  // The agent learns that the price is applied, and its answer is the one new
+  // message of the thread.
+  await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(3);
+  expect(slack.messages.map(textOf).at(-1)).toBe(LISTING_OUTCOME_REPLY);
 
   // 3. The agent's next read in the thread shows the new price.
   await sendListingMessage(
@@ -177,8 +182,8 @@ async function offerPriceChangeJourney({ task }: TestContext): Promise<void> {
     "1787500000.000900",
     "<@U0PANTRY> What does the cookie box cost now?",
   );
-  await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(3);
-  expect(slack.messages.map(textOf).slice(2)).toEqual([
+  await expect.poll(slack.visibleMessageCount, { timeout: 60_000 }).toBe(4);
+  expect(slack.messages.map(textOf).slice(3)).toEqual([
     "The cookie box costs 2600 JPY.",
   ]);
   expect(model.secondRead).toEqual({

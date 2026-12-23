@@ -80,14 +80,15 @@ const FOLLOW_UP_EVENT_PREFIX = "followup_";
 
 /**
  * Work that Pantry queued for a person instead of a message of that person: a
- * follow-up, a request that continues after a permission was allowed, or the
- * first work of a side Case that a person started. Its requester's authority
- * is read again when it runs.
+ * follow-up, a request that continues after a permission was allowed, the
+ * outcome of an approval card, or the first work of a side Case that a person
+ * started. Its requester's authority is read again when it runs.
  */
 export function isDeferredSlackCaseWork(eventId: string): boolean {
   return (
     eventId.startsWith(FOLLOW_UP_EVENT_PREFIX) ||
     eventId.startsWith(PERMISSION_EVENT_PREFIX) ||
+    eventId.startsWith(APPROVAL_OUTCOME_EVENT_PREFIX) ||
     isSlackSideCaseWork(eventId)
   );
 }
@@ -355,9 +356,11 @@ function isPermissionNoticeText(value: unknown): value is string {
 }
 
 /**
- * Requests that wait for a person's decision. Each keeps the command of the
- * turn that asked, outside the work queue, so it never runs by itself. A
- * decision is stored once: a repeated release answers from it.
+ * Requests that wait for a person's decision: a permission request, or the
+ * approval card of a change that the agent proposed. Each keeps the command
+ * of the turn that asked, outside the work queue, so it never runs by itself.
+ * A decision is stored once: a repeated release answers from it. An approval
+ * card stores `allow` when its outcome is released, whatever the outcome is.
  */
 function createConnectorParkedCaseWorkTable(sql: SqlStorage): void {
   sql.exec(`CREATE TABLE IF NOT EXISTS connector_parked_case_work (
@@ -396,8 +399,9 @@ export function parkSlackPermissionTransaction(
 
 /**
  * Keep the command of a running Slack turn until a person decides on the
- * permission that it asks for. It returns that command, whose thread gets the
- * notice. A repeated call returns the first one.
+ * permission that it asks for, or on the approval card that it made. It
+ * returns that command, whose thread gets the notice. A repeated call returns
+ * the first one.
  */
 function parkSlackPermissionRequest(
   sql: SqlStorage,
@@ -500,7 +504,7 @@ function releaseParkedSlackPermission(
   if (decision === "deny")
     return { ok: true, value: { kind: "denied", command: source.value } };
   const eventId = `${PERMISSION_EVENT_PREFIX}${input.requestId}`;
-  // The continued turn is queued once; a repeated release finds it.
+  // A repeated release finds the queued turn, whatever authority it brings.
   if (caseWorkPresence(sql, eventId) !== null)
     return { ok: true, value: { kind: "allowed", command: source.value } };
   const authority = input.requestAuthority;
@@ -518,25 +522,111 @@ function releaseParkedSlackPermission(
       ok: false,
       error: { code: "connector_permission_authority_invalid" },
     };
-  const resumed = parseSlackCaseCommand(
-    parseJsonOrNull(
-      JSON.stringify({
-        ...slackFollowUpCommand(source.value, eventId, decidedAt, [
-          { kind: "text", text: SLACK_PERMISSION_RESUME_TEXT },
-          ...source.value.event.authored,
-        ]),
-        requestAuthority: authority,
-      }),
-    ),
+  const queued = queueDecidedCaseWork(sql, input.identity, {
+    ...slackFollowUpCommand(source.value, eventId, decidedAt, [
+      { kind: "text", text: SLACK_PERMISSION_RESUME_TEXT },
+      ...source.value.event.authored,
+    ]),
+    requestAuthority: authority,
+  });
+  if (!queued.ok) return queued;
+  return { ok: true, value: { kind: "allowed", command: source.value } };
+}
+
+/**
+ * Queue the turn that follows a person's decision, due at the decision. It is
+ * queued once: a repeated release finds it and queues nothing.
+ */
+function queueDecidedCaseWork(
+  sql: SqlStorage,
+  identity: ConnectorIdentity,
+  command: SlackCaseCommand,
+):
+  | { readonly ok: true; readonly value: "queued" | "duplicate" }
+  | { readonly ok: false; readonly error: ConnectorCaseWorkError } {
+  if (caseWorkPresence(sql, String(command.event.eventId)) !== null)
+    return { ok: true, value: "duplicate" };
+  const checked = parseSlackCaseCommand(
+    parseJsonOrNull(JSON.stringify(command)),
   );
-  if (!resumed.ok)
+  if (!checked.ok)
     return { ok: false, error: { code: "connector_permission_invalid" } };
   const accepted = acceptConnectorCaseWork(SLACK_CASE_WORK, sql, {
-    identity: input.identity,
-    command: resumed.value,
+    identity,
+    command: checked.value,
   });
   if (!accepted.ok) return accepted;
-  return { ok: true, value: { kind: "allowed", command: source.value } };
+  return { ok: true, value: "queued" };
+}
+
+const APPROVAL_OUTCOME_EVENT_PREFIX = "outcome_";
+
+type SlackApprovalOutcomeRelease = {
+  readonly identity: ConnectorIdentity;
+  /** The identifier that the proposing turn kept its command under. */
+  readonly requestId: string;
+  /** Fixed platform text for the agent; it holds no model output. */
+  readonly text: string;
+};
+
+export function parseSlackApprovalOutcomeRelease(
+  value: unknown,
+): SlackApprovalOutcomeRelease | null {
+  if (
+    !isRecord(value) ||
+    !isPermissionRequestId(value.requestId) ||
+    !isPermissionNoticeText(value.text)
+  )
+    return null;
+  const identity = parseIdentityRecord(value.identity);
+  if (identity === null) return null;
+  return { identity, requestId: value.requestId, text: value.text };
+}
+
+/**
+ * Queue the turn that tells the agent what happened to its approval card:
+ * approved and applied, failed, rejected or expired. The turn is due now and
+ * runs for the person who asked, in the thread of the proposing turn. A
+ * repeated release queues nothing more. `not_kept` means that no turn of this
+ * Connector kept its command under this identifier.
+ */
+export function releaseSlackApprovalOutcomeTransaction(
+  sql: SqlStorage,
+  input: SlackApprovalOutcomeRelease,
+  now: number,
+):
+  | {
+      readonly ok: true;
+      readonly value: "queued" | "duplicate" | "not_kept";
+    }
+  | { readonly ok: false; readonly error: ConnectorCaseWorkError } {
+  const identity = ensureConnectorIdentity(sql, input.identity);
+  if (!identity.ok) return identity;
+  const parked = readParkedCaseWork(sql, input.requestId);
+  if (parked === undefined) return { ok: true, value: "not_kept" };
+  const source = parseSlackCaseCommand(parseJsonOrNull(parked.payload));
+  if (!source.ok)
+    return { ok: false, error: { code: "connector_permission_invalid" } };
+  let releasedAt = parked.decided_at;
+  if (releasedAt === null) {
+    releasedAt = now;
+    sql.exec(
+      `UPDATE connector_parked_case_work SET decision = 'allow', decided_at = ?
+       WHERE request_id = ? AND decision IS NULL`,
+      releasedAt,
+      input.requestId,
+    );
+  }
+  return queueDecidedCaseWork(
+    sql,
+    input.identity,
+    slackFollowUpCommand(
+      source.value,
+      `${APPROVAL_OUTCOME_EVENT_PREFIX}${input.requestId}`,
+      releasedAt,
+      [{ kind: "text", text: input.text }],
+    ),
+  );
 }
 
 /** The command of the turn that asked, or null when nothing is parked. */
