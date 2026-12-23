@@ -19,6 +19,7 @@ import { writeArtifact } from "./bake-support";
 import { toolValue } from "./books-support";
 import { controlBase, send } from "./device-fleet-support";
 import {
+  agentKnowsTheEnd,
   decideOperation,
   saveShopHours,
   waitingOperations,
@@ -239,6 +240,7 @@ it(
         outcome: { changed: true },
       });
     }
+    await agentKnowsTheEnd(author, chat);
     const late = await decideOperation(fixture, author, card, "allow");
     expect(late.status).toBe(409);
     expect(await waitingOperations(fixture, author)).toEqual([]);

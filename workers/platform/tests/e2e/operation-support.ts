@@ -10,12 +10,14 @@ import type {
 import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
 import { createAccessGrant } from "@kiji-kinetics/authority/data/access-grants";
 import { compilePublishAndActivateOrganisationPolicy } from "@kiji-kinetics/authority/policy-snapshot";
+import type { ConversationId } from "@kiji-kinetics/control-api/ids";
+import { approvalFollowUpOutcome } from "@kiji-kinetics/conversation/actors/case/approval-follow-up";
 
 import { requireOrganisationExecutionScope } from "../organisation-execution-fixture";
 import { enableCapability } from "./access-route-support";
 import { connectCommerceFixture } from "./commerce-support";
 import { controlBase, send } from "./device-fleet-support";
-import type { Member } from "./memory-support";
+import { storedConversation, type Member } from "./memory-support";
 import { organisationDatabase } from "./organisation-database";
 import { providerClient } from "./pi-sdk-effect-support";
 
@@ -133,14 +135,48 @@ export async function allowBySpeaking(
   return { ...answer, phrase };
 }
 
-/** The person allows the newest operation that waits for them. */
+/**
+ * The person allows the newest operation that waits for them, which the agent
+ * asked for in `chat`. The agent then knows the end of it.
+ */
 export async function allowWaitingOperation(
   shop: Shop,
-  person: Pick<Member, "session">,
+  person: Member,
+  chat: ConversationId,
 ): Promise<Answer> {
   const [decision] = await waitingOperations(shop, person);
   if (decision === undefined) throw new Error("No operation waits");
-  return decideOperation(shop, person, decision, "allow");
+  const answer = await decideOperation(shop, person, decision, "allow");
+  await agentKnowsTheEnd(person, chat);
+  return answer;
+}
+
+/**
+ * Waits until the agent answered the turn that tells it the end of a card in
+ * this chat, and the chat is at rest. A turn that fails, or that never
+ * starts, fails the journey here. No turn then runs after the journey.
+ */
+export async function agentKnowsTheEnd(
+  person: Member,
+  chat: ConversationId,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const stored = await storedConversation(person, chat);
+        if (stored === null) return null;
+        const { work, pendingInputs, completedRequests } = stored.conversation;
+        return {
+          work: work.kind,
+          waiting: pendingInputs.length,
+          told: completedRequests.some(
+            (requestId) => approvalFollowUpOutcome(requestId) !== null,
+          ),
+        };
+      },
+      { timeout: 60_000 },
+    )
+    .toEqual({ work: "ready", waiting: 0, told: true });
 }
 
 /** How many lines the activity holds of one caller, by operation and status. */

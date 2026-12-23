@@ -3,6 +3,7 @@
 // message GETREADY asks for the commerce context.
 import type { HttpResponseResolver } from "msw";
 import { expect } from "vitest";
+import type { ConversationId } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
 import { finished, messageWord, startChat } from "./chat-journey-support";
@@ -49,7 +50,7 @@ export async function chatThrough(
   person: Member,
   word: string,
   action?: string,
-): Promise<void> {
+): Promise<ConversationId> {
   const conversationId = await startChat(fixture, person, word);
   const pause = await pausedRequest(person, fixture.paths.chat, conversationId);
   if (action !== undefined) expect(pause.permission).toMatchObject({ action });
@@ -67,6 +68,7 @@ export async function chatThrough(
   );
   expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
   await finished(person, conversationId);
+  return conversationId;
 }
 
 /** The model's answer to one request, from the script of the message's word. */
