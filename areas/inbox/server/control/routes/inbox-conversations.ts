@@ -1,43 +1,17 @@
-import {
-  takesNoReplies,
-  type InboxConversations,
-  type InboxUnansweredThread,
-} from "@kiji-kinetics/control-api";
-import { resolveConnectorGmailAccess } from "../../actors/connector-email-evaluation";
-import {
-  readEmailMailboxAccount,
-  readMailboxIngressPolicy,
-} from "../../data/email-mailbox";
-import { listEmailReviewProjections } from "../../data/email-review";
-import { listIntegrationAccounts } from "@kiji-kinetics/connections/data/integration-account";
-import { extractMailbox } from "../../mail/gmail-adapter";
-import { GMAIL_MAILBOX } from "../../mail/gmail-mail-adapter";
-import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
-import { readWhatsAppConversations } from "../../whatsapp/conversations";
+import type { InboxConversations } from "@kiji-kinetics/control-api";
 import type { Env } from "@kiji-kinetics/kernel/env";
 import {
-  newRequestId,
-  parseIntegrationAccountId,
-} from "@kiji-kinetics/kernel/ids";
-import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
-import { traceWarn } from "@kiji-kinetics/kernel/observability";
-import {
   authorizeOrganisationRequest,
-  memberControlAuthority,
   memberReader,
-  type AuthorizedOrganisationRequest,
 } from "@kiji-kinetics/control/worker/authorization";
-import { readEmailReplyHeadlines } from "../email-review-headlines";
-import { emailReviewQueueItemWire } from "../email-review";
 import { controlError, noStoreJson } from "@kiji-kinetics/control/worker/http";
+import { readInboxConversations } from "../../mail-inbox/conversations";
+import { emailReviewQueueItemWire } from "../email-review";
 
 export type InboxConversationsRoute = Readonly<{
   kind: "inboxConversations";
   organisationIdRaw: string;
 }>;
-
-const EMAIL_REVIEW_LIMIT = 100;
-const UNANSWERED_THREAD_LIMIT = 10;
 
 export function matchInboxConversationsRoute(
   pathname: string,
@@ -54,10 +28,7 @@ export function matchInboxConversationsRoute(
       };
 }
 
-/**
- * One list of the Inbox (Plan 83). Each source is read under its own authority,
- * a source that fails does not hide the other, and the response is not stored.
- */
+/** One list of the Inbox (Plan 83). The response is not stored. */
 export async function handleInboxConversationsRoute(
   request: Request,
   env: Env,
@@ -72,160 +43,22 @@ export async function handleInboxConversationsRoute(
     false,
   );
   if (!authorized.ok) return authorized.response;
-  const [email, whatsapp] = await Promise.all([
-    readEmailSource(request, env, authorized).catch(
-      failedSource.bind(null, "email"),
-    ),
-    readWhatsAppConversations(env, memberReader(authorized)).catch(
-      failedSource.bind(null, "whatsapp"),
-    ),
-  ]);
+  const { email, whatsapp } = await readInboxConversations(
+    env,
+    memberReader(authorized),
+  );
   return noStoreJson({
     ok: true,
-    email,
+    email:
+      email.kind === "failed"
+        ? email
+        : {
+            kind: "read",
+            reviews: email.reviews.map(
+              emailReviewQueueItemWire.bind(null, email.headlines),
+            ),
+            unanswered: [...email.unanswered],
+          },
     whatsapp,
   } satisfies InboxConversations);
-}
-
-function failedSource(
-  source: string,
-  error: unknown,
-): Readonly<{ kind: "failed" }> {
-  traceWarn("inbox_conversations.source_failed", {
-    requestId: newRequestId(),
-    code: source,
-    reason: error instanceof Error ? error.message : "unknown",
-  });
-  return { kind: "failed" };
-}
-
-/** Replies of the mailboxes that the person may read. Others do not list. */
-async function readEmailSource(
-  request: Request,
-  env: Env,
-  authorized: AuthorizedOrganisationRequest,
-): Promise<InboxConversations["email"]> {
-  const reviews = await listEmailReviewProjections({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-    limit: EMAIL_REVIEW_LIMIT,
-  });
-  const authority = await memberControlAuthority(authorized);
-  if (authority === null) return { kind: "read", reviews: [], unanswered: [] };
-  const readable = new Map<string, boolean>();
-  for (const review of reviews) {
-    if (review.kind !== "gmail_reply") continue;
-    const raw = review.integrationAccountId;
-    if (readable.has(raw)) continue;
-    const accountId = parseIntegrationAccountId(raw);
-    readable.set(
-      raw,
-      accountId.ok &&
-        (await authorizeMailSource(env, authority, accountId.value)) !== null,
-    );
-  }
-  const shown = reviews.filter(
-    (review) =>
-      review.kind === "gmail_reply" &&
-      readable.get(review.integrationAccountId) === true,
-  );
-  const headlines = await readEmailReplyHeadlines(
-    request,
-    env,
-    authorized,
-    shown,
-  );
-  return {
-    kind: "read",
-    reviews: shown.map(emailReviewQueueItemWire.bind(null, headlines)),
-    unanswered: await readUnansweredThreads(env, authorized, authority),
-  };
-}
-
-/**
- * Mailboxes with no agent have no drafts, so their new mail lists itself. Gmail
- * holds the mail, and each read asks it again. The thread read costs one Gmail
- * call for each thread, so one read names only the newest threads. Mail from a
- * sender that takes no replies waits for nobody, so it does not list.
- */
-async function readUnansweredThreads(
-  env: Env,
-  authorized: AuthorizedOrganisationRequest,
-  authority: NonNullable<Awaited<ReturnType<typeof memberControlAuthority>>>,
-): Promise<InboxUnansweredThread[]> {
-  const accounts = await listIntegrationAccounts({
-    db: authorized.executionScope.database,
-    organisationId: authorized.organisationId,
-  });
-  const unanswered: InboxUnansweredThread[] = [];
-  const mail = GMAIL_MAILBOX;
-  for (const account of accounts) {
-    if (account.provider !== "gmail") continue;
-    const policy = await readMailboxIngressPolicy({
-      db: authorized.executionScope.database,
-      organisationId: authorized.organisationId,
-      integrationAccountId: account.integrationAccountId,
-      connectedAt: Date.now(),
-    });
-    if (policy.kind === "enabled") continue;
-    if (
-      (await authorizeMailSource(
-        env,
-        authority,
-        account.integrationAccountId,
-      )) === null
-    )
-      continue;
-    const mailbox = await readEmailMailboxAccount({
-      db: authorized.executionScope.database,
-      organisationId: authorized.organisationId,
-      integrationAccountId: account.integrationAccountId,
-    });
-    if (!mailbox.ok) continue;
-    const address = mailbox.value.observedAddress.toLowerCase();
-    const access = await resolveConnectorGmailAccess({
-      env,
-      organisationId: authorized.organisationId,
-      integrationAccountId: account.integrationAccountId,
-      now: Date.now(),
-      fetcher: runtimeFetch,
-    });
-    if (!access.ok) continue;
-    const page = await mail.reads.browseInbox({
-      accessToken: access.value,
-      label: "INBOX",
-      query: "",
-      pageToken: null,
-      fetcher: runtimeFetch,
-    });
-    if (!page.ok) continue;
-    const threads = new Set<string>();
-    for (const message of page.value.messages)
-      if (threads.size < UNANSWERED_THREAD_LIMIT) threads.add(message.threadId);
-    const read = await Promise.all(
-      [...threads].map((threadId) =>
-        mail.reads.readConversation({
-          accessToken: access.value,
-          threadId,
-          fetcher: runtimeFetch,
-        }),
-      ),
-    );
-    for (const thread of read) {
-      if (!thread.ok) continue;
-      const newest = thread.value.at(-1);
-      const sender = extractMailbox(newest?.from ?? "")?.toLowerCase() ?? "";
-      if (newest === undefined || sender === address || takesNoReplies(sender))
-        continue;
-      unanswered.push({
-        integrationAccountId: account.integrationAccountId,
-        threadId: newest.threadId,
-        senderName:
-          newest.from.replace(/\s*<[^<>]*>\s*$/u, "").trim() || newest.from,
-        subject: newest.subject,
-        receivedAt: newest.receivedAt,
-      });
-    }
-  }
-  return unanswered;
 }

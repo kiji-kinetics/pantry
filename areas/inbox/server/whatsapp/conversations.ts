@@ -17,7 +17,8 @@ import {
   type WhatsAppCaseConversationWindow,
   type WhatsAppReplyProposalProjection,
 } from "../data/whatsapp";
-import { whatsappConnector } from "../mail-inbox/agent-mailbox-connector";
+import { whatsappConnectorIdValue } from "@kiji-kinetics/area-inbox-contract/server/connector-ids";
+import { findInboxConnector } from "../mail-inbox/agent-mailbox-connector";
 import {
   authorizeWhatsAppSupportRead,
   whatsappSupportReadPermission,
@@ -121,14 +122,14 @@ async function readAccountConversations(
     }>
   >();
   if (openIds.length > 0) {
-    const connector = await whatsappConnector(
+    const connector = await findInboxConnector(
       env,
-      authorized.organisationId,
-      account.integrationAccountId,
+      authorized.executionScope,
+      whatsappConnectorIdValue(account.integrationAccountId),
     );
-    if (!connector.ok) throw new Error(connector.error.code);
-    const read = await connector.value.stub.readWhatsAppConversationHeads({
-      identity: connector.value.identity,
+    if (connector === null) throw new Error("whatsapp_connector_missing");
+    const read = await connector.stub.readWhatsAppConversationHeads({
+      identity: connector.identity,
       caseIds: openIds,
       now,
     });

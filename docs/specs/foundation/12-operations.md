@@ -48,8 +48,9 @@ levels of a change and the order of the work.
 
 ### The callers
 
-- **A page** calls `GET /v1/control/organisations/{org}/reads/{id}?input={JSON}`
-  (`foundation/operations/read-page.ts`). The answers are 200 with `view`, 422, 403, 404
+- **A page** calls `POST /v1/control/organisations/{org}/reads/{id}` with the input as the
+  JSON body (`foundation/operations/read-page.ts`). An input can name a person, so it is
+  not in the address. The answers are 200 with `view`, 422, 403, 404
   and 503. A page read has no flow, because only the person who signed in sees it.
 - **An agent** has one tool for each read, with the id in tool form (`order_times_read`).
   `readTool` (`foundation/agent-tools/reads/reads.ts`) makes it from the definition. The

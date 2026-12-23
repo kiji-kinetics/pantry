@@ -222,6 +222,28 @@ An owner or admin opens the sheet "How should the agent help?" from the list hea
 - **Turn off** and **Remove** set `revoked_at` on each acceptance when no mailbox of
   the Organisation stays on.
 
+### What an agent reads of the Inbox
+
+An agent reads the Inbox for the person who asks (FND-12). Each read is open to a viewer,
+keeps the check of its page, and gives its answer only to that person. The texts of a
+sender are marked as written outside the shop. No read makes a Connector, sends a message
+or opens an approval.
+
+- `inbox_conversations_read` gives the conversations of the list read, over the mailboxes
+  and the WhatsApp numbers that the person may open: who wrote, the state, the drafted
+  reply and the wait. For each channel it says if a part is closed or did not answer. The
+  page and the read use `mail-inbox/conversations.ts` and `whatsapp/conversations.ts`.
+- `mailboxes_read` gives each mailbox with its agent, its limits, its use and why it
+  paused. A mailbox where no agent ever worked answers `none`. It gives no mail.
+- `mail_rules_read` gives the rules of one mailbox and how much mail waits for them.
+- `mail_sender_supplier_read` gives the id of the supplier that an address is linked to.
+- `whatsapp_accounts_read` gives each number with its agent, its mode, its topics and its
+  limits. It gives no chat.
+- `outgoing_emails_read` gives the emails that an agent wrote to a supplier or a customer:
+  the record of the recipient, the state (for example `awaiting_approval` or `sent`) and
+  the version. It leaves out the subject and the text, which a person reads in the Inbox.
+- A mailbox or an email that the person may not open answers as one that does not exist.
+
 ## Contracts
 
 - `packages/control-api/src/inbox.ts`: `inboxConversationsSchema` and
@@ -249,7 +271,7 @@ Control routes under `/v1/control/organisations/:id/`:
 
 | Route                                                                                                       | Role                                         | Purpose                                                                                 |
 | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `GET inbox-conversations`                                                                                   | Viewer, then each source's grant             | The list (`control/routes/inbox-conversations.ts`)                                      |
+| `GET inbox-conversations`                                                                                   | Viewer, then each source's grant             | The list (`mail-inbox/conversations.ts`)                                                |
 | `GET mail-inbox`                                                                                            | Viewer; the grant sets each mailbox's access | The mailboxes                                                                           |
 | `POST mail-inbox`                                                                                           | Viewer and the mailbox grant                 | A command: `work`, `reply`, `page` (a Gmail page), `decision` or `classifiedPage` (Jev) |
 | `GET mail-inbox/:account/organization`, `GET`, `POST …/assistant`                                           | Viewer and the mailbox grant                 | Rules; the mail assistant                                                               |
@@ -488,7 +510,8 @@ exact Case and body, and the customer gets nothing before the Allow.
   `mail-inbox.test.ts`, `mail-inbox-reconnect.test.ts`,
   `mail-reply-shared-draft.test.ts`, `mail-chat-reply-sources.test.ts`,
   `mailbox-setup.test.ts`, `mailbox-check-now.test.ts`, `mailbox-spam-rescue.test.ts`,
-  `mailbox-sender-supplier-link.test.ts`, `outside-written-effect.test.ts`,
+  `mailbox-sender-supplier-link.test.ts`, `reads-inbox.test.ts`,
+  `outside-written-effect.test.ts`,
   `whatsapp-send-attempt.test.ts` and `whatsapp-erasure.test.ts`. The bills of a linked
   sender are in `books-purchases.test.ts` (BKS-01).
 - Browser journeys in `scripts/mail-inbox/`: `verify-browser-one-inbox.js` and

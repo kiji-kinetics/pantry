@@ -96,6 +96,8 @@ type VaultMoveOutcome = Readonly<{
  * An item that cannot move is passed over, so the items after it still move.
  */
 const MOVE_BATCH = 10;
+/** A list of events gives the newest ones up to this number. */
+export const VAULT_EVENT_LIMIT = 50;
 /** A 1Password list costs one read for each item; reuse it for a while. */
 const LIST_LIFETIME_MS = 30_000;
 // Each entry names the vault and token that answered it. A list that was in
@@ -514,17 +516,30 @@ export async function listVaultEvents(
   scope: OrganisationExecutionScope,
   itemId: string | null,
 ): Promise<readonly VaultEvent[]> {
+  return (await listAttributedVaultEvents(scope, itemId)).map(
+    ({ event }) => event,
+  );
+}
+
+/** The newest events of the Vault, each with the person who made it. */
+export async function listAttributedVaultEvents(
+  scope: OrganisationExecutionScope,
+  itemId: string | null,
+): Promise<readonly Readonly<{ event: VaultEvent; actorUserId: string }>[]> {
   const rows = await scope.database
     .prepare(
       `SELECT event_id AS eventId, kind, item_id AS itemId,
-         item_label AS itemLabel, store, at
+         item_label AS itemLabel, store, at, actor_user_id AS actorUserId
        FROM vault_item_event
        WHERE organisation_id = ? AND (? IS NULL OR item_id = ?)
-       ORDER BY rowid DESC LIMIT 50`,
+       ORDER BY rowid DESC LIMIT ${VAULT_EVENT_LIMIT}`,
     )
     .bind(scope.organisationId, itemId, itemId)
-    .all<VaultEvent>();
-  return rows.results ?? [];
+    .all<VaultEvent & { readonly actorUserId: string }>();
+  return rows.results.map(({ actorUserId, ...event }) => ({
+    event,
+    actorUserId,
+  }));
 }
 
 async function recordVaultEvent(

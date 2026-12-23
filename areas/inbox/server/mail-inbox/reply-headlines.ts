@@ -11,14 +11,15 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import {
   parseIntegrationAccountId,
   type IntegrationAccountId,
+  type OrganisationId,
 } from "@kiji-kinetics/kernel/ids";
 import { authorizeMailSource } from "@kiji-kinetics/area-inbox-contract/server/mail-source-authorization";
 import { GMAIL_MAILBOX } from "../mail/gmail-mail-adapter";
 import { runtimeFetch } from "@kiji-kinetics/kernel/runtime-fetch";
 import {
+  currentMemberReader,
   memberControlAuthority,
-  authorizeOrganisationRequest,
-  type AuthorizedOrganisationRequest,
+  type MemberReader,
 } from "@kiji-kinetics/control/worker/authorization";
 import type { Variant } from "@kiji-kinetics/type-utils";
 
@@ -50,34 +51,22 @@ type MailboxHeadlines = Readonly<{
  * during the read, names none of its drafts.
  */
 export async function readEmailReplyHeadlines(
-  request: Request,
   env: Env,
-  authorized: AuthorizedOrganisationRequest,
+  reader: MemberReader,
   reviews: readonly EmailReviewProjection[],
 ): Promise<ReadonlyMap<string, EmailReplyHeadline>> {
   const mailboxes = waitingThreads(reviews);
   if (mailboxes.length === 0) return new Map();
-  const authority = await memberControlAuthority(authorized);
+  const authority = await memberControlAuthority(reader);
   if (authority === null) return new Map();
   const read = await Promise.all(
     mailboxes.map(
-      readMailboxHeadlines.bind(
-        null,
-        env,
-        authorized.organisationId,
-        authority,
-      ),
+      readMailboxHeadlines.bind(null, env, reader.organisationId, authority),
     ),
   );
   // Provider reads may outlive a grant or connection change.
-  const current = await authorizeOrganisationRequest(
-    request,
-    env,
-    authorized.organisationId,
-    "viewer",
-    false,
-  );
-  if (!current.ok) return new Map();
+  const current = await currentMemberReader(reader);
+  if (current === null) return new Map();
   const liveAuthority = await memberControlAuthority(current);
   if (liveAuthority === null) return new Map();
   const standing = await Promise.all(
@@ -126,7 +115,7 @@ function waitingThreads(
 
 async function readMailboxHeadlines(
   env: Env,
-  organisationId: AuthorizedOrganisationRequest["organisationId"],
+  organisationId: OrganisationId,
   authority: ControlAuthority,
   mailbox: MailboxThreads,
 ): Promise<MailboxHeadlines | null> {

@@ -11,12 +11,13 @@ import {
 import { readEmailReplyProposalProjection } from "../../../data/email-mailbox";
 import { listEmailReviewProjections } from "../../../data/email-review";
 import { emailReviewQueueItemWire } from "../../email-review";
-import { readEmailReplyHeadlines } from "../../email-review-headlines";
+import { readEmailReplyHeadlines } from "../../../mail-inbox/reply-headlines";
 import { parseIntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import {
   authorizeOrganisationRequest,
   memberControlAuthority,
+  memberReader,
 } from "@kiji-kinetics/control/worker/authorization";
 import {
   controlError,
@@ -73,9 +74,8 @@ export async function handleEmailReviewQueue(
     limit: EMAIL_REVIEW_QUEUE_LIMIT,
   });
   const headlines = await readEmailReplyHeadlines(
-    request,
     env,
-    authorized,
+    memberReader(authorized),
     reviews,
   );
   return noStoreJson({

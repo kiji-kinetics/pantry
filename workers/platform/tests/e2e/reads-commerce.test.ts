@@ -48,7 +48,6 @@ import { actionNonce } from "./komoju-shop-support";
 import {
   installMemoryFixture,
   joinMember,
-  postJson,
   type Member,
   type MemoryFixture,
 } from "./memory-support";
@@ -292,10 +291,10 @@ it(
     //    makes none.
     const neighbour = await commerceClient("reads-commerce-neighbour");
     const quiet = await commerceWorkspace(neighbour, "Quiet bakery");
-    const asked = await postJson(
+    const asked = await readOnPage(
       { ...owner, ...neighbour, organisationId: quiet },
-      `/v1/control/organisations/${quiet}/reads/commerce_action.read?${new URLSearchParams({ input: JSON.stringify({ actionId: second.nonce }) })}`,
-      null,
+      "commerce_action.read",
+      { actionId: second.nonce },
     );
     expect(asked.status, JSON.stringify(asked.body)).toBe(404);
     expect(

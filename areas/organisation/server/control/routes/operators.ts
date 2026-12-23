@@ -26,6 +26,7 @@ import {
 } from "@kiji-kinetics/tenancy/data/control-mutation";
 import {
   lookupOperatorOnboardingCases,
+  isSupportReference,
   readMerchantSupportDiagnostics,
   resolveControlSupportRole,
   type OperatorOnboardingLookup,
@@ -269,7 +270,7 @@ async function handleMerchantSupport(
   if (!authorized.ok) {
     return authorized.response;
   }
-  if (!/^PANTRY-[A-Za-z0-9-]{16,80}$/u.test(supportReferenceRaw)) {
+  if (!isSupportReference(supportReferenceRaw)) {
     return controlError("support_reference_not_found", 404);
   }
   const diagnostics = await readMerchantSupportDiagnostics({

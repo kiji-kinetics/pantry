@@ -1,16 +1,19 @@
 import type { GlobalDatabase } from "@kiji-kinetics/kernel/database-handles";
 import {
   applyPreferenceEdit,
+  DEFAULT_PREFERENCES,
   defaultPreferenceDocument,
+  isPreferenceArea,
   parseUserPreferenceDocument,
   type PreferenceArea,
   type PreferenceSaveResult,
+  type PreferenceValues,
   type UserId,
   type UserPreferenceDocument,
   type UserPreferenceEdit,
 } from "@kiji-kinetics/control-api";
 import { canonicalJson } from "@kiji-kinetics/std";
-import { DEFAULT_LANGUAGE, type Language } from "@kiji-kinetics/std/language";
+import type { Language } from "@kiji-kinetics/std/language";
 
 export class PreferenceStorageError extends Error {
   constructor(
@@ -78,28 +81,37 @@ function preferenceDocumentOfRow(
 }
 
 /**
- * The language that a person chose for Kiji Pantry, for Sous Chef's answers
- * (Plan 101, D8). It is one read and no write: a person who never opened the
- * choice has no row and gets the default, and so does a row that does not
- * parse. An agent turn must not stop for a display preference.
+ * What a person chose for Kiji Pantry, with the default for each area that
+ * they never changed and for a row that does not parse. It is one read and no
+ * write: an agent turn must not stop for a display preference.
  */
+export async function readChosenPreferences(
+  db: GlobalDatabase,
+  userId: UserId,
+): Promise<PreferenceValues> {
+  // The primary: a turn that follows the choice at once must see it.
+  const { results } = await db
+    .withSession("first-primary")
+    .prepare(
+      "SELECT area, schema_version, revision, values_json, updated_at FROM user_preferences WHERE user_id = ?",
+    )
+    .bind(userId)
+    .all<PreferenceRow & Readonly<{ area: unknown }>>();
+  let chosen = DEFAULT_PREFERENCES;
+  for (const { area, ...row } of results) {
+    if (!isPreferenceArea(area)) continue;
+    const parsed = preferenceDocumentOfRow(userId, area, row);
+    if (parsed.ok) chosen = { ...chosen, [area]: parsed.value.values };
+  }
+  return chosen;
+}
+
+/** The language of a person, for Sous Chef's answers (Plan 101, D8). */
 export async function readPersonLanguage(
   db: GlobalDatabase,
   userId: UserId,
 ): Promise<Language> {
-  // The primary: a turn that follows the choice at once must see it.
-  const row = await db
-    .withSession("first-primary")
-    .prepare(
-      "SELECT schema_version, revision, values_json, updated_at FROM user_preferences WHERE user_id = ? AND area = 'language'",
-    )
-    .bind(userId)
-    .first<PreferenceRow>();
-  if (row === null) return DEFAULT_LANGUAGE;
-  const parsed = preferenceDocumentOfRow(userId, "language", row);
-  return parsed.ok && parsed.value.area === "language"
-    ? parsed.value.values.language
-    : DEFAULT_LANGUAGE;
+  return (await readChosenPreferences(db, userId)).language.language;
 }
 
 export async function updateUserPreferences(

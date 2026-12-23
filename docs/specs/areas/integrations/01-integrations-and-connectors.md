@@ -111,6 +111,23 @@ any open state -> cancelled | failed | expired
 - The 15-minute cron (`integration-gateway.ts`) runs, for each Organisation, the repair
   of an interrupted credential cutover, the cleanup jobs and the observations.
 
+### What an agent reads of the connections and the Vault
+
+An agent reads these records for the person who asks (FND-12). Each read is open to a
+viewer, as its page is, and changes nothing.
+
+- `ai_models_read` gives the model account that answers for the shop, and the state of the
+  ChatGPT and the Claude account. It says that a sign-in is open, and leaves out the key,
+  the sign-in address and the code.
+- `slack_routing_read` gives the workspaces, the channels that belong to the shop, who
+  added each one, and the effort of the Slack answers. It gives no message.
+- `account_resources_read` gives what the last refresh found in one account, for example
+  the channels of Slack or the locations of Square. It gives the first 50 names, with a
+  search by name, and says if more exist. The account ids come from `integration_list`.
+- `vault_items_read` gives the name, the kind and the dates of each item, and the store. It
+  leaves out the user name, the password, the sites and the contact details.
+- `vault_events_read` gives what happened to the items, when and by whom. It gives no value.
+
 ## Contracts
 
 - Regional D1 (`workers/platform/migrations-regional/0001_current_schema.sql`).
@@ -251,4 +268,5 @@ Drive token stays bound to its client, so a new client ID needs a reconnect.
   and
   [Plan 32](https://github.com/seams-tech/pantry-history/blob/2cf5676a714978ce2887a78523b1b0f6c87a53a8/docs/plan-32-whatsapp-customer-support.md).
 - E2E journeys in `workers/platform/tests/e2e/`: `providers-connection.test.ts`
-  (with the archive, cleanup, restore and reconnect of a selected shop).
+  (with the archive, cleanup, restore and reconnect of a selected shop) and
+  `reads-integrations.test.ts` (what an agent reads).
