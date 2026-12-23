@@ -1,0 +1,75 @@
+/** Questions of a baker for each read of Commerce, not the words of the read. */
+export const COMMERCE_QUESTIONS = {
+  "supplier_payouts.read": {
+    en: [
+      "Did we pay the flour mill this month?",
+      "Which transfers to our suppliers are still open?",
+      "Is there a payment to a vendor that nobody can match?",
+    ],
+    ja: [
+      "今月、製粉所への支払いは済みましたか？",
+      "仕入先への振込で、まだ終わっていないものはどれですか？",
+      "業者への送金で問題が出ているものはありますか？",
+    ],
+  },
+  "supplier_payout.read": {
+    en: [
+      "When did the transfer to the dairy arrive?",
+      "Why did the payment to the egg farm come back?",
+      "Show me the history of this payout to the mill.",
+    ],
+    ja: [
+      "乳業メーカーへの振込はいつ届きましたか？",
+      "卵の業者への支払いはなぜ戻ってきたのですか？",
+      "製粉所へのこの振込の履歴を見せてください。",
+    ],
+  },
+  "commerce_system.read": {
+    en: [
+      "Is our online shop turned on?",
+      "When did Pantry last sync with the shop?",
+      "Is the shop system set up already?",
+    ],
+    ja: [
+      "うちのネットショップはもう有効になっていますか？",
+      "ショップとの最後の同期はいつですか？",
+      "販売システムの設定は終わっていますか？",
+    ],
+  },
+  "stock_deliveries.read": {
+    en: [
+      "When does the butter arrive?",
+      "Which orders from our suppliers are late?",
+      "Did all of the sugar come this week?",
+    ],
+    ja: [
+      "バターはいつ届きますか？",
+      "今週の納品予定を教えてください。",
+      "注文した砂糖は全部入荷しましたか？",
+    ],
+  },
+  "commerce_action.read": {
+    en: [
+      "Did the owner approve my new price?",
+      "Has the refund that you proposed gone through?",
+      "Is the menu change still waiting for approval?",
+    ],
+    ja: [
+      "新しい値段の提案は承認されましたか？",
+      "提案した返金はもう完了しましたか？",
+      "メニューの変更はまだ承認待ちですか？",
+    ],
+  },
+  "packing_slip.read": {
+    en: [
+      "What do I put in the box for this order?",
+      "What does the gift card of this order say?",
+      "Which name goes on the noshi?",
+    ],
+    ja: [
+      "この注文の箱には何を入れますか？",
+      "ギフトのメッセージには何と書いてありますか？",
+      "のしにはどの名前を入れますか？",
+    ],
+  },
+} as const;

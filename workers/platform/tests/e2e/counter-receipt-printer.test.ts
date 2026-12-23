@@ -1,12 +1,9 @@
-import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
 import {
   counterPrinterJobMessage,
   parseCounterReceiptPrintResponse,
   parseCounterSaleReceipt,
   type CounterPrinterJob,
-  type GatewayMessage,
-  type PlatformGatewayMessage,
 } from "@kiji-kinetics/control-api";
 import { parseEnvelope as parseCounterSaleEnvelope } from "@kiji-kinetics/control-api/portal/counter-sale";
 import { isRecord } from "@kiji-kinetics/std";
@@ -20,16 +17,20 @@ import {
   setupRegisterShop,
 } from "./counter-register-support";
 import {
+  COUNTER_PRINTER,
+  GatewayRelay,
+  openCounterPrinter,
+  PRINTER,
+  PRINTER_NAME,
+} from "./counter-printer-support";
+import {
   connectGateway,
-  credentialOf,
-  enrollGateway,
-  found,
   helloAndWait,
   readDeviceList,
   requireKitchenDevice,
   send,
-  type SimulatedGateway,
 } from "./device-fleet-support";
+import { shopGatewayAdapter } from "./gateway-relay-support";
 
 /**
  * Plan 90 Phase 5: the receipt printer and the cash drawer of a café counter.
@@ -41,13 +42,9 @@ import {
  */
 
 const HOME = "receipt-printer";
-const PRINTER = "printer-1";
-const PRINTER_NAME = "Counter printer";
 const REGISTRATION = "T1234567890123";
 const RECEIPT_END = "- - - - cut - - - -";
 const DRAWER_OPENED = "[ cash drawer opened ]";
-
-type PrinterStatus = "ready" | "offline" | "paper_out" | "cover_open";
 
 it(
   "prints one receipt and opens the drawer once for a cash sale, survives a socket drop without a second print, shows paper out while the sale stays complete, and refuses a viewer",
@@ -58,49 +55,14 @@ it(
 async function receiptPrinterJourney(): Promise<void> {
   const { organisationId, locationId, base, owner, staff, viewer } =
     await setupRegisterShop("reg-print");
-  await adapters("/reset", {});
+  await shopGatewayAdapter("reset", HOME);
 
   // 1. A gateway at this counter reports a receipt printer with a drawer, and
   //    the owner confirms it on the Devices page.
-  const started = await send(
-    `${base}/devices/gateways`,
-    owner.session,
-    "POST",
-    {
-      name: "Counter gateway",
-      locationId,
-    },
+  const { relay, credential } = await openCounterPrinter(
+    { organisationId, locationId, owner: owner.session },
+    HOME,
   );
-  expect(started.status, JSON.stringify(started.body)).toBe(201);
-  const { gatewayId, code } = started.body as {
-    gatewayId: string;
-    code: string;
-  };
-  const credential = await credentialOf(
-    await enrollGateway(organisationId, gatewayId, code),
-  );
-  const printerDevice = found(PRINTER, PRINTER_NAME, {
-    kind: "receipt_printer",
-    model: "Simulated mC-Print3",
-    capabilities: [
-      { id: "print_receipt", label: "Print a receipt", revision: 1 },
-      { id: "cash_drawer", label: "Open the cash drawer", revision: 1 },
-    ],
-  });
-  const relay = new GatewayRelay(await connectGateway(credential));
-  await helloAndWait(relay.gateway, [printerDevice]);
-  const pending = requireKitchenDevice(
-    await readDeviceList(organisationId, owner.session),
-    PRINTER_NAME,
-  );
-  expect(pending.hardware).toBe("receipt_printer");
-  const confirmed = await send(
-    `${base}/devices/${pending.deviceId}/confirm`,
-    owner.session,
-    "POST",
-    { name: PRINTER_NAME, stationId: "station_bar" },
-  );
-  expect(confirmed.status, JSON.stringify(confirmed.body)).toBe(200);
 
   // 2. The owner sets the Qualified Invoice registration number; an operator
   //    may not change it.
@@ -220,8 +182,8 @@ async function receiptPrinterJourney(): Promise<void> {
   const droppedJob = jobOf(dropped.body);
   expect(droppedJob.state).toBe("sent");
   expect(count(await printed(), RECEIPT_END)).toBe(2);
-  const reconnected = new GatewayRelay(await connectGateway(credential));
-  await helloAndWait(reconnected.gateway, [printerDevice]);
+  const reconnected = new GatewayRelay(await connectGateway(credential), HOME);
+  await helloAndWait(reconnected.gateway, [COUNTER_PRINTER]);
   await expect
     .poll(async () => (await saleReceipt(base, checkoutId, staff.session)).jobs)
     .toContainEqual(
@@ -293,62 +255,10 @@ async function receiptPrinterJourney(): Promise<void> {
 
 let artifactFile = "";
 
-/**
- * Carries the Platform's printer tasks to the real gateway program and its
- * answers back. With `dropAfterNextPrint`, the socket closes after the
- * program printed, before its answer reaches the Platform.
- */
-class GatewayRelay {
-  status: PrinterStatus = "ready";
-  dropAfterNextPrint = false;
-
-  constructor(readonly gateway: SimulatedGateway) {
-    gateway.socket.addEventListener("message", (event: MessageEvent) => {
-      const message = JSON.parse(String(event.data)) as PlatformGatewayMessage;
-      if (
-        message.type === "receipt_print" ||
-        message.type === "cash_drawer_kick"
-      )
-        void this.#answer(message);
-    });
-  }
-
-  async #answer(message: PlatformGatewayMessage): Promise<void> {
-    const answered = await adapters("/answer", {
-      printers: [{ sourceKey: PRINTER, drawer: true, status: this.status }],
-      message,
-    });
-    if (!Array.isArray(answered.answers))
-      throw new Error(JSON.stringify(answered));
-    if (message.type === "receipt_print" && this.dropAfterNextPrint) {
-      this.dropAfterNextPrint = false;
-      await this.gateway.close();
-      return;
-    }
-    for (const answer of answered.answers)
-      this.gateway.send(answer as GatewayMessage);
-  }
-}
-
-async function adapters(
-  path: string,
-  body: Record<string, unknown>,
-): Promise<Record<string, unknown>> {
-  const response = await env.SHOP_GATEWAY_ADAPTERS.fetch(
-    `http://adapters${path}`,
-    {
-      method: "POST",
-      body: JSON.stringify({ home: HOME, ...body }),
-    },
-  );
-  const answer: unknown = await response.json();
-  if (!response.ok || !isRecord(answer))
-    throw new Error(JSON.stringify(answer));
-  return answer;
-}
-
 async function printed(): Promise<string> {
-  const answer = await adapters("/printed", { sourceKey: PRINTER });
+  const answer = await shopGatewayAdapter("printed", HOME, {
+    sourceKey: PRINTER,
+  });
   artifactFile = String(answer.textFile);
   return String(answer.text);
 }

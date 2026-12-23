@@ -1,5 +1,7 @@
 import type { READS } from "../../../src/reads";
 import { BRAIN_QUESTIONS } from "./brain";
+import { CAFE_QUESTIONS } from "./cafe";
+import { COMMERCE_QUESTIONS } from "./commerce";
 import { PORTAL_QUESTIONS } from "./portal";
 
 export type ReadId = (typeof READS)[number]["id"];
@@ -37,6 +39,8 @@ export const READ_QUESTIONS: Readonly<
       "土曜日は普段より提供が遅かったですか？",
     ],
   },
+  ...COMMERCE_QUESTIONS,
+  ...CAFE_QUESTIONS,
   ...BRAIN_QUESTIONS,
   ...PORTAL_QUESTIONS,
 };

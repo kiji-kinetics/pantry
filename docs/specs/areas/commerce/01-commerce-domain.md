@@ -201,6 +201,32 @@ kind. The action kinds are:
 - Stock: `stock_operation`.
 - Supplier payouts: `submit_supplier_payout`, `resume_supplier_payout_funding`.
 
+### What an agent reads
+
+The reads are in `areas/commerce/server/reads/` (FND-12). Each one uses the function and
+the checks of its page, and it writes nothing. A viewer may use each read, except the
+packing slip, which needs an operator.
+
+- `supplier_payouts_read` gives the payouts whose outcome is open, or the payouts of one
+  supplier or of a window of at most 32 days, with the reports of the bank service that
+  match no payout. `supplier_payout_read` gives one payout with each time that Pantry
+  sent it and what the bank service reported. Both need a grant of
+  `commerce.supplier_payout.read`, as the page does. They leave out the ids and the
+  references of the bank service, and show only the masked account.
+- `commerce_system_read` gives the system that the shop uses, its last sync, and if the
+  online shop is on.
+- `stock_deliveries_read` gives the purchases that have not fully arrived, or the last
+  ones that arrived, from the list of the Purchasing page. If no admin turned purchasing
+  on, the answer says so.
+- `commerce_action_read` gives the state of one governed action by its id. An action
+  whose time passed answers `expired`, also before the ledger stores that state. The
+  payload, the digests and the signature stay in the ledger.
+- `packing_slip_read` gives what goes into the box of one order. The slip of a gift has no
+  price. The gift message and the noshi name are the words of a buyer, and the answer
+  marks them as text from outside.
+- The answers with a payout, an action or an order belong to the person who asked, so a
+  shared channel does not show them without a decision.
+
 ### Storefronts
 
 - `apps/storefront` is one buyer application for each storefront configuration. It

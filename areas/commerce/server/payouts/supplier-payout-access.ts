@@ -1,11 +1,18 @@
 import type { OrganisationDatabase } from "@kiji-kinetics/kernel/database-handles";
+import { selectActiveGrants } from "@kiji-kinetics/authority/authorization/access-grants/compiler";
 import type { AccessGrant } from "@kiji-kinetics/authority/authorization/access-grants/types";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
+import { listAccessGrants } from "@kiji-kinetics/authority/data/access-grants";
 import {
   createCurrentSourceFlowLabel,
+  evaluateFlowLabelSink,
   type FlowLabel,
 } from "@kiji-kinetics/authority/policy/index";
+import {
+  memberControlAuthority,
+  type MemberReader,
+} from "@kiji-kinetics/control/worker/authorization";
+import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 
 /**
  * Who may read what a merchant pays its suppliers.
@@ -42,4 +49,46 @@ export async function supplierPayoutLabel(
     grantIds,
   });
   return label.ok ? label.value : null;
+}
+
+/**
+ * Whether this person may see supplier payout figures.
+ *
+ * The answer reaches only the person who asks, so a payout read grant to that
+ * person or to their role admits it, and the organisation must have enabled
+ * payout reads. The role says who may open the page; the grant says who may
+ * see the figures on it. The payout pages and the agent's read ask here.
+ */
+export async function mayReadSupplierPayouts(
+  reader: Pick<
+    MemberReader,
+    "organisationId" | "executionScope" | "membership"
+  >,
+): Promise<boolean> {
+  const db = reader.executionScope.database;
+  const organisationId = reader.organisationId;
+  const [authority, grants] = await Promise.all([
+    memberControlAuthority(reader),
+    listAccessGrants({ db, organisationId, lifecycle: "active" }),
+  ]);
+  if (authority === null || !grants.ok) return false;
+  const selected = selectActiveGrants({
+    organisationId,
+    authority,
+    grants: grants.value,
+  });
+  if (!selected.ok) return false;
+  const label = await supplierPayoutLabel({
+    db,
+    organisationId,
+    grants: selected.value,
+  });
+  return (
+    label !== null &&
+    evaluateFlowLabelSink({
+      flowLabel: label,
+      organisationAuthz: null,
+      sink: { kind: "conversation_delivery", destinationAuthority: authority },
+    }).kind === "allow"
+  );
 }

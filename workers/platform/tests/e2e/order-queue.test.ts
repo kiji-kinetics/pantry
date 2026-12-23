@@ -2,7 +2,6 @@ import { env, exports } from "cloudflare:workers";
 import { organisationDatabase } from "./organisation-database";
 import { expect, it, type TestContext } from "vitest";
 import {
-  MENU_SCREEN_SOCKET_PROTOCOL,
   parseMenuScreenFeed,
   parseMenuScreenPairing,
   parseMenuScreenPairingState,
@@ -47,7 +46,11 @@ import {
   expectPong,
   openSocket,
 } from "./hibernatable-socket-support";
-import { boardIdOf, nextSignal } from "./menu-board-journey-support";
+import {
+  boardIdOf,
+  nextSignal,
+  openScreenSocket,
+} from "./menu-board-journey-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -1021,22 +1024,6 @@ async function pairedScreen(
   const state = parseMenuScreenPairingState(await response.json());
   if (state?.state !== "paired") throw new Error("Screen not paired");
   return state.token;
-}
-
-async function openScreenSocket(token: string): Promise<WebSocket> {
-  const response = await exports.default.fetch(
-    `${PUBLIC_ORIGIN}/v1/screens/socket`,
-    {
-      headers: {
-        Upgrade: "websocket",
-        "Sec-WebSocket-Protocol": `${MENU_SCREEN_SOCKET_PROTOCOL}, ${token}`,
-      },
-    },
-  );
-  expect(response.status).toBe(101);
-  if (response.webSocket === null) throw new Error("No screen socket");
-  response.webSocket.accept();
-  return response.webSocket;
 }
 
 /** One customer on the QR order page: a cart, a checkout and a payment. */

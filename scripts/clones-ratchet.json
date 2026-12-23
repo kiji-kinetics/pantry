@@ -1,5 +1,5 @@
 {
-  "total": {"copies":489,"lines":7906},
+  "total": {"copies":487,"lines":7877},
   "pairs": {
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/text-components-preview.tsx": {"copies":1,"lines":9},
     "apps/portal/src/dev/agent-components-preview.tsx = apps/portal/src/dev/trace-preview.tsx": {"copies":1,"lines":14},
@@ -12,10 +12,8 @@
     "areas/cafe/server/actors/menu-boards.ts = areas/cafe/server/actors/menu-boards.ts": {"copies":5,"lines":88},
     "areas/cafe/server/actors/menu-draft.ts = areas/inbox/server/actors/email-draft.ts": {"copies":1,"lines":20},
     "areas/cafe/server/control/admission/menu-draft.ts = areas/inbox/server/control/admission/email-draft.ts": {"copies":1,"lines":14},
-    "areas/cafe/server/control/routes/commerce-menu-publication.ts = areas/cafe/server/control/routes/commerce-menu-publication.ts": {"copies":1,"lines":10},
     "areas/cafe/server/control/routes/menu-screens.ts = areas/cafe/server/control/routes/menu-screens.ts": {"copies":1,"lines":14},
     "areas/cafe/server/control/routes/order-times.ts = areas/commerce/server/control/routes/bank-payouts.ts": {"copies":1,"lines":13},
-    "areas/cafe/server/control/routes/terminal-operations.ts = areas/cafe/server/control/routes/terminal-operations.ts": {"copies":1,"lines":19},
     "areas/cafe/server/counter-register.ts = areas/cafe/server/counter-register.ts": {"copies":1,"lines":13},
     "areas/cafe/ui/features/menu-boards/board-style-panel.tsx = areas/cafe/ui/features/menu-boards/board-style-panel.tsx": {"copies":1,"lines":6},
     "areas/cafe/ui/features/menu-boards/board-view.tsx = areas/cafe/ui/features/menu-boards/board-view.tsx": {"copies":1,"lines":6},

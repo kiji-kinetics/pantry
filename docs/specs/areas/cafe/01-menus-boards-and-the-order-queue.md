@@ -647,6 +647,27 @@ does not add, rename, remove or restore a person. The capabilities are `cafe.ros
   (`AGENT_ACTIVITY_HOLD_MS`).
 - The "Pricing and promotions" skill (`data/merchant-agent-skills.ts`) names the tool.
 
+### What an agent reads
+
+The reads are in `areas/cafe/server/reads/` (FND-12). Each one uses the function and the
+checks of its page, and it writes nothing: a read starts no menu draft and pairs nothing.
+
+- `order_times_read` gives how long the pickup orders took. It needs an operator.
+- `terminals_read` gives the counters with a card terminal, if each one takes cards now
+  and why not, and what the shop still needs. A viewer may use it. A pairing code is only
+  on the Terminals page. Square does not report when a terminal was last seen; for a
+  terminal on the shop gateway, `device_read` gives it.
+- `menu_publication_read` gives the menu that guests see, and what a publication of the
+  draft would add, remove or refuse. It plans with the rule of the publication
+  (`planCafeMenu`). A viewer may use it.
+- `menu_screens_read` gives each paired screen with its board, its connection and the time
+  of the version on it. A viewer may use it. What stands on a board is the answer of
+  `menu_board_read`. The key of a screen stays with the screen.
+- `counter_register_read` gives the state of one counter and its open orders, and
+  `sale_receipt_read` gives the receipt of one counter sale with its print and drawer
+  tasks. Both need an operator, as the Register does, and the answer belongs to the person
+  who asked.
+
 ## Contracts
 
 - Packages: `@kiji-kinetics/menu-draft-crdt` (`menu_draft_crdt.v2`),

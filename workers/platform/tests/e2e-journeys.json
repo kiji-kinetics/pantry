@@ -139,7 +139,8 @@
         "google-profile",
         "sell-outs",
         "bake-plan",
-        "commerce-sales-shop-day"
+        "commerce-sales-shop-day",
+        "reads-cafe"
       ]
     },
     "kitchen": {
@@ -222,7 +223,8 @@
         "counter-register-journey",
         "counter-register-history",
         "cafe-menu-publication",
-        "order-queue"
+        "order-queue",
+        "reads-commerce"
       ]
     },
     "inbox": {

@@ -2,7 +2,6 @@ import { env, exports } from "cloudflare:workers";
 import { fixtureDatabase } from "./organisation-database";
 import { expect, it, type TestContext } from "vitest";
 import {
-  MENU_SCREEN_SOCKET_PROTOCOL,
   parseMenuBoardSummaries,
   parseMenuScreenFeed,
   parseMenuScreenPairing,
@@ -45,7 +44,13 @@ import {
   nextCloseCode,
   openSocket,
 } from "./hibernatable-socket-support";
-import { applied, boardIdOf, nextSignal } from "./menu-board-journey-support";
+import {
+  applied,
+  boardIdOf,
+  nextSignal,
+  openScreenSocket,
+  openScreenSocketResponse,
+} from "./menu-board-journey-support";
 import { WriteMeter } from "./write-meter";
 
 declare module "vitest" {
@@ -683,26 +688,6 @@ function availability(feed: MenuScreenFeed, title: string) {
   return entry === undefined
     ? undefined
     : { availability: entry.availability, price: entry.price };
-}
-
-function openScreenSocketResponse(token: string): Promise<Response> {
-  return exports.default.fetch(`${PUBLIC_ORIGIN}/v1/screens/socket`, {
-    headers: {
-      Upgrade: "websocket",
-      "Sec-WebSocket-Protocol": `${MENU_SCREEN_SOCKET_PROTOCOL}, ${token}`,
-    },
-  });
-}
-
-async function openScreenSocket(token: string): Promise<WebSocket> {
-  const response = await openScreenSocketResponse(token);
-  expect(response.status).toBe(101);
-  expect(response.headers.get("Sec-WebSocket-Protocol")).toBe(
-    MENU_SCREEN_SOCKET_PROTOCOL,
-  );
-  if (response.webSocket === null) throw new Error("No screen socket");
-  response.webSocket.accept();
-  return response.webSocket;
 }
 
 /** Staff count each lot of the café's taro powder as empty. */

@@ -6,6 +6,7 @@ import { exports } from "cloudflare:workers";
 import { env } from "cloudflare:workers";
 import { expect } from "vitest";
 import {
+  MENU_SCREEN_SOCKET_PROTOCOL,
   parseMenuScreenFeed,
   parseMenuScreenPairing,
   parseMenuScreenPairingState,
@@ -225,9 +226,10 @@ export async function changeDraft(
   session: IssuedControlSession,
   updateId: string,
   change: (draft: MenuDraftDoc) => ReturnType<MenuDraftDoc["deleteItem"]>,
+  base = BASE,
 ): Promise<void> {
   const socket = await openSocket(
-    `${BASE}/collaboration/menu-draft/socket`,
+    `${base}/collaboration/menu-draft/socket`,
     session,
   );
   const draft = MenuDraftDoc.createReplica();
@@ -430,8 +432,9 @@ export async function send(
 
 export async function menuRevision(
   session: IssuedControlSession,
+  base = BASE,
 ): Promise<number> {
-  const read = await send(`${BASE}/collaboration/menu-draft`, session, "GET");
+  const read = await send(`${base}/collaboration/menu-draft`, session, "GET");
   if (
     !isRecord(read.body) ||
     !isRecord(read.body.value) ||
@@ -455,8 +458,9 @@ export async function publishBoard(
   session: IssuedControlSession,
   boardId: string,
   expectedReleaseRevision: number | null,
+  base = BASE,
 ): Promise<number> {
-  const list = await send(`${BASE}/menu-boards`, session, "GET");
+  const list = await send(`${base}/menu-boards`, session, "GET");
   const boards =
     isRecord(list.body) && Array.isArray(list.body.boards)
       ? list.body.boards
@@ -468,7 +472,7 @@ export async function publishBoard(
   if (!isRecord(board) || typeof board.documentRevision !== "number")
     throw new Error(`No board ${boardId}: ${JSON.stringify(list.body)}`);
   const release = await send(
-    `${BASE}/menu-boards/${boardId}/releases`,
+    `${base}/menu-boards/${boardId}/releases`,
     session,
     "POST",
     {
@@ -490,6 +494,7 @@ export async function pairScreen(
   session: IssuedControlSession,
   boardId: string,
   name = "Counter TV",
+  base = BASE,
 ): Promise<string> {
   const started = await exports.default.fetch(`${ORIGIN}/v1/screens/pairings`, {
     method: "POST",
@@ -497,7 +502,7 @@ export async function pairScreen(
   expect(started.status).toBe(201);
   const pairing = parseMenuScreenPairing(await started.json());
   if (pairing === null) throw new Error("No pairing");
-  const paired = await send(`${BASE}/menu-screens`, session, "POST", {
+  const paired = await send(`${base}/menu-screens`, session, "POST", {
     code: pairing.code,
     name,
     boardId,
@@ -674,6 +679,27 @@ export async function installBoardJourney(
       ]),
     ),
   };
+}
+
+export function openScreenSocketResponse(token: string): Promise<Response> {
+  return exports.default.fetch(`${ORIGIN}/v1/screens/socket`, {
+    headers: {
+      Upgrade: "websocket",
+      "Sec-WebSocket-Protocol": `${MENU_SCREEN_SOCKET_PROTOCOL}, ${token}`,
+    },
+  });
+}
+
+/** The socket of a paired screen, as the screen page opens it. */
+export async function openScreenSocket(token: string): Promise<WebSocket> {
+  const response = await openScreenSocketResponse(token);
+  expect(response.status).toBe(101);
+  expect(response.headers.get("Sec-WebSocket-Protocol")).toBe(
+    MENU_SCREEN_SOCKET_PROTOCOL,
+  );
+  if (response.webSocket === null) throw new Error("No screen socket");
+  response.webSocket.accept();
+  return response.webSocket;
 }
 
 /** Resolves with the time of the next screen signal on a TV's socket. */

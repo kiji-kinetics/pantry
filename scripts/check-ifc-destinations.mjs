@@ -43,7 +43,8 @@ const CONVERSATION_DELIVERIES = new Set([
   "foundation/conversation/chat/conversation-disclosure.ts",
   "foundation/conversation/chat/information-flow.ts",
   "foundation/control/worker/routes/access-control-explain.ts",
-  "areas/commerce/server/control/routes/supplier-payouts.ts",
+  // The check of the payout pages, which the agent's read also asks.
+  "areas/commerce/server/payouts/supplier-payout-access.ts",
   "areas/inbox/contract/server/mail-source-authorization.ts",
   "areas/inbox/server/mail-inbox/chat-source-access.ts",
   "areas/inbox/server/mail-inbox/supplier-context.ts",

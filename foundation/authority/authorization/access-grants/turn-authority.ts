@@ -52,6 +52,11 @@ export const CONTEXT_CASE_READ_SCOPE = encodeCapabilityKey({
   capabilityId: CONTEXT_CASE_READ_CAPABILITY,
   capabilityVersion: 1,
 });
+export const SUPPLIER_PAYOUT_READ_SCOPE = encodeCapabilityKey({
+  kind: "platform_capability",
+  capabilityId: CAPABILITY_KEYS.commerceSupplierPayoutRead,
+  capabilityVersion: 1,
+});
 
 export type CompiledTurnAuthority = Readonly<{
   readonly accountAccess: OrganisationAccess;

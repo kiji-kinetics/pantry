@@ -419,6 +419,22 @@ export async function enumeratePublishedResources(
     : unavailable();
 }
 
+/** If the shop has this list. Null when Commerce does not answer. */
+export async function isCommerceListPublished(
+  input: Readonly<{ env: Env; organisationId: OrganisationId; listId: string }>,
+): Promise<boolean | null> {
+  const client = await publishedCommerceClient(input);
+  if (!client.ok) return null;
+  const published = await enumeratePublishedResources({
+    client: client.value.client,
+    organisationId: String(input.organisationId),
+    merchantId: client.value.merchantId,
+  });
+  return published.ok
+    ? published.value.lists.some(({ listId }) => String(listId) === input.listId)
+    : null;
+}
+
 export async function resolvePublishedResponsibilityScope(
   input: Readonly<{
     readonly client: PublishedResourceClient;

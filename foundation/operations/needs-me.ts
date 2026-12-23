@@ -150,7 +150,7 @@ export function defineNeedsMeRead<Bindings>(
       "Use it for the questions what needs me, what is open and what to do first. youMayAct false means that another person must do it. A kind in notRead could not be read, so do not say that nothing waits there. It does not hold new mail of a mailbox that has no agent.",
     words: {
       en: "what needs me today, what is waiting, my to-do list, open tasks, pending approvals, decisions, anything urgent, what must I do before the shop opens, what should I do first, what is wrong",
-      ja: "今日やること、開店前にやること、対応が必要、承認待ち、確認待ち、未対応、保留中、判断待ち、緊急の問題、最初に何をすべき、残っている仕事、用件",
+      ja: "今日やること、開店前にやること、対応が必要、承認待ち、確認待ち、未対応、保留中、判断待ち、緊急の問題、最初に何をすべき、残っている仕事、用件、私の承認を待っているもの",
     },
     view: needsMeView,
     partView: needsMePartView,
