@@ -29,6 +29,9 @@ const NOTICE: Record<ApprovalOutcome, string> = {
     "The approval card was approved, and the change is applied.",
   ),
   failed: chatText("The approval card was approved, but the change failed."),
+  unknown: chatText(
+    "The approval card was approved, but Kiji Pantry does not know if the change happened.",
+  ),
   rejected: chatText("The approval card was rejected. Nothing changed."),
   expired: chatText(
     "The approval card expired with no decision. Nothing changed.",

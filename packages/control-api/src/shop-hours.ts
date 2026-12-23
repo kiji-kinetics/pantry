@@ -59,7 +59,7 @@ const shopHoursViewSchema = Type.Object(
 );
 export type ShopHoursView = Static<typeof shopHoursViewSchema>;
 
-const shopHoursSaveSchema = Type.Object(
+export const shopHoursSaveSchema = Type.Object(
   { hours: shopHoursSchema, specialDaysFrom: shopDateSchema },
   strict,
 );

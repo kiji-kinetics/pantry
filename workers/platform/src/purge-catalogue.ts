@@ -18,6 +18,7 @@ import { ORGANISATION_PURGE_ENTRIES } from "@kiji-kinetics/area-organisation/ser
 import { AUTHORITY_PURGE_ENTRIES } from "@kiji-kinetics/authority/data/purge-entries";
 import { CONNECTIONS_PURGE_ENTRIES } from "@kiji-kinetics/connections/data/purge-entries";
 import { CONVERSATION_PURGE_ENTRIES } from "@kiji-kinetics/conversation/data/purge-entries";
+import { OPERATIONS_PURGE_ENTRIES } from "@kiji-kinetics/operations/purge-entries";
 import { SLACK_PURGE_ENTRIES } from "@kiji-kinetics/surface-slack/server/data/purge-entries";
 import { VOICE_PURGE_ENTRIES } from "@kiji-kinetics/surface-voice/server/purge-entries";
 import {
@@ -47,6 +48,7 @@ export const PURGE_CATALOGUE = joinPurgeCatalogue(
   ACTOR_RUNTIME_PURGE_ENTRIES,
   CONNECTIONS_PURGE_ENTRIES,
   AUTHORITY_PURGE_ENTRIES,
+  OPERATIONS_PURGE_ENTRIES,
   AGENT_PURGE_ENTRIES,
   CONVERSATION_PURGE_ENTRIES,
   BOOKS_PURGE_ENTRIES,

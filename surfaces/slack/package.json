@@ -25,6 +25,7 @@
     "@kiji-kinetics/conversation": "workspace:*",
     "@kiji-kinetics/kernel": "workspace:*",
     "@kiji-kinetics/kitchen-control-api": "workspace:*",
+    "@kiji-kinetics/operations": "workspace:*",
     "@kiji-kinetics/std": "workspace:*",
     "@kiji-kinetics/tenancy": "workspace:*",
     "@kiji-kinetics/tool-handlers": "workspace:*",

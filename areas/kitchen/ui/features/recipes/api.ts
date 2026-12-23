@@ -8,24 +8,32 @@ import {
   parseCostsOverview,
   parseRecipeCollection,
   partUsers,
+  recipeSaveInput,
   type CostUnit,
   type MadeItems,
   type RecipeCollection,
+  type RecipeWrite,
 } from "@kiji-kinetics/kitchen-control-api";
-import {
-  controlRead,
-  type ControlMutationIntent,
-} from "@kiji-kinetics/control/portal/control-client";
+import { controlRead } from "@kiji-kinetics/control/portal/control-client";
+import { requestOperation } from "@kiji-kinetics/control/portal/operation-client";
 import { portalLanguage } from "@kiji-kinetics/ui/language-state";
 import { formatMoneyMinor } from "@kiji-kinetics/ui/formatting";
 import { costsPath, formatCostRate } from "../costs/api";
 import { RECIPES_MESSAGES, type RecipesText } from "./recipes-messages";
-export type RecipeMutation = (
-  path: string,
-  body: unknown,
-  intent: ControlMutationIntent,
-) => Promise<unknown>;
-export function recipesPath(organisationId: string): string {
+/** Saves one recipe as a new revision. */
+export async function saveRecipe(
+  organisationId: string,
+  write: RecipeWrite,
+  idempotencyKey: string,
+): Promise<void> {
+  await requestOperation(
+    organisationId,
+    "recipe.save",
+    recipeSaveInput(write),
+    idempotencyKey,
+  );
+}
+function recipesPath(organisationId: string): string {
   return `/v1/control/organisations/${encodeURIComponent(organisationId)}/commerce/recipes`;
 }
 export function quantityText(quantity: Quantity): string {

@@ -32,7 +32,6 @@ import {
   shopDayClose,
   type ShopDayCloseDraft,
 } from "@kiji-kinetics/area-kitchen-contract/server/shop-day-close";
-import { shopHours } from "@kiji-kinetics/area-cafe-contract/server/shop-hours";
 import {
   booksEntries,
   parseBooksAssetDraft,
@@ -45,10 +44,7 @@ import {
   parseLedgerEntryReverseDraft,
   type LedgerEntryReverseDraft,
 } from "@kiji-kinetics/area-books-contract/server/books-entries";
-import {
-  parseShopHoursChange,
-  type ShopHoursChange,
-} from "@kiji-kinetics/control-api";
+import {} from "@kiji-kinetics/control-api";
 import {
   parseBakeStockLevelInput,
   parseHandBakeDraft,
@@ -646,18 +642,6 @@ async function applyClaimedDraft(
       boundary,
     );
   }
-  if (stored.command.family === "shop_hours") {
-    return applyClaimedShopHours(
-      env,
-      execution.value,
-      organisationId,
-      stored,
-      stored.command.change,
-      now,
-      scope,
-      boundary,
-    );
-  }
   if (stored.command.family === "jev_feature") {
     return applyClaimedJevFeature(
       env,
@@ -1232,48 +1216,6 @@ async function applyClaimedShopDayClose(
 }
 
 /**
- * Applies one confirmed change of the shop hours (Plan 102) through the save
- * of the Hours & roster page, so the order page gets the hours too. The person
- * who asked confirms; an operator may, as on the page.
- */
-async function applyClaimedShopHours(
-  env: Env,
-  execution: OrganisationExecutionScope,
-  organisationId: OrganisationId,
-  stored: OperatorConfigurationDraft,
-  change: ShopHoursChange,
-  now: number,
-  scope: ControlMutationReceiptScope,
-  boundary: DraftReceiptBoundary,
-): Promise<
-  Result<OperatorDraftReceipt, OperatorDraftError | AgentOperationsError>
-> {
-  const saved = await shopHours.use().saveChange({
-    env,
-    scope: execution,
-    change,
-    userId: stored.actorUserId,
-    now,
-  });
-  return settleClaimedChange(
-    execution,
-    organisationId,
-    stored,
-    saved.ok
-      ? { ok: true, value: true }
-      : saved.error === "shop_hours_not_set"
-        ? { ok: false, error: { code: saved.error } }
-        : {
-            ok: false,
-            error: { code: "operator_draft_invalid", field: "change" },
-          },
-    now,
-    scope,
-    boundary,
-  );
-}
-
-/**
  * The cards of the books that change them through one call of the port
  * `booksEntries` (Plan 110, Plan 113). The reversal of an entry has its own
  * refusal, so it is not one of them.
@@ -1561,27 +1503,24 @@ function draftMutationScope(
               ? "kitchen.bake_level.set"
               : stored.command.family === "hand_bake"
                 ? "kitchen.bake_hand_record.record"
-                : stored.command.family === "shop_hours"
-                  ? "shop_hours.change"
-                  : stored.command.family === "ledger_entry_reverse"
-                    ? "books.entry.reverse"
-                    : stored.command.family === "books_receipt_limit" ||
-                        stored.command.family === "books_office_rule" ||
-                        stored.command.family === "books_fixed_entry" ||
-                        stored.command.family === "books_asset"
-                      ? "books.settings.change"
-                      : stored.command.family === "books_payouts_post"
-                        ? "books.payouts.post"
-                        : stored.command.family === "books_bill_pay"
-                          ? "books.bills.pay"
-                          : stored.command.family === "books_year_close"
-                            ? "books.year.close"
-                            : stored.command.family === "shop_day_close"
-                              ? "kitchen.shop_day.close"
-                              : stored.command.family ===
-                                  "offer_price_allowance"
-                                ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
-                                : `agent.operations.${stored.command.operation.kind}`,
+                : stored.command.family === "ledger_entry_reverse"
+                  ? "books.entry.reverse"
+                  : stored.command.family === "books_receipt_limit" ||
+                      stored.command.family === "books_office_rule" ||
+                      stored.command.family === "books_fixed_entry" ||
+                      stored.command.family === "books_asset"
+                    ? "books.settings.change"
+                    : stored.command.family === "books_payouts_post"
+                      ? "books.payouts.post"
+                      : stored.command.family === "books_bill_pay"
+                        ? "books.bills.pay"
+                        : stored.command.family === "books_year_close"
+                          ? "books.year.close"
+                          : stored.command.family === "shop_day_close"
+                            ? "kitchen.shop_day.close"
+                            : stored.command.family === "offer_price_allowance"
+                              ? `commerce.offer_price_allowance.${stored.command.allowance.kind}`
+                              : `agent.operations.${stored.command.operation.kind}`,
   };
 }
 
@@ -1628,7 +1567,6 @@ function recordedFailure(
     case "bake_level_invalid":
     case "bake_recipe_missing":
     case "bake_level_stale":
-    case "shop_hours_not_set":
     case "ledger_entry_already_reversed":
       return { code: receiptCode };
     case "agent_operation_conflict":
@@ -1885,15 +1823,6 @@ function parseDraftCommand(
             error: { code: "operator_draft_invalid", field: "change" },
           }
         : { ok: true, value: { family: "books_office_rule", change } };
-    }
-    if (body.family === "shop_hours") {
-      const change = parseShopHoursChange(body.change);
-      return change === null
-        ? {
-            ok: false,
-            error: { code: "operator_draft_invalid", field: "change" },
-          }
-        : { ok: true, value: { family: "shop_hours", change } };
     }
     if (body.family === "jev_feature") {
       const command = parseJevDraftCommand(body.command);

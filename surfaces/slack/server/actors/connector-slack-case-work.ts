@@ -257,6 +257,8 @@ type SlackPermissionNotice = {
   readonly noticeText: string;
   /** A permission request's card. A held step's notice stays plain text. */
   readonly card: boolean;
+  /** The step of an operation's card (FND-12). Null for another notice. */
+  readonly operationStep: string | null;
 };
 
 type SlackPermissionRelease = {
@@ -308,6 +310,11 @@ export function parseSlackPermissionNotice(
     requestId: value.requestId,
     noticeText: value.noticeText,
     card: value.card === true,
+    operationStep:
+      typeof value.operationStep === "string" &&
+      /^[0-9a-z]{1,12}$/u.test(value.operationStep)
+        ? value.operationStep
+        : null,
   };
 }
 

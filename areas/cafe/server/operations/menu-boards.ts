@@ -1,0 +1,240 @@
+import { requireActiveOrganisationActor } from "@kiji-kinetics/actor-runtime/actors/actor-router";
+import type {
+  MenuBoardCommand,
+  MenuBoardCommandReply,
+  MenuBoardOrganisationActor,
+} from "@kiji-kinetics/area-cafe-contract/server/menu-board-commands";
+import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { textLimit } from "@kiji-kinetics/contract-schema";
+import type { Env } from "@kiji-kinetics/kernel/env";
+import {
+  defineOperation,
+  type OperationCard,
+  type OperationCardContext,
+  type OperationContext,
+  type OperationFact,
+  type OperationRun,
+} from "@kiji-kinetics/operations/operation";
+import { Type } from "typebox";
+
+/** The menu boards of the café (Plan 40B), as operations (FND-12). */
+
+type Release = Readonly<{
+  releaseRevision: number;
+  digest: string;
+  publishedAt: number;
+}>;
+type PublishRefusal =
+  | "menu_board_missing"
+  | "menu_board_changed"
+  | "menu_board_release_conflict"
+  | "menu_board_empty"
+  | "menu_board_unplaced"
+  | "menu_board_binding_missing";
+
+export const menuBoardPublish = defineOperation({
+  id: "menu_board.publish",
+  title: { en: "Publish a menu board", ja: "メニューボードを公開" },
+  description:
+    "Publish the draft of a menu board, so that each screen that plays the board shows it. Read menu_board_read first: give boardId, the documentRevision of the draft that you read, and expectedReleaseRevision, the release revision that the board has now (null for a board that was never published). " +
+    "A draft that changed after your read is refused, so that nobody publishes a change that nobody saw. A board holds no price of its own: a screen shows the prices of the menu.",
+  input: Type.Object(
+    {
+      boardId: Type.String(textLimit({ minLength: 1, maxLength: 200 })),
+      documentRevision: Type.Integer({ minimum: 1 }),
+      expectedReleaseRevision: Type.Unsafe<number | null>({
+        type: ["integer", "null"],
+        minimum: 1,
+      }),
+    },
+    { additionalProperties: false },
+  ),
+  outcome: Type.Object(
+    {
+      releaseRevision: Type.Integer({ minimum: 1 }),
+      digest: Type.String({ pattern: "^[A-Za-z0-9_:-]{1,200}$" }),
+      publishedAt: Type.Integer({ minimum: 0 }),
+    },
+    { additionalProperties: false },
+  ),
+  refusals: {
+    menu_board_missing: {
+      status: 404,
+      words: {
+        en: "The café has no such menu board.",
+        ja: "そのメニューボードは見つかりません。",
+      },
+      agent: "Call menu_board_read for the boards.",
+    },
+    menu_board_changed: {
+      status: 409,
+      words: {
+        en: "The draft changed after you saw it.",
+        ja: "確認後に下書きが変更されました。",
+      },
+      agent: "Read the board again and show the person what is new.",
+    },
+    menu_board_release_conflict: {
+      status: 409,
+      words: {
+        en: "Another person published this board at the same time.",
+        ja: "ほかの人が同時にこのボードを公開しました。",
+      },
+      agent: "Read the board again.",
+    },
+    menu_board_empty: {
+      status: 422,
+      words: { en: "The board is empty.", ja: "ボードに何もありません。" },
+    },
+    menu_board_unplaced: {
+      status: 422,
+      words: {
+        en: "Nothing is placed on the board.",
+        ja: "ボードに配置された要素がありません。",
+      },
+    },
+    menu_board_binding_missing: {
+      status: 422,
+      words: {
+        en: "Some elements of the board show a menu item that no longer exists.",
+        ja: "メニューにない商品を表示する要素があります。",
+      },
+      agent: "Tell the person which elements, and offer to change them.",
+    },
+  },
+  subject: ({ boardId }) => ({ type: "menu_board", id: boardId }),
+  authority: {
+    capability: CAPABILITY_KEYS.commerceMenuDraftEdit,
+    role: "operator",
+    readRole: "viewer",
+  },
+  // Ids and revisions: the text of the board is in the draft already.
+  content: {
+    scope: "cafe:menu-boards",
+    reaches: "organisation",
+    readers: "asker",
+  },
+  // Guests see it at once, on each screen.
+  level: 2,
+  repeat: "value",
+  undo: { kind: "final" },
+  readBack: "menu_board_read",
+  card: async (
+    context: OperationCardContext<Env>,
+    { boardId, documentRevision, expectedReleaseRevision },
+  ): Promise<OperationCard<PublishRefusal>> => {
+    const listed = await boardCommand(context, { kind: "list_boards" });
+    if (!listed.ok) throw new Error(listed.error.code);
+    const board = listed.value.boards.find((each) => each.boardId === boardId);
+    if (board === undefined)
+      return { kind: "refused", code: "menu_board_missing" };
+    if (board.documentRevision !== documentRevision)
+      return {
+        kind: "refused",
+        code: "menu_board_changed",
+        detail: { documentRevision: board.documentRevision },
+      };
+    const releaseRevision = board.release?.releaseRevision ?? null;
+    if (releaseRevision !== expectedReleaseRevision)
+      return {
+        kind: "refused",
+        code: "menu_board_release_conflict",
+        detail: { releaseRevision },
+      };
+    const facts: readonly OperationFact[] = [
+      {
+        label: { en: "Board", ja: "ボード" },
+        before: null,
+        after: board.title,
+        written: true,
+      },
+      {
+        label: { en: "Draft on the screens", ja: "画面に出す下書き" },
+        before:
+          board.release === null
+            ? null
+            : `#${String(board.release.documentRevision)}`,
+        after: `#${String(documentRevision)}`,
+      },
+      {
+        label: { en: "Release", ja: "公開版" },
+        before:
+          expectedReleaseRevision === null
+            ? null
+            : `#${String(expectedReleaseRevision)}`,
+        after: `#${String((expectedReleaseRevision ?? 0) + 1)}`,
+      },
+      {
+        label: { en: "Screens", ja: "画面の数" },
+        before: null,
+        after: String(board.screens),
+      },
+    ];
+    return { kind: "card", facts };
+  },
+  say: {
+    en: () => "The menu board is on the screens.",
+    ja: () => "メニューボードを画面に公開しました。",
+  },
+  run: async (
+    context: OperationContext<Env>,
+    input,
+  ): Promise<OperationRun<Release, PublishRefusal>> => {
+    const published = await boardCommand(context, {
+      kind: "publish_board",
+      ...input,
+      userId: context.actor.member.userId,
+    });
+    if (published.ok) {
+      const { releaseRevision, digest, publishedAt } = published.value.release;
+      return {
+        kind: "done",
+        outcome: { releaseRevision, digest, publishedAt },
+      };
+    }
+    const { error } = published;
+    switch (error.code) {
+      case "menu_board_unavailable":
+      case "menu_board_media_unavailable":
+      case "organisation_placement_conflict":
+        return { kind: "unavailable" };
+      case "menu_board_changed":
+        return {
+          kind: "refused",
+          code: error.code,
+          detail: { documentRevision: error.documentRevision },
+        };
+      case "menu_board_release_conflict":
+        return {
+          kind: "refused",
+          code: error.code,
+          detail: { releaseRevision: error.releaseRevision },
+        };
+      case "menu_board_binding_missing":
+        return {
+          kind: "refused",
+          code: error.code,
+          detail: { elementIds: error.elementIds },
+        };
+      default:
+        return { kind: "refused", code: error.code };
+    }
+  },
+});
+
+/** One board command at the Organisation Actor, which owns the boards. */
+async function boardCommand<C extends MenuBoardCommand>(
+  { env, scope }: OperationCardContext<Env>,
+  command: C,
+): Promise<MenuBoardCommandReply<C>> {
+  const organisation =
+    await requireActiveOrganisationActor<MenuBoardOrganisationActor>({
+      env,
+      organisationId: scope.organisationId,
+      now: Date.now(),
+    });
+  return (await organisation.menuBoardCommand({
+    organisationId: scope.organisationId,
+    command,
+  })) as MenuBoardCommandReply<C>;
+}

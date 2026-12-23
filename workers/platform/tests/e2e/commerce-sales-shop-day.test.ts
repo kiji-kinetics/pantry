@@ -39,6 +39,7 @@ import {
   lastScriptedOutput,
   scriptedChat,
 } from "./scripted-agent-support";
+import { saveShopHours } from "./operation-support";
 
 const TIME_ZONE = "Pacific/Auckland";
 // Open all day, so the QR order is taken at any hour of the run.
@@ -69,7 +70,7 @@ it(
       (await send(`${base}/shop-hours`, owner.session, "GET")).body,
     );
     if (hoursView === null) throw new Error("No hours view");
-    const saved = await send(`${base}/shop-hours`, owner.session, "PUT", {
+    const saved = await saveShopHours({ organisationId }, owner, {
       hours: {
         timeZone: TIME_ZONE,
         week: [OPEN, OPEN, OPEN, OPEN, OPEN, OPEN, OPEN],

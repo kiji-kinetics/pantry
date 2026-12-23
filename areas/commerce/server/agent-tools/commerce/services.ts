@@ -14,7 +14,6 @@ import type { ProviderRefundProposalRequest } from "../../actors/harness-order-r
 import type {
   OrdersNeedingReview,
   ShopDiscount,
-  ShopDiscountDraft,
 } from "@kiji-kinetics/control-api";
 import type { PaymentsToolRead } from "../../payments-read";
 import type { SalesToolRead } from "../../sales-read";
@@ -149,14 +148,6 @@ export type CommerceToolServices = {
   readonly readDiscounts: () => Promise<
     Readonly<{ discounts: readonly ShopDiscount[] }>
   >;
-  readonly createDiscount: (
-    draft: ShopDiscountDraft,
-    operationId: string,
-  ) => Promise<PreparedEffect>;
-  readonly turnOffDiscount: (
-    discountId: string,
-    operationId: string,
-  ) => Promise<PreparedEffect>;
   readonly readDeliverySchedule: () => Promise<
     Readonly<{ schedule: ShopDeliverySchedule | null }>
   >;

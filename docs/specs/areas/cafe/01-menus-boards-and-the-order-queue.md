@@ -242,11 +242,11 @@ orders through the order queue and mark items "sold out today" on one Portal pag
 
 ### Publication and archive
 
-- Staff (`operator`) and above publish the draft revision that they saw. The release
+- Staff (`operator`) and above publish the draft revision that they saw, with the operation
+  `menu_board.publish` (FND-12). The release
   freezes the title, the layout, the style, the elements and the menu copy that they
   name, with a SHA-256 digest of its canonical JSON. When the same person repeats the
-  publish of the same document and release revision, the route answers the release again
-  (200). A repeat by another member gets `menu_board_release_conflict`. A stale draft
+  publish of the same document and release revision, the answer is the release again. A repeat by another member gets `menu_board_release_conflict`. A stale draft
   gets `menu_board_changed`, and a stale release revision `menu_board_release_conflict`
   (409). An empty board gets `menu_board_empty` (422). A product or section element that
   names a menu item or section that is gone gets `menu_board_binding_missing` (422, with
@@ -498,8 +498,8 @@ The records:
   `ends_at_minute` 1 to 1440, start before end; the key of a shift is its person, date
   and start, and the save keeps at most two shifts for a person and date, apart).
   The roster stores no wage (D6). The Café area owns the four tables
-  (`server/data/shop-hours.ts` and `server/data/staff-roster.ts`). The device alerts and
-  a confirmed agent card reach the hours through the port `shopHours` of
+  (`server/data/shop-hours.ts` and `server/data/staff-roster.ts`). The device alerts
+  reach the hours through the port `shopHours` of
   `@kiji-kinetics/area-cafe-contract/server/shop-hours`.
 - `shopHoursOn` gives the hours of a date: its special day, or else its weekday.
   `shopOpenState` says if the shop is open at an instant and when it opens next. Both
@@ -508,25 +508,26 @@ The records:
   week; the page, the roster read and the agent call this one function. A shop with no
   saved hours has no gap.
 - `GET …/shop-hours` answers the week and the special days from the Monday of last week.
-  A viewer reads it. `PUT …/shop-hours` replaces them from that date on; an operator or
-  higher saves. A save of the stored hours writes no row.
+  A viewer reads it. The operation `shop_hours.change` (FND-12) saves them, for an operator
+  or higher: the page replaces the week and the special days from that date on, and the
+  agent changes one day. A save of the stored hours writes no row.
 - `GET …/roster?week=<date>` answers the active people, then the archived people, the
   shifts of the week and of the week before, and the gaps of the week, by the saved
-  hours. `PUT …/roster` takes the changes of the page: each person, and the shifts of
-  each person and date as a list, with the value that the page read (`before`) and the
-  new value (`after`). A list has no shift, one, or two in the order of the day that do
-  not overlap. The save writes only the rows that change: a shift whose start stays is
-  one update, and an equal shift writes nothing. A record that is already `after` writes nothing, so a
-  repeat of a save writes nothing. A record that is neither refuses the whole save with
-  409 `staff_roster_changed`, so a page never overwrites a change that another person or
-  the agent made after its read. Other refusals are 422: `staff_roster_invalid`,
+  hours. `PUT …/roster` takes the changes of the people only. The operation
+  `roster.shifts_set` (FND-12) takes the shifts of each person and date as a list, with the
+  value that the page read (`before`) and the new value. A list has no shift, one, or two in
+  the order of the day that do not overlap. The save writes only the rows that change: a
+  shift whose start stays is one update, and an equal shift writes nothing. A record that
+  already has the new value writes nothing, so a repeat of a save writes nothing. A record
+  that has neither value refuses the whole save with 409 `staff_roster_changed`, so a page
+  never overwrites a change that another person or the agent made after its read. Other refusals are 422: `staff_roster_invalid`,
   `staff_person_unknown`, `staff_person_archived` and `staff_person_limit` (100 active
   people). An operator, an admin and the owner read and save; a viewer gets 404
   `organisation_role_insufficient`.
 - The device alerts read the same hours (DEV-01). The QR order page gets them on each
   save (see "The QR order page").
 - A change of one day is `ShopHoursChange` (`@kiji-kinetics/control-api`): a date, the
-  end of a special day, or a weekday. The page and the agent's card make the same change.
+  end of a special day, or a weekday. The agent's operation makes this change.
 
 ### Prices and deals
 
@@ -578,13 +579,12 @@ is closed, for example on a holiday. The engine refuses a pickup checkout outsid
 got a quote before the closing time still pays. A shop that saved no hours shows "Open
 for pickup" and takes every order, as before.
 
-Each save of the hours on the Hours & roster page (`PUT …/shop-hours`) also sends the hours to the shop's
+Each `shop_hours.change` also sends the hours to the shop's
 merchant in the engine (`PUT …/food-service/shop-hours`, COM-02 section 21), and the
 answer names what the order page got: `updated`, `unchanged` (the engine had these
 hours), `no_shop` (no merchant), or `failed`. A failed send keeps the saved hours; the
 page then says so and keeps **Save** on, and a save again sends them. A read sends
-nothing, and no timer sends. A configuration draft that a person confirms saves the hours
-through the same function (`shopHoursSave` of the Café contract).
+nothing, and no timer sends.
 
 ### Agents
 
@@ -594,47 +594,50 @@ The tools are in `areas/cafe/server/agent-tools/drafts/drafts.ts`,
 offers a tool when it holds the capability. The agent acts with the role of the person
 who asked.
 
-`shop_hours_read` and `shop_hours_propose` (the family `hours`,
-`areas/cafe/server/agent-tools/hours/`) read the shop hours and propose a change of one
-day on a card. The person who asked confirms it; an operator may. The capabilities are
-`organisation.shop_hours.read` and `organisation.shop_hours.propose` (FND-09).
+Three changes are operations (`areas/cafe/server/operations/`, FND-12):
+`shop_hours.change`, `roster.shifts_set` and `menu_board.publish`. The page, the agent, a
+script and a schedule make them through one gate. The shifts run at once for the agent,
+because their undo gives the days back exactly. The hours and the board wait for the
+person who asked: a buyer reads the hours, and the guests see the board.
 
-`roster_read` and `roster_shift_set` (the family `roster`,
-`areas/cafe/server/agent-tools/roster/`) read the roster of a week and set the shifts
-of one person on one date: one shift, two that do not overlap, or none.
-The read answers what the page shows, with each gap as `HH:MM`, under the source label
-`staff_roster`, whose readers are the operator, admin and owner roles. The set changes
-a record of the roster only, so it runs at once under the role check of the person who
-asked, with a receipt (`roster_<digest>`) and no card. A viewer is refused. The agent
-does not add, rename, remove or restore a person. The capabilities are `cafe.roster.read` and
-`cafe.roster.save`.
+`shop_hours_read` (the family `hours`, `areas/cafe/server/agent-tools/hours/`) reads the
+shop hours. Its capability is `organisation.shop_hours.read` (FND-09).
 
-| Tool                                | Capability                      | Effect   | What it does                                                                                                                                                                                                                                                                                                                                                                             |
-| ----------------------------------- | ------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `menu_draft_read`                   | `commerce.menu_draft.read`      | Read     | The draft, its revision and its item positions; the source language, the translation languages, and each text with its translation state (Plan 103); the option groups, each option's `stock` (or `as_published`) and each item's `optionGroupIds` (Plan 108); with `stockItems: true`, the shop's active stock items                                                                    |
-| `menu_draft_edit`                   | `commerce.menu_draft.edit`      | Draft    | One change: `rename_menu`, `add_section`, `add_item`, `rename_item`, `describe_item`, `move_item`, `remove_item`, and the option operations `add_option_group`, `edit_option_group`, `remove_option_group`, `add_option`, `edit_option`, `remove_option`, `set_item_option_groups`, `set_option_stock` (the whole stock effect, with each quantity as a decimal text in the item's unit) |
-| `commerce_propose_menu_publication` | `commerce.action.propose`       | Proposal | Publishes a draft revision after an owner or admin approves `publish_cafe_menu`; the action carries the option group writes, and the result and the card name each option price change                                                                                                                                                                                                   |
-| `menu_board_read`                   | `commerce.menu_draft.read`      | Read     | Boards, `canvasRects`, comments, the newest 20 versions, releases, screen counts, archived boards, images, and every menu item with its live price, `wasPrice` and availability; each board's `texts` with their translation states (Plan 103)                                                                                                                                           |
-| `menu_translation_write`            | `commerce.menu_draft.edit`      | Draft    | Up to 200 translations of one document in one change: the menu (`boardId` null, with `option_group_name` and `option_name` targets; an option's id is `groupId/optionId`) or one board (`board_text` targets with an element and a text prop); never a source text                                                                                                                       |
-| `menu_board_edit`                   | `commerce.menu_draft.edit`      | Draft    | 15 kinds, from `rename_board` and `set_text` to `set_image_style` and `set_layer`                                                                                                                                                                                                                                                                                                        |
-| `menu_board_stack`                  | `commerce.menu_draft.edit`      | Draft    | `stack_elements` (2 to 12), `set_stack`, `move_in_stack`, `unstack`                                                                                                                                                                                                                                                                                                                      |
-| `menu_board_comment`                | `commerce.menu_draft.edit`      | Draft    | Add, reply, resolve and reopen a thread                                                                                                                                                                                                                                                                                                                                                  |
-| `menu_board_history`                | `commerce.menu_draft.edit`      | Draft    | Save a named version or restore one                                                                                                                                                                                                                                                                                                                                                      |
-| `menu_board_create`                 | `commerce.menu_draft.edit`      | Draft    | A new board from a layout and a start                                                                                                                                                                                                                                                                                                                                                    |
-| `menu_board_archive`                | `commerce.menu_draft.edit`      | Draft    | Archive or restore; the person who asked must be an owner or admin                                                                                                                                                                                                                                                                                                                       |
-| `menu_board_propose_price`          | `commerce.action.propose`       | Proposal | A `change_menu_price` proposal for one item                                                                                                                                                                                                                                                                                                                                              |
-| `order_queue_read`, `sold_out_read` | `commerce.entity_plane.context` | Read     | The open pickups, or the menu items and their marks. A gift order has `gift: { noshi, card, noshiName }`: the words of its noshi and two marks, with no text of the buyer                                                                                                                                                                                                                |
-| `order_queue_advance`               | `commerce.order_queue.advance`  | Receipt  | `start`, `ready` or `hand_over`                                                                                                                                                                                                                                                                                                                                                          |
-| `sold_out_mark`                     | `commerce.sold_out.mark`        | Receipt  | Marks or clears one item; the agent gives the IANA time zone                                                                                                                                                                                                                                                                                                                             |
-| `order_ahead_read`                  | `commerce.entity_plane.context` | Read     | The order-ahead settings, and for each day the open orders for a chosen time: the count, the total of each product and the count of each time                                                                                                                                                                                                                                            |
-| `order_ahead_set`                   | `commerce.order_ahead.manage`   | Receipt  | Changes the named settings and keeps the others, or pauses for today and ends the pause; settings need an admin or owner, a pause needs an operator                                                                                                                                                                                                                                      |
-| `roster_read`                       | `cafe.roster.read`              | Read     | The people with their hours in the week, and for each date the shop hours, each shift and each gap                                                                                                                                                                                                                                                                                       |
-| `roster_shift_set`                  | `cafe.roster.save`              | Receipt  | Sets the shifts of one person on one date (none, one, or a split shift), as an operator or higher                                                                                                                                                                                                                                                                                        |
+`roster_read` (the family `roster`, `areas/cafe/server/agent-tools/roster/`) reads the
+roster of a week. It answers what the page shows, with each gap as `HH:MM`, under the
+source label `staff_roster`, whose readers are the operator, admin and owner roles. The
+agent does not add, rename, remove or restore a person. The capabilities are
+`cafe.roster.read` and `cafe.roster.save`.
+
+| Tool                                | Capability                        | Effect    | What it does                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------------------- | --------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `menu_draft_read`                   | `commerce.menu_draft.read`        | Read      | The draft, its revision and its item positions; the source language, the translation languages, and each text with its translation state (Plan 103); the option groups, each option's `stock` (or `as_published`) and each item's `optionGroupIds` (Plan 108); with `stockItems: true`, the shop's active stock items                                                                    |
+| `menu_draft_edit`                   | `commerce.menu_draft.edit`        | Draft     | One change: `rename_menu`, `add_section`, `add_item`, `rename_item`, `describe_item`, `move_item`, `remove_item`, and the option operations `add_option_group`, `edit_option_group`, `remove_option_group`, `add_option`, `edit_option`, `remove_option`, `set_item_option_groups`, `set_option_stock` (the whole stock effect, with each quantity as a decimal text in the item's unit) |
+| `commerce_propose_menu_publication` | `commerce.action.propose`         | Proposal  | Publishes a draft revision after an owner or admin approves `publish_cafe_menu`; the action carries the option group writes, and the result and the card name each option price change                                                                                                                                                                                                   |
+| `menu_board_read`                   | `commerce.menu_draft.read`        | Read      | Boards, `canvasRects`, comments, the newest 20 versions, releases, screen counts, archived boards, images, and every menu item with its live price, `wasPrice` and availability; each board's `texts` with their translation states (Plan 103)                                                                                                                                           |
+| `menu_translation_write`            | `commerce.menu_draft.edit`        | Draft     | Up to 200 translations of one document in one change: the menu (`boardId` null, with `option_group_name` and `option_name` targets; an option's id is `groupId/optionId`) or one board (`board_text` targets with an element and a text prop); never a source text                                                                                                                       |
+| `menu_board_edit`                   | `commerce.menu_draft.edit`        | Draft     | 15 kinds, from `rename_board` and `set_text` to `set_image_style` and `set_layer`                                                                                                                                                                                                                                                                                                        |
+| `menu_board_stack`                  | `commerce.menu_draft.edit`        | Draft     | `stack_elements` (2 to 12), `set_stack`, `move_in_stack`, `unstack`                                                                                                                                                                                                                                                                                                                      |
+| `menu_board_comment`                | `commerce.menu_draft.edit`        | Draft     | Add, reply, resolve and reopen a thread                                                                                                                                                                                                                                                                                                                                                  |
+| `menu_board_history`                | `commerce.menu_draft.edit`        | Draft     | Save a named version or restore one                                                                                                                                                                                                                                                                                                                                                      |
+| `menu_board_create`                 | `commerce.menu_draft.edit`        | Draft     | A new board from a layout and a start                                                                                                                                                                                                                                                                                                                                                    |
+| `menu_board_archive`                | `commerce.menu_draft.edit`        | Draft     | Archive or restore; the person who asked must be an owner or admin                                                                                                                                                                                                                                                                                                                       |
+| `menu_board_propose_price`          | `commerce.action.propose`         | Proposal  | A `change_menu_price` proposal for one item                                                                                                                                                                                                                                                                                                                                              |
+| `order_queue_read`, `sold_out_read` | `commerce.entity_plane.context`   | Read      | The open pickups, or the menu items and their marks. A gift order has `gift: { noshi, card, noshiName }`: the words of its noshi and two marks, with no text of the buyer                                                                                                                                                                                                                |
+| `order_queue_advance`               | `commerce.order_queue.advance`    | Receipt   | `start`, `ready` or `hand_over`                                                                                                                                                                                                                                                                                                                                                          |
+| `sold_out_mark`                     | `commerce.sold_out.mark`          | Receipt   | Marks or clears one item; the agent gives the IANA time zone                                                                                                                                                                                                                                                                                                                             |
+| `order_ahead_read`                  | `commerce.entity_plane.context`   | Read      | The order-ahead settings, and for each day the open orders for a chosen time: the count, the total of each product and the count of each time                                                                                                                                                                                                                                            |
+| `order_ahead_set`                   | `commerce.order_ahead.manage`     | Receipt   | Changes the named settings and keeps the others, or pauses for today and ends the pause; settings need an admin or owner, a pause needs an operator                                                                                                                                                                                                                                      |
+| `roster_read`                       | `cafe.roster.read`                | Read      | The people with their hours in the week, and for each date the shop hours, each shift and each gap                                                                                                                                                                                                                                                                                       |
+| `roster_shifts_set`                 | `cafe.roster.save`                | Operation | Sets the shifts of people on dates (none, one, or a split shift). Level 1, with an exact undo                                                                                                                                                                                                                                                                                            |
+| `shop_hours_change`                 | `organisation.shop_hours.propose` | Operation | Changes one date or one weekday, or ends a special day. Level 2                                                                                                                                                                                                                                                                                                                          |
+| `menu_board_publish`                | `commerce.menu_draft.edit`        | Operation | Publishes the draft of a board to its screens. Level 2                                                                                                                                                                                                                                                                                                                                   |
 
 - A `set_text` edit names the text that the agent read. A different text now gets
   `menu_board_text_changed` with the current text. A new element takes its ID from the
   operation, so a repeated call adds one element.
-- The agent never publishes a board, and it does not delete a library image.
+- The agent publishes a board only after the person who asked confirms it
+  (`menu_board_publish`), and it does not delete a library image.
 - A board translation passes the checks of a board edit. Each language must be a
   translation language of the menu (`menu_board_language_missing`), and each target an
   element's text prop. A repeated call writes the same texts and changes nothing.
@@ -684,7 +687,6 @@ Control routes under `/v1/control/organisations/:id/`:
 | `GET`, `POST` `menu-boards`                                                       | Viewer, operator               | List boards; make a board (`title`, `layout`, `start`)                                                |
 | `GET menu-boards/facts`                                                           | Viewer                         | The live facts, as a screen reads them                                                                |
 | `GET menu-boards/:boardId/socket`                                                 | Viewer (read), operator (edit) | The board's room                                                                                      |
-| `POST menu-boards/:boardId/releases`                                              | Operator                       | Publish `documentRevision` over `expectedReleaseRevision`                                             |
 | `POST menu-boards/:boardId/archive`                                               | Admin                          | `archived: true` or `false`                                                                           |
 | `GET menu-boards/:boardId/picture`                                                | Viewer                         | The draft of a board, also archived, for the gallery                                                  |
 | `GET`, `POST` `menu-boards/:boardId/comments`; `PATCH`, `DELETE` `…/comments/:id` | Viewer, operator               | Threads; add; resolve; delete an own comment                                                          |
@@ -699,8 +701,9 @@ Control routes under `/v1/control/organisations/:id/`:
 | `GET`, `PUT` `commerce/order-ahead`                                               | Operator; admin for a setting  | The order-ahead settings; change them, pause or resume                                                |
 | `GET commerce/order-times`                                                        | Operator                       | Order times of a window of at most 32 days                                                            |
 | `GET commerce/sales-timeline`                                                     | Operator                       | Sales for each half hour of a window of at most 32 days, with the zone of the shop hours (`timeZone`) |
-| `GET`, `PUT` `shop-hours`                                                         | Viewer, operator               | The shop hours; save them and send them to the order page                                             |
-| `GET`, `PUT` `roster`                                                             | Operator                       | The roster of a week; save the changes of the page                                                    |
+| `GET shop-hours`                                                                  | Viewer                         | The shop hours                                                                                        |
+| `GET`, `PUT` `roster`                                                             | Operator                       | The roster of a week; save the people                                                                 |
+| `POST operations/:operation`                                                      | Operator                       | `shop_hours.change`, `roster.shifts_set` and `menu_board.publish` (FND-12)                            |
 
 Screen routes (`control/routes/menu-screens.ts`), with no Portal session:
 
@@ -725,7 +728,8 @@ The capabilities are in `foundation/authority/authorization/capability-catalogue
 | ------------------------------------------------------------- | ------ | -------- | ----------------- | ----------------------------------------------------------------------------------------------- |
 | Read boards, facts, screens, comments, versions               | Yes    | Yes      | Yes               | `menu_board_read`                                                                               |
 | Edit the draft or a board, comment, save or restore a version | No     | Yes      | Yes               | Draft tools, as an operator or higher                                                           |
-| Publish a board, pair or change a screen                      | No     | Yes      | Yes               | No                                                                                              |
+| Publish a board                                               | No     | Yes      | Yes               | `menu_board_publish`, which the person who asked confirms                                       |
+| Pair or change a screen                                       | No     | Yes      | Yes               | No                                                                                              |
 | Publish the menu                                              | No     | No       | Yes               | `commerce_propose_menu_publication`, which an owner or admin approves; the menu keeps its hours |
 | Set the serving hours or the shop name                        | No     | No       | Yes               | No                                                                                              |
 | Archive or restore a board                                    | No     | No       | Yes               | `menu_board_archive`, if the person is an admin or owner                                        |
@@ -735,9 +739,9 @@ The capabilities are in `foundation/authority/authorization/capability-catalogue
 | Pause order ahead for today, or end the pause                 | No     | Yes      | Yes               | `order_ahead_set`, as an operator or higher                                                     |
 | Change the order-ahead settings                               | No     | No       | Yes               | `order_ahead_set`, if the person is an admin or owner                                           |
 | Read the shop hours                                           | Yes    | Yes      | Yes               | `shop_hours_read`                                                                               |
-| Save the shop hours                                           | No     | Yes      | Yes               | `shop_hours_propose`, which the person who asked confirms                                       |
+| Save the shop hours                                           | No     | Yes      | Yes               | `shop_hours_change`, which the person who asked confirms                                        |
 | Read the roster; add, remove or restore a person              | No     | Yes      | Yes               | `roster_read`; no tool changes a person                                                         |
-| Add, change or remove a shift, also a split shift             | No     | Yes      | Yes               | `roster_shift_set`, as an operator or higher                                                    |
+| Add, change or remove a shift, also a split shift             | No     | Yes      | Yes               | `roster_shifts_set`, as an operator or higher                                                   |
 | Change a price or set a deal                                  | No     | No       | Approves the card | `menu_board_propose_price`                                                                      |
 
 | Limit                                                                                                               | Value                     | Constant                                                     |

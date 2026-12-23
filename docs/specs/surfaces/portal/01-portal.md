@@ -204,6 +204,11 @@ choice. FND-03 and FND-09 own the conversation and the screen context.
 Today is the first page of a workspace. It shows what needs the person, then how the shop
 does. A line above the list says the day and how many rows wait.
 
+**Waiting for your answer** shows one card for each operation that waits for the person
+who reads, from every chat, thread and schedule (`WaitingOperations`, FND-12). A button
+names the change, and **Don't change it** refuses it. The line at the top counts the cards
+too. Nothing shows while none waits.
+
 **To do** is one `WorkList` (`foundation/ui/work-list.tsx`). Each source of work gives its
 rows with `WorkRows`, and each row starts with its kind. A row is one line: a title, then
 one note in muted text, one number at most and one action at most. A note that is too

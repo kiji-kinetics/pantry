@@ -20,6 +20,7 @@
     "connections",
     "authority",
     "control",
+    "operations",
     "ui",
     "agent-tools",
     "agent",
@@ -58,6 +59,7 @@
     "foundation/conversation": "foundation/conversation",
     "foundation/agent": "foundation/agent",
     "foundation/control": "foundation/control",
+    "foundation/operations": "foundation/operations",
     "foundation/agent-tools": "foundation/agent-tools",
     "foundation/authority": "foundation/authority",
     "foundation/connections": "foundation/connections",
@@ -195,7 +197,7 @@
   },
   "tables": {
     "access_grant": "foundation/authority",
-    "agent_action": "foundation/agent",
+    "activity": "foundation/operations",
     "agent_area_assignment": "foundation/agent",
     "agent_configuration_proposal": "foundation/agent",
     "agent_definition": "foundation/agent",
@@ -296,6 +298,7 @@
     "market_indicator_item": "areas/kitchen",
     "market_indicator_observation": "areas/kitchen",
     "onboarding_audit_event": "foundation/tenancy",
+    "operation_decision": "foundation/operations",
     "onboarding_event": "foundation/tenancy",
     "onboarding_reconciliation_run": "areas/organisation",
     "onboarding_support_access_audit": "areas/organisation",
@@ -461,6 +464,7 @@
     "foundation/conversation/": "foundation/conversation",
     "foundation/agent/": "foundation/agent",
     "foundation/control/": "foundation/control",
+    "foundation/operations/": "foundation/operations",
     "foundation/agent-tools/": "foundation/agent-tools",
     "foundation/authority/": "foundation/authority",
     "foundation/connections/": "foundation/connections",
@@ -511,6 +515,9 @@
     "workers/platform/src/chatgpt-exit/worker.ts": "workers/platform",
     "workers/platform/src/code-mode-sandbox/worker.ts": "workers/platform",
     "workers/platform/src/slack-ingress/worker.ts": "workers/platform",
-    "workers/platform/src/worker-ports.ts": "workers/platform"
+    "workers/platform/src/worker-ports.ts": "workers/platform",
+    "workers/platform/src/approval-follow-up.ts": "workers/platform",
+    "workers/platform/src/control/operation-decider.ts": "workers/platform",
+    "workers/platform/src/operations.ts": "workers/platform"
   }
 }

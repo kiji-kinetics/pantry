@@ -7,7 +7,8 @@
 // top of the exit rule in foundation/authority/policy/information-flow/sinks.ts.
 // A conversation delivery reaches outside only through `reachesOutside`, so a
 // new file that builds one must be added to the list below after a look at where
-// it delivers.
+// it delivers. An operation (FND-12) says in its definition where its content
+// goes, and its registry checks that against the same class sets.
 //
 //   node scripts/check-ifc-destinations.mjs
 import { readFileSync } from "node:fs";
@@ -29,6 +30,8 @@ const EFFECTS_WITH_A_NAMED_CALLER = new Set([
   // Refactor 10 moved these effects out of agent-session.ts unchanged.
   "areas/inbox/server/agent-tools/channels/handlers.ts",
   "foundation/tool-handlers/agent-tools/session-support.ts",
+  // The registry of the operations checks the class of each one (FND-12).
+  "foundation/tool-handlers/agent-tools/operation-flow.ts",
 ]);
 
 // These files check a read for a member, or deliver through the one Slack sink

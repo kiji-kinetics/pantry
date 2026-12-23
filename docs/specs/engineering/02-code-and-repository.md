@@ -171,7 +171,7 @@ Other lints guard one subsystem. The spec of that subsystem describes these:
 `lint:state-machines` (FND-02), `lint:database-handles` and `lint:d1-patch` (FND-01),
 `lint:ifc-boundaries` (FND-07), `lint:text-limits` (FND-11), `lint:tool-effects` (FND-09), `lint:commerce-spec`
 (COM-02), `lint:physics-bundle`, `lint:appliance-registry`, `lint:component-packs` and
-`lint:journey-index` (KIT-02), and `lint:portal-fetch`, `lint:portal-requests`, `lint:portal-select` and
+`lint:journey-index` (KIT-02), `lint:operations` (FND-12), and `lint:portal-fetch`, `lint:portal-requests`, `lint:portal-select` and
 `lint:portal-text` (PRT-01). This spec describes the others:
 
 - `lint:state-writers` refuses an SQL write of a machine's state column outside the
@@ -181,6 +181,9 @@ Other lints guard one subsystem. The spec of that subsystem describes these:
   order that deletes a row before a row that refers to it. Each table owner gives its
   entries in a `purge-entries.ts` file, and the Worker joins them
   (`workers/platform/src/purge-catalogue.ts`).
+- `lint:operations` counts each change that is not an operation yet: a direct control write
+  in the Portal, and a server route that authorizes a change. A new change is an operation,
+  so no count rises.
 - `lint:kitchen-dom` refuses a browser-only global in the source of `bakery-model`,
   `bakery-workflow` and `production-simulation`.
 - `lint:provider-workflows` runs ESLint on one folder. "Code style" gives its rules.
@@ -246,11 +249,12 @@ and no agent tool. Its contracts are these files:
 | `scripts/file-size-ratchet.json`, `scripts/doc-links-ratchet.json`          | Each file over the limit with its lines, and each known broken link                                              |
 | `scripts/clones-ratchet.json`, `scripts/unused-ratchet.json`                | The copies of each file pair, and the known unused files and exports                                             |
 | `scripts/portal-fetch-ratchet.json`, `scripts/portal-requests-ratchet.json` | The count of direct calls in each Portal file                                                                    |
+| `scripts/operations-ratchet.json`                                           | The count of changes that are not an operation yet, in each file                                                 |
 | `.jscpd.json`, `knip.json`, `scripts/lib/source-roots.mjs`                  | The scan settings, the entry files and `SOURCE_ROOTS`                                                            |
 
 - When a count falls, `lint:clones` and `lint:unused` **fail** until you run the script
-  with `--update`. `lint:file-size`, `lint:layer-debts`, `lint:portal-fetch` and
-  `lint:portal-requests` pass with a note. `lint:doc-links` passes, with a note when a
+  with `--update`. `lint:file-size`, `lint:layer-debts`, `lint:portal-fetch`,
+  `lint:portal-requests` and `lint:operations` pass with a note. `lint:doc-links` passes, with a note when a
   listed link is gone.
 - `lint:layers` passes with a note while a pair stays above zero. When a pair falls to
   zero, the lint fails until `--update`, because the written reason of the pair is stale.

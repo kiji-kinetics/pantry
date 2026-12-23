@@ -1,5 +1,6 @@
 import {
   addShopDays,
+  parseStaffPeopleSave,
   parseStaffRosterSave,
   rosterWeekDates,
   rosterWeekGaps,
@@ -150,76 +151,130 @@ type SaveInput = Readonly<{
   now: number;
 }>;
 
-/**
- * Saves the changes of the staff list and of the shifts in one batch. Each
- * change names the value that the writer read: a record that is now that
- * value takes the change, a record that already holds the change writes
- * nothing, and any other record refuses the whole save.
- */
-export async function saveStaffRoster(
+type StaffRosterSaved = Readonly<{
+  changed: boolean;
+  /** The shifts before the save, for each change of shifts in its order. */
+  replaced: readonly DayShifts[];
+}>;
+
+/** Saves the changes of the staff list, all or none. */
+export async function saveStaffPeople(
   db: OrganisationDatabase,
   input: SaveInput & Readonly<{ save: unknown }>,
-): Promise<Result<Readonly<{ changed: boolean }>, StaffRosterSaveError>> {
-  const save = parseStaffRosterSave(input.save);
-  if (save === null) return { ok: false, error: "staff_roster_invalid" };
-  return applyRosterSave(db, input, save);
+): Promise<Result<StaffRosterSaved, StaffRosterSaveError>> {
+  return saveRoster(db, input, parseStaffPeopleSave(input.save));
 }
 
 /**
- * The shifts of one person on one date as the agent sets them: none, one, or
- * two that do not overlap.
+ * Each change names the value that the writer read: a record that is now that
+ * value takes the change, a record that already holds the change writes
+ * nothing, and any other record refuses the whole save.
  */
-export type StaffShiftsSet = Readonly<{
+async function saveRoster(
+  db: OrganisationDatabase,
+  input: SaveInput,
+  save: StaffRosterSave | null,
+): Promise<Result<StaffRosterSaved, StaffRosterSaveError>> {
+  return save === null
+    ? { ok: false, error: "staff_roster_invalid" }
+    : applyRosterSave(db, input, save);
+}
+
+/**
+ * The shifts of one person on one date: none, one, or two that do not
+ * overlap. `before` is the value that the writer read; null takes the stored
+ * value, for a writer that read no page.
+ */
+type StaffDaySet = Readonly<{
   personId: string;
   date: string;
   shifts: DayShifts;
+  before: DayShifts | null;
 }>;
 
 /**
- * Sets the shifts of one person on one date, as the page does. The stored
- * shifts are the value that the change read.
+ * Sets the shifts of people on dates, all in one save or none. The operation
+ * `roster.shifts_set` runs it for the page and for the agent.
  */
 export async function setStaffShifts(
   db: OrganisationDatabase,
-  input: SaveInput & Readonly<{ set: StaffShiftsSet }>,
-): Promise<Result<Readonly<{ changed: boolean }>, StaffRosterSaveError>> {
-  const { personId, date, shifts } = input.set;
-  const stored = await readShifts(db, input.organisationId, date, date);
-  return saveStaffRoster(db, {
-    ...input,
-    save: {
+  input: SaveInput & Readonly<{ days: readonly StaffDaySet[] }>,
+): Promise<Result<StaffRosterSaved, StaffRosterSaveError>> {
+  const { days, ...save } = input;
+  const dates = days.map((day) => day.date).sort();
+  const stored = days.some((day) => day.before === null)
+    ? await readShifts(
+        db,
+        input.organisationId,
+        dates[0] ?? "",
+        dates.at(-1) ?? "",
+      )
+    : [];
+  return saveRoster(
+    db,
+    save,
+    parseStaffRosterSave({
       people: [],
-      shifts: [
-        {
-          personId,
-          date,
-          before: dayShiftsOf(
-            stored.filter((each) => each.personId === personId),
+      shifts: days.map(({ personId, date, shifts, before }) => ({
+        personId,
+        date,
+        before:
+          before ??
+          dayShiftsOf(
+            stored.filter(
+              (shift) => shift.personId === personId && shift.date === date,
+            ),
           ),
-          after: dayShiftsOf(shifts),
-        },
-      ],
-    },
-  });
+        after: dayShiftsOf(shifts),
+      })),
+    }),
+  );
+}
+
+/** The people and the shifts of today for a change of these days. */
+export async function readStaffDays(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+  days: readonly Pick<StaffDaySet, "personId" | "date">[],
+): Promise<readonly Readonly<{ name: string | null; shifts: DayShifts }>[]> {
+  const dates = days.map((day) => day.date).sort();
+  const [people, stored] = await Promise.all([
+    readPeople(db, organisationId),
+    readShifts(db, organisationId, dates[0] ?? "", dates.at(-1) ?? ""),
+  ]);
+  return days.map(({ personId, date }) => ({
+    name: people.get(personId)?.name ?? null,
+    shifts: dayShiftsOf(
+      stored.filter(
+        (shift) => shift.personId === personId && shift.date === date,
+      ),
+    ),
+  }));
+}
+
+async function readPeople(
+  db: OrganisationDatabase,
+  organisationId: OrganisationId,
+): Promise<Map<string, StaffPerson>> {
+  const rows = await db
+    .prepare(
+      `SELECT staff_person_id, name, role, archived_at
+         FROM staff_person WHERE organisation_id = ?`,
+    )
+    .bind(organisationId)
+    .all<PersonRow>();
+  return new Map(
+    rows.results.map((row) => [row.staff_person_id, personOf(row)]),
+  );
 }
 
 async function applyRosterSave(
   db: OrganisationDatabase,
   input: SaveInput,
   save: StaffRosterSave,
-): Promise<Result<Readonly<{ changed: boolean }>, StaffRosterSaveError>> {
+): Promise<Result<StaffRosterSaved, StaffRosterSaveError>> {
   const { organisationId, userId, now } = input;
-  const people = new Map(
-    (
-      await db
-        .prepare(
-          `SELECT staff_person_id, name, role, archived_at
-             FROM staff_person WHERE organisation_id = ?`,
-        )
-        .bind(organisationId)
-        .all<PersonRow>()
-    ).results.map((row) => [row.staff_person_id, personOf(row)]),
-  );
+  const people = await readPeople(db, organisationId);
   const activeBefore = activeCount(people);
   const statements: D1PreparedStatement[] = [];
   // The people of one save keep the order of the save: the read lists the
@@ -293,10 +348,12 @@ async function applyRosterSave(
       const key = `${shift.personId}|${shift.date}`;
       shifts.set(key, [...(shifts.get(key) ?? []), shift]);
     }
+  const replaced: DayShifts[] = [];
   for (const change of save.shifts) {
     const before = dayShiftsOf(
       shifts.get(`${change.personId}|${change.date}`) ?? [],
     );
+    replaced.push(before);
     if (sameDayShifts(before, change.after)) continue;
     if (!sameDayShifts(before, change.before))
       return { ok: false, error: "staff_roster_changed" };
@@ -364,7 +421,7 @@ async function applyRosterSave(
     }
   }
   if (statements.length > 0) await db.batch(statements);
-  return { ok: true, value: { changed: statements.length > 0 } };
+  return { ok: true, value: { changed: statements.length > 0, replaced } };
 }
 
 function detailsOf(person: StaffPerson): StaffDetails {

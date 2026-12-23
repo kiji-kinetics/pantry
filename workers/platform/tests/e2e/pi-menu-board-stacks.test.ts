@@ -19,6 +19,7 @@ import { isRecord } from "@kiji-kinetics/std";
 import { closeSocket } from "./hibernatable-socket-support";
 import {
   BASE,
+  BOARD_SHOP,
   BoardPeer,
   boardIdOf,
   delivered,
@@ -36,6 +37,7 @@ import {
   openRouterText,
   openRouterToolCall,
 } from "./slack-journey-support";
+import { operate } from "./operation-support";
 
 declare module "vitest" {
   interface TaskMeta {
@@ -179,11 +181,12 @@ it(
       await expect
         .poll(() => ownerPeer.read().unplaced.map((element) => element.id).sort(), { timeout: 10_000 })
         .toEqual([SECOND, FIRST].sort());
-      const blocked = await send(
-        `${BASE}/menu-boards/${script.boardId}/releases`,
-        journey.owner,
-        "POST",
+      const blocked = await operate(
+        BOARD_SHOP,
+        { session: journey.owner },
+        "menu_board.publish",
         {
+          boardId: script.boardId,
           documentRevision: await revision(journey.owner, script.boardId),
           expectedReleaseRevision: release,
         },

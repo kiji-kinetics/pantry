@@ -308,10 +308,21 @@ export {
   type CobotTaskMessage,
   type CobotTaskState,
 } from "./device-cobot.ts";
+export {
+  factsForAgent,
+  factTexts,
+  HIGHEST_SPOKEN_LEVEL,
+  OPERATION_DECISION_STATES,
+  type OperationDecisionState,
+  type OperationDecisionView,
+} from "./pending-decisions.ts";
 export type {
   PendingDecision,
   PendingDecisionList,
+  OperationWords,
   PendingEmailReview,
+  PendingOperation,
+  PendingOperationFact,
   PendingGovernedAction,
   PendingHeldOutput,
   PendingPermissionRequest,

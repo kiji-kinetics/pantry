@@ -98,12 +98,12 @@ the exit decides.
 4. Any other `internal` policy passes inside the Organisation. A sink that reaches
    outside returns `approval_required` (`aifc.outside_organisation`).
 
-| Class set in `sinks.ts`      | Capabilities                                                                                                                                                                                                      | Effect on the rule                                                                                           |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `INSIDE_CAPABILITIES`        | The shared draft edits, the workflow canvas move, the order queue, sold out, recipes, supply costs, suppliers, device pause, bake run pause, the link read, the Slack message proposal, `commerce.action.propose` | Internal content passes                                                                                      |
-| `OUTSIDE_CAPABILITIES`       | `whatsapp.support.reply.send`, `commerce.catalog.publish`, `commerce.catalog.update_description`                                                                                                                  | Internal content needs approval                                                                              |
-| `OTHER_SERVICE_CAPABILITIES` | None today. The set waits for a provider write to another company's service                                                                                                                                       | Internal content needs approval, also when the person's role reads it. Content of the target resource passes |
-| `RECIPIENT_CAPABILITIES`     | `email.reply.propose`, `email.operational.propose`, `whatsapp.support.reply.send`                                                                                                                                 | A label that is bound to a recipient passes only that recipient                                              |
+| Class set in `sinks.ts`      | Capabilities                                                                                                                                                                                             | Effect on the rule                                                                                           |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `INSIDE_CAPABILITIES`        | The shared draft edits, the workflow canvas move, the order queue, sold out, supply costs, suppliers, device pause, bake run pause, the link read, the Slack message proposal, `commerce.action.propose` | Internal content passes. An operation states this itself, with `reaches: "organisation"` (FND-12)            |
+| `OUTSIDE_CAPABILITIES`       | `whatsapp.support.reply.send`, `commerce.catalog.publish`, `commerce.catalog.update_description`                                                                                                         | Internal content needs approval                                                                              |
+| `OTHER_SERVICE_CAPABILITIES` | None today. The set waits for a provider write to another company's service                                                                                                                              | Internal content needs approval, also when the person's role reads it. Content of the target resource passes |
+| `RECIPIENT_CAPABILITIES`     | `email.reply.propose`, `email.operational.propose`, `whatsapp.support.reply.send`                                                                                                                        | A label that is bound to a recipient passes only that recipient                                              |
 
 - A Slack Connect channel reaches outside. `slackConversationReachesOutside` reads
   `is_ext_shared` from Slack, only when the label holds internal content from another
@@ -146,6 +146,10 @@ the exit decides.
   (`holdsBuyerWrittenText`, COM-04). No other source sets the writer.
 - A join keeps the writer. Only `acceptedByPersonFlowLabel` removes it, when a turn
   reads an accepted Memory. The stored label keeps it. A model summary removes nothing.
+- **An operation** (FND-12) meets the same exit check, but it uses no pass. Its decision
+  freezes the input, so one Allow covers that exact step. The decision keeps the authority
+  and the label of the turn, and the gate makes the check again after the allow. The Worker
+  does not start when an operation and `sinks.ts` differ on whether it reaches outside.
 - The rule runs after the level rule and the Organisation's rules. A tool effect of
   such a Session returns `approval_required` with the reason `outside_written`.
 - An effect passes when its capability is in `PASSES_AFTER_OUTSIDE_TEXT`, or when its

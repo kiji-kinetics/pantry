@@ -1,5 +1,3 @@
-import { isRecord } from "@kiji-kinetics/std";
-import { parseMutationResult } from "@kiji-kinetics/commerce-client";
 import React from "react";
 import { ChevronDown } from "lucide-react";
 import { LeaveGuard } from "@kiji-kinetics/ui/leave-guard";
@@ -15,11 +13,10 @@ import { recordHref } from "../costs/costs-address";
 import { COST_UNIT_NAMES } from "../costs/costs-messages";
 import {
   readRecipeLibrary,
-  recipesPath,
+  saveRecipe,
   recipeError,
   unitCostText,
   type RecipeLibrary,
-  type RecipeMutation,
 } from "./api";
 import { readEntryUnits, writeEntryUnits } from "./entry-units";
 import { useMethodShown } from "./method-view";
@@ -69,7 +66,8 @@ import {
 type Props = Readonly<{
   organisationId: string;
   canEdit: boolean;
-  mutate: RecipeMutation;
+  /** The save of a preview, which has no Platform. */
+  save?: typeof saveRecipe;
   costsHref?: string;
 }>;
 type WorkspaceProps = Props &
@@ -625,23 +623,19 @@ class RecipesWorkspace extends React.Component<WorkspaceProps, State> {
     }
     this.setOperation(id, { kind: "saving", submission });
     try {
-      const response = await this.props.mutate(
-        recipesPath(this.props.organisationId),
+      await (this.props.save ?? saveRecipe)(
+        this.props.organisationId,
         submission.body,
-        { kind: "prepared", idempotencyKey: submission.key },
+        submission.key,
       );
-      if (!isRecord(response) || response.ok !== true)
-        throw new Error("The save receipt is unavailable.");
-      const result = parseMutationResult(response.result);
-      if (result.outcome === "rejected")
-        throw new Error("The recipe was refused.");
     } catch (error) {
       this.setOperation(
         id,
+        // A refusal changed nothing. Any other failure is not known, and the
+        // same key again gives the first result.
         error instanceof ControlApiError &&
-          (error.kind === "commerce_revision_conflict" ||
-            error.kind === "idempotency_key_conflict" ||
-            error.kind === "forbidden")
+          error.status !== null &&
+          error.status < 500
           ? { kind: "failed", message: text.refused }
           : { kind: "uncertain", submission, message: text.unknown },
       );

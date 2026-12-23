@@ -94,6 +94,13 @@ import each of its files. A module with no line for one of these has none.
 - Packages: `foundation/control`
 - Tables (1): `control_oidc_state`
 
+## foundation/operations
+
+- Folders: 1
+  - `foundation/operations/`
+- Packages: `foundation/operations`
+- Tables (2): `activity`, `operation_decision`
+
 ## foundation/ui
 
 - Folders: 4
@@ -105,14 +112,15 @@ import each of its files. A module with no line for one of these has none.
 
 ## foundation/agent-tools
 
-- Folders: 8
+- Folders: 9
   - `foundation/agent-tools/`
-  - `foundation/agent-tools/actions/`
+  - `foundation/agent-tools/activity/`
   - `foundation/agent-tools/catalog/`
   - `foundation/agent-tools/context/`
   - `foundation/agent-tools/decisions/`
   - `foundation/agent-tools/files/`
   - `foundation/agent-tools/messages/`
+  - `foundation/agent-tools/operations/`
   - `foundation/agent-tools/turn/`
 - Packages: `foundation/agent-tools`
 
@@ -148,7 +156,7 @@ import each of its files. A module with no line for one of these has none.
   - `foundation/agent/schedules/`
   - `foundation/agent/typesafe/`
 - Packages: `foundation/agent`
-- Tables (36): `agent_action`, `agent_area_assignment`, `agent_configuration_proposal`, `agent_definition`, `agent_definition_revision`, `agent_installation`, `agent_installation_governance`, `agent_responsibility_scope`, `case_assignment_pin`, `context_projection`, `cue_binding`, `cue_log`, `cue_subscription`, `file_extraction_budget`, `file_grant_admission`, `file_grant_sync`, `file_projection_outbox`, `file_provider_cursor`, `file_resource_source`, `operational_area`, `organisation_claude_authorization`, `organisation_claude_connection`, `organisation_codex_authorization_attempt`, `organisation_codex_connection`, `organisation_default_workspace`, `organisation_inference_selection`, `organisation_slack_reasoning_effort`, `organisation_workspace`, `schedule_binding`, `schedule_dispatch_receipt`, `skill`, `skill_binding`, `skill_revision`, `workspace_revision`, `workspace_revision_head`, `workspace_revision_receipt`
+- Tables (35): `agent_area_assignment`, `agent_configuration_proposal`, `agent_definition`, `agent_definition_revision`, `agent_installation`, `agent_installation_governance`, `agent_responsibility_scope`, `case_assignment_pin`, `context_projection`, `cue_binding`, `cue_log`, `cue_subscription`, `file_extraction_budget`, `file_grant_admission`, `file_grant_sync`, `file_projection_outbox`, `file_provider_cursor`, `file_resource_source`, `operational_area`, `organisation_claude_authorization`, `organisation_claude_connection`, `organisation_codex_authorization_attempt`, `organisation_codex_connection`, `organisation_default_workspace`, `organisation_inference_selection`, `organisation_slack_reasoning_effort`, `organisation_workspace`, `schedule_binding`, `schedule_dispatch_receipt`, `skill`, `skill_binding`, `skill_revision`, `workspace_revision`, `workspace_revision_head`, `workspace_revision_receipt`
 
 ## foundation/conversation
 
@@ -231,7 +239,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/cafe
 
-- Folders: 17
+- Folders: 18
   - `areas/cafe/server/`
   - `areas/cafe/server/actors/`
   - `areas/cafe/server/agent-tools/commerce/`
@@ -241,6 +249,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/cafe/server/control/admission/`
   - `areas/cafe/server/control/routes/`
   - `areas/cafe/server/data/`
+  - `areas/cafe/server/operations/`
   - `areas/cafe/ui/`
   - `areas/cafe/ui/features/`
   - `areas/cafe/ui/features/content-studio/`
@@ -263,7 +272,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/commerce
 
-- Folders: 28
+- Folders: 29
   - `areas/commerce/server/`
   - `areas/commerce/server/actors/`
   - `areas/commerce/server/actors/organisation/`
@@ -275,6 +284,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/commerce/server/control/routes/commerce/`
   - `areas/commerce/server/data/`
   - `areas/commerce/server/entity-plane/`
+  - `areas/commerce/server/operations/`
   - `areas/commerce/server/payout-providers/`
   - `areas/commerce/server/payouts/`
   - `areas/commerce/ui/`
@@ -400,7 +410,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## areas/kitchen
 
-- Folders: 38
+- Folders: 39
   - `apps/portal/src/espresso/`
   - `areas/kitchen/server/`
   - `areas/kitchen/server/actors/`
@@ -414,6 +424,7 @@ import each of its files. A module with no line for one of these has none.
   - `areas/kitchen/server/costs-google-sheets/`
   - `areas/kitchen/server/data/`
   - `areas/kitchen/server/market-indicators/`
+  - `areas/kitchen/server/operations/`
   - `areas/kitchen/server/purchasing/`
   - `areas/kitchen/server/scenarios/`
   - `areas/kitchen/server/simulation/`
@@ -495,7 +506,7 @@ import each of its files. A module with no line for one of these has none.
 
 ## surfaces/portal
 
-- Folders: 16
+- Folders: 17
   - `apps/portal/src/`
   - `apps/portal/src/demo/`
   - `apps/portal/src/demo/generate/`
@@ -509,6 +520,7 @@ import each of its files. A module with no line for one of these has none.
   - `surfaces/portal/ui/`
   - `surfaces/portal/ui/features/chat/`
   - `surfaces/portal/ui/features/integrations/`
+  - `surfaces/portal/ui/features/operation-decisions/`
   - `surfaces/portal/ui/google-drive/`
   - `surfaces/portal/ui/pages/`
   - `surfaces/portal/ui/tv/`

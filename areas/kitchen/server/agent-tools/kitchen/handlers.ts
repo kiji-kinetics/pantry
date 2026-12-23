@@ -14,24 +14,12 @@ import {
 import {
   RecipeWorkflowRequestError,
   type RecipeWorkflowReadRequest,
-  type RecipeSaveRequest,
   type RecipeToolRead,
 } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
-import type { StaffPageToolReceipt } from "@kiji-kinetics/agent-tools/catalog/types";
 import { requireSessionExecution } from "@kiji-kinetics/agent/actors/session-execution-admission";
+import { recipeCollectionOf } from "../../recipe-commands";
 import {
-  recipeCollectionOf,
-  saveRecipeDraft,
-  type RecipeSaveResult,
-} from "../../recipe-commands";
-import { recipeRevisionsSaved } from "../../actors/recipe-sheet-rooms";
-import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
-import { assertNever } from "@kiji-kinetics/std";
-import {
-  stepDone,
-  stepRefused,
   untrustedDeviceText,
-  type ToolEffect,
 } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import type { KitchenToolContext } from "@kiji-kinetics/area-kitchen-contract/server/agent-tools/kitchen/services";
 import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
@@ -134,8 +122,6 @@ export function readRecipeWorkflowForEmbeddedHarness(
   });
 }
 
-const RECIPE_LIBRARY_SCOPE = "recipe-library:shop";
-
 export async function readRecipesForEmbeddedHarness(
   context: KitchenToolContext,
 ): Promise<RecipeToolRead> {
@@ -179,94 +165,4 @@ export async function readRecipesForEmbeddedHarness(
     "recipe",
   );
   return value;
-}
-
-export async function saveRecipeForEmbeddedHarness(
-  context: KitchenToolContext,
-  request: RecipeSaveRequest,
-  operationId: string,
-): Promise<ToolEffect<StaffPageToolReceipt>> {
-  const { env, execution, lease, assignment } = context;
-  const work = await context.commerce.prepareStaffPageWork(
-    env,
-    execution,
-    lease,
-    assignment,
-    "recipe_revision",
-    "recipe",
-  );
-  const sink = {
-    kind: "tool_effect" as const,
-    destinationAuthority: lease.requestAuthority,
-    capabilityId: CAPABILITY_KEYS.commerceRecipeSave,
-    integrationAccountId: "platform",
-    resourceScope: RECIPE_LIBRARY_SCOPE,
-    approvalSatisfied: false,
-  };
-  return {
-    kind: "staff_page",
-    work,
-    unavailable: "recipe information-flow authority unavailable",
-    effect: {
-      sink,
-      route: `/v1/control/organisations/${execution.scope.organisationId}/commerce/recipes`,
-      operation: request.recipeId === null ? "recipe.create" : "recipe.edit",
-      body: request,
-      operationId,
-      result: ({ recipeId, revision }) =>
-        `The recipe${recipeId === undefined ? "" : ` ${String(recipeId)}`} is saved${revision === undefined ? "" : ` at revision ${String(revision)}`}. Earlier production keeps its revision. Call recipe_read to see it.`,
-      run: async (key) => {
-        const saved = await saveRecipeDraft(
-          work.context,
-          // A new recipe's id comes from the call, so a repeat finds it.
-          { ...request, recipeId: request.recipeId ?? `recipe_${key}` },
-          key,
-        );
-        // The open Recipes and Costs pages hear of the revision.
-        if (!saved.ok) return stepRefused(recipeSaveRefusal(saved));
-        const { recipeId, revision } = saved;
-        await recipeRevisionsSaved(
-          env,
-          execution.scope,
-          [recipeId],
-          work.member.userId,
-        );
-        return stepDone({ recipeId, revision });
-      },
-      settled: context.commerce.queueCommerceFeedRead.bind(
-        null,
-        env,
-        execution,
-        work,
-      ),
-    },
-    content: {
-      member: work.member,
-      edit: {
-        draft: "Recipe",
-        capabilityId: CAPABILITY_KEYS.commerceRecipeSave,
-        integrationAccountId: "platform",
-        resourceScope: RECIPE_LIBRARY_SCOPE,
-      },
-    },
-  };
-}
-
-function recipeSaveRefusal(
-  saved: Extract<RecipeSaveResult, { ok: false }>,
-): string {
-  switch (saved.code) {
-    case "commerce_unavailable":
-      throw new Error("recipes unavailable");
-    case "recipe_changed":
-      return "That recipe changed after you read it, so this save would lose the other change. Nothing changed. Call recipe_read, and tell the person what you see before you save again.";
-    case "recipe_invalid":
-      return `${saved.detail} Nothing changed. Correct the recipe, or ask the person.`;
-    case "recipe_refused":
-      return `The shop refused this recipe (${saved.detail}${saved.field === null ? "" : `: ${saved.field}`}). Each item must be an active stock item from recipe_read, and each quantity must use that item's base unit. Nothing changed. Correct the recipe, or tell the person.`;
-    case "recipe_busy":
-      return "The shop is too busy to take this save now. Try again in a moment.";
-    default:
-      return assertNever(saved);
-  }
 }

@@ -44,6 +44,7 @@ import type {
   HomeSourceObservation,
 } from "@kiji-kinetics/control-api";
 import { HOME_TEXTS } from "@kiji-kinetics/control-api/texts/home";
+import { WaitingOperations } from "../features/operation-decisions/waiting-operations";
 import { isPantryHomeAttention } from "./home-attention";
 import "./home.css";
 
@@ -60,6 +61,7 @@ const MESSAGES = defineMessages({
     refreshing: "Refreshing the daily brief…",
     toDo: "To do",
     nothingNeedsYou: "Nothing needs you now.",
+    nothingElseNeedsYou: "Nothing else needs you now.",
     /** The day of the read: "Monday 30 November." */
     today: (date: string) => `${date}.`,
     thingsNeedYou: (count: number) =>
@@ -106,6 +108,7 @@ const MESSAGES = defineMessages({
     refreshing: "今日の概要を更新しています…",
     toDo: "やること",
     nothingNeedsYou: "いま対応が必要なことはありません。",
+    nothingElseNeedsYou: "ほかに対応が必要なことはありません。",
     today: (date) => `${date}。`,
     thingsNeedYou: (count) => `対応が必要なことが${count}件あります。`,
     approve: "承認",
@@ -489,7 +492,9 @@ function HomeReady(props: {
   ];
   const isApproval = (row: WorkListRow): boolean =>
     row.kind === messages.approve;
-  const [waiting, setWaiting] = React.useState(0);
+  const [rows, setRows] = React.useState(0);
+  const [cards, setCards] = React.useState(0);
+  const waiting = rows + cards;
   const problemRows = (
     <WorkRows
       kind={messages.problem}
@@ -522,10 +527,16 @@ function HomeReady(props: {
         {todayWords(props.content.data.generatedAt, messages)}
         {waiting === 0 ? null : messages.thingsNeedYou(waiting)}
       </p>
+      <WaitingOperations
+        organisationId={snapshot.workspace.organisationId}
+        onCount={setCards}
+      />
       <WorkList
         title={messages.toDo}
-        empty={messages.nothingNeedsYou}
-        onCount={setWaiting}
+        empty={
+          cards === 0 ? messages.nothingNeedsYou : messages.nothingElseNeedsYou
+        }
+        onCount={setRows}
       >
         <WorkRows
           kind={messages.approve}

@@ -55,9 +55,14 @@ import {
   installSlackActorFixture,
   slackSimulator,
 } from "./slack-journey-support";
+import { operate } from "./operation-support";
 
 export const ORIGIN = "https://localhost";
 export const BASE = `${ORIGIN}/v1/control/organisations/${ORGANISATION_ID}`;
+/** The Organisation of the board journeys, for its operations. */
+export const BOARD_SHOP = {
+  organisationId: ORGANISATION_ID,
+};
 
 /**
  * One open board editor: a replica that applies every broadcast, as the
@@ -467,23 +472,19 @@ export async function publishBoard(
   );
   if (!isRecord(board) || typeof board.documentRevision !== "number")
     throw new Error(`No board ${boardId}: ${JSON.stringify(list.body)}`);
-  const release = await send(
-    `${BASE}/menu-boards/${boardId}/releases`,
-    session,
-    "POST",
-    {
-      documentRevision: board.documentRevision,
-      expectedReleaseRevision,
-    },
-  );
-  expect(release.status, JSON.stringify(release.body)).toBe(201);
+  const release = await operate(BOARD_SHOP, { session }, "menu_board.publish", {
+    boardId,
+    documentRevision: board.documentRevision,
+    expectedReleaseRevision,
+  });
+  expect(release.status, JSON.stringify(release.body)).toBe(200);
   if (
     !isRecord(release.body) ||
-    !isRecord(release.body.release) ||
-    typeof release.body.release.releaseRevision !== "number"
+    !isRecord(release.body.outcome) ||
+    typeof release.body.outcome.releaseRevision !== "number"
   )
     throw new Error(`No release: ${JSON.stringify(release.body)}`);
-  return release.body.release.releaseRevision;
+  return release.body.outcome.releaseRevision;
 }
 
 export async function pairScreen(

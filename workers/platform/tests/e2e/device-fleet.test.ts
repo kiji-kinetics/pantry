@@ -31,6 +31,7 @@ import {
 } from "./slack-journey-support";
 import { sideCaseSlack } from "./slack-side-case-support";
 import { runAlarmHandler } from "./durable-object-alarm-support";
+import { saveShopHours } from "./operation-support";
 
 /**
  * Plan 85, journeys J2, J3 and J4, with a simulated gateway that speaks the real
@@ -410,10 +411,9 @@ async function faultJourney(): Promise<void> {
     },
     specialDaysFrom: today,
   });
-  const closed = await send(
-    `${base}/shop-hours`,
-    session,
-    "PUT",
+  const closed = await saveShopHours(
+    { organisationId },
+    { session },
     hours({ closed: true, opensAtMinute: 0, closesAtMinute: 1440 }),
   );
   expect(closed.status, JSON.stringify(closed.body)).toBe(200);
@@ -432,10 +432,9 @@ async function faultJourney(): Promise<void> {
       ?.state,
   ).toBe("offline");
   // The same date opens now: one card goes out.
-  await send(
-    `${base}/shop-hours`,
-    session,
-    "PUT",
+  await saveShopHours(
+    { organisationId },
+    { session },
     hours({
       closed: false,
       opensAtMinute: minute,

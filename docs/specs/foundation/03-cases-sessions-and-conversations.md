@@ -245,8 +245,8 @@ then reports its usage (`actors/session-goal-usage.ts`).
   cites it, a started side Case names it, or it waits for an approval that a person
   can still decide; such a Case keeps its journal. A Memory or an Eval cites a Case with
   any revision, also a superseded, rejected or withdrawn one (BRN-01).
-- The erase deletes the action lines of the chat's Case (`agent_action`, FND-09), also
-  when a record keeps the Case. A cold move does the same for the Case that it leaves.
+- The erase deletes the activity lines and the decisions of the chat's Case (`activity`
+  and `operation_decision`, FND-12), also when a record keeps the Case. A cold move does the same for the Case that it leaves.
 - The erase removes the search rows of the chat's Case (`context_projection`, FND-05)
   first, and again in the batch that deletes the chat row, also when a record keeps
   the Case. The text of an erased chat then leaves the context of later turns. The

@@ -76,3 +76,13 @@ function buttonElement(button: DecisionCardButton): Record<string, unknown> {
         }),
   };
 }
+
+/** One line of a card: a name or a title in it cannot mention or link. */
+export function slackLine(text: string): string {
+  return text
+    .replace(/\s+/gu, " ")
+    .trim()
+    .replace(/&/gu, "&amp;")
+    .replace(/</gu, "&lt;")
+    .replace(/>/gu, "&gt;");
+}

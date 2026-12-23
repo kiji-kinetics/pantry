@@ -17,7 +17,7 @@ pies and the combined café shifts.
 
 | Recipe                       | Compiler in `recipes/bakery/`                                                  | What the run holds                                                                                                              |
 | ---------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| Ceiling gantry bake          | `gantry-bake.ts`                                                               | Load the oven, reserve only the oven for 15 minutes, then transfer the baked trays to the cooling rack                            |
+| Ceiling gantry bake          | `gantry-bake.ts`                                                               | Load the oven, reserve only the oven for 15 minutes, then transfer the baked trays to the cooling rack                          |
 | Financier                    | `financier-production.ts`, `financier-preparation.ts`, `financier-flavours.ts` | Weighing, browning, mixing, eight-cavity moulds, bakes with an inspection, cooling, demoulding, cleaning, packing               |
 | Latte                        | `latte.ts`                                                                     | Real prerequisites and `assumed` durations. The latte shot and the milk are two arms that join at the pour                      |
 | Matcha latte, houjicha latte | `tea-latte.ts`                                                                 | Sifting, whisking and steaming whole milk on one bar; two arms join at the pour                                                 |
@@ -383,6 +383,10 @@ Both capabilities are in `authorization/capability-catalogue.ts` and need
   at most 60 steps. A save from the sheet names the method. A save that names no method
   (a quantity change on Costs & margins) keeps the steps of the revision before it.
   `recipe_read` gives the method to the chat agent, and `recipe_save` takes it.
+- Each save is the operation `recipe.save` (`areas/kitchen/server/operations/recipes.ts`,
+  FND-12), from the Recipes page and from the agent. The person who asked the agent confirms
+  the new revision on a card, with each quantity before and after. A save of Costs &
+  margins stays a part of its sheet.
 - A recipe can use the output of another recipe: the shortcrust and the filling of a
   pie. Such an item is a part. Its row in the sheet links to the recipe that makes it,
   and shows the batches of that recipe that it needs and the cost from that recipe

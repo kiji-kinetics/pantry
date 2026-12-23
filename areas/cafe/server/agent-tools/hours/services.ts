@@ -1,4 +1,3 @@
-import type { ShopHoursChange } from "@kiji-kinetics/control-api";
 import { defineToolFamily } from "@kiji-kinetics/agent-tools/define-tool";
 import { ToolRequestError } from "@kiji-kinetics/agent-tools/errors";
 
@@ -34,7 +33,6 @@ export type HoursToolServices = {
   readonly readShopHours: (
     request: ShopHoursReadRequest,
   ) => Promise<ShopHoursToolRead>;
-  readonly proposeShopHours: (change: ShopHoursChange) => Promise<unknown>;
 };
 
 export const defineHoursTool = defineToolFamily<HoursToolServices>()("hours");

@@ -10,66 +10,178 @@ import {
 // (Plan 101).
 const capabilityText = CAPABILITY_TEXTS.text;
 
+type RequestWords = Readonly<{
+  /** The start of a sentence, for example "When the work adds a supplier". */
+  when: string;
+  /** What follows the name of the capability. */
+  note?: string;
+}>;
+
 /**
  * The capabilities that an agent may ask an owner or admin to allow. Each one
  * reads Pantry records, edits a Pantry draft, proposes a commerce change or takes
  * a step that staff take on the shop's pages: the order queue, recipes and the
  * supplier directory. None moves money. A proposed change waits for an owner or admin to approve it, every
  * time. An agent cannot ask for anything outside this list.
+ *
+ * Each one has the words that tell the agent when to ask for it. Null: its
+ * name, or the text of the permission tool, says it.
  */
-export const PERMISSION_REQUESTABLE = [
-  CAPABILITY_KEYS.commerceActionPropose,
-  CAPABILITY_KEYS.commerceEntityPlaneContext,
-  CAPABILITY_KEYS.commerceProductDescriptionDraftEdit,
-  CAPABILITY_KEYS.commerceWorkflowCanvasMove,
-  CAPABILITY_KEYS.commerceMenuDraftRead,
-  CAPABILITY_KEYS.commerceMenuDraftEdit,
-  CAPABILITY_KEYS.marketingEmailDraftEdit,
-  CAPABILITY_KEYS.commerceProductionPlanEdit,
-  CAPABILITY_KEYS.commerceOrderQueueAdvance,
-  CAPABILITY_KEYS.commerceSoldOutMark,
-  CAPABILITY_KEYS.commerceOrderAheadManage,
-  CAPABILITY_KEYS.commerceDiscountManage,
-  CAPABILITY_KEYS.commerceDeliveryScheduleManage,
-  CAPABILITY_KEYS.commerceShopLocationManage,
-  CAPABILITY_KEYS.commerceRecipeSave,
-  CAPABILITY_KEYS.commerceSupplyCostSave,
-  CAPABILITY_KEYS.commerceSupplierCreate,
-  CAPABILITY_KEYS.deviceRead,
-  CAPABILITY_KEYS.devicePause,
-  CAPABILITY_KEYS.recipeWorkflowRead,
-  CAPABILITY_KEYS.recipeWorkflowPropose,
-  CAPABILITY_KEYS.deviceCameraRead,
-  CAPABILITY_KEYS.jevFeaturesRead,
-  CAPABILITY_KEYS.jevFeaturesManage,
-  CAPABILITY_KEYS.billingAccountRead,
-  CAPABILITY_KEYS.organisationLogoChange,
-  CAPABILITY_KEYS.bakeRead,
-  CAPABILITY_KEYS.bakePropose,
-  CAPABILITY_KEYS.bakeRunPause,
-  CAPABILITY_KEYS.kitchenScheduleRun,
-  CAPABILITY_KEYS.shopHoursRead,
-  CAPABILITY_KEYS.shopHoursPropose,
-  CAPABILITY_KEYS.booksLedgerRead,
-  CAPABILITY_KEYS.booksEntryReverse,
-  CAPABILITY_KEYS.booksEntryPropose,
-  CAPABILITY_KEYS.booksSettingsChange,
-  CAPABILITY_KEYS.booksPayoutsPost,
-  CAPABILITY_KEYS.booksBillsPay,
-  CAPABILITY_KEYS.booksMonthClose,
-  CAPABILITY_KEYS.booksYearClose,
-  CAPABILITY_KEYS.rosterRead,
-  CAPABILITY_KEYS.rosterSave,
-  CAPABILITY_KEYS.shopDayRead,
-  CAPABILITY_KEYS.shopDayClose,
-  CAPABILITY_KEYS.kitchenScenarioRead,
-  CAPABILITY_KEYS.kitchenProductWorkflowEdit,
-  CAPABILITY_KEYS.kitchenScenarioRun,
-  CAPABILITY_KEYS.kitchenScenarioEdit,
-  CAPABILITY_KEYS.kitchenPhysicsRun,
-] as const;
+const REQUESTABLE = {
+  [CAPABILITY_KEYS.commerceActionPropose]: null,
+  [CAPABILITY_KEYS.commerceEntityPlaneContext]: null,
+  [CAPABILITY_KEYS.commerceProductDescriptionDraftEdit]: null,
+  [CAPABILITY_KEYS.commerceWorkflowCanvasMove]: null,
+  [CAPABILITY_KEYS.commerceMenuDraftRead]: {
+    when: "When the work reads a menu board on the shop's screens or the shared menu, such as the items or prices that a board shows",
+    note: "; the board tools need it",
+  },
+  [CAPABILITY_KEYS.commerceMenuDraftEdit]: {
+    when: "When the work edits a menu board or the shared menu, or proposes a new price on a board",
+    note: "; an owner still approves each price",
+  },
+  [CAPABILITY_KEYS.marketingEmailDraftEdit]: null,
+  [CAPABILITY_KEYS.commerceProductionPlanEdit]: null,
+  [CAPABILITY_KEYS.commerceOrderQueueAdvance]: {
+    when: "When the work moves an order through the shop's order queue",
+    note: ' and name "order"',
+  },
+  [CAPABILITY_KEYS.commerceSoldOutMark]: {
+    when: "When the work marks a menu item sold out today",
+    note: ' and name "product"',
+  },
+  [CAPABILITY_KEYS.commerceOrderAheadManage]: {
+    when: "When the work changes or pauses the shop's order-ahead settings",
+  },
+  [CAPABILITY_KEYS.commerceDiscountManage]: {
+    when: "When the work makes a discount or turns one off",
+    note: ' and name "product"',
+  },
+  [CAPABILITY_KEYS.commerceDeliveryScheduleManage]: {
+    when: "When the work changes the days that the shop ships or the delivery dates",
+  },
+  [CAPABILITY_KEYS.commerceShopLocationManage]: {
+    when: "When the work changes the address or the map position of the shop",
+    note: ' and name "product"',
+  },
+  [CAPABILITY_KEYS.commerceRecipeSave]: {
+    when: "When the work adds or edits a recipe",
+  },
+  [CAPABILITY_KEYS.commerceSupplyCostSave]: {
+    when: "When the work saves supplier pack prices, bulk tiers, fixed daily labor or rent, or Mon-Sun unit plans on Costs & margins, or pushes to or pulls from its linked Google Sheet",
+  },
+  [CAPABILITY_KEYS.commerceSupplierCreate]: {
+    when: "When the work adds a supplier",
+  },
+  [CAPABILITY_KEYS.deviceRead]: {
+    when: "When the work reads the shop's devices or proposes a change to one",
+  },
+  [CAPABILITY_KEYS.devicePause]: {
+    when: "When the work pauses a shop device",
+  },
+  [CAPABILITY_KEYS.recipeWorkflowRead]: {
+    when: "When the work reads a recipe's workflow or the findings of its last run",
+  },
+  [CAPABILITY_KEYS.recipeWorkflowPropose]: {
+    when: "When the work proposes a change to a recipe's workflow",
+  },
+  [CAPABILITY_KEYS.deviceCameraRead]: {
+    when: "When the work reads when a shop camera took a snapshot",
+  },
+  [CAPABILITY_KEYS.jevFeaturesRead]: {
+    when: "When the work reads the Jev settings or who pays for Jev",
+  },
+  [CAPABILITY_KEYS.jevFeaturesManage]: {
+    when: "When the work turns a Jev switch on or off",
+  },
+  [CAPABILITY_KEYS.billingAccountRead]: {
+    when: "When the work reads the plan, the payment state, the Jev use of the month or the spending limit",
+  },
+  [CAPABILITY_KEYS.organisationLogoChange]: null,
+  [CAPABILITY_KEYS.bakeRead]: {
+    when: "When the work reads the Bakes page: the stock levels or the bake proposals",
+  },
+  [CAPABILITY_KEYS.bakePropose]: {
+    when: "When the work proposes a bake or a stock level",
+  },
+  [CAPABILITY_KEYS.bakeRunPause]: {
+    when: "When the work pauses a bake run",
+  },
+  [CAPABILITY_KEYS.kitchenScheduleRun]: {
+    when: "When the work runs a Kitchen recipe or workflow schedule to check output or a deadline with no open page",
+  },
+  [CAPABILITY_KEYS.shopHoursRead]: {
+    when: "When the work reads when the shop is open",
+  },
+  [CAPABILITY_KEYS.shopHoursPropose]: {
+    when: "When the work changes the shop hours of a date or a weekday",
+  },
+  [CAPABILITY_KEYS.booksLedgerRead]: {
+    when: "When the work reads the books, a balance or an entry",
+  },
+  [CAPABILITY_KEYS.booksEntryReverse]: {
+    when: "When the work reverses an entry of the books",
+  },
+  [CAPABILITY_KEYS.booksEntryPropose]: {
+    when: "When the work puts an expense in the books",
+  },
+  [CAPABILITY_KEYS.booksSettingsChange]: {
+    when: "When the work changes a setting of the books",
+  },
+  [CAPABILITY_KEYS.booksPayoutsPost]: {
+    when: "When the work posts the payouts of a month to the books",
+  },
+  [CAPABILITY_KEYS.booksBillsPay]: {
+    when: "When the work pays bills of a supplier",
+  },
+  [CAPABILITY_KEYS.booksMonthClose]: {
+    when: "When the work closes a month of the books",
+  },
+  [CAPABILITY_KEYS.booksYearClose]: {
+    when: "When the work closes a business year of the books",
+  },
+  [CAPABILITY_KEYS.rosterRead]: {
+    when: "When the work reads who works in a week, or when nobody works",
+  },
+  [CAPABILITY_KEYS.rosterSave]: {
+    when: "When the work adds, changes or removes a shift",
+  },
+  [CAPABILITY_KEYS.shopDayRead]: {
+    when: "When the work reads the shop's day: its sales, its cash or its close",
+  },
+  [CAPABILITY_KEYS.shopDayClose]: {
+    when: "When the work closes the shop's day",
+  },
+  [CAPABILITY_KEYS.kitchenScenarioRead]: {
+    when: "When the work reads Kitchen product-workflow bindings, custom floor layouts or saved scenarios",
+  },
+  [CAPABILITY_KEYS.kitchenProductWorkflowEdit]: {
+    when: "When an owner or administrator binds a product to a Kitchen workflow",
+  },
+  [CAPABILITY_KEYS.kitchenScenarioRun]: {
+    when: "When the work runs an analytics-informed Kitchen scenario or what-if sweep",
+  },
+  [CAPABILITY_KEYS.kitchenScenarioEdit]: {
+    when: "When the work saves a Kitchen floor layout or customer scenario revision",
+  },
+  [CAPABILITY_KEYS.kitchenPhysicsRun]: {
+    when: "When the work verifies the physics of a Kitchen schedule on the server, with no open page",
+  },
+} as const satisfies Readonly<Record<string, RequestWords | null>>;
 
-export type RequestableCapability = (typeof PERMISSION_REQUESTABLE)[number];
+export type RequestableCapability = keyof typeof REQUESTABLE;
+
+export const PERMISSION_REQUESTABLE = Object.keys(
+  REQUESTABLE,
+) as readonly RequestableCapability[];
+
+/** One sentence for the agent: when it asks for this capability. */
+export function requestSentence(capability: RequestableCapability): string {
+  const words: RequestWords | null = REQUESTABLE[capability];
+  return words === null
+    ? ""
+    : ` ${words.when}, ask for ${capability}${words.note ?? ""}.`;
+}
 
 const REQUESTABLE_CAPABILITIES: ReadonlySet<string> = new Set(
   PERMISSION_REQUESTABLE,

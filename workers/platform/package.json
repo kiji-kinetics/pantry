@@ -55,6 +55,7 @@
     "@kiji-kinetics/mail-reply-crdt": "workspace:*",
     "@kiji-kinetics/menu-board-crdt": "workspace:*",
     "@kiji-kinetics/menu-draft-crdt": "workspace:*",
+    "@kiji-kinetics/operations": "workspace:*",
     "@kiji-kinetics/product-description-crdt": "workspace:*",
     "@kiji-kinetics/production-plan-crdt": "workspace:*",
     "@kiji-kinetics/production-simulation": "workspace:*",

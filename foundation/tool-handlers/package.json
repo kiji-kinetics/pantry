@@ -20,6 +20,7 @@
     "@kiji-kinetics/control-api": "workspace:*",
     "@kiji-kinetics/conversation": "workspace:*",
     "@kiji-kinetics/kernel": "workspace:*",
+    "@kiji-kinetics/operations": "workspace:*",
     "@kiji-kinetics/std": "workspace:*",
     "@kiji-kinetics/tenancy": "workspace:*",
     "@kiji-kinetics/type-utils": "workspace:*"

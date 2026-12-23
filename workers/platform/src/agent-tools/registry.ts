@@ -1,3 +1,4 @@
+import { operationTools } from "@kiji-kinetics/agent-tools/operations/operations";
 import { createToolRegistry } from "@kiji-kinetics/agent-tools/catalog/tool-registry";
 import type { RegisteredTool } from "@kiji-kinetics/agent-tools/define-tool";
 import { SURFACE_TOOL_LIST } from "@kiji-kinetics/area-kitchen/server/agent-tools/bakery/surface";
@@ -42,11 +43,7 @@ import {
   shopLocationRead,
   shopLocationSet,
 } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/shop-location";
-import {
-  discountCreate,
-  discountTurnOff,
-  discountsRead,
-} from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/shop-discounts";
+import { discountsRead } from "@kiji-kinetics/area-commerce/server/agent-tools/commerce/shop-discounts";
 import {
   captureResolutionProposal,
   ordersReviewRead,
@@ -99,14 +96,8 @@ import {
   jevFeaturesManage,
   jevFeaturesRead,
 } from "@kiji-kinetics/area-integrations/server/agent-tools/jev/jev";
-import {
-  shopHoursPropose,
-  shopHoursRead,
-} from "@kiji-kinetics/area-cafe/server/agent-tools/hours/shop-hours";
-import {
-  rosterRead,
-  rosterShiftSet,
-} from "@kiji-kinetics/area-cafe/server/agent-tools/roster/roster";
+import { shopHoursRead } from "@kiji-kinetics/area-cafe/server/agent-tools/hours/shop-hours";
+import { rosterRead } from "@kiji-kinetics/area-cafe/server/agent-tools/roster/roster";
 import {
   booksBillPay,
   booksFixedEntryPropose,
@@ -156,7 +147,6 @@ import {
   productionPlanEdit,
   productionPlanRead,
   recipeRead,
-  recipeSave,
   recipeWorkflowProposal,
   recipeWorkflowRead,
   savedBakeryRunRead,
@@ -176,13 +166,14 @@ import {
 import { slackMessageProposal } from "@kiji-kinetics/surface-slack/server/agent-tools/slack/slack";
 import { portalOpenPage } from "@kiji-kinetics/surface-portal/server/agent-tools/portal/navigation";
 import { pendingDecisionsRead } from "@kiji-kinetics/agent-tools/decisions/decisions";
-import { agentActionsRead } from "@kiji-kinetics/agent-tools/actions/actions";
+import { activityRead } from "@kiji-kinetics/agent-tools/activity/activity";
 import {
   chatKeep,
   followUp,
   memoryProposal,
   sideCaseProposal,
 } from "@kiji-kinetics/agent-tools/turn/turn";
+import { OPERATIONS } from "../operations";
 
 /**
  * The one list of the agent tools: each family gives its tools, and this list
@@ -220,7 +211,6 @@ export const TOOLS = [
   soldOutMark,
   sellOutAskRecord,
   recipeRead,
-  recipeSave,
   costsRead,
   supplyCostSave,
   lotCostSave,
@@ -296,17 +286,13 @@ export const TOOLS = [
   orderAheadRead,
   orderAheadSet,
   discountsRead,
-  discountCreate,
-  discountTurnOff,
   deliveryScheduleRead,
   deliveryScheduleSet,
   shopLocationRead,
   shopLocationSet,
   googleProfileRead,
   shopHoursRead,
-  shopHoursPropose,
   rosterRead,
-  rosterShiftSet,
   ledgerRead,
   ledgerEntryReverse,
   ledgerDraftPropose,
@@ -336,7 +322,9 @@ export const TOOLS = [
   sideCaseProposal,
   pendingDecisionsRead,
   chatKeep,
-  agentActionsRead,
+  activityRead,
+  // The operations (FND-12): each one of the list has its tool.
+  ...operationTools(OPERATIONS),
 ] as const;
 
 export const TOOL_REGISTRY = createToolRegistry(TOOLS);

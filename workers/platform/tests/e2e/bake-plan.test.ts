@@ -80,6 +80,7 @@ import {
   installOperationsChannel,
   slackSimulator,
 } from "./slack-journey-support";
+import { saveShopHours } from "./operation-support";
 
 const MERCHANT_ID = "merchant_bake_plan";
 const WORKFLOW_ID = "financier";
@@ -262,7 +263,7 @@ async function bakePlanJourney(): Promise<void> {
       ? { closed: false, opensAtMinute: 8 * 60, closesAtMinute: 18 * 60 }
       : { closed: false, opensAtMinute: 0, closesAtMinute: 24 * 60 },
   );
-  const savedHours = await send(`${base}/shop-hours`, admin.session, "PUT", {
+  const savedHours = await saveShopHours({ organisationId }, admin, {
     hours: { timeZone: TIME_ZONE, week: hours, specialDays: [] },
     specialDaysFrom: today,
   });

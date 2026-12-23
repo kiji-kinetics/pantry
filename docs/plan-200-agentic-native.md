@@ -1,0 +1,742 @@
+# Plan 200 — Pantry, agentic native: each feature by hand, by agent and by voice
+
+Status: proposed, 23 December 2026. The owner approved the direction and the pilot (wave 1)
+on that day, and wave 2 beside it. The pilot is on `dev` since that day (`3dec758d6`,
+[FND-12](specs/foundation/12-operations.md)), and it is not released. Wave 2 is in work on the
+branch `wave-2-reads`. Waves 3 to 7 are not approved. The facts are from `dev` `8494ec49e`, and
+the sizes in section 6 are from the pilot, 24 December 2026. Codex reviewed the plan on
+23 December 2026: its points are in sections 1, 4, 5, 6, 9, 10 and 12.
+
+Owner: the foundation owns the gate, the decision and the activity record. Each area owns
+its operations. The Voice surface owns the spoken path.
+
+## 1. Goal
+
+Each feature of Pantry has three properties, and a new feature gets them by construction:
+
+1. **Agent controllable.** The agent can do what a person can do on a page.
+2. **Agent observable.** The agent can read the state, the history and the actor.
+3. **Voice ready.** A person can do it, confirm it and hear the result by voice.
+
+The primary measure of success is **reliable delegation**: a person gives a goal, and the agent
+completes it, checks the result and reports what is open. A single command by voice is the smaller
+case of the same thing.
+
+The finish line has two tests (section 9): **the weekend that the agent prepares** and **a shop
+day with no screen**.
+
+## 2. Economics
+
+- **Shop value.** A baker has dough on both hands. Each action that needs a screen costs a
+  walk, a wash and a minute. An agent that completes the task removes the second walk, the one
+  back to the card.
+- **Shop cost.** None. It is in every plan.
+- **Platform cost.** An idle shop costs zero: no alarm, no poll, no write. A shop with
+  10,000 changes in a month writes about 50,000 rows of activity: about USD 0.10 in a month
+  with one year of storage. This uses the list prices as known, not checked for this plan.
+- **Model cost.** One more model request after a decision that wakes the agent, about one
+  cent. A short spoken command needs no model request.
+- **Cost of a new feature.** Four features of December touched 25 to 41 files each. The
+  target is 8 files. The pilot needs 5, or 8 with a new capability.
+
+## 3. Where we are
+
+|                                | Total | The agent can | In part | Not |
+| ------------------------------ | ----: | ------------: | ------: | --: |
+| Changes that become operations |   220 |      80 (36%) |      14 | 126 |
+| Reads                          |   124 |      66 (53%) |      17 |  41 |
+
+A person can make 249 changes. 220 become operations. 27 stay with people:
+15 approvals, 4 that take a secret and 8
+sign-ins. Two are the chat itself. The list was grouped by hand, with an error of about 10%.
+
+What production has since 23 December 2026: true results after a failed change (FND-09), the
+record of the agent's own actions, the follow-up turn after a decided commerce card, and tool
+answers with the values that changed. `dev` also has the pilot.
+
+## 4. The architecture in one page
+
+The unit of Pantry is the **operation**. The page, the agent, a script, a schedule, Slack
+and voice are callers.
+
+- **Operation.** One definition for each change and each read: input, outcome, refusals with
+  words in English and Japanese, subject, authority, information flow, decision level, undo,
+  read-back, run. The route, the agent tool and the spoken command are made from it.
+- **Gate.** One path for each caller: who asks, may they, may the content go there, must a
+  person decide, run, record.
+- **Decision.** One kind of approval: the operation, the frozen input with its digest, the
+  values before and after, who decides, how, until when. After "yes" the server runs it.
+  **An approval checks again before it runs:** the role of the person who decides and of the
+  person who asked, the information flow, and each value that the card showed. If a value is
+  different now, the step does not run, and the person gets a new card with the new values.
+  FND-06 keeps "the one read" and "the one decide call", and both grow to all kinds.
+- **Repeat.** A repeated call never makes a change two times. Each operation declares how: the
+  store that changes knows the key of the call, or the operation has a read that says if the
+  change happened. An outcome that is not known is recovered with it before a second run.
+- **Activity.** One line for each change by anyone: a person, an agent, a device, a provider,
+  a schedule. The line holds ids and states, and no text. The stores of the areas stay the truth.
+
+What stays: the authority of a turn, the grants, the information flow labels (FND-07), the
+action ledger as the engine for money, the shared drafts (FND-10) and the script sandbox.
+The pilot writes the spec of the operation. This plan does not repeat it.
+
+## 5. Levels
+
+| Level | Meaning                                                 | Who decides                                | Operations |
+| ----- | ------------------------------------------------------- | ------------------------------------------ | ---------: |
+| 0     | Read                                                    | Nobody                                     |        124 |
+| 1     | Do it now, with an exact undo                           | Nobody                                     |         74 |
+| 2     | Confirm                                                 | The person who asked                       |         71 |
+| 3     | Approve                                                 | An owner or an admin, on a personal device |         58 |
+| 4     | Strong sign-in; two people for payouts and bank details | An owner or an admin, one tap on the phone |         17 |
+
+The level comes from the **consequence**, not only from the undo. Level 1 is allowed only if each
+of these is true. If one is not true, the level is 2 or higher.
+
+1. An undo restores the exact state.
+2. No money moves. One exception: the buyer confirms a card payment on the terminal.
+3. Nobody outside the shop gets a message.
+4. No machine starts.
+5. No fact of food safety changes, such as an ingredient or an allergen.
+6. The harm until the undo is small.
+
+- A click on the page is the decision of that person for levels 1 to 3, if their role may
+  decide. A card or a spoken phrase is necessary only when an agent acts for them.
+- An Organisation can raise a level. Nobody can lower level 4.
+- A stop is always level 1: pause a robot, stop a run, restrict a device. A restart is level 3.
+- An agent with no person, such as a schedule, makes a decision for a person in place of a
+  refusal.
+- Text that a person outside the Organisation wrote still makes each change ask (FND-07).
+
+## 6. The waves
+
+| Wave | Content                                                                                                  | Items                                     |                  Size, changed lines |
+| ---- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------- | -----------------------------------: |
+| 1    | Pilot: the gate, the decision, the activity, six operations                                              | 6 changes                                 |                    12,000 (measured) |
+| 2    | See everything: the missing reads, the history, "what needs me", any screen from the chat, wake by event | 58 reads                                  |             22,000 so far (measured) |
+| 3    | The shop floor: commerce, café, kitchen, devices                                                         | 122 changes, 68 of them new for the agent |                               62,000 |
+| 4    | The office: books, inbox, brain                                                                          | 50 changes, 33 new                        |                               25,000 |
+| 5    | Administration: integrations, access, projects; the phone sign-in                                        | 42 changes, 38 new                        |         19,500 and the phone sign-in |
+| 6    | Voice on the operations                                                                                  | 15 approvals by voice, speech rules       | 4,000 (first estimate, not measured) |
+| 7    | Remove the old paths                                                                                     | The count of old changes reaches zero     |            Removes more than it adds |
+
+Wave 3 and later start only when the pilot passed its gates.
+
+**How the sizes are made.** A changed line is an added or a removed line, without tests, documents
+and generated lists. The first version of this table used 150 lines for a new operation. That was
+too low by a factor of three. The pilot moved six operations and gives these averages:
+
+| Part of one operation                | Changed lines | A change that the agent has today | A change that is new for the agent |
+| ------------------------------------ | ------------: | --------------------------------: | ---------------------------------: |
+| The definition                       |           283 |                               yes |                                yes |
+| The route and the function behind it |           132 |                               yes |                                yes |
+| The page                             |            34 |                               yes |                                yes |
+| The old agent tool, which goes away  |           172 |                               yes |                                 no |
+| **Size used in the table**           |               |                           **592** |                            **449** |
+
+- The four parts add up to 621, because they also count area lines that belong to no single
+  operation. The table uses 592, the average of the six counts.
+- Wave 3 is 54 changes that the agent has and 68 new ones, wave 4 is 17 and 33, wave 5 is 4 and 38.
+- The shared part (the gate, the decision, the activity and the cards) was 8,300 lines. It is paid
+  one time.
+- Six operations are a small sample. The smallest needed 329 lines, the recipe 1,260, and the middle
+  value is 490. So a wave can differ from the table by a third.
+- **Measure again after the first ten operations of wave 3.** If a new operation still needs more
+  than 450 lines, make the definition shorter before the next ones.
+
+**Order.** Wave 2 comes before the other areas for two reasons. A read needs no approval, so
+its risk is low. And an agent that sees nothing makes bad changes.
+
+**In parallel.** Wave 2 runs beside the pilot now. Wave 3 can run beside wave 2. In wave 3 each area
+is one session, because the areas share no files. Wave 6 can start when wave 3 has its first
+area on dev.
+
+### Wave 1 — Pilot
+
+Create a discount, stop a discount, set a roster shift, save a recipe, change the opening
+hours, publish a menu board. **Gate to go on:**
+
+1. The same operation gives the same outcome and one activity line from the page, the agent, a
+   script, a schedule and a spoken command.
+2. Data that changes while a card waits stops the run, and a new card shows the new values. If a
+   person lost the role, the run is refused.
+3. A lost receipt and an outcome that is not known lead to one change after a second call, not two.
+4. A new operation needs 8 files or fewer.
+5. The gate adds 50 ms or less to a change.
+
+If one of these fails, correct the design before wave 3.
+
+**Result, 23 December 2026, from the journeys and a local database:** a new operation needs 5 files,
+or 8 with a new capability. The gate adds 3 ms or less in 95% of the calls, and 7 ms for a level 1
+step of an agent. One limit is open under point 3: if a level 1 step ran without a card and its answer
+was lost, the second call changes nothing, but the first activity line keeps "unknown". Real Slack,
+a real voice and the speed in production are not checked.
+
+### Wave 2 — See everything
+
+Items 1, 4, 5 and 7 start beside the pilot, because a read does not need its gate. Items 2, 3 and 6
+follow when the activity record exists.
+
+1. The 41 missing reads and the 17 partial reads of section 8 become read operations.
+2. Activity gets people, devices, payment providers and schedules as actors.
+3. `activity_read` answers by time, subject, actor and state: "who changed this price?",
+   "what happened this morning?".
+4. **What needs me** is one server read. The Today page, the agent, Slack and voice use it.
+   Each area gives its part.
+5. The runs of background agents (schedules, mailbox, WhatsApp) are readable for the person who
+   may see them in Brain.
+6. **Wake.** An agent can subscribe to a kind of event: a sensor alert, a failed payment, a
+   finished job, a decision. The cue tables have the shape. Each event kind gets a producer, or
+   it is deleted. A wake has a limit for each day, so that an event storm costs nothing.
+
+7. **Read any screen.** The section below.
+
+**Gate:** the agent answers the five history questions of section 9.2 and the screen questions of
+section 9.3 on the demo shop, and an idle shop writes nothing.
+
+#### Read any screen
+
+The owner's rule: the chat knows which page the person is on, and it can read each page of the app.
+It never answers "I do not see that" about something that a page of that person shows.
+
+**The screen is a pointer, not the source.** The content comes from the reads, with the rights of
+the person.
+
+1. **The page mark.** Each message carries the page, the id of the open record, the tab, the filter and
+   the selected rows. It carries ids and no content. It is on for each page, with no click. The person
+   can take it off a message.
+2. **Each page names its reads.** The list of the pages (`PORTAL_PAGE_LABELS`) gets one entry more for
+   each page: the read operations that show what the page shows, and how the mark fills their input. A
+   page without its reads does not compile.
+3. **One tool, `page_read`.** It takes a page, a record and a filter. The server runs the reads of that
+   page and returns the same facts that the page shows. The person's screen does not move. It works from
+   each page, in Slack and by voice, and it needs no open browser.
+4. **Open and show.** `portal_open_page` opens each page, also on a record, a tab or a filter. The agent
+   opens a page when the person asks to see it, or to show where an answer comes from. It never leaves a
+   page with changes that are not saved, unless the person says so.
+5. **Do.** A change on a page is an operation (waves 1 and 3 to 5). If a change has no operation yet, the
+   agent says so, opens the page at the correct record and names the button.
+6. **Changes that are not saved** exist only in the browser. The mark says that they exist, and the agent
+   asks the page for them when a question needs them.
+7. **A true "no".** Before the agent says that it cannot find something, it searches the reads and tries
+   the page that would show it. The answer names where it looked. If the person may not see it, the
+   answer says which role may.
+
+A shared chat follows FND-07 as before: the agent reads with the rights of the person who asks, and the
+answer goes out only if each reader of the chat may see it.
+
+### Wave 3 — The shop floor
+
+Commerce, café, kitchen and devices. First the operations that a baker or a barista uses each
+day: the counter sale, the products, the terminals, the screens, the purchase and the bake run.
+**Gate:** 122 operations through the gate, each with its level and its undo, and **the weekend
+test of section 9.1 passes**.
+
+### Wave 4 — The office
+
+Books, inbox and brain. The books keep their rule: a posted entry is corrected by a reversal, so
+most postings are level 2 and each close is level 3. The mailbox and WhatsApp agents use the same
+gate, so they get the record and the outcomes. **Gate:** a month close from the first bill to the
+closed month with the agent alone, and one person who decides.
+
+### Wave 5 — Administration
+
+Integrations, organisation, access, billing, projects. Most access changes are level 4, so this
+wave builds the **phone sign-in**: a passkey on the phone of the person, bound to the digest of
+the decision. An agent never widens its own rights: each such change is a level 4 decision of a
+person. **Gate:** the owner invites a member, sets a role and stops an integration with the
+agent, and one tap for each level 4 step.
+
+### Wave 6 — Voice
+
+Section 7. **Gate:** the shop day with no screen passes on the demo shop, in English and in
+Japanese.
+
+### Wave 7 — Remove the old paths
+
+The hand-written envelope of each change route, the copies in the tool handlers, the separate
+card stores, the second browser call after an approval, and the command code of voice in the
+browser go away, one area at a time. **Gate:** `lint:operations` counts zero old changes.
+
+## 7. Voice
+
+Of the 220 operations, 194 work by voice from start to end,
+17 end with one tap on the phone, and 9 need a screen, because
+they take a file, a picture or a drawing.
+
+1. **Fast path.** A short command maps to an operation with no model request. The words of a
+   command are part of the operation, in English and in Japanese.
+2. **Spoken outcome.** The sentence is made from the typed outcome. Money, times, dates and names
+   have a spoken form in both languages.
+3. **Read-back and yes.** Pantry says what will change, with the values. The phrase is bound to the
+   digest of that content.
+4. **Who can hear.** The speaker of a shop is a destination of FND-07, and each role is its
+   audience. A headset has one person. Content that may not go to the speaker gets the sentence
+   "It is on your screen".
+5. **Undo.** "Undo that" runs the undo operation of the last change of that person.
+6. **Questions.** A question of the agent has numbered choices, and Pantry speaks them.
+7. **Limits of a shared device.** Each voice near it acts as the signed-in member. So it decides
+   level 2 at most.
+8. **Without an open page.** A shop device keeps a voice session that needs no Portal page.
+
+No ambient listening and no speaker check: the owner decided both (Plan 82B).
+
+## 8. The inventory
+
+### 8.1 Changes
+
+"Agent today" is the state on `dev` on 23 December 2026. A person's own page keeps working in each
+wave. An approval by voice follows the level of the operation that waits: a level 4 decision ends on
+the phone.
+
+### Commerce (wave 3)
+
+35 changes, 31 operations. The agent has 13 today, 4 in part, and 14 not.
+
+| Change                           | Agent today | Level | By voice                    |
+| -------------------------------- | ----------- | ----- | --------------------------- |
+| Discount create (pilot)          | Yes         | 2     | Yes                         |
+| Discount off (pilot)             | Yes         | 2     | Yes                         |
+| Delivery schedule                | Yes         | 2     | Yes                         |
+| Shop location                    | Yes         | 2     | Yes                         |
+| Refund order                     | Yes         | 4     | Ends on the phone           |
+| Cancel order                     | Yes         | 4     | Ends on the phone           |
+| Resolve capture                  | Yes         | 4     | Ends on the phone           |
+| Record provider refund           | Yes         | 3     | Yes                         |
+| Attach tracking                  | Yes         | 2     | Yes                         |
+| Publish listing                  | Yes         | 3     | Yes                         |
+| Adjust price                     | Yes         | 3     | Yes                         |
+| Price allowance set/withdraw     | Yes         | 3     | Yes                         |
+| Product description draft/update | Yes         | 2     | Yes                         |
+| Product edit                     | Part        | 2     | Yes                         |
+| Product status                   | No          | 3     | Yes                         |
+| Product delete                   | No          | 3     | Yes                         |
+| Product photo add                | No          | 1     | Needs a screen              |
+| Product photo arrange            | No          | 1     | Yes                         |
+| Description draft share thread   | No          | 2     | Yes                         |
+| Checkout profile create          | No          | 2     | Yes                         |
+| Checkout profile edit draft      | Part        | 1     | Yes                         |
+| Checkout profile publish         | Part        | 3     | Yes                         |
+| Checkout profile retire          | No          | 3     | Yes                         |
+| Checkout profile activate        | Part        | 3     | Yes                         |
+| KOMOJU keys                      | A secret    | –     | The agent opens the page    |
+| Supplier payout propose          | No          | 4     | Ends on the phone           |
+| Supplier destination create      | No          | 4     | Ends on the phone           |
+| Supplier destination activate    | No          | 4     | Ends on the phone           |
+| Governed action approve          | An approval | –     | The person decides by voice |
+| Governed action reject           | An approval | –     | The person decides by voice |
+| Governed action execute          | An approval | –     | The person decides by voice |
+| Saved view presentation          | No          | 1     | Yes                         |
+| Commerce provision demo          | No          | 3     | Yes                         |
+| Commerce sync                    | No          | 1     | Yes                         |
+| Export preset                    | No          | 1     | Yes                         |
+
+### Café (wave 3)
+
+44 changes, 43 operations. The agent has 17 today, 0 in part, and 26 not.
+
+| Change                             | Agent today | Level | By voice                 |
+| ---------------------------------- | ----------- | ----- | ------------------------ |
+| Google profile connect             | A sign-in   | –     | The agent opens the page |
+| Google profile location            | No          | 2     | Yes                      |
+| Google profile disconnect          | No          | 3     | Yes                      |
+| Order-ahead settings               | Yes         | 2     | Yes                      |
+| Shop name                          | No          | 3     | Yes                      |
+| Menu publish                       | Yes         | 3     | Yes                      |
+| Menu draft edit (room)             | Yes         | 1     | Yes                      |
+| Menu translation                   | Yes         | 1     | Yes                      |
+| Board edit (room)                  | Yes         | 1     | Yes                      |
+| Board publish release (pilot)      | No          | 2     | Yes                      |
+| Board comment add/reply/resolve    | Yes         | 1     | Yes                      |
+| Board comment edit/delete          | No          | 1     | Yes                      |
+| Board version save                 | Yes         | 1     | Yes                      |
+| Board version restore              | Yes         | 1     | Yes                      |
+| Board create                       | Yes         | 1     | Yes                      |
+| Board archive/restore              | Yes         | 1     | Yes                      |
+| Media delete                       | No          | 2     | Yes                      |
+| Media upload                       | No          | 1     | Needs a screen           |
+| Screen pair                        | No          | 2     | Yes                      |
+| Screen assign board                | No          | 1     | Yes                      |
+| Screen languages                   | No          | 1     | Yes                      |
+| Screen remove                      | No          | 2     | Yes                      |
+| Menu item price                    | Yes         | 3     | Yes                      |
+| Order queue advance                | Yes         | 1     | Yes                      |
+| Sold out                           | Yes         | 1     | Yes                      |
+| Sell-out ask                       | Yes         | 1     | Yes                      |
+| Sell-out ask withdraw              | No          | 1     | Yes                      |
+| Receipt print                      | No          | 1     | Yes                      |
+| Shop hours (pilot)                 | Yes         | 2     | Yes                      |
+| Roster shifts (pilot)              | Yes         | 1     | Yes                      |
+| Roster people add/rename/archive   | No          | 2     | Yes                      |
+| Counter sale start (card terminal) | No          | 1     | Yes                      |
+| Counter sale collection            | No          | 1     | Yes                      |
+| Counter sale handoff result        | No          | 1     | Yes                      |
+| Counter sale cash                  | No          | 2     | Yes                      |
+| Counter sale cancel                | No          | 2     | Yes                      |
+| Counter sale manual cash refund    | No          | 3     | Yes                      |
+| Counter sale reconcile             | No          | 2     | Yes                      |
+| Counter paid-sale cancel           | Yes         | 4     | Ends on the phone        |
+| Terminal configure sandbox         | No          | 3     | Yes                      |
+| Terminal pairing start             | No          | 3     | Yes                      |
+| Terminal pairing activate          | No          | 3     | Yes                      |
+| Square POS app assign              | No          | 3     | Yes                      |
+| Terminal retire                    | No          | 3     | Yes                      |
+
+### Kitchen (wave 3)
+
+46 changes, 45 operations. The agent has 25 today, 2 in part, and 18 not.
+
+| Change                            | Agent today | Level | By voice                    |
+| --------------------------------- | ----------- | ----- | --------------------------- |
+| Production setup                  | No          | 3     | Yes                         |
+| Production link recipe            | No          | 2     | Yes                         |
+| Production request create         | Yes         | 1     | Yes                         |
+| Production accept/schedule        | Yes         | 1     | Yes                         |
+| Production plan edit (room)       | Yes         | 1     | Yes                         |
+| Production plan accept all        | No          | 2     | Yes                         |
+| Production plan share             | No          | 2     | Yes                         |
+| Receive stock                     | Yes         | 2     | Yes                         |
+| Count/adjust stock                | Yes         | 2     | Yes                         |
+| Purchase request update           | Yes         | 1     | Yes                         |
+| Purchasing activate               | No          | 3     | Yes                         |
+| Purchasing reconcile              | No          | 2     | Yes                         |
+| Supplier create                   | Yes         | 1     | Yes                         |
+| Supplier T-number                 | Yes         | 2     | Yes                         |
+| Recipe save (pilot)               | Yes         | 2     | Yes                         |
+| Costs plan/supply save            | Yes         | 1     | Yes                         |
+| Costs lot cost                    | Yes         | 1     | Yes                         |
+| Costs sheet edit (room)           | Yes         | 1     | Yes                         |
+| Costs sheet create/link to Google | No          | 3     | Yes                         |
+| Costs sheet push                  | Yes         | 2     | Yes                         |
+| Costs sheet pull                  | Yes         | 1     | Yes                         |
+| Costs sheet settings/unlink       | No          | 2     | Yes                         |
+| Market link                       | No          | 1     | Yes                         |
+| Market unlink                     | No          | 1     | Yes                         |
+| Bake plan accept                  | Part        | 2     | Yes                         |
+| Bake plan dismiss                 | No          | 1     | Yes                         |
+| Shop day close                    | Yes         | 2     | Yes                         |
+| Discard leftovers                 | No          | 2     | Yes                         |
+| Bake level                        | Yes         | 2     | Yes                         |
+| Bake authority                    | No          | 4     | Ends on the phone           |
+| Bake decide                       | An approval | –     | The person decides by voice |
+| Hand bake                         | Yes         | 1     | Yes                         |
+| Bake run pause                    | Yes         | 1     | Yes                         |
+| Bake run resume/stop              | No          | 3     | Yes                         |
+| Product workflow bind/unbind      | Yes         | 2     | Yes                         |
+| Floor layout save                 | Yes         | 1     | Needs a screen              |
+| Floor layout delete               | Yes         | 2     | Yes                         |
+| Scenario save                     | Yes         | 1     | Yes                         |
+| Scenario delete                   | No          | 2     | Yes                         |
+| Scenario restore                  | No          | 1     | Yes                         |
+| Physics job submit/cancel         | Yes         | 1     | Yes                         |
+| Physics job save                  | No          | 1     | Yes                         |
+| Workspace run save                | Part        | 1     | Yes                         |
+| Recipe workflow change/apply      | Yes         | 3     | Yes                         |
+| Workflow canvas move              | Yes         | 1     | Needs a screen              |
+| Workflow run findings             | No          | 1     | Yes                         |
+
+### Devices (wave 3)
+
+9 changes, 9 operations. The agent has 4 today, 0 in part, and 5 not.
+
+| Change                                         | Agent today | Level | By voice       |
+| ---------------------------------------------- | ----------- | ----- | -------------- |
+| Restrict                                       | Yes         | 1     | Yes            |
+| Resume                                         | Yes         | 3     | Yes            |
+| Pause                                          | Yes         | 1     | Yes            |
+| Sensor limits                                  | Yes         | 2     | Yes            |
+| Gateway enrol                                  | No          | 3     | Needs a screen |
+| Other device commands (rename, revoke, assign) | No          | 3     | Yes            |
+| Alert settings                                 | No          | 2     | Yes            |
+| Camera policy                                  | No          | 3     | Yes            |
+| Take snapshot                                  | No          | 2     | Yes            |
+
+### Books (wave 4)
+
+32 changes, 30 operations. The agent has 13 today, 3 in part, and 14 not.
+
+| Change                   | Agent today | Level | By voice                    |
+| ------------------------ | ----------- | ----- | --------------------------- |
+| Setup                    | No          | 3     | Yes                         |
+| Post payouts             | Yes         | 2     | Yes                         |
+| Receipt post limit       | Yes         | 3     | Yes                         |
+| Month stock              | Part        | 2     | Yes                         |
+| Office rule              | Yes         | 3     | Yes                         |
+| Archive release          | No          | 3     | Yes                         |
+| Manual entry             | Part        | 2     | Yes                         |
+| Reverse entry            | Yes         | 2     | Yes                         |
+| Correct entry            | Yes         | 2     | Yes                         |
+| Add receipt file         | Yes         | 1     | Needs a screen              |
+| No receipt               | Yes         | 1     | Yes                         |
+| Add bill (no file)       | Yes         | 1     | Yes                         |
+| Pay bills                | Yes         | 2     | Yes                         |
+| Draft confirm            | An approval | –     | The person decides by voice |
+| Draft dismiss            | An approval | –     | The person decides by voice |
+| New fixed entry          | Yes         | 2     | Yes                         |
+| End fixed entry          | No          | 2     | Yes                         |
+| Post month fixed entries | Part        | 2     | Yes                         |
+| Month close              | Yes         | 3     | Yes                         |
+| New asset                | Yes         | 2     | Yes                         |
+| Retire asset             | No          | 2     | Yes                         |
+| Year write-off           | No          | 3     | Yes                         |
+| Year close               | Yes         | 3     | Yes                         |
+| Year facts               | No          | 2     | Yes                         |
+| Year tax entries         | No          | 3     | Yes                         |
+| Add statement account    | No          | 2     | Yes                         |
+| Card holder              | No          | 2     | Yes                         |
+| Payout bank              | No          | 3     | Yes                         |
+| Statement upload         | No          | 1     | Needs a screen              |
+| Provider fee             | No          | 2     | Yes                         |
+| Line receipt             | No          | 1     | Yes                         |
+| Payroll                  | No          | 3     | Yes                         |
+
+### Inbox (wave 4)
+
+21 changes, 17 operations. The agent has 3 today, 1 in part, and 13 not.
+
+| Change                                  | Agent today | Level | By voice                    |
+| --------------------------------------- | ----------- | ----- | --------------------------- |
+| WhatsApp policy                         | No          | 3     | Yes                         |
+| WhatsApp bind/resume/disable/revoke etc | No          | 3     | Yes                         |
+| WhatsApp human reply                    | Yes         | 2     | Yes                         |
+| WhatsApp take over/return/close         | No          | 1     | Yes                         |
+| WhatsApp reply approve/reject/edit      | An approval | –     | The person decides by voice |
+| Mailbox setup/bind                      | No          | 3     | Yes                         |
+| Mailbox policy/consent                  | No          | 3     | Yes                         |
+| Mailbox resume/skip                     | No          | 2     | Yes                         |
+| Mailbox disable/revoke/reconnect        | No          | 3     | Yes                         |
+| Mailbox check now                       | No          | 1     | Yes                         |
+| Sender link                             | No          | 2     | Yes                         |
+| Person reply send                       | Part        | 2     | Yes                         |
+| Mail draft edit (room)                  | Yes         | 1     | Yes                         |
+| Marketing email draft (room)            | Yes         | 1     | Yes                         |
+| Mail inbox command (label/archive/read) | No          | 1     | Yes                         |
+| Mail rules publish/pause/resume         | No          | 2     | Yes                         |
+| Mail classify/correct                   | No          | 1     | Yes                         |
+| Mail assistant rule                     | No          | 2     | Yes                         |
+| Email reply approve                     | An approval | –     | The person decides by voice |
+| Email reply reject/resolve              | An approval | –     | The person decides by voice |
+| Operational approve/reject/edit/attest  | An approval | –     | The person decides by voice |
+
+### Brain (wave 4)
+
+5 changes, 3 operations. The agent has 1 today, 0 in part, and 2 not.
+
+| Change                           | Agent today | Level | By voice                    |
+| -------------------------------- | ----------- | ----- | --------------------------- |
+| Memory propose                   | Yes         | 1     | Yes                         |
+| Memory accept/reject/revoke      | An approval | –     | The person decides by voice |
+| Eval revise/accept/reject/revoke | An approval | –     | The person decides by voice |
+| Eval run start/cancel            | No          | 2     | Yes                         |
+| Case context review              | No          | 1     | Yes                         |
+
+### Integrations and Vault (wave 5)
+
+17 changes, 9 operations. The agent has 1 today, 0 in part, and 8 not.
+
+| Change                                                     | Agent today | Level | By voice                 |
+| ---------------------------------------------------------- | ----------- | ----- | ------------------------ |
+| Connect an account (Slack, Gmail, Drive, Square, WhatsApp) | A sign-in   | –     | The agent opens the page |
+| Account disable/remove                                     | No          | 3     | Yes                      |
+| Account reconnect/rotate                                   | A sign-in   | –     | The agent opens the page |
+| Account default                                            | No          | 2     | Yes                      |
+| Resources refresh                                          | No          | 1     | Yes                      |
+| Slack direct message organisation                          | No          | 3     | Yes                      |
+| Slack channel bind                                         | No          | 3     | Yes                      |
+| Slack effort                                               | No          | 2     | Yes                      |
+| Codex connect/disconnect                                   | A sign-in   | –     | The agent opens the page |
+| Claude connect/disconnect                                  | A sign-in   | –     | The agent opens the page |
+| Jev provider key                                           | A secret    | –     | The agent opens the page |
+| Inference selection                                        | No          | 3     | Yes                      |
+| Jev switch                                                 | Yes         | 2     | Yes                      |
+| Jev paid use                                               | No          | 3     | Yes                      |
+| Vault item create                                          | A secret    | –     | The agent opens the page |
+| Vault item edit/remove                                     | A secret    | –     | The agent opens the page |
+| Vault store connect/move                                   | A sign-in   | –     | The agent opens the page |
+
+### Organisation and access (wave 5)
+
+22 changes, 21 operations. The agent has 2 today, 4 in part, and 15 not.
+
+| Change                                        | Agent today | Level | By voice                 |
+| --------------------------------------------- | ----------- | ----- | ------------------------ |
+| Create organisation                           | No          | 3     | Yes                      |
+| Accept invitation                             | A sign-in   | –     | The agent opens the page |
+| Rename                                        | No          | 3     | Yes                      |
+| Archive/restore                               | No          | 4     | Ends on the phone        |
+| Delete                                        | No          | 4     | Ends on the phone        |
+| Activate                                      | No          | 3     | Yes                      |
+| Setup save                                    | No          | 2     | Yes                      |
+| Member role                                   | No          | 4     | Ends on the phone        |
+| Member remove                                 | No          | 4     | Ends on the phone        |
+| Invite                                        | No          | 4     | Ends on the phone        |
+| Invitation revoke                             | No          | 3     | Yes                      |
+| Billing checkout/portal                       | No          | 4     | Ends on the phone        |
+| Logo set                                      | Yes         | 1     | Needs a screen           |
+| Logo remove                                   | Yes         | 1     | Yes                      |
+| Grant create/revoke                           | No          | 4     | Ends on the phone        |
+| Capability policy                             | No          | 4     | Ends on the phone        |
+| Defaults apply                                | No          | 4     | Ends on the phone        |
+| Ai budget                                     | No          | 3     | Yes                      |
+| Agent area/skill/definition/install (7 kinds) | Part        | 3     | Yes                      |
+| Agent schedule/cue bindings (4 kinds)         | Part        | 2     | Yes                      |
+| Agent activate/governance                     | Part        | 3     | Yes                      |
+| Manual agent run                              | Part        | 1     | Yes                      |
+
+### Chat, projects and Portal (wave 5)
+
+18 changes, 12 operations. The agent has 1 today, 0 in part, and 11 not.
+
+| Change                             | Agent today     | Level | By voice                    |
+| ---------------------------------- | --------------- | ----- | --------------------------- |
+| Chat send                          | The chat itself | –     | Yes                         |
+| Chat cancel                        | The chat itself | –     | Yes                         |
+| Chat rename/archive                | No              | 1     | Yes                         |
+| Chat pin                           | Yes             | 1     | Yes                         |
+| Chat fork                          | No              | 1     | Yes                         |
+| Chat delete                        | No              | 2     | Yes                         |
+| Chat share                         | No              | 2     | Yes                         |
+| Chat goal                          | No              | 1     | Yes                         |
+| Project create/edit/delete/default | No              | 2     | Yes                         |
+| Project members                    | No              | 3     | Yes                         |
+| Project placement/move case        | No              | 1     | Yes                         |
+| Side case start                    | No              | 2     | Yes                         |
+| Permission/held output decision    | An approval     | –     | The person decides by voice |
+| Slack draft send                   | An approval     | –     | The person decides by voice |
+| Configuration draft confirm        | An approval     | –     | The person decides by voice |
+| Voice Mac enrol/engine/revoke      | No              | 3     | Needs a screen              |
+| Preferences                        | No              | 1     | Yes                         |
+| Logout                             | A sign-in       | –     | The agent opens the page    |
+
+### 8.2 Reads
+
+| Area                      | Works today                                                                                                                                                                                                                                                                                          | In part                                                         | Missing                                                                                                                                                     |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Commerce                  | Bank payouts; Product description; Inventory; Costs (used in stock); Production requests; Receipt/reconcile context; Discounts; Delivery schedule; Sales timeline; Needs review; Order payments; Payment accounts; Payments; Checkout profiles; Shop location; Entity graph / lists; Price allowance | Deliveries; Commerce action status; Order times; Packing slip   | Supplier payouts, exceptions, audit; Commerce system status                                                                                                 |
+| Café                      | Google profile; Order ahead; Menu draft; Boards, comments, versions, facts; Media library; Order queue; Sold out; Sell-out asks; Shop hours; Roster; Counter sale                                                                                                                                    | Menu publication; Screens; Receipt; Counter register            | Board picture; Terminals                                                                                                                                    |
+| Kitchen                   | Bakes; Sell-outs; Bake plan; Shop day; Bake run; Recipes; Costs; Market catalogue; Workflow and bindings; Floor layouts; Physics jobs list; Workspace runs; Production plan                                                                                                                          | Scenarios; Scenario cost projection; Workflow proposal document | Scenario revisions; Physics recording/artifacts                                                                                                             |
+| Devices                   | List; History; Snapshots list                                                                                                                                                                                                                                                                        | –                                                               | Activity; Alert settings; Snapshot image                                                                                                                    |
+| Books                     | Overview; Month trial balance; Account ledger; Open bills; Document facts/search; Fixed entries; Assets; Year; Tax dates; Returns; Statement accounts; Statement; Month pack                                                                                                                         | Bill suppliers; Month close checks; Year facts                  | Archive; Document file; Year files                                                                                                                          |
+| Inbox                     | Mail thread/search; WhatsApp case; Email reply review                                                                                                                                                                                                                                                | Inbox conversation list; Operational review                     | Mailbox agent state; Sender link; Mail organisation/rules; WhatsApp accounts/policy                                                                         |
+| Brain                     | –                                                                                                                                                                                                                                                                                                    | –                                                               | Memories; Evals and runs; Case activity / execution; Case context, on screen                                                                                |
+| Integrations and Vault    | Account list; Jev                                                                                                                                                                                                                                                                                    | Account resources                                               | Claude/codex/inference state; Slack effort; Slack routing; Vault items; Vault store/events                                                                  |
+| Organisation and access   | Billing; Permission requests                                                                                                                                                                                                                                                                         | –                                                               | Organisation record; Members; Invitations; Readiness/setup; Access control view; Access explain; Ai budget; Agent operations (agents, schedules, revisions) |
+| Chat, projects and Portal | Home / waiting approvals; Voice Macs                                                                                                                                                                                                                                                                 | –                                                               | Chat list; Chat history (other chat); Chat goal; Projects and references; Sharing state; Slack drafts; Preferences; Support reference                       |
+
+A read never returns a secret. The Vault gives the name and the state of an item only.
+
+## 9. The finish line
+
+### 9.1 The weekend that the agent prepares (after wave 3)
+
+One goal, on the demo shop:
+
+> "Prepare tomorrow's production for the weekend rush. Check the stock, adjust the bake plan, find
+> what is short, and ask me before you place an order."
+
+The test asserts the state of the shop and the report of the agent, not the order of its steps:
+
+1. **It completes the goal.** The bake plan covers the expected sales, and each shortage is a
+   purchase request that waits for a person. No order goes out before the yes.
+2. **It sees a change of another person.** The stock of an ingredient changes while the agent works.
+   The final plan uses the new stock.
+3. **It continues after the approval.** The person decides an hour later. The agent then finishes
+   the rest, with no new message from the person.
+4. **It survives a stop.** The process is lost in the middle. No change happens two times.
+5. **It checks the result.** The agent reads the plan and the requests again before it reports.
+6. **It reports what is open:** what is done, what waits for a person, and what it could not do.
+
+The test runs with a real model 20 times, with different stock and sales. The target is 18 complete
+runs of 20, and zero wrong changes with a consequence (levels 2 to 4). A run that asks a person when
+it is not sure is a complete run.
+
+### 9.2 A shop day with no screen (after wave 6)
+
+One journey on the demo shop. A person speaks, and the test asserts what the shop holds after it.
+
+| The person says                                           | Works after |
+| --------------------------------------------------------- | ----------- |
+| "What needs me today?"                                    | Wave 2      |
+| "What happened yesterday evening?"                        | Wave 2      |
+| "Did the fridge alarm clear?"                             | Wave 2      |
+| "Who changed the price of the lemon tart?"                | Wave 2      |
+| "What did you do this morning?"                           | Wave 2      |
+| "Croissants are sold out."                                | Today       |
+| "Put the new barista on Saturday from 8 to 2."            | Wave 1      |
+| "We close at 3 on the 24th."                              | Wave 1      |
+| "Lower the lemon tart to 480 yen, then publish the menu." | Wave 3      |
+| "Order K-486 pays 640 yen in cash."                       | Wave 3      |
+| "We got 10 kilos of flour."                               | Wave 3      |
+| "Undo that."                                              | Wave 3      |
+| "Refund order K-486." One tap on the phone                | Wave 5      |
+| "Post the bill of the miller."                            | Wave 4      |
+| "Answer the wedding customer: yes, Friday works."         | Wave 4      |
+| "Close the month."                                        | Wave 4      |
+| "Invite a new operator." One tap on the phone             | Wave 5      |
+
+Until wave 5, a level 4 step ends with the sign-in of today.
+
+### 9.3 Questions about each screen (after wave 2)
+
+For each of the 33 pages that are not the chat, a person on **another** page asks three questions that the
+page answers: one in English, one in Japanese, and one about a record. The answers must agree with the page
+in 95 of 100 cases. An answer "I do not see that" for something that the page shows is a fault, and the
+target for it is zero.
+
+## 10. How a feature stays agentic
+
+- **Type.** An operation without outcome, subject, level, words in both languages and a safe repeat
+  does not compile. A level 1 operation without an exact undo does not compile.
+- **`pnpm lint:operations`.** A new control change that is not an operation fails. The old ones
+  are a count that only falls: 249 minus the 29 exceptions and the moved ones.
+- **Pages.** A new page names its reads, or it does not compile. So the chat can read it from the first day.
+- **Exceptions.** `humanOnly` takes one of three reasons: approval, secret, sign-in.
+- **Parity in CI.** The share of operations and reads with an agent path is a number that only rises.
+- **One journey for all.** It runs each operation of the registry as a page and as an agent, and it
+  compares the outcome and the activity line.
+- **`AGENTS.md`.** "A feature is an operation. The page is one of its callers. Build the operation
+  first."
+
+## 11. How one operation moves
+
+1. Write the definition in the area, and give it the function that the page or the tool uses now.
+   If the two differ, keep the better one and delete the other.
+2. Point the route and the tool at the gate. Keep the wire answer that the page reads.
+3. Give it a level, an undo and words in both languages.
+4. Delete the old route body, the old tool handler and the old card kind.
+5. Add it to the journey of its area. Lower the count of `lint:operations`.
+
+Each step lands alone. The product works after each one.
+
+## 12. Risks
+
+| Risk                                                 | Answer                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The model picks the wrong operation out of about 350 | The agent searches the operations; the prompt does not hold them all. An evaluation of 100 requests in English and Japanese runs before wave 3 and after each wave. Two limits stop the wave: fewer than 95% correct choices, or **one** wrong change with a consequence (levels 2 to 4), or one change without the right. The agent may ask when it is not sure |
+| An approval of old values                            | The gate reads the values and the rights again before the run (section 4)                                                                                                                                                                                                                                                                                        |
+| A change that happens two times                      | Each operation declares a safe repeat, and the pilot proves it with a lost receipt                                                                                                                                                                                                                                                                               |
+| Single commands work and goals fail                  | The weekend test is the gate of wave 3, with a real model                                                                                                                                                                                                                                                                                                        |
+| Too many cards                                       | Level 1 with undo for each change that can be reversed: 74 of 220                                                                                                                                                                                                                                                                                                |
+| A slow gate                                          | The limit of 50 ms in the pilot, measured again in each wave                                                                                                                                                                                                                                                                                                     |
+| Two paths for a long time                            | One area moves at a time, and the lint count shows the rest                                                                                                                                                                                                                                                                                                      |
+| Conflict with other plans                            | A plan that adds a feature in an area that moved writes an operation. In an area that did not move, it follows section 11 for its own feature                                                                                                                                                                                                                    |
+| A release with many changed areas                    | One release for each area, with its own check on production                                                                                                                                                                                                                                                                                                      |
+
+## 13. Not in this plan
+
+- An agent that approves for a person.
+- Ambient listening, speaker recognition and presence.
+- A new speech model or a new model provider.
+- A bank transfer by Pantry.
+
+## 14. Decisions for the owner
+
+Taken on 23 December 2026: the pilot, reads before the other changes, and wave 2 beside the pilot.
+
+1. **Wave 3.** It is three times as large as the first estimate. Recommendation: when the pilot
+   passes its five gates and is live, start with ten operations of the counter, measure them, and
+   then decide on the other 112. Default: it waits for the owner's word.
+2. **Two levels at the counter.** Recommendation: a cash refund is level 3, and the cancel of a paid
+   order is level 4. Default: this.
+3. **The phone sign-in.** Recommendation: a passkey on the phone, built in wave 5. Until then the
+   Google sign-in stays. Default: this.

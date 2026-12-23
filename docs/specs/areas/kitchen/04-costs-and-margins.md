@@ -545,16 +545,16 @@ saved rows.
 
 ## Rules and limits
 
-| Action                                         | Viewer                | Operator          | Admin and owner | Agent                                                  |
-| ---------------------------------------------- | --------------------- | ----------------- | --------------- | ------------------------------------------------------ |
-| Read the model and the draft                   | Yes                   | Yes               | Yes             | `costs_read`, for a current member                     |
-| Edit draft cells, reset the draft              | No (read-only socket) | Yes               | Yes             | `costs_sheet_edit`, if the person is not a viewer      |
-| Save pack terms, lot costs, labor, rent, units | No                    | Yes               | Yes             | The save tools, if the person is an operator or higher |
-| Save recipe quantities                         | No                    | Yes               | Yes             | `recipe_save`, with the rules of KIT-03                |
-| Save a buyer-facing price                      | No                    | No (what-if only) | Yes             | No; a proposal only                                    |
-| Push to or pull from the linked Google Sheet   | No                    | Yes               | Yes             | `costs_google_sheet_push`, `costs_google_sheet_pull`   |
-| Create, link or unlink a Sheet; auto-push      | No                    | Yes               | Yes             | No; a person chooses the destination                   |
-| Read actuals                                   | Yes                   | Yes               | Yes             | With the `order` read of the turn                      |
+| Action                                         | Viewer                | Operator          | Admin and owner | Agent                                                                        |
+| ---------------------------------------------- | --------------------- | ----------------- | --------------- | ---------------------------------------------------------------------------- |
+| Read the model and the draft                   | Yes                   | Yes               | Yes             | `costs_read`, for a current member                                           |
+| Edit draft cells, reset the draft              | No (read-only socket) | Yes               | Yes             | `costs_sheet_edit`, if the person is not a viewer                            |
+| Save pack terms, lot costs, labor, rent, units | No                    | Yes               | Yes             | The save tools, if the person is an operator or higher                       |
+| Save recipe quantities                         | No                    | Yes               | Yes             | `recipe_save`, which the person who asked confirms, with the rules of KIT-03 |
+| Save a buyer-facing price                      | No                    | No (what-if only) | Yes             | No; a proposal only                                                          |
+| Push to or pull from the linked Google Sheet   | No                    | Yes               | Yes             | `costs_google_sheet_push`, `costs_google_sheet_pull`                         |
+| Create, link or unlink a Sheet; auto-push      | No                    | Yes               | Yes             | No; a person chooses the destination                                         |
+| Read actuals                                   | Yes                   | Yes               | Yes             | With the `order` read of the turn                                            |
 
 | Limit                    | Value                                    | Constant                                              |
 | ------------------------ | ---------------------------------------- | ----------------------------------------------------- |

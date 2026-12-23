@@ -7,6 +7,7 @@ import {
   SLACK_MESSAGE_RESOURCE_SCOPE,
   WHATSAPP_SUPPORT_ACTIVE_CASES_SCOPE,
 } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import { isRequestableCapability } from "@kiji-kinetics/authority/authorization/requestable-capabilities";
 import { parseCapabilityKey } from "@kiji-kinetics/authority/authorization/access-grants/capability-key";
 import {
   type CatalogToolAuthority,
@@ -268,6 +269,14 @@ function sameCapability(
   return capability === name;
 }
 
+/** The platform capabilities that a turn gets and that no agent asks for. */
+const GIVEN_CAPABILITIES = [
+  CAPABILITY_KEYS.integrationDiscoveryRead,
+  CAPABILITY_KEYS.messageAttachmentInspect,
+  CAPABILITY_KEYS.messageLinkRead,
+  CAPABILITY_KEYS.workspaceQuery,
+] as const;
+
 function capabilityFromResourceScope(
   scope: string,
 ): HarnessCapabilityName | null {
@@ -275,64 +284,10 @@ function capabilityFromResourceScope(
   if (match === null) {
     return null;
   }
-  switch (match[1]) {
-    case CAPABILITY_KEYS.integrationDiscoveryRead:
-    case CAPABILITY_KEYS.commerceEntityPlaneContext:
-    case CAPABILITY_KEYS.commerceWorkflowCanvasMove:
-    case CAPABILITY_KEYS.commerceProductDescriptionDraftEdit:
-    case CAPABILITY_KEYS.commerceMenuDraftRead:
-    case CAPABILITY_KEYS.commerceMenuDraftEdit:
-    case CAPABILITY_KEYS.commerceProductionPlanEdit:
-    case CAPABILITY_KEYS.commerceOrderQueueAdvance:
-    case CAPABILITY_KEYS.commerceSoldOutMark:
-    case CAPABILITY_KEYS.commerceOrderAheadManage:
-    case CAPABILITY_KEYS.commerceDiscountManage:
-    case CAPABILITY_KEYS.commerceDeliveryScheduleManage:
-    case CAPABILITY_KEYS.commerceShopLocationManage:
-    case CAPABILITY_KEYS.commerceRecipeSave:
-    case CAPABILITY_KEYS.commerceSupplyCostSave:
-    case CAPABILITY_KEYS.commerceSupplierCreate:
-    case CAPABILITY_KEYS.recipeWorkflowRead:
-    case CAPABILITY_KEYS.recipeWorkflowPropose:
-    case CAPABILITY_KEYS.deviceRead:
-    case CAPABILITY_KEYS.devicePause:
-    case CAPABILITY_KEYS.deviceCameraRead:
-    case CAPABILITY_KEYS.jevFeaturesRead:
-    case CAPABILITY_KEYS.jevFeaturesManage:
-    case CAPABILITY_KEYS.billingAccountRead:
-    case CAPABILITY_KEYS.organisationLogoChange:
-    case CAPABILITY_KEYS.bakeRead:
-    case CAPABILITY_KEYS.bakePropose:
-    case CAPABILITY_KEYS.bakeRunPause:
-    case CAPABILITY_KEYS.kitchenScheduleRun:
-    case CAPABILITY_KEYS.shopHoursRead:
-    case CAPABILITY_KEYS.shopHoursPropose:
-    case CAPABILITY_KEYS.booksLedgerRead:
-    case CAPABILITY_KEYS.booksEntryReverse:
-    case CAPABILITY_KEYS.booksEntryPropose:
-    case CAPABILITY_KEYS.booksSettingsChange:
-    case CAPABILITY_KEYS.booksPayoutsPost:
-    case CAPABILITY_KEYS.booksBillsPay:
-    case CAPABILITY_KEYS.booksMonthClose:
-    case CAPABILITY_KEYS.booksYearClose:
-    case CAPABILITY_KEYS.rosterRead:
-    case CAPABILITY_KEYS.rosterSave:
-    case CAPABILITY_KEYS.shopDayRead:
-    case CAPABILITY_KEYS.shopDayClose:
-    case CAPABILITY_KEYS.kitchenScenarioRead:
-    case CAPABILITY_KEYS.kitchenProductWorkflowEdit:
-    case CAPABILITY_KEYS.kitchenScenarioRun:
-    case CAPABILITY_KEYS.kitchenScenarioEdit:
-    case CAPABILITY_KEYS.kitchenPhysicsRun:
-    case CAPABILITY_KEYS.marketingEmailDraftEdit:
-    case CAPABILITY_KEYS.commerceActionPropose:
-    case CAPABILITY_KEYS.messageAttachmentInspect:
-    case CAPABILITY_KEYS.messageLinkRead:
-    case CAPABILITY_KEYS.workspaceQuery:
-      return match[1];
-    default:
-      return null;
-  }
+  const name = match[1];
+  return isRequestableCapability(name)
+    ? name
+    : (GIVEN_CAPABILITIES.find((given) => given === name) ?? null);
 }
 
 function capabilityFromProviderResourceScope(

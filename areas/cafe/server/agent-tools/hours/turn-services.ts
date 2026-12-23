@@ -4,20 +4,13 @@ import {
   shopLocalTime,
   shopMinuteText,
   shopOpenState,
-  type ShopHoursChange,
 } from "@kiji-kinetics/control-api";
-import {
-  beginProposalStaging,
-  type StageConfigurationDraft,
-} from "@kiji-kinetics/agent/actors/session/proposal-staging";
 import type { ToolTurnContext } from "@kiji-kinetics/agent/actors/session/tool-wiring";
-import { roleMayOperate } from "@kiji-kinetics/tenancy/data/control-plane";
 import { readShopHoursAt, readShopHoursFrom } from "../../data/shop-hours";
 import {
   withToolContext,
   type SessionToolContext,
 } from "@kiji-kinetics/agent/agent-tools/context";
-import { liveDeviceMember } from "@kiji-kinetics/tool-handlers/agent-tools/session-support";
 import { readMemberRecord } from "@kiji-kinetics/tool-handlers/agent-tools/member-record-read";
 import { hoursText, WEEKDAYS } from "./clock-text";
 import {
@@ -30,15 +23,9 @@ import {
 /** What a turn gets for the shop hours tools (Plan 102). */
 export function hoursToolServices(
   turn: ToolTurnContext,
-  stageConfigurationDraft: StageConfigurationDraft,
 ): HoursToolServices {
   return {
     readShopHours: withToolContext(turn)(readShopHoursForEmbeddedHarness),
-    proposeShopHours: proposeShopHoursForEmbeddedHarness.bind(
-      null,
-      turn,
-      stageConfigurationDraft,
-    ),
   };
 }
 
@@ -113,28 +100,4 @@ function readShopHoursForEmbeddedHarness(
       };
     },
   });
-}
-
-/**
- * Stages one change of the shop hours, for the person who asked to confirm on
- * a card. An operator may confirm, as an operator may save on the page.
- */
-async function proposeShopHoursForEmbeddedHarness(
-  context: SessionToolContext,
-  stageConfigurationDraft: StageConfigurationDraft,
-  change: ShopHoursChange,
-): Promise<unknown> {
-  const member = await liveDeviceMember(
-    context.execution.scope.database,
-    context.execution.scope.organisationId,
-    context.lease,
-  );
-  if (member === null || !roleMayOperate(member.role))
-    throw new ShopHoursRequestError(
-      "Only an operator, an admin or the owner can change the shop hours, and the person who asked cannot. Nothing changed. Tell the person to ask one of them. Do not ask for a permission or retry.",
-    );
-  const staging = await beginProposalStaging(context, "Shop hours proposal", {
-    portalChat: true,
-  });
-  return stageConfigurationDraft(staging, { family: "shop_hours", change }, {});
 }

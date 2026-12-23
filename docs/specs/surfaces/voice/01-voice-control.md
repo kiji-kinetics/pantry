@@ -143,6 +143,7 @@ An approval card that a click can approve also shows a phrase while voice listen
 | `configuration_draft` | "confirm change" and three digits |
 | `slack_draft`         | "send message" and three digits   |
 | `email_draft`         | "send email" and three digits     |
+| `operation`           | "confirm change" and three digits |
 
 - The digits are three, five, six, seven and nine. The Portal shows and speaks the phrase.
 - The Platform compares the words after `normalizeVoicePhrase`, which ignores case and
@@ -153,6 +154,9 @@ An approval card that a click can approve also shows a phrase while voice listen
 - A phrase works one time, for one member, in one chat, for 30 minutes. Five refused
   checks spend it. A refused check counts on each open phrase of the member in the chat.
   The transcript of a refusal is not stored.
+- The phrase of an operation belongs to the digest of its card, so it confirms the values
+  that the person heard and no other values. It decides level 2 at most: each voice near a
+  device can speak (FND-12). A value that a person wrote stays on the screen.
 - A permission prompt stays click only. A commerce approval has no phrase and keeps its
   own step-up.
 
@@ -399,7 +403,7 @@ commands.
   both before a restricted source joins the list.
 - The Portal takes the Mac's text with no signature, so an enrolled Mac can read and
   change each transcript. The `voice_confirmation` row names the host and the engine of a
-  match. A phrase covers only the three card kinds in "Spoken approvals".
+  match. A phrase covers only the four card kinds in "Spoken approvals".
 
 ### Boundaries
 

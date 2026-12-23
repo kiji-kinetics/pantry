@@ -15,7 +15,7 @@ export async function enableCapability(
   organisationId: string,
   session: IssuedControlSession,
   capabilityId: string,
-  mode: "enabled" | "disabled" = "enabled",
+  mode: "enabled" | "approval_required" | "disabled" = "enabled",
 ): Promise<void> {
   const view = await readAccess(organisationId, session);
   const capability = Array.isArray(view.capabilities)

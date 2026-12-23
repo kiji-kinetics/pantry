@@ -280,9 +280,9 @@ export function entryId(body: unknown): string {
 }
 
 /** The tool's value, which the model receives as JSON inside JSON. */
-export function toolValue(raw: string): unknown {
+export function toolValue<Value = unknown>(raw: string): Value {
   const message = JSON.parse(JSON.parse(raw) as string) as { output: string };
-  return JSON.parse(message.output) as unknown;
+  return JSON.parse(message.output) as Value;
 }
 
 /**

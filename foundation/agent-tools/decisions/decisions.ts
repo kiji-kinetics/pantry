@@ -21,7 +21,7 @@ const defineDecisionTool =
 export const pendingDecisionsRead = defineDecisionTool({
   name: "pending_decisions_read",
   description:
-    "List the decisions that wait for the person who asks, newest first, as their Portal shows them: actions to approve, held answers and steps, permission requests and email reviews. " +
+    "List the decisions that wait for the person who asks, newest first, as their Portal shows them: actions to approve, held answers and steps, permission requests, email reviews, and changes that wait for an allow (kind operation, with the values before and after). " +
     "Use it when the person asks what waits for them. It reads only, and it shows only what this person may see; the person decides each one in the Portal. Only a Portal chat can read it.",
   input: jsonSchema({
     type: "object",

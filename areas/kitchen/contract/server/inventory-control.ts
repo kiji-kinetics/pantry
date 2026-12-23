@@ -7,12 +7,8 @@ import type {
   ControlMutationReceiptScope,
 } from "@kiji-kinetics/tenancy/data/control-mutation";
 import type { Env } from "@kiji-kinetics/kernel/env";
-import { createCommerceOutboxReconcileQueueMessage } from "@kiji-kinetics/area-commerce-contract/server/queue-messages";
-import {
-  newRequestId,
-  type IntegrationAccountId,
-} from "@kiji-kinetics/kernel/ids";
-import { traceWarn } from "@kiji-kinetics/kernel/observability";
+import { queueCommerceFeed } from "@kiji-kinetics/area-commerce-contract/server/feed-read";
+import { type IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import { admitUserMutation } from "@kiji-kinetics/control/worker/admission/control-mutation";
 import { resolveMerchantControlContext } from "@kiji-kinetics/area-commerce-contract/server/merchant-control";
 import {
@@ -128,20 +124,8 @@ async function refreshInventoryProjection(
   env: Env,
   context: InventoryControlAccess,
 ): Promise<void> {
-  const message = createCommerceOutboxReconcileQueueMessage({
-    requestId: newRequestId(),
-    receivedAt: Date.now(),
+  await queueCommerceFeed(env, {
     organisationId: context.authorized.organisationId,
     integrationAccountId: context.binding.integrationAccountId,
   });
-  try {
-    await env.EVENT_Q.send(message, { contentType: "json" });
-  } catch {
-    // Scheduled recovery drains the durable native outbox independently of this request.
-    traceWarn("inventory.projection_refresh_pending", {
-      requestId: message.requestId,
-      organisation_id: context.authorized.organisationId,
-      integration_account_id: context.binding.integrationAccountId,
-    });
-  }
 }

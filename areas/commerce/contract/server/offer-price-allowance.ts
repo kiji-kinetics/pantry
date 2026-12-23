@@ -4,8 +4,7 @@ import type { Env } from "@kiji-kinetics/kernel/env";
 import type { OrganisationId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { createCommerceClient } from "./client";
-import { readOrganisationEnvironment } from "@kiji-kinetics/agent/control/organisation-runtime";
-import { resolveOrganisationCommerceMerchantBinding } from "@kiji-kinetics/connections/data/commerce-merchant-binding";
+import { readMerchantBinding } from "./merchant-binding";
 import { commerceProviderResourceId } from "./resource-ids";
 
 /**
@@ -226,13 +225,7 @@ async function resolveAllowanceContext(
   organisationId: OrganisationId,
   canonicalOfferId: string,
 ): Promise<Result<AllowanceContext, OfferPriceAllowanceError>> {
-  const environment = await readOrganisationEnvironment(db, organisationId);
-  if (environment === null) return unavailable();
-  const binding = await resolveOrganisationCommerceMerchantBinding({
-    db,
-    organisationId,
-    environment,
-  });
+  const binding = await readMerchantBinding(db, organisationId);
   if (!binding.ok) return unavailable();
   if (client === null) return unavailable();
   const offerId = commerceProviderResourceId(

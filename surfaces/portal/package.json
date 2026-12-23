@@ -51,6 +51,7 @@
     "@kiji-kinetics/control-api": "workspace:*",
     "@kiji-kinetics/conversation": "workspace:*",
     "@kiji-kinetics/kernel": "workspace:*",
+    "@kiji-kinetics/operations": "workspace:*",
     "@kiji-kinetics/production-simulation": "workspace:*",
     "@kiji-kinetics/std": "workspace:*",
     "@kiji-kinetics/surface-slack": "workspace:*",

@@ -7,6 +7,7 @@ import type {
 import type { IntegrationAccountId } from "@kiji-kinetics/kernel/ids";
 import type { Result } from "@kiji-kinetics/kernel/result";
 import { CAPABILITY_KEYS } from "@kiji-kinetics/authority/authorization/capability-catalogue";
+import type { RequestableCapability } from "@kiji-kinetics/authority/authorization/requestable-capabilities";
 import type { JsonSchema } from "./selection";
 import type { ToolCallSummary } from "../action-record";
 
@@ -253,7 +254,9 @@ export type HarnessChatKeepResult = Readonly<{
 
 export type HarnessChatKeep = () => Promise<HarnessChatKeepResult>;
 
+/** What a turn can hold: what an agent asks for, and what a turn gets. */
 export type HarnessCapabilityName =
+  | RequestableCapability
   | typeof CAPABILITY_KEYS.integrationDiscoveryRead
   | typeof CAPABILITY_KEYS.emailMailboxRead
   | typeof CAPABILITY_KEYS.emailReplyPropose
@@ -261,55 +264,6 @@ export type HarnessCapabilityName =
   | typeof CAPABILITY_KEYS.slackMessagePropose
   | typeof CAPABILITY_KEYS.whatsappSupportRead
   | typeof CAPABILITY_KEYS.whatsappSupportReplySend
-  | typeof CAPABILITY_KEYS.commerceEntityPlaneContext
-  | typeof CAPABILITY_KEYS.commerceWorkflowCanvasMove
-  | typeof CAPABILITY_KEYS.commerceProductDescriptionDraftEdit
-  | typeof CAPABILITY_KEYS.commerceMenuDraftRead
-  | typeof CAPABILITY_KEYS.commerceMenuDraftEdit
-  | typeof CAPABILITY_KEYS.commerceProductionPlanEdit
-  | typeof CAPABILITY_KEYS.commerceOrderQueueAdvance
-  | typeof CAPABILITY_KEYS.commerceSoldOutMark
-  | typeof CAPABILITY_KEYS.commerceOrderAheadManage
-  | typeof CAPABILITY_KEYS.commerceDiscountManage
-  | typeof CAPABILITY_KEYS.commerceDeliveryScheduleManage
-  | typeof CAPABILITY_KEYS.commerceShopLocationManage
-  | typeof CAPABILITY_KEYS.commerceRecipeSave
-  | typeof CAPABILITY_KEYS.commerceSupplyCostSave
-  | typeof CAPABILITY_KEYS.commerceSupplierCreate
-  | typeof CAPABILITY_KEYS.deviceRead
-  | typeof CAPABILITY_KEYS.devicePause
-  | typeof CAPABILITY_KEYS.recipeWorkflowRead
-  | typeof CAPABILITY_KEYS.recipeWorkflowPropose
-  | typeof CAPABILITY_KEYS.deviceCameraRead
-  | typeof CAPABILITY_KEYS.jevFeaturesRead
-  | typeof CAPABILITY_KEYS.jevFeaturesManage
-  | typeof CAPABILITY_KEYS.billingAccountRead
-  | typeof CAPABILITY_KEYS.organisationLogoChange
-  | typeof CAPABILITY_KEYS.bakeRead
-  | typeof CAPABILITY_KEYS.bakePropose
-  | typeof CAPABILITY_KEYS.bakeRunPause
-  | typeof CAPABILITY_KEYS.kitchenScheduleRun
-  | typeof CAPABILITY_KEYS.shopHoursRead
-  | typeof CAPABILITY_KEYS.shopHoursPropose
-  | typeof CAPABILITY_KEYS.booksLedgerRead
-  | typeof CAPABILITY_KEYS.booksEntryReverse
-  | typeof CAPABILITY_KEYS.booksEntryPropose
-  | typeof CAPABILITY_KEYS.booksSettingsChange
-  | typeof CAPABILITY_KEYS.booksPayoutsPost
-  | typeof CAPABILITY_KEYS.booksBillsPay
-  | typeof CAPABILITY_KEYS.booksMonthClose
-  | typeof CAPABILITY_KEYS.booksYearClose
-  | typeof CAPABILITY_KEYS.rosterRead
-  | typeof CAPABILITY_KEYS.rosterSave
-  | typeof CAPABILITY_KEYS.shopDayRead
-  | typeof CAPABILITY_KEYS.shopDayClose
-  | typeof CAPABILITY_KEYS.kitchenScenarioRead
-  | typeof CAPABILITY_KEYS.kitchenProductWorkflowEdit
-  | typeof CAPABILITY_KEYS.kitchenScenarioRun
-  | typeof CAPABILITY_KEYS.kitchenScenarioEdit
-  | typeof CAPABILITY_KEYS.kitchenPhysicsRun
-  | typeof CAPABILITY_KEYS.marketingEmailDraftEdit
-  | typeof CAPABILITY_KEYS.commerceActionPropose
   | typeof CAPABILITY_KEYS.fileRead
   | typeof CAPABILITY_KEYS.messageAttachmentInspect
   | typeof CAPABILITY_KEYS.messageLinkRead

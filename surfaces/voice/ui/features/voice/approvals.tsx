@@ -18,7 +18,11 @@ import {
   controlWrite,
   readCookie,
 } from "@kiji-kinetics/control/portal/control-client";
-import { voiceIsListening, type VoiceSession } from "./session";
+import {
+  voiceIsListening,
+  type VoiceApprovalEnd,
+  type VoiceSession,
+} from "./session";
 import { VOICE_MESSAGES } from "./voice-messages";
 import { WAKE_PHRASE } from "./wake-phrase";
 
@@ -30,6 +34,7 @@ type VoiceApprovalScope = Readonly<{
 export const VoiceApprovalContext =
   React.createContext<VoiceApprovalScope | null>(null);
 
+/** The phrase of one card, or null when Pantry gives none. */
 async function readPhrase(
   scope: VoiceApprovalScope,
   target: VoiceConfirmationTarget,
@@ -53,7 +58,7 @@ async function readPhrase(
 export function VoiceApprovalLine(
   props: Readonly<{
     target: VoiceConfirmationTarget;
-    approve: () => Promise<string | null>;
+    approve: () => Promise<VoiceApprovalEnd>;
   }>,
 ): React.ReactNode {
   const scope = React.useContext(VoiceApprovalContext);
@@ -64,7 +69,7 @@ function ScopedLine(
   props: Readonly<{
     scope: VoiceApprovalScope;
     target: VoiceConfirmationTarget;
-    approve: () => Promise<string | null>;
+    approve: () => Promise<VoiceApprovalEnd>;
   }>,
 ): React.ReactNode {
   const { scope, target } = props;

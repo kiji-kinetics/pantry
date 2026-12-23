@@ -77,6 +77,13 @@ names stay with the person who asked, and no other member can read them. That
 person's approval is the decision to show the step names to every member, and the
 card says so.
 
+An operation (FND-12) states its own destination: `content.reaches` and
+`content.readers`. `operation-flow.ts` makes the exit check of a turn with them. It asks
+nobody and uses no pass: a check that must ask makes a decision, which freezes the input
+and keeps the authority and the label of the turn. After the allow, the gate makes the
+same check again, with the rules of then. `createOperationRegistry` refuses an operation
+whose `reaches` differs from the class sets of `sinks.ts`.
+
 `pnpm lint:ifc-boundaries` refuses a tool effect whose capability is in no class
 set in `sinks.ts`. It also refuses a new conversation delivery until a person
 adds it to `scripts/check-ifc-destinations.mjs`.
@@ -246,7 +253,7 @@ line must not carry text that a person or a record wrote. A turn reads only the 
 of its own reader key (`sourceReaderForAuthority`), the rule that the Case journal
 keeps for each entry, so a person gets the lines of their own requests and a Slack
 channel gets the lines of its turns. A step of a Portal chat gets the lines of its chat
-in its prompt. `agent_actions_read` admits its result as the person's own record
+in its prompt. `activity_read` admits its result as the person's own record
 (`ingress`); the state that it joins from the action ledger and from the card drafts
 is the state of a proposal that the same reader staged.
 

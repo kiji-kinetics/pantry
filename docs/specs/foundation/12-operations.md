@@ -1,0 +1,315 @@
+# FND-12 — Operations
+
+An operation is one change that Kiji Pantry can make, such as "create a discount". Its
+area defines it one time. A Portal page, the chat agent, a Code Mode script, a schedule
+and a spoken command are its callers, and each one passes the same gate. The gate checks
+the input, the role, the information flow and the decision of a person. It then runs the
+change and records one line of the activity. The route, the agent tool, the decision
+card, the activity line and the spoken sentence come from the one definition. Six
+operations exist. Each other change of Pantry still has its own route and its own tool.
+
+## What it does
+
+### The six operations
+
+| Id                   | Capability                        | Lowest role | Level | Undo                                | Repeat  | The caller before             |
+| -------------------- | --------------------------------- | ----------- | ----: | ----------------------------------- | ------- | ----------------------------- |
+| `discount.create`    | `commerce.discount.manage`        | Admin       |     2 | `discount.turn_off`                 | `key`   | Products › Discounts (COM-04) |
+| `discount.turn_off`  | `commerce.discount.manage`        | Admin       |     2 | Final                               | `key`   | Products › Discounts (COM-04) |
+| `recipe.save`        | `commerce.recipe.save`            | Operator    |     2 | Final                               | `key`   | Recipes, Costs & margins      |
+| `roster.shifts_set`  | `cafe.roster.save`                | Operator    |     1 | `roster.shifts_set`, the day before | `value` | Hours & roster (CAFE-01)      |
+| `shop_hours.change`  | `organisation.shop_hours.propose` | Operator    |     2 | Final                               | `value` | Hours & roster (CAFE-01)      |
+| `menu_board.publish` | `commerce.menu_draft.edit`        | Operator    |     2 | Final                               | `value` | The board editor (CAFE-01)    |
+
+`OPERATIONS` in `workers/platform/src/operations.ts` is the one list.
+
+### The definition
+
+`defineOperation` (`foundation/operations/operation.ts`) takes these parts:
+
+| Part                   | What it says                                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `title`          | `<record>.<verb>`, and its name in English and Japanese                                                                    |
+| `description`, `input` | What the model reads, and the TypeBox schema of the input. `check` states what a schema cannot                             |
+| `outcome`              | The facts after the change: ids, states, numbers and times. A free text in it is a programmer error                        |
+| `refusals`             | Each code with its HTTP status, its words for a person in both languages, and what the agent does next                     |
+| `subject`, `readBack`  | The record that changed, by type and id, and the read tool that shows it                                                   |
+| `authority`            | The capability, the lowest role that may act, and the lowest role that may read the record and its history                 |
+| `content`              | The information flow: the resource, `reaches` (`organisation` or `outside`) and `readers` (`every_member` or `asker`)      |
+| `level`, `undo`        | Who decides when an agent asks, and the operation that takes the change back                                               |
+| `repeat`               | Why a second run of the same call makes no second change                                                                   |
+| `card`                 | The lines of the decision card with the values of today, or the refusal that the step gets today                           |
+| `say`, `spoken`        | The spoken sentence of the outcome, and the sentences that ask for the operation by voice                                  |
+| `humanOnly`            | `approval`, `secret` or `sign_in`: the only reasons for an operation that no agent may ask for                             |
+| `run`                  | The change. It returns `done`, `refused` with a code, or `unavailable` (nothing changed). A thrown error means "not known" |
+
+The Worker does not start with a wrong definition. `createOperationRegistry` refuses:
+
+- two operations with one id, or with one spoken sentence
+- an undo that names no operation, and a level 1 operation with no undo
+- a level 1 operation with the repeat `key`: only a decision keeps the first key of an agent
+- a capability for which an Organisation cannot ask for an approval (FND-06)
+- a `reaches` that differs from the exit check of the capability (FND-07)
+
+### The level
+
+The consequence gives the level. The level says who decides when an agent asks.
+
+| Level | Who decides                                        | When                                                                                                                                                                                                 |
+| ----: | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|     1 | Nobody                                             | An undo restores the exact state, no money moves, nobody outside the shop gets a message, no machine starts, no fact of food safety changes, and the harm until the undo is small. All of these hold |
+|     2 | The person who asked, with a press or a phrase     | A step that fails one of the conditions above, and whose harm one person can answer for                                                                                                              |
+|     3 | Each person with the role of the operation, a card | The Organisation set the capability to `approval_required`                                                                                                                                           |
+|     4 | A strong sign-in                                   | No operation has it. The action ledger holds these steps (FND-06)                                                                                                                                    |
+
+- The press of a person on a page is the decision for the levels 1 to 3.
+- A run with no person, such as a schedule, runs no step. Each of its steps makes a
+  decision for the people with the role.
+- The mode `approval_required` of the capability raises a level 1 or 2 operation to
+  level 3. The card and the answer to the agent name the raised level.
+- A question of the information flow does not raise the level. Only the person who asked
+  answers it, because it is about what that person's chat read.
+
+### The gate
+
+`runOperation` (`foundation/operations/gate.ts`) has one order for each caller:
+
+1. **Human only.** An operation with `humanOnly` runs only from a press on a page.
+2. **Input.** The schema, then `check`. A wrong input writes nothing.
+3. **Role.** The role of the person who acts, or for whom the agent acts.
+4. **Repeated call.** A receipt of the same person, operation and key gives the first
+   outcome. The same key with another input is a conflict.
+5. **Information flow.** Only a turn of an agent has this check. The input of a page or
+   of a voice is the person's own words. The answer is `passes`, `asks` (the person who
+   asked may allow it), `approval` (a rule of the Organisation) or `refused`.
+6. **A lost outcome.** If the same step of the same chat ended as `unknown`, the gate finds
+   its outcome first ("A repeated call" below).
+7. **The card.** If the step needs a decision, `card` reads the values of today. A step
+   that its store refuses today gets no card, but its refusal.
+8. **The activity line** starts with the status `unknown`.
+9. **The run**, or the decision. The outcome goes on the line and in the receipt.
+
+- If `run` throws, the answer is `unknown` and the line keeps that status.
+- If only the receipt or the line fails, the change happened, and the answer says `done`.
+- An outcome outside its schema is an unknown outcome, because the change happened.
+
+### A repeated call
+
+A repeated call makes one change. `repeat` says why a second run is safe: with `key`, the
+store that changes knows the key of the call. With `value`, the input names the value after
+the change, and the store writes nothing when it has that value.
+
+- **A page** keeps the key of a change until its outcome is certain, so a second press of
+  the same change has the first key (`operation-client.ts`).
+- **An agent** has a new key in each call. If the same step of the same chat has an unknown
+  outcome from the last 24 hours, the gate runs it again with its first key
+  (`recoverStep`). The answer is the true outcome, and nobody gets a second question.
+- **The earlier allow must still hold:** the person who allowed the step has the role, the
+  Organisation did not raise the level, and each value is the one of the card or the one
+  after the change. If not, a `key` step stays `unknown`, and the agent tells the person
+  what the record shows. A `value` step gets a new card.
+- **A run with no person** recovers nothing by itself: a person decides.
+
+### The callers
+
+| Caller           | How it reaches the gate                                                                                     | The key of the call                  |
+| ---------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| Portal page      | `requestOperation` of `@kiji-kinetics/control/portal/operation-client` sends `POST …/operations/:operation` | The `Idempotency-Key` of the request |
+| Chat agent       | The tool `<record>_<verb>`. `operationTools` makes it from the list                                         | The turn and the call                |
+| Code Mode script | The same tool, in the script                                                                                | The turn and the nested call         |
+| Schedule, cue    | The same tool, in a turn with no person. The step waits for a person                                        | The turn and the call                |
+| Spoken command   | `POST …/spoken-operations` with the sentence. The Platform matches it with no model request                 | The `Idempotency-Key` of the request |
+
+The tool answers the agent with one of three values, or with a refusal in words:
+
+- `operation_done`: the outcome, one sentence, the read tool, and the undo with its input.
+- `operation_staged`: the decision, its facts, for whom it waits and until when.
+- `operation_unknown`: nobody knows if the change happened. The agent reads the record.
+
+### The decision
+
+A step that must wait becomes one row of `operation_decision`: the operation, the frozen
+input, the facts of the card, the level, the reason, who decides, and the authority and
+flow label of the turn that asked. It is the kind `operation` of the one read and the one
+decide call (FND-06).
+
+- **Each fact** is a value `before` and `after`, or one value. A fact that holds text that
+  a person wrote is marked `written`.
+- **The digest** covers the operation, the input and the facts. An answer names the
+  digest that the person saw.
+- **Life.** 1 hour when the person who asked decides, and 24 hours when each person with
+  the role decides. Nobody writes the expiry: the time in the row says it.
+- **One card.** The same step from the same chat for the same person gets the card that
+  waits already.
+- **The server runs the step** after an allow. The agent does not call again.
+
+`allowOperation` checks each condition again before the change, because time passed:
+
+1. The decision still waits, and the digest is the one of the card. If not, nothing runs.
+2. The person who asked is still a member with the role (`asker_role_lost`).
+3. The information flow, with the kept label and the rules of now (`flow_refused`). A
+   capability that is off now stops the step.
+4. The values of the card. If one changed, nothing runs. The card gets the new values and
+   a new digest, and the person answers again.
+
+| Place        | The card                                                                                                                                                                 |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Portal chat  | Below the message of the agent, with each value, a button that names the change, and **Don't change it**                                                                 |
+| Today        | "Waiting for your answer": each card that waits for the person who reads, from every chat, thread and schedule                                                           |
+| Slack thread | One card. The answer needs a Slack account that is linked to a member. If a fact holds text that a person wrote, the card has a link to the Portal in place of **Allow** |
+| Voice        | The Portal says the values and a phrase of that digest (VOX-01). A phrase decides level 2 at most (`HIGHEST_SPOKEN_LEVEL`). Text that a person wrote stays on the screen |
+| Agent        | `pending_decisions_read` lists what waits for the person who asks (FND-09)                                                                                               |
+
+After the answer, the agent gets one follow-up turn in the chat that asked, as after a
+commerce approval (COM-05). It learns if the change is done, refused, not known, or was
+denied by the person. A step of a schedule starts no turn.
+
+### Spoken commands
+
+- The sentences are a part of the operation (`spoken.forms`), in English and Japanese.
+  `{code}` stands for the words that a person says there. A new command needs no code in
+  the browser.
+- The Platform compares one form of the text: one width, lower case, digits joined and no
+  punctuation. In Japanese, spaces do not count.
+- `spoken.read` finds the input from the records of today, for example the discount with
+  that code.
+- A sentence that no operation has gives `heard: false`. The Portal then sends it to the
+  agent.
+- A microphone is not a press. A level 1 step runs at once. Each other step waits for a
+  phrase or a press.
+
+### The activity
+
+`activity` is the one record of the changes that a person, an agent or a workflow asked
+for. An operation writes one line, whoever calls it. An agent tool that is not a read and
+not an operation also writes one line (FND-09).
+
+- **A line** holds the caller (`page`, `voice`, `agent` or `workflow`), the person, the
+  operation or the tool, the record by type and id, a status, a reference, the turn and
+  two times. It holds no text of a person, of a model or of a record (FND-07).
+- **Status.** `unknown` (the step started, and no outcome is recorded), `done`, `staged`
+  (a person or a time must come first) or `failed` (nothing changed). A line that says
+  `done` keeps it.
+- **Who reads it.** The reader of the turn that wrote it, and each member whose role may
+  read the record of the operation (`readRole`). A line of a tool that is not an operation
+  has no such role.
+- **The agent** reads it with `activity_read`, for one chat, for each chat of the person,
+  or for the Organisation. Each step of a chat also gets the newest lines of its chat.
+- **Retention.** 90 days. The daily pass of the Organisation deletes the older lines, at
+  most 1,000 in one pass, and the decisions of that age. The erase of a chat deletes the
+  lines and the decisions of its Case. The purge of an Organisation erases both tables.
+
+## Contracts
+
+- **Regional D1:** `activity` and `operation_decision`, which `foundation/operations`
+  owns. `voice_confirmation` takes the kind `operation` (VOX-01). The receipt is in
+  `control_mutation_receipt`, with the route `operations` (FND-06).
+- **Patches.** Apply `operations-regional-d1-patch.sql` of `workers/platform/scripts/`
+  before the upload of the Worker. Apply `operations-agent-action-move-regional-d1-patch.sql`
+  after it: it moves the lines of the old table `agent_action` and drops that table. The
+  Worker of before writes that table until the upload, so the order matters, and no line is
+  lost. Each patch is safe to run two times, also on a database without `agent_action`. Between the two, the agent does not see its actions from
+  before the release.
+- **Contracts** in `packages/control-api/src/`: `PendingOperation` and
+  `OperationDecisionView` (`pending-decisions.ts`), and the cards of a chat
+  (`portal/operation-decisions.ts`).
+
+The routes are under `/v1/control/organisations/:id`:
+
+| Route                                        | Role                                   | Purpose                                                                      |
+| -------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------- |
+| `POST /operations/:operation`                | The role of the operation              | `{ input }`: run one operation for the person. A step that waits answers 202 |
+| `POST /spoken-operations`                    | Operator, then the role of the step    | `{ text }`: a spoken command. `heard: false` when no operation has the words |
+| `POST /operation-decisions/:decision/allow`  | Who decides, by the level and the role | `{ digest }`, and `phrase: true` after a spoken phrase. Run the frozen input |
+| `POST /operation-decisions/:decision/refuse` | The same                               | End the question. Nothing changes                                            |
+
+| Status | Error codes                                                                                                                                                                 |
+| -----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+|    404 | `operation_not_found`, `operation_decision_not_found`. A role that is too low for a route gets `organisation_role_insufficient` (FND-06)                                    |
+|    403 | `operation_forbidden`                                                                                                                                                       |
+|    409 | `idempotency_key_conflict`, `operation_decision_not_waiting`, `operation_values_changed`, `operation_phrase_refused`, `operation_asker_role_lost`, `operation_flow_refused` |
+|    422 | `idempotency_key_invalid`, `operation_input_invalid`, `operation_decision_invalid`                                                                                          |
+|    500 | `operation_outcome_unknown`. It is not 503, because a page reads 503 as "nothing changed"                                                                                   |
+|    503 | `operation_unavailable`: nothing changed                                                                                                                                    |
+
+A refusal of the area has its own code and its own words in both languages.
+
+| Module                     | Files                                                                                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `foundation/operations`    | `operation.ts`, `registry.ts`, `gate.ts`, `decisions.ts`, `answer.ts`, `activity.ts`, `page.ts` (the routes), `spoken.ts`                                          |
+| `foundation/agent-tools`   | `operations/operations.ts` (the tool of an operation), `activity/activity.ts`                                                                                      |
+| `foundation/tool-handlers` | `agent-tools/operations.ts` (the gate for a turn), `operation-flow.ts` (the exit check), `operation-outcome.ts` (the follow-up turn)                               |
+| `foundation/control`       | `portal/operation-client.ts` (the page)                                                                                                                            |
+| Areas                      | `areas/<area>/server/operations/`                                                                                                                                  |
+| Surfaces                   | `surfaces/portal/ui/features/operation-decisions/`, `surfaces/slack/server/operation-card.ts` and `operation-decision.ts`, `surfaces/voice/server/confirmation.ts` |
+| `workers/platform`         | `src/operations.ts` (the list), `src/control/operation-decider.ts` (the wiring)                                                                                    |
+
+## Rules and limits
+
+### How to add an operation
+
+1. Write the definition in `areas/<area>/server/operations/`. Give the exact undo, or a
+   level above 1.
+2. Add one line to `workers/platform/src/operations.ts`. The route, the agent tool, the
+   card, the activity line and the spoken command then exist.
+3. Call it from the page with `requestOperation`, in the request module of the feature.
+4. Write a journey: the page and the agent make the same change, and a person without the
+   role is refused.
+
+This is 5 files with a capability that exists: the definition, the list, the request
+module, the page and the journey. A new capability adds 3 files: the catalogue, its
+Japanese text and the list of the capabilities that an agent may request. The count
+leaves out the generated layers map and the spec.
+
+`pnpm lint:operations` counts the changes that are not an operation yet and have a route and
+checks of their own: the direct control writes of the Portal and the server routes that
+authorize a change. The baseline is 294 in
+143 files, and a count may only fall (ENG-02).
+
+### Limits
+
+- **Time.** The own time of the gate, without the reads and the change of the area, for 40
+  calls of each kind with a local D1. The middle value is 2 ms for each kind. The 95th
+  percentile is 3 ms for a page (4 database calls), a card (5) and an allow (5), and 7 ms
+  for a level 1 step of an agent (5). A repeated call takes 1 ms and 1 call. The limit is 50 ms. It holds in
+  production while one database call takes 10 ms or less. Production is not measured.
+- **Cost.** No cron trigger, alarm, poll or queue message belongs to the gate. One change
+  writes one activity line and one receipt. A step that waits also writes one decision. A
+  read, a refused input and a refused role write nothing. An Organisation where nothing
+  changes writes nothing.
+- **A value of a person's text** (a recipe step, a name) is not on a Slack card and is not
+  spoken. The person reads it in the Portal.
+- **Voice.** A phrase is English only, and its routes need the role admin. An operator, or
+  a person whose device listens for Japanese, answers with a press.
+- **An old page.** A Hours & roster page that was open before the release gets
+  `staff_roster_invalid` when it saves shifts. A reload corrects it.
+
+### Boundaries
+
+- **FND-06** owns the roles, the capability policy, the action ledger and the one read of
+  the decisions. A commerce action with a step-up is not an operation.
+- **FND-07** owns the exit check. The gate only asks it.
+- **FND-09** owns the tool list, the catalog of a turn and `activity_read`.
+- **VOX-01** owns the wake phrase, the phrase of a card and what a speaker may say.
+
+## Open work
+
+- **The other changes.** A person can make 249 changes, and 6 of them are operations.
+  [Plan 200](../../plan-200-agentic-native.md) gives the order of the others.
+- **Level 4.** The registry accepts the level, but the gate has no strong sign-in. The
+  action ledger keeps those steps.
+- **A person's reads** have no such definition. The chat agent and the page read through
+  two paths.
+- **Not proven:** the time in production, a real Slack workspace, and a phrase with a real
+  voice and a shop speaker.
+
+## Sources
+
+- [Plan 200](../../plan-200-agentic-native.md), wave 1.
+- E2E journeys in `workers/platform/tests/e2e/`: `operation-callers.test.ts` (one
+  operation from five callers, with one line each), `operation-decisions.test.ts` (outside
+  text, changed values, a lost role, a closed capability, a lost outcome, the retention),
+  `operation-slack-card.test.ts` (the Slack card), `shop-discounts.test.ts`,
+  `cafe-roster.test.ts`, `cafe-shop-hours.test.ts`, `chat-agent-recipes-suppliers.test.ts`,
+  `menu-board-screen.test.ts` and `agent-action-record.test.ts`. The artifacts are in
+  `output/operations/`.

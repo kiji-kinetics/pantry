@@ -25,6 +25,7 @@ import {
 } from "./memory-support";
 import { network } from "./network";
 import { allowAsPortal } from "./permission-request-support";
+import { approvalFollowUpInput } from "./pi-sdk-effect-support";
 import {
   offeredToolNames,
   openRouterText,
@@ -52,10 +53,17 @@ export type ScriptedJourney = {
   readonly outputs: Record<string, string[]>;
   /** Each tool name that a turn offered to the model. */
   readonly offered: Set<string>;
+  /** The input of each turn that told the agent the end of its card. */
+  readonly followUps: string[];
 };
 
 export function installScriptedModel(scripts: ScriptedTools): ScriptedJourney {
-  const journey: ScriptedJourney = { scripts, outputs: {}, offered: new Set() };
+  const journey: ScriptedJourney = {
+    scripts,
+    outputs: {},
+    offered: new Set(),
+    followUps: [],
+  };
   network.use(
     http.post(
       "https://openrouter.ai/api/v1/chat/completions",
@@ -160,6 +168,11 @@ async function replyToModel(
   const reply = (text: string): Response =>
     openRouterText(JSON.stringify({ kind: "reply", text }), id);
   for (const name of offeredToolNames(body)) journey.offered.add(name);
+  const followUp = approvalFollowUpInput(body);
+  if (followUp !== null) {
+    journey.followUps.push(followUp);
+    return reply("I read the end of the card.");
+  }
   const word = messageWord(journey.scripts, body);
   const script = journey.scripts[word];
   if (script === undefined) throw new Error(`No script for ${word}`);

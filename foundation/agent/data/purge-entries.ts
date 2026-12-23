@@ -27,12 +27,6 @@ export const AGENT_PURGE_ENTRIES = [
     statement: "DELETE FROM file_projection_outbox",
   },
   {
-    order: 45,
-    table: "agent_action",
-    action: "erase",
-    statement: "DELETE FROM agent_action",
-  },
-  {
     order: 50,
     table: "agent_area_assignment",
     action: "erase",

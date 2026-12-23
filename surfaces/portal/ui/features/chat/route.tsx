@@ -98,6 +98,7 @@ import type { MailSourceLinks } from "@kiji-kinetics/area-inbox-contract/ui/feat
 import { createSlackDraftActions } from "./slack-drafts";
 import { createConfigurationDraftActions } from "./configuration-drafts";
 import { configurationDraftInserts } from "./configuration-draft-cards";
+import { OperationCard } from "../operation-decisions/operation-card";
 import { createSideCaseActions } from "./side-cases";
 import { sideCaseInserts } from "./side-case-cards"; import { chatCommerceActionCards, withoutCommerceActionLinks } from "@kiji-kinetics/area-commerce/ui/features/governed-actions/chat-commerce-action-card";
 import "./styles.css";
@@ -1818,6 +1819,18 @@ export class ChatPage extends React.Component<ChatPageProps, State> {
                             conversation.sharing?.role !== "viewer",
                           onChanged: this.refresh.bind(this),
                         }),
+                        ...data.operationDecisions.map((card) => ({
+                          key: `operation:${card.id}`,
+                          createdAt: card.createdAt,
+                          node: (
+                            <OperationCard
+                              key={`operation:${card.id}`}
+                              organisationId={this.props.organisationId}
+                              card={card}
+                              onAnswered={this.refresh.bind(this)}
+                            />
+                          ),
+                        })),
                         ...sideCaseInserts(data.sideCases, {
                           actions: createSideCaseActions(
                             this.props.organisationId,

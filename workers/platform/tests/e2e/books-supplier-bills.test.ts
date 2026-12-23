@@ -17,11 +17,11 @@
 // keeps 8% and 10%, 適格, the mill's name and its T-number.
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vitest";
+import { recipeSaveInput } from "@kiji-kinetics/kitchen-control-api";
 import { COLLABORATION_SIGNALS_QUERY } from "@kiji-kinetics/collaboration";
 import { isRecord } from "@kiji-kinetics/std";
 import type { LedgerEntry } from "@kiji-kinetics/ledger-contracts";
 import { parseBooksSupplierList } from "@kiji-kinetics/area-books-contract/ui/books-view";
-import type { RecipeWrite } from "@kiji-kinetics/kitchen-control-api";
 
 import { writeArtifact } from "./bake-support";
 import {
@@ -45,6 +45,7 @@ import {
   lastScriptedOutput,
   scriptedChat,
 } from "./scripted-agent-support";
+import { operate } from "./operation-support";
 
 const MERCHANT_ID = "merchant_books_supplier_bills";
 const MILL = "takanashi-mill";
@@ -233,32 +234,29 @@ it(
     const firstInput = recipe?.inputs[0];
     if (recipe === undefined || firstInput === undefined)
       throw new Error("The demo has no recipe");
-    const recipeEdit: RecipeWrite = {
-      kind: "edit",
-      merchantRevision: shown.merchantRevision,
-      expectedRecipeRevision: recipe.revision,
-      requestedAt: new Date().toISOString(),
-      recipe: {
-        recipeId: recipe.recipeId,
-        name: recipe.name,
-        inputs: recipe.inputs.map((line) =>
-          line === firstInput
-            ? {
-                ...line,
-                quantity: {
-                  ...line.quantity,
-                  amount: line.quantity.amount + 1,
-                },
-              }
-            : line,
-        ),
-        output: recipe.output,
-      },
-    };
-    const recipeSaved = await commercePost(
+    const recipeSaved = await operate(
       fixture,
-      "commerce/recipes",
-      recipeEdit,
+      fixture.author,
+      "recipe.save",
+      recipeSaveInput({
+        expectedRecipeRevision: recipe.revision,
+        recipe: {
+          recipeId: recipe.recipeId,
+          name: recipe.name,
+          inputs: recipe.inputs.map((line) =>
+            line === firstInput
+              ? {
+                  ...line,
+                  quantity: {
+                    ...line.quantity,
+                    amount: line.quantity.amount + 1,
+                  },
+                }
+              : line,
+          ),
+          output: recipe.output,
+        },
+      }),
     );
     expect(recipeSaved.status, JSON.stringify(recipeSaved.body)).toBe(200);
     await costsPage.sync();
