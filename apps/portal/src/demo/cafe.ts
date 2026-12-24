@@ -84,6 +84,10 @@ function soldOutUntil(shop: DemoShop, item: DemoItem): string | null {
   return until === undefined ? null : iso(until);
 }
 
+function outOfStock(shop: DemoShop, item: DemoItem): boolean {
+  return item.stocked && shop.counter(item) <= 0;
+}
+
 function menu(shop: DemoShop): CounterRegisterMenu {
   return {
     menuId: MENU_ID,
@@ -105,8 +109,7 @@ function menu(shop: DemoShop): CounterRegisterMenu {
             image: item.image,
             unitPrice: { amountMinor: item.priceMinor, currency: "JPY" },
             soldOutUntil: until,
-            available:
-              until === null && (!item.stocked || shop.counter(item) > 0),
+            available: until === null && !outOfStock(shop, item),
             modifierGroups: item.stocked ? [] : [DRINK_OPTIONS],
           };
         },
@@ -358,6 +361,7 @@ function soldOut(request: DemoRequest): DemoAnswer | null {
       variantId: item.variantId,
       title: item.title,
       soldOutUntil: soldOutUntil(shop, item),
+      outOfStock: outOfStock(shop, item),
       image: item.image,
     }));
     return ok({ items });

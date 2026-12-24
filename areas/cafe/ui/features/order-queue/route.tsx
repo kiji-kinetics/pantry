@@ -183,8 +183,8 @@ function OpenOrders(
 }
 
 /**
- * Items that staff can mark as sold out, for a drink with no stock count. The
- * mark ends at the shop's next midnight, on this device's clock zone.
+ * Items that staff can mark as sold out, for a drink with no stock count. An
+ * item whose counted stock ran out says so. The mark ends at the shop's next midnight, on this device's clock zone.
  */
 function SoldOutToday(
   props: Readonly<{
@@ -230,6 +230,11 @@ function SoldOutToday(
               )}
               {item.title}
             </span>
+            {item.outOfStock ? (
+              <small className="order-queue-out-of-stock">
+                {messages.noneInStock}
+              </small>
+            ) : null}
             <Button
               disabled={change.state(item.variantId).kind === "running"}
               onClick={() => void change.run(item.variantId, item)}

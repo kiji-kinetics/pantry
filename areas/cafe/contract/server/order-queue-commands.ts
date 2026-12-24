@@ -23,6 +23,7 @@ import {
   cafeVariantPhotos,
   type CafeVariantPhotos,
 } from "./menu-publication";
+import { stockCovers } from "./stock-covers";
 
 /**
  * The commands of the staff order queue and "sold out today" (Plan 40B phase
@@ -400,7 +401,10 @@ export async function readCafeSoldOutMenu(
   if (menu?.scope.kind !== "location")
     return { locationId: "", merchantRevision, items: [] };
   const { locationId } = menu.scope;
-  const { offers, variants, products } = stock.value.commerce.resources;
+  const { consumptionPlans, usable } = stock.value;
+  const { resources } = stock.value.commerce;
+  const { offers, variants, products } = resources;
+  const counted = { resources, consumptionPlans, usable };
   const items = new Map<string, SoldOutItem>();
   for (const entry of menu.entries) {
     const offer = offers.find((candidate) => candidate.id === entry.offerId);
@@ -415,6 +419,7 @@ export async function readCafeSoldOutMenu(
       variantId: variant.id,
       title: product.title,
       soldOutUntil: markUntil(marks.value, locationId, variant.id),
+      outOfStock: !stockCovers(counted, variant.id, locationId),
       ...(commerceBase === undefined
         ? {}
         : { image: photos.get(variant.id) ?? null }),

@@ -121,7 +121,7 @@ export const orderQueueAdvance = defineCafeTool({
 export const soldOutRead = defineCafeTool({
   name: "sold_out_read",
   description:
-    "Read the items of the café's published menu, as staff see them on the order queue page: each item's variantId, title and soldOutUntil. soldOutUntil is null for an item on sale.",
+    "Read the items of the café's published menu, as staff see them on the order queue page: each item's variantId, title, soldOutUntil and outOfStock. soldOutUntil is the end of a mark that staff set, or null. outOfStock is true when the counted stock does not cover one piece. An item with a mark or with outOfStock true is sold out: guests cannot buy it.",
   input: noArguments(),
   decode: () => null,
   effect: "read",

@@ -401,6 +401,10 @@ checkout refuses it (`checkout.soldOut`), and the mark ends at the next midnight
 time zone of the device. The stock count and the price do not change. A stale merchant
 revision costs a repeat, at most 4 tries (`MARK_ATTEMPT_LIMIT`).
 
+An item whose counted stock does not cover one piece is sold out with no mark. The list
+shows **None in stock** beside it, and `sold_out_read` gives `outOfStock`. The Register
+and this list use one check (`stock-covers.ts`), the check of the engine's menu.
+
 ### Order ahead
 
 The Menu items sheet has **Order ahead** (Plan 104): the shop takes an order for a pickup
