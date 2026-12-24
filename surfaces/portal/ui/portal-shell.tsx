@@ -16,7 +16,7 @@ import { useLanguage, useMessages } from "@kiji-kinetics/ui/language";
 import { defineMessages, type Language } from "@kiji-kinetics/std/language";
 import { signInPath } from "@kiji-kinetics/control/portal/control-paths";
 import { PortalFrame } from "./shell";
-import { ButtonLink, PantryMark } from "@kiji-kinetics/ui/index";
+import { ButtonLink, DotCloud, PantryMark } from "@kiji-kinetics/ui/index";
 import { PageHeader, PageSkeleton } from "@kiji-kinetics/ui/page-components";
 import type {
   OrganisationListItem,
@@ -112,6 +112,7 @@ export function SignIn(): React.ReactNode {
         <p className="signin-access-note">{messages.signInNote}</p>
       </section>
       <section className="signin-story" aria-labelledby="signin-story-title">
+        <DotCloud placement="lower-right" />
         <div className="signin-story-body">
           <h2 id="signin-story-title">{messages.storyTitle}</h2>
           <p>{messages.storyBody}</p>
@@ -233,6 +234,7 @@ export function PortalLoadFailure(props: {
   const messages = useMessages(PORTAL_MESSAGES);
   return (
     <main className="auth-status-shell">
+      <DotCloud placement="corners" />
       <section className="auth-status-panel">
         <p className="brand">Kiji Pantry</p>
         <h1>{messages.somethingWentWrong}</h1>
@@ -294,6 +296,7 @@ export function RouteNotFound(
         : messages.noSuchPage;
   const content = (
     <>
+      <DotCloud placement="lower-right" />
       <PageHeader title={title} description={description} />
       <section className="portal-band compact-band">
         <ButtonLink variant="primary" to={destination}>

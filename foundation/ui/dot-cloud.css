@@ -1,0 +1,89 @@
+/* Nothing here moves. The base (`::before`) is every dot at part ink. Each
+   `i` is the same dots, cut to diagonal bands a third of a wave apart. The
+   three fade in turn, and together they read as one wave that travels. Only
+   `opacity` changes, so the dots stay sharp and no frame needs a new paint. */
+.dot-cloud {
+  --dot-cloud-wave: 900px;
+  --dot-cloud-time: 26s;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.dot-cloud[data-placement="corners"] {
+  --dot-cloud-mask:
+    var(--pantry-texture) left -460px bottom -330px / 1000px 750px no-repeat,
+    var(--pantry-texture) right -420px top -360px / 1000px 750px no-repeat;
+}
+
+.dot-cloud[data-placement="lower-right"] {
+  --dot-cloud-mask: var(--pantry-texture) right -300px bottom -260px / 1000px
+    750px no-repeat;
+}
+
+.dot-cloud[data-placement="panel"] {
+  --dot-cloud-mask: var(--pantry-texture) right -410px bottom -280px / 1000px
+    750px no-repeat;
+}
+
+.dot-cloud::before,
+.dot-cloud > i {
+  position: absolute;
+  inset: 0;
+  background: var(--pantry-texture-ink);
+}
+
+.dot-cloud::before {
+  content: "";
+  opacity: 0.45;
+  mask: var(--dot-cloud-mask);
+}
+
+.dot-cloud > i {
+  --dot-cloud-shift: calc(var(--dot-cloud-wave) * var(--dot-cloud-third) / 3);
+  opacity: 0.5;
+  /* The band covers the clouds: it keeps only the dots inside it. */
+  mask:
+    repeating-linear-gradient(
+        115deg,
+        #000 calc(var(--dot-cloud-shift) - var(--dot-cloud-wave)),
+        transparent calc(var(--dot-cloud-shift) - var(--dot-cloud-wave) / 2),
+        #000 var(--dot-cloud-shift)
+      )
+      intersect,
+    var(--dot-cloud-mask);
+}
+
+.dot-cloud > i:nth-of-type(1) {
+  --dot-cloud-third: 0;
+}
+
+.dot-cloud > i:nth-of-type(2) {
+  --dot-cloud-third: 1;
+}
+
+.dot-cloud > i:nth-of-type(3) {
+  --dot-cloud-third: 2;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dot-cloud > i {
+    animation: dot-cloud-wave calc(var(--dot-cloud-time) / 2) ease-in-out
+      infinite alternate;
+    /* A band further along the wave darkens later. */
+    animation-delay: calc(
+      var(--dot-cloud-time) * (var(--dot-cloud-third) / 3 - 1)
+    );
+  }
+}
+
+@keyframes dot-cloud-wave {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}

@@ -63,6 +63,7 @@ export { SearchField } from "./search-field";
 export { Popover } from "./popover";
 export { Select } from "./select";
 export { SelectField } from "./select-field";
+export { DotCloud } from "./dot-cloud";
 export { GrainField } from "./grain-field";
 export { type GrainFieldName } from "./grain-field-data";
 export { GrainFieldSelect } from "./grain-field-select";

@@ -944,19 +944,6 @@ h2 {
   isolation: isolate;
 }
 
-/* The theme texture: two cloud corners outside the centred card. */
-.auth-status-shell::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--pantry-texture-ink);
-  mask:
-    var(--pantry-texture) left -460px bottom -330px / 1000px 750px no-repeat,
-    var(--pantry-texture) right -420px top -360px / 1000px 750px no-repeat;
-  pointer-events: none;
-}
-
 .auth-status-panel {
   width: min(100%, 480px);
   padding: 40px;
@@ -1198,6 +1185,12 @@ h2 {
 .portal-main {
   width: 100%;
   min-width: 0;
+}
+
+/* The not-found page: its dots fill the page, not only the text. */
+.portal-main:has(> .portal-main-inner > .dot-cloud) {
+  position: relative;
+  isolation: isolate;
 }
 
 .portal-main-inner {
