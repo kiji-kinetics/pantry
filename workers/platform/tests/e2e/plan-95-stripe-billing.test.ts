@@ -40,6 +40,7 @@ import {
   scriptedChat,
 } from "./scripted-agent-support";
 import { WriteMeter } from "./write-meter";
+import { toolValue } from "./tool-answer-support";
 
 // The values of vitest.e2e.config.ts.
 const BILLING_KEY = "sk_test_pantry_billing_e2e";
@@ -340,7 +341,9 @@ it(
     // The read asks first. After the allow, the agent gets the view that
     // Settings › Billing shows to the owner.
     await scriptedChat(fixture, fixture.author, "READBILLING");
-    const read = toolValue(lastScriptedOutput(journey, "READBILLING"));
+    const read = parseBillingView(
+      toolValue(lastScriptedOutput(journey, "READBILLING")),
+    );
     expect(read).toEqual(
       await billing(fixture.organisationId, fixture.author.session),
     );
@@ -367,12 +370,6 @@ it(
     expect([...named]).toEqual(["billing_account_read"]);
   },
 );
-
-/** The tool's value, which the model receives as JSON inside JSON. */
-function toolValue(raw: string): BillingView {
-  const message = JSON.parse(JSON.parse(raw) as string) as { output: string };
-  return parseBillingView(JSON.parse(message.output));
-}
 
 function pathOf(call: StripeCall): string {
   return call.path;

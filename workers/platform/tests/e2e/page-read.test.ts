@@ -13,7 +13,6 @@ import {
   portalPageHome,
   type ConversationId,
   type PortalPage,
-  type SurfaceObservationV2,
 } from "@kiji-kinetics/control-api";
 import { isRecord } from "@kiji-kinetics/std";
 
@@ -30,9 +29,9 @@ import {
   DM_CHANNEL_ID,
   foundTools,
   openReadShop,
+  pageOnScreen,
   ReadAgent,
   rowsOf,
-  toolAnswer,
 } from "./read-journey-support";
 import {
   discoverSlackChannel,
@@ -44,6 +43,7 @@ import {
   slackSimulator,
 } from "./slack-journey-support";
 import { activateOrganisation } from "./kitchen-slack-support";
+import { toolAnswer } from "./tool-answer-support";
 
 type Place = Readonly<{
   page: PortalPage;
@@ -128,7 +128,14 @@ it(
         route.model,
         question(place),
         nameOf(place).replace("/", "-"),
-        onScreen(place, conversationId),
+        pageOnScreen(
+          place.page,
+          place.page === "chat"
+            ? { kind: "chat", id: conversationId, label: "This chat" }
+            : null,
+          "browser-page-read",
+          place,
+        ),
       );
       await expect
         .poll(() => looks.get(nameOf(place))?.done, { timeout: 60_000 })
@@ -270,36 +277,6 @@ it(
     expect(chats).toContain("needs the admin role or higher");
   },
 );
-
-/** The page on the screen, as the browser sends it: a place, no content. */
-function onScreen(
-  { page, tab, filter }: Place,
-  conversationId: ConversationId,
-): SurfaceObservationV2 {
-  return {
-    kind: "surface-observation",
-    schemaVersion: 2,
-    surface: page,
-    area: "commerce",
-    instance: {
-      browserInstanceId: "browser-page-read",
-      surfaceSessionId: `page-${page}`,
-      epoch: 0,
-    },
-    title: PORTAL_PAGE_LABELS[page],
-    path: `/portal/nuki/shop/${page}`,
-    record:
-      page === "chat"
-        ? { kind: "chat", id: conversationId, label: "This chat" }
-        : null,
-    place: { tab, filter, selected: [], unsaved: false },
-    capturedAt: Date.now(),
-    view: [],
-    state: null,
-    commands: [],
-    sources: [],
-  };
-}
 
 function lookAt(looks: ReadonlyMap<string, Look>, place: Place): Look {
   const look = looks.get(nameOf(place));

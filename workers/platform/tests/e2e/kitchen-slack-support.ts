@@ -3,7 +3,6 @@
 // physics summaries, and the value of a tool output.
 import { exports } from "cloudflare:workers";
 import type { IssuedControlSession } from "@kiji-kinetics/tenancy/data/control-plane";
-import { isRecord } from "@kiji-kinetics/std";
 import { commerceHeaders } from "./commerce-support";
 import { fixtureDatabase } from "./organisation-database";
 import { ORGANISATION_ID } from "./slack-journey-support";
@@ -44,9 +43,4 @@ export async function postPhysicsSummaries(
   return { status: response.status, body: await response.json() };
 }
 
-export function toolValue(raw: string): Record<string, unknown> {
-  const message = JSON.parse(JSON.parse(raw) as string) as { output: string };
-  const parsed: unknown = JSON.parse(message.output);
-  if (!isRecord(parsed)) throw new Error("Expected object tool output");
-  return parsed;
-}
+export { toolValue } from "./tool-answer-support";

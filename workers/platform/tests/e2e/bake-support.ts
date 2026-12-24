@@ -502,12 +502,7 @@ export type Script = Readonly<{
   reads?: readonly string[];
 }>;
 
-export function toolValue(raw: string): Record<string, unknown> {
-  const message = JSON.parse(JSON.parse(raw) as string) as { output: string };
-  const value: unknown = JSON.parse(message.output);
-  if (!isRecord(value)) throw new Error("The tool gave no record");
-  return value;
-}
+export { toolValue } from "./tool-answer-support";
 
 export function lastOutput(
   journey: Pick<Journey, "outputs">,
